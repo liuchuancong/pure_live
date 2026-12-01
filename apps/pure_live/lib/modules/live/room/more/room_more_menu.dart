@@ -12,6 +12,7 @@ import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/live/room/chat/room_record_tab.dart' show showRoomRecordManager;
 import 'package:pure_live/modules/live/room/controller/room_controller.dart';
 import 'package:pure_live/modules/live/room/page/room_details.dart' show copyRoomLink, openRoomExternally, shareRoom;
+import 'package:pure_live/modules/live/room/page/room_screenshot.dart' show takeRoomScreenshot;
 import 'package:pure_live/modules/live/room/page/room_shortcuts.dart' show RoomShortcutBinding, showRoomShortcuts;
 import 'package:pure_live/modules/live/room/panels/room_panel.dart' show showRoomDetails, showRoomSleepTimer;
 import 'package:pure_live/modules/live/room/player/room_switcher.dart' show showRoomSwitcher;
@@ -21,11 +22,10 @@ import 'package:pure_live/shared/shared.dart';
 /// Opens the room's more container: the shared players' container — the
 /// component library's own panel — carrying the room's own rows and tiles.
 /// The container owns the chrome (header, scroll, escape); everything here
-/// is a verb whose home is not a bar: the share circles, the cast and stats
-/// and the room switch, the audio mode, and the settings rows. The bar's own
-/// verbs — screenshot, recording, the small window, the danmaku gear — stay
-/// on the bars where they live; the container is an index of the homes that
-/// have no bar, not a second copy of the ones that do.
+/// is a room verb: capture and controls lock lead the list, followed by share,
+/// cast, stats, room switching, audio mode, and settings. Transport, PiP and
+/// recording stay on the bars; this menu holds the actions that would crowd
+/// the immersive top strip.
 ///
 /// [shortcuts] is the page's own live bindings, so the help row opens the
 /// same sheet the `?` key does — not an empty one. [cleanScreen] shows the
@@ -40,6 +40,8 @@ Future<void> showRoomMore(
   bool? cleanScreen,
   ValueChanged<bool>? onCleanScreen,
   VoidCallback? onOpenChat,
+  bool? controlsLocked,
+  VoidCallback? onToggleControlsLock,
 }) {
   return showPlayerMoreContainer(
     context,
@@ -48,16 +50,26 @@ Future<void> showRoomMore(
       cleanScreen: cleanScreen,
       onCleanScreen: onCleanScreen,
       onOpenChat: onOpenChat,
+      controlsLocked: controlsLocked,
+      onToggleControlsLock: onToggleControlsLock,
     ),
   );
 }
 
-/// The container's content, drawn the reference sheet's way: the share
-/// circles over the tools tiles, then the settings as the component library's
-/// own list — [DsListSection] holding [DsListRow]s, each row with its icon,
-/// value and trailing control, so no row chrome is hand-drawn here.
+/// The container's content, the shape every player's more panel answers to:
+/// the shared action tiles ([PlayerMoreTiles]) over the settings as the
+/// component library's own list — [DsListSection] holding [DsListRow]s, each
+/// row with its icon, value and trailing control, a choice opening the shared
+/// choice panel — so no row chrome is hand-drawn here.
 final class _RoomMoreContent extends ConsumerWidget {
-  const _RoomMoreContent({required this.shortcuts, this.cleanScreen, this.onCleanScreen, this.onOpenChat});
+  const _RoomMoreContent({
+    required this.shortcuts,
+    this.cleanScreen,
+    this.onCleanScreen,
+    this.onOpenChat,
+    this.controlsLocked,
+    this.onToggleControlsLock,
+  });
 
   /// The page's live key bindings, for the help row's sheet.
   final List<RoomShortcutBinding> shortcuts;
@@ -72,6 +84,10 @@ final class _RoomMoreContent extends ConsumerWidget {
   /// the row.
   final VoidCallback? onOpenChat;
 
+  final bool? controlsLocked;
+
+  final VoidCallback? onToggleControlsLock;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
@@ -79,6 +95,7 @@ final class _RoomMoreContent extends ConsumerWidget {
     final detail = room.room;
     final settings = ref.watch(playbackSettingsProvider);
     final sleepMinutes = ref.watch(sleepTimerProvider).minutes;
+    final statsVisible = ref.watch(playerStatsVisibleProvider);
     final shortcutsHelp = ref.watch(platformRuntimeProvider).environment.runtime.formFactor != FormFactor.phone;
     // The choice panels' pick closures run after the more panel is gone, so
     // they hold the notifiers, not this widget's ref.
@@ -87,88 +104,95 @@ final class _RoomMoreContent extends ConsumerWidget {
     // The chat door's local: a field's null-promotion does not reach into
     // the row's closure.
     final openChat = onOpenChat;
+    final toggleLock = onToggleControlsLock;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s12,
       children: [
-        Padding(
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s4),
-          child: Row(
-            spacing: DsSpace.s12,
-            children: [
-              Expanded(
-                child: _Circle(
-                  // The hues are the mockup's own; these four sit deep enough for the
-                  // white glyph's 3:1, the palette's lighter originals fell under.
-                  color: const Color(0xFF1F9D63),
-                  icon: DsIcons.share2,
-                  label: t.room.share,
-                  onTap: detail == null ? null : () => unawaited(shareRoom(context, detail)),
-                ),
-              ),
-              Expanded(
-                child: _Circle(
-                  color: const Color(0xFF4F8CFF),
-                  icon: DsIcons.link,
-                  label: t.room.copyLink,
-                  onTap: detail == null ? null : () => unawaited(copyRoomLink(context, detail)),
-                ),
-              ),
-              Expanded(
-                child: _Circle(
-                  color: const Color(0xFFB45309),
-                  icon: DsIcons.appWindow,
-                  label: t.room.openExternal,
-                  onTap: detail == null ? null : () => unawaited(openRoomExternally(context, detail)),
-                ),
-              ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s4),
-          child: Row(
-            spacing: DsSpace.s12,
-            children: [
-              Expanded(
-                child: _Circle(
-                  color: const Color(0xFF8B5CF6),
-                  icon: DsIcons.cast,
-                  label: t.player.cast,
-                  onTap: room.lines.isEmpty
-                      ? null
-                      : () => unawaited(
-                          showCastDialog(
-                            context,
-                            line: room.lines[room.lineIndex.clamp(0, room.lines.length - 1)],
-                            title: detail?.content.title,
-                          ),
-                        ),
-                ),
-              ),
-              Expanded(
-                child: _Circle(
-                  color: const Color(0xFF0284C7),
-                  icon: DsIcons.arrowLeftRight,
-                  label: t.room.switchRoom,
-                  onTap: detail == null ? null : () => unawaited(showRoomSwitcher(context, current: detail)),
-                ),
-              ),
-              Expanded(
-                child: _Circle(
-                  color: const Color(0xFFE11D48),
-                  icon: DsIcons.headphones,
-                  label: room.audioOnly ? t.player.restoreVideo : t.player.audioOnlyMode,
-                  lit: room.audioOnly,
-                  onTap: () => unawaited(ref.read(roomProvider.notifier).setAudioOnly(value: !room.audioOnly)),
-                ),
-              ),
-            ],
-          ),
+        // What the panel does, over what it sets: the share circles, then the
+        // picture's destinations, each in its own hue.
+        PlayerMoreTiles(
+          tiles: [
+            PlayerMoreTile(
+              color: PlayerMoreHues.share,
+              icon: DsIcons.share2,
+              label: t.room.share,
+              onTap: detail == null ? null : () => unawaited(shareRoom(context, detail)),
+            ),
+            PlayerMoreTile(
+              color: PlayerMoreHues.copyLink,
+              icon: DsIcons.link,
+              label: t.room.copyLink,
+              onTap: detail == null ? null : () => unawaited(copyRoomLink(context, detail)),
+            ),
+            PlayerMoreTile(
+              color: PlayerMoreHues.openExternal,
+              icon: DsIcons.appWindow,
+              label: t.room.openExternal,
+              onTap: detail == null ? null : () => unawaited(openRoomExternally(context, detail)),
+            ),
+            PlayerMoreTile(
+              color: PlayerMoreHues.cast,
+              icon: DsIcons.cast,
+              label: t.player.cast,
+              onTap: room.lines.isEmpty
+                  ? null
+                  : () => unawaited(
+                      showCastDialog(
+                        context,
+                        line: room.lines[room.lineIndex.clamp(0, room.lines.length - 1)],
+                        title: detail?.content.title,
+                      ),
+                    ),
+            ),
+            PlayerMoreTile(
+              color: PlayerMoreHues.switchOver,
+              icon: DsIcons.arrowLeftRight,
+              label: t.room.switchRoom,
+              onTap: detail == null ? null : () => unawaited(showRoomSwitcher(context, current: detail)),
+            ),
+            PlayerMoreTile(
+              color: PlayerMoreHues.audio,
+              icon: DsIcons.headphones,
+              label: room.audioOnly ? t.player.restoreVideo : t.player.audioOnlyMode,
+              lit: room.audioOnly,
+              onTap: () => unawaited(ref.read(roomProvider.notifier).setAudioOnly(value: !room.audioOnly)),
+            ),
+            PlayerMoreTile(
+              color: PlayerMoreHues.stats,
+              icon: DsIcons.activity,
+              label: t.player.statsToggle,
+              lit: statsVisible,
+              onTap: room.handle == null
+                  ? null
+                  : () {
+                      Navigator.of(context).pop();
+                      ref.read(playerStatsVisibleProvider.notifier).toggle();
+                    },
+            ),
+          ],
         ),
         DsListSection(
           children: [
+            if (room.handle?.canCaptureScreenshot ?? false)
+              DsListRow(
+                title: Text(t.player.screenshot),
+                leading: const DsIcon(DsIcons.camera),
+                onPressed: () {
+                  final capture = room.handle;
+                  if (capture != null) unawaited(takeRoomScreenshot(context, ref, capture));
+                },
+              ),
+            if (toggleLock != null)
+              DsListRow(
+                title: Text(controlsLocked == true ? t.room.unlockControls : t.room.lockControls),
+                leading: DsIcon(controlsLocked == true ? DsIcons.unlock : DsIcons.lock),
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  toggleLock();
+                },
+              ),
             // The chat's door: the row closes the menu first — the drawer it
             // opens is a page surface, not another sheet on the stack.
             if (openChat != null)
@@ -219,12 +243,12 @@ final class _RoomMoreContent extends ConsumerWidget {
               ),
               showChevron: true,
               onPressed: () => unawaited(
-                showRoomChoicePanel(
+                showPlayerChoicePanel(
                   context,
                   title: t.settings.controlsAutoHide,
                   options: [
                     for (final seconds in const [0, 2, 4, 6])
-                      RoomChoiceOption(
+                      PlayerChoiceOption(
                         label: seconds == 0 ? t.settings.controlsAutoHideAlways : '$seconds s',
                         selected: settings.controlsAutoHideSeconds == seconds,
                         onPick: () => unawaited(playbackSettingsController.setControlsAutoHideSeconds(seconds)),
@@ -262,12 +286,12 @@ final class _RoomMoreContent extends ConsumerWidget {
               onPressed: room.qualities.isEmpty
                   ? null
                   : () => unawaited(
-                      showRoomChoicePanel(
+                      showPlayerChoicePanel(
                         context,
                         title: t.room.quality,
                         options: [
                           for (final option in room.qualities)
-                            RoomChoiceOption(
+                            PlayerChoiceOption(
                               label: option.displayLabel,
                               selected: option == (room.quality ?? room.qualities.first),
                               onPick: () => unawaited(roomNotifier.selectQuality(option)),
@@ -284,12 +308,12 @@ final class _RoomMoreContent extends ConsumerWidget {
               onPressed: room.lines.isEmpty
                   ? null
                   : () => unawaited(
-                      showRoomChoicePanel(
+                      showPlayerChoicePanel(
                         context,
                         title: t.player.line,
                         options: [
                           for (final (index, line) in room.lines.indexed)
-                            RoomChoiceOption(
+                            PlayerChoiceOption(
                               label: roomLineShortLabel(t, line, index),
                               detail: roomLineDetail(line),
                               selected: index == room.lineIndex,
@@ -305,12 +329,12 @@ final class _RoomMoreContent extends ConsumerWidget {
               detail: Text(fitLabels(t)[settings.fit.index]),
               showChevron: true,
               onPressed: () => unawaited(
-                showRoomChoicePanel(
+                showPlayerChoicePanel(
                   context,
                   title: t.settings.fit,
                   options: [
                     for (final option in PlaybackFit.values)
-                      RoomChoiceOption(
+                      PlayerChoiceOption(
                         label: fitLabels(t)[option.index],
                         selected: option == settings.fit,
                         onPick: () => unawaited(playbackSettingsController.setFit(option)),
@@ -344,117 +368,6 @@ final class _RoomMoreContent extends ConsumerWidget {
       ],
     );
   }
-}
-
-/// The share row's circle: a fixed hue per verb, the reference's share sheet
-/// shape — the hue says which verb without reading. [lit] wears the theme's
-/// accent instead of the verb's own hue: the on state of a toggle.
-final class _Circle extends StatelessWidget {
-  const _Circle({required this.color, required this.icon, required this.label, required this.onTap, this.lit = false});
-
-  final Color color;
-  final DsIconData icon;
-  final String label;
-  final VoidCallback? onTap;
-
-  final bool lit;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = DsTheme.of(context);
-    final colors = DsTheme.colorsOf(context);
-    return DsPressable(
-      onPressed: onTap,
-      builder: (context, states, _) => Column(
-        mainAxisSize: MainAxisSize.min,
-        spacing: DsSpace.s4,
-        children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: onTap == null
-                  ? colors.border
-                  : lit
-                  ? colors.accent
-                  : color,
-            ),
-            child: DsIcon(icon, size: 20, color: onTap == null ? colors.textMuted : const Color(0xFFFFFFFF)),
-          ),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: theme.typography.caption.copyWith(color: onTap == null ? colors.textMuted : colors.text),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// One choice in a settings panel: its words, whether it is the live one,
-/// and the verb that applies it.
-final class RoomChoiceOption {
-  const RoomChoiceOption({required this.label, required this.selected, required this.onPick, this.detail});
-
-  /// The choice's words.
-  final String label;
-
-  /// A muted second line — a line's container and codec, say.
-  final String? detail;
-
-  /// Whether this is the current choice; its row carries the check.
-  final bool selected;
-
-  /// Applies the choice.
-  final VoidCallback onPick;
-}
-
-/// Closes the more panel, then opens [title]'s own choice panel: the
-/// component library's panel — a side panel on a wide window, a bottom sheet
-/// on a narrow one — listing [options] in one list, the live one
-/// check-marked. A pick applies itself and puts the panel away.
-Future<void> showRoomChoicePanel(
-  BuildContext context, {
-  required String title,
-  required List<RoomChoiceOption> options,
-}) {
-  Navigator.of(context).pop();
-  return showAppPanel<void>(
-    context: context,
-    builder: (sheetContext) {
-      final colors = DsTheme.colorsOf(sheetContext);
-      // The live room's lists run at the library's own measure: the app's
-      // settings-sized rows and paddings stop at this subtree.
-      final theme = DsTheme.of(sheetContext);
-      return AppPanel(
-        title: Text(title),
-        child: DsListRowTheme(
-          data: DsListRowThemeData(style: DsListRow.defaultStyle(theme)),
-          child: DsListSectionTheme(
-            data: DsListSectionThemeData(style: DsListSection.defaultStyle(theme)),
-            child: DsListSection(
-              children: [
-                for (final option in options)
-                  DsListRow(
-                    title: Text(option.label),
-                    detail: option.detail == null ? null : Text(option.detail!),
-                    trailing: option.selected ? DsIcon(DsIcons.check, size: 16, color: colors.accent) : null,
-                    onPressed: () {
-                      Navigator.of(sheetContext).pop();
-                      option.onPick();
-                    },
-                  ),
-              ],
-            ),
-          ),
-        ),
-      );
-    },
-  );
 }
 
 /// The line's words in the choice panel: the platform's own label when it

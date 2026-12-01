@@ -1,8 +1,9 @@
-import 'dart:async' show Completer, unawaited;
+import 'dart:async' show Completer, Timer, unawaited;
 import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flame_barrage/flame_barrage.dart' show EmojiAtlas, FlameBarrageWidget;
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart' show GoRouterHelper;
@@ -10,8 +11,11 @@ import 'package:media_core/media_core.dart' show MediaPlayerView, PlayerHandle;
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/modules/live/room/chat/room_chat.dart' show RoomDanmakuStrip;
 import 'package:pure_live/modules/live/room/controller/room_controller.dart' show barrageProvider, roomProvider;
 import 'package:pure_live/modules/live/room/page/audio_only_cover.dart' show AudioOnlyCover;
+import 'package:pure_live/modules/live/room/page/player_surface.dart'
+    show CompactRoomChrome, resolveRoomDanmakuVisibility;
 import 'package:pure_live/shared/shared.dart';
 
 /// The app-level floating live-room player (the reference's `floatPlay`).
@@ -77,7 +81,12 @@ final class FloatingRoomPlayer {
         return;
       }
       final entry = OverlayEntry(builder: (_) => const FloatingRoomPlayerView());
-      overlay.insert(entry);
+      try {
+        overlay.insert(entry);
+      } on Object {
+        abort();
+        return;
+      }
       _entry = entry;
       _scheduled = false;
       if (_showCompleter == completer) _showCompleter = null;
@@ -101,9 +110,13 @@ final class FloatingRoomPlayer {
   static Completer<bool>? _showCompleter;
 }
 
-/// The mini window: the live picture (or audio-only cover), a drag bar and a
-/// resize corner. Controls are text-free with semantics labels so the window
-/// stays usable on touch and desktop.
+/// The mini window: the live picture (or audio-only cover), a band at the top
+/// that moves it, a resize corner (the desktop's), and the chrome the compact
+/// window wears — the way back and the streamer's name top-left, the close
+/// top-right, the transport along the bottom. The chrome rides the pointer on
+/// a desktop and a tap on a touch screen; the picture is the whole window the
+/// rest of the time. Controls are text-free with semantics labels so the
+/// window stays usable on touch and desktop.
 final class FloatingRoomPlayerView extends ConsumerStatefulWidget {
   /// Creates the overlay content.
   const FloatingRoomPlayerView({super.key});
@@ -117,6 +130,16 @@ final class _FloatingRoomPlayerViewState extends ConsumerState<FloatingRoomPlaye
   double? _width;
   Offset? _origin;
 
+  /// Whether the pointer is over the window.
+  bool _hovered = false;
+
+  /// Whether a tap brought the chrome up and its afterglow has not run out.
+  bool _tapShown = false;
+  Timer? _tapTimer;
+
+  /// Whether a keyboard or remote is operating the chrome.
+  bool _controlsFocused = false;
+
   @override
   void initState() {
     super.initState();
@@ -126,8 +149,55 @@ final class _FloatingRoomPlayerViewState extends ConsumerState<FloatingRoomPlaye
 
   @override
   void dispose() {
+    _tapTimer?.cancel();
     FloatingOverlay.active.removeListener(_overlayChanged);
     super.dispose();
+  }
+
+  /// Whether the chrome is showing: the pointer is over the window, a tap
+  /// brought it up moments ago, the stream is not playing — there is no way
+  /// back to a paused picture otherwise — or the viewer asked for the
+  /// controls to stay.
+  bool get _chromeVisible =>
+      _hovered ||
+      _tapShown ||
+      _controlsFocused ||
+      !ref.read(roomProvider).playback.playing ||
+      ref.read(playbackSettingsProvider).controlsAutoHideSeconds <= 0;
+
+  /// A tap on the picture. A finger has no hover to show the chrome with, so
+  /// the tap is its toggle: up, then down on the next one.
+  void _onPictureTap(TapUpDetails details) {
+    if (details.kind == PointerDeviceKind.touch && _tapShown) {
+      _tapTimer?.cancel();
+      setState(() => _tapShown = false);
+      return;
+    }
+    _pokeChrome();
+  }
+
+  /// Brings the chrome up and arms the idle that puts it away again — the
+  /// same delay the full-size room's bar takes, and no timer at all where the
+  /// viewer asked for the controls to stay.
+  void _pokeChrome() {
+    _tapTimer?.cancel();
+    if (!_tapShown) setState(() => _tapShown = true);
+    final seconds = ref.read(playbackSettingsProvider).controlsAutoHideSeconds;
+    if (seconds <= 0) return;
+    _tapTimer = Timer(Duration(seconds: seconds), () {
+      if (mounted) setState(() => _tapShown = false);
+    });
+  }
+
+  void _onControlsFocus(bool focused) {
+    if (!mounted || _controlsFocused == focused) return;
+    setState(() => _controlsFocused = focused);
+    if (focused) {
+      _tapTimer?.cancel();
+      if (_tapShown) setState(() => _tapShown = false);
+    } else {
+      _pokeChrome();
+    }
   }
 
   void _overlayChanged() {
@@ -166,7 +236,6 @@ final class _FloatingRoomPlayerViewState extends ConsumerState<FloatingRoomPlaye
 
   @override
   Widget build(BuildContext context) {
-    final t = context.t;
     final room = ref.watch(roomProvider);
     ref.listen<PlayerHandle?>(roomProvider.select((state) => state.handle), (previous, next) {
       if (next == null) {
@@ -182,10 +251,16 @@ final class _FloatingRoomPlayerViewState extends ConsumerState<FloatingRoomPlaye
     final liveRoom = room.room;
     if (handle == null || liveRoom == null) return const SizedBox.shrink();
 
-    final screen = MediaQuery.sizeOf(context);
     // In the Android window the viewport *is* the small window: the player
     // fills it rather than sitting in its usual corner of a page-sized screen.
     final inWindow = FloatingOverlay.active.value;
+    final detected = room.mediaAspectRatio > 0 ? room.mediaAspectRatio : handle.combinedSnapshot.geometry.aspectRatio;
+    final layout = PlaybackLayout.fromFacts(
+      facts: AdaptiveLayoutScope.of(context),
+      device: ref.watch(adaptiveDeviceProvider),
+      mediaAspectRatio: detected,
+    );
+    final screen = layout.windowSize;
     final floating = ref.watch(floatingWindowSettingsProvider);
     // The small-window danmaku settings (the same ones the PiP surface
     // follows): the flying layer keeps running over the floating picture,
@@ -196,13 +271,20 @@ final class _FloatingRoomPlayerViewState extends ConsumerState<FloatingRoomPlaye
     final pipScale = ref.watch(pipDanmakuScaleProvider);
     final danmakuFamily = resolvedFontFamily(style.fontFamily);
     final barrage = ref.watch(barrageProvider);
-    final showDanmaku = playback.danmakuVisible && playback.miniDanmakuVisible && !room.audioOnly && barrage != null;
+    final danmakuEnabled = playback.danmakuVisible && playback.miniDanmakuVisible && !room.audioOnly;
+    final danmaku = resolveRoomDanmakuVisibility(
+      enabled: danmakuEnabled,
+      compact: true,
+      pageShowsBottom: false,
+      mode: playback.danmakuDisplayMode,
+    );
+    final bottomDanmaku = danmaku.bottom;
+    final showDanmaku = danmaku.flying && barrage != null;
     ref.listen(floatingWindowSettingsProvider.select((value) => value.size), (previous, next) {
       if (previous != next && mounted) setState(() => _width = null);
     });
-    final detected = handle.combinedSnapshot.geometry.aspectRatio;
     final ratio = detected > 0 && detected.isFinite ? detected.clamp(0.5, 2.4) : 16 / 9;
-    final portrait = ratio < 1;
+    final portrait = layout.isPortraitMedia;
     final base = kFloatingWindowBaseWidth * floatingWindowSizeFactor(floating.size);
     final scale = portrait ? floating.portraitScale : floating.landscapeScale;
     final maxWidth = math.min(screen.width - 16, math.max(220, (screen.height - 16) * ratio)).toDouble();
@@ -213,7 +295,6 @@ final class _FloatingRoomPlayerViewState extends ConsumerState<FloatingRoomPlaye
     final origin = _origin ?? Offset(maxX, maxY);
     final left = inWindow ? 0.0 : origin.dx.clamp(0, maxX).toDouble();
     final top = inWindow ? 0.0 : origin.dy.clamp(0, maxY).toDouble();
-    final title = liveRoom.content.title.trim().isEmpty ? t.common.appTitle : liveRoom.content.title;
 
     return Stack(
       fit: StackFit.expand,
@@ -223,121 +304,158 @@ final class _FloatingRoomPlayerViewState extends ConsumerState<FloatingRoomPlaye
           top: top,
           width: width,
           height: height,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(DsTheme.of(context).radii.card),
-            child: ColoredBox(
-              color: OnVideoColors.ground,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (room.audioOnly)
-                    AudioOnlyCover(room: liveRoom)
-                  else
-                    MediaPlayerView(handle: handle, fit: playback.fit.boxFit),
-                  if (showDanmaku)
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: FlameBarrageWidget(
-                          config: playerBarrageConfig(
-                            style,
-                            danmakuFps,
-                            family: danmakuFamily,
-                            compact: CompactDanmakuMetrics.resolve(
-                              width: width,
-                              auto: pipScale.auto,
-                              pinnedScale: pipScale.scale,
-                              configuredFontSize: style.fontSize,
-                              configuredSpeed: style.baseSpeed,
-                            ),
-                          ),
-                          emojiAtlas: EmojiAtlas.instance,
-                          controller: barrage,
-                        ),
-                      ),
-                    ),
-                  PositionedDirectional(
-                    start: 0,
-                    top: 0,
-                    end: 0,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onPanUpdate: (details) {
-                        if (inWindow) {
-                          // Over other apps the native window itself moves;
-                          // local offsets would only slide the picture inside
-                          // an unmoving window.
-                          unawaited(FloatingOverlay.moveBy(details.delta));
-                          return;
-                        }
-                        final base = _origin ?? Offset(left, top);
-                        setState(() => _origin = base + details.delta);
-                      },
-                      child: Container(
-                        color: OnVideoColors.scrim,
-                        padding: const EdgeInsetsDirectional.only(start: DsSpace.s8, end: DsSpace.s4),
-                        child: Row(
-                          spacing: DsSpace.s4,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: DsTheme.of(context).typography.caption
-                                    .copyWith(color: OnVideoColors.inkMuted, fontWeight: FontWeight.w600),
+          child: MouseRegion(
+            // The pointer's presence is the chrome's on a desktop: in, and it
+            // comes; out, and it goes.
+            onEnter: (_) {
+              if (!_hovered) setState(() => _hovered = true);
+            },
+            onExit: (_) {
+              if (mounted && _hovered) setState(() => _hovered = false);
+            },
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(DsTheme.of(context).radii.card),
+              child: ColoredBox(
+                color: OnVideoColors.ground,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (room.audioOnly)
+                      AudioOnlyCover(room: liveRoom)
+                    else
+                      MediaPlayerView(handle: handle, fit: playback.fit.boxFit),
+                    if (showDanmaku)
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: FlameBarrageWidget(
+                            config: playerBarrageConfig(
+                              style,
+                              danmakuFps,
+                              family: danmakuFamily,
+                              compact: CompactDanmakuMetrics.resolve(
+                                width: width,
+                                auto: pipScale.auto,
+                                pinnedScale: pipScale.scale,
+                                configuredFontSize: style.fontSize,
+                                configuredSpeed: style.baseSpeed,
                               ),
                             ),
-                            MediaBarButton(
-                              iconAsset: room.playback.playing ? 'assets/icons/pause.svg' : 'assets/icons/play.svg',
-                              label: room.playback.playing ? t.player.pause : t.player.play,
-                              onPressed: () => unawaited(ref.read(roomProvider.notifier).togglePlayPause()),
-                              tooltip: false,
-                            ),
-                            MediaBarButton(
-                              icon: DsIcons.pictureInPicture2,
-                              label: t.room.backToRoom,
-                              onPressed: inWindow ? _backToApp : _returnToRoom,
-                              tooltip: false,
-                            ),
-                            MediaBarButton(icon: DsIcons.x, label: t.common.close, onPressed: _close, tooltip: false),
-                          ],
+                            emojiAtlas: EmojiAtlas.instance,
+                            controller: barrage,
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                  if (!inWindow)
+                    if (bottomDanmaku)
+                      PositionedDirectional(
+                        start: 0,
+                        end: 0,
+                        bottom: 68,
+                        child: SizedBox(height: math.min(96, height * .32), child: const RoomDanmakuStrip()),
+                      ),
+                    // The band that moves the window: the top 44 px, whether or
+                    // not the chrome is showing over it.
                     PositionedDirectional(
+                      start: 0,
+                      top: 0,
                       end: 0,
-                      bottom: 0,
+                      height: 44,
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onPanUpdate: (details) {
-                          final limit = math.max(220, math.min(720, math.max(220, maxWidth))).toDouble();
-                          setState(() {
-                            final current = _width ?? width;
-                            _width = (current + details.delta.dx).clamp(220, limit).toDouble();
-                          });
-                        },
-                        onPanEnd: (_) {
-                          final pulled = _width;
-                          if (pulled != null) {
-                            unawaited(
-                              ref
-                                  .read(floatingWindowSettingsProvider.notifier)
-                                  .setScale(portrait: portrait, value: pulled / base),
-                            );
+                          if (inWindow) {
+                            // Over other apps the native window itself moves;
+                            // local offsets would only slide the picture inside
+                            // an unmoving window.
+                            unawaited(FloatingOverlay.moveBy(details.delta));
+                            return;
                           }
+                          final base = _origin ?? Offset(left, top);
+                          setState(() => _origin = base + details.delta);
                         },
-                        child: Semantics(
-                          label: context.t.common.resizeWindow,
-                          child: const Padding(
-                            padding: EdgeInsets.all(DsSpace.s12),
-                            child: DsIcon(DsIcons.expand, size: 12, color: OnVideoColors.inkFaint),
+                      ),
+                    ),
+                    // The picture's tap: where there is no pointer to hover
+                    // with, it is what shows the chrome (and what puts it away).
+                    Positioned.fill(
+                      child: GestureDetector(behavior: HitTestBehavior.translucent, onTapUp: _onPictureTap),
+                    ),
+                    // The chrome the compact window wears too (CompactRoomChrome):
+                    // the shared small window's chrome with the room's verbs.
+                    // Over other apps the window's corner button brings the
+                    // app back in front and the close ends the room; inside
+                    // the app the way back returns to the room's page. No pin
+                    // — the window sits above the page whatever — and the
+                    // resize corner keeps the bottom-right.
+                    Positioned.fill(
+                      child: LayoutBuilder(
+                        builder: (context, constraints) => Focus(
+                          canRequestFocus: false,
+                          includeSemantics: false,
+                          onFocusChange: _onControlsFocus,
+                          child: CompactRoomChrome(
+                            visible: _chromeVisible,
+                            width: constraints.maxWidth,
+                            control: PlayerBarTier.controlFootprint(context),
+                            onExit: () => inWindow ? _backToApp() : _returnToRoom(),
+                            // Over other apps the button's word is the shared
+                            // chrome's own (返回应用); in the app it names the room.
+                            exitLabel: inWindow ? null : context.t.room.backToRoom,
+                            onClose: _close,
+                            onWake: _pokeChrome,
                           ),
                         ),
                       ),
                     ),
-                ],
+                    if (!inWindow)
+                      PositionedDirectional(
+                        end: 0,
+                        bottom: 0,
+                        child: Focus(
+                          canRequestFocus: false,
+                          includeSemantics: false,
+                          onFocusChange: _onControlsFocus,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onPanUpdate: (details) {
+                              final limit = math.max(220, math.min(720, maxWidth)).toDouble();
+                              setState(() {
+                                final current = _width ?? width;
+                                _width = (current + details.delta.dx).clamp(220, limit).toDouble();
+                              });
+                            },
+                            onPanEnd: (_) {
+                              final pulled = _width;
+                              if (pulled != null) {
+                                unawaited(
+                                  ref
+                                      .read(floatingWindowSettingsProvider.notifier)
+                                      .setScale(portrait: portrait, value: pulled / base),
+                                );
+                              }
+                            },
+                            child: PlayerBarButton(
+                              icon: DsIcons.expand,
+                              label: context.t.common.resizeWindow,
+                              size: 44,
+                              iconSize: 12,
+                              onPressed: () {
+                                final limit = math.max(220, math.min(720, maxWidth)).toDouble();
+                                final smallest = math.min(240, limit);
+                                final next = (width + 48 >= limit ? smallest : width + 48).toDouble();
+                                if (next == width) return;
+                                setState(() => _width = next);
+                                unawaited(
+                                  ref
+                                      .read(floatingWindowSettingsProvider.notifier)
+                                      .setScale(portrait: portrait, value: next / base),
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),

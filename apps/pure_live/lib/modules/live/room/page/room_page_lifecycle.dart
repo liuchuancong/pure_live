@@ -24,9 +24,12 @@ extension _RoomPageLifecycle on _RoomPageState {
   /// to follow the accelerometer. Desktop and web answer inert there. VOD and
   /// IPTV ask the same rule for themselves.
   void _applyFullscreenOrientation() {
+    final room = ref.read(roomProvider);
     applyFullscreenOrientation(
       _screenOrientation,
-      aspectRatio: ref.read(roomProvider).handle?.combinedSnapshot.geometry.aspectRatio ?? 0,
+      aspectRatio: room.mediaAspectRatio > 0
+          ? room.mediaAspectRatio
+          : room.handle?.combinedSnapshot.geometry.aspectRatio ?? 0,
     );
   }
 
@@ -71,16 +74,21 @@ extension _RoomPageLifecycle on _RoomPageState {
       // the system's own fullscreen. A phone's portrait immersive room is
       // already the page's full-bleed layout — there is no fuller surface
       // under it, so the portrait branch has nothing to do there.
-      final portrait = _pictureRatio(ref.read(roomProvider).handle) < 1;
+      final room = ref.read(roomProvider);
+      final layout = PlaybackLayout.fromFacts(
+        facts: AdaptiveLayoutScope.of(context),
+        device: ref.read(adaptiveDeviceProvider),
+        mediaAspectRatio: _pictureRatio(room.handle, room.mediaAspectRatio),
+      );
       // 沉浸式按窗口形状判定（<600 与平台无关）：窄窗已是满铺的竖屏沉浸
       // 房间，竖屏流不再落竖屏全屏表面——桌面小窗与手机同款。
-      final phoneImmersive = MediaQuery.sizeOf(context).width < kPlaybackCompactBreakpoint;
-      if (portrait && phoneImmersive) return;
-      if (portrait) {
+      final phoneImmersive = layout.windowSize.width < kPlaybackCompactBreakpoint;
+      if (layout.isPortraitMedia && phoneImmersive) return;
+      if (layout.isPortraitMedia) {
         _setPortraitFullscreen(true);
         return;
       }
-      unawaited(ref.read(roomPresentationProvider.notifier).toggleFullscreen(handle.id));
+      _enterFullscreen();
     });
   }
 
@@ -251,7 +259,9 @@ extension _RoomPageLifecycle on _RoomPageState {
   }
 
   double _floatingWindowRatio(RoomState room) {
-    final detected = room.handle?.combinedSnapshot.geometry.aspectRatio ?? 0;
+    final detected = room.mediaAspectRatio > 0
+        ? room.mediaAspectRatio
+        : room.handle?.combinedSnapshot.geometry.aspectRatio ?? 0;
     return detected > 0 && detected.isFinite ? detected.clamp(kRoomFrameRatioMin, kRoomFrameRatioMax) : 16 / 9;
   }
 

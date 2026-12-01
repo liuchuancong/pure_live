@@ -25,16 +25,29 @@ PreferredSizeWidget _roomAppBar(
   double chatColumnWidth = 0,
 }) {
   final t = context.t;
-  // Two lines of identity need the room's 56; the caption controls ride
-  // centered between the rows.
+  final typography = DsTheme.of(context).typography;
+  final facts = AdaptiveLayoutScope.of(context);
+  final scaler = facts.window.textScaler;
+  double lineHeight(TextStyle style) => scaler.scale(style.fontSize ?? 14) * (style.height ?? 1.4);
+  final identityHeight = math
+      .max(
+        56,
+        math.max(
+          scaler.scale(34),
+          math.max(
+            lineHeight(typography.bodyStrong) + 1 + lineHeight(typography.caption),
+            lineHeight(typography.labelStrong) + 2 * DsSpace.s8,
+          ),
+        ),
+      )
+      .toDouble();
   var height = WindowClassScope.toolbarHeightOf(context);
-  // Two lines of identity need the room's 56; a taller class keeps its own.
-  if (height < 56) height = 56;
+  if (height < identityHeight) height = identityHeight;
   // The compact bar trims to follow plus the window keys (the reference's
   // own compact topbar): share and the details live in the more container,
   // the theme in the settings, and the column toggle folds itself away
   // under the wide breakpoint.
-  final compact = MediaQuery.sizeOf(context).width < kPlaybackCompactBreakpoint;
+  final compact = facts.area.size.width < kPlaybackCompactBreakpoint;
   // The follow pill pins to the video area's right edge — the seam where the
   // docked chat column starts. The actions the row lays after the pill (the
   // verbs, then the window's own buttons) are measured here, and the spacer
@@ -171,7 +184,7 @@ final class _ChatColumnToggle extends ConsumerWidget {
     // The column exists wherever the wide layout does (840 and up), not only
     // past the sidebar breakpoint: a viewer who folded the chat at 900 must
     // still be able to unfold it at 900.
-    if (MediaQuery.sizeOf(context).width < kPlaybackWideBreakpoint) return const SizedBox.shrink();
+    if (AdaptiveLayoutScope.of(context).area.size.width < kPlaybackWideBreakpoint) return const SizedBox.shrink();
     final open = !ref.watch(chatCollapsedProvider);
     return ChromeIconButton(
       icon: open ? DsIcons.panelRightClose : DsIcons.panelRightOpen,
@@ -191,7 +204,7 @@ final class _ChatColumnToggle extends ConsumerWidget {
 
 /// The window fullscreen's own Windows caption: a dark drag band that moves the
 /// window and carries the way back, minimize / maximize / close, so the mode
-/// reads as a real window over the picture. Its ink stays on the video's own
+/// reads as a real window over the picture. It carries no title. Its ink stays on the video's own
 /// dark palette — the theme's text would vanish on the black stage.
 final class _WindowFullscreenCaption extends ConsumerWidget {
   const _WindowFullscreenCaption({required this.onBack});
@@ -203,7 +216,6 @@ final class _WindowFullscreenCaption extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
-    final title = ref.watch(roomProvider.select((room) => room.room?.content.title)) ?? '';
     const ink = OnVideoColors.foreground;
     return ColoredBox(
       color: kPlayerStageColor,
@@ -219,15 +231,11 @@ final class _WindowFullscreenCaption extends ConsumerWidget {
                 ink: ink,
                 onPressed: onBack,
               ),
-              const SizedBox(width: DsSpace.s8),
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: DsTheme.of(context).typography.caption.copyWith(color: ink),
-                ),
-              ),
+              // No title here: the identity capsule under the strip already
+              // names the room — the anchor, the platform and the follow — and
+              // two lines that both say whose room this is read as two
+              // headers. The space between stays the window's handle.
+              const Expanded(child: SizedBox.expand()),
               const WindowCaptionControls(height: 40, ink: ink),
               const SizedBox(width: DsSpace.s4),
             ],

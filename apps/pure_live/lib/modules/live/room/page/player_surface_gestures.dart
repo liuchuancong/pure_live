@@ -196,7 +196,7 @@ extension _PlayerSurfacePictureGestures on _PlayerSurfaceState {
   /// it always has; the halves set the volume and the brightness everywhere.
   _PictureDrag? _pictureDragAt(DragDownDetails? down, DragStartDetails start) {
     if (_locked) return null;
-    final size = context.size ?? MediaQuery.sizeOf(context);
+    final size = AdaptiveLayoutScope.of(context).area.size;
     final origin = down?.localPosition ?? start.localPosition;
     if (widget.onPortraitRestore != null && origin.dy >= size.height - _restoreZone) return _PictureDrag.restore;
     if (_onSystemGestureEdge(down?.globalPosition.dy ?? start.globalPosition.dy)) return null;

@@ -19,7 +19,13 @@ bool _continuesSpeaker(LiveMessage above, LiveMessage message) {
 /// it gave one. Its context menu copies the line, blocks the sender, or
 /// blocks a keyword to cut out of the line.
 final class _ChatLine extends ConsumerWidget {
-  const _ChatLine({required this.message, this.anchorName = '', this.platform = '', this.repeats = false});
+  const _ChatLine({
+    required this.message,
+    this.anchorName = '',
+    this.platform = '',
+    this.repeats = false,
+    this.onVideo = false,
+  });
 
   final LiveMessage message;
 
@@ -33,6 +39,8 @@ final class _ChatLine extends ConsumerWidget {
   /// from one person says who it is once: the second line keeps the column's
   /// indent and drops the face, the badges and the name.
   final bool repeats;
+
+  final bool onVideo;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -58,7 +66,14 @@ final class _ChatLine extends ConsumerWidget {
       _ => DsSpace.s6,
     };
     final fontPx = fontSize > 0 ? fontSize.toDouble() : 15.0;
-    final lineStyle = theme.typography.caption.copyWith(fontSize: fontPx, height: height, color: colors.text);
+    final lineStyle = theme.typography.caption.copyWith(
+      fontSize: fontPx,
+      height: height,
+      color: onVideo ? OnVideoColors.foreground : colors.text,
+    );
+    final nameBackground = onVideo ? OnVideoColors.ground : colors.surface;
+    final mutedInk = onVideo ? OnVideoColors.inkMuted : colors.textMuted;
+    final subtleInk = onVideo ? OnVideoColors.inkSubtle : colors.textSubtle;
     // The sender leads the line: a touch heavier than the words, so the eye
     // lands on who is talking before it reads what was said. The ink is the
     // name's own, never the words': most platforms send white, and white
@@ -69,9 +84,9 @@ final class _ChatLine extends ConsumerWidget {
     // so a moderator's line reads apart in a column of hundreds without the
     // chip being needed. Everyone else keeps the colour the platform sent.
     final roleInk = switch (sender?.role) {
-      LiveAnchorRole.anchor => colors.accent,
-      LiveAnchorRole.moderator => colors.success.text,
-      LiveAnchorRole.platform => colors.info.text,
+      LiveAnchorRole.anchor => onVideo ? OnVideoColors.giftGold : colors.accent,
+      LiveAnchorRole.moderator => onVideo ? OnVideoColors.foreground : colors.success.text,
+      LiveAnchorRole.platform => onVideo ? OnVideoColors.foreground : colors.info.text,
       _ => null,
     };
     nameStyle = theme.typography.caption.copyWith(
@@ -83,8 +98,8 @@ final class _ChatLine extends ConsumerWidget {
           chatSenderNameInk(
             sender: sender,
             messageColor: message.color,
-            background: colors.surface,
-            fallback: colors.textMuted,
+            background: nameBackground,
+            fallback: mutedInk,
           ),
     );
     // The line's own pixel size, followed from the viewer's setting; an
@@ -131,7 +146,7 @@ final class _ChatLine extends ConsumerWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: 1),
             decoration: BoxDecoration(
-              color: colors.control.withValues(alpha: 0.5),
+              color: onVideo ? OnVideoColors.panel : colors.control.withValues(alpha: 0.5),
               borderRadius: BorderRadius.circular(DsRadii.pill),
             ),
             child: Text(
@@ -140,7 +155,7 @@ final class _ChatLine extends ConsumerWidget {
               style: theme.typography.caption.copyWith(
                 fontSize: fontSize > 0 ? math.max(fontSize - 1, 10).toDouble() : null,
                 height: height,
-                color: colors.textSubtle,
+                color: onVideo ? OnVideoColors.inkMuted : colors.textSubtle,
               ),
             ),
           ),
@@ -155,7 +170,7 @@ final class _ChatLine extends ConsumerWidget {
             onPressed: () => unawaited(copyRoomMessageText(context, words)),
           ),
         ],
-        child: _ChatHover(child: line),
+        child: _ChatHover(onVideo: onVideo, child: line),
       );
     }
     // Every line is the same row: a 2 px rail, then the identity and the
@@ -188,16 +203,20 @@ final class _ChatLine extends ConsumerWidget {
               padding: const EdgeInsetsDirectional.only(end: DsSpace.s3),
               child: _SenderTag(
                 text: roleTag,
-                background: switch (sender?.role) {
-                  LiveAnchorRole.anchor => colors.accent.withValues(alpha: 0.16),
-                  LiveAnchorRole.moderator => colors.success.tint,
-                  _ => colors.info.tint,
-                },
-                foreground: switch (sender?.role) {
-                  LiveAnchorRole.anchor => colors.accent,
-                  LiveAnchorRole.moderator => colors.success.text,
-                  _ => colors.info.text,
-                },
+                background: onVideo
+                    ? OnVideoColors.chipFill
+                    : switch (sender?.role) {
+                        LiveAnchorRole.anchor => colors.accent.withValues(alpha: 0.16),
+                        LiveAnchorRole.moderator => colors.success.tint,
+                        _ => colors.info.tint,
+                      },
+                foreground: onVideo
+                    ? roleInk ?? OnVideoColors.foreground
+                    : switch (sender?.role) {
+                        LiveAnchorRole.anchor => colors.accent,
+                        LiveAnchorRole.moderator => colors.success.text,
+                        _ => colors.info.text,
+                      },
                 style: badgeStyle,
                 height: tagHeight,
               ),
@@ -224,13 +243,13 @@ final class _ChatLine extends ConsumerWidget {
         ),
         TextSpan(
           text: ': ',
-          style: nameStyle.copyWith(color: colors.textSubtle, fontWeight: FontWeight.w400),
+          style: nameStyle.copyWith(color: subtleInk, fontWeight: FontWeight.w400),
         ),
       ],
       if (replayed)
         TextSpan(
           text: '[${t.room.replayed}] ',
-          style: nameStyle.copyWith(color: colors.textSubtle),
+          style: nameStyle.copyWith(color: subtleInk),
         ),
       ...chatWordSpans(words, lineStyle, fontPx * 1.2, emotes: message.emotes.toList(growable: false)),
     ];
@@ -278,7 +297,7 @@ final class _ChatLine extends ConsumerWidget {
             onPressed: () => unawaited(blockRoomMessageKeyword(context, ref, message.text)),
           ),
       ],
-      child: _ChatHover(child: row),
+      child: _ChatHover(onVideo: onVideo, child: row),
     );
   }
 }
@@ -320,9 +339,10 @@ final class _ChatName extends StatelessWidget {
 /// colour at half strength, so the row reads like every other row in the app
 /// and never fights a paid line's banner underneath it.
 final class _ChatHover extends StatefulWidget {
-  const _ChatHover({required this.child});
+  const _ChatHover({required this.child, this.onVideo = false});
 
   final Widget child;
+  final bool onVideo;
 
   @override
   State<_ChatHover> createState() => _ChatHoverState();
@@ -349,7 +369,11 @@ final class _ChatHoverState extends State<_ChatHover> {
         duration: const Duration(milliseconds: 120),
         curve: Curves.easeOut,
         decoration: BoxDecoration(
-          color: _hovered ? colors.accent.withValues(alpha: 0.10) : OnVideoColors.clear,
+          color: _hovered
+              ? widget.onVideo
+                    ? OnVideoColors.inkHover
+                    : colors.accent.withValues(alpha: 0.10)
+              : OnVideoColors.clear,
           borderRadius: theme.radii.controlCorners(null, 24),
         ),
         child: widget.child,

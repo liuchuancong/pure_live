@@ -142,9 +142,9 @@ final class _RoomSwitcherDialogState extends ConsumerState<_RoomSwitcherDialog> 
       return layout == RoomSwitcherLayout.grid
           ? GridView.builder(
               padding: const EdgeInsets.all(DsSpace.s4),
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                 maxCrossAxisExtent: 224,
-                mainAxisExtent: 164,
+                mainAxisExtent: math.max(164, AdaptiveLayoutScope.textScalerOf(context).scale(164)),
                 crossAxisSpacing: DsSpace.s8,
                 mainAxisSpacing: DsSpace.s8,
               ),

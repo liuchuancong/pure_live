@@ -19,7 +19,7 @@
 
 | 区 | 内容 | 归属 |
 |---|---|---|
-| 舞台 | 视频+滚动弹幕层（唯一弹幕形态）+手势+瞬态 HUD+锁定 | player_surface |
+| 舞台 | 视频+弹幕层（宽屏/手机沉浸=滚动覆盖；桌面窄窗/PiP/悬浮窗可选滚动覆盖或底部列表）+手势+瞬态 HUD+锁定 | player_surface |
 | 控制 | 底部播放行：播放/画质/线路/比例/倍速(回放)/弹幕开关+设置/音量/全屏/回放 seek；右上工具簇：截屏/录制/PiP/投屏/更多入口；锁定钮 | 控制条+右上簇（视频内浮层，自动隐藏，沿用 shared/player/player_overlay.dart 标准）；锁定钮独立右缘垂直居中（观看守卫，第十二轮） |
 | 身份与信息 | 头像/名字/标题/分区/人数/时长/关注/分享（认证 ✓ 徽章删除） | **顶栏=头像＋两行（行1 主播名、行2 平台·类型）**；**标题+观看·已播=大屏视频左上玻璃条**（跟随自动隐藏、锁定消隐）；紧凑=顶栏头像+主播/平台类型＋面板房间信息条（标题+观看·已播）；全屏/横持=胶囊（行2 平台·类型，展开含标题与数据）；PiP=标题条（第二十一轮定稿） |
 | 互动 | 聊天/醒目/录制/屏蔽 4 tab+输入 | 宽=右列；常规=堆叠；窄=三停靠点面板；横持=仅消息列；竖屏全屏=上滑临时面板；剧场=覆盖抽屉 |
@@ -42,7 +42,7 @@ chrome 策略由一张 policy 表驱动，删 build 手写分支。手机横持�
 | 锁定钮 | 右缘垂直居中·跟随隐藏·锁定态唯一残留（PiP 在条上）·锁定同时挂起亮度/音量/双击手势（B站 app 同款） |||||||
 | 次级动词 | 右上簇「更多」→panel/sheet | 同 | 同 | 同 | 同 | 同 | —（全量在 PiP 条） |
 | 更多容器 | 右列全高 panel | ≥720 panel 否则 sheet | sheet | ≥720 panel 否则 sheet | sheet | ≥720 panel | —（全量在条） |
-| 滚动弹幕 | 视频区仅滚动弹幕 · 无底部浮聊/置底 · 醒目留言不进视频区 · 全平台一致 |||||||
+| 弹幕 | 滚动覆盖 | 滚动覆盖 | 手机滚动覆盖；桌面窄窗可选底部列表 | 滚动覆盖 | 滚动覆盖 | 滚动覆盖 | 滚动覆盖/底部列表，默认底部 |
 
 ### 控件位置与自动隐藏组（2026-11-12 第二轮反馈定稿）
 
@@ -67,7 +67,7 @@ chrome 策略由一张 policy 表驱动，删 build 手写分支。手机横持�
 
 ### 竖屏补强
 
-- **视频区只显示滚动弹幕**（第八轮反馈）：删除底部浮动聊天与置底展示，醒目留言仅在醒目 tab、不进视频区；聊天一律走右列/面板/抽屉。room_chat_stream 零引用直接删（P5），不再复活浮条。
+- **手机直播按视频形态分流**（第六十六轮用户参考图定稿）：真实竖屏视频继续满铺沉浸，并在画面下方显示紧凑聊天与固定输入框；横屏、方形、虚拟主播/多人画面改为完整适配舞台＋下方聊天＋固定输入框，不再把横屏内容铺满后遮挡。滚动覆盖与底部列表沿用既有弹幕显示方式且互斥；完整四 tab 聊天仍是临时展开面板，不是旧浮聊或第二套消息流。
 - 竖屏全屏上滑唤出聊天面板（复用 RoomBottomPanel 内容），补"聊天不可达"缺口。
 
 ### 平台差异（2026-11-12 第八轮反馈定稿）
@@ -361,6 +361,95 @@ Windows 窗口全屏入口（第十五轮改）：播放行「全屏｜窗口全
   - **平台/主题与限制**：改动沿用现有 desen_ui、主题 token 和响应式分支，覆盖桌面、平板、手机与 TV 的导航判定，不区分浅色/深色/自定义主题。未构建 APK/桌面产物、未截图、未运行 UI，未做真实键盘、TV、触控、大字体或读屏验收；这些行为目前只有源码核对、静态分析和全量自动测试证据。
   - **剩余候选**：横屏聊天对非 TV 顶栏的 `endInset`、竖屏全屏 SafeArea、PiP 控件宽度与顺序规划、IPTV 窄屏长源名、红果移除确认、虎牙同构抽屉门及设置缩窄丢 section 仍需后续取证；相关文件已有并行改动，本轮未覆盖。
 
+- 2026-11-26：第六十三轮（全屏安全区、小窗宽度规划与 IPTV 来源栏收口）⇒
+  - **直播间全屏**：竖屏全屏把系统上下安全区传给播放器；聊天面板、聊天入口与滑动提示分别按底部安全区抬升。横持沉浸式聊天打开时，非 TV 顶栏按聊天面板宽度加 12px 让位，关闭时恢复 12px；顶栏内部不再重复追加该间距。
+  - **小窗播放器**：`PlayerPipChrome` 公开共用间距与玻璃胶囊宽度，`roomPipBarPlan` 按同一度量预留置顶、播放、静音、音量、弹幕、截图、录制和仅音频；跳过的控件不占位，录制红点与完整计时器按真实剩余宽度降级。规划与渲染顺序一致，贪婪规划不假设更宽窗口必然保留更多后续控件。
+  - **IPTV 来源栏**：直播源与节目指南按钮改为 `Flexible`，宽屏保持自然宽度，窄屏共同收缩并按现有单行省略规则显示；新增 320px 长中文源名回归测试。
+  - **配置/状态与文件**：无新增持久化配置、Slang key、主题 token 或依赖；修改 `room_page.dart`、`room_page_layouts.dart`、`player_surface.dart`、`player_surface_pip.dart`、`player_pip_chrome.dart`、`iptv_page.dart`、`room_bar_plan.dart` 与对应两项测试。前六项页面/播放器文件同时含有其他并行重构，本轮未整文件覆盖或回退。
+  - **验证**：本轮 Read/Edit 的 Dart 文件完成单文件格式化；App `dart analyze lib test` **No issues found**；小窗规划/真实 chrome 一致性与 IPTV 来源栏聚焦回归 **25/25** 通过；App `flutter test --no-pub` 全量 **1268/1268** 通过（04:33，退出码 0）。`git diff --check` 本轮修改路径无空白错误。
+  - **平台/主题与限制**：沿用现有 desen_ui、主题和响应式分支，覆盖竖屏全屏、横持聊天、桌面/手机小窗及 320px IPTV 窄屏，不区分浅色/深色/自定义主题。未构建 APK/桌面产物、未截图、未运行 UI，未做刘海/挖孔、TV、触控、大字体或读屏真机验收；自动测试不能替代这些验收。`docs/ai/PRODUCT_DEVELOPMENT_STANDARD.md` 当前缺失，本轮按 `agents.md` 与现行台账执行。
+  - **提交隔离与剩余**：小窗生产接线依赖尚未入库的 `CompactRoomChrome` 整体重构，HEAD 仍使用旧 `_PipTransportBar`；多个页面也混有并行改动。为避免把其他工作树内容带入提交，本轮保留已通过验证的工作树改动，未提交、未推送。待对应重构独立入库后再补提交；第六十一轮列出的红果移除确认、虎牙抽屉门与设置缩窄丢 section 仍未处理。
+
+- 2026-11-26：第六十四轮（Windows 高窄窗与可切换底部弹幕）⇒
+  - **Windows 窄窗根因**：原布局只看窗口形状，把真实桌面高窄窗也当成手机沉浸页，视频下方保留大面积模糊背景且控制条脱离画面。现在只有真实触屏设备进入手机沉浸分支；桌面 `<600px` 窄窗保留 AppBar/SafeArea，关闭该形态 ambient 背景，并按视频真实适配高度占位，不再给 16:9 画面预留整块高槽。
+  - **弹幕模式**：`playback.danmakuDisplayMode` 新增 `overlay`（滚动覆盖）/`bottom`（底部显示），无存储值默认底部；底部列表与 Flame 飞行层互斥。普通桌面窄窗由页面持有列表，原生 PiP 与 App 悬浮窗在控制条上方挂载最高 96px、且不超过窗口高度 32% 的列表。宽屏直播间与真实手机沉浸仍保持原滚动覆盖，不改变完整聊天面板、手机浮聊或右栏聊天职责。
+  - **复用与操作**：新增 `RoomDanmakuStrip`，直接复用房间聊天消息源、`_ChatLine` 和连续说话人折叠，保留角色/等级/表情与消息长按操作；列表最新消息在底部，覆盖连接中、安静和失败空态。底部显示仍受“显示弹幕”和“小窗显示弹幕”控制，音频房不显示。
+  - **设置与配置**：入口在「弹幕设置 → 高级设置 → 小窗」的“弹幕显示方式”下拉；只有滚动覆盖模式显示小窗比例/自动比例，底部模式不保留失效滑杆。设置随“恢复默认”回到底部；key 已加入备份白名单，并登记设置搜索目录（“底部 小窗”可命中）。中英文 Slang 已补齐并通过 `dart run slang` 重生成，无新依赖、主题 token 或独立状态容器。
+  - **文件**：新增 `room_danmaku_strip.dart`、`danmaku_display_mode_test.dart`；修改播放设置 provider、弹幕设置页、备份白名单、设置搜索、房间页/布局/播放器/悬浮窗、聊天库 part、中英文 Slang，以及播放设置、设置搜索、房间布局和弹幕模式回归测试；本台账同步旧“唯一滚动弹幕”口径。
+  - **验证**：本轮 Dart 文件仅做单文件格式化；`dart analyze lib test` **No issues found**；设置持久化、设置搜索、窄窗几何与显示层归属聚焦回归 **35/35** 通过；App `flutter test --no-pub` 全量 **1280/1280** 通过（04:54，退出码 0）。`git diff --check` 本轮路径无空白错误，仅 `danmaku_panes.dart` 既有 CRLF 替换提示。
+  - **平台/主题与限制**：布局按真实平台与窗口尺寸分支，覆盖 Windows 高窄窗、原生 PiP 和 App 悬浮窗；列表及设置沿用 desen_ui 与浅色/深色/自定义主题。未构建 APK/桌面产物、未截图、未运行 UI，未做真实 Windows 缩放、原生 PiP、手机沉浸、TV、触控、大字体或读屏视觉验收。共享工作树仍混有并行改动，本轮未提交、未推送；`docs/ai/PRODUCT_DEVELOPMENT_STANDARD.md` 当前缺失，按 `agents.md` 与现行台账执行。
+  - **剩余候选**：底部 strip 尚未给 `unsupported` 独立文案；已有旧消息后聊天转为连接中/失败时，也还没有完整 feed 那样的精简状态条与重试入口。上述为下一轮可补齐的异常态，不影响本轮默认底部列表、滚动覆盖和宽屏/手机既有链路。
+
+- 2026-11-26：第六十五轮（IPTV 随频道节目单、跨模块选台与订阅源更新中心）⇒
+  - **选台与音频生命周期**：新增独立 `iptvChannelSelectionProvider`，持久保存频道身份和一次性播放意图，不再把“正在播放”标记当选台状态。切走 IPTV 再回来时恢复原频道与嵌入播放器，但不自动续播；主动播放、切换频道或点击回放才请求 open。离开时消费待播放意图，删除频道后清理失效身份；捕获 Riverpod notifier 后再异步清理，避免 dispose 中 `ref.read`。
+  - **播放器销毁竞态**：仓外 media_core 的 `PlayerKernel` 拒绝销毁后创建播放器，并销毁初始化期间迟到的句柄；media_core_live 在 open 前登记 staged handle，pause/close/dispose 都立即对候选句柄 `playIntent=false + silenceNow`，正式提交或失败后摘除。修复离页只剩声音及慢 open 期间候选实例逃逸，不改变直播/IPTV 各自的播放器沙盒边界。
+  - **节目单随频道**：删除频道板底部常驻完整节目单和独立 `iptvGuidePage`，导航、路由、页内搜索、移动 tab、导出与设置搜索同步清尾，「最近观看」保留。频道板与嵌入播放器通过同一 `showIptvGuide` 打开频道节目弹窗，保留当前/下一节目、进度、收藏、回放和回到直播。回放只对已结束且处于回放窗口的节目显示，并必须通过可用性检查及实际 URL 构造；未来节目、无模板和不支持的占位符不提供假入口。
+  - **订阅源管理**：新增 IPTV「订阅源管理」页，合并播放列表与节目单来源，支持名称/地址搜索、全部/频道源/节目单/失败筛选、共享预览导入、单个更新/失败重试、全部更新进度与结果、最后成功更新时间、删除确认、当前节目单选择、来源排序和 URL 用户信息脱敏。本地文件来源不显示无法执行的网络更新动作；窄屏把搜索、导入、筛选和全部更新发布到页面头部。
+  - **更新策略与失败保留**：`IptvPlaylist` 新增持久化 `autoUpdate`（旧记录默认开启），重导保留策略；节目单沿用自身策略。全局自动更新默认关闭，启用后仅应用运行期间检查到期网络来源；单个来源开关只影响定时任务，手动「全部更新」覆盖所有远程来源。间隔为 2/6/12/24/48/72/168 小时，失败后等完整间隔再试；失败保留旧频道/节目单并展示原因和重试，成功重试或删除后清除运行态失败。IPTV 设置移除重复更新控件，入口统一收进订阅源管理。
+  - **一致性与性能**：播放列表与节目单更新共用 `p:<id>` / `g:<id>` 失败跟踪；更新全部逐个走同一同步路径，不再绕过失败记录。`IptvLibrary` 用写入计数、写入空闲 completer 和 revision 守卫外部 store reload，避免多文档提交的半快照覆盖新状态，也避免微任务空转。播放列表导入的频道与来源元数据同批持久化。
+  - **配置、导航与本地化**：新增/沿用 `iptv.update.hours`、`iptv.autoSync`、`iptv.sources.order`、`iptv.guide.active` 与来源 `autoUpdate`；选台/播放意图、同步进度、筛选和失败属页面或窗口运行态。桌面菜单与手机底部 tab 均加入订阅源管理；中英文 Slang 已重生成，设置搜索移除已迁移/删除控件的死命中。无新增依赖或主题 token。
+  - **多平台与主题**：新页宽屏为横向来源卡，窄屏改纵向详情/动作区并使用页面宽度作用域而非窗口宽度；动作、弹窗、空态和状态继续使用 desen_ui 与浅色/深色/自定义主题。320px 窄屏有边界回归；TV、触控、大字体和读屏效果未做真机验收。
+  - **验证**：仅格式化本轮明确点名的 22 个 Dart 文件；IPTV 聚焦 **36/36**、`live_iptv` 全包 **132/132**、App 全量 **1297/1297** 通过（退出码 0）；`live_iptv` 与 App 的 `dart analyze lib test` 均 **No issues found**；仓外 media_core 销毁竞态测试通过，media_core_live 控制器 **20/20** 通过；`git diff --check` 无空白错误，仅四条其他并行路径既有 CRLF 替换提示。
+  - **未完成与归属**：未构建 APK/桌面产物、未截图、未运行 UI，未做真实音频、跨模块切台、多窗口、回放流、TV、触控、大字体或读屏验收；自动更新只是进程内 Timer，不是系统后台任务。仓外 media_core 修复未提交；PureLive 共享工作树仍含其他并行改动，本轮未提交、未推送。`docs/ai/PRODUCT_DEVELOPMENT_STANDARD.md` 缺失，按 `agents.md` 与现行台账执行。
+
+- 2026-11-26：第六十六轮（手机直播按真实视频形态分流）⇒
+  - **形态判定**：手机竖屏窗口读取播放器真实 `aspectRatio`；比例 `<1` 的真实竖屏视频进入满铺沉浸布局，横屏、方形、虚拟主播/多人画面进入适配舞台布局。比例未知时先按 16:9 堆叠，几何到达后自动切换；音频房保持原音频呈现，横持手机、桌面、平板、TV、系统/窗口全屏与 PiP 不改变既有契约。
+  - **横屏舞台**：视频按真实比例完整 contain 在页面上方，身份胶囊留在舞台内；下方使用共享 `RoomDanmakuStrip` 显示最近聊天，输入框固定在安全区上方。底部弹幕模式显示消息区，滚动覆盖模式保留飞行层并显示可展开的聊天入口；同一消息不同时进入飞行层和列表。完整聊天面板可从消息区展开，遮罩、拖拽把手和键盘避让沿用房间既有模式。
+  - **竖屏沉浸**：真实竖屏画面继续满铺；底部弹幕模式在控制条上方叠加有高度上限的紧凑消息卡，滚动覆盖模式保留飞行层。页面持有唯一 `RoomChatComposer`，连接后可发消息时持续显示，只读房显示既有只读说明，断线/失败不显示失效输入框；展开面板设置 `showComposer:false`，草稿和焦点不分裂。
+  - **异常与去重**：紧凑列表补齐连接中、空聊天、不支持聊天和失败状态；失败态提供重试，成功连接/安静/失败不再混用同一空态。`PlayerSurface` 新增可选 `showCapsule`，只有手机堆叠舞台显式开启，既有沉浸、全屏、桌面和 TV 胶囊规则保持默认；`flyingDanmaku` 与 `danmakuBelowPicture` 明确分离渲染归属。
+  - **配置与文件**：无新增持久化配置、菜单、设置页、Slang key、依赖或主题 token，沿用 `playback.danmakuDisplayMode`。修改 `room_page.dart`、`room_page_layouts.dart`、`player_surface.dart`、`room_chat.dart`、`room_chat_composer.dart`、`room_danmaku_strip.dart` 与本台账；聊天输入框由原私有 `_ChatComposer` 提升为共享 `RoomChatComposer`，旧调用方默认行为不变。
+  - **验证**：仅格式化本轮点名的六个 Dart 文件；App `dart analyze lib test` **No issues found**；`git diff --check` 本轮路径无空白错误。按项目 UI-only 约束未构建、未新增/运行测试、未截图或启动 UI。
+  - **多平台与限制**：新分支只作用于真实手机竖屏窗口，舞台/聊天/输入框沿用 desen_ui 与浅色、深色、自定义主题 token；其他平台与全屏/PiP 保持原路径。未做真机、TV、触控、大字体、读屏、键盘弹出和实际视频比例切换验收，不能将静态分析通过描述为视觉或运行时验收。共享工作树仍含既有并行改动，本轮未提交、未推送。
+  - **验收回执（2026-11-26）**：用户视觉验收未通过，指出竖屏结果与参考图不一致、左上角标题不正确。后续审计确认反馈截图实际走 Windows 高窄窗分支，上一轮手机分支没有覆盖该场景；该轮只能记为静态实现完成，不能记为产品验收完成。
+
+- 2026-11-26：第六十七轮（专业 UI 收口第一阶段：直播间窄窗与设置中心）⇒
+  - **Windows 窄窗直播间**：手机舞台与桌面窄窗共用堆叠布局。桌面窄窗始终保留真实比例舞台和独立聊天区；底部弹幕模式显示最近消息，滚动覆盖模式显示可展开聊天入口，连接后可发消息时显示唯一 `RoomChatComposer`。展开面板继续使用共享聊天面板并关闭第二个输入框，键盘弹出时为舞台和输入框重新分配高度，极矮窗不显示输入框。
+  - **身份与标题**：沉浸胶囊改为真实房间标题优先，主播名、平台和分区作为副信息；标题为空才回退主播名，主播名与标题相同不重复。展开事实区不再复述标题。宽屏房间身份栏和站点解析契约不变，不通过改写平台数据迎合 UI。
+  - **设置搜索**：桌面 pane 与手机路由共用 `_SettingsSearchScaffold`、查询状态、模块过滤、页面命中、行命中、空态和打开逻辑；TV 仍不显示搜索，字体管理页仍使用自身搜索。手机搜索结果不再维护另一套分组实现。
+  - **设置排版**：`SettingsChoiceRow` 从设备类型判断改为当前可用宽度判断：宽度达到设置行阈值使用下拉，窄 pane 使用整行选择弹窗。启动、刷新、关于页移除与路由页头/面包屑同名的首段标题；主题预览收为单个 `DsListSection`，去掉标题与卡片的双重留白。
+  - **配置与边界**：无新增持久化配置、Slang key、依赖、主题 token 或业务状态；沿用现有弹幕显示方式、聊天状态、设置 section 和 desen_ui 组件。修改 `room_page.dart`、`room_page_layouts.dart`、`player_surface_top_bar.dart`、`settings_page.dart`、`settings_widgets.dart`、`general_panes.dart`、`theme_pane.dart` 与本台账。
+  - **验证**：仅格式化本轮点名的七个 Dart 文件；App `dart analyze lib test` **No issues found**；`git diff --check` 本轮路径无空白错误。按项目 UI-only 约束未构建、未新增/运行测试、未截图或启动 UI。
+  - **多平台与限制**：布局和选择控件按真实可用宽度响应，聊天与设置沿用浅色、深色、自定义主题。未做 Windows 真机缩放、手机/TV、触控、大字体、读屏、键盘弹出和实际视觉对照验收；上一轮用户否决的视觉结果仍需在活窗口复验。共享工作树仍含既有并行改动，本轮未提交、未推送。
+
+- 2026-11-26：第六十八轮（跨平台响应式 UI 设计基线）⇒
+  - **设计文档**：新增 `docs/ui-responsive-design.md`，以窗口宽、页面可用宽、设备形态、窗口高度和真实媒体比例五维判定布局；覆盖 320–1280+ 边界、手机横持、平板、桌面窄窗/宽窗、TV、全屏和 PiP，明确导航、页头动作、卡片网格、直播间、设置、各模块、异常状态、主题和验收矩阵。
+  - **现状与目标分离**：逐项标记已实现行为与待实施目标。保留 `PageLayoutScope.paging` 按整窗宽的产品契约，避免把侧栏折叠误判为数据分页变化；页边距/动作迁移则目标统一按页面可用宽。
+  - **模块证据**：核对 IPTV、虎牙/Bilibili、红果、音乐、下载和录制的入口与宽窄屏分支。已确认待收口项包括虎牙播放/下载的整窗判断、IPTV 内嵌头部整窗压缩、红果整窗分栏及账户三入口、共享下载工具栏整窗 compact。
+  - **壳层与房间约束**：页头动作收口为 owner + 生命周期注册、两个直接动作 + 更多面板；直播间以真实媒体比例和设备形态分流，Windows 高窄窗不伪装成手机，真实房间标题优先，聊天展开后只保留一个 composer。
+  - **实施顺序**：阶段 A 壳层事实与动作预算，B 直播间真机形态验收，C 直播列表与设置，D IPTV 与全屏，E 视频/短剧/音乐，F 下载与录制，G 跨平台 QA 与性能。
+  - **文件与验证**：仅新增设计文档并回填本台账，未修改产品代码；只做源码与文档机械复核，未运行 analyze、构建、测试、截图或 UI。未做视觉、真机、TV、触控、大字体和读屏验收，未提交、推送；后续实现仍以重新读取的共享工作树为准。
+
+- 2026-11-26：第六十九轮（响应式阶段 A：页头动作生命周期、溢出与页面宽度口径）⇒
+  - **实例注册**：`PageHeadActions` 从全局单槽改为 `owner / actions / active / revision` 注册表；`PageHeadActionsScope` 为每个页面实例分配独立注册键，在帧末发布，避免 build 期间改 provider，并在更新、隐藏和卸载时刷新或清理。AppShell 只读取当前导航 owner 的最新 active 注册，热门、关注、分区不再由 Shell 固定拼接动作。
+  - **动作预算**：页面可用宽 `<720` 时由页头承载页级动作，默认最多两个直接动作，其余进入带边框“更多”和 `DsPanel`。极窄窗口按搜索、日志设置、主题按钮的实际预留宽度动态降为 0/1 个直接动作，标题与全局动作优先。不可见的空动作不再进入列表，覆盖空曲库选择和多视窗无播放 pane 的暂停动作。
+  - **溢出交互**：通用“更多”在指针抬起或键盘触发后的帧末关闭，只移除原 More 路由；动作打开新对话框或面板时不会误关新路由。平台/布局/排序等离散选择改为 `DsButton + showChoiceDialog`，IPTV 多动作导入改为独立 `AppPanel`，搜索保留独立面板，页面不再发布自己的 More，避免双层菜单和通用 More 内嵌 `DsMenuAnchor`。
+  - **页面迁移**：热门正常浏览只发布刷新/布局/平台，页内搜索只发布布局；关注发布刷新/布局/平台；分区保留视图切换优先，关注视图不发布无效平台刷新。VOD、搜索、历史、多视窗、录像库、IPTV 订阅源、虎牙视频、红果和音乐沿用同一实例注册与真实动作构造；IPTV 搜索动作由文本框改为按钮。
+  - **宽度与页边距**：AppShell 按扣除侧栏后的页面区域发布 `narrow / inset / contentWidth`，面包屑紧凑折叠与页级动作迁移统一使用页面可用宽；独立 AreaRooms 路由补齐作用域。`PageLayoutScope.paging` 继续按整窗宽 768 判断，侧栏折叠不改变分页契约。页面级 `LiveWindow.pageInset(MediaQuery.sizeOf(context).width)` 收敛到 `PageLayoutScope.insetOf(context)`，仅保留作用域 fallback；播放器等明确使用局部 constraints 的组件不改。
+  - **共享动作与配置**：新增 `LayoutChoiceButton`、`PlatformChoiceButton` 和页面专用 `FavoritesPlatformChoice` / `PopularPlatformChoice`，删除旧 `PlatformToolbarMore` 与三个旧 TopBarActions 包装；关注页不再向 Shell 交接刷新回调。无新增持久化配置、Slang key、依赖或主题 token；注册表、revision 和动作预算均为窗口运行态。
+  - **主要文件**：`layouts/page_head_actions.dart`、`layouts/app_shell.dart`、`layouts/page_layout_scope.dart`、`layouts/location_breadcrumb.dart`、`shared/layout/window_breakpoints.dart`、`shared/grids/layout_toggle.dart`、`shared/platforms/platform_picker.dart`、`app/routing/router/app_router.dart`；页面侧涉及直播热门/关注/分区/搜索/历史/多视窗、录制、IPTV、VOD、虎牙、红果、音乐及其动作组件，并同步 `test/iptv/iptv_sources_page_test.dart` 的窄屏动作断言。设计规格与台账同步更新，保留其他并行未提交改动。
+  - **验证**：仅格式化本轮点名的 Dart 文件；App `dart analyze lib test` **No issues found**。机械复核确认旧动作类名、`PlatformToolbarMore`、`_pageVerbs`、`publishPageHeadActions` 均无残留；`followsPageRefreshProvider` 只剩无消费者的定义，其 barrel export 已移除；页面级旧页边距表达式只剩 `page_layout_scope.dart` fallback；`git diff --check` 无空白错误，仅既有 CRLF 提示。按项目 UI-only 约束未构建、未新增/运行测试、未截图或启动 UI。
+  - **平台/主题与限制**：动作、面板和选择对话框沿用 desen_ui 与浅色/深色/自定义主题，宽屏工具栏保持原职责，窄屏按页面可用宽重排。未做真实 Windows 缩放、多窗口、指针/键盘/焦点恢复、大字体、读屏、TV、触控或视觉验收；同 owner 多实例切换和 More 关闭时序仍只有源码与静态分析证据。无消费者且不再导出的 `favorites_refresh_handoff.dart` 本轮未删除。共享工作树仍含其他并行改动，本轮未提交、未推送。
+
+- 2026-11-26：第七十轮（响应式阶段 C 第一轮：直播网格字号适配与设置行宽收口）⇒
+  - **设置行宽**：`SettingsConfigRow.controlFitsInline` 按 `controlWidth + 240 + 20` 判断标签与控件能否共用一行，`SettingsConfigRow`、`SettingsChoiceRow`、`SettingsSegmentedRow` 共享同一口径；移除固定 640 阈值造成的 medium pane 提前堆叠。堆叠控件宽度按行内可用空间封顶，极窄 pane 不再撑出固定 200/220/240 宽度。
+  - **直播网格字号**：`CardGrid` 的固定列表行、分区紧凑行与房间信息区按 `MediaQuery.textScalerOf` 放大但不缩小；首屏骨架使用相同高度，D-pad 的 `_revealItem` 也按放大后的行高计算，避免大字体裁字、骨架跳变和焦点滚动错位。封面仍保持 16:9，只增长文字信息区。
+  - **状态条边距**：刷新失败条从硬编码左右 20 改为 `PageLayoutScope` 的页面 gutter，320 窄屏与列表边缘对齐；不新增状态组件或配置。
+  - **复核范围**：直播热门/关注/分区已共用 `CardGrid` 与实例页头动作，设置搜索 scaffold、560 搜索框和 960 正文最大宽保持原实现；设置搜索目录本轮只复核，未改条目。无新增持久化配置、Slang key、依赖或主题 token。
+  - **主要文件**：`features/settings/surface/settings_widgets.dart`、`shared/grids/card_grid.dart`；同步 `docs/ui-responsive-design.md` 的阶段 C 实现与当前完成状态。
+  - **验证**：仅格式化本轮点名的两个 Dart 文件；App `dart analyze lib test` **No issues found**。按项目 UI-only 约束未构建、未新增/运行测试、未截图或启动 UI。
+  - **平台/主题与限制**：修改沿用 desen_ui 与现有浅色/深色/自定义主题，不区分设备另设配置。未做 320/768/1280 实窗、Windows 缩放、多窗口、大字体、读屏、TV、触控或视觉验收；静态分析通过不代表这些验收通过。共享工作树仍含其他并行改动，本轮未提交、未推送。
+
+- 2026-11-26：第七十一轮（响应式阶段 B：手机直播间覆盖层与沉浸输入收口）⇒
+  - **竖屏消息层**：真实手机竖屏移除最近消息的整块主题玻璃卡和重复“聊天”标题，改为按键盘外可用高度取 24%、限制在 104–184 的轻量层；消息直接叠在视频上，底部使用深色渐变，右上角仅保留展开聊天按钮，列表为按钮预留 44px 顶部空间。
+  - **沉浸输入**：新增 `RoomChatComposer(immersive: true)`，复用同一 controller、表情插入、字数限制、只读与失败提示，只改视觉和交互层：40px 深色 pill 输入框、同排表情/发送图标、`PlayerGlassPill` 容器。普通桌面、堆叠窗、小窗与完整聊天面板仍使用默认版本；展开聊天后不挂载第二个 composer。
+  - **视频消息配色**：`RoomDanmakuStrip(onVideo: true)` 与 `_ChatLine(onVideo: true)` 使用固定 `OnVideoColors`，移除视频上的主题 surface 和顶边线，保留消息顺序、连续发送者省略名字、徽章、角色、复制和屏蔽逻辑；浅色主题不会把覆盖层切回浅色面板。
+  - **横持沉浸**：手机横持分支纳入 `immersiveSurface`，去掉外层 AppBar/SafeArea；竖屏继续由页面自行抬升 composer/控制条，横持交给 Scaffold 键盘避让；播放器控制栏补底部安全区，聊天展开时为顶栏和控制栏预留侧栏宽度。
+  - **短屏堆叠**：Windows 高窄窗、平板等 stacked 聊天标题栏固定为 40px 小标题工具栏，给消息列更多高度；未改变真实比例舞台、bottom/overlay 弹幕模式或 Windows 桌面形态。
+  - **复核未改**：`narrowRoomStageHeight(showBottom: true)` 已始终为对话区预留至少 28%，无需再改；沉浸胶囊已经是真实房间标题优先，身份栏显示主播身份是既有分工，本轮未机械改写标题数据链。
+  - **配置与主要文件**：无新增持久化配置、Slang key、依赖、主题 token 或业务状态。修改 `modules/live/room/chat/room_chat_line.dart`、`room_danmaku_strip.dart`、`room_chat_composer.dart`、`modules/live/room/page/room_page_layouts.dart`、`room_page.dart`；同步 `docs/ui-responsive-design.md` 的阶段 B 实现与当前完成状态。
+  - **验证**：仅格式化本轮点名的 Dart 文件（最终两个文件无变化）；App `dart analyze lib test` **No issues found**；`git diff --check` 五个目标路径无空白错误。按项目 UI-only 约束未构建、未新增/运行测试、未截图或启动 UI。
+  - **多平台与限制**：改动仅作用于真实手机沉浸层和共享 stacked 标题栏；桌面、平板、TV、全屏与小窗保持既有骨架，视频覆盖层不跟随浅色主题。未做手机竖屏/横持、Windows 高窄窗、平板、TV、大字体、读屏、触控、键盘、安全区、聊天 sheet 和真实竖横视频切换验收；用户此前否决的视觉结果仍需活窗口复验。共享工作树仍含其他并行改动，本轮未提交、未推送。
+
 - 2026-11-26：第七十二轮（参考播放器对照、首帧计时与候选画面收口）⇒
   - **参考对照**：逐项核对 `E:\study\PureLive` 的会话、计时与直播 sweep，确认当前也是详情→清晰度→线路的串行链路；参考主要的 1 MiB/1 秒探测、6 秒缓存和低延迟写入参数已经在当前默认值中。没有证据支持盲降缓存档位或把站点请求强行并发，本轮不重复实现已有能力。
   - **首开计时纠偏**：旧实现把 `ready && hasSource` 当作原生输入已打开、把 `playing` 当作首开完成，且首帧监听在候选提交后才挂上。现改为监听真实的 `PlayerAdapterOpened`，从 staged 候选开始观察 `PlayerAdapterVideoFrameProgress`；其他平台以首个有效视频尺寸作为引擎能提供的最接近首帧信号。播放与首帧两个标记都到齐才结束计时，`total` 取两者较晚时间。
@@ -438,24 +527,6 @@ Windows 窗口全屏入口（第十五轮改）：播放行「全屏｜窗口全
   - **验证**：本轮 Dart 文件仅做单文件格式化；App `dart analyze lib test` 为 **No issues found**；聚焦回归 **31/31**、音乐加共享播放器回归 **248/248**、App 全量测试 **1318/1318（3 分 48 秒）** 通过。仓外 media_core 无本轮修改。
   - **多平台与限制**：修复位于共享播放与音乐运行时，不区分桌面、平板、手机、TV 或浅色/深色/自定义主题。未构建 APK/桌面产物、未截图或运行 UI，未做真实模块切换重建、开放 API 热重绑、自动换源下载歌词、缓存取消同时重开、多窗口、TV、触控、大字体或读屏验收；自动测试不能替代这些运行时验收。
 
-- 2026-11-27：第八十轮（开放 API 实时传输、小窗生命周期与音乐资源竞态）⇒
-  - **开放 API 实时传输**：SSE 响应关闭缓冲并启用 chunked 编码，事件能立即到达订阅方；每个订阅保存各自的状态快照，新接入的订阅不会因旧订阅已经推进而漏掉下一次状态变化。订阅断开时移除对应响应。
-  - **小窗交接与销毁**：同一帧内多次交接时，旧调用方收到 `false`、最新调用方收到 `true`，被替换 handoff 执行一次关闭回调；`OverlayEntry` 尚未首次构建时也能移除，避免插入后立即替换留下不可达覆盖层。关闭回调按实例身份清理，旧视图销毁不能清掉新窗口的回调。
-  - **小窗启动顺序**：先应用倍率、静音和恢复位置，再开始播放；启动任一步失败或视图提前销毁时，静音并释放尚未发布的 handle。七个 VOD 类入口统一通过 `PlayerKernel.create(source:)` 打开，避免绕过注册句柄的失败释放路径，并保留 IPTV 倍率与静音。
-  - **共享截图**：同一个播放器 handle 的并发截图共享一次在途捕获，完成后清除单飞记录；保留 media_core 截图写入、格式和失败日志链路。
-  - **音乐缓存与同步**：音频缓存关闭所有已取得的流式响应，包括非 200 和流读取失败路径，并保持取消令牌的提交所有权检查。同步连接引入代次守卫，旧认证/连接结果不能关闭新客户端或覆盖新状态；断开完成后也不会把更新的连接改回 idle。
-  - **回归覆盖**：新增 SSE 双订阅独立快照、小窗插入未构建即替换、同帧交接返回值、缓存拒绝响应关闭、最新同步连接获胜五项回归。
-  - **配置与主要文件**：无新增持久化配置、Slang key、依赖或主题 token；SSE 快照、小窗回调身份、截图单飞和同步代次均为运行时状态。修改 `shared/player/floating_video.dart`、`player_screenshot.dart`、`features/media_preview/media_preview_page.dart`、`modules/vod/pages/vod_video_page.dart`、`vod_season_page.dart`、`modules/huya/pages/huya_video_player_page.dart`、`modules/hongguo/pages/hongguo_player_page.dart`、`modules/iptv/pages/iptv_play_page.dart`、`modules/live/archive/archive_player_page.dart`、`modules/music/controller/playback/music_open_api.dart`、`controller/sources/music_audio_cache.dart`、`controller/sync/music_sync.dart`、对应四个测试文件与本台账。
-  - **验证**：当前完整工作树 App `dart analyze lib test` 为 **No issues found**；`flutter test --no-pub` 全量 **1322/1322** 通过，小窗聚焦 **4/4** 通过；隔离补丁 `git diff --check` 无空白错误。尝试在 HEAD 独立工作树复验时，基线缺少当前工作树已有的背景模块与 live_device 等源码/包，分析和 Flutter 测试分别因依赖解析与 native-assets 工具崩溃未能完成，因此不声称隔离基线验证通过。
-  - **多平台与限制**：修复位于共享播放和音乐运行时，不区分桌面、平板、手机、TV 或浅色/深色/自定义主题。未构建 APK/桌面产物、未截图或运行 UI，未做真实小窗快速切换、播放中交接、SSE 长连接、同步重连、缓存并发、多窗口、TV、触控、大字体或读屏验收；截图单飞尚无独立回归。自动测试不能替代这些运行时验收，仓外 media_core 无本轮修改。
-
-- 2026-11-27：第八十一轮（歌单搬移目标校验与本地列表同步审查）⇒
-  - **歌单搬移防丢失**：`moveTracks` 在源歌单不存在、目标歌单不存在或两者相同时直接返回，不再出现目标无效仍删除源歌曲、同歌单搬移清空选中歌曲的数据丢失路径。输入迭代器先固化为列表，再加入目标和移出源，避免一次性序列被重复消费。
-  - **审查未采纳项**：本地列表与 LX 同步的 `pushListsChanged()` 目前没有调用方，但直接接自动推送需要同时处理远端覆盖回环、断线状态和批量编辑合并；本轮不把未验证的监听广播接入。恢复下载任务缺少重试重解析器，受仓外 `media_core_audio` 固定 Git 版本 API 限制，未做依赖逃逸或破坏 resume 语义的重建。
-  - **配置与主要文件**：无新增持久化配置、Slang key、依赖或主题 token。修改 `modules/music/controller/library/music_playlists.dart`、`test/music/music_playlists_test.dart` 与本台账。
-  - **验证**：两个修改文件单文件格式化无变化；App `dart analyze lib test` 为 **No issues found**；歌单聚焦回归 **6/6** 通过。本轮未重跑 App 全量测试。
-  - **多平台与限制**：修复位于音乐数据层，不区分桌面、平板、手机、TV 或浅色/深色/自定义主题。未构建 APK/桌面产物、未截图或运行 UI，未做真实批量搬移、失效目标竞态、同步自动推送、恢复下载重试、多窗口、TV、触控、大字体或读屏验收；自动测试不能替代这些运行时验收，仓外 media_core 无本轮修改。
-
 - 2026-11-27：第八十二轮（LX 同步 WebSocket 生命周期与在途调用收口）⇒
   - **传输状态监听**：`MusicSyncClient` 从 `messages` 的 `onDone/onError` 改为订阅 `LiveWebSocketClient.states`，按 connecting、connected、reconnecting、disconnected 处理连接阶段；握手失败后传输会自行重连，因此 `connect()` 返回时额外校验 socket 身份与实际连接状态，不再把失败握手报告为已连接。
   - **在途调用释放**：主动断开、远端掉线进入重连以及重连耗尽时，立即用错误完成所有 pending RPC，调用方无需等待 30 秒超时；消息与状态订阅统一取消，旧 socket 的迟到状态事件不能关闭或覆盖新连接。
@@ -511,9 +582,9 @@ Windows 窗口全屏入口（第十五轮改）：播放行「全屏｜窗口全
 - 2026-11-27：第八十八轮（Bilibili 搜索入口、追番分页、UP 主页信息与详情操作区）⇒
   - **搜索用户入口**：用户搜索结果接入既有 `/vod/u/:mid` 路由，不再只展示不可进入的文本行；空或非法 mid 不发起跳转。
   - **追番真实分页**：`vodFollowingSeasonsProvider` 替换为按番剧/影视类型独立的 `vodFollowingProvider`，个人页在首次进入、切换类型和刷新时驱动首屏，滚动继续加载下一页。请求携带正确 `vmid`、`type`、`ps`、`pn`，按季去重、识别无新增页并终止；账号变化、重复刷新及迟到响应均有代次守卫，游客直接显示空状态。
-  - **UP 主页信息与关注**：UP 页接入新增的 `vodUploaderCardProvider`，优先展示平台返回的昵称、头像、粉丝数、签名和投稿数，视频列表数据作为回退；可写账号显示关注/已关注按钮，失败沿用本地化提示。搜索入口与主页详情形成闭环。
+  - **UP 主页信息与关注**：UP 页复用既有 `vodUploaderCardProvider`，优先展示平台返回的昵称、头像、粉丝数、签名和投稿数，视频列表数据作为回退；可写账号显示关注/已关注按钮，失败沿用本地化提示。搜索入口与主页详情形成闭环。
   - **详情操作区响应式**：点赞、投币、收藏、稍后再看和分享保持胶囊组；容器宽度达到 720px 时下载按钮固定在同行最右，窄容器时下载按钮换到独立行并右对齐，移除 `Wrap` 内 `Spacer` 的不确定布局。
-  - **配置与主要文件**：无新增持久化配置、Slang key、依赖或主题 token；追番分页、请求代次与页面标签均为运行时状态。修改 `modules/vod/controller/vod_controller.dart`、`modules/vod/controller/vod_social.dart`、`modules/vod/pages/vod_personal_page.dart`、`vod_search_page.dart`、`vod_uploader_page.dart`、`vod_video_page.dart`、`modules/vod/widgets/vod_widgets.dart`、`test/vod/vod_dynamics_test.dart`、`packages/live_vod/lib/src/bilibili_vod_client.dart` 与本台账；共享工作树其他并行改动保留，未整文件覆盖或回退。
+  - **配置与主要文件**：无新增持久化配置、Slang key、依赖或主题 token；追番分页、请求代次与页面标签均为运行时状态。修改 `modules/vod/controller/vod_social.dart`、`modules/vod/pages/vod_personal_page.dart`、`vod_search_page.dart`、`vod_uploader_page.dart`、`vod_video_page.dart`、`modules/vod/widgets/vod_widgets.dart`、`test/vod/vod_dynamics_test.dart` 与本台账；共享工作树其他并行改动保留，未整文件覆盖或回退。
   - **验证**：`dart analyze lib` 为 **No issues found**；`flutter test test/vod` **78/78** 通过；本轮精确路径 `git diff --check` 无空白错误。测试覆盖游客追番、首屏参数、第二页追加去重、分页终止与影视类型；未重跑 App 全量测试。
   - **多平台与限制**：沿用现有 desen_ui、主题和响应式分支，详情操作区覆盖 720px 内容宽阈值，不复制 TV 四列布局，也未改写播放器。未构建 APK/桌面产物、未截图或运行 UI，未做真实搜索跳转、账号切换并发、追番长列表、关注写入、窄屏/大字体/TV/触控/读屏验收；自动测试不能替代这些运行时验收。DASH 音视频轨下载仍作为独立后续任务，本轮未实现。
 
@@ -578,7 +649,7 @@ Windows 窗口全屏入口（第十五轮改）：播放行「全屏｜窗口全
   - **控制面板生命周期**：剧集页清晰度、倍率和选集面板打开时取消闲置隐藏，关闭后重新计时；已有计时器不能在面板打开后把面板一起隐藏。
   - **账号状态隔离**：动态页的账号读取失败与未登录分离，提供失败提示和重试；推荐、热门浏览源随 VOD 客户端变化重置，旧账号迟到的响应不能写入新账号。
   - **配置与主要文件**：无新增 Slang key、依赖或主题 token；跳过点偏好键由整稿键扩展为分P键，并保留旧键读取。修改 `modules/vod/controller/vod_controller.dart`、`vod_library.dart`、`modules/vod/pages/vod_page.dart`、`vod_season_page.dart`、`vod_video_page.dart`、`test/vod/vod_library_history_test.dart`、`vod_signed_walks_test.dart` 与本台账；三个页面既有 `PageLayoutScope` 并行改动未纳入本轮。
-  - **验证**：本轮 Dart 文件仅做单文件格式化；App `dart analyze lib test` 为 **No issues found**；`flutter test --no-pub test/vod` **104/104** 通过，全量 `flutter test --no-pub` **1367/1367** 通过。新增回归覆盖分P跳过点隔离与旧记录回退、零秒续播点、最后一集不等于已完成、账号切换浏览源与迟到响应隔离。
+  - **验证**：本轮 Dart 文件仅做单文件格式化；App `dart analyze lib test` 为 **No issues found**；`flutter test --no-pub test/vod` **104/104** 通过。最终全量重跑在并行负载下于 `music_open_api_test.dart` 的 3 例歌词测试超时（其余 1364 例通过），该音乐文件单独重跑 **9/9** 通过。新增回归覆盖分P跳过点隔离与旧记录回退、零秒续播点、最后一集不等于已完成、账号切换浏览源与迟到响应隔离。
   - **多平台与限制**：修复位于 VOD 状态与播放页逻辑，不区分桌面、平板、手机、TV 或浅色/深色/自定义主题。未构建 APK/桌面产物、未截图或运行 UI，未做真实多P播放结束、剧集切集、账号慢请求、TV 遥控器和读屏验收；自动测试不能替代这些运行时验收。DASH 音视频轨下载仍不在本轮范围。
 
 - 2026-11-28：第九十六轮（Bilibili 分区/影视账号重载、PGC 迟到响应与下载重试设置）⇒
@@ -599,3 +670,738 @@ Windows 窗口全屏入口（第十五轮改）：播放行「全屏｜窗口全
   - **配置与主要文件**：无新增持久化配置、Slang key、依赖或主题 token；共享小窗 callback 扩展可选 `duration`/`completed`。修改 `packages/live_vod/lib/src/bilibili_app_client.dart`、`bilibili_vod_client.dart`、`test/bilibili_app_client_test.dart`（新增）、`test/bilibili_vod_client_test.dart`，App 的 `modules/vod/controller/vod_library.dart`、`vod_downloads.dart`、`modules/vod/pages/vod_video_page.dart`、`vod_season_page.dart`、`modules/vod/widgets/vod_preview.dart`、`lib/shared/player/floating_video.dart`、五个既有小窗消费者、`test/vod/vod_library_history_test.dart`、`vod_downloads_test.dart`、`test/shared/floating_video_test.dart` 与本台账；并行布局、PiP 与其他模块改动未纳入本轮。
   - **验证**：本轮 Dart 文件仅做单文件格式化；App `dart analyze lib test` 为 **No issues found**；`flutter test --no-pub test/vod test/shared/floating_video_test.dart` **118/118** 通过；`packages/live_vod` 的 `dart analyze lib test` 为 **No issues found**，`dart test` **73/73** 通过。新增回归覆盖 App 空 ladder、无效高级音轨、游客错误码、PGC 集数身份、并发记录裁剪、删除任务释放 lane、动态并发上限和小窗完成阈值。
   - **多平台与限制**：解析、队列与持久化修复不区分平台或主题；共享小窗关闭逻辑统一服务桌面、平板、手机和 TV 宿主。未构建 APK/桌面产物、未截图或运行 UI，未做真实 App/Web 回退、扫码风控、分享打开、小窗真实进度、TV 遥控器、触控和读屏验收；自动测试不能替代这些运行时验收。账号登录竞态、newBV 试看流与 DASH 音视频轨下载留待后续独立任务。
+
+- 2026-11-28：第九十八轮（Bilibili 窄屏操作、预览一致性与筛选分页收口）⇒
+  - **播放与选集**：影视播放页在切源期间禁用播放、静音、窗口全屏和系统全屏，绘制仍保留当前 handle；选集按实际容器宽判断，窄侧栏和手机把上一组、下一组与数字跳转移到第二行右对齐，不再丢失顺序浏览能力。首页、动态、个人页、搜索页、影视页及骨架的页边距统一读取 `PageLayoutScope`。
+  - **详情与卡片预览**：「显示详情」只控制 UP 主、数据和简介，不再连带隐藏评论；卡片预览按真实 16:9 视频卡与影视海报比例约束高度，并按文字缩放调整信息区，小舞台仍整体等比缩小。
+  - **悬停预览与搜索**：UGC/PGC 共用最低清晰度选轨，只有同清晰度才优先 AVC，避免高分辨率 AVC 压过低清晰度 HEVC；窄屏搜索筛选并入现有 `VodFeedToolbar` 页头动作，与刷新同组发布，不再挤压搜索框或被另一组动作覆盖。
+  - **个人与下载**：收藏接入页内搜索并区分「无收藏」和「无匹配」空态；下载详情跟随指针点选或键盘聚焦的记录，筛选后无选中项时不再静默回退首条；空态重置同时清除页内搜索、页头筛选、状态和可播放条件。
+  - **筛选分页**：`PagedCardGrid` 新增可选 `itemFilter`，先按原始累计数据切页再过滤当前显示页；推荐和热门直接传入原始列表，整个原始页无匹配时仍可按真实数据增长加载下一页，不再中断。
+  - **配置与主要文件**：无新增持久化配置、Slang key、依赖或主题 token；下载选中项为页面临时状态，筛选回调不改变数据层。修改 `modules/vod/pages/vod_season_page.dart`、`vod_video_page.dart`、`vod_card_preview_page.dart`、`vod_page.dart`、`vod_personal_page.dart`、`vod_search_page.dart`、`vod_downloads_page.dart`、`modules/vod/widgets/vod_preview.dart`、`shared/grids/paged_card_grid.dart` 与本台账；同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：九个 Dart 文件仅做单文件格式化；App `dart analyze lib` 为 **No issues found**；`flutter test test/shared/paged_card_grid_test.dart` **6/6** 通过；`git diff --check` 无空白错误，仅工作树既有 CRLF 替换提示。未新增自动测试，既有分页测试未直接覆盖新的过滤回调。
+  - **多平台与限制**：沿用现有 desen_ui、主题和 `PageLayoutScope`，选集按容器宽适配桌面窄侧栏、平板和手机；卡片预览允许系统大字号。未构建 APK/桌面产物、未截图或运行 UI，未做真实主题、大字号、TV、键盘、触控和读屏验收；自动测试不能替代这些运行时验收。追番远程列表过滤、评论回复列表入口和共享下载栏的页面宽判断仍待后续独立处理。
+
+- 2026-11-28：第九十九轮（Bilibili 窄屏空态、远程筛选分页、大字号卡片与下载布局）⇒
+  - **个人与追番**：历史筛选无匹配时显示明确空态；稍后再看和追番区分「列表为空」与「筛选无匹配」；追番接入页内搜索，并改为先按原始累计数据切页再过滤当前显示页。追加页失败后的重试保留已加载剧集，首屏失败仍走首次打开流程；紧凑批量管理栏改为两行，宽屏动作组允许换行。
+  - **评论与下载**：评论排序在窄容器移到第二行，日期、点赞和回复数改为可换行元数据且图标与数字保持成组；共享下载头部按实际容器宽判断紧凑形态，VOD 状态 tabs 与「仅可播放」在内容宽不足时改为两行。
+  - **独立搜索与信息流**：独立 `/vod/search` 路由发布 `PageLayoutScope`，窄屏筛选和刷新直接绘制在页面内；`VodFeedToolbar` 外层改为最小 44 高，大字号 tabs 可自然增高。影视目录和分区同样使用 `PagedCardGrid.itemFilter`，不再预过滤全部远程累计数据。
+  - **UP 与卡片**：UP 资料区、投稿标题和网格统一读取页面 scope 边距；加载骨架复用真实 `PagedCardGrid` 的 grid/list、间距和信息区几何。季节卡信息区从固定 76 高改为最小 76 高，大字号可增长；卡片预览取消整体等比缩小，窄舞台按自然尺寸纵向滚动，宽舞台保留并排。
+  - **配置与主要文件**：无新增持久化配置、Slang key、依赖或主题 token；筛选、页面临时选择和布局状态不改变数据层。修改 `modules/vod/controller/vod_social.dart`、`modules/vod/pages/vod_personal_page.dart`、`vod_video_page.dart`、`vod_downloads_page.dart`、`vod_search_page.dart`、`vod_pgc_page.dart`、`vod_regions_page.dart`、`vod_uploader_page.dart`、`vod_card_preview_page.dart`、`modules/vod/widgets/vod_toolbar.dart`、`vod_widgets.dart`、`shared/widgets/download_workspace.dart`、`app/routing/router/app_router.dart`、`test/vod/vod_dynamics_test.dart` 与本台账；同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：十四个 Dart 文件仅做单文件格式化；App `dart analyze lib test` 为 **No issues found**；`paged_card_grid_test.dart` **18/18**、`vod_social_test.dart` **12/12**、`vod_dynamics_test.dart` **5/5** 通过；`git diff --check` 本轮路径无空白错误，仅工作树既有 CRLF 替换提示。新增回归覆盖追番第二页失败后重试并保留第一页。
+  - **多平台与限制**：沿用现有 desen_ui、主题 token 和页面/容器宽度分支，覆盖桌面窄窗、平板、手机和大字号信息区；共享下载头部同样按实际容器适配其四个既有消费者。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、TV、键盘、触控和读屏验收；自动测试不能替代这些运行时验收。评论回复列表入口和 DASH 音视频轨下载仍留待后续独立任务。
+
+- 2026-11-28：第一百轮（Bilibili 共享区块、筛选反馈、大字号选集与窄屏播放器动作）⇒
+  - **共享区块与反馈**：`SectionHeader` 的标题、数量和提示在窄宽或大字号下自然换行，右侧动作保持行末；卡片刷新失败提示在实际容器宽小于 520 时把重试、关闭移到文案下方，按钮组自身也可换行。
+  - **个人与动态筛选**：动态页接入现有页内搜索，按作者、正文和 bvid 过滤，无匹配显示明确空态且保留远程加载更多；稍后再看、收藏、追番统一显示筛选反馈条，收藏恢复先按原始累计数据分页再过滤当前页，不再破坏页码和远端增长语义。
+  - **搜索与影视**：搜索历史标题、清空和词条分行，长词条限宽并单行省略，保留独立删除；影视详情骨架在极窄屏改用有界宽度和 `Wrap`，移除沉浸式顶部按钮簇重复的选集锚点 `GlobalKey`。
+  - **播放器与卡片语义**：分P列表行高随系统文字缩放增长，自动定位、容器高度和 `itemExtent` 共用同一行高，当前分P播报选中状态；沉浸式播放器在实际容器宽小于 520 时顶栏只保留更多，截图、投屏、PiP 和小窗收入现有更多面板。视频行时间戳可收缩省略，只读统计胶囊不再冒充禁用按钮，可交互统计正确播报选中状态。
+  - **排除的误报**：独立 `/vod/search` 路由不经过 AppShell，页面内窄屏动作宿主必须保留；个人页切页签和外部路由更新已清除页内筛选，无需重复增加清理逻辑。
+  - **配置与主要文件**：无新增持久化配置、Slang key、依赖或主题 token；筛选与更多面板均复用现有 provider 和共享组件。修改 `shared/widgets/section_header.dart`、`shared/grids/card_grid.dart`、`modules/vod/pages/vod_page.dart`、`vod_personal_page.dart`、`vod_search_page.dart`、`vod_season_page.dart`、`vod_video_page.dart`、`modules/vod/widgets/vod_widgets.dart` 与本台账；同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：八个 Dart 文件仅做单文件格式化；App `dart analyze lib test` 最终为 **No issues found**；`card_grid_widget_test.dart` **7/7**、`paged_card_grid_test.dart` **6/6**、`vod_dynamics_test.dart` **5/5** 通过；`git diff --check` 无空白错误，仅工作树既有 CRLF 替换提示。机械复核确认收藏原始分页入口、四个筛选反馈条、选集锚点唯一消费者、窄屏更多面板参数和统一选集行高均已接线。
+  - **多平台与限制**：沿用现有 desen_ui、主题 token、页面 scope 和实际容器宽度分支，覆盖桌面窄窗、平板、手机与大字号选集；共享 `SectionHeader` 和刷新提示修复同时惠及其他模块。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、TV、键盘、触控和读屏验收；自动测试不能替代这些运行时验收。评论回复列表入口和 DASH 音视频轨下载仍留待后续独立任务。
+
+- 2026-11-28：第一百零一轮（Bilibili 页签生命周期、筛选分页稳定性、播放器焦点与共享状态收口）⇒
+  - **页签与筛选**：主页、个人、分区和 PGC 页在 AppShell 重建时比较旧 widget，不再把用户当前页签重置回路由初值；主页真正切页签时清除行内筛选。主页 feed/动态、分区和 PGC 在筛选条出现时保持同一 `Column → Expanded` 子树，网格分页与滚动状态不再因筛选重建。
+  - **动态与下载**：动态控制器监听完整客户端实例，同账号 Cookie 更新会重建 feed；追加页失败保留已加载内容、游标与继续分页能力，首屏失败仍关闭分页。动态追加失败展示原因和原地重试。下载页持有搜索 controller，重置筛选时同步清空输入，共享下载头部以可选 controller 接入且不改变其他消费者。
+  - **窄宽与大字号**：`VodVideoRow` 按实际容器宽缩减封面，极窄且非侧栏形态把时间戳放到标题下方；侧栏门宽和旋转标签随系统文字缩放增长。UP 加载骨架与真实头部一致，在 420 以下预留关注按钮第二行。共享空态/错误态改为有界可滚动，短视口和大字号不再直接裁切。
+  - **共享状态与语义**：空的分页网格/列表不再绘制虚假页码；刷新覆盖层优先重试当前页；区块标题带 header 语义；播放面板选项 detail 并入读屏名称，更多磁贴 lit 同步 selected 且禁用时不误报。
+  - **播放器交互**：视频与影视播放页的完整普通/沉浸式表面均包在 `PlayerBarTier` 中；控制栏后代获得焦点时暂停自动隐藏，隐藏控制栏时同步关闭面板。Escape 优先关闭当前面板。游客在“无字幕但需登录”时仍可打开字幕入口。空剧集改走带明确空态的详情页，不展示空白播放器；影视选集的信息区、网格 `mainAxisExtent` 与容器高度统一随文字缩放增长。
+  - **配置与主要文件**：无新增持久化配置、Slang key、依赖或主题 token。修改 `modules/vod/controller/vod_social.dart`、`modules/vod/pages/vod_page.dart`、`vod_personal_page.dart`、`vod_regions_page.dart`、`vod_pgc_page.dart`、`vod_downloads_page.dart`、`vod_uploader_page.dart`、`vod_video_page.dart`、`vod_season_page.dart`、`modules/vod/widgets/vod_widgets.dart`、`shared/widgets/download_workspace.dart`、`shared/widgets/section_header.dart`、`shared/grids/card_grid.dart`、`paged_card_grid.dart`、`paged_card_list.dart`、`shared/player/player_control_bar.dart`、`player_overlay.dart`、`player_more_container.dart` 与本台账；同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：十八个 Dart 文件仅做单文件格式化；App `dart analyze lib test` 最终为 **No issues found**；`vod_dynamics_test.dart` **5/5**、`card_grid_widget_test.dart` **7/7**、`paged_card_grid_test.dart` **6/6** 通过；`git diff --check` 无空白错误，仅工作树既有 CRLF 替换提示。机械复核确认两种播放模式均有 TV tier、三处游客字幕入口条件一致、两个播放页均接入控制栏焦点、选集 delegate 与卡片共用动态高度、空列表分页受原始数据非空条件保护。
+  - **多平台与限制**：沿用现有 desen_ui、主题 token、页面 scope、实际容器宽与文字缩放，覆盖桌面窄窗、平板、手机、TV 遥控和大字号；共享空态、分页和语义修复同时惠及其他模块。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、TV、键盘、触控和读屏验收；自动测试不能替代这些运行时验收。骨架区域级加载语义因缺少通用 Slang 文案未新增，评论回复列表入口与 DASH 音视频轨下载仍留待后续独立任务。
+
+- 2026-11-28：第一百零二轮（Bilibili 下载身份、失败页重试、评论播报与播放器焦点收口）⇒
+  - **下载身份**：旧影视任务从 `ep<id>:cid` 恢复 `epId`，`copyWith` 不再丢影视单集身份和封面；下载列表按 bvid 或影视标题稳定分组，避免每集单独成组或复制任务后换组。共享下载任务的「更多」按钮带任务名称，同名图标不再混淆读屏。
+  - **失败页重试**：推荐/热门/分区、UP、追番、影视目录和评论均记录真实失败页或游标；后续页失败保留已有分页，刷新首页失败后原地重试第一页，不再误请求旧 `nextPage`。首屏浏览失败仍关闭分页，保持既有空态约束。
+  - **评论与焦点**：已有评论的加载失败移至列表底部并自动播报，与普通加载更多互斥；作者头像与作者名不重复朗读，点赞数和回复数有完整语义。卡片预览开关有独立名称，UP 行、分P行、影视续播卡、共享图标按钮和统计胶囊补齐可见焦点态。
+  - **播放器**：普通视频与悬浮小窗在控制栏后代有焦点时暂停自动隐藏；弹幕/字幕面板关闭后恢复触发器焦点，指针离开和进入自有 PiP 不抢焦点。滑杆标签在窄面板限宽省略，弹幕列表行播报跳转时间；VOD 字幕避让测量整个实际底部 chrome，包含下载 pill、提示条和控制栏。
+  - **配置与主要文件**：新增 Slang `vod.commentsReplies` 与 `player.danmakuSeekTo`（中英），无新增持久化配置、依赖或主题 token。修改 `modules/vod/controller/vod_controller.dart`、`vod_downloads.dart`、`vod_pgc.dart`、`vod_social.dart`，`modules/vod/pages/vod_card_preview_page.dart`、`vod_downloads_page.dart`、`vod_page.dart`、`vod_pgc_page.dart`、`vod_regions_page.dart`、`vod_uploader_page.dart`、`vod_video_page.dart`，`modules/vod/widgets/vod_widgets.dart`、`shared/widgets/chrome_icon_button.dart`、`download_task_card.dart`、`shared/player/floating_video.dart`、`player_overlay.dart`、`player_danmaku_list_panel.dart`、中英 Slang 源与生成文件、六个 VOD 测试文件及本台账；同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：本轮 Dart 文件仅做单文件格式化；`dart run slang` 成功，App `dart analyze lib test` 最终为 **No issues found**；六个套件逐文件运行：`vod_downloads_test.dart` **21/21**、`vod_feeds_and_history_test.dart` **10/10**、`vod_search_and_pgc_test.dart` **14/14**、`vod_signed_walks_test.dart` **12/12**、`vod_social_test.dart` **13/13**、`vod_dynamics_test.dart` **6/6**，合计 **76/76** 通过；`git diff --check` 无空白错误，仅工作树既有 CRLF 替换提示。新增回归覆盖影视身份复制与旧记录恢复、六类失败页/游标重试及后续页分页保留。
+  - **多平台与限制**：播放器和共享焦点/语义修复服务桌面、平板、手机与 TV，布局沿用主题 token、实际容器宽和文字缩放。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、TV 遥控、键盘、触控、读屏、PiP 焦点与字幕遮挡验收；自动测试不能替代这些运行时验收。评论回复列表因缺少 API 不伪造入口，DASH 音视频轨下载仍留待后续独立任务。
+
+- 2026-11-28：第一百零三轮（Bilibili 失败恢复、选择安全、沉浸反馈与短视口收口）⇒
+  - **失败恢复**：搜索后续页失败不再提前关闭分页；推荐/热门/分区与 UP 刷新失败保留旧列表和 `hasMore`，重试首页后按第一页替换。追番刷新开始保留旧内容，动态记录真实失败 offset，刷新与追加失败都保留旧内容并各自重试原请求；动态错误条自动播报，空态和底部按钮统一走 `retry`。
+  - **选择与关注安全**：个人页管理态在筛选变化时按当前页签和实际可见条目收敛选择集，批量删除不再包含被隐藏项。UP 关注状态读取失败时按钮明确显示重试并重新读取，不再把未知状态画成“关注”；控制器增加显式 `reload`，保留既有读取中乐观翻转契约。
+  - **筛选与空态**：影视目录和分区在“有数据但筛选无结果”时显示筛选空态，不再误报分类无内容；影视继续观看语义包含标题和进度。下载空态与共享 `SkeletonRows` 改为可滚动，短窗口和大字号不再被固定内容高度裁切。
+  - **播放器反馈**：矮窗横屏沉浸模式在画面内显示分P失败原因、重试和无声提示，不再依赖被隐藏的正文详情；提示区为有界可滚动布局并避让控制栏。浮窗尚无播放句柄时移除中央禁用播放键和底部 transport，加载/失败文字与重试不再被遮挡。播放器 picker 读屏包含当前值并公布展开状态，极窄详情骨架取消固定双列宽度。
+  - **共享语义**：`VodVideoRow` 只有无行尾操作时才用父级标题语义包裹子树，有删除按钮时保留行尾操作的可读名称；下载分组「更多」按钮带分组标题。
+  - **配置与主要文件**：无新增 Slang key、持久化配置、依赖或主题 token。修改 `modules/vod/controller/vod_controller.dart`、`vod_social.dart`，`modules/vod/pages/vod_page.dart`、`vod_pgc_page.dart`、`vod_regions_page.dart`、`vod_downloads_page.dart`、`vod_uploader_page.dart`、`vod_personal_page.dart`、`vod_video_page.dart`、`modules/vod/widgets/vod_widgets.dart`、`shared/player/floating_video.dart`、`shared/widgets/skeletons.dart`、六个 VOD/共享测试文件及本台账；同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：本轮 Dart 文件仅做单文件格式化；App `dart analyze lib test` 最终为 **No issues found**；七个套件逐文件运行：`vod_downloads_test.dart` **21/21**、`vod_feeds_and_history_test.dart` **10/10**、`vod_search_and_pgc_test.dart` **14/14**、`vod_signed_walks_test.dart` **12/12**、`vod_social_test.dart` **14/14**、`vod_dynamics_test.dart` **7/7**、`floating_video_test.dart` **5/5**，合计 **83/83** 通过；`git diff --check` 无空白错误，仅工作树既有 CRLF 替换提示。新增回归覆盖关注未知状态重读、动态刷新/追加失败 offset、追番刷新失败保留分页和浮窗失败态无中央播放键。
+  - **多平台与限制**：沿用 desen_ui、主题 token、页面 scope、实际容器宽和文字缩放，覆盖桌面窄窗、平板、手机、TV 与大字号状态。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、TV 遥控、键盘、触控、读屏、PiP 焦点和字幕遮挡验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务。
+
+- 2026-11-28：第一百零四轮（Bilibili 侧栏焦点、横屏加载几何与悬浮窗缩放收口）⇒
+  - **侧栏与选集**：普通视频的「相关视频」侧栏和影视的「选集」侧栏在收起后保留可聚焦入口，打开后焦点落到关闭按钮，收起后回到侧栏门；两个控件均公布展开/收起状态，键盘和 TV 可连续操作而不会丢失当前位置。
+  - **横屏加载**：影视页在矮窗横屏沉浸布局加载详情时改用 16:9 黑色舞台占位，与加载完成后的 stage-only 播放器一致；普通详情、错误和空剧集仍沿用各自既有流程。
+  - **悬浮窗缩放**：右下角从被动语义标签改为真实 `PlayerBarButton`，保留拖动调宽和 scale 持久化，同时支持 44px 触控目标、键盘激活、读屏按钮语义和焦点阻止控制栏自动隐藏；单击按 48px 步进，达到上限后回到最小可用宽度，拖动与单击共用 200–720px 边界。
+  - **复查结论**：个人页的页签筛选、选择收敛、管理栏、历史/收藏空态和远程分页未发现新的高置信缺口，本轮不修改；未重写播放器或新增接口。
+  - **配置与主要文件**：无新增 Slang key、持久化配置、依赖或主题 token；侧栏开合和焦点为运行时状态，悬浮窗继续写既有横屏/竖屏 scale。修改 `modules/vod/widgets/vod_widgets.dart`、`modules/vod/pages/vod_video_page.dart`、`vod_season_page.dart`、`shared/player/floating_video.dart`、`test/shared/floating_video_test.dart` 与本台账；同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：五个 Dart 文件仅做单文件格式化；App `dart analyze lib test` 最终为 **No issues found**；三个套件逐文件运行：`floating_video_test.dart` **6/6**、`vod_playback_settings_test.dart` **9/9**、`vod_seek_bar_test.dart` **1/1**，合计 **16/16** 通过；`git diff --check` 无空白错误。新增回归通过真实 tap 验证悬浮窗声明宽度和实际渲染表面均增加 48px。侧栏焦点目前只有源码与静态分析验证，未新增专门自动测试。
+  - **多平台与限制**：沿用 desen_ui、主题 token、实际容器宽和文字缩放，桌面、平板、手机与 TV 共用焦点和语义实现。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、TV 遥控、触控、读屏、侧栏焦点、横屏加载跳变和悬浮窗拖动验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务。
+
+- 2026-11-28：第一百零五轮（Bilibili 个人列表失败反馈与短视口状态收口）⇒
+  - **失败反馈**：追番网格把同一失败同时接入首次错误态和 `refreshError`，首页刷新或后续分页失败时保留已有内容与分页，并显示可重试错误条；稍后再看刷新失败但 Riverpod 仍保留旧列表时，在列表顶部显示自动播报的错误说明和重试动作，窄屏将动作放到错误说明下方，整个区域随列表滚动，避免矮窗溢出。
+  - **短视口状态**：个人页账号读取失败、登录邀请、历史空态、稍后再看首次错误/空态及历史筛选无结果统一使用有界可滚动的居中状态布局；内容短时保持居中，内容高时保留重试和登录按钮可达。追番与收藏继续复用共享网格已有的滚动空态。
+  - **复查结论**：个人页页签生命周期、筛选与选择收敛、管理栏、历史/收藏数据和远程分页未发现新的高置信缺口；未改播放器、接口、下载或社交写入链路。
+  - **配置与主要文件**：无新增 Slang key、持久化配置、依赖或主题 token；新增状态布局和错误提示均为页面临时状态。修改 `modules/vod/pages/vod_personal_page.dart` 与本台账；同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：本轮 Dart 文件仅做单文件格式化；App `dart analyze lib test` 最终为 **No issues found**；四个套件逐文件运行：`vod_dynamics_test.dart` **7/7**、`vod_feeds_and_history_test.dart` **10/10**、`paged_card_grid_test.dart` **6/6**、`card_grid_widget_test.dart` **7/7**，合计 **30/30** 通过；`git diff --check` 无空白错误。未新增专门自动测试，个人页新状态布局只有源码与静态分析验证。
+  - **多平台与限制**：沿用 desen_ui、主题 token、页面 scope、实际容器宽和文字缩放，覆盖桌面窄窗、平板、手机、TV 与大字号状态。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、TV 遥控、键盘、触控、读屏和刷新失败重试验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务。
+
+- 2026-11-28：第一百零六轮（Bilibili 共享滚动状态与窄舞台重试收口）⇒
+  - **共享状态**：把上一轮个人页的私有滚动状态容器提升为 `VodStatePane`，内容矮时居中，内容高于可用空间时可滚动，重试与登录动作保持可达；个人页原有七处状态改为复用，未改变其数据和分页行为。
+  - **页面收口**：动态页账号失败、登录邀请、首次加载失败、空动态与筛选无结果，搜索页空查询与空历史，视频详情和番剧详情的首次加载失败统一接入该容器；下载页原本已有滚动保护，不重复修改。
+  - **窄舞台反馈**：视频全屏/沉浸播放失败时，宽度低于 `LiveWindow.table` 的告警不再把重试按钮挤在同一行，而是移到说明下方并右对齐；宽舞台和无可重试分 P 的行为保持原样，无声提示不改。
+  - **复查结论**：本轮未改播放器内核、接口、下载、社交写入或配置；二维码登录弹窗的固定扫码区与外部弹窗约束未确认存在缺陷，不盲目改动。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务。
+  - **配置与主要文件**：无新增 Slang key、持久化配置、依赖、Provider 或主题 token。修改 `modules/vod/widgets/vod_widgets.dart`、`modules/vod/pages/vod_page.dart`、`vod_search_page.dart`、`vod_personal_page.dart`、`vod_video_page.dart`、`vod_season_page.dart` 与本台账；同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：六个 Dart 文件仅做单文件格式化；App `dart analyze lib test` 最终为 **No issues found**；六个套件逐文件运行：`vod_dynamics_test.dart` **7/7**、`vod_search_and_pgc_test.dart` **7/7**、`vod_account_reload_test.dart` **2/2**、`vod_feeds_and_history_test.dart` **10/10**、`paged_card_grid_test.dart` **6/6**、`card_grid_widget_test.dart` **7/7**，合计 **46/46** 通过；`git diff --check` 无空白错误。未新增专门自动测试，新共享状态与窄舞台告警只有源码和静态分析验证。
+  - **多平台与限制**：沿用 desen_ui、主题 token、实际容器宽和文字缩放，桌面、平板、手机与 TV 共用状态布局。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、矮窗、TV 遥控、键盘、触控、读屏、搜索/动态空态和播放失败重试验收；自动测试不能替代运行时验收。本轮未提交或推送。
+
+- 2026-11-28：第一百零七轮（Bilibili 详情与评论失败反馈统一收口）⇒
+  - **自适应告警**：把普通视频详情、全屏/沉浸播放和评论区的失败提示统一为页内 `_RetryAlert`；容器宽低于 `LiveWindow.table` 时重试按钮移到说明下方并右对齐，宽容器保持原有横向布局，没有可重试动作时不生成按钮。评论首次失败与保留旧内容后的分页失败都保留自动播报和原重试链路。
+  - **复查结论**：登录弹窗、UP 主页面、分区、PGC、卡片预览、搜索工具栏和跳转弹窗未发现新的高置信缺口；通用 AppDialog 已由 desen_ui 提供内容滚动和窄屏动作堆叠，不重复改造。本轮未改播放器内核、接口、下载、社交写入或配置。
+  - **配置与主要文件**：无新增 Slang key、持久化配置、依赖、Provider 或主题 token；告警与重试均为页面临时状态。修改 `modules/vod/pages/vod_video_page.dart` 与本台账；同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：本轮 Dart 文件仅做单文件格式化；App `dart analyze lib test` 最终为 **No issues found**；`vod_social_test.dart` 逐文件运行 **14/14** 通过；`git diff --check` 无空白错误。未新增专门自动测试，自适应告警只有源码和静态分析验证。
+  - **多平台与限制**：沿用 desen_ui、主题 token、实际容器宽和文字缩放，桌面窄窗、平板、手机与 TV 共用告警布局。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、矮窗、TV 遥控、键盘、触控、读屏及三类失败重试的运行时验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-28：第一百零八轮（Bilibili 选集换行与胶囊读屏去重）⇒
+  - **窄屏选集**：影视详情在低于播放器紧凑断点的容器中，将上一组、下一组和跳转动作由固定 `Row` 改为右对齐 `Wrap`；宽度不足时按行折行，避免大字号或极窄侧栏把三个动作挤出容器，宽屏操作位置不变。
+  - **无障碍名称**：`VodStatPill` 在 `label` 与 `value` 相同时只读一次文案，不同时继续拼接“标签 + 数值”；收藏/已收藏不再被读屏重复，点赞、投币、收藏计数仍保留完整名称。
+  - **复查结论**：详情操作区、评论、UP 主行、共享 SectionHeader 和播放器控制栏未确认新的高置信缺口，不做推测性重排。本轮未改视觉 token、Provider、接口、播放器、下载、社交写入或配置。
+  - **配置与主要文件**：无新增 Slang key、持久化配置、依赖或主题 token。修改 `modules/vod/widgets/vod_widgets.dart`、`modules/vod/pages/vod_season_page.dart` 与本台账；同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：两个 Dart 文件仅做单文件格式化；App `dart analyze lib test` 最终为 **No issues found**；`vod_social_test.dart` **14/14**、`vod_search_and_pgc_test.dart` **14/14** 逐文件运行通过，合计 **28/28**；`git diff --check` 无空白错误。未新增专门自动测试，两处修复只有源码、静态分析和现有相关测试验证。
+  - **多平台与限制**：沿用 desen_ui 动作、主题 token、实际容器宽和文字缩放，桌面窄窗、平板、手机与 TV 共用选集布局。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、极窄侧栏、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-28：第一百零九轮（Bilibili 大字号选集与窄海报信息收口）⇒
+  - **分 P 编号**：视频详情选集行的固定 36px 编号栏改为按 `MediaQuery.textScaler` 同步扩宽；默认字号保持原宽度，大字号下 `P100` 等编号不再提前省略，标题仍由 `Expanded` 占用剩余空间。
+  - **当前集信息**：影视详情海报旁的内容区低于 `LiveWindow.pair` 时，当前集徽标与标题改为上下排列；宽内容区继续保持原来的同行布局，避免窄海报栏和大字号把徽标、标题互相挤压。
+  - **复查结论**：作者行、操作胶囊、评论、共享 SectionHeader 和播放器控制栏未确认新的高置信缺口，不做推测性重排。本轮未改视觉 token、Provider、接口、播放器、下载、社交写入或配置。
+  - **配置与主要文件**：无新增 Slang key、持久化配置、依赖或主题 token。修改 `modules/vod/pages/vod_video_page.dart`、`modules/vod/pages/vod_season_page.dart` 与本台账；同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：两个 Dart 文件仅做单文件格式化；App `dart analyze lib test` 最终为 **No issues found**；`vod_search_and_pgc_test.dart` 逐文件运行 **14/14** 通过；`git diff --check` 无空白错误。未新增专门自动测试，两处布局修复只有源码、静态分析和现有相关测试验证。
+  - **多平台与限制**：沿用 desen_ui、主题 token、实际容器宽和文字缩放，桌面窄窗、平板、手机与 TV 共用信息布局。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、极窄海报栏、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-28：第一百一十轮（Bilibili UP 主页身份去重与下载分组头收口）⇒
+  - **UP 主页顶栏**：顶栏固定显示内容所属平台，UP 主姓名只保留在下方身份区；避免首屏重复同一姓名，也避免数据从空态进入后顶栏标题随姓名出现而跳变。加载、失败与空态仍沿用原有骨架和内容区。
+  - **下载分组头**：共享 `DownloadGroupHead` 的集数/分部文案改为 `Flexible` 单行省略，标题继续占用剩余宽度，菜单按钮保持可达；窄窗、大字号或长本地化文案不再由无弹性计数行挤爆整行。
+  - **复查结论**：UP 头像与资料区、下载筛选、批量动作面板、任务状态行和详情栏已有响应式收口，本轮不做推测性重排。未改视觉 token、Provider、接口、播放器、下载写入、社交行为或配置。
+  - **配置与主要文件**：无新增 Slang key、持久化配置、依赖或主题 token。修改 `modules/vod/pages/vod_uploader_page.dart`、`shared/widgets/download_task_card.dart` 与本台账；同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：两个 Dart 文件仅做单文件格式化；App `dart analyze lib test` 最终为 **No issues found**；`vod_downloads_test.dart` 逐文件运行 **21/21** 通过；`git diff --check` 无空白错误。未新增专门自动测试，两处 UI 修复只有源码、静态分析和现有相关测试验证。
+  - **多平台与限制**：沿用 desen_ui、主题 token 与实际容器约束，桌面窄窗、平板、手机与 TV 共用实现。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、极窄窗口、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-28：第一百一十一轮（Bilibili 动态消息行窄屏收口）⇒
+  - **封面宽度**：`VodDynamicRow` 按卡片内容实际宽度选择 88px/112px 封面；窄内容区不再让固定大封面占满正文空间，宽屏保持原尺寸。
+  - **作者与日期**：日期由无弹性 `Text` 改为 `Flexible` 单行省略并右对齐，作者继续占用剩余宽度；长姓名、跨年日期或大字号不再把消息行顶出容器。
+  - **复查结论**：卡片预览已按文字缩放信息区高度并在窄舞台改为纵向排列，用户搜索行的粉丝/视频数也已使用 `Wrap`，本轮不做重复改造。未改视觉 token、Provider、接口、播放器、下载、社交写入或配置。
+  - **配置与主要文件**：无新增 Slang key、持久化配置、依赖或主题 token。修改 `modules/vod/widgets/vod_widgets.dart` 与本台账；同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：Dart 文件仅做单文件格式化；App `dart analyze lib test` 最终为 **No issues found**；`vod_dynamics_test.dart` **7/7**、`vod_card_settings_test.dart` **6/6** 逐文件运行通过，合计 **13/13**；`git diff --check` 无空白错误。未新增专门自动测试，布局修复只有源码、静态分析和现有相关测试验证。
+  - **多平台与限制**：沿用 desen_ui、主题 token 与实际容器约束，桌面窄窗、平板、手机与 TV 共用实现。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、极窄窗口、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-28：第一百一十二轮（Bilibili 搜索历史与影视追番徽标窄屏收口）⇒
+  - **搜索历史标题**：历史标题改为单行省略，长本地化文案或大字号不再在清空按钮旁折成多行；标题让出剩余宽度，清空按钮继续完整显示并保持可点击。
+  - **影视追番徽标**：游客已追状态的 `DsBadge` 改为 `Flexible` 单行省略，影视标题继续由 `Expanded` 占用剩余空间；极窄海报旁信息区或大字号不再由无弹性徽标挤压标题乃至撑出行。
+  - **复查结论**：搜索结果网格、筛选面板、历史词条与删除按钮、影视选集分页/跳转和信息区文字缩放已有响应式处理，本轮不做重复改造。未改视觉 token、Provider、接口、播放器、下载、社交写入或配置。
+  - **配置与主要文件**：无新增 Slang key、持久化配置、依赖或主题 token。修改 `modules/vod/pages/vod_search_page.dart`、`modules/vod/pages/vod_season_page.dart` 与本台账；同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：两个 Dart 文件仅做单文件格式化（0 changed）；App `dart analyze lib test` 为 **No issues found**；`vod_search_and_pgc_test.dart` **14/14**、`vod_feeds_and_history_test.dart` **10/10** 逐文件运行通过，合计 **24/24**；`git diff --check` 无空白错误。未新增专门自动测试，两处布局修复只有源码、静态分析和现有相关测试验证。
+  - **多平台与限制**：沿用 desen_ui、主题 token 与实际容器约束，桌面窄窗、平板、手机与 TV 共用实现。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、极窄窗口、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-28：第一百一十三轮（Bilibili 视频详情与 UP 主页身份行收口）⇒
+  - **视频详情关注按钮**：作者身份与关注按钮在内容区低于 `LiveWindow.pair` 时改为上下排列，关注按钮在身份行下方右对齐；宽内容区继续同行。游客、无有效 mid 与关注状态加载中的按钮呈现条件不变，姓名、粉丝/视频数和签名仍单行省略。
+  - **UP 主页平台徽标**：姓名旁的 `DsBadge` 改为 `Flexible` 单行省略，姓名继续占用剩余宽度；长平台名、长 UP 名或大字号不再由无弹性徽标挤爆身份行。
+  - **复查结论**：评论区排序、评论元信息、分 P 列表、选集信息、下载任务卡与下载状态页已有换行、文字缩放或弹性文本处理，本轮不做重复改造。未改视觉 token、Provider、接口、播放器、下载、社交写入或配置。
+  - **配置与主要文件**：无新增 Slang key、持久化配置、依赖或主题 token。修改 `modules/vod/pages/vod_video_page.dart`、`modules/vod/pages/vod_uploader_page.dart` 与本台账；同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：两个 Dart 文件仅做单文件格式化，最终复跑 0 changed；App `dart analyze lib test` 最终为 **No issues found**；`vod_signed_walks_test.dart` **12/12**、`vod_social_test.dart` **14/14** 逐文件运行通过，合计 **26/26**；`git diff --check` 无空白错误。未新增专门自动测试，两处布局修复只有源码、静态分析和现有相关测试验证。
+  - **多平台与限制**：沿用 desen_ui、主题 token、实际容器宽和文字缩放，桌面窄窗、平板、手机与 TV 共用身份布局。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、极窄窗口、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-28：第一百一十四轮（Bilibili 操作胶囊与分 P 时长窄屏收口）⇒
+  - **详情操作胶囊**：`VodStatPill` 的数值/动作文字改为 `Flexible` 单行省略，胶囊图标保持原尺寸；窄内容区、大字号或较长本地化动作文案不再由无弹性文字撑出胶囊，读屏仍使用完整 `label + value`。
+  - **分 P 时长**：选集行尾时长改为 `Flexible` 单行省略并右对齐，编号栏继续按文字缩放扩宽，标题保留 `Expanded`；大字号下编号、标题、时长和当前播放图标共同竞争宽度时不再由时长顶出行。
+  - **复查结论**：动态卡片封面与作者/日期、视频行封面与标题、详情操作区换行、评论元信息和下载区域已有响应式处理，本轮不做重复改造。未改视觉 token、Provider、接口、播放器、下载、社交写入或配置。
+  - **配置与主要文件**：无新增 Slang key、持久化配置、依赖或主题 token。修改 `modules/vod/widgets/vod_widgets.dart`、`modules/vod/pages/vod_video_page.dart` 与本台账；同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：两个 Dart 文件仅做单文件格式化（0 changed）；App `dart analyze lib test` 为 **No issues found**；`vod_signed_walks_test.dart` **12/12**、`vod_card_settings_test.dart` **6/6** 逐文件运行通过，合计 **18/18**；`git diff --check` 无空白错误。未新增专门自动测试，两处布局修复只有源码、静态分析和现有相关测试验证。
+  - **多平台与限制**：沿用 desen_ui、主题 token、实际容器约束与文字缩放，桌面窄窗、平板、手机与 TV 共用实现。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、极窄窗口、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-28：第一百一十五轮（Bilibili 视频行时间戳与详情窄栏动作收口）⇒
+  - **视频行时间戳**：宽行标题后的历史/稍后再看时间戳改为 `Flexible` 单行省略，标题继续由 `Expanded` 占用剩余空间；极窄信息区、大字号或较长时间文案不再挤压标题。低于 `LiveWindow.table` 时时间戳置于标题下方的原有分支保持不变。
+  - **详情窄栏动作**：分 P 的“跳转”与“相关推荐”的“换一换”在实际容器宽低于 `LiveWindow.toolbar` 时移到对应标题下方并右对齐，宽栏继续与标题同行；选集数量、推荐数量条件、忙碌禁用状态和点击行为均不改变。
+  - **复查结论**：动态卡片、用户搜索行、历史/收藏行高、批量管理栏、评论区排序和下载区域已有响应式处理，本轮不做重复改造。未修改共享 `SectionHeader`，避免扩大其他模块的影响面；未改视觉 token、Provider、接口、播放器、下载、社交写入或配置。
+  - **配置与主要文件**：无新增 Slang key、持久化配置、依赖或主题 token。修改 `modules/vod/widgets/vod_widgets.dart`、`modules/vod/pages/vod_video_page.dart` 与本台账；同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：两个 Dart 文件仅做单文件格式化（`vod_video_page.dart` 1 changed，另一个 0 changed）；App `dart analyze lib test` 为 **No issues found**；`vod_signed_walks_test.dart` **12/12**、`vod_card_settings_test.dart` **6/6**、`vod_dynamics_test.dart` **7/7**、`vod_feeds_and_history_test.dart` **10/10** 逐文件运行通过，合计 **35/35**；`git diff --check` 无空白错误。未新增专门自动测试，三处布局修复只有源码、静态分析和现有相关测试验证。
+  - **多平台与限制**：沿用 desen_ui、主题 token、实际容器约束与文字缩放，桌面窄窗、平板、手机与 TV 共用实现。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、极窄窗口、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-28：第一百一十六轮（Bilibili 播放器悬浮预览与提示条窄窗收口）⇒
+  - **进度悬浮预览**：`VodSeekBar` 的预览宽由固定 168 改为 `min(168, 进度条实际可用宽)`，起点 clamp 与预览图尺寸同步使用收缩后的宽度，宽屏仍保持原 168×94 比例；小窗扣除两端时钟与边距后不再把固定宽预览顶出进度条。
+  - **画面提示条**：`VodPictureNotice` 的长文案改为 `Flexible`、最多两行并省略，图标和操作按钮保持不收缩；窄窗、大字号或较长本地化提示不再由无弹性正文撑出玻璃胶囊。倒计时、续播、片头片尾提示的触发条件和点击行为不变。
+  - **复查结论**：搜索、UP 主页、动态、影视选集、评论区、下载页、封面角标和共享网格已覆盖窄栏、换行、省略或文字缩放；`DsBadge` 自带弹性标签与单行省略，本轮不做重复改造。未修改共享 `PlayerSeekLayer` 或 `PlayerGlassPill`，未改视觉 token、Provider、接口、播放、下载、社交写入或配置。
+  - **配置与主要文件**：无新增 Slang key、持久化配置、依赖或主题 token。修改 `modules/vod/widgets/vod_player_chrome.dart` 与本台账；同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：Dart 文件仅做单文件格式化（0 changed）；App `dart analyze lib test` 为 **No issues found**；`vod_seek_bar_test.dart` **1/1** 逐文件运行通过；`git diff --check` 无空白错误。未新增专门自动测试，两处布局修复只有源码、静态分析和现有 seek 交互测试验证。
+  - **多平台与限制**：沿用 desen_ui、主题 token、实际容器约束与文字缩放，桌面窄窗、平板、手机与 TV 共用实现。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、极窄窗口、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-28：第一百一十七轮（播放器时钟大字号与手势提示窄窗收口）⇒
+  - **进度条时钟**：共享 `PlayerSeekLayer` 不再把起止时间固定为 46 宽，而是按实际文字缩放测量较长时间文本；宽度足够时保持起止时间—进度条—起止时间的单行结构，空间不足或大字号时改为上下两行，进度条继续占满可用宽。时钟均单行省略，小时时长、大字号和极窄小窗不再发生时间换行或横向溢出，拖动、键盘与回调逻辑不变。
+  - **画面手势提示**：`VodGestureTip` 增加 320 最大宽，数值和说明均改为居中单行省略；长倍速、长本地化说明或大字号不再撑高、撑宽画面中央提示胶囊。音量、亮度、倍速与滑动的触发条件和反馈时序不变。
+  - **复查结论**：`DsChip` 内部已有 `Flexible` 标签、单行省略和 `DefaultTextStyle`，搜索历史不重复改造；工具栏、动态行、用户行、评论区与影视选集已有窄栏保护。本轮修改共享进度层，收益同时覆盖 Bilibili、虎牙、红果、IPTV、直播回放、影视与壁纸播放器，未改直播徽标行或各自业务状态。
+  - **配置与主要文件**：无新增 Slang key、持久化配置、依赖或主题 token。修改 `shared/player/player_seek_layer.dart`、`modules/vod/widgets/vod_player_chrome.dart` 与本台账；同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：两个 Dart 文件仅做单文件格式化（`player_seek_layer.dart` 2 changed，另一个 0 changed）；App `dart analyze lib test` 为 **No issues found**；`vod_seek_bar_test.dart` **1/1**、`floating_video_test.dart` **6/6** 逐文件运行通过，合计 **7/7**；`git diff --check` 无空白错误。未新增专门布局测试，修复由源码、静态分析和现有交互回归测试验证。
+  - **多平台与限制**：沿用 desen_ui、主题 token、实际容器约束与文字缩放，桌面窄窗、平板、手机与 TV 共用实现。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、极窄窗口、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-28：第一百一十八轮（Bilibili 画面提示动作与扫码弹窗窄窗收口）⇒
+  - **一次性提示动作**：`VodPictureNotice` 的操作按钮改为 `Flexible`，与提示正文共同分配胶囊内的可用宽度；按钮继续沿用 `DsButton` 内部的单行省略，极窄小窗、大字号或较长“从头播放/跳过片头片尾/取消”文案不再由不可压缩按钮撑出玻璃胶囊。图标、文案两行上限和全部回调保持不变。
+  - **扫码登录二维码**：`VodAppLoginDialog` 的二维码区域由固定 `184×184` 改为按弹窗实际内容宽收缩的 `SizedBox.square`，边长上限仍为 184；正常窗口保持原尺寸，极窄窗口下保持正方形和白色扫描底。二维码申请、轮询、确认保存、过期与重试流程均不改变。
+  - **复查结论**：`DsDialog` 虽会随窗口缩窄，但内边距会进一步压缩内容宽，原固定二维码在内容宽低于 184 时没有收缩路径；详情头部、UP 头部、分 P、评论区、控制栏、搜索历史和下载分组已有弹性或窄栏分支，本轮不重复改造。未修改 desen_ui 包或共享 `PlayerGlassPill`。
+  - **配置与主要文件**：无新增 Slang key、持久化配置、依赖、Provider 或主题 token。修改 `modules/vod/widgets/vod_player_chrome.dart`、`modules/vod/widgets/vod_app_login_dialog.dart` 与本台账；同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：两个 Dart 文件仅做单文件格式化（均 0 changed）；App `dart analyze lib test` 为 **No issues found**；`vod_settings_and_login_test.dart` **6/6** 逐文件运行通过；`git diff --check` 无空白错误。未新增专门布局测试，修复由源码、静态分析和现有登录会话回归测试验证。
+  - **多平台与限制**：沿用 desen_ui、主题 token 和实际容器约束，桌面极窄窗、平板、手机与 TV 共用实现。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、极窄窗口、扫码、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-28：第一百一十九轮（Bilibili 影视播放器顶部条窄窗收口）⇒
+  - **标题与画面动作分槽**：影视非沉浸播放器顶部条的 `PlayerCapsuleHead` 改为放入 `Expanded + Align(centerStart)`，右侧画中画、小窗和更多动作组保持原样。标题胶囊继续受自身 420 最大宽与内部单行省略约束，同时完整让出右端动作所需宽度；长剧名、大字号或窄舞台不再通过不可压缩标题把动作组顶出画面。
+  - **复查结论**：共享 `PlayerCapsuleHead` 已有内部弹性标题，缺陷在影视页父 `Row` 的装配方式，因此只改调用处、不改共享组件。影视详情头部、选集网格、小窗 chrome、控制栏和浮层宿主已有按实际宽折叠、收缩或滚动保护，本轮不重复改造；返回、播放、下载和画面动作逻辑不变。
+  - **配置与主要文件**：无新增 Slang key、持久化配置、依赖、Provider 或主题 token。修改 `modules/vod/pages/vod_season_page.dart` 与本台账；同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：`vod_season_page.dart` 单文件格式化 0 changed；App `dart analyze lib test` 为 **No issues found**；`vod_playback_settings_test.dart` **9/9**、`vod_seek_bar_test.dart` **1/1** 逐文件运行通过，合计 **10/10**；`git diff --check` 无空白错误。未新增专门布局测试，修复由源码、静态分析和现有播放交互回归测试验证。
+  - **多平台与限制**：沿用 desen_ui、主题 token 和实际容器约束，桌面极窄窗、平板、手机与 TV 共用实现。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、极窄窗口、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-28：第一百二十轮（Bilibili 普通视频下载胶囊与影视静音提示收口）⇒
+  - **下载进度可收缩**：普通视频播放器的 `_downloadPill` 将进度文字放入 `Flexible`，并限制为单行省略；加载圈与暂停按钮保持原有尺寸和回调。长本地化文案、大字号或极窄小窗不再通过不可压缩进度文字撑出玻璃胶囊。
+  - **静音提示避开画面动作**：影视页非沉浸且非舞台模式显示顶部条时，“仅画面”徽标由 `top: 8` 下移到现有间距档位组合的 `48 + 8`，不再覆盖右上角画中画、小窗和更多动作；沉浸、舞台模式与小窗模式的原有位置和显隐条件不变。
+  - **复查结论**：普通视频非沉浸顶部条没有标题且窄栏已折叠为更多按钮，沉浸标题已有弹性槽位；分 P 列表、`VodStatPill`、控制栏、小窗 chrome 和浮层宿主已有收缩保护，本轮不重复改造。无新增 Slang key、持久化配置、依赖、Provider 或主题 token，下载与播放业务逻辑不变。
+  - **配置与主要文件**：修改 `modules/vod/pages/vod_video_page.dart`、`modules/vod/pages/vod_season_page.dart` 与本台账；同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：两个 Dart 文件仅做单文件格式化（均 0 changed）；App `dart analyze lib test` 为 **No issues found**；`vod_downloads_test.dart` **21/21**、`vod_playback_settings_test.dart` **9/9**、`vod_seek_bar_test.dart` **1/1** 逐文件运行通过，合计 **31/31**；`git diff --check` 无空白错误。未新增专门布局测试，修复由源码、静态分析和现有下载、播放回归测试验证。
+  - **多平台与限制**：沿用 desen_ui、主题 token 和实际容器约束，桌面极窄窗、平板、手机与 TV 共用实现。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、极窄窗口、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-28：第一百二十一轮（Bilibili 影视宽窗舞台宽度与选集范围收口）⇒
+  - **海报跟随舞台实际宽度**：影视宽窗打开选集侧栏时，`stage` 接收扣除侧栏与页面内边距后的可用宽度，再按同一紧凑断点选择 110 或 216 海报宽。侧栏拖宽或默认打开时，标题、标签和动作区不再被固定 216 海报挤压；单列布局与侧栏收起状态保持原有尺寸规则。
+  - **选集范围从 1 开始**：分页提示由 `$first–$last` 改为 `${first + 1}–$last`，首屏显示 `1–20`，后续页显示 `21–40`，消除从 0 开始和页边界重复的误导。选集数量、分组大小、跳转和播放逻辑不变。
+  - **复查结论**：影视详情头部已有标题省略、事实两行、当前剧集窄栏换行和动作 Wrap；选集卡片已有按文字缩放计算的信息区高度。本轮只修正舞台宽度传入与分页范围两处确定问题，不重复改造已有保护。无新增 Slang key、持久化配置、依赖、Provider 或主题 token。
+  - **配置与主要文件**：修改 `modules/vod/pages/vod_season_page.dart` 与本台账；同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：`vod_season_page.dart` 单文件格式化 0 changed；App `dart analyze lib test` 为 **No issues found**；`vod_playback_settings_test.dart` **9/9**、`vod_seek_bar_test.dart` **1/1** 逐文件运行通过，合计 **10/10**；`git diff --check` 无空白错误。未新增专门布局或分页测试，修复由源码、静态分析和现有播放交互回归测试验证。
+  - **多平台与限制**：沿用 desen_ui、主题 token 和实际容器约束，桌面极窄窗、平板、手机与 TV 共用实现。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、极窄窗口、侧栏拖拽、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-28：第一百二十二轮（Bilibili 影视选集角标窄卡收口）⇒
+  - **角标跟随卡片内宽**：选集封面左上角的播放中徽标与 `RoomCoverChip` 统一包入 `ConstrainedBox`，最大宽度取当前网格列宽减去左右各 6 的定位边距。播放中徽标不再按内容无限撑开，非播放状态也不再受共享胶囊默认 200 上限影响；文字继续由 `DsBadge` 继承单行省略规则，强调色、定位和卡片点击行为不变。
+  - **复查结论**：影视详情头部的标题、标签、事实、当前剧集和动作区，以及普通视频分 P、评论、下载胶囊和播放器浮层已有按实际宽收缩、换行或省略保护，本轮不重复改造。无新增 Slang key、持久化配置、依赖、Provider 或主题 token。
+  - **配置与主要文件**：修改 `modules/vod/pages/vod_season_page.dart` 与本台账；同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：`vod_season_page.dart` 单文件格式化 0 changed；App `dart analyze lib test` 为 **No issues found**；`vod_playback_settings_test.dart` **9/9**、`vod_seek_bar_test.dart` **1/1** 逐文件运行通过，合计 **10/10**；`git diff --check` 无空白错误。未新增专门布局测试，修复由源码、静态分析和现有播放交互回归测试验证。
+  - **多平台与限制**：沿用 desen_ui、主题 token 和实际网格列宽，桌面极窄窗、平板、手机与 TV 共用实现。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、极窄窗口、长本地化文案、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-28：第一百二十三轮（Bilibili 详情头部大字号宽度预算）⇒
+  - **UP 关注按钮让出身份空间**：普通视频详情头部的横向 UP 行仍由身份区吸收剩余宽度，但关注按钮新增不超过行宽 45% 的上限。常规字号下按钮保持原尺寸；长本地化文案或大字号把按钮撑大时，按钮内部文字优先省略，不再挤占头像与 UP 名称或顶出行外。窄屏下移到身份区下方的布局不变。
+  - **海报评分守住海报内边**：影视详情海报右上角评分徽标新增 `posterWidth - 12` 的最大宽度，与左右各 6 的定位边距一致。评分在 110 或 216 海报宽、大字号和自定义主题下都保留完整胶囊，不越过海报边缘；评分内容、强调色与显隐条件不变。
+  - **复查结论**：普通视频统计、规格、动作胶囊、分 P 与评论，以及影视标题、标签、事实、当前剧集、选集网格和播放器浮层已有收缩或换行保护，本轮不重复改造。无新增 Slang key、持久化配置、依赖、Provider 或主题 token，关注与播放业务逻辑不变。
+  - **配置与主要文件**：修改 `modules/vod/pages/vod_video_page.dart`、`modules/vod/pages/vod_season_page.dart` 与本台账；同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：两个 Dart 文件仅做单文件格式化（均 0 changed）；App `dart analyze lib test` 为 **No issues found**；`vod_playback_settings_test.dart` **9/9**、`vod_seek_bar_test.dart` **1/1** 逐文件运行通过，合计 **10/10**；`git diff --check` 无空白错误。未新增专门布局测试，修复由源码、静态分析和现有播放交互回归测试验证。
+  - **多平台与限制**：沿用 desen_ui、主题 token 和实际容器宽度，桌面极窄窗、平板、手机与 TV 共用实现。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、长本地化文案、极窄窗口、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-28：第一百二十四轮（Bilibili 影视窄舞台画面动作收口）⇒
+  - **窄舞台只保留更多**：影视播放器在实际舞台宽低于播放紧凑断点时，顶部画面动作组由画中画、小窗、更多三枚按钮收口为仅“更多”；沉浸模式按窗口宽判断，普通页面按扣除选集侧栏后的 stage 可用宽判断。返回胶囊与标题因此获得完整空间，宽舞台继续保持原有三按钮布局。
+  - **收起动作进入更多**：紧凑形态下，画中画与小窗动作移入播放器更多菜单，继续沿用原有可用性判断、图标、选中态和回调；宽屏更多菜单不重复显示这两项。没有删除功能，也没有改变画中画、小窗或播放状态逻辑。
+  - **复查结论**：普通视频已有同类窄舞台收口，影视详情头部、选集角标、侧栏舞台宽度、控制栏与画面提示也已有响应式保护，本轮只补齐影视顶部画面动作这一处确定性缺口。无新增 Slang key、持久化配置、依赖、Provider 或主题 token。
+  - **配置与主要文件**：修改 `modules/vod/pages/vod_season_page.dart` 与本台账；同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：`vod_season_page.dart` 单文件格式化成功（1 changed）；App `dart analyze lib test` 为 **No issues found**；`vod_playback_settings_test.dart` **9/9**、`vod_seek_bar_test.dart` **1/1** 逐文件运行通过，合计 **10/10**；`git diff --check` 无空白错误。未新增专门布局测试，修复由源码、静态分析和现有播放交互回归测试验证。
+  - **多平台与限制**：沿用 desen_ui、主题 token、实际 stage 可用宽与文字缩放，桌面窄窗、宽窗展开侧栏、平板、手机与 TV 共用实现。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、极窄窗口、侧栏拖拽、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-28：第一百二十五轮（Bilibili 详情动作、选集时长与加载骨架窄栏收口）⇒
+  - **下载按钮守住宽栏预算**：普通视频详情操作区在宽栏单行布局中，为下载按钮增加不超过操作区 45% 的最大宽度。常规文案与字号下保持原尺寸；长本地化文案或大字号把按钮撑大时，由按钮内部单行省略吸收压力，不再挤压左侧点赞、投币、收藏和分享胶囊。窄栏原有换行布局不变。
+  - **选集时长保持单行**：影视选集卡片信息区的时长文本增加单行省略约束，与标题共用按文字缩放增长的信息区高度。极窄网格列、大字号或异常时长文本不再换行撑出卡片，播放状态、封面、点击与选集逻辑不变。
+  - **加载骨架按内容区分宽**：普通视频加载态的两组双条骨架由固定 88 宽改为各占一半可用宽，仍保留 8 间距。极窄窗口下两条骨架随内容区收缩，不再以固定宽度相加溢出；正常窗口的加载形状与真实内容结构不变。
+  - **复查结论**：详情 UP 行、统计胶囊、影视头部、选集角标、播放器顶部动作与控制栏已有弹性或响应式保护，本轮不重复改造。无新增 Slang key、持久化配置、依赖、Provider 或主题 token。
+  - **配置与主要文件**：修改 `modules/vod/pages/vod_video_page.dart`、`modules/vod/pages/vod_season_page.dart` 与本台账；同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：两个 Dart 文件仅做单文件格式化（均 0 changed）；App `dart analyze lib test` 为 **No issues found**；`vod_playback_settings_test.dart` **9/9**、`vod_seek_bar_test.dart` **1/1** 逐文件运行通过，合计 **10/10**；`git diff --check` 无空白错误。未新增专门布局测试，修复由源码、静态分析和现有播放交互回归测试验证。
+  - **多平台与限制**：沿用 desen_ui、主题 token、实际容器宽度与文字缩放，桌面极窄窗、平板、手机与 TV 共用实现。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、长本地化文案、极窄窗口、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-28：第一百二十六轮（Bilibili 卡片角标与 UP 关注按钮宽度预算）⇒
+  - **卡片时长让出封面空间**：普通视频网格卡片底部行以实际可用宽为准，为时长胶囊增加不超过 45% 的最大宽度。播放量与弹幕胶囊继续由 Expanded 包裹的 Wrap 吸收剩余空间；常规尺寸下布局不变，长时长、大字号或极窄卡片不再把时长胶囊顶出封面。
+  - **UP 关注按钮守住身份区**：UP 主页宽栏身份行为关注按钮增加不超过容器宽 45% 的最大宽度，按钮仍沿用 desen_ui 的单行内部省略。长本地化文案或大字号下优先省略按钮文字，不再挤压头像、名称与平台徽标；低于 420 时按钮移到身份区下方的既有布局不变。
+  - **复查结论**：动态行、用户行、列表行、统计胶囊和影视继续观看行已有弹性收缩或单行保护，本轮不重复改造。无新增 Slang key、持久化配置、依赖、Provider 或主题 token。
+  - **配置与主要文件**：修改 `modules/vod/widgets/vod_widgets.dart`、`modules/vod/pages/vod_uploader_page.dart` 与本台账；同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：两个 Dart 文件仅做单文件格式化（均 0 changed）；App `dart analyze lib test` 为 **No issues found**；`vod_card_settings_test.dart` **6/6**、`vod_search_and_pgc_test.dart` **14/14** 逐文件运行通过，合计 **20/20**；`git diff --check` 无空白错误。未新增专门布局测试，修复由源码、静态分析和现有卡片配置、搜索与影视回归测试验证。
+  - **多平台与限制**：沿用 desen_ui、主题 token、实际容器宽度与文字缩放，桌面极窄窗、平板、手机与 TV 共用实现。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、长本地化文案、极窄窗口、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-28：第一百二十七轮（Bilibili 封面角标按实际封面收口）⇒
+  - **列表时长不越出封面**：普通视频列表行的时长胶囊新增 `coverWidth - 8` 的最大宽度，与底部 4、末端 4 的定位边距一致。88、112、104 和 148 四种封面宽下都保留完整胶囊外观；大字号或异常时长文本由内部单行省略吸收，不再向左越过封面边缘。
+  - **影视角标守住海报内边**：影视卡片左上角评分或状态徽标改为同时约束起边与终边，并由起始对齐保留原有位置。长状态文案、大字号和极窄海报列宽下徽标在海报内省略，不再只受自身默认最大宽度约束而顶到海报外。
+  - **复查结论**：网格卡片底部角标、影视详情海报评分和选集角标已有宽度预算，本轮只补齐列表行时长与影视卡片角标。评分、状态、时长内容及显隐规则不变，无新增 Slang key、持久化配置、依赖、Provider 或主题 token。
+  - **配置与主要文件**：修改 `modules/vod/widgets/vod_widgets.dart` 与本台账；同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：`vod_widgets.dart` 单文件格式化 0 changed；App `dart analyze lib test` 为 **No issues found**；`vod_card_settings_test.dart` **6/6**、`vod_search_and_pgc_test.dart` **14/14** 逐文件运行通过，合计 **20/20**；`git diff --check` 无空白错误。未新增专门布局测试，修复由源码、静态分析和现有卡片配置、搜索与影视回归测试验证。
+  - **多平台与限制**：沿用 desen_ui、主题 token、实际封面宽度与文字缩放，桌面极窄窗、平板、手机与 TV 共用实现。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、长本地化文案、极窄窗口、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-28：第一百二十八轮（Bilibili 下载宽窗口空白详情栏收口）⇒
+  - **详情栏只随可见选择出现**：下载页仅在窗口达到 `downloadWorkspace` 且当前筛选结果中确有选中任务时显示 340px 详情栏。未选中任务或筛选隐藏选中项时，列表占满内容区，不再长期保留一条空栏；选中可见任务后仍按原位置展开详情。
+  - **保持现有下载能力**：任务搜索、状态筛选、仅可播放筛选、批量操作、详情弹窗、打开文件与删除逻辑均不变。共享 `DownloadDetailsPane` 的空态处理保留，本轮只调整 Bilibili 页面是否挂载该栏。
+  - **复查结论**：VOD 工具栏、搜索筛选面板与下载状态栏已有窄屏动作发布、Wrap 和可滚动页签保护，本轮不重复改造。无新增 Slang key、持久化配置、依赖、Provider、主题 token 或数据层变更。
+  - **配置与主要文件**：修改 `modules/vod/pages/vod_downloads_page.dart` 与本台账；同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：`vod_downloads_page.dart` 仅做单文件格式化；App `dart analyze lib test` 为 **No issues found**；`vod_card_settings_test.dart` **6/6**、`vod_search_and_pgc_test.dart` **14/14** 逐文件运行通过，合计 **20/20**；`git diff --check` 无空白错误。未新增专门布局测试，现有回归测试覆盖卡片配置、搜索和影视状态，不覆盖本次宽窗详情栏挂载条件。
+  - **多平台与限制**：沿用 desen_ui、主题 token 和实际页面可用宽，桌面窄窗、宽窗、平板、手机与 TV 共用实现。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、长本地化文案、极窄窗口、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-28：第一百二十九轮（Bilibili 列表行高随主题字号与文字缩放增长）⇒
+  - **视频行不再被固定高度裁住**：新增 `vodVideoRowExtent(context)`，以 104 为基线，按主题 body/caption 的实际字号、行高和系统文字缩放预算两行标题、堆叠时间戳与元信息；内容预算更高时列表行随之增高。首页、分区、搜索视频结果、UP 投稿与加载骨架、收藏列表统一使用该计算。
+  - **用户搜索行保留完整身份信息**：新增 `vodUserRowExtent(context)`，按一行名称、两行签名和可换行的两项统计计算保守高度，避免大字号或窄宽时签名、统计挤出固定行。
+  - **保持既有信息与操作**：卡片/列表切换、间距、封面、显隐设置、分页、筛选和点击行为不变；历史记录使用自适应高度的 `SliverList`，本轮不改为固定行高。无新增 Slang key、持久化配置、依赖、Provider、主题 token 或数据层变更。
+  - **配置与主要文件**：修改 `modules/vod/widgets/vod_widgets.dart`、`modules/vod/pages/vod_page.dart`、`modules/vod/pages/vod_search_page.dart`、`modules/vod/pages/vod_regions_page.dart`、`modules/vod/pages/vod_uploader_page.dart`、`modules/vod/pages/vod_personal_page.dart` 与本台账；同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：六个 Dart 文件仅做单文件格式化；App `dart analyze lib test` 为 **No issues found**；`vod_card_settings_test.dart` **6/6**、`vod_search_and_pgc_test.dart` **14/14** 逐文件运行通过，合计 **20/20**；`git diff --check` 无空白错误。现有测试不覆盖本次行高公式，已机械复核视频/用户行高调用点和骨架一致性。
+  - **多平台与限制**：沿用 desen_ui 主题排版和系统文字缩放，桌面极窄窗、平板、手机与 TV 共用实现。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、长本地化文案、极窄窗口、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-28：第一百三十轮（Bilibili 剧集恢复、窄屏动作与预览生命周期收口）⇒
+  - **剧集失败可直接恢复**：仅在播放器尚未取得句柄且打开失败时显示完整危险提示；普通页面置于播放器下方，沉浸与横屏舞台置于画面内，窄宽时重试按钮移到提示下方。重试沿用当前失败集数，运行期 seek/播放错误仍保留底部单行提示，不误判为打开失败。
+  - **控制栏与目录跟随观看状态**：错误存在时暂停自动隐藏，已有隐藏计时器触发前再次校验错误；打开剧集目录后定位当前集，普通页面顶部移除与页面标题重复的季名，返回按钮和图片动词保持原功能。
+  - **窄屏动作不再重复且可防溢出**：独立搜索路由只绘制本地动作，不再同时发布到 AppShell；共享页头直接动作区可横向滚动，更多按钮保持可见，长文案与大字号不再挤爆行。
+  - **进度条与网格预览交互收口**：VOD 进度条命中高度由 18 增至 24，视觉轨道粗细不变；仅自定义进度条的外层键盘壳跳过 Tab 遍历，保留其自身键盘能力与内置进度条焦点；视频、影视预览按内容身份重建播放器，避免网格复用后继续播放上一条。
+  - **配置与主要文件**：修改 `modules/vod/pages/vod_season_page.dart`、`shared/player/player_overlay.dart`、`shared/player/player_seek_layer.dart`、`layouts/page_head_actions.dart`、`modules/vod/widgets/vod_toolbar.dart`、`modules/vod/widgets/vod_player_chrome.dart`、`modules/vod/widgets/vod_preview.dart` 与本台账。无新增 Slang key、持久化配置、依赖、Provider、主题 token 或数据层变更。
+  - **验证**：七个 Dart 文件仅做单文件格式化；App `dart analyze lib test` 为 **No issues found**；`vod_seek_bar_test.dart` **1/1**、`vod_search_and_pgc_test.dart` **14/14**、`vod_playback_settings_test.dart` **9/9** 逐文件运行通过，合计 **24/24**；`git diff --check` 无空白错误。现有测试覆盖进度条键盘、搜索与影视状态、播放设置，不覆盖本次错误覆盖层、目录滚动、动作行布局和预览重建。
+  - **多平台与限制**：沿用 desen_ui、主题 token、现有断点与页面可用宽，桌面极窄窗、平板、手机与 TV 共用实现。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、长本地化文案、极窄窗口、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。影视卡片大字号时预览与全网格高度仍未统一，留待共享网格尺寸契约专项处理；评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-28：第一百三十一轮（Bilibili 大字号网格、沉浸播放与信息流状态收口）⇒
+  - **影视卡片高度统一**：新增共享 `ratioCardTileHeight`，比例卡只放大超出设计基线的信息区；真实网格、加载骨架和设置预览共用公式，影视首页、搜索结果与关注影视网格补齐比例和信息区参数，避免大字号裁切或骨架高度跳变，并同步改善 D-pad 行定位。
+  - **播放器状态与锁定一致**：普通视频沉浸模式也显示已有错误、静音和重试层；侧栏在存在分 P 时显示“分 P”，否则显示“相关”。影视页补齐 F11 窗口全屏，沉浸退出、图片动词与 stageOnly 返回统一遵守锁定状态，只保留解锁入口。
+  - **信息流与 UP 主页状态连续**：动态页筛选条在加载、首屏错误、源为空和正常列表状态持续可见；UP 首屏失败显示独立错误与重试，不再伪装成空主页。关注状态区分读取中、已知结论和读取失败，读取中禁用按钮，失败后可重试，乐观切换与迟到读取保护保持不变；UP 身份行去除与页头重复的平台信息。
+  - **配置与主要文件**：修改 `shared/grids/card_grid.dart`、`modules/vod/pages/vod_card_preview_page.dart`、`modules/vod/pages/vod_pgc_page.dart`、`modules/vod/pages/vod_search_page.dart`、`modules/vod/pages/vod_personal_page.dart`、`modules/vod/pages/vod_video_page.dart`、`modules/vod/pages/vod_season_page.dart`、`modules/vod/pages/vod_page.dart`、`modules/vod/pages/vod_uploader_page.dart`、`modules/vod/controller/vod_social.dart`、`test/vod/vod_social_test.dart`、`test/shared/card_grid_columns_test.dart` 与本台账。无新增 Slang key、持久化配置、依赖、Provider 或主题 token；关注控制器仅将状态改为现有 Provider 上的记录类型。
+  - **验证**：十二个 Dart 文件仅做单文件格式化；App `dart analyze lib test` 为 **No issues found**；`vod_social_test.dart` **14/14**、`vod_search_and_pgc_test.dart` **14/14**、`vod_seek_bar_test.dart` **1/1**、`card_grid_columns_test.dart` **7/7**、`card_grid_widget_test.dart` **7/7**、`card_grid_dpad_test.dart` **5/5**、`paged_card_grid_test.dart` **6/6**、`vod_playback_settings_test.dart` **9/9** 逐文件运行通过，合计 **63/63**；`git diff --check` 无空白错误。新增比例卡高度回归覆盖常规字号、2 倍文字缩放和无信息区三种情况，并机械复核网格、骨架、预览、锁定条件、F11 与关注状态消费者。
+  - **多平台与限制**：沿用 desen_ui、主题 token、系统文字缩放与现有页面可用宽，桌面极窄窗、平板、手机与 TV 共用实现。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、长本地化文案、极窄窗口、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-28：第一百三十二轮（Bilibili 状态语义、剧集兜底与分页连续性收口）⇒
+  - **点赞区分读取中与读取失败**：`VodLikeState` 记录已知点赞结论和读取状态；读取中禁用写入，失败后提供重试，乐观切换、失败回滚与 generation 防迟到覆盖保持不变，并新增两项控制器回归。
+  - **影视页交互与剧集文案收口**：追番写入期间禁用按钮，避免快速重复提交；空或纯空白剧集标题在头部、网格文字、网格语义、封面兜底与图片语义统一显示“第 N 话”，封面集数徽标限制单行省略。
+  - **列表切换不沿用旧分页状态**：搜索结果按查询、类型、排序和时长重建网格子树，个人页追番按类型重建；追番首帧未完成时显示加载态而非空态，稍后再看带旧数据刷新时显示顶部进度条。
+  - **大字号与下载统计校正**：用户搜索行粉丝数、视频数单行省略，避免固定行高被统计换行撑破；下载页与下载设置入口的已完成字节均排除磁盘文件已缺失的任务，其余清理记录行为不变。
+  - **配置与主要文件**：修改 `modules/vod/controller/vod_social.dart`、`modules/vod/pages/vod_video_page.dart`、`test/vod/vod_social_test.dart`、`modules/vod/pages/vod_season_page.dart`、`shared/grids/room_cover_chip.dart`、`modules/vod/pages/vod_search_page.dart`、`modules/vod/pages/vod_personal_page.dart`、`modules/vod/widgets/vod_widgets.dart`、`modules/vod/pages/vod_downloads_page.dart` 与本台账。无新增 Slang key、持久化配置、依赖或主题 token；点赞沿用既有 Provider，仅细化状态类型。
+  - **验证**：九个 Dart 文件仅做单文件格式化；App `dart analyze lib test` 为 **No issues found**；`vod_social_test.dart` **16/16**、`vod_search_and_pgc_test.dart` **14/14**、`vod_feeds_and_history_test.dart` **10/10**、`vod_downloads_test.dart` **21/21** 逐文件运行通过，合计 **61/61**；`git diff --check` 无空白错误。已机械复核点赞消费者、追番 busy 传参、剧集标题兜底、两处分页 key、下载缺失文件排除与共享 chip 默认行为。
+  - **多平台与限制**：沿用 desen_ui、主题 token、系统文字缩放与现有页面可用宽，桌面极窄窗、平板、手机与 TV 共用实现。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、长本地化文案、极窄窗口、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。共享卡片网格尚无独立翻页错误通道，翻页失败仍沿用“刷新失败”横幅，留待后续专项；评论回复列表与 DASH 音视频轨下载仍未实施，本轮未提交或推送。
+
+- 2026-11-28：第一百三十三轮（Bilibili 分页时序、播放器可用态与大字号交互收口）⇒
+  - **替换列表后翻页不再丢失**：分页请求返回后等待父组件下一帧重建，再判断是否新增数据；等待期间拒绝重复翻页，解决控制器替换列表并立即完成 Future 时误判“没有新增内容”的问题。
+  - **保留内容的失败提示不再误称刷新失败**：共享卡片网格将翻页或刷新后的横幅标题统一为现有“加载失败”，沿用原 `refreshError` 入口、具体错误原因、重试、关闭和读屏播报，避免扩大公共 API 迁移。
+  - **播放进度条按内容变化重绘**：自绘进度条改为比较完整缓冲区间和章节位置列表，并补齐悬停颜色与章节颜色比较；播放位置不变时，缓冲推进或章节标记更新也会刷新画面。
+  - **沉浸播放保留完整键盘操作**：普通与沉浸式布局共用同一份快捷键表，全屏或画中画中仍可使用播放、音量、进度、倍速、静音和退出键；Adapter 错误出现时立即取消隐藏计时器，并在调度和回调时再次校验错误，避免错误提示被自动隐藏。
+  - **倍速能力与视觉状态一致**：普通视频和影视页在取得可播放句柄前禁用倍速入口及选项，键盘调倍速、悬停开启和迟到面板请求同步守卫；共享播放器选项与选择按钮以弱化前景表达禁用，已打开的目录可关闭但不可选择。
+  - **大字号网格行高只缩放一次**：VOD 视频行与用户行高度 helper 改为提供主题字号预算，由 `CardGrid` 统一应用系统文字缩放，避免浏览、搜索、UP 主和个人页列表被连续放大两次。
+  - **空搜索不再提供无效动作**：搜索按钮随输入控制器更新，空白输入时禁用；键盘提交与 `_run` 内部的空白保护保留，不新增搜索配置或状态。
+  - **配置与主要文件**：修改 `shared/grids/paged_card_grid.dart`、`shared/grids/card_grid.dart`、`modules/vod/widgets/vod_player_chrome.dart`、`modules/vod/pages/vod_video_page.dart`、`modules/vod/pages/vod_season_page.dart`、`modules/vod/pages/vod_search_page.dart`、`modules/vod/widgets/vod_widgets.dart`、`shared/player/player_overlay.dart`、`shared/player/player_bar_choice.dart`、`test/shared/paged_card_grid_test.dart`、`test/shared/card_grid_widget_test.dart`、`test/vod/vod_seek_bar_test.dart`、`test/shared/card_grid_columns_test.dart` 与本台账。无新增 Slang key、持久化配置、依赖、Provider 或主题 token；禁用能力直接读取现有可播放句柄。
+  - **验证**：十三个 Dart 文件仅做单文件格式化（2 changed）；App `dart analyze lib test` 最终为 **No issues found**；`paged_card_grid_test.dart` **7/7**、`card_grid_widget_test.dart` **7/7**、`card_grid_columns_test.dart` **8/8**、`vod_seek_bar_test.dart` **2/2**、`vod_search_and_pgc_test.dart` **14/14** 逐文件运行通过，合计 **38/38**；`git diff --check` 无空白错误。新增回归覆盖替换列表后的翻页、加载失败文案、播放静止时缓冲区间变化和 VOD 行高不重复缩放。
+  - **多平台与限制**：沿用 desen_ui、主题 token、系统文字缩放与现有播放器能力，桌面、平板、手机与 TV 共用实现。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、长本地化文案、极窄窗口、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-28：第一百三十四轮（Bilibili 加载反馈、分页可用态、大字号目录与读屏语义收口）⇒
+  - **分页请求期间明确禁用**：共享分页网格在数据源加载或异步翻页等待期间向 `DsPagination` 传空回调，使用原生禁用前景与语义；返回后恢复，避免仅丢弃点击却仍显示为可操作。
+  - **动态末页刷新完整反馈**：已有动态且无更多页时，首页刷新或重试显示顶部进度条；末页刷新失败不再被“无更多”分支隐藏，错误原因与重试动作保留在列表底部。
+  - **播放器禁用态一致**：不可用的已选目录项同步弱化勾选颜色；集数方块与分段按钮由固定宽高改为最小尺寸约束，常规字号保持基线，大字号允许内容增高而不裁切。
+  - **共享卡片读屏信息完整**：视频卡按当前显示设置播报标题、UP 主、播放量、弹幕、时长和榜单排名；动态卡播报作者、日期与正文，避免 `DsCard.semanticLabel` 替换内部语义后丢失可见信息。
+  - **配置与主要文件**：修改 `shared/grids/paged_card_grid.dart`、`modules/vod/pages/vod_page.dart`、`shared/player/player_overlay.dart`、`modules/vod/widgets/vod_widgets.dart`、`test/shared/paged_card_grid_test.dart` 与本台账。无新增 Slang key、持久化配置、依赖、Provider 或主题 token；语义文案复用 VOD 现有字段与日期、时长格式器。
+  - **验证**：五个 Dart 文件仅做单文件格式化；App `dart analyze lib test` 为 **No issues found**；`paged_card_grid_test.dart` **8/8**、`vod_feeds_and_history_test.dart` **10/10**、`vod_dynamics_test.dart` **7/7**、`vod_social_test.dart` **16/16**、`vod_card_settings_test.dart` **6/6**、`vod_seek_bar_test.dart` **2/2** 逐文件运行通过，合计 **49/49**；`git diff --check` 无空白错误。新增回归覆盖加载中与异步翻页中的分页器禁用及恢复。
+  - **多平台与限制**：沿用 desen_ui、主题 token、系统文字缩放与共享卡片组件，桌面、平板、手机与 TV 共用实现。通用网格骨架的加载语义因缺少合适的现用本地化文案暂缓，未复用“加载更多”“正在读取弹幕”等语义不同的字符串。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、长本地化文案、极窄窗口、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-28：第一百三十五轮（Bilibili 搜索闭环、UP 登录入口、卡片语义与大字号浮层收口）⇒
+  - **搜索清空形成完整闭环**：输入被清空或空提交时退出旧结果并回到历史页，保留当前搜索类型；复用 controller 的空白查询重置与在途请求作废能力，不新增状态。
+  - **窄屏保留搜索提交**：搜索字段旁始终保留可聚焦按钮，窄屏收为带语义标签的图标按钮，宽屏保留文字按钮；搜索历史标题与清空动作在窄屏或大字号下改为纵向排列，避免长本地化文案溢出。
+  - **UP 主页只读账号可继续操作**：支持内置浏览器的宿主在只读账号下显示登录入口，登录后继续使用原关注链路；无内置浏览器或无效 mid 时不展示无效动作，加载骨架仍只对应关注按钮。
+  - **共享卡片读屏信息补齐**：影视卡补评分与更新状态，用户行补简介、粉丝数与视频数，视频行补副标题、播放量、弹幕、时长与时间戳；带尾部操作的视频行不覆盖删除等内部按钮语义。
+  - **播放器浮层适应长内容**：滑杆数值、统计面板数值和弹幕高级样式入口改为可收缩文本或最小高度约束，大字号与长 backend/renderer/本地化文案不再挤压或裁切。
+  - **配置与主要文件**：修改 `modules/vod/pages/vod_search_page.dart`、`modules/vod/pages/vod_uploader_page.dart`、`modules/vod/widgets/vod_widgets.dart`、`shared/player/player_overlay.dart`、`shared/player/player_stats_overlay.dart`、`shared/player/player_danmaku_quick_controls.dart` 与本台账。无新增 Slang key、持久化配置、依赖、Provider 或主题 token。
+  - **验证**：六个 Dart 文件仅做单文件格式化（1 changed）；App `dart analyze lib test` 为 **No issues found**；`paged_card_grid_test.dart` **8/8**、`vod_feeds_and_history_test.dart` **10/10**、`vod_dynamics_test.dart` **7/7**、`vod_social_test.dart` **16/16**、`vod_card_settings_test.dart` **6/6**、`vod_seek_bar_test.dart` **2/2**、`vod_search_and_pgc_test.dart` **14/14** 逐文件运行通过，合计 **63/63**；`git diff --check` 无空白错误。
+  - **多平台与限制**：沿用 desen_ui、主题 token、系统文字缩放与内置浏览器能力探测，桌面、平板、手机与 TV 共用实现，登录入口仅在实际支持时显示。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、长本地化文案、极窄窗口、TV 遥控、键盘、触控、内置登录页和读屏验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-28：第一百三十六轮（简介展开状态与登录能力边界收口）⇒
+  - **简介内容切换后恢复折叠**：普通视频与影视季页共用的 `VodFoldedText` 在文本或折叠行数变化时重置展开状态，避免切换到新视频或新剧集后仍显示上一条内容的完整简介。
+  - **展开动作读屏状态补齐**：展开/收起按钮通过 desen_ui 的 `semanticExpanded` 暴露当前状态，复用现有展开与收起文案，不新增本地化 key。
+  - **无效 WebView 登录入口下线**：Bilibili 主页动态、个人页平台列表与播放器字幕面板仅在 `bilibiliWebLoginAvailable` 为真时显示网页登录按钮；无内置浏览器时保留说明与空态，不再提供打不开的入口。
+  - **配置与主要文件**：修改 `modules/vod/widgets/vod_widgets.dart`、`modules/vod/pages/vod_page.dart`、`modules/vod/pages/vod_personal_page.dart`、`modules/vod/pages/vod_video_page.dart` 与本台账。无新增 Slang key、持久化配置、依赖、Provider 或主题 token。
+  - **验证**：四个 Dart 文件仅做单文件格式化（0 changed）；App `dart analyze lib test` 为 **No issues found**；`vod_search_and_pgc_test.dart` **14/14**、`vod_settings_and_login_test.dart` **6/6**、`vod_card_settings_test.dart` **6/6** 逐文件运行通过，合计 **26/26**；本轮编辑路径 `git diff --check` 无空白错误。
+  - **多平台与限制**：沿用 desen_ui、主题 token、系统文字缩放与内置浏览器能力探测，桌面、平板、手机与 TV 共用实现。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、长本地化文案、极窄窗口、TV 遥控、键盘、触控、内置登录页和读屏验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-28：第一百三十七轮（下载工具栏响应式规则统一）⇒
+  - **中窄宽度下载页使用明确动作入口**：共享下载队列头改为按页面可用宽 `< LiveWindow.toolbar` 折叠批量动作，600–719px 区间从图标溢出菜单切换为带文字的“更多”弹窗按钮，避免桌面窄窗、平板分栏与手机出现不同的动作发现方式。
+  - **详情操作区复用统一断点**：普通视频详情操作区原有的 `720` 魔法数字替换为 `LiveWindow.toolbar`，保持现有横排与纵排行为不变，后续调整工具栏规则时两处同步。
+  - **配置与主要文件**：修改 `shared/widgets/download_workspace.dart`、`modules/vod/pages/vod_video_page.dart` 与本台账。无新增 Slang key、持久化配置、依赖、Provider 或主题 token。
+  - **验证**：两个 Dart 文件仅做单文件格式化（0 changed）；App `dart analyze lib test` 为 **No issues found**；`vod_downloads_test.dart` **21/21**、`vod_search_and_pgc_test.dart` **14/14** 逐文件运行通过，合计 **35/35**；本轮编辑路径 `git diff --check` 无空白错误。
+  - **多平台与限制**：沿用 desen_ui、主题 token、系统文字缩放与页面可用宽，桌面、平板、手机与 TV 共用实现。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、长本地化文案、极窄窗口、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-28：第一百三十八轮（下载窄屏动作收口与大字号徽标约束）⇒
+  - **窄屏设置入口并入更多面板**：下载队列可用宽低于 `LiveWindow.toolbar` 时隐藏独立设置图标，将设置项放入带文字的“更多”弹窗；即使没有可用批量动作，设置入口仍可打开，宽屏继续保留原有设置图标与溢出菜单。
+  - **下载状态徽标允许收缩**：共享任务行的状态徽标增加 `Flexible` 约束，沿用 desen_ui 徽标自身的文本收缩能力，避免长本地化文案或系统大字号把进度条与任务说明挤出可用宽度。
+  - **配置与主要文件**：修改 `shared/widgets/download_workspace.dart`、`shared/widgets/download_task_card.dart` 与本台账。无新增 Slang key、持久化配置、依赖、Provider 或主题 token。
+  - **验证**：两个 Dart 文件仅做单文件格式化（0 changed）；App `dart analyze lib test` 为 **No issues found**，最终编辑路径复查同样无问题；`vod_downloads_test.dart` **21/21**、`hongguo_downloads_test.dart` **19/19** 逐文件运行通过，合计 **40/40**；本轮编辑路径 `git diff --check` 无空白错误。
+  - **多平台与限制**：共享下载组件同时服务 VOD、虎牙、红果与音乐下载页，桌面、平板、手机与 TV 共用同一套响应式行为；未新增模块专属分叉。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、长本地化文案、极窄窗口、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-28：第一百三十九轮（影视季页窄内容区标题与追番状态收口）⇒
+  - **标题不再与追番徽标争宽**：影视季页头部按标题区域的实际可用宽布局；低于 `LiveWindow.pair` 时把只读“正在追”徽标移到标题下方，宽内容区继续保留标题与徽标同行，长标题仍为两行省略。
+  - **保持既有信息与动作**：可写账号继续使用关注按钮，不显示重复只读徽标；海报、评分、选集、播放、下载、分享和简介行为不变。无新增 Slang key、持久化配置、依赖、Provider、主题 token 或数据层变更。
+  - **配置与主要文件**：修改 `modules/vod/pages/vod_season_page.dart` 与本台账；同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：季页仅做单文件格式化（1 changed）；App `dart analyze lib test` 为 **No issues found**；`vod_search_and_pgc_test.dart` **14/14** 逐文件运行通过；本轮编辑路径 `git diff --check` 无空白错误。现有测试覆盖搜索与影视状态，不覆盖本次头部响应式排布。
+  - **多平台与限制**：沿用 desen_ui、主题 token、系统文字缩放与 `LiveWindow.pair` 现有断点，桌面极窄窗、平板、手机与 TV 共用实现。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、长本地化文案、极窄窗口、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-28：第一百四十轮（下载空态居中与宽度收口）⇒
+  - **空队列不再贴顶**：下载管理的真正空队列与筛选无结果状态复用 `VodStatePane`，在剩余高度内垂直居中，内容超高时仍可滚动，宽屏限制空态内容宽度，窄屏继续完整显示说明与操作。
+  - **保持既有操作与文案**：打开文件夹、清除筛选、空队列标题与说明、筛选状态和队列数据行为均不变；只替换页面级空态容器，不修改下载状态机或共享卡片。无新增 Slang key、持久化配置、依赖、Provider、主题 token 或数据层变更。
+  - **配置与主要文件**：修改 `modules/vod/pages/vod_downloads_page.dart` 与本台账；同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：下载页仅做单文件格式化（1 changed）；App `dart analyze lib test` 为 **No issues found**；`vod_downloads_test.dart` **21/21** 逐文件运行通过；本轮编辑路径 `git diff --check` 无空白错误。现有测试覆盖下载记录与状态机，不覆盖本次空态布局。
+  - **多平台与限制**：复用 VOD 模块现有空态容器、desen_ui 和主题 token，桌面、平板、手机与 TV 共用实现。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、长本地化文案、极窄窗口、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-28：第一百四十一轮（影视继续观看占位与 UP 头部大字号收口）⇒
+  - **无封面继续观看不再撑破横排**：影视首页继续观看卡片的封面与缺失封面占位统一放进 44×58 固定槽位，图片加载失败或没有封面时仍保持同一几何形状，标题与进度继续占据剩余宽度。
+  - **UP 头部随大字号纵向收口**：UP 主页身份区与加载骨架统一读取 `LiveWindow.pair`，并在系统文字缩放超过 1.5 倍时把关注或登录动作移到身份信息下方；宽屏常规字号继续保留右侧动作，避免骨架与真实内容切换时跳版。
+  - **配置与主要文件**：修改 `modules/vod/pages/vod_pgc_page.dart`、`modules/vod/pages/vod_uploader_page.dart` 与本台账。无新增 Slang key、持久化配置、依赖、Provider、主题 token 或数据层变更；同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：两个 Dart 文件仅做单文件格式化（1 changed）；App `dart analyze lib test` 为 **No issues found**；`vod_search_and_pgc_test.dart` **14/14**、`vod_social_test.dart` **16/16** 逐文件运行通过，合计 **30/30**；本轮编辑路径 `git diff --check` 无空白错误。现有测试覆盖影视目录与关注状态，不覆盖本次封面占位和头部响应式排布。
+  - **多平台与限制**：沿用 desen_ui、主题 token、系统文字缩放与现有断点，桌面、平板、手机与 TV 共用实现。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、长本地化文案、极窄窗口、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-28：第一百四十二轮（影视状态、个人批量和下载筛选的大字号收口）⇒
+  - **影视标题状态随大字号纵排**：影视季页的只读追番徽标与当前集徽标在内容区不足或系统文字缩放超过 1.5 倍时移到标题下方，避免大字号重新挤进窄内容区；宽屏常规字号保留原有横排。
+  - **个人页批量栏按组件宽度布局**：历史与收藏的批量操作栏改用自身可用宽和 `LiveWindow.compact` 判断，并在大字号下将已选数量与删除/完成动作改为上下两行，不再只依赖窗口宽度。
+  - **下载筛选允许大字号换行**：状态页签与“仅可播放”筛选在系统文字缩放超过 1.5 倍时切为纵向布局，避免加大的标签挤占状态页签空间。
+  - **配置与主要文件**：修改 `modules/vod/pages/vod_season_page.dart`、`modules/vod/pages/vod_personal_page.dart`、`modules/vod/pages/vod_downloads_page.dart` 与本台账。无新增 Slang key、持久化配置、依赖、Provider、主题 token 或数据层变更；同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：三个 Dart 文件仅做单文件格式化（3 changed）；App `dart analyze lib test` 为 **No issues found**；`vod_search_and_pgc_test.dart` **14/14**、`vod_library_history_test.dart` **19/19**、`vod_downloads_test.dart` **21/21** 逐文件运行通过，合计 **54/54**；本轮编辑路径 `git diff --check` 无空白错误。现有测试覆盖影视目录、个人库与下载状态，不覆盖本次大字号响应式排布。
+  - **多平台与限制**：沿用 desen_ui、主题 token、系统文字缩放与现有断点，桌面、平板、手机与 TV 共用实现。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、长本地化文案、极窄窗口、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-28：第一百四十三轮（UP 加载骨架与搜索组件宽度收口）⇒
+  - **UP 骨架补齐登录动作槽位**：未登录且 Web 登录可用时，真实 UP 头部会出现登录按钮；加载骨架此前只识别关注动作，会在内容到达后多出一行或一个右侧按钮。骨架现同时接收 `canSignIn`，关注与登录共用同一账号动作占位，窄屏和大字号的纵横排布与真实头部保持一致。
+  - **搜索按钮按自身可用宽切换**：搜索输入行改用 `LayoutBuilder` 和 `LiveWindow.toolbar` 判断，侧栏、分栏或其他容器压缩内容区时，即使窗口本身不窄，搜索按钮也会提前收成图标形态，为输入框和筛选入口留出空间；筛选动作的既有窄屏面板路径不变。
+  - **配置与主要文件**：修改 `modules/vod/pages/vod_search_page.dart`、`modules/vod/pages/vod_uploader_page.dart` 与本台账。无新增 Slang key、持久化配置、依赖、Provider、主题 token 或数据层变更；同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：两个 Dart 文件仅做单文件格式化（0 changed）；App `dart analyze lib test` 为 **No issues found**；`vod_search_and_pgc_test.dart` **14/14**、`vod_social_test.dart` **16/16**、`card_grid_columns_test.dart` **8/8** 逐文件运行通过，合计 **38/38**；本轮编辑路径 `git diff --check` 无空白错误。现有测试覆盖搜索、影视、关注状态与卡片几何，不覆盖本次登录骨架和容器宽度排布。
+  - **多平台与限制**：沿用 desen_ui、主题 token 与现有断点，桌面、平板、手机与 TV 共用实现。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、长本地化文案、极窄窗口、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-28：第一百四十四轮（热门排名与动态卡片窄屏收口）⇒
+  - **热门卡片接入榜单序号**：热门页此前没有使用视频卡已有的排名角标能力，榜单与推荐页在卡片视图下缺少明确的次序表达。现按热门列表的累计顺序向卡片传递 1 基排名；筛选隐藏条目时保留原榜单位置，推荐与分区页不显示排名，列表视图保持原有信息密度。
+  - **动态卡片按容器宽与字号重排**：动态作者与发布时间在组件可用宽不足 `LiveWindow.pair` 或系统文字缩放超过 1.5 倍时改为纵排；可用宽不足 320 且存在封面时，封面移到文字下方并限制为 160 宽，避免头像、长文和固定封面把正文压成窄条。宽屏常规字号仍保持作者、时间与封面同行。
+  - **不可打开动态去掉悬停反馈**：没有关联视频、`onOpen` 为空的动态卡片不再显示可点击的悬停背景，避免静态内容伪装成入口；有关联视频的动态保持原有整卡点击与悬停状态。
+  - **配置与主要文件**：修改 `modules/vod/pages/vod_page.dart`、`modules/vod/widgets/vod_widgets.dart` 与本台账。无新增 Slang key、持久化配置、依赖、Provider、主题 token 或数据层变更；排名复用现有卡片参数与榜单顺序，同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：两个 Dart 文件仅做单文件格式化（1 changed）；App `dart analyze lib test` 为 **No issues found**；`vod_feeds_and_history_test.dart` **10/10**、`vod_dynamics_test.dart` **7/7**、`vod_card_settings_test.dart` **6/6** 逐文件运行通过，合计 **23/23**；本轮编辑路径 `git diff --check` 无空白错误。现有测试覆盖榜单取流、动态状态与卡片可见性，不覆盖本次排名角标和动态响应式排布。
+  - **多平台与限制**：沿用 desen_ui、主题 token、系统文字缩放与现有断点，桌面、平板、手机与 TV 共用实现。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、长本地化文案、极窄窗口、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-28：第一百四十五轮（详情页大字号重排与评论首屏状态）⇒
+  - **详情页横向区域统一按字号收口**：UP 身份与关注按钮、点赞/收藏/分享/下载动作、分 P 标题与跳转、评论标题与排序此前只按容器宽度决定是否同行，系统文字放大后长文案仍会挤回横向布局。现四处都同时检查组件可用宽与文字缩放，宽度不足 `LiveWindow.pair` 或 `LiveWindow.toolbar`，或文字缩放超过 1.5 倍时，动作移到下一行并保持既有右对齐；宽屏常规字号布局不变。
+  - **评论首次请求显示加载态**：评论 Provider 尚未建立该视频状态、首帧请求尚未开始时，页面此前只显示标题。现将该阶段视为加载中并显示现有 `DsSpinner`，同时禁用排序切换，避免把待加载误显示为空列表或允许并发重排；已有错误、空列表、分页与重试状态保持原路径。
+  - **配置与主要文件**：修改 `modules/vod/pages/vod_video_page.dart` 与本台账。无新增 Slang key、持久化配置、依赖、Provider、主题 token 或数据层变更；复用现有 desen_ui 控件与断点，同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：一个 Dart 文件仅做单文件格式化（1 changed）；App `dart analyze lib test` 为 **No issues found**；`vod_social_test.dart` **16/16**、`vod_search_and_pgc_test.dart` **14/14** 逐文件运行通过，合计 **30/30**；本轮编辑路径 `git diff --check` 无空白错误。现有测试覆盖评论状态、搜索与影视目录，不覆盖本次大字号响应式排布和首屏加载视觉。
+  - **多平台与限制**：沿用 desen_ui、主题 token、系统文字缩放与现有断点，桌面、平板、手机与 TV 共用实现。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、长本地化文案、极窄窗口、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。评论回复列表与 DASH 音视频轨下载仍留待后续独立任务，本轮未提交或推送。
+
+- 2026-11-29：第一百四十六轮（全模块窄容器、大字号与异步状态收口）⇒
+  - **播放器按实际内容宽重排**：虎牙视频播放页与红果播放页改用自身 `LayoutBuilder` 约束决定紧凑布局、舞台列宽和侧栏宽度，侧栏折叠或嵌入容器压缩时不再错误保留双栏。IPTV 窄舞台把频道胶囊下移，为右上动作簇让出第一行；频道名和节目副标题进入 `Flexible`，长文案省略但不丢按钮。
+  - **音乐与红果动作区可换行**：音乐收藏页播放全部、随机播放和清空收藏改为 `Wrap`；歌曲行与表头、字体 specimen、录像库日期组头由固定高度改为最小高度，系统大字号下自然增高。红果收藏与历史批量栏按组件可用宽和字号切换上下两行，保留计数及删除、完成动作。
+  - **IPTV 导入与频道信息不再挤压**：导入预览、Xtream 检查账号与预览动作改为右对齐换行；频道板“接下来”节目文本进入 `Expanded`；节目时间列由固定宽改为最小宽。无新增入口或删除既有动作。
+  - **共享下载行与排队操作修复**：下载任务卡在窄于 `LiveWindow.pair` 或文字缩放超过 1.5 倍时，把进度条移到徽标和说明下方；虎牙、红果与 VOD 的排队任务统一接入可用暂停动作。音乐 skipped 任务列表复用现有“已跳过”文案，与详情状态一致。
+  - **直播房间区分加载、失败与空**：直播间详情请求失败且无缓存时显示错误说明和重试，不再永久骨架；房间录制文件面板分别显示加载、扫描失败重试和真正空态，已有缓存继续展示。
+  - **录制筛选与卡片共用展示状态**：录制页筛选改用 `RecordingDisplayState`，录制中、加入中、等待、暂停、失败、已保存和文件已删除与卡片徽标保持同一归类；录制卡操作组和开播检测开关允许窄宽换行，紧凑状态行改为上下分层。
+  - **后台播放引导补齐状态**：加载时显示设备与步骤骨架，错误时显示错误说明和重新读取，真正不可用仍保留原说明。复用现有 desen_ui、主题 token 与 Slang key，无新增依赖、Provider、持久化配置或数据层能力。
+  - **配置与主要文件**：修改 `modules/huya/pages/huya_video_player_page.dart`、`modules/huya/pages/huya_downloads_pane.dart`、`modules/hongguo/pages/hongguo_player_page.dart`、`modules/hongguo/pages/hongguo_page.dart`、`modules/hongguo/pages/hongguo_downloads_page.dart`、`modules/iptv/pages/iptv_play_page.dart`、`modules/iptv/views/iptv_import_preview_pane.dart`、`modules/iptv/views/iptv_import_source_pane.dart`、`modules/iptv/views/iptv_channel_board.dart`、`modules/iptv/views/iptv_guide_panel.dart`、`modules/music/views/music_mine_view.dart`、`modules/music/widgets/music_widgets.dart`、`modules/music/views/music_downloads_view.dart`、`modules/vod/pages/vod_downloads_page.dart`、`shared/widgets/download_task_card.dart`、`modules/live/room/page/room_details.dart`、`modules/live/room/chat/room_record_tab.dart`、`modules/live/recorder/pages/recorder_page.dart`、`modules/live/recorder/pages/recorder_library_pane.dart`、`features/settings/pages/background_guide_pane.dart`、`features/settings/pages/font_manager_page.dart` 与本台账。同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：21 个 Dart 文件仅做单文件格式化（10 changed）；App `dart analyze lib test` 为 **No issues found**；`huya_downloads_test.dart` **8/8**、`hongguo_downloads_test.dart` **19/19**、`vod_downloads_test.dart` **21/21**、`recorder_page_providers_test.dart` **2/2**、`iptv_guide_test.dart` **3/3**、`iptv_channel_tile_test.dart` **3/3**、`music_browse_and_lyric_wrappers_test.dart` **11/11**、`hongguo_widgets_test.dart` **13/13**、`room_layout_guard_test.dart` **10/10** 逐文件运行通过，合计 **90/90**；本轮编辑路径及新增频道板文件 `git diff --check` 无空白错误。现有测试覆盖对应状态机和部分组件几何，不覆盖全部本轮响应式与错误态视觉。
+  - **多平台与限制**：沿用 desen_ui、语义主题 token、系统文字缩放和现有 `LiveWindow` 断点，桌面、平板、手机与 TV 共用实现；浅色与深色均由现有主题接管。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、长本地化文案、极窄窗口、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。音乐歌词固定行高定位、红果剧集固定高度定位、播放页标题栏动作预算和壁纸预览动作区留待后续专项处理，本轮未提交或推送。
+
+- 2026-11-29：第一百四十七轮（全模块响应式播放控制与加载状态收口）⇒
+  - **歌词与剧集定位跟随系统字号**：音乐歌词的实际行高同时用于列表 `itemExtent`、自动揭示与拖拽 scrub 行号；红果剧集列表、折叠区和自动定位也使用同一动态行高，range tab 与集数 chip 由固定高度改为最小高度。系统放大文字时不再裁切或用旧行高跳错位置，缩小文字时不压缩既有触控几何。
+  - **播放页与设置标题栏按容器宽重排**：音乐播放页、虎牙播放器顶栏在窄于 `LiveWindow.pair` 或文字缩放超过 1.5 倍时将模式切换或动作簇移到第二行；设置预览标题栏在窄于 `LiveWindow.toolbar` 或大字号时将 trailing 动作移到第二行。关闭、拖动、窗口控制、返回、标题和既有动作均保留。
+  - **设置与导入动作不再挤进单行**：设置排序行、存储目录行、平台显示编辑行在窄容器或大字号时把动作组移到下一行并保持右对齐；平台行继续使用 `KeyedSubtree(ValueKey(id))` 维持重排序身份。IPTV 导入页在 compact、容器宽不足 720 或大字号时将步骤条与来源类型切换移出页头，手机 compact 仍只显示类型切换。
+  - **虎牙区分未加载、空结果与失败**：列表状态增加 `loaded`，分组状态增加 `groupsLoaded`；空分组完成请求后显示既有空态，不再每帧重新 `open()` 或永久骨架，失败仍保留重试。搜索历史词条与清空按钮改为有限宽 `Wrap`，长词条可收缩并省略。
+  - **IPTV 无流切台与迟到事件收口**：切到无线路频道时递增播放请求代次、取消重连并立即静音旧 handle，清空线路与 handle 后显示无流说明；state、handle、error 广播订阅绑定当前请求代次，旧请求迟到事件不能覆盖新频道，dispose 先取消订阅再释放播放器。无线路时不显示投屏动作，TV 页头投屏也受可用线路与窄顶栏条件约束。
+  - **IPTV zapper 行高与键盘定位一致**：分组、频道和节目三列根据系统文字缩放动态增高，列表 `itemExtent`、行容器最小高度和键盘揭示使用同一实际行高；中窄窗分组选择行与手机分组 chip 同样取消固定高度，避免大字号裁切。
+  - **直播与录制异步状态补齐**：录制中心存储加载时先显示骨架，再区分错误和空态；分类 catalog 尚未加载时保持加载态；大字号下录制卡动作组不强行内联。房间事实标签改为 `Wrap`，弹幕设置两端标签改为 `Flexible`，搜索部分失败的重试、范围切换和关闭动作使用按容器宽约束的 `Wrap`，窄提示内可换行。
+  - **窄频道板保留完整操作**：频道头与节目卡按自身可用宽和字号决定是否纵排，收藏、“回到直播”和直播徽标在紧凑布局移到下一行，头像、标题、事实与节目信息不丢失。
+  - **配置与主要文件**：修改 `modules/music/widgets/music_lyric_panel.dart`、`modules/hongguo/widgets/hongguo_episode_shelf.dart`、`modules/music/pages/music_player_page.dart`、`features/settings/surface/settings_preview.dart`、`features/settings/general/settings_order_list.dart`、`modules/huya/controller/huya_video.dart`、`modules/huya/pages/huya_video_page.dart`、`modules/iptv/pages/iptv_play_page.dart`、`features/settings/panes/data_cache_panes.dart`、`features/settings/panes/sites_display_pane.dart`、`modules/live/recorder/pages/recorder_page.dart`、`modules/live/areas/pages/areas_page.dart`、`modules/live/room/page/room_details.dart`、`modules/live/room/page/player_surface_control_bar.dart`、`modules/live/search/search_page.dart`、`modules/iptv/views/iptv_zapper.dart`、`modules/huya/pages/huya_video_player_page.dart`、`modules/huya/pages/huya_search_page.dart`、`modules/iptv/pages/iptv_import_page.dart`、`modules/iptv/views/iptv_channel_board.dart` 与本台账。无新增 Slang key、持久化配置、依赖、Provider、主题 token 或数据层能力；共享工作区同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：20 个 Dart 文件逐文件格式化，收尾修改 zapper 后再次单文件格式化（0 changed）；App `dart analyze lib test` 为 **No issues found**。25 个相关测试文件逐个运行，合计 **192/192**：`hongguo_episode_shelf_test.dart` 6、`hongguo_widgets_test.dart` 13、`music_browse_and_lyric_wrappers_test.dart` 11、`huya_video_test.dart` 12、`huya_material_test.dart` 4、`huya_downloads_test.dart` 8、`iptv_channels_test.dart` 10、`iptv_reminders_test.dart` 10、`iptv_browse_settings_test.dart` 6、`iptv_small_state_test.dart` 11、`iptv_source_pickers_test.dart` 1、`iptv_channel_selection_test.dart` 5、`iptv_guide_test.dart` 3、`iptv_sources_flow_test.dart` 14、`iptv_epg_controller_test.dart` 9、`iptv_sources_page_test.dart` 4、`iptv_channel_tile_test.dart` 3、`areas_controllers_test.dart` 5、`recorder_page_providers_test.dart` 2、`search_controller_test.dart` 8、`recording_settings_reset_test.dart` 1、`settings_search_test.dart` 11、`danmaku_style_settings_test.dart` 22、`playback_settings_quality_test.dart` 10、`module_settings_test.dart` 4。跟踪文件 `git diff --check` 与新增频道板 `git diff --no-index --check` 均未发现空白错误；仅有 Git 的 CRLF 转 LF 提示。现有测试覆盖对应状态机与部分组件几何，不覆盖全部本轮响应式视觉和真实播放器切换。
+  - **多平台与限制**：沿用 desen_ui、主题 token、系统文字缩放和现有断点，桌面、平板、手机与 TV 共用实现，浅色与深色由现有主题接管。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、长本地化文案、极窄窗口、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。窄多窗 Pane 在 `wholeSetFits=false` 时缺失“打开房间/交换”替代入口；上一轮遗留的固定行高与动作区候选已在第一百四十八轮核查，影视分 P 与剧集网格确认已动态适配，IPTV 分组栏、音乐歌曲徽标和影视剧集工具栏完成收口，详见下一轮。本轮未提交或推送。
+
+- 2026-11-29：第一百四十八轮（影视、IPTV 与音乐列表响应式收口）⇒
+  - **IPTV 分组栏行高跟随系统字号**：新增 `iptvGroupRowExtent(context)`，按主题正文实际行高计算分组行最小高度；`ListView.builder.itemExtent` 与 `DsListRowStyle.height` 共用同一值，系统放大文字时列表不再以旧 48px 行高裁切名称或数量。
+  - **影视剧集工具栏纳入大字号重排**：季页剧集分组在容器宽度不足或文字缩放超过 1.5 倍时，把上一组、下一组和跳转动作移到标题下一行并右对齐；原有按钮、顺序和分组范围提示保持不变。
+  - **音乐队列与歌曲行窄宽收口**：队列面板本身使用自然行高和 `GlobalKey` 定位，没有固定 `itemExtent` 算术，无需改动；共享歌曲行已将不可用原因和音质徽标放入 `Flexible` 并限制单行省略，长文案或大字号下不再以非弹性徽标撑出标题行。
+  - **影视既有动态高度复核持平**：`vod_video_page.dart` 的分 P 列表已让 `itemExtent`、列表高度和当前项定位共用动态行高；`vod_season_page.dart` 的剧集网格已按字幕实际行高计算信息区与卡片总高，本轮确认无需重复修改。
+  - **搜索失败提示动作可靠换行**：部分失败提示外层使用自身 `LayoutBuilder`，动作组限制为容器宽度的一半并由 `Wrap` 排列；既避免 `DsAlert.action` 非弹性槽位的无界宽度，也避免直接使用 `Flexible` 与正文 `Expanded` 平分整行宽度。重试、切换范围和关闭顺序不变。
+  - **配置与主要文件**：修改 `modules/live/search/search_page.dart`、`modules/iptv/views/iptv_group_rail.dart`、`modules/vod/pages/vod_season_page.dart`、`modules/music/widgets/music_widgets.dart` 与本台账。只读复核 `modules/vod/pages/vod_video_page.dart`、`modules/music/widgets/music_queue_panel.dart`；无新增 Slang key、持久化配置、依赖、Provider、主题 token 或数据层能力，共享工作区同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：4 个编辑文件仅做单文件格式化；App `dart analyze lib test` 在最终搜索布局调整后再次为 **No issues found**。6 个相关测试文件逐个运行，合计 **48/48**：`search_controller_test.dart` 8、`music_browse_and_lyric_wrappers_test.dart` 11、`iptv_guide_test.dart` 3、`iptv_small_state_test.dart` 11、`iptv_channel_selection_test.dart` 5、`vod_feeds_and_history_test.dart` 10；搜索布局最终调整后另重跑 **8/8**。本轮 4 个编辑路径 `git diff --check` 无空白错误。现有测试覆盖对应状态机和部分组件几何，不覆盖全部响应式视觉。
+  - **多平台与限制**：沿用 desen_ui、主题 token、系统文字缩放和现有断点，桌面、平板、手机与 TV 共用实现，浅色与深色由现有主题接管。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、长本地化文案、极窄窗口、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。本轮未提交或推送。
+
+- 2026-11-29：第一百四十九轮（共享布局、内容卡片与播放器窄容器收口）⇒
+  - **共享组件取消无效固定高**：平台 Tab 行与模块页头改用最小高度；平台选择面板按主题实际字号和行高计算网格高度，大字号不再裁切。信息流失败提示按自身容器宽和文字缩放上下排列，动作组限制最大宽度后换行；关注区标题进入 `Flexible`，长标题单行省略。
+  - **音乐与红果卡片高度统一**：音乐歌单卡片、真实网格和加载骨架共用动态信息区高度。红果卡片信息区、Shelf、预览与 7 个 `PagedCardGrid` 共用同一高度口径，网格只增加大字号信息区增量，避免把基础信息区重复叠加。
+  - **下载与节目行按真实容器宽重排**：虎牙下载页不再按整窗宽决定 340px 详情栏，窄侧栏不会挤空任务列表；音乐和红果下载页在窄容器或大字号时把可播放筛选移到状态 Tabs 下一行并右对齐。IPTV 节目动作文案进入 `Flexible` 并单行省略，标题与按钮保持可见。
+  - **播放器与房间异步状态、动作去重**：虎牙相关推荐浮层区分加载、失败重试和真正空态；嵌入播放器窄顶栏收起重复的音频模式按钮，关注按钮降为图标且保留无障碍名称，音频模式仍可从 More 面板进入。房间 AppBar 按主题文字实际行高和系统缩放计算最低高度，快捷键键帽改用最小高度。
+  - **列表、封面与设置预览同步适配**：直播历史页自绘网格、房间切换器本地网格统一动态高度；红果详情封面改按 LayoutBuilder 内容宽选择尺寸；壁纸预览媒体条在窄容器或大字号时把翻页与随机动作移到第二行，保留原有顺序和禁用条件。影视 VOD 本轮只读复核，未发现需重复修改的同类固定高度。
+  - **配置与主要文件**：修改 `shared/grids/card_grid.dart`、`shared/platforms/platform_picker.dart`、`shared/widgets/module_page_head.dart`、`shared/grids/feed_section_header.dart`、`modules/music/views/music_playlist_card.dart`、`modules/music/views/music_downloads_view.dart`、`modules/hongguo/widgets/hongguo_widgets.dart`、`modules/hongguo/widgets/hongguo_card_preview.dart`、`modules/hongguo/pages/hongguo_page.dart`、`modules/hongguo/pages/hongguo_series_page.dart`、`modules/hongguo/pages/hongguo_downloads_page.dart`、`modules/huya/pages/huya_downloads_page.dart`、`modules/huya/pages/huya_video_player_page.dart`、`modules/iptv/views/iptv_zapper.dart`、`modules/live/history/history_page.dart`、`modules/live/room/page/room_page_bar.dart`、`modules/live/room/page/player_surface_top_bar.dart`、`modules/live/room/page/room_shortcuts.dart`、`modules/live/room/player/room_switcher.dart`、`features/settings/pages/wallpaper_preview_page.dart` 与本台账。无新增 Slang key、持久化配置、依赖、Provider、主题 token 或数据层能力；共享工作区同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：20 个本轮源码文件仅做单文件格式化，收尾修复再次格式化相关单文件；App `dart analyze lib test` 最终为 **No issues found**。14 个相关测试文件逐个运行，合计 **117/117**：`card_grid_widget_test.dart` 7、`paged_card_grid_test.dart` 8、`history_page_test.dart` 4、`hongguo_card_preview_test.dart` 7、`hongguo_widgets_test.dart` 13、`hongguo_series_preview_test.dart` 5、`music_playlists_test.dart` 6、`huya_downloads_test.dart` 8、`huya_video_test.dart` 12、`iptv_channel_tile_test.dart` 3、`room_bar_plan_test.dart` 24、`room_layout_guard_test.dart` 10、`room_bottom_panel_test.dart` 6、`room_card_view_test.dart` 4。本轮编辑路径 `git diff --check` 无空白错误，仅有 Git 的 CRLF 转 LF 提示。现有测试覆盖对应状态机和部分组件几何，不覆盖全部本轮响应式视觉。
+  - **多平台与限制**：沿用 desen_ui、语义主题 token、系统文字缩放和现有 `LiveWindow` 断点，桌面、平板、手机与 TV 共用实现，浅色与深色由现有主题接管。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、长本地化文案、极窄窗口、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。本轮未提交或推送。
+
+- 2026-11-29：第一百五十轮（直播间动作预算、音乐换行与播放器恢复态收口）⇒
+  - **直播间事实与顶栏按剩余空间排布**：紧凑房间的事实统计进入 `Flexible`，标题与人数、观看时长共同分配宽度，长文案和大文字不再以无界统计撑出面板。窄舞台同时遇到大文字时，顶部名称芯片与录制计时降为图标形态，关注、截图、小窗、录制、More 和退出动作及顺序不变。
+  - **堆叠房间先预留表情托盘高度**：页面记录 composer 的表情展开状态，舞台先按实际可用高度扣除 180px 表情面板预算；托盘在有界 composer 内通过 `Flexible` 收缩并保留自身滚动。composer 重建时同步真实表情状态，两个布局分支均采用最小主轴尺寸，避免受限输入区下方留下空白。
+  - **音乐播放条和快捷设置不再裁切**：歌曲动作与右侧工具改为有限宽 `Wrap`，56/60px 条高改为最小高度，进度时钟改为最小宽度，默认视觉尺寸保持。歌词对齐控件在窄于 `LiveWindow.table` 或大文字时移到 `DsListRow` 的有界标题列，不进入无界 trailing 槽。
+  - **内容模块统一保留可增长的 44px 基线**：音乐榜单 Tabs、换源 Chips、虎牙首页/频道/榜单 TopNav、红果榜单/收藏/历史/预约/搜索工具栏以及 IPTV 范围 Tabs，取消会裁切大文字的精确高度外壳；依赖控件自身最小高度或显式 `ConstrainedBox(minHeight: 44)`，常规字号基线不缩小。
+  - **虎牙频道与卡片高度收口**：频道 Chip 条改用横向滚动加自然高度 `Row`，不再被横向 ListView 的紧约束裁切；UP 页热门推荐与精彩视频两处卡片统一使用 `ratioCardTileHeight`，封面比例和大字号信息区增量与其他网格一致。
+  - **播放器恢复动作保持可达**：红果错误层在矮画面、大文字和多个恢复动作下改为内部滚动，保留最近失败原因、等待网络、自动重试、重试耗尽、立即重试、降清晰度、返回剧集和停止自动重试。IPTV 重连提示与打开失败分支同样可滚动，完整错误文本和重试动作不丢失。
+  - **配置与主要文件**：修改 `modules/live/room/page/room_page_compact.dart`、`modules/live/room/page/player_surface_top_bar.dart`、`modules/live/room/page/room_page.dart`、`modules/live/room/page/room_page_layouts.dart`、`modules/live/room/chat/room_chat_composer.dart`、`modules/music/widgets/music_now_playing_bar.dart`、`modules/music/widgets/music_lyric_quick_settings.dart`、`modules/music/views/music_charts_view.dart`、`modules/music/widgets/music_actions.dart`、`modules/huya/pages/huya_video_page.dart`、`modules/huya/pages/huya_uploader_page.dart`、`modules/hongguo/pages/hongguo_page.dart`、`modules/hongguo/pages/hongguo_player_page.dart`、`modules/iptv/pages/iptv_page.dart`、`modules/iptv/pages/iptv_play_page.dart` 与本台账。只读复核 `modules/live/room/page/room_facts.dart`、`modules/vod/pages/vod_video_page.dart`；无新增 Slang key、持久化配置、依赖、Provider、主题 token 或数据层能力，共享工作区同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：15 个编辑文件仅做单文件格式化；App `dart analyze lib test` 最终为 **No issues found**。13 个相关现有测试文件逐个运行，合计 **106/106**：`room_layout_guard_test.dart` 10、`room_bottom_panel_test.dart` 6、`room_bar_plan_test.dart` 24、`music_browse_and_lyric_wrappers_test.dart` 11、`music_playback_settings_test.dart` 1、`huya_video_test.dart` 12、`hongguo_widgets_test.dart` 13、`hongguo_card_preview_test.dart` 7、`hongguo_playback_test.dart` 1、`hongguo_comfort_test.dart` 6、`iptv_source_pickers_test.dart` 1、`iptv_channel_tile_test.dart` 3、`iptv_small_state_test.dart` 11；composer 最终调整后重跑直播间 3 个测试为 **40/40**，为上述用例的重复验证。跟踪编辑路径 `git diff --check` 与两个未跟踪源码文件的空基线 `git diff --no-index --check` 均无空白错误。现有测试覆盖对应布局函数、状态机和部分组件几何，不覆盖全部本轮真实响应式视觉。
+  - **多平台与限制**：沿用 desen_ui、主题 token、系统文字缩放和现有断点，桌面、平板、手机与 TV 共用实现，浅色与深色由现有主题接管。未构建 APK/桌面产物、未截图或运行 UI，未做真实窄窗、嵌入播放器、小窗、平板、手机、TV、大文字、浅色/深色/自定义主题、长本地化文案、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。本轮未提交或推送。
+
+- 2026-11-29：第一百五十一轮（音乐响应式、设置动作与共享播放控件收口）⇒
+  - **音乐来源与音质文案随语言显示**：杜比标签仅在服务端音质 ID 为 `dolby` 时使用现有 Slang 文案，真实 64K/132K/192K 码率标签保持原样；哔哩哔哩来源别名使用现有模块名，英文不再回退到中文“哔哩哔哩音乐”。
+  - **音乐动作区按容器宽和字号重排**：评论页头分段控件进入 `Expanded`，计数可收缩省略；搜索结果在窄宽或大文字时把数量和动作改为上下两行，`Wrap` 获得有界宽度。本地音乐与歌单页在窄宽或大文字时把导入、新建、扫描等动作交给页头，工具栏不再重复显示；搜索、返回、浏览和歌单工具栏由精确 44px 改为最小 44px。在线歌单详情失败新增现有文案的行内重试。
+  - **加载、表单与 EQ 收口**：红果播放页头部骨架改为可换行 `Wrap`，不再要求固定 318px；手机扫码表单请求携带本地化提交文案并继续做 HTML 转义；EQ 对比按钮由精确 44px 改为最小 44px。
+  - **设置动作保持完整且可触控**：壁纸下载窄表动作列按 `max(sm, minTapTarget)` 计算两个图标按钮及间距，桌面保持 72px 视觉预算、触控平台保持 96px，不再把按钮压进 56px。缓存过期清理、缩略图刷新、图片清理和全部清理四项在容器不足 520 或大文字时把按钮移到说明下方并右对齐，禁用、忙碌、危险确认和动作顺序不变。
+  - **录制与播放器不再裁切大文字**：房间录制“更多”由 23px 裸手势改为带语义、焦点和主题命中区的 `DsButton.icon`；多窗工具栏、标题标签、声音标签、房间选择行、回放分段栏和共享 LIVE 徽标由精确高度改为最小高度，纯图标 26px 控件保持原尺寸。
+  - **配置与主要文件**：修改 `modules/music/widgets/music_quality_pill.dart`、`modules/music/controller/playback/music_playback_settings.dart`、`modules/music/widgets/music_stage_panels.dart`、`modules/music/views/music_library_view.dart`、`modules/music/widgets/music_browse_widgets.dart`、`modules/music/views/music_local_view.dart`、`modules/music/views/music_online_playlists_view.dart`、`modules/music/views/music_songlists_view.dart`、`modules/music/pages/music_eq_center_page.dart`、`modules/hongguo/pages/hongguo_player_page.dart`、`shared/phone/phone_bridge.dart`、`shared/phone/tv_phone_server.dart`、`modules/iptv/pages/iptv_import_page.dart`、`features/settings/pages/wallpaper_download_manager.dart`、`features/settings/panes/data_cache_panes.dart`、`modules/live/room/chat/room_record_tab.dart`、`modules/live/multiview/multiview_page.dart`、`modules/live/archive/archive_player_page.dart`、`shared/player/player_seek_layer.dart` 与本台账。无新增 Slang key、持久化配置、依赖、Provider、主题 token 或数据层能力；共享工作区同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：编辑过程仅对点名 Dart 单文件运行 `dart format`，壁纸动作列最终修正后单文件格式化 1 changed；App `dart analyze lib test` 最终为 **No issues found**。改动前全量基线 **1396/1396**；本轮前段相关测试 **58/58**。收尾 8 个相关测试文件逐个运行，合计 **73/73**：`multiview_page_test.dart` 4、`multiview_controller_test.dart` 8、`recording_preview_test.dart` 6、`recording_take_move_test.dart` 5、`archive_replay_playlist_test.dart` 12、`music_eq_custom_presets_test.dart` 3、`danmaku_style_settings_test.dart` 21、`iptv_sources_flow_test.dart` 14。19 个本轮源码路径 `git diff --check` 无空白错误，仅有 Git 的 CRLF 转 LF 提示；均为跟踪文件，无需空基线检查。现有测试覆盖对应状态机与部分组件几何，不覆盖全部本轮响应式视觉。
+  - **多平台与限制**：沿用 desen_ui、语义主题 token、系统文字缩放、主题命中区和现有断点，桌面、平板、手机与 TV 共用实现，浅色与深色由现有主题接管。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、长本地化文案、极窄窗口、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。评论回复列表、DASH 音视频轨下载、通用网格骨架语义及窄多窗 `wholeSetFits=false` 的替代入口仍留待后续独立任务。本轮未提交或推送。
+
+- 2026-11-29：第一百五十二轮（全模块短窗口、动作区与无障碍收口）⇒
+  - **直播与录制工具栏获得有效宽度和可增长基线**：热门、搜索、分区、历史页在系统大字号时同样采用窄屏排版，工具栏由精确 44px 改为最小 44px；录制文件工具栏通过 `Expanded + Align` 取得有限宽度，内部 `LayoutBuilder` 不再收到无限宽。录制与日志目录行改用 `SettingsConfigRow`，选择、打开和重置动作在窄容器换行，目录路径直接可读，空目录打开动作仍禁用。
+  - **IPTV 节目单与 TV 控制保持完整**：节目行按面板真实宽度和系统字号决定详情与回放、提醒动作是否分行，当前、回放、预约、不可回放状态互斥且不丢失。TV 窗口小于 420px 时，时钟、收藏、上一频道和下一频道收入现有 More 菜单，底栏删除重复切台与录制入口；播放、静音、线路、比例、PiP、More 和全屏保持直接可达。
+  - **音乐详情、播放页与编辑表单可滚动且状态完整**：共享浏览工具按钮改用页面内容宽判断，窄屏或大字号退化为图标，不再在非弹性 Row 中使用无界 `LayoutBuilder`。标签编辑器补齐空路径和失败重试，加载或失败时禁止保存，重试框可增高，字段具有关联语义，文件名解析、图片和歌词动作按有界 `Wrap` 排列。本地与在线歌单详情将头部限制在可用高度 45% 内滚动，歌曲列表保留 `Expanded`；堆叠播放页的封面和歌曲头部有界滚动，歌词区继续占据剩余空间。
+  - **红果与虎牙短窗口恢复可达**：红果登录二维码、搜索建议/历史和全屏动作栏加入有界滚动，服务错误提示与结果网格保持固定；下载合并/取消在窄行移到说明下方。虎牙素材 Chips 改用横向滚动加自然高度 Row，大字号不再被紧约束裁切；小窗下载状态文案可收缩、单行省略，失败原因完整显示。匿名账号显示层使用 Slang，API 模型不再返回中文 fallback。
+  - **共享播放与设置控件补齐无障碍和触控**：全画面单击唤醒控制条增加本地化按钮语义，内部手势排除重复语义，VOD、剧集、回放与虎牙共用修复。音乐迷你进度条命中区从 3px 提升到平台 `minTapTarget`，VOD seek bar 从固定 24px 提升到 `max(24, minTapTarget)`，视觉线条仍为 3px 与 4/6px。色相条保留 20px 视觉高度但手势区达到最小触摸尺寸；EQ 禁用状态、剧集与跳转数字框具有对应语义，回放失败提示在矮窗口可滚动到重试。
+  - **配置与主要文件**：修改 `modules/music/widgets/music_browse_widgets.dart`、`modules/music/widgets/music_tag_edit.dart`、`modules/music/widgets/music_now_playing_bar.dart`、`modules/music/pages/music_eq_editor.dart`、`modules/music/pages/music_player_page.dart`、`modules/music/views/music_songlists_view.dart`、`modules/music/views/music_online_playlists_view.dart`、`modules/huya/pages/huya_material_page.dart`、`modules/huya/pages/huya_video_player_page.dart`、`modules/iptv/views/iptv_guide_panel.dart`、`modules/iptv/pages/iptv_play_page.dart`、`modules/hongguo/official/hongguo_account.dart`、`modules/hongguo/pages/hongguo_page.dart`、`modules/hongguo/pages/hongguo_player_page.dart`、`modules/hongguo/pages/hongguo_downloads_page.dart`、`modules/hongguo/widgets/hongguo_episode_shelf.dart`、`modules/live/archive/archive_player_page.dart`、`modules/live/popular/popular_page.dart`、`modules/live/search/search_page.dart`、`modules/live/areas/pages/areas_page.dart`、`modules/live/history/history_page.dart`、`modules/live/recorder/pages/recorder_page.dart`、`modules/live/toolbox/log_settings_section.dart`、`modules/vod/widgets/vod_jump_dialog.dart`、`modules/vod/widgets/vod_picture_gestures.dart`、`modules/vod/widgets/vod_player_chrome.dart`、`shared/player/player_seek_layer.dart`、`features/settings/dialogs/color_picker.dart`、中英文 `l10n/messages/player/player_*.i18n.json`、Slang 生成文件与本台账。无新增依赖、持久化配置、Provider、主题 token 或数据层能力；共享工作区同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：28 个本轮 Dart 文件仅做单文件格式化；`dart run slang` 生成成功。App `dart analyze lib test` 最终为 **No issues found**。最终代码与文案生成后运行全量 `flutter test`，**1396/1396 All tests passed**。本轮跟踪编辑路径 `git diff --check` 无空白错误，仅有 Git 的 CRLF 转 LF 提示。现有测试覆盖对应状态机、 seek 键盘交互和部分组件几何，不覆盖全部本轮响应式视觉。
+  - **多平台与限制**：沿用 desen_ui、主题 token、系统文字缩放、平台最小命中区和现有断点，桌面、平板、手机与 TV 共用实现，浅色与深色由现有主题接管。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、长本地化文案、极窄窗口、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。评论回复列表、DASH 音视频轨下载、通用网格骨架语义及窄多窗 `wholeSetFits=false` 的替代入口仍留待后续独立任务。本轮未提交或推送。
+
+- 2026-11-29：第一百五十三轮（功能补齐：分模块托盘、跨窗控制与独立同步闭环）⇒
+  - **桌面托盘改为按播放会话动态生成**：新增稳定 session、窗口身份、模块、窄快照和窗口内 executor 注册表；菜单不再只显示静态窗口动作，而是按真实播放会话提供打开播放器、播放/暂停、静音、截图、上一/下一曲、分 P/剧集切换、快进/快退、队列、节目单、聊天、录制和关闭等能力。跨窗口仅发送带 session id 与 action name 的 typed command，不传递播放器句柄；消息接收端再次校验来源窗口、能力集合和禁用状态。
+  - **八个播放面接入真实动作**：直播房间、直播回放、IPTV、音乐、Bilibili 单视频、Bilibili 剧集、红果、虎牙视频逐页绑定现有 controller 与页面方法。截图、录制、上一/下一项等动作按当前媒体能力、分 P/剧集边界、过渡状态与 busy 状态禁用；虎牙视频没有伪造不存在的有序上一曲/下一曲。直播托盘的“模块首页”和“录制中心”通过真实 `router.go` 切换 `StatefulNavigationShell` 分支，IPTV 录制中心保留在当前模块。
+  - **多窗作用域与 Riverpod 3 依赖链收口**：每窗 override 窗口身份、router、模块与导航、播放/预览内核、standby、房间、音乐播放器、队列请求、multiview 和临时 presentation 状态；窗口销毁注销其全部托盘会话。系统检查构建阶段读取 scoped Provider 的依赖链，补齐模块设置、播放内核、音乐播放器/音频设备/open API、系统 PiP、房间、刷新率、弹幕及导航等 Provider 的 `dependencies`，测试确认两个同时挂载窗口的模块与导航状态不会互相串线。
+  - **录制退出和托盘状态完整**：退出确认后先停止并保存录制；全部停止会逐项尝试，任一失败都阻止退出。托盘图标按录制优先于播放、其次 idle 切换，新增绿色播放、红色录制和黄色异常三枚 22px 状态资产；宿主对漏配状态回退 idle，不再静默保留旧图标。tooltip 与菜单刷新只跟随离散状态，不跟随每秒播放或下载位置。
+  - **独立闭环功能补齐**：LX 收藏、歌单和不喜欢在本地持久化成功后才推送，同事件循环合并并用内容 MD5 去重，远端覆盖抑制回显，重连按连接/client generation 丢弃迟到事件；远端不喜欢规则已接入自动跳过和界面。音乐队列打开请求改为每窗隔离。通用首屏网格骨架增加单一 loading live region，骨架子项排除语义；追加加载保留独立 live region。窄多窗在 `wholeSetFits=false` 时把暂停、交换和打开房间收入 More，支持 Enter/Space、方向键、Escape、焦点恢复和平台最小命中区。
+  - **主要文件**：新增 `app/providers/window/tray_playback.dart`、`app/windows/tray/{desktop_tray_controller,tray_menu,tray_playback_binding}.dart`、`app/windows/shell/tray_recording_quit.dart`、`test/app/tray_playback_test.dart`、桌面包 `test/tray_manager_host_test.dart` 和三枚状态图标；修改 `app/windows/shell/{desktop_shell_wiring,window_root}.dart`、桌面包 `desktop_message_bus.dart`、`tray_manager_host.dart`、上述八个播放页、音乐同步/队列相关 controller、导航/播放/房间 scoped Provider、`shared/grids/card_grid.dart`、`modules/live/multiview/multiview_page.dart` 与本台账。复用现有 Slang、desen_ui、主题和存储配置，无新增第三方依赖。
+  - **验证**：App `dart analyze lib test` 与桌面包 `dart analyze lib test` 均为 **No issues found**；App 全量 **1425/1425 All tests passed**；托盘聚焦 **9/9**；LX/骨架/多窗聚焦回归 **49/49**；桌面包 Flutter 全量 **20/20**；托盘 Host 回退 **1/1**；播放内核 **5/5**、弹幕显示模式 **5/5**。三枚图标机械核验为 22×22、与 idle 像素不同且含对应状态色；新增 Dart 文件空基线与仓库根 scoped `git diff --check` 均无空白错误，仅有 Git 的 CRLF 转 LF 提示。
+  - **外部边界与多平台限制**：托盘为桌面能力，桌面多窗使用同一 `multiview_desktop` Engine 与共享容器；其余功能沿用现有桌面、平板、手机和 TV 共用实现及浅色/深色主题。未构建、未截图或运行 App UI，未验证原生托盘菜单视觉、真实多窗点击、真实 LX 网络同步和真实录制停止确认。音乐下载恢复仍只保留状态与字节进度并将未完成任务恢复为暂停；重新绑定已失效媒体地址必须扩展仓外 media_core 的 resolver restoration 边界，本轮未在 App 层伪造 resolver、闭包或过期 URL。评论回复列表与 DASH 音视频轨下载仍为后续独立任务；本轮未提交或推送。
+  - **多平台与限制**：沿用 desen_ui、主题 token、系统文字缩放、平台最小命中区和现有断点，桌面、平板、手机与 TV 共用实现，浅色与深色由现有主题接管。未构建 APK/桌面产物、未截图或运行 UI，未做真实浅色/深色/自定义主题、大字号、长本地化文案、极窄窗口、TV 遥控、键盘、触控和读屏验收；自动测试不能替代运行时验收。评论回复列表、DASH 音视频轨下载、通用网格骨架语义及窄多窗 `wholeSetFits=false` 的替代入口仍留待后续独立任务。本轮未提交或推送。
+
+- 2026-11-29：第一百五十四轮（托盘与音乐同步未完成项补充审查）⇒
+  - **首次配对与随机端口闭环**：修正 LX 首次配对误用认证消息的问题，连接消息与后续 key 重认证消息分别使用各自协议常量；随机端口启动后保存实际绑定端口并报告给客户端。真实 `MusicSyncServer` / `MusicSyncClient` 集成回归覆盖验证码首次配对、签发 key 后重认证与设备去重。
+  - **远端覆盖统一走控制器边界**：新增 App 作为 LX 服务端时的公开远端列表/不喜欢覆盖入口，与客户端共用 coordinator 的静默写入、持久化成功检查、回显抑制、dirty 保留和基线更新流程。服务端不再直接替换列表存储或写不喜欢 preference；远端删除规则时同步清理本地 metadata，避免 `lxRules` 复活已删除规则。
+  - **同步竞态与可靠性补齐**：列表与不喜欢分别维护 MD5 基线和 dirty revision；持久化成功后才推送，同事件循环合并。远端应答失败保留 dirty，飞行中的新编辑再次补推，overwrite revision 阻止旧应答污染新基线，失败覆盖不成为基线，epoch/reset 丢弃迟到连接事件；即使旧覆盖跨重连结束，也会重新调度当前连接上的 dirty 编辑。
+  - **音乐后台托盘只有一个发布者**：模块壳持续挂载的 `MusicNowPlayingBar` 发布 `music-player`，沉浸式播放页只复用可见底栏并显式 `publishTray: false`，避免两处注册覆盖 executor。上一曲、播放/暂停、下一曲、静音、显示播放器、打开队列和关闭均按窗口内会话执行；队列请求每窗 override，两个可见底栏原子消费一次请求。
+  - **自动跳过边界补齐**：不喜欢和播放错误的跳过身份由单纯 track key 改为 `(track key, queue index)`，同一歌曲在另一合法队列位置不被误判为重复跳过；超过当前队列长度后停止并保留队列，避免死循环。
+  - **配置、状态与主要文件**：未新增持久化配置、Slang key 或第三方依赖；沿用每窗播放器、导航和队列 request ProviderScope，远端覆盖状态仍由同步 coordinator 管理。修改 `modules/music/controller/sync/{music_sync,music_sync_server,music_sync_client}.dart`、`modules/music/controller/library/music_dislikes.dart`、`modules/music/controller/playback/music_playback.dart`、`modules/music/widgets/music_now_playing_bar.dart`、`modules/music/pages/music_player_page.dart`、`layouts/app_layout.dart`、`test/music/{music_library_sync_mutations_test,music_sync_test}.dart` 与本台账。共享工作区同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：最终三个同步/回归文件单文件格式检查为 0 changed；App `dart analyze lib test` 为 **No issues found**；聚焦回归 `music_library_sync_mutations_test.dart` **23/23**、`music_sync_test.dart` **33/33**、`tray_playback_test.dart` **9/9**，合计 **65/65**。本轮源码 scoped `git diff --check` 无空白错误；最终树全量 App `flutter test` **1435/1435 All tests passed**。
+  - **多平台与限制**：托盘能力仅限桌面，其他修改沿用现有桌面、平板、手机与 TV 共用实现及浅色/深色主题。未构建、未截图或运行 App UI，未验证原生托盘菜单视觉、真实多窗点击、真实 LX 网络同步与录制停止确认；无 controller 级 stale-generation 覆盖中断和 skip key+index 运行时测试，也无真实 Provider 装配下的服务端远端覆盖集成测试。recent/favourites/playlists 三次写入仍非单事务，generation 变化只能阻止后续写入，不能回滚已成功写入；离线 pending outbox 仍仅存在进程内存。音乐下载恢复仍需仓外 media_core resolver restoration，评论回复列表与 DASH 音视频轨下载仍为独立后续任务。本轮未提交或推送。
+
+- 2026-11-29：第一百五十五轮（LX 协议互通与服务端并发写入收口）⇒
+  - **RPC 调用身份与方法路由分离**：依据 `message2call@0.1.3` 源码核对，LX 请求的唯一 event name 与真实方法 path 是两个字段；PureLive 不再把调用 ID 当方法名，也不再发送空 path。客户端和服务端发送调用均显式携带 `methodName`，接收 push/handler 均按 path 的末段分发，应答仍回传原 event name。回归直接断言 `[0, name, [method], args, callbacks]`，消除真实 LX 握手报 `getEnabledFeatures_<id> is not defined` 和后续推送无法路由的阻断点。
+  - **错误帧恢复 LX 字符串协议**：`message2call` 的失败帧使用 `err.message` 字符串，PureLive 原先把错误编码成 `{message: text}`，LX 侧会丢失为 `[object Object]`。普通 RPC、异步 handler 和 callback 失败现统一发送字符串错误，同时继续兼容读取旧的 `{message: …}` 入方向错误；服务端 push 失败测试同步改为断言真实错误文本。
+  - **服务端远端写入统一串行**：连接握手、远端列表覆盖和远端不喜欢覆盖进入同一 `_remoteWriteTail` 队列，不再使用只保护握手的 `_syncingClientId` 或只保护列表的 `_applyingRemote`。单个 action 失败只向该请求返回错误，队列尾捕获异常后继续执行后续 action；真实三客户端回归用两个阻塞 gate 验证两个覆盖不会重叠执行。
+  - **覆盖期间真实本地编辑不丢**：远端队列非空时本地列表变更只置 `_localListChangesPending`，不抢先广播可能被远端覆盖的中间快照；最后一个 action 完成后读取最新列表快照补推。三客户端回归验证最终顺序严格为 `first → second → local`，并确认观察客户端保持连接。
+  - **不喜欢快照持久化进入成功边界**：`syncDislikeRules()` 不再只返回统一后的规则字符串，而是先通过控制器静默持久化，写入返回 false 时抛错且不继续作为成功快照。回归验证快照落盘且不会触发本地编辑通知；当前 StoragePrefs 测试基础设施无法直接注入写失败，因此失败分支仍只有生产检查而非专门失败注入测试。
+  - **真实 Provider 装配闭环**：App 作为 LX 服务端时，远端列表与不喜欢覆盖统一委托 `musicSyncProvider.notifier.applyRemoteListData/applyRemoteDislikeRules`，复用客户端的静默写入、持久化检查、回显抑制和 dirty 保留。新增真实 Provider、HTTP 认证、WebSocket、MusicSyncClient 与服务端集成回归，确认客户端覆盖后 `musicRecentProvider` 实际更新，而不是只验证自定义 server callback。
+  - **配置、状态与主要文件**：未新增持久化配置、Slang key、Provider 或第三方依赖；同步 coordinator、远端写队列和每窗播放器/托盘边界保持分离。修改 `modules/music/controller/sync/{music_sync_wire,music_sync_client,music_sync_server,music_sync}.dart`、`test/music/{music_library_sync_mutations_test,music_sync_test,music_sync_server_provider_test,music_sync_server_test}.dart` 与本台账。`music_library_sync_mutations_test.dart` 为本轮未跟踪新增文件；共享工作区同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：所有本轮修改 Dart 文件仅做单文件格式化；App `dart analyze lib test` 为 **No issues found**；四个同步测试文件聚焦回归合计 **76/76 All tests passed**，包含协议路由、字符串错误、串行覆盖、延迟补推、真实 Provider 装配和快照持久化。第一次全量测试唯一失败是旧断言仍把字符串错误当 Map，更新为 LX 真实协议后重跑；最终全量 App `flutter test` **1439/1439 All tests passed**。跟踪修改路径 scoped `git diff --check` 无空白错误。
+  - **多平台与限制**：修改位于桌面 LX 同步服务和共享音乐数据边界，不新增 UI、主题 token 或平台分支；桌面、平板、手机和 TV 现有布局及浅色/深色主题不受影响。未构建、未截图或运行 App UI，未连接真实 LX Desktop 成品做网络互通验收，也未验证真实托盘、多窗点击和录制停止。recent/favourites/playlists 仍是三次独立写入而非单事务，generation 变化只能阻止后续写入，不能回滚已成功写入；离线 pending outbox 仍仅存在进程内存，服务端 action 失败后继续执行缺少独立聚焦回归，音乐自动跳过仍无 controller 级运行时测试。音乐下载恢复仍需仓外 media_core resolver restoration，评论回复列表与 DASH 音视频轨下载仍为独立后续任务。本轮未提交或推送。
+
+- 2026-11-29：第一百五十六轮（同步覆盖数据保护与托盘剩余项复核）⇒
+  - **托盘与跨窗控制复核持平**：重新核对 tray registry、每窗 binding、菜单装配、源窗口能力检查和目标窗口消息接收，确认播放会话按稳定 ID 注册，跨窗命令携带 typed action 与 session ID，两端均校验 view/session、支持动作和 disabled 状态；本轮未发现新的高置信托盘缺陷，也未改动托盘文件。
+  - **错误整包不再清空音乐数据**：客户端控制器和 App 服务端都在写入前校验整包边界，列表覆盖必须是 Map，不喜欢规则覆盖必须是 String；错误形状抛 `FormatException`，不再被解码为空列表或空规则。列表 Map 内部部分字段仍沿用原有宽容解码，不扩大本次修复范围。
+  - **未知方法不再假成功**：服务端收到未注册 push 时返回 `${methodName} is not defined` 的错误帧，而不是成功应答；客户端诊断同步改为真实路由方法名，不再泄露唯一 call ID 当作方法名，应答 event name 仍保持原协议身份。
+  - **失败覆盖不阻塞后续写入**：真实双客户端回归先发送错误列表/不喜欢载荷并断言 RPC 失败，再由另一客户端发送合法覆盖；最终只记录合法快照，证明错误 action 不会进入存储、不会广播，也不会毒化既有远端写队列。
+  - **配置、状态与主要文件**：未新增配置、Slang key、Provider 或依赖；校验放在同步控制器/服务端网络边界，持久化、回显抑制和每窗播放器状态保持原边界。修改 `modules/music/controller/sync/{music_sync,music_sync_client,music_sync_server}.dart`、`test/music/{music_library_sync_mutations_test,music_sync_test,music_sync_server_test}.dart` 与本台账；`music_sync_server_provider_test.dart` 本轮只复验未修改。
+  - **验证**：仅格式化本轮六个 Dart 文件；App `dart analyze lib test` 为 **No issues found**。逐文件复验 `music_sync_server_test.dart` **16/16**、`music_library_sync_mutations_test.dart` **25/25**、`music_sync_test.dart` **37/37**、`music_sync_server_provider_test.dart` **2/2**，合计 **80/80 All tests passed**；完整 App `flutter test` **1443/1443 All tests passed**。本轮跟踪修改路径 scoped `git diff --check` 无空白错误。
+  - **多平台与限制**：修复位于共享音乐同步数据边界，无 UI、主题或平台分支变更，桌面、平板、手机和 TV 布局及浅色/深色主题不受影响。未构建、未截图或运行 App UI，未连接真实 LX Desktop 成品，未验证原生托盘、真实多窗点击和录制停止。recent/favourites/playlists 仍是三次独立写入，generation 变化不能回滚已成功写入；离线 pending outbox 仍仅在进程内存，StoragePrefs 写失败注入、音乐自动跳过 controller 运行时测试仍待补。音乐下载恢复仍需仓外 media_core resolver restoration，评论回复列表与 DASH 音视频轨下载仍为独立任务。本轮未提交或推送。
+
+- 2026-11-29：第一百五十七轮（同步服务停机队列与音乐库原子覆盖收口）⇒
+  - **托盘与跨窗控制复核持平**：再次核对模块托盘发布者、每窗播放器与队列 request、源窗口能力门控和目标窗口 typed command 接收；未发现新的高置信缺陷，本轮未改托盘或窗口控制代码。
+  - **停机不再执行旧会话排队写入**：`stop()` 先使会话 generation 失效并停止接受新远端写入，等待已进入队列的 active action 完成，旧 generation 的 queued action 则跳过；迟到的 WebSocket upgrade 与 socket callback 不能注册进重启后的新会话。新增确定性回归阻塞首个写入、再排队第二个写入并停止服务，修复前实际执行 2 次，修复后只执行已接受的 1 次。
+  - **音乐三列表改为单事务覆盖**：远端列表覆盖与 `.lxmc` 导入共用 `replaceMusicLibraryLists()`，通过 `StoragePrefs.setPrefs` 一次写入 recent、favourites、playlists；任一编码或存储失败不再留下部分提交。recent 数量上限与 playlist position 归一化保留，持久化成功后才更新 Provider；等待存储期间发生的本地编辑通过 Notifier 内部身份检查保留，不被旧远端快照覆盖。
+  - **事务回归使用正确观察面**：直接监听 `StorageStores.instance.changes`，断言三个列表键只出现在同一个 `StorageChange` 中，避免 `StoragePrefs.watch()` 按键拆分事件造成假失败；同时复验真实 Provider 状态与 LX 服务端装配集成。
+  - **配置、状态与主要文件**：未新增配置、Slang key、Provider 或依赖；会话生命周期留在同步服务端，原子持久化留在共享音乐库辅助函数，Riverpod 状态提交仍由各 Notifier 负责。修改 `modules/music/controller/sync/{music_sync,music_sync_server}.dart`、`modules/music/controller/library/{music_library,music_playlists}.dart`、`test/music/{music_library_sync_mutations_test,music_sync_test}.dart` 与本台账；`music_sync_server_test.dart`、`music_sync_server_provider_test.dart` 本轮只复验未修改。
+  - **验证**：仅格式化本轮六个 Dart 文件；App `dart analyze lib test` 为 **No issues found**。四个同步文件聚焦回归合计 **82/82 All tests passed**；完整 App `flutter test` **1445/1445 All tests passed**。本轮修改路径 scoped `git diff --check` 无空白错误。
+  - **多平台与限制**：修复位于共享音乐同步与持久化边界，无 UI、主题 token 或平台分支变更，桌面、平板、手机与 TV 现有布局及浅色/深色主题不受影响。未构建、未截图或运行 App UI，未连接真实 LX Desktop 成品，未验证原生托盘、真实多窗点击和录制停止；StoragePrefs 写失败注入、音乐自动跳过 controller 运行时测试仍待补。离线 pending outbox 仍仅在进程内存；音乐下载恢复仍需仓外 media_core resolver restoration，评论回复列表与 DASH 音视频轨下载仍为独立任务。本轮未提交或推送。
+
+- 2026-11-29：第一百五十八轮（音乐库写入顺序、LX 元数据与录制退出收尾）⇒
+  - **音乐库本地写入统一串行**：recent、favourites、playlists 的编辑和远端三列表原子覆盖进入同一条 Future 写队列；action 到达队首时才读取最新状态，存储成功后才提交 Provider。较早的慢写不再覆盖较晚的远端快照，单个 action 失败也不会毒化后续写入。`.lxmc` 导入直接提交自身 Notifier 状态，移除读取自身 Provider 造成的 Riverpod 自依赖。
+  - **LX 歌单元数据完整往返**：出站列表 DTO 保留 `source`、`sourceListId`、`createdAt` 和 `locationUpdateTime`，入站恢复这些字段；时间断言按同一时刻比较，兼容 UTC 毫秒还原为本地 DateTime 表示的既有行为。普通同步的部分载荷宽容解码保持不变。
+  - **`.lxmc` 破坏性导入改为严格边界**：`defaultList`、`loveList`、`userList` 必须是列表，用户歌单必须含非空 String id、String name 和列表 `list`，每首歌必须可解码；任一项失败即在任何写入前返回 null，不再静默过滤坏歌后报告成功。有效导入仍按既有规则合并歌单、替换 recent/favourites，并保留数量上限与位置归一化。
+  - **录制停止与退出等待完整收尾**：新增 `RecorderEngine.settle()`，停止全部活动捕获并循环等待停止动作新产生的 join/transcode/archive 任务，直到最终状态写入完成；重复停止复用同一 in-flight Future，后端自行终止也纳入等待。托盘“全部停止”和桌面退出均等待 settle，退出顺序固定为关闭房间窗口 → 录制收尾 → 关闭 StorageStores，避免 active 列表已空但后台转码仍在写库时提前关存储。
+  - **确定性录制回归**：新增 `test/live/recording_settle_test.dart`，用临时目录内已有合并文件避免真实 FFmpeg，以门控 JsonStore 阻塞最终 `postProcessing: false` 写入；断言 settle 在门打开前不完成，释放后最终路径和仓库状态均已提交。修复前测试因缺少 `settle()` 与测试目录注入接口编译失败，修复后通过。
+  - **配置、状态与主要文件**：未新增持久化配置、Slang key、Provider 或第三方依赖；写队列是进程内运行时状态，录制目录注入仅用于测试，生产仍读取 `appPathsProvider.recordings`。修改 `modules/music/controller/library/{music_library,music_playlists}.dart`、`modules/music/controller/sync/music_sync_data.dart`、`modules/live/recorder/engine/recorder_engine.dart`、`app/windows/tray/desktop_tray_controller.dart`、`app/windows/shell/desktop_shell_wiring.dart`、`test/music/{music_library_sync_mutations_test,music_sync_test,music_playlists_test}.dart`、`test/live/recording_settle_test.dart` 与本台账；`music_library_sync_mutations_test.dart` 与 `recording_settle_test.dart` 为本轮未跟踪新增文件，另外两个音乐测试为既有文件扩充；共享工作区同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：仅格式化本轮十个 Dart 文件；App `dart analyze lib test` 最终为 **No issues found**。录制、托盘与三个音乐文件聚焦回归合计 **84/84 All tests passed**；完整 App `flutter test` **1450/1450 All tests passed**。本轮修改路径 scoped `git diff --check` 无空白错误。
+  - **多平台与限制**：音乐修复位于共享数据边界，录制修复主要影响桌面托盘和退出；无 UI、主题 token 或平台布局分支变更，现有桌面、平板、手机与 TV 布局及浅色/深色主题不受影响。未构建、未截图或运行 App UI，未验证原生托盘、真实多窗点击、真实 LX Desktop 网络同步和真实 FFmpeg 录制退出。离线 pending outbox 仍仅在进程内存；音乐下载恢复仍需仓外 media_core resolver restoration，评论回复列表与 DASH 音视频轨下载仍为独立任务。本轮未提交或推送。
+
+- 2026-11-29：第一百五十九轮（跨模块功能正确性与恢复链路审查）⇒
+  - **备份恢复补齐遗漏偏好**：为 `playback.floatWindow`、虎牙关注 UP 与搜索历史、音乐不喜欢曲目详情和同步规则、托盘录制退出确认补充 typed backup 条目；恢复后同时失效虎牙历史 Provider 和音乐库变更通知 Provider，避免界面仍是旧快照。备份捕获/恢复回归验证新增字符串与布尔值原样往返。
+  - **LX 空闲连接与歌曲身份**：任意合法 WebSocket 帧（含裸 `ping`）都会重置 60 秒空闲计时器，短超时注入回归证明持续心跳不会被误判断线；最近播放和队列自动定位改用 `sourceId:id`，不同站点相同歌曲 ID 不再互相覆盖或错误跳转。
+  - **虎牙下载恢复单车道**：恢复多个暂停任务时只启动一个 running 行；删除当前 running 行后，无论是否同时删除文件，都会继续最早的 queued 行。新增 resolver Provider 作为网络边界测试 seam，生产仍读取真实虎牙 API，未新增依赖。
+  - **Bilibili 投屏与评论边界**：DASH、空地址和仅视频轨地址不再显示投播按钮或进入 DLNA；首页评论为空但 `hasMore=true` 时仍显示加载更多，不再被空状态遮住。投播 URL 选择逻辑有独立回归。
+  - **红果与模块播放设置**：显式选择剧集只应用同一 `episodeVid` 的保存进度，路由指定秒数仍优先；红果下载页设置入口先切到设置主导航再开子页，桌面原位面板不再吞掉跳转。IPTV、虎牙、B 站、红果的音量和控件自动隐藏读写各自模块 Provider，新模块首次读取继承旧共享音量，直播和音乐保持原共享行为。
+  - **IPTV 与录制时序**：首次节目单回放在 `_open()` 即标记已消费，返回直播后重新进入不会重复播放同一回放；录制平台检查返回后重新验证启用状态、当前时间窗与 rearm 约束，跨过结束时间的迟到响应不能启动录制，同一窗口也不能重复武装。
+  - **配置、状态与主要文件**：本轮仅补齐既有备份键与模块播放键的读写，不新增 Slang key、第三方依赖或主题 token；Huya resolver 是测试装配点，录制窗口校验是纯函数。修改 `features/backup/document/backup_settings.dart`、`app/providers/settings/settings_refresh.dart`、`features/settings/{playback/module_playback_settings,panes/playback_panes,surface/settings_search}.dart`、`modules/music/controller/{sync/music_sync_client,playback/music_playback}.dart`、`modules/music/widgets/music_queue_panel.dart`、`modules/huya/controller/huya_downloads.dart`、`modules/vod/{widgets/vod_media_source,pages/vod_video_page}.dart`、`modules/hongguo/pages/{hongguo_player_page,hongguo_downloads_page}.dart`、`modules/iptv/pages/iptv_play_page.dart`、`modules/live/recorder/engine/recording_monitor.dart`、八个对应测试文件与本台账；`test/live/recording_monitor_test.dart` 为新增文件。共享工作区同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：仅格式化本轮 23 个 Dart 文件；App `dart analyze lib test` 最终为 **No issues found**。十个聚焦文件 **120/120 All tests passed**，LAN scope 测试另复验 **6/6**，音乐同步整文件单独复验 **40/40**，设置搜索 **11/11**；偏好清单护栏通过（414 prefs keys、385 backup entries、140 invalidations）。首次全量测试暴露新增托盘偏好未登记为本机设备项，已修正 scope 回归；音乐同步挂起未在单独文件复现，随后单独运行完整 App `flutter test` **1460/1460 All tests passed**。本轮修改路径 scoped `git diff --check` 无空白错误。
+  - **多平台与限制**：修复沿用现有 desen_ui、主题 token 和桌面/平板/手机/TV 共用布局，未重排直播菜单或设置。未构建、未截图或运行 App UI，未验证真实 DLNA 投屏、真实 LX Desktop 网络同步、真实虎牙下载、真实录制跨窗和桌面设置跳转；Bilibili 空评论分页、红果剧集进度/导航与 IPTV 回放交接缺少专门页面 Widget 回归。音乐下载恢复仍需仓外 media_core resolver restoration，评论回复列表与 DASH 音视频轨下载仍为独立后续任务。本轮未提交或推送。
+
+- 2026-11-30：第一百六十轮（跨模块状态竞态、媒体迟到响应与删除边界）⇒
+  - **音乐库写入与歌曲身份**：不喜欢编辑、远端规则替换和 LAN 批量修改进入统一写队列，读取、计算、持久化与 Provider 提交不再被并发编辑穿插；LX 合并和 addToTop 去重改用 `(source, id)`，不同音源同 ID 歌曲同时保留。歌单替换到已有目标歌曲只保留一份；创建和导入歌单使用时间戳加安全随机后缀，修复 Windows 连续创建时微秒 ID 碰撞。播放重置说明按真实默认值改为 128K、新歌排顶部。
+  - **录像删除与场次保护**：磁盘库允许删除已保存的当前 take，保留任务行并标记文件已删除；正在录制或正在合并的 take 仍拒绝删除。直播间录制面板删除后重读当前任务并核对 `startedAt` 与路径归属，旧扫描快照不会污染新场次。
+  - **红果自动重试闭环**：全部暂停会取消已排定重试但保持 failed 状态；关闭重试、降低次数或改变等待时间都会取消并重排 Timer，回调再次读取最新上限。取消和重排后立即发布状态，页面不再显示已失效的等待重试。
+  - **跨页面迟到响应**：IPTV 翻页同时校验订阅源、分组、范围和查询；虎牙旧榜单失败不再污染新榜单；Bilibili 旧字幕失败不再清掉新选字幕。IPTV 小窗展开保留频道和当前回放节目身份，回到页面时不再退化为直播流。
+  - **配置、状态与主要文件**：未新增持久化配置、Slang key、Provider 或依赖；写队列和重试 Timer 均为既有运行时状态。修改 `modules/hongguo/controller/hongguo_downloads.dart`、`modules/live/recorder/data/recording_library.dart`、`modules/live/recorder/pages/recorder_library_pane.dart`、`modules/live/room/chat/room_record_tab.dart`、`modules/music/controller/library/{music_dislikes,music_playlists}.dart`、`modules/music/controller/sync/music_sync_data.dart`、`features/lan_sync/data/music_library_sync.dart`、`modules/iptv/controllers/iptv_controller.dart`、`modules/iptv/pages/iptv_play_page.dart`、`modules/huya/controller/huya_video.dart`、`modules/vod/pages/vod_video_page.dart`、音乐中英文 i18n 与生成翻译、六个聚焦测试文件及本台账；`test/live/recording_library_delete_test.dart` 为本轮新增文件。共享工作区同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：仅格式化本轮触碰的单个 Dart 文件；六个聚焦文件 **125/125 All tests passed**；完整 App `flutter test --reporter expanded` **1475/1475 All tests passed**；`dart analyze lib test` 最终为 **No issues found**；偏好清单通过（414 prefs keys、385 backup entries、140 invalidations）；本轮路径 scoped `git diff --check` 无空白错误。
+  - **多平台与限制**：修复位于共享状态、数据和播放页边界，无主题 token 或平台布局分支变更，现有桌面、平板、手机和 TV 布局及浅色/深色主题不受影响。未构建、未截图或运行 App UI，未验证真实 LX Desktop 同步、真实录制/删除、自动重试倒计时和多窗播放。IPTV 小窗展开与 Bilibili 字幕迟到失败仍缺专门页面 Widget 回归；音乐下载恢复、评论回复和 DASH 音视频轨下载仍为独立后续任务。本轮未提交或推送。
+
+- 2026-11-30：第一百六十一轮（IPTV、直播状态与下载生命周期收口）⇒
+  - **IPTV 失效订阅源筛选自动归一**：删除当前选中的订阅源后，频道控制器把不存在的 `playlistId` 清为 `null`，立即恢复完整频道列表；翻页请求同时核对订阅源身份，切换筛选后迟到的下一页不能覆盖新列表。
+  - **直播刷新不能复活已取消关注**：关注仓库新增仅更新既有条目模式，刷新和开播检测在写回前重新核对当前关注集合；刷新途中取消关注的房间不会重新入库，也不会触发开播提醒或进入新鲜状态列表。
+  - **搜索范围切换使旧请求整体失效**：搜索 Provider 重建时同时递增搜索、建议和填充代次并取消旧传输。仅切换平台范围也会清空旧查询，旧搜索和无法取消的建议接口迟到响应均不能写回新范围。
+  - **红果下载队列按真实运行数占用车道**：删除运行中任务后，无论停止动作成功或失败都会继续泵入下一任务；每次泵入先扣除已有 running 行，再填充空余车道，重复触发设置刷新或提高并发上限不会超开，也不会在该补一条时漏启动。预期暂停/删除停止不再记成真实下载失败。
+  - **壁纸传输按代次和 worker 隔离**：网络下载增加 generation、response 与 worker 生命周期记录；暂停只保留 `.part`，删除先使旧 worker 失效并等待退出再清理。流正常关闭不再被误判为完整下载，暂停后立即恢复会等待旧流结束后再写同一 `.part`，旧 worker 也不能删除新响应或新代次状态。
+  - **配置、状态与主要文件**：未新增持久化配置、Slang key、Provider、第三方依赖或主题 token；新增状态均为下载队列进程内运行时状态。修改 `modules/iptv/controllers/iptv_controller.dart`、`modules/live/favorites/data/follow_repository.dart`、`modules/live/search/search_controller.dart`、`modules/hongguo/controller/hongguo_downloads.dart`、`app/background/library/wallpaper_download_queue.dart`、对应五个测试文件与本台账；`test/app/background/wallpaper_download_queue_test.dart` 为本轮新增文件。共享工作区其他并行改动保留且不纳入本轮结论。
+  - **验证**：五个聚焦测试文件 **59/59 All tests passed**；App `dart analyze lib test` 为 **No issues found**；偏好清单通过（414 prefs keys、385 backup entries、140 invalidations）；本轮路径 scoped `git diff --check` 与新增壁纸测试的空基线检查无空白错误。完整 App `flutter test --no-pub --concurrency=1` **1483/1483 All tests passed**。
+  - **多平台与限制**：修复位于共享状态、下载数据和文件边界，无 UI、主题 token 或平台布局分支变更，现有桌面、平板、手机和 TV 布局及浅色/深色主题不受影响。未构建、未截图或运行 App UI，未验证真实网络下载、暂停/删除/立即恢复、文件系统失败、多窗和桌面托盘。录制监视器复用旧查询的静态疑点尚未找到安全Resolver注入点，本轮未扩展外部 media_core 或下载恢复边界；评论回复和 DASH 音视频轨下载仍为独立后续任务。本轮未提交或推送。
+
+- 2026-11-30：第一百六十二轮（下载完整性、队列取消与录制身份收口）⇒
+  - **下载完成必须有完整字节**：壁纸与更新安装包在发布最终文件前校验已知 `content-length`；仅未压缩或 `identity` 响应要求实际接收字节一致，避免把 gzip/br 的压缩长度与解压字节误比较。正常关闭但字节不足的响应显示失败并删除 `.part`，不再被当成完整下载。
+  - **更新包与回放取消可收尾**：更新请求使用 `CancelToken`，连接尚未返回时取消也能中止；响应打开后及最终 rename 前后重新检查取消/销毁状态，迟到的取消不发布安装包。回放流迟到 chunk 不再从 `Stream.listen` 回调抛异常，取消 Future 能完成、subscription 能释放，partial 文件按既有失败路径清理。
+  - **回放正常结束也校验完整性**：回放每个响应在 `onDone` 重新检查取消状态和未编码响应的已知 `content-length`，短响应或取消后直接结束的流不能发布残片；全部字节已经写入后、最终 `sink.close()` 门控期间才到达的取消仍保留完整文件，维持原有关闭提交边界。
+  - **录制迟到流与中断恢复按身份隔离**：自动开播检查同时核对任务 id、平台、房间和清晰度，房间或清晰度已编辑的旧流不能启动新订阅；无关编辑不会误拒绝仍有效的流。中断恢复在 finalize 后重读任务，已删除的任务不会复活，同 id 的新场次也不会被旧快照改回 waiting，仍存活的非 IPTV 任务保留 finalize 期间的编辑并恢复。
+  - **VOD 与虎牙下载释放真实车道**：入队时把队列中尚未落盘的 `filePath` 也计入同名文件预留；resolver 等待可由暂停、全部暂停、删除和 dispose 通过每次 run 独立的取消信号中止，迟到 resolver 错误不逃逸。VOD 恢复操作增加任务/队列代次，等待旧 worker 时较新的暂停或删除优先；删除还覆盖 run Future 已完成、worker 注册项尚未移除的短窗口。虎牙重复泵入前先检查已有 running 行。
+  - **音乐下载队列生命周期与输出身份**：运行中的 `musicDownloadsProvider` 不再被全局设置刷新失效重建，队列继续通过自身 listener 应用并发设置，避免 `late final` 队列二次赋值和正在传输的任务被取消。应用层预留与最终去重包含目录、命名 pattern、有效歌单分组、rendition 和规范化输出路径，同一歌曲进入不同分组目录不再误判 duplicate；换源重试后新来源歌词解析失败时返回 `lyric: null`，不复用旧来源歌词。
+  - **配置、状态与主要文件**：未新增持久化配置、Slang key、第三方依赖或主题 token；新增取消信号、操作代次和路径预留均为进程内运行时状态。修改 `app/background/library/wallpaper_download_queue.dart`、`features/version/update_download.dart`、`modules/live/recorder/engine/recording_monitor.dart`、`modules/live/archive/archive_replay_download.dart`、`modules/vod/controller/{vod_download,vod_downloads}.dart`、`modules/huya/controller/huya_downloads.dart`、`modules/music/controller/library/music_downloads.dart`、`app/providers/settings/settings_refresh.dart`、`tool/check_prefs_manifest.ps1`、七个对应测试文件与本台账；本轮触及的未跟踪测试文件为壁纸、录制、回放、更新和音乐下载五个文件。共享工作区其他并行改动保留且不纳入本轮结论。
+  - **验证**：七个聚焦测试文件 **63/63 All tests passed**，其中回放文件 **8/8 All tests passed**；App `dart analyze lib test` 为 **No issues found**；偏好清单通过（414 prefs keys、385 backup entries、139 invalidations），音乐下载队列以有理由的生命周期例外保留，不进入全局失效列表；本轮路径 scoped `git diff --check` 与五个未跟踪测试的空基线检查无空白错误。完整 App `flutter test --no-pub --concurrency=1` **1504/1504 All tests passed**。
+  - **多平台与限制**：修复位于共享下载、录制和文件边界，无 UI、主题 token 或平台布局分支变更，现有桌面、平板、手机和 TV 布局及浅色/深色主题不受影响。未构建、未截图或运行 App UI，未验证真实网络下载、文件系统失败、真实 resolver 换源、录制 finalize 和多窗播放。更新包最终 rename 前后的极小取消窗口已加源码守卫，但没有注入可延迟 rename 的测试钩子，故无独立确定性回归；现有三条更新 Widget 回归覆盖连接前取消、传输中取消和短响应。音乐下载恢复、评论回复和 DASH 音视频轨下载仍为独立后续任务。本轮未提交或推送。
+
+- 2026-11-30：第一百六十三轮（Windows 托盘点击事件闭环与启动失败清理）⇒
+  - **右键菜单从安装变为打开**：`TrayHost` 增加 `openMenu()` 契约，`TrayManagerHost` 通过 legacy facade 的 `popUpContextMenu()` 打开已安装原生菜单。Windows/Linux 右键事件先刷新当前模块菜单再显式打开，不再只重建菜单后等待系统自动弹出；右键不恢复或聚焦窗口，macOS 保持菜单栏原有交互。
+  - **左键恢复不信任缓存可见状态**：Shell 已认为 visible 时仍执行 `window.show()`，恢复空闲状态与活动计时并刷新托盘，覆盖窗口已显示但失焦、被遮挡或最小化的缺口；其他可见状态策略不变。MultiView 宿主在最小化时先 `restore()` 再显示和聚焦，避免 `show()` 对最小化窗口无效，也避免把最大化窗口误恢复为普通尺寸。
+  - **启动中断销毁孤儿托盘**：`startDesktopShell()` 启动失败时释放 listener、取消 Shell 订阅并销毁已创建的 tray，防止菜单创建或图标刷新失败后留下无人处理的原生状态栏图标。
+  - **原生点击回归**：新增桌面宿主测试，覆盖 legacy 左键/右键到 pointer stream、菜单选择到 selection stream、安装后 popup 次数；Shell 回归覆盖 visible-but-unfocused 左键仍调用 show、右键刷新并 popup 且不 reveal。两条 Shell 回归在修复前分别得到空调用列表与缺少 openMenu 的调用列表，修复后通过。
+  - **配置、状态与主要文件**：未新增持久化配置、Slang key、Provider、依赖或主题 token；新增方法属于既有窗口/托盘宿主契约，最小化判断直接读取 MultiView 插件状态。修改 `packages/live_shell/lib/src/{tray/tray_host,shell/desktop_shell}.dart`、`packages/live_shell/test/{desktop_shell,idle_watcher}_test.dart`、`packages/live_shell_desktop/lib/src/{tray_manager_host,multiview/multi_view_window_host}.dart`、`apps/pure_live/lib/app/windows/shell/desktop_shell_wiring.dart` 与本台账；`packages/live_shell_desktop/test/tray_manager_host_test.dart` 为本轮新增未跟踪测试。共享工作区同文件其他并行改动保留且不纳入本轮结论。
+  - **验证**：仅格式化本轮触碰的单个 Dart 文件；Shell `dart test` **153/153 All tests passed**，桌面包 `flutter test --no-pub --concurrency=1` **22/22 All tests passed**（含托盘宿主 3/3），App 托盘播放聚焦 **9/9 All tests passed**；两个包 `dart analyze lib test` 与 App `dart analyze lib test` 均为 **No issues found**；偏好清单通过（414 prefs keys、385 backup entries、139 invalidations）；本轮路径 scoped `git diff --check` 与新增托盘宿主测试的空基线检查无空白错误。完整 App `flutter test --no-pub --concurrency=1` **1504/1504 All tests passed**。
+  - **多平台与限制**：托盘修复仅改变 Windows/Linux 点击行为与桌面启动清理，不改变页面布局、主题或手机/TV 交互。未构建、未截图或运行 App UI；原生 `TrackPopupMenu` 是否实际显示、真实多窗左键恢复/聚焦和启动失败后的托盘图标清理仍待 Windows 真机验收。用户原生日志只证明原生点击到达 nativeapi，不能单独证明 Dart listener、菜单 popup 或多窗 view id 路由全部成功，故不宣称已确认用户机器上的唯一根因。本轮未提交或推送。
+
+- 2026-11-30：第一百六十四轮（桌面高窄窗直播间沉浸化，控制栏不动）⇒
+  - **只改桌面宽 `<600` 的房间表面**：Windows/macOS/Linux 高窄窗改用独立连续黑底舞台，移除页面 AppBar、外层 SafeArea、普通主题画布、分割线和独立聊天标题；房间身份、返回、关注与更多交给播放器既有顶部胶囊。宽桌面、平板、TV 和手机既有分支不变，也不把手机横持侧栏、竖屏满铺或手机全屏权限下放给桌面窄窗。
+  - **真实比例与聊天分区**：舞台高度由真实媒体比例、窗口可用高度、键盘与 composer 预算共同决定；下方保留深色最近消息区和唯一沉浸 composer。底部弹幕模式使用 `RoomDanmakuStrip(onVideo: true)`，其他模式保留黑色消息区与展开聊天入口；完整聊天以覆盖层打开，复用共享 `RoomChatPanel` 且 `showComposer: false`。
+  - **控制栏零改动**：本轮没有编辑 `player_surface_control_bar.dart`，没有增删、重排或简化播放控件；仅让页面把既有 `danmakuBelowPicture` 与顶部胶囊参数接到桌面窄窗分支。工作区内该控制栏文件已有的其他未提交差异保留，不纳入本轮结论。
+  - **配置、状态与主要文件**：未新增持久化配置、Slang key、Provider、依赖或主题 token；复用页面既有的聊天覆盖与表情展开状态。修改 `apps/pure_live/lib/modules/live/room/page/room_page.dart`、`room_page_layouts.dart`、`docs/ui-responsive-design.md` 与本台账。共享工作区其他并行改动保留且不纳入本轮结论。
+  - **验证**：App `dart analyze lib` 为 **No issues found**；四个聚焦测试文件 `room_layout_guard_test.dart`、`room_bottom_panel_test.dart`、`room_bar_plan_test.dart`、`danmaku_display_mode_test.dart` 共 **45/45 All tests passed**；两个本轮 Dart 文件格式检查 **0 changed**，本轮路径 scoped `git diff --check` 无空白错误；机械复核确认 `compactDesktop` 旧分支引用归零。
+  - **多平台与限制**：沉浸表面固定使用 `OnVideoColors`，不随浅色、深色或自定义主题退回普通聊天配色；宽桌面、平板、TV、手机和既有菜单/设置不参与本轮布局变化。未构建、未截图、未运行 App UI；Windows/macOS/Linux 真实窄窗的视觉、键盘、安全区、聊天覆盖层、媒体比例切换和主题对比度仍待活窗口验收，静态通过不代表视觉完成。本轮未提交或推送。
+
+- 2026-11-30：第一百六十五轮（统一设备与尺寸适配器阶段 1，页面和壳层接入）⇒
+  - **事实层**：新增 `AdaptiveDeviceFacts`、`AdaptiveWindowFacts`、`AdaptiveAreaFacts`、`AdaptiveLayoutFacts`，区分设备形态/平台能力、窗口 `W`、局部容器 `C`、安全区、键盘、文字缩放和铰链。可用尺寸扣除安全区，键盘高度单独暴露，不对已经反映在 `MediaQuery.padding` 的键盘重复扣除。
+  - **局部作用域**：新增 `AdaptiveLayoutScope`，通过 `LayoutBuilder` 发布每个 Widget 树的窗口和区域事实；无界轴回退窗口尺寸，sibling 窗口互不串事实，不使用全局尺寸单例，兼容 MultiView 单 Engine 多窗口。
+  - **纯策略**：新增 `PageLayoutFacts` 和 `ShellLayoutFacts` resolver，保留 600/720/768/960 页面断点、整窗宽分页、底栏/侧栏切换、TV/平板例外、侧栏 200px 内容下限和 64px 折叠栏。设备形态决定交互/能力政策，几何尺寸决定布局，不把窄桌面窗口降级成手机。
+  - **迁移范围**：`PageLayoutScope` 改为发布完整 `PageLayoutFacts` 并同时提供局部自适应作用域；AppShell、分区房间独立路由、VOD 搜索独立路由和 IPTV 订阅源测试统一接入。播放器控制栏视觉、动作顺序、直播菜单和设置导航均未改动；真实媒体比例、控制条宽度和播放器动作预算留待下一阶段。
+  - **包选型与依赖**：核查 `flutter_screenutil_plus`、`responsive_framework`、`adaptive_navigation`、`adaptive_breakpoints`、`flutter_adaptive_scaffold` 和 `material3_layout` 后，没有包完整覆盖本项目的设备、窗口、容器、系统遮挡、铰链、能力与媒体比例组合；保留现有 `responsive_breakpoints` 断点常量，不新增依赖。
+  - **配置、状态与主要文件**：未新增持久化配置、Slang key、Provider、第三方依赖或主题 token。新增 `apps/pure_live/lib/shared/layout/{adaptive_facts,adaptive_layout_scope,layout_policies}.dart`、`apps/pure_live/test/shared/adaptive_layout_test.dart`；修改 `apps/pure_live/lib/shared/layout/layout.dart`、`layouts/{app_shell,page_layout_scope}.dart`、`app/routing/router/app_router.dart`、`test/iptv/iptv_sources_page_test.dart`、`docs/ui-responsive-design.md` 与本台账。共享工作区其他并行改动保留且不纳入本轮结论。
+  - **验证**：App `dart analyze lib` 为 **No issues found**；`adaptive_layout_test.dart`、`window_breakpoints_test.dart`、`window_class_test.dart`、`room_layout_guard_test.dart`、`iptv_sources_page_test.dart` 共 **35/35 All tests passed**。只格式化本轮点名的 Dart 文件；本轮路径 scoped `git diff --check` 无空白错误。未重跑 App 全量测试。
+  - **多平台与限制**：策略覆盖 phone/tablet/desktop/TV 形态和窗口/容器边界，不区分浅色、深色或自定义主题；未改变播放器或房间视觉。未构建、未截图、未运行 App UI；MultiView 多窗口真实尺寸变化、安全区、键盘、200% 文字缩放、铰链、TV D-pad、主题、真实媒体比例与控制条预算仍待运行时验收。本轮未提交或推送。
+
+- 2026-11-30：第一百六十六轮（统一设备与尺寸适配器阶段 2，播放器事实与页面迁移）⇒
+  - **统一播放事实**：扩展 `PlaybackLayout`，同时承载窗口 `W`、本地容器 `C`、可用高度 `H`、控制条内容宽 `barWidth`、真实媒体比例 `R`、设备形态和能力。窗口/容器/控制条宽度类别独立；显式容器高度优先，隐式容器使用局部安全区高度。保留 600/840 播放断点、短横屏沉浸和 `sizeLike` 关闭条件。
+  - **真实媒体比例**：`RoomState` 新增 `mediaAspectRatio`，新流绑定重置旧比例，几何监听带 mounted、handle identity、有限值和 epsilon guard，并驱动全屏/PiP。媒体预览、红果、B 站视频/分季、回放和虎牙播放页同样发布几何变化，修复只改字段不触发重建和迟到几何事件污染新流的问题。
+  - **迁移范围**：直播间 body、聊天列、顶部控制条、全屏方向、自动全屏竖屏判断和悬浮窗比例接入统一事实；媒体预览、红果、B 站视频/分季、回放和虎牙按真实本地容器宽决定布局。控制栏视觉、按钮顺序、直播菜单和设置导航未改；`RoomBarPlan`、`RoomPipBarPlan` 的阈值和精确宽度预算保持不变。
+  - **设备能力边界**：新增 app 边界 `adaptiveDeviceProvider`，从 boot 的平台快照注入 `AdaptiveDeviceFacts`；窗口托管/PiP 动词由能力门控，不再用目标平台猜测。resolver 保持纯 Dart，不依赖 Riverpod、go_router、desen_ui 或 media_core。
+  - **配置、状态与主要文件**：未新增持久化配置、Slang key、第三方依赖或主题 token。新增 `apps/pure_live/test/shared/playback_layout_test.dart`；修改 `apps/pure_live/lib/shared/player/playback_layout.dart`、`app/providers/boot/environment_providers.dart`、直播房间 controller/page/bar plan、媒体预览、红果、B 站视频/分季、回放、虎牙播放页及对应测试、`docs/ui-responsive-design.md` 与本台账。共享工作区其他并行改动保留且不纳入本轮结论。
+  - **验证**：App `dart analyze lib` 最终为 **No issues found**；`playback_layout_test.dart`、`adaptive_layout_test.dart`、`room_layout_guard_test.dart`、`room_bar_plan_test.dart` 共 **50/50 All tests passed**。只格式化本轮点名的 Dart 文件；本轮路径 scoped `git diff --check` 无空白错误。未重跑 App 全量测试。
+  - **多平台与限制**：策略覆盖 phone/tablet/desktop/TV 形态及窗口/容器边界，不区分浅色、深色或自定义主题；未重排控制栏或模块设置。未构建、未截图、未运行 App UI；真实媒体比例切换、多窗口尺寸变化、全屏/PiP、键盘、安全区、200% 文字缩放、TV、触控、主题和视觉验收仍待运行时完成。本轮未提交或推送。
+
+- 2026-11-30：第一百六十七轮（统一设备与尺寸适配器阶段 3，IPTV、悬浮窗、多画面与直播间残余迁移）⇒
+  - **IPTV 与悬浮播放器**：IPTV 页面和两类悬浮播放器接入 `PlaybackLayout`，IPTV 新绑定重置真实媒体比例，IPTV 与共享悬浮播放器几何监听增加 mounted、handle identity、有限值和 epsilon guard，避免迟到几何或无效比例污染当前画面。悬浮窗尺寸仍按实际裁取比例计算。
+  - **多画面与顶部动作簇**：多画面保留 760/560 产品断点，Picker 停靠、头部、网格间距、方向与焦点墙预算改读本地 `C/H`。音乐、B 站视频/分季和虎牙顶部动作簇按本地容器宽与统一文字缩放事实决策，不改动作集合、顺序或原阈值。
+  - **直播间残余入口**：顶栏紧凑档、聊天列、全屏方向、自动全屏、竖屏判断、手势尺寸回退和详情间距统一读取自适应事实。聊天覆盖层使用局部高度，显式 `LayoutBuilder` 继续以真实约束计算可用高度，键盘高度由统一事实提供；系统手势边缘仍使用窗口高度，避免把局部坐标与系统坐标混用。
+  - **控制栏与底层边界**：没有编辑或重排 `PlayerBarRows`、`playerBarLine`、`PlayerPipChrome`、全屏方向策略或 `RoomBarPlan`/`RoomPipBarPlan`；控制条精确宽度预算、按钮顺序、直播菜单和设置导航保持不变。未新增持久化配置、Slang key、Provider、第三方依赖或主题 token。
+  - **配置、状态与主要文件**：修改 `apps/pure_live/lib/modules/iptv/pages/iptv_play_page.dart`、`shared/player/floating_video.dart`、`modules/live/room/player/floating_room_player.dart`、`modules/live/multiview/multiview_page.dart`、`modules/vod/pages/{vod_video_page,vod_season_page}.dart`、`modules/huya/pages/huya_video_player_page.dart`、`modules/music/pages/music_player_page.dart`、`modules/live/room/page/{room_page,room_page_bar,room_page_layouts,room_page_lifecycle,player_surface,player_surface_gestures,player_surface_top_bar,room_details}.dart`、`docs/ui-responsive-design.md` 与本台账。共享工作区其他并行改动保留且不纳入本轮结论。
+  - **验证**：仅格式化本轮点名的 16 个 Dart 文件；App `dart analyze lib` 为 **No issues found**；`playback_layout_test.dart`、`adaptive_layout_test.dart`、`room_layout_guard_test.dart`、`room_bar_plan_test.dart` 共 **50/50 All tests passed**。本轮未新增测试文件，复用阶段 1/2 的边界与房间护栏回归；未重跑 App 全量测试。
+  - **多平台与限制**：迁移覆盖桌面、平板、手机和 TV 共用的尺寸/能力事实，不按 Windows/macOS/Linux 拆页面，也不区分浅色、深色或自定义主题。未构建、未截图、未运行 App UI；IPTV/悬浮窗真实媒体比例切换、多窗口尺寸变化、键盘避让、聊天覆盖层、全屏/PiP、大字体、TV、触控、主题和视觉验收仍待运行时完成。本轮未提交或推送。
+
+- 2026-11-30：第一百六十八轮（统一设备与尺寸适配器阶段 4，残余局部页面收口）⇒
+  - **局部页面迁移**：WebDAV 工具栏与配额、工具箱日志页脚、版本下载/历史页边距、设置预览和壁纸预览改读 `AdaptiveLayoutScope` 的当前区域宽度；原 560/480/600/960 断点、动作集合与顺序不变。B 站视频骨架改从统一窗口事实取尺寸，保留窗口级 gutter 语义。
+  - **保留窗口语义**：AppShell/app layout、侧栏拖拽、设置导航、路由分页、下载/音乐弹窗高度、全屏壁纸预览、房间切换器、系统手势边缘及底层默认回退继续读取窗口尺寸，避免把系统坐标或壳导航误当局部容器。
+  - **配置、状态与主要文件**：未新增持久化配置、Slang key、Provider、第三方依赖或主题 token。修改 `apps/pure_live/lib/features/backup/webdav/webdav_file_manager.dart`、`modules/live/toolbox/toolbox_page.dart`、`features/version/version_page.dart`、`features/settings/surface/settings_preview.dart`、`features/settings/pages/wallpaper_preview_page.dart`、`modules/vod/pages/vod_video_page.dart`、`docs/ui-responsive-design.md` 与本台账。控制栏、直播菜单和设置导航未改。
+  - **验证**：仅格式化本轮点名的 6 个 Dart 文件；App `dart analyze lib` 为 **No issues found**；`playback_layout_test.dart`、`adaptive_layout_test.dart`、`room_layout_guard_test.dart`、`room_bar_plan_test.dart` 共 **50/50 All tests passed**。复用既有适配边界与房间护栏回归，未重跑 App 全量测试。
+  - **多平台与限制**：迁移不区分 Windows/macOS/Linux 页面实现，也不区分浅色、深色或自定义主题。未构建、未截图、未运行 App UI；窄设置面板、预览页、大字体、多窗口、TV、触控和视觉验收仍待运行时完成。本轮未提交或推送。
+
+- 2026-11-30：第一百六十九轮（统一设备与尺寸适配器阶段 5，活跃布局文字缩放收口）⇒
+  - **统一入口**：`AdaptiveLayoutScope.textScalerOf` 从统一窗口事实读取 `TextScaler`，无作用域时回退当前 `MediaQuery`；保持 `AppTextScaler` 注入与缩放结果，不使用跨窗口全局状态。
+  - **迁移范围**：VOD、红果、IPTV、音乐、直播、设置、共享网格、下载卡片和平台选择器共 39 个活跃布局文件，覆盖卡片行高、工具栏堆叠、顶部动作簇及窄内容判断；原断点和 `scale(14) > 21`、`scale(14) <= 21` 语义不变。仅保留 App 级注入、播放器底层渲染原语和两处显式 `Text.textScaler` 参数共五处直接读取。
+  - **配置、状态与主要文件**：未新增依赖、持久化配置、Slang key、Provider 或状态。修改 `apps/pure_live/lib/shared/layout/adaptive_layout_scope.dart`、`test/shared/adaptive_layout_test.dart` 及上述 39 个活跃布局文件，并回填 `docs/ui-responsive-design.md` 与本台账。控制栏视觉、按钮顺序、直播菜单、设置导航、播放器预算和主题皮肤未改。
+  - **验证**：仅格式化本轮点名的 41 个 Dart 文件；App `dart analyze lib` 为 **No issues found**；`playback_layout_test.dart`、`adaptive_layout_test.dart`、`room_layout_guard_test.dart`、`room_bar_plan_test.dart` 共 **51/51 All tests passed**；限定迁移路径的空白检查通过。未重跑 App 全量测试。
+  - **多平台与限制**：迁移覆盖桌面、平板、手机和 TV 共用的事实入口，不按 Windows/macOS/Linux 拆页面，也不改变浅色、深色或自定义主题。未构建、未截图、未运行 App UI；大字体窄面板与卡片工具栏、多窗口、TV、触控和视觉验收仍待运行时完成。本轮未提交或推送。
+
+- 2026-11-30：第一百七十轮（参考直播间横竖屏重排，移除右侧竖列并修复离页音频）⇒
+  - **参考布局**：非 TV 房间按本地容器宽高分流；竖屏与桌面高窄窗画面满铺，返回/头像/主播名/更多叠加左上，消息与唯一 composer 在底部渐变层内。横屏与矮窗使用约 40–56dp 黑色信息条、中间画面、底部常驻消息区，不再使用被否定的固定最小底 sheet 或手机横屏右侧抽屉。TV 保留既有全屏舞台和焦点聊天列。
+  - **尺寸与异常态**：`referenceRoomLandscapeBudget` 保证画面下限，极矮窗口先收信息条；竖屏按键盘、安全区、表情面板、控制条预留和消息优先级连续预算，空间不足时收起 composer。固定“这个房间只能查看消息”提示移除；右侧截图/锁定竖列移除，截图和锁定/解锁进入更多菜单，PiP/录制留在顶部动作簇。
+  - **音频交接**：按用户选择保留 `floatPlay` 开启时的自动悬浮续播。普通离页、窗口关闭和悬浮交接失败路径先即时静音、再暂停，随后 close/park 或 dispose；`closeFromPage` 延迟清理带房间身份 guard 并释放 departing `AudioOwner`。悬浮层插入异常会 abort 并返回 false，使页面继续执行关闭回退，不会悬空等待。
+  - **控制栏与配置**：未编辑 `player_surface_control_bar.dart`，未改底部控制栏视觉、动作顺序、`RoomBarPlan`/`RoomPipBarPlan`、直播菜单和设置导航。未新增依赖、持久化配置、Slang key、Provider 或主题 token；页面锁状态使用 `PlayerControlsLock`。旧 `RoomBottomPanel` 已无房间调用，本轮保留文件与独立测试，未扩大删除范围。
+  - **文件与验证**：修改 `apps/pure_live/lib/modules/live/room/page/{room_page,room_page_layouts,room_page_compact,player_surface,player_surface_top_bar}.dart`、`more/room_more_menu.dart`、`chat/room_chat_composer.dart`、`controller/room_controller.dart`、`player/floating_room_player.dart`、`apps/pure_live/lib/shared/player/player_teardown.dart`、`apps/pure_live/test/live/room_layout_guard_test.dart` 及两份台账。App `dart analyze lib` 退出码 0，无 error/warning，仅余 29 条其他模块既有 info；四个聚焦测试文件共 **52/52 All tests passed**。仅格式化点名文件，限定路径空白检查通过。
+  - **多平台与限制**：复用统一自适应事实和本地容器尺寸，覆盖桌面、平板、手机与非 TV 高窄窗；沉浸表面固定 `OnVideoColors`，不改变浅色、深色或自定义主题皮肤。未构建、未截图、未运行 App UI、未提交或推送；真实横竖屏视觉、键盘/安全区、悬浮成功与失败交接、关闭后静音、TV、大字体与主题对比度仍待活窗口验收，静态通过不代表运行时验收通过。
+
+- 2026-11-30：第一百七十一轮（跨模块导航、筛选恢复与下载完整性）⇒
+  - **托盘与播放器可达性**：非直播模块执行托盘目标时统一 `router.go` 回 Shell 根，避免只更新 Provider 而把详情页留在上方；托盘回归测试从 `/detail` 起步，分别验证直播录制、IPTV 录制和 VOD 下载真实离开详情。直播悬浮窗控制条增加焦点参与显隐，缩放徽标改为可键盘激活的 `PlayerBarButton`，拖动行为保留。
+  - **模块状态正确性**：IPTV Zapper 空分组直接返回，不再索引空列表；音乐页只在外部 `view` 真变化时同步内部导航。红果、音乐下载的筛选激活和重置纳入页内搜索；虎牙下载空态同时清理状态分组、页内搜索和共享 inline 过滤。录制中心筛选后为空时按平台筛选前总数显示，并提供“全部”恢复入口。
+  - **虎牙下载安全**：按 `HuyaVideoQuality.format` 与 URL path 识别 HLS，在创建目录和任务前拒绝播放列表，旧任务执行时再次校验；非 HLS 文件名使用声明格式或安全 path 扩展名，不携带签名查询串。HLS 错误在播放页和下载详情复用 Slang 文案，内部 sentinel 不直接展示。
+  - **红果空状态**：详情返回零剧集时提前显示 `DsEmptyState`，提供返回和刷新，不再停留在播放器加载态；中英文 Slang key 已生成。音乐搜索源与录制 polling/autoStart 候选经源码复核为误报或既有设计，未反向修改。
+  - **文件、配置与验证**：修改 `apps/pure_live/lib/app/windows/tray/desktop_tray_controller.dart`、`modules/live/room/player/floating_room_player.dart`、`modules/iptv/views/iptv_zapper.dart`、`modules/music/music_page.dart`、三个模块下载页、虎牙下载控制器/播放页/设置入口、录制页、红果播放页、对应测试、红果中英文消息与生成文件、`docs/ui-responsive-design.md` 和本台账。未新增依赖、Provider 或持久化配置；仅新增一个 Slang key。只格式化本轮点名文件；`dart analyze lib` 退出码 0、无 error/warning，保留 29 条既有 info；虎牙两条新增测试初次因缺少测试目录注入失败，修正夹具后单文件 13/13 通过，虎牙路径定向 analyze 为 No issues。最终 `flutter test --no-pub test/app/tray_playback_test.dart test/huya/huya_downloads_test.dart test/live/recorder_page_providers_test.dart` 共 **24/24 All tests passed**；限定路径 `git diff --check` 无空白错误（仅 Git 报告测试文件现有 CRLF 归一化提示）。
+  - **多平台与限制**：修复沿用 desen_ui、现有主题和自适应断点，不重排直播控制栏、菜单或设置导航，桌面/平板/手机/TV 共用实现。未构建、未截图、未运行 UI、未提交或推送；托盘原生点击与跨窗路由、悬浮窗 Tab/Enter、红果零剧集视觉、真实 HLS/MP4 下载、大字体、主题、TV、触控及读屏验收仍待运行时完成。剩余候选：回放下载 master 循环重读上限、二进制响应全文解码、下载记录移除是否统一确认、设置搜索失效索引。
+
+- 2026-11-30：第一百七十二轮（回放下载边界与失效设置索引收口）⇒
+  - **回放读取有界**：原始地址最多再读取一个最高带宽 master variant；自引用、环路和更长唯一链统一以 playlist 失败结束，不再无界请求。媒体列表文本限制为 2 MiB，声明超限或流式读取超限都会停止并删除半成品。
+  - **二进制安全与请求预算**：`.mp4`/`.flv` 直接进入单次流式下载，不再探测并解码正文；无扩展名响应只读取 `#EXTM3U` 前缀判断类型，非播放列表取消 sniff 后重新流式下载。播放列表非法 UTF-8 归为 playlist 失败，不再误报网络失败。原有取消、短正文校验、flush/close 提交和失败清理语义保持。
+  - **设置目录一致性**：删除录制“开机后立即检查监控的直播间”的搜索索引，因为对应设置控件已移除；`recorder.autoStartOnBoot` 偏好、录制引擎恢复逻辑、备份兼容和翻译条目均保留，不恢复已否定的 UI 开关。设置搜索文件中其他并行未入库改动保留，不纳入本轮结论。
+  - **文件、配置与验证**：本轮修改 `apps/pure_live/lib/modules/live/archive/archive_replay_download.dart`、`lib/features/settings/surface/settings_search.dart`、`test/archive/archive_replay_download_controller_test.dart`、`test/features/settings/settings_search_test.dart` 和两份台账。未新增依赖、Provider、持久化配置、Slang key 或主题 token。先补失败回归复现二进制解码、master 自指重读和失效搜索三项问题（20 通过、3 失败）；修复后三个聚焦测试文件 **37/37 All tests passed**，覆盖直接 MP4、无扩展名 sniff、自指、两级 master 上限、正常 master→segment 与目录清理。四个修改 Dart 文件定向 analyze 为 **No issues found**；App `dart analyze lib` 退出码 0、无 error/warning，仍为其他模块 29 条既有 Future info。只格式化本轮点名文件，限定路径 `git diff --check` 无空白错误。
+  - **多平台与限制**：下载逻辑位于 App 边界，桌面/平板/手机/TV 共用，不改变页面布局、控制栏、菜单、设置导航或浅色/深色/自定义主题。未构建、未截图、未运行 UI、未提交或推送；真实 MP4/HLS 下载、超长播放列表、签名/一次性地址、失败重试、大字体、主题、TV、触控及读屏仍待运行时验收。下载记录移除确认一致性仍是候选，未在本轮修改。
+
+- 2026-11-30：第一百七十三轮（一次性回放响应续传与下载移除确认一致化）⇒
+  - **回放单请求续传**：无扩展名二进制响应通过前缀识别后，继续使用同一个已打开的响应流，不再 cancel sniff 后重新请求；已读前缀仍计入进度与 Content-Length 完整性校验。签名或一次性 URL 不会因第二次请求返回 403 而误报网络失败，master 意外返回二进制时仍按 playlist 失败拒绝。
+  - **移除记录确认**：音乐下载的宽栏、取消任务主操作、行详情和行菜单四个入口统一先确认，再执行移除；红果行详情和行菜单改走既有 `_removeRecord`，与宽栏确认一致。移除记录与删除文件保持区分，确认取消不改变任务记录。
+  - **回放取消与错误文案**：直播回放下载运行中点击下载磁贴先确认删除半成品，取消确认保留更多面板和任务；只有 encrypted/playlist 映射为不支持提示，普通网络失败使用既有失败文案。
+  - **文件、配置与验证**：修改 `apps/pure_live/lib/modules/live/archive/archive_replay_download.dart`、`archive_player_page.dart`、`modules/music/views/music_downloads_view.dart`、`modules/hongguo/pages/hongguo_downloads_page.dart`、`test/archive/archive_replay_download_controller_test.dart`、`test/hongguo/hongguo_downloads_test.dart` 和两份台账。未新增依赖、Provider、持久化配置、Slang key 或主题 token；仅格式化本轮点名测试文件。一次性 URL 回归在修复前因第二次请求 403 失败，修复后五个聚焦测试文件 **58/58 All tests passed**；红果单文件 26/26，定向 analyze 无问题，App `dart analyze lib` 无 error/warning（29 条既有 info），限定路径 `git diff --check` 无空白错误。音乐和直播文件存在并行改动，本轮只认领上述确认与文案修复。
+  - **多平台与限制**：确认与下载路径为跨平台共用实现，不改变响应式断点、直播控制栏、菜单、设置导航或主题皮肤。未构建、未截图、未运行 UI、未提交或推送；真实签名/一次性回放、MP4/HLS、异常播放列表、音乐/红果/回放确认弹窗与活动任务移除、大字体、主题、TV、触控和读屏仍待运行时验收。
+
+- 2026-11-30：第一百七十四轮（回放 200 响应与空媒体校验）⇒
+  - **播放列表身份校验**：声明为 M3U8 的响应也必须以 `#EXTM3U` 开头；HTML 登录页、错误页和空正文归为 playlist 失败，不再把正文行当成分段地址或重新请求后写成视频。空 master、空媒体列表和只有头的媒体列表同样拒绝。
+  - **空正文完整性**：无扩展名流完成 sniff 后若没有读到任何字节，或任一分段为空，按 network 失败删除半成品，不再提交零字节 `.ts`/视频文件。正常二进制前缀续传、Content-Length 校验、取消和关闭提交语义保持不变。
+  - **文件、配置与验证**：修改 `apps/pure_live/lib/modules/live/archive/archive_replay_download.dart`、`test/archive/archive_replay_download_controller_test.dart` 和两份台账。未新增依赖、Provider、持久化配置、Slang key 或主题 token。新增四条回归在修复前均错误地返回成功文件，修复后回放与播放列表两个文件 **30/30 All tests passed**；五个跨模块聚焦测试文件 **62/62 All tests passed**。修改文件定向 analyze 无问题，App `dart analyze lib` 无 error/warning（29 条既有 info），从仓库根执行的限定路径 `git diff --check` 无空白错误。
+  - **多平台与限制**：仅收紧跨平台共用的下载边界，不改变页面布局、响应式断点、直播控制栏、菜单、设置导航或主题。未构建、未截图、未运行 UI、未提交或推送；真实 200 错误页、空列表、异常分段、签名 URL、MP4/HLS、大字体、主题、TV、触控及读屏仍待运行时验收。
+
+- 2026-11-30：第一百七十五轮（回放清晰度续播与打开重入收口）⇒
+  - **SOOP 清晰度续播**：切换清晰度后显式 seek 回切换前位置，再恢复暂停与倍速；此前只重开媒体源，实际从片头播放而进度字段仍显示旧位置，暂停切换时尤其明显。
+  - **打开重入保护**：SOOP、虎牙、斗鱼的 `open` 在异步保存进度前即进入 busy，并拒绝处理中再次打开，避免两个打开请求共用同一解码句柄。播放页的 SOOP/斗鱼分段按钮在 busy 时禁用，托盘切段入口也先检查 busy。
+  - **文件、配置与验证**：修改 `apps/pure_live/lib/modules/live/archive/soop_archive_controller.dart`、`huya_archive_controller.dart`、`douyu_archive_controller.dart`、`archive_player_page.dart` 和两份台账；播放页同时存在其他并行改动，本轮只认领 busy 切段保护。未新增依赖、Provider、持久化配置、Slang key 或主题 token。四个修改文件格式化无变更；六个回放、下载、设置与红果聚焦测试文件 **85/85 All tests passed**。定向 analyze 无新增问题，App `dart analyze lib` 无 error/warning（29 条既有 info），限定路径 `git diff --check` 无空白错误。因 media_core 的 `PlayerHandle` 为 final 且 App 层没有可替换句柄，本轮未新增控制器级自动化回归，不以源码核对替代真实播放验收。
+  - **多平台与限制**：修复为跨平台共用的播放控制逻辑，分段按钮只增加忙碌禁用态，不改变响应式断点、控制栏视觉与顺序、直播菜单、设置导航或主题。未构建、未截图、未运行 UI、未提交或推送；真实 SOOP 清晰度切换、暂停续播、快速切段、离页销毁与音频释放仍需运行时验收。
+
+- 2026-11-30：第一百七十六轮（回放下载目录切换资源释放）⇒
+  - **空闲实例释放**：同一窗口从新目录开始下一次回放下载时，先创建新 downloader，再异步 dispose 被替换的旧空闲实例；此前旧实例被直接覆盖，资源无法释放。活动任务仍由 running 门控拒绝重入，取消与 Provider 销毁路径保持不变。
+  - **回归与配置**：新增“第一次下载完成 → 目录变化 → 第二次下载”回归，验证旧实例释放一次、新实例运行一次且完成路径属于新目录；修复前该断言实际为 0 次释放，修复后通过。修改 `apps/pure_live/lib/modules/live/archive/archive_replay_download_controller.dart`、`test/archive/archive_replay_download_controller_test.dart` 和两份台账；未新增依赖、持久化配置、Provider 产品接口、Slang key 或主题 token。
+  - **验证**：两个回放下载与播放列表测试文件 **31/31 All tests passed**；修改文件定向 analyze 与 App `dart analyze lib` 无 error/warning（29 条既有 info），仓库根限定路径 `git diff --check` 无空白错误。
+  - **多平台与限制**：修复为跨平台共用的资源生命周期逻辑，不改变布局、响应式断点、控制栏、直播菜单、设置导航或主题。未构建、未截图、未运行 UI、未提交或推送；真实目录设置切换、连续下载、取消、异常关闭及多平台运行时验收仍未完成。
+
+- 2026-11-30：第一百七十七轮（回放下载连续任务取消竞态）⇒
+  - **当前任务身份保护**：上一条下载写入 done/failed 状态时，同步监听器可立即开始下一条；旧任务的 finally 原先无条件清空 `_active`，使随后取消误认为没有活动任务并提前返回。现由每次 start 包装自己的完成回调，只有句柄仍指向该操作时才清理，取消继续等待当前传输及半成品清理。
+  - **回归与配置**：新增可连续完成的受控 downloader，覆盖“完成第一条 → 同步启动第二条 → 取消第二条 → 第二条失败收尾”，断言取消在传输结束前不返回且最终状态为 canceled；修复前该回归实际为 false，修复后通过。修改 `apps/pure_live/lib/modules/live/archive/archive_replay_download_controller.dart`、`test/archive/archive_replay_download_controller_test.dart` 和两份台账；未新增依赖、Provider 产品接口、持久化配置、Slang key 或主题 token。
+  - **验证**：控制器与回放播放列表两个测试文件 **32/32 All tests passed**；修改文件定向 analyze 无问题，App `dart analyze lib` 无 error/warning（29 条既有 info），仓库根限定路径 `git diff --check` 无空白错误。首次组合测试误写不存在的 `archive_replay_download_test.dart`，已按实际入口重跑，不把该次加载失败计为通过。
+  - **多平台与限制**：修复为跨平台共用的任务生命周期逻辑，不改变布局、响应式断点、控制栏视觉与顺序、直播菜单、设置导航或主题。未构建、未截图、未运行 UI、未提交或推送；真实连续下载、同步重试入口、取消等待、异常关闭及多平台运行时验收仍未完成。
+
+- 2026-11-30：第一百七十八轮（回放进度并发保存丢更新）⇒
+  - **串行读改写**：`LocalJsonStore.put` 在写入队列中提交后才更新内存快照，`ArchiveProgress.save` 原先在入队前读取整张进度图；两个保存重叠时，后者会用旧图覆盖前者。现在所有 `ArchiveProgress` 实例共享一条写队列，每次执行到该保存时才读取最新图，并按调用顺序更新、提升最近分集和裁剪 200 条上限。
+  - **回归与配置**：新增两个 `ArchiveProgress` 实例并发保存不同分集，以及同一分集并发保存两个位置的回归；修复前跨实例保存把第一条位置丢成未记录，修复后均通过。修改 `apps/pure_live/lib/modules/live/archive/archive_progress.dart`、`test/live/archive/archive_progress_test.dart` 和两份台账；未新增依赖、持久化键、Provider 产品接口、Slang key 或主题 token。
+  - **验证**：进度、回放下载控制器与播放列表三个测试文件 **41/41 All tests passed**；修改文件定向 analyze 无问题，App `dart analyze lib` 无 error/warning（29 条既有 info），仓库根限定路径 `git diff --check` 无空白错误。
+  - **多平台与限制**：修复为跨平台共用的进度持久化逻辑，不改变页面布局、响应式断点、控制栏视觉与顺序、直播菜单、设置导航或主题。未构建、未截图、未运行 UI、未提交或推送；真实播放里程碑与离页保存重叠、慢盘写入、多窗口桥接及多平台运行时验收仍未完成。
+
+- 2026-11-30：第一百七十九轮（回放清晰度切换失败状态恢复）⇒
+  - **失败状态收口**：SOOP、虎牙、斗鱼切换清晰度失败后，不再把 `_ready` 恢复为 true。失败输入可能已替换或停止原媒体，保持错误态可阻止进度记录和播放控制把失败输入的时钟当成原录像；页面继续显示既有错误提示与重试入口。
+  - **重试位置保持**：失败时恢复原清晰度 id，并把待定位置保留为切换前位置，页面重试从该点重新打开，而不是读取失败输入可能已重置的引擎位置。正常切换、暂停、音量与倍速恢复逻辑不变。
+  - **文件、配置与验证**：修改 `apps/pure_live/lib/modules/live/archive/soop_archive_controller.dart`、`huya_archive_controller.dart`、`douyu_archive_controller.dart` 和两份台账；未新增依赖、Provider、持久化配置、Slang key 或主题 token。三个聚焦测试文件 **41/41 All tests passed**；修改文件定向 analyze 无问题，App `dart analyze lib` 退出码 0、无 error/warning（29 条既有 info），仓库根限定路径 `git diff --check` 无空白错误。因 media_core 的 `PlayerHandle` 为 final 且 App 层无可替换句柄，本轮未新增控制器级自动化回归。
+  - **多平台与限制**：修复为跨平台共用的回放状态逻辑，不改变布局、响应式断点、控制栏视觉与顺序、直播菜单、设置导航或主题。未构建、未截图、未运行 UI、未提交或推送；真实清晰度地址过期、打开失败、失败后重试与原位置续播、离页保存及多平台运行时验收仍未完成。
+
+- 2026-11-30：第一百八十轮（回放首次打开失败与离页静音交接）⇒
+  - **显式续播点保持**：`ArchivePlayerPage` 在页面生命周期内保留首次打开显式传入的正续播位置；打开失败或控制器尚未建立时，若引擎位置已归零，重试回退到该位置，而不是从零开始。打开成功且控制器无错误后清除，用户主动拖动、键盘或弹幕列表跳转也清除旧回退点，避免用户明确回到片头后被旧位置覆盖。
+  - **迟到静音接管**：首次创建迟到发现页面已销毁、丢弃半成品句柄、悬浮窗交接和页面 dispose 的四处 `silencePlayer` 均显式 `unawaited`，保留先静音再暂停和既有 retirement/release 顺序，不改变控制栏或自动悬浮续播行为。
+  - **文件、配置与验证**：修改 `apps/pure_live/lib/modules/live/archive/archive_player_page.dart` 和两份台账；未新增依赖、Provider、持久化配置、Slang key 或主题 token。页面定向 analyze 为 **No issues found**；进度、回放播放列表和回放下载控制器三个聚焦测试文件 **41/41 All tests passed**；App `dart analyze lib` 退出码 0、无 error/warning，25 条其他模块既有 info，页面此前四条 Future info 已消除。只格式化点名页面，仓库根限定路径 `git diff --check` 与 untracked 响应式台账 `--no-index --check` 均无空白错误。
+  - **多平台与限制**：修复为跨平台共用的播放页生命周期逻辑，无布局、断点、控制栏、菜单、设置导航或主题变更。未构建、未截图、未运行 UI、未提交或推送；真实首次失败重试、显式续播点、离页与悬浮交接音频、慢速销毁及多平台运行时验收仍未完成。
+
+- 2026-11-30：第一百八十一轮（虎牙/斗鱼 seek 恢复确认与重试位置）⇒
+  - **旧时钟不再提前确认**：虎牙、斗鱼收到 transport 快照时，只有媒体不在 loading 且位置进入容差，或明确到达结尾，才清除待定 seek。重开媒体期间旧输入残留的接近位置不会再提前解除恢复握手，避免新来源尚未完成 seek 就失去超时与错误反馈。
+  - **恢复失败保留目标**：恢复重新打开失败或恢复后的 seek 超时不再清空 `_pending`；控制器 `position` 继续返回用户目标，页面错误态重试可从该点重新打开，而不是从失败输入可能已重置的零位置开始。generation、seek serial、busy 和 dispose 的迟到回调保护保持不变。
+  - **文件、配置与验证**：修改 `apps/pure_live/lib/modules/live/archive/huya_archive_controller.dart`、`douyu_archive_controller.dart` 和两份台账；未新增依赖、Provider、持久化配置、Slang key 或主题 token。两个控制器格式化无变更，定向 analyze 为 **No issues found**；进度、回放播放列表和回放下载控制器三个聚焦测试文件 **41/41 All tests passed**；App `dart analyze lib` 退出码 0、无 error/warning（25 条其他模块既有 info），仓库根限定路径 `git diff --check` 与 untracked 响应式台账 `--no-index --check` 无空白错误。
+  - **多平台与限制**：修复为跨平台共用的回放状态逻辑，不改变布局、响应式断点、控制栏视觉与顺序、直播菜单、设置导航或主题。未构建、未截图、未运行 UI、未提交或推送；因 `PlayerHandle` 为 final 且 App 层无可替换句柄，未新增控制器级自动化回归；真实 seek 不回应、恢复失败、暂停续播、斗鱼弹幕同步及多平台运行时验收仍未完成。
+
+- 2026-11-30：第一百八十二轮（斗鱼回放取消令牌贯穿）⇒
+  - **真实请求取消**：`DouyuVodApi.detail`、`qualities`、`replaySegments`、`danmaku` 新增可选 `cancelToken` 并传入 GET/POST 请求；`_get` 不再隐式生成新令牌。控制器首次打开、签名续期、分段读取分别使用当前打开令牌，弹幕 fetch 使用 timeline 交给它的页令牌，切集和离页时底层 HTTP 能随令牌停止，而不再只依赖 generation 丢弃迟到结果。
+  - **取消噪声与迟到保护**：分段读取遇到主动取消或已过期的 generation 不再写 warning；原有 generation/disposed 检查、错误态和播放可用性保持不变。
+  - **文件、配置与验证**：修改 `packages/live_vod/lib/src/douyu_replay.dart`、`apps/pure_live/lib/modules/live/archive/douyu_archive_controller.dart`，新增 `packages/live_vod/test/douyu_replay_test.dart` 和两份台账；未新增依赖、Provider、持久化配置、Slang key 或主题 token。新增回归验证 detail、分段和弹幕把调用方令牌原样交给 transport、取消失败原因继续传播，以及 timeline seek 取消页请求并忽略旧响应。测试曾因 seek 后读取 `single` 及把新响应当旧响应而两次失败，修正夹具后 `live_vod` 全量 **75/75 All tests passed**；App 聚焦测试首次因当前目录停在包目录而加载失败，改用绝对目录重跑后 **41/41 All tests passed**。三个 Dart 文件定向 analyze 无问题，App `dart analyze lib` 退出码 0、无 error/warning（25 条其他模块既有 info），限定路径 `git diff --check` 与新增测试 `--no-index --check` 无空白错误。
+  - **多平台与限制**：修复为跨平台共用的网络生命周期逻辑，不改变布局、响应式断点、控制栏视觉与顺序、直播菜单、设置导航或主题。未构建、未截图、未运行 UI、未提交或推送；qualities 的令牌转发经源码核对但未单独构造有效签名描述符做自动化覆盖，真实切集、seek、离页取消、签名续期、弹幕同步及多平台运行时验收仍未完成。
+
+- 2026-11-30：第一百八十三轮（虎牙/SOOP 回放取消契约对齐）⇒
+  - **请求可取消**：`HuyaArchiveApi.qualities` 与 `SoopArchiveApi.detail` 新增可选 `cancelToken`，分别传入 GET 与表单请求；SOOP 共用 `_send` 同时覆盖 GET/表单两条构造路径。虎牙与 SOOP 控制器各自持有当前令牌，首次打开前取消上一令牌，清晰度切换与 seek 恢复复用当前令牌，销毁时主动取消，底层 HTTP 不再只靠 generation 丢弃迟到结果。
+  - **状态边界保持**：既有 generation、disposed、busy、ready、pending、seek serial 和错误恢复语义不变；本轮不修改 SOOP seek 超时行为，不改变播放、控制栏、菜单或设置。
+  - **文件、配置与验证**：修改 `packages/live_vod/lib/src/huya_replay.dart`、`soop_replay.dart`、`packages/live_vod/test/douyu_replay_test.dart`、两个 App 回放控制器和两份台账；未新增依赖、Provider、持久化配置、Slang key 或主题 token。新增回归验证虎牙清晰度与 SOOP 详情把调用方令牌原样交给 transport，并继续传播取消失败原因。仅格式化本轮点名的五个 Dart 文件；三个包文件与两个控制器定向 analyze 均为 **No issues found**，`live_vod` 全量 **76/76 All tests passed**，App 实际存在的回放目录与播放列表聚焦测试 **51/51 All tests passed**。App `dart analyze lib` 退出码 0、无 error/warning（25 条其他模块既有 info），限定路径 `git diff --check` 与 untracked 响应式台账 `--no-index --check` 无空白错误；首次误用不存在的 App 测试目录导致加载失败，未计为通过，发现实际路径后重跑。
+  - **多平台与限制**：修复为跨平台共用的网络生命周期逻辑，不改变布局、响应式断点、控制栏视觉与顺序、直播菜单、设置导航或主题。未构建、未截图、未运行 UI、未提交或推送；真实切集、清晰度切换、seek 恢复、离页取消、慢网络及多平台运行时验收仍未完成。
+
+- 2026-11-30：第一百八十四轮（SOOP seek 超时取流恢复）⇒
+  - **限时恢复**：SOOP 直接 seek 与恢复后的 seek 均限制在 10 秒；未确认时重新读取分集与清晰度地址，使用当前取消令牌打开新媒体，再 seek 到用户目标，保持音量、倍速和原先暂停状态。generation、seek serial、busy 与 dispose 继续阻止旧操作覆盖新状态。
+  - **失败仍可重试**：恢复失败或二次超时保留 `_pending`，页面错误态重试可继续使用目标位置；运输确认容差随倍速扩大，迟到确认会清除旧错误，loading 中的旧时钟不能提前确认。
+  - **文件、配置与验证**：仅修改 `apps/pure_live/lib/modules/live/archive/soop_archive_controller.dart` 和两份台账；未新增依赖、Provider、持久化配置、Slang key 或主题 token。点名文件格式化无变更、定向 analyze 为 **No issues found**；`live_vod` 全量 **76/76 All tests passed**，App 回放聚焦测试 **51/51 All tests passed**，App `dart analyze lib` 退出码 0、无 error/warning（25 条其他模块既有 info），限定路径 `git diff --check` 与 untracked 响应式台账 `--no-index --check` 无空白错误。
+  - **多平台与限制**：修复为跨平台共用的回放状态逻辑，不改变布局、响应式断点、控制栏视觉与顺序、直播菜单、设置导航或主题。未构建、未截图、未运行 UI、未提交或推送；因 `PlayerHandle` 为 final 且 App 层无可替换句柄，未新增控制器级自动化回归；真实地址过期、seek 不回应、恢复失败、暂停续播及多平台运行时验收仍未完成。
+
+- 2026-11-30：音乐模块酷我参考改版与运行时收口 ⇒
+  - **内容优先的发现页**：由搜索优先改为真实内容优先，接入热门搜索、六个功能入口、当前音源精选歌单、最多四个榜单预览与最近播放；空歌单使用明确本地化文案。功能入口、页签和面包屑同步 AppShell 选中态，非 tab 子页不再伪装底部选中项，下载页返回发现页。
+  - **共享音乐视觉**：重做歌单卡片、歌曲行、详情头图与常驻底部播放条的层级、间距和响应式预算；全屏播放页修复无界高度、歌词 dispose 后读 ref 和离页读 ref，缓存 presentation driver，托盘注销延后到微任务并在 registry 检查 mounted。搜索、首条结果播放、完整播放页、歌词、全屏进退、我的列表、下载管理和本地音乐已在 Windows Debug 活窗口核对。
+  - **LX 脚本错误契约**：`LxScriptRuntime._bridge` 捕获 HTTP 失败并返回既有 `{error}` 结果，finally 清理取消标记；脚本继续走 Lua 回调错误路径，不再让 Dart 异常越过 fjs 桥触发原生线程 panic。新构建实测 `yy.zddyr.top` DNS 失败时未再出现 `Dart throws exception` 或 fjs panic。
+  - **本地播放验收**：本地音乐页显示真实下载目录、1 个文件和“善后”；点击该行后进度、暂停态与底部播放条均切换到“善后 / 马师傅”。Windows Debug 构建退出码 0，托盘播放与跨窗作用域测试 **9/9 All tests passed**，Slang 输出已重生成。
+  - **文件与验证边界**：修改音乐发现/列表/播放页、共享音乐组件、导航与托盘生命周期、LX runtime、中英文 Slang 和两份台账；未新增依赖或持久化配置。App `dart analyze lib` 退出码 0、无 error/warning，但仍有 **25 条其他模块既有 Future info**，不记作零诊断。仅完成 Windows Debug 的窄窗与放大窗口检查；浅色/深色/自定义主题、大字体、TV、触控、读屏、其他平台、完整前进导航与更多 FLAC 样本仍未验收。启动/切歌取消噪声、seek 取消和 multiview 关闭链 `Future already completed` 仍待进一步定位；未提交或推送。

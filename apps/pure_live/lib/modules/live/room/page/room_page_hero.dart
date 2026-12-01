@@ -60,13 +60,3 @@ final class _PortraitSwipeHintState extends State<_PortraitSwipeHint> {
     );
   }
 }
-
-/// A running clock for the compact facts row, without a ticking widget: the
-/// row rebuilds on the room's own updates, and a snapshot is enough for a
-/// number that is not the thing being watched.
-String _roomClock(DateTime since) {
-  final elapsed = DateTime.now().difference(since);
-  String two(int value) => value.toString().padLeft(2, '0');
-  if (elapsed.isNegative) return '00:00:00';
-  return '${two(elapsed.inHours)}:${two(elapsed.inMinutes.remainder(60))}:${two(elapsed.inSeconds.remainder(60))}';
-}

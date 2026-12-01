@@ -10,7 +10,7 @@ final class _StreamPickerRow extends ConsumerWidget {
     required this.open,
     required this.anchors,
     required this.labelled,
-    required this.fitOnly,
+    required this.catalogues,
     required this.onToggle,
   });
 
@@ -25,8 +25,9 @@ final class _StreamPickerRow extends ConsumerWidget {
   /// Whether the current choice's words fit beside the glyph.
   final bool labelled;
 
-  /// A narrow strip keeps only the picture's fit; quality and line are in More.
-  final bool fitOnly;
+  /// Which catalogues this strip carries; the others are rows of the more
+  /// container, so a bar that is too narrow for them loses no verb.
+  final RoomBarCatalogues catalogues;
 
   final ValueChanged<_Picker> onToggle;
 
@@ -43,7 +44,7 @@ final class _StreamPickerRow extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       spacing: tv ? DsSpace.s8 : DsSpace.s4,
       children: [
-        if (!fitOnly && room.qualities.isNotEmpty && quality != null)
+        if (catalogues.hasQuality && quality != null)
           _button(
             context,
             picker: _Picker.quality,
@@ -51,7 +52,7 @@ final class _StreamPickerRow extends ConsumerWidget {
             label: quality.displayLabel,
             semanticLabel: t.room.quality,
           ),
-        if (!fitOnly && line != null)
+        if (catalogues.hasLine && line != null)
           _button(
             context,
             picker: _Picker.line,
@@ -59,13 +60,14 @@ final class _StreamPickerRow extends ConsumerWidget {
             label: _lineShortLabel(t, line, lineIndex),
             semanticLabel: t.player.line,
           ),
-        _button(
-          context,
-          picker: _Picker.fit,
-          icon: DsIcons.aspectRatio,
-          label: fitLabels(t)[fit.index],
-          semanticLabel: t.settings.fit,
-        ),
+        if (catalogues.hasFit)
+          _button(
+            context,
+            picker: _Picker.fit,
+            icon: DsIcons.aspectRatio,
+            label: fitLabels(t)[fit.index],
+            semanticLabel: t.settings.fit,
+          ),
       ],
     );
   }

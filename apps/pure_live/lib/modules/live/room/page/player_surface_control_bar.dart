@@ -22,6 +22,7 @@ final class _ControlBar extends ConsumerStatefulWidget {
     this.portraitFullscreen = false,
     this.onPortraitFullscreen,
     this.onFullscreen,
+    this.flyingDanmaku = true,
     super.key,
   });
 
@@ -36,14 +37,15 @@ final class _ControlBar extends ConsumerStatefulWidget {
   /// The stream's own catalogues (quality, line), placed beside the
   /// transport where a viewer looks for them.
   ///
-  /// Built with the bar's own width, because that is the box the result has
-  /// to fit: a narrow stage inside a wide window — an open chat panel, say —
-  /// leaves little room for words beside the glyph, and words chosen from the
-  /// window's size overflowed the strip. `labelled` says whether the current
-  /// choice's words fit beside the glyph.
-  final Widget Function({required bool labelled, required bool fitOnly})? streamPickers;
+  /// Built for the catalogues the bar carries at its own width (see
+  /// [roomBarPlan]): the box the result has to fit is the bar's, since a
+  /// narrow stage inside a wide window — an open chat panel, say — leaves
+  /// little room for words there. `labelled` says whether the current
+  /// choice's words ride beside the glyph.
+  final Widget Function({required bool labelled, required RoomBarCatalogues catalogues})? streamPickers;
 
-  /// Opens the video-area danmaku settings panel; null leaves the gear inert.
+  /// Opens the video-area danmaku settings panel; null leaves the gear off
+  /// the bar.
   final VoidCallback? onDanmakuSettings;
 
   /// The gear's box, for the panel host that hangs the settings above it.
@@ -65,6 +67,11 @@ final class _ControlBar extends ConsumerStatefulWidget {
   /// with the portrait surface); null keeps the presentation's own toggle.
   final VoidCallback? onFullscreen;
 
+  /// Whether the flying danmaku cross the picture this bar sits under. Where
+  /// they do not — the page shows the talk as pills instead — the gear that
+  /// tunes them has nothing to tune and stays off the bar.
+  final bool flyingDanmaku;
+
   @override
   ConsumerState<_ControlBar> createState() => _ControlBarState();
 }
@@ -75,10 +82,12 @@ final class _ControlBarState extends ConsumerState<_ControlBar> {
     final t = context.t;
     final room = ref.watch(roomProvider);
     final presentation = ref.watch(roomPresentationProvider);
+    final device = ref.watch(adaptiveDeviceProvider);
     final controller = ref.read(roomProvider.notifier);
     final presentationController = ref.read(roomPresentationProvider.notifier);
     final player = room.handle?.id;
     final playing = room.playback.playing;
+    final failed = room.error != null || room.playback.playback == PlayerPlaybackState.error;
     // The state echo of a mute switch rebuilds this bar, so the icon reads
     // fresh without its own stream.
     final tv = PlayerBarTier.tvOf(context);
@@ -89,32 +98,61 @@ final class _ControlBarState extends ConsumerState<_ControlBar> {
         tv ? DsSpace.s16 : DsSpace.s12,
         tv ? DsSpace.s12 : DsSpace.s8,
       ),
-      // Two width tiers, each a superset of the other: the desktop bar gains
-      // the volume slider beside the window-fullscreen button at 720, the
-      // strip's own measure. The bar's groups fold by the shared rule — the
-      // transport with the fullscreen pair on one line, the danmaku pair and
-      // the picture's own catalogues on their own line below — never a
-      // horizontal scroll, and never a control dropped to make the rest fit.
+      // One line at every width: the room's bar never folds a second row
+      // under itself. The plan reads the bar's own width — the volume slider
+      // beside the mute pill and the window fullscreen from 720, as before;
+      // the stream's catalogues by how many fit beside the fixed verbs, the
+      // rest waiting in the more container (roomBarPlan).
       child: LayoutBuilder(
         builder: (context, constraints) {
           final pip = presentation == PresentationMode.pip && presentationController.pipOwnsWindow;
-          final wide = constraints.maxWidth >= 720;
+          final layout = PlaybackLayout.fromFacts(
+            facts: AdaptiveLayoutScope.of(context),
+            device: device,
+            barWidth: constraints.maxWidth,
+            mediaAspectRatio: room.mediaAspectRatio > 0
+                ? room.mediaAspectRatio
+                : room.handle?.combinedSnapshot.geometry.aspectRatio ?? 0,
+          );
+          final plan = roomBarPlan(
+            barWidth: layout.barWidth,
+            narrowWindow: layout.windowClass == PlaybackWindowClass.compact,
+            // A phone's tap target makes every control a little wider.
+            control: PlayerBarTier.controlFootprint(context),
+            desktop: layout.canUseWindowHost,
+          );
+          final wide = plan.volumeSlider;
           final play = PlayerBarButton(
-            icon: playing ? DsIcons.pause : DsIcons.play,
-            label: playing ? t.player.pause : t.player.play,
+            icon: failed
+                ? DsIcons.refreshCw
+                : playing
+                ? DsIcons.pause
+                : DsIcons.play,
+            label: failed
+                ? t.common.retry
+                : playing
+                ? t.player.pause
+                : t.player.play,
             autofocus: widget.autofocusPlay,
             onPressed: () {
               widget.onWake();
-              unawaited(controller.togglePlayPause());
+              if (failed) {
+                unawaited(controller.retry());
+              } else {
+                unawaited(controller.togglePlayPause());
+              }
             },
           );
           final retry = PlayerBarButton(
             icon: DsIcons.refreshCw,
-            label: t.common.retry,
-            onPressed: () {
-              widget.onWake();
-              unawaited(controller.retry());
-            },
+            label: t.room.reloadRoom,
+            onPressed: room.room == null
+                ? null
+                : () {
+                    widget.onWake();
+                    final detail = room.room!;
+                    unawaited(controller.open(platform: detail.ref.platform, roomId: detail.ref.roomId, known: detail));
+                  },
           );
           // The mute toggle and its level: the bar's own pair, where the
           // wheel and the arrows have always reached. The slider rides only
@@ -162,16 +200,20 @@ final class _ControlBarState extends ConsumerState<_ControlBar> {
           final danmaku = !pip
               ? _DanmakuBarCluster(
                   onWake: widget.onWake,
-                  onSettings: widget.onDanmakuSettings,
+                  onSettings: widget.flyingDanmaku ? widget.onDanmakuSettings : null,
                   settingsAnchor: widget.danmakuSettingsAnchor,
                 )
               : null;
           // The bar sits beside the chat column, so its own width can be much
-          // smaller than the window. The window decides whether all catalogues
-          // fit; the bar must not silently downgrade to fit-only.
-          final compactPickers = MediaQuery.sizeOf(context).width < 600;
-          final pickers = !pip ? widget.streamPickers?.call(labelled: true, fitOnly: compactPickers) : null;
-          final windowButton = !pip && player != null && wide
+          // smaller than the window: the plan, not the window, says which
+          // catalogues it carries, and a bar too narrow for any of them
+          // draws the danmaku pair alone.
+          final catalogues = plan.catalogues;
+          final buildPickers = widget.streamPickers;
+          final pickers = !pip && catalogues != RoomBarCatalogues.none
+              ? buildPickers?.call(labelled: true, catalogues: catalogues)
+              : null;
+          final windowButton = !pip && player != null && plan.windowFullscreen
               ? PlayerBarButton(
                   // The window's own shape with the arrows that say which way
                   // it goes — out to the screen's corners, or back into a
@@ -191,11 +233,12 @@ final class _ControlBarState extends ConsumerState<_ControlBar> {
                   },
                 )
               : null;
+          final fullscreenActive = widget.portraitFullscreen || presentation == PresentationMode.fullscreen;
           final fullscreenButton = !pip && player != null
               ? PlayerBarButton(
-                  icon: presentation == PresentationMode.fullscreen ? DsIcons.minimize : DsIcons.maximize,
-                  label: presentation == PresentationMode.fullscreen ? t.room.fullscreenOff : t.room.fullscreenOn,
-                  selected: presentation == PresentationMode.fullscreen,
+                  icon: fullscreenActive ? DsIcons.minimize : DsIcons.maximize,
+                  label: fullscreenActive ? t.room.fullscreenOff : t.room.fullscreenOn,
+                  selected: fullscreenActive,
                   onPressed: () {
                     widget.onWake();
                     if (widget.onFullscreen case final onFullscreen?) {
@@ -212,10 +255,12 @@ final class _ControlBarState extends ConsumerState<_ControlBar> {
           // its tail on one line, the catalogues folding below when the
           // strip runs out.
           return PlayerBarRows(
+            // Never folds: the catalogues above already fit this line.
+            foldWidth: 0,
             gap: tv ? DsSpace.s8 : DsSpace.s4,
             start: Row(
               spacing: tv ? DsSpace.s8 : DsSpace.s4,
-              children: [play, retry, ?muteButton, ?volumeSlider],
+              children: [play, if (!failed) retry, ?muteButton, ?volumeSlider],
             ),
             middle: danmaku == null && pickers == null
                 ? null
@@ -250,7 +295,8 @@ final class _DanmakuBarCluster extends ConsumerWidget {
   /// Resets the bar's auto-hide timer after a press.
   final VoidCallback onWake;
 
-  /// Opens the video-area settings panel; null leaves the gear inert.
+  /// Opens the video-area settings panel; null leaves the gear off — a
+  /// picture with no flying layer has nothing for it to tune.
   final VoidCallback? onSettings;
 
   /// The gear's box, for the panel host that hangs the settings above it.
@@ -272,12 +318,13 @@ final class _DanmakuBarCluster extends ConsumerWidget {
             unawaited(ref.read(playbackSettingsProvider.notifier).setDanmakuVisible(value: !settings.danmakuVisible));
           },
         ),
-        PlayerBarButton(
-          key: settingsAnchor,
-          iconAsset: 'assets/icons/danmaku-settings.svg',
-          label: t.settings.navDanmaku,
-          onPressed: onSettings,
-        ),
+        if (onSettings case final onSettings?)
+          PlayerBarButton(
+            key: settingsAnchor,
+            iconAsset: 'assets/icons/danmaku-settings.svg',
+            label: t.settings.navDanmaku,
+            onPressed: onSettings,
+          ),
       ],
     );
   }
@@ -399,10 +446,20 @@ final class _DanmakuSettingsControls extends ConsumerWidget {
       spacing: DsSpace.s4,
       children: [
         Row(
+          spacing: DsSpace.s8,
           children: [
-            Text(label, style: labelStyle),
-            const Spacer(),
-            Text(value, style: valueStyle),
+            Flexible(
+              child: Text(label, style: labelStyle, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+            Flexible(
+              child: Text(
+                value,
+                style: valueStyle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.end,
+              ),
+            ),
           ],
         ),
         DsSlider(

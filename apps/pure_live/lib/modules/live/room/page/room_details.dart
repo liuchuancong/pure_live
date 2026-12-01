@@ -33,6 +33,18 @@ final class RoomDetailsPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(roomProvider);
     final room = state.room;
+    if (room == null && state.error != null) {
+      return Center(
+        child: DsEmptyState(
+          icon: const DsIcon(DsIcons.cloudOff),
+          title: Text(context.t.common.loadFailed),
+          description: Text('${state.error}'),
+          actions: [
+            DsButton(onPressed: () => ref.read(roomProvider.notifier).retry(), child: Text(context.t.common.retry)),
+          ],
+        ),
+      );
+    }
     if (room == null) {
       return const Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -81,9 +93,9 @@ final class RoomDetailsPanel extends ConsumerWidget {
           ),
           Padding(
             padding: EdgeInsetsDirectional.fromSTEB(
-              MediaQuery.sizeOf(context).width < 480 ? DsSpace.s12 : DsSpace.s16,
+              AdaptiveLayoutScope.of(context).area.size.width < 480 ? DsSpace.s12 : DsSpace.s16,
               DsSpace.s8,
-              MediaQuery.sizeOf(context).width < 480 ? DsSpace.s12 : DsSpace.s16,
+              AdaptiveLayoutScope.of(context).area.size.width < 480 ? DsSpace.s12 : DsSpace.s16,
               DsSpace.s12,
             ),
             child: Column(
@@ -192,11 +204,10 @@ final class _LiveStatusBandState extends State<_LiveStatusBand> {
       children: [
         ?badge,
         if (startedAt != null)
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
             spacing: DsSpace.s6,
+            runSpacing: DsSpace.s4,
             children: [
               Text(t.room.statWatched, style: muted),
               Text(_durationText(startedAt), style: figureStyle),
@@ -204,11 +215,10 @@ final class _LiveStatusBandState extends State<_LiveStatusBand> {
             ],
           ),
         if (figure != null && audienceLabel != null)
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
             spacing: DsSpace.s4,
+            runSpacing: DsSpace.s4,
             children: [
               DsIcon(DsIcons.eye, size: 14, color: colors.textMuted),
               Text(AudienceFormat.format(figure), style: figureStyle),

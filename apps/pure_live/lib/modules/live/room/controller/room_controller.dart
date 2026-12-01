@@ -29,6 +29,7 @@ import 'package:pure_live/modules/live/room/controller/room_open_timing.dart'
 import 'package:pure_live/modules/live/room/player/room_playlist.dart' show roomPlaylistProvider;
 import 'package:pure_live/modules/live/shield/shield.dart';
 import 'package:pure_live/shared/network/failure_text.dart';
+import 'package:pure_live/shared/player/player_teardown.dart' show silencePlayer;
 import 'package:pure_live/shared/rooms/auto_room_switch.dart';
 
 /// How many chat lines the page keeps; older leave first.
@@ -81,6 +82,9 @@ typedef RoomState = ({
 
   /// Whether the mounted player has reported a picture for this source.
   bool pictureReady,
+
+  /// The engine-reported picture ratio; zero until geometry arrives.
+  double mediaAspectRatio,
   bool audioOnly,
 
   /// The room's effective mute (the viewer's own toggle after the app-wide
@@ -110,6 +114,7 @@ RoomState _initial({bool audioOnly = false, bool muted = false, double volume = 
   handle: null,
   player: null,
   pictureReady: false,
+  mediaAspectRatio: 0,
   audioOnly: audioOnly,
   muted: muted,
   volume: volume,
@@ -863,12 +868,16 @@ final roomChatProvider = NotifierProvider<RoomChatController, List<LiveMessage>>
 /// room's state, so a glance surface does not rebuild for every playback
 /// twitch the room publishes. The panel's own list watches [roomProvider]
 /// directly; the overlay's wants are smaller than the room.
-final roomChatStandingProvider = Provider<RoomChat>((ref) => ref.watch(roomProvider.select((state) => state.chat)));
+final roomChatStandingProvider = Provider<RoomChat>(
+  (ref) => ref.watch(roomProvider.select((state) => state.chat)),
+  dependencies: [roomProvider],
+);
 
 /// The room's anchor name as the overlay reads it: a gift line names its
 /// receiver only when it differs, and the name is the room's own fact.
 final roomAnchorNameProvider = Provider<String>(
   (ref) => ref.watch(roomProvider.select((state) => state.room?.anchor?.name ?? '')),
+  dependencies: [roomProvider],
 );
 
 /// One line the room raises for the viewer about a login (a Bilibili
@@ -1022,6 +1031,9 @@ final class RoomController extends Notifier<RoomState> {
   /// not, and an unguarded continuation would play its stream to no one.
   /// The danmaku path has the same gate in [_danmakuCurrent].
   int _openEpoch = 0;
+
+  /// Supersedes an older quality or lease plan before its network reads finish.
+  int _playbackPlanEpoch = 0;
 
   /// The stopwatch of the entry now in flight, reported once when its picture
   /// arrives or fails, and once more if the viewer walks away from a room that
@@ -1239,7 +1251,7 @@ final class RoomController extends Notifier<RoomState> {
       known ?? LiveRoom.normalized(platform: platform, roomId: roomId),
       automatic: automatic,
     );
-    _teardown();
+    unawaited(_teardown());
     _linesFallbackSpent = false;
     _openTiming = RoomOpenTiming(site: platform, roomId: roomId, proxy: _proxyForEntry);
     // Last visit's numbers describe last visit's room.
@@ -1545,7 +1557,7 @@ final class RoomController extends Notifier<RoomState> {
   /// provider outlives a page on purpose so a rebuild does not restart the
   /// stream, which is exactly why the page must say when it is done.
   Future<void> close() async {
-    _teardown();
+    final releasing = _teardown();
     final room = state.room;
     if (room != null) {
       ref.read(audioArbiterProvider.notifier).release(AudioOwner(AudioOwnerKind.live, room.ref.identityKey));
@@ -1556,6 +1568,7 @@ final class RoomController extends Notifier<RoomState> {
     ref.read(roomShieldCountProvider.notifier).reset();
     ref.read(roomSuperChatsProvider.notifier).clear();
     ref.read(roomChatNoticeProvider.notifier).clear();
+    await releasing;
   }
 
   /// Stops the room as its page leaves: the picture goes quiet now, the state
@@ -1566,15 +1579,18 @@ final class RoomController extends Notifier<RoomState> {
   /// notification in that phase. Only the writes move, because the stream must
   /// not be heard over the page that follows. The write re-checks the room —
   /// a room opened meanwhile owns the state and the chat now.
-  void closeFromPage() {
+  Future<void> closeFromPage() async {
     final leavingKey = state.room?.identityKey;
-    _teardown();
+    final releasing = _teardown();
     // The route unmounts while the tree is being torn down; the event queue
     // runs after that frame's finalize, where a provider write is legal.
     unawaited(
       Future<void>.delayed(Duration.zero, () {
         if (!ref.mounted) return;
         if (state.room?.identityKey != leavingKey) return;
+        if (leavingKey != null) {
+          ref.read(audioArbiterProvider.notifier).release(AudioOwner(AudioOwnerKind.live, leavingKey));
+        }
         state = _initial();
         _queueAutoSwitchSync();
         ref.read(roomChatProvider.notifier).clear();
@@ -1583,6 +1599,7 @@ final class RoomController extends Notifier<RoomState> {
         ref.read(roomChatNoticeProvider.notifier).clear();
       }),
     );
+    await releasing;
   }
 
   /// Lands the viewer's current audio on a freshly attached engine; a line
@@ -1887,7 +1904,11 @@ final class RoomController extends Notifier<RoomState> {
   /// Starts the ingest the site's runtime info asks for (Bigo's per-segment
   /// XOR), and answers the lines the player should open. A site without an
   /// ingest need gets its lines back unchanged.
-  Future<List<LivePlayLine>> _ingested(LiveRoom room, List<LivePlayLine> lines) async {
+  Future<List<LivePlayLine>> _ingested(
+    LiveRoom room,
+    List<LivePlayLine> lines, {
+    required bool Function() isCurrent,
+  }) async {
     final site = ref.read(sitesProvider).getById(room.ref.platform);
     if (site == null || site.runtimeInfo.ingest == null || lines.isEmpty) return lines;
     final session = await startLiveIngest(
@@ -1896,6 +1917,10 @@ final class RoomController extends Notifier<RoomState> {
       line: lines.first,
     );
     if (session == null) return lines;
+    if (!isCurrent()) {
+      await session.close();
+      return lines;
+    }
     final previous = _ingest;
     _ingest = session;
     unawaited(previous?.close() ?? Future<void>.value());
@@ -1931,7 +1956,7 @@ final class RoomController extends Notifier<RoomState> {
       ..lineResolver = () => capability
           .getLines(room: room, quality: _wantedQuality)
           .then((answer) => answer.fold((_) => const <LivePlayLine>[], (fresh) => fresh))
-          .then((fresh) => _ingested(room, fresh));
+          .then((fresh) => _ingested(room, fresh, isCurrent: () => ref.mounted && identical(session, _session)));
     return session.playback;
   }
 
@@ -1958,10 +1983,11 @@ final class RoomController extends Notifier<RoomState> {
     bool keepPlayingWhenUnchanged = false,
   }) async {
     final epoch = _openEpoch;
-    bool isCurrent() => ref.mounted && epoch == _openEpoch;
+    final planEpoch = ++_playbackPlanEpoch;
+    bool isCurrent() => ref.mounted && epoch == _openEpoch && planEpoch == _playbackPlanEpoch;
     final resolved = await _resolveLines(capability, room);
     if (resolved.error case final error?) {
-      if (epoch == _openEpoch) {
+      if (isCurrent()) {
         // A plan read that failed while a stream is already committed (a
         // quality switch, a lease rebuild) is not the room's verdict — the
         // stream it was serving keeps playing, and the engine's own recovery
@@ -1984,7 +2010,7 @@ final class RoomController extends Notifier<RoomState> {
       }
       return;
     }
-    if (epoch != _openEpoch) return;
+    if (!isCurrent()) return;
     final resolvedLines = resolved.lines;
     if (resolvedLines.isEmpty) {
       // The ask succeeded and the platform still offers nothing to play: its
@@ -2007,7 +2033,7 @@ final class RoomController extends Notifier<RoomState> {
     if (resolved.served case final served?) _showServedQuality(served);
     final List<LivePlayLine> lines;
     try {
-      lines = await _ingested(room, resolvedLines);
+      lines = await _ingested(room, resolvedLines, isCurrent: isCurrent);
     } on Object catch (error, stack) {
       appLog
           .forCategory('room')
@@ -2017,18 +2043,13 @@ final class RoomController extends Notifier<RoomState> {
             error: error,
             stackTrace: stack,
           );
-      if (epoch == _openEpoch) {
+      if (isCurrent()) {
         state = _with(error: networkFailureText(error));
         _reportOpenTiming(failed: true);
       }
       return;
     }
-    if (epoch != _openEpoch) {
-      final ingest = _ingest;
-      _ingest = null;
-      unawaited(ingest?.close() ?? Future<void>.value());
-      return;
-    }
+    if (!isCurrent()) return;
     // A tier the platform cannot serve comes back as the media already
     // loaded: Steam lists one quality per variant of its master and answers
     // every one with the master itself, because its variants carry no audio
@@ -2092,6 +2113,7 @@ final class RoomController extends Notifier<RoomState> {
         player: handle,
         lineIndex: _playback?.sourceIndex ?? state.lineIndex,
         watchStartedAt: DateTime.now(),
+        resetMediaAspectRatio: true,
       );
       _watchVideoSize(handle);
       _watchOpenSignals(handle, isCurrent: () => ref.mounted && identical(_playback, playback));
@@ -2138,7 +2160,7 @@ final class RoomController extends Notifier<RoomState> {
       ),
       preferredBackend: ref.read(playerKernelBackendProvider).id,
     );
-    _armLeaseRenewal();
+    if (isCurrent()) _armLeaseRenewal();
   }
 
   /// Re-reads the plan when the platform said its address must be rebuilt.
@@ -2188,11 +2210,15 @@ final class RoomController extends Notifier<RoomState> {
     unawaited(_geometry?.cancel() ?? Future<void>.value());
     // The controller's state stream replays its current value to a new
     // listener, so a stream that already reported its size is fed at once.
-    _geometry = handle.geometryController.state.listen((state) {
-      final size = state.geometry.videoSize;
+    _geometry = handle.geometryController.state.listen((geometry) {
+      if (!ref.mounted || !identical(state.handle, handle)) return;
+      final size = geometry.geometry.videoSize;
       if (size.width <= 0 || size.height <= 0) return;
       ref.read(fullscreenDriverProvider).onVideoSize(size.width, size.height);
       ref.read(pipDriverProvider).onVideoSize(size.width, size.height);
+      final ratio = size.width / size.height;
+      if (!ratio.isFinite || (state.mediaAspectRatio - ratio).abs() < 0.01) return;
+      state = _with(mediaAspectRatio: ratio);
     });
   }
 
@@ -2782,6 +2808,8 @@ final class RoomController extends Notifier<RoomState> {
     PlayerHandle? handle,
     PlayerHandle? player,
     bool? pictureReady,
+    double? mediaAspectRatio,
+    bool resetMediaAspectRatio = false,
     bool? audioOnly,
     bool? muted,
     double? volume,
@@ -2800,6 +2828,7 @@ final class RoomController extends Notifier<RoomState> {
       handle: handle ?? state.handle,
       player: player ?? state.player,
       pictureReady: pictureReady ?? state.pictureReady,
+      mediaAspectRatio: resetMediaAspectRatio ? 0 : mediaAspectRatio ?? state.mediaAspectRatio,
       audioOnly: audioOnly ?? state.audioOnly,
       muted: muted ?? _muted || _globalMute,
       volume: volume ?? _volume,
@@ -2809,12 +2838,13 @@ final class RoomController extends Notifier<RoomState> {
     );
   }
 
-  void _teardown() {
+  Future<void> _teardown() {
     // The stream goes quiet before anything else: the release below is queued
     // behind whatever the playback is doing (an open still dialling a dead
     // line takes its whole budget), and the last room must not be heard over
     // the next page while that queue drains.
-    _silence(_lastHandle);
+    final silenced = _silence(_lastHandle);
+    final session = _session;
     // Nothing a closing room has in flight may install itself afterwards.
     _openEpoch++;
     _danmakuEpoch++;
@@ -2851,50 +2881,43 @@ final class RoomController extends Notifier<RoomState> {
     _chatRetry?.cancel();
     _chatRetry = null;
     _chatAttempts = 0;
-    final session = _session;
     _session = null;
     _playback = null;
-    if (session != null) {
-      if (_forceDestroy) {
-        unawaited(session.dispose());
-      } else {
-        unawaited(_park(session));
-      }
-    }
     _preparedHandle = null;
     _lastHandle = null;
     final ingest = _ingest;
     _ingest = null;
     unawaited(ingest?.close() ?? Future<void>.value());
     unawaited(_closeDanmaku());
+    if (session == null) return silenced;
+    return () async {
+      try {
+        await silenced;
+      } finally {
+        if (_forceDestroy) {
+          await session.dispose();
+        } else {
+          await _park(session);
+        }
+      }
+    }();
   }
 
-  /// Silences a handle the moment the room lets it go: mute first — it takes
-  /// effect at once — then pause. Both are fire-and-forget; a handle already
-  /// being released is silent by definition, so a refusal needs no answer.
-  static void _silence(PlayerHandle? handle) {
-    if (handle == null) return;
-    unawaited(() async {
-      try {
-        await handle.setMute(muted: true);
-      } on Object {
-        // Already gone.
-      }
-      try {
-        await handle.pause();
-      } on Object {
-        // Already gone.
-      }
-    }());
+  static Future<void> _silence(PlayerHandle? handle) {
+    if (handle != null) return silencePlayer(handle);
+    return Future<void>.value();
   }
 }
 
 /// The open room's state (one room at a time; the route owns the page).
-final roomProvider = NotifierProvider<RoomController, RoomState>(RoomController.new);
+final roomProvider = NotifierProvider<RoomController, RoomState>(
+  RoomController.new,
+  dependencies: [roomPlaybackStandbyProvider],
+);
 
 /// The open room's flying danmaku engine (the flame widget's controller);
 /// null until the room's danmaku pipeline exists.
 final barrageProvider = Provider<BarrageController?>((ref) {
   ref.watch(roomProvider);
   return ref.read(roomProvider.notifier).barrage;
-});
+}, dependencies: [roomProvider]);

@@ -7,25 +7,26 @@ import 'package:flutter/material.dart' show AppBar, Scaffold;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart' show GoRouterHelper;
+import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:live_device/live_device.dart'
     show PlatformScreenAwakeService, PlatformScreenOrientationService, ScreenAwakeService, ScreenOrientationService;
 import 'package:live_platform/live_platform.dart' show FormFactor;
 import 'package:live_sites/live_sites.dart';
 import 'package:media_core/media_core.dart' show PlayerHandle, PlayerHandleLifecycle, PlayerId, PresentationMode;
 import 'package:pure_live/app/app.dart';
+import 'package:pure_live/app/windows/tray/tray_playback_binding.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/live/favorites/favorites.dart';
 import 'package:pure_live/modules/live/history/history.dart';
-import 'package:pure_live/modules/live/room/chat/room_chat.dart' show RoomChatPanel;
-import 'package:pure_live/modules/live/room/chat/room_chat_overlay.dart' show RoomChatOverlay;
+import 'package:pure_live/modules/live/recorder/data/recording_repository.dart';
+import 'package:pure_live/modules/live/recorder/data/recording_task.dart';
+import 'package:pure_live/modules/live/room/chat/room_chat.dart' show RoomChatComposer, RoomChatPanel, RoomDanmakuStrip;
 import 'package:pure_live/modules/live/room/controller/room_controller.dart';
 import 'package:pure_live/modules/live/room/identity/room_identity_bar.dart';
 import 'package:pure_live/modules/live/room/more/room_more_menu.dart' show showRoomMore;
-import 'package:pure_live/modules/live/room/page/chat_splitter.dart' show ChatSplitter;
 import 'package:pure_live/modules/live/room/page/player_surface.dart'
-    show PlayerSurface, PlayerSurfaceHud, kPlayerStageColor;
-import 'package:pure_live/modules/live/room/page/room_bottom_panel.dart';
+    show PlayerControlsLock, PlayerSurface, PlayerSurfaceHud, PlayerTopTools, kPlayerStageColor, toggleRoomRecording;
 import 'package:pure_live/modules/live/room/page/room_details.dart' show shareRoom;
 import 'package:pure_live/modules/live/room/page/room_follow.dart' show toggleRoomFollow;
 import 'package:pure_live/modules/live/room/page/room_frame.dart' show kRoomFrameRatioMax, kRoomFrameRatioMin;
@@ -57,18 +58,13 @@ part 'room_page_hero.dart';
 part 'room_page_lifecycle.dart';
 part 'room_page_layouts.dart';
 
-/// The live room: media_core's picture with the app's control layer over
-/// it, the room's facts under it, and the chat beside it on a wide window.
+/// The live room: media_core's picture with the app's control layer over it.
 ///
-/// The layout follows the reference's inline shapes: from 840 px the
-/// picture and its facts take the left and the chat a column of the
-/// viewer's own width on the right; narrower windows stack the chat under
-/// the picture. A phone held sideways — a window under 480 px tall — keeps
-/// the picture at the full height instead, with the chat's list in a narrow
-/// column beside it, whatever its width. Fullscreen,
-/// window fullscreen and PiP hand the whole page to the picture — those
-/// modes are media_core's presentation drivers, so the page only follows the
-/// state they publish.
+/// Portrait windows fill the page with the picture and overlay the room
+/// identity and lower messages. Landscape windows keep a compact identity
+/// strip above the picture and a persistent message area below it. Fullscreen,
+/// window fullscreen and PiP hand the page to the picture through media_core's
+/// presentation drivers; TV keeps its focus-driven floating chat column.
 final class RoomPage extends ConsumerStatefulWidget {
   /// The room to open, by platform and room id.
   const RoomPage({required this.platform, required this.roomId, this.room, super.key});
@@ -138,18 +134,12 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
   /// room asks once, when its stream first plays, and a later exit stays.
   bool _autoFullscreenDone = false;
 
-  /// How much of the narrow room's window its chat sheet covers, once settled.
-  /// The picture keeps its full bleed and the bars stand above this, so a drag
-  /// moves the sheet without moving the buttons under it.
-  double _panelCover = 0;
-
   /// Whether the page is showing its portrait full-screen surface.
   bool _portraitFullscreen = false;
 
-  /// Whether the immersive room's chat drawer is up: the overlay pills are
-  /// the glance, and the drawer — the panel with its tabs and composer — is
-  /// where a viewer goes when the glance is not enough.
-  bool _immersiveChatOpen = false;
+  /// Whether the stacked room's composer has its emote tray open; the stage
+  /// reserves the tray's height before the tray is laid out.
+  bool _stackedEmotesOpen = false;
 
   /// Whether the immersive room is showing its clean screen: the overlay
   /// chat and the composer bar give way to the picture alone, and a pill at
@@ -227,10 +217,6 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
   /// already be gone.
   RouteObserver<ModalRoute<void>>? _routeObserver;
 
-  /// The room's width at which the chat moves beside the picture (the
-  /// reference's `wide` layout). The measure lives in the layout machine.
-  static const double _wideBreakpoint = kPlaybackWideBreakpoint;
-
   /// The stage's floor while the chat column is dragged wide: at the wide
   /// layout's own edge the column tops out under its 520 px cap rather than
   /// squeezing the picture into a strip.
@@ -256,6 +242,7 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
   /// The keyboard's hand to the surface's adjustment readout: the arrows'
   /// volume steps flash the same HUD the picture's drag and wheel use.
   final PlayerSurfaceHud _surfaceHud = PlayerSurfaceHud();
+  final PlayerControlsLock _controlsLock = PlayerControlsLock();
 
   /// The phone's view of this room, registered for as long as the page is.
   late final RemotePlaybackTarget _remoteTarget;
@@ -397,20 +384,6 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
     playbackRemote.register(_remoteTarget);
   }
 
-  /// Remembers where the chat sheet settled: the bars over the picture stand
-  /// that much higher, so a control row is never under a panel the viewer cannot
-  /// see through.
-  ///
-  /// The first report arrives while the panel is still building, so the state
-  /// change waits for the frame that is finishing.
-  void _setPanelCover(double height) {
-    if (height == _panelCover) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || height == _panelCover) return;
-      setState(() => _panelCover = height);
-    });
-  }
-
   /// The sheet's pill: the room's own full screen, routed by the picture's
   /// shape — the fullscreen verb follows the frame. A portrait stream takes
   /// the portrait full-screen surface (its chat door and its swipe list
@@ -420,26 +393,38 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
     final state = ref.read(roomProvider);
     final handle = state.handle;
     if (handle == null) return;
-    if (_pictureRatio(state.handle) < 1) {
+    final layout = PlaybackLayout.fromFacts(
+      facts: AdaptiveLayoutScope.of(context),
+      device: ref.read(adaptiveDeviceProvider),
+      mediaAspectRatio: _pictureRatio(state.handle, state.mediaAspectRatio),
+    );
+    if (layout.isPortraitMedia) {
       _setPortraitFullscreen(true);
       return;
     }
-    unawaited(ref.read(roomPresentationProvider.notifier).toggleFullscreen(handle.id));
+    unawaited(_toggleSystemFullscreen());
   }
 
-  /// The system's own fullscreen, unconditionally: the immersive layouts'
-  /// fullscreen verb. They are already the page's full-bleed layout — there
-  /// is no surface under them — so the verb means the presentation's own
-  /// mode, whatever the stream's shape (a portrait stream locks the phone's
-  /// portrait side and hides the status bar; a landscape one takes the
-  /// screen's long side).
+  /// The system's own fullscreen, unconditionally: the F11 verb. It keeps
+  /// the platform's orientation and status-bar behaviour even for a portrait
+  /// stream, while F and the on-screen full-screen button follow the frame.
   void _enterSystemFullscreen() {
+    if (ref.read(roomProvider).handle == null) return;
+    unawaited(_toggleSystemFullscreen());
+  }
+
+  Future<void> _toggleSystemFullscreen() async {
     final handle = ref.read(roomProvider).handle;
     if (handle == null) return;
-    unawaited(ref.read(roomPresentationProvider.notifier).toggleFullscreen(handle.id));
+    final presentation = ref.read(roomPresentationProvider.notifier);
+    final entering = ref.read(roomPresentationProvider) != PresentationMode.fullscreen;
+    final accepted = await presentation.toggleFullscreenResult(handle.id);
+    if (!accepted && entering && mounted) {
+      showDsToast(context: context, title: context.t.room.fullscreenFailed);
+    }
   }
 
-  /// The fullscreen verb as a toggle, for the key, the bar's button and the
+  /// The fullscreen verb as a toggle, for F, the bar's button and the
   /// picture's double tap: out of the portrait surface first, out of the
   /// system's fullscreen next, and into the one the picture's shape asks
   /// for last.
@@ -452,16 +437,8 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
     final handle = state.handle;
     if (handle == null) return;
     final mode = ref.read(roomPresentationProvider);
-    if (mode != PresentationMode.normal) {
-      unawaited(ref.read(roomPresentationProvider.notifier).toggleFullscreen(handle.id));
-      return;
-    }
-    // 沉浸式布局已是满铺（键盘的 F 也能到）：全屏动词在那里就是系统自己
-    // 的全屏，竖屏全屏表面不再是窄窗的一条路——Windows 小窗与手机同款。
-    final size = MediaQuery.sizeOf(context);
-    final phoneImmersive = size.width < kPlaybackCompactBreakpoint && size.height >= kPlaybackLandscapeMaxHeight;
-    if (phoneImmersive) {
-      _enterSystemFullscreen();
+    if (mode == PresentationMode.fullscreen) {
+      unawaited(_toggleSystemFullscreen());
       return;
     }
     _enterFullscreen();
@@ -474,12 +451,7 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
   void _setPortraitFullscreen(bool value) {
     if (_portraitFullscreen == value) return;
     if (mounted) {
-      setState(() {
-        _portraitFullscreen = value;
-        // Leaving the surface closes its panel with it; a fresh entry starts
-        // with the picture alone.
-        if (!value) _immersiveChatOpen = false;
-      });
+      setState(() => _portraitFullscreen = value);
     } else {
       _portraitFullscreen = value;
     }
@@ -535,6 +507,7 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
 
   @override
   void dispose() {
+    _controlsLock.dispose();
     playbackRemote.unregister(_remoteTarget);
     // The page may be destroyed while it fills the window; the next route
     // must get its window strip back.
@@ -572,16 +545,16 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
       final controller = _presentationController;
       final player = _player;
       unawaited(
-        FloatingRoomPlayer.show().then((shown) {
+        FloatingRoomPlayer.show().then((shown) async {
           if (shown) return;
-          unawaited(_roomNotifier.close());
-          if (controller != null && player != null) unawaited(controller.exit(player));
+          await _roomNotifier.close();
+          if (controller != null && player != null) await controller.exit(player);
         }),
       );
     } else {
       // Leaving the route stops the stream rather than keeping it behind
       // the next page.
-      _roomNotifier.closeFromPage();
+      unawaited(_roomNotifier.closeFromPage());
       final controller = _presentationController;
       final player = _player;
       if (controller != null && player != null) {
@@ -621,9 +594,15 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
     // stream plays, and which room it is. Everything else the state carries
     // (the tick, the catalogue, the chat) is the picture's and the panels'
     // to watch, so their streams stop rebuilding this layout.
-    final (handle, playing, roomIdentity) = ref.watch(
-      roomProvider.select((state) => (state.handle, state.playback.playing, state.room?.ref.identityKey)),
+    final (handle, playing, roomIdentity, reportedRatio) = ref.watch(
+      roomProvider.select(
+        (state) => (state.handle, state.playback.playing, state.room?.ref.identityKey, state.mediaAspectRatio),
+      ),
     );
+    final device = ref.watch(adaptiveDeviceProvider);
+    final adaptiveFacts = AdaptiveLayoutScope.of(context);
+    final windowSize = adaptiveFacts.window.size;
+    final pictureRatio = _pictureRatio(handle, reportedRatio);
     // Declares the playing line's frame rate to the display while this page
     // exists; disposing the page releases it.
     ref.watch(roomRefreshRateProvider);
@@ -631,7 +610,7 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
     final presentation = ref.watch(roomPresentationProvider);
     _maybeAutoFullscreen(presentation);
     _syncFloatingWindowArm(
-      screen: MediaQuery.sizeOf(context),
+      screen: windowSize,
       // The room must be what the viewer sees: leaving the app from settings
       // or a dialog pushed over the room is not leaving the room.
       onTop: ModalRoute.of(context)?.isCurrent ?? true,
@@ -676,27 +655,21 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
     final colors = DsTheme.colorsOf(context);
     // A TV remote uses the arrows to move focus and its own volume keys
     // for sound; a desktop keyboard keeps the arrows on the volume.
-    final formFactor = ref.watch(platformRuntimeProvider).environment.runtime.formFactor;
+    final formFactor = device.formFactor;
     final tv = formFactor == FormFactor.tv;
     final mobile = formFactor == FormFactor.phone || formFactor == FormFactor.tablet;
-    // The wide room fills the route, and this route can own the window, so
-    // the page's own width is the measure its layout will take.
-    final windowSize = MediaQuery.sizeOf(context);
-    // 沉浸式按窗口的形状判定，不再看平台：窄窗（<600）与手机同款走竖屏
-    // 沉浸，横而矮（<480）的窗走横屏沉浸——Windows 的小窗就是参考机型。
-    // 平板（最短边 ≥600 的触屏设备）仍走桌面的双栏骨架。
+    // Only a real touch device inherits the phone's immersive shapes. A tall
+    // Windows window is a compact desktop room, not a phone with a huge backdrop.
     final tabletSized = mobile && isTabletSized(windowSize);
-    final phone = windowSize.width < kPlaybackCompactBreakpoint || windowSize.height < kPlaybackLandscapeMaxHeight;
+    final phone =
+        mobile && (windowSize.width < kPlaybackCompactBreakpoint || windowSize.height < kPlaybackLandscapeMaxHeight);
     // The machine resolves both axes once and the page's branches read it —
     // the policy table's whole point (P1's fold): a phone held sideways in a
     // short window takes the landscape arrangement before any width is asked
     // (the compact height wins over the wide breakpoint), and the wide
     // arrangement is the wide class minus that sideways take.
-    final roomLayout = PlaybackLayout.resolve(width: windowSize.width, height: windowSize.height);
-    final landscapePhone = roomLayout.landscapeImmersive;
-    // 平板在 600–840 的竖窗里也走宽布局：双栏的桌面骨架是它的形态，
-    // 分栏底板只属于桌面窄窗与手机。
-    final wideWindow = tabletSized || (roomLayout.windowClass == PlaybackWindowClass.wide && !landscapePhone);
+    final roomLayout = PlaybackLayout.fromFacts(facts: adaptiveFacts, device: device, mediaAspectRatio: pictureRatio);
+    final wideWindow = tabletSized || roomLayout.windowClass == PlaybackWindowClass.wide;
 
     /// T 键与栏上按钮共用：宽屏把聊天列收起/展开——收起时回到列（必要时
     /// 从弹幕流切回），开着时收起。一个方向一对动作，不再是单程门。
@@ -796,12 +769,13 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
     final shortcuts = roomShortcutBindings(
       t,
       tv: tv,
-      chatColumn: wideWindow,
+      chatColumn: tv && wideWindow,
       canCaptureScreenshot: handle?.canCaptureScreenshot ?? false,
     );
     VoidCallback shortcutAction(RoomShortcutAction action) => switch (action) {
       RoomShortcutAction.playPause => () => unawaited(ref.read(roomProvider.notifier).togglePlayPause()),
       RoomShortcutAction.fullscreen => _toggleFullscreenVerb,
+      RoomShortcutAction.systemFullscreen => _enterSystemFullscreen,
       RoomShortcutAction.leave => leave,
       RoomShortcutAction.volumeUp => () => nudgeVolume(volumeStep),
       RoomShortcutAction.volumeDown => () => nudgeVolume(-volumeStep),
@@ -831,7 +805,6 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
           ),
     };
 
-    final pictureRatio = _pictureRatio(handle);
     final swipeSwitch = ref.watch(portraitSwipeSwitchProvider);
     final roomKey = roomIdentity ?? '';
     // A source that rotates back to landscape leaves the portrait surface,
@@ -845,23 +818,21 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
       });
     }
     final chatCollapsed = ref.watch(chatCollapsedProvider);
-    // The reference-layout stream: plain talk over the picture. It is the
-    // glance presentation of the full-bleed layouts only — the stacked and
-    // sheet rooms keep their panel — and it yields to the fold switch and to
-    // the TV's own two-column room.
-    // The chat is always the side column now; the stream presentation and
-    // its settings are gone.
 
-    /// The picture surface, with the layout's own chat (the TV's glass
-    /// column, the stream over the picture) handed in as a page layer: the
-    /// surface draws its own bars and catalogues above that layer.
-    ///
-    /// The immersive layouts override the portrait-surface bits through the
-    /// trailing arguments: [portraitSurface] puts the capsule and the
-    /// swipe-to-switch zones on a surface the page does not track as
-    /// `_portraitFullscreen` (the immersive room is the layout, not a mode),
-    /// and [onMoreOverride] lets the immersive shapes carry the clean-screen
-    /// switch in the sheet.
+    void openMore({bool immersive = false}) => unawaited(
+      showRoomMore(
+        context,
+        shortcuts: shortcuts,
+        cleanScreen: immersive ? _cleanScreen : null,
+        onCleanScreen: immersive ? (value) => setState(() => _cleanScreen = value) : null,
+        controlsLocked: _controlsLock.value,
+        onToggleControlsLock: _controlsLock.toggle,
+      ),
+    );
+
+    /// The picture surface with the page's reference layout around it. The
+    /// immersive shapes suppress its old top strip and carry the shared
+    /// presentation tools in their own room information row.
     Widget playerWith({
       Widget? overlay,
       double bottomInset = 0,
@@ -869,16 +840,20 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
       double topBarEndInset = DsSpace.s12,
       bool? portraitSurface,
       bool? ambientOverride,
+      bool? showCapsule,
+      bool flyingDanmaku = true,
+      bool danmakuBelowPicture = false,
       double topInset = 0,
       bool liftsOverKeyboard = false,
       bool allowPortraitRestore = true,
-      VoidCallback? fullscreenVerb,
+      bool showTopBar = true,
       VoidCallback? onMoreOverride,
     }) => PlayerSurface(
       key: _playerKey,
       onLeave: leave,
       onCloseRoom: closeRoom,
       immersive: ownsWindow || _portraitFullscreen,
+      showCapsule: showCapsule,
       // The TV room starts on its play button and keeps its bars: a remote
       // has no pointer to wake them, and arrows must walk controls.
       keepControls: tv,
@@ -896,21 +871,23 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
       // stage's black — except on the immersive surfaces, where whatever the
       // stream's shape the room's art stands behind the frame.
       ambient: ambientOverride ?? (pictureRatio < 1 || _portraitFullscreen),
+      flyingDanmaku: flyingDanmaku,
+      danmakuBelowPicture: danmakuBelowPicture,
       overlay: overlay,
       bottomInset: bottomInset,
       controlBarEndInset: controlBarEndInset,
       // A presentation mode that owns the window has no chat to float, and a
       // narrow page stacks it under the picture.
-      onMore: onMoreOverride ?? () => unawaited(showRoomMore(context, shortcuts: shortcuts)),
+      onMore: onMoreOverride ?? openMore,
+      controlsLock: _controlsLock,
+      showTopBar: showTopBar,
       topBarEndInset: topBarEndInset,
       hud: _surfaceHud,
       // The portrait full screen's own verbs, now reachable: the swipe up
       // along the picture's lowest band puts the page's layout back, the
       // sideways swipe in the middle third walks the room list where the
       // viewer asked for one, and the fullscreen verb follows the frame's
-      // shape — the page owns all three. The immersive surfaces answer the
-      // verb with the system's own fullscreen directly: they are already the
-      // page's full-bleed layout, and there is no surface under them.
+      // shape.
       topInset: topInset,
       liftsOverKeyboard: liftsOverKeyboard,
       // The restore band listens only where a restore exists: an immersive
@@ -918,201 +895,46 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
       // volume drag the band would otherwise swallow.
       onPortraitRestore: allowPortraitRestore ? () => _setPortraitFullscreen(false) : null,
       onPortraitSwipe: swipeSwitch && phone ? _switchRoomByStep : null,
-      onFullscreen: fullscreenVerb ?? _toggleFullscreenVerb,
+      onFullscreen: _toggleFullscreenVerb,
     );
 
-    // The docked chat column's width while the wide inline room shows it:
-    // the app bar pins the follow pill to the picture's right edge, this
-    // many pixels from the window's end.
-    final barChatWidth =
-        !tv && !landscapePhone && (MediaQuery.sizeOf(context).width >= _wideBreakpoint || tabletSized) && !chatCollapsed
-        ? ref
-              .watch(chatPanelWidthProvider)
-              .clamp(
-                kChatPanelWidthMin,
-                math.max(
-                  kChatPanelWidthMin,
-                  math.min(kChatPanelWidthMax, MediaQuery.sizeOf(context).width - _wideStageFloor),
-                ),
-              )
-              .toDouble()
-        : 0.0;
-
-    // The picture with the chat down the right edge: the wide room's
-    // arrangement, shared with the compact desktop window whose landscape
-    // stream used to park the talk under the picture. The column's width
-    // is the chat setting's own; the seam's drag previews it, the
-    // gesture's end stores it, and a double-tap puts the default back.
-    Widget rightChatColumnRoom() {
-      final mediaWidth = MediaQuery.sizeOf(context).width;
-      final columnMaxWidth = math.max(kChatPanelWidthMin, math.min(kChatPanelWidthMax, mediaWidth - _wideStageFloor));
-      final columnWidth = ref.watch(chatPanelWidthProvider).clamp(kChatPanelWidthMin, columnMaxWidth);
-      // A room that owns the window (window fullscreen) fills it with
-      // the picture alone — no docked chat column.
-      final columnOpen = !ownsWindow && !chatCollapsed;
-      // The room reads like the live sites: the picture fills the
-      // content area edge to edge, the chat down the right, and the
-      // room's facts ride the bar above — no card, no inset. The chat
-      // column folds and unfolds from the bar's toggle only; the
-      // picture keeps no floating sidebar button of its own.
-      final stage = ColoredBox(color: kPlayerStageColor, child: playerWith());
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(child: stage),
-          if (columnOpen) ...[
-            ChatSplitter(
-              width: columnWidth,
-              minWidth: kChatPanelWidthMin,
-              maxWidth: columnMaxWidth,
-              onResize: ref.read(chatPanelWidthProvider.notifier).preview,
-              onResizeEnd: (value) => unawaited(ref.read(chatPanelWidthProvider.notifier).set(value)),
-              onReset: () => unawaited(ref.read(chatPanelWidthProvider.notifier).set(kChatPanelWidthDefault)),
-              label: t.room.chatColumnWidth,
-            ),
-            SizedBox(
-              width: columnWidth,
-              // The column is the panel's own: its tabs lead it, and
-              // the identity lives once, in the bar above — the
-              // redesign's single-owner rule for the anchor's card.
-              child: const RoomChatPanel(),
-            ),
-          ],
-        ],
-      );
-    }
-
     final body = _portraitFullscreen
-        ? _buildPortraitFullscreen(
+        ? _buildReferenceRoom(
             context,
-            // The portrait full screen has no column of its own: the stream
-            // is the chat there, unless the stats panel owns the corner.
-            playerWith(),
+            player: playerWith(
+              showTopBar: false,
+              topInset: adaptiveFacts.area.safeArea.top,
+              bottomInset: adaptiveFacts.area.safeArea.bottom,
+              liftsOverKeyboard: true,
+              flyingDanmaku: false,
+            ),
+            portrait: true,
             canSwipeRooms: swipeSwitch && phone,
+            onLeave: leave,
+            onMore: () => openMore(immersive: true),
           )
         : LayoutBuilder(
             builder: (context, constraints) {
-              // 手机横持的沉浸式房间（对齐参考横屏）：满铺画面，控制条带播控，
-              // 竖直滑动照旧换直播间。聊天列不再横持分栏——飞行弹幕就是这里
-              // 的全部对话。
-              if (landscapePhone) {
-                return _buildPhoneLandscapeImmersive(
+              if (!tv) {
+                final portrait = constraints.maxHeight >= constraints.maxWidth;
+                return _buildReferenceRoom(
                   context,
                   player: playerWith(
+                    showTopBar: false,
                     portraitSurface: true,
                     ambientOverride: true,
-                    topInset: MediaQuery.paddingOf(context).top,
+                    topInset: adaptiveFacts.area.safeArea.top,
+                    bottomInset: portrait ? adaptiveFacts.area.safeArea.bottom : 0,
+                    liftsOverKeyboard: portrait,
                     allowPortraitRestore: false,
-                    fullscreenVerb: _enterSystemFullscreen,
+                    flyingDanmaku: false,
                   ),
-                  canSwipeRooms: swipeSwitch && phone,
+                  portrait: portrait,
+                  canSwipeRooms: swipeSwitch && phone && portrait,
+                  onLeave: leave,
+                  onMore: () => openMore(immersive: true),
                 );
               }
-              final wide = constraints.maxWidth >= _wideBreakpoint || tabletSized;
-              if (!wide) {
-                // 手机竖屏的沉浸式房间（宽 < 600）：满铺画面，聊天以胶囊浮层
-                // 贴在左下，输入条常驻底部，顶部是主播胶囊。清屏一行把浮层
-                // 收起，更多菜单携带它的开关。
-                if (phone && constraints.maxWidth < kPlaybackCompactBreakpoint) {
-                  void setCleanScreen({required bool value}) {
-                    setState(() {
-                      _cleanScreen = value;
-                      // 清屏收起抽屉：一张谈话表面在场的规则。
-                      if (value) _immersiveChatOpen = false;
-                    });
-                  }
-
-                  VoidCallback openMore() =>
-                      () => unawaited(
-                        showRoomMore(
-                          context,
-                          shortcuts: shortcuts,
-                          cleanScreen: true,
-                          onCleanScreen: (value) => setCleanScreen(value: value),
-                          onOpenChat: () => setState(() => _immersiveChatOpen = true),
-                        ),
-                      );
-                  final padding = MediaQuery.paddingOf(context);
-                  return _buildPhoneImmersivePortrait(
-                    context,
-                    player: playerWith(
-                      portraitSurface: true,
-                      ambientOverride: true,
-                      topInset: padding.top,
-                      allowPortraitRestore: false,
-                      // The control bar stands on the safe area's bottom; a
-                      // clean screen has no bar under it, so the floor drops
-                      // away with the pills.
-                      bottomInset: _cleanScreen ? 0 : padding.bottom,
-                      fullscreenVerb: _enterSystemFullscreen,
-                      onMoreOverride: openMore(),
-                    ),
-                    canSwipeRooms: swipeSwitch && phone,
-                    onMore: openMore(),
-                  );
-                }
-                // 桌面窄窗（600–840）保持分栏：竖屏流全铺画面加拖拽面板
-                // （平衡停靠），其余流堆叠分栏。竖屏全屏表面仍是这一档的
-                // 竖屏出口。
-                final portraitStream = pictureRatio < 1;
-                if (portraitStream) {
-                  return RoomBottomPanel(
-                    // The balanced opening is the room's own: the least
-                    // picture covered still shows the talk where a chat is
-                    // readable (the layout mode setting is gone).
-                    preferred: RoomPanelStop.middle,
-                    onCoverChanged: _setPanelCover,
-                    // Pulling the sheet past its lowest stop is the handle's own
-                    // way into the portrait full screen — the verb follows the
-                    // picture's shape, and the sheet only shows for a portrait
-                    // stream, so the pull always lands on the portrait surface.
-                    onPortraitFullscreen: _enterFullscreen,
-                    picture: ColoredBox(
-                      color: kPlayerStageColor,
-                      child: playerWith(bottomInset: _panelCover),
-                    ),
-                    pill: DsButton(
-                      variant: DsButtonVariant.ghost,
-                      size: DsSize.xs,
-                      onPressed: _enterFullscreen,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: DsSpace.s4,
-                        children: [const DsIcon(DsIcons.fullscreen, size: 14), Text(t.room.fullscreenOn)],
-                      ),
-                    ),
-                    panel: const Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // The sheet's head is the facts row (the redesign's
-                        // pinfo): the identity lives in the bar above, the
-                        // title and its figures here, and the talk keeps the
-                        // height the hero card used to take.
-                        _RoomPanelInfo(),
-                        // The sheet paints its own frosted surface; a second
-                        // opaque one under it would hide the glass.
-                        Expanded(child: RoomChatPanel(translucent: true)),
-                      ],
-                    ),
-                  );
-                }
-                // The compact desktop window keeps the wide room's own
-                // arrangement (see rightChatColumnRoom above): a landscape
-                // stream's talk hangs down the right edge, where a danmaku
-                // list is readable, instead of a sheet under the picture.
-                return rightChatColumnRoom();
-              }
-              // 宽屏桌面：像直播站本站一样的满铺排版。画面贴边占满内容区，
-              // 聊天列沿右缘（宽度由聊天设置保管，可拖可折），房间的事实在
-              // 顶上的应用栏（返回、标题、关注与房间菜单）；弹幕流模式或
-              // 收起的聊天列让画面独占整行。窄窗（600–840）的横屏流也是
-              // 这个排版——弹幕列表挂在右缘，而不是把谈话压成画面底部的
-              // 一条：一个读弹幕的人要的是一张竖着的清单，不是一条横幅。
-              if (!tv) return rightChatColumnRoom();
-              // TV 房间保持满铺舞台与浮动玻璃列：遥控没有指针去唤卡片，
-              // 双栏卡片是给有指针的桌面准备的。标题玻璃是画面左上的浮层，
-              // 弹幕列是右缘可折叠的浮层——折叠后只剩画面和一个展开按钮，
-              // 即影院。列宽仍是弹幕设置自己的。
               final maxChatWidth = math.max(
                 kChatPanelWidthMin,
                 math.min(kChatPanelWidthMax, constraints.maxWidth - _wideStageFloor),
@@ -1122,9 +944,6 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
                 unawaited(ref.read(chatCollapsedProvider.notifier).set(value: !chatCollapsed));
               }
 
-              // The full chat column as a floating layer over the TV's stage:
-              // the glass, with the close verb at the tab row's end where it
-              // cannot cover the last tab.
               Widget chatColumn({required VoidCallback onClose}) => PositionedDirectional(
                 top: 0,
                 bottom: 0,
@@ -1169,8 +988,6 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
                 color: kPlayerStageColor,
                 child: playerWith(
                   topBarEndInset: chatWidth + DsSpace.s12,
-                  // The bar stops where the glass column begins: its scrim and
-                  // buttons would otherwise draw over the column's composer.
                   controlBarEndInset: chatWidth,
                   overlay: chatColumn(onClose: toggleChat),
                 ),
@@ -1196,12 +1013,94 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
     // transition's missing frame paints the picture's own black instead of
     // the theme's surface.
     final ownChrome = WindowChromeState.drawsCaptionControls;
-    // 手机的沉浸式表面：页面自己的满铺布局（竖屏 < 600、横持的矮窗）——
-    // 应用栏与 SafeArea 都不参与，系统栏的空隙由浮层自己让出，键盘由表
-    // 面自己抬（页面不随键盘缩放，画面不跳）。
-    final immersiveSurface =
-        phone && !landscapePhone && !_portraitFullscreen && windowSize.width < kPlaybackCompactBreakpoint;
-    return withShortcuts(
+    final systemFullscreenInsets = presentation == PresentationMode.fullscreen
+        ? MediaQuery.paddingOf(context)
+        : EdgeInsets.zero;
+    final immersiveSurface = !_portraitFullscreen && !tv;
+    Widget withTray(Widget child) {
+      return TrayPlaybackBinding(
+        sessionId: 'live:${widget.platform}:${widget.roomId}',
+        module: AppModule.live,
+        snapshot: (ref) {
+          final state = ref.watch(
+            roomProvider.select(
+              (value) => (
+                title: value.room?.content.title ?? widget.room?.content.title ?? '',
+                anchor: value.room?.anchor?.name ?? widget.room?.anchor?.name ?? '',
+                playing: value.playback.playing,
+                muted: value.muted,
+                ready: value.handle != null && value.error == null,
+                canCapture: value.handle?.canCaptureScreenshot ?? false,
+                recordingId: value.room?.ref.identityKey,
+              ),
+            ),
+          );
+          if (!state.ready || state.recordingId == null) return null;
+          final recording = ref.watch(
+            recordingTasksProvider.select(
+              (tasks) =>
+                  tasks.tasks.any((task) => task.id == state.recordingId && task.state == RecordingTaskState.recording),
+            ),
+          );
+          final title = state.title.trim();
+          return TrayPlaybackSnapshot(
+            title: title.isEmpty ? state.anchor : title,
+            playing: state.playing,
+            muted: state.muted,
+            actions: {
+              TrayPlaybackAction.show,
+              TrayPlaybackAction.togglePlay,
+              TrayPlaybackAction.mute,
+              TrayPlaybackAction.screenshot,
+              if (recording) TrayPlaybackAction.stopRecording else TrayPlaybackAction.startRecording,
+              TrayPlaybackAction.openChat,
+              TrayPlaybackAction.close,
+            },
+            disabled: {if (!state.canCapture) TrayPlaybackAction.screenshot},
+          );
+        },
+        execute: (action) async {
+          if (!mounted) return;
+          switch (action) {
+            case TrayPlaybackAction.show:
+              await ref.read(appWindowContextProvider).host.show();
+            case TrayPlaybackAction.togglePlay:
+              await _roomNotifier.togglePlayPause();
+            case TrayPlaybackAction.mute:
+              await _roomNotifier.setMuted(value: !_roomNotifier.muted);
+            case TrayPlaybackAction.screenshot:
+              final handle = ref.read(roomProvider).handle;
+              if (handle != null && handle.canCaptureScreenshot) {
+                await takeRoomScreenshot(context, ref, handle);
+              }
+            case TrayPlaybackAction.startRecording || TrayPlaybackAction.stopRecording:
+              final recording = _roomNotifier.isRecording;
+              if ((action == TrayPlaybackAction.startRecording && !recording) ||
+                  (action == TrayPlaybackAction.stopRecording && recording)) {
+                await toggleRoomRecording(context, ref);
+              }
+            case TrayPlaybackAction.openChat:
+              await ref.read(chatCollapsedProvider.notifier).set(value: false);
+            case TrayPlaybackAction.close:
+              closeRoom();
+            case TrayPlaybackAction.previous:
+            case TrayPlaybackAction.next:
+            case TrayPlaybackAction.previousPart:
+            case TrayPlaybackAction.nextPart:
+            case TrayPlaybackAction.previousEpisode:
+            case TrayPlaybackAction.nextEpisode:
+            case TrayPlaybackAction.rewind:
+            case TrayPlaybackAction.forward:
+            case TrayPlaybackAction.openQueue:
+            case TrayPlaybackAction.openGuide:
+              break;
+          }
+        },
+        child: child,
+      );
+    }
+
+    final page = withShortcuts(
       RoomPanelScope(
         notifier: _panels,
         child: ColoredBox(
@@ -1216,7 +1115,7 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
                             Expanded(child: playerWith()),
                           ],
                         )
-                      : playerWith(),
+                      : playerWith(topInset: systemFullscreenInsets.top, bottomInset: systemFullscreenInsets.bottom),
                 )
               : PopScope(
                   // The portrait full screen holds the back gesture: a pop here
@@ -1234,21 +1133,16 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
                     // immersive phone's surfaces are the same kind of layout —
                     // the page's own full-bleed — and drop the chrome with it.
                     backgroundColor: _portraitFullscreen || immersiveSurface ? kPlayerStageColor : colors.canvas,
-                    resizeToAvoidBottomInset: immersiveSurface ? false : null,
+                    resizeToAvoidBottomInset: false,
                     appBar: _portraitFullscreen || immersiveSurface
                         ? null
-                        : _roomAppBar(
-                            context,
-                            colors: colors,
-                            ownChrome: ownChrome,
-                            leave: leave,
-                            chatColumnWidth: barChatWidth,
-                          ),
+                        : _roomAppBar(context, colors: colors, ownChrome: ownChrome, leave: leave),
                     body: _portraitFullscreen || immersiveSurface ? body : SafeArea(child: body),
                   ),
                 ),
         ),
       ),
     );
+    return withTray(page);
   }
 }

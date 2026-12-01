@@ -112,174 +112,352 @@ final class _PresentationCluster extends ConsumerWidget {
   }
 }
 
-/// The compact window's play/pause: one bar button among the transport, the
-/// same size the rest of the row wears — a window this small has no room for
-/// a second kind of control to learn.
+/// The chrome of a window this small: the desktop's compact window and the
+/// app's floating one wear the same pieces — the shared small window's chrome
+/// ([PlayerPipChrome]) with the room's own verbs inside it, the way every
+/// other video page's small window wears it.
 ///
-/// (The big centre disc this button used to sit behind is gone: the window's
-/// whole chrome is the one bar now, and a disc in the picture's middle plus
-/// a row of buttons at its edge read as two different players.)
-///
-/// The compact window's transport: the window's only control row, at the
-/// picture's bottom edge. The way out leads, the transport follows, then the
-/// sound and the flying layer's switch, then the session verbs the bars
-/// carry on the full-size picture — a frame copy and the capture and the
-/// audio mode — with the window's pin at the end. A narrower window drops
-/// the level first, then the session verbs it has the least room for.
-final class _PipTransportBar extends ConsumerWidget {
-  const _PipTransportBar({required this.room, required this.onLeave, required this.onWake});
+/// [visible] is the host's answer to "is the pointer here": the chrome rides
+/// the pointer on a desktop and a tap's afterglow on a touch screen. One thing
+/// does not ride it. A take in flight keeps its red dot on screen whatever the
+/// pointer does, since whether the disk is still filling is the one fact a
+/// small window must keep saying.
+final class CompactRoomChrome extends ConsumerWidget {
+  const CompactRoomChrome({
+    required this.visible,
+    required this.width,
+    required this.control,
+    required this.onExit,
+    required this.onClose,
+    required this.onWake,
+    this.onTogglePin,
+    this.exitLabel,
+    super.key,
+  });
 
-  final RoomState room;
+  /// Whether the chrome is showing.
+  final bool visible;
 
-  /// The way back to the page: the compact window's leave verb.
-  final VoidCallback onLeave;
+  /// The window's width.
+  final double width;
 
-  /// Resets the bars' auto-hide timer after a press.
+  /// One top control's footprint: `PlayerBarTier.controlFootprint`, the size
+  /// or the platform's tap target where that is larger.
+  final double control;
+
+  /// The way back to the room: out of the compact window.
+  final VoidCallback onExit;
+
+  /// "I am done watching": the room stops and the window goes.
+  final VoidCallback onClose;
+
+  /// Restarts the host's idle timer after a press.
   final VoidCallback onWake;
+
+  /// Toggles the window's z-order. Null on a host that has none of its own —
+  /// the app's floating window sits above the page whatever — and the pin
+  /// stays off the bar.
+  final VoidCallback? onTogglePin;
+
+  /// The exit's words for a screen reader and its tooltip. The
+  /// picture-in-picture verb where null.
+  final String? exitLabel;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final room = ref.watch(roomProvider);
+    final capture = room.handle;
+    final task = roomRecordingTaskOf(ref.watch(recordingTasksProvider).tasks, room.room);
+    final recording = task?.state == RecordingTaskState.recording;
+    // What fits is read off the bar's own width (roomPipBarPlan): the level
+    // sits beside mute and yields where its wider slider does not fit; later
+    // controls are still tried. A running take keeps the dot in the bar, or
+    // above the corner where even the dot cannot sit on the bar.
+    final plan = roomPipBarPlan(
+      barWidth: width - 2 * DsSpace.s12,
+      canScreenshot: capture != null && capture.canCaptureScreenshot,
+      recording: recording,
+      hasPin: onTogglePin != null,
+    );
+    return _CompactChrome(
+      plan: plan,
+      visible: visible,
+      width: width,
+      control: control,
+      onExit: onExit,
+      onClose: onClose,
+      onWake: onWake,
+      onTogglePin: onTogglePin,
+      exitLabel: exitLabel,
+      // The dot alone wherever the bar has no room for the take — and
+      // whenever the bar itself is away.
+      alert: recording && (!visible || !plan.record)
+          ? (context, ref) => PlayerGlassPill(
+              child: RecordingIndicator(
+                startedAt: task?.startedAt,
+                showTimer: false,
+                label: context.t.room.stopRecording,
+                onStop: () {
+                  onWake();
+                  unawaited(toggleRoomRecording(context, ref));
+                },
+              ),
+            )
+          : null,
+    );
+  }
+}
+
+/// The shared small window's chrome with the room's verbs: the transport
+/// leading its bar, then mute, the level, the flying layer's switch, a frame
+/// copy, the capture and the audio mode — with the window's pin at the end
+/// where the host has one. [RoomPipBarPlan] and the chrome share the same pill
+/// measure and try controls in this order.
+final class _CompactChrome extends ConsumerWidget {
+  const _CompactChrome({
+    required this.plan,
+    required this.visible,
+    required this.width,
+    required this.control,
+    required this.onExit,
+    required this.onClose,
+    required this.onWake,
+    this.onTogglePin,
+    this.exitLabel,
+    this.alert,
+  });
+
+  /// What the bar offers, by [roomPipBarPlan].
+  final RoomPipBarPlan plan;
+
+  /// Whether the chrome is showing.
+  final bool visible;
+
+  /// The window's width.
+  final double width;
+
+  /// One top control's footprint: `PlayerBarTier.controlFootprint`.
+  final double control;
+
+  /// The way back to the room.
+  final VoidCallback onExit;
+
+  /// "I am done watching".
+  final VoidCallback onClose;
+
+  /// Restarts the bars' idle timer after a press.
+  final VoidCallback onWake;
+
+  /// Toggles the window's z-order; null leaves the pin off.
+  final VoidCallback? onTogglePin;
+
+  /// The exit's words; null is the picture-in-picture verb.
+  final String? exitLabel;
+
+  /// A mark that stays whatever the pointer does — a take in flight's red dot.
+  final Widget Function(BuildContext context, WidgetRef ref)? alert;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
     final controller = ref.read(roomProvider.notifier);
+    final room = ref.watch(roomProvider);
     final muted = room.muted;
     final playing = room.playback.playing;
     final capture = room.handle;
-    final canShot = capture != null && capture.canCaptureScreenshot;
     final task = roomRecordingTaskOf(ref.watch(recordingTasksProvider).tasks, room.room);
     final recording = task?.state == RecordingTaskState.recording;
     final audioOnly = room.audioOnly;
     final dmVisible = ref.watch(playbackSettingsProvider.select((settings) => settings.miniDanmakuVisible));
     final pinTop = ref.watch(playbackSettingsProvider.select((settings) => settings.windowsPipAlwaysOnTop));
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // A small window drops the level first — the slider's thumb is wider
-        // than the verbs it sits between, and the mute pill still says sound
-        // — then the session verbs it has the least room for.
-        final wide = constraints.maxWidth >= 320;
-        final roomy = constraints.maxWidth >= 260;
-        return Container(
-          padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s8, DsSpace.s12, DsSpace.s8),
-          decoration: BoxDecoration(
-            // The control bar's own shade: the pane's ink deepening to the edge.
-            gradient: OnVideoColors.shade(edge: VerticalDirection.down, strong: OnVideoColors.scrimDeep),
-          ),
-          child: Row(
-            spacing: DsSpace.s4,
-            children: [
-              PlayerGlassPill(
-                child: PlayerBarButton(icon: DsIcons.pictureInPicture2, label: t.player.pipOff, onPressed: onLeave),
-              ),
-              PlayerGlassPill(
-                child: PlayerBarButton(
-                  iconAsset: playing ? 'assets/icons/pause.svg' : 'assets/icons/play.svg',
-                  label: playing ? t.player.pause : t.player.play,
-                  onPressed: () {
-                    onWake();
-                    unawaited(controller.togglePlayPause());
-                  },
-                ),
-              ),
-              PlayerGlassPill(
-                child: PlayerBarButton(
-                  icon: muted ? DsIcons.volumeX : DsIcons.volume2,
-                  label: muted ? t.player.unmute : t.player.mute,
-                  onPressed: () => unawaited(controller.setMuted(value: !muted)),
-                ),
-              ),
-              // The level, the control bar's own slider: the mute pill alone
-              // names the sound without letting a small window's viewer trim it.
-              if (wide && room.handle != null)
-                SizedBox(
-                  width: 88,
-                  child: DsSlider(
-                    value: (room.volume * 100).clamp(0.0, 100.0),
-                    max: 100,
-                    // The control bar's own white: the small window's slider
-                    // wears the same track and fill the room's does.
-                    style: const DsSliderStyle(
-                      height: 24,
-                      trackHeight: 4,
-                      trackColor: OnVideoColors.track,
-                      fillColor: OnVideoColors.foreground,
-                      thumbColor: OnVideoColors.foreground,
-                      thumbSize: 12,
-                    ),
-                    onChanged: (value) => unawaited(controller.setVolume(value / 100)),
-                    semanticLabel: t.player.volume,
-                  ),
-                ),
-              PlayerGlassPill(
-                child: PlayerBarButton(
-                  // The station's own danmaku glyphs, the control bar's pair —
-                  // not a speech bubble.
-                  iconAsset: dmVisible ? 'assets/icons/danmaku-on.svg' : 'assets/icons/danmaku-off.svg',
-                  label: dmVisible ? t.room.danmakuChip : t.room.danmakuChipOff,
-                  onPressed: () =>
-                      unawaited(ref.read(playbackSettingsProvider.notifier).setMiniDanmakuVisible(value: !dmVisible)),
-                ),
-              ),
-              if (roomy && canShot)
-                PlayerGlassPill(
-                  child: PlayerBarButton(
-                    icon: DsIcons.camera,
-                    label: t.player.screenshot,
-                    onPressed: () {
-                      onWake();
-                      if (!capture.canCaptureScreenshot) return;
-                      unawaited(takeRoomScreenshot(context, ref, capture));
-                    },
-                  ),
-                ),
-              if (recording)
-                PlayerGlassPill(
-                  child: RecordingIndicator(
-                    startedAt: task?.startedAt,
-                    label: t.room.stopRecording,
-                    onStop: () => unawaited(toggleRoomRecording(context, ref)),
-                  ),
-                )
-              else if (roomy)
-                PlayerGlassPill(
-                  child: PlayerBarButton(
-                    icon: DsIcons.disc,
-                    label: t.room.record,
-                    onPressed: () {
-                      onWake();
-                      unawaited(toggleRoomRecording(context, ref));
-                    },
-                  ),
-                ),
-              if (roomy)
-                PlayerGlassPill(
-                  child: PlayerBarButton(
-                    icon: audioOnly ? DsIcons.video : DsIcons.headphones,
-                    label: audioOnly ? t.player.restoreVideo : t.player.audioOnlyMode,
-                    selected: audioOnly,
-                    onPressed: () {
-                      onWake();
-                      unawaited(controller.setAudioOnly(value: !audioOnly));
-                    },
-                  ),
-                ),
-              const Spacer(),
-              // The window's pin: live on the host, remembered for the next
-              // entry.
-              PlayerGlassPill(
-                child: PlayerBarButton(
-                  icon: pinTop ? DsIcons.pin : DsIcons.pinOff,
-                  label: t.settings.windowsPipAlwaysOnTop,
-                  selected: pinTop,
-                  onPressed: () {
-                    final next = !pinTop;
-                    unawaited(ref.read(playbackSettingsProvider.notifier).setWindowsPipAlwaysOnTop(value: next));
-                    unawaited(ref.read(desktopWindowHostProvider).setAlwaysOnTop(value: next));
-                  },
-                ),
-              ),
-            ],
-          ),
-        );
+    final plan = this.plan;
+
+    // Play and pause: the bar's first control on a desktop's window, the
+    // middle of the picture on a phone's.
+    Widget transport({double? size, double? glyph}) => PlayerBarButton(
+      iconAsset: playing ? 'assets/icons/pause.svg' : 'assets/icons/play.svg',
+      label: playing ? t.player.pause : t.player.play,
+      size: size,
+      iconSize: glyph,
+      onPressed: () {
+        onWake();
+        unawaited(controller.togglePlayPause());
       },
+    );
+
+    return PlayerPipChrome(
+      width: width,
+      control: control,
+      visible: visible,
+      onRestore: onExit,
+      onClose: onClose,
+      onWake: onWake,
+      restoreLabel: exitLabel,
+      identity: room.room == null
+          ? null
+          : _CompactIdentity(
+              nameMax: roomCompactNameMax(width: width, control: control),
+            ),
+      leading: transport(),
+      playPause: PlayerGlassPill(
+        child: Padding(
+          padding: const EdgeInsets.all(DsSpace.s8),
+          child: transport(size: DsTheme.of(context).sizes.lg, glyph: DsSpace.s24),
+        ),
+      ),
+      verbs: [
+        if (plan.mute)
+          PlayerPipVerb(
+            child: PlayerBarButton(
+              icon: muted ? DsIcons.volumeX : DsIcons.volume2,
+              label: muted ? t.player.unmute : t.player.mute,
+              onPressed: () {
+                onWake();
+                unawaited(controller.setMuted(value: !muted));
+              },
+            ),
+          ),
+        // The level, the control bar's own slider: the mute pill alone
+        // names the sound without letting a small window's viewer trim it.
+        if (plan.volumeSlider && capture != null)
+          PlayerPipVerb(
+            extent: 88,
+            child: SizedBox(
+              width: 88,
+              child: DsSlider(
+                value: (room.volume * 100).clamp(0.0, 100.0),
+                max: 100,
+                // The control bar's own white: the small window's slider
+                // wears the same track and fill the room's does.
+                style: const DsSliderStyle(
+                  height: 24,
+                  trackHeight: 4,
+                  trackColor: OnVideoColors.track,
+                  fillColor: OnVideoColors.foreground,
+                  thumbColor: OnVideoColors.foreground,
+                  thumbSize: 12,
+                ),
+                onChanged: (value) => unawaited(controller.setVolume(value / 100)),
+                semanticLabel: t.player.volume,
+              ),
+            ),
+          ),
+        if (plan.danmaku)
+          PlayerPipVerb(
+            child: PlayerBarButton(
+              // The station's own danmaku glyphs, the control bar's pair —
+              // not a speech bubble.
+              iconAsset: dmVisible ? 'assets/icons/danmaku-on.svg' : 'assets/icons/danmaku-off.svg',
+              label: dmVisible ? t.room.danmakuChip : t.room.danmakuChipOff,
+              onPressed: () {
+                onWake();
+                unawaited(ref.read(playbackSettingsProvider.notifier).setMiniDanmakuVisible(value: !dmVisible));
+              },
+            ),
+          ),
+        // The backend's answer leads: it is what lets the press below
+        // treat the handle as the one it captured.
+        if (plan.screenshot && capture != null)
+          PlayerPipVerb(
+            child: PlayerBarButton(
+              icon: DsIcons.camera,
+              label: t.player.screenshot,
+              onPressed: () {
+                onWake();
+                if (!capture.canCaptureScreenshot) return;
+                unawaited(takeRoomScreenshot(context, ref, capture));
+              },
+            ),
+          ),
+        // The clock where the whole bar has room for it; the dot alone
+        // where the verbs beside it need the space more.
+        if (recording && plan.record)
+          PlayerPipVerb(
+            extent: plan.recordingTimer ? 84 : 30,
+            child: RecordingIndicator(
+              startedAt: task?.startedAt,
+              showTimer: plan.recordingTimer,
+              label: t.room.stopRecording,
+              onStop: () {
+                onWake();
+                unawaited(toggleRoomRecording(context, ref));
+              },
+            ),
+          )
+        else if (plan.record)
+          PlayerPipVerb(
+            child: PlayerBarButton(
+              icon: DsIcons.disc,
+              label: t.room.record,
+              onPressed: () {
+                onWake();
+                unawaited(toggleRoomRecording(context, ref));
+              },
+            ),
+          ),
+        if (plan.audioOnly)
+          PlayerPipVerb(
+            child: PlayerBarButton(
+              icon: audioOnly ? DsIcons.video : DsIcons.headphones,
+              label: audioOnly ? t.player.restoreVideo : t.player.audioOnlyMode,
+              selected: audioOnly,
+              onPressed: () {
+                onWake();
+                unawaited(controller.setAudioOnly(value: !audioOnly));
+              },
+            ),
+          ),
+      ],
+      // The window's pin: live on the host, remembered for the next entry.
+      onTogglePin: onTogglePin,
+      pinned: pinTop,
+      alert: alert?.call(context, ref),
+    );
+  }
+}
+
+/// The name beside the way back: the avatar and the streamer in the width the
+/// window has for it. A window too narrow for a name keeps the avatar alone —
+/// it still says whose room this is.
+final class _CompactIdentity extends ConsumerWidget {
+  const _CompactIdentity({required this.nameMax});
+
+  /// The name's width budget from [roomCompactNameMax]; zero hides the name.
+  final double nameMax;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final detail = ref.watch(roomProvider.select((room) => room.room));
+    if (detail == null) return const SizedBox.shrink();
+    final anchor = (detail.anchor?.name ?? '').trim();
+    final title = detail.content.title.trim();
+    final name = anchor.isNotEmpty && title.isNotEmpty && anchor != title
+        ? '$anchor · $title'
+        : anchor.isNotEmpty
+        ? anchor
+        : title;
+    final avatar = (detail.anchor?.avatarUrl ?? detail.content.coverUrl).trim();
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: DsSpace.s6,
+      children: [
+        DsAvatar(
+          initials: avatarInitials(name),
+          image: avatar.isEmpty ? null : cachedImage(avatar, policy: ImageCachePolicies.avatar),
+          size: DsSize.xs,
+          semanticLabel: name,
+        ),
+        if (nameMax > 0)
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: nameMax),
+            child: Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: DsTheme.of(context).typography.labelStrong.copyWith(color: OnVideoColors.foreground),
+            ),
+          ),
+      ],
     );
   }
 }

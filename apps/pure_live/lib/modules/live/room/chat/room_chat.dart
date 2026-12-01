@@ -31,6 +31,7 @@ part 'room_chat_composer.dart';
 part 'room_chat_feed.dart';
 part 'room_chat_line.dart';
 part 'room_chat_tabs.dart';
+part 'room_danmaku_strip.dart';
 
 /// The room's chat column: four tabs — the danmaku list with its composer, the
 /// super chats where the platform keeps a board, this room's own recording
@@ -68,13 +69,19 @@ final class RoomChatPanel extends ConsumerStatefulWidget {
   ///
   /// [trailing] rides at the tab row's end — the theatre column's close verb
   /// lives there instead of floating over the last tab.
-  const RoomChatPanel({this.translucent = false, this.trailing, super.key});
+  ///
+  /// [showComposer] is false where the page already owns the one composer:
+  /// opening the full panel must not create a second field with a second draft.
+  const RoomChatPanel({this.translucent = false, this.trailing, this.showComposer = true, super.key});
 
   /// Whether the panel paints no fill of its own.
   final bool translucent;
 
   /// A verb drawn at the end of the tab row, outside the tabs themselves.
   final Widget? trailing;
+
+  /// Whether the danmaku tab includes the composer.
+  final bool showComposer;
 
   @override
   ConsumerState<RoomChatPanel> createState() => _RoomChatPanelState();
@@ -197,12 +204,12 @@ final class _RoomChatPanelState extends ConsumerState<RoomChatPanel> {
           DsLine(color: colors.border),
           Expanded(
             child: switch (tab) {
-              _ChatTab.danmaku => const Column(
+              _ChatTab.danmaku => Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _ChatNoticeBar(),
-                  Expanded(child: _ChatFeed()),
-                  _ChatComposer(),
+                  const _ChatNoticeBar(),
+                  const Expanded(child: _ChatFeed()),
+                  if (widget.showComposer) const RoomChatComposer(),
                 ],
               ),
               _ChatTab.superChats => const _SuperChatTab(),

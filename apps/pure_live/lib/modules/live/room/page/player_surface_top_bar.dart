@@ -49,11 +49,35 @@ final class _RoomTitleCaption extends ConsumerWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
+                const RoomFacts(onVideo: true),
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+final class PlayerTopTools extends ConsumerWidget {
+  const PlayerTopTools({required this.onMore, this.onWake, this.narrow = false, super.key});
+
+  final VoidCallback onMore;
+  final VoidCallback? onWake;
+  final bool narrow;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final room = ref.watch(roomProvider);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: DsSpace.s8,
+      children: [
+        _PresentationCluster(room: room, onWake: onWake ?? () {}, narrow: narrow),
+        PlayerGlassPill(
+          child: PlayerBarButton(icon: DsIcons.ellipsis, label: context.t.common.more, onPressed: onMore),
+        ),
+      ],
     );
   }
 }
@@ -147,7 +171,6 @@ final class _PlayerTopBarState extends ConsumerState<_PlayerTopBar> {
                 ],
               )
             : menuPill;
-        final capture = widget.room.handle;
         final audioPill = PlayerGlassPill(
           child: PlayerBarButton(
             icon: widget.room.audioOnly ? DsIcons.video : DsIcons.headphones,
@@ -159,18 +182,6 @@ final class _PlayerTopBarState extends ConsumerState<_PlayerTopBar> {
             },
           ),
         );
-        final screenshotPill = capture != null && capture.canCaptureScreenshot
-            ? PlayerGlassPill(
-                child: PlayerBarButton(
-                  icon: DsIcons.camera,
-                  label: t.player.screenshot,
-                  onPressed: () {
-                    widget.onWake();
-                    unawaited(takeRoomScreenshot(context, ref, capture));
-                  },
-                ),
-              )
-            : null;
         return Container(
           padding: EdgeInsets.fromLTRB(DsSpace.s8, DsSpace.s8, widget.endInset, DsSpace.s12),
           decoration: BoxDecoration(gradient: OnVideoColors.shade(edge: VerticalDirection.up)),
@@ -187,7 +198,7 @@ final class _PlayerTopBarState extends ConsumerState<_PlayerTopBar> {
               Expanded(
                 child: Align(
                   alignment: AlignmentDirectional.centerStart,
-                  child: _AnchorFollowChip(room: widget.room, onWake: widget.onWake),
+                  child: _AnchorFollowChip(room: widget.room, onWake: widget.onWake, dense: narrow),
                 ),
               ),
               if (replay)
@@ -233,10 +244,7 @@ final class _PlayerTopBarState extends ConsumerState<_PlayerTopBar> {
                     },
                   ),
                 ),
-              // The sound mode and a frame copy keep their own controls; the
-              // strip stays one control per function.
-              ?screenshotPill,
-              audioPill,
+              if (!narrow) audioPill,
               cluster,
               menuColumn,
             ],
@@ -252,12 +260,13 @@ final class _PlayerTopBarState extends ConsumerState<_PlayerTopBar> {
 /// is folded away — fullscreen above all — still offers follow and unfollow.
 /// The name opens the details where the strip stands in for the room card.
 final class _AnchorFollowChip extends ConsumerWidget {
-  const _AnchorFollowChip({required this.room, required this.onWake});
+  const _AnchorFollowChip({required this.room, required this.onWake, this.dense = false});
 
   final RoomState room;
 
   /// Resets the bar's auto-hide timer after a press.
   final VoidCallback onWake;
+  final bool dense;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -306,7 +315,13 @@ final class _AnchorFollowChip extends ConsumerWidget {
                         semanticLabel: name,
                       ),
                       ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: tv ? 220 : 140),
+                        constraints: BoxConstraints(
+                          maxWidth: tv
+                              ? 220
+                              : dense
+                              ? 96
+                              : 140,
+                        ),
                         child: Text(
                           name,
                           maxLines: 1,
@@ -343,10 +358,11 @@ final class _AnchorFollowChip extends ConsumerWidget {
                     spacing: DsSpace.s4,
                     children: [
                       DsIcon(followed ? DsIcons.heart : DsIcons.heartCrack, size: theme.sizes.iconXs, color: ink),
-                      Text(
-                        followed ? t.room.unfollow : t.room.follow,
-                        style: theme.typography.caption.copyWith(color: ink, fontWeight: FontWeight.w600),
-                      ),
+                      if (!dense)
+                        Text(
+                          followed ? t.room.unfollow : t.room.follow,
+                          style: theme.typography.caption.copyWith(color: ink, fontWeight: FontWeight.w600),
+                        ),
                     ],
                   ),
                 );
@@ -369,7 +385,7 @@ final class _AnchorFollowChip extends ConsumerWidget {
 /// room for a fourth word. The verbs ride the bars' auto-hide with everything
 /// else, and a running capture turns its chip the recorder's red.
 final class _TopToolCluster extends ConsumerWidget {
-  const _TopToolCluster({required this.room, required this.onWake, this.onMore});
+  const _TopToolCluster({required this.room, required this.onWake, this.onMore, this.narrow = false});
 
   final RoomState room;
 
@@ -379,6 +395,11 @@ final class _TopToolCluster extends ConsumerWidget {
   /// Opens the room's more container (the page-level panel/sheet); null
   /// leaves the more chip off.
   final VoidCallback? onMore;
+
+  /// Whether the stage is under 460 px wide. The cluster is laid out in the
+  /// top band's row, which hands it no width of its own, so the band reads the
+  /// stage and says.
+  final bool narrow;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -391,100 +412,123 @@ final class _TopToolCluster extends ConsumerWidget {
     final pipInWindow = presentation == PresentationMode.pip;
     final pipAvailable = room.handle != null && ref.read(roomPresentationProvider.notifier).pipAvailable;
     final danger = colors.danger.text;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final small = constraints.maxWidth < 460;
-        final side = tv ? theme.sizes.lg : theme.sizes.sm;
+    {
+      final largeText =
+          AdaptiveLayoutScope.of(context).window.textScaler.scale(theme.typography.caption.fontSize ?? 14) > 21;
+      final compact = narrow && largeText;
+      final small = narrow && !largeText;
+      final side = tv ? theme.sizes.lg : theme.sizes.sm;
 
-        Widget chip({
-          required String label,
-          required VoidCallback? onPressed,
-          DsIconData? icon,
-          bool alert = false,
-          bool selected = false,
-        }) {
-          final corners = theme.radii.controlCorners(null, side);
-          final ink = alert ? danger : _onVideo;
-          final Widget child;
-          if (small) {
-            child = Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.typography.caption.copyWith(color: ink, fontWeight: FontWeight.w600),
-            );
-          } else {
-            child = DsIcon(
-              icon!,
-              size: tv ? theme.sizes.iconLg : theme.sizes.iconSm,
-              color: alert ? danger : selected ? _onVideo : _onVideoMuted,
-            );
-          }
-          final pressable = DsPressable(
-            semanticLabel: label,
-            onPressed: onPressed == null
-                ? null
-                : () {
-                    onWake();
-                    onPressed();
-                  },
-            builder: (context, states, _) {
-              final focused = states.contains(WidgetState.focused);
-              final hot = states.contains(WidgetState.hovered) || focused;
-              return Container(
-                height: side,
-                padding: EdgeInsets.symmetric(horizontal: small ? DsSpace.s8 : DsSpace.s6),
-                alignment: Alignment.center,
-                decoration: DsBoxDecoration(color: hot ? _onVideoHover : null, borderRadius: corners),
-                foregroundDecoration: tv && focused
-                    ? BoxDecoration(
-                        border: Border.all(color: OnVideoColors.foreground, width: 2),
-                        borderRadius: corners,
-                      )
-                    : null,
-                child: child,
-              );
-            },
+      Widget chip({
+        required String label,
+        required VoidCallback? onPressed,
+        DsIconData? icon,
+        bool alert = false,
+        bool selected = false,
+      }) {
+        final corners = theme.radii.controlCorners(null, side);
+        final ink = alert ? danger : _onVideo;
+        final Widget child;
+        if (small) {
+          child = Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.typography.caption.copyWith(color: ink, fontWeight: FontWeight.w600),
           );
-          return small ? pressable : DsTooltip(message: label, child: pressable);
+        } else {
+          child = DsIcon(
+            icon!,
+            size: tv ? theme.sizes.iconLg : theme.sizes.iconSm,
+            color: alert
+                ? danger
+                : selected
+                ? _onVideo
+                : _onVideoMuted,
+          );
         }
-
-        return Align(
-          alignment: AlignmentDirectional.centerEnd,
-          child: PlayerGlassPill(
-            // The session verbs' glass rounds like the chips it holds, not
-            // the capsule: a slight corner on the cluster's own tier.
-            radius: theme.radii.control(side),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: DsSpace.s4,
-              children: [
-                if (pipAvailable)
-                  chip(
-                    icon: pipInWindow ? DsIcons.pictureInPicture2 : DsIcons.pictureInPicture,
-                    label: pipInWindow ? context.t.player.pipOff : context.t.player.pipOn,
-                    selected: pipInWindow,
-                    onPressed: () => unawaited(toggleRoomPip(context, ref)),
-                  ),
-                if (recording)
-                  RecordingIndicator(
-                    startedAt: task?.startedAt,
-                    label: context.t.room.stopRecording,
-                    onStop: () => unawaited(toggleRoomRecording(context, ref)),
-                  )
-                else
-                  chip(
-                    icon: DsIcons.disc,
-                    label: context.t.room.record,
-                    onPressed: () => unawaited(toggleRoomRecording(context, ref)),
-                  ),
-                if (onMore != null) chip(icon: DsIcons.ellipsis, label: context.t.common.more, onPressed: onMore),
-              ],
-            ),
-          ),
+        final pressable = DsPressable(
+          semanticLabel: label,
+          onPressed: onPressed == null
+              ? null
+              : () {
+                  onWake();
+                  onPressed();
+                },
+          builder: (context, states, _) {
+            final focused = states.contains(WidgetState.focused);
+            final hot = states.contains(WidgetState.hovered) || focused;
+            return Container(
+              height: side,
+              padding: EdgeInsets.symmetric(horizontal: small ? DsSpace.s8 : DsSpace.s6),
+              alignment: Alignment.center,
+              decoration: DsBoxDecoration(color: hot ? _onVideoHover : null, borderRadius: corners),
+              foregroundDecoration: tv && focused
+                  ? BoxDecoration(
+                      border: Border.all(color: OnVideoColors.foreground, width: 2),
+                      borderRadius: corners,
+                    )
+                  : null,
+              child: child,
+            );
+          },
         );
-      },
-    );
+        return small ? pressable : DsTooltip(message: label, child: pressable);
+      }
+
+      return PlayerGlassPill(
+        // The session verbs' glass rounds like the chips it holds, not
+        // the capsule: a slight corner on the cluster's own tier.
+        radius: theme.radii.control(side),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: DsSpace.s4,
+          children: [
+            if (pipAvailable)
+              chip(
+                icon: pipInWindow ? DsIcons.pictureInPicture2 : DsIcons.pictureInPicture,
+                label: pipInWindow ? context.t.player.pipOff : context.t.player.pipOn,
+                selected: pipInWindow,
+                onPressed: () => unawaited(toggleRoomPip(context, ref)),
+              ),
+            if (recording)
+              RecordingIndicator(
+                startedAt: task?.startedAt,
+                showTimer: !compact,
+                label: context.t.room.stopRecording,
+                onStop: () => unawaited(toggleRoomRecording(context, ref)),
+              )
+            else
+              chip(
+                icon: DsIcons.disc,
+                label: context.t.room.record,
+                onPressed: () => unawaited(toggleRoomRecording(context, ref)),
+              ),
+            if (onMore != null) chip(icon: DsIcons.ellipsis, label: context.t.common.more, onPressed: onMore),
+          ],
+        ),
+      );
+    }
+  }
+}
+
+/// A band that moves the window from a press-and-move — and from nothing else.
+///
+/// The shell's own [WindowDragArea] also takes a double press for the
+/// maximize, and a single tap inside a double-tap area waits that press out
+/// before it lands. The identity capsule is a row of buttons — the way out,
+/// the follow, the facts' door — and none of them can answer a beat late, so
+/// the band over the picture takes the pan alone.
+final class _WindowDragBand extends ConsumerWidget {
+  const _WindowDragBand({required this.child});
+
+  /// The band's content.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final host = ref.watch(desktopWindowHostProvider);
+    return GestureDetector(behavior: HitTestBehavior.opaque, onPanStart: (_) => host.startDragging(), child: child);
   }
 }
 
@@ -511,20 +555,15 @@ final class _NarrowRecordingUnderMenu extends ConsumerWidget {
   }
 }
 
-/// The immersive shapes' identity capsule (the redesign's gcap): the avatar
-/// and the name over the platform and area in one glass pill, the follow verb
-/// beside them, and a chevron that unfolds the room's own facts — the title,
-/// the viewers, the watched time, and the share and details doors. It rides
-/// the bars' auto-hide group with the rest of the chrome, and a press on the
-/// identity half opens the details where the shape folds the room card into
-/// the picture (a phone held sideways).
+/// The immersive shapes' identity capsule: the room title over the anchor and
+/// location, with follow and an expandable facts row in one glass card.
 final class _ImmersiveCapsule extends ConsumerStatefulWidget {
   const _ImmersiveCapsule({
     required this.room,
     required this.onWake,
     required this.onBack,
     this.showBack = true,
-    this.showFacts = true,
+    this.dense = false,
   });
 
   final RoomState room;
@@ -541,10 +580,11 @@ final class _ImmersiveCapsule extends ConsumerStatefulWidget {
   /// second one two lines down read as two doors to two places.
   final bool showBack;
 
-  /// Whether the facts' chevron rides the capsule (the unfolded title, the
-  /// share and the details doors). The window fullscreen leaves it off with
-  /// the back arrow: a one-line identity pill is what that mode shows.
-  final bool showFacts;
+  /// The dense form for a stage too narrow for the full capsule beside the
+  /// tool cluster (see [roomCapsulePlan]): the follow verb keeps its glyph
+  /// alone and the facts' chevron is off — the details and the share are rows
+  /// of the more container — which hands the name the width they took.
+  final bool dense;
 
   @override
   ConsumerState<_ImmersiveCapsule> createState() => _ImmersiveCapsuleState();
@@ -554,38 +594,48 @@ final class _ImmersiveCapsuleState extends ConsumerState<_ImmersiveCapsule> {
   /// Whether the facts row is unfolded (the reference's `capExp`).
   bool _expanded = false;
 
-  /// The identity half: the avatar over the name and the platform · area —
-  /// the label the shapes share, pressable or inert by the caller's shape.
-  Widget _capsuleIdentity({required String name, required String avatar, required String where}) {
+  /// The identity half: the room title over the anchor and location, so a
+  /// streamer's nickname cannot be mistaken for the title of what is playing.
+  Widget _capsuleIdentity({
+    required String title,
+    required String anchor,
+    required String avatar,
+    required String where,
+  }) {
     final theme = DsTheme.of(context);
     return Row(
       mainAxisSize: MainAxisSize.min,
       spacing: DsSpace.s6,
       children: [
         DsAvatar(
-          initials: avatarInitials(name),
+          initials: avatarInitials(anchor.isEmpty ? title : anchor),
           image: avatar.isEmpty ? null : cachedImage(avatar, policy: ImageCachePolicies.avatar),
           size: DsSize.sm,
-          semanticLabel: name,
+          semanticLabel: anchor.isEmpty ? title : anchor,
         ),
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.typography.bodyStrong.copyWith(color: _onVideo),
-            ),
-            if (where.isNotEmpty)
+        // The one part that yields: the capsule is laid out in the top band's
+        // row beside the tool cluster, and a name longer than its share is cut
+        // here rather than pushed under the cluster.
+        Flexible(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Text(
-                where,
+                title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.typography.caption.copyWith(color: OnVideoColors.inkSubtle),
+                style: theme.typography.bodyStrong.copyWith(color: _onVideo),
               ),
-          ],
+              if (where.isNotEmpty)
+                Text(
+                  where,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.typography.caption.copyWith(color: OnVideoColors.inkSubtle),
+                ),
+            ],
+          ),
         ),
       ],
     );
@@ -599,18 +649,20 @@ final class _ImmersiveCapsuleState extends ConsumerState<_ImmersiveCapsule> {
     final detail = widget.room.room;
     if (detail == null) return const SizedBox.shrink();
     final anchor = (detail.anchor?.name ?? '').trim();
-    final name = anchor.isEmpty ? detail.content.title : anchor;
+    final roomTitle = detail.content.title.trim();
+    final title = roomTitle.isEmpty ? anchor : roomTitle;
     final avatar = (detail.anchor?.avatarUrl ?? detail.content.coverUrl).trim();
     final area = (detail.area?.areaName ?? '').trim();
     final site = ref.watch(sitesProvider).all.where((site) => site.manifest.id == detail.ref.platform).firstOrNull;
     final platform = site == null ? detail.ref.platform : localizedSiteName(site);
-    final where = [platform, if (area.isNotEmpty) area].join(' · ');
+    final where = [if (anchor.isNotEmpty && anchor != title) anchor, platform, if (area.isNotEmpty) area].join(' · ');
     final key = detail.ref.identityKey;
     final followed = ref.watch(
       followsProvider.select((follows) => follows.rooms.any((room) => room.ref.identityKey == key)),
     );
-    // The reference caps the capsule at the picture's 60% width; a fixed
-    // ceiling keeps a long title from stretching the pill across the screen.
+    // A fixed ceiling keeps a long title from stretching the pill across a
+    // wide stage; a narrow stage's ceiling is lower still, and is the top
+    // band's to set (it lays this capsule and the tool cluster in one row).
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 420),
       child: PlayerGlassPill(
@@ -660,7 +712,7 @@ final class _ImmersiveCapsuleState extends ConsumerState<_ImmersiveCapsule> {
                   Flexible(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: DsSpace.s4, vertical: DsSpace.s3),
-                      child: _capsuleIdentity(name: name, avatar: avatar, where: where),
+                      child: _capsuleIdentity(title: title, anchor: anchor, avatar: avatar, where: where),
                     ),
                   ),
                   // The follow verb rides the capsule: in the immersive shapes
@@ -689,10 +741,11 @@ final class _ImmersiveCapsuleState extends ConsumerState<_ImmersiveCapsule> {
                           spacing: DsSpace.s4,
                           children: [
                             DsIcon(followed ? DsIcons.heart : DsIcons.heartCrack, size: theme.sizes.iconXs, color: ink),
-                            Text(
-                              followed ? t.room.unfollow : t.room.follow,
-                              style: theme.typography.caption.copyWith(color: ink, fontWeight: FontWeight.w600),
-                            ),
+                            if (!widget.dense)
+                              Text(
+                                followed ? t.room.unfollow : t.room.follow,
+                                style: theme.typography.caption.copyWith(color: ink, fontWeight: FontWeight.w600),
+                              ),
                           ],
                         ),
                       );
@@ -700,9 +753,7 @@ final class _ImmersiveCapsuleState extends ConsumerState<_ImmersiveCapsule> {
                   ),
                   // The facts' door: a chevron that unfolds the room's own
                   // words over the pill, the way the reference's capsule does.
-                  // The window fullscreen keeps the door shut: its one-line
-                  // pill carries no second row.
-                  if (widget.showFacts)
+                  if (!widget.dense)
                     DsPressable(
                       semanticLabel: t.room.detailsHint,
                       onPressed: () {
@@ -729,44 +780,50 @@ final class _ImmersiveCapsuleState extends ConsumerState<_ImmersiveCapsule> {
                     ),
                 ],
               ),
-              if (_expanded && widget.showFacts)
-                Text.rich(
-                  TextSpan(
-                    style: theme.typography.caption.copyWith(color: OnVideoColors.inkSubtle),
-                    children: [
-                      TextSpan(text: detail.content.title),
-                      const TextSpan(text: ' · '),
-                      WidgetSpan(
-                        alignment: PlaceholderAlignment.middle,
-                        child: GestureDetector(
-                          onTap: () => unawaited(shareRoom(context, detail)),
-                          child: Text(
-                            t.room.share,
-                            style: theme.typography.caption.copyWith(
-                              color: _onVideo,
-                              decoration: TextDecoration.underline,
+              if (_expanded && !widget.dense)
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: DsSpace.s4,
+                  children: [
+                    const RoomFacts(onVideo: true),
+                    Text.rich(
+                      TextSpan(
+                        style: theme.typography.caption.copyWith(color: OnVideoColors.inkSubtle),
+                        children: [
+                          WidgetSpan(
+                            alignment: PlaceholderAlignment.middle,
+                            child: GestureDetector(
+                              onTap: () => unawaited(shareRoom(context, detail)),
+                              child: Text(
+                                t.room.share,
+                                style: theme.typography.caption.copyWith(
+                                  color: _onVideo,
+                                  decoration: TextDecoration.underline,
+                                ),
+                              ),
                             ),
                           ),
-                        ),
-                      ),
-                      const TextSpan(text: ' · '),
-                      WidgetSpan(
-                        alignment: PlaceholderAlignment.middle,
-                        child: GestureDetector(
-                          onTap: () => unawaited(showRoomDetails(context)),
-                          child: Text(
-                            t.room.detailsHint,
-                            style: theme.typography.caption.copyWith(
-                              color: _onVideo,
-                              decoration: TextDecoration.underline,
+                          const TextSpan(text: ' · '),
+                          WidgetSpan(
+                            alignment: PlaceholderAlignment.middle,
+                            child: GestureDetector(
+                              onTap: () => unawaited(showRoomDetails(context)),
+                              child: Text(
+                                t.room.detailsHint,
+                                style: theme.typography.caption.copyWith(
+                                  color: _onVideo,
+                                  decoration: TextDecoration.underline,
+                                ),
+                              ),
                             ),
                           ),
-                        ),
+                        ],
                       ),
-                    ],
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                 ),
             ],
           ),

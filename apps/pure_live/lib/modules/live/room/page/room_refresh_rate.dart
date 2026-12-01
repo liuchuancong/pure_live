@@ -11,7 +11,10 @@ import 'package:pure_live/modules/live/room/controller/room_controller.dart' sho
 /// The room's playing line declares its own frame rate; platforms that say
 /// nothing keep the selected refresh-rate mode. The provider lives as long
 /// as the room page watches it: leaving the room releases the declaration.
-final roomRefreshRateProvider = NotifierProvider<RoomRefreshRateController, void>(RoomRefreshRateController.new);
+final roomRefreshRateProvider = NotifierProvider<RoomRefreshRateController, void>(
+  RoomRefreshRateController.new,
+  dependencies: [roomProvider],
+);
 
 /// What the room contributes: whether a video plays, and its declared rate.
 typedef _RoomPlaybackFacts = ({bool playing, double? frameRate});

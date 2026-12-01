@@ -3,19 +3,39 @@ part of 'room_chat.dart';
 /// The chat composer: the field and the send button, only when the room's
 /// chat accepts a posted message; a failure toasts, a success clears the
 /// field.
-final class _ChatComposer extends ConsumerStatefulWidget {
-  const _ChatComposer();
+final class RoomChatComposer extends ConsumerStatefulWidget {
+  const RoomChatComposer({this.immersive = false, this.maxHeight, this.onEmotesChanged, super.key});
+
+  final bool immersive;
+  final double? maxHeight;
+  final ValueChanged<bool>? onEmotesChanged;
 
   @override
-  ConsumerState<_ChatComposer> createState() => _ChatComposerState();
+  ConsumerState<RoomChatComposer> createState() => _RoomChatComposerState();
 }
 
-final class _ChatComposerState extends ConsumerState<_ChatComposer> {
+final class _RoomChatComposerState extends ConsumerState<RoomChatComposer> {
   final TextEditingController _field = TextEditingController();
 
   /// The emote panel: open until the viewer closes it — a picker that shut
   /// itself after every face would make a run of them impossible.
   bool _emotesOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final onEmotesChanged = widget.onEmotesChanged;
+    if (onEmotesChanged != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) onEmotesChanged(_emotesOpen);
+      });
+    }
+  }
+
+  void _toggleEmotes() {
+    setState(() => _emotesOpen = !_emotesOpen);
+    widget.onEmotesChanged?.call(_emotesOpen);
+  }
 
   @override
   void dispose() {
@@ -26,58 +46,115 @@ final class _ChatComposerState extends ConsumerState<_ChatComposer> {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
     // The chat's standing, watched: watching `.notifier` never re-fires,
     // so a composer built while the handshake was still connecting would
     // sit the whole visit out. Connected means the sending session is in —
     // the session lands before the status is published.
     final chat = ref.watch(roomProvider.select((room) => room.chat));
-    final canSend = chat.status == RoomChatStatus.connected && ref.read(roomProvider.notifier).canSendDanmaku;
-    if (!canSend) {
+    final connected = chat.status == RoomChatStatus.connected;
+    final canSend = connected && ref.read(roomProvider.notifier).canSendDanmaku;
+    if (!connected) {
       // The platform's chat only listens: no composer stands here.
       return const SizedBox.shrink();
     }
-    // The field owns the column's bottom: a hairline above it says where the
-    // conversation ends and the viewer's own voice begins.
+    if (!canSend) return const SizedBox.shrink();
+    final fieldStyle = widget.immersive
+        ? DsTextFieldStyle(
+            height: 40,
+            padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12),
+            background: OnVideoColors.chipFill,
+            borderColor: OnVideoColors.edge,
+            borderRadius: const BorderRadius.all(Radius.circular(DsRadii.pill)),
+            foreground: OnVideoColors.foreground,
+            placeholderColor: OnVideoColors.inkSubtle,
+            iconColor: OnVideoColors.iconOnChip,
+            caretColor: OnVideoColors.foreground,
+            selectionColor: OnVideoColors.held,
+            textStyle: theme.typography.caption,
+            counterStyle: theme.typography.caption.copyWith(fontSize: 0, height: 0, color: OnVideoColors.clear),
+            counterOverStyle: theme.typography.caption.copyWith(fontSize: 0, height: 0, color: OnVideoColors.clear),
+            counterGap: 0,
+            focused: const DsTextFieldStyle(borderColor: OnVideoColors.foreground),
+          )
+        : const DsTextFieldStyle(borderRadius: BorderRadius.all(Radius.circular(DsRadii.pill)));
+    final emoteButton = widget.immersive
+        ? PlayerBarButton(
+            icon: DsIcons.smile,
+            label: t.room.emotes,
+            selected: _emotesOpen,
+            size: DsTheme.sizesOf(context).minTapTarget,
+            onPressed: _toggleEmotes,
+          )
+        : DsButton.icon(
+            variant: _emotesOpen ? DsButtonVariant.secondary : DsButtonVariant.ghost,
+            size: DsSize.sm,
+            semanticLabel: t.room.emotes,
+            onPressed: _toggleEmotes,
+            icon: const DsIcon(DsIcons.smile, size: 16),
+          );
+    final sendButton = widget.immersive
+        ? PlayerBarButton(
+            icon: DsIcons.send,
+            label: t.room.send,
+            size: DsTheme.sizesOf(context).minTapTarget,
+            onPressed: () => unawaited(_send(_field.text)),
+          )
+        : DsButton(onPressed: () => unawaited(_send(_field.text)), child: Text(t.room.send));
+    final row = Row(
+      spacing: DsSpace.s8,
+      children: [
+        Expanded(
+          child: DsTextField(
+            controller: _field,
+            clearable: true,
+            placeholder: t.room.sendHint,
+            maxLength: 100,
+            onSubmitted: (word) => unawaited(_send(word)),
+            style: fieldStyle,
+          ),
+        ),
+        emoteButton,
+        sendButton,
+      ],
+    );
+    final emotePanel = RoomEmotePanel(onPick: _insertEmote, immersive: widget.immersive);
+    final body = widget.maxHeight == null
+        ? Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: DsSpace.s8,
+            children: [if (_emotesOpen) emotePanel, row],
+          )
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: DsSpace.s8,
+            children: [
+              if (_emotesOpen) Flexible(child: emotePanel),
+              row,
+            ],
+          );
+    if (widget.immersive) {
+      return PlayerGlassPill(
+        child: Padding(padding: const EdgeInsets.all(DsSpace.s4), child: body),
+      );
+    }
+    final content = Padding(
+      padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s8, DsSpace.s12, DsSpace.s12),
+      child: body,
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: DsTheme.colorsOf(context).border)),
+        border: Border(top: BorderSide(color: colors.border)),
       ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s8, DsSpace.s12, DsSpace.s12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: DsSpace.s8,
-          children: [
-            if (_emotesOpen) RoomEmotePanel(onPick: _insertEmote),
-            Row(
-              spacing: DsSpace.s8,
-              children: [
-                Expanded(
-                  child: DsTextField(
-                    controller: _field,
-                    clearable: true,
-                    placeholder: t.room.sendHint,
-                    // The app's own ceiling for a posted message: the counter
-                    // shows the room left, and the platforms' own limits still
-                    // name themselves through the send's failure.
-                    maxLength: 100,
-                    onSubmitted: (word) => unawaited(_send(word)),
-                    style: DsTextFieldStyle(borderRadius: BorderRadius.circular(DsRadii.pill)),
-                  ),
-                ),
-                DsButton.icon(
-                  variant: _emotesOpen ? DsButtonVariant.secondary : DsButtonVariant.ghost,
-                  size: DsSize.sm,
-                  semanticLabel: t.room.emotes,
-                  onPressed: () => setState(() => _emotesOpen = !_emotesOpen),
-                  icon: const DsIcon(DsIcons.smile, size: 16),
-                ),
-                DsButton(onPressed: () => unawaited(_send(_field.text)), child: Text(t.room.send)),
-              ],
+      child: widget.maxHeight == null
+          ? content
+          : ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: widget.maxHeight!),
+              child: content,
             ),
-          ],
-        ),
-      ),
     );
   }
 
@@ -112,9 +189,10 @@ final class _ChatComposerState extends ConsumerState<_ChatComposer> {
 /// same parser the lines use — one the chat cannot draw is one the panel does
 /// not offer. A pick puts its code in the field and the panel stays up.
 final class RoomEmotePanel extends ConsumerStatefulWidget {
-  const RoomEmotePanel({required this.onPick, super.key});
+  const RoomEmotePanel({required this.onPick, this.immersive = false, super.key});
 
   final ValueChanged<String> onPick;
+  final bool immersive;
 
   @override
   ConsumerState<RoomEmotePanel> createState() => RoomEmotePanelState();
@@ -145,13 +223,18 @@ final class RoomEmotePanelState extends ConsumerState<RoomEmotePanel> {
       constraints: const BoxConstraints(maxHeight: 180),
       padding: const EdgeInsets.all(DsSpace.s8),
       decoration: BoxDecoration(
-        color: colors.surface,
+        color: widget.immersive ? OnVideoColors.menuPlate : colors.surface,
         borderRadius: BorderRadius.circular(theme.radii.card),
-        border: Border.all(color: colors.border),
+        border: Border.all(color: widget.immersive ? OnVideoColors.edge : colors.border),
       ),
       child: faces.isEmpty
           ? Center(
-              child: Text(t.room.emotesEmpty, style: theme.typography.caption.copyWith(color: colors.textMuted)),
+              child: Text(
+                t.room.emotesEmpty,
+                style: theme.typography.caption.copyWith(
+                  color: widget.immersive ? OnVideoColors.inkMuted : colors.textMuted,
+                ),
+              ),
             )
           : SingleChildScrollView(
               child: Wrap(

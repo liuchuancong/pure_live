@@ -1,10 +1,11 @@
 import 'dart:async' show StreamSubscription, Timer, unawaited;
+import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flame_barrage/flame_barrage.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
-import 'package:flutter/gestures.dart' show PointerScrollEvent, kTouchSlop;
+import 'package:flutter/gestures.dart' show PointerDeviceKind, PointerScrollEvent, kTouchSlop;
 import 'package:flutter/services.dart'
     show KeyDownEvent, KeyUpEvent, LogicalKeyboardKey, MouseCursor, SystemMouseCursors;
 import 'package:flutter/widgets.dart';
@@ -22,10 +23,14 @@ import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/live/archive/archive_navigation.dart' show openArchives;
 import 'package:pure_live/modules/live/favorites/data/follow_repository.dart' show followsProvider;
 import 'package:pure_live/modules/live/recorder/recorder.dart';
+import 'package:pure_live/modules/live/room/chat/room_chat.dart' show RoomDanmakuStrip;
 import 'package:pure_live/modules/live/room/chat/room_message_actions.dart' show showRoomMessageActions;
 import 'package:pure_live/modules/live/room/controller/room_controller.dart';
 import 'package:pure_live/modules/live/room/page/audio_only_cover.dart' show AudioOnlyCover;
+import 'package:pure_live/modules/live/room/page/room_bar_plan.dart'
+    show RoomBarCatalogues, RoomPipBarPlan, roomBarPlan, roomCapsulePlan, roomCompactNameMax, roomPipBarPlan;
 import 'package:pure_live/modules/live/room/page/room_details.dart' show shareRoom;
+import 'package:pure_live/modules/live/room/page/room_facts.dart' show RoomFacts;
 import 'package:pure_live/modules/live/room/page/room_follow.dart' show toggleRoomFollow;
 import 'package:pure_live/modules/live/room/page/room_screenshot.dart' show takeRoomScreenshot;
 import 'package:pure_live/modules/live/room/page/room_status.dart'
@@ -41,6 +46,19 @@ part 'player_surface_pickers.dart';
 part 'player_surface_pip.dart';
 part 'player_surface_stage.dart';
 part 'player_surface_top_bar.dart';
+
+/// Which layer owns an enabled danmaku stream. Full-size pages keep their
+/// flying layer unless the page explicitly places messages below the picture;
+/// compact windows follow the saved display mode themselves.
+({bool flying, bool bottom}) resolveRoomDanmakuVisibility({
+  required bool enabled,
+  required bool compact,
+  required bool pageShowsBottom,
+  required DanmakuDisplayMode mode,
+}) {
+  final bottom = enabled && mode == DanmakuDisplayMode.bottom && (compact || pageShowsBottom);
+  return (flying: enabled && !bottom, bottom: bottom);
+}
 
 /// Opens the creator's replay catalog from the room: the covered decoder
 /// goes quiet when a recording opens, and the room reads its own picture
@@ -166,6 +184,17 @@ final class PlayerSurfaceHud {
   }
 }
 
+final class PlayerControlsLock extends ChangeNotifier {
+  bool _locked = false;
+
+  bool get value => _locked;
+
+  void toggle() {
+    _locked = !_locked;
+    notifyListeners();
+  }
+}
+
 /// The player surface the room owns: media_core's bare picture
 /// (`MediaPlayerView`) with the app's own control layer over it.
 ///
@@ -180,8 +209,11 @@ final class PlayerSurface extends ConsumerStatefulWidget {
   const PlayerSurface({
     required this.onLeave,
     this.onMore,
+    this.controlsLock,
+    this.showTopBar = true,
     this.onCloseRoom,
     this.immersive = false,
+    this.showCapsule,
     this.keepControls = false,
     this.autofocusFirstControl = false,
     this.tv = false,
@@ -192,6 +224,8 @@ final class PlayerSurface extends ConsumerStatefulWidget {
     this.onPortraitRestore,
     this.onSwitchRoom,
     this.ambient = false,
+    this.flyingDanmaku = true,
+    this.danmakuBelowPicture = false,
     this.topInset = 0,
     this.liftsOverKeyboard = false,
     this.overlay,
@@ -215,6 +249,11 @@ final class PlayerSurface extends ConsumerStatefulWidget {
   /// Whether the surface fills the page (fullscreen, window fullscreen or
   /// PiP), where the bar starts visible and the top bar carries the way out.
   final bool immersive;
+
+  /// Whether the stage carries the room's identity capsule. Null follows the
+  /// immersive shapes; the phone's stacked stage asks for it without owning
+  /// the whole window.
+  final bool? showCapsule;
 
   /// Keeps the bars on screen (a TV room): a remote has no pointer to wake
   /// them, so hidden controls would strand the focus.
@@ -262,6 +301,16 @@ final class PlayerSurface extends ConsumerStatefulWidget {
   /// crop, stretch or size the frame on their own terms.
   final bool ambient;
 
+  /// Whether the flying danmaku cross this picture. The page leaves them off
+  /// where it shows the talk as pills over the picture instead — the compact
+  /// window's portrait room — so one message never reads twice; there the
+  /// danmaku switch answers for the pills.
+  final bool flyingDanmaku;
+
+  /// Whether the page already places danmaku below the picture. The surface
+  /// then leaves the flying layer off so a message never appears in both places.
+  final bool danmakuBelowPicture;
+
   /// Whether the capsule shapes carry the mode-exit chip (the redesign's
   /// `exit` verb). The immersive room's own layouts suppress it: there is no
   /// page layout under an always-on surface to return to, and a chip that
@@ -305,6 +354,10 @@ final class PlayerSurface extends ConsumerStatefulWidget {
   /// at the page level, so it can dock over the chat column.
   final VoidCallback? onMore;
 
+  final PlayerControlsLock? controlsLock;
+
+  final bool showTopBar;
+
   /// The room left where the top strip's trailing verbs end: the docked chat
   /// column reserves the picture's right edge, and the strip, the statistics
   /// panel and the pickers keep out from under it.
@@ -329,9 +382,7 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
   bool _controlsVisible = true;
   Timer? _hideTimer;
 
-  /// The fullscreen lock: the picture answers nothing but its own unlock
-  /// button.
-  bool _locked = false;
+  bool get _locked => widget.controlsLock?.value ?? false;
 
   /// A stream picker panel is open over the picture: the bars stay while it
   /// is, or the panel would vanish under the pointer that is using it.
@@ -367,6 +418,7 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
   /// arrows should walk to first. An open picker panel or the danmaku
   /// settings' own list owns the keys until it is done with them.
   KeyEventResult _onScopeKey(FocusNode node, KeyEvent event) {
+    if (!node.hasPrimaryFocus) return KeyEventResult.ignored;
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     if (_panelOpen || _danmakuSettingsOpen) return KeyEventResult.ignored;
     // A text field holding the focus keeps its own arrows for the caret —
@@ -462,6 +514,7 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
     super.initState();
     widget.hud?._attach(_showAdjust);
     _controlsFocus.addListener(_onControlsFocus);
+    widget.controlsLock?.addListener(_onLockChanged);
     _scheduleHide();
     unawaited(_syncBrightness());
   }
@@ -493,14 +546,22 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
   @override
   void didUpdateWidget(PlayerSurface oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // The lock now rides every surface the bars ride (the redesign's
-    // full-surface guard), and its unlock button mounts wherever the lock
-    // does — so a mode change never orphans a locked picture. Leaving the
-    // room disposes the surface with the lock in it.
+    if (oldWidget.controlsLock != widget.controlsLock) {
+      oldWidget.controlsLock?.removeListener(_onLockChanged);
+      widget.controlsLock?.addListener(_onLockChanged);
+    }
+    // A page that stops showing the flying layer (a window resized into the
+    // compact layout) takes its settings panel with it: the gear that opened
+    // it is gone, and the panel would have nothing left to close it.
+    if (oldWidget.flyingDanmaku && !widget.flyingDanmaku && _danmakuSettingsOpen) {
+      _danmakuSettingsOpen = false;
+      _scheduleHide();
+    }
   }
 
   @override
   void dispose() {
+    widget.controlsLock?.removeListener(_onLockChanged);
     widget.hud?._detach(_showAdjust);
     _hideTimer?.cancel();
     _volumeHudTimer?.cancel();
@@ -553,6 +614,38 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
     _scheduleHide();
   }
 
+  /// Whether this surface is a window the app lays out itself at compact
+  /// size: the desktop's picture-in-picture window.
+  bool get _compact =>
+      ref.read(roomPresentationProvider) == PresentationMode.pip &&
+      ref.read(roomPresentationProvider.notifier).pipOwnsWindow;
+
+  /// The pointer's presence over this surface, mouse or pen.
+  bool _pointerInside = false;
+
+  /// The pointer left the compact window: its chrome goes with it. The paused
+  /// window keeps it — there is no way back to a paused picture otherwise —
+  /// and so does a viewer who asked for the controls to stay.
+  void _leaveCompact() {
+    _hideTimer?.cancel();
+    if (ref.read(playbackSettingsProvider).controlsAutoHideSeconds <= 0) return;
+    if (!ref.read(roomProvider).playback.playing) return;
+    if (mounted && _controlsVisible) setState(() => _controlsVisible = false);
+  }
+
+  /// A tap on the compact window's picture. A finger has no hover to show the
+  /// chrome with, so the tap is its toggle: up, then down on the next one. A
+  /// mouse click only wakes — the pointer is still there, and the chrome is
+  /// its to keep until it leaves.
+  void _compactTap(PointerDeviceKind kind) {
+    if (kind == PointerDeviceKind.touch && _controlsVisible) {
+      _hideTimer?.cancel();
+      setState(() => _controlsVisible = false);
+      return;
+    }
+    _wake();
+  }
+
   /// A picker panel opened or closed: an open one holds the bars up until it
   /// is done with.
   void _setPanelOpen(bool open) {
@@ -596,12 +689,21 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
     // A TV room keeps its bars: with no pointer there is no way to wake a
     // hidden bar, and the focused control would go with it.
     if (widget.keepControls || _controlsFocus.hasFocus) return;
+    // The compact window's chrome stays while the pointer is over it: there
+    // is no idle there, only the pointer leaving (see onExit). A touch screen
+    // has no pointer inside — its tap is what showed the chrome, and the
+    // idle below is what puts it away again.
+    if (_compact && _pointerInside) return;
     // The viewer's own delay (the 画面与浮窗 setting); zero is 常显, no
     // timer at all.
     final seconds = ref.read(playbackSettingsProvider).controlsAutoHideSeconds;
     if (seconds <= 0) return;
     _hideTimer = Timer(Duration(seconds: seconds), () {
-      if (mounted && ref.read(roomProvider).playback.playing && !_controlsFocus.hasFocus) {
+      if (mounted &&
+          ref.read(roomProvider).playback.playing &&
+          !_panelOpen &&
+          !_danmakuSettingsOpen &&
+          !_controlsFocus.hasFocus) {
         setState(() => _controlsVisible = false);
       }
     });
@@ -630,11 +732,10 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
   /// reason for the control: a viewer who leans on the wheel, or reaches
   /// across the keyboard, should not be left having changed the volume or
   /// paused the stream they were watching.
-  void _toggleLock() {
-    // An open catalogue is a control the lock is meant to put away, and it
-    // holds the bars up behind it.
-    if (!_locked) _hidePicker();
-    setState(() => _locked = !_locked);
+  void _onLockChanged() {
+    if (!mounted) return;
+    if (_locked) _hidePicker();
+    setState(() {});
     _scheduleHide();
   }
 
@@ -683,8 +784,17 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
     // The compact, bare surface belongs to a picture-in-picture window this
     // app lays out (the desktop one). A phone's system window leaves the page
     // — and this surface — exactly as it was.
-    final mini = presentation == PresentationMode.pip && ref.read(roomPresentationProvider.notifier).pipOwnsWindow;
-    final showDanmaku = playback.danmakuVisible && (!mini || playback.miniDanmakuVisible);
+    final mini = _compact;
+    final danmakuEnabled =
+        widget.flyingDanmaku && playback.danmakuVisible && (!mini || playback.miniDanmakuVisible) && !room.audioOnly;
+    final danmaku = resolveRoomDanmakuVisibility(
+      enabled: danmakuEnabled,
+      compact: mini,
+      pageShowsBottom: widget.danmakuBelowPicture,
+      mode: playback.danmakuDisplayMode,
+    );
+    final bottomDanmaku = danmaku.bottom;
+    final showDanmaku = danmaku.flying;
     final longPressInteraction = showDanmaku && ref.watch(danmakuLongPressInteractionProvider);
     final playing = room.playback.playing;
     // The capture that has to outlive the chrome (see the pill below).
@@ -718,11 +828,11 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
     // The keyboard's height while the surface lifts for it (the immersive
     // phone's shapes): zero everywhere the page did not ask, so a desktop's
     // zero inset changes nothing.
-    final keyboardLift = widget.liftsOverKeyboard ? MediaQuery.viewInsetsOf(context).bottom : 0.0;
+    final keyboardLift = widget.liftsOverKeyboard ? AdaptiveLayoutScope.of(context).window.keyboardHeight : 0.0;
     // The shapes that fold the room's identity into the picture itself (the
     // redesign's gcap capsule): the immersive modes, the portrait fullscreen
     // and the phone held sideways, whose room card has no column to sit in.
-    final capsuleIdentity = !widget.tv && (widget.immersive || widget.portraitFullscreen);
+    final capsuleIdentity = !widget.tv && (widget.showCapsule ?? (widget.immersive || widget.portraitFullscreen));
     _watchTransport(handle);
     ref.listen(roomProvider.select((state) => state.playback.playing), (previous, next) {
       if (next) {
@@ -763,7 +873,18 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
               // pointer: the pill is the only way out.
               cursor: !_locked && !chromeVisible ? SystemMouseCursors.none : MouseCursor.defer,
               onHover: (_) => _wake(),
-              onExit: (_) => _scheduleHide(),
+              onEnter: (_) => _pointerInside = true,
+              // The compact window's chrome is the pointer's: it leaves when
+              // the pointer does, not on a clock. The full-size picture keeps
+              // the idle rule.
+              onExit: (_) {
+                _pointerInside = false;
+                if (_compact) {
+                  _leaveCompact();
+                } else {
+                  _scheduleHide();
+                }
+              },
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -816,6 +937,21 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                               ),
                       ),
                     ),
+                  // The compact window's bottom mode keeps the transport clear:
+                  // recent messages sit above the chrome instead of flying over
+                  // the picture, and never grow past a third of a short window.
+                  if (mini && bottomDanmaku)
+                    PositionedDirectional(
+                      start: 0,
+                      end: 0,
+                      bottom: 68,
+                      child: LayoutBuilder(
+                        builder: (context, constraints) => SizedBox(
+                          height: math.min(96, constraints.maxHeight * .32),
+                          child: const RoomDanmakuStrip(),
+                        ),
+                      ),
+                    ),
                   // The gesture layer: a tap shows or hides the bar, a double tap
                   // enters or leaves fullscreen, a vertical drag and the wheel set
                   // the volume. The compact window keeps only the window verbs:
@@ -842,7 +978,7 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                       onPointerCancel: (_) => _releaseDanmaku(),
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
-                        onTapUp: mini ? (_) => _wake() : (_) => unawaited(_onPictureTap()),
+                        onTapUp: mini ? (details) => _compactTap(details.kind) : (_) => unawaited(_onPictureTap()),
                         // A right press is the window-fullscreen toggle — in
                         // from the page, out again on the next one; the same
                         // verb the bar's button and the caption carry.
@@ -903,7 +1039,8 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                                 _pictureDrag = drag;
                                 switch (drag) {
                                   case _PictureDrag.adjust:
-                                    final width = context.size?.width ?? MediaQuery.sizeOf(context).width;
+                                    final width =
+                                        context.size?.width ?? AdaptiveLayoutScope.of(context).area.size.width;
                                     _beginPictureDrag(details.localPosition.dx, width);
                                   case _PictureDrag.switchRoom:
                                     _portraitSwipeDy = 0;
@@ -1047,65 +1184,117 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                       end: DsSpace.s12,
                       child: PlayerStatsOverlay(handle: handle),
                     ),
-                  // The inline room's caption: the title and its figures at the
-                  // picture's top-left, the redesign's own home for them. The
-                  // immersive shapes hang their capsule instead, and the mini
-                  // window keeps its title strip — both cover the same ground.
-                  if (showBar && !mini && !capsuleIdentity && !widget.tv)
-                    PositionedDirectional(top: widget.topInset, start: 0, child: const _RoomTitleCaption()),
-                  if (showBar && !mini && !capsuleIdentity && !widget.tv)
-                    PositionedDirectional(
-                      top: DsSpace.s12 + widget.topInset,
-                      start: 0,
-                      end: DsSpace.s12,
-                      // The inline room's tool cluster floats at the picture's
-                      // top-right (the redesign's tcluster): 截屏/录制/画中画/⋯ in
-                      // one glass pill, text chips on a narrow picture. The page's
-                      // own bar above carries the identity, the follow and the
-                      // system verbs, so the picture carries none of them.
-                      child: Align(
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: _TopToolCluster(room: room, onWake: _wake, onMore: widget.onMore),
-                      ),
-                    ),
-                  // The capsule shapes (the immersive modes, the portrait
-                  // fullscreen, the phone held sideways): the identity folds
+                  // The top band: the room's identity on the left and the tool
+                  // cluster on the right, laid out in one row so the two can
+                  // never stand on one another. The inline room's identity is
+                  // its title (the page's own bar above carries the anchor, the
+                  // follow and the system verbs); the capsule shapes — the
+                  // immersive modes, the portrait fullscreen, the phone held
+                  // sideways — fold the anchor, the follow and the facts' door
                   // into a glass capsule at the picture's top-left (the
-                  // redesign's gcap), and the exit verb plus the tool cluster
-                  // stack at the top-right — the reference hangs the cluster
-                  // beneath its text buttons when both are up. The window
-                  // fullscreen strips the capsule's back and facts doors: the
-                  // caption strip above already carries the way out, and the
-                  // system fullscreen keeps the arrow — there it is the only
-                  // way back.
-                  if (showBar && !mini && capsuleIdentity) ...[
+                  // redesign's gcap). The cluster (the redesign's tcluster)
+                  // holds the session verbs — the small window, the recorder
+                  // and the room's more container — in one glass pill, text
+                  // chips on a narrow picture.
+                  if (widget.showTopBar && !mini && !widget.tv && (showBar || _locked))
                     PositionedDirectional(
-                      top: DsSpace.s12 + widget.topInset,
-                      start: DsSpace.s12,
-                      child: _ImmersiveCapsule(
-                        room: room,
-                        onWake: _wake,
-                        onBack: widget.onLeave,
-                        showBack: presentation != PresentationMode.windowFullscreen,
-                        showFacts: presentation != PresentationMode.windowFullscreen,
+                      top: widget.topInset,
+                      start: 0,
+                      end: widget.topBarEndInset,
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final stageWidth = constraints.maxWidth;
+                          final cluster = _TopToolCluster(
+                            room: room,
+                            onWake: _wake,
+                            onMore: widget.onMore,
+                            narrow: stageWidth < 460,
+                          );
+                          // A desktop window that shows a capsule shape has no
+                          // strip of its own: the page fills the window, so the
+                          // shell's caption stands down (see
+                          // _PlayerWindowChrome), and nothing drew the window's
+                          // three keys or a band to move it by. The corner gets
+                          // both, over the cluster. A presentation mode that
+                          // owns the window keeps neither: the system fullscreen
+                          // has no window to size or move, and the window
+                          // fullscreen carries its own caption above.
+                          final ownCaption =
+                              capsuleIdentity &&
+                              WindowChromeState.drawsCaptionControls &&
+                              presentation == PresentationMode.normal;
+                          // The window fullscreen strips the capsule's back
+                          // door: the caption strip above already carries the
+                          // way out, and the system fullscreen keeps the
+                          // arrow — there it is the only way back.
+                          final identity = capsuleIdentity
+                              ? _ImmersiveCapsule(
+                                  room: room,
+                                  onWake: _wake,
+                                  onBack: widget.onLeave,
+                                  showBack: presentation != PresentationMode.windowFullscreen,
+                                  dense: roomCapsulePlan(stageWidth: stageWidth).dense,
+                                )
+                              : const _RoomTitleCaption();
+                          // The identity yields: it keeps its own width while
+                          // there is room for it and is cut when there is not —
+                          // the one part of the band that gives.
+                          final leading = Padding(
+                            padding: EdgeInsetsDirectional.only(
+                              start: capsuleIdentity ? DsSpace.s12 : 0,
+                              top: capsuleIdentity ? DsSpace.s12 : 0,
+                            ),
+                            child: Align(alignment: AlignmentDirectional.centerStart, child: identity),
+                          );
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                // The band left of the cluster is the window's
+                                // handle where this band is the caption: the
+                                // capsule and the air beside it both move it.
+                                child: ownCaption
+                                    ? _WindowDragBand(
+                                        child: Row(
+                                          children: [
+                                            Flexible(child: leading),
+                                            const SizedBox(width: DsSpace.s8),
+                                          ],
+                                        ),
+                                      )
+                                    : Row(
+                                        children: [
+                                          Flexible(child: leading),
+                                          const SizedBox(width: DsSpace.s8),
+                                        ],
+                                      ),
+                              ),
+                              Padding(
+                                padding: const EdgeInsetsDirectional.only(top: DsSpace.s12),
+                                child: ownCaption
+                                    ? Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment: CrossAxisAlignment.end,
+                                        spacing: DsSpace.s8,
+                                        children: [
+                                          const WindowCaptionControls(
+                                            height: DsSpace.s8 * 4,
+                                            ink: OnVideoColors.foreground,
+                                          ),
+                                          cluster,
+                                        ],
+                                      )
+                                    : cluster,
+                              ),
+                            ],
+                          );
+                        },
                       ),
                     ),
-                    PositionedDirectional(
-                      top: DsSpace.s12 + widget.topInset,
-                      end: DsSpace.s12,
-                      // The way out is the capsule's back arrow (the system
-                      // fullscreen) or the window's own caption (the window
-                      // fullscreen); no worded chip stands above the tools.
-                      child: Align(
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: _TopToolCluster(room: room, onWake: _wake, onMore: widget.onMore),
-                      ),
-                    ),
-                  ],
                   // The TV keeps the full strip: the ten-foot room owns the
                   // whole screen, so the identity, the follow and the verbs all
                   // belong on it, on one reachable row.
-                  if (showBar && !mini && widget.tv)
+                  if (widget.showTopBar && showBar && !mini && widget.tv)
                     PositionedDirectional(
                       top: 0,
                       start: 0,
@@ -1145,19 +1334,32 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                         ),
                       ),
                     ),
-                  // The compact window's own chrome: hover wakes it, idleness
-                  // puts it away (the paused window keeps it). One bar does
-                  // the whole window — the way out, the transport, the sound,
-                  // the flying layer's switch, the capture and the audio
-                  // mode, with the pin at the end — because two corners of
-                  // controls on a window this small read as two different
-                  // players. No title, no stream menus, no lock, no more.
-                  if (mini && chromeVisible)
-                    PositionedDirectional(
-                      bottom: 0,
-                      start: 0,
-                      end: 0,
-                      child: _PipTransportBar(room: room, onLeave: widget.onLeave, onWake: _wake),
+                  // The compact window's own chrome (CompactRoomChrome): the
+                  // exit and the name top-left, the close top-right, the
+                  // transport along the bottom with the pin at its end. The
+                  // pointer decides when it shows — in, and it comes; out, and
+                  // it goes — with the paused window keeping it and a take in
+                  // flight keeping its dot. No lock, no stream menus, no more:
+                  // those live in the room the exit leads back to.
+                  if (mini)
+                    Positioned.fill(
+                      child: LayoutBuilder(
+                        builder: (context, constraints) => CompactRoomChrome(
+                          visible: chromeVisible,
+                          width: constraints.maxWidth,
+                          control: PlayerBarTier.controlFootprint(context),
+                          onExit: widget.onLeave,
+                          onClose: widget.onCloseRoom ?? widget.onLeave,
+                          onWake: _wake,
+                          onTogglePin: () {
+                            final next = !ref.read(playbackSettingsProvider).windowsPipAlwaysOnTop;
+                            unawaited(
+                              ref.read(playbackSettingsProvider.notifier).setWindowsPipAlwaysOnTop(value: next),
+                            );
+                            unawaited(ref.read(desktopWindowHostProvider).setAlwaysOnTop(value: next));
+                          },
+                        ),
+                      ),
                     ),
                   if (showBar && !mini)
                     Positioned(
@@ -1179,12 +1381,13 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                             onWake: _wake,
                             onDanmakuSettings: _toggleDanmakuSettings,
                             danmakuSettingsAnchor: _danmakuSettingsAnchor,
-                            streamPickers: ({required labelled, required fitOnly}) => _StreamPickerRow(
+                            flyingDanmaku: widget.flyingDanmaku,
+                            streamPickers: ({required labelled, required catalogues}) => _StreamPickerRow(
                               room: room,
                               open: _openPicker,
                               anchors: _pickerAnchors,
                               labelled: labelled,
-                              fitOnly: fitOnly,
+                              catalogues: catalogues,
                               onToggle: _togglePicker,
                             ),
                             autofocusPlay: widget.autofocusFirstControl,
@@ -1288,48 +1491,6 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                                     ),
                                   ),
                                 ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  // The picture's right edge (the reference's LockButton
-                  // column): the frame copy above the lock, the pair a viewer
-                  // reaches for together — take the shot, then hand the
-                  // picture over to the lock. The lock comes with the bars,
-                  // and once it is on it is the only thing drawn — whatever
-                  // the room does next. A locked picture with no unlock on it
-                  // is a door bricked from inside. The TV keeps the frame copy
-                  // on its full strip instead: one row holds everything there.
-                  if (!mini && (_locked || showBar))
-                    PositionedDirectional(
-                      end: DsSpace.s12,
-                      top: 0,
-                      bottom: widget.bottomInset + keyboardLift,
-                      child: Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: DsSpace.s8,
-                          children: [
-                            if (!_locked && !widget.tv && (handle?.canCaptureScreenshot ?? false))
-                              PlayerGlassPill(
-                                child: PlayerBarButton(
-                                  icon: DsIcons.camera,
-                                  label: context.t.player.screenshot,
-                                  onPressed: () {
-                                    _wake();
-                                    final capture = handle;
-                                    if (capture == null || !capture.canCaptureScreenshot) return;
-                                    unawaited(takeRoomScreenshot(context, ref, capture));
-                                  },
-                                ),
-                              ),
-                            PlayerGlassPill(
-                              child: PlayerBarButton(
-                                icon: _locked ? DsIcons.unlock : DsIcons.lock,
-                                label: _locked ? context.t.room.unlockControls : context.t.room.lockControls,
-                                onPressed: _toggleLock,
                               ),
                             ),
                           ],

@@ -47,6 +47,7 @@ final class NotWhileEditingActivator implements ShortcutActivator {
 enum RoomShortcutAction {
   playPause,
   fullscreen,
+  systemFullscreen,
   leave,
   volumeUp,
   volumeDown,
@@ -93,9 +94,13 @@ List<RoomShortcutBinding> roomShortcutBindings(
   ),
   RoomShortcutBinding(
     action: RoomShortcutAction.fullscreen,
-    // F11 alongside F: the desktop's own fullscreen chord.
-    keys: const [SingleActivator(LogicalKeyboardKey.keyF), SingleActivator(LogicalKeyboardKey.f11)],
+    keys: const [SingleActivator(LogicalKeyboardKey.keyF)],
     label: t.room.shortcutFullscreen,
+  ),
+  RoomShortcutBinding(
+    action: RoomShortcutAction.systemFullscreen,
+    keys: const [SingleActivator(LogicalKeyboardKey.f11)],
+    label: t.room.shortcutSystemFullscreen,
   ),
   RoomShortcutBinding(
     action: RoomShortcutAction.leave,
@@ -237,10 +242,9 @@ final class _KeyCap extends StatelessWidget {
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
     return Container(
-      height: theme.sizes.xs,
-      constraints: BoxConstraints(minWidth: theme.sizes.xs),
+      constraints: BoxConstraints(minWidth: theme.sizes.xs, minHeight: theme.sizes.xs),
       alignment: Alignment.center,
-      padding: const EdgeInsets.symmetric(horizontal: DsSpace.s6),
+      padding: const EdgeInsets.symmetric(horizontal: DsSpace.s6, vertical: DsSpace.s3),
       decoration: BoxDecoration(
         color: colors.control,
         borderRadius: BorderRadius.circular(theme.radii.control(theme.sizes.xs)),

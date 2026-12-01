@@ -409,9 +409,28 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
           ),
         Expanded(
           child: takes.isEmpty
-              ? Center(
-                  child: DsEmptyState(icon: const DsIcon(DsIcons.video), title: Text(t.room.roomRecordTakesEmpty)),
-                )
+              ? takesAsync.isLoading
+                    ? const Center(child: DsSpinner())
+                    : takesAsync.hasError
+                    ? Center(
+                        child: DsEmptyState(
+                          icon: const DsIcon(DsIcons.folderOpen),
+                          title: Text(t.recorder.libraryFailedTitle),
+                          description: Text(t.recorder.libraryFailedBody(error: '${takesAsync.error}')),
+                          actions: [
+                            DsButton(
+                              onPressed: () => unawaited(ref.read(recordingLibraryProvider.notifier).refresh()),
+                              child: Text(t.recorder.refresh),
+                            ),
+                          ],
+                        ),
+                      )
+                    : Center(
+                        child: DsEmptyState(
+                          icon: const DsIcon(DsIcons.video),
+                          title: Text(t.room.roomRecordTakesEmpty),
+                        ),
+                      )
               : ListView.builder(
                   padding: const EdgeInsets.fromLTRB(DsSpace.s16, DsSpace.s4, DsSpace.s16, DsSpace.s16),
                   itemCount: takes.length,
@@ -490,7 +509,11 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
               // lines, and the file manager and delete answer when asked
               // (the reference's 稿件 menu, where 删除 is one row behind
               // 更多, not a bare red stamp on every row).
-              _cardAction(icon: DsIcons.ellipsis, onTap: () => unawaited(_takeActions(take))),
+              _cardAction(
+                icon: DsIcons.ellipsis,
+                semanticLabel: context.t.common.more,
+                onTap: () => unawaited(_takeActions(take)),
+              ),
             ],
           ),
         ),
@@ -499,15 +522,13 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
   }
 
   /// One card verb: a quiet glyph that stays out of the frame's way.
-  Widget _cardAction({required DsIconData icon, required VoidCallback onTap}) {
-    final colors = DsTheme.colorsOf(context);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.all(DsSpace.s4),
-        child: DsIcon(icon, size: 15, color: colors.textSubtle),
-      ),
+  Widget _cardAction({required DsIconData icon, required String semanticLabel, required VoidCallback onTap}) {
+    return DsButton.icon(
+      variant: DsButtonVariant.ghost,
+      size: DsSize.sm,
+      semanticLabel: semanticLabel,
+      onPressed: onTap,
+      icon: DsIcon(icon, size: 15, color: DsTheme.colorsOf(context).textSubtle),
     );
   }
 
@@ -563,19 +584,23 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
     if (!mounted) return;
     showDsToast(context: context, title: removed ? t.recorder.deletedToast(count: 1) : t.recorder.deleteBlocked);
     if (!removed) return;
-    final row = take.task;
-    if (row != null) {
+    final original = take.task;
+    final file = take.filePath;
+    if (original != null && file != null) {
       final store = ref.read(recordingTasksProvider.notifier);
-      if (row.state == RecordingTaskState.stopped) {
-        await store.setStopped(
-          row.id,
-          expectedStartedAt: row.startedAt,
-          filePath: row.takeDirectory,
-          bytes: 0,
-          warning: kRecordingFileDeletedWarning,
-        );
-      } else {
-        await store.add(row.copyWith(filePath: row.takeDirectory, bytes: 0));
+      final current = ref.read(recordingTasksProvider).tasks.where((task) => task.id == original.id).firstOrNull;
+      if (current != null && current.startedAt.isAtSameMomentAs(original.startedAt) && taskOwnsFile(current, file)) {
+        if (current.state == RecordingTaskState.stopped) {
+          await store.setStopped(
+            current.id,
+            expectedStartedAt: current.startedAt,
+            filePath: current.takeDirectory,
+            bytes: 0,
+            warning: kRecordingFileDeletedWarning,
+          );
+        } else {
+          await store.add(current.copyWith(filePath: current.takeDirectory, bytes: 0));
+        }
       }
     }
   }

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-
+import 'package:pure_live/modules/live/room/page/room_page.dart' show referenceRoomLandscapeBudget;
 import 'package:pure_live/shared/player/playback_layout.dart';
 
 /// The playback layout machine's guard: the window class and the
@@ -43,6 +43,69 @@ void main() {
     test('the landscape gate answers to the height, not the width alone', () {
       // The same window at a taller height is not the sideways arrangement.
       expect(PlaybackLayout.resolve(width: 900, height: 500).landscapeImmersive, isFalse);
+    });
+  });
+
+  group('the reference landscape budget', () {
+    test('the information strip and messages leave the picture its floor', () {
+      final budget = referenceRoomLandscapeBudget(
+        height: 400,
+        safeTop: 0,
+        safeBottom: 0,
+        hasComposer: true,
+        composerHeight: 76,
+      );
+
+      expect(budget.topContent, 56);
+      expect(budget.messagesHeight, 136);
+      expect(budget.composerMax, 76);
+      expect(budget.showInfo, isTrue);
+      expect(budget.showComposer, isTrue);
+      expect(400 - budget.topContent - budget.messagesHeight, greaterThanOrEqualTo(budget.pictureFloor));
+    });
+
+    test('a short window folds the identity before it crowds the picture', () {
+      final budget = referenceRoomLandscapeBudget(
+        height: 120,
+        safeTop: 0,
+        safeBottom: 0,
+        hasComposer: true,
+        composerHeight: 76,
+      );
+
+      expect(budget.showInfo, isFalse);
+      expect(budget.topContent, 0);
+      expect(budget.showComposer, isTrue);
+      expect(budget.messagesHeight, 76);
+    });
+
+    test('a composer too tall for the window is omitted rather than squeezed', () {
+      final budget = referenceRoomLandscapeBudget(
+        height: 60,
+        safeTop: 0,
+        safeBottom: 0,
+        hasComposer: true,
+        composerHeight: 268,
+      );
+
+      expect(budget.showInfo, isFalse);
+      expect(budget.showComposer, isFalse);
+      expect(budget.composerMax, 60);
+      expect(budget.messagesHeight, 60);
+    });
+
+    test('safe areas are subtracted once before the budget is resolved', () {
+      final budget = referenceRoomLandscapeBudget(
+        height: 400,
+        safeTop: 24,
+        safeBottom: 16,
+        hasComposer: false,
+        composerHeight: 0,
+      );
+
+      expect(budget.topContent + budget.messagesHeight + budget.pictureFloor, lessThanOrEqualTo(360));
+      expect(budget.showComposer, isFalse);
+      expect(budget.composerMax, 0);
     });
   });
 }
