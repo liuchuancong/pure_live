@@ -153,7 +153,7 @@ final class _HongguoCardPreviewPageState extends ConsumerState<HongguoCardPrevie
                         )
                       : SizedBox(
                           width: _tileWidth,
-                          height: hongguoSeriesTileHeight(_tileWidth),
+                          height: hongguoSeriesTileHeight(_tileWidth, infoExtent: hongguoSeriesCardInfoExtent(context)),
                           child: HongguoSeriesCard(series: series, poster: _poster, favorited: true),
                         ),
                 ),

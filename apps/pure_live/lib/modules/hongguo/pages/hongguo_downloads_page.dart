@@ -5,24 +5,25 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:file_picker/file_picker.dart' show FilePicker;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart' show GoRouterHelper;
 import 'package:path/path.dart' as p;
 
+import 'package:pure_live/app/app.dart' show selectedNavItemProvider;
 import 'package:pure_live/app/providers/boot/storage_providers.dart'
     show appPathsProvider, storageFolderOverridesProvider;
 import 'package:pure_live/app/providers/settings/storage_folder_provider.dart' show StorageFolder;
-import 'package:pure_live/app/routing/router/app_router.dart' show SettingsSectionRoute;
 import 'package:pure_live/features/media_preview/media_preview_item.dart' show MediaPreviewItem;
 import 'package:pure_live/features/media_preview/media_preview_page.dart' show openMediaPreview;
 import 'package:pure_live/features/settings/pages/wallpaper_download_manager.dart'
     show confirmClearFinished, downloadStampOf, openDownloadedPath;
-import 'package:pure_live/features/settings/surface/settings_navigation.dart' show openModuleItem, openSettingsSection;
+import 'package:pure_live/features/settings/surface/settings_navigation.dart' show openModuleItem, openSettingsChild;
 import 'package:pure_live/features/settings/surface/settings_sections.dart' show SettingsSection;
-import 'package:pure_live/features/settings/surface/settings_widgets.dart' show SettingsChoiceRow;
+import 'package:pure_live/features/settings/surface/settings_widgets.dart' show SettingsChoiceRow, SettingsConfigRow;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/hongguo/controller/hongguo_covers.dart' show hongguoCoverImage;
 import 'package:pure_live/modules/hongguo/controller/hongguo_downloads.dart';
 import 'package:pure_live/modules/hongguo/controller/hongguo_settings.dart' show HongguoQualityChoice;
+import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
 import 'package:pure_live/shared/shared.dart'
     show
         DownloadDetails,
@@ -72,7 +73,13 @@ Future<void> _removeRecord(BuildContext context, WidgetRef ref, String id) async
     destructive: true,
   );
   if (!confirmed || !context.mounted) return;
-  await ref.read(hongguoDownloadsProvider.notifier).remove(id);
+  try {
+    await ref.read(hongguoDownloadsProvider.notifier).remove(id);
+  } on Object {
+    if (context.mounted) {
+      showDsToast(context: context, title: t.common.previewDeleteFailed, status: DsStatus.danger);
+    }
+  }
 }
 
 /// Opens the app's own preview on [task], with the queue's other finished
@@ -96,7 +103,15 @@ Future<void> _openHongguoPreview(BuildContext context, WidgetRef ref, HongguoDow
     initialIndex: index,
     // The same rule as the video site: an episode deleted in the player has
     // no reason to stay in the queue as a row that opens nothing.
-    onDeleted: (item) => ref.read(hongguoDownloadsProvider.notifier).remove(item.id),
+    onDeleted: (item) async {
+      try {
+        await ref.read(hongguoDownloadsProvider.notifier).remove(item.id);
+      } on Object {
+        if (context.mounted) {
+          showDsToast(context: context, title: t.common.previewDeleteFailed, status: DsStatus.danger);
+        }
+      }
+    },
   );
 }
 
@@ -307,19 +322,13 @@ final class _HongguoDownloadsPaneState extends ConsumerState<HongguoDownloadsPan
             // a verb with no object has no place to be pressed, and a greyed
             // one would only say louder that nothing is there.
             if (stranded.isNotEmpty || merging != null)
-              DsListRow(
+              SettingsConfigRow(
                 leading: const DsIcon(DsIcons.merge),
-                title: Text(t.settings.downloadMerge),
-                description: Text(
-                  merging == null
-                      ? t.settings.downloadMergeDesc(count: stranded.length)
-                      : t.settings.downloadMergeRunning(
-                          done: merging.done + 1,
-                          total: merging.total,
-                          name: merging.name,
-                        ),
-                ),
-                trailing: DsButton(
+                title: t.settings.downloadMerge,
+                description: merging == null
+                    ? t.settings.downloadMergeDesc(count: stranded.length)
+                    : t.settings.downloadMergeRunning(done: merging.done + 1, total: merging.total, name: merging.name),
+                control: DsButton(
                   variant: DsButtonVariant.secondary,
                   size: DsSize.sm,
                   // Running, the same line's one verb turns into the way out;
@@ -447,7 +456,7 @@ final class _HongguoDownloadsPageState extends ConsumerState<HongguoDownloadsPag
     // running row's speed is not asked of every row to be read once.
     final speed = tasks.fold<int>(0, (sum, task) => sum + task.speed);
     final factsTask = shown.where((task) => task.id == _factsId).firstOrNull ?? (shown.isEmpty ? null : shown.first);
-    final filterActive = _statusGroup != DownloadStatusGroup.all || _playableOnly;
+    final filterActive = _statusGroup != DownloadStatusGroup.all || _playableOnly || _query.isNotEmpty;
     final counts = <DownloadStatusGroup, int>{
       for (final group in DownloadStatusGroup.values)
         group: group == DownloadStatusGroup.all
@@ -465,6 +474,22 @@ final class _HongguoDownloadsPageState extends ConsumerState<HongguoDownloadsPag
         // The facts column rides beside the queue where the rows keep their
         // reading after 340 pixels are taken from them.
         final withFacts = width >= LiveWindow.downloadWorkspace;
+        final stackedFilters =
+            width - 2 * _inset < LiveWindow.toolbar || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
+        final statusTabs = DownloadStatusTabs<DownloadStatusGroup>(
+          value: _statusGroup,
+          semanticLabel: t.settings.downloadFilterLabel,
+          onChanged: (group) => setState(() => _statusGroup = group),
+          tabs: [
+            for (final group in DownloadStatusGroup.values)
+              DownloadStatusTab(group, downloadStatusTabLabel(t, group), counts[group] ?? 0),
+          ],
+        );
+        final playable = DsChip(
+          label: Text(t.settings.downloadFilterPlayable),
+          selected: _playableOnly,
+          onChanged: (on) => setState(() => _playableOnly = on),
+        );
         // A head over no rows is not a queue at all, so the empty state stays
         // the card list's own.
         final queue = shown.isEmpty ? _empty(t, tasks, directory, filterActive) : _cards(shown, missing);
@@ -481,8 +506,8 @@ final class _HongguoDownloadsPageState extends ConsumerState<HongguoDownloadsPag
                 ].join(' · '),
                 settingsLabel: t.settings.downloadSettings,
                 onSettings: () {
-                  openSettingsSection(ref, SettingsSection.hongguoDownload);
-                  unawaited(context.push(SettingsSectionRoute(section: SettingsSection.hongguoDownload.name).location));
+                  ref.read(selectedNavItemProvider.notifier).selected = NavigationItem.settings;
+                  openSettingsChild(context, ref, SettingsSection.hongguoDownload);
                 },
                 searchHint: t.settings.downloadSearchPlaceholder,
                 query: _query,
@@ -530,27 +555,21 @@ final class _HongguoDownloadsPageState extends ConsumerState<HongguoDownloadsPag
             ),
             Padding(
               padding: EdgeInsets.fromLTRB(_inset, 0, _inset, DsSpace.s8),
-              child: Row(
-                spacing: DsSpace.s8,
-                children: [
-                  Expanded(
-                    child: DownloadStatusTabs<DownloadStatusGroup>(
-                      value: _statusGroup,
-                      semanticLabel: t.settings.downloadFilterLabel,
-                      onChanged: (group) => setState(() => _statusGroup = group),
-                      tabs: [
-                        for (final group in DownloadStatusGroup.values)
-                          DownloadStatusTab(group, downloadStatusTabLabel(t, group), counts[group] ?? 0),
+              child: stackedFilters
+                  ? Column(
+                      spacing: DsSpace.s8,
+                      children: [
+                        statusTabs,
+                        Align(alignment: AlignmentDirectional.centerEnd, child: playable),
+                      ],
+                    )
+                  : Row(
+                      spacing: DsSpace.s8,
+                      children: [
+                        Expanded(child: statusTabs),
+                        playable,
                       ],
                     ),
-                  ),
-                  DsChip(
-                    label: Text(t.settings.downloadFilterPlayable),
-                    selected: _playableOnly,
-                    onChanged: (on) => setState(() => _playableOnly = on),
-                  ),
-                ],
-              ),
             ),
             Expanded(
               child: Row(
@@ -608,7 +627,7 @@ final class _HongguoDownloadsPageState extends ConsumerState<HongguoDownloadsPag
 
   /// Where the page keeps its own margin: the head and the queue read the same
   /// number, so their left edges line up.
-  double get _inset => LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+  double get _inset => PageLayoutScope.insetOf(context);
 
   /// Nothing on screen: what the queue holds in total answers better than an
   /// empty table would, because a filtered-out task is still a task the viewer
@@ -628,6 +647,7 @@ final class _HongguoDownloadsPageState extends ConsumerState<HongguoDownloadsPag
             onPressed: () => setState(() {
               _statusGroup = DownloadStatusGroup.all;
               _playableOnly = false;
+              _query = '';
             }),
             child: Text(t.settings.downloadFilterReset),
           ),
@@ -772,7 +792,13 @@ final class _HongguoSeriesHead extends ConsumerWidget {
     // The tap can land after the dialog's host is gone (the queue rebuilt
     // under it); a dead context must not reach the page's store.
     if (!confirmed || !context.mounted) return;
-    await _apply(ref, ids, (controller, id) => controller.remove(id));
+    try {
+      await _apply(ref, ids, (controller, id) => controller.remove(id));
+    } on Object {
+      if (context.mounted) {
+        showDsToast(context: context, title: t.common.previewDeleteFailed, status: DsStatus.danger);
+      }
+    }
   }
 
   @override
@@ -944,10 +970,10 @@ Widget _hongguoTaskCard(BuildContext context, WidgetRef ref, HongguoDownloadItem
     progressLabel: task.fileName,
     playable: task.phase == HongguoDownloadPhase.done,
     actions: DownloadRowActions(
-      onPause: task.phase == HongguoDownloadPhase.running ? () => unawaited(controller.pause(task.id)) : null,
-      onResume: task.phase == HongguoDownloadPhase.queued || task.phase == HongguoDownloadPhase.paused
-          ? () => unawaited(controller.resume(task.id))
+      onPause: task.phase == HongguoDownloadPhase.running || task.phase == HongguoDownloadPhase.queued
+          ? () => unawaited(controller.pause(task.id))
           : null,
+      onResume: task.phase == HongguoDownloadPhase.paused ? () => unawaited(controller.resume(task.id)) : null,
       onRetry: task.phase == HongguoDownloadPhase.failed ? () => unawaited(controller.resume(task.id)) : null,
       onPlay: task.phase == HongguoDownloadPhase.done ? () => unawaited(_openHongguoPreview(context, ref, task)) : null,
     ),
@@ -955,10 +981,10 @@ Widget _hongguoTaskCard(BuildContext context, WidgetRef ref, HongguoDownloadItem
       onDetails: () => unawaited(
         showDownloadDetails(
           context,
-          _detailsOf(context, task, t, onRemove: () => unawaited(controller.remove(task.id))),
+          _detailsOf(context, task, t, onRemove: () => unawaited(_removeRecord(context, ref, task.id))),
         ),
       ),
-      onRemove: () => unawaited(controller.remove(task.id)),
+      onRemove: () => unawaited(_removeRecord(context, ref, task.id)),
       missing: missing,
       onOpenFile: task.phase == HongguoDownloadPhase.done && !missing
           ? () => unawaited(openDownloadedPath(context, task.filePath))

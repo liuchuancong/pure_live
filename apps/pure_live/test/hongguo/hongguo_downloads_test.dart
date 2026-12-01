@@ -1,16 +1,46 @@
+import 'dart:async' show Completer;
 import 'dart:convert' show jsonDecode, jsonEncode;
 import 'dart:io' show Directory, File, FileLock, FileMode, FileSystemException, HttpException;
 
+import 'package:desen_ui/desen_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:live_platform/live_platform.dart' show PlatformBootstrap;
 import 'package:live_storage/live_storage.dart';
 import 'package:path/path.dart' as p;
+import 'package:pure_live/app/providers/boot/environment_providers.dart' show platformRuntimeProvider;
 import 'package:pure_live/app/providers/boot/storage_providers.dart' show appPathsProvider;
 import 'package:pure_live/app/providers/settings/storage_folder_provider.dart' show AppFolders, StorageFolder;
 import 'package:pure_live/infrastructure/infrastructure.dart' show AppPaths, StoragePaths;
+import 'package:pure_live/l10n/translations.g.dart';
+import 'package:pure_live/modules/hongguo/controller/hongguo_client.dart' show hongguoClientProvider;
 import 'package:pure_live/modules/hongguo/controller/hongguo_downloads.dart';
 import 'package:pure_live/modules/hongguo/controller/hongguo_settings.dart' show HongguoQualityChoice;
+import 'package:pure_live/modules/hongguo/official/hongguo_official.dart' show HongguoOfficialClient, HongguoRendition;
+import 'package:pure_live/modules/hongguo/pages/hongguo_downloads_page.dart' show HongguoDownloadsPage;
+import 'package:pure_live/shared/shared.dart' show DownloadTaskCard;
+import 'package:pure_live/shared/widgets/app_dialog.dart' show AppDialog;
+
+import '../huya/stub_http.dart' show StubHttp;
+
+HongguoDownloadItem item(String id, {HongguoDownloadPhase phase = HongguoDownloadPhase.queued, int received = 0}) {
+  return HongguoDownloadItem(
+    id: id,
+    seriesId: '7100001',
+    title: '剧名',
+    part: '第一话',
+    index: 1,
+    parts: 12,
+    maxHeight: 1080,
+    fileName: '剧名 - EP1 第一话.mp4',
+    filePath: '/videos/剧名 - EP1 第一话.mp4',
+    phase: phase,
+    stamp: 0,
+    received: received,
+    total: 100,
+  );
+}
 
 void main() {
   late Directory storageRoot;
@@ -33,24 +63,6 @@ void main() {
     await StoragePrefs.setString(kHongguoDownloadsKey, '');
     await storageRoot.delete(recursive: true);
   });
-
-  HongguoDownloadItem item(String id, {HongguoDownloadPhase phase = HongguoDownloadPhase.queued, int received = 0}) {
-    return HongguoDownloadItem(
-      id: id,
-      seriesId: '7100001',
-      title: '剧名',
-      part: '第一话',
-      index: 1,
-      parts: 12,
-      maxHeight: 1080,
-      fileName: '剧名 - EP1 第一话.mp4',
-      filePath: '/videos/剧名 - EP1 第一话.mp4',
-      phase: phase,
-      stamp: 0,
-      received: received,
-      total: 100,
-    );
-  }
 
   test('a task survives a JSON round trip', () {
     final source = item('7100001:1', phase: HongguoDownloadPhase.paused, received: 40);
@@ -429,4 +441,198 @@ void main() {
     );
     expect(unknown.progress, isNull); // no size to read a share of
   });
+
+  testWidgets('removing a record asks first and cancelling keeps the row', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final stored = item('7100001:1', phase: HongguoDownloadPhase.paused);
+    await StoragePrefs.initSeeded({
+      kHongguoDownloadsKey: jsonEncode([stored.toJson()]),
+    });
+    final runtime = PlatformBootstrap.init(appNamespace: 'pure_live', debug: true);
+    final container = ProviderContainer(
+      overrides: [
+        appPathsProvider.overrideWithValue(AppFolders(appPaths, const {})),
+        platformRuntimeProvider.overrideWithValue(runtime),
+      ],
+    );
+    addTearDown(container.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: TranslationProvider(
+          child: const DsScope(
+            child: MaterialApp(home: Scaffold(body: HongguoDownloadsPage())),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    final t = tester.element(find.byType(HongguoDownloadsPage)).t;
+
+    tester.widget<DownloadTaskCard>(find.byType(DownloadTaskCard)).menu!.onRemove();
+    await tester.pumpAndSettle();
+    expect(find.text(t.settings.downloadRemoveBody), findsOneWidget);
+    await tester.tap(find.text(t.common.cancel));
+    await tester.pumpAndSettle();
+    expect(container.read(hongguoDownloadsProvider).single.id, stored.id);
+
+    tester.widget<DownloadTaskCard>(find.byType(DownloadTaskCard)).menu!.onRemove();
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(of: find.byType(AppDialog), matching: find.widgetWithText(DsButton, t.settings.downloadRemove)),
+    );
+    await tester.pumpAndSettle();
+    expect(container.read(hongguoDownloadsProvider), isEmpty);
+  });
+
+  testWidgets('deleting a running task releases its lane to the next queued task', (tester) async {
+    final (container, client) = await _gatedQueue(tester);
+    final controller = container.read(hongguoDownloadsProvider.notifier);
+    expect(container.read(hongguoDownloadsProvider).first.phase, HongguoDownloadPhase.running);
+
+    await controller.remove('7100001:1');
+    client.firstLadder.complete(const []);
+    await tester.runAsync(() async {
+      for (var attempt = 0; attempt < 100; attempt++) {
+        final tasks = container.read(hongguoDownloadsProvider);
+        if (tasks.length == 1 && tasks.single.id == '7100001:2') return;
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+    });
+    await tester.pump();
+
+    expect(client.started, ['7100001:1', '7100001:2']);
+    final remaining = container.read(hongguoDownloadsProvider).single;
+    expect(remaining.id, '7100001:2');
+    expect(remaining.phase, HongguoDownloadPhase.running);
+  });
+
+  testWidgets('raising the lane limit starts only the additional free lane', (tester) async {
+    final (container, client) = await _gatedQueue(tester, taskCount: 3);
+
+    container.read(hongguoDownloadSettingsProvider.notifier).select(2);
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump();
+
+    expect(client.started, ['7100001:1', '7100001:2']);
+    expect(container.read(hongguoDownloadsProvider).last.phase, HongguoDownloadPhase.queued);
+  });
+
+  testWidgets('pausing all cancels an automatic retry that has already been scheduled', (tester) async {
+    final container = await _failedQueue(tester);
+    final controller = container.read(hongguoDownloadsProvider.notifier);
+
+    await controller.pauseAll();
+    await tester.pump(const Duration(seconds: 11));
+
+    final task = container.read(hongguoDownloadsProvider).single;
+    expect(controller.hasPendingRetry(task.id), isFalse);
+    expect(task.phase, HongguoDownloadPhase.failed);
+    expect(task.attempts, 0);
+  });
+
+  testWidgets('turning automatic retries off cancels the waiting task', (tester) async {
+    final container = await _failedQueue(tester);
+
+    container.read(hongguoDownloadRetryProvider.notifier).select(0);
+    await tester.pump(const Duration(seconds: 11));
+
+    final controller = container.read(hongguoDownloadsProvider.notifier);
+    final task = container.read(hongguoDownloadsProvider).single;
+    expect(controller.hasPendingRetry(task.id), isFalse);
+    expect(task.phase, HongguoDownloadPhase.failed);
+    expect(task.attempts, 0);
+  });
+
+  testWidgets('lowering the retry limit stops a wait that has already been spent once', (tester) async {
+    final container = await _failedQueue(tester);
+    final controller = container.read(hongguoDownloadsProvider.notifier);
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pump();
+    expect(container.read(hongguoDownloadsProvider).single.attempts, 1);
+    expect(controller.hasPendingRetry('7100001:1'), isTrue);
+
+    container.read(hongguoDownloadRetryProvider.notifier).select(1);
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pump();
+
+    final task = container.read(hongguoDownloadsProvider).single;
+    expect(controller.hasPendingRetry(task.id), isFalse);
+    expect(task.phase, HongguoDownloadPhase.failed);
+    expect(task.attempts, 1);
+  });
+
+  testWidgets('changing the retry wait reschedules an already waiting task', (tester) async {
+    final container = await _failedQueue(tester, delay: 60);
+
+    container.read(hongguoDownloadRetryDelayProvider.notifier).select(5);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump();
+
+    expect(container.read(hongguoDownloadsProvider).single.attempts, 1);
+    await container.read(hongguoDownloadsProvider.notifier).pauseAll();
+    await tester.pump(const Duration(milliseconds: 250));
+  });
+}
+
+Future<(ProviderContainer, _GatedDownloadsClient)> _gatedQueue(WidgetTester tester, {int taskCount = 2}) async {
+  await StoragePrefs.initSeeded({
+    'hongguo.download.maxConcurrent': 1,
+    'hongguo.download.retryAttempts': 0,
+    kHongguoDownloadsKey: jsonEncode([
+      for (var index = 1; index <= taskCount; index++) item('7100001:$index').toJson(),
+    ]),
+  });
+  final client = _GatedDownloadsClient();
+  final container = ProviderContainer(overrides: [hongguoClientProvider.overrideWithValue(client)]);
+  addTearDown(container.dispose);
+  container.read(hongguoDownloadsProvider);
+  await tester.pump(const Duration(milliseconds: 1));
+  await tester.pump();
+  expect(client.started, ['7100001:1']);
+  return (container, client);
+}
+
+final class _GatedDownloadsClient extends HongguoOfficialClient {
+  _GatedDownloadsClient() : super(http: StubHttp());
+
+  final started = <String>[];
+  final firstLadder = Completer<List<HongguoRendition>>();
+  final ladders = <String, Completer<List<HongguoRendition>>>{};
+
+  Completer<List<HongguoRendition>> ladderFor(String vid) =>
+      ladders.putIfAbsent(vid, Completer<List<HongguoRendition>>.new);
+
+  @override
+  Future<List<HongguoRendition>> playbackLadder(String vid, {List<String> ahead = const []}) {
+    started.add(vid);
+    if (vid == '7100001:1') return firstLadder.future;
+    return ladderFor(vid).future;
+  }
+}
+
+Future<ProviderContainer> _failedQueue(WidgetTester tester, {int delay = 10}) async {
+  await StoragePrefs.initSeeded({
+    'hongguo.download.retryAttempts': 3,
+    'hongguo.download.retryDelaySeconds': delay,
+    kHongguoDownloadsKey: jsonEncode([item('7100001:1').toJson()]),
+  });
+  final container = ProviderContainer(overrides: [hongguoClientProvider.overrideWithValue(_FailingDownloadsClient())]);
+  addTearDown(container.dispose);
+  container.read(hongguoDownloadsProvider);
+  await tester.pump(const Duration(milliseconds: 1));
+  await tester.pump();
+  expect(container.read(hongguoDownloadsProvider).single.phase, HongguoDownloadPhase.failed);
+  expect(container.read(hongguoDownloadsProvider.notifier).hasPendingRetry('7100001:1'), isTrue);
+  return container;
+}
+
+final class _FailingDownloadsClient extends HongguoOfficialClient {
+  _FailingDownloadsClient() : super(http: StubHttp());
+
+  @override
+  Future<List<HongguoRendition>> playbackLadder(String vid, {List<String> ahead = const []}) async {
+    throw StateError('the scripted ladder refuses $vid');
+  }
 }

@@ -435,6 +435,8 @@ final class HongguoDownloadsController extends Notifier<List<HongguoDownloadItem
       }
     }
     ref.listen(hongguoDownloadSettingsProvider, (_, _) => _pump());
+    ref.listen(hongguoDownloadRetryProvider, (_, _) => _rescheduleRetries());
+    ref.listen(hongguoDownloadRetryDelayProvider, (_, _) => _rescheduleRetries());
     ref.onDispose(() {
       for (final timer in _retryTimers.values) {
         timer.cancel();
@@ -572,9 +574,15 @@ final class HongguoDownloadsController extends Notifier<List<HongguoDownloadItem
 
   Future<void> pauseAll() async {
     var stopped = false;
+    var retryCancelled = false;
     for (final item in _items) {
       if (_dropping.contains(item.id) || _pendingDrops.contains(item.id) || _stops[item.id] == _HongguoStop.drop) {
         continue;
+      }
+      final retry = _retryTimers.remove(item.id);
+      if (retry != null) {
+        retry.cancel();
+        retryCancelled = true;
       }
       switch (item.phase) {
         case HongguoDownloadPhase.queued:
@@ -587,6 +595,7 @@ final class HongguoDownloadsController extends Notifier<List<HongguoDownloadItem
           break;
       }
     }
+    if (retryCancelled) _publish();
     await _persist();
     if (stopped) _publish();
   }
@@ -857,6 +866,9 @@ final class HongguoDownloadsController extends Notifier<List<HongguoDownloadItem
     if (!ref.mounted) return;
     var lanes = ref.read(hongguoDownloadSettingsProvider);
     for (final item in _items) {
+      if (item.phase == HongguoDownloadPhase.running) lanes--;
+    }
+    for (final item in _items) {
       if (lanes <= 0) break;
       if (item.phase != HongguoDownloadPhase.queued || _dropping.contains(item.id) || _pendingDrops.contains(item.id)) {
         continue;
@@ -1012,8 +1024,8 @@ final class HongguoDownloadsController extends Notifier<List<HongguoDownloadItem
       _replace(item);
       if (_stops.containsKey(id)) throw const _Stopped();
     } on Object catch (error) {
-      appLog.forCategory('hongguo.download').error('download write failed', fields: {'error': '$error'});
       if (_isCurrent(id, generation) && error is! _Stopped && !stopped) {
+        appLog.forCategory('hongguo.download').error('download write failed', fields: {'error': '$error'});
         item = item.copyWith(received: received, speed: 0, phase: HongguoDownloadPhase.failed, error: '$error');
         _replace(item);
         _scheduleRetry(item.id);
@@ -1052,8 +1064,8 @@ final class HongguoDownloadsController extends Notifier<List<HongguoDownloadItem
             _replace(item);
           }
           await _persist();
-          _pump();
         }
+        _pump();
       }
     }
   }
@@ -1074,6 +1086,8 @@ final class HongguoDownloadsController extends Notifier<List<HongguoDownloadItem
       if (!ref.mounted) return;
       final retry = _items.where((row) => row.id == id).firstOrNull;
       if (retry == null || retry.phase != HongguoDownloadPhase.failed) return;
+      final limit = ref.read(hongguoDownloadRetryProvider);
+      if (retry.attempts >= limit) return;
       _replace(retry.copyWith(phase: HongguoDownloadPhase.queued, attempts: retry.attempts + 1, speed: 0));
       unawaited(_persist());
       _pump();
@@ -1081,6 +1095,15 @@ final class HongguoDownloadsController extends Notifier<List<HongguoDownloadItem
     // The failed row was published before the wait began; publish again so
     // its caption can say when the queue will come back for it.
     _publish();
+  }
+
+  void _rescheduleRetries() {
+    final pending = _retryTimers.keys.toList();
+    for (final id in pending) {
+      _retryTimers.remove(id)?.cancel();
+    }
+    pending.forEach(_scheduleRetry);
+    if (pending.isNotEmpty) _publish();
   }
 
   /// Whether [id] is waiting out an automatic retry.

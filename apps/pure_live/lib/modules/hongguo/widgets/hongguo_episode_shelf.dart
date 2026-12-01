@@ -1,18 +1,25 @@
 import 'dart:async' show unawaited;
+import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter, TextInputType;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/hongguo/controller/hongguo_library.dart'
     show HongguoWatchProgress, hongguoLibraryProvider;
 import 'package:pure_live/modules/hongguo/controller/hongguo_models.dart' show HongguoEpisode, HongguoSeriesDetail;
+import 'package:pure_live/modules/hongguo/widgets/hongguo_widgets.dart' show hongguoDurationText;
 import 'package:pure_live/shared/shared.dart';
 
 /// The episodes one group of the shelf lists before the pager takes over —
 /// the reference's twenty.
 const int kHongguoEpisodeGroup = 20;
+
+/// The rail list's own insets, its default: the rail owns the page's edge,
+/// so the list carries the margins a section on the page would.
+const EdgeInsetsDirectional _railListPadding = EdgeInsetsDirectional.fromSTEB(DsSpace.s12, 0, DsSpace.s16, DsSpace.s24);
 
 /// How far the viewer has got, as every surface that lists the series'
 /// episodes reads it: `watchedThrough` is the last one finished — it and
@@ -129,6 +136,7 @@ final class _HongguoEpisodeShelfState extends ConsumerState<HongguoEpisodeShelf>
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             placeholder: '1–${episodes.length}',
+            semanticLabel: t.hongguo.episodesJump,
             onSubmitted: (_) => Navigator.of(dialogContext).pop(parse()),
           ),
           actions: [
@@ -231,6 +239,249 @@ final class _HongguoEpisodeShelfState extends ConsumerState<HongguoEpisodeShelf>
   }
 }
 
+/// The series' episodes as one scrolling list — the rail's shape on a wide
+/// window: a row per episode, with its frame where the source gives each
+/// episode one of its own, its number, how long it runs and how many
+/// commented. A series whose episodes share one frame shows no frames: the
+/// same picture a hundred times says nothing the numbers do not. The episode
+/// on air is filled, the finished ones ticked, the one stopped part-way
+/// marked, and the list opens on the episode on air rather than past the
+/// fold. [onOpen] runs when the viewer picks one.
+final class HongguoEpisodeList extends ConsumerStatefulWidget {
+  /// The list for the series' own episodes.
+  const HongguoEpisodeList({
+    required this.detail,
+    required this.onOpen,
+    this.current,
+    this.padding = _railListPadding,
+    super.key,
+  });
+
+  /// The series whose episodes are listed.
+  final HongguoSeriesDetail detail;
+
+  /// The episode the viewer is on, when one is.
+  final HongguoEpisode? current;
+
+  /// Runs when the viewer picks an episode.
+  final void Function(HongguoEpisode episode) onOpen;
+
+  /// The list's own insets — the rail's by default, tighter where the
+  /// section around the list owns the page's margins already.
+  final EdgeInsetsDirectional padding;
+
+  @override
+  ConsumerState<HongguoEpisodeList> createState() => _HongguoEpisodeListState();
+}
+
+final class _HongguoEpisodeListState extends ConsumerState<HongguoEpisodeList> {
+  final ScrollController _scroll = ScrollController();
+
+  /// The row's rhythm follows system text scaling as well as the app's own
+  /// type, so the index-based reveal and the list never disagree.
+  double get _rowExtent {
+    final scale = AdaptiveLayoutScope.textScalerOf(context).scale(14) / 14;
+    return 68 * (scale < 1 ? 1 : scale);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _reveal();
+  }
+
+  @override
+  void didUpdateWidget(HongguoEpisodeList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.current?.vid != widget.current?.vid || oldWidget.current?.index != widget.current?.index) {
+      _reveal();
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Brings the episode on air to the list's middle once the rows have their
+  /// places — a series autoplaying through its episodes must not leave the
+  /// current row scrolled out of sight.
+  void _reveal() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      final index = _indexOf(widget.current);
+      if (index < 0) return;
+      final position = _scroll.position;
+      final extent = _rowExtent;
+      final target = (index * extent - (position.viewportDimension - extent) / 2).clamp(0.0, position.maxScrollExtent);
+      _scroll.jumpTo(target);
+    });
+  }
+
+  /// Where [episode] sits in the loaded list, by its id and number together.
+  int _indexOf(HongguoEpisode? episode) {
+    if (episode == null) return -1;
+    final episodes = widget.detail.episodes;
+    for (var index = 0; index < episodes.length; index++) {
+      final entry = episodes[index];
+      if (entry.vid == episode.vid && entry.index == episode.index) return index;
+    }
+    return -1;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final episodes = widget.detail.episodes;
+    final current = widget.current;
+    final currentIndex = _indexOf(current);
+    // The watch marks come off the local library, the same reading the
+    // player's own catalogue runs, so list and catalogue never disagree
+    // about what has been seen.
+    final marks = hongguoEpisodeMarks(ref.watch(hongguoLibraryProvider).progressOf(widget.detail.meta.seriesId));
+    // Frames only where they tell episodes apart.
+    final frames = episodes.map((episode) => episode.cover).where((cover) => cover.isNotEmpty).toSet().length;
+    final withFrames = frames > 1;
+    return ListView.builder(
+      controller: _scroll,
+      padding: widget.padding,
+      itemExtent: _rowExtent,
+      itemCount: episodes.length,
+      itemBuilder: (context, index) {
+        final episode = episodes[index];
+        final playing = index == currentIndex;
+        return Padding(
+          padding: const EdgeInsetsDirectional.only(bottom: DsSpace.s4),
+          child: _EpisodeRow(
+            episode: episode,
+            playing: playing,
+            marks: marks,
+            withFrame: withFrames,
+            onPressed: playing ? null : () => widget.onOpen(episode),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// One episode's row in the list: its frame or its number, its label and its
+/// figures, and the mark for how far the viewer got — filled while it plays.
+final class _EpisodeRow extends StatelessWidget {
+  const _EpisodeRow({
+    required this.episode,
+    required this.playing,
+    required this.marks,
+    required this.withFrame,
+    required this.onPressed,
+  });
+
+  final HongguoEpisode episode;
+
+  /// Whether this is the episode on air: filled, and inert.
+  final bool playing;
+
+  /// How far the viewer has got through the series.
+  final ({int watchedThrough, int? resumeAt}) marks;
+
+  /// Whether the series' episodes have frames of their own to show.
+  final bool withFrame;
+
+  /// Opens the episode; null leaves the row inert.
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    final t = context.t;
+    final label = t.hongguo.episodeLabel(index: episode.index);
+    final resume = !playing && episode.index == marks.resumeAt;
+    final watched = !playing && !resume && episode.index <= marks.watchedThrough;
+    final figures = [
+      if (episode.durationSeconds > 0) hongguoDurationText(Duration(seconds: episode.durationSeconds)),
+      if (episode.commentCount > 0) '${AudienceFormat.format(episode.commentCount)} ${t.hongguo.comments}',
+    ];
+    final radius = theme.radii.controlCorners(null, theme.sizes.lg);
+    return DsPressable(
+      semanticLabel: episode.title.isEmpty ? label : '$label ${episode.title}',
+      onPressed: onPressed,
+      builder: (context, states, _) {
+        final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+        return DecoratedBox(
+          decoration: DsBoxDecoration(
+            color: playing
+                ? colors.accent.withValues(alpha: 0.14)
+                : lit
+                ? colors.hover
+                : null,
+            borderRadius: radius,
+          ),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.all(DsSpace.s4),
+            child: Row(
+              spacing: DsSpace.s12,
+              children: [
+                if (withFrame)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(theme.radii.control(theme.sizes.sm)),
+                    child: DsImage(
+                      image: cachedImage(episode.cover, policy: ImageCachePolicies.videoCover),
+                      width: 96,
+                      height: 54,
+                    ),
+                  )
+                else
+                  SizedBox(
+                    width: 40,
+                    child: Text(
+                      '${episode.index}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: theme.typography.numeric(
+                        theme.typography.bodyStrong.copyWith(
+                          color: playing ? colors.accentText : colors.textMuted,
+                          fontWeight: playing ? FontWeight.w600 : null,
+                        ),
+                      ),
+                    ),
+                  ),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: DsSpace.s3,
+                    children: [
+                      Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.typography.bodyStrong.copyWith(color: playing ? colors.accentText : colors.text),
+                      ),
+                      if (figures.isNotEmpty)
+                        Text(
+                          figures.join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.typography.caption.copyWith(color: colors.textMuted),
+                        ),
+                    ],
+                  ),
+                ),
+                if (resume)
+                  DsIcon(DsIcons.play, size: 14, color: colors.textMuted)
+                else if (watched)
+                  DsIcon(DsIcons.check, size: 14, color: colors.textSubtle),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
 /// One range of the selection: `1–20` on a quiet pill, the group on stage
 /// filled and accented.
 final class _RangeTab extends StatelessWidget {
@@ -250,9 +501,8 @@ final class _RangeTab extends StatelessWidget {
       builder: (context, states, _) {
         final hovered = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
         return Container(
-          height: theme.sizes.xs,
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s8),
-          alignment: AlignmentDirectional.center,
+          constraints: BoxConstraints(minHeight: theme.sizes.xs),
+          padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s8, vertical: DsSpace.s6),
           decoration: DsBoxDecoration(
             color: selected
                 ? colors.accent.withValues(alpha: 0.14)
@@ -315,10 +565,8 @@ final class _EpisodeChip extends StatelessWidget {
             ? colors.textSubtle
             : colors.textMuted;
         return Container(
-          height: height,
-          constraints: BoxConstraints(minWidth: height + 20),
-          alignment: AlignmentDirectional.center,
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s4),
+          constraints: BoxConstraints(minHeight: height, minWidth: height + 20),
+          padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s4, vertical: DsSpace.s4),
           decoration: DsBoxDecoration(
             color: playing
                 ? colors.accent
@@ -348,6 +596,87 @@ final class _EpisodeChip extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// The compact window's episode section — the list the rail runs, folded by
+/// default to the one row that is on air and opened into a bounded list on
+/// demand. A phone reading a short drama wants the episode it is on and the
+/// way out of it; a hundred rows of numbers under the picture only push the
+/// comments out of reach. [onOpen] runs when the viewer picks one.
+final class HongguoEpisodeFoldaway extends ConsumerStatefulWidget {
+  /// The section for the series' own episodes.
+  const HongguoEpisodeFoldaway({required this.detail, required this.onOpen, this.current, super.key});
+
+  /// The series whose episodes are listed.
+  final HongguoSeriesDetail detail;
+
+  /// The episode the viewer is on, when one is.
+  final HongguoEpisode? current;
+
+  /// Runs when the viewer picks an episode.
+  final void Function(HongguoEpisode episode) onOpen;
+
+  @override
+  ConsumerState<HongguoEpisodeFoldaway> createState() => _HongguoEpisodeFoldawayState();
+}
+
+final class _HongguoEpisodeFoldawayState extends ConsumerState<HongguoEpisodeFoldaway> {
+  /// Folded until the viewer asks for the series; the fold keeps itself
+  /// open while episodes move under it.
+  bool _open = false;
+
+  /// The height the opened list grows to; beyond it the list scrolls inside.
+  static const double _openedHeight = 420;
+
+  double get _rowRun {
+    final scale = AdaptiveLayoutScope.textScalerOf(context).scale(14) / 14;
+    return 72 * (scale < 1 ? 1 : scale);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final episodes = widget.detail.episodes;
+    final current = widget.current;
+    // The watch marks come off the local library, the same reading the
+    // player's own catalogue runs, so foldaway and catalogue never disagree
+    // about what has been seen.
+    final marks = hongguoEpisodeMarks(ref.watch(hongguoLibraryProvider).progressOf(widget.detail.meta.seriesId));
+    // Frames only where they tell episodes apart.
+    final frames = episodes.map((episode) => episode.cover).where((cover) => cover.isNotEmpty).toSet().length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: DsSpace.s8,
+      children: [
+        SectionHeader(
+          title: t.hongguo.episodes,
+          count: episodes.length,
+          trailing: [
+            DsButton(
+              variant: DsButtonVariant.secondary,
+              size: DsSize.sm,
+              leading: DsIcon(_open ? DsIcons.chevronUp : DsIcons.chevronDown, size: 16),
+              onPressed: episodes.isEmpty ? null : () => setState(() => _open = !_open),
+              child: Text(_open ? t.hongguo.collapse : t.hongguo.expand),
+            ),
+          ],
+        ),
+        if (!_open) ...[
+          if (current != null)
+            _EpisodeRow(episode: current, playing: true, marks: marks, withFrame: frames > 1, onPressed: null),
+        ] else
+          SizedBox(
+            height: math.min(_openedHeight, episodes.length * _rowRun + DsSpace.s8),
+            child: HongguoEpisodeList(
+              detail: widget.detail,
+              current: current,
+              onOpen: widget.onOpen,
+              padding: const EdgeInsetsDirectional.only(bottom: DsSpace.s4),
+            ),
+          ),
+      ],
     );
   }
 }

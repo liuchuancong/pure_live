@@ -17,11 +17,12 @@ import 'package:pure_live/modules/hongguo/official/hongguo_official.dart' show H
 import 'package:pure_live/modules/hongguo/widgets/hongguo_card_menu.dart' show HongguoCardMenu, hongguoSeriesOpenable;
 import 'package:pure_live/modules/hongguo/widgets/hongguo_phone_sign_in.dart' show HongguoPhoneSignIn;
 import 'package:pure_live/modules/hongguo/widgets/hongguo_widgets.dart';
+import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
+import 'package:pure_live/shared/layout/window_breakpoints.dart' show LiveWindow;
 import 'package:pure_live/shared/shared.dart'
     show
         CardLayout,
         InlineFilterBar,
-        LiveWindow,
         NavigationItem,
         PagedCardGrid,
         SkeletonRows,
@@ -32,12 +33,9 @@ import 'package:pure_live/shared/shared.dart'
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 import 'package:pure_live/shared/widgets/app_panel.dart';
 
-/// The page's own left and right margin, asked rather than written again:
-/// `LiveWindow.pageInset` is one number for the whole app (16 while the window
-/// is compact, 20 above it), and this module's downloads page already reads it.
-/// A page that keeps its own 20 puts two different left edges under one menu on
-/// a phone, and pays a gutter the narrow window does not have to spare.
-double _hongguoPageInset(BuildContext context) => LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+/// The page's own left and right margin, shared with the shell so a folded
+/// sidebar does not leave this module on a different gutter.
+double _hongguoPageInset(BuildContext context) => PageLayoutScope.insetOf(context);
 
 /// The shelf bars' content tabs: one 44-tall row, aligned with the page's own
 /// inset, without the bar's hairline cutting across the controls beside them.
@@ -227,17 +225,14 @@ final class _HomeViewState extends ConsumerState<_HomeView> {
       children: [
         Padding(
           padding: EdgeInsets.fromLTRB(_hongguoPageInset(context), DsSpace.s4, _hongguoPageInset(context), DsSpace.s8),
-          child: SizedBox(
-            height: 44,
-            child: DsTabs<String>(
-              value: _genre?.name ?? '',
-              onChanged: (name) => _selectGenre(name.isEmpty ? null : HongguoGenre.values.byName(name)),
-              style: _kShelfTabsStyle,
-              tabs: [
-                DsTab(value: '', label: Text(t.hongguo.homeTabAll)),
-                for (final value in HongguoGenre.values) DsTab(value: value.name, label: Text(value.label(t))),
-              ],
-            ),
+          child: DsTabs<String>(
+            value: _genre?.name ?? '',
+            onChanged: (name) => _selectGenre(name.isEmpty ? null : HongguoGenre.values.byName(name)),
+            style: _kShelfTabsStyle,
+            tabs: [
+              DsTab(value: '', label: Text(t.hongguo.homeTabAll)),
+              for (final value in HongguoGenre.values) DsTab(value: value.name, label: Text(value.label(t))),
+            ],
           ),
         ),
         Expanded(
@@ -261,6 +256,7 @@ final class _HomeViewState extends ConsumerState<_HomeView> {
                 crossSpacing: browse.crossSpacing,
                 mainSpacing: browse.mainSpacing,
                 aspectRatio: kHongguoSeriesTileAspect,
+                infoExtent: kHongguoSeriesCardInfoExtent,
                 listMainAxisExtent: kHongguoSeriesRowExtent,
                 itemBuilder: (context, series) => HongguoCardMenu(
                   series: series,
@@ -396,41 +392,39 @@ final class _FindViewState extends ConsumerState<_FindView> {
               // in one row and the conditions open beside them. A shelf the
               // page has not read yet is opened on the pick — the chips it
               // replaced left a new shelf an empty pane.
-              SizedBox(
-                height: 44,
-                child: Builder(
-                  builder: (context) {
-                    final narrow = PageLayoutScope.isNarrow(context);
-                    final tabs = DsTabs<HongguoGenre>(
-                      value: _genre,
-                      onChanged: (genre) {
-                        if (genre == _genre) return;
-                        setState(() => _genre = genre);
-                        unawaited(controller.open(genre));
-                      },
-                      style: _kShelfTabsStyle,
-                      tabs: [for (final genre in HongguoGenre.values) DsTab(value: genre, label: Text(genre.label(t)))],
-                    );
-                    final openFilters = groups.isEmpty ? null : () => unawaited(_openFilters(groups));
-                    final filter = DsButton(
-                      size: DsSize.sm,
-                      variant: DsButtonVariant.secondary,
-                      leading: const DsIcon(DsIcons.listFilter, size: 14),
-                      onPressed: openFilters,
-                      child: Text(t.hongguo.filter),
-                    );
-                    // The shelf bar is the narrow page's one line: the
-                    // conditions ride the shell's head, as the live feeds'.
-                    if (narrow) publishPageHeadActions(context, ref, NavigationItem.hongguoFind, [filter]);
-                    return Row(
-                      spacing: DsSpace.s8,
-                      children: [
-                        Expanded(child: tabs),
-                        if (!narrow) filter,
-                      ],
-                    );
-                  },
-                ),
+              Builder(
+                builder: (context) {
+                  final narrow = PageLayoutScope.isNarrow(context);
+                  final tabs = DsTabs<HongguoGenre>(
+                    value: _genre,
+                    onChanged: (genre) {
+                      if (genre == _genre) return;
+                      setState(() => _genre = genre);
+                      unawaited(controller.open(genre));
+                    },
+                    style: _kShelfTabsStyle,
+                    tabs: [for (final genre in HongguoGenre.values) DsTab(value: genre, label: Text(genre.label(t)))],
+                  );
+                  final openFilters = groups.isEmpty ? null : () => unawaited(_openFilters(groups));
+                  final filter = DsButton(
+                    size: DsSize.sm,
+                    variant: DsButtonVariant.secondary,
+                    leading: const DsIcon(DsIcons.listFilter, size: 14),
+                    onPressed: openFilters,
+                    child: Text(t.hongguo.filter),
+                  );
+                  // The shelf bar is the narrow page's one line: the
+                  // conditions ride the shell's head, as the live feeds'.
+                  final toolbar = Row(
+                    spacing: DsSpace.s8,
+                    children: [
+                      Expanded(child: tabs),
+                      if (!narrow) filter,
+                    ],
+                  );
+                  if (!narrow) return toolbar;
+                  return PageHeadActionsScope(owner: NavigationItem.hongguoFind, actions: [filter], child: toolbar);
+                },
               ),
               Text(
                 chosen.isEmpty ? t.hongguo.filterNone : chosen.join(' · '),
@@ -466,6 +460,7 @@ final class _FindViewState extends ConsumerState<_FindView> {
                 crossSpacing: browse.crossSpacing,
                 mainSpacing: browse.mainSpacing,
                 aspectRatio: kHongguoSeriesTileAspect,
+                infoExtent: kHongguoSeriesCardInfoExtent,
                 listMainAxisExtent: kHongguoSeriesRowExtent,
                 itemBuilder: (context, series) => HongguoCardMenu(
                   series: series,
@@ -630,8 +625,8 @@ final class _RankViewState extends ConsumerState<_RankView> {
             children: [
               // The boards' bar, the live module's measure; a board the page
               // has not read yet is opened on the pick, as the shelf bars do.
-              SizedBox(
-                height: 44,
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
                 child: Builder(
                   builder: (context) {
                     final narrow = PageLayoutScope.isNarrow(context);
@@ -670,15 +665,18 @@ final class _RankViewState extends ConsumerState<_RankView> {
                     );
                     // A narrow page keeps the boards' bar alone; the reload
                     // and the topic ride the shell's head, as the live feeds'.
-                    if (narrow) {
-                      publishPageHeadActions(context, ref, NavigationItem.hongguoRank, [refresh, filter]);
-                    }
-                    return Row(
+                    final toolbar = Row(
                       spacing: DsSpace.s8,
                       children: [
                         Expanded(child: tabs),
                         if (!narrow) ...[filter, refresh],
                       ],
+                    );
+                    if (!narrow) return toolbar;
+                    return PageHeadActionsScope(
+                      owner: NavigationItem.hongguoRank,
+                      actions: [refresh, filter],
+                      child: toolbar,
                     );
                   },
                 ),
@@ -724,6 +722,7 @@ final class _RankViewState extends ConsumerState<_RankView> {
                 crossSpacing: browse.crossSpacing,
                 mainSpacing: browse.mainSpacing,
                 aspectRatio: kHongguoSeriesTileAspect,
+                infoExtent: kHongguoSeriesCardInfoExtent,
                 listMainAxisExtent: kHongguoSeriesRowExtent,
                 itemBuilder: (context, series) => HongguoCardMenu(
                   series: series,
@@ -898,31 +897,53 @@ final class _FavoritesViewState extends ConsumerState<_FavoritesView> {
         color: colors.surface,
         border: Border(top: BorderSide(color: colors.border)),
       ),
-      child: Row(
-        spacing: DsSpace.s8,
-        children: [
-          Expanded(
-            child: Text(
-              t.common.deleteSelected(count: _selected.length),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.typography.caption.copyWith(color: colors.textMuted),
-            ),
-          ),
-          DsButton(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final compact =
+              constraints.maxWidth < LiveWindow.toolbar || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
+          final count = Text(
+            t.common.deleteSelected(count: _selected.length),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.typography.caption.copyWith(color: colors.textMuted),
+          );
+          final delete = DsButton(
             variant: DsButtonVariant.dangerSoft,
             size: DsSize.sm,
             leading: const DsIcon(DsIcons.trash2, size: 14),
             onPressed: _selected.isEmpty ? null : () => unawaited(_removeSelected()),
             child: Text(t.common.deleteSelected(count: _selected.length)),
-          ),
-          DsButton(
+          );
+          final done = DsButton(
             variant: DsButtonVariant.secondary,
             size: DsSize.sm,
             onPressed: _leaveManaging,
             child: Text(t.common.manageDone),
-          ),
-        ],
+          );
+          if (compact) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: DsSpace.s8,
+              children: [
+                count,
+                Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: DsSpace.s8,
+                  runSpacing: DsSpace.s8,
+                  children: [delete, done],
+                ),
+              ],
+            );
+          }
+          return Row(
+            spacing: DsSpace.s8,
+            children: [
+              Expanded(child: count),
+              delete,
+              done,
+            ],
+          );
+        },
       ),
     );
   }
@@ -986,17 +1007,21 @@ final class _FavoritesViewState extends ConsumerState<_FavoritesView> {
               final status = _account ? null : _favoritesStatus(t, library);
               // The shelf's one verb rides the shell's head on a narrow page,
               // the live module's phone rule; beside the bar on a wide one.
-              if (narrow && !_account) {
-                publishPageHeadActions(context, ref, NavigationItem.hongguoFavorites, [if (!_managing) check, manage]);
-              }
+              final headActions = PageHeadActionsScope(
+                owner: NavigationItem.hongguoFavorites,
+                actions: [if (!_managing) check, manage],
+                active: narrow && !_account,
+                child: const SizedBox.shrink(),
+              );
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: DsSpace.s8,
                 children: [
+                  if (narrow && !_account) headActions,
                   // 本机/账户, the shelf bar's own measure: the status and the
                   // verb share the bar's line on a wide window.
-                  SizedBox(
-                    height: 44,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 44),
                     child: Row(
                       spacing: DsSpace.s8,
                       children: [
@@ -1065,6 +1090,7 @@ final class _FavoritesViewState extends ConsumerState<_FavoritesView> {
                         crossSpacing: browse.crossSpacing,
                         mainSpacing: browse.mainSpacing,
                         aspectRatio: kHongguoSeriesTileAspect,
+                        infoExtent: kHongguoSeriesCardInfoExtent,
                         listMainAxisExtent: kHongguoSeriesRowExtent,
                         itemBuilder: (context, series) => HongguoCardMenu(
                           series: series,
@@ -1289,28 +1315,30 @@ final class _HistoryViewState extends ConsumerState<_HistoryView> {
               ];
               // The chips stay content (they thin the list); the shelf's verbs
               // ride the shell's head on a narrow page.
-              if (narrow && !_account) {
-                publishPageHeadActions(context, ref, NavigationItem.hongguoHistory, actions);
-              }
-              final tabs = DsTabs<bool>(
-                value: _account,
-                onChanged: (account) {
-                  setState(() {
-                    _account = account;
-                    // The other tab's mode is not this one's; a batch left
-                    // behind would tick rows the viewer cannot see.
-                    _managing = false;
-                    _selected.clear();
-                  });
-                  if (account && ref.read(hongguoAccountProvider).signedIn && cloud.items.isEmpty && !cloud.loading) {
-                    unawaited(ref.read(hongguoAccountHistoryProvider.notifier).refresh());
-                  }
-                },
-                style: _kShelfTabsStyle,
-                tabs: [
-                  DsTab<bool>(value: false, label: Text(t.hongguo.localTab)),
-                  DsTab<bool>(value: true, label: Text(t.hongguo.accountTab)),
-                ],
+              final tabs = PageHeadActionsScope(
+                owner: NavigationItem.hongguoHistory,
+                actions: actions,
+                active: narrow && !_account,
+                child: DsTabs<bool>(
+                  value: _account,
+                  onChanged: (account) {
+                    setState(() {
+                      _account = account;
+                      // The other tab's mode is not this one's; a batch left
+                      // behind would tick rows the viewer cannot see.
+                      _managing = false;
+                      _selected.clear();
+                    });
+                    if (account && ref.read(hongguoAccountProvider).signedIn && cloud.items.isEmpty && !cloud.loading) {
+                      unawaited(ref.read(hongguoAccountHistoryProvider.notifier).refresh());
+                    }
+                  },
+                  style: _kShelfTabsStyle,
+                  tabs: [
+                    DsTab<bool>(value: false, label: Text(t.hongguo.localTab)),
+                    DsTab<bool>(value: true, label: Text(t.hongguo.accountTab)),
+                  ],
+                ),
               );
               return LayoutBuilder(
                 builder: (context, constraints) {
@@ -1339,8 +1367,8 @@ final class _HistoryViewState extends ConsumerState<_HistoryView> {
                       // The shelf bar, the live module's measure: tabs, the
                       // filter chips and the verbs on one 44px line where the
                       // window can hold them.
-                      SizedBox(
-                        height: 44,
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 44),
                         child: Row(
                           spacing: DsSpace.s8,
                           children: [
@@ -1392,6 +1420,7 @@ final class _HistoryViewState extends ConsumerState<_HistoryView> {
                   crossSpacing: browse.crossSpacing,
                   mainSpacing: browse.mainSpacing,
                   aspectRatio: kHongguoSeriesTileAspect,
+                  infoExtent: kHongguoSeriesCardInfoExtent,
                   listMainAxisExtent: kHongguoSeriesRowExtent,
                   itemBuilder: (context, row) {
                     final series = _rowSeries(row);
@@ -1493,31 +1522,54 @@ final class _HistoryViewState extends ConsumerState<_HistoryView> {
               _hongguoPageInset(context),
               DsSpace.s8,
             ),
-            child: Row(
-              spacing: DsSpace.s8,
-              children: [
-                Expanded(
-                  child: Text(
-                    t.hongguo.historySelectedCount(count: _selected.length),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.typography.small.copyWith(color: colors.textMuted),
-                  ),
-                ),
-                DsButton(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final compact =
+                    constraints.maxWidth < LiveWindow.toolbar ||
+                    AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
+                final count = Text(
+                  t.hongguo.historySelectedCount(count: _selected.length),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.typography.small.copyWith(color: colors.textMuted),
+                );
+                final delete = DsButton(
                   variant: DsButtonVariant.dangerSoft,
                   size: DsSize.sm,
                   leading: const DsIcon(DsIcons.trash2, size: 14),
                   onPressed: _selected.isEmpty ? null : () => unawaited(_removeSelected(t)),
                   child: Text(t.hongguo.historyManageDeleteCount(count: _selected.length)),
-                ),
-                DsButton(
+                );
+                final done = DsButton(
                   variant: DsButtonVariant.secondary,
                   size: DsSize.sm,
                   onPressed: _leaveManaging,
                   child: Text(t.hongguo.historyManageDone),
-                ),
-              ],
+                );
+                if (compact) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: DsSpace.s8,
+                    children: [
+                      count,
+                      Wrap(
+                        alignment: WrapAlignment.end,
+                        spacing: DsSpace.s8,
+                        runSpacing: DsSpace.s8,
+                        children: [delete, done],
+                      ),
+                    ],
+                  );
+                }
+                return Row(
+                  spacing: DsSpace.s8,
+                  children: [
+                    Expanded(child: count),
+                    delete,
+                    done,
+                  ],
+                );
+              },
             ),
           ),
       ],
@@ -1568,8 +1620,8 @@ final class _ReservationsViewState extends ConsumerState<_ReservationsView> {
       children: [
         Padding(
           padding: EdgeInsets.fromLTRB(_hongguoPageInset(context), DsSpace.s4, _hongguoPageInset(context), DsSpace.s8),
-          child: SizedBox(
-            height: 44,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
             child: Builder(
               builder: (context) {
                 final narrow = PageLayoutScope.isNarrow(context);
@@ -1596,8 +1648,7 @@ final class _ReservationsViewState extends ConsumerState<_ReservationsView> {
                 );
                 // A narrow page keeps the bar alone; the reload rides the
                 // shell's head, as the other shelves' verbs do.
-                if (narrow) publishPageHeadActions(context, ref, NavigationItem.hongguoReservations, [refresh]);
-                return Row(
+                final toolbar = Row(
                   spacing: DsSpace.s8,
                   children: [
                     Expanded(child: tabs),
@@ -1616,6 +1667,12 @@ final class _ReservationsViewState extends ConsumerState<_ReservationsView> {
                       refresh,
                     ],
                   ],
+                );
+                if (!narrow) return toolbar;
+                return PageHeadActionsScope(
+                  owner: NavigationItem.hongguoReservations,
+                  actions: [refresh],
+                  child: toolbar,
                 );
               },
             ),
@@ -1644,6 +1701,7 @@ final class _ReservationsViewState extends ConsumerState<_ReservationsView> {
                       crossSpacing: browse.crossSpacing,
                       mainSpacing: browse.mainSpacing,
                       aspectRatio: kHongguoSeriesTileAspect,
+                      infoExtent: kHongguoSeriesCardInfoExtent,
                       listMainAxisExtent: kHongguoSeriesRowExtent,
                       // The listing's own semantics: a title the station has
                       // not published yet — whose id is the reservation's —
@@ -1761,7 +1819,7 @@ final class _AccountViewState extends ConsumerState<_AccountView> {
                 spacing: DsSpace.s12,
                 children: [
                   DsAvatar(
-                    initials: profile == null ? 'HG' : avatarInitials(profile.nickname),
+                    initials: profile == null || profile.nickname.isEmpty ? 'HG' : avatarInitials(profile.nickname),
                     size: DsSize.lg,
                     toneIndex: DsAvatar.toneFor(profile?.id ?? ''),
                   ),
@@ -1771,7 +1829,11 @@ final class _AccountViewState extends ConsumerState<_AccountView> {
                       spacing: DsSpace.s3,
                       children: [
                         Text(
-                          profile?.nickname ?? t.hongguo.accountSignedInAs,
+                          profile == null
+                              ? t.hongguo.accountSignedInAs
+                              : profile.nickname.isEmpty
+                              ? t.hongguo.anonymousUser
+                              : profile.nickname,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.typography.title.copyWith(color: colors.text),
@@ -1884,76 +1946,78 @@ final class _AccountViewState extends ConsumerState<_AccountView> {
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: DsSpace.s12,
-          children: [
-            Text(t.hongguo.accountSignInTitle, style: theme.typography.title.copyWith(color: colors.text)),
-            Text(
-              t.hongguo.accountSignInDesc,
-              textAlign: TextAlign.center,
-              style: theme.typography.body.copyWith(color: colors.textMuted),
-            ),
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: DsSpace.s8,
-              children: [
-                DsChip(
-                  label: Text(t.hongguo.accountQrToggle),
-                  selected: !_phone,
-                  onChanged: (_) {
-                    setState(() => _phone = false);
-                    // Coming back to the code: a session that never got one
-                    // (or lost it) asks again here, not on every rebuild.
-                    if (ref.read(hongguoLoginSessionProvider).qr == null) {
-                      unawaited(ref.read(hongguoLoginSessionProvider.notifier).load());
-                      _startPolling();
-                    }
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: DsSpace.s12,
+            children: [
+              Text(t.hongguo.accountSignInTitle, style: theme.typography.title.copyWith(color: colors.text)),
+              Text(
+                t.hongguo.accountSignInDesc,
+                textAlign: TextAlign.center,
+                style: theme.typography.body.copyWith(color: colors.textMuted),
+              ),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: DsSpace.s8,
+                children: [
+                  DsChip(
+                    label: Text(t.hongguo.accountQrToggle),
+                    selected: !_phone,
+                    onChanged: (_) {
+                      setState(() => _phone = false);
+                      // Coming back to the code: a session that never got one
+                      // (or lost it) asks again here, not on every rebuild.
+                      if (ref.read(hongguoLoginSessionProvider).qr == null) {
+                        unawaited(ref.read(hongguoLoginSessionProvider.notifier).load());
+                        _startPolling();
+                      }
+                    },
+                  ),
+                  DsChip(
+                    label: Text(t.hongguo.accountPhoneToggle),
+                    selected: _phone,
+                    onChanged: (_) => setState(() => _phone = true),
+                  ),
+                ],
+              ),
+              if (_phone)
+                const HongguoPhoneSignIn()
+              else ...[
+                if (session.qr != null)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(theme.radii.card),
+                    child: Image(
+                      image: MemoryImage(session.qr!.image),
+                      width: 240,
+                      height: 240,
+                      fit: BoxFit.contain,
+                      // A reader hears what the picture is for.
+                      semanticLabel: t.hongguo.accountQrLabel,
+                    ),
+                  )
+                else if (session.error != null)
+                  Padding(
+                    padding: const EdgeInsets.all(DsSpace.s12),
+                    child: Text(session.error!, style: theme.typography.caption.copyWith(color: colors.danger.text)),
+                  )
+                else
+                  const SizedBox(height: 240, child: Center(child: DsSpinner())),
+                DsButton(
+                  variant: DsButtonVariant.secondary,
+                  onPressed: () {
+                    unawaited(ref.read(hongguoLoginSessionProvider.notifier).load());
+                    // A fresh code also needs its poll loop back: the last
+                    // one stopped when the old code settled, failed or was
+                    // left behind.
+                    _startPolling();
                   },
-                ),
-                DsChip(
-                  label: Text(t.hongguo.accountPhoneToggle),
-                  selected: _phone,
-                  onChanged: (_) => setState(() => _phone = true),
+                  child: Text(t.hongguo.accountQrRefresh),
                 ),
               ],
-            ),
-            if (_phone)
-              const HongguoPhoneSignIn()
-            else ...[
-              if (session.qr != null)
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(theme.radii.card),
-                  child: Image(
-                    image: MemoryImage(session.qr!.image),
-                    width: 240,
-                    height: 240,
-                    fit: BoxFit.contain,
-                    // A reader hears what the picture is for.
-                    semanticLabel: t.hongguo.accountQrLabel,
-                  ),
-                )
-              else if (session.error != null)
-                Padding(
-                  padding: const EdgeInsets.all(DsSpace.s12),
-                  child: Text(session.error!, style: theme.typography.caption.copyWith(color: colors.danger.text)),
-                )
-              else
-                const SizedBox(height: 240, child: Center(child: DsSpinner())),
-              DsButton(
-                variant: DsButtonVariant.secondary,
-                onPressed: () {
-                  unawaited(ref.read(hongguoLoginSessionProvider.notifier).load());
-                  // A fresh code also needs its poll loop back: the last
-                  // one stopped when the old code settled, failed or was
-                  // left behind.
-                  _startPolling();
-                },
-                child: Text(t.hongguo.accountQrRefresh),
-              ),
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -2036,105 +2100,122 @@ final class _SearchViewState extends ConsumerState<_SearchView> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (state.error != null) const _ServiceHint(),
-        Padding(
-          padding: EdgeInsets.fromLTRB(_hongguoPageInset(context), DsSpace.s4, _hongguoPageInset(context), DsSpace.s8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: DsSpace.s8,
-            children: [
-              SizedBox(
-                height: 44,
-                child: DsTabs<HongguoGenre>(
-                  value: _genre,
-                  onChanged: (genre) {
-                    if (genre == _genre) return;
-                    setState(() => _genre = genre);
-                    if (state.query.isNotEmpty) unawaited(controller.search(state.query, genre: genre));
-                  },
-                  style: _kShelfTabsStyle,
-                  tabs: [for (final genre in HongguoGenre.values) DsTab(value: genre, label: Text(genre.label(t)))],
+        Flexible(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 240),
+            child: SingleChildScrollView(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  _hongguoPageInset(context),
+                  DsSpace.s4,
+                  _hongguoPageInset(context),
+                  DsSpace.s8,
                 ),
-              ),
-              // The other stations' search field: submit asks, the
-              // magnifier names the box — a button beside it was one more
-              // place to look before the words went out.
-              DsSearchField(
-                controller: _query,
-                placeholder: t.hongguo.searchHint,
-                semanticLabel: t.hongguo.searchHint,
-                onChanged: controller.suggest,
-                onSubmitted: (value) => unawaited(controller.search(value, genre: _genre)),
-              ),
-              // The two chip walls name themselves, or they read as one: the
-              // words the field is asking for, and the words this device
-              // searched before.
-              if (state.suggestions.isNotEmpty) ...[
-                Text(
-                  t.hongguo.searchSuggestions,
-                  style: DsTheme.of(context).typography.caption.copyWith(color: DsTheme.colorsOf(context).textMuted),
-                ),
-                Wrap(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: DsSpace.s8,
-                  runSpacing: DsSpace.s8,
                   children: [
-                    for (final word in state.suggestions)
-                      DsChip(
-                        label: Text(word),
-                        selected: false,
-                        onChanged: (_) {
-                          _query.text = word;
-                          // The shelf this view names, not the last ask's:
-                          // the tab may have moved since.
-                          unawaited(controller.search(word, genre: _genre));
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 44),
+                      child: DsTabs<HongguoGenre>(
+                        value: _genre,
+                        onChanged: (genre) {
+                          if (genre == _genre) return;
+                          setState(() => _genre = genre);
+                          if (state.query.isNotEmpty) unawaited(controller.search(state.query, genre: genre));
                         },
+                        style: _kShelfTabsStyle,
+                        tabs: [
+                          for (final genre in HongguoGenre.values) DsTab(value: genre, label: Text(genre.label(t))),
+                        ],
                       ),
-                  ],
-                ),
-              ]
-              // The ask behind the suggestions did not answer; the page says
-              // the suggestions are off and leaves the wire's own words out.
-              else if (state.suggestionError != null)
-                Text(
-                  t.hongguo.suggestOff,
-                  style: DsTheme.of(context).typography.caption.copyWith(color: DsTheme.colorsOf(context).textMuted),
-                ),
-              if (state.query.isEmpty && state.history.isNotEmpty) ...[
-                Text(
-                  t.hongguo.searchHistory,
-                  style: DsTheme.of(context).typography.caption.copyWith(color: DsTheme.colorsOf(context).textMuted),
-                ),
-                Row(
-                  spacing: DsSpace.s8,
-                  children: [
-                    Expanded(
-                      child: Wrap(
+                    ),
+                    // The other stations' search field: submit asks, the
+                    // magnifier names the box — a button beside it was one more
+                    // place to look before the words went out.
+                    DsSearchField(
+                      controller: _query,
+                      placeholder: t.hongguo.searchHint,
+                      semanticLabel: t.hongguo.searchHint,
+                      onChanged: controller.suggest,
+                      onSubmitted: (value) => unawaited(controller.search(value, genre: _genre)),
+                    ),
+                    // The two chip walls name themselves, or they read as one: the
+                    // words the field is asking for, and the words this device
+                    // searched before.
+                    if (state.suggestions.isNotEmpty) ...[
+                      Text(
+                        t.hongguo.searchSuggestions,
+                        style: DsTheme.of(context).typography.caption
+                            .copyWith(color: DsTheme.colorsOf(context).textMuted),
+                      ),
+                      Wrap(
                         spacing: DsSpace.s8,
                         runSpacing: DsSpace.s8,
                         children: [
-                          for (final word in state.history)
+                          for (final word in state.suggestions)
                             DsChip(
                               label: Text(word),
                               selected: false,
                               onChanged: (_) {
                                 _query.text = word;
-                                // The shelf this view names, not the last
-                                // ask's: the tab may have moved since.
+                                // The shelf this view names, not the last ask's:
+                                // the tab may have moved since.
                                 unawaited(controller.search(word, genre: _genre));
                               },
                             ),
                         ],
                       ),
-                    ),
-                    DsButton(
-                      size: DsSize.sm,
-                      variant: DsButtonVariant.ghost,
-                      onPressed: () => unawaited(_clearSearchHistory(context)),
-                      child: Text(t.hongguo.searchHistoryClear),
-                    ),
+                    ]
+                    // The ask behind the suggestions did not answer; the page says
+                    // the suggestions are off and leaves the wire's own words out.
+                    else if (state.suggestionError != null)
+                      Text(
+                        t.hongguo.suggestOff,
+                        style: DsTheme.of(context).typography.caption
+                            .copyWith(color: DsTheme.colorsOf(context).textMuted),
+                      ),
+                    if (state.query.isEmpty && state.history.isNotEmpty) ...[
+                      Text(
+                        t.hongguo.searchHistory,
+                        style: DsTheme.of(context).typography.caption
+                            .copyWith(color: DsTheme.colorsOf(context).textMuted),
+                      ),
+                      Row(
+                        spacing: DsSpace.s8,
+                        children: [
+                          Expanded(
+                            child: Wrap(
+                              spacing: DsSpace.s8,
+                              runSpacing: DsSpace.s8,
+                              children: [
+                                for (final word in state.history)
+                                  DsChip(
+                                    label: Text(word),
+                                    selected: false,
+                                    onChanged: (_) {
+                                      _query.text = word;
+                                      // The shelf this view names, not the last
+                                      // ask's: the tab may have moved since.
+                                      unawaited(controller.search(word, genre: _genre));
+                                    },
+                                  ),
+                              ],
+                            ),
+                          ),
+                          DsButton(
+                            size: DsSize.sm,
+                            variant: DsButtonVariant.ghost,
+                            onPressed: () => unawaited(_clearSearchHistory(context)),
+                            child: Text(t.hongguo.searchHistoryClear),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
-              ],
-            ],
+              ),
+            ),
           ),
         ),
         Expanded(
@@ -2154,6 +2235,7 @@ final class _SearchViewState extends ConsumerState<_SearchView> {
                 crossSpacing: browse.crossSpacing,
                 mainSpacing: browse.mainSpacing,
                 aspectRatio: kHongguoSeriesTileAspect,
+                infoExtent: kHongguoSeriesCardInfoExtent,
                 listMainAxisExtent: kHongguoSeriesRowExtent,
                 itemBuilder: (context, series) => HongguoCardMenu(
                   series: series,

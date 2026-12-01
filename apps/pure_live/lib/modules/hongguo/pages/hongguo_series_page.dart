@@ -147,13 +147,6 @@ final class _HongguoSeriesPageState extends ConsumerState<HongguoSeriesPage> {
     if (detail == null) return const SizedBox.shrink();
     final row = _checkpoint();
     final resume = _resumeEpisode(detail, row);
-    final window = MediaQuery.sizeOf(context).width;
-    final head = HongguoSeriesHead(
-      detail: detail,
-      seriesId: widget.seriesId,
-      posterWidth: LiveWindow.isCompact(window) ? 116 : 200,
-      onPlay: ({resume = false, episode}) => _play(detail, episode, row: resume ? row : null),
-    );
     final shelf = HongguoEpisodeShelf(
       detail: detail,
       current: resume,
@@ -164,6 +157,12 @@ final class _HongguoSeriesPageState extends ConsumerState<HongguoSeriesPage> {
     final related = _RelatedSection(seriesId: widget.seriesId);
     return LayoutBuilder(
       builder: (context, constraints) {
+        final head = HongguoSeriesHead(
+          detail: detail,
+          seriesId: widget.seriesId,
+          posterWidth: LiveWindow.isCompact(constraints.maxWidth) ? 116 : 200,
+          onPlay: ({resume = false, episode}) => _play(detail, episode, row: resume ? row : null),
+        );
         // The episode shelf used to sit in a 320px column of its own on a wide
         // window; the reference lays the detail page out as one reading column
         // — head, then the selection, then the rest — so the shelf keeps its

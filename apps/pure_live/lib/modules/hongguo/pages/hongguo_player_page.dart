@@ -12,11 +12,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart' show GoRouterHelper;
 import 'package:live_device/live_device.dart'
     show PlatformScreenAwakeService, PlatformScreenOrientationService, ScreenAwakeService, ScreenOrientationService;
-import 'package:live_platform/live_platform.dart' show FormFactor;
 import 'package:media_core/media_core.dart';
 import 'package:pure_live/app/app.dart';
+import 'package:pure_live/app/windows/tray/tray_playback_binding.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/hongguo/controller/hongguo_account_state.dart'
     show hongguoAccountClientProvider, hongguoAccountProvider;
 import 'package:pure_live/modules/hongguo/controller/hongguo_client.dart'
@@ -274,6 +275,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
   /// The danmaku clock the leaving page stops; captured for the same reason as
   /// the rest of this block.
   late final HongguoDanmakuController _danmakuNotifier;
+  late final TrayPlaybackExecutor _trayExecutor = _executeTrayAction;
 
   /// The sign-in the last build saw; the leaving page uploads with it
   /// rather than asking a disposed scope.
@@ -525,7 +527,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
       if (_presentationMode != PresentationMode.normal) {
         unawaited(_presentationNotifier.exit(handle.id));
       }
-      silencePlayer(handle);
+      unawaited(silencePlayer(handle));
       unawaited(_kernel.release(handle.id));
     }
     WidgetsBinding.instance.removeObserver(this);
@@ -577,7 +579,8 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
       final chosen = widget.episodeVid == null
           ? episodes.firstWhere((episode) => episode.index == resume?.index, orElse: () => episodes.first)
           : episodes.firstWhere((episode) => episode.vid == widget.episodeVid, orElse: () => episodes.first);
-      await _openEpisode(chosen, resume: _resumeSeconds ?? resume?.seconds);
+      final matchingResume = resume?.vid == chosen.vid ? resume?.seconds : null;
+      await _openEpisode(chosen, resume: _resumeSeconds ?? matchingResume);
     } on Object catch (error) {
       appLog.forCategory('hongguo.play').warning('playback step failed', fields: {'error': '$error'});
       if (!mounted || _disposed) return;
@@ -674,7 +677,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
           );
       if (!mounted || _disposed) {
         if (existing == null) {
-          silencePlayer(handle);
+          unawaited(silencePlayer(handle));
           unawaited(_kernel.release(handle.id));
         }
         return;
@@ -728,7 +731,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
       final stale = _handle;
       if (stale != null) {
         _handle = null;
-        silencePlayer(stale);
+        unawaited(silencePlayer(stale));
         unawaited(_kernel.release(stale.id));
       }
       setState(() => _opening = false);
@@ -993,14 +996,17 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
   void _bind(PlayerHandle handle) {
     if (_boundPlayer == handle.id) return;
     _boundPlayer = handle.id;
+    _aspectRatio = 0;
     unawaited(_transportSub?.cancel() ?? Future<void>.value());
     unawaited(_eventSub?.cancel() ?? Future<void>.value());
     unawaited(_geometrySub?.cancel() ?? Future<void>.value());
     _geometrySub = handle.geometryController.state.listen((state) {
-      if (!mounted) return;
+      if (!mounted || _boundPlayer != handle.id) return;
       final size = state.geometry.videoSize;
       if (size.width <= 0 || size.height <= 0) return;
-      _aspectRatio = size.width / size.height;
+      final ratio = size.width / size.height;
+      if (!ratio.isFinite || (_aspectRatio - ratio).abs() < 0.01) return;
+      setState(() => _aspectRatio = ratio);
       // The fullscreen and compact-window drivers shape their surfaces from
       // the picture's own size; the small window locks to the video instead
       // of the config's 16:9.
@@ -1273,7 +1279,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     );
     if (!ok || !mounted || _disposed) return;
     // The window now carries the sound: this page goes quiet before it pops.
-    silencePlayer(handle);
+    unawaited(silencePlayer(handle));
     if (mounted && context.mounted && Navigator.of(context).canPop()) Navigator.of(context).pop();
   }
 
@@ -1402,12 +1408,104 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     context.pop();
   }
 
+  TrayPlaybackSnapshot? _traySnapshot(WidgetRef ref) {
+    final handle = _handle;
+    if (!_playerReady || _error != null || handle == null) return null;
+    final detail = _detail;
+    final episode = _episode;
+    final seriesTitle = detail?.meta.title ?? '';
+    final title = episode == null
+        ? seriesTitle
+        : seriesTitle.isEmpty
+        ? episode.title
+        : '$seriesTitle · ${context.t.hongguo.episodeLabel(index: episode.index)}';
+    if (title.isEmpty) return null;
+    final previous = _previousEpisode();
+    final next = _nextEpisode();
+    return TrayPlaybackSnapshot(
+      title: title,
+      playing: _transport?.isPlaying ?? false,
+      muted: _effectivelyMuted,
+      actions: {
+        TrayPlaybackAction.togglePlay,
+        TrayPlaybackAction.rewind,
+        TrayPlaybackAction.forward,
+        TrayPlaybackAction.mute,
+        if (handle.canCaptureScreenshot) TrayPlaybackAction.screenshot,
+        TrayPlaybackAction.previousEpisode,
+        TrayPlaybackAction.nextEpisode,
+        TrayPlaybackAction.close,
+      },
+      disabled: {
+        if (previous == null) TrayPlaybackAction.previousEpisode,
+        if (next == null) TrayPlaybackAction.nextEpisode,
+      },
+    );
+  }
+
+  Future<void> _executeTrayAction(TrayPlaybackAction action) async {
+    if (!mounted) return;
+    Future<void> seek(int seconds) async {
+      final transport = _transport;
+      if (transport == null) return;
+      final target = transport.position + Duration(seconds: seconds);
+      final end = transport.duration;
+      final clamped = target < Duration.zero
+          ? Duration.zero
+          : end > Duration.zero && target > end
+          ? end
+          : target;
+      await _seekTo(clamped.inMilliseconds / 1000);
+    }
+
+    switch (action) {
+      case TrayPlaybackAction.show:
+        await ref.read(appWindowContextProvider).host.show();
+      case TrayPlaybackAction.togglePlay:
+        await _togglePlay();
+      case TrayPlaybackAction.rewind:
+        await seek(-10);
+      case TrayPlaybackAction.forward:
+        await seek(10);
+      case TrayPlaybackAction.mute:
+        await _setMuted(muted: !_effectivelyMuted);
+      case TrayPlaybackAction.screenshot:
+        await _screenshot();
+      case TrayPlaybackAction.previousEpisode:
+        final previous = _previousEpisode();
+        if (previous != null) await _openEpisode(previous);
+      case TrayPlaybackAction.nextEpisode:
+        final next = _nextEpisode();
+        if (next != null) await _openEpisode(next);
+      case TrayPlaybackAction.close:
+        _leave();
+      case TrayPlaybackAction.previous:
+      case TrayPlaybackAction.next:
+      case TrayPlaybackAction.previousPart:
+      case TrayPlaybackAction.nextPart:
+      case TrayPlaybackAction.openQueue:
+      case TrayPlaybackAction.openGuide:
+      case TrayPlaybackAction.openChat:
+      case TrayPlaybackAction.startRecording:
+      case TrayPlaybackAction.stopRecording:
+        break;
+    }
+  }
+
+  Widget _withTrayPlayback(Widget child) => TrayPlaybackBinding(
+    sessionId: 'hongguo:${widget.seriesId}',
+    module: AppModule.hongguo,
+    snapshot: _traySnapshot,
+    execute: _trayExecutor,
+    child: child,
+  );
+
   /// The stored checkpoint, when one exists and is worth resuming. A
   /// finished series keeps its history row but is not resumed.
-  ({int index, double seconds})? _readProgress() {
+  ({String vid, int index, double seconds})? _readProgress() {
     final row = ref.read(hongguoLibraryProvider).progressOf(widget.seriesId);
     if (row == null || row.completed || row.positionMs <= 0) return null;
-    return (index: row.episodeIndex, seconds: row.positionMs / 1000);
+    return (vid: row.episodeVid, index: row.episodeIndex, seconds: row.positionMs / 1000);
   }
 
   /// Saves the episode and position at most once every few seconds — the
@@ -1545,29 +1643,62 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     final immersive = presentationController.modeOwnsWindow(presentation);
     // 矮窗（高 <480）横屏沉浸：满铺画面加覆盖控件，页头退场——判定是
     // 窗口的形状，与平台无关（与直播间同一台排版机）。
-    final windowSize = MediaQuery.sizeOf(context);
-    final landscapeImmersive = PlaybackLayout.resolve(
-      width: windowSize.width,
-      height: windowSize.height,
-    ).landscapeImmersive;
+    final device = ref.watch(adaptiveDeviceProvider);
+    final playbackLayout = PlaybackLayout.fromFacts(
+      facts: AdaptiveLayoutScope.of(context),
+      device: device,
+      mediaAspectRatio: _aspectRatio,
+    );
+    final landscapeImmersive = playbackLayout.landscapeImmersive;
     // The arrows mirror the room page: up and down take the wheel's step (the
     // 画质与音频 setting) toward the volume, left and right skip five seconds.
     // A TV keeps its arrows for focus; the remote drives the volume itself.
-    final tv = ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv;
+    final tv = device.isTv;
+    if (!_loading && detail != null && detail.episodes.isEmpty) {
+      return _withTrayPlayback(
+        Scaffold(
+          backgroundColor: colors.canvas,
+          body: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(DsSpace.s24),
+              child: DsEmptyState(
+                icon: const DsIcon(DsIcons.video),
+                title: Text(t.hongguo.playbackEmpty),
+                actions: [
+                  DsButton(
+                    variant: DsButtonVariant.secondary,
+                    leading: const DsIcon(DsIcons.arrowLeft, size: 16),
+                    onPressed: _leave,
+                    child: Text(t.common.back),
+                  ),
+                  DsButton(
+                    leading: const DsIcon(DsIcons.refresh, size: 16),
+                    onPressed: () => unawaited(_load()),
+                    child: Text(t.common.refresh),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     if (immersive) {
       // The owned window keeps the keyboard its page had: Escape backs out of
       // the mode it sits in, I raises the stream's figures. The chrome's own
       // autofocus keeps the bindings live while the strip is up.
-      return Scaffold(
-        backgroundColor: colors.canvas,
-        body: CallbackShortcuts(
-          bindings: {
-            const SingleActivator(LogicalKeyboardKey.escape): _leave,
-            if (!tv)
-              const SingleActivator(LogicalKeyboardKey.keyI): () =>
-                  ref.read(playerStatsVisibleProvider.notifier).toggle(),
-          },
-          child: Focus(autofocus: true, child: _playerSurface(context, immersive: true)),
+      return _withTrayPlayback(
+        Scaffold(
+          backgroundColor: colors.canvas,
+          body: CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.escape): _leave,
+              if (!tv)
+                const SingleActivator(LogicalKeyboardKey.keyI): () =>
+                    ref.read(playerStatsVisibleProvider.notifier).toggle(),
+            },
+            child: Focus(autofocus: true, child: _playerSurface(context, immersive: true)),
+          ),
         ),
       );
     }
@@ -1607,102 +1738,108 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
       unawaited(_setSpeed(choices[next]));
     }
 
-    return PlayerBarTier(
-      tv: tv,
-      child: CallbackShortcuts(
-        bindings: {
-          // A remote cannot tap the picture to raise the bar, so its transport
-          // keys wake the chrome they drive.
-          const SingleActivator(LogicalKeyboardKey.space): () {
-            _wake();
-            unawaited(_togglePlay());
-          },
-          const SingleActivator(LogicalKeyboardKey.keyF): () {
-            _wake();
-            unawaited(_toggleFullscreen());
-          },
-          // The window variant of the same verb, on the desktop's own chord.
-          const SingleActivator(LogicalKeyboardKey.f11): () {
-            _wake();
-            unawaited(_toggleWindowFullscreen());
-          },
-          // The stream's own figures: the key every player answers to, over
-          // the same panel the bar's menu item opens.
-          if (!tv)
-            const SingleActivator(LogicalKeyboardKey.keyI): () =>
-                ref.read(playerStatsVisibleProvider.notifier).toggle(),
-          const SingleActivator(LogicalKeyboardKey.escape): _leave,
-          // While the bar is down a TV's arrows and OK have nothing to move
-          // through, so they raise it; while it is up they stay with focus.
-          if (tv && !_controlsVisible) ...{
-            const SingleActivator(LogicalKeyboardKey.arrowUp): _wake,
-            const SingleActivator(LogicalKeyboardKey.arrowDown): _wake,
-            const SingleActivator(LogicalKeyboardKey.arrowLeft): _wake,
-            const SingleActivator(LogicalKeyboardKey.arrowRight): _wake,
-            const SingleActivator(LogicalKeyboardKey.select): _wake,
-          },
-          if (!tv) const SingleActivator(LogicalKeyboardKey.arrowUp): () => nudgeVolume(volumeStep),
-          if (!tv) const SingleActivator(LogicalKeyboardKey.arrowDown): () => nudgeVolume(-volumeStep),
-          if (!tv) const SingleActivator(LogicalKeyboardKey.arrowLeft): () => nudgeKeySeek(-1),
-          if (!tv) const SingleActivator(LogicalKeyboardKey.arrowRight): () => nudgeKeySeek(1),
-          // The speed ladder and the sound: comma and period walk the panel's
-          // own choices, M flips the mute.
-          if (!tv) const SingleActivator(LogicalKeyboardKey.comma): () => stepSpeed(-1),
-          if (!tv) const SingleActivator(LogicalKeyboardKey.period): () => stepSpeed(1),
-          if (!tv)
-            const SingleActivator(LogicalKeyboardKey.keyM): () {
+    return _withTrayPlayback(
+      PlayerBarTier(
+        tv: tv,
+        child: CallbackShortcuts(
+          bindings: {
+            // A remote cannot tap the picture to raise the bar, so its transport
+            // keys wake the chrome they drive.
+            const SingleActivator(LogicalKeyboardKey.space): () {
               _wake();
-              unawaited(_setMuted(muted: !_effectivelyMuted));
+              unawaited(_togglePlay());
             },
-        },
-        child: Scaffold(
-          backgroundColor: colors.canvas,
-          body: landscapeImmersive
-              ? Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    _playerSurface(context, immersive: false, fills: true),
-                    PositionedDirectional(
-                      top: 0,
-                      start: 0,
-                      child: SafeArea(
-                        child: Padding(
-                          padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s8, DsSpace.s12, 0),
-                          child: Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: PlayerGlassPill(
-                              child: PlayerBarButton(icon: DsIcons.arrowLeft, label: t.common.back, onPressed: _leave),
+            const SingleActivator(LogicalKeyboardKey.keyF): () {
+              _wake();
+              unawaited(_toggleFullscreen());
+            },
+            // The window variant of the same verb, on the desktop's own chord.
+            const SingleActivator(LogicalKeyboardKey.f11): () {
+              _wake();
+              unawaited(_toggleWindowFullscreen());
+            },
+            // The stream's own figures: the key every player answers to, over
+            // the same panel the bar's menu item opens.
+            if (!tv)
+              const SingleActivator(LogicalKeyboardKey.keyI): () =>
+                  ref.read(playerStatsVisibleProvider.notifier).toggle(),
+            const SingleActivator(LogicalKeyboardKey.escape): _leave,
+            // While the bar is down a TV's arrows and OK have nothing to move
+            // through, so they raise it; while it is up they stay with focus.
+            if (tv && !_controlsVisible) ...{
+              const SingleActivator(LogicalKeyboardKey.arrowUp): _wake,
+              const SingleActivator(LogicalKeyboardKey.arrowDown): _wake,
+              const SingleActivator(LogicalKeyboardKey.arrowLeft): _wake,
+              const SingleActivator(LogicalKeyboardKey.arrowRight): _wake,
+              const SingleActivator(LogicalKeyboardKey.select): _wake,
+            },
+            if (!tv) const SingleActivator(LogicalKeyboardKey.arrowUp): () => nudgeVolume(volumeStep),
+            if (!tv) const SingleActivator(LogicalKeyboardKey.arrowDown): () => nudgeVolume(-volumeStep),
+            if (!tv) const SingleActivator(LogicalKeyboardKey.arrowLeft): () => nudgeKeySeek(-1),
+            if (!tv) const SingleActivator(LogicalKeyboardKey.arrowRight): () => nudgeKeySeek(1),
+            // The speed ladder and the sound: comma and period walk the panel's
+            // own choices, M flips the mute.
+            if (!tv) const SingleActivator(LogicalKeyboardKey.comma): () => stepSpeed(-1),
+            if (!tv) const SingleActivator(LogicalKeyboardKey.period): () => stepSpeed(1),
+            if (!tv)
+              const SingleActivator(LogicalKeyboardKey.keyM): () {
+                _wake();
+                unawaited(_setMuted(muted: !_effectivelyMuted));
+              },
+          },
+          child: Scaffold(
+            backgroundColor: colors.canvas,
+            body: landscapeImmersive
+                ? Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      _playerSurface(context, immersive: false, fills: true),
+                      PositionedDirectional(
+                        top: 0,
+                        start: 0,
+                        child: SafeArea(
+                          child: Padding(
+                            padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s8, DsSpace.s12, 0),
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: PlayerGlassPill(
+                                child: PlayerBarButton(
+                                  icon: DsIcons.arrowLeft,
+                                  label: t.common.back,
+                                  onPressed: _leave,
+                                ),
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    PageHeader(
-                      title: _episode == null
-                          ? detail?.meta.title ?? t.hongguo.opening
-                          : '${detail?.meta.title ?? ''} · ${t.hongguo.episodeLabel(index: _episode!.index)}',
-                    ),
-                    Expanded(
-                      child: _loading && detail == null
-                          ? const Center(child: DsSpinner(style: DsSpinnerStyle(size: 28)))
-                          : _error != null && detail == null
-                          ? Center(
-                              child: DsEmptyState(
-                                icon: const DsIcon(DsIcons.cloudOff),
-                                title: Text(t.hongguo.loadFailed),
-                                description: Text(_error!),
-                                actions: [DsButton(onPressed: () => unawaited(_load()), child: Text(t.common.retry))],
-                              ),
-                            )
-                          : _body(context, detail),
-                    ),
-                  ],
-                ),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      PageHeader(
+                        title: _episode == null
+                            ? detail?.meta.title ?? t.hongguo.opening
+                            : '${detail?.meta.title ?? ''} · ${t.hongguo.episodeLabel(index: _episode!.index)}',
+                      ),
+                      Expanded(
+                        child: _loading && detail == null
+                            ? const Center(child: DsSpinner(style: DsSpinnerStyle(size: 28)))
+                            : _error != null && detail == null
+                            ? Center(
+                                child: DsEmptyState(
+                                  icon: const DsIcon(DsIcons.cloudOff),
+                                  title: Text(t.hongguo.loadFailed),
+                                  description: Text(_error!),
+                                  actions: [DsButton(onPressed: () => unawaited(_load()), child: Text(t.common.retry))],
+                                ),
+                              )
+                            : _body(context, detail),
+                      ),
+                    ],
+                  ),
+          ),
         ),
       ),
     );
@@ -1729,12 +1866,24 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
   /// back. A compact window (a phone, or a window under it) stacks: the
   /// stage on top, then what is playing, the comments, and the episodes
   /// folded to the one on air.
-  Widget _body(BuildContext context, HongguoSeriesDetail? detail) {
+  Widget _body(BuildContext context, HongguoSeriesDetail? detail) => LayoutBuilder(
+    builder: (context, constraints) {
+      final layout = PlaybackLayout.fromFacts(
+        facts: AdaptiveLayoutScope.of(context),
+        device: ref.watch(adaptiveDeviceProvider),
+        containerSize: constraints.biggest,
+        mediaAspectRatio: _aspectRatio,
+      );
+      return _bodyAtWidth(context, detail, constraints.maxWidth, layout);
+    },
+  );
+
+  Widget _bodyAtWidth(BuildContext context, HongguoSeriesDetail? detail, double width, PlaybackLayout layout) {
     final t = context.t;
     // The page's own margin, asked from the app's one rule rather than kept
     // here: on a phone a private 20 puts this page's left edge beside every
     // other page's 16.
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     final head = detail == null ? const _HeadSkeleton() : _watchHead(context, detail, t);
     // The compact window's episodes fold to the one on air and open on
     // demand; the rail beside the regular-and-wider window lists the whole
@@ -1750,7 +1899,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
         ? null
         : HongguoEpisodeList(detail: detail, current: _episode, onOpen: (episode) => unawaited(_openEpisode(episode)));
     final comments = HongguoCommentPanel(seriesId: widget.seriesId, episodeVid: _episode?.vid ?? '');
-    if (MediaQuery.sizeOf(context).width < kPlaybackCompactBreakpoint) {
+    if (layout.containerClass == PlaybackWindowClass.compact) {
       // A compact window's portrait stage is the phone's player: the action
       // rail rides the picture's own edge, drawn for the on-video ink.
       final player = Center(child: _stage(context));
@@ -1778,7 +1927,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
         ],
       ),
     );
-    final railMax = (MediaQuery.sizeOf(context).width - _railStageFloor).clamp(_railMin, _railMax);
+    final railMax = (width - _railStageFloor).clamp(_railMin, _railMax);
     final railWidth = _railWidth.clamp(_railMin, railMax);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2127,7 +2276,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     return Consumer(
       builder: (context, ref, _) {
         final favored = ref.watch(hongguoLibraryProvider.select((library) => library.isFavorite(meta.seriesId)));
-        return Column(
+        final rail = Column(
           mainAxisSize: MainAxisSize.min,
           spacing: DsSpace.s12,
           children: [
@@ -2171,6 +2320,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
             ),
           ],
         );
+        return onVideo ? SingleChildScrollView(child: rail) : rail;
       },
     );
   }
@@ -2425,7 +2575,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                     // the way out's row; the stage centres it on the picture's
                     // own edge.
                     top: immersive ? DsSpace.s8 + PlayerBarTier.controlSize(context) + DsSpace.s20 : 0,
-                    bottom: immersive ? null : 0,
+                    bottom: immersive ? DsSpace.s8 : 0,
                     end: immersive ? DsSpace.s8 : DsSpace.s12,
                     child: immersive
                         ? _actionRail(t, detail, onVideo: true)
@@ -2441,73 +2591,79 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                     child: ColoredBox(
                       color: OnVideoColors.paneGlass,
                       child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 440),
-                          child: Container(
-                            padding: const EdgeInsets.all(DsSpace.s16),
-                            decoration: DsBoxDecoration(
-                              color: colors.surface,
-                              borderRadius: BorderRadius.circular(theme.radii.overlay),
-                            ),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              spacing: DsSpace.s8,
-                              children: [
-                                DsIcon(DsIcons.circleAlert, size: 24, color: colors.text),
-                                Text(
-                                  _lastFailure ?? _error!,
-                                  textAlign: TextAlign.center,
-                                  style: theme.typography.body.copyWith(color: colors.text),
-                                ),
-                                Text(
-                                  _waitingForNetwork
-                                      ? t.hongguo.waitingForNetwork
-                                      : _autoRecovery
-                                      ? t.hongguo.autoRetry(
-                                          attempt: _recovery.attempts + 1,
-                                          seconds: (_recovery.delay?.inMilliseconds ?? 0) ~/ 1000,
-                                        )
-                                      : t.hongguo.retryExhausted,
-                                  textAlign: TextAlign.center,
-                                  style: theme.typography.caption.copyWith(color: colors.textMuted),
-                                ),
-                                Wrap(
-                                  alignment: WrapAlignment.center,
-                                  spacing: DsSpace.s8,
-                                  runSpacing: DsSpace.s8,
-                                  children: [
-                                    DsButton(onPressed: () => unawaited(_retryNow()), child: Text(t.hongguo.retryNow)),
-                                    if (lower != null)
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.all(DsSpace.s16),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 440),
+                            child: Container(
+                              padding: const EdgeInsets.all(DsSpace.s16),
+                              decoration: DsBoxDecoration(
+                                color: colors.surface,
+                                borderRadius: BorderRadius.circular(theme.radii.overlay),
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                spacing: DsSpace.s8,
+                                children: [
+                                  DsIcon(DsIcons.circleAlert, size: 24, color: colors.text),
+                                  Text(
+                                    _lastFailure ?? _error!,
+                                    textAlign: TextAlign.center,
+                                    style: theme.typography.body.copyWith(color: colors.text),
+                                  ),
+                                  Text(
+                                    _waitingForNetwork
+                                        ? t.hongguo.waitingForNetwork
+                                        : _autoRecovery
+                                        ? t.hongguo.autoRetry(
+                                            attempt: _recovery.attempts + 1,
+                                            seconds: (_recovery.delay?.inMilliseconds ?? 0) ~/ 1000,
+                                          )
+                                        : t.hongguo.retryExhausted,
+                                    textAlign: TextAlign.center,
+                                    style: theme.typography.caption.copyWith(color: colors.textMuted),
+                                  ),
+                                  Wrap(
+                                    alignment: WrapAlignment.center,
+                                    spacing: DsSpace.s8,
+                                    runSpacing: DsSpace.s8,
+                                    children: [
                                       DsButton(
-                                        variant: DsButtonVariant.secondary,
-                                        onPressed: () => unawaited(_retryLower(lower.quality)),
-                                        child: Text(t.hongguo.retryLower(height: lower.quality)),
+                                        onPressed: () => unawaited(_retryNow()),
+                                        child: Text(t.hongguo.retryNow),
                                       ),
-                                    if (immersive)
-                                      DsButton(
-                                        variant: DsButtonVariant.ghost,
-                                        // The small window has no fullscreen to
-                                        // fall into: back to the page is what
-                                        // 「回选集」 means there.
-                                        onPressed: () => unawaited(
-                                          ref.read(roomPresentationProvider) == PresentationMode.pip
-                                              ? _togglePip()
-                                              : _toggleFullscreen(),
+                                      if (lower != null)
+                                        DsButton(
+                                          variant: DsButtonVariant.secondary,
+                                          onPressed: () => unawaited(_retryLower(lower.quality)),
+                                          child: Text(t.hongguo.retryLower(height: lower.quality)),
                                         ),
-                                        child: Text(t.hongguo.backToEpisodes),
-                                      ),
-                                    if (_autoRecovery)
-                                      DsButton(
-                                        variant: DsButtonVariant.ghost,
-                                        onPressed: () {
-                                          _cancelRecovery();
-                                          setState(() => _autoRecovery = false);
-                                        },
-                                        child: Text(t.hongguo.stopAutoRetry),
-                                      ),
-                                  ],
-                                ),
-                              ],
+                                      if (immersive)
+                                        DsButton(
+                                          variant: DsButtonVariant.ghost,
+                                          // The small window has no fullscreen to
+                                          // fall into: back to the page is what
+                                          // 「回选集」 means there.
+                                          onPressed: () => unawaited(
+                                            ref.read(roomPresentationProvider) == PresentationMode.pip
+                                                ? _togglePip()
+                                                : _toggleFullscreen(),
+                                          ),
+                                          child: Text(t.hongguo.backToEpisodes),
+                                        ),
+                                      if (_autoRecovery)
+                                        DsButton(
+                                          variant: DsButtonVariant.ghost,
+                                          onPressed: () {
+                                            _cancelRecovery();
+                                            setState(() => _autoRecovery = false);
+                                          },
+                                          child: Text(t.hongguo.stopAutoRetry),
+                                        ),
+                                    ],
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -3706,7 +3862,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
   /// idle, the room's keepControls rule — the remote's focus walk is the
   /// only way through the bar, and a bar that folds under a focused button
   /// strands the walk.
-  bool get _isTv => ref.read(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv;
+  bool get _isTv => ref.read(adaptiveDeviceProvider).isTv;
 
   void _scheduleHide() {
     // The tracker still walks the regions a leaving page owned: its exit
@@ -3897,8 +4053,9 @@ final class _HeadSkeleton extends StatelessWidget {
       children: [
         DsSkeleton(width: double.infinity, height: 20, strong: true),
         DsSkeleton(width: 260, height: 12),
-        Row(
+        Wrap(
           spacing: DsSpace.s8,
+          runSpacing: DsSpace.s8,
           children: [
             DsSkeleton(width: 88, height: 30),
             DsSkeleton(width: 88, height: 30),

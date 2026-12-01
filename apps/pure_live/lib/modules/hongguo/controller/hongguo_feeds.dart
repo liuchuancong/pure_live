@@ -92,13 +92,13 @@ final class HongguoBrowseController extends Notifier<Map<String, HongguoBrowseFe
     final generation = (_generations[genre.name] ?? 0) + 1;
     _generations[genre.name] = generation;
     _write(genre, (
-      items: cursor == null ? const <HongguoSeries>[] : current.items,
+      items: current.items,
       cursor: cursor,
       loading: true,
       hasMore: current.hasMore,
       error: null,
       selection: selection,
-      groups: cursor == null ? const <HongguoFilterRow>[] : current.groups,
+      groups: current.groups,
     ));
     try {
       final page = await ref
@@ -188,7 +188,7 @@ final class HongguoLatestController extends Notifier<Map<String, HongguoLatestFe
     final generation = (_generations[genre.name] ?? 0) + 1;
     _generations[genre.name] = generation;
     _write(genre, (
-      items: cursor == null ? const [] : current.items,
+      items: current.items,
       cursor: cursor,
       loading: true,
       hasMore: current.hasMore,
@@ -434,7 +434,8 @@ final class HongguoSearchController extends Notifier<HongguoSearchState> {
       state = _searchState(history: state.history);
       return Future.value();
     }
-    return _load(word, genre, null, const []);
+    final sameQuery = state.query == word && state.genre == genre;
+    return _load(word, genre, null, sameQuery ? state.items : const []);
   }
 
   /// The next page of the committed query when one is left.
@@ -446,7 +447,7 @@ final class HongguoSearchController extends Notifier<HongguoSearchState> {
   /// Runs the committed query again from its first page.
   Future<void> retry() {
     if (state.query.isEmpty) return Future.value();
-    return _load(state.query, state.genre, null, const []);
+    return _load(state.query, state.genre, null, state.items);
   }
 
   /// Asks for words matching [word] once the typing pauses. A blank field
@@ -529,7 +530,7 @@ final class HongguoSearchController extends Notifier<HongguoSearchState> {
       state = _searchState(
         query: query,
         genre: genre,
-        items: _appended(held, result.items),
+        items: cursor == null ? result.items : _appended(held, result.items),
         cursor: result.next,
         hasMore: result.hasMore,
         history: history,
@@ -570,7 +571,7 @@ final class HongguoSearchController extends Notifier<HongguoSearchState> {
       state = _searchState(
         query: query,
         genre: genre,
-        items: _appended(held, fallback.items),
+        items: page == 1 ? fallback.items : _appended(held, fallback.items),
         cursor: HongguoSearchCursor(page: page + 1),
         hasMore: fallback.hasMore,
         history: history,

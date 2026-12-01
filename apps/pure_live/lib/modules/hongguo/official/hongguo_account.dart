@@ -206,7 +206,7 @@ final class HongguoAccountClient {
       throw const HongguoAccountFailure('登录态未通过账号验证，请重新登录');
     }
     final name = _str(data, 'user_name');
-    return HongguoProfile(id: id, nickname: name.isEmpty ? '红果用户' : name);
+    return HongguoProfile(id: id, nickname: name);
   }
 
   /// The cloud watch history, its rows resolved to series metadata.

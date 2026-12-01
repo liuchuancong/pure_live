@@ -30,6 +30,13 @@ String hongguoDurationText(Duration duration) {
 /// fixes — never pushes the two lines over the card's edge.
 const double kHongguoSeriesCardInfoExtent = kRoomCardInfoExtent;
 
+/// The name block's designed height, grown with system text so every poster
+/// grid and shelf gives the title and listing line the same room.
+double hongguoSeriesCardInfoExtent(BuildContext context) {
+  final scaled = AdaptiveLayoutScope.textScalerOf(context).scale(kHongguoSeriesCardInfoExtent);
+  return scaled < kHongguoSeriesCardInfoExtent ? kHongguoSeriesCardInfoExtent : scaled;
+}
+
 /// The poster card's width over height: the one measure both of its homes use,
 /// the card grids' tiles and [HongguoShelf]'s row. The 3:4 cover is a preference
 /// under it and takes the height the name block leaves.
@@ -39,7 +46,10 @@ const double kHongguoSeriesTileAspect = 0.62;
 /// once because both of its homes and the card preview need the same number — the
 /// cover takes whatever the fixed name block leaves, so a caller that knows the
 /// width knows the height.
-double hongguoSeriesTileHeight(double width) => width / kHongguoSeriesTileAspect;
+double hongguoSeriesTileHeight(double width, {double? infoExtent}) {
+  final extra = infoExtent == null ? 0 : math.max(0, infoExtent - kHongguoSeriesCardInfoExtent);
+  return width / kHongguoSeriesTileAspect + extra;
+}
 
 /// The list layout's row height: the room card's own list measure, which this
 /// module's rows keep and the grids that host them hand them. A row built by
@@ -432,8 +442,8 @@ final class _HongguoSeriesCardState extends ConsumerState<HongguoSeriesCard> wit
                     ],
                   ),
                 ),
-                SizedBox(
-                  height: kHongguoSeriesCardInfoExtent,
+                ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: hongguoSeriesCardInfoExtent(context)),
                   child: Padding(
                     // The name sits close under the poster and the listing line
                     // under it, both on one line — the room card's information
@@ -1030,7 +1040,7 @@ final class HongguoShelf extends ConsumerWidget {
             // The shelf's posters take the poster walls' measure, so the same
             // card never draws two shapes; the height is stated because the
             // cover takes whatever the fixed name block leaves it.
-            final cardHeight = hongguoSeriesTileHeight(cardWidth);
+            final cardHeight = hongguoSeriesTileHeight(cardWidth, infoExtent: hongguoSeriesCardInfoExtent(context));
             if (error != null && items.isEmpty) {
               return Row(
                 spacing: DsSpace.s12,
