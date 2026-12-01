@@ -1,6 +1,8 @@
 import 'dart:async' show StreamSubscription, unawaited;
 
+import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderFamily;
 import 'package:live_sites/live_sites.dart';
 import 'package:media_core/media_core.dart';
 import 'package:media_core_live/media_core_live.dart';
@@ -8,6 +10,7 @@ import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/modules/live/favorites/favorites.dart';
 import 'package:pure_live/modules/live/multiview/multiview_controller.dart' show MultiviewLayout, multiviewProvider;
+import 'package:pure_live/shared/player/player_teardown.dart' show silencePlayer;
 import 'package:pure_live/shared/rooms/auto_room_switch.dart';
 
 /// Where one pane's session stands.
@@ -53,6 +56,35 @@ typedef MultiviewPlaybackState = ({
   bool pendingRestore,
 });
 
+/// The playback facts the wall's arrangement and toolbar depend on.
+///
+/// Transport and line changes stay in each pane's subscription, so one pane
+/// moving does not rebuild its siblings.
+@immutable
+final class MultiviewPlaybackShell {
+  MultiviewPlaybackShell({required this.selected, required this.allMuted, required Map<int, LiveRoom?> rooms})
+    : rooms = Map.unmodifiable(rooms);
+
+  final int? selected;
+  final bool allMuted;
+  final Map<int, LiveRoom?> rooms;
+
+  @override
+  bool operator ==(Object other) =>
+      other is MultiviewPlaybackShell &&
+      selected == other.selected &&
+      allMuted == other.allMuted &&
+      rooms.length == other.rooms.length &&
+      rooms.entries.every((entry) => other.rooms.containsKey(entry.key) && other.rooms[entry.key] == entry.value);
+
+  @override
+  int get hashCode => Object.hash(
+    selected,
+    allMuted,
+    Object.hashAllUnordered(rooms.entries.map((entry) => Object.hash(entry.key, entry.value))),
+  );
+}
+
 /// The walls' playback owner.
 ///
 /// One `LivePlaybackController` per assigned pane, all over the room's own
@@ -63,7 +95,7 @@ typedef MultiviewPlaybackState = ({
 /// branch keeps its widgets, so disposal alone would not), coming back opens
 /// the wall's rooms again. The arrangement itself stays in
 /// [multiviewProvider]; this controller only follows it.
-final class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
+class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
   final List<_PaneSession> _sessions = [];
   bool _active = false;
 
@@ -734,22 +766,7 @@ final class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState>
       ..states = null
       ..failures = null;
     final handle = session.handle;
-    if (handle != null) {
-      // The dispose below is queued behind whatever the pane is still doing;
-      // the wall must not be heard over the page the viewer opened next.
-      unawaited(() async {
-        try {
-          await handle.setMute(muted: true);
-        } on Object {
-          // Already gone.
-        }
-        try {
-          await handle.pause();
-        } on Object {
-          // Already gone.
-        }
-      }());
-    }
+    if (handle != null) unawaited(silencePlayer(handle));
     unawaited(session.playback?.dispose() ?? Future<void>.value());
     final ingest = session.ingest;
     session
@@ -864,4 +881,22 @@ final class _PaneOpenFailure implements Exception {
 /// The wall's playback sessions.
 final multiviewPlaybackProvider = NotifierProvider<MultiviewPlaybackController, MultiviewPlaybackState>(
   MultiviewPlaybackController.new,
+);
+
+/// The wall's structural playback projection.
+final multiviewPlaybackShellProvider = Provider<MultiviewPlaybackShell>((ref) {
+  return ref.watch(
+    multiviewPlaybackProvider.select(
+      (playback) => MultiviewPlaybackShell(
+        selected: playback.selected,
+        allMuted: playback.allMuted,
+        rooms: {for (final pane in playback.panes.entries) pane.key: pane.value.room},
+      ),
+    ),
+  );
+});
+
+/// One pane's complete playback, subscribed by that pane alone.
+final ProviderFamily<MultiviewPanePlayback?, int> multiviewPanePlaybackProvider = Provider.family(
+  (ref, slot) => ref.watch(multiviewPlaybackProvider).panes[slot],
 );

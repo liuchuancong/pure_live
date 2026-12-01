@@ -220,18 +220,48 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
     });
   }
 
-  /// The body's width, as the build's own LayoutBuilder measured it — the
-  /// one measure every picking decision shares. The window's width
-  /// disagrees with it by the shell's rail, and a decision made on the
-  /// window while the dock is drawn on the body is a dead zone: a pick
-  /// asked for, a dock never drawn.
-  double _bodyWidth = double.infinity;
+  /// One back order for Escape, the remote and the system gesture: cancel the
+  /// wall's own swap/picker first, then leave the route. The page intercepts
+  /// even a root TV branch so the shell's exit confirmation is not the first
+  /// thing a back press meets.
+  void _leave() {
+    if (!mounted) return;
+    if (_swapSource != null || _pickingSlot != null) {
+      setState(() {
+        _swapSource = null;
+        _pickingSlot = null;
+      });
+      return;
+    }
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(RouteNames.popular);
+    }
+  }
 
-  /// Whether the picker docks beside the wall: past this width both the
-  /// wall and the picking list keep their legs; below it the picker opens
-  /// as a sheet over the wall instead. Only consulted outside the layout
-  /// phase — a post-frame callback or a tap — where the measure is current.
-  bool get _docksBesideWall => _bodyWidth >= 760;
+  Widget _withBackScope(Widget child) => PopScope(
+    canPop: false,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) _leave();
+    },
+    child: CallbackShortcuts(
+      // Escape and the system gesture share the page's one back order.
+      bindings: {const SingleActivator(LogicalKeyboardKey.escape): _leave},
+      child: child,
+    ),
+  );
+
+  /// Whether the picker docks beside the wall. The adaptive area is the
+  /// shell's body width, not the window width behind its navigation rail.
+  bool get _docksBesideWall => AdaptiveLayoutScope.of(context).area.size.width >= 760;
+
+  PlaybackLayout _layoutOf(BuildContext context, BoxConstraints constraints) => PlaybackLayout.fromFacts(
+    facts: AdaptiveLayoutScope.of(context),
+    device: ref.watch(adaptiveDeviceProvider),
+    containerSize: constraints.biggest,
+    barWidth: constraints.maxWidth,
+  );
 
   /// The pick the sheet was last asked for, so a rebuild while the sheet
   /// stands — the wall's playback state changes constantly — does not ask
@@ -251,91 +281,57 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
       // names what went wrong and offers the retry the spinner never
       // could.
       if (wall.error case final error?) {
-        return Center(
-          child: DsEmptyState(
-            icon: const DsIcon(DsIcons.cloudOff),
-            title: Text(t.multiview.wallFailed),
-            description: Text(error),
-            actions: [
-              DsButton(onPressed: () => ref.invalidate(multiviewRepositoryProvider), child: Text(t.common.retry)),
-            ],
+        return _withBackScope(
+          Center(
+            child: DsEmptyState(
+              icon: const DsIcon(DsIcons.cloudOff),
+              title: Text(t.multiview.wallFailed),
+              description: Text(error),
+              actions: [
+                DsButton(onPressed: () => ref.invalidate(multiviewRepositoryProvider), child: Text(t.common.retry)),
+              ],
+            ),
           ),
         );
       }
-      return const SkeletonGrid();
+      return _withBackScope(const SkeletonGrid());
     }
     final rooms = ref.watch(followsProvider.select((state) => state.rooms));
-    final playback = ref.watch(multiviewPlaybackProvider);
+    final playback = ref.watch(multiviewPlaybackShellProvider);
     final selected = playback.selected;
-    final selectedPane = selected == null ? null : playback.panes[selected];
-    final activePanes = [
-      for (final pane in playback.panes.values)
-        if (pane.stage == MultiviewPaneStage.playing) pane,
-    ];
-    final anyPlaying = activePanes.any((pane) => !pane.paused);
-    final controls = ref.read(multiviewPlaybackProvider.notifier);
     final byIdentity = {for (final room in rooms) room.ref.identityKey: room};
     final slots = [
       for (var index = 0; index < wall.slots.length; index++)
-        _slotOf(index, wall.slots[index], byIdentity[wall.slots[index]], playback.panes[index]?.room),
+        _slotOf(index, wall.slots[index], byIdentity[wall.slots[index]], playback.rooms[index]),
     ];
     // The toolbar's focus pill names the pane that owns the sound; a
     // selection without a place in the wall (a layout just shrunk) shows
     // nothing rather than a stale name.
     final audibleName = selected == null || selected < 0 || selected >= slots.length ? null : slots[selected].title;
-    return CallbackShortcuts(
-      // Escape walks out the way the title bar's back arrow does: a
-      // pending swap or an open picker folds first, then a pushed
-      // page pops and a destination branch goes home.
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.escape): () {
-          if (_swapSource != null || _pickingSlot != null) {
-            setState(() {
-              _swapSource = null;
-              _pickingSlot = null;
-            });
-            return;
-          }
-          if (context.canPop()) {
-            context.pop();
-          } else {
-            context.go(RouteNames.popular);
-          }
-        },
-      },
-      child: Column(
+    return _withBackScope(
+      Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
             padding: EdgeInsets.fromLTRB(
-              LiveWindow.pageInset(MediaQuery.sizeOf(context).width),
+              PageLayoutScope.insetOf(context),
               DsSpace.s12,
-              LiveWindow.pageInset(MediaQuery.sizeOf(context).width),
+              PageLayoutScope.insetOf(context),
               DsSpace.s8,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: DsSpace.s8,
               children: [
-                _header(wall, playback, activePanes: activePanes, anyPlaying: anyPlaying, audibleName: audibleName),
-                if (selectedPane != null && selectedPane.stage == MultiviewPaneStage.playing)
-                  _PaneControls(
-                    pane: selectedPane,
-                    onPause: () => unawaited(controls.togglePause(selectedPane.slot)),
-                    onQuality: (quality) => unawaited(_selectQuality(selectedPane.slot, quality)),
-                    onLine: (index) => unawaited(controls.selectLine(selectedPane.slot, index)),
-                    onVolume: (value) => unawaited(controls.setVolume(selectedPane.slot, value, commit: false)),
-                    onVolumeCommit: (value) => unawaited(controls.setVolume(selectedPane.slot, value)),
-                  ),
+                _header(wall, playback, hasPanes: playback.rooms.isNotEmpty, audibleName: audibleName),
+                if (selected != null) _SelectedPaneControls(slot: selected),
               ],
             ),
           ),
           Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {
-                // The measure every picking decision shares; the getter
-                // reads it after layout, where it is current.
-                _bodyWidth = constraints.maxWidth;
+                final playbackLayout = _layoutOf(context, constraints);
                 final picking = _pickingSlot;
                 if (picking == null || picking >= slots.length) {
                   return _wall(wall, slots, playback);
@@ -344,7 +340,7 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
                 // legible. Below the split the wall alone keeps the body,
                 // and the sheet — asked for once per pick, opened after
                 // the frame, where a route may rise — rides above it.
-                if (constraints.maxWidth >= 760) {
+                if (playbackLayout.containerSize.width >= 760) {
                   return Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -394,9 +390,8 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
   /// window folds everything into the shell's head-line more menu.
   Widget _header(
     MultiviewState wall,
-    MultiviewPlaybackState playback, {
-    required List<MultiviewPanePlayback> activePanes,
-    required bool anyPlaying,
+    MultiviewPlaybackShell playback, {
+    required bool hasPanes,
     required String? audibleName,
   }) {
     final t = context.t;
@@ -407,6 +402,16 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
     // The app-wide mute is a second reason the wall can be silent; the
     // button reflects either and clears both in one press.
     final globallyMuted = ref.watch(playbackSettingsProvider.select((settings) => settings.globalMute));
+    final hasPlaying = ref.watch(
+      multiviewPlaybackProvider.select(
+        (state) => state.panes.values.any((pane) => pane.stage == MultiviewPaneStage.playing),
+      ),
+    );
+    final anyPlaying = ref.watch(
+      multiviewPlaybackProvider.select(
+        (state) => state.panes.values.any((pane) => pane.stage == MultiviewPaneStage.playing && !pane.paused),
+      ),
+    );
     final wallMuted = playback.allMuted || globallyMuted;
     final layout = DsSegmentedControl<MultiviewLayout>(
       segments: [
@@ -439,7 +444,7 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
       child: Text(t.multiview.addRoom),
     );
     final switches = [
-      if (playback.panes.isNotEmpty)
+      if (hasPanes)
         _ToolbarButton(
           iconAsset: wallMuted ? 'assets/icons/volume-muted.svg' : 'assets/icons/volume.svg',
           semanticLabel: wallMuted ? t.multiview.unmuteAll : t.multiview.muteAll,
@@ -454,7 +459,7 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
             }
           },
         ),
-      if (activePanes.isNotEmpty)
+      if (hasPlaying)
         _ToolbarButton(
           iconAsset: anyPlaying ? 'assets/icons/pause.svg' : 'assets/icons/play.svg',
           semanticLabel: anyPlaying ? t.multiview.pauseAll : t.multiview.resumeAll,
@@ -462,9 +467,8 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
           onPressed: () => unawaited(controls.togglePauseAll()),
         ),
     ];
-    // A stacked toolbar hands everything to the shell's head line as one
-    // labelled more menu: the arrangements, then the wall's switches. The
-    // page keeps only the wall below.
+    // A stacked toolbar hands the arrangements and playback verbs to the
+    // shell's head line; the page keeps only the wall below.
     if (PageLayoutScope.isNarrow(context)) {
       void chooseLayout(MultiviewLayout arrangement) {
         setState(() => _swapSource = null);
@@ -479,85 +483,55 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
         }
       }
 
-      publishPageHeadActions(context, ref, NavigationItem.multiview, [
-        DsButton(
-          variant: DsButtonVariant.secondary,
-          size: DsSize.sm,
-          semanticLabel: t.common.more,
-          leading: const DsIcon(DsIcons.chevronDown, size: 14),
-          child: Text(t.common.more),
-          onPressed: () => unawaited(
-            showActionsPanel(
-              context,
-              title: t.common.more,
-              children: [
-                DsListSection(
-                  header: Text(t.multiview.layoutLabel),
-                  children: [
-                    for (final arrangement in MultiviewLayout.values)
-                      DsListRow(
-                        title: Text(_arrangementLabel(arrangement)),
-                        trailing: wall.layout == arrangement ? const DsIcon(DsIcons.check, size: 16) : null,
-                        onPressed: () {
-                          Navigator.of(context).pop();
-                          chooseLayout(arrangement);
-                        },
-                      ),
-                  ],
-                ),
-                DsListSection(
-                  children: [
-                    if (audibleFocus case final focus?)
-                      DsListRow(
-                        leading: const DsIcon(DsIcons.volume),
-                        title: Text(focus.name),
-                        description: Text(t.multiview.audibleFocus),
-                        onPressed: () {
-                          Navigator.of(context).pop();
-                          focus.onPressed();
-                        },
-                      ),
-                    DsListRow(
-                      leading: DsIcon(wallMuted ? DsIcons.volumeOff : DsIcons.volume),
-                      title: Text(wallMuted ? t.multiview.unmuteAll : t.multiview.muteAll),
-                      onPressed: () {
-                        Navigator.of(context).pop();
-                        toggleMute();
-                      },
-                    ),
-                    if (activePanes.isNotEmpty)
-                      DsListRow(
-                        leading: DsIcon(anyPlaying ? DsIcons.pause : DsIcons.play),
-                        title: Text(anyPlaying ? t.multiview.pauseAll : t.multiview.resumeAll),
-                        onPressed: () {
-                          Navigator.of(context).pop();
-                          unawaited(controls.togglePauseAll());
-                        },
-                      ),
-                  ],
-                ),
-                DsListSection(
-                  children: [
-                    DsListRow(
-                      leading: const DsIcon(DsIcons.plus),
-                      title: Text(t.multiview.addRoom),
-                      onPressed: () {
-                        Navigator.of(context).pop();
-                        _addRoom();
-                      },
-                    ),
-                  ],
-                ),
-              ],
+      final layoutChoice = DsButton(
+        variant: DsButtonVariant.secondary,
+        size: DsSize.sm,
+        semanticLabel: t.multiview.layoutLabel,
+        leading: const DsIcon(DsIcons.layoutGrid, size: 16),
+        onPressed: () async {
+          final picked = await showChoiceDialog<MultiviewLayout>(
+            context: context,
+            title: t.multiview.layoutLabel,
+            value: wall.layout,
+            options: [
+              for (final arrangement in MultiviewLayout.values)
+                DsSelectOption(value: arrangement, label: _arrangementLabel(arrangement)),
+            ],
+          );
+          if (picked != null && context.mounted) chooseLayout(picked);
+        },
+        child: Text(_arrangementLabel(wall.layout)),
+      );
+      return PageHeadActionsScope(
+        owner: NavigationItem.multiview,
+        actions: [
+          addRoom,
+          layoutChoice,
+          if (hasPanes)
+            DsButton.icon(
+              variant: DsButtonVariant.secondary,
+              size: DsSize.sm,
+              semanticLabel: wallMuted ? t.multiview.unmuteAll : t.multiview.muteAll,
+              icon: DsIcon(wallMuted ? DsIcons.volumeOff : DsIcons.volume, size: 16),
+              onPressed: toggleMute,
             ),
-          ),
-        ),
-      ]);
-      return const SizedBox.shrink();
+          ?audibleFocus,
+          if (hasPlaying)
+            DsButton.icon(
+              variant: DsButtonVariant.secondary,
+              size: DsSize.sm,
+              semanticLabel: anyPlaying ? t.multiview.pauseAll : t.multiview.resumeAll,
+              icon: DsIcon(anyPlaying ? DsIcons.pause : DsIcons.play, size: 16),
+              onPressed: () => unawaited(controls.togglePauseAll()),
+            ),
+        ],
+        child: const SizedBox.shrink(),
+      );
     }
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth < 560) {
+        final playbackLayout = _layoutOf(context, constraints);
+        if (playbackLayout.containerSize.width < 560) {
           return Wrap(
             spacing: DsSpace.s8,
             runSpacing: DsSpace.s6,
@@ -568,8 +542,8 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
         // The reference's 44 px toolbar line: the arrangements and the
         // wall's switches left, the danmaku hint and the add action right,
         // the stretch between the two groups the row's own.
-        return SizedBox(
-          height: 44,
+        return ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
           child: Row(
             spacing: DsSpace.s8,
             children: [
@@ -593,14 +567,6 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
     );
   }
 
-  /// Switches the selected pane's quality; a failure keeps the stream it
-  /// plays and says so.
-  Future<void> _selectQuality(int slot, LivePlayQuality quality) async {
-    final opened = await ref.read(multiviewPlaybackProvider.notifier).selectQuality(slot, quality);
-    if (opened || !mounted) return;
-    showDsToast(context: context, title: context.t.multiview.qualityFailed);
-  }
-
   /// One pane's data: its place in the wall, the identity it holds and the
   /// room that identity resolves to.
   _Slot _slotOf(int index, String? key, LiveRoom? followed, LiveRoom? played) {
@@ -622,23 +588,24 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
   /// The wall: the layout's grid of panes, each an equal share of the
   /// body's width and height; the 1+3 arrangement instead gives its
   /// selected pane the large place and the other three a rail.
-  Widget _wall(MultiviewState wall, List<_Slot> slots, MultiviewPlaybackState playback) {
+  Widget _wall(MultiviewState wall, List<_Slot> slots, MultiviewPlaybackShell playback) {
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        LiveWindow.pageInset(MediaQuery.sizeOf(context).width),
+        PageLayoutScope.insetOf(context),
         DsSpace.s4,
-        LiveWindow.pageInset(MediaQuery.sizeOf(context).width),
+        PageLayoutScope.insetOf(context),
         DsSpace.s20,
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
+          final layout = _layoutOf(context, constraints);
           // Tight windows tighten the gaps before the panes give up
           // anything else.
-          final gap = constraints.maxWidth < 560 ? DsSpace.s4 : DsSpace.s8;
+          final gap = layout.containerSize.width < 560 ? DsSpace.s4 : DsSpace.s8;
           if (wall.layout == MultiviewLayout.focus) {
-            return _focusWall(slots, playback, gap, constraints);
+            return _focusWall(slots, playback, gap, layout);
           }
-          final (columns, rows) = _gridOf(wall.layout, wide: constraints.maxWidth >= constraints.maxHeight);
+          final (columns, rows) = _gridOf(wall.layout, wide: layout.facts!.area.orientation == Orientation.landscape);
           return Column(
             spacing: gap,
             children: [
@@ -662,13 +629,13 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
   /// The 1+3 wall: the selected pane large, the other three in a rail
   /// beside it (or below it when that leaves the large pane more room).
   /// A tap on a small pane selects it, so it moves into the large place.
-  Widget _focusWall(List<_Slot> slots, MultiviewPlaybackState playback, double gap, BoxConstraints constraints) {
+  Widget _focusWall(List<_Slot> slots, MultiviewPlaybackShell playback, double gap, PlaybackLayout layout) {
     final largeAt = _largeSlot(slots, playback);
     final smalls = [
       for (final slot in slots)
         if (slot.index != largeAt) slot.index,
     ];
-    final side = _focusSideRail(constraints, gap);
+    final side = _focusSideRail(layout, gap);
     final large = Expanded(flex: 3, child: _pane(slots, playback, largeAt));
     final rail = Expanded(
       child: side
@@ -686,7 +653,7 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
 
   /// The pane that fills the large place: the audible one while it holds a
   /// room, the first assigned one otherwise, and slot 0 for an empty wall.
-  int _largeSlot(List<_Slot> slots, MultiviewPlaybackState playback) {
+  int _largeSlot(List<_Slot> slots, MultiviewPlaybackShell playback) {
     final selected = playback.selected;
     if (selected != null && selected >= 0 && selected < slots.length && slots[selected].key != null) {
       return selected;
@@ -700,9 +667,9 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
   /// Whether the small panes sit beside the large one: whichever of the
   /// rail and the bottom row lets the large pane be wider (the
   /// reference's `WallGeometry.focus`).
-  static bool _focusSideRail(BoxConstraints constraints, double gap) {
-    final width = constraints.maxWidth;
-    final height = constraints.maxHeight;
+  static bool _focusSideRail(PlaybackLayout layout, double gap) {
+    final width = layout.containerSize.width;
+    final height = layout.availableHeight;
     if (!width.isFinite || !height.isFinite) return true;
     // Below: w is a small pane's width.
     final belowByWidth = (width - gap * 2) / 3;
@@ -728,12 +695,10 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
   };
 
   /// One pane of the wall, wired to the page's handlers.
-  Widget _pane(List<_Slot> slots, MultiviewPlaybackState playback, int at) {
+  Widget _pane(List<_Slot> slots, MultiviewPlaybackShell playback, int at) {
     final slot = slots[at];
     return _PaneTile(
-      fit: ref.watch(playbackSettingsProvider).fit.boxFit,
       slot: slot,
-      playback: playback.panes[slot.index],
       selected: playback.selected == slot.index,
       swapSource: _swapSource,
       picking: _pickingSlot == slot.index,
@@ -902,15 +867,13 @@ typedef _Slot = ({int index, String? key, LiveRoom? room, String title, String p
 /// swap. An empty one is a solid slot: the theme's control surface, a
 /// hairline edge, a circled invite and its number — a place in the grid the
 /// viewer can name, not a dashed hole. A pane narrower than the whole
-/// island keeps only the audible and close buttons — the pane's own
-/// measure decides, whichever arrangement produced it. While a swap is
-/// pending ([swapSource]), every pane joins in — the source rings and
-/// each tap elsewhere exchanges.
-final class _PaneTile extends StatelessWidget {
+/// island keeps sound, more and close; the menu carries pause, swap and
+/// open. The pane's own measure decides, whichever arrangement produced
+/// it. While a swap is pending ([swapSource]), every pane joins in — the
+/// source rings and each tap elsewhere exchanges.
+final class _PaneTile extends ConsumerWidget {
   const _PaneTile({
-    required this.fit,
     required this.slot,
-    required this.playback,
     required this.selected,
     required this.swapSource,
     required this.picking,
@@ -924,15 +887,9 @@ final class _PaneTile extends StatelessWidget {
     required this.onSwapWith,
   });
 
-  /// The picture's fit, the viewer's shared 画面比例 setting (KER-02).
-  final BoxFit fit;
-
   /// The pane's data: its place in the wall, the identity it holds and
   /// the room that identity resolves to.
   final _Slot slot;
-
-  /// The pane's playback, null before a session exists (or while empty).
-  final MultiviewPanePlayback? playback;
 
   /// Whether this pane owns the sound.
   final bool selected;
@@ -953,10 +910,13 @@ final class _PaneTile extends StatelessWidget {
   final VoidCallback onSwapWith;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
+    final fit = ref.watch(playbackSettingsProvider.select((settings) => settings.fit.boxFit));
+    final playback = ref.watch(multiviewPanePlaybackProvider(slot.index));
     final colors = DsTheme.colorsOf(context);
     final theme = DsTheme.of(context);
+    final paneInset = DsTheme.sizesOf(context).minTapTarget > 26 ? 0.0 : DsSpace.s6;
     final assigned = slot.key != null;
     final swapping = swapSource != null;
     final isSource = swapSource == slot.index;
@@ -970,7 +930,6 @@ final class _PaneTile extends StatelessWidget {
             if (pane.lines.length > 1) t.player.lineNumber(n: pane.lineIndex + 1),
           ].join(' · ');
     return DsPressable(
-      semanticLabel: assigned ? slot.title : t.multiview.pickRoom,
       onPressed: swapping
           ? onSwapWith
           : assigned
@@ -1012,7 +971,7 @@ final class _PaneTile extends StatelessWidget {
                 ? Stack(
                     fit: StackFit.expand,
                     children: [
-                      _picture(context, colors, theme, lit),
+                      _picture(context, colors, theme, lit, fit: fit, playback: pane),
                       // One row holds both floating pieces, so a long
                       // title yields to the island instead of sliding
                       // under it. The island's set answers the pane's own
@@ -1023,64 +982,82 @@ final class _PaneTile extends StatelessWidget {
                       // on touch density however thin the icon paints.
                       PositionedDirectional(
                         top: DsSpace.s6,
-                        start: DsSpace.s6,
-                        end: DsSpace.s6,
+                        start: paneInset,
+                        end: paneInset,
                         child: LayoutBuilder(
                           builder: (context, constraints) {
                             final tap = DsTheme.sizesOf(context).minTapTarget;
-                            final button = tap > 26 ? tap : 26.0;
-                            const islandChrome = DsSpace.s3 * 2 + 2; // padding over a hairline border
-                            const gaps = DsSpace.s3 * 4;
-                            final islandFull = islandChrome + button * 5 + gaps;
+                            final touch = tap > 26;
+                            final button = touch ? tap : 26.0;
+                            // Touch targets keep their full 44 px even when
+                            // the painted icons and island chrome compact.
+                            final islandGap = touch ? 0.0 : DsSpace.s3;
+                            const border = 2.0;
+                            final islandChrome = border + (touch ? 0 : DsSpace.s3 * 2);
+                            final islandFull = border + DsSpace.s3 * 2 + button * 5 + DsSpace.s3 * 4;
+                            final islandNarrow = islandChrome + button * 3 + islandGap * 2;
                             const rowSpacing = DsSpace.s6;
-                            const tagFloor = 56.0; // a tag that cannot name the room is no tag
+                            // Padding and border survive even when both words
+                            // ellipsize; the platform gap is present only when
+                            // that badge exists.
+                            final tagFloor = 2.0 + DsSpace.s8 * 2 + (slot.platform.isNotEmpty ? DsSpace.s6 : 0.0);
                             final wholeSetFits = constraints.maxWidth >= islandFull + rowSpacing + tagFloor;
+                            final tagFits = constraints.maxWidth >= islandNarrow + rowSpacing + tagFloor;
+                            final island = _PaneIsland(
+                              compact: !wholeSetFits,
+                              buttons: [
+                                _PaneIslandButton(
+                                  icon: pane?.audible ?? false ? DsIcons.volume2 : DsIcons.volumeX,
+                                  semanticLabel: t.multiview.setAudible,
+                                  active: pane?.audible ?? false,
+                                  onPressed: onSelect,
+                                ),
+                                // The middle three earn their place
+                                // only on a pane wide enough to
+                                // carry them beside a real tag.
+                                if (wholeSetFits) ...[
+                                  _PaneIslandButton(
+                                    iconAsset: pane?.paused ?? false
+                                        ? 'assets/icons/play.svg'
+                                        : 'assets/icons/pause.svg',
+                                    semanticLabel: pane?.paused ?? false ? t.multiview.playPane : t.multiview.pausePane,
+                                    onPressed: onPause,
+                                  ),
+                                  _PaneIslandButton(
+                                    icon: DsIcons.arrowLeftRight,
+                                    semanticLabel: t.multiview.swapPane,
+                                    active: isSource,
+                                    onPressed: isSource ? onSwapWith : onSwapStart,
+                                  ),
+                                  _PaneIslandButton(
+                                    icon: DsIcons.externalLink,
+                                    semanticLabel: t.multiview.openRoom,
+                                    onPressed: onOpen,
+                                  ),
+                                ] else
+                                  _PaneMoreMenu(
+                                    roomName: slot.title,
+                                    paused: pane?.paused ?? false,
+                                    swapSource: isSource,
+                                    onPause: onPause,
+                                    onSwapStart: onSwapStart,
+                                    onSwapWith: onSwapWith,
+                                    onOpen: onOpen,
+                                  ),
+                                _PaneIslandButton(
+                                  icon: DsIcons.x,
+                                  semanticLabel: t.multiview.clearPane,
+                                  dangerHover: true,
+                                  onPressed: onClear,
+                                ),
+                              ],
+                            );
                             return Row(
-                              spacing: rowSpacing,
+                              spacing: tagFits ? rowSpacing : 0,
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Flexible(child: _titleTag(theme)),
-                                _PaneIsland(
-                                  buttons: [
-                                    _PaneIslandButton(
-                                      icon: pane?.audible ?? false ? DsIcons.volume2 : DsIcons.volumeX,
-                                      semanticLabel: t.multiview.setAudible,
-                                      active: pane?.audible ?? false,
-                                      onPressed: onSelect,
-                                    ),
-                                    // The middle three earn their place
-                                    // only on a pane wide enough to
-                                    // carry them beside a real tag.
-                                    if (wholeSetFits) ...[
-                                      _PaneIslandButton(
-                                        iconAsset: pane?.paused ?? false
-                                            ? 'assets/icons/play.svg'
-                                            : 'assets/icons/pause.svg',
-                                        semanticLabel: pane?.paused ?? false
-                                            ? t.multiview.playPane
-                                            : t.multiview.pausePane,
-                                        onPressed: onPause,
-                                      ),
-                                      _PaneIslandButton(
-                                        icon: DsIcons.arrowLeftRight,
-                                        semanticLabel: t.multiview.swapPane,
-                                        active: isSource,
-                                        onPressed: isSource ? onSwapWith : onSwapStart,
-                                      ),
-                                      _PaneIslandButton(
-                                        icon: DsIcons.externalLink,
-                                        semanticLabel: t.multiview.openRoom,
-                                        onPressed: onOpen,
-                                      ),
-                                    ],
-                                    _PaneIslandButton(
-                                      icon: DsIcons.x,
-                                      semanticLabel: t.multiview.clearPane,
-                                      dangerHover: true,
-                                      onPressed: onClear,
-                                    ),
-                                  ],
-                                ),
+                                if (tagFits) Flexible(child: _titleTag(theme)) else const Spacer(),
+                                island,
                               ],
                             );
                           },
@@ -1153,7 +1130,14 @@ final class _PaneTile extends StatelessWidget {
   /// room's cover while it opens or after a failure; a paused pane dims and
   /// says so, and a quality switch spins over the old picture while the new
   /// lines resolve.
-  Widget _picture(BuildContext context, DsColors colors, DsThemeData theme, bool lit) {
+  Widget _picture(
+    BuildContext context,
+    DsColors colors,
+    DsThemeData theme,
+    bool lit, {
+    required BoxFit fit,
+    required MultiviewPanePlayback? playback,
+  }) {
     final handle = playback?.handle;
     return Stack(
       fit: StackFit.expand,
@@ -1172,7 +1156,7 @@ final class _PaneTile extends StatelessWidget {
           _cover(colors, theme, lit),
           if (playback?.stage == MultiviewPaneStage.opening)
             const Center(child: DsSpinner(style: DsSpinnerStyle(size: 22))),
-          if (playback?.stage == MultiviewPaneStage.failed) _failure(context, colors, theme),
+          if (playback?.stage == MultiviewPaneStage.failed) _failure(context, colors, theme, playback),
         ],
         if (handle != null && playback?.switching == true)
           const Positioned.fill(
@@ -1241,7 +1225,7 @@ final class _PaneTile extends StatelessWidget {
 
   /// Why the pane is not playing, with a way to try again; the site's own
   /// words ride in the tooltip, the pane keeps its room.
-  Widget _failure(BuildContext context, DsColors colors, DsThemeData theme) {
+  Widget _failure(BuildContext context, DsColors colors, DsThemeData theme, MultiviewPanePlayback? playback) {
     final t = context.t;
     return Positioned.fill(
       child: DsTooltip(
@@ -1288,7 +1272,7 @@ final class _PaneTile extends StatelessWidget {
   Widget _titleTag(DsThemeData theme) {
     final platform = slot.platform;
     return Container(
-      height: 22,
+      constraints: const BoxConstraints(minHeight: 22),
       padding: const EdgeInsetsDirectional.only(start: DsSpace.s8, end: DsSpace.s8),
       decoration: BoxDecoration(
         color: _paneGlass,
@@ -1336,22 +1320,25 @@ const Color _paneGlassEdge = OnVideoColors.inkHover;
 /// pane's small controls, so they ride over the picture instead of taking
 /// a bar away from it.
 final class _PaneIsland extends StatelessWidget {
-  const _PaneIsland({required this.buttons});
+  const _PaneIsland({required this.buttons, this.compact = false});
 
   /// The buttons, in order.
   final List<Widget> buttons;
 
+  /// Removes horizontal chrome without shrinking any button's tap target.
+  final bool compact;
+
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 30,
-      padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s3),
+      constraints: BoxConstraints(minHeight: math.max(30, DsTheme.sizesOf(context).minTapTarget)),
+      padding: EdgeInsetsDirectional.symmetric(horizontal: compact ? 0 : DsSpace.s3),
       decoration: BoxDecoration(
         color: _paneGlass,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: _paneGlassEdge),
       ),
-      child: Row(mainAxisSize: MainAxisSize.min, spacing: DsSpace.s3, children: buttons),
+      child: Row(mainAxisSize: MainAxisSize.min, spacing: compact ? 0 : DsSpace.s3, children: buttons),
     );
   }
 }
@@ -1433,6 +1420,78 @@ final class _PaneIslandButton extends StatelessWidget {
   }
 }
 
+/// The narrow pane's overflow: the three verbs a wider island draws for
+/// themselves. Its nested pressable owns the tap, so opening the menu never
+/// also selects the pane underneath.
+final class _PaneMoreMenu extends StatelessWidget {
+  const _PaneMoreMenu({
+    required this.roomName,
+    required this.paused,
+    required this.swapSource,
+    required this.onPause,
+    required this.onSwapStart,
+    required this.onSwapWith,
+    required this.onOpen,
+  });
+
+  final String roomName;
+  final bool paused;
+  final bool swapSource;
+  final VoidCallback onPause;
+  final VoidCallback onSwapStart;
+  final VoidCallback onSwapWith;
+  final VoidCallback onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final label = '$roomName · ${t.common.more}';
+    return DsMenuAnchor(
+      semanticLabel: label,
+      align: DsAlign.end,
+      items: [
+        DsMenuItem(
+          leading: DsIcon(paused ? DsIcons.play : DsIcons.pause),
+          label: Text(paused ? t.multiview.playPane : t.multiview.pausePane),
+          onPressed: onPause,
+        ),
+        DsMenuItem(
+          leading: const DsIcon(DsIcons.arrowLeftRight),
+          label: Text(swapSource ? t.multiview.swapHere : t.multiview.swapPane),
+          onPressed: swapSource ? onSwapWith : onSwapStart,
+        ),
+        DsMenuItem(leading: const DsIcon(DsIcons.externalLink), label: Text(t.multiview.openRoom), onPressed: onOpen),
+      ],
+      builder: (context, controller, _) => DsPressable(
+        semanticLabel: label,
+        onPressed: controller.toggle,
+        builder: (context, states, _) {
+          final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+          return DsFocusRing(
+            focused: states.contains(WidgetState.focused),
+            borderRadius: BorderRadius.circular(7),
+            child: Container(
+              width: 26,
+              height: 26,
+              decoration: DsBoxDecoration(
+                color: lit ? OnVideoColors.inkHover : null,
+                borderRadius: BorderRadius.circular(7),
+              ),
+              child: Center(
+                child: DsIcon(
+                  DsIcons.ellipsis,
+                  size: 14,
+                  color: lit ? OnVideoColors.foreground : OnVideoColors.inkMuted,
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
 /// A pane's stream badge, bottom-left: the quality and the line it plays
 /// (「原画 · 线路 2」) on the pane glass. Nothing draws while the pane has
 /// no stream facts to name.
@@ -1446,8 +1505,7 @@ final class _PaneStreamBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = DsTheme.of(context);
     return Container(
-      height: 20,
-      constraints: const BoxConstraints(maxWidth: 160),
+      constraints: const BoxConstraints(minHeight: 20, maxWidth: 160),
       padding: const EdgeInsetsDirectional.only(start: DsSpace.s6, end: DsSpace.s8),
       alignment: AlignmentDirectional.center,
       decoration: BoxDecoration(
@@ -1492,8 +1550,7 @@ final class _AudibleFocusButton extends StatelessWidget {
         builder: (context, states, _) {
           final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
           return Container(
-            height: theme.sizes.sm,
-            constraints: const BoxConstraints(maxWidth: 220),
+            constraints: BoxConstraints(minHeight: theme.sizes.sm, maxWidth: 220),
             padding: const EdgeInsetsDirectional.only(start: DsSpace.s8, end: DsSpace.s12),
             decoration: DsBoxDecoration(
               color: lit ? colors.accentTint : null,
@@ -1585,6 +1642,33 @@ final class _ToolbarButton extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+/// Subscribes only the selected pane's controls to that pane's transport.
+final class _SelectedPaneControls extends ConsumerWidget {
+  const _SelectedPaneControls({required this.slot});
+
+  final int slot;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final pane = ref.watch(multiviewPanePlaybackProvider(slot));
+    if (pane == null || pane.stage != MultiviewPaneStage.playing) return const SizedBox.shrink();
+    final controls = ref.read(multiviewPlaybackProvider.notifier);
+    return _PaneControls(
+      pane: pane,
+      onPause: () => unawaited(controls.togglePause(slot)),
+      onQuality: (quality) => unawaited(() async {
+        final opened = await controls.selectQuality(slot, quality);
+        if (!opened && context.mounted) {
+          showDsToast(context: context, title: context.t.multiview.qualityFailed);
+        }
+      }()),
+      onLine: (index) => unawaited(controls.selectLine(slot, index)),
+      onVolume: (value) => unawaited(controls.setVolume(slot, value, commit: false)),
+      onVolumeCommit: (value) => unawaited(controls.setVolume(slot, value)),
     );
   }
 }
@@ -1919,8 +2003,18 @@ final class _PanePickerBodyState extends ConsumerState<_PanePickerBody> {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final follows = ref.watch(followsProvider);
-    final history = ref.watch(historyProvider);
+    // Only the chosen tab owns this picker's loading and failure: a broken
+    // history store must not block follows, nor a broken follows store history.
+    final source = _fromHistory
+        ? ref.watch(
+            historyProvider.select(
+              (history) =>
+                  (ready: history.ready, error: history.error, rooms: [for (final (room, _) in history.records) room]),
+            ),
+          )
+        : ref.watch(
+            followsProvider.select((follows) => (ready: follows.ready, error: follows.error, rooms: follows.rooms)),
+          );
     final wall = ref.watch(multiviewProvider);
     final shown = <String, int>{};
     for (var index = 0; index < wall.slots.length; index++) {
@@ -1931,8 +2025,7 @@ final class _PanePickerBodyState extends ConsumerState<_PanePickerBody> {
     // still appears once, in whichever list the tab is showing.
     final rooms = <LiveRoom>[];
     final seen = <String>{};
-    final source = _fromHistory ? [for (final (room, _) in history.records) room] : follows.rooms;
-    for (final room in source) {
+    for (final room in source.rooms) {
       if (seen.add(room.ref.identityKey)) rooms.add(room);
     }
     final needle = _query.trim().toLowerCase();
@@ -1942,7 +2035,72 @@ final class _PanePickerBodyState extends ConsumerState<_PanePickerBody> {
             for (final room in rooms)
               if (_matches(room, needle)) room,
           ];
-    final loading = !follows.ready || !history.ready;
+    final loading = !source.ready;
+    final error = source.error;
+    final Widget content;
+    if (error != null) {
+      content = Center(
+        child: DsEmptyState(
+          icon: const DsIcon(DsIcons.cloudOff),
+          title: Text(t.common.loadFailed),
+          description: Text(error),
+          actions: [
+            DsButton(
+              onPressed: () {
+                if (_fromHistory) {
+                  ref
+                    ..invalidate(historyRepositoryProvider)
+                    ..invalidate(historyProvider);
+                } else {
+                  ref
+                    ..invalidate(followRepositoryProvider)
+                    ..invalidate(followsProvider);
+                }
+              },
+              child: Text(t.common.retry),
+            ),
+          ],
+        ),
+      );
+    } else if (loading) {
+      content = const Padding(padding: EdgeInsets.all(DsSpace.s8), child: SkeletonRows(rows: 6));
+    } else if (rooms.isEmpty) {
+      content = Center(
+        child: DsEmptyState(
+          icon: const DsIcon(DsIcons.heart),
+          title: Text(t.multiview.pickerEmptyTitle),
+          description: Text(t.multiview.pickerEmptyHint),
+        ),
+      );
+    } else if (visible.isEmpty) {
+      content = Center(
+        child: DsEmptyState(icon: const DsIcon(DsIcons.searchX), title: Text(t.multiview.pickerNoMatch)),
+      );
+    } else {
+      content = ListView.builder(
+        padding: const EdgeInsets.fromLTRB(DsSpace.s8, DsSpace.s3, DsSpace.s8, DsSpace.s8),
+        itemCount: visible.length,
+        itemBuilder: (context, index) {
+          final room = visible[index];
+          return _PickerRow(
+            room: room,
+            shownAt: shown[room.ref.identityKey],
+            platformName: _platformName(context, ref, room.ref.platform),
+            onTap: () {
+              final shownAt = shown[room.ref.identityKey];
+              if (shownAt != null) {
+                showDsToast(
+                  context: context,
+                  title: t.multiview.alreadyShown(index: shownAt + 1),
+                );
+                return;
+              }
+              widget.onAssign(room);
+            },
+          );
+        },
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1966,44 +2124,7 @@ final class _PanePickerBodyState extends ConsumerState<_PanePickerBody> {
             onChanged: (value) => setState(() => _query = value),
           ),
         ),
-        Expanded(
-          child: loading
-              ? const Padding(padding: EdgeInsets.all(DsSpace.s8), child: SkeletonRows(rows: 6))
-              : rooms.isEmpty
-              ? Center(
-                  child: DsEmptyState(
-                    icon: const DsIcon(DsIcons.heart),
-                    title: Text(t.multiview.pickerEmptyTitle),
-                    description: Text(t.multiview.pickerEmptyHint),
-                  ),
-                )
-              : visible.isEmpty
-              ? Center(
-                  child: DsEmptyState(icon: const DsIcon(DsIcons.searchX), title: Text(t.multiview.pickerNoMatch)),
-                )
-              : ListView(
-                  padding: const EdgeInsets.fromLTRB(DsSpace.s8, DsSpace.s3, DsSpace.s8, DsSpace.s8),
-                  children: [
-                    for (final room in visible)
-                      _PickerRow(
-                        room: room,
-                        shownAt: shown[room.ref.identityKey],
-                        platformName: _platformName(context, ref, room.ref.platform),
-                        onTap: () {
-                          final shownAt = shown[room.ref.identityKey];
-                          if (shownAt != null) {
-                            showDsToast(
-                              context: context,
-                              title: t.multiview.alreadyShown(index: shownAt + 1),
-                            );
-                            return;
-                          }
-                          widget.onAssign(room);
-                        },
-                      ),
-                  ],
-                ),
-        ),
+        Expanded(child: content),
       ],
     );
   }
@@ -2079,7 +2200,7 @@ final class _PickerRow extends StatelessWidget {
       builder: (context, states, _) {
         final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
         return Container(
-          height: 52,
+          constraints: const BoxConstraints(minHeight: 52),
           margin: const EdgeInsetsDirectional.only(bottom: DsSpace.s3),
           padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s8),
           decoration: DsBoxDecoration(color: lit ? colors.hover : null, borderRadius: BorderRadius.circular(8)),

@@ -101,6 +101,45 @@ void main() {
     expect(state.selected, 1);
   });
 
+  test('a pane transport update does not notify the wall shell or sibling panes', () async {
+    final fake = _FakePlaybackController();
+    final isolated = ProviderContainer(overrides: [multiviewPlaybackProvider.overrideWith(() => fake)]);
+    addTearDown(isolated.dispose);
+    final shellEmissions = <MultiviewPlaybackShell>[];
+    final firstEmissions = <MultiviewPanePlayback?>[];
+    final secondEmissions = <MultiviewPanePlayback?>[];
+    isolated
+      ..listen(multiviewPlaybackShellProvider, (_, next) => shellEmissions.add(next))
+      ..listen(multiviewPanePlaybackProvider(0), (_, next) => firstEmissions.add(next))
+      ..listen(multiviewPanePlaybackProvider(1), (_, next) => secondEmissions.add(next));
+    final before = isolated.read(multiviewPlaybackShellProvider);
+    final firstBefore = isolated.read(multiviewPanePlaybackProvider(0));
+    final secondBefore = isolated.read(multiviewPanePlaybackProvider(1));
+
+    fake.publish(pausedSlot: 0);
+
+    final firstAfter = isolated.read(multiviewPanePlaybackProvider(0));
+    final secondAfter = isolated.read(multiviewPanePlaybackProvider(1));
+    expect(firstBefore?.paused, isFalse);
+    expect(firstAfter?.paused, isTrue);
+    expect(firstAfter, isNot(same(firstBefore)));
+    expect(secondAfter, secondBefore);
+    await pumpEventQueue();
+
+    expect(isolated.read(multiviewPlaybackShellProvider), same(before));
+    expect(shellEmissions, isEmpty);
+    expect(firstEmissions, hasLength(1));
+    expect(firstEmissions.single?.paused, isTrue);
+    expect(secondEmissions, isEmpty);
+
+    fake.publish(roomSlot: 0);
+    await pumpEventQueue();
+    expect(isolated.read(multiviewPlaybackShellProvider).rooms[0]?.ref.roomId, 'next');
+
+    expect(shellEmissions, hasLength(1));
+    expect(secondEmissions, isEmpty);
+  });
+
   test('leaving releases every pane, and a return asks for the wall again', () async {
     await repository.save(layout: MultiviewLayout.quad, slots: ['douyu:1', null, null, null]);
     await pumpEventQueue();
@@ -123,6 +162,48 @@ void main() {
     expect(container.read(multiviewPlaybackProvider).panes, isEmpty);
   });
 }
+
+final class _FakePlaybackController extends MultiviewPlaybackController {
+  int? _pausedSlot;
+  int? _roomSlot;
+
+  @override
+  MultiviewPlaybackState build() => _snapshot();
+
+  void publish({int? pausedSlot, int? roomSlot}) {
+    _pausedSlot = pausedSlot ?? _pausedSlot;
+    _roomSlot = roomSlot ?? _roomSlot;
+    state = _snapshot();
+  }
+
+  MultiviewPlaybackState _snapshot() => (
+    active: true,
+    allMuted: false,
+    selected: 0,
+    panes: {
+      0: _pane(0, paused: _pausedSlot == 0, room: _roomSlot == 0 ? _room('douyu', 'next') : _room('douyu', '1')),
+      1: _pane(1, paused: _pausedSlot == 1),
+    },
+    pendingRestore: false,
+  );
+}
+
+MultiviewPanePlayback _pane(int slot, {required bool paused, LiveRoom? room}) => (
+  slot: slot,
+  identity: 'douyu:${slot + 1}',
+  room: room ?? _room('douyu', '${slot + 1}'),
+  stage: MultiviewPaneStage.playing,
+  handle: null,
+  error: null,
+  qualities: const [],
+  quality: null,
+  switching: false,
+  lines: const [],
+  lineIndex: 0,
+  paused: paused,
+  volume: 1,
+  audible: slot == 0,
+);
 
 LiveRoom _room(String platform, String id) => LiveRoom.normalized(
   platform: platform,
