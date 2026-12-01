@@ -405,6 +405,7 @@ class _Translations$common$en extends Translations$common$zh_CN {
 	// Translations
 	@override String get appTitle => 'Pure Live';
 	@override String get empty => 'Nothing here yet';
+	@override String get loading => 'Loading';
 	@override String get loadFailed => 'The video did not load';
 	@override String get close => 'Close';
 	@override String get cancel => 'Cancel';
@@ -646,6 +647,7 @@ class _Translations$hongguo$en extends Translations$hongguo$zh_CN {
 	@override String get followers => 'followers';
 	@override String get todayTag => 'New';
 	@override String get loadFailed => 'The series did not load';
+	@override String get playbackEmpty => 'This series has no playable episodes yet';
 	@override String get opening => 'Opening…';
 	@override String get continueWatching => 'Continue';
 	@override String get speedHolding => '2.0x · swipe up to lock';
@@ -809,6 +811,8 @@ class _Translations$hongguo$en extends Translations$hongguo$zh_CN {
 	@override String get reviewsEmpty => 'No reviews yet';
 	@override String rating({required Object score}) => 'Rated ${score}';
 	@override String ratingCount({required Object count}) => '${count} ratings';
+	@override String get finished => 'Ended';
+	@override String hot({required Object value}) => 'Heat ${value}';
 	@override String get downloadQuality => 'Download quality';
 	@override String get downloadQualityDesc => 'The rendition tier a download asks the platform for.';
 	@override String downloadHeldOfTotal({required Object held, required Object total}) => '${held}/${total} eps';
@@ -865,6 +869,10 @@ class _Translations$huya$en extends Translations$huya$zh_CN {
 	@override String get views => 'Views';
 	@override String get videoCount => 'Videos';
 	@override String get fans => 'Followers';
+	@override String get danmaku => 'Danmaku';
+	@override String videos({required Object count}) => '${count} videos';
+	@override String get followUp => 'Follow';
+	@override String get followedUp => 'Following';
 	@override String get sort => 'Sort';
 	@override String get emptyDescription => 'This channel has no videos right now.';
 	@override String get tabVideos => 'Videos';
@@ -910,6 +918,7 @@ class _Translations$iptv$en extends Translations$iptv$zh_CN {
 	@override String get noFavoritesTitle => 'No favourite channels';
 	@override String get noFavoritesDescription => 'Tap the heart on a channel card and it stays in this list.';
 	@override String get onAir => 'On air';
+	@override String remainingMinutes({required Object count}) => '${count} min left';
 	@override String get upNext => 'Next';
 	@override String get noGuide => 'No programme guide';
 	@override String get favouriteAction => 'Favourite';
@@ -917,7 +926,26 @@ class _Translations$iptv$en extends Translations$iptv$zh_CN {
 	@override String get epgSourceHint => 'An XMLTV or JSON guide URL';
 	@override String get epgEmpty => 'No guide sources yet; import one and the channel cards show what is on.';
 	@override String get autoUpdate => 'Auto update';
-	@override String get autoUpdateHint => 'Checks in the background at this interval and refetches guides with auto-update on.';
+	@override String get autoUpdateHint => 'While the app is running, remote sources with auto update on refresh at this interval.';
+	@override String get sourcesTitle => 'Subscription sources';
+	@override String sourcesSummary({required int playlists, required int guides}) => '${playlists} playlists · ${guides} guides';
+	@override String get sourcesSearch => 'Search sources…';
+	@override String get sourcesNoMatch => 'No sources match';
+	@override String get sourcesEmptyTitle => 'No subscription sources';
+	@override String get sourcesEmptyDescription => 'Import a playlist or programme guide to start managing updates here.';
+	@override String get sourceUpdatePolicy => 'Update policy';
+	@override String sourcesAutoSummary({required int enabled, required int total}) => '${enabled} of ${total} remote sources update automatically';
+	@override String sourcesSyncProgress({required int done, required int total}) => 'Updating ${done}/${total}…';
+	@override String get sourceFilter => 'Source type';
+	@override String get sourceFilterAll => 'All sources';
+	@override String get sourceFilterFailed => 'Failed';
+	@override String get sourceRemote => 'Remote';
+	@override String get sourceLocal => 'Local file';
+	@override String get sourceNeverUpdated => 'Not updated yet';
+	@override String get sourceUseGuide => 'Use this guide';
+	@override String get sourceUpdateFailed => 'Update failed; try again';
+	@override String sourcesDeletePlaylistDesc({required Object name, required int channels}) => 'Delete “${name}”? Its ${channels} channels will also be removed.';
+	@override String sourcesDeleteGuideDesc({required Object name}) => 'Delete the guide “${name}”? Channels and playlists will be kept.';
 	@override String get customUserAgent => 'User-Agent';
 	@override String get customUserAgentDesc => 'User-Agent for imports and playback; blank means the app default.';
 	@override String get updateInterval => 'Update interval';
@@ -993,7 +1021,7 @@ class _Translations$iptv$en extends Translations$iptv$zh_CN {
 	@override String get catchupFailed => 'This programme cannot be replayed';
 	@override String get importDefaultName => 'Imported playlist';
 	@override String get autoSyncTitle => 'Auto-Sync on Launch';
-	@override String get autoSyncDesc => 'Updates silently in the background at a cold start.';
+	@override String get autoSyncDesc => 'Checks due sources in the background while the app is running.';
 	@override String get browseChannelNumber => 'Show the channel number';
 	@override String get browseChannelNumberDesc => 'Prints the dial number beside the channel name.';
 	@override String get browseReverse => 'Reverse channel stepping';
@@ -1218,6 +1246,19 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	// Translations
 	@override String get title => 'Music';
 	@override String get search => 'Search';
+	@override String get discoverTitle => 'Find your next sound';
+	@override String get discoverSubtitle => 'Start with popular playlists, charts and the music you already love.';
+	@override String get discoverFavourites => 'Favourites';
+	@override String get discoverLocal => 'Local music';
+	@override String get discoverDownloads => 'Downloads';
+	@override String get discoverSonglists => 'Songlists';
+	@override String get discoverCharts => 'Charts';
+	@override String get discoverPlaylists => 'Handpicked listening';
+	@override String get discoverPlaylistsSubtitle => 'Popular playlists from the current source, ready to open.';
+	@override String get discoverPlaylistsEmpty => 'No featured playlists are available from the current source.';
+	@override String get discoverChartsSubtitle => 'See what everyone is listening to.';
+	@override String get discoverContinue => 'Pick up where you left off';
+	@override String get discoverContinueSubtitle => 'Return to the songs you played recently.';
 	@override String get playlistsEmptyTitle => 'Playlists are on their way';
 	@override String get playlistsEmptyDescription => 'Playlists you curate and follow will live here.';
 	@override String get chartsEmptyTitle => 'Charts are on their way';
@@ -1309,7 +1350,7 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get showSource => 'Show the source in lists';
 	@override String get showSourceDesc => 'Marks which source a song came from beside its row.';
 	@override String get playbackReset => 'Restore defaults';
-	@override String get playbackResetDesc => 'Automatic source, 320K, skip failures, new songs at the end.';
+	@override String get playbackResetDesc => 'Automatic source, 128K, skip failures, new songs at the top.';
 	@override String get sourcesSection => 'Custom sources';
 	@override String get sourcesImportText => 'Paste a script';
 	@override String get sourcesImportTextDesc => 'Paste the full text of an lx-music custom-source script.';
@@ -1368,7 +1409,7 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get queueMissingFile => 'File missing';
 	@override String get queueUnplayable => 'Couldn\'t play';
 	@override String get nowPlaying => 'Now playing';
-	@override String get stagePanels => 'Lyrics & queue';
+	@override String get stagePanels => 'Playback panels';
 	@override String get lyrics => 'Lyrics';
 	@override String get lyricsEmpty => 'This song has no lyrics yet.';
 	@override String get lyricLoadFailed => 'Couldn\'t load the lyrics';
@@ -1430,14 +1471,6 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get searchHistoryRemove => 'Remove this search';
 	@override String get searchHot => 'Top searches';
 	@override String get searchHotDesc => 'Show the source\'s top searches while the search page is empty.';
-	@override String get recPlaylists => 'Recommended playlists';
-	@override String get recMore => 'More playlists';
-	@override String get recRecent => 'Keep playing';
-	@override String get recAlbums => 'Recent albums';
-	@override String get recArtists => 'Recent artists';
-	@override String get recBoards => 'Charts';
-	@override String get recEmptyTitle => 'Nothing to recommend yet';
-	@override String get recEmptyDescription => 'The source\'s playlists, its charts and the songs you played show up here.';
 	@override String get playlistCreate => 'New playlist';
 	@override String get playlistCreateTitle => 'New playlist';
 	@override String get playlistAddLocal => 'Add local songs';
@@ -1910,8 +1943,6 @@ class _Translations$navigation$en extends Translations$navigation$zh_CN {
 	@override String get settings => 'Settings';
 	@override String get vodRegions => 'Regions';
 	@override String get vodDownloads => 'Downloads';
-	@override String get iptvGuide => 'Guide';
-	@override String get musicRecommend => 'Recommended';
 	@override String get musicSonglist => 'Songlists';
 	@override String get musicToplist => 'Charts';
 	@override String get musicLibrary => 'My lists';
@@ -1952,6 +1983,7 @@ class _Translations$player$en extends Translations$player$zh_CN {
 	@override String get line => 'Line';
 	@override String get fullscreen => 'Fullscreen';
 	@override String get danmaku => 'Danmaku';
+	@override String danmakuSeekTo({required Object time}) => 'Seek to ${time}';
 	@override String get play => 'Play';
 	@override String get pause => 'Pause';
 	@override String get mute => 'Mute';
@@ -1972,9 +2004,13 @@ class _Translations$player$en extends Translations$player$zh_CN {
 	@override String get windowFullscreenOff => 'Leave window fullscreen';
 	@override String get pipOn => 'Picture-in-picture';
 	@override String get pipOff => 'Leave picture-in-picture';
+	@override String get backToApp => 'Back to app';
+	@override String get pinOnTop => 'Pin on top';
+	@override String get unpin => 'Unpin';
 	@override String lineNumber({required Object n}) => 'Line ${n}';
 	@override String get speed => 'Speed';
 	@override String get progress => 'Playback progress';
+	@override String get controlsToggle => 'Show or hide playback controls';
 	@override String get playFromStart => 'From the start';
 	@override String get fullscreenOff => 'Leave fullscreen';
 	@override String get castTitle => 'Cast to a device';
@@ -2024,6 +2060,8 @@ class _Translations$recorder$en extends Translations$recorder$zh_CN {
 	// Translations
 	@override String get clearFinished => 'Clear finished';
 	@override String get emptyTitle => 'No rooms are being watched yet';
+	@override String get iptvEmptyTitle => 'No channel recordings yet';
+	@override String get iptvEmptyDescription => 'Choose Record on a channel\'s player; finished takes appear here by day and channel.';
 	@override String get tabTasks => 'Subscriptions';
 	@override String get tabFiles => 'Files';
 	@override String get statLatest => 'Latest';
@@ -2196,6 +2234,7 @@ class _Translations$recorder$en extends Translations$recorder$zh_CN {
 	@override String get transcodeBitrateTitle => 'Transcode bitrate';
 	@override String get transcodeBitrateDesc => 'Target video bitrate; higher is clearer and larger.';
 	@override String get playRecording => 'Play recording';
+	@override String get playExternal => 'Play in an external player';
 	@override String get previewTitle => 'Recording preview';
 	@override String get previewUnavailable => 'This task holds no file a player can open';
 	@override String get recordChatGiftsTitle => 'Record gift messages';
@@ -2326,9 +2365,11 @@ class _Translations$room$en extends Translations$room$zh_CN {
 	@override String get emotesEmpty => 'No emoticons seen in this room yet';
 	@override String get fullscreenOn => 'Enter fullscreen';
 	@override String get fullscreenOff => 'Leave fullscreen';
+	@override String get fullscreenFailed => 'Could not enter fullscreen';
 	@override String get lockControls => 'Lock the controls';
 	@override String get unlockControls => 'Unlock the controls';
 	@override String get chatTitle => 'Chat';
+	@override String get chatViewOnly => 'This room is view-only';
 	@override String get castStarted => 'Casting started';
 	@override String get castFailed => 'The cast failed; the device may not reach this line';
 	@override String get backToRoom => 'Back to room';
@@ -2449,6 +2490,7 @@ class _Translations$room$en extends Translations$room$zh_CN {
 	@override String get shortcutsHint => 'Keys available on this screen';
 	@override String get shortcutPlayPause => 'Play or pause';
 	@override String get shortcutFullscreen => 'Fullscreen';
+	@override String get shortcutSystemFullscreen => 'System fullscreen';
 	@override String get shortcutLeave => 'Leave fullscreen, or the room';
 	@override String get shortcutVolumeUp => 'Volume up';
 	@override String get shortcutVolumeDown => 'Volume down';
@@ -2989,6 +3031,33 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get traySoundOff => 'Mute sound';
 	@override String trayScreenshotSaved({required Object path}) => 'Saved to ${path}';
 	@override String get trayScreenshotFailed => 'Screenshot failed: no room is playing, or the engine cannot capture';
+	@override String get trayNowPlaying => 'Now playing';
+	@override String trayPlayingCount({required int count}) => 'Playing (${count})';
+	@override String get trayOpenPlayer => 'Open player';
+	@override String get trayOpenQueue => 'Open queue';
+	@override String get trayOpenGuide => 'Programme guide';
+	@override String get trayRewind => 'Rewind 10 seconds';
+	@override String get trayForward => 'Forward 10 seconds';
+	@override String get trayPreviousPart => 'Previous part';
+	@override String get trayNextPart => 'Next part';
+	@override String get trayPreviousEpisode => 'Previous episode';
+	@override String get trayNextEpisode => 'Next episode';
+	@override String get trayStartRecording => 'Start recording';
+	@override String get trayStopRecording => 'Stop recording';
+	@override String get trayStopAllRecordings => 'Stop all recordings';
+	@override String trayRecordingCount({required int count}) => 'Recording (${count})';
+	@override String get trayDownloads => 'Downloads';
+	@override String get trayPauseAll => 'Pause all';
+	@override String get trayResumeAll => 'Resume all';
+	@override String get trayRecordingCenter => 'Recording centre';
+	@override String get trayModuleHome => 'Module home';
+	@override String get trayClosePlayer => 'Close player';
+	@override String get trayOpenChat => 'Open chat';
+	@override String get trayRecording => 'Recording';
+	@override String get trayDownloading => 'Downloading';
+	@override String get trayQuitRecordingTitle => 'Stop recordings and quit?';
+	@override String trayQuitRecordingBody({required int count}) => '${count} recording(s) will stop and save before the app exits.';
+	@override String get trayQuitRecordingConfirm => 'Stop and quit';
 	@override String get font => 'Font';
 	@override String get fontDescription => 'MiSans ships with the app; swap in a domestic or overseas family.';
 	@override String get fontDefault => 'MiSans (default)';
@@ -3153,7 +3222,6 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get vodQuality1080P60 => '1080P60';
 	@override String get vodDownloadTitle => 'Video downloads';
 	@override String get vodDownloadDescription => 'The station\'s download tasks, lanes and save folder.';
-	@override String get iptvGuideUpdates => 'Guide updates';
 	@override String get iptvNetwork => 'Network';
 	@override String get iptvSections => 'Zapping & groups';
 	@override String get vodPages => 'Playback & interface';
@@ -3390,6 +3458,9 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get fitCover => 'Center Crop';
 	@override String get fitFill => 'Fill Screen';
 	@override String get miniDanmakuVisible => 'Danmaku in the mini window';
+	@override String get danmakuDisplayMode => 'Danmaku display mode';
+	@override String get danmakuDisplayModeOverlay => 'Scrolling overlay';
+	@override String get danmakuDisplayModeBottom => 'Bottom list';
 	@override String get kernelDeferredTip => 'These changes take effect the next time a player opens';
 	@override String get engineTitle => 'Playback engine';
 	@override String get engineDesc => 'Kernel for live and video; mpv by default, IJK or BetterPlayer on mobile.';
@@ -4374,6 +4445,7 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 	@override String get opening => 'Opening the video…';
 	@override String get openFailed => 'The video could not be opened';
 	@override String get up => 'Uploader';
+	@override String uploaderVideos({required Object count}) => '${count} videos';
 	@override String get openingSpeed => 'Opening speed';
 	@override String get openingSpeedDesc => 'Speed a video opens with; the in-player menu only changes this one.';
 	@override String get finishAction => 'When a part ends';
@@ -4415,6 +4487,7 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 	@override String get commentsNew => 'Newest';
 	@override String get commentsEmpty => 'No comments yet.';
 	@override String get commentsFailed => 'The comments did not load';
+	@override String commentsReplies({required Object count}) => '${count} replies';
 	@override String get historyEmptyTitle => 'Nothing watched yet';
 	@override String get historyEmptyDescription => 'Videos you watch appear here with the position you stopped at.';
 	@override String get historyCompleted => 'Finished';
@@ -4433,6 +4506,7 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 	@override String get savedVideo => 'Favourited';
 	@override String get saveAdded => 'Added to favourites';
 	@override String get saveRemoved => 'Removed from favourites';
+	@override String get saveFailed => 'Favourite changes were not saved; please retry';
 	@override String get downloadCancelled => 'Download cancelled';
 	@override String get previewTitle => 'Download preview';
 	@override String get previewUnavailable => 'This part has no finished file yet';
@@ -4459,6 +4533,8 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 	@override String get appLogout => 'Sign out of the app interface';
 	@override String get playNow => 'Play now';
 	@override String get share => 'Share';
+	@override String get specDolby => 'Dolby Audio';
+	@override String get specHiRes => 'Hi-Res';
 	@override String get linkCopied => 'Link copied';
 	@override String episodeNo({required String index}) => 'EP ${index}';
 	@override String get partsPlaylist => 'Playlist';
@@ -5210,6 +5286,7 @@ extension on TranslationsEn {
 			'backup.cloud.errUnknown' => ({required String code}) => 'The action failed (${code})',
 			'common.appTitle' => 'Pure Live',
 			'common.empty' => 'Nothing here yet',
+			'common.loading' => 'Loading',
 			'common.loadFailed' => 'The video did not load',
 			'common.close' => 'Close',
 			'common.cancel' => 'Cancel',
@@ -5271,9 +5348,9 @@ extension on TranslationsEn {
 			'common.previewFileMissing' => 'The file is gone',
 			'common.previewFileMissingDescription' => 'It may have been moved, renamed or deleted — open the folder, or pick another entry in the list.',
 			'common.previewEmpty' => 'Nothing to preview',
-			'common.previewEmptyDescription' => 'Finished recordings and downloads appear here.',
 			_ => null,
 		} ?? switch (path) {
+			'common.previewEmptyDescription' => 'Finished recordings and downloads appear here.',
 			'common.previewDanmakuOff' => 'This entry has no danmaku file',
 			'common.previewDanmakuSettings' => 'Danmaku settings',
 			'common.previewDanmakuVisible' => 'Show danmaku',
@@ -5426,6 +5503,7 @@ extension on TranslationsEn {
 			'hongguo.followers' => 'followers',
 			'hongguo.todayTag' => 'New',
 			'hongguo.loadFailed' => 'The series did not load',
+			'hongguo.playbackEmpty' => 'This series has no playable episodes yet',
 			'hongguo.opening' => 'Opening…',
 			'hongguo.continueWatching' => 'Continue',
 			'hongguo.speedHolding' => '2.0x · swipe up to lock',
@@ -5589,6 +5667,8 @@ extension on TranslationsEn {
 			'hongguo.reviewsEmpty' => 'No reviews yet',
 			'hongguo.rating' => ({required Object score}) => 'Rated ${score}',
 			'hongguo.ratingCount' => ({required Object count}) => '${count} ratings',
+			'hongguo.finished' => 'Ended',
+			'hongguo.hot' => ({required Object value}) => 'Heat ${value}',
 			'hongguo.downloadQuality' => 'Download quality',
 			'hongguo.downloadQualityDesc' => 'The rendition tier a download asks the platform for.',
 			'hongguo.downloadHeldOfTotal' => ({required Object held, required Object total}) => '${held}/${total} eps',
@@ -5636,6 +5716,10 @@ extension on TranslationsEn {
 			'huya.views' => 'Views',
 			'huya.videoCount' => 'Videos',
 			'huya.fans' => 'Followers',
+			'huya.danmaku' => 'Danmaku',
+			'huya.videos' => ({required Object count}) => '${count} videos',
+			'huya.followUp' => 'Follow',
+			'huya.followedUp' => 'Following',
 			'huya.sort' => 'Sort',
 			'huya.emptyDescription' => 'This channel has no videos right now.',
 			'huya.tabVideos' => 'Videos',
@@ -5672,6 +5756,7 @@ extension on TranslationsEn {
 			'iptv.noFavoritesTitle' => 'No favourite channels',
 			'iptv.noFavoritesDescription' => 'Tap the heart on a channel card and it stays in this list.',
 			'iptv.onAir' => 'On air',
+			'iptv.remainingMinutes' => ({required Object count}) => '${count} min left',
 			'iptv.upNext' => 'Next',
 			'iptv.noGuide' => 'No programme guide',
 			'iptv.favouriteAction' => 'Favourite',
@@ -5679,7 +5764,26 @@ extension on TranslationsEn {
 			'iptv.epgSourceHint' => 'An XMLTV or JSON guide URL',
 			'iptv.epgEmpty' => 'No guide sources yet; import one and the channel cards show what is on.',
 			'iptv.autoUpdate' => 'Auto update',
-			'iptv.autoUpdateHint' => 'Checks in the background at this interval and refetches guides with auto-update on.',
+			'iptv.autoUpdateHint' => 'While the app is running, remote sources with auto update on refresh at this interval.',
+			'iptv.sourcesTitle' => 'Subscription sources',
+			'iptv.sourcesSummary' => ({required int playlists, required int guides}) => '${playlists} playlists · ${guides} guides',
+			'iptv.sourcesSearch' => 'Search sources…',
+			'iptv.sourcesNoMatch' => 'No sources match',
+			'iptv.sourcesEmptyTitle' => 'No subscription sources',
+			'iptv.sourcesEmptyDescription' => 'Import a playlist or programme guide to start managing updates here.',
+			'iptv.sourceUpdatePolicy' => 'Update policy',
+			'iptv.sourcesAutoSummary' => ({required int enabled, required int total}) => '${enabled} of ${total} remote sources update automatically',
+			'iptv.sourcesSyncProgress' => ({required int done, required int total}) => 'Updating ${done}/${total}…',
+			'iptv.sourceFilter' => 'Source type',
+			'iptv.sourceFilterAll' => 'All sources',
+			'iptv.sourceFilterFailed' => 'Failed',
+			'iptv.sourceRemote' => 'Remote',
+			'iptv.sourceLocal' => 'Local file',
+			'iptv.sourceNeverUpdated' => 'Not updated yet',
+			'iptv.sourceUseGuide' => 'Use this guide',
+			'iptv.sourceUpdateFailed' => 'Update failed; try again',
+			'iptv.sourcesDeletePlaylistDesc' => ({required Object name, required int channels}) => 'Delete “${name}”? Its ${channels} channels will also be removed.',
+			'iptv.sourcesDeleteGuideDesc' => ({required Object name}) => 'Delete the guide “${name}”? Channels and playlists will be kept.',
 			'iptv.customUserAgent' => 'User-Agent',
 			'iptv.customUserAgentDesc' => 'User-Agent for imports and playback; blank means the app default.',
 			'iptv.updateInterval' => 'Update interval',
@@ -5755,9 +5859,11 @@ extension on TranslationsEn {
 			'iptv.catchupFailed' => 'This programme cannot be replayed',
 			'iptv.importDefaultName' => 'Imported playlist',
 			'iptv.autoSyncTitle' => 'Auto-Sync on Launch',
-			'iptv.autoSyncDesc' => 'Updates silently in the background at a cold start.',
+			'iptv.autoSyncDesc' => 'Checks due sources in the background while the app is running.',
 			'iptv.browseChannelNumber' => 'Show the channel number',
 			'iptv.browseChannelNumberDesc' => 'Prints the dial number beside the channel name.',
+			_ => null,
+		} ?? switch (path) {
 			'iptv.browseReverse' => 'Reverse channel stepping',
 			'iptv.browseReverseDesc' => 'Makes the up key step down the list and the down key step up.',
 			'iptv.browseClock' => 'Show the time',
@@ -5786,8 +5892,6 @@ extension on TranslationsEn {
 			'iptv.zapperProgrammes' => 'Programmes',
 			'iptv.zapperHint' => 'Arrow keys to move, OK to play or replay, back to close.',
 			'iptv.zapperEmptyGroup' => 'No channels in this group',
-			_ => null,
-		} ?? switch (path) {
 			'iptv.lineCount' => ({required Object current, required Object total}) => 'Line ${current}/${total}',
 			'iptv.aspectLabel' => 'Aspect',
 			'iptv.aspectAuto' => 'Default',
@@ -5964,6 +6068,19 @@ extension on TranslationsEn {
 			'multiview.restoreDecline' => 'Blank wall',
 			'music.title' => 'Music',
 			'music.search' => 'Search',
+			'music.discoverTitle' => 'Find your next sound',
+			'music.discoverSubtitle' => 'Start with popular playlists, charts and the music you already love.',
+			'music.discoverFavourites' => 'Favourites',
+			'music.discoverLocal' => 'Local music',
+			'music.discoverDownloads' => 'Downloads',
+			'music.discoverSonglists' => 'Songlists',
+			'music.discoverCharts' => 'Charts',
+			'music.discoverPlaylists' => 'Handpicked listening',
+			'music.discoverPlaylistsSubtitle' => 'Popular playlists from the current source, ready to open.',
+			'music.discoverPlaylistsEmpty' => 'No featured playlists are available from the current source.',
+			'music.discoverChartsSubtitle' => 'See what everyone is listening to.',
+			'music.discoverContinue' => 'Pick up where you left off',
+			'music.discoverContinueSubtitle' => 'Return to the songs you played recently.',
 			'music.playlistsEmptyTitle' => 'Playlists are on their way',
 			'music.playlistsEmptyDescription' => 'Playlists you curate and follow will live here.',
 			'music.chartsEmptyTitle' => 'Charts are on their way',
@@ -6055,7 +6172,7 @@ extension on TranslationsEn {
 			'music.showSource' => 'Show the source in lists',
 			'music.showSourceDesc' => 'Marks which source a song came from beside its row.',
 			'music.playbackReset' => 'Restore defaults',
-			'music.playbackResetDesc' => 'Automatic source, 320K, skip failures, new songs at the end.',
+			'music.playbackResetDesc' => 'Automatic source, 128K, skip failures, new songs at the top.',
 			'music.sourcesSection' => 'Custom sources',
 			'music.sourcesImportText' => 'Paste a script',
 			'music.sourcesImportTextDesc' => 'Paste the full text of an lx-music custom-source script.',
@@ -6114,7 +6231,7 @@ extension on TranslationsEn {
 			'music.queueMissingFile' => 'File missing',
 			'music.queueUnplayable' => 'Couldn\'t play',
 			'music.nowPlaying' => 'Now playing',
-			'music.stagePanels' => 'Lyrics & queue',
+			'music.stagePanels' => 'Playback panels',
 			'music.lyrics' => 'Lyrics',
 			'music.lyricsEmpty' => 'This song has no lyrics yet.',
 			'music.lyricLoadFailed' => 'Couldn\'t load the lyrics',
@@ -6176,14 +6293,6 @@ extension on TranslationsEn {
 			'music.searchHistoryRemove' => 'Remove this search',
 			'music.searchHot' => 'Top searches',
 			'music.searchHotDesc' => 'Show the source\'s top searches while the search page is empty.',
-			'music.recPlaylists' => 'Recommended playlists',
-			'music.recMore' => 'More playlists',
-			'music.recRecent' => 'Keep playing',
-			'music.recAlbums' => 'Recent albums',
-			'music.recArtists' => 'Recent artists',
-			'music.recBoards' => 'Charts',
-			'music.recEmptyTitle' => 'Nothing to recommend yet',
-			'music.recEmptyDescription' => 'The source\'s playlists, its charts and the songs you played show up here.',
 			'music.playlistCreate' => 'New playlist',
 			'music.playlistCreateTitle' => 'New playlist',
 			'music.playlistAddLocal' => 'Add local songs',
@@ -6267,6 +6376,8 @@ extension on TranslationsEn {
 			'music.downloadWriteLyricDesc' => 'Write a sibling .lrc next to the audio file.',
 			'music.downloadSkipExisting' => 'Skip existing files',
 			'music.downloadSkipExistingDesc' => 'Do not download when the output file is already there.',
+			_ => null,
+		} ?? switch (path) {
 			'music.downloadGroupByList' => 'Group by playlist',
 			'music.downloadGroupByListDesc' => 'When downloading from a playlist, save into a folder named after it.',
 			'music.downloadStatusQueued' => 'Queued',
@@ -6300,8 +6411,6 @@ extension on TranslationsEn {
 			'music.lyricTranslation' => 'Show translation',
 			'music.lyricContent' => 'Lyric content',
 			'music.lyricDisplay' => 'Lyric display',
-			_ => null,
-		} ?? switch (path) {
 			'music.lyricTiming' => 'Timing',
 			'music.lyricTranslationDesc' => 'Show the translation when the lyric has one.',
 			'music.lyricRomanization' => 'Show romanization',
@@ -6649,8 +6758,6 @@ extension on TranslationsEn {
 			'navigation.settings' => 'Settings',
 			'navigation.vodRegions' => 'Regions',
 			'navigation.vodDownloads' => 'Downloads',
-			'navigation.iptvGuide' => 'Guide',
-			'navigation.musicRecommend' => 'Recommended',
 			'navigation.musicSonglist' => 'Songlists',
 			'navigation.musicToplist' => 'Charts',
 			'navigation.musicLibrary' => 'My lists',
@@ -6673,6 +6780,7 @@ extension on TranslationsEn {
 			'player.line' => 'Line',
 			'player.fullscreen' => 'Fullscreen',
 			'player.danmaku' => 'Danmaku',
+			'player.danmakuSeekTo' => ({required Object time}) => 'Seek to ${time}',
 			'player.play' => 'Play',
 			'player.pause' => 'Pause',
 			'player.mute' => 'Mute',
@@ -6693,9 +6801,13 @@ extension on TranslationsEn {
 			'player.windowFullscreenOff' => 'Leave window fullscreen',
 			'player.pipOn' => 'Picture-in-picture',
 			'player.pipOff' => 'Leave picture-in-picture',
+			'player.backToApp' => 'Back to app',
+			'player.pinOnTop' => 'Pin on top',
+			'player.unpin' => 'Unpin',
 			'player.lineNumber' => ({required Object n}) => 'Line ${n}',
 			'player.speed' => 'Speed',
 			'player.progress' => 'Playback progress',
+			'player.controlsToggle' => 'Show or hide playback controls',
 			'player.playFromStart' => 'From the start',
 			'player.fullscreenOff' => 'Leave fullscreen',
 			'player.castTitle' => 'Cast to a device',
@@ -6727,6 +6839,8 @@ extension on TranslationsEn {
 			'popular.hiddenUnplayable' => ({required int count}) => '${count} streams that cannot play here are hidden (paid, locked, app only…)',
 			'recorder.clearFinished' => 'Clear finished',
 			'recorder.emptyTitle' => 'No rooms are being watched yet',
+			'recorder.iptvEmptyTitle' => 'No channel recordings yet',
+			'recorder.iptvEmptyDescription' => 'Choose Record on a channel\'s player; finished takes appear here by day and channel.',
 			'recorder.tabTasks' => 'Subscriptions',
 			'recorder.tabFiles' => 'Files',
 			'recorder.statLatest' => 'Latest',
@@ -6776,6 +6890,8 @@ extension on TranslationsEn {
 			'recorder.filterWaiting' => 'Waiting',
 			'recorder.filterFailed' => 'Failed',
 			'recorder.emptyFilterTitle' => ({required String status}) => 'No tasks in “${status}” yet',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.stateWaiting' => 'Waiting for live',
 			'recorder.stateProcessing' => 'Processing',
 			'recorder.warningJoinFailed' => 'Join failed; the segments are kept in the folder',
@@ -6814,8 +6930,6 @@ extension on TranslationsEn {
 			'recorder.caCustomPickFailed' => 'The certificate file could not be read',
 			'recorder.caCustomClear' => 'Use bundled',
 			'recorder.caCustomCleared' => 'Recording uses the bundled root store again',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.startNowBusyOther' => 'Another window is recording this room',
 			'recorder.startNowCaFailed' => 'The custom CA bundle cannot be read — pick it again or switch to the bundled store',
 			'recorder.stateSaved' => 'Saved',
@@ -6901,6 +7015,7 @@ extension on TranslationsEn {
 			'recorder.transcodeBitrateTitle' => 'Transcode bitrate',
 			'recorder.transcodeBitrateDesc' => 'Target video bitrate; higher is clearer and larger.',
 			'recorder.playRecording' => 'Play recording',
+			'recorder.playExternal' => 'Play in an external player',
 			'recorder.previewTitle' => 'Recording preview',
 			'recorder.previewUnavailable' => 'This task holds no file a player can open',
 			'recorder.recordChatGiftsTitle' => 'Record gift messages',
@@ -7022,9 +7137,11 @@ extension on TranslationsEn {
 			'room.emotesEmpty' => 'No emoticons seen in this room yet',
 			'room.fullscreenOn' => 'Enter fullscreen',
 			'room.fullscreenOff' => 'Leave fullscreen',
+			'room.fullscreenFailed' => 'Could not enter fullscreen',
 			'room.lockControls' => 'Lock the controls',
 			'room.unlockControls' => 'Unlock the controls',
 			'room.chatTitle' => 'Chat',
+			'room.chatViewOnly' => 'This room is view-only',
 			'room.castStarted' => 'Casting started',
 			'room.castFailed' => 'The cast failed; the device may not reach this line',
 			'room.backToRoom' => 'Back to room',
@@ -7145,6 +7262,7 @@ extension on TranslationsEn {
 			'room.shortcutsHint' => 'Keys available on this screen',
 			'room.shortcutPlayPause' => 'Play or pause',
 			'room.shortcutFullscreen' => 'Fullscreen',
+			'room.shortcutSystemFullscreen' => 'System fullscreen',
 			'room.shortcutLeave' => 'Leave fullscreen, or the room',
 			'room.shortcutVolumeUp' => 'Volume up',
 			'room.shortcutVolumeDown' => 'Volume down',
@@ -7286,6 +7404,8 @@ extension on TranslationsEn {
 			'search.noteKilakila' => 'KilaKila: search anchors by nickname, or enter a UID or paste a profile or share link; the live state is confirmed in the room.',
 			'search.noteKilakilaShort' => 'Find anchors by nickname, UID or link',
 			'search.noteWeibo' => 'Weibo: a session id or live link finds the room exactly; other words filter the current showcase by nickname, and the live state is confirmed on entering.',
+			_ => null,
+		} ?? switch (path) {
 			'search.noteWeiboShort' => 'Session id or live link only',
 			'search.noteYoutube' => 'YouTube: keywords find live channels only; a channel link, @handle or video link finds an offline channel too.',
 			'search.noteYoutubeShort' => 'Keywords find live channels only',
@@ -7328,8 +7448,6 @@ extension on TranslationsEn {
 			'settings.navQuality' => 'Quality',
 			'settings.navAudio' => 'Audio & volume',
 			'settings.navPicture' => 'Picture & floating',
-			_ => null,
-		} ?? switch (path) {
 			'settings.navFloatingWindow' => 'Floating window & PiP',
 			'settings.groupData' => 'Data',
 			'settings.groupAbout' => 'About',
@@ -7669,6 +7787,33 @@ extension on TranslationsEn {
 			'settings.traySoundOff' => 'Mute sound',
 			'settings.trayScreenshotSaved' => ({required Object path}) => 'Saved to ${path}',
 			'settings.trayScreenshotFailed' => 'Screenshot failed: no room is playing, or the engine cannot capture',
+			'settings.trayNowPlaying' => 'Now playing',
+			'settings.trayPlayingCount' => ({required int count}) => 'Playing (${count})',
+			'settings.trayOpenPlayer' => 'Open player',
+			'settings.trayOpenQueue' => 'Open queue',
+			'settings.trayOpenGuide' => 'Programme guide',
+			'settings.trayRewind' => 'Rewind 10 seconds',
+			'settings.trayForward' => 'Forward 10 seconds',
+			'settings.trayPreviousPart' => 'Previous part',
+			'settings.trayNextPart' => 'Next part',
+			'settings.trayPreviousEpisode' => 'Previous episode',
+			'settings.trayNextEpisode' => 'Next episode',
+			'settings.trayStartRecording' => 'Start recording',
+			'settings.trayStopRecording' => 'Stop recording',
+			'settings.trayStopAllRecordings' => 'Stop all recordings',
+			'settings.trayRecordingCount' => ({required int count}) => 'Recording (${count})',
+			'settings.trayDownloads' => 'Downloads',
+			'settings.trayPauseAll' => 'Pause all',
+			'settings.trayResumeAll' => 'Resume all',
+			'settings.trayRecordingCenter' => 'Recording centre',
+			'settings.trayModuleHome' => 'Module home',
+			'settings.trayClosePlayer' => 'Close player',
+			'settings.trayOpenChat' => 'Open chat',
+			'settings.trayRecording' => 'Recording',
+			'settings.trayDownloading' => 'Downloading',
+			'settings.trayQuitRecordingTitle' => 'Stop recordings and quit?',
+			'settings.trayQuitRecordingBody' => ({required int count}) => '${count} recording(s) will stop and save before the app exits.',
+			'settings.trayQuitRecordingConfirm' => 'Stop and quit',
 			'settings.font' => 'Font',
 			'settings.fontDescription' => 'MiSans ships with the app; swap in a domestic or overseas family.',
 			'settings.fontDefault' => 'MiSans (default)',
@@ -7773,6 +7918,8 @@ extension on TranslationsEn {
 			'settings.preferPlatformDesc' => 'The platform the popular and areas pages open on, and the one a zone\'s room list and a search start from.',
 			'settings.preferPlatformFilterHint' => 'Search platforms',
 			'settings.preferPlatformFilterEmpty' => 'No platforms match',
+			_ => null,
+		} ?? switch (path) {
 			'settings.groupPlayback' => 'Playback',
 			'settings.groupApp' => 'App',
 			'settings.groupLive' => 'Live',
@@ -7833,7 +7980,6 @@ extension on TranslationsEn {
 			'settings.vodQuality1080P60' => '1080P60',
 			'settings.vodDownloadTitle' => 'Video downloads',
 			'settings.vodDownloadDescription' => 'The station\'s download tasks, lanes and save folder.',
-			'settings.iptvGuideUpdates' => 'Guide updates',
 			'settings.iptvNetwork' => 'Network',
 			'settings.iptvSections' => 'Zapping & groups',
 			'settings.vodPages' => 'Playback & interface',
@@ -7842,8 +7988,6 @@ extension on TranslationsEn {
 			'settings.hongguoDevice' => 'Device',
 			'settings.navIptvBrowse' => 'Zapping and display',
 			'settings.iptvBrowseDescription' => 'How the channel number, the zap direction, the clock and the programme line are shown.',
-			_ => null,
-		} ?? switch (path) {
 			'settings.navIptvGroups' => 'Group visibility',
 			'settings.iptvGroupsDescription' => 'Chooses which groups appear in the channel lists and the zapping.',
 			'settings.navDanmaku' => 'Danmaku',
@@ -8072,6 +8216,9 @@ extension on TranslationsEn {
 			'settings.fitCover' => 'Center Crop',
 			'settings.fitFill' => 'Fill Screen',
 			'settings.miniDanmakuVisible' => 'Danmaku in the mini window',
+			'settings.danmakuDisplayMode' => 'Danmaku display mode',
+			'settings.danmakuDisplayModeOverlay' => 'Scrolling overlay',
+			'settings.danmakuDisplayModeBottom' => 'Bottom list',
 			'settings.kernelDeferredTip' => 'These changes take effect the next time a player opens',
 			'settings.engineTitle' => 'Playback engine',
 			'settings.engineDesc' => 'Kernel for live and video; mpv by default, IJK or BetterPlayer on mobile.',
@@ -8285,6 +8432,8 @@ extension on TranslationsEn {
 			'settings.floatPlay' => 'Floating player on exit',
 			'settings.floatPlayDesc' => 'Keeps the picture in a draggable mini window when you leave.',
 			'settings.videoFloatWindow' => 'Mini window on video pages',
+			_ => null,
+		} ?? switch (path) {
 			'settings.videoFloatWindowDesc' => 'Show the mini-window button on video players',
 			'settings.windowsPipAlwaysOnTop' => 'Keep the small window on top',
 			'settings.windowsPipAlwaysOnTopDesc' => 'The mini window stays above others.',
@@ -8356,8 +8505,6 @@ extension on TranslationsEn {
 			'settings.wallpaperCategoryCyberpunk' => 'Cyberpunk',
 			'settings.wallpaperCategoryPixelArt' => 'Pixel Art',
 			'settings.wallpaperCategoryArtwork' => 'Artwork',
-			_ => null,
-		} ?? switch (path) {
 			'settings.wallpaperCategoryCityscape' => 'Cityscape',
 			'settings.wallpaperCategoryDigitalArt' => 'Digital Art',
 			'settings.wallpaperCategoryFantasyArt' => 'Fantasy Art',
@@ -8799,6 +8946,8 @@ extension on TranslationsEn {
 			'shield.clear' => 'Clear all',
 			'shield.clearConfirmDesc' => 'The list empties; add entries again whenever you need them.',
 			'shield.listFull' => 'The list is full — remove some first',
+			_ => null,
+		} ?? switch (path) {
 			'shield.duplicateEntry' => 'This entry is already on the list',
 			'shield.invalidEntry' => 'The entry cannot be empty',
 			'shield.added' => 'Blocked',
@@ -8870,8 +9019,6 @@ extension on TranslationsEn {
 			'toolbox.linkDirectCopyDone' => 'Stream link copied',
 			'toolbox.linkDirectEmpty' => 'No stream link is available for this room right now',
 			'toolbox.linkDirectFailed' => 'Could not read the stream links',
-			_ => null,
-		} ?? switch (path) {
 			'toolbox.nodeTestAll' => 'Test all',
 			'toolbox.nodeTest' => 'Test',
 			'toolbox.nodeTesting' => 'Testing',
@@ -9024,6 +9171,7 @@ extension on TranslationsEn {
 			'vod.opening' => 'Opening the video…',
 			'vod.openFailed' => 'The video could not be opened',
 			'vod.up' => 'Uploader',
+			'vod.uploaderVideos' => ({required Object count}) => '${count} videos',
 			'vod.openingSpeed' => 'Opening speed',
 			'vod.openingSpeedDesc' => 'Speed a video opens with; the in-player menu only changes this one.',
 			'vod.finishAction' => 'When a part ends',
@@ -9065,6 +9213,7 @@ extension on TranslationsEn {
 			'vod.commentsNew' => 'Newest',
 			'vod.commentsEmpty' => 'No comments yet.',
 			'vod.commentsFailed' => 'The comments did not load',
+			'vod.commentsReplies' => ({required Object count}) => '${count} replies',
 			'vod.historyEmptyTitle' => 'Nothing watched yet',
 			'vod.historyEmptyDescription' => 'Videos you watch appear here with the position you stopped at.',
 			'vod.historyCompleted' => 'Finished',
@@ -9110,6 +9259,8 @@ extension on TranslationsEn {
 			'vod.appLogout' => 'Sign out of the app interface',
 			'vod.playNow' => 'Play now',
 			'vod.share' => 'Share',
+			'vod.specDolby' => 'Dolby Audio',
+			'vod.specHiRes' => 'Hi-Res',
 			'vod.linkCopied' => 'Link copied',
 			'vod.episodeNo' => ({required String index}) => 'EP ${index}',
 			'vod.partsPlaylist' => 'Playlist',

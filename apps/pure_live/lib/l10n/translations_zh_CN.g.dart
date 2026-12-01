@@ -1015,6 +1015,9 @@ class Translations$common$zh_CN {
 	/// zh-CN: '这里还没有内容'
 	String get empty => '这里还没有内容';
 
+	/// zh-CN: '加载中'
+	String get loading => '加载中';
+
 	/// zh-CN: '视频信息加载失败'
 	String get loadFailed => '视频信息加载失败';
 
@@ -1684,6 +1687,9 @@ class Translations$hongguo$zh_CN {
 	/// zh-CN: '剧集没有加载出来'
 	String get loadFailed => '剧集没有加载出来';
 
+	/// zh-CN: '该剧暂无可播放剧集'
+	String get playbackEmpty => '该剧暂无可播放剧集';
+
 	/// zh-CN: '正在打开…'
 	String get opening => '正在打开…';
 
@@ -2173,6 +2179,12 @@ class Translations$hongguo$zh_CN {
 	/// zh-CN: '{count} 人评分'
 	String ratingCount({required Object count}) => '${count} 人评分';
 
+	/// zh-CN: '已完结'
+	String get finished => '已完结';
+
+	/// zh-CN: '热度 {value}'
+	String hot({required Object value}) => '热度 ${value}';
+
 	/// zh-CN: '默认下载清晰度'
 	String get downloadQuality => '默认下载清晰度';
 
@@ -2323,6 +2335,18 @@ class Translations$huya$zh_CN {
 	/// zh-CN: '粉丝'
 	String get fans => '粉丝';
 
+	/// zh-CN: '弹幕'
+	String get danmaku => '弹幕';
+
+	/// zh-CN: '{count} 个视频'
+	String videos({required Object count}) => '${count} 个视频';
+
+	/// zh-CN: '关注'
+	String get followUp => '关注';
+
+	/// zh-CN: '已关注'
+	String get followedUp => '已关注';
+
 	/// zh-CN: '排序'
 	String get sort => '排序';
 
@@ -2440,6 +2464,9 @@ class Translations$iptv$zh_CN {
 	/// zh-CN: '正在播出'
 	String get onAir => '正在播出';
 
+	/// zh-CN: '还有 {count} 分钟'
+	String remainingMinutes({required Object count}) => '还有 ${count} 分钟';
+
 	/// zh-CN: '接下来'
 	String get upNext => '接下来';
 
@@ -2461,8 +2488,65 @@ class Translations$iptv$zh_CN {
 	/// zh-CN: '自动更新'
 	String get autoUpdate => '自动更新';
 
-	/// zh-CN: '按此间隔在后台检查并重拉已开启自动更新的节目单。'
-	String get autoUpdateHint => '按此间隔在后台检查并重拉已开启自动更新的节目单。';
+	/// zh-CN: '应用运行期间，已开启自动更新的网络来源会按此间隔刷新。'
+	String get autoUpdateHint => '应用运行期间，已开启自动更新的网络来源会按此间隔刷新。';
+
+	/// zh-CN: '订阅源管理'
+	String get sourcesTitle => '订阅源管理';
+
+	/// zh-CN: '{playlists: int} 个频道源 · {guides: int} 个节目单'
+	String sourcesSummary({required int playlists, required int guides}) => '${playlists} 个频道源 · ${guides} 个节目单';
+
+	/// zh-CN: '搜索订阅源…'
+	String get sourcesSearch => '搜索订阅源…';
+
+	/// zh-CN: '没有匹配的订阅源'
+	String get sourcesNoMatch => '没有匹配的订阅源';
+
+	/// zh-CN: '还没有订阅源'
+	String get sourcesEmptyTitle => '还没有订阅源';
+
+	/// zh-CN: '导入频道播放列表或节目单后，可在这里统一管理更新。'
+	String get sourcesEmptyDescription => '导入频道播放列表或节目单后，可在这里统一管理更新。';
+
+	/// zh-CN: '更新策略'
+	String get sourceUpdatePolicy => '更新策略';
+
+	/// zh-CN: '{total: int} 个网络来源中有 {enabled: int} 个开启自动更新'
+	String sourcesAutoSummary({required int total, required int enabled}) => '${total} 个网络来源中有 ${enabled} 个开启自动更新';
+
+	/// zh-CN: '正在更新 {done: int}/{total: int}…'
+	String sourcesSyncProgress({required int done, required int total}) => '正在更新 ${done}/${total}…';
+
+	/// zh-CN: '来源类型'
+	String get sourceFilter => '来源类型';
+
+	/// zh-CN: '全部来源'
+	String get sourceFilterAll => '全部来源';
+
+	/// zh-CN: '更新失败'
+	String get sourceFilterFailed => '更新失败';
+
+	/// zh-CN: '网络来源'
+	String get sourceRemote => '网络来源';
+
+	/// zh-CN: '本地文件'
+	String get sourceLocal => '本地文件';
+
+	/// zh-CN: '尚未更新'
+	String get sourceNeverUpdated => '尚未更新';
+
+	/// zh-CN: '使用此节目单'
+	String get sourceUseGuide => '使用此节目单';
+
+	/// zh-CN: '更新失败，请重试'
+	String get sourceUpdateFailed => '更新失败，请重试';
+
+	/// zh-CN: '删除“{name}”？其中的 {channels: int} 个频道也会一并移除。'
+	String sourcesDeletePlaylistDesc({required Object name, required int channels}) => '删除“${name}”？其中的 ${channels} 个频道也会一并移除。';
+
+	/// zh-CN: '删除节目单“{name}”？频道和播放列表会保留。'
+	String sourcesDeleteGuideDesc({required Object name}) => '删除节目单“${name}”？频道和播放列表会保留。';
 
 	/// zh-CN: 'User-Agent'
 	String get customUserAgent => 'User-Agent';
@@ -2689,8 +2773,8 @@ class Translations$iptv$zh_CN {
 	/// zh-CN: '启动时全自动同步'
 	String get autoSyncTitle => '启动时全自动同步';
 
-	/// zh-CN: '冷启动时在后台静默更新。'
-	String get autoSyncDesc => '冷启动时在后台静默更新。';
+	/// zh-CN: '应用运行期间在后台检查到期来源并静默更新。'
+	String get autoSyncDesc => '应用运行期间在后台检查到期来源并静默更新。';
 
 	/// zh-CN: '换台时显示频道号'
 	String get browseChannelNumber => '换台时显示频道号';
@@ -3328,6 +3412,45 @@ class Translations$music$zh_CN {
 	/// zh-CN: '搜索'
 	String get search => '搜索';
 
+	/// zh-CN: '发现好音乐'
+	String get discoverTitle => '发现好音乐';
+
+	/// zh-CN: '从热门歌单、权威榜单和你的音乐收藏开始。'
+	String get discoverSubtitle => '从热门歌单、权威榜单和你的音乐收藏开始。';
+
+	/// zh-CN: '我喜欢'
+	String get discoverFavourites => '我喜欢';
+
+	/// zh-CN: '本地音乐'
+	String get discoverLocal => '本地音乐';
+
+	/// zh-CN: '下载管理'
+	String get discoverDownloads => '下载管理';
+
+	/// zh-CN: '精选歌单'
+	String get discoverSonglists => '精选歌单';
+
+	/// zh-CN: '排行榜'
+	String get discoverCharts => '排行榜';
+
+	/// zh-CN: '精选好歌'
+	String get discoverPlaylists => '精选好歌';
+
+	/// zh-CN: '当前音源的热门歌单，点开即可查看完整歌曲。'
+	String get discoverPlaylistsSubtitle => '当前音源的热门歌单，点开即可查看完整歌曲。';
+
+	/// zh-CN: '当前音源暂无精选歌单。'
+	String get discoverPlaylistsEmpty => '当前音源暂无精选歌单。';
+
+	/// zh-CN: '一眼掌握正在流行的声音。'
+	String get discoverChartsSubtitle => '一眼掌握正在流行的声音。';
+
+	/// zh-CN: '继续聆听'
+	String get discoverContinue => '继续聆听';
+
+	/// zh-CN: '回到你最近听过的歌。'
+	String get discoverContinueSubtitle => '回到你最近听过的歌。';
+
 	/// zh-CN: '歌单还在路上'
 	String get playlistsEmptyTitle => '歌单还在路上';
 
@@ -3601,8 +3724,8 @@ class Translations$music$zh_CN {
 	/// zh-CN: '恢复默认'
 	String get playbackReset => '恢复默认';
 
-	/// zh-CN: '自动选源、320K、出错跳过、新歌排在末尾。'
-	String get playbackResetDesc => '自动选源、320K、出错跳过、新歌排在末尾。';
+	/// zh-CN: '自动选源、128K、出错跳过、新歌排在顶部。'
+	String get playbackResetDesc => '自动选源、128K、出错跳过、新歌排在顶部。';
 
 	/// zh-CN: '自定义源'
 	String get sourcesSection => '自定义源';
@@ -3778,8 +3901,8 @@ class Translations$music$zh_CN {
 	/// zh-CN: '正在播放'
 	String get nowPlaying => '正在播放';
 
-	/// zh-CN: '歌词与队列'
-	String get stagePanels => '歌词与队列';
+	/// zh-CN: '播放面板'
+	String get stagePanels => '播放面板';
 
 	/// zh-CN: '歌词'
 	String get lyrics => '歌词';
@@ -3963,30 +4086,6 @@ class Translations$music$zh_CN {
 
 	/// zh-CN: '搜索页为空时显示音源提供的热门搜索词。'
 	String get searchHotDesc => '搜索页为空时显示音源提供的热门搜索词。';
-
-	/// zh-CN: '推荐歌单'
-	String get recPlaylists => '推荐歌单';
-
-	/// zh-CN: '更多歌单'
-	String get recMore => '更多歌单';
-
-	/// zh-CN: '继续播放'
-	String get recRecent => '继续播放';
-
-	/// zh-CN: '最近专辑'
-	String get recAlbums => '最近专辑';
-
-	/// zh-CN: '最近歌手'
-	String get recArtists => '最近歌手';
-
-	/// zh-CN: '榜单'
-	String get recBoards => '榜单';
-
-	/// zh-CN: '还没有可推荐的内容'
-	String get recEmptyTitle => '还没有可推荐的内容';
-
-	/// zh-CN: '音源的歌单、榜单和你播过的歌曲会出现在这里。'
-	String get recEmptyDescription => '音源的歌单、榜单和你播过的歌曲会出现在这里。';
 
 	/// zh-CN: '新建歌单'
 	String get playlistCreate => '新建歌单';
@@ -5386,12 +5485,6 @@ class Translations$navigation$zh_CN {
 	/// zh-CN: '下载管理'
 	String get vodDownloads => '下载管理';
 
-	/// zh-CN: '节目单'
-	String get iptvGuide => '节目单';
-
-	/// zh-CN: '推荐'
-	String get musicRecommend => '推荐';
-
 	/// zh-CN: '歌单'
 	String get musicSonglist => '歌单';
 
@@ -5476,6 +5569,9 @@ class Translations$player$zh_CN {
 	/// zh-CN: '弹幕'
 	String get danmaku => '弹幕';
 
+	/// zh-CN: '跳转到 {time}'
+	String danmakuSeekTo({required Object time}) => '跳转到 ${time}';
+
 	/// zh-CN: '播放'
 	String get play => '播放';
 
@@ -5536,6 +5632,15 @@ class Translations$player$zh_CN {
 	/// zh-CN: '退出画中画'
 	String get pipOff => '退出画中画';
 
+	/// zh-CN: '返回应用'
+	String get backToApp => '返回应用';
+
+	/// zh-CN: '置顶'
+	String get pinOnTop => '置顶';
+
+	/// zh-CN: '取消置顶'
+	String get unpin => '取消置顶';
+
 	/// zh-CN: '线路{n}'
 	String lineNumber({required Object n}) => '线路${n}';
 
@@ -5544,6 +5649,9 @@ class Translations$player$zh_CN {
 
 	/// zh-CN: '播放进度'
 	String get progress => '播放进度';
+
+	/// zh-CN: '显示或隐藏播放控制'
+	String get controlsToggle => '显示或隐藏播放控制';
 
 	/// zh-CN: '从头播放'
 	String get playFromStart => '从头播放';
@@ -5655,6 +5763,12 @@ class Translations$recorder$zh_CN {
 
 	/// zh-CN: '还没有监控的直播间'
 	String get emptyTitle => '还没有监控的直播间';
+
+	/// zh-CN: '还没有频道录制'
+	String get iptvEmptyTitle => '还没有频道录制';
+
+	/// zh-CN: '在频道播放页点「录制」；完成的录像会按日期和频道出现在这里。'
+	String get iptvEmptyDescription => '在频道播放页点「录制」；完成的录像会按日期和频道出现在这里。';
 
 	/// zh-CN: '录制订阅'
 	String get tabTasks => '录制订阅';
@@ -6172,6 +6286,9 @@ class Translations$recorder$zh_CN {
 	/// zh-CN: '播放录像'
 	String get playRecording => '播放录像';
 
+	/// zh-CN: '用外部播放器播放'
+	String get playExternal => '用外部播放器播放';
+
 	/// zh-CN: '录像预览'
 	String get previewTitle => '录像预览';
 
@@ -6544,6 +6661,9 @@ class Translations$room$zh_CN {
 	/// zh-CN: '退出全屏'
 	String get fullscreenOff => '退出全屏';
 
+	/// zh-CN: '无法进入全屏'
+	String get fullscreenFailed => '无法进入全屏';
+
 	/// zh-CN: '锁定控件'
 	String get lockControls => '锁定控件';
 
@@ -6552,6 +6672,9 @@ class Translations$room$zh_CN {
 
 	/// zh-CN: '聊天'
 	String get chatTitle => '聊天';
+
+	/// zh-CN: '这个房间只能查看消息'
+	String get chatViewOnly => '这个房间只能查看消息';
 
 	/// zh-CN: '已开始投屏'
 	String get castStarted => '已开始投屏';
@@ -6912,6 +7035,9 @@ class Translations$room$zh_CN {
 
 	/// zh-CN: '全屏 / 退出全屏'
 	String get shortcutFullscreen => '全屏 / 退出全屏';
+
+	/// zh-CN: '系统全屏'
+	String get shortcutSystemFullscreen => '系统全屏';
 
 	/// zh-CN: '退出全屏，或离开房间'
 	String get shortcutLeave => '退出全屏，或离开房间';
@@ -8497,6 +8623,87 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '截图失败：没有正在播放的房间或引擎不支持'
 	String get trayScreenshotFailed => '截图失败：没有正在播放的房间或引擎不支持';
 
+	/// zh-CN: '正在播放'
+	String get trayNowPlaying => '正在播放';
+
+	/// zh-CN: '播放中（{count: int}）'
+	String trayPlayingCount({required int count}) => '播放中（${count}）';
+
+	/// zh-CN: '打开播放器'
+	String get trayOpenPlayer => '打开播放器';
+
+	/// zh-CN: '打开播放队列'
+	String get trayOpenQueue => '打开播放队列';
+
+	/// zh-CN: '节目单'
+	String get trayOpenGuide => '节目单';
+
+	/// zh-CN: '后退 10 秒'
+	String get trayRewind => '后退 10 秒';
+
+	/// zh-CN: '前进 10 秒'
+	String get trayForward => '前进 10 秒';
+
+	/// zh-CN: '上一分P'
+	String get trayPreviousPart => '上一分P';
+
+	/// zh-CN: '下一分P'
+	String get trayNextPart => '下一分P';
+
+	/// zh-CN: '上一集'
+	String get trayPreviousEpisode => '上一集';
+
+	/// zh-CN: '下一集'
+	String get trayNextEpisode => '下一集';
+
+	/// zh-CN: '开始录制'
+	String get trayStartRecording => '开始录制';
+
+	/// zh-CN: '停止录制'
+	String get trayStopRecording => '停止录制';
+
+	/// zh-CN: '停止全部录制'
+	String get trayStopAllRecordings => '停止全部录制';
+
+	/// zh-CN: '录制中（{count: int}）'
+	String trayRecordingCount({required int count}) => '录制中（${count}）';
+
+	/// zh-CN: '下载任务'
+	String get trayDownloads => '下载任务';
+
+	/// zh-CN: '全部暂停'
+	String get trayPauseAll => '全部暂停';
+
+	/// zh-CN: '全部继续'
+	String get trayResumeAll => '全部继续';
+
+	/// zh-CN: '录制中心'
+	String get trayRecordingCenter => '录制中心';
+
+	/// zh-CN: '模块主页'
+	String get trayModuleHome => '模块主页';
+
+	/// zh-CN: '关闭播放器'
+	String get trayClosePlayer => '关闭播放器';
+
+	/// zh-CN: '打开聊天'
+	String get trayOpenChat => '打开聊天';
+
+	/// zh-CN: '正在录制'
+	String get trayRecording => '正在录制';
+
+	/// zh-CN: '正在下载'
+	String get trayDownloading => '正在下载';
+
+	/// zh-CN: '停止录制并退出？'
+	String get trayQuitRecordingTitle => '停止录制并退出？';
+
+	/// zh-CN: '退出前将停止并保存 {count: int} 个录制任务。'
+	String trayQuitRecordingBody({required int count}) => '退出前将停止并保存 ${count} 个录制任务。';
+
+	/// zh-CN: '停止并退出'
+	String get trayQuitRecordingConfirm => '停止并退出';
+
 	/// zh-CN: '字体'
 	String get font => '字体';
 
@@ -8988,9 +9195,6 @@ class Translations$settings$zh_CN {
 
 	/// zh-CN: 'Bilibili 视频的下载任务、并发与保存目录。'
 	String get vodDownloadDescription => 'Bilibili 视频的下载任务、并发与保存目录。';
-
-	/// zh-CN: '节目单更新'
-	String get iptvGuideUpdates => '节目单更新';
 
 	/// zh-CN: '网络请求'
 	String get iptvNetwork => '网络请求';
@@ -9699,6 +9903,15 @@ class Translations$settings$zh_CN {
 
 	/// zh-CN: '小窗显示弹幕'
 	String get miniDanmakuVisible => '小窗显示弹幕';
+
+	/// zh-CN: '弹幕显示方式'
+	String get danmakuDisplayMode => '弹幕显示方式';
+
+	/// zh-CN: '滚动覆盖'
+	String get danmakuDisplayModeOverlay => '滚动覆盖';
+
+	/// zh-CN: '底部显示'
+	String get danmakuDisplayModeBottom => '底部显示';
 
 	/// zh-CN: '以上改动在下一次打开播放器时生效'
 	String get kernelDeferredTip => '以上改动在下一次打开播放器时生效';
@@ -12580,6 +12793,9 @@ class Translations$vod$zh_CN {
 	/// zh-CN: 'UP主'
 	String get up => 'UP主';
 
+	/// zh-CN: '{count} 个视频'
+	String uploaderVideos({required Object count}) => '${count} 个视频';
+
 	/// zh-CN: '默认倍速'
 	String get openingSpeed => '默认倍速';
 
@@ -12703,6 +12919,9 @@ class Translations$vod$zh_CN {
 	/// zh-CN: '评论没有加载出来'
 	String get commentsFailed => '评论没有加载出来';
 
+	/// zh-CN: '{count} 条回复'
+	String commentsReplies({required Object count}) => '${count} 条回复';
+
 	/// zh-CN: '还没有观看记录'
 	String get historyEmptyTitle => '还没有观看记录';
 
@@ -12756,6 +12975,9 @@ class Translations$vod$zh_CN {
 
 	/// zh-CN: '已取消收藏'
 	String get saveRemoved => '已取消收藏';
+
+	/// zh-CN: '收藏更改未保存，请重试'
+	String get saveFailed => '收藏更改未保存，请重试';
 
 	/// zh-CN: '已取消下载'
 	String get downloadCancelled => '已取消下载';
@@ -12834,6 +13056,12 @@ class Translations$vod$zh_CN {
 
 	/// zh-CN: '分享'
 	String get share => '分享';
+
+	/// zh-CN: '杜比音轨'
+	String get specDolby => '杜比音轨';
+
+	/// zh-CN: 'Hi-Res'
+	String get specHiRes => 'Hi-Res';
 
 	/// zh-CN: '链接已复制'
 	String get linkCopied => '链接已复制';
@@ -14095,6 +14323,7 @@ extension on Translations {
 			'backup.cloud.errUnknown' => ({required String code}) => '操作失败（${code}）',
 			'common.appTitle' => 'Pure Live',
 			'common.empty' => '这里还没有内容',
+			'common.loading' => '加载中',
 			'common.loadFailed' => '视频信息加载失败',
 			'common.close' => '关闭',
 			'common.cancel' => '取消',
@@ -14156,9 +14385,9 @@ extension on Translations {
 			'common.previewFileMissing' => '文件不在了',
 			'common.previewFileMissingDescription' => '它可能被移动、改名或删除了；打开文件夹看看，或回到列表选另一项。',
 			'common.previewEmpty' => '没有可预览的条目',
-			'common.previewEmptyDescription' => '完成的录像与下载会出现在这里。',
 			_ => null,
 		} ?? switch (path) {
+			'common.previewEmptyDescription' => '完成的录像与下载会出现在这里。',
 			'common.previewDanmakuOff' => '这条没有弹幕文件',
 			'common.previewDanmakuSettings' => '弹幕设置',
 			'common.previewDanmakuVisible' => '显示弹幕',
@@ -14311,6 +14540,7 @@ extension on Translations {
 			'hongguo.followers' => '追剧',
 			'hongguo.todayTag' => '今日',
 			'hongguo.loadFailed' => '剧集没有加载出来',
+			'hongguo.playbackEmpty' => '该剧暂无可播放剧集',
 			'hongguo.opening' => '正在打开…',
 			'hongguo.continueWatching' => '继续观看',
 			'hongguo.speedHolding' => '2.0x 快进中 · 上滑锁定',
@@ -14474,6 +14704,8 @@ extension on Translations {
 			'hongguo.reviewsEmpty' => '还没有剧评',
 			'hongguo.rating' => ({required Object score}) => '评分 ${score}',
 			'hongguo.ratingCount' => ({required Object count}) => '${count} 人评分',
+			'hongguo.finished' => '已完结',
+			'hongguo.hot' => ({required Object value}) => '热度 ${value}',
 			'hongguo.downloadQuality' => '默认下载清晰度',
 			'hongguo.downloadQualityDesc' => '下载时向平台请求的清晰度档位。',
 			'hongguo.downloadHeldOfTotal' => ({required Object held, required Object total}) => '${held}集/${total}集',
@@ -14521,6 +14753,10 @@ extension on Translations {
 			'huya.views' => '播放',
 			'huya.videoCount' => '视频',
 			'huya.fans' => '粉丝',
+			'huya.danmaku' => '弹幕',
+			'huya.videos' => ({required Object count}) => '${count} 个视频',
+			'huya.followUp' => '关注',
+			'huya.followedUp' => '已关注',
 			'huya.sort' => '排序',
 			'huya.emptyDescription' => '这个频道暂时没有视频。',
 			'huya.tabVideos' => '视频',
@@ -14557,6 +14793,7 @@ extension on Translations {
 			'iptv.noFavoritesTitle' => '还没有收藏的频道',
 			'iptv.noFavoritesDescription' => '点一下频道卡片上的心形，频道就会留在这里。',
 			'iptv.onAir' => '正在播出',
+			'iptv.remainingMinutes' => ({required Object count}) => '还有 ${count} 分钟',
 			'iptv.upNext' => '接下来',
 			'iptv.noGuide' => '暂无节目单',
 			'iptv.favouriteAction' => '收藏频道',
@@ -14564,7 +14801,26 @@ extension on Translations {
 			'iptv.epgSourceHint' => 'XMLTV 或 JSON 节目单地址',
 			'iptv.epgEmpty' => '还没有节目单来源；导入一个后，频道就会显示正在播的节目。',
 			'iptv.autoUpdate' => '自动更新',
-			'iptv.autoUpdateHint' => '按此间隔在后台检查并重拉已开启自动更新的节目单。',
+			'iptv.autoUpdateHint' => '应用运行期间，已开启自动更新的网络来源会按此间隔刷新。',
+			'iptv.sourcesTitle' => '订阅源管理',
+			'iptv.sourcesSummary' => ({required int playlists, required int guides}) => '${playlists} 个频道源 · ${guides} 个节目单',
+			'iptv.sourcesSearch' => '搜索订阅源…',
+			'iptv.sourcesNoMatch' => '没有匹配的订阅源',
+			'iptv.sourcesEmptyTitle' => '还没有订阅源',
+			'iptv.sourcesEmptyDescription' => '导入频道播放列表或节目单后，可在这里统一管理更新。',
+			'iptv.sourceUpdatePolicy' => '更新策略',
+			'iptv.sourcesAutoSummary' => ({required int total, required int enabled}) => '${total} 个网络来源中有 ${enabled} 个开启自动更新',
+			'iptv.sourcesSyncProgress' => ({required int done, required int total}) => '正在更新 ${done}/${total}…',
+			'iptv.sourceFilter' => '来源类型',
+			'iptv.sourceFilterAll' => '全部来源',
+			'iptv.sourceFilterFailed' => '更新失败',
+			'iptv.sourceRemote' => '网络来源',
+			'iptv.sourceLocal' => '本地文件',
+			'iptv.sourceNeverUpdated' => '尚未更新',
+			'iptv.sourceUseGuide' => '使用此节目单',
+			'iptv.sourceUpdateFailed' => '更新失败，请重试',
+			'iptv.sourcesDeletePlaylistDesc' => ({required Object name, required int channels}) => '删除“${name}”？其中的 ${channels} 个频道也会一并移除。',
+			'iptv.sourcesDeleteGuideDesc' => ({required Object name}) => '删除节目单“${name}”？频道和播放列表会保留。',
 			'iptv.customUserAgent' => 'User-Agent',
 			'iptv.customUserAgentDesc' => '导入与播放请求使用的 UA；留空用默认，播放列表自带优先。',
 			'iptv.updateInterval' => '更新间隔',
@@ -14640,9 +14896,11 @@ extension on Translations {
 			'iptv.catchupFailed' => '无法生成这个节目的回看地址',
 			'iptv.importDefaultName' => '导入的播放列表',
 			'iptv.autoSyncTitle' => '启动时全自动同步',
-			'iptv.autoSyncDesc' => '冷启动时在后台静默更新。',
+			'iptv.autoSyncDesc' => '应用运行期间在后台检查到期来源并静默更新。',
 			'iptv.browseChannelNumber' => '换台时显示频道号',
 			'iptv.browseChannelNumberDesc' => '在频道名旁边一起显示它的号码。',
+			_ => null,
+		} ?? switch (path) {
 			'iptv.browseReverse' => '换台反转',
 			'iptv.browseReverseDesc' => '让上键向下走、下键向上走。',
 			'iptv.browseClock' => '显示时间',
@@ -14671,8 +14929,6 @@ extension on Translations {
 			'iptv.zapperProgrammes' => '节目',
 			'iptv.zapperHint' => '方向键选择，确认键播放或回看，返回键收起。',
 			'iptv.zapperEmptyGroup' => '这个分组没有频道',
-			_ => null,
-		} ?? switch (path) {
 			'iptv.lineCount' => ({required Object current, required Object total}) => '线路 ${current}/${total}',
 			'iptv.aspectLabel' => '画面比例',
 			'iptv.aspectAuto' => '默认',
@@ -14849,6 +15105,19 @@ extension on Translations {
 			'multiview.restoreDecline' => '空白墙',
 			'music.title' => '音乐',
 			'music.search' => '搜索',
+			'music.discoverTitle' => '发现好音乐',
+			'music.discoverSubtitle' => '从热门歌单、权威榜单和你的音乐收藏开始。',
+			'music.discoverFavourites' => '我喜欢',
+			'music.discoverLocal' => '本地音乐',
+			'music.discoverDownloads' => '下载管理',
+			'music.discoverSonglists' => '精选歌单',
+			'music.discoverCharts' => '排行榜',
+			'music.discoverPlaylists' => '精选好歌',
+			'music.discoverPlaylistsSubtitle' => '当前音源的热门歌单，点开即可查看完整歌曲。',
+			'music.discoverPlaylistsEmpty' => '当前音源暂无精选歌单。',
+			'music.discoverChartsSubtitle' => '一眼掌握正在流行的声音。',
+			'music.discoverContinue' => '继续聆听',
+			'music.discoverContinueSubtitle' => '回到你最近听过的歌。',
 			'music.playlistsEmptyTitle' => '歌单还在路上',
 			'music.playlistsEmptyDescription' => '整理与收藏的歌单会出现在这里。',
 			'music.chartsEmptyTitle' => '榜单还在路上',
@@ -14940,7 +15209,7 @@ extension on Translations {
 			'music.showSource' => '列表显示音源',
 			'music.showSourceDesc' => '在歌曲行旁标出它来自哪个音源。',
 			'music.playbackReset' => '恢复默认',
-			'music.playbackResetDesc' => '自动选源、320K、出错跳过、新歌排在末尾。',
+			'music.playbackResetDesc' => '自动选源、128K、出错跳过、新歌排在顶部。',
 			'music.sourcesSection' => '自定义源',
 			'music.sourcesImportText' => '粘贴脚本导入',
 			'music.sourcesImportTextDesc' => '把 lx-music 自定义源脚本的全文粘贴进来。',
@@ -14999,7 +15268,7 @@ extension on Translations {
 			'music.queueMissingFile' => '文件丢失',
 			'music.queueUnplayable' => '无法播放',
 			'music.nowPlaying' => '正在播放',
-			'music.stagePanels' => '歌词与队列',
+			'music.stagePanels' => '播放面板',
 			'music.lyrics' => '歌词',
 			'music.lyricsEmpty' => '这首歌还没有歌词。',
 			'music.lyricLoadFailed' => '歌词加载失败',
@@ -15061,14 +15330,6 @@ extension on Translations {
 			'music.searchHistoryRemove' => '删除这条搜索',
 			'music.searchHot' => '热门搜索',
 			'music.searchHotDesc' => '搜索页为空时显示音源提供的热门搜索词。',
-			'music.recPlaylists' => '推荐歌单',
-			'music.recMore' => '更多歌单',
-			'music.recRecent' => '继续播放',
-			'music.recAlbums' => '最近专辑',
-			'music.recArtists' => '最近歌手',
-			'music.recBoards' => '榜单',
-			'music.recEmptyTitle' => '还没有可推荐的内容',
-			'music.recEmptyDescription' => '音源的歌单、榜单和你播过的歌曲会出现在这里。',
 			'music.playlistCreate' => '新建歌单',
 			'music.playlistCreateTitle' => '新建歌单',
 			'music.playlistAddLocal' => '添加本地歌曲',
@@ -15152,6 +15413,8 @@ extension on Translations {
 			'music.downloadWriteLyricDesc' => '在音频文件旁写一个同名 .lrc。',
 			'music.downloadSkipExisting' => '跳过已存在文件',
 			'music.downloadSkipExistingDesc' => '目标文件已存在时不再下载。',
+			_ => null,
+		} ?? switch (path) {
 			'music.downloadGroupByList' => '按歌单分文件夹',
 			'music.downloadGroupByListDesc' => '从歌单下载时，文件保存到以歌单命名的子文件夹。',
 			'music.downloadStatusQueued' => '排队中',
@@ -15185,8 +15448,6 @@ extension on Translations {
 			'music.lyricTranslation' => '显示翻译',
 			'music.lyricContent' => '歌词内容',
 			'music.lyricDisplay' => '歌词显示',
-			_ => null,
-		} ?? switch (path) {
 			'music.lyricTiming' => '时间轴',
 			'music.lyricTranslationDesc' => '歌词带翻译时一并显示。',
 			'music.lyricRomanization' => '显示音译',
@@ -15534,8 +15795,6 @@ extension on Translations {
 			'navigation.settings' => '设置',
 			'navigation.vodRegions' => '分区',
 			'navigation.vodDownloads' => '下载管理',
-			'navigation.iptvGuide' => '节目单',
-			'navigation.musicRecommend' => '推荐',
 			'navigation.musicSonglist' => '歌单',
 			'navigation.musicToplist' => '排行榜',
 			'navigation.musicLibrary' => '我的列表',
@@ -15558,6 +15817,7 @@ extension on Translations {
 			'player.line' => '线路',
 			'player.fullscreen' => '全屏',
 			'player.danmaku' => '弹幕',
+			'player.danmakuSeekTo' => ({required Object time}) => '跳转到 ${time}',
 			'player.play' => '播放',
 			'player.pause' => '暂停',
 			'player.mute' => '静音',
@@ -15578,9 +15838,13 @@ extension on Translations {
 			'player.windowFullscreenOff' => '退出窗口全屏',
 			'player.pipOn' => '画中画',
 			'player.pipOff' => '退出画中画',
+			'player.backToApp' => '返回应用',
+			'player.pinOnTop' => '置顶',
+			'player.unpin' => '取消置顶',
 			'player.lineNumber' => ({required Object n}) => '线路${n}',
 			'player.speed' => '倍速',
 			'player.progress' => '播放进度',
+			'player.controlsToggle' => '显示或隐藏播放控制',
 			'player.playFromStart' => '从头播放',
 			'player.fullscreenOff' => '退出全屏',
 			'player.castTitle' => '投屏到设备',
@@ -15612,6 +15876,8 @@ extension on Translations {
 			'popular.hiddenUnplayable' => ({required int count}) => '已隐藏 ${count} 个暂时不能播放的直播（付费、加锁、仅限 App 等）',
 			'recorder.clearFinished' => '清空已完成',
 			'recorder.emptyTitle' => '还没有监控的直播间',
+			'recorder.iptvEmptyTitle' => '还没有频道录制',
+			'recorder.iptvEmptyDescription' => '在频道播放页点「录制」；完成的录像会按日期和频道出现在这里。',
 			'recorder.tabTasks' => '录制订阅',
 			'recorder.tabFiles' => '录制文件',
 			'recorder.statLatest' => '最近录制',
@@ -15661,6 +15927,8 @@ extension on Translations {
 			'recorder.filterWaiting' => '等待',
 			'recorder.filterFailed' => '失败',
 			'recorder.emptyFilterTitle' => ({required String status}) => '“${status}”里还没有任务',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.stateWaiting' => '等待开播',
 			'recorder.stateSaved' => '已保存',
 			'recorder.stateProcessing' => '处理中',
@@ -15699,8 +15967,6 @@ extension on Translations {
 			'recorder.caCustomNotPem' => '这不是 PEM 文本的证书束（应包含 -----BEGIN CERTIFICATE-----）',
 			'recorder.caCustomPickFailed' => '读取证书文件失败',
 			'recorder.caCustomClear' => '恢复内置',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.caCustomCleared' => '已恢复使用内置根证书',
 			'recorder.startNowBusyOther' => '另一个窗口正在录制这个房间',
 			'recorder.startNowCaFailed' => '自定义 CA 证书读不到，先重新选择或恢复内置',
@@ -15786,6 +16052,7 @@ extension on Translations {
 			'recorder.transcodeBitrateTitle' => '转码码率',
 			'recorder.transcodeBitrateDesc' => '目标视频码率；越高越清晰，文件越大。',
 			'recorder.playRecording' => '播放录像',
+			'recorder.playExternal' => '用外部播放器播放',
 			'recorder.previewTitle' => '录像预览',
 			'recorder.previewUnavailable' => '这个任务还没有可播放的文件',
 			'recorder.recordChatGiftsTitle' => '录下礼物消息',
@@ -15907,9 +16174,11 @@ extension on Translations {
 			'room.emotesEmpty' => '这个房间还没出现过表情',
 			'room.fullscreenOn' => '进入全屏',
 			'room.fullscreenOff' => '退出全屏',
+			'room.fullscreenFailed' => '无法进入全屏',
 			'room.lockControls' => '锁定控件',
 			'room.unlockControls' => '解锁控件',
 			'room.chatTitle' => '聊天',
+			'room.chatViewOnly' => '这个房间只能查看消息',
 			'room.castStarted' => '已开始投屏',
 			'room.castFailed' => '投屏失败，设备可能无法访问这条线路',
 			'room.backToRoom' => '返回直播间',
@@ -16030,6 +16299,7 @@ extension on Translations {
 			'room.shortcutsHint' => '当前画面可用的按键',
 			'room.shortcutPlayPause' => '播放 / 暂停',
 			'room.shortcutFullscreen' => '全屏 / 退出全屏',
+			'room.shortcutSystemFullscreen' => '系统全屏',
 			'room.shortcutLeave' => '退出全屏，或离开房间',
 			'room.shortcutVolumeUp' => '增大音量',
 			'room.shortcutVolumeDown' => '减小音量',
@@ -16171,6 +16441,8 @@ extension on Translations {
 			'search.noteKilakila' => '克拉克拉：可按昵称搜索主播，也可输入主播 UID 或粘贴主页、直播分享链接；开播状态进入直播间后确认。',
 			'search.noteKilakilaShort' => '可按昵称、UID 或链接查找主播',
 			'search.noteWeibo' => '微博：输入场次号或粘贴直播链接可精确查找；其他关键词只在当前推荐的直播里按昵称筛选，开播状态进入后确认。',
+			_ => null,
+		} ?? switch (path) {
 			'search.noteWeiboShort' => '只能用场次号或直播链接精确查找',
 			'search.noteYoutube' => 'YouTube：关键词只能搜到正在直播的频道；粘贴频道链接、@名称或视频链接可查到未开播的频道。',
 			'search.noteYoutubeShort' => '关键词只能搜到正在直播的频道',
@@ -16213,8 +16485,6 @@ extension on Translations {
 			'settings.navQuality' => '画质',
 			'settings.navAudio' => '音频与音量',
 			'settings.navPicture' => '画面与浮窗',
-			_ => null,
-		} ?? switch (path) {
 			'settings.navFloatingWindow' => '小窗与画中画',
 			'settings.groupData' => '数据',
 			'settings.groupAbout' => '关于',
@@ -16554,6 +16824,33 @@ extension on Translations {
 			'settings.traySoundOff' => '关闭声音',
 			'settings.trayScreenshotSaved' => ({required Object path}) => '已保存到 ${path}',
 			'settings.trayScreenshotFailed' => '截图失败：没有正在播放的房间或引擎不支持',
+			'settings.trayNowPlaying' => '正在播放',
+			'settings.trayPlayingCount' => ({required int count}) => '播放中（${count}）',
+			'settings.trayOpenPlayer' => '打开播放器',
+			'settings.trayOpenQueue' => '打开播放队列',
+			'settings.trayOpenGuide' => '节目单',
+			'settings.trayRewind' => '后退 10 秒',
+			'settings.trayForward' => '前进 10 秒',
+			'settings.trayPreviousPart' => '上一分P',
+			'settings.trayNextPart' => '下一分P',
+			'settings.trayPreviousEpisode' => '上一集',
+			'settings.trayNextEpisode' => '下一集',
+			'settings.trayStartRecording' => '开始录制',
+			'settings.trayStopRecording' => '停止录制',
+			'settings.trayStopAllRecordings' => '停止全部录制',
+			'settings.trayRecordingCount' => ({required int count}) => '录制中（${count}）',
+			'settings.trayDownloads' => '下载任务',
+			'settings.trayPauseAll' => '全部暂停',
+			'settings.trayResumeAll' => '全部继续',
+			'settings.trayRecordingCenter' => '录制中心',
+			'settings.trayModuleHome' => '模块主页',
+			'settings.trayClosePlayer' => '关闭播放器',
+			'settings.trayOpenChat' => '打开聊天',
+			'settings.trayRecording' => '正在录制',
+			'settings.trayDownloading' => '正在下载',
+			'settings.trayQuitRecordingTitle' => '停止录制并退出？',
+			'settings.trayQuitRecordingBody' => ({required int count}) => '退出前将停止并保存 ${count} 个录制任务。',
+			'settings.trayQuitRecordingConfirm' => '停止并退出',
 			'settings.font' => '字体',
 			'settings.fontDescription' => 'MiSans 随应用打包，也可换国内或国外字体。',
 			'settings.fontDefault' => 'MiSans（默认）',
@@ -16658,6 +16955,8 @@ extension on Translations {
 			'settings.preferPlatformDesc' => '热门与分区的优先平台，也是分区列表与搜索的起始平台。',
 			'settings.preferPlatformFilterHint' => '搜索平台',
 			'settings.preferPlatformFilterEmpty' => '没有匹配的平台',
+			_ => null,
+		} ?? switch (path) {
 			'settings.groupPlayback' => '播放',
 			'settings.groupApp' => '应用',
 			'settings.groupLive' => '直播',
@@ -16718,7 +17017,6 @@ extension on Translations {
 			'settings.vodQuality1080P60' => '1080P60',
 			'settings.vodDownloadTitle' => '视频下载',
 			'settings.vodDownloadDescription' => 'Bilibili 视频的下载任务、并发与保存目录。',
-			'settings.iptvGuideUpdates' => '节目单更新',
 			'settings.iptvNetwork' => '网络请求',
 			'settings.iptvSections' => '换台与分组',
 			'settings.vodPages' => '播放与界面',
@@ -16727,8 +17025,6 @@ extension on Translations {
 			'settings.hongguoDevice' => '设备',
 			'settings.navIptvBrowse' => '换台与显示',
 			'settings.iptvBrowseDescription' => '频道号、换台方向、时间和当前节目行怎么显示。',
-			_ => null,
-		} ?? switch (path) {
 			'settings.navIptvGroups' => '分组显示',
 			'settings.iptvGroupsDescription' => '决定哪些分组出现在频道列表和换台里。',
 			'settings.navDanmaku' => '弹幕',
@@ -16957,6 +17253,9 @@ extension on Translations {
 			'settings.fitCover' => '居中裁剪',
 			'settings.fitFill' => '填充屏幕',
 			'settings.miniDanmakuVisible' => '小窗显示弹幕',
+			'settings.danmakuDisplayMode' => '弹幕显示方式',
+			'settings.danmakuDisplayModeOverlay' => '滚动覆盖',
+			'settings.danmakuDisplayModeBottom' => '底部显示',
 			'settings.kernelDeferredTip' => '以上改动在下一次打开播放器时生效',
 			'settings.engineTitle' => '播放内核',
 			'settings.engineDesc' => '直播与视频的播放内核；默认 mpv，移动端可选 IJK 或 BetterPlayer。',
@@ -17170,6 +17469,8 @@ extension on Translations {
 			'settings.floatPlay' => '返回时悬浮播放',
 			'settings.floatPlayDesc' => '离开房间时把画面留在可拖动的小窗。',
 			'settings.videoFloatWindow' => '视频页小窗播放',
+			_ => null,
+		} ?? switch (path) {
 			'settings.videoFloatWindowDesc' => '在视频播放页的右上角显示「小窗」按钮',
 			'settings.windowsPipAlwaysOnTop' => '小窗始终置顶',
 			'settings.windowsPipAlwaysOnTopDesc' => '小窗始终置顶。',
@@ -17241,8 +17542,6 @@ extension on Translations {
 			'settings.wallpaperCategoryCyberpunk' => '赛博朋克',
 			'settings.wallpaperCategoryPixelArt' => '像素艺术',
 			'settings.wallpaperCategoryArtwork' => '艺术画',
-			_ => null,
-		} ?? switch (path) {
 			'settings.wallpaperCategoryCityscape' => '城市景观',
 			'settings.wallpaperCategoryDigitalArt' => '数字艺术',
 			'settings.wallpaperCategoryFantasyArt' => '奇幻艺术',
@@ -17684,6 +17983,8 @@ extension on Translations {
 			'shield.clear' => '清空全部',
 			'shield.clearConfirmDesc' => '列表将被清空，需要时再重新添加。',
 			'shield.listFull' => '列表已满，先删掉一些再添加',
+			_ => null,
+		} ?? switch (path) {
 			'shield.duplicateEntry' => '该条目已在屏蔽列表中',
 			'shield.invalidEntry' => '内容不能为空',
 			'shield.added' => '已添加屏蔽',
@@ -17755,8 +18056,6 @@ extension on Translations {
 			'toolbox.linkDirectCopyDone' => '直链已复制',
 			'toolbox.linkDirectEmpty' => '这个房间暂时没有可用的直链',
 			'toolbox.linkDirectFailed' => '直链读取失败',
-			_ => null,
-		} ?? switch (path) {
 			'toolbox.nodeTestAll' => '全部测速',
 			'toolbox.nodeTest' => '测速',
 			'toolbox.nodeTesting' => '测速中',
@@ -17909,6 +18208,7 @@ extension on Translations {
 			'vod.opening' => '正在打开视频…',
 			'vod.openFailed' => '视频打开失败',
 			'vod.up' => 'UP主',
+			'vod.uploaderVideos' => ({required Object count}) => '${count} 个视频',
 			'vod.openingSpeed' => '默认倍速',
 			'vod.openingSpeedDesc' => '打开视频时的倍速；播放器菜单只改当前视频。',
 			'vod.finishAction' => '播放结束动作',
@@ -17950,6 +18250,7 @@ extension on Translations {
 			'vod.commentsNew' => '最新',
 			'vod.commentsEmpty' => '还没有评论。',
 			'vod.commentsFailed' => '评论没有加载出来',
+			'vod.commentsReplies' => ({required Object count}) => '${count} 条回复',
 			'vod.historyEmptyTitle' => '还没有观看记录',
 			'vod.historyEmptyDescription' => '看过的视频会出现在这里，并保留上次的播放位置。',
 			'vod.historyCompleted' => '已看完',
@@ -17995,6 +18296,8 @@ extension on Translations {
 			'vod.appLogout' => '退出 App 登录',
 			'vod.playNow' => '立即播放',
 			'vod.share' => '分享',
+			'vod.specDolby' => '杜比音轨',
+			'vod.specHiRes' => 'Hi-Res',
 			'vod.linkCopied' => '链接已复制',
 			'vod.episodeNo' => ({required String index}) => '第 ${index} 话',
 			'vod.partsPlaylist' => '播放列表',
