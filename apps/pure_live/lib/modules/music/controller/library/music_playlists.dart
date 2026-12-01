@@ -1,5 +1,6 @@
 import 'dart:convert' show jsonDecode, jsonEncode, utf8;
 import 'dart:io' show File, gzip;
+import 'dart:math' show Random;
 import 'dart:math' show min;
 
 import 'package:flutter/foundation.dart' show immutable;
@@ -8,7 +9,17 @@ import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 
 import 'package:pure_live/modules/music/controller/library/music_library.dart'
-    show musicFavouritesProvider, musicRecentProvider, musicTrackFromJson, musicTrackKey, musicTrackToJson;
+    show
+        kMusicFavouritesKey,
+        kMusicRecentKey,
+        kMusicRecentLimit,
+        musicFavouritesProvider,
+        musicLibraryMutationSinkProvider,
+        musicRecentProvider,
+        musicTrackFromJson,
+        musicTrackKey,
+        musicTrackToJson,
+        serializeMusicLibraryWrite;
 import 'package:pure_live/modules/music/controller/playback/music_playback_settings.dart'
     show musicPlaybackSettingsProvider;
 import 'package:pure_live/modules/music/controller/sync/music_sync_data.dart' show musicSyncTrackFromInfo;
@@ -18,6 +29,11 @@ const String kMusicPlaylistsKey = 'music.playlists';
 
 /// How many playlists the module keeps.
 const int kMusicPlaylistLimit = 100;
+
+final Random _playlistIdRandom = Random.secure();
+
+String _freshPlaylistId() =>
+    'pl_${DateTime.now().microsecondsSinceEpoch}_${_playlistIdRandom.nextInt(1 << 32).toRadixString(36)}';
 
 /// One playlist the viewer made: a name and its songs, in order.
 @immutable
@@ -177,113 +193,108 @@ final class MusicPlaylistsController extends Notifier<List<MusicPlaylist>> {
     return null;
   }
 
-  /// Makes a playlist called [name]; null when the list is full.
-  Future<MusicPlaylist?> create(String name) async {
+  /// Makes a playlist called [name]; null when the list is full or the write
+  /// fails.
+  Future<MusicPlaylist?> create(String name) => serializeMusicLibraryWrite(() async {
     final trimmed = name.trim();
     if (trimmed.isEmpty || state.length >= kMusicPlaylistLimit) return null;
     final playlist = MusicPlaylist(
-      id: 'pl_${DateTime.now().microsecondsSinceEpoch}',
+      id: _freshPlaylistId(),
       name: trimmed,
       tracks: const [],
       createdAt: DateTime.now(),
       position: state.isEmpty ? 0 : [for (final existing in state) existing.position].reduce(_maxOf) + 1,
     );
-    state = [...state, playlist];
-    await _save();
-    return playlist;
-  }
+    return await _save([...state, playlist]) ? playlist : null;
+  });
 
   static int _maxOf(int a, int b) => a > b ? a : b;
 
   /// Moves a playlist to another place among the viewer's lists — the
   /// reference's `updateUserListPosition`; the moved list's
   /// `locationUpdateTime` marks the rearrangement.
-  Future<void> move(String id, int to) async {
+  Future<bool> move(String id, int to) => serializeMusicLibraryWrite(() async {
     final from = state.indexWhere((playlist) => playlist.id == id);
-    if (from < 0 || to < 0 || to >= state.length || from == to) return;
+    if (from < 0 || to < 0 || to >= state.length || from == to) return false;
     final reordered = [...state]..removeAt(from);
     final movedAt = DateTime.now();
     reordered.insert(to, state[from].copyWith(position: to, locationUpdateTime: movedAt));
-    state = [
+    return await _save([
       for (var i = 0; i < reordered.length; i++)
         if (i == to) reordered[i] else reordered[i].copyWith(position: i),
-    ];
-    await _save();
-  }
+    ]);
+  });
 
   /// Links a playlist to an online playlist — the reference stores the
   /// platform and its list id on `my_list` so the link survives a restart.
   /// The link is part of what LAN sync reconciles by `locationUpdateTime`,
   /// so the change stamps it like a move does.
-  Future<void> linkSource(String id, {required String source, required String sourceListId}) async {
-    state = [
-      for (final playlist in state)
-        if (playlist.id == id)
-          playlist.copyWith(source: source, sourceListId: sourceListId, locationUpdateTime: DateTime.now())
-        else
-          playlist,
-    ];
-    await _save();
-  }
+  Future<bool> linkSource(String id, {required String source, required String sourceListId}) =>
+      serializeMusicLibraryWrite(() async {
+        if (find(id) == null) return false;
+        return await _save([
+          for (final playlist in state)
+            if (playlist.id == id)
+              playlist.copyWith(source: source, sourceListId: sourceListId, locationUpdateTime: DateTime.now())
+            else
+              playlist,
+        ]);
+      });
 
   /// Unlinks a playlist from its online source; the unlink stamps too.
-  Future<void> unlinkSource(String id) async {
-    state = [
+  Future<bool> unlinkSource(String id) => serializeMusicLibraryWrite(() async {
+    if (find(id) == null) return false;
+    return await _save([
       for (final playlist in state)
         if (playlist.id == id) playlist.copyWith(clearLink: true, locationUpdateTime: DateTime.now()) else playlist,
-    ];
-    await _save();
-  }
+    ]);
+  });
 
   /// Renames a playlist; the rename stamps `locationUpdateTime`, so LAN sync
   /// merges it as the newer name instead of resurrecting the old one.
-  Future<void> rename(String id, String name) async {
+  Future<bool> rename(String id, String name) => serializeMusicLibraryWrite(() async {
     final trimmed = name.trim();
-    if (trimmed.isEmpty) return;
-    state = [
+    if (trimmed.isEmpty || find(id) == null) return false;
+    return await _save([
       for (final playlist in state)
         if (playlist.id == id) playlist.copyWith(name: trimmed, locationUpdateTime: DateTime.now()) else playlist,
-    ];
-    await _save();
-  }
+    ]);
+  });
 
   /// Deletes a playlist; its songs stay in the library and the queue.
-  Future<void> delete(String id) async {
-    state = [
+  Future<bool> delete(String id) => serializeMusicLibraryWrite(() async {
+    if (find(id) == null) return false;
+    return await _save([
       for (final playlist in state)
         if (playlist.id != id) playlist,
-    ];
-    await _save();
-  }
+    ]);
+  });
 
   /// Replaces the whole shelf with [playlists] — the sync bridge's
   /// overwrite path; positions follow the input order.
-  Future<void> replaceAll(List<MusicPlaylist> playlists) async {
-    state = [for (var i = 0; i < playlists.length; i++) playlists[i].copyWith(position: i)];
-    await _save();
-  }
+  Future<bool> replaceAll(List<MusicPlaylist> playlists, {bool notify = true}) => serializeMusicLibraryWrite(
+    () => _save([for (var i = 0; i < playlists.length; i++) playlists[i].copyWith(position: i)], notify: notify),
+  );
 
   /// Adds [track] to the playlist; false when it is already there or the
   /// playlist is gone.
-  Future<bool> addTrack(String id, audio.MusicTrack track) async {
+  Future<bool> addTrack(String id, audio.MusicTrack track) => serializeMusicLibraryWrite(() async {
     final playlist = find(id);
     if (playlist == null || playlist.tracks.contains(track)) return false;
     final tracks = ref.read(musicPlaybackSettingsProvider).addToTop
         ? [track, ...playlist.tracks]
         : [...playlist.tracks, track];
-    state = [
+    return await _save([
       for (final item in state)
         if (item.id == id) item.copyWith(tracks: tracks) else item,
-    ];
-    await _save();
-    return true;
-  }
+    ]);
+  });
 
   /// Adds [tracks] to the playlist in one save; returns how many were new.
   ///
   /// Order follows the input even when new songs go to the top, and songs
   /// already in the list are counted as duplicates rather than added twice.
-  Future<int> addTracks(String id, Iterable<audio.MusicTrack> tracks) async {
+  Future<int> addTracks(String id, Iterable<audio.MusicTrack> tracks) => serializeMusicLibraryWrite(() async {
     final playlist = find(id);
     if (playlist == null) return 0;
     final existing = playlist.tracks.toSet();
@@ -296,17 +307,16 @@ final class MusicPlaylistsController extends Notifier<List<MusicPlaylist>> {
     final merged = ref.read(musicPlaybackSettingsProvider).addToTop
         ? [...fresh, ...playlist.tracks]
         : [...playlist.tracks, ...fresh];
-    state = [
+    final saved = await _save([
       for (final item in state)
         if (item.id == id) item.copyWith(tracks: merged) else item,
-    ];
-    await _save();
-    return fresh.length;
-  }
+    ]);
+    return saved ? fresh.length : 0;
+  });
 
   /// Overwrites the playlist's tracks with [tracks] — the reference's
   /// `overwriteListMusics`, behind a collected list's 更新.
-  Future<int> replaceTracks(String id, Iterable<audio.MusicTrack> tracks) async {
+  Future<int> replaceTracks(String id, Iterable<audio.MusicTrack> tracks) => serializeMusicLibraryWrite(() async {
     final playlist = find(id);
     if (playlist == null) return 0;
     final fresh = <audio.MusicTrack>[];
@@ -314,13 +324,12 @@ final class MusicPlaylistsController extends Notifier<List<MusicPlaylist>> {
     for (final track in tracks) {
       if (seen.add(track)) fresh.add(track);
     }
-    state = [
+    final saved = await _save([
       for (final item in state)
         if (item.id == id) item.copyWith(tracks: fresh) else item,
-    ];
-    await _save();
-    return fresh.length;
-  }
+    ]);
+    return saved ? fresh.length : 0;
+  });
 
   /// The viewer's list collected from [source]'s playlist [sourceListId],
   /// if any — the duplicate check behind a second 收藏.
@@ -332,113 +341,143 @@ final class MusicPlaylistsController extends Notifier<List<MusicPlaylist>> {
   }
 
   /// Drops [track] from the playlist.
-  Future<void> removeTrack(String id, audio.MusicTrack track) async {
-    state = [
-      for (final playlist in state)
-        if (playlist.id == id)
-          playlist.copyWith(
+  Future<bool> removeTrack(String id, audio.MusicTrack track) => serializeMusicLibraryWrite(() async {
+    final playlist = find(id);
+    if (playlist == null || !playlist.tracks.contains(track)) return false;
+    return await _save([
+      for (final item in state)
+        if (item.id == id)
+          item.copyWith(
             tracks: [
-              for (final entry in playlist.tracks)
+              for (final entry in item.tracks)
                 if (entry != track) entry,
             ],
           )
         else
-          playlist,
-    ];
-    await _save();
-  }
+          item,
+    ]);
+  });
 
   /// Drops every track in [tracks] with one save — the batch form behind a
   /// multi-selection's 移除.
-  Future<void> removeTracks(String id, Iterable<audio.MusicTrack> tracks) async {
+  Future<bool> removeTracks(String id, Iterable<audio.MusicTrack> tracks) => serializeMusicLibraryWrite(() async {
     final removed = tracks.toSet();
-    if (removed.isEmpty) return;
-    state = [
-      for (final playlist in state)
-        if (playlist.id == id)
-          playlist.copyWith(
+    final playlist = find(id);
+    if (removed.isEmpty || playlist == null || !playlist.tracks.any(removed.contains)) return false;
+    return await _save([
+      for (final item in state)
+        if (item.id == id)
+          item.copyWith(
             tracks: [
-              for (final entry in playlist.tracks)
+              for (final entry in item.tracks)
                 if (!removed.contains(entry)) entry,
             ],
           )
         else
-          playlist,
-    ];
-    await _save();
-  }
+          item,
+    ]);
+  });
 
   /// Swaps [from] for [to] where it stands — the reference's manual 换源
   /// inside a list keeps the song's position.
-  Future<void> replaceTrack(String id, audio.MusicTrack from, audio.MusicTrack to) async {
-    state = [
-      for (final playlist in state)
-        if (playlist.id == id)
-          playlist.copyWith(
-            tracks: [
-              for (final entry in playlist.tracks)
-                // Key equality, the way every other playlist edit matches —
-                // an equal-value copy of the row must swap just the same.
-                if (musicTrackKey(entry) == musicTrackKey(from)) to else entry,
-            ],
-          )
-        else
-          playlist,
-    ];
-    await _save();
-  }
+  Future<bool> replaceTrack(String id, audio.MusicTrack from, audio.MusicTrack to) =>
+      serializeMusicLibraryWrite(() async {
+        final playlist = find(id);
+        final fromKey = musicTrackKey(from);
+        final toKey = musicTrackKey(to);
+        if (playlist == null || !playlist.tracks.any((entry) => musicTrackKey(entry) == fromKey)) {
+          return false;
+        }
+        return await _save([
+          for (final item in state)
+            if (item.id == id)
+              item.copyWith(
+                tracks: [
+                  for (final entry in item.tracks)
+                    if (musicTrackKey(entry) == fromKey) to else if (musicTrackKey(entry) != toKey) entry,
+                ],
+              )
+            else
+              item,
+        ]);
+      });
 
   /// Moves a song inside the playlist.
-  Future<void> moveTrack(String id, int from, int to) async {
+  Future<bool> moveTrack(String id, int from, int to) => serializeMusicLibraryWrite(() async {
     final playlist = find(id);
-    if (playlist == null || from < 0 || from >= playlist.tracks.length) return;
+    if (playlist == null || from < 0 || from >= playlist.tracks.length) return false;
+    final destination = to.clamp(0, playlist.tracks.length - 1);
+    if (from == destination) return false;
     final tracks = [...playlist.tracks];
     final track = tracks.removeAt(from);
-    tracks.insert(to.clamp(0, tracks.length), track);
-    state = [
+    tracks.insert(destination, track);
+    return await _save([
       for (final item in state)
         if (item.id == id) item.copyWith(tracks: tracks) else item,
-    ];
-    await _save();
-  }
+    ]);
+  });
 
   /// Moves the chosen songs to the 1-based [position] the reference's
   /// 调整位置 dialog asks for: the songs come out in their order and go
   /// back in at the spot, everything else keeps its place.
-  Future<void> moveTracksTo(String id, Iterable<audio.MusicTrack> tracks, int position) async {
-    final playlist = find(id);
-    if (playlist == null || tracks.isEmpty) return;
-    final moving = tracks.toSet();
-    final rest = [
-      for (final track in playlist.tracks)
-        if (!moving.contains(track)) track,
-    ];
-    rest.insertAll(position.clamp(1, rest.length + 1) - 1, [
-      for (final track in playlist.tracks)
-        if (moving.contains(track)) track,
-    ]);
-    state = [
-      for (final item in state)
-        if (item.id == id) item.copyWith(tracks: rest) else item,
-    ];
-    await _save();
-  }
+  Future<bool> moveTracksTo(String id, Iterable<audio.MusicTrack> tracks, int position) =>
+      serializeMusicLibraryWrite(() async {
+        final playlist = find(id);
+        if (playlist == null || tracks.isEmpty) return false;
+        final moving = tracks.toSet();
+        final rest = [
+          for (final track in playlist.tracks)
+            if (!moving.contains(track)) track,
+        ];
+        rest.insertAll(position.clamp(1, rest.length + 1) - 1, [
+          for (final track in playlist.tracks)
+            if (moving.contains(track)) track,
+        ]);
+        return await _save([
+          for (final item in state)
+            if (item.id == id) item.copyWith(tracks: rest) else item,
+        ]);
+      });
 
   /// The reference's moveListMusics: the songs join [toId] — deduped,
   /// positioned by the addToTop preference — and leave [fromId].
-  Future<int> moveTracks(String fromId, String toId, Iterable<audio.MusicTrack> tracks) async {
-    if (fromId == toId || find(fromId) == null || find(toId) == null) return 0;
-    final moving = tracks.toList();
-    if (moving.isEmpty) return 0;
-    final added = await addTracks(toId, moving);
-    await removeTracks(fromId, moving);
-    return added;
-  }
+  Future<int> moveTracks(String fromId, String toId, Iterable<audio.MusicTrack> tracks) =>
+      serializeMusicLibraryWrite(() async {
+        final from = find(fromId);
+        final to = find(toId);
+        if (fromId == toId || from == null || to == null) return 0;
+        final moving = tracks.toSet();
+        if (moving.isEmpty) return 0;
+        final existing = to.tracks.toSet();
+        final fresh = <audio.MusicTrack>[
+          for (final track in moving)
+            if (existing.add(track)) track,
+        ];
+        if (fresh.isEmpty && !from.tracks.any(moving.contains)) return 0;
+        final merged = ref.read(musicPlaybackSettingsProvider).addToTop
+            ? [...fresh, ...to.tracks]
+            : [...to.tracks, ...fresh];
+        final saved = await _save([
+          for (final playlist in state)
+            if (playlist.id == fromId)
+              playlist.copyWith(
+                tracks: [
+                  for (final track in playlist.tracks)
+                    if (!moving.contains(track)) track,
+                ],
+              )
+            else if (playlist.id == toId)
+              playlist.copyWith(tracks: merged)
+            else
+              playlist,
+        ]);
+        return saved ? fresh.length : 0;
+      });
 
   /// Sorts a playlist in place.
-  Future<void> sortTracks(String id, MusicPlaylistSort by) async {
+  Future<bool> sortTracks(String id, MusicPlaylistSort by) => serializeMusicLibraryWrite(() async {
     final playlist = find(id);
-    if (playlist == null || playlist.tracks.length < 2) return;
+    if (playlist == null || playlist.tracks.length < 2) return false;
     final tracks = [...playlist.tracks];
 
     switch (by) {
@@ -471,23 +510,23 @@ final class MusicPlaylistsController extends Notifier<List<MusicPlaylist>> {
         tracks.shuffle();
     }
 
-    state = [
+    return await _save([
       for (final item in state)
         if (item.id == id) item.copyWith(tracks: tracks) else item,
-    ];
-    await _save();
-  }
+    ]);
+  });
 
   static int _titleOf(audio.MusicTrack a, audio.MusicTrack b) => a.title.toLowerCase().compareTo(b.title.toLowerCase());
 
   /// Empties a playlist without deleting it.
-  Future<void> clear(String id) async {
-    state = [
-      for (final playlist in state)
-        if (playlist.id == id) playlist.copyWith(tracks: const []) else playlist,
-    ];
-    await _save();
-  }
+  Future<bool> clear(String id) => serializeMusicLibraryWrite(() async {
+    final playlist = find(id);
+    if (playlist == null || playlist.tracks.isEmpty) return false;
+    return await _save([
+      for (final item in state)
+        if (item.id == id) item.copyWith(tracks: const []) else item,
+    ]);
+  });
 
   /// Writes [playlist] into [directory] as a JSON file; returns its path.
   ///
@@ -575,7 +614,7 @@ final class MusicPlaylistsController extends Notifier<List<MusicPlaylist>> {
   ///
   /// The list always lands as a new playlist; an existing name gets a suffix
   /// rather than being overwritten.
-  Future<MusicPlaylist?> importFromFile(String path) async {
+  Future<MusicPlaylist?> importFromFile(String path) => serializeMusicLibraryWrite(() async {
     try {
       final json = jsonDecode(await File(path).readAsString());
       final String name;
@@ -599,20 +638,19 @@ final class MusicPlaylistsController extends Notifier<List<MusicPlaylist>> {
 
       final base = name.isNotEmpty ? name : _nameOf(path);
       final playlist = MusicPlaylist(
-        id: 'pl_${DateTime.now().microsecondsSinceEpoch}',
+        id: _freshPlaylistId(),
         name: _uniqueName(base.isEmpty ? '歌单' : base),
         tracks: tracks,
         createdAt: DateTime.now(),
       );
 
-      state = [...state, playlist];
-      await _save();
+      final saved = await _save([...state, playlist]);
 
-      return playlist;
+      return saved ? playlist : null;
     } on Object {
       return null;
     }
-  }
+  });
 
   /// Imports the reference's `.lxmc` list backup — the gzip container
   /// `saveLxConfigFile` writes, holding `playList_v2` data or the playlist
@@ -622,7 +660,7 @@ final class MusicPlaylistsController extends Notifier<List<MusicPlaylist>> {
   /// whose id already exists has its songs replaced; an unknown list joins
   /// with its link and position time; the 试听 and 收藏 lists are replaced
   /// wholesale. Null when the file is not one of those shapes.
-  Future<MusicLxmcImport?> importLxmcFile(String path) async {
+  Future<MusicLxmcImport?> importLxmcFile(String path) => serializeMusicLibraryWrite(() async {
     Object? json;
     try {
       final bytes = await File(path).readAsBytes();
@@ -639,17 +677,26 @@ final class MusicPlaylistsController extends Notifier<List<MusicPlaylist>> {
       _ => null,
     };
     if (data is! Map) return null;
+    final defaultList = data['defaultList'];
+    final loveList = data['loveList'];
+    final userList = data['userList'];
+    if (defaultList is! List || loveList is! List || userList is! List) return null;
 
-    final recent = _lxmcTracks(data['defaultList']);
-    final favourites = _lxmcTracks(data['loveList']);
+    final recent = _lxmcTracksStrict(defaultList);
+    final favourites = _lxmcTracksStrict(loveList);
+    if (recent == null || favourites == null) return null;
     var added = 0;
     var overwritten = 0;
     var songs = recent.length + favourites.length;
     final result = [...state];
+    final previousPlaylists = state;
 
-    for (final entry in data['userList'] as List? ?? const <Object?>[]) {
-      if (entry is! Map || entry['id'] is! String || entry['name'] is! String) continue;
-      final tracks = _lxmcTracks(entry['list']);
+    for (final entry in userList) {
+      if (entry is! Map || entry['id'] is! String || (entry['id'] as String).isEmpty || entry['name'] is! String) {
+        return null;
+      }
+      final tracks = _lxmcTracksStrict(entry['list']);
+      if (tracks == null) return null;
       final id = entry['id'] as String;
       final locatedAt = entry['locationUpdateTime'] is int
           ? DateTime.fromMillisecondsSinceEpoch(entry['locationUpdateTime'] as int)
@@ -677,17 +724,31 @@ final class MusicPlaylistsController extends Notifier<List<MusicPlaylist>> {
       songs += tracks.length;
     }
 
-    state = result;
-    await _save();
-    await ref.read(musicRecentProvider.notifier).replaceAll(recent);
-    await ref.read(musicFavouritesProvider.notifier).replaceAll(favourites);
+    final saved = await _replaceMusicLibraryLists(
+      ref,
+      recent: recent,
+      favourites: favourites,
+      playlists: result,
+      notify: false,
+      replacePlaylists: (next) {
+        if (identical(state, previousPlaylists)) state = next;
+      },
+    );
+    if (!saved) return null;
+    ref.read(musicLibraryMutationSinkProvider.notifier).notify();
     return MusicLxmcImport(added: added, overwritten: overwritten, songs: songs);
-  }
+  });
 
-  List<audio.MusicTrack> _lxmcTracks(Object? json) => [
-    if (json is List)
-      for (final entry in json) ?musicSyncTrackFromInfo(entry),
-  ];
+  List<audio.MusicTrack>? _lxmcTracksStrict(Object? json) {
+    if (json is! List) return null;
+    final tracks = <audio.MusicTrack>[];
+    for (final entry in json) {
+      final track = musicSyncTrackFromInfo(entry);
+      if (track == null) return null;
+      tracks.add(track);
+    }
+    return tracks;
+  }
 
   /// [base], or [base] with the first free ` (n)` suffix.
   String _uniqueName(String base) {
@@ -716,12 +777,23 @@ final class MusicPlaylistsController extends Notifier<List<MusicPlaylist>> {
     }
   }
 
-  Future<void> _save() async {
+  void replaceIfUnchanged(List<MusicPlaylist> playlists, {required List<MusicPlaylist> previous}) {
+    if (identical(state, previous)) state = playlists;
+  }
+
+  Future<bool> _save(List<MusicPlaylist> playlists, {bool notify = true}) async {
     try {
-      await StoragePrefs.setString(kMusicPlaylistsKey, jsonEncode([for (final playlist in state) playlist.toJson()]));
+      final saved = await StoragePrefs.setString(
+        kMusicPlaylistsKey,
+        jsonEncode([for (final playlist in playlists) playlist.toJson()]),
+      );
+      if (!saved) return false;
     } on Object {
-      // A preference; a closed store loses it.
+      return false;
     }
+    state = playlists;
+    if (notify) ref.read(musicLibraryMutationSinkProvider.notifier).notify();
+    return true;
   }
 }
 
@@ -729,6 +801,57 @@ final class MusicPlaylistsController extends Notifier<List<MusicPlaylist>> {
 final musicPlaylistsProvider = NotifierProvider<MusicPlaylistsController, List<MusicPlaylist>>(
   MusicPlaylistsController.new,
 );
+
+Future<bool> replaceMusicLibraryLists(
+  Ref ref, {
+  required List<audio.MusicTrack> recent,
+  required List<audio.MusicTrack> favourites,
+  required List<MusicPlaylist> playlists,
+  bool notify = true,
+}) => serializeMusicLibraryWrite(
+  () => _replaceMusicLibraryLists(
+    ref,
+    recent: recent,
+    favourites: favourites,
+    playlists: playlists,
+    notify: notify,
+    replacePlaylists: (next) {
+      final controller = ref.read(musicPlaylistsProvider.notifier);
+      final previous = ref.read(musicPlaylistsProvider);
+      controller.replaceIfUnchanged(next, previous: previous);
+    },
+  ),
+);
+
+Future<bool> _replaceMusicLibraryLists(
+  Ref ref, {
+  required List<audio.MusicTrack> recent,
+  required List<audio.MusicTrack> favourites,
+  required List<MusicPlaylist> playlists,
+  required void Function(List<MusicPlaylist>) replacePlaylists,
+  bool notify = true,
+}) async {
+  final recentController = ref.read(musicRecentProvider.notifier);
+  final favouritesController = ref.read(musicFavouritesProvider.notifier);
+  final previousRecent = ref.read(musicRecentProvider);
+  final previousFavourites = ref.read(musicFavouritesProvider);
+  final nextRecent = recent.take(kMusicRecentLimit).toList();
+  final nextPlaylists = [for (var i = 0; i < playlists.length; i++) playlists[i].copyWith(position: i)];
+  try {
+    await StoragePrefs.setPrefs(<String, Object>{
+      kMusicRecentKey: jsonEncode([for (final track in nextRecent) musicTrackToJson(track)]),
+      kMusicFavouritesKey: jsonEncode([for (final track in favourites) musicTrackToJson(track)]),
+      kMusicPlaylistsKey: jsonEncode([for (final playlist in nextPlaylists) playlist.toJson()]),
+    });
+  } on Object {
+    return false;
+  }
+  recentController.replaceIfUnchanged(nextRecent, previous: previousRecent);
+  favouritesController.replaceIfUnchanged(favourites, previous: previousFavourites);
+  replacePlaylists(nextPlaylists);
+  if (notify) ref.read(musicLibraryMutationSinkProvider.notifier).notify();
+  return true;
+}
 
 final RegExp _titleVariantRxp = RegExp('[(（].+[)）]');
 final RegExp _titlePunctRxp = RegExp("[\\s'.,，&\"、()（）`~\\-<>|/\\]\\[]");

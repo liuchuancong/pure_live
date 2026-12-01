@@ -28,13 +28,13 @@ void main() {
         if (scope == null) deviceOwn.add(key);
       }
       // What stays home: the backup folder and switch, the logs, the proxy,
-      // the LAN sync's own choices. Anything else unmapped is a new prefix
-      // nobody sorted yet.
-      final unexpected = deviceOwn.where((key) => !RegExp(r'^(backup|log|proxy|lan_sync)\.').hasMatch(key));
+      // the LAN sync's own choices and the tray's machine-local exit flag.
+      final unexpected = deviceOwn.where((key) => !RegExp(r'^(backup|log|proxy|lan_sync|tray)\.').hasMatch(key));
       expect(unexpected, isEmpty, reason: 'sort these prefixes into a settings scope or exclude them on purpose');
       expect(LanSyncScope.ofPrefKey('theme.mode'), LanSyncScope.settingsAppearance);
       expect(LanSyncScope.ofPrefKey('danmaku.fontSize'), LanSyncScope.settingsDanmaku);
       expect(LanSyncScope.ofPrefKey('backup.dir'), isNull);
+      expect(LanSyncScope.ofPrefKey('tray.recordingQuitConfirmed'), isNull);
     });
 
     test('stored ids round-trip and unknown ones are dropped', () {

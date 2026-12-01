@@ -9,7 +9,6 @@ import 'package:media_core_audio/media_core_audio.dart' as audio;
 
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/music/controller/library/music_dislikes.dart' show musicDislikesProvider;
-import 'package:pure_live/modules/music/controller/library/music_library.dart' show musicTrackKey;
 import 'package:pure_live/modules/music/controller/library/music_local.dart' show musicLocalCoverProvider;
 import 'package:pure_live/modules/music/controller/music_source.dart' show musicSourceListProvider;
 import 'package:pure_live/modules/music/controller/playback/music_playback.dart' show musicPlayerProvider;
@@ -316,7 +315,7 @@ final class MusicSongRow extends ConsumerWidget {
     final colors = DsTheme.colorsOf(context);
     final theme = DsTheme.of(context);
     final artist = subtitle ?? track.artist;
-    final disliked = ref.watch(musicDislikesProvider).contains(musicTrackKey(track));
+    final disliked = ref.watch(musicDislikesProvider.notifier).contains(track);
     final duration = _durationText(track.duration);
     // The leading numeral's ink: a ranked list grades it like the board's
     // column — the accent is the first place's alone and carries the
@@ -343,7 +342,7 @@ final class MusicSongRow extends ConsumerWidget {
             // narrow list keeps the title and the two verbs.
             final wide = constraints.maxWidth >= 620;
             return Container(
-              height: _kSongRowHeight,
+              constraints: const BoxConstraints(minHeight: _kSongRowHeight),
               padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s12),
               decoration: DsBoxDecoration(
                 color: playing
@@ -362,7 +361,7 @@ final class MusicSongRow extends ConsumerWidget {
                         ? DsIcon(DsIcons.audioLines, size: 16, color: colors.accent)
                         : Text('${number ?? ''}', textAlign: TextAlign.center, style: indexStyle()),
                   ),
-                  MusicArtwork(track: track),
+                  MusicArtwork(track: track, size: DsSize.md),
                   Expanded(
                     flex: 5,
                     child: Column(
@@ -389,19 +388,23 @@ final class MusicSongRow extends ConsumerWidget {
                               ),
                             ),
                             if (unavailableReason case final reason?)
-                              DsBadge(
-                                dot: false,
-                                style: DsBadgeStyle(textStyle: theme.typography.overline),
-                                label: Text(reason),
+                              Flexible(
+                                child: DsBadge(
+                                  dot: false,
+                                  style: DsBadgeStyle(textStyle: theme.typography.overline),
+                                  label: Text(reason, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                ),
                               ),
                             // The song's own tier, the reference's mark beside
                             // a title: what the platform listed for this song,
                             // not what the player was asked to fetch.
                             if (musicQualityBadgeOf(t, track) case final badge?)
-                              DsBadge(
-                                dot: false,
-                                style: DsBadgeStyle(textStyle: theme.typography.overline),
-                                label: Text(badge),
+                              Flexible(
+                                child: DsBadge(
+                                  dot: false,
+                                  style: DsBadgeStyle(textStyle: theme.typography.overline),
+                                  label: Text(badge, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                ),
                               ),
                           ],
                         ),
@@ -540,8 +543,8 @@ final class MusicSongRow extends ConsumerWidget {
 const double _kSongIndexWidth = 24;
 const double _kSongDurationWidth = 52;
 const double _kSongActionsWidth = 108;
-const double _kSongArtWidth = 32;
-const double _kSongRowHeight = 52;
+const double _kSongArtWidth = 40;
+const double _kSongRowHeight = 56;
 
 /// The words over one song table: # · 标题 · (专辑 ·) 时长, the same column
 /// widths the rows use, so a long list reads as the reference's table.
@@ -560,8 +563,8 @@ final class MusicSongTableHeader extends StatelessWidget {
         final wide = constraints.maxWidth >= 620;
         return Padding(
           padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s12),
-          child: SizedBox(
-            height: 28,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 28),
             child: Row(
               spacing: DsSpace.s12,
               children: [

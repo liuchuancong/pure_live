@@ -39,6 +39,9 @@ Map<String, Object?> musicSyncListDataFromState(
       <String, Object?>{
         'id': playlist.id,
         'name': playlist.name,
+        'createdAt': playlist.createdAt.millisecondsSinceEpoch,
+        if (playlist.source != null) 'source': playlist.source,
+        if (playlist.sourceListId != null) 'sourceListId': playlist.sourceListId,
         if (playlist.locationUpdateTime != null)
           'locationUpdateTime': playlist.locationUpdateTime!.millisecondsSinceEpoch,
         'list': [for (final track in playlist.tracks) musicSyncMusicInfo(track)],
@@ -121,16 +124,21 @@ musicSyncApplyListData(Object? listData) {
           id: entry['id'] as String,
           name: entry['name'] as String,
           tracks: _tracksOf(entry['list']),
-          createdAt: DateTime.now(),
-          locationUpdateTime: entry['locationUpdateTime'] is int
-              ? DateTime.fromMillisecondsSinceEpoch(entry['locationUpdateTime'] as int)
-              : null,
+          createdAt: _dateOf(entry['createdAt']) ?? DateTime.now(),
+          source: entry['source'] is String ? entry['source'] as String : null,
+          sourceListId: entry['sourceListId'] is String ? entry['sourceListId'] as String : null,
+          locationUpdateTime: _dateOf(entry['locationUpdateTime']),
         ),
   ];
   for (var i = 0; i < playlists.length; i++) {
     playlists[i] = playlists[i].copyWith(position: i);
   }
   return (recent: defaultList, favourites: love, playlists: playlists);
+}
+
+DateTime? _dateOf(Object? value) {
+  if (value is! int) return null;
+  return DateTime.fromMillisecondsSinceEpoch(value);
 }
 
 List<audio.MusicTrack> _tracksOf(Object? json) => [
@@ -235,33 +243,38 @@ Map<String, Object?> musicSyncOverwriteUserLists(Map<String, Object?> source, Ma
 /// by song id — bottom keeps the first occurrence, top keeps the last.
 List<Object?> _mergeMusicInfos(List<Object?> source, List<Object?> target, bool addToTop) {
   final combined = addToTop ? [...target, ...source] : [...source, ...target];
-  final seen = <String>{};
+  final seen = <(String, String)>{};
   final merged = <Object?>[
     for (final entry in combined)
-      if (entry is Map && entry['id'] is String && seen.add(entry['id'] as String)) entry,
+      if (_musicInfoIdentity(entry) case final identity? when seen.add(identity)) entry,
   ];
   return addToTop ? _keepLastOccurrences(combined, merged) : merged;
+}
+
+(String, String)? _musicInfoIdentity(Object? entry) {
+  if (entry is! Map || entry['id'] is! String) return null;
+  final source = entry['source'];
+  return (source is String ? source : '', entry['id'] as String);
 }
 
 /// The reference's top-position walk: deduped songs sit at their last
 /// (topmost) occurrence's position.
 List<Object?> _keepLastOccurrences(List<Object?> combined, List<Object?> merged) {
-  final ids = {
-    for (final entry in merged)
-      if (entry is Map) entry['id'] as String,
-  };
-  final lastPosition = <String, int>{};
+  final ids = <(String, String)>{};
+  for (final entry in merged) {
+    final identity = _musicInfoIdentity(entry);
+    if (identity != null) ids.add(identity);
+  }
+  final lastPosition = <(String, String), int>{};
   for (var i = combined.length - 1; i >= 0; i--) {
-    final entry = combined[i];
-    if (entry is Map && entry['id'] is String && ids.contains(entry['id'])) {
-      lastPosition.putIfAbsent(entry['id'] as String, () => i);
+    final identity = _musicInfoIdentity(combined[i]);
+    if (identity != null && ids.contains(identity)) {
+      lastPosition.putIfAbsent(identity, () => i);
     }
   }
   return [
     for (var i = 0; i < combined.length; i++)
-      if (combined[i] case final Map<Object?, Object?> entry
-          when entry['id'] is String && lastPosition[entry['id']] == i)
-        combined[i],
+      if (_musicInfoIdentity(combined[i]) case final identity? when lastPosition[identity] == i) combined[i],
   ];
 }
 

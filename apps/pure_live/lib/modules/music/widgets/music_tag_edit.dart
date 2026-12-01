@@ -100,9 +100,16 @@ final class _EditTagsDialogState extends ConsumerState<_EditTagsDialog> {
   }
 
   Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
     final path = widget.track.localPath;
     if (path == null) {
-      setState(() => _failed = true);
+      setState(() {
+        _loading = false;
+        _failed = true;
+      });
       return;
     }
     try {
@@ -226,13 +233,14 @@ final class _EditTagsDialogState extends ConsumerState<_EditTagsDialog> {
   }
 
   Future<void> _save() async {
-    if (_saving) return;
+    final path = widget.track.localPath;
+    if (_saving || _loading || _failed || path == null) return;
     setState(() => _saving = true);
     final t = context.t;
     try {
       final picture = _newPicture ?? (_removedPicture ? Uint8List(0) : null);
       await writeAudioTags(
-        widget.track.localPath!,
+        path,
         MusicTagWrite(
           title: _name.text.trim() == _initialName ? null : _name.text.trim(),
           artist: _singer.text.trim() == _initialSinger ? null : _singer.text.trim(),
@@ -266,11 +274,13 @@ final class _EditTagsDialogState extends ConsumerState<_EditTagsDialog> {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: DsSpace.s4,
       children: [
-        Text(
-          label,
-          style: DsTheme.of(context).typography.caption.copyWith(color: DsTheme.colorsOf(context).textSubtle),
+        ExcludeSemantics(
+          child: Text(
+            label,
+            style: DsTheme.of(context).typography.caption.copyWith(color: DsTheme.colorsOf(context).textSubtle),
+          ),
         ),
-        child,
+        if (child is DsTextField) Semantics(label: label, child: child) else child,
       ],
     ),
   );
@@ -286,10 +296,22 @@ final class _EditTagsDialogState extends ConsumerState<_EditTagsDialog> {
       description: _loading
           ? const SizedBox(height: 96, child: Center(child: DsSpinner()))
           : _failed
-          ? SizedBox(
-              height: 96,
+          ? ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 96),
               child: Center(
-                child: Text(t.music.tagEditReadFailed, style: theme.typography.body.copyWith(color: colors.textMuted)),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: DsSpace.s8,
+                  children: [
+                    Text(t.music.tagEditReadFailed, style: theme.typography.body.copyWith(color: colors.textMuted)),
+                    DsButton(
+                      variant: DsButtonVariant.secondary,
+                      size: DsSize.sm,
+                      onPressed: () => unawaited(_load()),
+                      child: Text(t.common.retry),
+                    ),
+                  ],
+                ),
               ),
             )
           : Column(
@@ -311,8 +333,9 @@ final class _EditTagsDialogState extends ConsumerState<_EditTagsDialog> {
                 ),
                 _field(
                   t.music.tagEditParseName,
-                  Row(
+                  Wrap(
                     spacing: DsSpace.s8,
+                    runSpacing: DsSpace.s8,
                     children: [
                       DsButton(
                         variant: DsButtonVariant.secondary,
@@ -339,8 +362,10 @@ final class _EditTagsDialogState extends ConsumerState<_EditTagsDialog> {
                 ),
                 _field(
                   t.music.tagEditPic,
-                  Row(
+                  Wrap(
                     spacing: DsSpace.s8,
+                    runSpacing: DsSpace.s8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       DsAvatar(
                         initials: avatarInitials(widget.track.title),
@@ -381,27 +406,25 @@ final class _EditTagsDialogState extends ConsumerState<_EditTagsDialog> {
                     spacing: DsSpace.s4,
                     children: [
                       DsTextField.multiline(controller: _lyric, minLines: 4),
-                      Align(
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: DsSpace.s8,
-                          children: [
-                            DsButton(
-                              variant: DsButtonVariant.secondary,
-                              size: DsSize.sm,
-                              leading: _matchingLyric ? const DsSpinner() : null,
-                              onPressed: _matchingLyric ? null : () => unawaited(_matchLyric()),
-                              child: Text(t.music.tagEditMatchOnline),
-                            ),
-                            DsButton(
-                              variant: DsButtonVariant.secondary,
-                              size: DsSize.sm,
-                              onPressed: _lyric.text.isEmpty ? null : () => setState(_lyric.clear),
-                              child: Text(t.music.tagEditClearLyric),
-                            ),
-                          ],
-                        ),
+                      Wrap(
+                        alignment: WrapAlignment.end,
+                        spacing: DsSpace.s8,
+                        runSpacing: DsSpace.s8,
+                        children: [
+                          DsButton(
+                            variant: DsButtonVariant.secondary,
+                            size: DsSize.sm,
+                            leading: _matchingLyric ? const DsSpinner() : null,
+                            onPressed: _matchingLyric ? null : () => unawaited(_matchLyric()),
+                            child: Text(t.music.tagEditMatchOnline),
+                          ),
+                          DsButton(
+                            variant: DsButtonVariant.secondary,
+                            size: DsSize.sm,
+                            onPressed: _lyric.text.isEmpty ? null : () => setState(_lyric.clear),
+                            child: Text(t.music.tagEditClearLyric),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -415,7 +438,7 @@ final class _EditTagsDialogState extends ConsumerState<_EditTagsDialog> {
           child: Text(t.common.cancel),
         ),
         DsButton(
-          onPressed: _saving || _name.text.trim().isEmpty ? null : () => unawaited(_save()),
+          onPressed: _saving || _loading || _failed || _name.text.trim().isEmpty ? null : () => unawaited(_save()),
           child: Text(t.music.tagEditConfirm),
         ),
       ],

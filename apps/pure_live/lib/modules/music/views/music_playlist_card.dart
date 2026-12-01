@@ -23,6 +23,13 @@ const double kMusicPlaylistCardMinWidth = 132;
 /// whatever the column width, and the two lines cannot spill over the block.
 const double kMusicPlaylistInfoHeight = 82;
 
+/// The information block's designed height, grown with system text so the
+/// cover and the grid agree on how much room the name and creator need.
+double musicPlaylistInfoHeight(BuildContext context) {
+  final scaled = AdaptiveLayoutScope.textScalerOf(context).scale(kMusicPlaylistInfoHeight);
+  return scaled < kMusicPlaylistInfoHeight ? kMusicPlaylistInfoHeight : scaled;
+}
+
 /// One playlist as a card, the room card's design carried over: the cover
 /// leads — the track count in a chip over its bottom edge and the page's ⋮ in
 /// the top corner — and the name sits beneath it in two lines, with the
@@ -83,9 +90,16 @@ final class MusicPlaylistCard extends StatelessWidget {
       color: colors.control,
       child: Center(child: DsIcon(DsIcons.music, size: 28, color: colors.textMuted)),
     );
+    final metadata = [
+      if (creator.isNotEmpty) creator,
+      if (plays > 0) t.music.playsCount(count: AudienceFormat.format(plays)),
+    ].join(' · ');
     return DsCard(
       onPressed: onOpen,
-      style: const DsCardStyle(padding: EdgeInsets.zero),
+      style: DsCardStyle(
+        padding: EdgeInsets.zero,
+        hovered: DsCardStyle(background: colors.hover),
+      ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(theme.radii.card),
         child: Column(
@@ -130,8 +144,8 @@ final class MusicPlaylistCard extends StatelessWidget {
                 ),
               ],
             ),
-            SizedBox(
-              height: kMusicPlaylistInfoHeight,
+            ConstrainedBox(
+              constraints: BoxConstraints(minHeight: musicPlaylistInfoHeight(context)),
               child: Padding(
                 // The name sits close under the cover: the card reads as one
                 // block.
@@ -150,9 +164,9 @@ final class MusicPlaylistCard extends StatelessWidget {
                     // One listing line under the name: who made the list, and
                     // where the platform names no creator — migu's tag rows
                     // give only a play figure — how often it has been played.
-                    if (creator.isNotEmpty || plays > 0)
+                    if (metadata.isNotEmpty)
                       Text(
-                        creator.isNotEmpty ? creator : t.music.playsCount(count: AudienceFormat.format(plays)),
+                        metadata,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.typography.caption.copyWith(color: colors.textMuted),
@@ -320,7 +334,7 @@ final class _MusicPlaylistGridState<T> extends ConsumerState<MusicPlaylistGrid<T
                 maxCrossAxisExtent: columnExtentForWidth(content, columns, spacing),
                 mainAxisSpacing: browse.mainSpacing,
                 crossAxisSpacing: spacing,
-                childAspectRatio: 3 / 4.2,
+                mainAxisExtent: width(columns) + musicPlaylistInfoHeight(context),
               ),
               itemCount: columns * 3,
               itemBuilder: (context, index) => const DsSkeleton.block(width: double.infinity),
@@ -332,7 +346,7 @@ final class _MusicPlaylistGridState<T> extends ConsumerState<MusicPlaylistGrid<T
               maxCrossAxisExtent: columnExtentForWidth(content, columns, spacing),
               mainAxisSpacing: browse.mainSpacing,
               crossAxisSpacing: spacing,
-              mainAxisExtent: width(columns) + kMusicPlaylistInfoHeight,
+              mainAxisExtent: width(columns) + musicPlaylistInfoHeight(context),
             ),
             itemCount: items.length + (widget.isLoading && hasMore ? 1 : 0),
             itemBuilder: (context, index) {
@@ -351,7 +365,7 @@ final class _MusicPlaylistGridState<T> extends ConsumerState<MusicPlaylistGrid<T
   Widget build(BuildContext context) {
     final wide = PageLayoutScope.isPaging(context);
     // The grid keeps the page's gutter, the live module's measure.
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     if (!wide) return _grid(widget.items, paged: false, hasMore: widget.hasMore);
     final end = _page * widget.pageSize;
     final shown = widget.items.length <= end ? widget.items : widget.items.sublist(0, end);

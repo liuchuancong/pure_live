@@ -68,6 +68,7 @@ enum MusicSourceNameType {
 /// The stage name a built-in platform is shown under — the reference's
 /// `source_alias_*` words; null leaves the platform its real name.
 String? musicSourceAliasName(Translations t, String id) => switch (id) {
+  'bilibili' => t.common.moduleVod,
   'kw' => t.music.sourceAliasKw,
   'kg' => t.music.sourceAliasKg,
   'tx' => t.music.sourceAliasTx,

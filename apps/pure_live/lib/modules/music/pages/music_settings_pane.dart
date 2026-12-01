@@ -43,7 +43,7 @@ import 'package:pure_live/modules/music/controller/playback/music_playback_setti
 import 'package:pure_live/modules/music/controller/settings/music_ui_settings.dart'
     show MusicPlayerMode, MusicSpectrumStyle, MusicUiElement, musicPlayerModeProvider, musicUiSettingsProvider;
 import 'package:pure_live/modules/music/controller/sources/lx_script_runtime.dart' show lxScriptRuntimeProvider;
-import 'package:pure_live/modules/music/controller/sources/music_audio_cache.dart' show MusicAudioCacheBox;
+import 'package:pure_live/modules/music/controller/sources/music_audio_cache.dart' show musicAudioCacheBoxProvider;
 import 'package:pure_live/modules/music/controller/sources/music_source_cache.dart'
     show CachedLyricSource, musicLyricCacheCountProvider;
 import 'package:pure_live/modules/music/controller/sync/music_sync.dart'
@@ -154,8 +154,9 @@ final class _MusicSettingsPaneState extends ConsumerState<MusicSettingsPane> {
                   onPressed: () async {
                     // The toast says what actually left the disk: an empty
                     // cache "cleared successfully" reads as a lie.
-                    final before = await MusicAudioCacheBox.instance.usageBytes();
-                    await MusicAudioCacheBox.instance.clear();
+                    final cacheBox = ref.read(musicAudioCacheBoxProvider);
+                    final before = await cacheBox.usageBytes();
+                    await cacheBox.clear();
                     if (!context.mounted) return;
                     final megabytes = before == null ? null : before ~/ (1024 * 1024);
                     showDsToast(

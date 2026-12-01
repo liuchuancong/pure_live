@@ -8,13 +8,14 @@ import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/music/controller/library/music_library.dart'
     show musicFavouritesProvider, musicRecentProvider, musicTrackKey;
 import 'package:pure_live/modules/music/controller/playback/music_playback.dart' show musicPlayerProvider;
 import 'package:pure_live/modules/music/music_page.dart' show MusicView;
 import 'package:pure_live/modules/music/widgets/music_actions.dart';
 import 'package:pure_live/modules/music/widgets/music_widgets.dart';
-import 'package:pure_live/shared/shared.dart' show CoverFallback, LiveWindow, cachedImage;
+import 'package:pure_live/shared/shared.dart' show CoverFallback, cachedImage;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 /// 我的列表: the songs this module collected and played, each section playing
@@ -26,7 +27,7 @@ final class MusicMineView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
     // The page's gutter, the same measure the live module's pages keep.
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     final favourites = ref.watch(musicFavouritesProvider);
     final recent = ref.watch(musicRecentProvider);
     final playingKey = ref.watch(
@@ -206,8 +207,9 @@ final class MusicMineView extends ConsumerWidget {
                         : t.music.songsCount(count: favourites.length),
                     style: theme.typography.caption.copyWith(color: colors.textMuted),
                   ),
-                  Row(
+                  Wrap(
                     spacing: DsSpace.s8,
+                    runSpacing: DsSpace.s8,
                     children: [
                       DsButton(
                         variant: DsButtonVariant.primary,

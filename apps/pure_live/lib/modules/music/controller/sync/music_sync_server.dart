@@ -22,13 +22,13 @@ import 'dart:math' show Random;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 
+import 'package:pure_live/modules/music/controller/library/music_dislikes.dart' show kMusicDislikeRemoteRulesKey;
 import 'package:pure_live/modules/music/controller/library/music_library.dart'
     show musicFavouritesProvider, musicRecentProvider;
 import 'package:pure_live/modules/music/controller/library/music_playlists.dart' show musicPlaylistsProvider;
 import 'package:pure_live/modules/music/controller/playback/music_playback_settings.dart'
     show musicPlaybackSettingsProvider;
-import 'package:pure_live/modules/music/controller/sync/music_sync.dart'
-    show kMusicDislikeRemoteRulesKey, musicSyncProvider;
+import 'package:pure_live/modules/music/controller/sync/music_sync.dart' show musicSyncProvider;
 import 'package:pure_live/modules/music/controller/sync/music_sync_client.dart'
     show kMusicSyncAuthMsg, kMusicSyncCloseFailed, kMusicSyncHelloMsg, kMusicSyncIdPrefix, kMusicSyncMsgConnect;
 import 'package:pure_live/modules/music/controller/sync/music_sync_codec.dart';
@@ -144,7 +144,7 @@ final class MusicSyncServerSocket {
     _callId++;
     final completer = Completer<Object?>();
     _pending[callName] = completer;
-    _send(musicSyncEncodeFrame(musicSyncEncodeRequest(callName, args, const <int>[])));
+    _send(musicSyncEncodeFrame(musicSyncEncodeRequest(callName, args, const <int>[], methodName: name)));
     return completer.future.timeout(
       timeout,
       onTimeout: () {
@@ -193,9 +193,9 @@ final class MusicSyncServerSocket {
     }
     switch (decoded) {
       case final MusicSyncRpcRequest request:
-        final handler = _pushHandlers[request.name];
+        final handler = _pushHandlers[request.methodName];
         if (handler == null) {
-          _send(musicSyncEncodeFrame(request.reply(null)));
+          _send(musicSyncEncodeFrame(request.replyError('${request.methodName} is not defined')));
           return;
         }
         try {
@@ -272,14 +272,16 @@ final class MusicSyncServer {
   final Map<String, MusicSyncServerSocket> _sockets = <String, MusicSyncServerSocket>{};
   final Map<String, int> _authAttempts = <String, int>{};
   Timer? _attemptTimer;
-  var _applyingRemote = false;
-  var _syncingClientId = '';
+  Future<void> _remoteWriteTail = Future<void>.value();
+  var _remoteWriteDepth = 0;
+  var _localListChangesPending = false;
+  var _sessionGeneration = 0;
 
   bool get running => _http != null;
 
   /// The bound address, valid while running; LAN shows the machine's LAN
   /// IPv4, loopback otherwise.
-  String address(int port) => 'http://$_lanHost:$port';
+  String address(int port) => 'http://$_lanHost:${_boundPort ?? port}';
 
   /// The devices authorized so far, newest connection first.
   List<MusicSyncServerDevice> deviceView() {
@@ -297,6 +299,7 @@ final class MusicSyncServer {
     _lanHost = await _hostOf(lan);
     try {
       _http = await HttpServer.bind(lan ? InternetAddress.anyIPv4 : InternetAddress.loopbackIPv4, port);
+      _boundPort = _http!.port;
     } on Object {
       _http = null;
       _boundPort = null;
@@ -330,16 +333,18 @@ final class MusicSyncServer {
 
   /// Stops the endpoint and every connected client.
   Future<void> stop() async {
+    final generation = ++_sessionGeneration;
+    final pendingWrites = _remoteWriteTail;
     _attemptTimer?.cancel();
     _attemptTimer = null;
-    for (final socket in [..._sockets.values]) {
-      await socket.close(kMusicSyncCloseFailed);
-    }
-    _sockets.clear();
     final http = _http;
     _http = null;
     _boundPort = null;
     _isLanBound = false;
+    for (final socket in [..._sockets.values]) {
+      await socket.close(kMusicSyncCloseFailed);
+    }
+    _sockets.clear();
     if (http != null) {
       try {
         await http.close(force: true);
@@ -347,6 +352,11 @@ final class MusicSyncServer {
         // The listener is already gone.
       }
     }
+    await pendingWrites;
+    if (generation != _sessionGeneration) return;
+    _remoteWriteDepth = 0;
+    _localListChangesPending = false;
+    _remoteWriteTail = Future<void>.value();
     _authAttempts.clear();
     _emitStatus();
   }
@@ -359,15 +369,42 @@ final class MusicSyncServer {
     _emitStatus();
   }
 
-  /// Pushes the module's current lists at every connected client — the
-  /// local-change path, suppressed while a sync itself writes the stores.
+  /// Pushes the module's current lists at every connected client. Local edits
+  /// made while remote writes are queued are replayed from the newest snapshot
+  /// after the queue drains.
   void pushLocalListChanges() {
-    if (_applyingRemote || _http == null) return;
+    if (_http == null) return;
+    if (_remoteWriteDepth > 0) {
+      _localListChangesPending = true;
+      return;
+    }
     final action = <String, Object?>{'action': 'list_data_overwrite', 'data': _readListData()};
     for (final socket in _sockets.values) {
       if (!socket.listReady) continue;
       unawaited(socket.push('onListSyncAction', [action]));
     }
+  }
+
+  Future<void> _enqueueRemoteWrite(Future<void> Function() action) {
+    if (_http == null) return Future<void>.value();
+    final generation = _sessionGeneration;
+    _remoteWriteDepth++;
+    final result = _remoteWriteTail.then((_) async {
+      try {
+        if (generation != _sessionGeneration) return;
+        await action();
+      } finally {
+        if (generation == _sessionGeneration) {
+          _remoteWriteDepth--;
+          if (_remoteWriteDepth == 0 && _localListChangesPending) {
+            _localListChangesPending = false;
+            pushLocalListChanges();
+          }
+        }
+      }
+    });
+    _remoteWriteTail = result.catchError((Object _) {});
+    return result;
   }
 
   // --- state ---
@@ -579,18 +616,27 @@ final class MusicSyncServer {
       await request.response.close();
       return;
     }
+    final generation = _sessionGeneration;
     final WebSocket socket;
     try {
       socket = await WebSocketTransformer.upgrade(request);
     } on Object {
       return;
     }
-    await _serve(socket, keyInfo);
+    if (generation != _sessionGeneration) {
+      await socket.close(kMusicSyncCloseFailed);
+      return;
+    }
+    await _serve(socket, keyInfo, generation);
   }
 
-  Future<void> _serve(WebSocket socket, MusicSyncServerDevice keyInfo) async {
+  Future<void> _serve(WebSocket socket, MusicSyncServerDevice keyInfo, int generation) async {
     final old = _sockets[keyInfo.clientId];
     if (old != null) await old.close(kMusicSyncCloseFailed);
+    if (generation != _sessionGeneration) {
+      await socket.close(kMusicSyncCloseFailed);
+      return;
+    }
     keyInfo.lastConnectDate = DateTime.now().millisecondsSinceEpoch;
     _saveDevices();
     final connection = MusicSyncServerSocket(socket, keyInfo);
@@ -603,18 +649,13 @@ final class MusicSyncServer {
       ..registerPushHandler('onDislikeSyncAction', (args) => _onRemoteDislikeAction(connection, args));
     _sockets[keyInfo.clientId] = connection;
     _emitStatus();
-    unawaited(_runSync(connection));
+    unawaited(_enqueueRemoteWrite(() => _runSync(connection)));
   }
 
-  /// The handshake: ask the client's enabled features, then run each
-  /// module's sync; one sync at a time, the reference's `syncingId` lock.
+  /// The handshake: ask the client's enabled features, then run each module's
+  /// sync through the same queue as remote writes.
   Future<void> _runSync(MusicSyncServerSocket connection) async {
     var failed = false;
-    while (_syncingClientId.isNotEmpty) {
-      if (connection.isClosed) return;
-      await Future<void>.delayed(const Duration(seconds: 1));
-    }
-    _syncingClientId = connection.device.clientId;
     try {
       final features = await connection.call('getEnabledFeatures', <Object?>[
         'desktop-app',
@@ -643,8 +684,6 @@ final class MusicSyncServer {
       await connection.call('finished', const <Object?>[]);
     } on Object {
       failed = true;
-    } finally {
-      if (_syncingClientId == connection.device.clientId) _syncingClientId = '';
     }
     if (failed || connection.isClosed) await connection.close(kMusicSyncCloseFailed);
   }
@@ -661,7 +700,7 @@ final class MusicSyncServer {
       final result = musicSyncMergeListData(localData, remoteData, _readSyncMode(), addToTop: _readAddToTop());
       if (result == null) throw Exception('cancel');
       if (result.updateLocal) {
-        await _applyRemoteList(result.data);
+        await _applyListData(result.data);
         await _broadcastListOverwrite(result.data, exclude: clientId);
       }
       if (result.updateRemote) {
@@ -670,19 +709,10 @@ final class MusicSyncServer {
     } else if (!localEmpty) {
       await connection.call('list_sync_set_list_data', [localData]);
     } else if (!remoteEmpty) {
-      await _applyRemoteList(remoteData);
+      await _applyListData(remoteData);
       await _broadcastListOverwrite(remoteData, exclude: clientId);
     }
     await connection.call('list_sync_finished', const <Object?>[]);
-  }
-
-  Future<void> _applyRemoteList(Object? listData) async {
-    _applyingRemote = true;
-    try {
-      await _applyListData(listData);
-    } finally {
-      _applyingRemote = false;
-    }
   }
 
   Future<void> _broadcastListOverwrite(Object? listData, {required String exclude}) async {
@@ -696,8 +726,12 @@ final class MusicSyncServer {
   Future<void> _onRemoteListAction(MusicSyncServerSocket connection, List<Object?> args) async {
     final action = args.firstOrNull;
     if (action is! Map || action['action'] != 'list_data_overwrite') return;
-    await _applyRemoteList(action['data']);
-    await _broadcastListOverwrite(action['data'], exclude: connection.device.clientId);
+    final data = action['data'];
+    await _enqueueRemoteWrite(() async {
+      if (data is! Map) throw const FormatException('list data overwrite must be an object');
+      await _applyListData(data);
+      await _broadcastListOverwrite(data, exclude: connection.device.clientId);
+    });
   }
 
   // --- dislike sync ---
@@ -752,8 +786,11 @@ final class MusicSyncServer {
     final action = args.firstOrNull;
     if (action is! Map || action['action'] != 'dislike_data_overwrite') return;
     final data = action['data'];
-    await _storeDislikeRules(data is String ? data : '');
-    await _broadcastDislikeOverwrite(data is String ? data : '', exclude: connection.device.clientId);
+    await _enqueueRemoteWrite(() async {
+      if (data is! String) throw const FormatException('dislike rules overwrite must be a string');
+      await _storeDislikeRules(data);
+      await _broadcastDislikeOverwrite(data, exclude: connection.device.clientId);
+    });
   }
 }
 
@@ -862,13 +899,8 @@ final musicSyncServerProvider = Provider<MusicSyncServer>((ref) {
             ref.read(musicFavouritesProvider),
             ref.read(musicPlaylistsProvider),
           ),
-          applyListData: (listData) async {
-            final decoded = musicSyncApplyListData(listData);
-            await ref.read(musicRecentProvider.notifier).replaceAll(decoded.recent);
-            await ref.read(musicFavouritesProvider.notifier).replaceAll(decoded.favourites);
-            await ref.read(musicPlaylistsProvider.notifier).replaceAll(decoded.playlists);
-          },
-          storeDislikeRules: (rules) => StoragePrefs.setString(kMusicDislikeRemoteRulesKey, rules),
+          applyListData: (listData) => ref.read(musicSyncProvider.notifier).applyRemoteListData(listData),
+          storeDislikeRules: (rules) => ref.read(musicSyncProvider.notifier).applyRemoteDislikeRules(rules),
         )
         ..onStatus = (status) {
           if (ref.mounted) ref.read(musicSyncServerStatusProvider.notifier).update(status);

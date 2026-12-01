@@ -305,9 +305,14 @@ final class LxScriptRuntime {
         return const JsResult.ok(JsValue.none());
       case 'http':
         final id = payload['id'] as String? ?? '';
-        final result = await _request(id, payload);
-        _cancelled.remove(id);
-        return JsResult.ok(JsValue.from(result));
+        try {
+          final result = await _request(id, payload);
+          return JsResult.ok(JsValue.from(result));
+        } on Object catch (failure) {
+          return JsResult.ok(JsValue.from({'error': '$failure'}));
+        } finally {
+          _cancelled.remove(id);
+        }
       case 'cancel':
         final id = payload['id'] as String?;
         if (id != null) _cancelled.add(id);

@@ -10,6 +10,7 @@ import 'package:pure_live/modules/music/controller/lyric/music_lyric_settings.da
     show MusicLyricAlignment, MusicLyricsSettings, musicLyricsSettingsProvider;
 import 'package:pure_live/modules/music/controller/playback/music_playback.dart' show musicPlayerProvider;
 import 'package:pure_live/modules/music/widgets/music_widgets.dart' show musicDurationText;
+import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
 
 /// The panel's internal lyric identity: platforms may reuse a track id.
 String? musicLyricTrackKey(audio.MusicTrack? track) => track == null ? null : '${track.sourceId}:${track.id}';
@@ -215,7 +216,8 @@ final class MusicLyricsPanelState extends ConsumerState<MusicLyricsPanel> {
     );
     final settings = ref.watch(musicLyricsSettingsProvider);
     final scale = settings.lyricFontScale / 100;
-    final lineHeight = _baseLineHeight * scale;
+    final textScale = AdaptiveLayoutScope.textScalerOf(context).scale(14) / 14;
+    final lineHeight = _baseLineHeight * scale * (textScale < 1 ? 1 : textScale);
     final (alignment, crossAlignment, textAlign) = switch (settings.lyricAlignment) {
       MusicLyricAlignment.left => (Alignment.centerLeft, CrossAxisAlignment.start, TextAlign.left),
       MusicLyricAlignment.center => (Alignment.center, CrossAxisAlignment.center, TextAlign.center),
@@ -471,8 +473,6 @@ final class _LyricLineState extends State<_LyricLine> {
             return body(
               ShaderMask(
                 shaderCallback: (bounds) => LinearGradient(
-                  begin: AlignmentDirectional.centerStart,
-                  end: AlignmentDirectional.centerEnd,
                   colors: const [Colors.white, Colors.white, unsung, unsung],
                   stops: [0.0, sweep, sweep, 1.0],
                 ).createShader(bounds),

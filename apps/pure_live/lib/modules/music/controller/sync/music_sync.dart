@@ -3,16 +3,24 @@
 /// server's calls against the module's providers.
 library;
 
-import 'dart:async' show StreamSubscription, unawaited;
+import 'dart:async' show StreamSubscription, Timer, unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_net/live_net.dart' show ClientProfile;
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
+import 'package:media_core_audio/media_core_audio.dart' as audio;
 import 'package:pure_live/app/providers/network/network_providers.dart' show networkFactoryProvider;
+import 'package:pure_live/modules/music/controller/library/music_dislikes.dart' show musicDislikesProvider;
 import 'package:pure_live/modules/music/controller/library/music_library.dart'
-    show musicFavouritesProvider, musicRecentProvider;
-import 'package:pure_live/modules/music/controller/library/music_playlists.dart' show musicPlaylistsProvider;
+    show
+        MusicLibraryMutationKind,
+        MusicLibraryMutationListener,
+        musicFavouritesProvider,
+        musicLibraryMutationSinkProvider,
+        musicRecentProvider;
+import 'package:pure_live/modules/music/controller/library/music_playlists.dart'
+    show musicPlaylistsProvider, replaceMusicLibraryLists;
 import 'package:pure_live/modules/music/controller/sync/music_sync_client.dart';
 import 'package:pure_live/modules/music/controller/sync/music_sync_data.dart';
 
@@ -33,9 +41,6 @@ const int kMusicSyncHostHistoryLimit = 20;
 /// The module's answer to the reference's sync-mode dialog; the server
 /// merges on the viewer's behalf using this choice.
 const String kMusicSyncDefaultMode = 'merge_remote_local';
-
-/// The preference the module keeps remote dislike rules under.
-const String kMusicDislikeRemoteRulesKey = 'music.sync.dislikeRules';
 
 /// What the settings surface watches.
 /// The sync's own notes, the ones the settings page names in the viewer's
@@ -89,19 +94,203 @@ final class MusicSyncState {
   );
 }
 
+/// Coalesces committed library mutations for one event-loop turn, remembers
+/// the last pushed MD5s and keeps explicit remote overwrites from echoing.
+/// It contains no client or network dependency, so the merge rules stay
+/// deterministic and directly testable.
+final class MusicSyncMutationCoordinator {
+  MusicSyncMutationCoordinator({
+    required Object? Function() readLists,
+    required Future<String> Function() readDislikes,
+    required Future<void> Function(Object? lists, String? dislikes) push,
+  }) {
+    _readLists = readLists;
+    _readDislikes = readDislikes;
+    _push = push;
+  }
+
+  late final Object? Function() _readLists;
+  late final Future<String> Function() _readDislikes;
+  late final Future<void> Function(Object? lists, String? dislikes) _push;
+  Timer? _timer;
+  bool Function()? _canPush;
+  bool _listsDirty = false;
+  bool _dislikesDirty = false;
+  int _listRevision = 0;
+  int _dislikeRevision = 0;
+  bool _flushing = false;
+  bool _flushAgain = false;
+  String? _listBaseline;
+  String? _dislikeBaseline;
+  int _suppressDepth = 0;
+  int _epoch = 0;
+  int _overwriteRevision = 0;
+
+  /// Records a committed mutation and schedules one merged flush.
+  void handleMutation(MusicLibraryMutationKind kind, {required bool Function() canPush}) {
+    _markDirty(kind);
+    _canPush = canPush;
+    if (_suppressDepth > 0) return;
+    _scheduleFlush();
+  }
+
+  void _scheduleFlush() {
+    final predicate = _canPush;
+    if (predicate == null || _timer != null) return;
+    _timer = Timer(Duration.zero, () {
+      final current = _canPush;
+      _timer = null;
+      _canPush = null;
+      if (current != null) unawaited(flush(canPush: current));
+    });
+  }
+
+  /// Marks a manual push without scheduling another timer.
+  void markChanged(MusicLibraryMutationKind kind) => _markDirty(kind);
+
+  void _markDirty(MusicLibraryMutationKind kind) {
+    switch (kind) {
+      case MusicLibraryMutationKind.lists:
+        _listsDirty = true;
+        _listRevision++;
+      case MusicLibraryMutationKind.dislikes:
+        _dislikesDirty = true;
+        _dislikeRevision++;
+    }
+    if (_flushing) _flushAgain = true;
+  }
+
+  /// Pushes only dirty snapshots whose MD5 differs from the last push.
+  Future<void> flush({required bool Function() canPush}) async {
+    if (_flushing) {
+      _flushAgain = true;
+      _canPush = canPush;
+      return;
+    }
+    _flushing = true;
+    final epoch = _epoch;
+    final overwriteRevision = _overwriteRevision;
+    try {
+      do {
+        _flushAgain = false;
+        _timer?.cancel();
+        _timer = null;
+        _canPush = null;
+        final listsDirty = _listsDirty;
+        final dislikesDirty = _dislikesDirty;
+        if ((!listsDirty && !dislikesDirty) || _suppressDepth > 0 || !canPush()) continue;
+
+        Object? lists;
+        String? dislikes;
+        int? listRevision;
+        int? dislikeRevision;
+        if (listsDirty) {
+          listRevision = _listRevision;
+          final snapshot = _readLists();
+          if (_listBaseline != musicSyncMd5Of(snapshot)) lists = snapshot;
+        }
+        if (dislikesDirty) {
+          dislikeRevision = _dislikeRevision;
+          final snapshot = await _readDislikes();
+          if (_dislikeBaseline != musicSyncMd5Of(snapshot)) dislikes = snapshot;
+        }
+        if (_suppressDepth > 0 || !canPush()) continue;
+
+        if (lists != null || dislikes != null) {
+          try {
+            await _push(lists, dislikes);
+          } on Object {
+            continue;
+          }
+          if (epoch == _epoch && overwriteRevision == _overwriteRevision) {
+            if (lists != null) _listBaseline = musicSyncMd5Of(lists);
+            if (dislikes != null) _dislikeBaseline = musicSyncMd5Of(dislikes);
+            if (listRevision == _listRevision) _listsDirty = false;
+            if (dislikeRevision == _dislikeRevision) _dislikesDirty = false;
+          }
+        } else if (epoch == _epoch && overwriteRevision == _overwriteRevision) {
+          if (listRevision == _listRevision) _listsDirty = false;
+          if (dislikeRevision == _dislikeRevision) _dislikesDirty = false;
+        }
+      } while (_flushAgain && _suppressDepth == 0);
+    } finally {
+      _flushing = false;
+    }
+  }
+
+  /// Runs a remote overwrite while delaying local push scheduling. Categories
+  /// edited during the overwrite retain their dirty state and publish afterwards.
+  Future<void> overwrite(Future<void> Function() action) async {
+    final epoch = _epoch;
+    final listRevision = _listRevision;
+    final dislikeRevision = _dislikeRevision;
+    _overwriteRevision++;
+    _suppressDepth++;
+    _cancelPending();
+    var completed = false;
+    try {
+      await action();
+      completed = true;
+    } finally {
+      _suppressDepth--;
+      if (_suppressDepth == 0) {
+        if (completed && epoch == _epoch) {
+          if (listRevision == _listRevision) {
+            _listBaseline = musicSyncMd5Of(_readLists());
+            _listsDirty = false;
+          }
+          if (dislikeRevision == _dislikeRevision) {
+            _dislikeBaseline = musicSyncMd5Of(await _readDislikes());
+            _dislikesDirty = false;
+          }
+        }
+        if (_listsDirty || _dislikesDirty) _scheduleFlush();
+      }
+    }
+  }
+
+  /// Forgets previous delivery baselines while retaining committed local work
+  /// for the next connected session.
+  void reset() {
+    _epoch++;
+    _timer?.cancel();
+    _timer = null;
+    _canPush = null;
+    _listBaseline = null;
+    _dislikeBaseline = null;
+  }
+
+  void _cancelPending() {
+    _timer?.cancel();
+    _timer = null;
+  }
+}
+
 /// The sync session's controller.
 final class MusicSyncController extends Notifier<MusicSyncState> {
   MusicSyncClient? _client;
   int _connectionGeneration = 0;
+  Future<void> _remoteWriteTail = Future<void>.value();
+  late MusicSyncMutationCoordinator _mutations;
 
   /// The live client's status pipe; cancelled with the client itself in
   /// [_teardown], so a replaced session leaves no listening tail.
   StreamSubscription<MusicSyncStatus>? _statusSubscription;
+  MusicLibraryMutationListener? _mutationListener;
 
   @override
   MusicSyncState build() {
+    _mutations = MusicSyncMutationCoordinator(
+      readLists: _localListData,
+      readDislikes: _dislikeRules,
+      push: _pushSnapshots,
+    );
+    final listener = _mutationListener ??= _handleLibraryMutation;
+    final sink = ref.read(musicLibraryMutationSinkProvider.notifier)..register(listener);
     ref.onDispose(() {
       _connectionGeneration++;
+      _mutations.reset();
+      sink.unregister(listener);
       unawaited(_teardown());
     });
     return MusicSyncState(
@@ -204,6 +393,7 @@ final class MusicSyncController extends Notifier<MusicSyncState> {
   /// Connects, auths, opens the socket and wires the handlers.
   Future<void> connect() async {
     final generation = ++_connectionGeneration;
+    _mutations.reset();
     await _teardown();
     if (generation != _connectionGeneration) return;
     final address = MusicSyncAddress.parse(state.host);
@@ -218,9 +408,13 @@ final class MusicSyncController extends Notifier<MusicSyncState> {
     final client = MusicSyncClient(http: http, deviceName: musicSyncDeviceName());
     _client = client;
     _statusSubscription = client.status.listen((status) {
-      if (_client == client) state = state.copyWith(status: status);
+      if (_client != client) return;
+      state = state.copyWith(status: status);
+      if (status == MusicSyncStatus.connected) {
+        unawaited(_mutations.flush(canPush: () => _canPushForGeneration(generation)));
+      }
     });
-    _registerHandlers(client);
+    _registerHandlers(client, generation);
     bool isCurrent() => generation == _connectionGeneration && _client == client;
     try {
       await client.readServerId(address);
@@ -266,11 +460,12 @@ final class MusicSyncController extends Notifier<MusicSyncState> {
   /// Closes the session.
   Future<void> disconnect() async {
     final generation = ++_connectionGeneration;
+    _mutations.reset();
     await _teardown();
     if (generation == _connectionGeneration) state = state.copyWith(status: MusicSyncStatus.idle);
   }
 
-  void _registerHandlers(MusicSyncClient client) {
+  void _registerHandlers(MusicSyncClient client, int generation) {
     client
       ..registerHandler(
         'getEnabledFeatures',
@@ -281,18 +476,31 @@ final class MusicSyncController extends Notifier<MusicSyncState> {
       )
       ..registerHandler('finished', (args) => null)
       // The next registrations answer the server's pull-based sync calls.
-      ..registerPushHandler('onListSyncAction', (args) => _applyListAction(args.firstOrNull))
+      ..registerPushHandler(
+        'onListSyncAction',
+        (args) => _enqueueRemoteWrite(generation, () => _applyListAction(args.firstOrNull, generation: generation)),
+      )
       ..registerHandler('list_sync_get_md5', (args) => musicSyncMd5Of(_localListData()))
       ..registerHandler('list_sync_get_sync_mode', (args) => state.syncMode)
       ..registerHandler('list_sync_get_list_data', (args) => _localListData())
-      ..registerHandler('list_sync_set_list_data', (args) => _overwriteLocalLists(args.firstOrNull))
+      ..registerHandler(
+        'list_sync_set_list_data',
+        (args) => _enqueueRemoteWrite(generation, () => _overwriteLocalLists(args.firstOrNull, generation: generation)),
+      )
       ..registerHandler('list_sync_finished', (args) => null)
       // --- dislike ---
-      ..registerPushHandler('onDislikeSyncAction', (args) => _applyDislikeAction(args.firstOrNull))
-      ..registerHandler('dislike_sync_get_md5', (args) => musicSyncMd5Of(_dislikeRules()))
+      ..registerPushHandler(
+        'onDislikeSyncAction',
+        (args) => _enqueueRemoteWrite(generation, () => _applyDislikeAction(args.firstOrNull, generation: generation)),
+      )
+      ..registerHandler('dislike_sync_get_md5', (args) async => musicSyncMd5Of(await syncDislikeRules()))
       ..registerHandler('dislike_sync_get_sync_mode', (args) => state.syncMode)
-      ..registerHandler('dislike_sync_get_list_data', (args) => _dislikeRules())
-      ..registerHandler('dislike_sync_set_list_data', (args) => _storeRemoteDislikeRules(args.firstOrNull))
+      ..registerHandler('dislike_sync_get_list_data', (args) => syncDislikeRules())
+      ..registerHandler(
+        'dislike_sync_set_list_data',
+        (args) =>
+            _enqueueRemoteWrite(generation, () => _storeRemoteDislikeRules(args.firstOrNull, generation: generation)),
+      )
       ..registerHandler('dislike_sync_finished', (args) => null);
   }
 
@@ -303,46 +511,77 @@ final class MusicSyncController extends Notifier<MusicSyncState> {
     ref.read(musicPlaylistsProvider),
   );
 
-  Future<void> _overwriteLocalLists(Object? listData) async {
+  Future<void> _enqueueRemoteWrite(int generation, Future<void> Function() action) {
+    final result = _remoteWriteTail.then((_) async {
+      if (generation != _connectionGeneration) return;
+      await action();
+    });
+    _remoteWriteTail = result.catchError((Object _) {});
+    return result;
+  }
+
+  Future<void> applyRemoteListData(Object? listData) => _overwriteLocalLists(listData);
+
+  Future<void> applyRemoteDislikeRules(Object? rules) => _storeRemoteDislikeRules(rules);
+
+  Future<void> _overwriteLocalLists(Object? listData, {int? generation}) => _mutations.overwrite(() async {
+    if (generation != null && generation != _connectionGeneration) return;
+    if (listData is! Map) throw const FormatException('list data overwrite must be an object');
     final decoded = musicSyncApplyListData(listData);
-    await ref.read(musicRecentProvider.notifier).replaceAll(decoded.recent);
-    await ref.read(musicFavouritesProvider.notifier).replaceAll(decoded.favourites);
-    await ref.read(musicPlaylistsProvider.notifier).replaceAll(decoded.playlists);
-  }
+    final saved = await replaceMusicLibraryLists(
+      ref,
+      recent: decoded.recent,
+      favourites: decoded.favourites,
+      playlists: decoded.playlists,
+      notify: false,
+    );
+    if (!saved) throw StateError('music library overwrite was not saved');
+    if (generation != null && generation != _connectionGeneration) return;
+  });
 
-  Object? _dislikeRules() {
-    try {
-      return StoragePrefs.getString(kMusicDislikeRemoteRulesKey) ?? '';
-    } on Object {
-      return '';
+  Iterable<audio.MusicTrack> _knownTracks() sync* {
+    yield* ref.read(musicRecentProvider);
+    yield* ref.read(musicFavouritesProvider);
+    for (final playlist in ref.read(musicPlaylistsProvider)) {
+      yield* playlist.tracks;
     }
   }
 
-  Future<void> _storeRemoteDislikeRules(Object? rules) async {
-    final text = rules is String ? rules : '';
-    try {
-      await StoragePrefs.setString(kMusicDislikeRemoteRulesKey, text);
-    } on Object {
-      // A preference; a closed store loses it.
+  Future<String> syncDislikeRules() => _dislikeRules();
+
+  Future<String> _dislikeRules() async {
+    final controller = ref.read(musicDislikesProvider.notifier);
+    final rules = controller.lxRules(_knownTracks());
+    if (!await controller.replaceRemoteRules(rules, notify: false)) {
+      throw StateError('dislike rules snapshot was not saved');
     }
+    return rules;
   }
+
+  Future<void> _storeRemoteDislikeRules(Object? rules, {int? generation}) => _mutations.overwrite(() async {
+    if (generation != null && generation != _connectionGeneration) return;
+    if (rules is! String) throw const FormatException('dislike rules overwrite must be a string');
+    if (!await ref.read(musicDislikesProvider.notifier).replaceRemoteRules(rules, notify: false)) {
+      throw StateError('dislike rules overwrite was not saved');
+    }
+  });
 
   /// The reference's list actions arrive as `{action, data}` maps; the
   /// overwrite form replaces the module's lists wholesale. The fine-grained
   /// per-list actions are not produced by the module's own editing surface,
   /// so they are honoured as full refreshes.
-  Future<void> _applyListAction(Object? action) async {
+  Future<void> _applyListAction(Object? action, {required int generation}) async {
     if (action is! Map) return;
     final data = action['data'];
     if (action['action'] == 'list_data_overwrite') {
-      await _overwriteLocalLists(data);
+      await _overwriteLocalLists(data, generation: generation);
     }
   }
 
-  Future<void> _applyDislikeAction(Object? action) async {
+  Future<void> _applyDislikeAction(Object? action, {required int generation}) async {
     if (action is! Map) return;
     if (action['action'] == 'dislike_data_overwrite') {
-      await _storeRemoteDislikeRules(action['data']);
+      await _storeRemoteDislikeRules(action['data'], generation: generation);
     }
   }
 
@@ -354,23 +593,47 @@ final class MusicSyncController extends Notifier<MusicSyncState> {
     if (client != null) await client.dispose();
   }
 
-  /// Pushes the module's current lists at the server — the local-change
-  /// path, called after the viewer edits a list.
-  void pushListsChanged() {
-    final client = _client;
-    if (client == null || !client.isConnected) return;
-    client.push('onListSyncAction', [
-      <String, Object?>{'action': 'list_data_overwrite', 'data': _localListData()},
-    ]);
+  void _handleLibraryMutation(MusicLibraryMutationKind kind) {
+    final generation = _connectionGeneration;
+    _mutations.handleMutation(kind, canPush: () => _canPushForGeneration(generation));
   }
 
-  /// Pushes the module's dislike rules at the server.
-  void pushDislikesChanged() {
+  bool _canPushForGeneration(int generation) {
     final client = _client;
-    if (client == null || !client.isConnected) return;
-    client.push('onDislikeSyncAction', [
-      <String, Object?>{'action': 'dislike_data_overwrite', 'data': _dislikeRules()},
-    ]);
+    return generation == _connectionGeneration && client != null && identical(client, _client) && client.isConnected;
+  }
+
+  Future<void> _pushSnapshots(Object? lists, String? dislikes) async {
+    final client = _client;
+    final generation = _connectionGeneration;
+    if (!_canPushForGeneration(generation) || client == null) {
+      throw Exception('同步连接已断开');
+    }
+    if (lists != null) {
+      await client.call('onListSyncAction', [
+        <String, Object?>{'action': 'list_data_overwrite', 'data': lists},
+      ]);
+    }
+    if (dislikes != null) {
+      await client.call('onDislikeSyncAction', [
+        <String, Object?>{'action': 'dislike_data_overwrite', 'data': dislikes},
+      ]);
+    }
+  }
+
+  /// Pushes the module's current lists at the server immediately, subject to
+  /// the same connection and snapshot guards as coalesced local edits.
+  void pushListsChanged() {
+    final generation = _connectionGeneration;
+    _mutations.markChanged(MusicLibraryMutationKind.lists);
+    unawaited(_mutations.flush(canPush: () => _canPushForGeneration(generation)));
+  }
+
+  /// Pushes the module's unified LX dislike rules at the server.
+  void pushDislikesChanged() {
+    final generation = _connectionGeneration;
+    _mutations.markChanged(MusicLibraryMutationKind.dislikes);
+    unawaited(_mutations.flush(canPush: () => _canPushForGeneration(generation)));
   }
 }
 
@@ -378,7 +641,7 @@ final class MusicSyncController extends Notifier<MusicSyncState> {
 final musicSyncProvider = NotifierProvider<MusicSyncController, MusicSyncState>(MusicSyncController.new);
 
 /// The next connection history for a used address, the reference's
-/// addSyncHostHistory: a duplicate leaves the list untouched, a new address
+/// addSyncHostHistory: a duplicate leaves the list untouched; a new address
 /// goes to the front, and at most [kMusicSyncHostHistoryLimit] survive.
 List<String> musicSyncNextHostHistory(List<String> history, String host) {
   if (host.isEmpty || history.contains(host)) return history;

@@ -7,6 +7,7 @@ import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/music/controller/library/music_library.dart'
     show musicFavouritesProvider, musicTrackKey;
 import 'package:pure_live/modules/music/controller/music_source.dart' show musicSourceListProvider;
@@ -16,7 +17,8 @@ import 'package:pure_live/modules/music/controller/playback/music_playback_setti
 import 'package:pure_live/modules/music/controller/sources/music_browse_source.dart' show MusicAlbum;
 import 'package:pure_live/modules/music/widgets/music_actions.dart';
 import 'package:pure_live/modules/music/widgets/music_widgets.dart';
-import 'package:pure_live/shared/shared.dart' show CoverFallback, LiveWindow, SkeletonRows, cachedImage;
+import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
+import 'package:pure_live/shared/shared.dart' show CoverFallback, SkeletonRows, cachedImage;
 
 /// The platform a browse page reads its data from, in the viewer's own
 /// wording — the alias choice applies here as it does in the lists.
@@ -88,27 +90,22 @@ final class MusicToolAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!available) return const SizedBox.shrink();
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // The rail's own width decides the verb's dress — the window's width
-        // includes a sidebar the rail does not get.
-        if (LiveWindow.isCompact(constraints.maxWidth)) {
-          return DsButton.icon(
-            variant: DsButtonVariant.secondary,
-            size: DsSize.sm,
-            semanticLabel: label,
-            onPressed: onPressed,
-            icon: DsIcon(icon, size: 16),
-          );
-        }
-        return DsButton(
-          variant: DsButtonVariant.secondary,
-          size: DsSize.sm,
-          leading: DsIcon(icon, size: 16),
-          onPressed: onPressed,
-          child: Text(label),
-        );
-      },
+    final largeText = AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
+    if (PageLayoutScope.isCompact(context) || largeText) {
+      return DsButton.icon(
+        variant: DsButtonVariant.secondary,
+        size: DsSize.sm,
+        semanticLabel: label,
+        onPressed: onPressed,
+        icon: DsIcon(icon, size: 16),
+      );
+    }
+    return DsButton(
+      variant: DsButtonVariant.secondary,
+      size: DsSize.sm,
+      leading: DsIcon(icon, size: 16),
+      onPressed: onPressed,
+      child: Text(label),
     );
   }
 }
@@ -184,7 +181,7 @@ final class MusicBrowseSection extends StatelessWidget {
     final colors = DsTheme.colorsOf(context);
     final theme = DsTheme.of(context);
     // The section head keeps the page's gutter, the live module's measure.
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     return Padding(
       padding: EdgeInsets.fromLTRB(inset, DsSpace.s20, inset, DsSpace.s8),
       child: Text(title, style: theme.typography.heading.copyWith(color: colors.text)),

@@ -1,8 +1,7 @@
 /// The reference sync socket's two transport details beyond plain JSON:
 /// the `cg_`+gzip framing for payloads past 1 KiB (both directions), and the
-/// message2call RPC array format the two ends speak over it. Both sides
-/// expose one flat method table — the reference's `callObj` — addressed by
-/// name only; the remote "groups" are local queue bookkeeping.
+/// message2call RPC array format the two ends speak over it. Each call keeps
+/// its unique event name separate from the method path used for dispatch.
 library;
 
 import 'dart:convert' show base64Decode, base64Encode, jsonDecode, jsonEncode, utf8;
@@ -11,9 +10,8 @@ import 'dart:io' show GZipCodec;
 /// The reference sync socket's two transport details beyond plain JSON:
 
 /// the `cg_`+gzip framing for payloads past 1 KiB (both directions), and the
-/// message2call RPC array format the two ends speak over it. Both sides
-/// expose one flat method table — the reference's `callObj` — addressed by
-/// name only; the remote "groups" are local queue bookkeeping.
+/// message2call RPC array format the two ends speak over it. Each call keeps
+/// its unique event name separate from the method path used for dispatch.
 /// The 1 KiB threshold the reference frames past.
 const int _kGzipThreshold = 1024;
 
@@ -36,10 +34,13 @@ final class MusicSyncRpcCallback {
 
 /// An incoming call the remote made on one of our exposed handlers.
 final class MusicSyncRpcRequest {
-  MusicSyncRpcRequest({required this.name, required this.args, required this.callbackNames});
+  MusicSyncRpcRequest({required this.name, required this.methodName, required this.args, required this.callbackNames});
 
   /// The unique call name; replies must carry it back.
   final String name;
+
+  /// The exposed method selected by the request's path.
+  final String methodName;
 
   /// The positional arguments, with function slots left as
   /// [MusicSyncRpcCallback].
@@ -52,11 +53,7 @@ final class MusicSyncRpcRequest {
   String reply(Object? result) => jsonEncode([1, name, null, result]);
 
   /// Answers the call with a failure.
-  String replyError(String message) => jsonEncode([
-    1,
-    name,
-    <String, Object?>{'message': message},
-  ]);
+  String replyError(String message) => jsonEncode([1, name, message]);
 
   /// The name of the callback argument at [index], null when it was data.
   String? callbackAt(int index) {
@@ -71,11 +68,12 @@ final class MusicSyncRpcResponse {
 
   final String name;
 
-  /// `{message: …}`-shaped failure, null on success.
+  /// A string failure from message2call, or a `{message: …}` object.
   final Object? error;
   final Object? result;
 
   String get errorMessage => switch (error) {
+    final String message => message,
     {'message': final Object message} => message.toString(),
     _ => 'sync call failed',
   };
@@ -92,26 +90,23 @@ final class MusicSyncRpcCallbackRequest {
   String reply(Object? result) => jsonEncode([3, name, null, result]);
 
   /// Answers the callback with a failure.
-  String replyError(String message) => jsonEncode([
-    3,
-    name,
-    <String, Object?>{'message': message},
-  ]);
+  String replyError(String message) => jsonEncode([3, name, message]);
 }
 
 /// Encodes a call the remote should run:
 /// `[0, name, path, args, callbackIndexes]`. Function arguments go out as
 /// their generated names; [callbackIndexes] marks those positions.
-String musicSyncEncodeRequest(String name, List<Object?> args, List<int> callbackIndexes) => jsonEncode([
-  0,
-  name,
-  const <String>[],
-  [
-    for (final arg in args)
-      if (arg is MusicSyncRpcCallback) arg.name else arg,
-  ],
-  callbackIndexes,
-]);
+String musicSyncEncodeRequest(String name, List<Object?> args, List<int> callbackIndexes, {String? methodName}) =>
+    jsonEncode([
+      0,
+      name,
+      <String>[methodName ?? name],
+      [
+        for (final arg in args)
+          if (arg is MusicSyncRpcCallback) arg.name else arg,
+      ],
+      callbackIndexes,
+    ]);
 
 /// Answers a callback the remote invoked on our function argument.
 String musicSyncEncodeCallbackResponse(String callbackName, List<Object?> args) =>
@@ -125,6 +120,7 @@ Object? musicSyncParseMessage(String text) {
   return switch (decoded[0]) {
     0 when decoded.length >= 5 && decoded[2] is List && decoded[3] is List && decoded[4] is List => _parseRequest(
       decoded[1] as String,
+      decoded[2] as List<Object?>,
       decoded[3] as List<Object?>,
       decoded[4] as List<Object?>,
     ),
@@ -141,7 +137,7 @@ Object? musicSyncParseMessage(String text) {
   };
 }
 
-MusicSyncRpcRequest _parseRequest(String name, List<Object?> args, List<Object?> indexes) {
+MusicSyncRpcRequest _parseRequest(String name, List<Object?> path, List<Object?> args, List<Object?> indexes) {
   final rebuilt = <Object?>[];
   final callbackNames = <String>[];
   final callbackPositions = <int>[
@@ -157,5 +153,11 @@ MusicSyncRpcRequest _parseRequest(String name, List<Object?> args, List<Object?>
       rebuilt.add(args[i]);
     }
   }
-  return MusicSyncRpcRequest(name: name, args: rebuilt, callbackNames: callbackNames);
+  final method = path.lastOrNull;
+  return MusicSyncRpcRequest(
+    name: name,
+    methodName: method is String ? method : name,
+    args: rebuilt,
+    callbackNames: callbackNames,
+  );
 }

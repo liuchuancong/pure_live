@@ -1,4 +1,5 @@
 import 'dart:async' show unawaited;
+import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:desen_ui/desen_ui.dart';
@@ -8,24 +9,22 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart' show GoRouterHelper;
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
+import 'package:media_core/media_core.dart' show PresentationMode;
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 import 'package:path/path.dart' as p;
 import 'package:pure_live/app/background/glass/live_glass.dart' show kLiveGlassHeroFrostSigma;
+import 'package:pure_live/app/providers/boot/environment_providers.dart' show adaptiveDeviceProvider;
 import 'package:pure_live/app/providers/boot/storage_providers.dart' show appPathsProvider;
-import 'package:pure_live/app/routing/navigation/route_names.dart' show RouteNames;
+import 'package:pure_live/app/providers/window/presentation_providers.dart'
+    show RoomPresentationController, fullscreenDriverProvider, roomPresentationProvider;
 import 'package:pure_live/app/windows/chrome/window_chrome.dart'
     show WindowCaptionControls, WindowChromeState, WindowDragArea;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/music/controller/library/music_library.dart';
-import 'package:pure_live/modules/music/controller/lyric/music_desktop_lyric_settings.dart'
-    show musicDesktopLyricsSettingsProvider;
 import 'package:pure_live/modules/music/controller/lyric/music_lyric_overrides.dart' show musicLyricOverridesProvider;
-import 'package:pure_live/modules/music/controller/lyric/music_lyric_settings.dart'
-    show MusicLyricAlignment, MusicLyricsSettings, musicLyricsSettingsProvider;
+import 'package:pure_live/modules/music/controller/lyric/music_lyric_settings.dart' show musicLyricsSettingsProvider;
 import 'package:pure_live/modules/music/controller/playback/music_playback.dart'
     show musicAudioDevicesProvider, musicPlayerProvider;
-import 'package:pure_live/modules/music/controller/playback/music_playback_settings.dart'
-    show musicPlaybackSettingsProvider;
 import 'package:pure_live/modules/music/controller/settings/music_ui_settings.dart'
     show MusicPlayerMode, MusicUiElement, musicPlayerModeProvider, musicStageOverrideProvider, musicUiSettingsProvider;
 import 'package:pure_live/modules/music/widgets/music_actions.dart';
@@ -33,23 +32,20 @@ import 'package:pure_live/modules/music/widgets/music_browse_links.dart'
     show musicTrackArtistId, openMusicAlbum, openMusicArtist;
 import 'package:pure_live/modules/music/widgets/music_browse_widgets.dart' show musicBrowseSourceLabel;
 import 'package:pure_live/modules/music/widgets/music_lyric_panel.dart';
-import 'package:pure_live/modules/music/widgets/music_quality_pill.dart';
+import 'package:pure_live/modules/music/widgets/music_now_playing_bar.dart';
 import 'package:pure_live/modules/music/widgets/music_spectrum.dart';
-import 'package:pure_live/modules/music/widgets/music_stage_panels.dart' show MusicCommentsDialog, MusicStagePanels;
 import 'package:pure_live/modules/music/widgets/music_widgets.dart';
-import 'package:pure_live/shared/shared.dart' show LiveWindow, cachedImage, playerRateLabel;
+import 'package:pure_live/shared/layout/layout.dart' show AdaptiveLayoutScope;
+import 'package:pure_live/shared/player/playback_layout.dart' show PlaybackLayout;
+import 'package:pure_live/shared/shared.dart' show LiveWindow, cachedImage;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
-import 'package:pure_live/shared/widgets/app_panel.dart';
-
-/// The speeds the module's playback menu offers, the dock's own chip too.
-const List<double> _musicRates = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
 /// The sleep timer's minute steps.
 const List<int> _musicSleepMinutes = [15, 30, 45, 60, 90];
 
-/// The module's player page: the song at listening size, its transport, and
-/// the queue behind it — the reference's PlayDetail, with the module's own
-/// artwork and controls rather than the video players'.
+/// The module's player page: the song at listening size — its cover and the
+/// words — over the module's own bar, which is the one transport; the queue,
+/// the comments and the sound's settings open from that bar.
 final class MusicPlayerPage extends ConsumerStatefulWidget {
   /// The player page.
   const MusicPlayerPage({super.key});
@@ -59,25 +55,59 @@ final class MusicPlayerPage extends ConsumerStatefulWidget {
 }
 
 final class _MusicPlayerPageState extends ConsumerState<MusicPlayerPage> {
+  /// The window's presentation, taken while the page is alive: a leaving
+  /// page asks it to give the fullscreen back from `dispose`, the same hold
+  /// the video pages keep.
+  late final RoomPresentationController _presentation;
+
+  @override
+  void initState() {
+    super.initState();
+    _presentation = ref.read(roomPresentationProvider.notifier);
+  }
+
+  @override
+  void dispose() {
+    // The cached presentation driver can leave fullscreen after this page's
+    // provider scope has gone; reading ref here would touch a deactivated element.
+    unawaited(_presentation.exitBareFullscreen());
+    super.dispose();
+  }
+
+  /// The stage's shape this run: the stored default until the switch on the
+  /// page's own line chooses otherwise.
+  MusicPlayerMode _stageMode() => ref.watch(musicStageOverrideProvider) ?? ref.watch(musicPlayerModeProvider);
+
+  /// The way out: the lyrics' fullscreen first, the page itself next.
+  void _leave() {
+    if (ref.read(fullscreenDriverProvider).isAnyFullscreen) {
+      unawaited(_presentation.exitBareFullscreen());
+      return;
+    }
+    context.pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.t;
     final colors = DsTheme.colorsOf(context);
-    final theme = DsTheme.of(context);
-    final drawsCaptionControls = WindowChromeState.drawsCaptionControls;
-    // The track alone: the sleep timer's remaining line counts down once a
-    // second, and a page-level watch would rebuild the whole stage for one
-    // caption — its own Consumer carries the tick below.
-    final track = ref.watch(musicPlayerProvider.select((state) => state.track));
     final controller = ref.read(musicPlayerProvider.notifier);
+    // The track alone: the bar reads the tick, so the page rebuilds per song,
+    // not per second.
+    final track = ref.watch(musicPlayerProvider.select((state) => state.track));
     final ui = ref.watch(musicUiSettingsProvider);
-    // The bar hides while this page is up, so the failure toast needs this
-    // page's own ear; the shared key keeps the two from double-speaking.
+    final fullscreen = ref.watch(
+      roomPresentationProvider.select(
+        (mode) => mode == PresentationMode.fullscreen || mode == PresentationMode.windowFullscreen,
+      ),
+    );
+    // The bar's own ear hears the failures too; the shared key keeps the two
+    // from double-speaking.
     listenPlaybackErrors(context, ref);
-    return CallbackShortcuts(
+    final page = CallbackShortcuts(
       bindings: <SingleActivator, VoidCallback>{
         const SingleActivator(LogicalKeyboardKey.space): () => unawaited(controller.toggle()),
-        const SingleActivator(LogicalKeyboardKey.escape): () => context.pop(),
+        const SingleActivator(LogicalKeyboardKey.escape): _leave,
       },
       child: Focus(
         autofocus: true,
@@ -119,175 +149,146 @@ final class _MusicPlayerPageState extends ConsumerState<MusicPlayerPage> {
               ),
             ),
             SafeArea(
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final wide = constraints.maxWidth >= 920;
-                  // A phone has no room for a stage and a panel side by
-                  // side or stacked half each: the song leads, and the
-                  // lyrics / queue / comments open from the header, the
-                  // way the station's own phone player does.
-                  // A short window is the same problem as a narrow
-                  // one: two half-height panes leave neither side
-                  // usable, so height counts as well as width.
-                  final phone = constraints.maxWidth < LiveWindow.sheet || constraints.maxHeight < 520;
-                  final compactCaption = drawsCaptionControls && constraints.maxWidth < 520;
-                  final caption = Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: DsSpace.s3,
-                    children: [
-                      Text(
-                        t.music.nowPlaying,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.typography.title.copyWith(color: colors.text),
-                      ),
-                      const _SleepRemainingLine(),
-                    ],
-                  );
-                  final header = Row(
-                    spacing: compactCaption ? DsSpace.s4 : DsSpace.s8,
-                    children: [
-                      DsButton.icon(
-                        variant: DsButtonVariant.ghost,
-                        size: DsSize.sm,
-                        semanticLabel: t.common.close,
-                        onPressed: () => context.pop(),
-                        icon: const DsIcon(DsIcons.chevronLeft),
-                      ),
-                      Expanded(child: drawsCaptionControls ? WindowDragArea(child: caption) : caption),
-                      if (track != null && phone)
-                        DsButton.icon(
-                          variant: DsButtonVariant.secondary,
-                          size: DsSize.sm,
-                          semanticLabel: t.music.stagePanels,
-                          onPressed: () => _openStagePanels(context),
-                          icon: const DsIcon(DsIcons.listMusic),
-                        ),
-                      // The song's own verbs ride in the header, as the
-                      // reference's PlayDetail does: the tier it plays
-                      // at, the way to save it, and the runtime menu —
-                      // the stage keeps the song and the transport
-                      // keeps movement.
-                      if (track != null) ...[
-                        const MusicQualityPill(),
-                        if (!compactCaption)
-                          DsButton.icon(
-                            variant: DsButtonVariant.secondary,
-                            size: DsSize.sm,
-                            semanticLabel: t.music.download,
-                            onPressed: () => unawaited(downloadTrackWithToast(context, ref, track)),
-                            icon: const DsIcon(DsIcons.download),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _topLine(context, fullscreen: fullscreen),
+                  Expanded(
+                    child: track == null
+                        ? Center(
+                            child: DsEmptyState(
+                              icon: const DsIcon(DsIcons.music),
+                              title: Text(t.music.searchIdleTitle),
+                              description: Text(t.music.searchIdleDescription),
+                            ),
+                          )
+                        : Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: DsSpace.s16),
+                            child: _Stage(showSpectrum: ui.shows(MusicUiElement.spectrum)),
                           ),
-                        const _PlayerMenu(),
-                      ],
-                      if (drawsCaptionControls) ...[
-                        const SizedBox(width: DsSpace.s4),
-                        WindowCaptionControls(height: compactCaption ? 32 : 40, ink: colors.text),
-                      ],
-                    ],
-                  );
-                  final body = track == null
-                      ? Center(
-                          child: DsEmptyState(
-                            icon: const DsIcon(DsIcons.music),
-                            title: Text(t.music.searchIdleTitle),
-                            description: Text(t.music.searchIdleDescription),
-                          ),
-                        )
-                      : wide
-                      ? const Row(
-                          spacing: DsSpace.s24,
-                          children: [
-                            Expanded(flex: 5, child: _Stage()),
-                            Expanded(flex: 6, child: MusicStagePanels()),
-                          ],
-                        )
-                      : phone
-                      ? const _Stage()
-                      : const Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          spacing: DsSpace.s12,
-                          children: [
-                            Expanded(child: _Stage()),
-                            Expanded(child: MusicStagePanels()),
-                          ],
-                        );
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(DsSpace.s8, DsSpace.s8, DsSpace.s8, DsSpace.s12),
-                        child: header,
-                      ),
-                      Expanded(
-                        child: Padding(padding: const EdgeInsets.fromLTRB(DsSpace.s8, 0, DsSpace.s8, 0), child: body),
-                      ),
-                      if (track != null) const _TransportBar(),
-                    ],
-                  );
-                },
+                  ),
+                  if (track != null) const MusicNowPlayingBar(publishTray: false),
+                ],
               ),
             ),
           ],
         ),
       ),
     );
+    return page;
+  }
+
+  /// The page's own line: the way back, the stage's two shapes, the song's
+  /// other verbs, and the fullscreen the lyrics can take.
+  Widget _topLine(BuildContext context, {required bool fullscreen}) {
+    final t = context.t;
+    final colors = DsTheme.colorsOf(context);
+    final mode = _stageMode();
+    final drawsCaptionControls = WindowChromeState.drawsCaptionControls;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s8, DsSpace.s12, DsSpace.s4),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final facts = AdaptiveLayoutScope.of(context);
+          final layout = PlaybackLayout.fromFacts(
+            facts: facts,
+            device: ref.watch(adaptiveDeviceProvider),
+            containerSize: constraints.biggest,
+            barWidth: constraints.maxWidth,
+          );
+          final compact = layout.containerSize.width < LiveWindow.pair || facts.window.textScaler.scale(14) > 21;
+          Widget modeSwitch() => DsSegmentedControl<MusicPlayerMode>(
+            value: mode,
+            semanticLabel: t.music.playerModeSwitch,
+            onChanged: (value) => ref.read(musicStageOverrideProvider.notifier).choose(value),
+            segments: [
+              DsSegment(
+                value: MusicPlayerMode.standard,
+                icon: const DsIcon(DsIcons.image, size: 16),
+                label: Text(t.music.playerModeCover),
+              ),
+              DsSegment(
+                value: MusicPlayerMode.lyrics,
+                icon: const DsIcon(DsIcons.captions, size: 16),
+                label: Text(t.music.playerModeLyrics),
+              ),
+            ],
+          );
+          Widget primary({required bool withMode}) => Row(
+            spacing: DsSpace.s8,
+            children: [
+              DsButton.icon(
+                variant: DsButtonVariant.ghost,
+                size: DsSize.sm,
+                semanticLabel: t.common.close,
+                onPressed: _leave,
+                icon: const DsIcon(DsIcons.chevronDown),
+              ),
+              if (drawsCaptionControls)
+                const Expanded(child: WindowDragArea(child: SizedBox(height: 40)))
+              else
+                const Spacer(),
+              if (withMode) modeSwitch(),
+              const _PlayerMenu(),
+              DsButton.icon(
+                variant: DsButtonVariant.ghost,
+                size: DsSize.sm,
+                semanticLabel: fullscreen ? t.player.fullscreenOff : t.player.fullscreen,
+                onPressed: () => unawaited(_presentation.toggleBareFullscreen()),
+                icon: DsIcon(fullscreen ? DsIcons.minimize : DsIcons.fullscreen),
+              ),
+              if (drawsCaptionControls) ...[
+                WindowCaptionControls(height: 40, ink: colors.text),
+                const SizedBox(width: DsSpace.s4),
+              ],
+            ],
+          );
+          if (!compact) return primary(withMode: true);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: DsSpace.s4,
+            children: [
+              primary(withMode: false),
+              Align(child: modeSwitch()),
+            ],
+          );
+        },
+      ),
+    );
   }
 }
 
-/// The phone's panel button: lyrics, comments, the queue and recent songs,
-/// each a tab of one sheet. The stage keeps the screen and these lists are
-/// summoned — the station's own phone player — because half the screen given
-/// to a permanently open panel left neither side enough room.
-void _openStagePanels(BuildContext context) {
-  final t = context.t;
-  unawaited(
-    showAppPanel<void>(
-      context: context,
-      builder: (context) => AppPanel(
-        title: Text(t.music.stagePanels),
-        scrollable: false,
-        child: SizedBox(
-          height: (MediaQuery.sizeOf(context).height * 0.6).clamp(320.0, 560.0),
-          // The sheet is the surface; a card of the panel's own would nest
-          // fill in fill.
-          child: const MusicStagePanels(fill: false),
-        ),
-      ),
-    ),
-  );
-}
-
-/// The stage: the song at listening size above its seek and transport.
+/// The stage: the cover and the words. The cover sits beside them where the
+/// window affords the pair, above them where it does not; or the words alone
+/// take the whole stage with the spectrum under them. The transport is not
+/// the stage's — the module's bar sits under the page.
 final class _Stage extends ConsumerStatefulWidget {
-  const _Stage();
+  const _Stage({required this.showSpectrum});
+
+  /// Whether the settings let the stage draw its live visualiser.
+  final bool showSpectrum;
 
   @override
   ConsumerState<_Stage> createState() => _StageState();
 }
 
 final class _StageState extends ConsumerState<_Stage> {
-  /// This run's stage shape: the stored default until the switch under the
-  /// song chooses otherwise.
+  /// The stage's shape this run, read the way the page's line reads it.
   MusicPlayerMode _stageMode() => ref.watch(musicStageOverrideProvider) ?? ref.watch(musicPlayerModeProvider);
 
   @override
   Widget build(BuildContext context) {
-    final t = context.t;
     final colors = DsTheme.colorsOf(context);
     final theme = DsTheme.of(context);
-    // The stage rides the track and the play state alone; the tick and the
-    // catalogue belong to the bar below. The track stays nullable: clearing
-    // the queue fires this selector before the page above can rebuild.
-    final (track, playing) = ref.watch(musicPlayerProvider.select((state) => (state.track, state.playing)));
+    // The stage rides the track alone: the tick and the catalogue belong to
+    // the bar below. The track stays nullable: clearing the queue fires this
+    // selector before the page above can rebuild.
+    final track = ref.watch(musicPlayerProvider.select((state) => state.track));
     if (track == null) return const SizedBox.shrink();
-    // The settings hold the default; the switch under the stage sets this
-    // run's own choice without rewriting that default.
-    final playerMode = _stageMode();
     return LayoutBuilder(
       builder: (context, constraints) {
-        // The stage breathes with the window instead of snapping: three
-        // stops the animated container glides between.
+        // The cover breathes with the stage instead of snapping: three stops
+        // the animated container glides between.
         final size =
             (constraints.maxHeight >= 620
                     ? 340
@@ -295,127 +296,186 @@ final class _StageState extends ConsumerState<_Stage> {
                     ? 280
                     : 216)
                 .toDouble();
-        final words = playerMode == MusicPlayerMode.lyrics;
-        // The song sits at the stage's middle when the window affords it and
-        // scrolls when it does not — a tall window that pins the cover to the
-        // top leaves the rest of the stage reading as void.
-        return SingleChildScrollView(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: constraints.maxHeight),
-            child: IntrinsicHeight(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: DsSpace.s16,
-                children: [
-                  if (words)
-                    // The words get the stage's whole height: a lyric column
-                    // boxed at the cover's square wasted the room the mode
-                    // exists to use.
-                    SizedBox(
-                      height: constraints.maxHeight.clamp(300.0, 640.0),
-                      child: const MusicLyricsPanel(transparent: true),
-                    )
-                  else
-                    Center(
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 320),
-                        curve: Curves.easeOutCubic,
-                        width: size,
-                        height: size,
-                        child: DecoratedBox(
-                          decoration: DsBoxDecoration(
-                            borderRadius: BorderRadius.circular(theme.radii.overlay),
-                            shadows: [
-                              DsShadow(color: colors.overlay, blur: DsSpace.s40, offset: const Offset(0, DsSpace.s16)),
-                            ],
-                          ),
-                          child: _Artwork(track: track, size: size),
-                        ),
-                      ),
-                    ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: DsSpace.s4,
-                    children: [
-                      // The song reads at the page's own scale: the title at
-                      // title size, the credit under it in body ink — a
-                      // player page whose words were caption-sized next to a
-                      // full-height stage read as footnotes.
-                      Text(
-                        track.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: theme.typography.title.copyWith(color: colors.text),
-                      ),
-                      if (track.artist.isNotEmpty)
-                        Center(
-                          // The credit is the way into the artist's page: quiet
-                          // until hovered, underlined and link-tinted then.
-                          child: DsLink(
-                            label: track.artist,
-                            inline: true,
-                            semanticLabel: t.music.viewArtist,
-                            style: DsLinkStyle(foreground: colors.textMuted, underlineWidth: 0),
-                            onPressed: () => openMusicArtist(
-                              context,
-                              sourceId: track.sourceId,
-                              artist: track.artist,
-                              artistId: musicTrackArtistId(track),
-                            ),
-                          ),
-                        ),
-                      if (track.album.isNotEmpty)
-                        Center(
-                          child: (track.albumId ?? '').isEmpty
-                              ? Text(
-                                  '${t.music.songDetailAlbum} · ${track.album}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  textAlign: TextAlign.center,
-                                  style: theme.typography.caption.copyWith(color: colors.textSubtle),
-                                )
-                              : DsLink(
-                                  label: '${t.music.songDetailAlbum} · ${track.album}',
-                                  inline: true,
-                                  semanticLabel: t.music.viewAlbum,
-                                  style: DsLinkStyle(foreground: colors.textSubtle, underlineWidth: 0),
-                                  onPressed: () =>
-                                      openMusicAlbum(context, sourceId: track.sourceId, albumId: track.albumId!),
-                                ),
-                        ),
-                    ],
+        if (_stageMode() == MusicPlayerMode.lyrics) {
+          // The words get the stage's whole height: a lyric column boxed at
+          // the cover's square wasted the room the mode exists to use.
+          return Padding(
+            padding: const EdgeInsets.only(top: DsSpace.s8),
+            child: Column(
+              children: [
+                const Expanded(child: MusicLyricsPanel(transparent: true)),
+                if (widget.showSpectrum)
+                  const Padding(
+                    padding: EdgeInsets.only(top: DsSpace.s12, bottom: DsSpace.s16),
+                    child: MusicSpectrum(),
                   ),
-                  // The stage's two shapes as a segmented control: the sleeve
-                  // and the words, chosen where they are seen. It sets this
-                  // run's choice; the settings row stays the default.
-                  Center(
-                    child: DsSegmentedControl<MusicPlayerMode>(
-                      value: playerMode,
-                      semanticLabel: t.music.playerModeSwitch,
-                      onChanged: (mode) => ref.read(musicStageOverrideProvider.notifier).choose(mode),
-                      segments: [
-                        DsSegment(
-                          value: MusicPlayerMode.standard,
-                          icon: const DsIcon(DsIcons.image, size: 16),
-                          label: Text(t.music.playerModeCover),
-                        ),
-                        DsSegment(
-                          value: MusicPlayerMode.lyrics,
-                          icon: const DsIcon(DsIcons.captions, size: 16),
-                          label: Text(t.music.playerModeLyrics),
-                        ),
+              ],
+            ),
+          );
+        }
+        // The cover keeps its measured size; the words take what remains, up
+        // to their comfortable maximum. Below a readable minimum they stack
+        // instead of squeezing the lyrics or overflowing the stage.
+        final wordsWidth = math.min<double>(520, constraints.maxWidth - size - DsSpace.s32);
+        final sideBySide = constraints.maxHeight >= 400 && wordsWidth >= 320;
+        final cover = sideBySide
+            ? size
+            : math.min(constraints.maxWidth * 0.62, math.min(size, constraints.maxHeight * 0.4));
+        final artwork = AnimatedContainer(
+          duration: const Duration(milliseconds: 320),
+          curve: Curves.easeOutCubic,
+          width: cover,
+          height: cover,
+          child: DecoratedBox(
+            decoration: DsBoxDecoration(
+              borderRadius: BorderRadius.circular(theme.radii.overlay),
+              shadows: [DsShadow(color: colors.overlay, blur: DsSpace.s40, offset: const Offset(0, DsSpace.s16))],
+            ),
+            child: _Artwork(track: track, size: cover),
+          ),
+        );
+        if (sideBySide) {
+          return Center(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: DsSpace.s32,
+              children: [
+                artwork,
+                Flexible(
+                  child: SizedBox(
+                    width: wordsWidth,
+                    height: math.min(constraints.maxHeight, 600),
+                    child: _SongWords(track: track, centered: false),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+        return Padding(
+          padding: const EdgeInsets.only(top: DsSpace.s12),
+          child: Column(
+            children: [
+              Flexible(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: constraints.maxHeight * 0.58),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        artwork,
+                        const SizedBox(height: DsSpace.s12),
+                        _SongHead(track: track, centered: true),
                       ],
                     ),
                   ),
-                ],
+                ),
               ),
-            ),
+              const SizedBox(height: DsSpace.s4),
+              Expanded(child: MusicLyricsPanel(transparent: true, key: ValueKey(musicTrackKey(track)))),
+            ],
           ),
         );
       },
+    );
+  }
+}
+
+/// The words with the lines above them that name the song.
+final class _SongWords extends StatelessWidget {
+  const _SongWords({required this.track, required this.centered});
+
+  final audio.MusicTrack track;
+
+  /// Whether the song's lines sit centred (a column of their own) or at
+  /// their start (the cover is at their left).
+  final bool centered;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: DsSpace.s12,
+      children: [
+        _SongHead(track: track, centered: centered),
+        Expanded(child: MusicLyricsPanel(transparent: true, key: ValueKey(musicTrackKey(track)))),
+      ],
+    );
+  }
+}
+
+/// The song's name and, under it, who sang it and off which record — the
+/// credit is the way into the artist's and the album's pages — with the
+/// platform's own name at the line's end.
+final class _SongHead extends ConsumerWidget {
+  const _SongHead({required this.track, required this.centered});
+
+  final audio.MusicTrack track;
+
+  /// Whether the lines sit centred or at their start.
+  final bool centered;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t;
+    final colors = DsTheme.colorsOf(context);
+    final theme = DsTheme.of(context);
+    final source = musicBrowseSourceLabel(ref, t, track.sourceId);
+    final album = track.album;
+    return Column(
+      crossAxisAlignment: centered ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+      spacing: DsSpace.s6,
+      children: [
+        // The song reads at the page's own scale: a player whose name was
+        // caption-sized read as a footnote.
+        Text(
+          track.title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          textAlign: centered ? TextAlign.center : TextAlign.start,
+          style: theme.typography.title.copyWith(color: colors.text),
+        ),
+        Wrap(
+          alignment: centered ? WrapAlignment.center : WrapAlignment.start,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: DsSpace.s8,
+          runSpacing: DsSpace.s4,
+          children: [
+            if (track.artist.isNotEmpty)
+              DsLink(
+                label: track.artist,
+                inline: true,
+                semanticLabel: t.music.viewArtist,
+                style: DsLinkStyle(foreground: colors.textMuted, underlineWidth: 0),
+                onPressed: () => openMusicArtist(
+                  context,
+                  sourceId: track.sourceId,
+                  artist: track.artist,
+                  artistId: musicTrackArtistId(track),
+                ),
+              ),
+            // The record's name: beside an artist the dot between them says
+            // what it is; a song with no artist keeps the word.
+            if (album.isNotEmpty)
+              if ((track.albumId ?? '').isEmpty)
+                Text(
+                  track.artist.isNotEmpty ? album : '${t.music.songDetailAlbum} · $album',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.typography.caption.copyWith(color: colors.textSubtle),
+                )
+              else
+                DsLink(
+                  label: track.artist.isNotEmpty ? album : '${t.music.songDetailAlbum} · $album',
+                  inline: true,
+                  semanticLabel: t.music.viewAlbum,
+                  style: DsLinkStyle(foreground: colors.textSubtle, underlineWidth: 0),
+                  onPressed: () => openMusicAlbum(context, sourceId: track.sourceId, albumId: track.albumId!),
+                ),
+            Text(source, style: theme.typography.caption.copyWith(color: colors.textSubtle)),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -456,10 +516,11 @@ final class _Artwork extends StatelessWidget {
   }
 }
 
-/// The player's more menu: the song's own verbs at the top — download, the
-/// playlist, the comments — then three doors, the effect centre, the sleep
-/// timer and the engine's own choices (rate, pitch, output), the lyrics'
-/// sources and reading, and the queue's clear.
+/// The page's more menu: the song's own verbs — the download, the playlist,
+/// another recording — then the words' sources and their clock, the sleep
+/// timer, the output picker and the queue's clear. What a listener reaches
+/// for while listening (the speed, the lyric reading, the comments) is the
+/// bar's own, one press away.
 final class _PlayerMenu extends ConsumerStatefulWidget {
   const _PlayerMenu();
 
@@ -480,13 +541,6 @@ final class _PlayerMenuState extends ConsumerState<_PlayerMenu> {
   Future<void> _nudgeOffset(int delta) => ref
       .read(musicPlayerProvider.notifier)
       .setLyricOffset(Duration(milliseconds: ref.read(musicLyricsSettingsProvider).lyricOffsetMs + delta));
-
-  /// Steps the lyric size by [delta] points, or back to the default for null.
-  Future<void> _setFontScale(int? delta) {
-    final controller = ref.read(musicLyricsSettingsProvider.notifier);
-    final current = ref.read(musicLyricsSettingsProvider).lyricFontScale;
-    return controller.setLyricFontScale(delta == null ? MusicLyricsSettings.standard.lyricFontScale : current + delta);
-  }
 
   Future<void> _exportLyric(audio.MusicTrack track) async {
     final t = context.t;
@@ -574,28 +628,6 @@ final class _PlayerMenuState extends ConsumerState<_PlayerMenu> {
     );
   }
 
-  /// Opens the song's comments — the reference's 评论.
-  Future<void> _showComments(audio.MusicTrack track) => showAppDialog<void>(
-    context: context,
-    builder: (context) => MusicCommentsDialog(track: track),
-  );
-
-  Future<void> _toggleDesktopLyrics() async {
-    final t = context.t;
-    final wasVisible = ref.read(musicDesktopLyricsSettingsProvider).desktopLyrics;
-    final visible = await ref.read(musicPlayerProvider.notifier).toggleDesktopLyric();
-    if (!mounted) return;
-    showDsToast(
-      context: context,
-      title: visible
-          ? t.music.desktopLyricsOn
-          : wasVisible
-          ? t.music.desktopLyricsOff
-          : t.music.desktopLyricsUnavailable,
-      status: visible || wasVisible ? DsStatus.success : DsStatus.warning,
-    );
-  }
-
   /// Sends the sound to [name] and re-reads the devices so the menu's mark
   /// follows the choice — the same rule the bar's speaker menu keeps.
   Future<void> _selectAudioDevice(String name) async {
@@ -610,15 +642,12 @@ final class _PlayerMenuState extends ConsumerState<_PlayerMenu> {
     // Read only to decide whether a picker is worth showing: a single output
     // offers no choice, the same rule the bar and the settings row follow.
     final devices = ref.watch(musicAudioDevicesProvider).value ?? const [];
-    final (track, sleepRemaining, currentRate, pauseAfter, queueLength) = ref.watch(
+    final (track, sleepRemaining, pauseAfter, queueLength) = ref.watch(
       musicPlayerProvider.select(
-        (state) =>
-            (state.track, state.sleepTimerRemaining, state.rate, state.pauseAfterCurrentTrack, state.queueLength),
+        (state) => (state.track, state.sleepTimerRemaining, state.pauseAfterCurrentTrack, state.queueLength),
       ),
     );
-    final playback = ref.watch(musicPlaybackSettingsProvider);
     final lyrics = ref.watch(musicLyricsSettingsProvider);
-    final desktop = ref.watch(musicDesktopLyricsSettingsProvider);
     final controller = ref.read(musicPlayerProvider.notifier);
     final hasLyricOverride = track != null && ref.watch(musicLyricOverridesProvider).containsKey(musicTrackKey(track));
     return DsMenuAnchor(
@@ -640,19 +669,71 @@ final class _PlayerMenuState extends ConsumerState<_PlayerMenu> {
           ),
           if (!track.isLocal)
             DsMenuItem(
-              leading: const DsIcon(DsIcons.messageCircle),
-              label: Text(t.music.comments),
-              onPressed: () => unawaited(_showComments(track)),
+              leading: const DsIcon(DsIcons.arrowLeftRight),
+              label: Text(t.music.toggleSource),
+              onPressed: () => unawaited(showToggleSourceDialog(context, ref, track)),
             ),
           const DsMenuDivider(),
         ],
-        // The effect centre as its own screen above the player, the same
-        // page the mini bar opens.
-        DsMenuItem(
-          leading: const DsIcon(DsIcons.audioLines),
-          label: Text(t.music.eqCenter),
-          onPressed: () => unawaited(context.push(RouteNames.musicEffects)),
-        ),
+        // The words' own door: their sources and their clock. How they read
+        // — the secondary lines, the size, the alignment, the desktop window
+        // — is the bar's lyric settings.
+        if (track != null)
+          DsMenuItem.submenu(
+            leading: const DsIcon(DsIcons.captions),
+            label: Text(t.music.lyrics),
+            submenu: [
+              DsMenuItem(
+                leading: const DsIcon(DsIcons.fileText),
+                label: Text(t.music.exportLyric),
+                onPressed: () => unawaited(_exportLyric(track)),
+              ),
+              DsMenuItem(
+                leading: const DsIcon(DsIcons.fileMusic),
+                label: Text(t.music.associateLyric),
+                onPressed: () => unawaited(_associateLyric(track)),
+              ),
+              DsMenuItem(
+                leading: const DsIcon(DsIcons.search),
+                label: Text(t.music.lyricSearch),
+                onPressed: () => unawaited(_searchLyric(track)),
+              ),
+              if (hasLyricOverride)
+                DsMenuItem(
+                  leading: const DsIcon(DsIcons.x),
+                  label: Text(t.music.lyricOverrideRemove),
+                  onPressed: () => unawaited(controller.clearLyricOverride(track)),
+                ),
+              const DsMenuDivider(),
+              DsMenuItem.submenu(
+                label: Text('${t.music.lyricOffset} · ${_offsetLabel(t, lyrics.lyricOffsetMs)}'),
+                submenu: [
+                  for (final offset in _offsets)
+                    DsMenuItem(
+                      label: Text(_offsetLabel(t, offset)),
+                      checked: offset == lyrics.lyricOffsetMs,
+                      onPressed: () => unawaited(controller.setLyricOffset(Duration(milliseconds: offset))),
+                    ),
+                  const DsMenuDivider(),
+                  DsMenuItem(label: const Text('- 100ms'), onPressed: () => unawaited(_nudgeOffset(-100))),
+                  DsMenuItem(label: const Text('+ 100ms'), onPressed: () => unawaited(_nudgeOffset(100))),
+                  DsMenuItem(label: const Text('- 10ms'), onPressed: () => unawaited(_nudgeOffset(-10))),
+                  DsMenuItem(label: const Text('+ 10ms'), onPressed: () => unawaited(_nudgeOffset(10))),
+                ],
+              ),
+              DsMenuItem(
+                leading: const DsIcon(DsIcons.arrowUpDown),
+                label: Text(t.music.lyricSwapSecondary),
+                checked: lyrics.swapLyricSecondary,
+                checkRole: DsMenuCheckRole.checkbox,
+                onPressed: () => unawaited(
+                  ref
+                      .read(musicLyricsSettingsProvider.notifier)
+                      .setSwapLyricSecondary(value: !lyrics.swapLyricSecondary),
+                ),
+              ),
+            ],
+          ),
         DsMenuItem.submenu(
           leading: const DsIcon(DsIcons.timer),
           label: Text(
@@ -680,166 +761,21 @@ final class _PlayerMenuState extends ConsumerState<_PlayerMenu> {
             ),
           ],
         ),
-        // The engine's own choices — how fast, whether the pitch follows,
-        // where the sound lands — behind one door.
-        DsMenuItem.submenu(
-          leading: const DsIcon(DsIcons.play),
-          label: Text(t.settings.navPlayback),
-          submenu: [
-            DsMenuItem.submenu(
-              label: Text('${t.music.playbackRate} · ${playerRateLabel(currentRate)}'),
-              submenu: [
-                for (final rate in _musicRates)
-                  DsMenuItem(
-                    label: Text(playerRateLabel(rate)),
-                    checked: (currentRate - rate).abs() < 0.001,
-                    onPressed: () => unawaited(controller.setRate(rate)),
-                  ),
-                const DsMenuDivider(),
+        // Where the sound goes, when the engine has more than one place to
+        // send it — the same device list the settings row offers.
+        if (devices.length > 1)
+          DsMenuItem.submenu(
+            leading: const DsIcon(DsIcons.speaker),
+            label: Text(t.music.audioOutput),
+            submenu: [
+              for (final device in devices)
                 DsMenuItem(
-                  label: Text(t.music.preservesPitch),
-                  checked: playback.preservesPitch,
-                  onPressed: () => unawaited(
-                    ref.read(musicPlaybackSettingsProvider.notifier).setPreservesPitch(value: !playback.preservesPitch),
-                  ),
+                  label: Text(device.description.isEmpty ? device.name : device.description),
+                  checked: device.selected,
+                  onPressed: () => unawaited(_selectAudioDevice(device.name)),
                 ),
-              ],
-            ),
-            // Where the sound goes, when the engine has more than one place
-            // to send it — the same device list the bar's speaker and the
-            // settings row offer.
-            if (devices.length > 1)
-              DsMenuItem.submenu(
-                leading: const DsIcon(DsIcons.speaker),
-                label: Text(t.music.audioOutput),
-                submenu: [
-                  for (final device in devices)
-                    DsMenuItem(
-                      label: Text(device.description.isEmpty ? device.name : device.description),
-                      checked: device.selected,
-                      onPressed: () => unawaited(_selectAudioDevice(device.name)),
-                    ),
-                ],
-              ),
-          ],
-        ),
-        // The lyrics' own door: the words' sources and their reading —
-        // offset, size, alignment, the secondary lines, the desktop window.
-        DsMenuItem.submenu(
-          leading: const DsIcon(DsIcons.captions),
-          label: Text(t.music.lyrics),
-          submenu: [
-            if (track != null) ...[
-              DsMenuItem(
-                leading: const DsIcon(DsIcons.fileText),
-                label: Text(t.music.exportLyric),
-                onPressed: () => unawaited(_exportLyric(track)),
-              ),
-              DsMenuItem(
-                leading: const DsIcon(DsIcons.fileMusic),
-                label: Text(t.music.associateLyric),
-                onPressed: () => unawaited(_associateLyric(track)),
-              ),
-              DsMenuItem(
-                leading: const DsIcon(DsIcons.search),
-                label: Text(t.music.lyricSearch),
-                onPressed: () => unawaited(_searchLyric(track)),
-              ),
-              if (hasLyricOverride)
-                DsMenuItem(
-                  leading: const DsIcon(DsIcons.x),
-                  label: Text(t.music.lyricOverrideRemove),
-                  onPressed: () => unawaited(controller.clearLyricOverride(track)),
-                ),
-              const DsMenuDivider(),
             ],
-            DsMenuItem.submenu(
-              label: Text('${t.music.lyricOffset} · ${_offsetLabel(t, lyrics.lyricOffsetMs)}'),
-              submenu: [
-                for (final offset in _offsets)
-                  DsMenuItem(
-                    label: Text(_offsetLabel(t, offset)),
-                    checked: offset == lyrics.lyricOffsetMs,
-                    onPressed: () => unawaited(controller.setLyricOffset(Duration(milliseconds: offset))),
-                  ),
-                const DsMenuDivider(),
-                DsMenuItem(label: const Text('- 100ms'), onPressed: () => unawaited(_nudgeOffset(-100))),
-                DsMenuItem(label: const Text('+ 100ms'), onPressed: () => unawaited(_nudgeOffset(100))),
-                DsMenuItem(label: const Text('- 10ms'), onPressed: () => unawaited(_nudgeOffset(-10))),
-                DsMenuItem(label: const Text('+ 10ms'), onPressed: () => unawaited(_nudgeOffset(10))),
-              ],
-            ),
-            DsMenuItem.submenu(
-              label: Text('${t.music.lyricFontScale} · ${lyrics.lyricFontScale}%'),
-              submenu: [
-                DsMenuItem(
-                  label: Text(t.music.lyricFontSmaller),
-                  onPressed: lyrics.lyricFontScale <= 100 ? null : () => unawaited(_setFontScale(-10)),
-                ),
-                DsMenuItem(
-                  label: Text(t.music.lyricFontLarger),
-                  onPressed: lyrics.lyricFontScale >= 200 ? null : () => unawaited(_setFontScale(10)),
-                ),
-                DsMenuItem(label: Text(t.music.lyricFontReset), onPressed: () => unawaited(_setFontScale(null))),
-              ],
-            ),
-            DsMenuItem.submenu(
-              label: Text('${t.music.lyricAlignment} · ${lyrics.lyricAlignment.label(t)}'),
-              submenu: [
-                for (final alignment in MusicLyricAlignment.values)
-                  DsMenuItem(
-                    label: Text(alignment.label(t)),
-                    checked: lyrics.lyricAlignment == alignment,
-                    onPressed: () =>
-                        unawaited(ref.read(musicLyricsSettingsProvider.notifier).setLyricAlignment(alignment)),
-                  ),
-              ],
-            ),
-            const DsMenuDivider(),
-            DsMenuItem(
-              leading: const DsIcon(DsIcons.captions),
-              label: Text(t.music.lyricTranslation),
-              checked: lyrics.showTranslation,
-              checkRole: DsMenuCheckRole.checkbox,
-              onPressed: () => unawaited(
-                ref.read(musicLyricsSettingsProvider.notifier).setShowTranslation(value: !lyrics.showTranslation),
-              ),
-            ),
-            DsMenuItem(
-              leading: const DsIcon(DsIcons.captions),
-              label: Text(t.music.lyricRomanization),
-              checked: lyrics.showRomanization,
-              checkRole: DsMenuCheckRole.checkbox,
-              onPressed: () => unawaited(
-                ref.read(musicLyricsSettingsProvider.notifier).setShowRomanization(value: !lyrics.showRomanization),
-              ),
-            ),
-            DsMenuItem(
-              leading: const DsIcon(DsIcons.arrowUpDown),
-              label: Text(t.music.lyricSwapSecondary),
-              checked: lyrics.swapLyricSecondary,
-              checkRole: DsMenuCheckRole.checkbox,
-              onPressed: () => unawaited(
-                ref.read(musicLyricsSettingsProvider.notifier).setSwapLyricSecondary(value: !lyrics.swapLyricSecondary),
-              ),
-            ),
-            DsMenuItem(
-              leading: const DsIcon(DsIcons.monitor),
-              label: Text(t.music.desktopLyrics),
-              checked: desktop.desktopLyrics,
-              checkRole: DsMenuCheckRole.checkbox,
-              onPressed: () => unawaited(_toggleDesktopLyrics()),
-            ),
-            if (desktop.desktopLyrics)
-              DsMenuItem(
-                leading: const DsIcon(DsIcons.lock),
-                label: Text(t.music.desktopLyricLock),
-                checked: desktop.desktopLyricLocked,
-                checkRole: DsMenuCheckRole.checkbox,
-                onPressed: () => unawaited(controller.setDesktopLyricLocked(locked: !desktop.desktopLyricLocked)),
-              ),
-          ],
-        ),
+          ),
         if (queueLength > 0) ...[
           const DsMenuDivider(),
           DsMenuItem(
@@ -1021,397 +957,6 @@ final class _LyricSearchDialogState extends ConsumerState<_LyricSearchDialog> {
           child: Text(t.common.cancel),
         ),
       ],
-    );
-  }
-}
-
-/// The transport's anchor: one large accent disc for play and pause —
-/// the weight the reference's play bar carries, so the eye lands on it
-/// first and the movement verbs read as its satellites.
-final class _PlayButton extends StatelessWidget {
-  const _PlayButton({required this.playing, required this.semanticLabel, required this.onTap});
-
-  final bool playing;
-  final String semanticLabel;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = DsTheme.colorsOf(context);
-    return DsPressable(
-      onPressed: onTap,
-      semanticLabel: semanticLabel,
-      builder: (context, states, _) {
-        final pressed = states.contains(WidgetState.pressed);
-        final hovered = states.contains(WidgetState.hovered);
-        return AnimatedScale(
-          scale: pressed
-              ? 0.94
-              : hovered
-              ? 1.05
-              : 1.0,
-          duration: const Duration(milliseconds: 150),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: colors.accent,
-              boxShadow: [
-                BoxShadow(
-                  color: colors.accent.withValues(alpha: hovered ? 0.32 : 0.18),
-                  blurRadius: 14,
-                  offset: const Offset(0, 5),
-                ),
-              ],
-            ),
-            child: SizedBox(
-              width: 56,
-              height: 56,
-              child: Center(child: DsIcon(playing ? DsIcons.pause : DsIcons.play, size: 26, color: colors.onAccent)),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// The output row: mute and a volume slider.
-final class _Volume extends StatelessWidget {
-  const _Volume({required this.volume, required this.muted, required this.onVolume, required this.onMute});
-
-  final double volume;
-  final bool muted;
-  final ValueChanged<double> onVolume;
-  final VoidCallback onMute;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.t;
-    return Row(
-      spacing: DsSpace.s8,
-      children: [
-        DsButton.icon(
-          variant: DsButtonVariant.ghost,
-          size: DsSize.sm,
-          semanticLabel: muted ? t.player.unmute : t.player.mute,
-          onPressed: onMute,
-          icon: DsIcon(muted ? DsIcons.volumeOff : DsIcons.volume),
-        ),
-        Expanded(
-          child: DsSlider(value: muted ? 0 : volume, onChanged: onVolume, semanticLabel: t.player.volume),
-        ),
-      ],
-    );
-  }
-}
-
-/// The transport dock under the detail: the spectrum's quiet strip, the seek,
-/// the clock and the engine's own verbs, floating on the song's backdrop at
-/// the page's foot — the reference's play bar over its artwork. The song's
-/// heart reads from the left flank and the sound from the right, so the
-/// movement verbs hold the page's centre; a phone leaves the volume to the
-/// hardware keys.
-final class _TransportBar extends ConsumerStatefulWidget {
-  const _TransportBar();
-
-  @override
-  ConsumerState<_TransportBar> createState() => _TransportBarState();
-}
-
-final class _TransportBarState extends ConsumerState<_TransportBar> {
-  double? _dragSeconds;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.t;
-    final colors = DsTheme.colorsOf(context);
-    final theme = DsTheme.of(context);
-    // The dock watches everything but the tick: the seek row below subscribes
-    // to the position itself, so the verbs and the heart hold still while the
-    // engine advances, and every other state change — a chat message, a lyric
-    // revision, a volume echo — rebuilds nothing here. The track stays
-    // nullable: clearing the queue fires this selector before the page above
-    // can rebuild.
-    final (track, duration, mode, playing, sleepRemaining, pauseAfter, currentRate) = ref.watch(
-      musicPlayerProvider.select(
-        (state) => (
-          state.track,
-          state.duration,
-          state.mode,
-          state.playing,
-          state.sleepTimerRemaining,
-          state.pauseAfterCurrentTrack,
-          state.rate,
-        ),
-      ),
-    );
-    final controller = ref.read(musicPlayerProvider.notifier);
-    // A switch to another song retires the drag in progress: the held
-    // seconds belong to the song the viewer started dragging, and applying
-    // them to the next one seeks the wrong song.
-    ref.listen(musicPlayerProvider.select((state) => state.track), (previous, next) {
-      if (!identical(previous, next) && _dragSeconds != null) setState(() => _dragSeconds = null);
-    });
-    if (track == null) return const SizedBox.shrink();
-    final favourites = ref.watch(musicFavouritesProvider);
-    final favouriteController = ref.read(musicFavouritesProvider.notifier);
-    final loved = favourites.contains(track);
-    // The seek row is the one place the tick is wanted: it subscribes to the
-    // position itself, so the transport and the heart hold still while the
-    // engine advances. A held drag paints its own seconds over the live one.
-    final seek = Consumer(
-      builder: (context, ref, _) {
-        final livePosition = ref.watch(musicPlayerProvider.select((state) => state.position));
-        final position = _dragSeconds != null ? Duration(milliseconds: (_dragSeconds! * 1000).round()) : livePosition;
-        final total = duration.inMilliseconds;
-        Widget clock(Duration value, {bool end = false}) => SizedBox(
-          width: 48,
-          child: Text(
-            musicDurationText(value),
-            textAlign: end ? TextAlign.end : TextAlign.start,
-            style: theme.typography.numeric(theme.typography.caption.copyWith(color: colors.textMuted)),
-          ),
-        );
-        return Row(
-          spacing: DsSpace.s8,
-          children: [
-            clock(position),
-            Expanded(
-              child: DsSlider(
-                value: total <= 0 ? 0 : position.inMilliseconds.clamp(0, total).toDouble(),
-                max: total <= 0 ? 1 : total.toDouble(),
-                semanticLabel: t.player.progress,
-                // A thin accent rail rather than the dialog-sized default.
-                style: DsSliderStyle(
-                  trackHeight: 4,
-                  thumbSize: 14,
-                  fillColor: colors.accent,
-                  thumbColor: colors.accent,
-                ),
-                onChanged: total <= 0 ? null : (value) => setState(() => _dragSeconds = value / 1000),
-                onChangeEnd: total <= 0
-                    ? null
-                    : (value) {
-                        setState(() => _dragSeconds = null);
-                        unawaited(controller.seek(Duration(milliseconds: value.round())));
-                      },
-              ),
-            ),
-            clock(duration, end: true),
-          ],
-        );
-      },
-    );
-    final transport = Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: DsSpace.s12,
-      children: [
-        DsButton.icon(
-          variant: DsButtonVariant.ghost,
-          size: DsSize.lg,
-          semanticLabel: musicPlayModeLabel(t, mode),
-          onPressed: controller.cycleMode,
-          icon: DsIcon(musicPlayModeIcon(mode)),
-        ),
-        DsButton.icon(
-          variant: DsButtonVariant.ghost,
-          size: DsSize.lg,
-          semanticLabel: t.music.previous,
-          onPressed: () => unawaited(controller.previous()),
-          icon: const DsIcon(DsIcons.skipBack),
-        ),
-        _PlayButton(
-          playing: playing,
-          semanticLabel: playing ? t.player.pause : t.player.play,
-          onTap: () => unawaited(controller.toggle()),
-        ),
-        DsButton.icon(
-          variant: DsButtonVariant.ghost,
-          size: DsSize.lg,
-          semanticLabel: t.music.next,
-          onPressed: () => unawaited(controller.next()),
-          icon: const DsIcon(DsIcons.skipForward),
-        ),
-      ],
-    );
-    // The song's heart at the trailing end of the movement verbs: solid in
-    // the accent once collected, so the state reads at a glance, the same
-    // heart the bar and the lists speak with.
-    final favourite = DsButton.icon(
-      variant: DsButtonVariant.ghost,
-      size: DsSize.lg,
-      semanticLabel: loved ? t.music.unfavourite : t.music.favourite,
-      onPressed: () => unawaited(favouriteController.toggle(track)),
-      icon: DsIcon(DsIcons.heart, color: loved ? colors.accent : null, fill: loved),
-    );
-    // The dock's own verbs, lifted out of the ⋯ menu: the speed a chip that
-    // says what it sets, the sleep timer a menu whose mark shows when it is
-    // armed, the effect centre one press away. The menu keeps the long tail
-    // (devices, lyric tools, pitch).
-    final speedMenu = DsMenuAnchor(
-      semanticLabel: t.music.playbackRate,
-      align: DsAlign.end,
-      items: [
-        for (final rate in _musicRates)
-          DsMenuItem(
-            label: Text(playerRateLabel(rate)),
-            checked: (currentRate - rate).abs() < 0.001,
-            onPressed: () => unawaited(controller.setRate(rate)),
-          ),
-      ],
-      builder: (context, menu, _) => DsButton.icon(
-        variant: DsButtonVariant.ghost,
-        size: DsSize.lg,
-        semanticLabel: t.music.playbackRate,
-        onPressed: menu.toggle,
-        icon: DsIcon(DsIcons.timer, color: currentRate == 1 ? null : colors.accent),
-      ),
-    );
-    final sleepMenu = DsMenuAnchor(
-      semanticLabel: t.music.sleepTimer,
-      align: DsAlign.end,
-      items: [
-        DsMenuItem(
-          label: Text(t.music.sleepOff),
-          checked: sleepRemaining == null && !pauseAfter,
-          onPressed: () => controller.setSleepTimer(null),
-        ),
-        for (final minutes in _musicSleepMinutes)
-          DsMenuItem(
-            label: Text(t.music.sleepMinutes(count: minutes)),
-            onPressed: () => controller.setSleepTimer(Duration(minutes: minutes)),
-          ),
-        DsMenuItem(
-          label: Text(t.music.sleepAfterCurrent),
-          checked: pauseAfter,
-          onPressed: () => controller.setPauseAfterCurrentTrack(enabled: !pauseAfter),
-        ),
-      ],
-      builder: (context, menu, _) => DsButton.icon(
-        variant: DsButtonVariant.ghost,
-        size: DsSize.lg,
-        semanticLabel: t.music.sleepTimer,
-        onPressed: menu.toggle,
-        icon: DsIcon(DsIcons.alarm, color: sleepRemaining == null && !pauseAfter ? null : colors.accent),
-      ),
-    );
-    final effects = DsButton.icon(
-      variant: DsButtonVariant.ghost,
-      size: DsSize.lg,
-      semanticLabel: t.music.eqCenter,
-      onPressed: () => unawaited(context.push(RouteNames.musicEffects)),
-      icon: const DsIcon(DsIcons.audioLines),
-    );
-    // The dock on its own slab: the verbs read as one instrument panel — the
-    // blurred cover runs behind it, the card keeps them from drifting over
-    // the artwork like loose buttons.
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s16, 0, DsSpace.s16, DsSpace.s12),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: colors.surface.withValues(alpha: 0.72),
-          border: Border.all(color: colors.border),
-          borderRadius: BorderRadius.circular(theme.radii.card),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(DsSpace.s16, DsSpace.s8, DsSpace.s16, DsSpace.s12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: DsSpace.s4,
-            children: [
-              // The engine's own taps as a quiet strip tight above the seek —
-              // where the reference keeps its spectrum: a band that breathes
-              // with the song, not a wall under the stage.
-              const MusicSpectrum(),
-              seek,
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  // Equal flanks put the movement verbs at the page's own
-                  // centre: the song's heart reads from the left, the sound
-                  // and the lifted verbs from the right, and a narrow dock
-                  // keeps only the sound at hand — the three verbs wait in
-                  // the ⋯ menu, where they came from.
-                  final dockWide = constraints.maxWidth >= 600;
-                  return Row(
-                    children: [
-                      Expanded(
-                        child: Align(alignment: AlignmentDirectional.centerStart, child: favourite),
-                      ),
-                      transport,
-                      Expanded(
-                        child: Align(
-                          alignment: AlignmentDirectional.centerEnd,
-                          child: dockWide
-                              ? Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  spacing: DsSpace.s4,
-                                  children: [
-                                    speedMenu,
-                                    sleepMenu,
-                                    effects,
-                                    ConstrainedBox(
-                                      // The reference's volume walks a short
-                                      // rail — a 180 slider read as a second
-                                      // seek line under the real one.
-                                      constraints: const BoxConstraints(maxWidth: 120),
-                                      child: Consumer(
-                                        builder: (context, ref, _) {
-                                          final (volume, muted) = ref.watch(
-                                            musicPlayerProvider.select((state) => (state.volume, state.muted)),
-                                          );
-                                          return _Volume(
-                                            volume: volume,
-                                            muted: muted,
-                                            onVolume: (value) => unawaited(controller.setVolume(value)),
-                                            onMute: () => unawaited(controller.setMuted(muted: !muted)),
-                                          );
-                                        },
-                                      ),
-                                    ),
-                                  ],
-                                )
-                              : Consumer(
-                                  builder: (context, ref, _) {
-                                    final (volume, muted) = ref.watch(
-                                      musicPlayerProvider.select((state) => (state.volume, state.muted)),
-                                    );
-                                    return _Volume(
-                                      volume: volume,
-                                      muted: muted,
-                                      onVolume: (value) => unawaited(controller.setVolume(value)),
-                                      onMute: () => unawaited(controller.setMuted(muted: !muted)),
-                                    );
-                                  },
-                                ),
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// The header's sleep-timer line: the one place the page reads the tick.
-/// Armed, it counts down once a second and this caption alone rebuilds.
-final class _SleepRemainingLine extends ConsumerWidget {
-  const _SleepRemainingLine();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final remaining = ref.watch(musicPlayerProvider.select((state) => state.sleepTimerRemaining));
-    if (remaining == null) return const SizedBox.shrink();
-    return Text(
-      context.t.music.sleepRemaining(value: musicDurationText(remaining)),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: DsTheme.of(context).typography.caption.copyWith(color: DsTheme.colorsOf(context).textSubtle),
     );
   }
 }

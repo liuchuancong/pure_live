@@ -1,3 +1,6 @@
+// The public named parameter must remain http; a private field formal would rename it.
+// ignore_for_file: prefer_initializing_formals
+
 /// The LX sync protocol's client: HTTP auth against a lx-music desktop
 /// server, then one WebSocket over which the two ends trade message2call
 /// frames (gzipped past 1 KiB). The server drives the sync; the client only
@@ -96,13 +99,12 @@ enum MusicSyncStatus { idle, connecting, authing, connected, failed }
 /// One sync server session. Owns the HTTP auth, the socket and the RPC
 /// engine; handlers are wired by the controller.
 final class MusicSyncClient {
-  // The HTTP transport arrives under a public name; the private field
-  // cannot be an initializing formal for a named parameter.
-  // ignore: prefer_initializing_formals
-  MusicSyncClient({required LiveHttp http, required this.deviceName}) : _http = http;
+  MusicSyncClient({required LiveHttp http, required this.deviceName, this.idleTimeout = const Duration(seconds: 60)})
+    : _http = http;
 
   final LiveHttp _http;
   final String deviceName;
+  final Duration idleTimeout;
 
   final StreamController<MusicSyncStatus> _status = StreamController<MusicSyncStatus>.broadcast();
   final StreamController<String> _messages = StreamController<String>.broadcast();
@@ -166,7 +168,7 @@ final class MusicSyncClient {
     final key = musicSyncAuthKey(authCode.trim());
     final pair = MusicSyncRsaKeyPair.generate();
     final message = musicSyncAesEncrypt(
-      '$kMusicSyncAuthMsg\n${pair.publicSpkiBase64}\n$deviceName\nlx_music_desktop',
+      '$kMusicSyncMsgConnect\n${pair.publicSpkiBase64}\n$deviceName\nlx_music_desktop',
       key,
     );
     final text = await _http.getText(
@@ -295,7 +297,7 @@ final class MusicSyncClient {
       _callbackTimers[callId] = Timer(timeout, () => _releaseCallbacks(callId));
     }
     try {
-      socket.send(musicSyncEncodeFrame(musicSyncEncodeRequest(callId, wireArgs, callbackIndexes)));
+      socket.send(musicSyncEncodeFrame(musicSyncEncodeRequest(callId, wireArgs, callbackIndexes, methodName: name)));
     } on Object {
       _pending.remove(callId);
       _releaseCallbacks(callId);
@@ -327,6 +329,7 @@ final class MusicSyncClient {
   void _onFrame(LiveWebSocketClient socket, Object? data) {
     if (!identical(_socket, socket)) return;
     if (data is! String) return;
+    _armIdleWatch();
     if (data == 'ping') return;
     final Object? decoded;
     try {
@@ -408,14 +411,14 @@ final class MusicSyncClient {
   void _answer(MusicSyncRpcRequest request) {
     final socket = _socket;
     if (socket == null) return;
-    final push = _pushHandlers[request.name];
+    final push = _pushHandlers[request.methodName];
     if (push != null) {
       _invokeHandler(socket, request, push, discardResult: true);
       return;
     }
-    final handler = _handlers[request.name];
+    final handler = _handlers[request.methodName];
     if (handler == null) {
-      _sendError(socket, request, '${request.name} is not defined');
+      _sendError(socket, request, '${request.methodName} is not defined');
       return;
     }
     _invokeHandler(socket, request, handler, discardResult: false);
@@ -480,7 +483,7 @@ final class MusicSyncClient {
     _idleTimer?.cancel();
     final socket = _socket;
     if (socket == null) return;
-    _idleTimer = Timer(const Duration(seconds: 60), () => _onClosed(socket));
+    _idleTimer = Timer(idleTimeout, () => _onClosed(socket));
   }
 
   void _onClosed(LiveWebSocketClient socket) {

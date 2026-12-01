@@ -1,3 +1,4 @@
+import 'dart:convert' show jsonEncode;
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -103,5 +104,42 @@ void main() {
 
     expect(await controller.importFromFile(file.path), isNull);
     expect(controller.state, isEmpty);
+  });
+
+  test('a malformed lxmc backup cannot replace any library collection', () async {
+    final playlist = (await controller.create('Keep'))!;
+    await controller.addTrack(playlist.id, _track('keep'));
+    await container.read(musicRecentProvider.notifier).record(_track('recent'));
+    await container.read(musicFavouritesProvider.notifier).toggle(_track('favourite'));
+    final directory = await Directory.systemTemp.createTemp('music_lxmc_test');
+    addTearDown(() => directory.delete(recursive: true));
+    final song = <String, Object?>{'id': 'new', 'name': 'New', 'source': 'test'};
+    final invalidPayloads = <Map<String, Object?>>[
+      <String, Object?>{'defaultList': 'broken', 'loveList': <Object?>[], 'userList': <Object?>[]},
+      <String, Object?>{
+        'defaultList': <Object?>[song],
+        'loveList': <Object?>[],
+        'userList': <Object?>[
+          <String, Object?>{'id': 'broken', 'name': 'Broken', 'list': 'not a list'},
+        ],
+      },
+      <String, Object?>{
+        'defaultList': <Object?>[
+          <String, Object?>{'name': 'Missing id'},
+        ],
+        'loveList': <Object?>[],
+        'userList': <Object?>[],
+      },
+    ];
+
+    for (var index = 0; index < invalidPayloads.length; index++) {
+      final file = File('${directory.path}/broken_$index.json')
+        ..writeAsStringSync(jsonEncode(<String, Object?>{'type': 'playList_v2', 'data': invalidPayloads[index]}));
+      expect(await controller.importLxmcFile(file.path), isNull, reason: 'payload $index');
+      expect(container.read(musicRecentProvider).map((track) => track.id), ['recent']);
+      expect(container.read(musicFavouritesProvider).map((track) => track.id), ['favourite']);
+      expect(controller.find(playlist.id)!.tracks.map((track) => track.id), ['keep']);
+      expect(StoragePrefs.getString('music.playlists'), contains('Keep'));
+    }
   });
 }

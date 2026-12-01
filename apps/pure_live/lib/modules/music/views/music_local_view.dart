@@ -19,7 +19,8 @@ import 'package:pure_live/modules/music/widgets/music_actions.dart';
 import 'package:pure_live/modules/music/widgets/music_browse_widgets.dart' show MusicToolAction;
 import 'package:pure_live/modules/music/widgets/music_tag_edit.dart';
 import 'package:pure_live/modules/music/widgets/music_widgets.dart';
-import 'package:pure_live/shared/shared.dart' show LiveWindow, NavigationItem, SkeletonRows;
+import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
+import 'package:pure_live/shared/shared.dart' show NavigationItem, SkeletonRows;
 
 /// 本地音乐: the folders the viewer added, the files they hold, and the way
 /// to add or drop a folder.
@@ -131,7 +132,7 @@ final class MusicLocalViewState extends ConsumerState<MusicLocalView> {
     final colors = DsTheme.colorsOf(context);
     final theme = DsTheme.of(context);
     // The page's gutter, the same measure the live module's pages keep.
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     final state = ref.watch(musicLocalProvider);
     final controller = ref.read(musicLocalProvider.notifier);
     // A root that names the download folder is not listed again: that folder is
@@ -148,12 +149,13 @@ final class MusicLocalViewState extends ConsumerState<MusicLocalView> {
     final favourites = ref.watch(musicFavouritesProvider);
     final favouritesController = ref.read(musicFavouritesProvider.notifier);
     final actions = <Widget>[
-      MusicToolAction(
-        label: _selecting ? t.music.selectionCancel : t.music.selectionStart,
-        icon: _selecting ? DsIcons.x : DsIcons.listChecks,
-        available: state.tracks.isNotEmpty,
-        onPressed: () => _setSelecting(selecting: !_selecting),
-      ),
+      if (state.tracks.isNotEmpty)
+        MusicToolAction(
+          label: _selecting ? t.music.selectionCancel : t.music.selectionStart,
+          icon: _selecting ? DsIcons.x : DsIcons.listChecks,
+          available: true,
+          onPressed: () => _setSelecting(selecting: !_selecting),
+        ),
       MusicToolAction(
         label: t.music.localRescan,
         icon: DsIcons.refreshCw,
@@ -172,15 +174,18 @@ final class MusicLocalViewState extends ConsumerState<MusicLocalView> {
     // A narrow page hands the folder verbs to the shell's head, the live
     // module's phone rule; the hint line keeps the row.
     final narrow = PageLayoutScope.isNarrow(context);
-    if (narrow) publishPageHeadActions(context, ref, NavigationItem.musicLocal, actions);
+    final largeText = AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
+    final headActions = narrow || largeText;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (headActions)
+          PageHeadActionsScope(owner: NavigationItem.musicLocal, actions: actions, child: const SizedBox.shrink()),
         // The hint and the folder verbs share the module's 44px tool line: a
         // free-height caption row read as a second, shorter measure under
         // every sibling page's first row.
-        SizedBox(
-          height: 44,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
           child: Padding(
             padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s4),
             child: Row(
@@ -194,7 +199,7 @@ final class MusicLocalViewState extends ConsumerState<MusicLocalView> {
                     style: theme.typography.caption.copyWith(color: colors.textMuted),
                   ),
                 ),
-                if (!narrow) ...actions,
+                if (!headActions) ...actions,
               ],
             ),
           ),

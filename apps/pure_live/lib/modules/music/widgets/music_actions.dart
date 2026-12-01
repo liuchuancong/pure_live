@@ -303,8 +303,8 @@ final class _ToggleSourceDialogState extends ConsumerState<_ToggleSourceDialog> 
             overflow: TextOverflow.ellipsis,
             style: theme.typography.caption.copyWith(color: colors.textSubtle),
           ),
-          SizedBox(
-            height: 44,
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
             child: DsChoiceChips<String>(
               value: _source,
               onChanged: (id) => setState(() {

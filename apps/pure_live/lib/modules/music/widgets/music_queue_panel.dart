@@ -86,8 +86,9 @@ final class MusicQueuePanelState extends ConsumerState<MusicQueuePanel> {
     // 打开即定位, and follow the song the queue steps onto: the panel walks
     // to the playing row once per song, not on every rebuild. A new song also
     // puts the two groups back to their first page.
-    if (track.id != _locatedFor && index >= 0 && index < queue.length) {
-      _locatedFor = track.id;
+    final trackKey = musicTrackKey(track);
+    if (trackKey != _locatedFor && index >= 0 && index < queue.length) {
+      _locatedFor = trackKey;
       _upNextShown = _kGroupPage;
       _playedShown = _kGroupPage;
       WidgetsBinding.instance.addPostFrameCallback((_) => _revealPlaying());

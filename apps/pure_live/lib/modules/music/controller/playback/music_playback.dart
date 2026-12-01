@@ -185,7 +185,7 @@ final musicModulePlayerGuardProvider = Provider<void>((ref) {
     if (previous == next) return;
     ref.invalidate(musicPlayerProvider);
   });
-});
+}, dependencies: [selectedModuleProvider]);
 
 /// The player commands driven by the module's open API.
 abstract interface class MusicOpenApiPlayer {
@@ -238,8 +238,10 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
   int _progressPositionMs = 0;
   DateTime _lastProgressWrite = DateTime.fromMillisecondsSinceEpoch(0);
   String? _dislikedSkipKey;
+  int _dislikedSkipIndex = -1;
   int _dislikedSkips = 0;
   String? _erroredSkipKey;
+  int _erroredSkipIndex = -1;
   int _erroredSkips = 0;
   String? _lyricOverrideKey;
   String? _sessionTrackKey;
@@ -291,8 +293,10 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
     _progressPositionMs = 0;
     _lastProgressWrite = DateTime.fromMillisecondsSinceEpoch(0);
     _dislikedSkipKey = null;
+    _dislikedSkipIndex = -1;
     _dislikedSkips = 0;
     _erroredSkipKey = null;
+    _erroredSkipIndex = -1;
     _erroredSkips = 0;
     _lyricOverrideKey = null;
     _sessionTrackKey = null;
@@ -1322,11 +1326,11 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
     final track = next.track;
     // A queue restored for 打开时继续播放 is not something the viewer played:
     // only a track that is being opened or is running counts as listened to.
-    if (track != null && (next.playing || next.loading) && track.id != _recentTrack) {
-      _recentTrack = track.id;
+    final trackKey = track == null ? null : musicTrackKey(track);
+    if (track != null && (next.playing || next.loading) && trackKey != _recentTrack) {
+      _recentTrack = trackKey;
       unawaited(ref.read(musicRecentProvider.notifier).record(track));
     }
-    final trackKey = track == null ? null : musicTrackKey(track);
     if (trackKey != _savedTrack ||
         next.index != _savedIndex ||
         next.queueLength != _savedLength ||
@@ -1468,7 +1472,7 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
       return;
     }
 
-    if (!ref.read(musicDislikesProvider).contains(musicTrackKey(track))) {
+    if (!ref.read(musicDislikesProvider.notifier).contains(track)) {
       _dislikedSkipKey = null;
       _dislikedSkips = 0;
 
@@ -1476,12 +1480,9 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
     }
 
     final key = musicTrackKey(track);
-
-    if (_dislikedSkipKey == key) {
-      return;
-    }
-
+    final repeated = _dislikedSkipKey == key && _dislikedSkipIndex == next.index;
     _dislikedSkipKey = key;
+    _dislikedSkipIndex = next.index;
     _dislikedSkips++;
 
     if (next.queueLength > 0 && _dislikedSkips > next.queueLength) {
@@ -1491,6 +1492,7 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
       return;
     }
 
+    if (repeated) return;
     unawaited(_audio.next());
   }
 
@@ -1524,15 +1526,13 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
 
     // A disliked song is already being skipped by its own rule; advancing
     // twice would lose the song after it.
-    if (ref.read(musicDislikesProvider).contains(key)) {
+    if (ref.read(musicDislikesProvider.notifier).contains(track)) {
       return;
     }
 
-    if (_erroredSkipKey == key) {
-      return;
-    }
-
+    final repeated = _erroredSkipKey == key && _erroredSkipIndex == next.index;
     _erroredSkipKey = key;
+    _erroredSkipIndex = next.index;
     _erroredSkips++;
 
     if (next.queueLength > 0 && _erroredSkips > next.queueLength) {
@@ -1542,6 +1542,7 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
       return;
     }
 
+    if (repeated) return;
     unawaited(_audio.next());
   }
 
@@ -1631,6 +1632,7 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
 /// The module's player and queue.
 final musicPlayerProvider = NotifierProvider<MusicPlayerController, audio.AudioPlaybackState>(
   MusicPlayerController.new,
+  dependencies: [selectedModuleProvider, playerKernelProvider],
 );
 
 /// The songs the engine refused this session, keyed like the dislikes
@@ -1677,4 +1679,7 @@ final musicQueueRevisionProvider = NotifierProvider<MusicQueueRevisionController
 /// The active engine's audio output devices; invalidate after a selection or
 /// a device plug event to re-read.
 final FutureProvider<List<PlayerAudioDevice>> musicAudioDevicesProvider =
-    FutureProvider.autoDispose<List<PlayerAudioDevice>>((ref) => ref.read(musicPlayerProvider.notifier).audioDevices());
+    FutureProvider.autoDispose<List<PlayerAudioDevice>>((ref) async {
+      final devices = await ref.read(musicPlayerProvider.notifier).audioDevices();
+      return devices;
+    }, dependencies: [musicPlayerProvider]);

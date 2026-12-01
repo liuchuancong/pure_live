@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/music/controller/browse/music_browse.dart';
 import 'package:pure_live/modules/music/controller/music_source.dart' show musicSourceListProvider;
 import 'package:pure_live/modules/music/controller/playback/music_playback.dart' show musicPlayerProvider;
@@ -15,7 +16,6 @@ import 'package:pure_live/modules/music/widgets/music_browse_links.dart' show op
 import 'package:pure_live/modules/music/widgets/music_browse_widgets.dart';
 import 'package:pure_live/modules/music/widgets/music_detail_hero.dart' show MusicDetailHero;
 import 'package:pure_live/modules/music/widgets/music_widgets.dart' show MusicSongTableHeader;
-import 'package:pure_live/shared/shared.dart' show LiveWindow;
 
 /// One artist's page: who they are, the songs the platform credits to them,
 /// and their albums — each album opening its own page.
@@ -84,7 +84,7 @@ final class _ArtistBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
     // The page's gutter, the same measure the live module's pages keep.
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     return ref
         .watch(musicArtistProvider(request))
         .when(

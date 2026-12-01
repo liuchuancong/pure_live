@@ -521,7 +521,7 @@ final musicOpenApiProvider = Provider<MusicOpenApi>((ref) {
       unawaited(api.stop());
     });
   return api;
-});
+}, dependencies: [musicPlayerProvider]);
 
 final musicOpenApiGateProvider = NotifierProvider<MusicOpenApiGate, bool>(MusicOpenApiGate.new);
 final musicOpenApiPortProvider = NotifierProvider<MusicOpenApiPort, int>(MusicOpenApiPort.new);

@@ -3,8 +3,9 @@ import 'package:flutter/widgets.dart';
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/shared/shared.dart'
-    show CoverFallback, DetailHeroBackdrop, HeroPlayDisc, LiveWindow, cachedImage;
+    show CoverFallback, DetailHeroBackdrop, HeroPlayDisc, cachedImage;
 
 /// The module's one detail head — playlist, album, artist and chart alike —
 /// drawn once instead of four near-copies: the cover blown up and blurred
@@ -71,7 +72,7 @@ final class MusicDetailHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = DsTheme.colorsOf(context);
     final theme = DsTheme.of(context);
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     return Padding(
       padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s8),
       child: DetailHeroBackdrop(

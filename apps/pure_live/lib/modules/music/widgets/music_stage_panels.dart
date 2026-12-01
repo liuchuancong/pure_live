@@ -11,36 +11,56 @@ import 'package:pure_live/modules/music/controller/library/music_comments.dart'
     show MusicComment, musicCommentsProvider;
 import 'package:pure_live/modules/music/controller/library/music_library.dart' show musicRecentProvider, musicTrackKey;
 import 'package:pure_live/modules/music/controller/playback/music_playback.dart' show musicPlayerProvider;
-import 'package:pure_live/modules/music/widgets/music_lyric_panel.dart';
 import 'package:pure_live/modules/music/widgets/music_queue_panel.dart' show MusicQueuePanel;
 import 'package:pure_live/modules/music/widgets/music_widgets.dart';
 import 'package:pure_live/shared/shared.dart' show avatarInitials, cachedImage;
-import 'package:pure_live/shared/widgets/app_dialog.dart';
 
-/// The player's side panels: lyrics, the current song's comments, the queue
-/// and the recent list, behind one row of tabs. The wide player keeps them
-/// beside the stage; a phone summons the same panel as a sheet, so the two
-/// layouts share this one widget rather than a copy each.
+/// A tab of the bar's sheet.
+enum MusicPanelTab {
+  /// The play queue.
+  queue,
+
+  /// The current song's comments.
+  comments,
+
+  /// The songs played lately.
+  recent;
+
+  /// The tab's name where a person reads it.
+  String label(Translations t) => switch (this) {
+    MusicPanelTab.queue => t.music.queueTitle,
+    MusicPanelTab.comments => t.music.comments,
+    MusicPanelTab.recent => t.music.mineRecent,
+  };
+}
+
+/// The bar's sheet: the queue, the current song's comments and the recent
+/// list behind one row of tabs. The words themselves live on the player's
+/// stage, so they are not a tab of this panel.
 ///
 /// The panels live on one card of the panel's own — the tabs are the card's
-/// head, flush with its edges, and the four tab bodies sit on the card's
-/// fill instead of each carrying a card of their own, which nested a card
-/// in a card and left the tab row floating above both.
+/// head, flush with its edges, and the tab bodies sit on the card's fill
+/// instead of each carrying a card of their own, which nested a card in a
+/// card and left the tab row floating above both.
 final class MusicStagePanels extends ConsumerStatefulWidget {
   /// The panel card; the host decides where it lives.
-  const MusicStagePanels({this.fill = true, super.key});
+  const MusicStagePanels({this.fill = true, this.initialTab = MusicPanelTab.queue, super.key});
 
-  /// Whether the card draws its own fill. The player's side draws it; the
-  /// phone's sheet already hands the panel a surface, and a card of the
-  /// panel's own there would nest fill in fill.
+  /// Whether the card draws its own fill. A standalone panel draws it; a
+  /// sheet already hands the panel a surface, and a card of the panel's own
+  /// there would nest fill in fill.
   final bool fill;
+
+  /// The tab the panel opens on: the bar's comment button lands on the
+  /// comments, its queue button on the queue.
+  final MusicPanelTab initialTab;
 
   @override
   ConsumerState<MusicStagePanels> createState() => MusicStagePanelsState();
 }
 
 final class MusicStagePanelsState extends ConsumerState<MusicStagePanels> {
-  int _tab = 0;
+  late MusicPanelTab _tab = widget.initialTab;
 
   @override
   Widget build(BuildContext context) {
@@ -50,26 +70,24 @@ final class MusicStagePanelsState extends ConsumerState<MusicStagePanels> {
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        DsTabs<int>(
+        DsTabs<MusicPanelTab>(
           value: _tab,
           onChanged: (value) => setState(() => _tab = value),
           style: kMusicFeedTabsStyle,
           tabs: [
-            DsTab<int>(value: 0, label: Text(t.music.lyrics)),
-            DsTab<int>(value: 1, label: Text(t.music.queueTitle)),
-            DsTab<int>(value: 2, label: Text(t.music.comments)),
-            DsTab<int>(value: 3, label: Text(t.music.mineRecent)),
+            DsTab<MusicPanelTab>(value: MusicPanelTab.queue, label: Text(t.music.queueTitle)),
+            DsTab<MusicPanelTab>(value: MusicPanelTab.comments, label: Text(t.music.comments)),
+            DsTab<MusicPanelTab>(value: MusicPanelTab.recent, label: Text(t.music.mineRecent)),
           ],
           semanticLabel: t.music.stagePanels,
         ),
         Expanded(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(DsSpace.s12, 0, DsSpace.s12, DsSpace.s12),
+            padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s8, DsSpace.s12, DsSpace.s12),
             child: switch (_tab) {
-              0 => const MusicLyricsPanel(transparent: true),
-              1 => const MusicQueuePanel(),
-              2 => const _CommentsTab(),
-              _ => const _RecentPanel(),
+              MusicPanelTab.queue => const MusicQueuePanel(),
+              MusicPanelTab.comments => const _CommentsTab(),
+              MusicPanelTab.recent => const _RecentPanel(),
             },
           ),
         ),
@@ -244,20 +262,30 @@ final class _CommentsPanelState extends ConsumerState<_CommentsPanel> {
       spacing: DsSpace.s8,
       children: [
         Row(
+          spacing: DsSpace.s8,
           children: [
-            DsSegmentedControl<bool>(
-              value: _hot,
-              onChanged: _selectTab,
-              segments: [
-                DsSegment(value: true, label: Text(t.music.commentsHot)),
-                DsSegment(value: false, label: Text(t.music.commentsNew)),
-              ],
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: DsSegmentedControl<bool>(
+                  value: _hot,
+                  onChanged: _selectTab,
+                  segments: [
+                    DsSegment(value: true, label: Text(t.music.commentsHot)),
+                    DsSegment(value: false, label: Text(t.music.commentsNew)),
+                  ],
+                ),
+              ),
             ),
-            const Spacer(),
             if (comments.isNotEmpty)
-              Text(
-                t.music.commentsCount(count: comments.length),
-                style: theme.typography.caption.copyWith(color: colors.textSubtle),
+              Flexible(
+                child: Text(
+                  t.music.commentsCount(count: comments.length),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  style: theme.typography.caption.copyWith(color: colors.textSubtle),
+                ),
               ),
           ],
         ),
@@ -322,30 +350,6 @@ final class _CommentsPanelState extends ConsumerState<_CommentsPanel> {
                     );
                   },
                 ),
-        ),
-      ],
-    );
-  }
-}
-
-/// The same thread in a dialog, from the stage's 评论 pill.
-final class MusicCommentsDialog extends StatelessWidget {
-  /// The dialog for [track]'s thread.
-  const MusicCommentsDialog({required this.track, super.key});
-
-  final audio.MusicTrack track;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.t;
-    return AppDialog(
-      title: Text(t.music.comments),
-      description: SizedBox(height: 360, child: _CommentsPanel(track: track)),
-      actions: [
-        DsButton(
-          variant: DsButtonVariant.secondary,
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(t.common.close),
         ),
       ],
     );

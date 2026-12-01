@@ -2,27 +2,29 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:pure_live/app/app.dart' show selectedNavItemProvider;
 import 'package:pure_live/modules/music/controller/browse/music_search.dart' show musicSearchHandoffProvider;
 import 'package:pure_live/modules/music/controller/playback/music_hotkeys.dart' show musicHotkeyBindings;
 import 'package:pure_live/modules/music/controller/playback/music_open_api.dart' show musicOpenApiProvider;
 import 'package:pure_live/modules/music/controller/sources/online_playlist_models.dart' show MusicPlaylistInfo;
 import 'package:pure_live/modules/music/controller/sync/music_sync_server.dart' show musicSyncServerProvider;
 import 'package:pure_live/modules/music/views/music_charts_view.dart';
+import 'package:pure_live/modules/music/views/music_discover_view.dart';
 import 'package:pure_live/modules/music/views/music_downloads_view.dart';
 import 'package:pure_live/modules/music/views/music_library_view.dart';
 import 'package:pure_live/modules/music/views/music_local_view.dart';
 import 'package:pure_live/modules/music/views/music_mine_view.dart';
-import 'package:pure_live/modules/music/views/music_recommend_view.dart';
 import 'package:pure_live/modules/music/views/music_songlists_view.dart';
+import 'package:pure_live/shared/shared.dart' show NavigationItem;
 
-/// The music module's views. The reference's rail — 推荐 / 搜索 / 歌单 /
-/// 排行榜 / 我的列表 — is what the module's menu lists, and the app's own
-/// surfaces sit beside them: the device's files and the download centre.
+/// The music module's views. The reference's rail — 搜索 / 歌单 / 排行榜 /
+/// 我的列表 — is what the module's menu lists, and the app's own surfaces
+/// sit beside them: the device's files and the download centre.
 /// The online plaza is the 歌单 page's 在线 tab, not a rail entry of its own.
 enum MusicView {
-  /// The module's picks, the reference's 推荐: the source's playlists and
-  /// boards beside the songs this app already knows the viewer likes.
-  recommend,
+  /// The landing page: source-backed shelves and doors into the listener's
+  /// own library.
+  discover,
 
   /// The library: a search, its history, its songs, and the player that
   /// answers them.
@@ -45,8 +47,8 @@ enum MusicView {
 
   /// The view's icon, on its empty state.
   DsIconData get icon => switch (this) {
-    MusicView.recommend => DsIcons.sparkles,
-    MusicView.library => DsIcons.discAlbum,
+    MusicView.discover => DsIcons.sparkles,
+    MusicView.library => DsIcons.search,
     MusicView.songlists => DsIcons.listMusic,
     MusicView.toplists => DsIcons.chartColumn,
     MusicView.mine => DsIcons.library,
@@ -57,14 +59,13 @@ enum MusicView {
 
 /// The music module's entry: a real player over the module's source.
 ///
-/// 推荐 gathers what the source suggests and what this app already knows the
-/// viewer likes, the library searches and plays, the charts are the source's
-/// own boards, 歌单 keeps the viewer's own lists and browses the plaza's
-/// online ones, 我的列表 keeps the songs this module collected and played,
-/// 本地音乐 plays the device's files, and 下载 keeps the queue.
+/// The library searches and plays — the module's landing page — the charts
+/// are the source's own boards, 歌单 keeps the viewer's own lists and browses
+/// the plaza's online ones, 我的列表 keeps the songs this module collected
+/// and played, 本地音乐 plays the device's files, and 下载 keeps the queue.
 final class MusicPage extends ConsumerStatefulWidget {
   /// The music module's entry page, opening on [view].
-  const MusicPage({this.view = MusicView.library, this.initialSearch, super.key});
+  const MusicPage({this.view = MusicView.discover, this.initialSearch, super.key});
 
   /// The view the page opens on; the module's menu names it.
   final MusicView view;
@@ -81,24 +82,37 @@ final class _MusicPageState extends ConsumerState<MusicPage> {
   /// The view the page is showing.
   late MusicView _view = widget.view;
 
-  /// The online playlist the library's 歌单 search or the 推荐 page's strip
-  /// asked to open, handed to the songlists view when it next mounts.
+  /// The online playlist the library's songlist search or the discovery page's
+  /// shelf asked to open, handed to the songlists view when it next mounts.
   MusicPlaylistInfo? _openSonglist;
 
-  /// Whether the next songlists mount should land on the 在线 tab — the
-  /// plaza the 推荐 page's「更多」asks for. Cleared as the view takes it.
+  /// Whether the next songlists mount should land on the online tab, which the
+  /// discovery page's 更多 asks for. Cleared as the view takes it.
   bool _startOnline = false;
 
   /// The library's search field, kept across view switches so a query is not
   /// lost by looking at the charts.
   final TextEditingController _search = TextEditingController();
 
-  /// The word the 推荐 page's hot chip asked for, handed to the library when
-  /// it next mounts; the library clears it as it takes it.
+  /// The word the discovery page's hot chip asked for, handed to the library
+  /// when it next mounts; the library clears it as it takes it.
   String? _pendingSearch;
 
   /// The board the charts view has open; null takes the first one.
   String? _catalogId;
+
+  NavigationItem get _navigationItem => switch (_view) {
+    MusicView.discover || MusicView.library => NavigationItem.music,
+    MusicView.songlists => NavigationItem.musicSonglist,
+    MusicView.toplists => NavigationItem.musicToplist,
+    MusicView.mine => NavigationItem.musicLibrary,
+    MusicView.local => NavigationItem.musicLocal,
+    MusicView.downloads => NavigationItem.musicDownloads,
+  };
+
+  void _syncNavigation() {
+    ref.read(selectedNavItemProvider.notifier).selected = _navigationItem;
+  }
 
   @override
   void initState() {
@@ -116,7 +130,7 @@ final class _MusicPageState extends ConsumerState<MusicPage> {
     }
   }
 
-  /// Moves the handed word into the library (the 推荐 page's own hot chip
+  /// Moves the handed word into the library (the discovery page's hot chip
   /// walks the same road): the view switch lands on the search, which takes
   /// the word as its initial query.
   void _takeHandoff() {
@@ -126,6 +140,7 @@ final class _MusicPageState extends ConsumerState<MusicPage> {
       _pendingSearch = word;
       _view = MusicView.library;
     });
+    _syncNavigation();
   }
 
   @override
@@ -133,13 +148,29 @@ final class _MusicPageState extends ConsumerState<MusicPage> {
     super.didUpdateWidget(oldWidget);
     // The shell keeps this state while the menu moves between the module's
     // entries, so a new entry has to move the page to its view.
-    if (widget.view != _view) setState(() => _view = widget.view);
+    if (widget.view != oldWidget.view) setState(() => _view = widget.view);
   }
 
   @override
   void dispose() {
     _search.dispose();
     super.dispose();
+  }
+
+  void _searchFromHome(String word) {
+    setState(() {
+      _pendingSearch = word;
+      _view = MusicView.library;
+    });
+    _syncNavigation();
+  }
+
+  void _navigate(MusicView view) {
+    setState(() {
+      _view = view;
+      if (view == MusicView.songlists) _startOnline = true;
+    });
+    _syncNavigation();
   }
 
   @override
@@ -161,37 +192,30 @@ final class _MusicPageState extends ConsumerState<MusicPage> {
         child: Padding(
           padding: const EdgeInsets.only(top: DsSpace.s12),
           child: switch (_view) {
-            MusicView.recommend => MusicRecommendView(
-              onSearch: (word) => setState(() {
-                _pendingSearch = word;
-                _view = MusicView.library;
-              }),
-              // The strip's playlist opens on the 歌单 page's 在线 tab — the
-              // plaza's only surface now that the 精选 entry is gone.
-              onOpenPlaylist: (info) => setState(() {
-                _openSonglist = info;
-                _startOnline = false;
-                _view = MusicView.songlists;
-              }),
-              onOpenFeatured: () => setState(() {
-                _openSonglist = null;
-                _startOnline = true;
-                _view = MusicView.songlists;
-              }),
-              onOpenBoard: (id) => setState(() {
-                _catalogId = id;
-                _view = MusicView.toplists;
-              }),
+            MusicView.discover => MusicDiscoverView(
+              onNavigate: _navigate,
+              onSearch: _searchFromHome,
+              onOpenPlaylist: (info) {
+                setState(() {
+                  _view = MusicView.songlists;
+                  _openSonglist = info;
+                  _startOnline = true;
+                });
+                _syncNavigation();
+              },
             ),
             MusicView.library => MusicLibraryView(
               search: _search,
               initialQuery: _pendingSearch,
               onQueryUsed: () => _pendingSearch = null,
-              onOpenSonglist: (info) => setState(() {
-                _view = MusicView.songlists;
-                _openSonglist = info;
-                _startOnline = false;
-              }),
+              onOpenSonglist: (info) {
+                setState(() {
+                  _view = MusicView.songlists;
+                  _openSonglist = info;
+                  _startOnline = false;
+                });
+                _syncNavigation();
+              },
             ),
             MusicView.songlists => MusicPlaylistsView(
               initialOnlineOpen: _openSonglist,

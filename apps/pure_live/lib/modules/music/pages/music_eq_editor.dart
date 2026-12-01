@@ -272,6 +272,7 @@ final class _EqBandHandleState extends State<_EqBandHandle> {
     // adjustable whose steps walk the same ladder a drag does.
     return Semantics(
       label: '${widget.semanticLabel} $_label dB',
+      enabled: widget.enabled,
       onIncrease: widget.enabled
           ? () => widget.onChanged((widget.gain + _step).clamp(kMusicEqMinGain, kMusicEqMaxGain))
           : null,

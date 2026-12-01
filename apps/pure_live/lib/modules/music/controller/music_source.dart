@@ -1,10 +1,10 @@
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_net/live_net.dart' show ClientProfile;
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 import 'package:pure_live/app/providers/network/network_providers.dart' show networkFactoryProvider;
 import 'package:pure_live/modules/music/controller/browse/music_source_swaps.dart' show musicSourceSwapsProvider;
-import 'package:pure_live/modules/music/controller/lyric/music_lyric_settings.dart'
-    show MusicLyricsSettings, musicLyricsSettingsProvider;
+import 'package:pure_live/modules/music/controller/lyric/music_lyric_settings.dart' show musicLyricsSettingsProvider;
 import 'package:pure_live/modules/music/controller/playback/music_playback_settings.dart'
     show musicPlaybackSettingsProvider;
 import 'package:pure_live/modules/music/controller/sources/lx_script_runtime.dart';
@@ -29,7 +29,10 @@ const String kLxMusicSourceId = 'kw';
 final musicSourceListProvider = Provider<List<audio.MusicSource>>((ref) {
   final runtime = ref.watch(lxScriptRuntimeProvider);
   final transport = ref.watch(networkFactoryProvider).create(profile: ClientProfile.api);
-  MusicLyricsSettings settingsOf() => ref.read(musicLyricsSettingsProvider);
+  final settings = ValueNotifier(ref.read(musicLyricsSettingsProvider));
+  ref
+    ..onDispose(settings.dispose)
+    ..listen(musicLyricsSettingsProvider, (_, next) => settings.value = next);
   final cached = [
     CachedLyricSource(KwMusicSource(runtime, transport)),
     CachedLyricSource(KgMusicSource(runtime, transport)),
@@ -62,7 +65,9 @@ final musicSourceListProvider = Provider<List<audio.MusicSource>>((ref) {
     return null;
   }
 
-  return [for (final inner in cached) DisplayLyricSource(inner, settingsOf: settingsOf, lyricFallback: lyricWalk)];
+  return [
+    for (final inner in cached) DisplayLyricSource(inner, settingsOf: () => settings.value, lyricFallback: lyricWalk),
+  ];
 });
 
 /// The module's active source: the viewer's default, or Kuwo when unset.

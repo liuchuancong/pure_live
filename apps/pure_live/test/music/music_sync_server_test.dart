@@ -161,7 +161,16 @@ void main() {
       expect(await incoming.moveNext(), isTrue);
       final frame = jsonDecode(incoming.current! as String) as List;
       expect(frame[1], 'fail');
-      expect((frame[2]! as Map)['message'], contains('boom'));
+      expect(frame[2], contains('boom'));
+    });
+
+    test('an unknown method returns an error instead of a false acknowledgement', () async {
+      remote.add(musicSyncEncodeRequest('missing_call_1', const [], const [], methodName: 'missing_method'));
+
+      expect(await incoming.moveNext(), isTrue);
+      final frame = jsonDecode(incoming.current! as String) as List;
+      expect(frame[1], 'missing_call_1');
+      expect(frame[2], 'missing_method is not defined');
     });
   });
 

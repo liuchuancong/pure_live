@@ -49,6 +49,46 @@ audio.MusicTrack? musicTrackFromJson(Object? json) {
   );
 }
 
+/// The library area a successful persistent edit changed.
+enum MusicLibraryMutationKind { lists, dislikes }
+
+/// Receives a committed library mutation. The sync controller registers the
+/// current listener; library controllers never depend on the sync feature.
+typedef MusicLibraryMutationListener = void Function(MusicLibraryMutationKind kind);
+
+/// A tiny event sink between the local libraries and the sync controller.
+///
+/// It deliberately owns no library data and has no dependency on sync, so a
+/// library edit works unchanged when LX sync is disabled or not built.
+final class MusicLibraryMutationSink extends Notifier<int> {
+  MusicLibraryMutationListener? _listener;
+
+  @override
+  int build() {
+    ref.onDispose(() => _listener = null);
+    return 0;
+  }
+
+  /// Replaces the current listener, if any.
+  // ignore: use_setters_to_change_properties
+  void register(MusicLibraryMutationListener listener) {
+    _listener = listener;
+  }
+
+  /// Unregisters [listener] only when it is still the current listener.
+  void unregister(MusicLibraryMutationListener listener) {
+    if (identical(_listener, listener)) _listener = null;
+  }
+
+  /// Notifies the current listener; with none registered this is a no-op.
+  void notify([MusicLibraryMutationKind kind = MusicLibraryMutationKind.lists]) {
+    _listener?.call(kind);
+  }
+}
+
+/// The committed-mutation sink shared by the local music libraries.
+final musicLibraryMutationSinkProvider = NotifierProvider<MusicLibraryMutationSink, int>(MusicLibraryMutationSink.new);
+
 List<audio.MusicTrack> _readTracks(String key) {
   try {
     final raw = StoragePrefs.getString(key);
@@ -61,13 +101,21 @@ List<audio.MusicTrack> _readTracks(String key) {
   }
 }
 
-Future<void> _writeTracks(String key, List<audio.MusicTrack> tracks) async {
+Future<bool> _writeTracks(String key, List<audio.MusicTrack> tracks) async {
   try {
-    await StoragePrefs.setString(key, jsonEncode([for (final track in tracks) musicTrackToJson(track)]));
+    return await StoragePrefs.setString(key, jsonEncode([for (final track in tracks) musicTrackToJson(track)]));
   } on Object {
-    // A preference; a closed store loses it.
+    return false;
   }
 }
+
+Future<T> serializeMusicLibraryWrite<T>(Future<T> Function() action) {
+  final result = _musicLibraryWriteTail.then((_) => action());
+  _musicLibraryWriteTail = result.then<void>((_) {}, onError: (Object _, StackTrace _) {});
+  return result;
+}
+
+Future<void> _musicLibraryWriteTail = Future<void>.value();
 
 /// The songs the viewer collected, newest first — the reference's 收藏.
 final class MusicFavouritesController extends Notifier<List<audio.MusicTrack>> {
@@ -78,50 +126,66 @@ final class MusicFavouritesController extends Notifier<List<audio.MusicTrack>> {
   bool contains(audio.MusicTrack track) => state.contains(track);
 
   /// Collects [track], or takes it out again; returns whether it is now in.
-  Future<bool> toggle(audio.MusicTrack track) async {
+  Future<bool> toggle(audio.MusicTrack track) => serializeMusicLibraryWrite(() async {
     final added = !state.contains(track);
-    state = added
+    final next = added
         ? [track, ...state]
         : [
             for (final entry in state)
               if (entry != track) entry,
           ];
-    await _writeTracks(kMusicFavouritesKey, state);
+    if (!await _writeTracks(kMusicFavouritesKey, next)) return state.contains(track);
+    state = next;
+    ref.read(musicLibraryMutationSinkProvider.notifier).notify();
     return added;
-  }
+  });
 
   /// Replaces the whole collection — the sync bridge's overwrite path.
-  Future<void> replaceAll(List<audio.MusicTrack> tracks) async {
+  Future<bool> replaceAll(List<audio.MusicTrack> tracks, {bool notify = true}) => serializeMusicLibraryWrite(() async {
+    if (!await _writeTracks(kMusicFavouritesKey, tracks)) return false;
     state = tracks;
-    await _writeTracks(kMusicFavouritesKey, state);
+    if (notify) ref.read(musicLibraryMutationSinkProvider.notifier).notify();
+    return true;
+  });
+
+  void replaceIfUnchanged(List<audio.MusicTrack> tracks, {required List<audio.MusicTrack> previous}) {
+    if (identical(state, previous)) state = tracks;
   }
 
   /// Drops [track] from the collection.
-  Future<void> remove(audio.MusicTrack track) async {
-    state = [
+  Future<bool> remove(audio.MusicTrack track) => serializeMusicLibraryWrite(() async {
+    final next = [
       for (final entry in state)
         if (entry != track) entry,
     ];
-    await _writeTracks(kMusicFavouritesKey, state);
-  }
+    if (next.length == state.length || !await _writeTracks(kMusicFavouritesKey, next)) return false;
+    state = next;
+    ref.read(musicLibraryMutationSinkProvider.notifier).notify();
+    return true;
+  });
 
   /// Drops the selected tracks, one write for the tick — the batch manage's
   /// own verb.
-  Future<void> removeMany(Iterable<audio.MusicTrack> tracks) async {
+  Future<bool> removeMany(Iterable<audio.MusicTrack> tracks) => serializeMusicLibraryWrite(() async {
     final dropped = tracks.toSet();
-    if (dropped.isEmpty) return;
-    state = [
+    if (dropped.isEmpty) return false;
+    final next = [
       for (final entry in state)
         if (!dropped.contains(entry)) entry,
     ];
-    await _writeTracks(kMusicFavouritesKey, state);
-  }
+    if (next.length == state.length || !await _writeTracks(kMusicFavouritesKey, next)) return false;
+    state = next;
+    ref.read(musicLibraryMutationSinkProvider.notifier).notify();
+    return true;
+  });
 
   /// Empties the whole collection — the shelf's 清空, behind its own confirm.
-  Future<void> clear() async {
+  Future<bool> clear() => serializeMusicLibraryWrite(() async {
+    if (state.isEmpty || !await _writeTracks(kMusicFavouritesKey, const [])) return false;
     state = const [];
-    await _writeTracks(kMusicFavouritesKey, state);
-  }
+    ref.read(musicLibraryMutationSinkProvider.notifier).notify();
+    return true;
+  });
 }
 
 /// The module's collected songs.
@@ -135,36 +199,51 @@ final class MusicRecentController extends Notifier<List<audio.MusicTrack>> {
   List<audio.MusicTrack> build() => _readTracks(kMusicRecentKey);
 
   /// Moves [track] to the front of the recent list.
-  Future<void> record(audio.MusicTrack track) async {
-    if (state.isNotEmpty && state.first == track) return;
-    state = [
+  Future<bool> record(audio.MusicTrack track) => serializeMusicLibraryWrite(() async {
+    if (state.isNotEmpty && state.first == track) return false;
+    final next = [
       track,
       for (final entry in state)
         if (entry != track) entry,
     ].take(kMusicRecentLimit).toList();
-    await _writeTracks(kMusicRecentKey, state);
-  }
+    if (!await _writeTracks(kMusicRecentKey, next)) return false;
+    state = next;
+    ref.read(musicLibraryMutationSinkProvider.notifier).notify();
+    return true;
+  });
 
   /// Drops one song from the recent list.
-  Future<void> remove(audio.MusicTrack track) async {
-    state = [
+  Future<bool> remove(audio.MusicTrack track) => serializeMusicLibraryWrite(() async {
+    final next = [
       for (final entry in state)
         if (entry != track) entry,
     ];
-    await _writeTracks(kMusicRecentKey, state);
-  }
+    if (next.length == state.length || !await _writeTracks(kMusicRecentKey, next)) return false;
+    state = next;
+    ref.read(musicLibraryMutationSinkProvider.notifier).notify();
+    return true;
+  });
 
   /// Replaces the whole list — the sync bridge's overwrite path.
-  Future<void> replaceAll(List<audio.MusicTrack> tracks) async {
-    state = tracks.take(kMusicRecentLimit).toList();
-    await _writeTracks(kMusicRecentKey, state);
+  Future<bool> replaceAll(List<audio.MusicTrack> tracks, {bool notify = true}) => serializeMusicLibraryWrite(() async {
+    final next = tracks.take(kMusicRecentLimit).toList();
+    if (!await _writeTracks(kMusicRecentKey, next)) return false;
+    state = next;
+    if (notify) ref.read(musicLibraryMutationSinkProvider.notifier).notify();
+    return true;
+  });
+
+  void replaceIfUnchanged(List<audio.MusicTrack> tracks, {required List<audio.MusicTrack> previous}) {
+    if (identical(state, previous)) state = tracks;
   }
 
   /// Drops every song.
-  Future<void> clear() async {
+  Future<bool> clear() => serializeMusicLibraryWrite(() async {
+    if (state.isEmpty || !await _writeTracks(kMusicRecentKey, const [])) return false;
     state = const [];
-    await _writeTracks(kMusicRecentKey, state);
-  }
+    ref.read(musicLibraryMutationSinkProvider.notifier).notify();
+    return true;
+  });
 }
 
 /// The module's recently played songs.

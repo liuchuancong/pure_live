@@ -13,6 +13,7 @@ import 'package:pure_live/modules/music/controller/sync/music_sync.dart'
 import 'package:pure_live/modules/music/controller/sync/music_sync_client.dart';
 import 'package:pure_live/modules/music/controller/sync/music_sync_codec.dart';
 import 'package:pure_live/modules/music/controller/sync/music_sync_data.dart';
+import 'package:pure_live/modules/music/controller/sync/music_sync_server.dart';
 import 'package:pure_live/modules/music/controller/sync/music_sync_wire.dart';
 
 void main() {
@@ -67,6 +68,23 @@ void main() {
       expect(parsed.reply('merge_remote_local'), jsonEncode([1, parsed.name, null, 'merge_remote_local']));
     });
 
+    test('request keeps the call id separate from its routed method path', () {
+      final text = musicSyncEncodeRequest(
+        'list_sync_get_sync_mode_123',
+        <Object?>[],
+        <int>[],
+        methodName: 'list_sync_get_sync_mode',
+      );
+      final frame = jsonDecode(text)! as List<Object?>;
+      final parsed = musicSyncParseMessage(text)! as MusicSyncRpcRequest;
+
+      expect(frame[1], 'list_sync_get_sync_mode_123');
+      expect(frame[2], ['list_sync_get_sync_mode']);
+      expect(parsed.name, 'list_sync_get_sync_mode_123');
+      expect(parsed.methodName, 'list_sync_get_sync_mode');
+      expect(parsed.replyError('missing'), jsonEncode([1, parsed.name, 'missing']));
+    });
+
     test('response frames parse', () {
       final parsed =
           musicSyncParseMessage(
@@ -80,15 +98,8 @@ void main() {
               as MusicSyncRpcResponse;
       expect(parsed.error, isNull);
       expect(parsed.result, <String, Object?>{'a': 1});
-      final failed =
-          musicSyncParseMessage(
-                jsonEncode([
-                  1,
-                  'n',
-                  <String, Object?>{'message': 'boom'},
-                ]),
-              )!
-              as MusicSyncRpcResponse;
+      final failed = musicSyncParseMessage(jsonEncode([1, 'n', 'boom']))! as MusicSyncRpcResponse;
+      expect(failed.error, 'boom');
       expect(failed.errorMessage, 'boom');
     });
 
@@ -105,14 +116,7 @@ void main() {
       expect(parsed.name, 'func_0_abc');
       expect(parsed.args, ['merge_remote_local']);
       expect(parsed.reply(null), jsonEncode([3, 'func_0_abc', null, null]));
-      expect(
-        parsed.replyError('released'),
-        jsonEncode([
-          3,
-          'func_0_abc',
-          <String, Object?>{'message': 'released'},
-        ]),
-      );
+      expect(parsed.replyError('released'), jsonEncode([3, 'func_0_abc', 'released']));
     });
 
     test('bare ping is not a frame', () {
@@ -157,6 +161,73 @@ void main() {
       expect(decoded.playlists.single.name, 'List');
       expect(decoded.playlists.single.position, 0);
       expect(decoded.playlists.single.tracks.single.id, '123');
+    });
+
+    for (final addToTop in [false, true]) {
+      test('merge keeps equal song ids from different sources (addToTop: $addToTop)', () {
+        final source = <String, Object?>{
+          'defaultList': [
+            <String, Object?>{'id': '123', 'name': 'Source song', 'source': 'kg'},
+          ],
+          'loveList': [
+            <String, Object?>{'id': '123', 'name': 'Source song', 'source': 'kg'},
+          ],
+          'userList': [
+            <String, Object?>{
+              'id': 'list',
+              'name': 'List',
+              'list': [
+                <String, Object?>{'id': '123', 'name': 'Source song', 'source': 'kg'},
+              ],
+            },
+          ],
+        };
+        final target = <String, Object?>{
+          'defaultList': [
+            <String, Object?>{'id': '123', 'name': 'Target song', 'source': 'kw'},
+          ],
+          'loveList': [
+            <String, Object?>{'id': '123', 'name': 'Target song', 'source': 'kw'},
+          ],
+          'userList': [
+            <String, Object?>{
+              'id': 'list',
+              'name': 'List',
+              'list': [
+                <String, Object?>{'id': '123', 'name': 'Target song', 'source': 'kw'},
+              ],
+            },
+          ],
+        };
+
+        final merged = musicSyncMergeUserLists(source, target, addToTop: addToTop);
+
+        for (final list in [merged['defaultList']! as List, merged['loveList']! as List]) {
+          expect(list.map((entry) => (entry as Map)['source']), unorderedEquals(['kw', 'kg']));
+        }
+        final songs = ((merged['userList']! as List).single as Map<String, Object?>)['list']! as List;
+        expect(songs.map((entry) => (entry as Map)['source']), unorderedEquals(['kw', 'kg']));
+      });
+    }
+
+    test('linked playlist metadata survives a sync round-trip', () {
+      final createdAt = DateTime.utc(2024, 1, 2);
+      final playlist = MusicPlaylist(
+        id: 'pl_linked',
+        name: 'Linked list',
+        tracks: const [track],
+        createdAt: createdAt,
+        source: 'kw',
+        sourceListId: 'online-list',
+        locationUpdateTime: DateTime.utc(2024, 2, 3),
+      );
+      final data = musicSyncListDataFromState(const [], const [], [playlist]);
+      final decoded = musicSyncApplyListData(data).playlists.single;
+
+      expect(decoded.source, 'kw');
+      expect(decoded.sourceListId, 'online-list');
+      expect(decoded.createdAt.isAtSameMomentAs(createdAt), isTrue);
+      expect(decoded.locationUpdateTime!.isAtSameMomentAs(playlist.locationUpdateTime!), isTrue);
     });
 
     test('quality ids survive a sync round-trip, including unknown tiers', () {
@@ -222,6 +293,23 @@ void main() {
       await server.close(force: true);
     });
 
+    test('heartbeats keep an otherwise idle connection alive', () async {
+      final accepted = Completer<WebSocket>();
+      server.listen((request) async {
+        final socket = await WebSocketTransformer.upgrade(request);
+        accepted.complete(socket);
+        final timer = Timer.periodic(const Duration(milliseconds: 10), (_) => socket.add('ping'));
+        socket.listen((_) {}, onDone: timer.cancel);
+      });
+      final idleClient = MusicSyncClient(http: http, deviceName: 'test', idleTimeout: const Duration(milliseconds: 30));
+      addTearDown(idleClient.dispose);
+      await idleClient.connect(address, keyInfo);
+      await accepted.future;
+
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      expect(idleClient.isConnected, isTrue);
+    });
+
     test('a rejected socket handshake is not reported as connected', () async {
       server.listen((request) async {
         request.response.statusCode = HttpStatus.unauthorized;
@@ -230,6 +318,28 @@ void main() {
 
       await expectLater(client.connect(address, keyInfo), throwsException);
       expect(client.isConnected, isFalse);
+    });
+
+    test('unknown method diagnostics name the routed method instead of the call id', () async {
+      final accepted = Completer<WebSocket>();
+      final response = Completer<List<Object?>>();
+      server.listen((request) async {
+        final socket = await WebSocketTransformer.upgrade(request);
+        accepted.complete(socket);
+        socket.listen((data) {
+          final frame = jsonDecode(data as String);
+          if (frame is List && frame.isNotEmpty && frame.first == 1) {
+            response.complete(frame.cast<Object?>());
+          }
+        });
+      });
+      await client.connect(address, keyInfo);
+      final socket = await accepted.future;
+      socket.add(musicSyncEncodeRequest('missing_call_2', const [], const [], methodName: 'missing_method'));
+
+      final frame = await response.future.timeout(const Duration(seconds: 2));
+      expect(frame[1], 'missing_call_2');
+      expect(frame[2], 'missing_method is not defined');
     });
 
     test('disconnect fails an outstanding call without waiting for its timeout', () async {
@@ -479,10 +589,9 @@ void main() {
         ..add(jsonEncode([2, callbackName, const <Object?>[]]))
         ..add(jsonEncode([2, 'func_released', const <Object?>[]]));
       await both.future.timeout(const Duration(seconds: 2));
-      expect(responses[0][2], isA<Map<Object?, Object?>>());
-      expect((responses[0][2]! as Map<Object?, Object?>)['message'], contains('callback failed'));
+      expect(responses[0][2], contains('callback failed'));
       expect(responses[1][1], 'func_released');
-      expect((responses[1][2]! as Map<Object?, Object?>)['message'], 'func_released is released');
+      expect(responses[1][2], 'func_released is released');
       socket.add(jsonEncode([1, request[1], null, null]));
       await call;
     });
@@ -630,6 +739,324 @@ void main() {
       await failed.future.timeout(const Duration(seconds: 2));
       expect(client.isConnected, isFalse);
       await subscription.cancel();
+    });
+  });
+
+  group('first pairing', () {
+    test('code auth uses the connect message and the issued key can reauthenticate', () async {
+      await StoragePrefs.initSeeded({
+        kMusicSyncServerAuthCodeKey: 'pair-code',
+        kMusicSyncServerDevicesKey: '[]',
+        kMusicSyncServerIdKey: 'test-server',
+      });
+      final server = MusicSyncServer(
+        readSyncMode: () => 'merge_remote_local',
+        readAddToTop: () => false,
+        readListData: () => <String, Object?>{},
+        applyListData: (_) async {},
+        storeDislikeRules: (_) async {},
+      );
+      final factory = DioFactory();
+      final client = MusicSyncClient(
+        http: factory.create(profile: ClientProfile.api),
+        deviceName: 'test-device',
+      );
+      addTearDown(() async {
+        await client.dispose();
+        await server.stop();
+        factory.close();
+      });
+      await server.start(0, lan: false);
+      final address = MusicSyncAddress.parse(server.address(0))!;
+
+      final paired = await client.auth(address, 'pair-code', null);
+      expect(paired.clientId, isNotEmpty);
+      expect(paired.key, isNotEmpty);
+      expect(server.deviceView().single.deviceName, 'test-device');
+
+      final reauthenticated = await client.auth(address, 'pair-code', paired);
+      expect(reauthenticated.clientId, paired.clientId);
+      expect(reauthenticated.key, paired.key);
+      expect(server.deviceView(), hasLength(1));
+    });
+  });
+
+  group('server remote writes', () {
+    test('serializes overlapping list overwrites and keeps local pushes suppressed until each commit', () async {
+      await StoragePrefs.initSeeded({
+        kMusicSyncServerAuthCodeKey: 'pair-code',
+        kMusicSyncServerDevicesKey: '[]',
+        kMusicSyncServerIdKey: 'test-server',
+      });
+      final started = <String>[];
+      final applied = <String>[];
+      final broadcasts = <String>[];
+      final firstStarted = Completer<void>();
+      final secondStarted = Completer<void>();
+      final releaseFirst = Completer<void>();
+      final releaseSecond = Completer<void>();
+      final observerReady = Completer<void>();
+      final broadcastsDone = Completer<void>();
+      final server = MusicSyncServer(
+        readSyncMode: () => 'merge_remote_local',
+        readAddToTop: () => false,
+        readListData: () => <String, Object?>{'marker': 'local'},
+        applyListData: (data) async {
+          final marker = (data! as Map)['marker']! as String;
+          started.add(marker);
+          if (marker == 'first') {
+            firstStarted.complete();
+            await releaseFirst.future;
+          } else {
+            secondStarted.complete();
+            await releaseSecond.future;
+          }
+          applied.add(marker);
+        },
+        storeDislikeRules: (_) async {},
+      );
+      final factory = DioFactory();
+      addTearDown(() async {
+        if (!releaseFirst.isCompleted) releaseFirst.complete();
+        if (!releaseSecond.isCompleted) releaseSecond.complete();
+        await server.stop();
+        factory.close();
+      });
+      await server.start(0, lan: false);
+      final address = MusicSyncAddress.parse(server.address(0))!;
+
+      Future<MusicSyncClient> connect(String name, {bool observeLists = false}) async {
+        final client = MusicSyncClient(
+          http: factory.create(profile: ClientProfile.api),
+          deviceName: name,
+        );
+        addTearDown(client.dispose);
+        client
+          ..registerHandler(
+            'getEnabledFeatures',
+            (_) => <String, Object?>{'list': observeLists ? 1 : false, 'dislike': false},
+          )
+          ..registerHandler('finished', (_) {
+            if (observeLists && !observerReady.isCompleted) observerReady.complete();
+            return null;
+          })
+          ..registerPushHandler('onListSyncAction', (args) {
+            final action = args.single! as Map;
+            broadcasts.add((action['data']! as Map)['marker']! as String);
+            if (broadcasts.length == 3 && !broadcastsDone.isCompleted) broadcastsDone.complete();
+            return null;
+          });
+        if (observeLists) {
+          client
+            ..registerHandler('list_sync_get_list_data', (_) => <String, Object?>{})
+            ..registerHandler('list_sync_get_sync_mode', (_) => 'merge_remote_local')
+            ..registerHandler('list_sync_finished', (_) => null);
+        }
+        final key = await client.auth(address, 'pair-code', null);
+        await client.connect(address, key);
+        return client;
+      }
+
+      final firstClient = await connect('first');
+      final secondClient = await connect('second');
+      final observer = await connect('observer', observeLists: true);
+      await observerReady.future.timeout(
+        const Duration(seconds: 5),
+        onTimeout: () => throw StateError('observer did not finish list sync'),
+      );
+
+      final first = firstClient.call('onListSyncAction', [
+        <String, Object?>{
+          'action': 'list_data_overwrite',
+          'data': <String, Object?>{'marker': 'first'},
+        },
+      ]);
+      await firstStarted.future.timeout(
+        const Duration(seconds: 5),
+        onTimeout: () => throw StateError('first overwrite did not start'),
+      );
+      final second = secondClient.call('onListSyncAction', [
+        <String, Object?>{
+          'action': 'list_data_overwrite',
+          'data': <String, Object?>{'marker': 'second'},
+        },
+      ]);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      expect(started, ['first']);
+      server.pushLocalListChanges();
+      expect(broadcasts, isEmpty);
+
+      releaseFirst.complete();
+      await secondStarted.future.timeout(
+        const Duration(seconds: 5),
+        onTimeout: () => throw StateError('second overwrite did not start'),
+      );
+      server.pushLocalListChanges();
+      expect(broadcasts, ['first']);
+
+      releaseSecond.complete();
+      await Future.wait([first, second]);
+      await broadcastsDone.future.timeout(
+        const Duration(seconds: 5),
+        onTimeout: () => throw StateError('remote overwrites and the deferred local push were not broadcast'),
+      );
+      expect(applied, ['first', 'second']);
+      expect(broadcasts, ['first', 'second', 'local']);
+      expect(observer.isConnected, isTrue);
+    });
+
+    test('stop drains the active write and discards queued writes from the old session', () async {
+      await StoragePrefs.initSeeded({
+        kMusicSyncServerAuthCodeKey: 'pair-code',
+        kMusicSyncServerDevicesKey: '[]',
+        kMusicSyncServerIdKey: 'test-server',
+      });
+      final writeStarted = Completer<void>();
+      final releaseWrite = Completer<void>();
+      final firstApplied = Completer<void>();
+      final applied = <Object?>[];
+      var writes = 0;
+      final server = MusicSyncServer(
+        readSyncMode: () => 'merge_remote_local',
+        readAddToTop: () => false,
+        readListData: () => <String, Object?>{},
+        applyListData: (data) async {
+          if (++writes == 1) {
+            writeStarted.complete();
+            await releaseWrite.future;
+          }
+          applied.add(data);
+          if (writes == 1) firstApplied.complete();
+        },
+        storeDislikeRules: (_) async {},
+      );
+      final factory = DioFactory();
+      addTearDown(() async {
+        if (!releaseWrite.isCompleted) releaseWrite.complete();
+        await server.stop();
+        factory.close();
+      });
+      await server.start(0, lan: false);
+      final address = MusicSyncAddress.parse(server.address(0))!;
+      final client = MusicSyncClient(
+        http: factory.create(profile: ClientProfile.api),
+        deviceName: 'writer',
+      );
+      addTearDown(client.dispose);
+      client
+        ..registerHandler('getEnabledFeatures', (_) => <String, Object?>{'list': 1, 'dislike': false})
+        ..registerHandler(
+          'list_sync_get_list_data',
+          (_) => <String, Object?>{
+            'defaultList': [
+              <String, Object?>{'id': 'remote', 'name': 'Remote song'},
+            ],
+          },
+        )
+        ..registerHandler('list_sync_finished', (_) => null);
+      final key = await client.auth(address, 'pair-code', null);
+      await client.connect(address, key);
+      await writeStarted.future.timeout(
+        const Duration(seconds: 5),
+        onTimeout: () => throw StateError('remote write did not start'),
+      );
+      unawaited(
+        client
+            .call('onListSyncAction', [
+              <String, Object?>{
+                'action': 'list_data_overwrite',
+                'data': <String, Object?>{'marker': 'stale'},
+              },
+            ])
+            .catchError((Object _) => null),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      final stopping = server.stop();
+      releaseWrite.complete();
+      await stopping.timeout(const Duration(seconds: 5));
+      await firstApplied.future.timeout(const Duration(seconds: 5));
+      await Future<void>.delayed(Duration.zero);
+
+      expect(writes, 1, reason: 'a queued write from the stopped session must not run after restart');
+      expect(applied, hasLength(1));
+      expect(server.running, isFalse);
+    });
+
+    test('malformed overwrites are rejected without blocking later queued writes', () async {
+      await StoragePrefs.initSeeded({
+        kMusicSyncServerAuthCodeKey: 'pair-code',
+        kMusicSyncServerDevicesKey: '[]',
+        kMusicSyncServerIdKey: 'test-server',
+      });
+      final applied = <Object?>[];
+      final stored = <String>[];
+      final server = MusicSyncServer(
+        readSyncMode: () => 'merge_remote_local',
+        readAddToTop: () => false,
+        readListData: () => <String, Object?>{},
+        applyListData: (data) async => applied.add(data),
+        storeDislikeRules: (rules) async => stored.add(rules),
+      );
+      final factory = DioFactory();
+      addTearDown(() async {
+        await server.stop();
+        factory.close();
+      });
+      await server.start(0, lan: false);
+      final address = MusicSyncAddress.parse(server.address(0))!;
+
+      Future<MusicSyncClient> connect(String name) async {
+        final client = MusicSyncClient(
+          http: factory.create(profile: ClientProfile.api),
+          deviceName: name,
+        );
+        addTearDown(client.dispose);
+        final ready = Completer<void>();
+        client
+          ..registerHandler('getEnabledFeatures', (_) => <String, Object?>{'list': false, 'dislike': false})
+          ..registerHandler('finished', (_) {
+            if (!ready.isCompleted) ready.complete();
+            return null;
+          });
+        final key = await client.auth(address, 'pair-code', null);
+        await client.connect(address, key);
+        await ready.future.timeout(
+          const Duration(seconds: 5),
+          onTimeout: () => throw StateError('$name did not finish the handshake'),
+        );
+        return client;
+      }
+
+      final first = await connect('first');
+      final second = await connect('second');
+      final validList = <String, Object?>{'defaultList': <Object?>[], 'loveList': <Object?>[], 'userList': <Object?>[]};
+
+      await expectLater(
+        first.call('onListSyncAction', [
+          <String, Object?>{'action': 'list_data_overwrite', 'data': null},
+        ]),
+        throwsA(isA<Exception>()),
+      );
+      await second.call('onListSyncAction', [
+        <String, Object?>{'action': 'list_data_overwrite', 'data': validList},
+      ]);
+      await expectLater(
+        first.call('onDislikeSyncAction', [
+          <String, Object?>{
+            'action': 'dislike_data_overwrite',
+            'data': <String, Object?>{'rules': 'broken'},
+          },
+        ]),
+        throwsA(isA<Exception>()),
+      );
+      await second.call('onDislikeSyncAction', [
+        <String, Object?>{'action': 'dislike_data_overwrite', 'data': 'Keep@Rule'},
+      ]);
+
+      expect(applied, [validList]);
+      expect(stored, ['Keep@Rule']);
     });
   });
 

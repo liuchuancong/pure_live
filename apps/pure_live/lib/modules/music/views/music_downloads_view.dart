@@ -13,10 +13,12 @@ import 'package:pure_live/features/settings/pages/wallpaper_download_manager.dar
     show confirmClearFinished, downloadStampOf, openDownloadedPath;
 import 'package:pure_live/features/settings/settings.dart' show SettingsSection, openSettingsSection;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/music/controller/library/music_downloads.dart';
 import 'package:pure_live/modules/music/controller/playback/music_playback.dart' show musicPlayerProvider;
 import 'package:pure_live/modules/music/controller/playback/music_playback_settings.dart' show musicQualityByScriptName;
 import 'package:pure_live/modules/music/widgets/music_widgets.dart';
+import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
 import 'package:pure_live/shared/shared.dart'
     show
         DownloadDetails,
@@ -50,6 +52,26 @@ bool _playableTask(audio.MusicDownloadTask task) =>
 /// target), so a missing answer there would call a live transfer a lost file.
 /// One stat per row build — never a folder scan.
 bool _musicFileMissing(audio.MusicDownloadTask task) => _playableTask(task) && !downloadFilePresent(task.outputPath);
+
+Future<void> _removeRecord(BuildContext context, WidgetRef ref, String id) async {
+  final t = context.t;
+  final confirmed = await showAppConfirm(
+    context: context,
+    title: t.settings.downloadRemove,
+    description: t.settings.downloadRemoveBody,
+    confirmLabel: t.settings.downloadRemove,
+    cancelLabel: t.common.cancel,
+    destructive: true,
+  );
+  if (!confirmed || !context.mounted) return;
+  try {
+    await ref.read(musicDownloadsProvider.notifier).remove(id);
+  } on Object {
+    if (context.mounted) {
+      showDsToast(context: context, title: t.common.previewDeleteFailed, status: DsStatus.danger);
+    }
+  }
+}
 
 /// The song's own facts, as one line: who sang it, off which record, at which
 /// rendition. The row card's first description line and the table's second line
@@ -105,13 +127,14 @@ class MusicDownloadsViewState extends ConsumerState<MusicDownloadsView> {
   /// The rows on screen: searched, cut to the ticked states, and to the files
   /// still on disk when that is ticked — in the order the store keeps them, so
   /// the table's own sort is the only thing that reorders the queue.
-  List<audio.MusicDownloadTask> _visible(List<audio.MusicDownloadTask> tasks) {
+  List<audio.MusicDownloadTask> _visible(List<audio.MusicDownloadTask> tasks, Map<String, bool> missing) {
     final query = _query.trim().toLowerCase();
+    bool isMissing(audio.MusicDownloadTask task) => missing[task.id] ?? false;
     return [
       for (final task in tasks)
         if ((_statusGroup == DownloadStatusGroup.all ||
-                downloadRowGroupOf(_musicRowPhase(task.status, missing: _musicFileMissing(task))) == _statusGroup) &&
-            (!_playableOnly || !_musicFileMissing(task)) &&
+                downloadRowGroupOf(_musicRowPhase(task.status, missing: isMissing(task))) == _statusGroup) &&
+            (!_playableOnly || (_playableTask(task) && !isMissing(task))) &&
             (query.isEmpty ||
                 (task.request.title ?? '').toLowerCase().contains(query) ||
                 (task.request.artist ?? '').toLowerCase().contains(query) ||
@@ -126,10 +149,10 @@ class MusicDownloadsViewState extends ConsumerState<MusicDownloadsView> {
   /// other finished downloads rather than stopping at the one tapped. A preview
   /// page of its own would be a second, weaker audio surface over the one that
   /// already owns lyrics, the spectrum and the media session.
-  void _playFrom(List<audio.MusicDownloadTask> shown, audio.MusicDownloadTask task) {
+  void _playFrom(List<audio.MusicDownloadTask> shown, audio.MusicDownloadTask task, Map<String, bool> missing) {
     final queue = [
       for (final item in shown)
-        if (_playableTask(item)) item,
+        if (_playableTask(item) && !(missing[item.id] ?? false)) item,
     ];
     final index = queue.indexWhere((item) => item.id == task.id);
     if (index < 0) return;
@@ -146,16 +169,16 @@ class MusicDownloadsViewState extends ConsumerState<MusicDownloadsView> {
     final tasks = ref.watch(musicDownloadsProvider);
     final controller = ref.read(musicDownloadsProvider.notifier);
     final directory = ref.watch(appPathsProvider).music.path;
-    final shown = _visible(tasks);
     // One stat per row per queue shape, not one per tick: the same song answers
     // through its badge, its verb and its menu.
     final fingerprint =
         '$directory|$_recheck|${[for (final task in tasks) '${task.id}:${task.status.index}:${task.outputPath}'].join(',')}';
     if (fingerprint != _missingFingerprint) {
       _missingFingerprint = fingerprint;
-      _missingCache = {for (final task in shown) task.id: _musicFileMissing(task)};
+      _missingCache = {for (final task in tasks) task.id: _musicFileMissing(task)};
     }
     final missing = _missingCache;
+    final shown = _visible(tasks, missing);
     final working = tasks.where((task) => !task.isTerminal).toList();
     final pending = working.length;
     final playableCount = tasks.where(_playableTask).length;
@@ -167,7 +190,7 @@ class MusicDownloadsViewState extends ConsumerState<MusicDownloadsView> {
     // What it is pulling right now, its third half: the lanes' own total.
     final speed = working.fold<int>(0, (sum, task) => sum + task.bytesPerSecond);
     final factsTask = shown.where((task) => task.id == _factsId).firstOrNull ?? (shown.isEmpty ? null : shown.first);
-    final filterActive = _statusGroup != DownloadStatusGroup.all || _playableOnly;
+    final filterActive = _statusGroup != DownloadStatusGroup.all || _playableOnly || _query.isNotEmpty;
     final counts = <DownloadStatusGroup, int>{
       for (final group in DownloadStatusGroup.values)
         group: group == DownloadStatusGroup.all
@@ -175,7 +198,7 @@ class MusicDownloadsViewState extends ConsumerState<MusicDownloadsView> {
             : tasks
                   .where(
                     (task) =>
-                        downloadRowGroupOf(_musicRowPhase(task.status, missing: _musicFileMissing(task))) == group,
+                        downloadRowGroupOf(_musicRowPhase(task.status, missing: missing[task.id] ?? false)) == group,
                   )
                   .length,
     };
@@ -185,6 +208,22 @@ class MusicDownloadsViewState extends ConsumerState<MusicDownloadsView> {
         // The facts column rides beside the queue where the rows keep their
         // reading after 340 pixels are taken from them.
         final withFacts = width >= LiveWindow.downloadWorkspace;
+        final stackedFilters =
+            width - 2 * _inset < LiveWindow.toolbar || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
+        final statusTabs = DownloadStatusTabs<DownloadStatusGroup>(
+          value: _statusGroup,
+          semanticLabel: t.settings.downloadFilterLabel,
+          onChanged: (group) => setState(() => _statusGroup = group),
+          tabs: [
+            for (final group in DownloadStatusGroup.values)
+              DownloadStatusTab(group, downloadStatusTabLabel(t, group), counts[group] ?? 0),
+          ],
+        );
+        final playable = DsChip(
+          label: Text(t.settings.downloadFilterPlayable),
+          selected: _playableOnly,
+          onChanged: (on) => setState(() => _playableOnly = on),
+        );
         final queue = shown.isEmpty ? _empty(t, tasks, directory, filterActive) : _cards(shown, missing);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -246,27 +285,21 @@ class MusicDownloadsViewState extends ConsumerState<MusicDownloadsView> {
             ),
             Padding(
               padding: EdgeInsets.fromLTRB(_inset, 0, _inset, DsSpace.s8),
-              child: Row(
-                spacing: DsSpace.s8,
-                children: [
-                  Expanded(
-                    child: DownloadStatusTabs<DownloadStatusGroup>(
-                      value: _statusGroup,
-                      semanticLabel: t.settings.downloadFilterLabel,
-                      onChanged: (group) => setState(() => _statusGroup = group),
-                      tabs: [
-                        for (final group in DownloadStatusGroup.values)
-                          DownloadStatusTab(group, downloadStatusTabLabel(t, group), counts[group] ?? 0),
+              child: stackedFilters
+                  ? Column(
+                      spacing: DsSpace.s8,
+                      children: [
+                        statusTabs,
+                        Align(alignment: AlignmentDirectional.centerEnd, child: playable),
+                      ],
+                    )
+                  : Row(
+                      spacing: DsSpace.s8,
+                      children: [
+                        Expanded(child: statusTabs),
+                        playable,
                       ],
                     ),
-                  ),
-                  DsChip(
-                    label: Text(t.settings.downloadFilterPlayable),
-                    selected: _playableOnly,
-                    onChanged: (on) => setState(() => _playableOnly = on),
-                  ),
-                ],
-              ),
             ),
             Expanded(
               child: Row(
@@ -284,7 +317,7 @@ class MusicDownloadsViewState extends ConsumerState<MusicDownloadsView> {
                                 context,
                                 factsTask,
                                 t,
-                                onRemove: () => unawaited(controller.remove(factsTask.id)),
+                                onRemove: () => unawaited(_removeRecord(context, ref, factsTask.id)),
                               ),
                       ),
                     ),
@@ -299,27 +332,24 @@ class MusicDownloadsViewState extends ConsumerState<MusicDownloadsView> {
 
   /// The queue as the row cards: one section of songs, each with its artwork,
   /// its state and its own verbs.
-  Widget _cards(List<audio.MusicDownloadTask> shown, Map<String, bool> missing) => ListView(
+  Widget _cards(List<audio.MusicDownloadTask> shown, Map<String, bool> missing) => ListView.builder(
     padding: EdgeInsets.only(left: _inset, right: _inset, bottom: DsSpace.s16),
-    children: [
-      DsListSection(
-        children: [
-          for (final task in shown)
-            _musicTaskCard(
-              context,
-              ref,
-              task,
-              missing: missing[task.id] ?? false,
-              onPlay: () => _playFrom(shown, task),
-            ),
-        ],
-      ),
-    ],
+    itemCount: shown.length,
+    itemBuilder: (context, index) {
+      final task = shown[index];
+      return _musicTaskCard(
+        context,
+        ref,
+        task,
+        missing: missing[task.id] ?? false,
+        onPlay: () => _playFrom(shown, task, missing),
+      );
+    },
   );
 
   /// Where the page keeps its own margin: the head and the queue read the same
   /// number, so their left edges line up.
-  double get _inset => LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+  double get _inset => PageLayoutScope.insetOf(context);
 
   /// Nothing on screen: a filtered queue still holds tasks the viewer has to
   /// un-tick to see, so the empty page says which of the two it is — the same
@@ -339,6 +369,7 @@ class MusicDownloadsViewState extends ConsumerState<MusicDownloadsView> {
             onPressed: () => setState(() {
               _statusGroup = DownloadStatusGroup.all;
               _playableOnly = false;
+              _query = '';
             }),
             child: Text(t.settings.downloadFilterReset),
           ),
@@ -369,7 +400,7 @@ Widget _musicTaskCard(
   final t = context.t;
   final controller = ref.read(musicDownloadsProvider.notifier);
   final progress = task.progress;
-  final playable = _playableTask(task);
+  final playable = _playableTask(task) && !missing;
   final status = task.status;
   final phase = _musicRowPhase(status, missing: missing);
   final moving = status == audio.MusicDownloadStatus.running || status == audio.MusicDownloadStatus.paused;
@@ -415,6 +446,7 @@ Widget _musicTaskCard(
     key: ValueKey(task.id),
     title: title,
     phase: phase,
+    badgeLabel: !missing && status == audio.MusicDownloadStatus.skipped ? t.music.downloadStatusSkipped : null,
     caption: caption,
     fraction: progress,
     showProgress: moving && progress != null,
@@ -431,16 +463,18 @@ Widget _musicTaskCard(
       onRetry: status == audio.MusicDownloadStatus.failed ? () => unawaited(controller.retry(task.id)) : null,
       onPlay: playable ? onPlay : null,
       onCancel: status == audio.MusicDownloadStatus.processing ? () => unawaited(controller.cancel(task.id)) : null,
-      onRemove: status == audio.MusicDownloadStatus.cancelled ? () => unawaited(controller.remove(task.id)) : null,
+      onRemove: status == audio.MusicDownloadStatus.cancelled
+          ? () => unawaited(_removeRecord(context, ref, task.id))
+          : null,
     ),
     menu: DownloadRowMenuActions(
       onDetails: () => unawaited(
         showDownloadDetails(
           context,
-          _detailsOf(context, task, t, onRemove: () => unawaited(controller.remove(task.id))),
+          _detailsOf(context, task, t, onRemove: () => unawaited(_removeRecord(context, ref, task.id))),
         ),
       ),
-      onRemove: () => unawaited(controller.remove(task.id)),
+      onRemove: () => unawaited(_removeRecord(context, ref, task.id)),
       missing: missing,
       onMenuCancel: !task.isTerminal && status != audio.MusicDownloadStatus.processing
           ? () => unawaited(controller.cancel(task.id))

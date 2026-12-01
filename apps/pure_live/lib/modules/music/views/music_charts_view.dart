@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/music/controller/browse/music_search.dart'
     show musicCatalogItemsProvider, musicCatalogsProvider;
 import 'package:pure_live/modules/music/controller/library/music_library.dart'
@@ -17,7 +18,7 @@ import 'package:pure_live/modules/music/music_page.dart' show MusicView;
 import 'package:pure_live/modules/music/widgets/music_actions.dart';
 import 'package:pure_live/modules/music/widgets/music_detail_hero.dart' show MusicDetailHero;
 import 'package:pure_live/modules/music/widgets/music_widgets.dart';
-import 'package:pure_live/shared/shared.dart' show LiveWindow, SkeletonRows;
+import 'package:pure_live/shared/shared.dart' show SkeletonRows;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 /// The charts: the source's own boards, each one answer rather than a feed.
@@ -31,7 +32,7 @@ final class MusicChartsView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
     // The page's gutter, the same measure the live module's pages keep.
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     final catalogs = ref.watch(musicCatalogsProvider);
     return catalogs.when(
       loading: () => Padding(
@@ -66,14 +67,11 @@ final class MusicChartsView extends ConsumerWidget {
           children: [
             Padding(
               padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
-              child: SizedBox(
-                height: 44,
-                child: DsTabs<String>(
-                  value: selected.id,
-                  onChanged: onCatalog,
-                  style: kMusicFeedTabsStyle,
-                  tabs: [for (final board in boards) DsTab(value: board.id, label: Text(board.name))],
-                ),
+              child: DsTabs<String>(
+                value: selected.id,
+                onChanged: onCatalog,
+                style: kMusicFeedTabsStyle,
+                tabs: [for (final board in boards) DsTab(value: board.id, label: Text(board.name))],
               ),
             ),
             MusicChartBoardHead(catalog: selected, songs: songs, onCollect: () => _collect(context, ref, selected)),
@@ -267,10 +265,7 @@ final class MusicChartItems extends ConsumerWidget {
     final favouriteController = ref.read(musicFavouritesProvider.notifier);
     return items.when(
       loading: () => Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: LiveWindow.pageInset(MediaQuery.sizeOf(context).width),
-          vertical: DsSpace.s16,
-        ),
+        padding: EdgeInsets.symmetric(horizontal: PageLayoutScope.insetOf(context), vertical: DsSpace.s16),
         child: const SkeletonRows(),
       ),
       error: (error, _) => Center(
@@ -292,7 +287,7 @@ final class MusicChartItems extends ConsumerWidget {
               ),
             )
           : ListView.builder(
-              padding: EdgeInsets.symmetric(horizontal: LiveWindow.pageInset(MediaQuery.sizeOf(context).width)),
+              padding: EdgeInsets.symmetric(horizontal: PageLayoutScope.insetOf(context)),
               itemCount: songs.length + 1,
               itemBuilder: (context, offset) {
                 if (offset == 0) return const MusicSongTableHeader();

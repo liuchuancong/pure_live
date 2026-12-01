@@ -85,7 +85,10 @@ final class MusicQualityPill extends ConsumerWidget {
         size: DsSize.sm,
         semanticLabel: t.music.quality,
         onPressed: controller.toggle,
-        child: Text(served?.label ?? asked.label(t), style: theme.typography.caption),
+        child: Text(
+          served?.id == 'dolby' ? t.vod.specDolby : served?.label ?? asked.label(t),
+          style: theme.typography.caption,
+        ),
       ),
     );
   }

@@ -7,7 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/music/controller/library/music_library.dart' show musicFavouritesProvider;
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
+import 'package:pure_live/modules/music/controller/library/music_library.dart'
+    show musicFavouritesProvider, musicTrackKey;
 import 'package:pure_live/modules/music/controller/library/music_online_playlists.dart'
     show
         musicOnlineHotTagsProvider,
@@ -28,7 +30,7 @@ import 'package:pure_live/modules/music/widgets/music_actions.dart';
 import 'package:pure_live/modules/music/widgets/music_browse_widgets.dart' show MusicBrowseLoading, MusicToolAction;
 import 'package:pure_live/modules/music/widgets/music_detail_hero.dart' show MusicDetailHero;
 import 'package:pure_live/modules/music/widgets/music_widgets.dart';
-import 'package:pure_live/shared/shared.dart' show AudienceFormat, LiveWindow, SkeletonRows;
+import 'package:pure_live/shared/shared.dart' show AudienceFormat, SkeletonRows;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 import 'package:pure_live/shared/widgets/app_panel.dart';
 
@@ -95,9 +97,9 @@ final class MusicDetailBackRow extends StatelessWidget {
     final colors = DsTheme.colorsOf(context);
     // The row rides the page's own gutter: the detail body under it keeps
     // the page inset, and a leading 8 left the back button proud of it.
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
-    return SizedBox(
-      height: 44,
+    final inset = PageLayoutScope.insetOf(context);
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 44),
       child: Padding(
         padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s4),
         child: Row(
@@ -207,7 +209,7 @@ final class MusicOnlinePlaylistBrowseState extends ConsumerState<MusicOnlinePlay
   Widget build(BuildContext context) {
     final t = context.t;
     // The page's gutter, the same measure the live module's pages keep.
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     final hotTags = ref.watch(musicOnlineHotTagsProvider);
     final tree = ref.watch(musicPlaylistTagGroupsProvider);
     final sorts = ref.watch(musicPlaylistSortsProvider);
@@ -297,8 +299,8 @@ final class MusicOnlinePlaylistBrowseState extends ConsumerState<MusicOnlinePlay
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(
-          height: 44,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
           child: Padding(
             padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s4),
             child: MusicSonglistTabs(
@@ -605,9 +607,14 @@ final class MusicOnlinePlaylistDetail extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
     // The page's gutter, the same measure the live module's pages keep.
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     final detail = ref.watch(musicOnlinePlaylistDetailProvider(info.id));
     final player = ref.read(musicPlayerProvider.notifier);
+    // One parent subscription for the whole list; rows receive only the bool
+    // they draw instead of each becoming a transport-state listener.
+    final currentTrackKey = ref.watch(
+      musicPlayerProvider.select((state) => state.track == null ? null : musicTrackKey(state.track!)),
+    );
     final favourites = ref.watch(musicFavouritesProvider);
     final favouritesController = ref.read(musicFavouritesProvider.notifier);
 
@@ -642,7 +649,18 @@ final class MusicOnlinePlaylistDetail extends ConsumerWidget {
             skipLoadingOnReload: true,
             loading: () => const MusicBrowseLoading(),
             error: (error, stackTrace) => Center(
-              child: DsEmptyState(icon: DsIcon(MusicView.songlists.icon), title: Text(t.music.onlineLoadFailed)),
+              child: DsEmptyState(
+                icon: DsIcon(MusicView.songlists.icon),
+                title: Text(t.music.onlineLoadFailed),
+                actions: [
+                  DsButton(
+                    variant: DsButtonVariant.secondary,
+                    size: DsSize.sm,
+                    onPressed: () => ref.invalidate(musicOnlinePlaylistDetailProvider(info.id)),
+                    child: Text(t.common.retry),
+                  ),
+                ],
+              ),
             ),
             data: (entry) {
               final (info, tracks) = entry;
@@ -653,58 +671,65 @@ final class MusicOnlinePlaylistDetail extends ConsumerWidget {
               }
               final first = tracks.firstOrNull;
               final total = tracks.fold<Duration>(Duration.zero, (sum, song) => sum + (song.duration ?? Duration.zero));
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // The one detail head: the cover blurred into the block's own
-                  // backdrop, the name and its facts on it, one play disc
-                  // anchoring the verbs.
-                  MusicDetailHero(
-                    coverUri: first?.coverUri,
-                    fallbackTitle: info.name,
-                    title: info.name,
-                    facts: [
-                      if (info.author.isNotEmpty) info.author,
-                      if (info.playCount > 0) t.music.playsCount(count: AudienceFormat.format(info.playCount)),
-                      t.music.songsCount(count: tracks.length),
-                      if (total > Duration.zero) musicDurationText(total),
-                    ],
-                    onPlayAll: () => unawaited(player.playAll(tracks)),
-                    playSemanticLabel: t.music.playAll,
-                    actions: [
-                      DsButton(
-                        variant: DsButtonVariant.secondary,
-                        size: DsSize.sm,
-                        leading: const DsIcon(DsIcons.shuffle, size: 16),
-                        onPressed: () => unawaited(player.playAll([...tracks]..shuffle(math.Random()))),
-                        child: Text(t.music.modeRandom),
+              return LayoutBuilder(
+                builder: (context, constraints) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Flexible(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(maxHeight: constraints.maxHeight * 0.45),
+                        child: SingleChildScrollView(
+                          child: MusicDetailHero(
+                            coverUri: first?.coverUri,
+                            fallbackTitle: info.name,
+                            title: info.name,
+                            facts: [
+                              if (info.author.isNotEmpty) info.author,
+                              if (info.playCount > 0) t.music.playsCount(count: AudienceFormat.format(info.playCount)),
+                              t.music.songsCount(count: tracks.length),
+                              if (total > Duration.zero) musicDurationText(total),
+                            ],
+                            onPlayAll: () => unawaited(player.playAll(tracks)),
+                            playSemanticLabel: t.music.playAll,
+                            actions: [
+                              DsButton(
+                                variant: DsButtonVariant.secondary,
+                                size: DsSize.sm,
+                                leading: const DsIcon(DsIcons.shuffle, size: 16),
+                                onPressed: () => unawaited(player.playAll([...tracks]..shuffle(math.Random()))),
+                                child: Text(t.music.modeRandom),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                    ],
-                  ),
-                  Expanded(
-                    child: ListView.builder(
-                      padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s16),
-                      itemCount: tracks.length + 1,
-                      itemBuilder: (context, offset) {
-                        if (offset == 0) return const MusicSongTableHeader();
-                        final index = offset - 1;
-                        final song = tracks[index];
-                        return MusicSongRow(
-                          track: song,
-                          number: index + 1,
-                          playing: false,
-                          favourite: favourites.contains(song),
-                          subtitle: musicTrackCredits(song),
-                          onPlay: () => unawaited(player.playAll(tracks, index: index)),
-                          onFavourite: () => unawaited(favouritesController.toggle(song)),
-                          onAddToPlaylist: () => unawaited(showAddToPlaylistDialog(context, ref, song)),
-                          onDownload: () => unawaited(downloadTrackWithToast(context, ref, song, listName: info.name)),
-                          onToggleSource: () => unawaited(showToggleSourceDialog(context, ref, song)),
-                        );
-                      },
                     ),
-                  ),
-                ],
+                    Expanded(
+                      child: ListView.builder(
+                        padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s16),
+                        itemCount: tracks.length + 1,
+                        itemBuilder: (context, offset) {
+                          if (offset == 0) return const MusicSongTableHeader();
+                          final index = offset - 1;
+                          final song = tracks[index];
+                          return MusicSongRow(
+                            track: song,
+                            number: index + 1,
+                            playing: currentTrackKey == musicTrackKey(song),
+                            favourite: favourites.contains(song),
+                            subtitle: musicTrackCredits(song),
+                            onPlay: () => unawaited(player.playAll(tracks, index: index)),
+                            onFavourite: () => unawaited(favouritesController.toggle(song)),
+                            onAddToPlaylist: () => unawaited(showAddToPlaylistDialog(context, ref, song)),
+                            onDownload: () =>
+                                unawaited(downloadTrackWithToast(context, ref, song, listName: info.name)),
+                            onToggleSource: () => unawaited(showToggleSourceDialog(context, ref, song)),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
               );
             },
           ),

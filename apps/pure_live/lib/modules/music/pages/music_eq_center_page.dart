@@ -11,6 +11,7 @@ import 'package:media_core_audio/media_core_audio.dart' as audio;
 
 import 'package:pure_live/app/background/glass/live_glass.dart' show kLiveGlassCoverFrostSigma;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/music/controller/playback/eq/music_eq_config.dart';
 import 'package:pure_live/modules/music/controller/playback/eq/music_eq_custom_presets.dart';
 import 'package:pure_live/modules/music/controller/playback/music_playback.dart'
@@ -18,7 +19,7 @@ import 'package:pure_live/modules/music/controller/playback/music_playback.dart'
 import 'package:pure_live/modules/music/pages/music_eq_editor.dart';
 import 'package:pure_live/modules/music/pages/music_settings_pane.dart' show MusicEqPane, MusicFxRow;
 import 'package:pure_live/modules/music/widgets/music_browse_widgets.dart' show MusicBrowseHeader;
-import 'package:pure_live/shared/shared.dart' show LiveWindow, cachedImage;
+import 'package:pure_live/shared/shared.dart' show cachedImage;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 /// The sound-effect center — the spec's own page, drawn after the streaming
@@ -44,9 +45,9 @@ final class MusicEqCenterPage extends ConsumerWidget {
       // The page keeps the module's gutter; the vertical breathing stays the
       // fixed measure the cards' spacing reads against.
       padding: EdgeInsets.fromLTRB(
-        LiveWindow.pageInset(MediaQuery.sizeOf(context).width),
+        PageLayoutScope.insetOf(context),
         DsSpace.s20,
-        LiveWindow.pageInset(MediaQuery.sizeOf(context).width),
+        PageLayoutScope.insetOf(context),
         DsSpace.s20,
       ),
       child: Column(
@@ -1094,7 +1095,7 @@ final class _CompareButtonState extends ConsumerState<_CompareButton> {
             widget.player.setCompareBypass(bypass: false);
           },
           child: Container(
-            height: 44,
+            constraints: const BoxConstraints(minHeight: 44),
             decoration: BoxDecoration(
               color: _held ? colors.accent : colors.surface,
               borderRadius: BorderRadius.circular(10),

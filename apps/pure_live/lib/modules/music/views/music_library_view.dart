@@ -23,6 +23,7 @@ import 'package:pure_live/modules/music/music_page.dart' show MusicView;
 import 'package:pure_live/modules/music/views/music_playlist_card.dart' show MusicPlaylistCard, MusicPlaylistGrid;
 import 'package:pure_live/modules/music/widgets/music_actions.dart';
 import 'package:pure_live/modules/music/widgets/music_widgets.dart';
+import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
 import 'package:pure_live/shared/shared.dart' show LiveWindow, SkeletonRows, showAppConfirm;
 
 /// The library: a search, its history and the songs it answers, each row
@@ -199,7 +200,7 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
     final colors = DsTheme.colorsOf(context);
     final theme = DsTheme.of(context);
     // The page's gutter, the same measure the live module's pages keep.
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     final state = ref.watch(musicSearchProvider);
     final controller = ref.read(musicSearchProvider.notifier);
     final history = ref.watch(musicSearchHistoryProvider);
@@ -275,18 +276,16 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
       final songs = state.songs;
       return Padding(
         padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s8),
-        child: Row(
-          spacing: DsSpace.s8,
-          children: [
-            Expanded(
-              child: Text(
-                t.music.songsCount(count: songs.length),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.typography.caption.copyWith(color: colors.textMuted),
-              ),
-            ),
-            Wrap(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final largeText = AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
+            final count = Text(
+              t.music.songsCount(count: songs.length),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.typography.caption.copyWith(color: colors.textMuted),
+            );
+            final actions = Wrap(
               spacing: DsSpace.s8,
               runSpacing: DsSpace.s8,
               children: [
@@ -307,8 +306,27 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
                     child: Text(t.music.modeRandom),
                   ),
               ],
-            ),
-          ],
+            );
+            if (constraints.maxWidth < LiveWindow.toolbar || largeText) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: DsSpace.s8,
+                children: [
+                  count,
+                  Align(alignment: AlignmentDirectional.centerEnd, child: actions),
+                ],
+              );
+            }
+            return Row(
+              spacing: DsSpace.s8,
+              children: [
+                Expanded(child: count),
+                Flexible(
+                  child: Align(alignment: AlignmentDirectional.centerEnd, child: actions),
+                ),
+              ],
+            );
+          },
         ),
       );
     }
@@ -557,8 +575,8 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
         // scrolls inside it, so a long rail cannot crowd the tabs.
         Padding(
           padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
-          child: SizedBox(
-            height: 44,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
             child: LayoutBuilder(
               builder: (context, constraints) {
                 return Row(
@@ -608,7 +626,7 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
   Widget _tips(String word) {
     final tips = ref.watch(musicSearchSuggestionsProvider(word)).value ?? const <String>[];
     if (tips.isEmpty) return const SizedBox.shrink();
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     return ListView(
       padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s16),
       children: [
@@ -721,9 +739,9 @@ final class _SonglistResultsState extends ConsumerState<_SonglistResults> {
         if (lastFailed)
           Padding(
             padding: EdgeInsets.fromLTRB(
-              LiveWindow.pageInset(MediaQuery.sizeOf(context).width),
+              PageLayoutScope.insetOf(context),
               DsSpace.s4,
-              LiveWindow.pageInset(MediaQuery.sizeOf(context).width),
+              PageLayoutScope.insetOf(context),
               DsSpace.s4,
             ),
             child: Row(

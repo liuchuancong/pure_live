@@ -30,7 +30,8 @@ import 'package:pure_live/modules/music/widgets/music_actions.dart';
 import 'package:pure_live/modules/music/widgets/music_browse_widgets.dart' show MusicToolAction;
 import 'package:pure_live/modules/music/widgets/music_detail_hero.dart' show MusicDetailHero;
 import 'package:pure_live/modules/music/widgets/music_widgets.dart';
-import 'package:pure_live/shared/shared.dart' show LiveWindow, NavigationItem;
+import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
+import 'package:pure_live/shared/shared.dart' show NavigationItem;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 final class MusicPlaylistsView extends ConsumerStatefulWidget {
@@ -572,6 +573,9 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
     // tabs and the count alone and hands the two verbs to the shell's head,
     // the live module's phone rule.
     final narrow = PageLayoutScope.isNarrow(context);
+    final largeText = AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
+    final headActions = narrow || largeText;
+    final inset = PageLayoutScope.insetOf(context);
     final importButton = DsButton(
       variant: DsButtonVariant.secondary,
       size: DsSize.sm,
@@ -586,26 +590,30 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
       onPressed: () => unawaited(_create()),
       child: Text(t.music.playlistCreate),
     );
-    if (narrow) publishPageHeadActions(context, ref, NavigationItem.musicSonglist, [importButton, createButton]);
-    // The page's gutter, the measure every sibling keeps — the fixed 20 the
-    // toolbar and grid used left them proud of the rows beside them on a
-    // compact window.
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
-    final Widget toolbar = SizedBox(
-      height: 44,
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s4),
-        child: Row(
-          spacing: DsSpace.s8,
-          children: [
-            Expanded(child: tabs),
-            if (!_online)
-              Text(
-                t.music.playlistsCount(count: playlists.length),
-                style: theme.typography.caption.copyWith(color: colors.textMuted),
-              ),
-            if (!narrow) ...[importButton, createButton],
-          ],
+    final Widget toolbar = PageHeadActionsScope(
+      owner: NavigationItem.musicSonglist,
+      actions: headActions ? [importButton, createButton] : const <Widget>[],
+      active: headActions,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s4),
+          child: Row(
+            spacing: DsSpace.s8,
+            children: [
+              Expanded(child: tabs),
+              if (!_online)
+                Flexible(
+                  child: Text(
+                    t.music.playlistsCount(count: playlists.length),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.typography.caption.copyWith(color: colors.textMuted),
+                  ),
+                ),
+              if (!headActions) ...[importButton, createButton],
+            ],
+          ),
         ),
       ),
     );
@@ -712,7 +720,7 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
     final colors = DsTheme.colorsOf(context);
     final theme = DsTheme.of(context);
     // The page's gutter, the same measure the live module's pages keep.
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     final playingKey = ref.watch(
       musicPlayerProvider.select((state) => (state.track == null ? null : musicTrackKey(state.track!))),
     );
@@ -722,278 +730,297 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
     final controller = ref.read(musicPlaylistsProvider.notifier);
     final first = playlist.tracks.firstOrNull;
     final total = playlist.tracks.fold<Duration>(Duration.zero, (sum, song) => sum + (song.duration ?? Duration.zero));
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // The back row the playlist details share: back, the rail's name,
-        // and the list's own verbs following it — in-list search, selection
-        // and the list menu.
-        MusicDetailBackRow(
-          title: t.music.songlistTabMine,
-          onBack: () => setState(() {
-            _openId = null;
-            _selecting = false;
-            _selected.clear();
-          }),
-          actions: [
-            MusicToolAction(
-              label: t.music.listSearch,
-              icon: DsIcons.search,
-              available: playlist.tracks.isNotEmpty,
-              onPressed: _toggleSearch,
-            ),
-            MusicToolAction(
-              label: _selecting ? t.music.selectionCancel : t.music.selectionStart,
-              icon: _selecting ? DsIcons.x : DsIcons.listChecks,
-              available: playlist.tracks.isNotEmpty,
-              onPressed: () => _setSelecting(selecting: !_selecting),
-            ),
-            DsMenuAnchor(
-              semanticLabel: t.music.moreActions,
-              items: [
-                DsMenuItem(
-                  leading: const DsIcon(DsIcons.download),
-                  label: Text(t.music.downloadAll),
-                  onPressed: playlist.tracks.isEmpty ? null : () => unawaited(_downloadAll(playlist)),
+    return LayoutBuilder(
+      builder: (context, constraints) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // The back row the playlist details share: back, the rail's name,
+          // and the list's own verbs following it — in-list search, selection
+          // and the list menu.
+          MusicDetailBackRow(
+            title: t.music.songlistTabMine,
+            onBack: () => setState(() {
+              _openId = null;
+              _selecting = false;
+              _selected.clear();
+            }),
+            actions: [
+              MusicToolAction(
+                label: t.music.listSearch,
+                icon: DsIcons.search,
+                available: playlist.tracks.isNotEmpty,
+                onPressed: _toggleSearch,
+              ),
+              MusicToolAction(
+                label: _selecting ? t.music.selectionCancel : t.music.selectionStart,
+                icon: _selecting ? DsIcons.x : DsIcons.listChecks,
+                available: playlist.tracks.isNotEmpty,
+                onPressed: () => _setSelecting(selecting: !_selecting),
+              ),
+              DsMenuAnchor(
+                semanticLabel: t.music.moreActions,
+                items: [
+                  DsMenuItem(
+                    leading: const DsIcon(DsIcons.download),
+                    label: Text(t.music.downloadAll),
+                    onPressed: playlist.tracks.isEmpty ? null : () => unawaited(_downloadAll(playlist)),
+                  ),
+                  DsMenuItem(
+                    leading: const DsIcon(DsIcons.upload),
+                    label: Text(t.music.playlistExport),
+                    onPressed: playlist.tracks.isEmpty ? null : () => unawaited(_export(playlist)),
+                  ),
+                  DsMenuItem.submenu(
+                    leading: const DsIcon(DsIcons.arrowUpDown),
+                    label: Text(t.music.playlistSort),
+                    submenu: [
+                      DsMenuItem(
+                        label: Text(t.music.sortByTitle),
+                        onPressed: () => unawaited(controller.sortTracks(playlist.id, MusicPlaylistSort.title)),
+                      ),
+                      DsMenuItem(
+                        label: Text(t.music.sortByArtist),
+                        onPressed: () => unawaited(controller.sortTracks(playlist.id, MusicPlaylistSort.artist)),
+                      ),
+                      DsMenuItem(
+                        label: Text(t.music.sortByAlbum),
+                        onPressed: () => unawaited(controller.sortTracks(playlist.id, MusicPlaylistSort.album)),
+                      ),
+                      DsMenuItem(
+                        label: Text(t.music.sortByDuration),
+                        onPressed: () => unawaited(controller.sortTracks(playlist.id, MusicPlaylistSort.duration)),
+                      ),
+                      DsMenuItem(
+                        label: Text(t.music.sortByShuffle),
+                        onPressed: () => unawaited(controller.sortTracks(playlist.id, MusicPlaylistSort.shuffle)),
+                      ),
+                    ],
+                  ),
+                  DsMenuItem(
+                    leading: const DsIcon(DsIcons.pencil),
+                    label: Text(t.music.playlistRename),
+                    onPressed: () => unawaited(_rename(playlist)),
+                  ),
+                  DsMenuItem(
+                    leading: const DsIcon(DsIcons.x),
+                    label: Text(t.music.playlistClear),
+                    onPressed: () => unawaited(_clear(playlist)),
+                  ),
+                  DsMenuItem(
+                    leading: const DsIcon(DsIcons.trash2),
+                    label: Text(t.music.playlistDelete),
+                    destructive: true,
+                    onPressed: () => unawaited(_delete(playlist)),
+                  ),
+                ],
+                builder: (context, controller, _) => DsButton.icon(
+                  variant: DsButtonVariant.secondary,
+                  size: DsSize.sm,
+                  semanticLabel: t.music.moreActions,
+                  onPressed: controller.toggle,
+                  icon: const DsIcon(DsIcons.ellipsisVertical, size: 16),
                 ),
-                DsMenuItem(
-                  leading: const DsIcon(DsIcons.upload),
-                  label: Text(t.music.playlistExport),
-                  onPressed: playlist.tracks.isEmpty ? null : () => unawaited(_export(playlist)),
-                ),
-                DsMenuItem.submenu(
-                  leading: const DsIcon(DsIcons.arrowUpDown),
-                  label: Text(t.music.playlistSort),
-                  submenu: [
-                    DsMenuItem(
-                      label: Text(t.music.sortByTitle),
-                      onPressed: () => unawaited(controller.sortTracks(playlist.id, MusicPlaylistSort.title)),
+              ),
+            ],
+          ),
+          Flexible(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: constraints.maxHeight * 0.45),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // The one detail head: the cover blurred into the block's own
+                    // backdrop, the name and its facts on it, one play disc anchoring
+                    // the verbs.
+                    MusicDetailHero(
+                      coverUri: first?.coverUri,
+                      fallbackTitle: playlist.name,
+                      title: playlist.name,
+                      facts: [
+                        t.music.songsCount(count: playlist.tracks.length),
+                        if (total > Duration.zero) musicDurationText(total),
+                      ],
+                      onPlayAll: playlist.tracks.isEmpty ? null : () => unawaited(player.playAll(playlist.tracks)),
+                      playSemanticLabel: t.music.playAll,
+                      actions: [
+                        DsButton(
+                          variant: DsButtonVariant.secondary,
+                          size: DsSize.sm,
+                          leading: const DsIcon(DsIcons.shuffle, size: 16),
+                          onPressed: playlist.tracks.isEmpty
+                              ? null
+                              : () => unawaited(player.playAll([...playlist.tracks]..shuffle(math.Random()))),
+                          child: Text(t.music.modeRandom),
+                        ),
+                        // The reference's header row: the whole list can be
+                        // taken offline from here, not only from the menu.
+                        DsButton(
+                          variant: DsButtonVariant.secondary,
+                          size: DsSize.sm,
+                          leading: const DsIcon(DsIcons.download, size: 16),
+                          onPressed: playlist.tracks.isEmpty ? null : () => unawaited(_downloadAll(playlist)),
+                          child: Text(t.music.downloadAll),
+                        ),
+                      ],
                     ),
-                    DsMenuItem(
-                      label: Text(t.music.sortByArtist),
-                      onPressed: () => unawaited(controller.sortTracks(playlist.id, MusicPlaylistSort.artist)),
-                    ),
-                    DsMenuItem(
-                      label: Text(t.music.sortByAlbum),
-                      onPressed: () => unawaited(controller.sortTracks(playlist.id, MusicPlaylistSort.album)),
-                    ),
-                    DsMenuItem(
-                      label: Text(t.music.sortByDuration),
-                      onPressed: () => unawaited(controller.sortTracks(playlist.id, MusicPlaylistSort.duration)),
-                    ),
-                    DsMenuItem(
-                      label: Text(t.music.sortByShuffle),
-                      onPressed: () => unawaited(controller.sortTracks(playlist.id, MusicPlaylistSort.shuffle)),
-                    ),
+                    if (_searching)
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
+                        child: DsTextField(
+                          controller: _searchField,
+                          autofocus: true,
+                          clearable: true,
+                          placeholder: t.music.listSearch,
+                          semanticLabel: t.music.listSearch,
+                        ),
+                      ),
+                    if (_selecting)
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
+                        // The selection's verbs wrap: the mode switch and six labelled
+                        // buttons never share one row down to the window's 300 px floor.
+                        child: Wrap(
+                          spacing: DsSpace.s8,
+                          runSpacing: DsSpace.s8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            DsSegmentedControl<bool>(
+                              value: _rangeMode,
+                              onChanged: (value) => setState(() => _rangeMode = value),
+                              segments: [
+                                DsSegment(value: false, label: Text(t.music.selectionSingle)),
+                                DsSegment(value: true, label: Text(t.music.selectionRange)),
+                              ],
+                            ),
+                            Text(
+                              t.music.selectionCount(count: _selected.length),
+                              style: theme.typography.caption.copyWith(color: colors.textMuted),
+                            ),
+                            DsButton(
+                              variant: DsButtonVariant.secondary,
+                              size: DsSize.sm,
+                              onPressed: () => _toggleSelectAll(playlist),
+                              child: Text(
+                                _selected.length == playlist.tracks.length
+                                    ? t.music.selectionInvert
+                                    : t.music.selectionAll,
+                              ),
+                            ),
+                            DsButton(
+                              variant: DsButtonVariant.secondary,
+                              size: DsSize.sm,
+                              leading: const DsIcon(DsIcons.listMusic, size: 16),
+                              onPressed: _selected.isEmpty
+                                  ? null
+                                  : () => unawaited(showAddTracksToPlaylistDialog(context, ref, _selected.toList())),
+                              child: Text(t.music.addToPlaylist),
+                            ),
+                            DsButton(
+                              variant: DsButtonVariant.secondary,
+                              size: DsSize.sm,
+                              leading: const DsIcon(DsIcons.download, size: 16),
+                              onPressed: _selected.isEmpty ? null : () => unawaited(_downloadSelected(playlist)),
+                              child: Text(t.music.selectionDownload),
+                            ),
+                            DsButton(
+                              variant: DsButtonVariant.secondary,
+                              size: DsSize.sm,
+                              leading: const DsIcon(DsIcons.arrowRightLeft, size: 16),
+                              onPressed: _selected.isEmpty
+                                  ? null
+                                  : () => unawaited(
+                                      showMoveTracksToPlaylistDialog(context, ref, playlist.id, _selected.toList()),
+                                    ),
+                              child: Text(t.music.selectionMoveTo),
+                            ),
+                            DsButton(
+                              variant: DsButtonVariant.secondary,
+                              size: DsSize.sm,
+                              onPressed: _selected.isEmpty ? null : () => unawaited(_moveSelected(playlist)),
+                              child: Text(t.music.selectionReposition),
+                            ),
+                            DsButton(
+                              variant: DsButtonVariant.secondary,
+                              size: DsSize.sm,
+                              onPressed: _selected.isEmpty ? null : () => unawaited(_removeSelected(playlist)),
+                              child: Text(t.music.selectionRemove),
+                            ),
+                          ],
+                        ),
+                      ),
                   ],
                 ),
-                DsMenuItem(
-                  leading: const DsIcon(DsIcons.pencil),
-                  label: Text(t.music.playlistRename),
-                  onPressed: () => unawaited(_rename(playlist)),
-                ),
-                DsMenuItem(
-                  leading: const DsIcon(DsIcons.x),
-                  label: Text(t.music.playlistClear),
-                  onPressed: () => unawaited(_clear(playlist)),
-                ),
-                DsMenuItem(
-                  leading: const DsIcon(DsIcons.trash2),
-                  label: Text(t.music.playlistDelete),
-                  destructive: true,
-                  onPressed: () => unawaited(_delete(playlist)),
-                ),
-              ],
-              builder: (context, controller, _) => DsButton.icon(
-                variant: DsButtonVariant.secondary,
-                size: DsSize.sm,
-                semanticLabel: t.music.moreActions,
-                onPressed: controller.toggle,
-                icon: const DsIcon(DsIcons.ellipsisVertical, size: 16),
               ),
             ),
-          ],
-        ),
-        // The one detail head: the cover blurred into the block's own
-        // backdrop, the name and its facts on it, one play disc anchoring
-        // the verbs.
-        MusicDetailHero(
-          coverUri: first?.coverUri,
-          fallbackTitle: playlist.name,
-          title: playlist.name,
-          facts: [
-            t.music.songsCount(count: playlist.tracks.length),
-            if (total > Duration.zero) musicDurationText(total),
-          ],
-          onPlayAll: playlist.tracks.isEmpty ? null : () => unawaited(player.playAll(playlist.tracks)),
-          playSemanticLabel: t.music.playAll,
-          actions: [
-            DsButton(
-              variant: DsButtonVariant.secondary,
-              size: DsSize.sm,
-              leading: const DsIcon(DsIcons.shuffle, size: 16),
-              onPressed: playlist.tracks.isEmpty
-                  ? null
-                  : () => unawaited(player.playAll([...playlist.tracks]..shuffle(math.Random()))),
-              child: Text(t.music.modeRandom),
-            ),
-            // The reference's header row: the whole list can be
-            // taken offline from here, not only from the menu.
-            DsButton(
-              variant: DsButtonVariant.secondary,
-              size: DsSize.sm,
-              leading: const DsIcon(DsIcons.download, size: 16),
-              onPressed: playlist.tracks.isEmpty ? null : () => unawaited(_downloadAll(playlist)),
-              child: Text(t.music.downloadAll),
-            ),
-          ],
-        ),
-        if (_searching)
-          Padding(
-            padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
-            child: DsTextField(
-              controller: _searchField,
-              autofocus: true,
-              clearable: true,
-              placeholder: t.music.listSearch,
-              semanticLabel: t.music.listSearch,
-            ),
           ),
-        if (_selecting)
-          Padding(
-            padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
-            // The selection's verbs wrap: the mode switch and six labelled
-            // buttons never share one row down to the window's 300 px floor.
-            child: Wrap(
-              spacing: DsSpace.s8,
-              runSpacing: DsSpace.s8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                DsSegmentedControl<bool>(
-                  value: _rangeMode,
-                  onChanged: (value) => setState(() => _rangeMode = value),
-                  segments: [
-                    DsSegment(value: false, label: Text(t.music.selectionSingle)),
-                    DsSegment(value: true, label: Text(t.music.selectionRange)),
-                  ],
-                ),
-                Text(
-                  t.music.selectionCount(count: _selected.length),
-                  style: theme.typography.caption.copyWith(color: colors.textMuted),
-                ),
-                DsButton(
-                  variant: DsButtonVariant.secondary,
-                  size: DsSize.sm,
-                  onPressed: () => _toggleSelectAll(playlist),
-                  child: Text(
-                    _selected.length == playlist.tracks.length ? t.music.selectionInvert : t.music.selectionAll,
-                  ),
-                ),
-                DsButton(
-                  variant: DsButtonVariant.secondary,
-                  size: DsSize.sm,
-                  leading: const DsIcon(DsIcons.listMusic, size: 16),
-                  onPressed: _selected.isEmpty
-                      ? null
-                      : () => unawaited(showAddTracksToPlaylistDialog(context, ref, _selected.toList())),
-                  child: Text(t.music.addToPlaylist),
-                ),
-                DsButton(
-                  variant: DsButtonVariant.secondary,
-                  size: DsSize.sm,
-                  leading: const DsIcon(DsIcons.download, size: 16),
-                  onPressed: _selected.isEmpty ? null : () => unawaited(_downloadSelected(playlist)),
-                  child: Text(t.music.selectionDownload),
-                ),
-                DsButton(
-                  variant: DsButtonVariant.secondary,
-                  size: DsSize.sm,
-                  leading: const DsIcon(DsIcons.arrowRightLeft, size: 16),
-                  onPressed: _selected.isEmpty
-                      ? null
-                      : () => unawaited(showMoveTracksToPlaylistDialog(context, ref, playlist.id, _selected.toList())),
-                  child: Text(t.music.selectionMoveTo),
-                ),
-                DsButton(
-                  variant: DsButtonVariant.secondary,
-                  size: DsSize.sm,
-                  onPressed: _selected.isEmpty ? null : () => unawaited(_moveSelected(playlist)),
-                  child: Text(t.music.selectionReposition),
-                ),
-                DsButton(
-                  variant: DsButtonVariant.secondary,
-                  size: DsSize.sm,
-                  onPressed: _selected.isEmpty ? null : () => unawaited(_removeSelected(playlist)),
-                  child: Text(t.music.selectionRemove),
-                ),
-              ],
-            ),
-          ),
-        Expanded(
-          child: Builder(
-            builder: (context) {
-              final query = _searching ? (_searchField?.text.trim() ?? '') : '';
-              final hits = query.isEmpty ? null : searchPlaylistTrackIndexes(playlist.tracks, query);
-              if (playlist.tracks.isEmpty) {
-                return Center(
-                  child: DsEmptyState(
-                    icon: DsIcon(MusicView.songlists.icon),
-                    title: Text(t.music.playlistEmptyTitle),
-                    description: Text(t.music.playlistEmptyDescription),
-                  ),
-                );
-              }
-              if (hits != null && hits.isEmpty) {
-                return Center(
-                  child: DsEmptyState(icon: const DsIcon(DsIcons.searchX), title: Text(t.music.listSearchEmpty)),
-                );
-              }
-              return ListView.builder(
-                padding: const EdgeInsets.only(bottom: DsSpace.s16),
-                itemCount: (hits?.length ?? playlist.tracks.length) + 1,
-                itemBuilder: (context, offset) {
-                  if (offset == 0) return const MusicSongTableHeader();
-                  final position = offset - 1;
-                  final index = hits?[position] ?? position;
-                  final song = playlist.tracks[index];
-                  final searching = hits != null;
-                  return MusicSongRow(
-                    track: song,
-                    number: position + 1,
-                    playing: playingKey == musicTrackKey(song),
-                    favourite: favourites.contains(song),
-                    selecting: _selecting,
-                    selected: _selected.contains(song),
-                    onSelected: _rangeMode
-                        ? () => _selectRange(playlist.tracks, index)
-                        : () => _toggleSelected(song, index),
-                    onPlay: () => unawaited(player.playAll(playlist.tracks, index: index)),
-                    onFavourite: () => unawaited(favouritesController.toggle(song)),
-                    onRemove: () => unawaited(controller.removeTrack(playlist.id, song)),
-                    onPlayNext: () => unawaited(player.playNext(song)),
-                    onAddToPlaylist: () => unawaited(showAddToPlaylistDialog(context, ref, song)),
-                    onDownload: () => unawaited(downloadTrackWithToast(context, ref, song, listName: playlist.name)),
-                    onToggleSource: () => unawaited(
-                      showToggleSourceDialog(
-                        context,
-                        ref,
-                        song,
-                        onSwapped: (swapped) => unawaited(controller.replaceTrack(playlist.id, song, swapped)),
-                      ),
+          Expanded(
+            child: Builder(
+              builder: (context) {
+                final query = _searching ? (_searchField?.text.trim() ?? '') : '';
+                final hits = query.isEmpty ? null : searchPlaylistTrackIndexes(playlist.tracks, query);
+                if (playlist.tracks.isEmpty) {
+                  return Center(
+                    child: DsEmptyState(
+                      icon: DsIcon(MusicView.songlists.icon),
+                      title: Text(t.music.playlistEmptyTitle),
+                      description: Text(t.music.playlistEmptyDescription),
                     ),
-                    onMoveUp: searching || index == 0
-                        ? null
-                        : () => unawaited(controller.moveTrack(playlist.id, index, index - 1)),
-                    onMoveDown: searching || index == playlist.tracks.length - 1
-                        ? null
-                        : () => unawaited(controller.moveTrack(playlist.id, index, index + 1)),
                   );
-                },
-              );
-            },
+                }
+                if (hits != null && hits.isEmpty) {
+                  return Center(
+                    child: DsEmptyState(icon: const DsIcon(DsIcons.searchX), title: Text(t.music.listSearchEmpty)),
+                  );
+                }
+                return ListView.builder(
+                  padding: const EdgeInsets.only(bottom: DsSpace.s16),
+                  itemCount: (hits?.length ?? playlist.tracks.length) + 1,
+                  itemBuilder: (context, offset) {
+                    if (offset == 0) return const MusicSongTableHeader();
+                    final position = offset - 1;
+                    final index = hits?[position] ?? position;
+                    final song = playlist.tracks[index];
+                    final searching = hits != null;
+                    return MusicSongRow(
+                      track: song,
+                      number: position + 1,
+                      playing: playingKey == musicTrackKey(song),
+                      favourite: favourites.contains(song),
+                      selecting: _selecting,
+                      selected: _selected.contains(song),
+                      onSelected: _rangeMode
+                          ? () => _selectRange(playlist.tracks, index)
+                          : () => _toggleSelected(song, index),
+                      onPlay: () => unawaited(player.playAll(playlist.tracks, index: index)),
+                      onFavourite: () => unawaited(favouritesController.toggle(song)),
+                      onRemove: () => unawaited(controller.removeTrack(playlist.id, song)),
+                      onPlayNext: () => unawaited(player.playNext(song)),
+                      onAddToPlaylist: () => unawaited(showAddToPlaylistDialog(context, ref, song)),
+                      onDownload: () => unawaited(downloadTrackWithToast(context, ref, song, listName: playlist.name)),
+                      onToggleSource: () => unawaited(
+                        showToggleSourceDialog(
+                          context,
+                          ref,
+                          song,
+                          onSwapped: (swapped) => unawaited(controller.replaceTrack(playlist.id, song, swapped)),
+                        ),
+                      ),
+                      onMoveUp: searching || index == 0
+                          ? null
+                          : () => unawaited(controller.moveTrack(playlist.id, index, index - 1)),
+                      onMoveDown: searching || index == playlist.tracks.length - 1
+                          ? null
+                          : () => unawaited(controller.moveTrack(playlist.id, index, index + 1)),
+                    );
+                  },
+                );
+              },
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

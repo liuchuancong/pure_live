@@ -11,7 +11,14 @@ import 'package:pure_live/features/lan_sync/data/sync_scopes.dart' show LanSyncS
 import 'package:pure_live/modules/music/controller/library/music_dislikes.dart'
     show kMusicDislikeLimit, kMusicDislikesKey;
 import 'package:pure_live/modules/music/controller/library/music_library.dart'
-    show kMusicFavouritesKey, kMusicRecentKey, kMusicRecentLimit, musicTrackFromJson, musicTrackKey, musicTrackToJson;
+    show
+        kMusicFavouritesKey,
+        kMusicRecentKey,
+        kMusicRecentLimit,
+        musicTrackFromJson,
+        musicTrackKey,
+        musicTrackToJson,
+        serializeMusicLibraryWrite;
 import 'package:pure_live/modules/music/controller/library/music_playlists.dart'
     show MusicPlaylist, kMusicPlaylistLimit, kMusicPlaylistsKey;
 import 'package:pure_live/modules/music/controller/lyric/music_lyric_overrides.dart'
@@ -71,124 +78,125 @@ ScopeSource musicLibraryScopeSource(Ref ref) => (
 /// Collection order follows the batch: songs the peer sent in its newest-first
 /// order land at the top in that same order; deletions leave both the stored
 /// list and this batch's pending songs. Returns how many changes were applied.
-Future<int> applyMusicLibraryChanges(List<MusicLibraryChange> changes, {ScopeSnapshotLedger? ledger}) async {
-  final playlists = _readPlaylists();
-  final favourites = _readTracks(kMusicFavouritesKey);
-  final recent = _readTracks(kMusicRecentKey);
-  final dislikes = _readDislikes();
-  final lyrics = _readLyrics();
+Future<int> applyMusicLibraryChanges(List<MusicLibraryChange> changes, {ScopeSnapshotLedger? ledger}) =>
+    serializeMusicLibraryWrite(() async {
+      final playlists = _readPlaylists();
+      final favourites = _readTracks(kMusicFavouritesKey);
+      final recent = _readTracks(kMusicRecentKey);
+      final dislikes = _readDislikes();
+      final lyrics = _readLyrics();
 
-  final touched = <String>{};
-  var playlistsChanged = false;
-  var favouritesChanged = false;
-  var recentChanged = false;
-  var dislikesChanged = false;
-  var lyricsChanged = false;
+      final touched = <String>{};
+      var playlistsChanged = false;
+      var favouritesChanged = false;
+      var recentChanged = false;
+      var dislikesChanged = false;
+      var lyricsChanged = false;
 
-  final addedFavourites = <String, audio.MusicTrack>{};
-  final addedRecent = <String, audio.MusicTrack>{};
+      final addedFavourites = <String, audio.MusicTrack>{};
+      final addedRecent = <String, audio.MusicTrack>{};
 
-  for (final change in changes) {
-    final entityId = change.entityId;
-    if (entityId.startsWith(_playlistPrefix)) {
-      final id = entityId.substring(_playlistPrefix.length);
-      if (change.tombstone) {
-        playlists.removeWhere((playlist) => playlist.id == id);
-      } else {
-        final playlist = MusicPlaylist.fromJson(change.payload);
-        if (playlist == null || playlist.id != id) continue;
-        final index = playlists.indexWhere((playlist) => playlist.id == id);
-        if (index >= 0) {
-          playlists[index] = playlist;
-        } else if (playlists.length < kMusicPlaylistLimit) {
-          playlists.add(playlist);
+      for (final change in changes) {
+        final entityId = change.entityId;
+        if (entityId.startsWith(_playlistPrefix)) {
+          final id = entityId.substring(_playlistPrefix.length);
+          if (change.tombstone) {
+            playlists.removeWhere((playlist) => playlist.id == id);
+          } else {
+            final playlist = MusicPlaylist.fromJson(change.payload);
+            if (playlist == null || playlist.id != id) continue;
+            final index = playlists.indexWhere((playlist) => playlist.id == id);
+            if (index >= 0) {
+              playlists[index] = playlist;
+            } else if (playlists.length < kMusicPlaylistLimit) {
+              playlists.add(playlist);
+            } else {
+              continue;
+            }
+          }
+          playlistsChanged = true;
+        } else if (entityId.startsWith(_favouritePrefix) || entityId.startsWith(_recentPrefix)) {
+          final isFavourite = entityId.startsWith(_favouritePrefix);
+          final prefix = isFavourite ? _favouritePrefix : _recentPrefix;
+          final key = entityId.substring(prefix.length);
+          final list = isFavourite ? favourites : recent;
+          final added = isFavourite ? addedFavourites : addedRecent;
+          list.removeWhere((track) => musicTrackKey(track) == key);
+          added.remove(key);
+          if (!change.tombstone) {
+            final track = musicTrackFromJson(change.payload);
+            if (track == null) continue;
+            added[key] = track;
+          }
+          if (isFavourite) {
+            favouritesChanged = true;
+          } else {
+            recentChanged = true;
+          }
+        } else if (entityId.startsWith(_dislikePrefix)) {
+          final rule = entityId.substring(_dislikePrefix.length);
+          if (change.tombstone) {
+            dislikes.remove(rule);
+          } else {
+            final value = change.payload['rule'];
+            if (value is! String || value.isEmpty) continue;
+            dislikes
+              ..remove(value)
+              ..add(value);
+            while (dislikes.length > kMusicDislikeLimit) {
+              dislikes.remove(dislikes.first);
+            }
+          }
+          dislikesChanged = true;
+        } else if (entityId.startsWith(_lyricPrefix)) {
+          final key = entityId.substring(_lyricPrefix.length);
+          if (change.tombstone) {
+            lyrics.remove(key);
+          } else {
+            final text = change.payload['text'];
+            if (text is! String) continue;
+            lyrics
+              ..remove(key)
+              ..[key] = text;
+            while (lyrics.length > kMusicLyricOverrideLimit) {
+              lyrics.remove(lyrics.keys.first);
+            }
+          }
+          lyricsChanged = true;
         } else {
           continue;
         }
+        touched.add(entityId);
       }
-      playlistsChanged = true;
-    } else if (entityId.startsWith(_favouritePrefix) || entityId.startsWith(_recentPrefix)) {
-      final isFavourite = entityId.startsWith(_favouritePrefix);
-      final prefix = isFavourite ? _favouritePrefix : _recentPrefix;
-      final key = entityId.substring(prefix.length);
-      final list = isFavourite ? favourites : recent;
-      final added = isFavourite ? addedFavourites : addedRecent;
-      list.removeWhere((track) => musicTrackKey(track) == key);
-      added.remove(key);
-      if (!change.tombstone) {
-        final track = musicTrackFromJson(change.payload);
-        if (track == null) continue;
-        added[key] = track;
+
+      final nextFavourites = [...addedFavourites.values, ...favourites];
+      final nextRecent = [...addedRecent.values, ...recent].take(kMusicRecentLimit).toList();
+
+      if (playlistsChanged) {
+        await _writePlaylists(playlists);
       }
-      if (isFavourite) {
-        favouritesChanged = true;
-      } else {
-        recentChanged = true;
+      if (favouritesChanged) {
+        await _writeTracks(kMusicFavouritesKey, nextFavourites);
       }
-    } else if (entityId.startsWith(_dislikePrefix)) {
-      final rule = entityId.substring(_dislikePrefix.length);
-      if (change.tombstone) {
-        dislikes.remove(rule);
-      } else {
-        final value = change.payload['rule'];
-        if (value is! String || value.isEmpty) continue;
-        dislikes
-          ..remove(value)
-          ..add(value);
-        while (dislikes.length > kMusicDislikeLimit) {
-          dislikes.remove(dislikes.first);
+      if (recentChanged) {
+        await _writeTracks(kMusicRecentKey, nextRecent);
+      }
+      if (dislikesChanged) {
+        await _writeDislikes(dislikes);
+      }
+      if (lyricsChanged) {
+        await _writeLyrics(lyrics);
+      }
+
+      if (ledger != null) {
+        for (final entityId in touched) {
+          final payload = _storedPayload(entityId, playlists, nextFavourites, nextRecent, dislikes, lyrics);
+          await ledger.markApplied(LanSyncScope.musicLibrary, entityId, payload);
         }
       }
-      dislikesChanged = true;
-    } else if (entityId.startsWith(_lyricPrefix)) {
-      final key = entityId.substring(_lyricPrefix.length);
-      if (change.tombstone) {
-        lyrics.remove(key);
-      } else {
-        final text = change.payload['text'];
-        if (text is! String) continue;
-        lyrics
-          ..remove(key)
-          ..[key] = text;
-        while (lyrics.length > kMusicLyricOverrideLimit) {
-          lyrics.remove(lyrics.keys.first);
-        }
-      }
-      lyricsChanged = true;
-    } else {
-      continue;
-    }
-    touched.add(entityId);
-  }
 
-  final nextFavourites = [...addedFavourites.values, ...favourites];
-  final nextRecent = [...addedRecent.values, ...recent].take(kMusicRecentLimit).toList();
-
-  if (playlistsChanged) {
-    await _writePlaylists(playlists);
-  }
-  if (favouritesChanged) {
-    await _writeTracks(kMusicFavouritesKey, nextFavourites);
-  }
-  if (recentChanged) {
-    await _writeTracks(kMusicRecentKey, nextRecent);
-  }
-  if (dislikesChanged) {
-    await _writeDislikes(dislikes);
-  }
-  if (lyricsChanged) {
-    await _writeLyrics(lyrics);
-  }
-
-  if (ledger != null) {
-    for (final entityId in touched) {
-      final payload = _storedPayload(entityId, playlists, nextFavourites, nextRecent, dislikes, lyrics);
-      await ledger.markApplied(LanSyncScope.musicLibrary, entityId, payload);
-    }
-  }
-
-  return touched.length;
-}
+      return touched.length;
+    });
 
 /// The library scope's adapter: entity-level writes plus a merge that keeps
 /// both sides' songs when two devices edited the same playlist.

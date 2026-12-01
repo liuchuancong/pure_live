@@ -4,6 +4,7 @@ import 'dart:convert' show jsonDecode, jsonEncode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:media_core_audio/media_core_audio.dart' as audio;
+import 'package:path/path.dart' as p;
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
 import 'package:pure_live/app/providers/boot/storage_providers.dart' show appPathsProvider;
 import 'package:pure_live/modules/music/controller/library/music_download_settings.dart'
@@ -47,6 +48,7 @@ final class MusicDownloadsController extends Notifier<List<audio.MusicDownloadTa
   late final audio.MusicDownloadQueue _queue;
   StreamSubscription<audio.MusicDownloadTask>? _updates;
   Timer? _persistTimer;
+  final _enqueuing = <String>{};
 
   @override
   List<audio.MusicDownloadTask> build() {
@@ -92,6 +94,18 @@ final class MusicDownloadsController extends Notifier<List<audio.MusicDownloadTa
     final activeSource = source;
     final quality = musicQualityOf(ref.read(musicPlaybackSettingsProvider).quality);
     final directory = ref.read(appPathsProvider).music.path;
+    final reservationKey = <String>[
+      track.sourceId,
+      track.id,
+      quality.id,
+      settings.downloadType.name,
+      p.normalize(directory),
+      settings.downloadPattern,
+      if (settings.downloadGroupByList) listName ?? '',
+    ].join('\u0000');
+    if (!_enqueuing.add(reservationKey)) {
+      return (outcome: MusicDownloadStart.duplicate, error: null);
+    }
     try {
       audio.MusicSource? resolvedSource;
       var resolvedTrack = track;
@@ -134,8 +148,9 @@ final class MusicDownloadsController extends Notifier<List<audio.MusicDownloadTa
         includeTranslation: settings.downloadIncludeTranslation,
         includeRomanization: settings.downloadIncludeRomanization,
       );
-      final existing = _queue.pending.where((task) => task.request.dedupeKey == request.dedupeKey).firstOrNull;
-      if (existing != null || (batchKeys != null && !batchKeys.add(request.dedupeKey))) {
+      final requestKey = _musicDownloadRequestKey(request);
+      final existing = _queue.pending.where((task) => _musicDownloadRequestKey(task.request) == requestKey).firstOrNull;
+      if (existing != null || (batchKeys != null && !batchKeys.add(requestKey))) {
         return (outcome: MusicDownloadStart.duplicate, error: null);
       }
       _queue.enqueue(
@@ -153,10 +168,11 @@ final class MusicDownloadsController extends Notifier<List<audio.MusicDownloadTa
               freshTrack = candidate;
             },
           );
+          audio.MusicLyricPayload? freshLyric;
           if (settings.downloadEmbedLyric || settings.downloadWriteLyric) {
             final source = freshSource ?? activeSource;
             try {
-              lyric = await source.resolveLyric(freshTrack);
+              freshLyric = await source.resolveLyric(freshTrack);
             } on Object catch (error, stackTrace) {
               noteMusicSourceSilence('${source.id} download lyric', error, stackTrace);
             }
@@ -171,7 +187,7 @@ final class MusicDownloadsController extends Notifier<List<audio.MusicDownloadTa
             listName: listName,
             subdirectory: settings.downloadGroupByList ? listName : null,
             coverUrl: track.coverUri?.toString(),
-            lyric: lyric,
+            lyric: freshLyric,
             embedCover: settings.downloadEmbedCover,
             embedLyric: settings.downloadEmbedLyric,
             writeLyricFile: settings.downloadWriteLyric,
@@ -185,6 +201,8 @@ final class MusicDownloadsController extends Notifier<List<audio.MusicDownloadTa
     } on Object catch (failure) {
       appLog.forCategory('music.download').warning('download enqueue failed', fields: {'error': '$failure'});
       return (outcome: MusicDownloadStart.failed, error: '$failure');
+    } finally {
+      _enqueuing.remove(reservationKey);
     }
   }
 
@@ -268,6 +286,15 @@ final class MusicDownloadsController extends Notifier<List<audio.MusicDownloadTa
     }
   }
 }
+
+/// Two requests share a download only when they name the same rendition and
+/// the same final file; list grouping, folder and naming pattern all matter.
+String _musicDownloadRequestKey(audio.MusicDownloadRequest request) => <String>[
+  request.sourceId ?? '',
+  request.trackId ?? request.url,
+  request.qualityId ?? '',
+  p.normalize(request.outputPath),
+].join('\u0000');
 
 /// The module's download queue.
 final musicDownloadsProvider = NotifierProvider<MusicDownloadsController, List<audio.MusicDownloadTask>>(
