@@ -13,7 +13,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart' show GoRouter;
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:live_device/live_device.dart' show PlatformScreenOrientationService, ScreenOrientationService;
-import 'package:live_platform/live_platform.dart' show FormFactor;
 import 'package:media_core/media_core.dart'
     show
         GeometryState,
@@ -38,12 +37,13 @@ import 'package:pure_live/app/app.dart'
         RoomPresentationController,
         RouteCaptionTail,
         SettingsSectionRoute,
+        adaptiveDeviceProvider,
         appPathsProvider,
         audioArbiterProvider,
+        desktopWindowHostProvider,
         fullscreenDriverProvider,
         isPrimaryWindowProvider,
         pipDriverProvider,
-        platformRuntimeProvider,
         resolvedFontFamily,
         roomLeaveProvider,
         roomPresentationProvider,
@@ -68,28 +68,32 @@ import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/shared/player/on_video_colors.dart';
 import 'package:pure_live/shared/shared.dart'
     show
+        AdaptiveLayoutScope,
         DanmakuFormat,
         FloatingVideoHandoff,
         FloatingVideoWindow,
-        LiveWindow,
         PlaybackLayout,
         PlaybackWindowClass,
         PlayerBarButton,
+        PlayerBarTier,
+        PlayerChoiceOption,
         PlayerGlassPill,
+        PlayerMoreHues,
         PlayerMoreRow,
-        PlayerMoreSeg,
+        PlayerMoreTile,
+        PlayerMoreTiles,
+        PlayerPipChrome,
         PlayerStatsOverlay,
         PlayerVolumeHud,
         applyFullscreenOrientation,
         cachedImage,
         capturePlayerFrame,
         danmakuFileFor,
-        kPlaybackWideBreakpoint,
         playerBarrageConfig,
-        playerMoreSectionLabel,
         playerRateLabel,
         playerStatsVisibleProvider,
         showCastUriDialog,
+        showPlayerChoicePanel,
         showPlayerMoreContainer,
         silencePlayer;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
@@ -307,6 +311,7 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
   void _onHandle(PlayerHandle handle) {
     if (_disposed) return;
     _detachPlayer();
+    _aspectRatio = 0;
     _syncSoundHold();
     // A playing mini window belongs to the take the viewer just left; a new
     // one here supersedes it (its close path checkpoints the old).
@@ -324,9 +329,13 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
     // own ratio, and the phone's turn follows it; a page that feeds the
     // drivers nothing gets the config's 16:9 instead.
     _geometry = handle.geometryController.state.listen((state) {
+      if (!mounted || !identical(_handle, handle)) return;
       final size = state.geometry.videoSize;
       if (size.width <= 0 || size.height <= 0) return;
-      _aspectRatio = size.width / size.height;
+      final ratio = size.width / size.height;
+      if (ratio.isFinite && (_aspectRatio - ratio).abs() >= 0.01) {
+        setState(() => _aspectRatio = ratio);
+      }
       ref.read(fullscreenDriverProvider).onVideoSize(size.width, size.height);
       ref.read(pipDriverProvider).onVideoSize(size.width, size.height);
     });
@@ -445,7 +454,7 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
     if (!ok || !mounted) return;
     // The window now carries the sound: this stage goes quiet before the
     // page pops (the stage's own player releases its handle with it).
-    silencePlayer(handle);
+    unawaited(silencePlayer(handle));
     if (mounted && context.mounted && Navigator.of(context).canPop()) Navigator.of(context).pop();
   }
 
@@ -787,8 +796,12 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final windowSize = MediaQuery.sizeOf(context);
-    final playbackLayout = PlaybackLayout.resolve(width: windowSize.width, height: windowSize.height);
+    final device = ref.watch(adaptiveDeviceProvider);
+    final playbackLayout = PlaybackLayout.fromFacts(
+      facts: AdaptiveLayoutScope.of(context),
+      device: device,
+      mediaAspectRatio: _aspectRatio,
+    );
     // 页头在宽 <840 的窗收窄（第二视图的档）；宽 <600 或高 <480 的窗是
     // 舞台自己——页头与列表列退场，列表走右缘抽屉（与全屏同款）。判定是
     // 窗口的形状，与平台无关：小桌面窗与手机同款。
@@ -863,18 +876,28 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
                     Expanded(
                       child: LayoutBuilder(
                         builder: (context, constraints) {
-                          final inline = constraints.maxWidth >= kPlaybackWideBreakpoint;
+                          final localLayout = PlaybackLayout.fromFacts(
+                            facts: AdaptiveLayoutScope.of(context),
+                            device: device,
+                            containerSize: constraints.biggest,
+                            mediaAspectRatio: _aspectRatio,
+                          );
+                          final inline = localLayout.containerClass == PlaybackWindowClass.wide;
                           final list = _previewList();
                           if (!inline) {
                             if (_listOpen) return list;
-                            return _stageOf(t, compact: LiveWindow.isCompact(constraints.maxWidth));
+                            return _stageOf(t, compact: localLayout.containerClass == PlaybackWindowClass.compact);
                           }
                           // The bar's own room is what the stage got, not what the
                           // window has: the list column takes part of the width.
-                          final stage = _stageOf(
-                            t,
-                            compact: LiveWindow.isCompact(constraints.maxWidth - _listWidth - 10),
+                          final stageWidth = constraints.maxWidth - _listWidth - 10;
+                          final stageLayout = PlaybackLayout.fromFacts(
+                            facts: AdaptiveLayoutScope.of(context),
+                            device: device,
+                            containerSize: Size(stageWidth, constraints.maxHeight),
+                            mediaAspectRatio: _aspectRatio,
                           );
+                          final stage = _stageOf(t, compact: stageLayout.containerClass == PlaybackWindowClass.compact);
                           if (_theater) {
                             // The theatre: the picture owns the body and the list
                             // floats over its end edge, on the theme's surface so
@@ -1066,58 +1089,49 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
     );
   }
 
-  /// The compact window's strip: the restore pill leads, the title carries
-  /// the window's drag and the double press that restores, and the ✕ closes
-  /// the window through the same leave the other windows close by.
-  Widget _pipStrip(Translations t) {
+  /// The compact window's chrome: the shared small window's corners — the
+  /// way back to the preview leading the take's name top-left, the close
+  /// top-right — over the player's own transport, which keeps the clip's
+  /// line and the sound along the bottom edge; the window's pin stands at
+  /// that bar's end (see [_barActions]).
+  Widget _pipChrome(Translations t) {
     final theme = DsTheme.of(context);
-    return Container(
-      padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s8, DsSpace.s12, DsSpace.s20),
-      decoration: BoxDecoration(gradient: OnVideoColors.shade(edge: VerticalDirection.up)),
-      child: Row(
-        spacing: DsSpace.s8,
-        children: [
-          PlayerGlassPill(
-            child: PlayerBarButton(
-              icon: DsIcons.pictureInPicture2,
-              label: t.player.pipOff,
-              autofocus: true,
-              onPressed: () {
-                final handle = _handle;
-                if (handle != null) unawaited(_presentation.exit(handle.id));
-              },
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final control = PlayerBarTier.controlFootprint(context);
+        // The name's room: what the two corner pills and the window's insets
+        // leave of the window.
+        final nameMax = (constraints.maxWidth - 2 * control - 56).clamp(0, double.infinity).toDouble();
+        return PlayerPipChrome(
+          visible: _chromeVisible,
+          width: constraints.maxWidth,
+          control: control,
+          onRestore: () {
+            final handle = _handle;
+            if (handle != null) unawaited(_presentation.exit(handle.id));
+          },
+          onClose: () {
+            final close = ref.read(roomLeaveProvider);
+            if (close == null) return;
+            unawaited(_handle?.pause());
+            unawaited(close());
+          },
+          // The player's own bar wakes under the pointer and settles on its
+          // clock; the corners follow it and keep no timer of their own.
+          onWake: () {},
+          restoreLabel: t.common.backToVideo,
+          identity: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: nameMax),
+            child: Text(
+              _current?.title ?? '',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.typography.labelStrong.copyWith(color: OnVideoColors.foreground),
             ),
           ),
-          Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onPanStart: (_) => unawaited(ref.read(windowsPipWindowProvider)?.startDragging() ?? Future<void>.value()),
-              onDoubleTap: () {
-                final handle = _handle;
-                if (handle != null) unawaited(_presentation.exit(handle.id));
-              },
-              child: Text(
-                _current?.title ?? '',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.typography.bodyStrong.copyWith(color: OnVideoColors.foreground),
-              ),
-            ),
-          ),
-          PlayerGlassPill(
-            child: PlayerBarButton(
-              icon: DsIcons.x,
-              label: t.common.close,
-              onPressed: () {
-                final close = ref.read(roomLeaveProvider);
-                if (close == null) return;
-                unawaited(_handle?.pause());
-                unawaited(close());
-              },
-            ),
-          ),
-        ],
-      ),
+          foot: false,
+        );
+      },
     );
   }
 
@@ -1133,9 +1147,9 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
     final stage = _stageOf(t, compact: compact, immersive: true, pipOwned: pipOwned, ownsWindow: ownsWindow);
     if (pipOwned) {
       // The compact window keeps its page's keys: Escape is the way back to
-      // it, I raises the stream's figures over the picture. The strip below
-      // is its only chrome — the restore verb leads, the title drags the
-      // window, and the ✕ closes it.
+      // it, I raises the stream's figures over the picture. Its chrome is the
+      // shared small window's: the corners over the player's own transport,
+      // the band at the top moving the window.
       return CallbackShortcuts(
         bindings: {
           const SingleActivator(LogicalKeyboardKey.escape): () {
@@ -1150,7 +1164,24 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
             fit: StackFit.expand,
             children: [
               stage,
-              PositionedDirectional(top: 0, start: 0, end: 0, child: _pipStrip(t)),
+              // The band that moves the window: the top 44 px, under the
+              // chrome. A double press on it hands the preview back.
+              PositionedDirectional(
+                start: 0,
+                end: 0,
+                top: 0,
+                height: 44,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onPanStart: (_) =>
+                      unawaited(ref.read(windowsPipWindowProvider)?.startDragging() ?? Future<void>.value()),
+                  onDoubleTap: () {
+                    final handle = _handle;
+                    if (handle != null) unawaited(_presentation.exit(handle.id));
+                  },
+                ),
+              ),
+              Positioned.fill(child: _pipChrome(t)),
             ],
           ),
         ),
@@ -1254,23 +1285,17 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
     // The header and the list are the page's chrome, so they wear the theme's
     // ink; only the picture's own box stays dark whatever the theme is.
     final colors = DsTheme.colorsOf(context);
-    // The header keeps only the file's own errands — walk the list, open what
-    // is playing, take it off the disk. The verbs that act on the picture
-    // itself (the frame copy, where it goes, its sound and its danmaku) live
-    // over the picture, at its top-right corner and on the player's bar,
-    // where the hand already is while watching.
+    // The header keeps only the file's own errands — open what is playing,
+    // take it off the disk, and on a narrow window the way to the list. The
+    // verbs that act on the picture itself (the frame copy, where it goes,
+    // its sound and its danmaku) live over the picture, at its top-right
+    // corner and on the player's bar, and the walk through the list is the
+    // bar's own steps either side of play, where the hand already is while
+    // watching — once, not once more here.
     final size = narrow ? 30.0 : 36.0;
     Widget button(DsIconData icon, String semanticLabel, {VoidCallback? onPressed}) =>
         _HeaderButton(icon: icon, semanticLabel: semanticLabel, onPressed: onPressed, size: size);
     final actions = <Widget>[
-      if (widget.items.length > 1 && !(narrow && _listOpen)) ...[
-        button(DsIcons.chevronLeft, t.common.previewPrevious, onPressed: _index > 0 ? () => _select(_index - 1) : null),
-        button(
-          DsIcons.chevronRight,
-          t.common.previewNext,
-          onPressed: _index < widget.items.length - 1 ? () => _select(_index + 1) : null,
-        ),
-      ],
       if (narrow)
         button(
           _listOpen ? DsIcons.playCircle : DsIcons.listVideo,
@@ -1498,11 +1523,12 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
         // walk is the only way through it (the room's keepControls rule, and
         // the zero the setting itself spells 常显).
         barHideAfter: Duration(
-          seconds: ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv
+          seconds: ref.watch(adaptiveDeviceProvider).isTv
               ? 0
               : ref.watch(
-                modulePlaybackSettingsProvider(PlayerModule.preview).select((settings) => settings.controlsAutoHideSeconds),
-              ),
+                  modulePlaybackSettingsProvider(PlayerModule.preview)
+                      .select((settings) => settings.controlsAutoHideSeconds),
+                ),
         ),
         onHandle: _onHandle,
         onBarVisibleChanged: (value) {
@@ -1528,7 +1554,13 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
         // window verbs below — the picture's session verbs (the frame copy,
         // the cast, the floating windows, the more) live in the stage's
         // top-right cluster, and the bar keeps no second copy of them.
-        barActions: _barActions(t, compact: compact),
+        barActions: _barActions(t),
+        // The takes step either side of play — a series' own order — once
+        // the bar has room for the steps; the level rides beside the mute
+        // until a touch width folds it.
+        barStepBack: _barStep(t, forward: false),
+        barStepForward: _barStep(t, forward: true),
+        barSound: compact ? null : _barSound(t),
         barLeading: immersive && !pipOwned && !ownsWindow
             ? PlayerGlassPill(
                 child: PlayerBarButton(
@@ -1545,14 +1577,10 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
     // volume chip is the picture's own answer to a drag or a wheel.
     final player = _handle;
     // The chrome over the picture follows the bar: a take that is playing and
-    // alone has no pills over it and no arrows on its edges. The drawer's tab
-    // claims the end edge in the immersive layout, so the next arrow steps
-    // inboard of it.
+    // alone has no pills over it. The small window wears the shared chrome
+    // alone: its corners and its title are the chrome's, and the transport
+    // below is the player's own bar — no cluster over it.
     final chrome = _chromeVisible;
-    final showArrows = chrome && widget.items.length > 1;
-    final endInset = immersive && !(_presentationMode == PresentationMode.pip && _presentation.pipOwnsWindow)
-        ? (_drawerOpen ? _drawerWidth : _drawerTabWidth) + DsSpace.s8
-        : DsSpace.s8;
     final layers = <Widget>[
       stage,
       if (player != null && stats)
@@ -1566,15 +1594,14 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
           bottom: 0,
           child: PlayerVolumeHud(value: value),
         ),
-      if (chrome) ...[
+      if (chrome && !pipOwned) ...[
         PositionedDirectional(
           top: DsSpace.s12,
           end: DsSpace.s12,
           child: _topActions(t, immersive: immersive),
         ),
         // The frame's copy on the picture's right edge, the room column's
-        // verb: hung just under the cluster so the next arrow keeps the
-        // edge's middle to itself.
+        // verb, hung just under the cluster.
         if ((_handle?.canCaptureScreenshot ?? false) && _current?.exists == true)
           PositionedDirectional(
             top: DsSpace.s20 + 40,
@@ -1588,24 +1615,9 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
             ),
           ),
       ],
-      // The neighbours, on the picture's own edges where a viewer's hand
-      // already is: step past a take without aiming at a corner button.
-      if (showArrows && _index > 0)
-        PositionedDirectional(
-          top: 0,
-          bottom: 0,
-          start: 0,
-          width: 48,
-          child: Center(child: _EdgeArrow(forward: false, onPressed: () => _select(_index - 1))),
-        ),
-      if (showArrows && _index < widget.items.length - 1)
-        PositionedDirectional(
-          top: 0,
-          bottom: 0,
-          end: endInset,
-          width: 48,
-          child: Center(child: _EdgeArrow(forward: true, onPressed: () => _select(_index + 1))),
-        ),
+      // The step to the take before or after this one is the bar's, either
+      // side of play, where every player keeps it — once, and not again on
+      // the picture's edges.
     ];
     final stack = Listener(
       onPointerSignal: (signal) {
@@ -1643,6 +1655,14 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
         mainAxisSize: MainAxisSize.min,
         spacing: DsSpace.s4,
         children: [
+          // The small window leads the cluster, the room's own order: where
+          // the picture goes comes before what is done to it.
+          if (handle != null && _presentation.pipAvailable)
+            PlayerBarButton(
+              icon: pip ? DsIcons.pictureInPicture2 : DsIcons.pictureInPicture,
+              label: pip ? t.player.pipOff : t.player.pipOn,
+              onPressed: () => unawaited(_togglePip()),
+            ),
           // 投屏 of the file itself. A renderer cannot read this disk, but the
           // DLNA backend serves the path over the LAN through its own media
           // server, so a finished take casts the way a stream does.
@@ -1653,16 +1673,14 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
               onPressed: () =>
                   unawaited(showCastUriDialog(context, url: File(entry.path).uri.toString(), title: entry.title)),
             ),
-          if (handle != null && _presentation.pipAvailable)
-            PlayerBarButton(
-              icon: pip ? DsIcons.pictureInPicture2 : DsIcons.pictureInPicture,
-              label: pip ? t.player.pipOff : t.player.pipOn,
-              onPressed: () => unawaited(_togglePip()),
-            ),
           // The mini window is the destinations' last stop: keep the frame,
           // send it to a TV, shrink it to a corner of the app.
           if (_miniWindowReady && ref.watch(playbackSettingsProvider.select((settings) => settings.floatWindow)))
-            PlayerBarButton(icon: DsIcons.appWindow, label: t.common.miniWindow, onPressed: () => unawaited(_enterMiniWindow())),
+            PlayerBarButton(
+              icon: DsIcons.appWindow,
+              label: t.common.miniWindow,
+              onPressed: () => unawaited(_enterMiniWindow()),
+            ),
           PlayerBarButton(
             icon: DsIcons.ellipsisVertical,
             label: t.common.more,
@@ -1676,157 +1694,171 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
                 context,
                 content: (context, {required labeled}) => StatefulBuilder(
                   builder: (context, setPanel) {
-                    Widget check({required bool on}) => DsIcon(
-                      DsIcons.check,
-                      size: 14,
-                      color: on ? DsTheme.colorsOf(context).accent : DsTheme.colorsOf(context).textMuted,
-                    );
                     final settings = ref.read(playbackSettingsProvider);
                     final visible = settings.danmakuVisible;
+                    final stats = ref.read(playerStatsVisibleProvider);
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: DsSpace.s4,
+                      spacing: DsSpace.s12,
                       children: [
-                        // The pace: the bar chip's six choices as segments —
-                        // the live one in the accent ink.
-                        PlayerMoreRow(
-                          label: t.player.speed,
-                          leading: DsIcons.timer,
-                          value: null,
-                          onTap: null,
-                          trailing: PlayerMoreSeg<double>(
-                            values: kPreviewRates,
-                            labels: [for (final value in kPreviewRates) playerRateLabel(value)],
-                            current: _rate,
-                            onPick: (value) {
-                              unawaited(_setRate(value));
-                              setPanel(() {});
-                            },
-                          ),
-                        ),
-                        playerMoreSectionLabel(context, t.settings.fit),
-                        for (final option in PlaybackFit.values)
-                          PlayerMoreRow(
-                            label: fitLabels(t)[option.index],
-                            leading: DsIcons.scaling,
-                            value: null,
-                            onTap: () {
-                              unawaited(ref.read(playbackSettingsProvider.notifier).setFit(option));
-                              setPanel(() {});
-                            },
-                            trailing: check(on: option == settings.fit),
-                          ),
-                        // The sound without the picture, the loop, the flying
-                        // danmaku: the quieter switches, said in the panel the
-                        // menu used to spread across itself.
-                        PlayerMoreRow(
-                          label: _audioOnly ? t.player.restoreVideo : t.player.audioOnlyMode,
-                          leading: DsIcons.headphones,
-                          value: null,
-                          onTap: handle == null
-                              ? null
-                              : () {
-                                  unawaited(_setAudioOnly(!_audioOnly));
+                        // What the panel does, over what it sets: the sound without
+                        // the picture, the take from the top again, and — in the
+                        // page's own layout — the list column floating over the
+                        // picture, which a narrow window has no room for and a
+                        // mode that owns the window does not need. The cast, the
+                        // small window and the mini window ride the corner cluster.
+                        PlayerMoreTiles(
+                          tiles: [
+                            PlayerMoreTile(
+                              color: PlayerMoreHues.audio,
+                              icon: DsIcons.headphones,
+                              label: _audioOnly ? t.player.restoreVideo : t.player.audioOnlyMode,
+                              lit: _audioOnly,
+                              onTap: handle == null
+                                  ? null
+                                  : () {
+                                      unawaited(_setAudioOnly(!_audioOnly));
+                                      setPanel(() {});
+                                    },
+                            ),
+                            PlayerMoreTile(
+                              color: PlayerMoreHues.loop,
+                              icon: DsIcons.repeat,
+                              label: t.common.previewLoop,
+                              lit: _loop,
+                              onTap: handle == null
+                                  ? null
+                                  : () {
+                                      unawaited(_setLoop(!_loop));
+                                      setPanel(() {});
+                                    },
+                            ),
+                            if (!immersive)
+                              PlayerMoreTile(
+                                color: PlayerMoreHues.switchOver,
+                                icon: DsIcons.layoutHeaderSidebarRight,
+                                label: _theater ? t.room.theaterOff : t.room.theaterOn,
+                                lit: _theater,
+                                onTap: () {
+                                  setState(() => _theater = !_theater);
                                   setPanel(() {});
                                 },
-                          trailing: DsSwitch(
-                            value: _audioOnly,
-                            onChanged: (_) {
-                              unawaited(_setAudioOnly(!_audioOnly));
-                              setPanel(() {});
-                            },
-                          ),
+                              ),
+                          ],
                         ),
-                        PlayerMoreRow(
-                          label: t.common.previewLoop,
-                          leading: DsIcons.repeat,
-                          value: null,
-                          onTap: handle == null
-                              ? null
-                              : () {
-                                  unawaited(_setLoop(!_loop));
-                                  setPanel(() {});
-                                },
-                          trailing: DsSwitch(
-                            value: _loop,
-                            onChanged: (_) {
-                              unawaited(_setLoop(!_loop));
-                              setPanel(() {});
-                            },
-                          ),
-                        ),
-                        // A take with a sidecar keeps the pair, a take without
-                        // one says why the switch stands down.
-                        PlayerMoreRow(
-                          label: _danmakuLoading
-                              ? t.common.previewDanmakuLoading
-                              : _hasDanmaku
-                              ? (visible ? t.common.danmakuOff : t.common.danmakuOn)
-                              : t.common.previewDanmakuOff,
-                          leading: DsIcons.captions,
-                          value: null,
-                          onTap: _hasDanmaku
-                              ? () {
-                                  unawaited(
-                                    ref.read(playbackSettingsProvider.notifier).setDanmakuVisible(value: !visible),
-                                  );
-                                  setPanel(() {});
-                                }
-                              : null,
-                          trailing: DsSwitch(
-                            value: _hasDanmaku && visible,
-                            onChanged: _hasDanmaku
-                                ? (_) {
-                                    unawaited(
-                                      ref
-                                          .read(playbackSettingsProvider.notifier)
-                                          .setDanmakuVisible(value: !visible),
-                                    );
-                                    setPanel(() {});
-                                  }
-                                : null,
-                          ),
-                        ),
-                        // The settings door: the container gives way, the
-                        // page takes the walk to the danmaku section itself.
-                        PlayerMoreRow(
-                          label: t.common.previewDanmakuSettings,
-                          leading: DsIcons.slidersHorizontal,
-                          value: null,
-                          onTap: () {
-                            Navigator.of(context).pop();
-                            _openDanmakuSettings();
-                          },
-                        ),
-                        // The theatre needs the list column to float, which a
-                        // narrow window has no room for and a mode that owns
-                        // the window does not need. The pills row is only
-                        // drawn in-page (the header's layout is gone once a
-                        // mode owns the window), so this is where the verb is
-                        // offered from.
-                        if (!immersive)
-                          PlayerMoreRow(
-                            label: _theater ? t.room.theaterOff : t.room.theaterOn,
-                            leading: DsIcons.layoutHeaderSidebarRight,
-                            value: null,
-                            onTap: () {
-                              setState(() => _theater = !_theater);
-                              setPanel(() {});
-                            },
-                            trailing: check(on: _theater),
-                          ),
-                        PlayerMoreRow(
-                          label: t.player.statsToggle,
-                          leading: DsIcons.activity,
-                          value: null,
-                          onTap: handle == null
-                              ? null
-                              : () {
+                        DsListSection(
+                          children: [
+                            // The pace and the picture's shape: a choice each, the
+                            // current word on the row and the pick on a panel of its
+                            // own — where six shapes never have to share this one.
+                            PlayerMoreRow(
+                              label: t.player.speed,
+                              leading: DsIcons.timer,
+                              value: playerRateLabel(_rate),
+                              onTap: () => unawaited(
+                                showPlayerChoicePanel(
+                                  context,
+                                  title: t.player.speed,
+                                  options: [
+                                    for (final value in kPreviewRates)
+                                      PlayerChoiceOption(
+                                        label: playerRateLabel(value),
+                                        selected: value == _rate,
+                                        onPick: () => unawaited(_setRate(value)),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            PlayerMoreRow(
+                              label: t.settings.fit,
+                              leading: DsIcons.scaling,
+                              value: fitLabels(t)[settings.fit.index],
+                              onTap: () => unawaited(
+                                showPlayerChoicePanel(
+                                  context,
+                                  title: t.settings.fit,
+                                  options: [
+                                    for (final option in PlaybackFit.values)
+                                      PlayerChoiceOption(
+                                        label: fitLabels(t)[option.index],
+                                        selected: option == settings.fit,
+                                        // The pick holds the notifier: it runs once the
+                                        // choice panel is gone.
+                                        onPick: () =>
+                                            unawaited(ref.read(playbackSettingsProvider.notifier).setFit(option)),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            // A take with a sidecar keeps the pair, a take without one
+                            // says why the switch stands down.
+                            PlayerMoreRow(
+                              label: _danmakuLoading
+                                  ? t.common.previewDanmakuLoading
+                                  : _hasDanmaku
+                                  ? (visible ? t.common.danmakuOff : t.common.danmakuOn)
+                                  : t.common.previewDanmakuOff,
+                              leading: DsIcons.captions,
+                              value: null,
+                              onTap: _hasDanmaku
+                                  ? () {
+                                      unawaited(
+                                        ref.read(playbackSettingsProvider.notifier).setDanmakuVisible(value: !visible),
+                                      );
+                                      setPanel(() {});
+                                    }
+                                  : null,
+                              trailing: DsSwitch(
+                                value: _hasDanmaku && visible,
+                                onChanged: _hasDanmaku
+                                    ? (_) {
+                                        unawaited(
+                                          ref
+                                              .read(playbackSettingsProvider.notifier)
+                                              .setDanmakuVisible(value: !visible),
+                                        );
+                                        setPanel(() {});
+                                      }
+                                    : null,
+                              ),
+                            ),
+                            // The settings door: the container gives way, the page
+                            // takes the walk to the danmaku section itself.
+                            PlayerMoreRow(
+                              label: t.common.previewDanmakuSettings,
+                              leading: DsIcons.slidersHorizontal,
+                              value: null,
+                              onTap: () {
+                                Navigator.of(context).pop();
+                                _openDanmakuSettings();
+                              },
+                            ),
+                            // Read fresh on the panel's own redraw: the pick flips the
+                            // provider under the row, and this switch is the first
+                            // thing the redraw reads.
+                            PlayerMoreRow(
+                              label: t.player.statsToggle,
+                              leading: DsIcons.activity,
+                              value: null,
+                              onTap: handle == null
+                                  ? null
+                                  : () {
+                                      ref.read(playerStatsVisibleProvider.notifier).toggle();
+                                      setPanel(() {});
+                                    },
+                              trailing: DsSwitch(
+                                value: stats,
+                                onChanged: (_) {
                                   ref.read(playerStatsVisibleProvider.notifier).toggle();
                                   setPanel(() {});
                                 },
-                          trailing: check(on: ref.read(playerStatsVisibleProvider)),
+                              ),
+                            ),
+                          ],
                         ),
+                        const SizedBox(height: DsSpace.s12),
                       ],
                     );
                   },
@@ -1839,48 +1871,37 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
     );
   }
 
-  /// The bar's right end, the page's own verbs in the player's row: the
-  /// volume the page drives (a drag or a wheel sets it too) and the window
-  /// pair. The frame copy and the floating mini window live at the
-  /// picture's top-right pill — the session verbs' own corner — so the bar
-  /// keeps no second copy of them.
+  /// The bar's right end, the picture's bottom-right corner: the window pair
+  /// — the desktop's window-fullscreen, then the system fullscreen. The frame
+  /// copy and the floating mini window live at the picture's top-right pill —
+  /// the session verbs' own corner — so the bar keeps no second copy of them.
   ///
-  /// A touch width has no room for a slider, so it folds: the volume leaves
-  /// (mute is the player's button at any width).
-  List<Widget> _barActions(Translations t, {required bool compact}) {
+  /// The small window has no fullscreen to toggle: there the corner is the
+  /// window's pin, the one window verb a small window has.
+  List<Widget> _barActions(Translations t) {
     final handle = _handle;
     final presentation = ref.watch(roomPresentationProvider);
-    final windowFullscreen = presentation == PresentationMode.windowFullscreen;
-    // The bottom row's own verbs: the sound and the file. The volume slider
-    // joins the transport's mute pill on a wide row; a narrow one keeps the
-    // mute alone.
-    return [
-      if (!compact)
-        SizedBox(
-          width: 96,
-          child: DsSlider(
-            value: _volume,
-            semanticLabel: t.player.volume,
-            style: const DsSliderStyle(
-              height: 24,
-              trackHeight: 4,
-              trackColor: OnVideoColors.track,
-              fillColor: OnVideoColors.foreground,
-              thumbColor: OnVideoColors.foreground,
-              thumbSize: 12,
-            ),
-            onChanged: handle == null ? null : (value) => unawaited(_setVolume(value)),
-          ),
+    if (presentation == PresentationMode.pip) {
+      final pinned = ref.watch(playbackSettingsProvider.select((settings) => settings.windowsPipAlwaysOnTop));
+      return [
+        PlayerBarButton(
+          icon: pinned ? DsIcons.pin : DsIcons.pinOff,
+          label: pinned ? t.player.unpin : t.player.pinOnTop,
+          selected: pinned,
+          onPressed: () {
+            final next = !ref.read(playbackSettingsProvider).windowsPipAlwaysOnTop;
+            unawaited(ref.read(playbackSettingsProvider.notifier).setWindowsPipAlwaysOnTop(value: next));
+            unawaited(ref.read(desktopWindowHostProvider).setAlwaysOnTop(value: next));
+          },
         ),
-      // The window's own verbs at the row's end, the room bar's pair: the
-      // in-app fullscreen where a desktop can fill its window, and the
-      // system fullscreen whose button doubles as the way back out of
-      // whichever mode is active. The sound-only mode and the replay switch
-      // read in the more menu, where the quieter verbs live.
+      ];
+    }
+    final windowFullscreen = presentation == PresentationMode.windowFullscreen;
+    return [
+      // The window's own shape with the arrows that say which way it
+      // goes — the pair every player's bar wears.
       if (_desktop)
         PlayerBarButton(
-          // The window's own shape with the arrows that say which way it
-          // goes — the pair every player's bar wears.
           icon: windowFullscreen ? DsIcons.squareShrinkUpLeftDownRight : DsIcons.squareExpandUpRightDownLeft,
           label: windowFullscreen ? t.player.windowFullscreenOff : t.player.windowFullscreenOn,
           selected: windowFullscreen,
@@ -1893,6 +1914,43 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
         onPressed: handle == null ? null : () => unawaited(_toggleFullscreen()),
       ),
     ];
+  }
+
+  /// The step to the take before or after this one, where there is one: the
+  /// steps a series walks from the bar, either side of play. The small window
+  /// is too small to walk in, and keeps the transport alone.
+  Widget? _barStep(Translations t, {required bool forward}) {
+    final first = _index <= 0;
+    final last = _index >= widget.items.length - 1;
+    if (first && !forward || last && forward) return null;
+    if (ref.watch(roomPresentationProvider) == PresentationMode.pip) return null;
+    return PlayerBarButton(
+      icon: forward ? DsIcons.skipForward : DsIcons.skipBack,
+      label: forward ? t.common.previewNext : t.common.previewPrevious,
+      onPressed: () => _select(_index + (forward ? 1 : -1)),
+    );
+  }
+
+  /// The sound's level beside the mute: a drag or a wheel on the picture sets
+  /// it too.
+  Widget _barSound(Translations t) {
+    final handle = _handle;
+    return SizedBox(
+      width: 96,
+      child: DsSlider(
+        value: _volume,
+        semanticLabel: t.player.volume,
+        style: const DsSliderStyle(
+          height: 24,
+          trackHeight: 4,
+          trackColor: OnVideoColors.track,
+          fillColor: OnVideoColors.foreground,
+          thumbColor: OnVideoColors.foreground,
+          thumbSize: 12,
+        ),
+        onChanged: handle == null ? null : (value) => unawaited(_setVolume(value)),
+      ),
+    );
   }
 
   /// Whether this host offers the in-app window-fullscreen button: a desktop
@@ -2145,7 +2203,9 @@ final class _Splitter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // A drag-only seam says nothing to a reader; it carries its name.
+    // A drag-only seam says nothing to a reader; it carries its name. Its
+    // line wears the theme's own border: the seam sits on the page, not on
+    // the picture, and a white wash on it only reads in the dark theme.
     return Semantics(
       label: context.t.common.previewSplitter,
       child: MouseRegion(
@@ -2155,10 +2215,10 @@ final class _Splitter extends StatelessWidget {
           onHorizontalDragUpdate: (details) => onDrag(details.delta.dx),
           // A double press is the way back to the width the page starts with.
           onDoubleTap: onReset,
-          child: const SizedBox(
+          child: SizedBox(
             width: 10,
             child: Center(
-              child: SizedBox(width: 1, height: 48, child: ColoredBox(color: Color(0x33FFFFFF))),
+              child: SizedBox(width: 1, height: 48, child: ColoredBox(color: DsTheme.colorsOf(context).border)),
             ),
           ),
         ),
@@ -2240,33 +2300,6 @@ final class _DrawerTab extends StatelessWidget {
               ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// The neighbour step on the picture's own edge: a glass tile at the vertical
-/// middle, going to the previous or the next entry. A take is switched where
-/// the hand already is, and the arrow that has no neighbour to offer hides
-/// rather than sitting there dead.
-final class _EdgeArrow extends StatelessWidget {
-  const _EdgeArrow({required this.forward, required this.onPressed});
-
-  /// Whether the arrow leads to the next entry (the end edge) rather than to
-  /// the previous one (the start edge).
-  final bool forward;
-
-  /// What stepping does.
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.t;
-    return PlayerGlassPill(
-      child: PlayerBarButton(
-        icon: forward ? DsIcons.chevronRight : DsIcons.chevronLeft,
-        label: forward ? t.common.previewNext : t.common.previewPrevious,
-        onPressed: onPressed,
       ),
     );
   }

@@ -19,6 +19,7 @@ export 'player_control_bar.dart';
 export 'player_glass_card.dart';
 export 'player_more_container.dart';
 export 'player_overlay.dart';
+export 'player_pip_chrome.dart';
 export 'player_rate_label.dart';
 export 'player_screenshot.dart';
 export 'player_seek_layer.dart';

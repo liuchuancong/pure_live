@@ -2,6 +2,8 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
+import 'package:pure_live/shared/layout/window_breakpoints.dart' show LiveWindow;
 
 /// Where a download task stands, as every manager's row says it. The
 /// managers' engines name their phases differently; this is the one reading
@@ -336,10 +338,10 @@ final class DownloadTaskCard extends StatelessWidget {
               if (actions != null) downloadRowVerb(context, phase, actions!, playable: playable),
               if (menu != null)
                 DsMenuAnchor(
-                  semanticLabel: t.common.more,
+                  semanticLabel: '$title · ${t.common.more}',
                   align: DsAlign.end,
                   builder: (context, controller, child) => DsPressable(
-                    semanticLabel: t.common.more,
+                    semanticLabel: '$title · ${t.common.more}',
                     onPressed: controller.toggle,
                     builder: (context, states, _) {
                       final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
@@ -357,19 +359,10 @@ final class DownloadTaskCard extends StatelessWidget {
                 ),
             ],
           ),
-          Row(
-            spacing: DsSpace.s8,
-            children: [
-              downloadRowBadge(context, phase, label: badgeLabel),
-              if (showProgress)
-                Expanded(
-                  child: DsProgressBar(
-                    value: fraction,
-                    semanticLabel: progressLabel ?? title,
-                    style: const DsProgressBarStyle(height: 8),
-                  ),
-                ),
-              Flexible(
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final badge = Flexible(child: downloadRowBadge(context, phase, label: badgeLabel));
+              final facts = Flexible(
                 child: Text(
                   caption,
                   maxLines: 2,
@@ -377,8 +370,34 @@ final class DownloadTaskCard extends StatelessWidget {
                   textAlign: showProgress ? TextAlign.right : TextAlign.left,
                   style: theme.typography.caption.copyWith(color: captionColor),
                 ),
-              ),
-            ],
+              );
+              final progress = DsProgressBar(
+                value: fraction,
+                semanticLabel: progressLabel ?? title,
+                style: const DsProgressBarStyle(height: 8),
+              );
+              final stacked =
+                  showProgress &&
+                  (constraints.maxWidth < LiveWindow.pair || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21);
+              if (stacked) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: DsSpace.s6,
+                  children: [
+                    Row(spacing: DsSpace.s8, children: [badge, facts]),
+                    progress,
+                  ],
+                );
+              }
+              return Row(
+                spacing: DsSpace.s8,
+                children: [
+                  badge,
+                  if (showProgress) Expanded(child: progress),
+                  facts,
+                ],
+              );
+            },
           ),
         ],
       ),
@@ -436,7 +455,16 @@ final class DownloadGroupHead extends StatelessWidget {
               style: theme.typography.body.copyWith(fontWeight: FontWeight.w600, color: colors.text),
             ),
           ),
-          if (countLine case final line?) Text(line, style: theme.typography.caption.copyWith(color: colors.textMuted)),
+          if (countLine case final line?)
+            Flexible(
+              child: Text(
+                line,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.end,
+                style: theme.typography.caption.copyWith(color: colors.textMuted),
+              ),
+            ),
           DsMenuAnchor(
             semanticLabel: menuSemanticLabel,
             align: DsAlign.end,

@@ -48,14 +48,56 @@ void main() {
     expect(FloatingVideoWindow.isShowing, isTrue);
     expect(find.byType(FloatingVideoView), findsOneWidget);
 
-    // A failed open leaves the window's own words up, not a blank box —
-    // the title reads twice (the drag bar and the failed-state line).
-    expect(find.text('测试视频'), findsNWidgets(2));
+    // A failed open leaves the window's own words up, not a blank box: the
+    // take's title stands in the middle of the picture until the failure is
+    // known. A phone's small window has no title bar — its corners are the
+    // close and the way back, nothing else — so the title reads once.
+    expect(find.text('测试视频'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate((widget) => widget is PlayerBarButton && widget.iconAsset == 'assets/icons/play.svg'),
+      findsNothing,
+    );
 
     FloatingVideoWindow.dismiss();
     await tester.pump();
     expect(FloatingVideoWindow.isShowing, isFalse);
     expect(find.byType(FloatingVideoView), findsNothing);
+  });
+
+  testWidgets('the resize button expands the floating window by one step', (tester) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpApp(tester);
+
+    final shown = FloatingVideoWindow.show(await handoff());
+    await tester.pump();
+    expect(await shown, isTrue);
+    await tester.pump();
+
+    final view = find.byType(FloatingVideoView);
+    final resize = find.byWidgetPredicate(
+      (widget) => widget is PlayerBarButton && widget.label == t.common.resizeWindow,
+    );
+    expect(resize, findsOneWidget);
+    expect(tester.getSize(resize).shortestSide, 44);
+    final box = find
+        .ancestor(
+          of: resize,
+          matching: find.byWidgetPredicate((widget) => widget is Positioned && widget.width != null),
+        )
+        .first;
+    final before = tester.widget<Positioned>(box).width!;
+    final surface = find.descendant(of: view, matching: find.byType(ClipRRect)).first;
+    expect(tester.getSize(surface).width, before);
+    await tester.tap(resize);
+    await tester.pump();
+    expect(find.descendant(of: view, matching: resize), findsOneWidget);
+    expect(tester.widget<Positioned>(box).width, before + 48);
+    expect(tester.getSize(surface).width, before + 48);
+
+    FloatingVideoWindow.dismiss();
+    await tester.pump();
   });
 
   testWidgets('a second handoff supersedes the window and stays single', (tester) async {
@@ -121,7 +163,7 @@ void main() {
     await tester.pump();
 
     expect(find.byType(FloatingVideoView), findsOneWidget);
-    expect(find.text('取而代之的新窗口'), findsNWidgets(2));
+    expect(find.text('取而代之的新窗口'), findsOneWidget);
     expect(find.text('尚未构建的旧窗口'), findsNothing);
     FloatingVideoWindow.dismiss();
     await tester.pump();

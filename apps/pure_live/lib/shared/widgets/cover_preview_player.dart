@@ -61,7 +61,7 @@ final class _CoverPreviewPlayerState extends ConsumerState<CoverPreviewPlayer> {
     if (handle != null && kernel != null) {
       // Silent before queued behind the release: the pointer is already on
       // the next thing while this one drains.
-      silencePlayer(handle);
+      unawaited(silencePlayer(handle));
       unawaited(_release(kernel, handle));
     }
     retire?.call();
@@ -109,7 +109,7 @@ final class _CoverPreviewPlayerState extends ConsumerState<CoverPreviewPlayer> {
         preferredBackend: ref.read(playerKernelBackendProvider).id,
       );
       if (!mounted || epoch != _epoch) {
-        silencePlayer(handle);
+        unawaited(silencePlayer(handle));
         unawaited(_release(kernel, handle));
         answer.onDone?.call();
         return;

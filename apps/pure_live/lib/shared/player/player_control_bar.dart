@@ -10,7 +10,7 @@ import 'package:pure_live/shared/player/on_video_colors.dart' show OnVideoColors
 /// tiers; the chrome is the app's, not the page's.
 final class PlayerControlBar extends StatelessWidget {
   /// The chrome around [child].
-  const PlayerControlBar({required this.child, super.key, this.padding});
+  const PlayerControlBar({required this.child, super.key, this.padding, this.onFocusChange});
 
   /// The bar's inset. The default is the shape a bar with a seek line
   /// wears; a bar standing alone passes its own.
@@ -19,23 +19,31 @@ final class PlayerControlBar extends StatelessWidget {
   /// The bar's rows.
   final Widget child;
 
+  /// Reports whether a control in the bar owns keyboard focus.
+  final ValueChanged<bool>? onFocusChange;
+
   @override
-  Widget build(BuildContext context) => Container(
-    padding: padding ?? const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s4, DsSpace.s12, DsSpace.s12),
-    decoration: BoxDecoration(
-      gradient: OnVideoColors.shade(edge: VerticalDirection.down, strong: OnVideoColors.scrimDeep),
-    ),
-    child: child,
-  );
+  Widget build(BuildContext context) {
+    final child = this.child;
+    return Container(
+      padding: padding ?? const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s4, DsSpace.s12, DsSpace.s12),
+      decoration: BoxDecoration(
+        gradient: OnVideoColors.shade(edge: VerticalDirection.down, strong: OnVideoColors.scrimDeep),
+      ),
+      child: onFocusChange == null
+          ? child
+          : Focus(canRequestFocus: false, includeSemantics: false, onFocusChange: onFocusChange, child: child),
+    );
+  }
 }
 
 /// The bar's button rows under the layout rule every player shares: the
 /// transport with the tail on one line while the width carries them, the
-/// catalogues folding to their own line below when it does not — two rows,
-/// never a horizontal scroll. A group is handed as one widget, so the fold
-/// keeps each whole: the transport never splits from its mute, a catalogue
-/// never loses its chevron, and the second line reads as the same bar's
-/// continuation rather than a second bar.
+/// catalogues folding to their own line when it does not — two rows, never a
+/// horizontal scroll. A group is handed as one widget, so the fold keeps each
+/// whole: the transport never splits from its mute, a catalogue never loses
+/// its chevron, and the second line reads as the same bar's continuation
+/// rather than a second bar.
 ///
 /// A Row hands its non-flex children an uncapped width on Flutter's first
 /// pass, so a group holding its own [Flexible] would assert; [middle] is
@@ -48,6 +56,7 @@ final class PlayerBarRows extends StatelessWidget {
     required this.end,
     this.middle,
     this.foldWidth = 560,
+    this.foldAbove = false,
     this.gap = DsSpace.s4,
     super.key,
   });
@@ -68,7 +77,22 @@ final class PlayerBarRows extends StatelessWidget {
   final Widget end;
 
   /// The width under which [middle] folds to its own line.
+  ///
+  /// Zero keeps one line at every width: a bar whose groups step down by a
+  /// rule of their own instead of folding — the live room's — passes it.
   final double foldWidth;
+
+  /// Which side of the transport the folded line takes.
+  ///
+  /// False — the default — lays it under the bar, where a seek line above
+  /// reads the transport as the bar's head and the catalogues as its foot.
+  /// True lays it over the transport's line: a bar whose tail is the
+  /// picture's bottom-right corner at every width — the fullscreen pair — and
+  /// whose transport leads the bottom line, play first, folds its catalogues
+  /// upward, so the two ends a thumb and an eye go to never move. The folded
+  /// line is then [middle] in a box the bar's own width bounds, so it may hold
+  /// the flexing children the one-line layout allows.
+  final bool foldAbove;
 
   /// The space between buttons, and between the folded lines.
   final double gap;
@@ -89,7 +113,9 @@ final class PlayerBarRows extends StatelessWidget {
               // them beside the tail, and the fold to a second line remains
               // the narrow answer.
               if (middle != null)
-                Expanded(child: Align(alignment: AlignmentDirectional.centerEnd, child: middle)),
+                Expanded(
+                  child: Align(alignment: AlignmentDirectional.centerEnd, child: middle),
+                ),
               if (middle == null) const Spacer(),
               end,
             ],
@@ -99,8 +125,9 @@ final class PlayerBarRows extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: gap,
           children: [
+            if (foldAbove) Align(alignment: AlignmentDirectional.centerStart, child: middle),
             Row(spacing: gap, children: [start, const Spacer(), end]),
-            Row(spacing: gap, children: [middle]),
+            if (!foldAbove) Row(spacing: gap, children: [middle]),
           ],
         );
       },

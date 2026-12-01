@@ -66,8 +66,8 @@ final class DownloadQueueAction {
 /// left out by the caller (see [DownloadQueueAction]).
 final class DownloadQueueHeader extends StatelessWidget {
   /// The head for [summary], searching with [query] and acting through
-  /// [actions]; [onSettings] hangs the
-  /// manager's own settings page off the head's end, the way the recording
+  /// [actions]; [onSettings] hangs the manager's own settings page off the
+  /// wide head's end or the narrow head's 更多 panel, the way the recording
   /// centre's head carries its own.
   const DownloadQueueHeader({
     required this.summary,
@@ -75,6 +75,7 @@ final class DownloadQueueHeader extends StatelessWidget {
     required this.query,
     required this.onQuery,
     required this.actions,
+    this.searchController,
     this.settingsLabel,
     this.onSettings,
     super.key,
@@ -96,6 +97,9 @@ final class DownloadQueueHeader extends StatelessWidget {
   /// What the search box holds.
   final String query;
 
+  /// The page-owned search controller when the queue can reset its query.
+  final TextEditingController? searchController;
+
   /// Takes the typed search to the queue.
   final ValueChanged<String> onQuery;
 
@@ -107,99 +111,119 @@ final class DownloadQueueHeader extends StatelessWidget {
     final t = context.t;
     final theme = DsTheme.of(context);
     final colors = theme.colors;
-    final compact = LiveWindow.isCompact(MediaQuery.sizeOf(context).width);
     final live = actions.where((action) => action.onPressed != null);
-    final search = SizedBox(
-      width: compact ? 132 : 220,
-      child: DsSearchField(initialValue: query, onChanged: onQuery, placeholder: searchHint, semanticLabel: searchHint),
-    );
-    // The queue's whole-queue verbs, folded behind one glyph: a strip of
-    // five labelled buttons read as a toolbar bolted onto the page, and the
-    // recording centre's head keeps its batch verbs in one menu for the
-    // same reason.
-    final overflow = DsMenuAnchor(
-      semanticLabel: t.common.more,
-      align: DsAlign.end,
-      items: [
-        for (final action in live)
-          DsMenuItem(
-            leading: DsIcon(action.icon),
-            label: Text(action.label),
-            destructive: action.destructive,
-            onPressed: action.onPressed,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < LiveWindow.toolbar;
+        final hasSettings = onSettings != null && settingsLabel != null;
+        final search = SizedBox(
+          width: compact ? 132 : 220,
+          child: DsSearchField(
+            controller: searchController,
+            initialValue: searchController == null ? query : null,
+            onChanged: onQuery,
+            placeholder: searchHint,
+            semanticLabel: searchHint,
           ),
-      ],
-      builder: (context, controller, _) => DsButton.icon(
-        variant: DsButtonVariant.ghost,
-        size: DsSize.sm,
-        semanticLabel: t.common.more,
-        onPressed: live.isEmpty ? null : controller.toggle,
-        icon: const DsIcon(DsIcons.ellipsisVertical),
-      ),
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: DsSpace.s8,
-      children: [
-        Row(
-          spacing: DsSpace.s8,
-          children: [
-            // The page's name belongs to the menu entry that opened it; what
-            // only this page answers is how big the queue is. Where the
-            // files land, the folder row in the menu answers.
-            Expanded(
-              child: Text(
-                summary,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.typography.caption.copyWith(color: colors.textMuted),
+        );
+        // The queue's whole-queue verbs, folded behind one glyph: a strip of
+        // five labelled buttons read as a toolbar bolted onto the page, and the
+        // recording centre's head keeps its batch verbs in one menu for the
+        // same reason.
+        final overflow = DsMenuAnchor(
+          semanticLabel: t.common.more,
+          align: DsAlign.end,
+          items: [
+            for (final action in live)
+              DsMenuItem(
+                leading: DsIcon(action.icon),
+                label: Text(action.label),
+                destructive: action.destructive,
+                onPressed: action.onPressed,
               ),
-            ),
-            search,
-            if (onSettings != null && settingsLabel != null)
-              DsButton.icon(
-                variant: DsButtonVariant.ghost,
-                size: DsSize.sm,
-                onPressed: onSettings,
-                icon: const DsIcon(DsIcons.settings),
-                semanticLabel: settingsLabel!,
-              ),
-            if (!compact) overflow,
           ],
-        ),
-        if (compact && live.isNotEmpty)
-          // A phone's verbs are a 弹窗 behind a labelled button, not a
-          // glyph drop-down — the rule the live module's pages follow.
-          DsButton(
-            variant: DsButtonVariant.secondary,
+          builder: (context, controller, _) => DsButton.icon(
+            variant: DsButtonVariant.ghost,
             size: DsSize.sm,
             semanticLabel: t.common.more,
-            leading: const DsIcon(DsIcons.chevronDown, size: 14),
-            child: Text(t.common.more),
-            onPressed: () => unawaited(
-              showActionsPanel(
-                context,
-                title: t.common.more,
-                children: [
-                  DsListSection(
+            onPressed: live.isEmpty ? null : controller.toggle,
+            icon: const DsIcon(DsIcons.ellipsisVertical),
+          ),
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: DsSpace.s8,
+          children: [
+            Row(
+              spacing: DsSpace.s8,
+              children: [
+                // The page's name belongs to the menu entry that opened it; what
+                // only this page answers is how big the queue is. Where the
+                // files land, the folder row in the menu answers.
+                Expanded(
+                  child: Text(
+                    summary,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.typography.caption.copyWith(color: colors.textMuted),
+                  ),
+                ),
+                search,
+                if (!compact && hasSettings)
+                  DsButton.icon(
+                    variant: DsButtonVariant.ghost,
+                    size: DsSize.sm,
+                    onPressed: onSettings,
+                    icon: const DsIcon(DsIcons.settings),
+                    semanticLabel: settingsLabel!,
+                  ),
+                if (!compact) overflow,
+              ],
+            ),
+            if (compact && (live.isNotEmpty || hasSettings))
+              // A narrow page's verbs are a 弹窗 behind a labelled button, not a
+              // glyph drop-down — the rule the live module's pages follow.
+              DsButton(
+                variant: DsButtonVariant.secondary,
+                size: DsSize.sm,
+                semanticLabel: t.common.more,
+                leading: const DsIcon(DsIcons.chevronDown, size: 14),
+                child: Text(t.common.more),
+                onPressed: () => unawaited(
+                  showActionsPanel(
+                    context,
+                    title: t.common.more,
                     children: [
-                      for (final action in live)
-                        DsListRow(
-                          leading: DsIcon(action.icon, size: 16),
-                          title: Text(action.label),
-                          destructive: action.destructive,
-                          onPressed: () {
-                            Navigator.of(context).pop();
-                            action.onPressed!();
-                          },
-                        ),
+                      DsListSection(
+                        children: [
+                          for (final action in live)
+                            DsListRow(
+                              leading: DsIcon(action.icon, size: 16),
+                              title: Text(action.label),
+                              destructive: action.destructive,
+                              onPressed: () {
+                                Navigator.of(context).pop();
+                                action.onPressed!();
+                              },
+                            ),
+                          if (hasSettings)
+                            DsListRow(
+                              leading: const DsIcon(DsIcons.settings, size: 16),
+                              title: Text(settingsLabel!),
+                              onPressed: () {
+                                Navigator.of(context).pop();
+                                onSettings!();
+                              },
+                            ),
+                        ],
+                      ),
                     ],
                   ),
-                ],
+                ),
               ),
-            ),
-          ),
-      ],
+          ],
+        );
+      },
     );
   }
 }

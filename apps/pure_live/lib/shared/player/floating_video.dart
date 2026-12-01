@@ -1,7 +1,8 @@
-import 'dart:async' show Completer, StreamSubscription, unawaited;
+import 'dart:async' show Completer, StreamSubscription, Timer, unawaited;
 import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 // The playback commands (open/play/pause/seek) are an extension on
@@ -11,8 +12,13 @@ import 'package:media_core/media_core.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/shared/player/media_bar_button.dart';
+import 'package:pure_live/shared/layout/layout.dart';
 import 'package:pure_live/shared/player/on_video_colors.dart';
+import 'package:pure_live/shared/player/playback_layout.dart';
+import 'package:pure_live/shared/player/player_bar_tier.dart' show PlayerBarButton, PlayerBarTier;
+import 'package:pure_live/shared/player/player_overlay.dart' show PlayerGlassPill;
+import 'package:pure_live/shared/player/player_pip_chrome.dart' show PlayerPipChrome, PlayerPipVerb;
+import 'package:pure_live/shared/player/player_seek_layer.dart' show PlayerSeekLayer;
 import 'package:pure_live/shared/player/player_teardown.dart' show silencePlayer;
 
 /// What a playing page hands the floating mini window (小窗播放).
@@ -186,9 +192,17 @@ final class FloatingVideoWindow {
   static FloatingVideoHandoff? _handoff;
 }
 
-/// The mini window: the picture, a drag bar (title, play/pause, the way
-/// back, the ✕) and a resize corner. The controls stay text-free with
-/// semantics labels, the way the live room's own window does.
+/// The mini window: the picture under the chrome every small window wears
+/// (`PlayerPipChrome`) and a resize corner.
+///
+/// On a phone the window is a thing a thumb holds: the close sits top-left,
+/// the way back top-right, play in the middle of the picture under the thumb,
+/// and the bottom keeps the episode's line and the sound. On a desktop the
+/// way back leads the title top-left, the close is the top-right corner, and
+/// the transport runs along the bottom. The chrome rides the pointer there
+/// and a tap on a touch screen; the picture is the whole window the rest of
+/// the time. Controls are text-free with semantics labels so the window
+/// stays usable on touch and desktop.
 final class FloatingVideoView extends ConsumerStatefulWidget {
   /// Creates the overlay content.
   const FloatingVideoView({super.key});
@@ -202,18 +216,36 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
   PlayerKernel? _kernel;
   StreamSubscription<void>? _transportSub;
   StreamSubscription<void>? _geometrySub;
+  bool _opening = false;
   bool _failed = false;
 
-  /// The facts the window's own chrome reads: the transport's playing state
-  /// and the picture's aspect. The streams beneath them move per tick, the
-  /// window rebuilds only when one of these two actually turns — the video
-  /// view inside repaints on its own.
+  /// The facts the window's own chrome reads: the transport's playing state,
+  /// the picture's aspect, where the take stands and how long it runs, and
+  /// whether it is muted. The streams beneath them move per tick, so the
+  /// window keeps its own copy and rebuilds only when one of them turns — the
+  /// video view inside repaints on its own.
   bool _playing = false;
   double _aspect = 0;
+  Duration _position = Duration.zero;
+  Duration _duration = Duration.zero;
+  bool _muted = false;
+
+  /// Where a drag on the seek line stands, in seconds; null at rest.
+  double? _scrub;
 
   /// The width the viewer pulled, or null to follow the size preset.
   double? _width;
   Offset? _origin;
+
+  /// Whether the pointer is over the window.
+  bool _hovered = false;
+
+  /// Whether a tap brought the chrome up and its afterglow has not run out.
+  bool _tapShown = false;
+  Timer? _tapTimer;
+
+  /// Whether a keyboard or remote is operating the chrome.
+  bool _controlsFocused = false;
   late final void Function() _closeCallback;
 
   @override
@@ -229,6 +261,7 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
 
   @override
   void dispose() {
+    _tapTimer?.cancel();
     if (identical(FloatingVideoWindow._activeClose, _closeCallback)) {
       FloatingVideoWindow._activeClose = null;
     }
@@ -238,7 +271,7 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
     final handle = _handle;
     _handle = null;
     if (kernel != null && handle != null) {
-      silencePlayer(handle);
+      unawaited(silencePlayer(handle));
       unawaited(kernel.release(handle.id));
     }
     super.dispose();
@@ -247,8 +280,23 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
   Future<void> _open() async {
     final handoff = FloatingVideoWindow._handoff;
     final kernel = _kernel;
-    if (handoff == null || kernel == null) return;
+    if (_opening || _handle != null) return;
+    if (!mounted) return;
+    setState(() => _opening = true);
+    if (handoff == null || kernel == null) {
+      setState(() {
+        _opening = false;
+        _failed = true;
+      });
+      return;
+    }
+    unawaited(_transportSub?.cancel() ?? Future<void>.value());
+    unawaited(_geometrySub?.cancel() ?? Future<void>.value());
+    _transportSub = null;
+    _geometrySub = null;
     try {
+      // Every retry runs the handoff again: it creates a fresh handle on the
+      // floating kernel rather than merely closing the failed overlay.
       final handle = await handoff.open(kernel);
       var published = false;
       try {
@@ -265,26 +313,98 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
         await handle.play();
         if (!mounted) return;
         _playing = handle.isPlaying;
+        _position = handle.position;
+        _duration = handle.duration;
+        _muted = handle.muted;
         _transportSub = handle.playbackStream.listen((_) {
-          final now = handle.isPlaying;
-          if (!mounted || now == _playing) return;
-          setState(() => _playing = now);
+          if (!mounted) return;
+          // The stream ticks per frame; the window redraws when a fact the
+          // chrome reads has turned — the transport, the mute, the length, or
+          // the second the line is drawn at.
+          final playing = handle.isPlaying;
+          final position = handle.position;
+          final turned =
+              playing != _playing ||
+              handle.muted != _muted ||
+              handle.duration != _duration ||
+              position.inSeconds != _position.inSeconds;
+          _playing = playing;
+          _position = position;
+          _duration = handle.duration;
+          _muted = handle.muted;
+          if (turned) setState(() {});
         });
         _geometrySub = handle.geometryController.state.listen((_) {
           final detected = handle.combinedSnapshot.geometry.aspectRatio;
-          if (!mounted || detected == _aspect) return;
+          if (!mounted || _handle == null || !identical(_handle, handle)) return;
+          if (detected <= 0 || !detected.isFinite || (detected - _aspect).abs() < 0.01) return;
           setState(() => _aspect = detected);
         });
-        setState(() => _handle = handle);
+        setState(() {
+          _handle = handle;
+          _failed = false;
+          _opening = false;
+        });
         published = true;
       } finally {
         if (!published) {
-          silencePlayer(handle);
+          unawaited(silencePlayer(handle));
           unawaited(kernel.release(handle.id));
         }
       }
     } on Object {
-      if (mounted) setState(() => _failed = true);
+      if (mounted) {
+        setState(() {
+          _opening = false;
+          _failed = true;
+        });
+      }
+    }
+  }
+
+  /// Whether the chrome is showing: the pointer is over the window, a tap
+  /// brought it up moments ago, a keyboard is operating it, the take is not
+  /// playing — there is no way back to a paused picture otherwise — or the
+  /// viewer asked for the controls to stay.
+  bool get _chromeVisible =>
+      _hovered ||
+      _tapShown ||
+      _controlsFocused ||
+      !_playing ||
+      ref.read(playbackSettingsProvider).controlsAutoHideSeconds <= 0;
+
+  /// A tap on the picture. A finger has no hover to show the chrome with, so
+  /// the tap is its toggle: up, then down on the next one.
+  void _onPictureTap(TapUpDetails details) {
+    if (details.kind == PointerDeviceKind.touch && _tapShown) {
+      _tapTimer?.cancel();
+      setState(() => _tapShown = false);
+      return;
+    }
+    _pokeChrome();
+  }
+
+  /// Brings the chrome up and arms the idle that puts it away again — the
+  /// same delay every player's bar takes, and no timer at all where the
+  /// viewer asked for the controls to stay.
+  void _pokeChrome() {
+    _tapTimer?.cancel();
+    if (!_tapShown) setState(() => _tapShown = true);
+    final seconds = ref.read(playbackSettingsProvider).controlsAutoHideSeconds;
+    if (seconds <= 0) return;
+    _tapTimer = Timer(Duration(seconds: seconds), () {
+      if (mounted) setState(() => _tapShown = false);
+    });
+  }
+
+  void _onControlsFocus(bool focused) {
+    if (!mounted || _controlsFocused == focused) return;
+    setState(() => _controlsFocused = focused);
+    if (focused) {
+      _tapTimer?.cancel();
+      if (_tapShown) setState(() => _tapShown = false);
+    } else {
+      _pokeChrome();
     }
   }
 
@@ -320,12 +440,17 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
     final handoff = FloatingVideoWindow._handoff;
     if (handoff == null) return const SizedBox.shrink();
     final handle = _handle;
-    final screen = MediaQuery.sizeOf(context);
     final floating = ref.watch(floatingWindowSettingsProvider);
     final playback = ref.watch(playbackSettingsProvider);
     final detected = handle == null ? 0.0 : _aspect;
+    final layout = PlaybackLayout.fromFacts(
+      facts: AdaptiveLayoutScope.of(context),
+      device: ref.watch(adaptiveDeviceProvider),
+      mediaAspectRatio: detected,
+    );
+    final screen = layout.windowSize;
     final ratio = detected > 0 && detected.isFinite ? detected.clamp(0.5, 2.4) : 16 / 9;
-    final portrait = ratio < 1;
+    final portrait = layout.isPortraitMedia;
     final base = kFloatingWindowBaseWidth * floatingWindowSizeFactor(floating.size);
     final scale = portrait ? floating.portraitScale : floating.landscapeScale;
     final maxWidth = math.min(screen.width - 16, math.max(220, (screen.height - 16) * ratio)).toDouble();
@@ -337,6 +462,17 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
     final left = origin.dx.clamp(0, maxX).toDouble();
     final top = origin.dy.clamp(0, maxY).toDouble();
     final playing = handle != null && _playing;
+    final muted = _muted;
+    final theme = DsTheme.of(context);
+    // Play and pause: the bar's first control on a desktop's window, the
+    // middle of the picture on a phone's.
+    Widget transport({double? size, double? glyph}) => PlayerBarButton(
+      iconAsset: playing ? 'assets/icons/pause.svg' : 'assets/icons/play.svg',
+      label: playing ? t.player.pause : t.player.play,
+      size: size,
+      iconSize: glyph,
+      onPressed: handle == null ? null : () => unawaited(playing ? handle.pause() : handle.play()),
+    );
 
     return Stack(
       fit: StackFit.expand,
@@ -346,109 +482,194 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
           top: top,
           width: width,
           height: height,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(DsTheme.of(context).radii.card),
-            child: ColoredBox(
-              color: OnVideoColors.ground,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (handle != null)
-                    MediaPlayerView(handle: handle, fit: playback.fit.boxFit)
-                  else
-                    Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(DsSpace.s8),
-                        child: Text(
-                          _failed ? t.common.refreshFailed : handoff.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: DsTheme.of(context).typography.caption.copyWith(color: OnVideoColors.inkMuted),
-                        ),
-                      ),
-                    ),
-                  PositionedDirectional(
-                    start: 0,
-                    top: 0,
-                    end: 0,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onPanUpdate: (details) {
-                        final base = _origin ?? Offset(left, top);
-                        setState(() => _origin = base + details.delta);
-                      },
-                      child: Container(
-                        color: OnVideoColors.scrim,
-                        padding: const EdgeInsetsDirectional.only(start: DsSpace.s8, end: DsSpace.s4),
-                        child: Row(
-                          spacing: DsSpace.s4,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                handoff.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: DsTheme.of(context).typography.caption
-                                    .copyWith(color: OnVideoColors.inkMuted, fontWeight: FontWeight.w600),
+          child: MouseRegion(
+            // The pointer's presence is the chrome's on a desktop: in, and it
+            // comes; out, and it goes.
+            onEnter: (_) {
+              if (!_hovered) setState(() => _hovered = true);
+            },
+            onExit: (_) {
+              if (mounted && _hovered) setState(() => _hovered = false);
+            },
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(theme.radii.card),
+              child: ColoredBox(
+                color: OnVideoColors.ground,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final control = PlayerBarTier.controlFootprint(context);
+                    // The name's room: what the two corner pills and the
+                    // window's insets leave of the window.
+                    final nameMax = (constraints.maxWidth - 2 * control - 56).clamp(0, double.infinity).toDouble();
+                    // The line reads where the drag stands, the picture
+                    // where it is.
+                    final scrub = _scrub;
+                    return Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        if (handle != null)
+                          MediaPlayerView(handle: handle, fit: playback.fit.boxFit)
+                        else
+                          Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(DsSpace.s8),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                spacing: DsSpace.s8,
+                                children: [
+                                  if (_opening) const DsSpinner(style: DsSpinnerStyle(size: 18)),
+                                  Text(
+                                    _failed ? t.common.refreshFailed : handoff.title,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.center,
+                                    style: theme.typography.caption.copyWith(color: OnVideoColors.inkMuted),
+                                  ),
+                                  if (_failed && !_opening)
+                                    DsButton(
+                                      variant: DsButtonVariant.secondary,
+                                      size: DsSize.sm,
+                                      onPressed: () => unawaited(_open()),
+                                      child: Text(t.common.retry),
+                                    ),
+                                ],
                               ),
                             ),
-                            if (handle != null)
-                              MediaBarButton(
-                                iconAsset: playing ? 'assets/icons/pause.svg' : 'assets/icons/play.svg',
-                                label: playing ? t.player.pause : t.player.play,
-                                onPressed: () => unawaited(playing ? handle.pause() : handle.play()),
-                                tooltip: false,
+                          ),
+                        // The band that moves the window: the top 44 px,
+                        // whether or not the chrome is showing over it.
+                        PositionedDirectional(
+                          start: 0,
+                          end: 0,
+                          top: 0,
+                          height: 44,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onPanUpdate: (details) {
+                              final base = _origin ?? Offset(left, top);
+                              setState(() => _origin = base + details.delta);
+                            },
+                          ),
+                        ),
+                        // The picture's tap: where there is no pointer to
+                        // hover with, it is what shows the chrome (and what
+                        // puts it away).
+                        Positioned.fill(
+                          child: GestureDetector(behavior: HitTestBehavior.translucent, onTapUp: _onPictureTap),
+                        ),
+                        Positioned.fill(
+                          child: Focus(
+                            canRequestFocus: false,
+                            includeSemantics: false,
+                            onFocusChange: _onControlsFocus,
+                            child: PlayerPipChrome(
+                              visible: _chromeVisible,
+                              width: constraints.maxWidth,
+                              control: control,
+                              onRestore: _returnToVideo,
+                              // In the app's own window the way back is to the
+                              // page, not out of a picture-in-picture.
+                              restoreLabel: t.common.backToVideo,
+                              onClose: () => _close(reopen: false),
+                              onWake: _pokeChrome,
+                              identity: ConstrainedBox(
+                                constraints: BoxConstraints(maxWidth: nameMax),
+                                child: Text(
+                                  handoff.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.typography.labelStrong.copyWith(color: OnVideoColors.foreground),
+                                ),
                               ),
-                            MediaBarButton(
-                              icon: DsIcons.pictureInPicture2,
-                              label: t.common.backToVideo,
-                              onPressed: _returnToVideo,
-                              tooltip: false,
+                              leading: handle == null ? null : transport(),
+                              playPause: handle == null
+                                  ? null
+                                  : PlayerGlassPill(
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(DsSpace.s8),
+                                        child: transport(size: theme.sizes.lg, glyph: DsSpace.s24),
+                                      ),
+                                    ),
+                              verbs: [
+                                PlayerPipVerb(
+                                  child: PlayerBarButton(
+                                    icon: muted ? DsIcons.volumeX : DsIcons.volume2,
+                                    label: muted ? t.player.unmute : t.player.mute,
+                                    onPressed: handle == null ? null : () => unawaited(handle.setMute(muted: !muted)),
+                                  ),
+                                ),
+                              ],
+                              // The take's line along the bottom edge: how far
+                              // it has run, the drag seeking. A picture with no
+                              // length to read — still opening — draws none.
+                              progress: handle == null || _duration <= Duration.zero
+                                  ? null
+                                  : PlayerSeekLayer.replay(
+                                      position: scrub == null
+                                          ? _position
+                                          : Duration(milliseconds: (scrub * 1000).round()),
+                                      duration: _duration,
+                                      buffered: handle.buffer.ranges,
+                                      onScrub: (seconds) => setState(() => _scrub = seconds),
+                                      onSeek: (seconds) {
+                                        setState(() => _scrub = null);
+                                        unawaited(handle.seek(Duration(milliseconds: (seconds * 1000).round())));
+                                      },
+                                    ),
                             ),
-                            MediaBarButton(
-                              icon: DsIcons.x,
-                              label: t.common.close,
-                              onPressed: () => _close(reopen: false),
-                              tooltip: false,
+                          ),
+                        ),
+                        PositionedDirectional(
+                          end: 0,
+                          bottom: 0,
+                          child: Focus(
+                            canRequestFocus: false,
+                            includeSemantics: false,
+                            onFocusChange: _onControlsFocus,
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onPanUpdate: (details) {
+                                final limit = math.max(200, math.min(720, maxWidth)).toDouble();
+                                setState(() {
+                                  final current = _width ?? width;
+                                  _width = (current + details.delta.dx).clamp(200, limit).toDouble();
+                                });
+                              },
+                              onPanEnd: (_) {
+                                final pulled = _width;
+                                if (pulled != null) {
+                                  unawaited(
+                                    ref
+                                        .read(floatingWindowSettingsProvider.notifier)
+                                        .setScale(portrait: portrait, value: pulled / base),
+                                  );
+                                }
+                              },
+                              child: PlayerBarButton(
+                                icon: DsIcons.expand,
+                                label: t.common.resizeWindow,
+                                size: 44,
+                                iconSize: 12,
+                                onPressed: () {
+                                  final limit = math.max(200, math.min(720, maxWidth)).toDouble();
+                                  final smallest = math.min(240, limit);
+                                  final next = (width + 48 >= limit ? smallest : width + 48).toDouble();
+                                  if (next == width) return;
+                                  setState(() => _width = next);
+                                  unawaited(
+                                    ref
+                                        .read(floatingWindowSettingsProvider.notifier)
+                                        .setScale(portrait: portrait, value: next / base),
+                                  );
+                                },
+                              ),
                             ),
-                          ],
+                          ),
                         ),
-                      ),
-                    ),
-                  ),
-                  PositionedDirectional(
-                    end: 0,
-                    bottom: 0,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onPanUpdate: (details) {
-                        final limit = math.max(220, math.min(720, maxWidth)).toDouble();
-                        setState(() {
-                          final current = _width ?? width;
-                          _width = (current + details.delta.dx).clamp(200, limit).toDouble();
-                        });
-                      },
-                      onPanEnd: (_) {
-                        final pulled = _width;
-                        if (pulled != null) {
-                          unawaited(
-                            ref
-                                .read(floatingWindowSettingsProvider.notifier)
-                                .setScale(portrait: portrait, value: pulled / base),
-                          );
-                        }
-                      },
-                      child: Semantics(
-                        label: context.t.common.resizeWindow,
-                        child: const Padding(
-                          padding: EdgeInsets.all(DsSpace.s12),
-                          child: DsIcon(DsIcons.expand, size: 12, color: OnVideoColors.inkFaint),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+                      ],
+                    );
+                  },
+                ),
               ),
             ),
           ),

@@ -87,7 +87,10 @@ final class SystemPipLifecycle with WidgetsBindingObserver {
 /// Every page that can go fullscreen publishes its mode through the room
 /// presentation controller, so this is the one answer regardless of which
 /// page owns the player.
-final Provider<SystemPipLifecycle> systemPipLifecycleProvider = Provider<SystemPipLifecycle>(createSystemPipLifecycle);
+final Provider<SystemPipLifecycle> systemPipLifecycleProvider = Provider<SystemPipLifecycle>(
+  createSystemPipLifecycle,
+  dependencies: [playerKernelProvider],
+);
 
 /// Builds the iOS lifecycle guard for one window.
 SystemPipLifecycle createSystemPipLifecycle(Ref ref) {

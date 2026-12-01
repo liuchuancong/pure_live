@@ -2,6 +2,7 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 
 import 'package:pure_live/shared/player/on_video_colors.dart';
+import 'package:pure_live/shared/player/player_bar_tier.dart' show PlayerBarTier, playerBarWordExtent;
 
 /// A bar control that names its catalogue's answer: the glyph, the choice
 /// in force, and the door's chevron — 画质 · 1080P, 倍速 · 2x. The panel
@@ -10,7 +11,9 @@ import 'package:pure_live/shared/player/on_video_colors.dart';
 /// keeps whatever hover or press wiring its page already runs.
 ///
 /// Under a window narrower than 480 the value's word folds away and the
-/// glyph speaks alone, the way the transport's other controls do.
+/// glyph speaks alone, the way the transport's other controls do — unless the
+/// bar hands down its own answer in [compact], the bar's width being the
+/// ruler it reads its line by.
 final class PlayerBarChoice extends StatelessWidget {
   /// Draws the picker button; [anchorKey] is the box its panel measures.
   const PlayerBarChoice({
@@ -20,6 +23,7 @@ final class PlayerBarChoice extends StatelessWidget {
     required this.icon,
     required this.onPressed,
     this.selected = false,
+    this.compact,
     super.key,
   });
 
@@ -41,47 +45,96 @@ final class PlayerBarChoice extends StatelessWidget {
   /// Draws at full strength while the catalogue stands open.
   final bool selected;
 
-  /// Whether the window's width folds the value's word away.
-  static bool compactOf(BuildContext context) => MediaQuery.sizeOf(context).width < 480;
+  /// Whether the value's word folds away and the glyph speaks alone. Null
+  /// reads the window's own width ([compactOf]); a bar that decides its line
+  /// by the bar's width — a narrow stage in a wide window — passes its own.
+  final bool? compact;
+
+  /// The padding on both of the control's sides.
+  static const double _inset = DsSpace.s8 * 2;
+
+  /// The glyph, the two gaps and the chevron: what the control draws beside
+  /// its word, or alone where the word folds away.
+  static const double _chrome = 16 + DsSpace.s4 + DsSpace.s4 + 12;
+
+  /// The most a choice's word takes on the bar: past it the word is cut with
+  /// an ellipsis, so one long title never decides the shape of the line.
+  static const double _wordMax = 168;
+
+  /// Whether a window [width] wide folds the value's word away.
+  static bool compactOf(double width) => width < 480;
+
+  /// The control's extent on the bar for a [value]: the padding, the chrome
+  /// and — where the word rides — the word itself, in its own type and no
+  /// wider than it is drawn. A bar that counts its line before laying it out
+  /// sums this.
+  static double extentOf(BuildContext context, String value, {required bool compact}) => compact
+      ? _inset + _chrome - DsSpace.s4
+      : _inset + _chrome + playerBarWordExtent(context, value, weight: FontWeight.w600).clamp(0, _wordMax);
 
   @override
   Widget build(BuildContext context) {
     final theme = DsTheme.of(context);
-    final compact = compactOf(context);
-    return DsPressable(
-      semanticLabel: '$label $value',
-      onPressed: onPressed,
-      builder: (context, states, _) {
-        final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
-        return Container(
-          height: 40,
-          padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8),
-          decoration: BoxDecoration(
-            color: selected
-                ? OnVideoColors.inkPressed
-                : lit
-                ? OnVideoColors.inkHover
-                : null,
-            borderRadius: BorderRadius.circular(theme.radii.control(40)),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: DsSpace.s4,
-            children: [
-              DsIcon(icon, size: 16, color: OnVideoColors.foreground),
-              if (!compact)
-                Text(
-                  value,
-                  style: theme.typography.caption.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: OnVideoColors.foreground,
-                  ),
-                ),
-              const DsIcon(DsIcons.chevronDown, size: 12, color: OnVideoColors.inkMuted),
-            ],
-          ),
-        );
-      },
+    final compact = this.compact ?? compactOf(MediaQuery.sizeOf(context).width);
+    final control = PlayerBarTier.controlFootprint(context);
+    final corners = theme.radii.controlCorners(null, control);
+    final words = '$label $value';
+    return KeyedSubtree(
+      // The box the page's panel measures. It has to hang on the tree: a key
+      // kept in a field finds no box, and the panel's host, finding no
+      // anchor, waits for one forever and never draws.
+      key: anchorKey,
+      child: DsTooltip(
+        message: words,
+        child: DsPressable(
+          semanticLabel: words,
+          selected: selected,
+          onPressed: onPressed,
+          builder: (context, states, _) {
+            final focused = states.contains(WidgetState.focused);
+            final lit = states.contains(WidgetState.hovered) || focused;
+            final ink = onPressed == null ? OnVideoColors.inkMuted : OnVideoColors.foreground;
+            return Container(
+              height: control,
+              padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8),
+              decoration: BoxDecoration(
+                color: selected
+                    ? OnVideoColors.inkPressed
+                    : lit
+                    ? OnVideoColors.inkHover
+                    : null,
+                borderRadius: corners,
+              ),
+              foregroundDecoration: focused
+                  ? BoxDecoration(
+                      border: Border.all(color: OnVideoColors.foreground, width: 2),
+                      borderRadius: corners,
+                    )
+                  : null,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: DsSpace.s4,
+                children: [
+                  DsIcon(icon, size: 16, color: ink),
+                  // The word is cut, never the line: a value longer than the
+                  // room a bar gives a word ends in an ellipsis.
+                  if (!compact)
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: _wordMax),
+                      child: Text(
+                        value,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.typography.caption.copyWith(fontWeight: FontWeight.w600, color: ink),
+                      ),
+                    ),
+                  const DsIcon(DsIcons.chevronDown, size: 12, color: OnVideoColors.inkMuted),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 }

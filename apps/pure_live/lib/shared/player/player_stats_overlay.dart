@@ -137,9 +137,16 @@ final class _PlayerStatsOverlayState extends State<PlayerStatsOverlay> {
                   Expanded(
                     child: Text(label, style: theme.typography.caption.copyWith(color: OnVideoColors.inkMuted)),
                   ),
-                  Text(
-                    value,
-                    style: theme.typography.numeric(theme.typography.caption.copyWith(color: OnVideoColors.foreground)),
+                  Flexible(
+                    child: Text(
+                      value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                      style: theme.typography.numeric(
+                        theme.typography.caption.copyWith(color: OnVideoColors.foreground),
+                      ),
+                    ),
                   ),
                 ],
               ),

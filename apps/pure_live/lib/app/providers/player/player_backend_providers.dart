@@ -84,4 +84,5 @@ final class PlayerKernelBackendController extends Notifier<PlayerKernelBackend> 
 /// The chosen player backend.
 final playerKernelBackendProvider = NotifierProvider<PlayerKernelBackendController, PlayerKernelBackend>(
   PlayerKernelBackendController.new,
+  dependencies: [moduleSettingsProvider],
 );

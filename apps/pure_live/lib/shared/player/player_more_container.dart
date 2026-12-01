@@ -10,9 +10,15 @@ typedef PlayerMoreContent = Widget Function(BuildContext context, {required bool
 /// Opens a player's more container on the component library's own panel
 /// ([DsPanel] through [showDsPanel]): the library brings the chrome, the
 /// header, the scroll and the escape, so no page hand-writes a second glass
-/// box. The host brings its rows and segments ([PlayerMoreRow],
-/// [PlayerMoreSeg]); the container is an index of the homes that have no bar,
+/// box. The host brings its tiles and its rows ([PlayerMoreTiles],
+/// [PlayerMoreRow]); the container is an index of the homes that have no bar,
 /// not a second copy of the verbs the bars already carry.
+///
+/// The live room's panel is the shape every player's answers to: the round
+/// action tiles over one list section of settings, a switch on the row of a
+/// setting that is on or off, the choice's current word and a chevron on the
+/// row of one that is picked — the pick itself on a panel of its own
+/// ([showPlayerChoicePanel]).
 Future<void> showPlayerMoreContainer(BuildContext context, {required PlayerMoreContent content}) {
   return showAppPanel<void>(
     context: context,
@@ -87,63 +93,212 @@ final class PlayerMoreRow extends StatelessWidget {
   }
 }
 
-/// The segment chip strip: the known values in a row, the live one in the
-/// accent ink. A stored value between segments — a slider's leftover —
-/// lights none, until a chip is picked.
-final class PlayerMoreSeg<T extends num> extends StatelessWidget {
-  /// The strip for one choice.
-  const PlayerMoreSeg({
-    required this.values,
-    required this.labels,
-    required this.current,
-    required this.onPick,
+/// The more panel's verb hues: a verb wears one colour on every player, the
+/// share sheet's own rule — the hue says which verb it is before its word is
+/// read. Each sits deep enough for the white glyph's 3:1; a palette's lighter
+/// originals fell under. Only the hues a tile draws today are named: a verb
+/// that gains a tile brings its own, beside these.
+abstract final class PlayerMoreHues {
+  /// Handing the picture out: a share, a link.
+  static const share = Color(0xFF1F9D63);
+
+  /// The address on the clipboard.
+  static const copyLink = Color(0xFF4F8CFF);
+
+  /// The same picture in another app, another player.
+  static const openExternal = Color(0xFFB45309);
+
+  /// To a receiver elsewhere in the room.
+  static const cast = Color(0xFF8B5CF6);
+
+  /// Somewhere else for the picture: another stream, the small window, the
+  /// layout turned over.
+  static const switchOver = Color(0xFF0284C7);
+
+  /// Sound without the picture.
+  static const audio = Color(0xFFE11D48);
+
+  /// A copy kept on the disk.
+  static const download = Color(0xFF0F766E);
+
+  /// Where the files are.
+  static const folder = Color(0xFFA16207);
+
+  /// The list to choose from — a channel list, a programme guide.
+  static const guide = Color(0xFF1D4ED8);
+
+  /// The stream's own measurements.
+  static const stats = Color(0xFF475569);
+
+  /// From the top again.
+  static const loop = Color(0xFF0E7490);
+}
+
+/// One action of the more panel: a round tile in the verb's own hue, its glyph
+/// over its word — the share sheet's shape. [lit] wears the theme's accent
+/// instead of the verb's hue: the on state of a verb that toggles.
+final class PlayerMoreTile extends StatelessWidget {
+  /// The tile for one verb.
+  const PlayerMoreTile({
+    required this.color,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.lit = false,
     super.key,
   });
 
-  final List<T> values;
+  /// The verb's hue ([PlayerMoreHues]).
+  final Color color;
 
-  final List<String> labels;
+  /// The verb's glyph.
+  final DsIconData icon;
 
-  /// The live value; a value outside [values] lights no chip.
-  final T current;
+  /// The verb's word under the circle.
+  final String label;
 
-  /// Runs when a chip is picked; the live chip does not press.
-  final ValueChanged<T> onPick;
+  /// Runs the verb; null greys the tile out.
+  final VoidCallback? onTap;
+
+  /// Whether the verb is on.
+  final bool lit;
 
   @override
   Widget build(BuildContext context) {
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
-    return Wrap(
-      spacing: DsSpace.s4,
-      runSpacing: DsSpace.s4,
-      alignment: WrapAlignment.end,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        for (final (index, value) in values.indexed)
-          DsPressable(
-            semanticLabel: labels[index],
-            onPressed: value == current ? null : () => onPick(value),
-            builder: (context, states, _) {
-              final on = value == current;
-              return Container(
-                padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: DsSpace.s3),
-                decoration: DsBoxDecoration(
-                  // The reference's accSoft under the live segment.
-                  color: on ? theme.selectedFill : null,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  labels[index],
-                  style: theme.typography.caption.copyWith(
-                    color: on ? theme.onSelectedFill : colors.textMuted,
-                    fontWeight: on ? FontWeight.w800 : FontWeight.w400,
-                  ),
-                ),
-              );
-            },
+    final enabled = onTap != null;
+    return DsPressable(
+      semanticLabel: label,
+      selected: enabled && lit,
+      onPressed: onTap,
+      builder: (context, states, _) => Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: DsSpace.s4,
+        children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: !enabled
+                  ? colors.border
+                  : lit
+                  ? colors.accent
+                  : color,
+            ),
+            child: DsIcon(icon, size: 20, color: enabled ? const Color(0xFFFFFFFF) : colors.textMuted),
           ),
-      ],
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: theme.typography.caption.copyWith(color: enabled ? colors.text : colors.textMuted),
+          ),
+        ],
+      ),
     );
   }
+}
+
+/// The more panel's action tiles, [perRow] to a row and each an equal share of
+/// it, the rows wrapping as the verbs need — what the panel does, over what it
+/// sets.
+final class PlayerMoreTiles extends StatelessWidget {
+  /// Lays [tiles] out, three to a row unless [perRow] says otherwise.
+  const PlayerMoreTiles({required this.tiles, this.perRow = 3, super.key});
+
+  /// The verbs, in the order they are read.
+  final List<Widget> tiles;
+
+  /// How many tiles stand on one row.
+  final int perRow;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s4),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final share = (constraints.maxWidth - (perRow - 1) * DsSpace.s12) / perRow;
+          return Wrap(
+            spacing: DsSpace.s12,
+            runSpacing: DsSpace.s12,
+            children: [for (final tile in tiles) SizedBox(width: share, child: tile)],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// One choice in a choice panel: its words, whether it is the live one, and
+/// the verb that applies it.
+final class PlayerChoiceOption {
+  /// One choice.
+  const PlayerChoiceOption({required this.label, required this.selected, required this.onPick, this.detail});
+
+  /// The choice's words.
+  final String label;
+
+  /// A muted second line — a rendition's codec, a line's format.
+  final String? detail;
+
+  /// Whether this is the current choice; its row carries the check.
+  final bool selected;
+
+  /// Applies the choice.
+  final VoidCallback onPick;
+}
+
+/// Opens [title]'s own choice panel: the component library's panel — a side
+/// panel on a wide window, a bottom sheet on a narrow one — listing [options]
+/// in one list, the live one check-marked. A pick applies itself and puts the
+/// panel away.
+///
+/// Opened from inside the more container — the usual case, a settings row
+/// handing over to its own list — it closes that container first, the
+/// sheet's own traffic rule; that is [closeOver]. A page opening the list
+/// straight from its own chrome passes false: with nothing over the page to
+/// close, the pop would take the page itself.
+Future<void> showPlayerChoicePanel(
+  BuildContext context, {
+  required String title,
+  required List<PlayerChoiceOption> options,
+  bool closeOver = true,
+}) {
+  if (closeOver) Navigator.of(context).pop();
+  return showAppPanel<void>(
+    context: context,
+    builder: (sheetContext) {
+      final colors = DsTheme.colorsOf(sheetContext);
+      // The player's lists run at the library's own measure: the app's
+      // settings-sized rows and paddings stop at this subtree.
+      final theme = DsTheme.of(sheetContext);
+      return AppPanel(
+        title: Text(title),
+        child: DsListRowTheme(
+          data: DsListRowThemeData(style: DsListRow.defaultStyle(theme)),
+          child: DsListSectionTheme(
+            data: DsListSectionThemeData(style: DsListSection.defaultStyle(theme)),
+            child: DsListSection(
+              children: [
+                for (final option in options)
+                  DsListRow(
+                    title: Text(option.label),
+                    detail: option.detail == null ? null : Text(option.detail!),
+                    trailing: option.selected ? DsIcon(DsIcons.check, size: 16, color: colors.accent) : null,
+                    onPressed: () {
+                      Navigator.of(sheetContext).pop();
+                      option.onPick();
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
 }

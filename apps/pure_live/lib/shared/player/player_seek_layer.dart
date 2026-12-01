@@ -1,10 +1,13 @@
 import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
+import 'package:flutter/services.dart' show KeyDownEvent, KeyEvent, KeyRepeatEvent, LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:media_core/media_core.dart' show BufferRange;
 
+import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/shared/player/on_video_colors.dart';
+import 'package:pure_live/shared/player/player_bar_tier.dart' show PlayerBarTier;
 
 /// The clock a seek layer speaks: minutes and seconds under an hour, hours
 /// prefixed past it.
@@ -78,30 +81,94 @@ final class PlayerSeekLayer extends StatelessWidget {
     final clock = theme.typography.numeric(theme.typography.caption.copyWith(color: OnVideoColors.inkMuted));
     return Padding(
       padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s8, DsSpace.s12, DsSpace.s4),
-      child: onSeek == null && seekBar == null
-          ? _liveRow(theme)
-          : Row(
-              spacing: DsSpace.s8,
-              children: [
-                SizedBox(width: 46, child: Text(playerClockText(position), style: clock)),
-                Expanded(
-                  child:
-                      seekBar ??
-                      _SeekLine(
-                        position: position,
-                        duration: duration,
-                        buffered: buffered,
-                        onSeek: (seconds) => onSeek?.call(seconds),
-                        onScrub: onScrub,
-                      ),
+      child: onSeek == null && seekBar == null ? _liveRow(theme) : _replayRow(context, clock),
+    );
+  }
+
+  Widget _replayRow(BuildContext context, TextStyle clock) {
+    final lead = playerClockText(position);
+    final trail = playerClockText(duration);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final clockWidth = math
+            .max(46, math.max(_clockWidth(context, lead, clock), _clockWidth(context, trail, clock)))
+            .toDouble();
+        final stacked = !width.isFinite || clockWidth * 2 + DsSpace.s8 * 3 + 48 > width;
+        final seek = seekBar == null
+            ? _SeekLine(
+                position: position,
+                duration: duration,
+                buffered: buffered,
+                onSeek: (seconds) => onSeek?.call(seconds),
+                onScrub: onScrub,
+              )
+            : _SeekKeyboard(
+                position: position,
+                duration: duration,
+                onSeek: onSeek,
+                skipTraversal: true,
+                child: seekBar!,
+              );
+        if (!stacked) {
+          return Row(
+            spacing: DsSpace.s8,
+            children: [
+              SizedBox(
+                width: clockWidth,
+                child: Text(lead, maxLines: 1, overflow: TextOverflow.ellipsis, style: clock),
+              ),
+              Expanded(child: seek),
+              SizedBox(
+                width: clockWidth,
+                child: Text(
+                  trail,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  style: clock,
                 ),
-                SizedBox(
-                  width: 46,
-                  child: Text(playerClockText(duration), textAlign: TextAlign.end, style: clock),
+              ),
+            ],
+          );
+        }
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(lead, maxLines: 1, overflow: TextOverflow.ellipsis, style: clock),
+                ),
+                Expanded(
+                  child: Text(
+                    trail,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: clock,
+                  ),
                 ),
               ],
             ),
+            const SizedBox(height: DsSpace.s4),
+            seek,
+          ],
+        );
+      },
     );
+  }
+
+  double _clockWidth(BuildContext context, String text, TextStyle style) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
   }
 
   Widget _liveRow(DsThemeData theme) {
@@ -110,35 +177,44 @@ final class PlayerSeekLayer extends StatelessWidget {
       children: [
         const PlayerLiveBadge(),
         if (onBackToLive != null && backToLiveLabel != null)
-          DsPressable(
-            semanticLabel: backToLiveLabel,
-            onPressed: onBackToLive,
-            builder: (context, states, _) {
-              final lit = states.contains(WidgetState.hovered);
-              return Container(
-                height: 22,
-                padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(theme.radii.control(22)),
-                  color: lit ? OnVideoColors.inkHover : null,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: DsSpace.s4,
-                  children: [
-                    const DsIcon(DsIcons.radio, size: 12, color: OnVideoColors.foreground),
-                    Text(
-                      backToLiveLabel!,
-                      style: theme.typography.caption.copyWith(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: OnVideoColors.foreground,
+          DsTooltip(
+            message: backToLiveLabel!,
+            child: DsPressable(
+              semanticLabel: backToLiveLabel,
+              onPressed: onBackToLive,
+              builder: (context, states, _) {
+                final focused = states.contains(WidgetState.focused);
+                final lit = states.contains(WidgetState.hovered) || focused;
+                final control = PlayerBarTier.controlFootprint(context);
+                final corners = theme.radii.controlCorners(null, control);
+                return Container(
+                  constraints: BoxConstraints(minHeight: control, minWidth: control),
+                  padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8),
+                  decoration: BoxDecoration(borderRadius: corners, color: lit ? OnVideoColors.inkHover : null),
+                  foregroundDecoration: focused
+                      ? BoxDecoration(
+                          border: Border.all(color: OnVideoColors.foreground, width: 2),
+                          borderRadius: corners,
+                        )
+                      : null,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: DsSpace.s4,
+                    children: [
+                      const DsIcon(DsIcons.radio, size: 12, color: OnVideoColors.foreground),
+                      Text(
+                        backToLiveLabel!,
+                        style: theme.typography.caption.copyWith(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: OnVideoColors.foreground,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              );
-            },
+                    ],
+                  ),
+                );
+              },
+            ),
           ),
       ],
     );
@@ -155,7 +231,7 @@ final class PlayerLiveBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = DsTheme.of(context);
     return Container(
-      height: 22,
+      constraints: const BoxConstraints(minHeight: 22),
       padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(theme.radii.control(22)),
@@ -171,7 +247,7 @@ final class PlayerLiveBadge extends StatelessWidget {
             decoration: const BoxDecoration(color: OnVideoColors.signal, shape: BoxShape.circle),
           ),
           Text(
-            'LIVE',
+            context.t.iptv.live,
             style: theme.typography.caption.copyWith(
               fontSize: 11,
               fontWeight: FontWeight.w700,
@@ -206,6 +282,99 @@ final class _SeekLine extends StatefulWidget {
   State<_SeekLine> createState() => _SeekLineState();
 }
 
+/// The shared keyboard and semantics shell for both the built-in seek line and
+/// a caller's richer pointer line. Both receive the same [onSeek] callback, so
+/// a tap, drag and arrow key cannot drift into separate implementations.
+final class _SeekKeyboard extends StatefulWidget {
+  const _SeekKeyboard({
+    required this.position,
+    required this.duration,
+    required this.onSeek,
+    required this.child,
+    this.skipTraversal = false,
+  });
+
+  final Duration position;
+  final Duration duration;
+  final ValueChanged<double>? onSeek;
+  final Widget child;
+  final bool skipTraversal;
+
+  @override
+  State<_SeekKeyboard> createState() => _SeekKeyboardState();
+}
+
+class _SeekKeyboardState extends State<_SeekKeyboard> {
+  final FocusNode _focusNode = FocusNode(debugLabel: 'player-seek-line');
+  bool _focused = false;
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  void _commit(double seconds) {
+    final onSeek = widget.onSeek;
+    final total = widget.duration.inMilliseconds;
+    if (onSeek == null || total <= 0) return;
+    onSeek(seconds.clamp(0, total / 1000).toDouble());
+  }
+
+  void _nudge(double seconds) => _commit(widget.position.inMilliseconds / 1000 + seconds);
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) return KeyEventResult.ignored;
+    final total = widget.duration.inMilliseconds;
+    if (total <= 0 || widget.onSeek == null) return KeyEventResult.ignored;
+    switch (event.logicalKey) {
+      case LogicalKeyboardKey.arrowLeft:
+        _nudge(-5);
+      case LogicalKeyboardKey.arrowRight:
+        _nudge(5);
+      case LogicalKeyboardKey.home:
+        _commit(0);
+      case LogicalKeyboardKey.end:
+        _commit(total / 1000);
+      default:
+        return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final seekable = widget.duration > Duration.zero && widget.onSeek != null;
+    final corners = BorderRadius.circular(DsRadii.pill);
+    return Semantics(
+      excludeSemantics: true,
+      label: context.t.player.progress,
+      value: playerClockText(widget.position),
+      onIncrease: seekable ? () => _nudge(5) : null,
+      onDecrease: seekable ? () => _nudge(-5) : null,
+      child: Focus(
+        focusNode: _focusNode,
+        skipTraversal: widget.skipTraversal,
+        canRequestFocus: seekable,
+        onFocusChange: (focused) {
+          if (_focused == focused) return;
+          setState(() => _focused = focused);
+        },
+        onKeyEvent: _onKey,
+        child: Container(
+          foregroundDecoration: _focused
+              ? BoxDecoration(
+                  border: Border.all(color: OnVideoColors.foreground, width: 2),
+                  borderRadius: corners,
+                )
+              : null,
+          child: widget.child,
+        ),
+      ),
+    );
+  }
+}
+
 class _SeekLineState extends State<_SeekLine> {
   bool _handOn = false;
   bool _dragging = false;
@@ -224,83 +393,96 @@ class _SeekLineState extends State<_SeekLine> {
   Widget build(BuildContext context) {
     final on = _handOn || _dragging;
     final trackHeight = on ? 6.0 : 4.0;
-    return MouseRegion(
-      onEnter: (_) => setState(() => _handOn = true),
-      onExit: (_) => setState(() => _handOn = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapUp: (details) => widget.onSeek(_secondsOf(_fractionAt(details.localPosition))),
-        onHorizontalDragStart: (details) {
-          setState(() {
-            _dragging = true;
-            _dragSeconds = _secondsOf(_fractionAt(details.localPosition));
-          });
-          widget.onScrub?.call(_dragSeconds);
-        },
-        onHorizontalDragUpdate: (details) {
-          setState(() => _dragSeconds = _secondsOf(_fractionAt(details.localPosition)));
-          widget.onScrub?.call(_dragSeconds);
-        },
-        onHorizontalDragEnd: (_) {
-          final seconds = _dragSeconds;
-          setState(() {
-            _dragging = false;
-            _dragSeconds = null;
-          });
-          widget.onScrub?.call(null);
-          if (seconds != null) widget.onSeek(seconds);
-        },
-        child: SizedBox(
-          height: 24,
-          child: Center(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final width = constraints.maxWidth;
-                final fraction = _fraction;
-                final total = widget.duration.inMilliseconds <= 0 ? 1 : widget.duration.inMilliseconds;
-                return Stack(
-                  alignment: AlignmentDirectional.centerStart,
-                  children: [
-                    Container(
-                      height: trackHeight,
-                      width: width,
-                      decoration: BoxDecoration(
-                        color: OnVideoColors.track,
-                        borderRadius: BorderRadius.circular(DsRadii.pill),
+    return _SeekKeyboard(
+      position: widget.position,
+      duration: widget.duration,
+      onSeek: widget.onSeek,
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _handOn = true),
+        onExit: (_) => setState(() => _handOn = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTapUp: (details) => widget.onSeek(_secondsOf(_fractionAt(details.localPosition))),
+          onHorizontalDragStart: (details) {
+            setState(() {
+              _dragging = true;
+              _dragSeconds = _secondsOf(_fractionAt(details.localPosition));
+            });
+            widget.onScrub?.call(_dragSeconds);
+          },
+          onHorizontalDragUpdate: (details) {
+            setState(() => _dragSeconds = _secondsOf(_fractionAt(details.localPosition)));
+            widget.onScrub?.call(_dragSeconds);
+          },
+          onHorizontalDragEnd: (_) {
+            final seconds = _dragSeconds;
+            setState(() {
+              _dragging = false;
+              _dragSeconds = null;
+            });
+            widget.onScrub?.call(null);
+            if (seconds != null) widget.onSeek(seconds);
+          },
+          onHorizontalDragCancel: () {
+            setState(() {
+              _dragging = false;
+              _dragSeconds = null;
+            });
+            widget.onScrub?.call(null);
+          },
+          child: SizedBox(
+            height: 24,
+            child: Center(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final width = constraints.maxWidth;
+                  final fraction = _fraction;
+                  final total = widget.duration.inMilliseconds <= 0 ? 1 : widget.duration.inMilliseconds;
+                  return Stack(
+                    alignment: AlignmentDirectional.centerStart,
+                    children: [
+                      Container(
+                        height: trackHeight,
+                        width: width,
+                        decoration: BoxDecoration(
+                          color: OnVideoColors.track,
+                          borderRadius: BorderRadius.circular(DsRadii.pill),
+                        ),
                       ),
-                    ),
-                    for (final range in widget.buffered)
-                      PositionedDirectional(
-                        start: range.start.inMilliseconds / total * width,
-                        width: (range.end.inMilliseconds - range.start.inMilliseconds) / total * width,
-                        child: Container(
-                          height: trackHeight,
-                          decoration: BoxDecoration(
-                            color: OnVideoColors.foreground.withValues(alpha: 0.30),
-                            borderRadius: BorderRadius.circular(DsRadii.pill),
+                      for (final range in widget.buffered)
+                        PositionedDirectional(
+                          start: range.start.inMilliseconds / total * width,
+                          width: (range.end.inMilliseconds - range.start.inMilliseconds) / total * width,
+                          child: Container(
+                            height: trackHeight,
+                            decoration: BoxDecoration(
+                              color: OnVideoColors.foreground.withValues(alpha: 0.30),
+                              borderRadius: BorderRadius.circular(DsRadii.pill),
+                            ),
                           ),
                         ),
-                      ),
-                    Container(
-                      height: trackHeight,
-                      width: fraction * width,
-                      decoration: BoxDecoration(
-                        color: OnVideoColors.foreground,
-                        borderRadius: BorderRadius.circular(DsRadii.pill),
-                      ),
-                    ),
-                    if (on)
-                      PositionedDirectional(
-                        start: (fraction * width - 6).clamp(0.0, math.max(0.0, width - 12)).toDouble(),
-                        child: Container(
-                          width: 12,
-                          height: 12,
-                          decoration: const BoxDecoration(color: OnVideoColors.foreground, shape: BoxShape.circle),
+                      Container(
+                        height: trackHeight,
+                        width: fraction * width,
+                        decoration: BoxDecoration(
+                          color: OnVideoColors.foreground,
+                          borderRadius: BorderRadius.circular(DsRadii.pill),
                         ),
                       ),
-                  ],
-                );
-              },
+                      if (on)
+                        PositionedDirectional(
+                          start: (fraction * width - 6).clamp(0.0, math.max(0.0, width - 12)).toDouble(),
+                          child: Container(
+                            width: 12,
+                            height: 12,
+                            decoration: const BoxDecoration(color: OnVideoColors.foreground, shape: BoxShape.circle),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
             ),
           ),
         ),

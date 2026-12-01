@@ -76,6 +76,7 @@ final class MediaBarButton extends StatelessWidget {
     final side = size ?? theme.sizes.sm;
     final button = DsPressable(
       semanticLabel: label,
+      selected: selected,
       onPressed: onPressed,
       autofocus: autofocus,
       focusNode: focusNode,

@@ -1,6 +1,7 @@
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 
+import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/shared/player/on_video_colors.dart';
 
 /// One line of a replay's danmaku list: its position in the recording, its
@@ -41,6 +42,7 @@ final class PlayerDanmakuListPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.t;
     final theme = DsTheme.of(context);
     final caption = theme.typography.caption;
     return Container(
@@ -76,8 +78,9 @@ final class PlayerDanmakuListPanel extends StatelessWidget {
                 itemCount: lines.length,
                 itemBuilder: (context, index) {
                   final line = lines[lines.length - 1 - index];
+                  final time = _clock(line.at);
                   return DsPressable(
-                    semanticLabel: line.text,
+                    semanticLabel: '${t.player.danmakuSeekTo(time: time)} · ${line.text}',
                     onPressed: () => onSeek(line.at),
                     builder: (context, states, _) {
                       final active = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
@@ -89,10 +92,7 @@ final class PlayerDanmakuListPanel extends StatelessWidget {
                           children: [
                             SizedBox(
                               width: 52,
-                              child: Text(
-                                _clock(line.at),
-                                style: caption.copyWith(fontSize: 11, color: OnVideoColors.inkSubtle),
-                              ),
+                              child: Text(time, style: caption.copyWith(fontSize: 11, color: OnVideoColors.inkSubtle)),
                             ),
                             Expanded(
                               child: Text(

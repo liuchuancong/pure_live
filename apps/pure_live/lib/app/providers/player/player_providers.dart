@@ -22,7 +22,10 @@ import 'package:pure_live/app/providers/window/presentation_providers.dart' show
 /// itself is rebuilt when the shell moves to another module: the outgoing
 /// kernel is disposed with every handle it owns, so no player survives the
 /// sandbox wall, and the incoming module starts a fresh one.
-final Provider<PlayerKernel> playerKernelProvider = Provider<PlayerKernel>(createPlayerKernel);
+final Provider<PlayerKernel> playerKernelProvider = Provider<PlayerKernel>(
+  createPlayerKernel,
+  dependencies: [selectedModuleProvider],
+);
 
 /// Builds one window's player kernel.
 ///
@@ -73,7 +76,10 @@ void primePlayerEngine() => MediaKitPlayerAdapter.ensureInitialized();
 /// very player the viewer was about to open waiting on previews it never
 /// watched. No pool, no recovery either: a preview that failed has a cover
 /// to fall back to, and the next hover starts fresh.
-final Provider<PlayerKernel> previewKernelProvider = Provider<PlayerKernel>(createPreviewKernel);
+final Provider<PlayerKernel> previewKernelProvider = Provider<PlayerKernel>(
+  createPreviewKernel,
+  dependencies: [selectedModuleProvider],
+);
 
 /// Builds one window's preview kernel.
 PlayerKernel createPreviewKernel(Ref ref) {
@@ -286,7 +292,10 @@ final class RoomPlaybackStandby {
 
 /// The app's one [RoomPlaybackStandby] (one per provider scope, so tests
 /// never share one).
-final Provider<RoomPlaybackStandby> roomPlaybackStandbyProvider = Provider(createRoomPlaybackStandby);
+final Provider<RoomPlaybackStandby> roomPlaybackStandbyProvider = Provider<RoomPlaybackStandby>(
+  createRoomPlaybackStandby,
+  dependencies: [selectedModuleProvider],
+);
 
 /// Builds one window's parked-playback slot.
 RoomPlaybackStandby createRoomPlaybackStandby(Ref ref) {

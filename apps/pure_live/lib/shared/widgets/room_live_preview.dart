@@ -11,6 +11,7 @@ import 'package:media_core/media_core.dart';
 import 'package:media_core_live/media_core_live.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/settings.dart';
+import 'package:pure_live/shared/player/player_teardown.dart' show silencePlayer;
 
 /// A card's hover preview: the room's own live picture, played on the card
 /// the cover stood in for.
@@ -58,6 +59,9 @@ final class _RoomLivePreviewState extends ConsumerState<RoomLivePreview> {
   void dispose() {
     _epoch++;
     unawaited(_handles?.cancel() ?? Future<void>.value());
+    final handle = _handle;
+    _handle = null;
+    if (handle != null && !handle.disposed) unawaited(silencePlayer(handle));
     unawaited(_ingest?.close() ?? Future<void>.value());
     unawaited(_playback?.dispose() ?? Future<void>.value());
     super.dispose();
@@ -72,9 +76,11 @@ final class _RoomLivePreviewState extends ConsumerState<RoomLivePreview> {
     final epoch = ++_epoch;
     final playback = _playback;
     final ingest = _ingest;
+    final handle = _handle;
     _playback = null;
     _ingest = null;
     _handle = null;
+    if (handle != null && !handle.disposed) unawaited(silencePlayer(handle));
     _failed = false;
     unawaited(_handles?.cancel() ?? Future<void>.value());
     _handles = null;

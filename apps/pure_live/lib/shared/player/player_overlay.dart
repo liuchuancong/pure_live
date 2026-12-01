@@ -4,7 +4,9 @@ import 'dart:ui' show ImageFilter, TileMode;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:pure_live/app/background/glass/live_glass.dart' show LiveGlassLevel;
+import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/shared/player/on_video_colors.dart';
+import 'package:pure_live/shared/player/player_bar_tier.dart' show PlayerBarButton, PlayerBarTier;
 
 /// One frosted chip over the picture: a dark glass the frame's own motion
 /// bleeds through, rounded to a pill unless [radius] says otherwise, quiet
@@ -44,17 +46,45 @@ final class PlayerGlassPill extends StatelessWidget {
   }
 }
 
+/// Keeps a player's mounted overlay layer out of the pointer, semantics and
+/// focus trees while it is hidden. Hosts that keep a bar mounted preserve its
+/// state; the invisible controls can no longer be tapped, announced or reached
+/// with Tab or a remote.
+final class PlayerOverlayVisibility extends StatelessWidget {
+  /// Shows or hides [child] without unmounting it.
+  const PlayerOverlayVisibility({required this.visible, required this.child, super.key});
+
+  /// Whether the layer participates in interaction and accessibility.
+  final bool visible;
+
+  /// The overlay layer, usually a bar and its seek line.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Offstage(
+      offstage: !visible,
+      child: IgnorePointer(
+        ignoring: !visible,
+        child: ExcludeSemantics(
+          excluding: !visible,
+          child: ExcludeFocus(excluding: !visible, child: child),
+        ),
+      ),
+    );
+  }
+}
+
 /// The replay pages' top-left head: one radius-10 glass capsule holding the
 /// way back and the title — the room's own capsule language, so a video
 /// page's top-left reads as one piece instead of a loose arrow beside loose
-/// words. The back control is the room capsule's own: a 28×28 round hover
-/// plate carrying the arrow.
+/// words. The back control follows the shared bar's footprint and focus rules.
 final class PlayerCapsuleHead extends StatelessWidget {
   /// The head naming [title]; [onBack] null leaves the arrow out.
   const PlayerCapsuleHead({required this.title, this.onBack, super.key});
 
-  /// The words the capsule names — the video's or the page's own.
-  final String title;
+  /// The words the capsule names; null leaves only the navigation control.
+  final String? title;
 
   /// Leaves the page; null draws no arrow.
   final VoidCallback? onBack;
@@ -73,28 +103,24 @@ final class PlayerCapsuleHead extends StatelessWidget {
             spacing: DsSpace.s4,
             children: [
               if (onBack != null)
-                DsPressable(
+                PlayerBarButton(
+                  icon: DsIcons.arrowLeft,
+                  label: context.t.common.back,
+                  size: PlayerBarTier.controlFootprint(context),
                   onPressed: onBack,
-                  builder: (context, states, _) => Container(
-                    width: 28,
-                    height: 28,
-                    decoration: DsBoxDecoration(
-                      color: states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)
-                          ? OnVideoColors.inkHover
-                          : null,
-                      borderRadius: BorderRadius.circular(DsRadii.pill),
+                ),
+              if (title case final title?)
+                Flexible(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.typography.caption.copyWith(
+                      color: OnVideoColors.foreground,
+                      fontWeight: FontWeight.w600,
                     ),
-                    child: const DsIcon(DsIcons.arrowLeft, size: 16, color: OnVideoColors.foreground),
                   ),
                 ),
-              Flexible(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.typography.caption.copyWith(color: OnVideoColors.foreground, fontWeight: FontWeight.w600),
-                ),
-              ),
             ],
           ),
         ),
@@ -247,19 +273,25 @@ final class PlayerPanelOption extends StatelessWidget {
   /// Whether this is the choice in force.
   final bool selected;
 
-  /// What choosing it does.
-  final VoidCallback onPressed;
+  /// What choosing it does; null disables an unavailable choice.
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
     final theme = DsTheme.of(context);
     return DsPressable(
-      semanticLabel: label,
+      semanticLabel: detail == null || detail!.isEmpty ? label : '$label, $detail',
+      selected: selected,
       onPressed: onPressed,
       builder: (context, states, _) {
-        final active = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+        final focused = states.contains(WidgetState.focused);
+        final active = states.contains(WidgetState.hovered) || focused;
+        final disabled = states.contains(WidgetState.disabled);
         return Container(
           color: active ? OnVideoColors.inkHover : null,
+          foregroundDecoration: focused
+              ? BoxDecoration(border: Border.all(color: OnVideoColors.foreground, width: 2))
+              : null,
           padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s6),
           child: Row(
             spacing: DsSpace.s8,
@@ -275,7 +307,11 @@ final class PlayerPanelOption extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.typography.caption.copyWith(
-                        color: selected ? OnVideoColors.foreground : OnVideoColors.inkMuted,
+                        color: disabled
+                            ? OnVideoColors.inkSubtle
+                            : selected
+                            ? OnVideoColors.foreground
+                            : OnVideoColors.inkMuted,
                         fontWeight: selected ? FontWeight.w600 : null,
                       ),
                     ),
@@ -289,11 +325,311 @@ final class PlayerPanelOption extends StatelessWidget {
                   ],
                 ),
               ),
-              if (selected) const DsIcon(DsIcons.check, size: 14, color: OnVideoColors.foreground),
+              if (selected)
+                DsIcon(DsIcons.check, size: 14, color: disabled ? OnVideoColors.inkSubtle : OnVideoColors.foreground),
             ],
           ),
         );
       },
+    );
+  }
+}
+
+/// The mark a numbered tile carries beside its number: nothing, a tick for
+/// what is finished, the play glyph for where the viewer stopped part-way.
+enum PlayerPanelTileMark {
+  /// No mark.
+  none,
+
+  /// Finished: a tick.
+  watched,
+
+  /// Stopped part-way: the play glyph.
+  resume,
+}
+
+/// One numbered tile of a picker panel — the grid a catalogue with no names
+/// of its own is read by: a short drama's episodes, a recording's parts. It
+/// is lit white while it is the one playing, ticked once it is finished, and
+/// marked with a play glyph where the viewer stopped part-way; the one
+/// playing carries no mark, the light saying it.
+final class PlayerPanelTile extends StatelessWidget {
+  /// The tile for one numbered entry.
+  const PlayerPanelTile({
+    required this.label,
+    required this.selected,
+    required this.onPressed,
+    this.mark = PlayerPanelTileMark.none,
+    this.semanticLabel,
+    super.key,
+  });
+
+  /// The number on the tile.
+  final String label;
+
+  /// Whether this is the one playing.
+  final bool selected;
+
+  /// Opens the entry; the caller closes the panel first.
+  final VoidCallback onPressed;
+
+  /// What the viewer has done with the entry, where it is not the one
+  /// playing.
+  final PlayerPanelTileMark mark;
+
+  /// What a screen reader announces; [label] alone where null — a part has
+  /// no other name, an episode may have a title the tile does not draw.
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DsTheme.of(context);
+    final height = theme.sizes.xs;
+    final mark = selected ? PlayerPanelTileMark.none : this.mark;
+    return DsPressable(
+      semanticLabel: semanticLabel ?? label,
+      selected: selected,
+      onPressed: onPressed,
+      builder: (context, states, _) {
+        final focused = states.contains(WidgetState.focused);
+        final lit = states.contains(WidgetState.hovered) || focused;
+        // The dark the card itself is cut from, for the words on a lit tile.
+        final ink = selected
+            ? const Color(0xFF131519)
+            : mark == PlayerPanelTileMark.watched
+            ? OnVideoColors.inkSubtle
+            : OnVideoColors.inkMuted;
+        return Container(
+          constraints: BoxConstraints(minHeight: height, minWidth: height + 20),
+          alignment: Alignment.center,
+          decoration: DsBoxDecoration(
+            color: selected
+                ? OnVideoColors.foreground
+                : lit
+                ? OnVideoColors.inkHover
+                : OnVideoColors.chipFill,
+            borderRadius: theme.radii.controlCorners(null, height),
+          ),
+          foregroundDecoration: focused
+              ? BoxDecoration(
+                  border: Border.all(color: selected ? OnVideoColors.ground : OnVideoColors.foreground, width: 2),
+                  borderRadius: theme.radii.controlCorners(null, height),
+                )
+              : null,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 2,
+            children: [
+              if (mark == PlayerPanelTileMark.resume)
+                DsIcon(DsIcons.play, size: 10, color: ink)
+              else if (mark == PlayerPanelTileMark.watched)
+                DsIcon(DsIcons.check, size: 10, color: ink),
+              Text(
+                label,
+                style: theme.typography.numeric(
+                  theme.typography.caption.copyWith(color: ink, fontWeight: selected ? FontWeight.w600 : null),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// One small ink control inside a picker panel. The panels' rows are
+/// [PlayerPanelOption]s and their tiles are numbered boxes; a range button —
+/// one page of a long catalogue — is neither, but it carries the same
+/// white-on-dark the card is drawn in.
+final class PlayerPanelChip extends StatelessWidget {
+  /// The chip for one range.
+  const PlayerPanelChip({required this.label, required this.selected, required this.onPressed, super.key});
+
+  /// The range's words.
+  final String label;
+
+  /// Whether this is the page the grid is showing.
+  final bool selected;
+
+  /// Shows the range's page.
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DsTheme.of(context);
+    return DsPressable(
+      semanticLabel: label,
+      selected: selected,
+      onPressed: onPressed,
+      builder: (context, states, _) {
+        final focused = states.contains(WidgetState.focused);
+        final hovered = states.contains(WidgetState.hovered) || focused;
+        return Container(
+          constraints: BoxConstraints(minHeight: theme.sizes.xs),
+          padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, 0, DsSpace.s8, 0),
+          alignment: Alignment.center,
+          decoration: DsBoxDecoration(
+            color: selected
+                ? OnVideoColors.inkHover
+                : hovered
+                ? const Color(0x14FFFFFF)
+                : null,
+            borderRadius: theme.radii.controlCorners(null, theme.sizes.xs),
+          ),
+          foregroundDecoration: focused
+              ? BoxDecoration(
+                  border: Border.all(color: OnVideoColors.foreground, width: 2),
+                  borderRadius: theme.radii.controlCorners(null, theme.sizes.xs),
+                )
+              : null,
+          child: Text(
+            label,
+            style: theme.typography.numeric(
+              theme.typography.caption.copyWith(
+                color: selected ? OnVideoColors.foreground : OnVideoColors.inkSubtle,
+                fontWeight: selected ? FontWeight.w600 : null,
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// The numbered grid of a picker panel: the catalogue's [PlayerPanelTile]s
+/// wrapped inside the card's inset, five to a row at the width a grid's
+/// panel is drawn (300), and — over them — the row of [ranges] that pages
+/// through a catalogue too long for one page. Empty [ranges] draws the tiles
+/// alone.
+///
+/// It is the one child a numbered catalogue hands [PlayerOverlayPanel]: the
+/// panel's own list is a column of rows, and a grid is laid out from the
+/// width the card gives it.
+final class PlayerPanelGrid extends StatelessWidget {
+  /// Lays one page of [tiles] out under its [ranges].
+  const PlayerPanelGrid({required this.tiles, this.ranges = const [], super.key});
+
+  /// One page of the catalogue's tiles, in order.
+  final List<Widget> tiles;
+
+  /// The catalogue's pages as chips; a page is [PlayerPanelChip].
+  final List<Widget> ranges;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (ranges.isNotEmpty)
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, 0, DsSpace.s12, DsSpace.s8),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(spacing: DsSpace.s6, children: ranges),
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, 0, DsSpace.s12, DsSpace.s6),
+          child: Wrap(spacing: DsSpace.s6, runSpacing: DsSpace.s6, children: tiles),
+        ),
+      ],
+    );
+  }
+}
+
+/// One measure inside a picker panel: the figure's name at the line's start,
+/// its value at its end, and the slider under them — the form a setting that
+/// is a measure takes over the picture, a comment's size or speed, where the
+/// theme's own row would draw in the app's ink on the card's dark. The slider
+/// speaks in the accent ink; a host whose chrome settles away wakes it inside
+/// [onChanged].
+final class PlayerPanelSlider extends StatelessWidget {
+  /// The slider for one measure.
+  const PlayerPanelSlider({
+    required this.label,
+    required this.value,
+    required this.current,
+    required this.min,
+    required this.max,
+    required this.onChanged,
+    this.divisions,
+    this.formatter,
+    super.key,
+  });
+
+  /// The measure's name, read by the eye and announced to a screen reader.
+  final String label;
+
+  /// The current value in words.
+  final String value;
+
+  /// The measure itself.
+  final double current;
+
+  /// The least it can be.
+  final double min;
+
+  /// The most it can be.
+  final double max;
+
+  /// How many steps it takes between them; null slides freely.
+  final int? divisions;
+
+  /// The value's words for a screen reader.
+  final String Function(double)? formatter;
+
+  /// A new value, as the thumb moves.
+  final ValueChanged<double> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: DsSpace.s4,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.typography.caption.copyWith(color: OnVideoColors.inkMuted),
+              ),
+            ),
+            const SizedBox(width: DsSpace.s8),
+            Flexible(
+              child: Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.typography.caption.copyWith(color: OnVideoColors.foreground),
+              ),
+            ),
+          ],
+        ),
+        DsSlider(
+          value: current,
+          min: min,
+          max: max,
+          divisions: divisions,
+          semanticLabel: label,
+          semanticFormatter: formatter,
+          style: DsSliderStyle(
+            trackColor: OnVideoColors.inkHover,
+            fillColor: colors.accent,
+            thumbColor: colors.accent,
+            tickColor: OnVideoColors.inkMuted,
+            tickFilledColor: colors.accent,
+          ),
+          onChanged: onChanged,
+        ),
+      ],
     );
   }
 }
