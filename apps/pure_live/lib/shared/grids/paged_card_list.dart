@@ -117,16 +117,17 @@ final class _PagedCardListState<T> extends State<PagedCardList<T>> {
         // The wide list does not page on its wheel's end: its rows are a
         // page, the pager under them is the way on.
         Expanded(child: _list(items: shown, hasMore: false, onLoadMore: null)),
-        Padding(
-          padding: feedGutter(context, custom: widget.padding, top: DsSpace.s12, bottom: DsSpace.s12),
-          child: Center(
-            child: DsPagination(
-              page: _page,
-              pageCount: widget.hasMore ? math.max(_page + 1, _lastInHand) : _lastInHand,
-              onChanged: (next) => unawaited(_goToPage(next)),
+        if (widget.items.isNotEmpty)
+          Padding(
+            padding: feedGutter(context, custom: widget.padding, top: DsSpace.s12, bottom: DsSpace.s12),
+            child: Center(
+              child: DsPagination(
+                page: _page,
+                pageCount: widget.hasMore ? math.max(_page + 1, _lastInHand) : _lastInHand,
+                onChanged: (next) => unawaited(_goToPage(next)),
+              ),
             ),
           ),
-        ),
       ],
     );
   }

@@ -8,6 +8,14 @@ import 'package:pure_live/app/providers/boot/environment_providers.dart' show pl
 import 'package:pure_live/l10n/translations.g.dart';
 import 'package:pure_live/shared/grids/card_grid.dart';
 
+Finder _loadingRegion(Translations t) => find.byWidgetPredicate(
+  (widget) =>
+      widget is Semantics &&
+      widget.container &&
+      widget.properties.liveRegion == true &&
+      widget.properties.label == t.common.loading,
+);
+
 /// The one feed widget every wall renders through: the items on the wall,
 /// the first load's skeletons, the empty pane's words, a failure's pane and
 /// its retry, the endless feed's one ask at the end (and a pager's none),
@@ -98,6 +106,69 @@ void main() {
     expect(find.text('甲'), findsNothing);
   });
 
+  testWidgets('a first load announces loading once', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final t = await show(tester, grid(const [], isLoading: true));
+
+    final region = _loadingRegion(t);
+    expect(region, findsOneWidget);
+    expect(
+      find.byWidgetPredicate((widget) => widget is Semantics && widget.properties.liveRegion == true),
+      findsOneWidget,
+    );
+    final node = tester.getSemantics(region);
+    expect(node.label, t.common.loading);
+    expect(tester.widget<Semantics>(region).container, isTrue);
+    expect(node.flagsCollection.isLiveRegion, isTrue);
+    semantics.dispose();
+  });
+
+  testWidgets('an appended load announces only once at the grid tail', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+    final t = await show(
+      tester,
+      grid([for (var i = 1; i <= 40; i++) '卡$i'], isLoading: true, hasMore: true, controller: controller),
+    );
+
+    controller.jumpTo(controller.position.maxScrollExtent);
+    await tester.pump();
+
+    final region = _loadingRegion(t);
+    expect(find.text('卡40'), findsOneWidget);
+    expect(region, findsOneWidget);
+    expect(
+      find.byWidgetPredicate((widget) => widget is Semantics && widget.properties.liveRegion == true),
+      findsOneWidget,
+    );
+    expect(find.ancestor(of: region, matching: find.byType(GridView)), findsOneWidget);
+    expect(tester.getRect(region).right, greaterThan(tester.getRect(find.text('卡40')).right));
+    final loadingNode = tester.getSemantics(region);
+    final exposedChildren = <String>[];
+    loadingNode.visitChildren((child) {
+      exposedChildren.add(child.label);
+      return true;
+    });
+    expect(exposedChildren, isEmpty);
+    semantics.dispose();
+  });
+
+  testWidgets('skeleton tiles expose no child semantics', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final t = await show(tester, grid(const [], isLoading: true));
+
+    final skeletons = find.byType(DsSkeleton);
+    expect(skeletons, findsWidgets);
+    final exposedChildren = <String>[];
+    tester.getSemantics(_loadingRegion(t)).visitChildren((child) {
+      exposedChildren.add(child.label);
+      return true;
+    });
+    expect(exposedChildren, everyElement(isEmpty));
+    semantics.dispose();
+  });
+
   testWidgets('an empty shelf says its words', (tester) async {
     await show(tester, grid(const [], emptyTitle: '这里还没有内容'));
 
@@ -161,11 +232,13 @@ void main() {
     expect(asks, 0); // the wheel is not the pager
   });
 
-  testWidgets('a failed refresh keeps its bar over the cards', (tester) async {
+  testWidgets('a failed request keeps its bar over the cards without misnaming the operation', (tester) async {
     var reads = 0;
     final t = await show(tester, grid(const ['甲'], refreshError: '刷新没成', onRefreshRetry: () => reads += 1));
 
     expect(find.text('刷新没成'), findsOneWidget); // the reason rides the bar
+    expect(find.text(t.common.loadFailed), findsOneWidget);
+    expect(find.text(t.common.refreshFailed), findsNothing);
     expect(find.text('甲'), findsOneWidget); // the cards it kept stay
     await tester.tap(find.text(t.common.retry));
     await tester.pump();

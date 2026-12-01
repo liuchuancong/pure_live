@@ -11,6 +11,8 @@ import 'package:pure_live/features/settings/room/room_card_settings.dart'
     show kRoomCardCoverRatio, kRoomCardInfoExtent, roomCardTileHeight;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/layouts.dart' show TvGrowOnFocus;
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
+import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
 import 'package:pure_live/shared/layout/layout.dart' show LiveWindow;
 import 'package:pure_live/shared/widgets/pull_to_refresh.dart' show buildDsRefreshIndicator;
 import 'package:pure_live/shared/widgets/refresh_progress_bar.dart' show RefreshProgressBar;
@@ -29,9 +31,20 @@ EdgeInsets feedGutter(
   double bottom = DsSpace.s24,
 }) {
   if (custom != null) return custom.resolve(Directionality.of(context));
-  final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+  final inset = PageLayoutScope.insetOf(context);
   return EdgeInsets.fromLTRB(inset, top, inset, bottom);
 }
+
+/// Fixed tiles keep their designed minimum, but grow with the viewer's text
+/// size so large type never has to fit inside a normal-size information row.
+double _responsiveTileExtent(BuildContext context, double extent) =>
+    math.max(extent, AdaptiveLayoutScope.textScalerOf(context).scale(extent));
+
+/// A ratio card whose information block is already part of [aspectRatio].
+/// Large text grows only that block beyond its designed [infoExtent].
+double ratioCardTileHeight(BuildContext context, double width, {required double aspectRatio, double? infoExtent}) =>
+    width / aspectRatio +
+    (infoExtent == null ? 0 : math.max(0, _responsiveTileExtent(context, infoExtent) - infoExtent));
 
 /// The widest a feed card gets before the grid takes another column, and the
 /// narrowest one may get: the measure every card grid holds itself. A pinned
@@ -246,9 +259,9 @@ final class CardGrid<T> extends ConsumerStatefulWidget {
   /// fixed information block; wide row cards (areas, history) pass their own.
   final double? aspectRatio;
 
-  /// The information block's height when the tile takes the room card's
-  /// shape ([aspectRatio] of null): the room card's own extent unless the
-  /// caller's card draws a taller one (the vod card's two-line title).
+  /// The information block's designed height. Room tiles take it as their
+  /// block height; ratio tiles take it as the block already included in
+  /// [aspectRatio], so large text grows the tile by only the extra height.
   final double? infoExtent;
 
   /// The fixed height of a card in the list layout's multi-column rows, so
@@ -288,9 +301,10 @@ final class CardGrid<T> extends ConsumerStatefulWidget {
   /// leaves the grid without the gesture.
   final Future<void> Function()? onRefresh;
 
-  /// The failure of a refresh that kept [items] on screen: a bar over the
-  /// cards naming the reason, with retry and dismiss. Ignored while [items]
-  /// is empty — a first-load failure already takes the whole pane ([error]).
+  /// The failure of a refresh or later page that kept [items] on screen: a
+  /// bar over the cards naming the reason, with retry and dismiss. Ignored
+  /// while [items] is empty — a first-load failure already takes the whole
+  /// pane ([error]).
   final String? refreshError;
 
   /// The empty state's icon and words.
@@ -413,7 +427,9 @@ final class _CardGridState<T> extends ConsumerState<CardGrid<T>> {
       maxCrossAxisExtent: extent,
       mainAxisSpacing: widget.mainSpacing,
       crossAxisSpacing: widget.crossSpacing,
-      mainAxisExtent: widget.listMainAxisExtent,
+      mainAxisExtent: widget.listMainAxisExtent == null
+          ? null
+          : _responsiveTileExtent(context, widget.listMainAxisExtent!),
       childAspectRatio: widget.listMainAxisExtent == null ? tileAspect : 1,
     );
   }
@@ -559,7 +575,9 @@ final class _CardGridState<T> extends ConsumerState<CardGrid<T>> {
     if (width <= 0) return;
     final itemWidth = (width - widget.crossSpacing * (columns - 1)) / columns;
     final itemHeight = widget.layout == CardLayout.list
-        ? widget.listMainAxisExtent ?? itemWidth / _tileAspect
+        ? widget.listMainAxisExtent == null
+              ? itemWidth / _tileAspect
+              : _responsiveTileExtent(context, widget.listMainAxisExtent!)
         : _gridItemExtent ?? itemWidth / _tileAspect;
     start = padding.top + (index ~/ columns) * (itemHeight + widget.mainSpacing);
     extent = itemHeight;
@@ -605,21 +623,26 @@ final class _CardGridState<T> extends ConsumerState<CardGrid<T>> {
     _tileAspect = tileAspect;
     if (widget.items.isEmpty && widget.isLoading) {
       final listRow = widget.layout == CardLayout.list;
-      return _SkeletonGrid(
-        cardExtent: widget.cardExtent,
-        crossSpacing: widget.crossSpacing,
-        mainSpacing: widget.mainSpacing,
-        aspectRatio: tileAspect,
-        infoExtent: widget.infoExtent,
-        roomCard: widget.aspectRatio == null,
-        mainAxisExtent: listRow ? widget.listMainAxisExtent : null,
-        listMatchesGridWidth: widget.listMatchesGridWidth,
-        listFullWidth: widget.listFullWidth,
-        oneColumnWhenCompact: widget.oneColumnWhenCompact,
-        compactMainAxisExtent: widget.compactMainAxisExtent,
-        browse: browse,
-        count: widget.skeletonCount,
-        padding: _gutter,
+      return Semantics(
+        container: true,
+        liveRegion: true,
+        label: context.t.common.loading,
+        child: _SkeletonGrid(
+          cardExtent: widget.cardExtent,
+          crossSpacing: widget.crossSpacing,
+          mainSpacing: widget.mainSpacing,
+          aspectRatio: tileAspect,
+          infoExtent: widget.infoExtent,
+          roomCard: widget.aspectRatio == null,
+          mainAxisExtent: listRow ? widget.listMainAxisExtent : null,
+          listMatchesGridWidth: widget.listMatchesGridWidth,
+          listFullWidth: widget.listFullWidth,
+          oneColumnWhenCompact: widget.oneColumnWhenCompact,
+          compactMainAxisExtent: widget.compactMainAxisExtent,
+          browse: browse,
+          count: widget.skeletonCount,
+          padding: _gutter,
+        ),
       );
     }
     if (widget.items.isEmpty && widget.error != null) {
@@ -690,16 +713,27 @@ final class _CardGridState<T> extends ConsumerState<CardGrid<T>> {
             _columns = _columnsFor(constraints.maxWidth, browse);
             // A room card keeps a fixed information area under its cover, so
             // its tile's height comes from the column width: a ratio would
-            // grow that block along with wide tiles. A caller's own ratio
-            // still speaks for its design.
+            // grow that block along with wide tiles. A caller's ratio keeps
+            // its shape, with any declared information block growing for text.
             final padding = _gutter;
             final content = math.max(0, constraints.maxWidth - padding.horizontal).toDouble();
             final tileWidth = (content - widget.crossSpacing * (_columns - 1)) / _columns;
+            final infoExtent = _responsiveTileExtent(context, widget.infoExtent ?? kRoomCardInfoExtent);
             final roomExtent = widget.aspectRatio == null && content > 0
-                ? roomCardTileHeight(tileWidth) - kRoomCardInfoExtent + (widget.infoExtent ?? kRoomCardInfoExtent)
+                ? roomCardTileHeight(tileWidth) - kRoomCardInfoExtent + infoExtent
+                : null;
+            final ratioExtent = widget.aspectRatio != null && content > 0
+                ? ratioCardTileHeight(
+                    context,
+                    tileWidth,
+                    aspectRatio: widget.aspectRatio!,
+                    infoExtent: widget.infoExtent,
+                  )
                 : null;
             final compactRow = widget.oneColumnWhenCompact && content > 0 && content < LiveWindow.compact;
-            final itemExtent = compactRow ? widget.compactMainAxisExtent ?? roomExtent : roomExtent;
+            final itemExtent = compactRow && widget.compactMainAxisExtent != null
+                ? _responsiveTileExtent(context, widget.compactMainAxisExtent!)
+                : roomExtent ?? ratioExtent;
             _gridItemExtent = itemExtent;
             return GridView.builder(
               controller: _scroll,
@@ -732,6 +766,7 @@ final class _CardGridState<T> extends ConsumerState<CardGrid<T>> {
         ? collection
         : CustomRefreshIndicator(onRefresh: refresh, builder: buildDsRefreshIndicator, child: collection);
     final error = widget.refreshError;
+    final retry = widget.onRetry ?? (refresh == null ? null : () => unawaited(refresh()));
     // One Stack for good: the error bar is a keyed layer over the collection,
     // never a wrapper swapped in and out around it. A wrapper would change
     // the widget at that slot, tear the grid's element down and let its
@@ -745,17 +780,17 @@ final class _CardGridState<T> extends ConsumerState<CardGrid<T>> {
         // gesture both read as "working" without blanking the grid.
         if (widget.showRefreshProgress && widget.isLoading && widget.items.isNotEmpty)
           const Positioned(top: 0, left: 0, right: 0, child: RefreshProgressBar()),
-        // The bar rides over the kept cards: a failed refresh never empties
-        // the grid, it explains itself on top of it.
+        // The bar rides over the kept cards: a failed refresh or page load
+        // never empties the grid, it explains itself on top of it.
         if (error != null && error != _dismissedRefreshError)
           Positioned(
             key: const ValueKey('cardGridRefreshError'),
-            top: DsSpace.s4,
-            left: DsSpace.s20,
-            right: DsSpace.s20,
-            child: _RefreshErrorBanner(
+            top: _gutter.top,
+            left: _gutter.left,
+            right: _gutter.right,
+            child: _ContentErrorBanner(
               reason: error,
-              onRetry: refresh == null ? null : () => unawaited(refresh()),
+              onRetry: retry,
               onDismiss: () => setState(() => _dismissedRefreshError = error),
             ),
           ),
@@ -846,15 +881,16 @@ final class _GridFocusItemState extends State<_GridFocusItem> {
   );
 }
 
-/// The bar over a feed whose refresh failed while the old cards stay: the
-/// reason, a retry, and the red word that closes it until the next failure.
-final class _RefreshErrorBanner extends StatelessWidget {
-  const _RefreshErrorBanner({required this.reason, required this.onRetry, required this.onDismiss});
+/// The bar over a feed whose refresh or next page failed while the old cards
+/// stay: the reason, a retry, and the red word that closes it until the next
+/// failure.
+final class _ContentErrorBanner extends StatelessWidget {
+  const _ContentErrorBanner({required this.reason, required this.onRetry, required this.onDismiss});
 
-  /// What the failed refresh said.
+  /// What the failed request said.
   final String reason;
 
-  /// Loads the first page again; null when the grid has no [CardGrid.onRefresh].
+  /// Retries the failed request; null when the grid has no recovery action.
   final VoidCallback? onRetry;
 
   /// Closes the bar.
@@ -863,32 +899,49 @@ final class _RefreshErrorBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    return DsAlert(
-      status: DsStatus.danger,
-      // A failure appearing after the cards is news for a screen reader.
-      announce: true,
-      title: Text(t.common.refreshFailed),
-      description: Text(reason, maxLines: 2, overflow: TextOverflow.ellipsis),
-      action: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: DsSpace.s4,
-        children: [
-          DsButton(
-            variant: DsButtonVariant.secondary,
-            size: DsSize.sm,
-            onPressed: onRetry,
-            child: Text(t.common.retry),
-          ),
-          DsButton(
-            variant: DsButtonVariant.ghost,
-            size: DsSize.sm,
-            onPressed: onDismiss,
-            semanticLabel: t.common.close,
-            style: DsButtonStyle(foreground: DsTheme.colorsOf(context).danger.text),
-            child: Text(t.common.close),
-          ),
-        ],
-      ),
+    final actions = Wrap(
+      alignment: WrapAlignment.end,
+      spacing: DsSpace.s4,
+      runSpacing: DsSpace.s4,
+      children: [
+        DsButton(variant: DsButtonVariant.secondary, size: DsSize.sm, onPressed: onRetry, child: Text(t.common.retry)),
+        DsButton(
+          variant: DsButtonVariant.ghost,
+          size: DsSize.sm,
+          onPressed: onDismiss,
+          semanticLabel: t.common.close,
+          style: DsButtonStyle(foreground: DsTheme.colorsOf(context).danger.text),
+          child: Text(t.common.close),
+        ),
+      ],
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final stacked =
+            constraints.maxWidth < LiveWindow.table || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
+        final alert = DsAlert(
+          status: DsStatus.danger,
+          // A failure appearing after the cards is news for a screen reader.
+          announce: true,
+          title: Text(t.common.loadFailed),
+          description: Text(reason, maxLines: 2, overflow: TextOverflow.ellipsis),
+          action: stacked
+              ? null
+              : ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.5),
+                  child: actions,
+                ),
+        );
+        if (!stacked) return alert;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: DsSpace.s8,
+          children: [
+            alert,
+            Align(alignment: AlignmentDirectional.centerEnd, child: actions),
+          ],
+        );
+      },
     );
   }
 }
@@ -900,8 +953,15 @@ final class _LoadingTile extends StatelessWidget {
   const _LoadingTile();
 
   @override
-  Widget build(BuildContext context) => const DsShimmer(
-    child: DsSkeleton.block(width: double.infinity, height: double.infinity),
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    liveRegion: true,
+    label: context.t.common.loading,
+    child: const ExcludeSemantics(
+      child: DsShimmer(
+        child: DsSkeleton.block(width: double.infinity, height: double.infinity),
+      ),
+    ),
   );
 }
 
@@ -1017,12 +1077,18 @@ final class _SkeletonGrid extends StatelessWidget {
                 : browseSettingsExtentForWidth(content, browse, crossSpacing: crossSpacing));
         final columnCount = math.max(1, (content / (extent + crossSpacing)).ceil());
         final tileWidth = (content - crossSpacing * (columnCount - 1)) / columnCount;
+        final scaledInfoExtent = _responsiveTileExtent(context, infoExtent ?? kRoomCardInfoExtent);
         final roomExtent = mainAxisExtent == null && roomCard && content > 0
-            ? roomCardTileHeight(tileWidth) - kRoomCardInfoExtent + (infoExtent ?? kRoomCardInfoExtent)
+            ? roomCardTileHeight(tileWidth) - kRoomCardInfoExtent + scaledInfoExtent
+            : null;
+        final ratioExtent = content > 0 && aspectRatio > 0
+            ? ratioCardTileHeight(context, tileWidth, aspectRatio: aspectRatio, infoExtent: infoExtent)
             : null;
         final fixedExtent = compactRow && compactMainAxisExtent != null
-            ? compactMainAxisExtent
-            : mainAxisExtent ?? roomExtent;
+            ? _responsiveTileExtent(context, compactMainAxisExtent!)
+            : mainAxisExtent != null
+            ? _responsiveTileExtent(context, mainAxisExtent!)
+            : roomExtent ?? ratioExtent;
         final tileExtent = fixedExtent ?? (aspectRatio > 0 ? tileWidth / aspectRatio : 0.0);
         final itemCount = _skeletonFillCount(
           height: constraints.maxHeight,
@@ -1045,8 +1111,10 @@ final class _SkeletonGrid extends StatelessWidget {
           // The shimmer's sweep over the plain block: one shared animation
           // across the whole placeholder grid, the loading idiom the kit
           // draws by.
-          itemBuilder: (context, index) => const DsShimmer(
-            child: DsSkeleton.block(width: double.infinity, height: double.infinity),
+          itemBuilder: (context, index) => const ExcludeSemantics(
+            child: DsShimmer(
+              child: DsSkeleton.block(width: double.infinity, height: double.infinity),
+            ),
           ),
         );
       },
@@ -1065,12 +1133,23 @@ final class _MessagePane extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: DsEmptyState(
-        icon: icon,
-        title: title,
-        description: description,
-        actions: action == null ? const <Widget>[] : [action!],
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        padding: const EdgeInsets.all(DsSpace.s24),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: math.max(0, constraints.maxHeight - DsSpace.s48)),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: DsEmptyState(
+                icon: icon,
+                title: title,
+                description: description,
+                actions: action == null ? const <Widget>[] : [action!],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

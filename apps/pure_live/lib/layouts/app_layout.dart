@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart' show StatefulNavigationShell;
 import 'package:live_platform/live_platform.dart' show FormFactor;
+import 'package:media_core/media_core.dart' show PresentationMode;
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/layouts/app_shell.dart';
@@ -86,6 +87,13 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
   /// to move off it.
   bool _selectionFallbackScheduled = false;
 
+  /// Invalidates a fallback queued for an earlier module identity.
+  int _moduleGeneration = 0;
+
+  // Fullscreen replaces the shell root, so the IPTV browser and its keyed
+  // player must be retakable globally rather than matched as local children.
+  GlobalKey _iptvContentKey = GlobalKey();
+
   /// Moves the selection to [target] after this frame. The fallback is a
   /// microtask because a provider write during build is rejected; the build
   /// calls it when the selection is hidden by the navigation setting or
@@ -93,10 +101,11 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
   void _scheduleSelectionFallback(NavigationItem target) {
     if (_selectionFallbackScheduled) return;
     _selectionFallbackScheduled = true;
+    final generation = _moduleGeneration;
     unawaited(
       Future<void>.microtask(() {
         _selectionFallbackScheduled = false;
-        if (!mounted) return;
+        if (!mounted || generation != _moduleGeneration) return;
         _lastAppItem = target;
         ref.read(selectedNavItemProvider.notifier).selected = target;
         final branch = _branchIndexOf(target);
@@ -111,6 +120,30 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
         });
       }),
     );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    final module = ref.read(selectedModuleProvider);
+    final landing = defaultNavigationItemFor(module);
+    _trail
+      ..clear()
+      ..add(landing);
+    _lastAppItem = landing;
+  }
+
+  /// A module owns its destination trail: crossing modules drops the previous
+  /// module's back/forward history instead of carrying its last page into the
+  /// new menu. The module provider's own change invalidates queued fallbacks.
+  void _resetTrailForModule(AppModule module) {
+    _moduleGeneration++;
+    final landing = defaultNavigationItemFor(module);
+    _trail
+      ..clear()
+      ..add(landing);
+    _cursor = 0;
+    _lastAppItem = landing;
   }
 
   @override
@@ -140,6 +173,12 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
     final tv = formFactor == FormFactor.tv;
     final sidebar = ref.watch(sidebarProvider);
     final module = ref.watch(selectedModuleProvider);
+    ref.listen(selectedModuleProvider, (previous, next) {
+      if (previous != next) _resetTrailForModule(next);
+    });
+    final presentation = ref.watch(roomPresentationProvider);
+    final playerOwnsWindow =
+        presentation == PresentationMode.fullscreen || presentation == PresentationMode.windowFullscreen;
     final homeMenu = ref.watch(navMenuProvider);
     // One registry row per module decides both menus: the settings menu
     // shows the module's settings groups (alone — no app entries mixed in),
@@ -200,6 +239,16 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
     // hid (startup with a restored menu list) has no row to sit on either.
     // Both land on an entry this module really shows, after this frame.
     final moduleItems = {for (final block in navigation.menu) ...block};
+    ref.listen(selectedNavItemProvider, (previous, next) {
+      if (module == AppModule.live || next == NavigationItem.settings || previous == next) return;
+      if (!moduleItems.contains(next) || _trail[_cursor] == next) return;
+      setState(() {
+        _trail.removeRange(_cursor + 1, _trail.length);
+        _trail.add(next);
+        _cursor = _trail.length - 1;
+      });
+      _lastAppItem = next;
+    });
     final hiddenHome = module == AppModule.live && kHomeMenuItems.contains(selected) && !homeMenu.contains(selected);
     if (selected != NavigationItem.settings && (!moduleItems.contains(selected) || hiddenHome)) {
       final landing = navigation.landing;
@@ -324,6 +373,9 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
     /// page takes the content area. The window and its chrome stay; only
     /// the business menu and the content area swap.
     void selectModule(AppModule next) {
+      if (module == AppModule.iptv && next != AppModule.iptv) {
+        _iptvContentKey = GlobalKey();
+      }
       ref.read(selectedModuleProvider.notifier).selected = next;
       final landing = defaultNavigationItemFor(next);
       ref.read(selectedNavItemProvider.notifier).selected = landing;
@@ -336,7 +388,13 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
       ref.read(settingsSectionOpenProvider.notifier).open = false;
       _lastAppItem = landing;
       if (next == AppModule.live) {
-        handleSelected(landing);
+        // The build closure still names the previous module, so routing the
+        // new live landing through handleSelected would reject it against the
+        // old module's pages. Move the branch and selection together here.
+        final branch = _branchIndexOf(landing);
+        if (branch != null) {
+          widget.shell.goBranch(branch, initialLocation: branch == widget.shell.currentIndex);
+        }
       } else {
         setState(() {});
       }
@@ -377,10 +435,10 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
       // on the picture's corner — the lists that scroll beside it move fine
       // with a flick, so nothing here needs a jump button.
       showControls: module != AppModule.iptv,
-      // The page tree is the module's own: a switch builds a new one instead
-      // of handing the previous module's state to the next, even when the two
-      // show the same page type (the settings surface is one).
-      child: KeyedSubtree(key: ValueKey(module), child: moduleContent),
+      // A module switch builds a new tree; IPTV alone keeps a global key so
+      // entering fullscreen can reparent its browser without losing selection
+      // or disposing the embedded player. Leaving the module retires that key.
+      child: KeyedSubtree(key: module == AppModule.iptv ? _iptvContentKey : ValueKey(module), child: moduleContent),
     );
     // The music module keeps its now-playing bar under every page — search,
     // the lists, the local library, downloads, the effects page — the way the
@@ -403,6 +461,21 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
     final bridged = tv
         ? PhoneBridge(input: showTvPhoneInput, view: showTvPhoneView, child: shownContent)
         : shownContent;
+
+    // Reparent the keyed IPTV player without rebuilding its stream.
+    if (module == AppModule.iptv && playerOwnsWindow) {
+      final stage = PageSurface(
+        child: ColoredBox(color: const Color(0xFF000000), child: bridged),
+      );
+      if (!tv) return stage;
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) unawaited(showTvExitConfirm(context));
+        },
+        child: stage,
+      );
+    }
 
     final shell = AppShell(
       content: bridged,

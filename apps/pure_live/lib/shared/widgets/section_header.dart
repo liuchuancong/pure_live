@@ -36,19 +36,25 @@ final class SectionHeader extends StatelessWidget {
       spacing: DsSpace.s8,
       children: [
         ?leading,
-        Text(title, style: typography.heading.copyWith(color: colors.text)),
-        if (count != null)
-          Text(count!.toString(), style: typography.numeric(typography.caption).copyWith(color: colors.textMuted)),
-        if (hint case final hint?)
-          Flexible(
-            child: Text(
-              hint,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: typography.caption.copyWith(color: colors.textMuted),
+        Expanded(
+          child: Semantics(
+            header: true,
+            child: Wrap(
+              spacing: DsSpace.s8,
+              runSpacing: DsSpace.s4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(title, style: typography.heading.copyWith(color: colors.text)),
+                if (count != null)
+                  Text(
+                    count!.toString(),
+                    style: typography.numeric(typography.caption).copyWith(color: colors.textMuted),
+                  ),
+                if (hint case final hint?) Text(hint, style: typography.caption.copyWith(color: colors.textMuted)),
+              ],
             ),
           ),
-        const Spacer(),
+        ),
         ...trailing,
       ],
     );

@@ -1,4 +1,6 @@
-import 'package:desen_ui/desen_ui.dart' show DsScope;
+import 'dart:async';
+
+import 'package:desen_ui/desen_ui.dart' show DsPagination, DsScope;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -129,6 +131,31 @@ void main() {
     expect(find.text('卡65'), findsOneWidget);
   });
 
+  testWidgets('a replaced source list advances after the parent rebuild', (tester) async {
+    var items = [for (var i = 0; i < 60; i++) i];
+    var asks = 0;
+    await show(
+      tester,
+      StatefulBuilder(
+        builder: (context, setState) => grid(
+          items,
+          hasMore: true,
+          onLoadMore: () async {
+            asks += 1;
+            setState(() => items = [...items, for (var i = 60; i < 90; i++) i]);
+          },
+        ),
+      ),
+    );
+
+    await turnTo(tester, '2');
+    await turnTo(tester, '3');
+
+    expect(asks, 1);
+    expect(find.text('卡60'), findsOneWidget);
+    expect(find.text('卡65'), findsOneWidget);
+  });
+
   testWidgets('a block that does not grow keeps the pager where it was', (tester) async {
     final items = [for (var i = 0; i < 60; i++) i];
     var asks = 0;
@@ -146,9 +173,38 @@ void main() {
     var asks = 0;
     await show(tester, grid(items, isLoading: true, onLoadMore: () async => asks += 1));
 
+    expect(tester.widget<DsPagination>(find.byType(DsPagination)).onChanged, isNull);
     await turnTo(tester, '2');
     expect(asks, 0);
     expect(find.text('卡0'), findsOneWidget); // the page did not move
+  });
+
+  testWidgets('a pager turns disabled while its next page is in flight', (tester) async {
+    final items = [for (var i = 0; i < 60; i++) i];
+    final pending = Completer<void>();
+    var asks = 0;
+    await show(
+      tester,
+      grid(
+        items,
+        hasMore: true,
+        onLoadMore: () {
+          asks += 1;
+          return pending.future;
+        },
+      ),
+    );
+
+    await turnTo(tester, '2');
+    await turnTo(tester, '3');
+    expect(asks, 1);
+    expect(tester.widget<DsPagination>(find.byType(DsPagination)).onChanged, isNull);
+    expect(find.text('卡30'), findsOneWidget);
+
+    pending.complete();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.widget<DsPagination>(find.byType(DsPagination)).onChanged, isNotNull);
   });
 
   testWidgets('a list that shrank keeps the viewer on the last page left', (tester) async {

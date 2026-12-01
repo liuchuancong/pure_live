@@ -13,6 +13,7 @@ final class RoomCoverChip extends StatelessWidget {
     this.maxWidth = 200,
     this.style,
     this.compact = false,
+    this.maxLines,
     super.key,
   });
 
@@ -32,13 +33,16 @@ final class RoomCoverChip extends StatelessWidget {
   /// glyph and caption-size words.
   final bool compact;
 
+  /// Limits the words to this many lines when set.
+  final int? maxLines;
+
   @override
   Widget build(BuildContext context) {
     final theme = DsTheme.of(context);
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: maxWidth),
       child: DsBadge(
-        label: Text(text),
+        label: Text(text, maxLines: maxLines, overflow: maxLines == null ? null : TextOverflow.ellipsis),
         dot: false,
         icon: icon == null ? null : DsIcon(icon!),
         style: DsBadgeStyle(

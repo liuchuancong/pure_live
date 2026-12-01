@@ -83,14 +83,11 @@ enum NavigationItem {
   /// The Huya station's search.
   huyaSearch(DsIcons.search),
 
-  /// The IPTV module's programme guide, the reference's 节目单 surface.
-  iptvGuide(DsIcons.calendarClock),
+  /// The IPTV module's subscription-source manager.
+  iptvSources(DsIcons.server),
 
   /// The IPTV module's watch history, the reference's 最近观看.
   iptvRecent(DsIcons.history),
-
-  /// The music module's picks, the reference's 推荐 rail entry.
-  musicRecommend(DsIcons.sparkles),
 
   /// The music module's own entry, the reference's 搜索 rail entry.
   music(DsIcons.search),
@@ -169,9 +166,8 @@ enum NavigationItem {
     NavigationItem.huyaRank => t.huya.rank,
     NavigationItem.huyaSearch => t.huya.search,
     NavigationItem.huyaDownloads => t.settings.downloadManagerTitle,
-    NavigationItem.iptvGuide => t.navigation.iptvGuide,
+    NavigationItem.iptvSources => t.iptv.sourcesTitle,
     NavigationItem.iptvRecent => t.iptv.recentTitle,
-    NavigationItem.musicRecommend => t.navigation.musicRecommend,
     NavigationItem.music => t.music.search,
     NavigationItem.musicSonglist => t.navigation.musicSonglist,
     NavigationItem.musicToplist => t.navigation.musicToplist,

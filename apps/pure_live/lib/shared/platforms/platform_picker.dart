@@ -5,12 +5,10 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/shared/grids/card_grid.dart' show CardLayout;
 import 'package:pure_live/shared/grids/layout_toggle.dart' show LayoutToggle;
+import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
 import 'package:pure_live/shared/platforms/platform_display.dart' show localizedSiteIcon;
-import 'package:pure_live/shared/widgets/action_panel.dart' show showActionsPanel;
 import 'package:pure_live/shared/widgets/app_panel.dart';
-import 'package:pure_live/shared/widgets/choice_dialog.dart' show showChoiceDialog;
 
 /// The special scope meaning "every platform" — the platform tabs' first
 /// entry on the pages that offer one (follows, search).
@@ -173,16 +171,18 @@ final class PlatformTabRow extends ConsumerWidget {
       ],
       if (showLayoutToggle) ...[const SizedBox(width: DsSpace.s8), const LayoutToggle()],
     ];
-    return SizedBox(height: 44, child: Row(children: children));
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 44),
+      child: Row(children: children),
+    );
   }
 }
 
-/// The one control a narrow toolbar keeps after its platform tabs: the
-/// layout choice and the way to the platform wall — what the wide row draws
-/// as its chevron and its layout switch — in one panel.
-final class PlatformToolbarMore extends ConsumerWidget {
-  /// The 更多 button: the layout pick and the wall live in its panel.
-  const PlatformToolbarMore({
+/// The compact head's platform verb, kept separate from the shell's More so
+/// choosing a site opens one platform wall rather than two nested panels.
+final class PlatformChoiceButton extends ConsumerWidget {
+  /// The platform choice button.
+  const PlatformChoiceButton({
     required this.platforms,
     required this.current,
     required this.nameOf,
@@ -192,88 +192,34 @@ final class PlatformToolbarMore extends ConsumerWidget {
     super.key,
   });
 
-  /// The platform ids the wall lists, in order.
   final List<String> platforms;
-
-  /// The selected platform id.
   final String current;
-
-  /// A platform id's display name.
   final String Function(String id) nameOf;
-
-  /// Fired with the id of the platform picked in the wall.
   final ValueChanged<String> onChanged;
-
-  /// Opens the platform-display setting from the wall's header.
   final VoidCallback? onManagePlatforms;
-
-  /// A platform's own count, shown under its name in the wall.
   final int? Function(String id)? countOf;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final t = context.t;
-    final layout = ref.watch(browseLayoutProvider);
     final sites = ref.watch(sitesProvider);
-    // A 弹窗, not a drop-down: the layout pick and the wall live in a panel.
     return DsButton(
       variant: DsButtonVariant.secondary,
       size: DsSize.sm,
-      semanticLabel: t.common.more,
-      leading: const DsIcon(DsIcons.chevronDown, size: 14),
-      child: Text(t.common.more),
+      semanticLabel: context.t.common.switchPlatform,
+      leading: const DsIcon(DsIcons.antenna, size: 16),
       onPressed: () => unawaited(
-        showActionsPanel(
+        showPlatformPickerPanel(
           context,
-          title: t.common.more,
-          children: [
-            DsListSection(
-              children: [
-                DsListRow(
-                  leading: const DsIcon(DsIcons.layoutGrid, size: 16),
-                  title: Text(t.common.layout),
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                    unawaited(
-                      showChoiceDialog<CardLayout>(
-                        context: context,
-                        title: t.common.layout,
-                        value: layout,
-                        options: [
-                          DsSelectOption(value: CardLayout.grid, label: t.common.layoutGrid),
-                          DsSelectOption(value: CardLayout.list, label: t.common.layoutList),
-                        ],
-                      ).then((picked) {
-                        if (picked != null) unawaited(ref.read(browseLayoutProvider.notifier).set(picked));
-                      }),
-                    );
-                  },
-                ),
-                if (platforms.isNotEmpty)
-                  DsListRow(
-                    leading: const DsIcon(DsIcons.antenna, size: 16),
-                    title: Text(t.common.switchPlatform),
-                    onPressed: () {
-                      Navigator.of(context).pop();
-                      unawaited(
-                        showPlatformPickerPanel(
-                          context,
-                          platforms: platforms,
-                          current: current,
-                          nameOf: nameOf,
-                          iconOf: (id) => localizedSiteIcon(sites.getById(id), size: 32),
-                          onChanged: onChanged,
-                          onManagePlatforms: onManagePlatforms,
-                          countOf: countOf,
-                        ),
-                      );
-                    },
-                  ),
-              ],
-            ),
-          ],
+          platforms: platforms,
+          current: current,
+          nameOf: nameOf,
+          iconOf: (id) => id == kAllPlatforms ? null : localizedSiteIcon(sites.getById(id), size: 32),
+          onChanged: onChanged,
+          onManagePlatforms: onManagePlatforms,
+          countOf: countOf,
         ),
       ),
+      child: Text(context.t.common.switchPlatform),
     );
   }
 }
@@ -335,9 +281,17 @@ final class _PlatformPanel extends StatelessWidget {
   /// A platform's own count, when the page has one to show.
   final int? Function(String id)? countOf;
 
-  /// The tile's height: the logo, its name, an optional count and the
-  /// breathing room between.
-  static const double _tileExtent = 112;
+  /// The tile's minimum height, grown to fit scaled platform text.
+  static const double _kTileMinExtent = 112;
+
+  static double _tileExtent(BuildContext context) {
+    final typography = DsTheme.of(context).typography;
+    final scaler = AdaptiveLayoutScope.textScalerOf(context);
+    final nameLine = scaler.scale((typography.small.fontSize ?? 14) * (typography.small.height ?? 1.2));
+    final countLine = scaler.scale((typography.overline.fontSize ?? 12) * (typography.overline.height ?? 1.2));
+    final measured = 32 + DsSpace.s8 * 2 + nameLine + countLine + DsSpace.s12 * 2;
+    return measured < _kTileMinExtent ? _kTileMinExtent : measured;
+  }
 
   /// The narrowest a tile may get before the wall drops a column.
   static const double _kTileMinWidth = 124;
@@ -395,7 +349,7 @@ final class _PlatformPanel extends StatelessWidget {
                   padding: const EdgeInsets.all(DsSpace.s6),
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: columns,
-                    mainAxisExtent: _tileExtent,
+                    mainAxisExtent: _tileExtent(context),
                     mainAxisSpacing: DsSpace.s12,
                     crossAxisSpacing: DsSpace.s12,
                   ),

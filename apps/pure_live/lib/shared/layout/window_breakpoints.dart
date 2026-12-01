@@ -19,7 +19,7 @@ const TailwindBreakpoint kBottomBarBreakpoint = TailwindBreakpoint.md;
 /// hands it less room. Three classes cover the pages — compact, medium and
 /// expanded — and the rest are the component measures those classes are
 /// built from, kept here so a page never invents its own number. The
-/// rules themselves are in `docs/ui-guidelines.md`.
+/// rules themselves are in `docs/ui-responsive-design.md`.
 abstract final class LiveWindow {
   /// Below this width a page keeps one column: toolbars stack, secondary
   /// actions become icons, and a side panel is a bottom sheet.
@@ -83,8 +83,8 @@ abstract final class LiveWindow {
   /// Whether a toolbar stacks its actions under its tabs at [width].
   static bool stacksToolbar(double width) => width < toolbar;
 
-  /// The horizontal inset a page keeps from the window's edge: tighter on
-  /// a compact window, the feed's own measure otherwise.
+  /// The horizontal inset a page keeps from its available area's edge:
+  /// tighter on a compact page, the feed's own measure otherwise.
   static double pageInset(double width) => isCompact(width) ? DsSpace.s16 : DsSpace.s20;
 }
 

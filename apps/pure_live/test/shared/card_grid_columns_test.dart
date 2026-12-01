@@ -1,4 +1,6 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pure_live/modules/vod/widgets/vod_widgets.dart';
 import 'package:pure_live/shared/grids/card_grid.dart';
 
 /// The wall's arithmetic: the columns a width takes by itself or under the
@@ -57,6 +59,51 @@ void main() {
       expect(browseCardExtentForWidth(1000), closeTo(322.6767, 0.001));
       expect(browseCardExtentForWidth(4000), closeTo(318.6767, 0.001));
     });
+  });
+
+  testWidgets('vod row budgets leave system text scaling to the grid', (tester) async {
+    Future<({double video, double user})> measure(TextScaler scaler) async {
+      late ({double video, double user}) extent;
+      await tester.pumpWidget(
+        MediaQuery(
+          data: MediaQueryData(textScaler: scaler),
+          child: Builder(
+            builder: (context) {
+              extent = (video: vodVideoRowExtent(context), user: vodUserRowExtent(context));
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+      return extent;
+    }
+
+    final normal = await measure(TextScaler.noScaling);
+    final large = await measure(const TextScaler.linear(2));
+    expect(large.video, normal.video);
+    expect(large.user, normal.user);
+  });
+
+  testWidgets('a ratio card grows only the information block beyond its baseline', (tester) async {
+    Future<double> measure(TextScaler scaler, {double? infoExtent = 60}) async {
+      late double height;
+      await tester.pumpWidget(
+        MediaQuery(
+          data: MediaQueryData(textScaler: scaler),
+          child: Builder(
+            builder: (context) {
+              height = ratioCardTileHeight(context, 300, aspectRatio: 2, infoExtent: infoExtent);
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+      return height;
+    }
+
+    expect(await measure(TextScaler.noScaling), 150);
+    expect(await measure(const TextScaler.linear(2)), 210);
+    expect(await measure(const TextScaler.linear(2), infoExtent: null), 150);
   });
 
   group("the viewer's own count", () {

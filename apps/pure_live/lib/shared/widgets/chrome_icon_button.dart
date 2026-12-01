@@ -68,7 +68,8 @@ final class ChromeIconButton extends StatelessWidget {
         builder: (context, states, _) {
           final hovered = states.contains(WidgetState.hovered);
           final pressed = states.contains(WidgetState.pressed);
-          final hot = enabled && (hovered || pressed);
+          final focused = states.contains(WidgetState.focused);
+          final hot = enabled && (hovered || pressed || focused);
           final dangerFill = danger && hot;
           final background = dangerFill
               ? (pressed ? colors.danger.fillPress : colors.danger.fill)

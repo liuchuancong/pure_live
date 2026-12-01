@@ -58,27 +58,30 @@ final class SkeletonRows extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: DsSpace.s12,
+    return ListView(
+      padding: const EdgeInsets.symmetric(vertical: DsSpace.s12),
+      physics: const AlwaysScrollableScrollPhysics(),
       children: [
         for (final _ in List<int>.generate(rows, (index) => index))
-          Row(
-            spacing: DsSpace.s12,
-            children: [
-              DsSkeleton.circle(size: leading),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: DsSpace.s8,
-                  children: [
-                    DsSkeleton(width: double.infinity, height: 14),
-                    DsSkeleton(width: 140, height: 12),
-                  ],
+          Padding(
+            padding: const EdgeInsets.only(bottom: DsSpace.s12),
+            child: Row(
+              spacing: DsSpace.s12,
+              children: [
+                DsSkeleton.circle(size: leading),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: DsSpace.s8,
+                    children: [
+                      DsSkeleton(width: double.infinity, height: 14),
+                      DsSkeleton(width: 140, height: 12),
+                    ],
+                  ),
                 ),
-              ),
-              if (trailing) const DsSkeleton(width: 48, height: 12),
-            ],
+                if (trailing) const DsSkeleton(width: 48, height: 12),
+              ],
+            ),
           ),
       ],
     );

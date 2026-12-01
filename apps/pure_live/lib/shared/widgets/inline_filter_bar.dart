@@ -3,8 +3,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show NotifierProviderFamily;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/shared/enums/navigation_item.dart';
-import 'package:pure_live/shared/layout/window_breakpoints.dart' show LiveWindow;
 
 /// The word a page's toolbar search handed to the list on screen: the page
 /// filters its own loaded content by it, the live module's list pages'
@@ -57,7 +57,7 @@ final class InlineFilterBar extends StatelessWidget {
     // The bar rides the page's own gutter: pages drop it bare into their
     // columns, and a fixed 16 either sat proud of the inset rows beside it
     // on a wide window or doubled under a wrapper that inset again.
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     return Padding(
       padding: EdgeInsetsDirectional.fromSTEB(inset, 0, inset, DsSpace.s8),
       child: Row(

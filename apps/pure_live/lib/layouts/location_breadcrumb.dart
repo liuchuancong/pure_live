@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/shared/shared.dart';
 
 /// The where-am-I path at a shell's head: the module, then the page — or,
@@ -46,7 +47,7 @@ final class LocationBreadcrumb extends ConsumerWidget {
     final t = context.t;
     // A small screen's bar keeps one line: the middle levels collapse into
     // the kit's "…" menu instead of wrapping under the title.
-    final overflow = LiveWindow.isCompact(MediaQuery.sizeOf(context).width) ? DsBreadcrumbOverflow.collapse : null;
+    final overflow = PageLayoutScope.isCompact(context) ? DsBreadcrumbOverflow.collapse : null;
     final section = settings;
     if (section != null) {
       // Walk the whole tree: Settings › Personalization › Background ›

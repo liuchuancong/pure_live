@@ -30,6 +30,7 @@ final class PagedCardGrid<T> extends StatefulWidget {
     required this.hasMore,
     required this.isLoading,
     required this.onLoadMore,
+    this.itemFilter,
     this.showRefreshProgress = true,
     this.pageSize = 30,
     this.scrollController,
@@ -61,6 +62,10 @@ final class PagedCardGrid<T> extends StatefulWidget {
 
   /// Builds one card.
   final Widget Function(BuildContext context, T item) itemBuilder;
+
+  /// Narrows each display page after the source's blocks are paged, so an
+  /// empty filtered page can still advance to the next source block.
+  final bool Function(T item)? itemFilter;
 
   /// Whether the source may still have more.
   final bool hasMore;
@@ -132,7 +137,7 @@ final class PagedCardGrid<T> extends StatefulWidget {
   /// Loads the first block again when the viewer pulls the grid down.
   final Future<void> Function()? onRefresh;
 
-  /// The failure of a refresh that kept the cards on screen.
+  /// The failure of a refresh or later page that kept the cards on screen.
   final String? refreshError;
 
   /// The empty state's icon and words.
@@ -151,6 +156,8 @@ final class _PagedCardGridState<T> extends State<PagedCardGrid<T>> {
   /// The grid's controller while the caller passes none: a fresh page starts
   /// at its head whatever controller the grid ends up on.
   final ScrollController _ownScroll = ScrollController();
+
+  bool _turningPage = false;
 
   @override
   void dispose() {
@@ -173,12 +180,21 @@ final class _PagedCardGridState<T> extends State<PagedCardGrid<T>> {
   /// request, the page past the hand asks the source for one more block
   /// and only moves when that block arrived.
   Future<void> _goToPage(int next) async {
-    if (next < 1 || next == _page || widget.isLoading) return;
+    if (_turningPage || next < 1 || next == _page || widget.isLoading) return;
     if (next > _lastInHand) {
       if (!widget.hasMore || next > _lastInHand + 1) return;
-      final before = widget.items.length;
-      await widget.onLoadMore();
-      if (!mounted || widget.items.length <= before) return;
+      setState(() => _turningPage = true);
+      try {
+        final before = widget.items.length;
+        await widget.onLoadMore();
+        if (!mounted) return;
+        // A controller replaces its list and completes in the same microtask;
+        // the parent's rebuilt widget arrives with the next frame.
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted || widget.items.length <= before) return;
+      } finally {
+        if (mounted) setState(() => _turningPage = false);
+      }
     }
     if (!mounted) return;
     setState(() => _asked = next);
@@ -191,18 +207,17 @@ final class _PagedCardGridState<T> extends State<PagedCardGrid<T>> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(child: _pagedGrid()),
-        Padding(
-          padding: feedGutter(context, custom: widget.padding, top: DsSpace.s12, bottom: DsSpace.s12),
-          child: Center(
-            // The pager keeps its normal ink while a page loads — the ask is
-            // dropped inside [_goToPage], the control is not greyed out.
-            child: DsPagination(
-              page: _page,
-              pageCount: widget.hasMore ? math.max(_page + 1, _lastInHand) : _lastInHand,
-              onChanged: (next) => unawaited(_goToPage(next)),
+        if (widget.items.isNotEmpty)
+          Padding(
+            padding: feedGutter(context, custom: widget.padding, top: DsSpace.s12, bottom: DsSpace.s12),
+            child: Center(
+              child: DsPagination(
+                page: _page,
+                pageCount: widget.hasMore ? math.max(_page + 1, _lastInHand) : _lastInHand,
+                onChanged: widget.isLoading || _turningPage ? null : (next) => unawaited(_goToPage(next)),
+              ),
             ),
           ),
-        ),
       ],
     );
   }
@@ -250,7 +265,14 @@ final class _PagedCardGridState<T> extends State<PagedCardGrid<T>> {
   Widget _pagedGrid() {
     final start = (_page - 1) * widget.pageSize;
     final end = math.min(widget.items.length, start + widget.pageSize);
-    final shown = start >= widget.items.length ? const <Never>[] : widget.items.sublist(start, end);
+    final pageItems = start >= widget.items.length ? <T>[] : widget.items.sublist(start, end);
+    final filter = widget.itemFilter;
+    final shown = filter == null
+        ? pageItems
+        : [
+            for (final item in pageItems)
+              if (filter(item)) item,
+          ];
     return _grid(
       items: shown,
       hasMore: _page < _lastInHand || widget.hasMore,

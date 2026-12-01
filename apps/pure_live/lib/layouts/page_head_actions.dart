@@ -1,41 +1,195 @@
+import 'dart:async' show unawaited;
+
+import 'package:desen_ui/desen_ui.dart';
+import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:pure_live/shared/shared.dart' show NavigationItem;
+import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/shared/shared.dart' show NavigationItem, showActionsPanel;
 
-/// Verbs a page hands to the shell's head line when its own width stacks the
-/// toolbar: the refresh, the filter, the more menu — whatever the page would
-/// otherwise draw in its own row.
-typedef PageHeadActions = ({NavigationItem owner, List<Widget> actions});
+/// One page instance's narrow-mode verbs, registered under a lifecycle key.
+typedef PageHeadActions = ({NavigationItem owner, List<Widget> actions, bool active, int revision});
 
-/// The slot the current page publishes its head verbs into.
-///
-/// The page keeps the widgets (and with them its own state and callbacks); the
-/// shell only decides where they are drawn. The owner keeps one page's verbs
-/// from lingering over another page.
-final class PageHeadActionsController extends Notifier<PageHeadActions?> {
+final class PageHeadActionsController extends Notifier<Map<Object, PageHeadActions>> {
+  int _revision = 0;
+
   @override
-  PageHeadActions? build() => null;
+  Map<Object, PageHeadActions> build() => const {};
 
-  /// Publishes [actions] for [owner]; the shell shows them only while that
-  /// page is on screen.
-  void publish(NavigationItem owner, List<Widget> actions) => state = (owner: owner, actions: actions);
+  void register(Object key, PageHeadActions actions) => state = {...state, key: actions};
+
+  void unregister(Object key) {
+    if (!state.containsKey(key)) return;
+    state = {...state}..remove(key);
+  }
+
+  List<Widget> actionsFor(NavigationItem owner) {
+    PageHeadActions? selected;
+    for (final actions in state.values) {
+      if (actions.owner != owner || !actions.active) continue;
+      if (selected == null || actions.revision > selected.revision) selected = actions;
+    }
+    return selected?.actions ?? const [];
+  }
+
+  int nextRevision() => ++_revision;
 }
 
-/// The page's head verbs, as the shell shows them.
-final pageHeadActionsProvider = NotifierProvider<PageHeadActionsController, PageHeadActions?>(
+final pageHeadActionsProvider = NotifierProvider<PageHeadActionsController, Map<Object, PageHeadActions>>(
   PageHeadActionsController.new,
 );
 
-/// Publishes the page's narrow-mode verbs after the frame: a provider write
-/// during build is rejected, and the page republishes on every rebuild, so a
-/// one-frame delay is invisible.
-///
-/// [owner] is the page's own destination — not the shell's current selection:
-/// the router keeps every branch mounted, and an off-screen page that
-/// republishes its verbs must still name itself, so the shell can hide them.
-void publishPageHeadActions(BuildContext context, WidgetRef ref, NavigationItem owner, List<Widget> actions) {
-  WidgetsBinding.instance.addPostFrameCallback((_) {
-    if (!context.mounted) return;
-    ref.read(pageHeadActionsProvider.notifier).publish(owner, actions);
+/// Keeps a page's head verbs tied to that page instance's lifetime.
+final class PageHeadActionsScope extends StatefulWidget {
+  const PageHeadActionsScope({
+    required this.owner,
+    required this.actions,
+    required this.child,
+    this.active = true,
+    super.key,
   });
+
+  final NavigationItem owner;
+  final List<Widget> actions;
+  final bool active;
+  final Widget child;
+
+  @override
+  State<PageHeadActionsScope> createState() => _PageHeadActionsScopeState();
+}
+
+final class _PageHeadActionsScopeState extends State<PageHeadActionsScope> {
+  final Object _registration = Object();
+  late final ProviderContainer _container;
+  int _generation = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _container = ProviderScope.containerOf(context, listen: false);
+    _schedulePublish();
+  }
+
+  @override
+  void didUpdateWidget(PageHeadActionsScope oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.owner != widget.owner ||
+        oldWidget.active != widget.active ||
+        !listEquals(oldWidget.actions, widget.actions)) {
+      _schedulePublish();
+    }
+  }
+
+  void _schedulePublish() {
+    final generation = ++_generation;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || generation != _generation || !_container.exists(pageHeadActionsProvider)) return;
+      final controller = _container.read(pageHeadActionsProvider.notifier);
+      controller.register(_registration, (
+        owner: widget.owner,
+        actions: widget.actions,
+        active: widget.active,
+        revision: controller.nextRevision(),
+      ));
+    });
+  }
+
+  @override
+  void dispose() {
+    _generation++;
+    final container = _container;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!container.exists(pageHeadActionsProvider)) return;
+      container.read(pageHeadActionsProvider.notifier).unregister(_registration);
+    });
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+/// The shell's two direct verbs and one labelled overflow panel.
+final class PageHeadActionsOverflow extends StatelessWidget {
+  const PageHeadActionsOverflow({required this.actions, this.maxDirect = 2, super.key});
+
+  final List<Widget> actions;
+  final int maxDirect;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final direct = actions.take(maxDirect).toList();
+    final overflow = actions.skip(maxDirect).toList();
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: DsSpace.s8,
+      children: [
+        if (direct.isNotEmpty)
+          Flexible(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(mainAxisSize: MainAxisSize.min, spacing: DsSpace.s8, children: direct),
+            ),
+          ),
+        if (overflow.isNotEmpty)
+          DsButton(
+            variant: DsButtonVariant.secondary,
+            size: DsSize.sm,
+            semanticLabel: t.common.more,
+            leading: const DsIcon(DsIcons.chevronDown, size: 14),
+            child: Text(t.common.more),
+            onPressed: () => unawaited(
+              showActionsPanel(
+                context,
+                title: t.common.more,
+                children: [for (final action in overflow) _OverflowAction(child: action)],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+final class _OverflowAction extends StatelessWidget {
+  const _OverflowAction({required this.child});
+
+  final Widget child;
+
+  bool get _enabled => child is! DsButton || (child as DsButton).onPressed != null;
+
+  void _dismiss(BuildContext context) {
+    if (!_enabled) return;
+    final route = ModalRoute.of(context);
+    final navigator = Navigator.of(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (route?.isActive != true) return;
+      if (route!.isCurrent) {
+        navigator.pop();
+      } else {
+        navigator.removeRoute(route);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      onPointerUp: (_) => _dismiss(context),
+      child: Focus(
+        canRequestFocus: false,
+        onKeyEvent: (_, event) {
+          final enter = event.logicalKey == LogicalKeyboardKey.enter;
+          final space = event.logicalKey == LogicalKeyboardKey.space;
+          if ((event is KeyDownEvent && enter) || (event is KeyUpEvent && (enter || space))) {
+            _dismiss(context);
+          }
+          return KeyEventResult.ignored;
+        },
+        child: SizedBox(width: double.infinity, child: child),
+      ),
+    );
+  }
 }

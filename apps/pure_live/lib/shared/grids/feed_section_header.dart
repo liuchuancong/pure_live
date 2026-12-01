@@ -30,11 +30,13 @@ final class FeedSectionHeader extends StatelessWidget {
       child: Row(
         spacing: DsSpace.s8,
         children: [
-          Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.typography.heading.copyWith(color: colors.text),
+          Flexible(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.typography.heading.copyWith(color: colors.text),
+            ),
           ),
           // The caption takes the room the name does not need, so the count
           // ellipsizes before the name ever does; without one the spacer

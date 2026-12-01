@@ -6,7 +6,6 @@ import 'package:dpad/dpad.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:live_platform/live_platform.dart' show FormFactor;
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
@@ -18,9 +17,9 @@ import 'package:pure_live/layouts/page_head_actions.dart';
 import 'package:pure_live/layouts/page_inline_search.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart';
 import 'package:pure_live/layouts/tv/tv_page_shell.dart' show TvPageShell;
-import 'package:pure_live/modules/live/areas/areas.dart';
-import 'package:pure_live/modules/live/favorites/favorites.dart';
-import 'package:pure_live/modules/live/popular/popular.dart';
+import 'package:pure_live/modules/live/areas/controllers/areas_controller.dart' show areasInlineSearchProvider;
+import 'package:pure_live/modules/live/favorites/data/favorites_inline_search.dart' show favoritesInlineSearchProvider;
+import 'package:pure_live/modules/live/popular/popular_controller.dart' show popularInlineSearchProvider;
 import 'package:pure_live/modules/live/toolbox/toolbox_page.dart' show LogsSettingsButton;
 import 'package:pure_live/shared/shared.dart';
 
@@ -166,9 +165,9 @@ final class _AppShellState extends ConsumerState<AppShell> {
   /// put the caret in it from anywhere.
   final FocusNode _searchFocus = FocusNode();
 
-  /// The current menu row, the shell's starting stop. It follows the selection
-  /// and is also the rescue when a route or dialog hands focus back to the
-  /// shell with no focused child.
+  /// The current menu row, the shell's rescue stop. It follows the selection
+  /// when a route or dialog hands focus back to the shell with no focused
+  /// child; TV opening focus belongs to the page content instead.
   final FocusNode _selectedFocus = FocusNode(debugLabel: 'selected menu item');
 
   @override
@@ -229,7 +228,10 @@ final class _AppShellState extends ConsumerState<AppShell> {
   /// nothing to restore). It never fights a real stop, another route's scope or
   /// a popup's.
   void _rescueFocus() {
-    if (!mounted) return;
+    // TvPageShell owns the TV opening claim and reclaims content focus after a
+    // route or empty-state change. Rescuing to the rail here would give the
+    // same initial focus two owners; the rail remains reachable by D-pad.
+    if (!mounted || widget.tv) return;
     final scope = FocusScope.of(context, createDependency: false);
     if (!identical(FocusManager.instance.primaryFocus, scope)) return;
     if (ModalRoute.isCurrentOf(context) != true) return;
@@ -261,14 +263,6 @@ final class _AppShellState extends ConsumerState<AppShell> {
     return pageInlineSearch(ref, t, widget.module, page, openPage: widget.onMenu);
   }
 
-  /// The current page's own verbs, offered to the single head row.
-  List<Widget> _pageVerbs() => switch (widget.selected) {
-    NavigationItem.hot => const [PopularTopBarActions()],
-    NavigationItem.zones => const [AreasTopBarActions()],
-    NavigationItem.favorites => const [FavoritesTopBarActions()],
-    _ => const [],
-  };
-
   /// One entry of either menu as the same sidebar row: a module destination or
   /// a settings category.
   Widget _menuItem(Translations t, Object value) {
@@ -286,7 +280,7 @@ final class _AppShellState extends ConsumerState<AppShell> {
         countSemanticLabel: widget.expanded ? _badgeLabel(t, item) : null,
         style: widget.expanded ? null : _collapsedItem,
         focusNode: item == widget.menuValue ? _selectedFocus : null,
-        autofocus: item == widget.menuValue,
+        autofocus: !widget.tv && item == widget.menuValue,
       ),
       // A settings category: the rail lists these first, and the content area
       // shows the chosen one's page.
@@ -297,7 +291,7 @@ final class _AppShellState extends ConsumerState<AppShell> {
         label: Text(settingsGroupLabel(t, category)),
         style: widget.expanded ? null : _collapsedItem,
         focusNode: category == widget.menuValue ? _selectedFocus : null,
-        autofocus: category == widget.menuValue,
+        autofocus: !widget.tv && category == widget.menuValue,
       ),
       _ => const SizedBox.shrink(),
     };
@@ -328,7 +322,7 @@ final class _AppShellState extends ConsumerState<AppShell> {
   List<NavigationItem> _bottomTabs() => switch (widget.module) {
     AppModule.live =>
       (widget.homeMenuItems.isEmpty ? kHomeMenuItems : widget.homeMenuItems).take(_kMaxBottomTabs).toList(),
-    AppModule.iptv => const [NavigationItem.channels, NavigationItem.iptvRecent, NavigationItem.iptvGuide],
+    AppModule.iptv => const [NavigationItem.channels, NavigationItem.iptvSources, NavigationItem.iptvRecent],
     AppModule.vod => const [
       NavigationItem.vod,
       NavigationItem.vodRegions,
@@ -342,7 +336,6 @@ final class _AppShellState extends ConsumerState<AppShell> {
       NavigationItem.huyaSearch,
     ],
     AppModule.music => const [
-      NavigationItem.musicRecommend,
       NavigationItem.music,
       NavigationItem.musicSonglist,
       NavigationItem.musicToplist,
@@ -420,52 +413,46 @@ final class _AppShellState extends ConsumerState<AppShell> {
     final t = context.t;
     final size = MediaQuery.sizeOf(context);
     final width = size.width;
-    // A TV keeps the sidebar at every width: the drawer and bottom bar belong
-    // to thumbs, and this shell's rail is what a remote starts on. A tablet
-    // reads the rail too, at every width — its desktop skeleton is the point;
-    // a desktop window narrowed under the breakpoint keeps the bottom bar it
-    // has always taken.
-    final formFactor = ref.watch(platformRuntimeProvider).environment.runtime.formFactor;
-    final tablet = (formFactor == FormFactor.phone || formFactor == FormFactor.tablet) && isTabletSized(size);
-    final narrow = width < kBottomBarBreakpoint.breakpoint && !widget.tv && !tablet;
+    final device = ref.watch(adaptiveDeviceProvider);
+    final shellLayout = ShellLayoutFacts.resolve(
+      window: size,
+      device: device,
+      tv: widget.tv,
+      sidebarExpanded: widget.expanded,
+      requestedSidebarWidth: widget.sidebarWidth,
+    );
+    final narrow = shellLayout.narrow;
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
     final wallpaper = BackgroundActiveScope.isActiveOf(context);
     final chrome = wallpaper ? colors.surface.withValues(alpha: 0.82) : colors.surface;
     final rail = wallpaper ? colors.sidebar.withValues(alpha: 0.86) : colors.sidebar;
     final sidebarStyle = DsSidebarStyle(
-      width: math.min(widget.sidebarWidth, width - kSidebarContentFloor),
+      width: shellLayout.sidebarWidth,
       collapsedWidth: 64,
       background: wallpaper ? colors.sidebar.withValues(alpha: 0.78) : null,
     );
     final sidebarWidth = sidebarStyle.width!;
-    // The rail's on-screen width: folded it renders the icon rail, not the
-    // stored width — measuring the head against the stored width made a
-    // folded rail shave room it did not occupy, stacking the toolbar of a
-    // window whose content had plenty for one line.
-    final railWidth = widget.expanded ? sidebarWidth : sidebarStyle.collapsedWidth!;
-    // The head line: the page's search gives way before its verbs; only a page
-    // with a list of its own to search gets either.
+    final headWidth = shellLayout.headWidth;
     final pageSearch = _pageSearch(t);
-    final headWidth = width - (narrow ? 0 : railWidth);
-    // The page's usable width — the content area minus the page's own insets —
-    // decided once and published to the page (see PageLayoutScope): under the
-    // toolbar breakpoint the page stacks its row and the head carries its
-    // verbs; above it the page keeps them itself.
-    final pageNarrow = LiveWindow.stacksToolbar(headWidth - 2 * LiveWindow.pageInset(width));
-    // The paging mode the pages show (see PageLayoutScope.paging): the
-    // window's own class, not the content's width — the pager is a desktop
-    // idiom, and folding the sidebar must not turn a paged wall into an
-    // endless one (the area detail's pager died exactly that way).
-    final pagePaging = width >= LiveWindow.paging;
-    // A page may hand its own verbs up instead of drawing them (see
-    // PageHeadActions); the built-in feeds also offer theirs by name.
-    final published = ref.watch(pageHeadActionsProvider);
+    final pageInset = shellLayout.page.inset;
+    final pageNarrow = shellLayout.page.toolbarStacked;
+    // A page instance hands its verbs up instead of drawing them (see
+    // PageHeadActionsScope); the shell only budgets and places them.
+    ref.watch(pageHeadActionsProvider);
     final verbs = pageNarrow
-        ? [..._pageVerbs(), if (published case final head? when head.owner == widget.selected) ...head.actions]
+        ? ref.read(pageHeadActionsProvider.notifier).actionsFor(widget.selected)
         : const <Widget>[];
+    final logsGear = widget.module == AppModule.live && widget.selected == NavigationItem.logs;
+    final themeToggle = !WindowChromeState.drawsStrip;
+    final compactGlobalReserve =
+        (pageSearch != null ? 48.0 : 0.0) + (logsGear ? 44.0 : 0.0) + (themeToggle ? 48.0 : 0.0);
+    final maxDirectVerbs = narrow ? ((width - 56 - compactGlobalReserve - 96 - 24) / 88).floor().clamp(0, 2) : 2;
+    final directVerbCount = math.min(maxDirectVerbs, verbs.length);
+    final hasOverflow = verbs.length > directVerbCount;
     final reserve =
-        (verbs.isEmpty ? 0.0 : 48.0 + 48.0 * verbs.length) +
+        directVerbCount * 48.0 +
+        (hasOverflow ? 96.0 : 0.0) +
         (widget.selected == NavigationItem.logs ? 44.0 : 0.0) +
         (WindowChromeState.drawsStrip ? 0.0 : 48.0);
     final searchFieldWidth = math.min(_kToolbarSearchWidth, headWidth - 32 - 180 - reserve);
@@ -484,8 +471,7 @@ final class _AppShellState extends ConsumerState<AppShell> {
       icon: const DsIcon(DsIcons.search, size: 16),
     );
     final searchButtonShown = !widget.tv && widget.settingsSection == null && pageSearch != null && !showField;
-    final logsGear = widget.module == AppModule.live && widget.selected == NavigationItem.logs;
-    final themeToggle = !WindowChromeState.drawsStrip;
+    Widget withPageLayout(Widget child) => PageLayoutScope(layout: shellLayout.page, child: child);
 
     final shortcuts = <ShortcutActivator, VoidCallback>{
       const SingleActivator(LogicalKeyboardKey.keyB, control: true): widget.onToggleSidebar,
@@ -503,18 +489,19 @@ final class _AppShellState extends ConsumerState<AppShell> {
     if (narrow) {
       final tabs = _bottomTabs();
       final atTab = tabs.contains(widget.selected);
-      final current = atTab ? widget.selected : tabs.first;
       final glassPolicy = ref.watch(liveGlassPolicyProvider);
       final glass = glassPolicy.enabled;
       final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
-      final navBar = DsBottomNav<NavigationItem>(
+      final navBar = DsBottomNav<NavigationItem?>(
         variant: DsBottomNavVariant.bar,
         style: glass ? const DsBottomNavStyle(background: Color(0x00000000)) : null,
-        value: current,
-        onChanged: widget.onSelected,
+        value: atTab ? widget.selected : null,
+        onChanged: (item) {
+          if (item != null) widget.onSelected(item);
+        },
         items: [
           for (final item in tabs)
-            DsBottomNavItem<NavigationItem>(
+            DsBottomNavItem<NavigationItem?>(
               value: item,
               icon: _badgeIcon(item),
               label: Text(item.label(t)),
@@ -550,12 +537,12 @@ final class _AppShellState extends ConsumerState<AppShell> {
                   overflow: TextOverflow.ellipsis,
                   style: theme.typography.title.copyWith(color: colors.text),
                 )
-              : widget.breadcrumb,
+              : withPageLayout(widget.breadcrumb),
           centerTitle: false,
           actions: [
             if (searchButtonShown) ...[searchButton(), const SizedBox(width: DsSpace.s8)],
             if (verbs.isNotEmpty) ...[
-              Row(mainAxisSize: MainAxisSize.min, spacing: DsSpace.s8, children: verbs),
+              PageHeadActionsOverflow(actions: verbs, maxDirect: maxDirectVerbs),
               const SizedBox(width: DsSpace.s8),
             ],
             if (logsGear) ...[const LogsSettingsButton(), const SizedBox(width: DsSpace.s8)],
@@ -580,10 +567,8 @@ final class _AppShellState extends ConsumerState<AppShell> {
               )
             : navBar,
         drawer: _drawer(context, t, tabs, rail, wallpaper),
-        body: PageLayoutScope(
-          narrow: pageNarrow,
-          paging: pagePaging,
-          child: WindowClassScope(
+        body: withPageLayout(
+          WindowClassScope(
             child: glass && atTab
                 ? MediaQuery(
                     data: MediaQuery.of(context).copyWith(
@@ -714,15 +699,10 @@ final class _AppShellState extends ConsumerState<AppShell> {
                               // The head rides the content's own gutter: a
                               // fixed 16 left it 4px proud of the pages on a
                               // wide window.
-                              padding: EdgeInsets.fromLTRB(
-                                LiveWindow.pageInset(MediaQuery.sizeOf(context).width),
-                                DsSpace.s12,
-                                LiveWindow.pageInset(MediaQuery.sizeOf(context).width),
-                                0,
-                              ),
+                              padding: EdgeInsets.fromLTRB(pageInset, DsSpace.s12, pageInset, 0),
                               child: Row(
                                 children: [
-                                  Expanded(child: widget.breadcrumb),
+                                  Expanded(child: withPageLayout(widget.breadcrumb)),
                                   if (showField) ...[
                                     const SizedBox(width: DsSpace.s16),
                                     SizedBox(
@@ -742,7 +722,7 @@ final class _AppShellState extends ConsumerState<AppShell> {
                                   if (searchButtonShown) ...[const SizedBox(width: DsSpace.s8), searchButton()],
                                   if (verbs.isNotEmpty) ...[
                                     const SizedBox(width: DsSpace.s8),
-                                    Row(mainAxisSize: MainAxisSize.min, spacing: DsSpace.s8, children: verbs),
+                                    PageHeadActionsOverflow(actions: verbs, maxDirect: maxDirectVerbs),
                                   ],
                                   if (logsGear) ...[const LogsSettingsButton(), const SizedBox(width: DsSpace.s8)],
                                   if (themeToggle) ...[
@@ -757,16 +737,14 @@ final class _AppShellState extends ConsumerState<AppShell> {
                               ),
                             ),
                             Expanded(
-                              child: PageLayoutScope(
-                                narrow: pageNarrow,
-                                paging: pagePaging,
+                              child: withPageLayout(
                                 // A TV build hangs the page shell here, so the
                                 // route-stable content keeps its own focus
                                 // plumbing: covered pages leave the tree, the
                                 // highlight claims the page's first row, and a
                                 // branch switch re-claims because the key
                                 // moves.
-                                child: WindowClassScope(
+                                WindowClassScope(
                                   child: widget.tv
                                       ? TvPageShell(
                                           reclaimKey: (widget.module, widget.menuValue),
@@ -800,6 +778,11 @@ final class _AppShellState extends ConsumerState<AppShell> {
           widget.onSelected(item);
         }
 
+        void pickModule(AppModule next) {
+          Scaffold.of(context).closeDrawer();
+          widget.onModuleSelected(next);
+        }
+
         final groups = [
           for (final group in navigationOf(widget.module).menu)
             [
@@ -815,7 +798,7 @@ final class _AppShellState extends ConsumerState<AppShell> {
           shape: const RoundedRectangleBorder(),
           child: SafeArea(
             child: DsSidebar(
-              header: AppSwitcher(module: widget.module, onModule: widget.onModuleSelected),
+              header: AppSwitcher(module: widget.module, onModule: pickModule),
               value: widget.selected,
               onChanged: pick,
               style: DsSidebarStyle(
@@ -832,6 +815,7 @@ final class _AppShellState extends ConsumerState<AppShell> {
                       label: Text(item.label(t)),
                       count: widget.badges[item],
                       countSemanticLabel: switch (widget.badges[item]) {
+                        final count? when item == NavigationItem.favorites => t.favorites.followCount(count: count),
                         final count? => t.hongguo.favoriteAdded(count: count),
                         null => null,
                       },
@@ -887,6 +871,7 @@ final class _ToolbarSearchState extends State<_ToolbarSearch> {
       focusNode: widget.focusNode,
       shortcut: widget.shortcut,
       placeholder: widget.hint,
+      semanticLabel: widget.hint,
       onSubmitted: (word) {
         if (word.trim().isEmpty) return;
         widget.onSubmitted(word.trim());
