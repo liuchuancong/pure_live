@@ -1,6 +1,8 @@
 {
   "clearFinished": "Clear finished",
   "emptyTitle": "No rooms are being watched yet",
+  "iptvEmptyTitle": "No channel recordings yet",
+  "iptvEmptyDescription": "Choose Record on a channel's player; finished takes appear here by day and channel.",
   "tabTasks": "Subscriptions",
   "tabFiles": "Files",
   "statLatest": "Latest",
@@ -173,6 +175,7 @@
   "transcodeBitrateTitle": "Transcode bitrate",
   "transcodeBitrateDesc": "Target video bitrate; higher is clearer and larger.",
   "playRecording": "Play recording",
+  "playExternal": "Play in an external player",
   "previewTitle": "Recording preview",
   "previewUnavailable": "This task holds no file a player can open",
   "recordChatGiftsTitle": "Record gift messages",

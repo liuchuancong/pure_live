@@ -1,6 +1,8 @@
 {
   "clearFinished": "清空已完成",
   "emptyTitle": "还没有监控的直播间",
+  "iptvEmptyTitle": "还没有频道录制",
+  "iptvEmptyDescription": "在频道播放页点「录制」；完成的录像会按日期和频道出现在这里。",
   "tabTasks": "录制订阅",
   "tabFiles": "录制文件",
   "statLatest": "最近录制",
@@ -173,6 +175,7 @@
   "transcodeBitrateTitle": "转码码率",
   "transcodeBitrateDesc": "目标视频码率；越高越清晰，文件越大。",
   "playRecording": "播放录像",
+  "playExternal": "用外部播放器播放",
   "previewTitle": "录像预览",
   "previewUnavailable": "这个任务还没有可播放的文件",
   "recordChatGiftsTitle": "录下礼物消息",

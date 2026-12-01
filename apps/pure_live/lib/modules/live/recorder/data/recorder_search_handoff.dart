@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show NotifierProviderFamily;
 
 /// The word the toolbar's search hands the recorder page: the page opens
 /// the room search picker on it and adds the picked room as a task. Taken
@@ -29,11 +30,14 @@ final recorderSearchHandoffProvider = NotifierProvider<RecorderSearchHandoffCont
 enum RecorderCenterTab { tasks, files, check }
 
 /// The centre's own page, published for the shell's toolbar.
-final recorderCenterTabProvider = NotifierProvider<RecorderCenterTabController, RecorderCenterTab>(
-  RecorderCenterTabController.new,
-);
+final NotifierProviderFamily<RecorderCenterTabController, RecorderCenterTab, String> recorderCenterTabProvider =
+    NotifierProvider.family<RecorderCenterTabController, RecorderCenterTab, String>(RecorderCenterTabController.new);
 
 final class RecorderCenterTabController extends Notifier<RecorderCenterTab> {
+  RecorderCenterTabController(this.scope);
+
+  final String scope;
+
   @override
   RecorderCenterTab build() => RecorderCenterTab.tasks;
 

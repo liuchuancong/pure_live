@@ -11,6 +11,7 @@ import 'package:pure_live/features/media_preview/media_preview_item.dart';
 import 'package:pure_live/features/media_preview/media_preview_page.dart';
 import 'package:pure_live/features/settings/pages/wallpaper_download_manager.dart' show openDownloadedPath;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/live/recorder/data/recorder_library_filter.dart'
     show RecorderLibrarySort, recorderLibraryFilterProvider, scopeLibraryTakes;
 import 'package:pure_live/modules/live/recorder/data/recorder_platform_filter.dart';
@@ -30,9 +31,9 @@ import 'package:pure_live/shared/shared.dart'
         cachedImage,
         kAllPlatforms,
         localizedSiteIcon,
-        showActionsPanel,
         showPlatformPickerPanel;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
+import 'package:pure_live/shared/widgets/choice_dialog.dart' show showChoiceDialog;
 
 /// The library's inline search word, shared by the pane and the toolbar that
 /// may sit in its host page's header.
@@ -206,8 +207,7 @@ final class _RecorderLibraryPaneState extends ConsumerState<RecorderLibraryPane>
       for (final take in takes)
         if (recordingTakeMatchesQuery(take, query, widget.platformName)) take,
     ]);
-    final width = MediaQuery.sizeOf(context).width;
-    final inset = LiveWindow.pageInset(width);
+    final inset = PageLayoutScope.insetOf(context);
     final root = ref.watch(appPathsProvider).recordings.path;
     final controller = ref.read(recordingLibraryProvider.notifier);
     final pageKey =
@@ -466,8 +466,7 @@ final class _RecorderLibraryPaneState extends ConsumerState<RecorderLibraryPane>
   }
 
   /// Deletes each take folder, skipping any the engine is still writing or
-  /// joining and any file the current task still owns; the answer is how many
-  /// actually went.
+  /// joining; the answer is how many actually went.
   ///
   /// A historical take shares its room's task row with the newest take. Only
   /// that current file may be marked 文件已删除: clearing an older file must not
@@ -718,130 +717,88 @@ Future<void> _editLibrarySearch(BuildContext context, WidgetRef ref) async {
   field.dispose();
 }
 
-/// The library's verbs folded into one menu for a phone: the order, the folder
-/// and the walk-again refresh, so the page switch keeps the header line to
-/// itself instead of stacking a second band of buttons under it.
-final class RecorderLibraryToolbarMore extends ConsumerWidget {
-  /// Creates the compact toolbar; [platforms] feed the platform filter, named
-  /// by [nameOf].
-  const RecorderLibraryToolbarMore({
-    required this.platforms,
-    required this.nameOf,
-    this.showPlatformFilter = true,
-    super.key,
-  });
-
-  /// The site ids the list holds.
-  final List<String> platforms;
-
-  /// A site id's display name.
-  final String Function(String id) nameOf;
-
-  /// Whether this toolbar offers a platform choice.
-  final bool showPlatformFilter;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = context.t;
-    final library = ref.watch(recordingLibraryProvider);
-    final root = ref.watch(appPathsProvider).recordings.path;
-    final filter = ref.watch(recorderLibraryFilterProvider);
-    final query = ref.watch(recorderLibrarySearchProvider);
-    final controller = ref.read(recorderLibraryFilterProvider.notifier);
-    return DsButton(
+/// The library's compact verbs, published separately so the shell can keep
+/// two in the head and fold the rest into its own panel.
+List<Widget> recorderLibraryToolbarActions(
+  BuildContext context,
+  WidgetRef ref, {
+  required List<String> platforms,
+  required String Function(String id) nameOf,
+  bool showPlatformFilter = true,
+}) {
+  final t = context.t;
+  final library = ref.watch(recordingLibraryProvider);
+  final root = ref.watch(appPathsProvider).recordings.path;
+  final filter = ref.watch(recorderLibraryFilterProvider);
+  final query = ref.watch(recorderLibrarySearchProvider);
+  final platform = ref.watch(recorderPlatformFilterProvider);
+  final controller = ref.read(recorderLibraryFilterProvider.notifier);
+  return [
+    DsButton.icon(
       variant: DsButtonVariant.secondary,
       size: DsSize.sm,
-      semanticLabel: t.common.more,
-      leading: const DsIcon(DsIcons.chevronDown, size: 14),
-      child: Text(t.common.more),
-      onPressed: () => unawaited(
-        showActionsPanel(
-          context,
-          title: t.common.more,
-          children: [
-            DsListSection(
-              children: [
-                DsListRow(
-                  leading: const DsIcon(DsIcons.search, size: 16),
-                  title: Text(t.recorder.searchHint),
-                  detail: query.isEmpty ? null : Text(query),
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                    unawaited(_editLibrarySearch(context, ref));
-                  },
-                ),
-              ],
-            ),
-            if (showPlatformFilter)
-              DsListSection(
-                children: [
-                  DsListRow(
-                    leading: const DsIcon(DsIcons.antenna, size: 16),
-                    title: Text(t.recorder.filterPlatformGroup),
-                    detail: Text(switch (ref.watch(recorderPlatformFilterProvider)) {
-                      final id when id != kAllPlatforms => nameOf(id),
-                      _ => t.recorder.filterAll,
-                    }),
-                    onPressed: () {
-                      Navigator.of(context).pop();
-                      unawaited(
-                        showPlatformPickerPanel(
-                          context,
-                          platforms: [kAllPlatforms, ...platforms],
-                          current: ref.read(recorderPlatformFilterProvider),
-                          nameOf: (id) => id == kAllPlatforms ? t.recorder.filterAll : nameOf(id),
-                          iconOf: (id) => id == kAllPlatforms
-                              ? null
-                              : localizedSiteIcon(ref.read(sitesProvider).getById(id), size: 32),
-                          onChanged: (id) => ref.read(recorderPlatformFilterProvider.notifier).selected = id,
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ),
-            DsListSection(
-              header: Text(t.recorder.sortLabel),
-              children: [
-                for (final order in RecorderLibrarySort.values)
-                  DsListRow(
-                    title: Text(recorderLibrarySortLabel(t, order)),
-                    trailing: filter.sort == order ? const DsIcon(DsIcons.check, size: 16) : null,
-                    onPressed: () {
-                      Navigator.of(context).pop();
-                      controller.setSort(order);
-                    },
-                  ),
-              ],
-            ),
-            DsListSection(
-              children: [
-                DsListRow(
-                  leading: const DsIcon(DsIcons.folderOpen, size: 16),
-                  title: Text(t.recorder.openFolder),
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                    unawaited(openDownloadedPath(context, root));
-                  },
-                ),
-                DsListRow(
-                  leading: const DsIcon(DsIcons.refresh, size: 16),
-                  title: Text(t.recorder.refresh),
-                  onPressed: library.isLoading
-                      ? null
-                      : () {
-                          Navigator.of(context).pop();
-                          ref.read(recordingCoversProvider.notifier).resetAttempts();
-                          unawaited(ref.read(recordingLibraryProvider.notifier).refresh());
-                        },
-                ),
-              ],
-            ),
-          ],
+      semanticLabel: query.isEmpty ? t.recorder.searchHint : '${t.recorder.searchHint}, $query',
+      icon: const DsIcon(DsIcons.search, size: 16),
+      onPressed: () => unawaited(_editLibrarySearch(context, ref)),
+    ),
+    if (showPlatformFilter)
+      DsButton(
+        variant: DsButtonVariant.secondary,
+        size: DsSize.sm,
+        semanticLabel: t.recorder.filterPlatformGroup,
+        leading: const DsIcon(DsIcons.antenna, size: 16),
+        child: Text(platform == kAllPlatforms ? t.recorder.filterAll : nameOf(platform)),
+        onPressed: () => unawaited(
+          showPlatformPickerPanel(
+            context,
+            platforms: [kAllPlatforms, ...platforms],
+            current: platform,
+            nameOf: (id) => id == kAllPlatforms ? t.recorder.filterAll : nameOf(id),
+            iconOf: (id) =>
+                id == kAllPlatforms ? null : localizedSiteIcon(ref.read(sitesProvider).getById(id), size: 32),
+            onChanged: (id) => ref.read(recorderPlatformFilterProvider.notifier).selected = id,
+          ),
         ),
       ),
-    );
-  }
+    DsButton(
+      variant: DsButtonVariant.secondary,
+      size: DsSize.sm,
+      semanticLabel: t.recorder.sortLabel,
+      leading: const DsIcon(DsIcons.chevronsUpDown, size: 16),
+      onPressed: () async {
+        final picked = await showChoiceDialog<RecorderLibrarySort>(
+          context: context,
+          title: t.recorder.sortLabel,
+          value: filter.sort,
+          options: [
+            for (final order in RecorderLibrarySort.values)
+              DsSelectOption(value: order, label: recorderLibrarySortLabel(t, order)),
+          ],
+        );
+        if (picked != null && context.mounted) controller.setSort(picked);
+      },
+      child: Text(recorderLibrarySortLabel(t, filter.sort)),
+    ),
+    DsButton.icon(
+      variant: DsButtonVariant.secondary,
+      size: DsSize.sm,
+      semanticLabel: t.recorder.openFolder,
+      icon: const DsIcon(DsIcons.folderOpen, size: 16),
+      onPressed: () => unawaited(openDownloadedPath(context, root)),
+    ),
+    DsButton.icon(
+      variant: DsButtonVariant.secondary,
+      size: DsSize.sm,
+      semanticLabel: t.recorder.refresh,
+      icon: const DsIcon(DsIcons.refreshCw, size: 16),
+      onPressed: library.isLoading
+          ? null
+          : () {
+              ref.read(recordingCoversProvider.notifier).resetAttempts();
+              unawaited(ref.read(recordingLibraryProvider.notifier).refresh());
+            },
+    ),
+  ];
 }
 
 /// The order's choices as menu items, the current one checked.
@@ -888,8 +845,8 @@ final class _DayHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = DsTheme.of(context);
     final colors = theme.colors;
-    return SizedBox(
-      height: _height,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: _height),
       child: ColoredBox(
         color: colors.surface,
         child: DecoratedBox(

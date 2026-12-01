@@ -1,4 +1,4 @@
-import 'dart:async' show StreamSubscription, Timer, unawaited;
+import 'dart:async' show StreamController, StreamSubscription, Timer, unawaited;
 import 'dart:convert' show utf8;
 import 'dart:io' show Directory, File, FileSystemEntity, FileSystemException, RandomAccessFile;
 
@@ -149,6 +149,7 @@ final class _LiveRecording {
   int videoTries = 0;
   bool diskChecking = false;
   bool _settling = false;
+  Future<String?>? _stopFuture;
 
   /// Which of the quality's lines the next re-opening tries. A re-opening that
   /// left nothing behind means that line answers for nobody and another is
@@ -271,10 +272,19 @@ final class _FinalizeTarget {
 /// written through the recording repository as the session moves, which is
 /// what the recorder page mirrors.
 final class RecorderEngine {
-  RecorderEngine(this._ref);
+  RecorderEngine(this._ref, {Future<Directory> Function()? managedRoot}) : _managedRootOverride = managedRoot;
 
   final Ref _ref;
+  final Future<Directory> Function()? _managedRootOverride;
   final Map<String, _LiveRecording> _sessions = <String, _LiveRecording>{};
+  final StreamController<void> _sessionChanges = StreamController<void>.broadcast(sync: true);
+
+  /// Discrete capture starts/stops for surfaces that show runtime recording state.
+  Stream<void> get sessionChanges => _sessionChanges.stream;
+
+  void _notifySessionChange() {
+    if (!_sessionChanges.isClosed) _sessionChanges.add(null);
+  }
 
   /// Take roots whose segments a join is still reading.
   ///
@@ -706,6 +716,7 @@ final class RecorderEngine {
       return 'too many recordings (${_sessions.length}/${settings.maxTasks})';
     }
     _sessions[task.id] = session;
+    _notifySessionChange();
 
     try {
       await manager.start(
@@ -725,6 +736,7 @@ final class RecorderEngine {
     } on Object catch (error, stack) {
       await session.quiet();
       _sessions.remove(task.id);
+      _notifySessionChange();
       await repo.setEnded(
         task.id,
         RecordingTaskState.failed,
@@ -761,6 +773,7 @@ final class RecorderEngine {
       // works.
       await session.quiet();
       _sessions.remove(task.id);
+      _notifySessionChange();
       try {
         await repo.setEnded(
           task.id,
@@ -985,11 +998,17 @@ final class RecorderEngine {
   /// Ends the session behind [taskId] as a user stop (its segments stay)
   /// and reports what it wrote. Returns the engine's words when nothing
   /// recorded or the end itself failed.
-  Future<String?> stop(String taskId, {String warning = ''}) async {
+  Future<String?> stop(String taskId, {String warning = ''}) {
     final session = _sessions[taskId];
-    if (session == null) return 'not recording';
-    if (session._settling) return null;
+    if (session == null) return Future<String?>.value('not recording');
+    final inFlight = session._stopFuture;
+    if (inFlight != null) return inFlight;
+    if (session._settling) return Future<String?>.value();
     session._settling = true;
+    return session._stopFuture = _stopSession(session, warning: warning);
+  }
+
+  Future<String?> _stopSession(_LiveRecording session, {required String warning}) async {
     await session.quiet();
     RecordingResult result;
     try {
@@ -1012,17 +1031,26 @@ final class RecorderEngine {
     return null;
   }
 
+  /// Stops active captures and waits for every join, transcode and archive they
+  /// started, including finalization already running without an active capture.
+  Future<void> settle() async {
+    while (true) {
+      for (final taskId in _sessions.keys.toList()) {
+        await stop(taskId);
+      }
+      if (_sessions.isNotEmpty) continue;
+      if (_finalizeTasks.isEmpty) return;
+      await Future.wait<void>(_finalizeTasks.toList());
+    }
+  }
+
   /// Ends every session the engine still holds (app shutdown), and waits for
   /// the joins already running so a half-written MP4 is not left behind.
   Future<void> dispose() async {
     _cacheTrimTimer?.cancel();
     _cacheTrimTimer = null;
-    for (final taskId in _sessions.keys.toList()) {
-      await stop(taskId);
-    }
-    for (final task in _finalizeTasks.toList()) {
-      await task;
-    }
+    await settle();
+    await _sessionChanges.close();
   }
 
   /// A terminal state the backend reached on its own — a stream that gave
@@ -1032,6 +1060,11 @@ final class RecorderEngine {
     final session = _sessions[taskId];
     if (session == null || session._settling || !state.status.isTerminal) return;
     session._settling = true;
+    await (session._stopFuture = _finishTerminalCapture(session, state));
+  }
+
+  Future<String?> _finishTerminalCapture(_LiveRecording session, RecordingState state) async {
+    final taskId = session.task.id;
     await session.quiet();
     final check = session.backend.lastCheck;
     final usable = state.status == RecordingStatus.completed && (check?.isUsable ?? true);
@@ -1057,6 +1090,7 @@ final class RecorderEngine {
       durationMs: state.duration.inMilliseconds,
       errorText: state.error == null ? '' : _errorOf(state.error!),
     );
+    return null;
   }
 
   /// The size cap: a recording that reached it is ended by the engine and
@@ -1177,6 +1211,7 @@ final class RecorderEngine {
     String warning = '',
   }) async {
     _sessions.remove(session.task.id);
+    _notifySessionChange();
     final repo = _ref.read(recordingRepositoryProvider).value;
     final directory = session.backend.activeDirectory ?? '';
     try {
@@ -1527,7 +1562,8 @@ final class RecorderEngine {
   /// clearing and trimming stay inside what the app made and never reach a
   /// folder the viewer pointed it at by mistake.
   Future<Directory> _managedRoot() async {
-    final root = _ref.read(appPathsProvider).recordings;
+    final override = _managedRootOverride;
+    final root = override == null ? _ref.read(appPathsProvider).recordings : await override();
     await root.create(recursive: true);
     final marker = File(p.join(root.path, _kRecordMarker));
     if (!marker.existsSync()) {

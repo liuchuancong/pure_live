@@ -30,6 +30,20 @@ const int _kLiveCheckConcurrency = 4;
 /// counts against the room's own interval.
 typedef _RoomCheck = ({RecordingTask task, RecordableStream? stream, bool countsAsFailure});
 
+bool recordingWindowAllowsStart(RecordingTask task, DateTime now) {
+  if (!task.enabled || task.postProcessing) return false;
+  if (!task.scheduleEnabled) return true;
+  if (task.currentWindowStart(now) == null) return false;
+  return task.state == RecordingTaskState.waiting || task.canRearmAt(now);
+}
+
+/// A stream answered for one room and quality cannot start an edited subscription.
+bool recordingStreamRequestMatches(RecordingTask current, RecordingTask requested) =>
+    current.id == requested.id &&
+    current.platform == requested.platform &&
+    current.roomId == requested.roomId &&
+    current.quality.trim().toLowerCase() == requested.quality.trim().toLowerCase();
+
 /// The live check of waiting recording tasks: while the setting is on and a
 /// task waits for its room, the monitor asks the room for its current stream
 /// and hands a live one to the recorder engine.
@@ -94,7 +108,11 @@ final class RecordingLiveMonitor {
         final stopped = repository.taskById(task.id) ?? task;
         if (stopped.takeDirectory.isNotEmpty) await engine.retryFinalize(stopped);
         if (!resume || task.isIptv) continue;
-        final settled = repository.taskById(task.id) ?? stopped;
+        // Finalize can take long enough for the row to be deleted or replaced.
+        // Resume only the session that was stopped above; an old snapshot must
+        // never recreate a deleted subscription or overwrite a newer take.
+        final settled = repository.taskById(task.id);
+        if (settled == null || !settled.startedAt.isAtSameMomentAs(stopped.startedAt)) continue;
         await repository.save(settled.copyWith(state: RecordingTaskState.waiting));
         resumed = true;
       }
@@ -415,7 +433,8 @@ final class RecordingLiveMonitor {
         // room has answered with a live stream, so a room that stays offline
         // writes nothing to the store on every tick.
         final current = _ref.read(recordingTasksProvider).tasks.where((item) => item.id == task.id).firstOrNull;
-        if (current == null || !current.enabled) continue;
+        if (current == null || !recordingWindowAllowsStart(current, DateTime.now())) continue;
+        if (!recordingStreamRequestMatches(current, task)) continue;
         if (current.state != RecordingTaskState.waiting) {
           if (current.state != RecordingTaskState.stopped && current.state != RecordingTaskState.failed) continue;
           await notifier.add(current.copyWith(state: RecordingTaskState.waiting));

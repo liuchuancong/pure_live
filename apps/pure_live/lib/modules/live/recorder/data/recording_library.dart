@@ -156,10 +156,10 @@ final class RecordingLibraryController extends AsyncNotifier<List<RecordingTake>
 
   /// Deletes one take: the folder the recorder made, with its joined file, its
   /// segments and its chat log. A take that is still being written or joined is
-  /// refused rather than pulled out from under the engine, and the answer says
+  /// refused rather than pulled out from under the engine; the answer says
   /// whether the caller may count the row as gone.
   Future<bool> deleteTake(RecordingTake take) async {
-    final task = take.task;
+    final task = _currentTaskOf(take);
     if (task != null && (task.state == RecordingTaskState.recording || task.postProcessing)) return false;
     if (!await _deletePath(take.folder)) {
       final file = take.filePath;
@@ -168,6 +168,27 @@ final class RecordingLibraryController extends AsyncNotifier<List<RecordingTake>
     }
     await refresh();
     return true;
+  }
+
+  /// The task as it stands now, not the snapshot the last tree scan joined.
+  RecordingTask? _currentTaskOf(RecordingTake take) {
+    final tasks = ref.read(recordingTasksProvider).tasks;
+    final attached = take.task;
+    if (attached != null) {
+      final current = tasks.where((task) => task.id == attached.id).firstOrNull;
+      if (current != null) return current;
+    }
+    final key = _folderKey(take.platformFolder, take.roomFolder);
+    return tasks
+        .where(
+          (task) =>
+              _folderKey(
+                FfmpegRecordArguments.safeFilePrefix(task.platform),
+                FfmpegRecordArguments.safeFilePrefix(task.roomId),
+              ) ==
+              key,
+        )
+        .firstOrNull;
   }
 
   Future<bool> _deletePath(String path) async {

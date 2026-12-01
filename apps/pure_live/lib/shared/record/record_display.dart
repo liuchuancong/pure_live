@@ -23,6 +23,9 @@ enum RecordingDisplayState {
   /// player or the library.
   fileDeleted,
 
+  /// A channel recording finished and its file was kept.
+  saved,
+
   /// The subscription is disarmed; the task is kept.
   paused,
 
@@ -36,6 +39,7 @@ enum RecordingDisplayState {
     if (task.state == RecordingTaskState.recording) return RecordingDisplayState.recording;
     if (task.state == RecordingTaskState.failed) return RecordingDisplayState.failed;
     if (task.warning == kRecordingFileDeletedWarning) return RecordingDisplayState.fileDeleted;
+    if (task.isIptv) return RecordingDisplayState.saved;
     if (!task.enabled) return RecordingDisplayState.paused;
     return RecordingDisplayState.waiting;
   }
@@ -53,6 +57,7 @@ enum RecordingDisplayState {
   DsStatus get tone => switch (this) {
     RecordingDisplayState.joining => DsStatus.info,
     RecordingDisplayState.recording || RecordingDisplayState.failed => DsStatus.danger,
+    RecordingDisplayState.saved => DsStatus.success,
     RecordingDisplayState.paused || RecordingDisplayState.fileDeleted => DsStatus.neutral,
     RecordingDisplayState.waiting => DsStatus.warning,
   };
@@ -62,7 +67,7 @@ enum RecordingDisplayState {
   /// and the disarmed rooms last.
   int get sortRank => switch (this) {
     RecordingDisplayState.recording || RecordingDisplayState.joining => 0,
-    RecordingDisplayState.fileDeleted || RecordingDisplayState.waiting => 1,
+    RecordingDisplayState.fileDeleted || RecordingDisplayState.waiting || RecordingDisplayState.saved => 1,
     RecordingDisplayState.failed => 2,
     RecordingDisplayState.paused => 3,
   };
@@ -77,6 +82,7 @@ enum RecordingDisplayState {
     RecordingDisplayState.recording => context.t.recorder.stateRecording,
     RecordingDisplayState.failed => context.t.recorder.stateFailed,
     RecordingDisplayState.fileDeleted => context.t.recorder.stateFileDeleted,
+    RecordingDisplayState.saved => context.t.recorder.stateSaved,
     RecordingDisplayState.paused => context.t.recorder.statePaused,
     RecordingDisplayState.waiting => context.t.recorder.stateWaiting,
   };

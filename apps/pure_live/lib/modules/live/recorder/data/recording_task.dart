@@ -312,10 +312,14 @@ final class RecordingTask {
   /// Whether the engine would be capturing this task right now.
   bool get isRunning => state == RecordingTaskState.recording;
 
+  /// Whether this row belongs to the IPTV channel recorder.
+  bool get isIptv => platform == kIptvRecordingPlatform;
+
   /// Whether the live check keeps this room watched: on, and with no session
   /// owning it. Every settled session keeps its row armed, so a room recorded
   /// once stays a subscription and is begun again the next time it goes live.
   bool get isArmed =>
+      !isIptv &&
       enabled &&
       !postProcessing &&
       (state == RecordingTaskState.waiting ||
@@ -329,7 +333,7 @@ final class RecordingTask {
   /// off neither happens on its own, and the recorder page says so. Anything
   /// capturing, or finished without a schedule, is not waiting on the check.
   bool get needsLiveCheck =>
-      state == RecordingTaskState.waiting || (scheduleEnabled && state == RecordingTaskState.stopped);
+      !isIptv && (state == RecordingTaskState.waiting || (scheduleEnabled && state == RecordingTaskState.stopped));
 
   /// The folder the take lives in, read back from [filePath] — which is the
   /// joined file once the post-recording steps wrote one, and the take's own

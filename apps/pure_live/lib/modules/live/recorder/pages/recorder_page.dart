@@ -74,17 +74,13 @@ enum _RecorderFilter {
       scope == RecordingPageScope.live ? [all, recording, waiting, paused, failed] : [all, recording, saved, failed];
 
   /// Whether [task] belongs under this filter.
-  bool matches(RecorderTaskStructure task) => switch (this) {
-    all => true,
-    recording => task.state == RecordingTaskState.recording || task.postProcessing,
-    waiting =>
-      task.enabled &&
-          !task.postProcessing &&
-          task.state != RecordingTaskState.recording &&
-          task.state != RecordingTaskState.failed,
-    paused => !task.enabled && !task.isIptv,
-    saved => task.isIptv && task.state == RecordingTaskState.stopped && !task.postProcessing,
-    failed => task.state == RecordingTaskState.failed,
+  bool matches(RecorderTaskStructure task) => switch (task.display) {
+    RecordingDisplayState.recording || RecordingDisplayState.joining => this == recording,
+    RecordingDisplayState.waiting => this == waiting,
+    RecordingDisplayState.paused => this == paused,
+    RecordingDisplayState.failed => this == failed,
+    RecordingDisplayState.saved => this == saved,
+    RecordingDisplayState.fileDeleted => this == all,
   };
 
   /// The section's icon.
@@ -374,9 +370,9 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
     // file is gone, which the library cannot show and is the only way back to
     // 重新合并 or to dropping the record. The toolbar's word narrows these
     // rows in place, the search field above.
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     // The shell decides how the page's width reads (see PageLayoutScope).
-    final narrow = PageLayoutScope.isNarrow(context);
+    final narrow = PageLayoutScope.isNarrow(context) || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
     final attention = [
       for (final task in listed)
         if (_filter.matches(task)) task,
@@ -447,20 +443,41 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
             // A stacked toolbar hands the settings and the files verbs to the
             // shell's head line; this row keeps the page switch alone.
             if (narrow) {
-              publishPageHeadActions(context, ref, NavigationItem.record, [
-                DsButton.icon(
-                  variant: DsButtonVariant.secondary,
-                  size: DsSize.sm,
-                  semanticLabel: t.recorder.settingsOpen,
-                  onPressed: _openSettings,
-                  icon: const DsIcon(DsIcons.settings, size: 16),
-                ),
-                if (files)
-                  RecorderLibraryToolbarMore(platforms: filePlatforms, nameOf: _platformName, showPlatformFilter: live),
-              ]);
-              return Row(spacing: DsSpace.s8, children: [switchRow]);
+              return PageHeadActionsScope(
+                owner: NavigationItem.record,
+                actions: [
+                  DsButton.icon(
+                    variant: DsButtonVariant.secondary,
+                    size: DsSize.sm,
+                    semanticLabel: t.recorder.settingsOpen,
+                    onPressed: _openSettings,
+                    icon: const DsIcon(DsIcons.settings, size: 16),
+                  ),
+                  if (files)
+                    ...recorderLibraryToolbarActions(
+                      context,
+                      ref,
+                      platforms: filePlatforms,
+                      nameOf: _platformName,
+                      showPlatformFilter: live,
+                    ),
+                ],
+                child: Row(spacing: DsSpace.s8, children: [switchRow]),
+              );
             }
-            return Row(spacing: DsSpace.s8, children: [switchRow, const Spacer(), if (files) toolbar, settingsButton]);
+            return Row(
+              spacing: DsSpace.s8,
+              children: [
+                switchRow,
+                if (files)
+                  Expanded(
+                    child: Align(alignment: AlignmentDirectional.centerEnd, child: toolbar),
+                  )
+                else
+                  const Spacer(),
+                settingsButton,
+              ],
+            );
           }(),
         ),
         if (_tab == RecorderCenterTab.tasks)
@@ -472,7 +489,7 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
               platforms: taskPlatforms,
               nameOf: _platformName,
               attention: attention,
-              total: listed.length,
+              total: scopedTasks.length,
               onStopAll: recording.isEmpty ? null : () => unawaited(_stopAll(recording)),
               rooms: rooms,
             ),
@@ -559,7 +576,9 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
             // wide window and the cards on a narrow one. This is the whole
             // tasks page now — the library below became its own page.
             Expanded(
-              child: store.hasError
+              child: store.isLoading
+                  ? const Center(child: SkeletonRows(rows: 5, trailing: false))
+                  : store.hasError
                   ? Center(
                       child: DsEmptyState(
                         icon: const DsIcon(DsIcons.trash2),
@@ -593,6 +612,19 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
                               )
                             : null,
                         actions: [
+                          if (total > 0)
+                            DsButton(
+                              variant: DsButtonVariant.secondary,
+                              leading: const DsIcon(DsIcons.filter, size: 16),
+                              onPressed: () {
+                                ref.read(recorderPlatformFilterProvider.notifier).selected = kAllPlatforms;
+                                setState(() {
+                                  _filter = _filters.first;
+                                  _taskPage = 1;
+                                });
+                              },
+                              child: Text(t.recorder.filterAll),
+                            ),
                           if (total == 0 && widget.scope == RecordingPageScope.live)
                             DsButton(
                               variant: DsButtonVariant.primary,
@@ -1425,9 +1457,10 @@ final class _TaskCard extends ConsumerWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth;
+          final roomy = width >= LiveWindow.pair && AdaptiveLayoutScope.textScalerOf(context).scale(14) <= 21;
           final (coverWidth, coverHeight) = width >= 560 ? (132.0, 74.0) : (96.0, 54.0);
-          Widget watch() => Row(
-            mainAxisSize: MainAxisSize.min,
+          Widget watch() => Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
             spacing: DsSpace.s8,
             children: [
               Text(t.recorder.roomCheckTitle, style: theme.typography.caption.copyWith(color: colors.textMuted)),
@@ -1476,11 +1509,7 @@ final class _TaskCard extends ConsumerWidget {
           // rows' three-key grammar, so every manager's rows answer with the
           // same three shapes. The card's own press stays the play verb
           // where a take is on disk.
-          final controls = Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: DsSpace.s8,
-            children: [?action, details(), menu()],
-          );
+          final controls = Wrap(spacing: DsSpace.s8, runSpacing: DsSpace.s8, children: [?action, details(), menu()]);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: DsSpace.s12,
@@ -1554,22 +1583,38 @@ final class _TaskCard extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  if (width >= 620) ...[const SizedBox(width: DsSpace.s16), controls],
+                  if (roomy && width >= 620) ...[const SizedBox(width: DsSpace.s16), controls],
                 ],
               ),
               // The state, the note and the watch switch share one line, so
               // the switch sits level with the badge and the last-take note.
-              Row(
-                spacing: DsSpace.s8,
-                children: [
-                  badge,
-                  if (note != null) Expanded(child: note) else const Spacer(),
-                  if (live) watch(),
-                ],
-              ),
+              if (roomy)
+                Row(
+                  spacing: DsSpace.s8,
+                  children: [
+                    badge,
+                    if (note != null) Expanded(child: note) else const Spacer(),
+                    if (live) watch(),
+                  ],
+                )
+              else
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: DsSpace.s8,
+                  children: [
+                    Row(
+                      spacing: DsSpace.s8,
+                      children: [
+                        badge,
+                        if (note != null) Expanded(child: note),
+                      ],
+                    ),
+                    if (live) watch(),
+                  ],
+                ),
               // A narrow card puts the verbs under the state line, held to the
               // card's right edge instead of stretching across it.
-              if (width < 620) Row(mainAxisAlignment: MainAxisAlignment.end, children: [controls]),
+              if (!roomy || width < 620) Align(alignment: AlignmentDirectional.centerEnd, child: controls),
               if (task.state == RecordingTaskState.recording && stop == null)
                 Text(
                   t.recorder.stateRecordingElsewhere,
@@ -2096,16 +2141,15 @@ final class _RecordingSettingsPaneState extends ConsumerState<RecordingSettingsP
             // The folder is chosen right here now, not only on the storage
             // page: this is where a viewer looks when a recording lands
             // somewhere unexpected.
-            DsListRow(
+            SettingsConfigRow(
               leading: const DsIcon(DsIcons.folder),
-              title: Text(t.recorder.saveDirTitle),
-              description: DsTooltip(
-                message: directory.path,
-                child: Text(directory.path, maxLines: 1, overflow: TextOverflow.ellipsis),
-              ),
+              title: t.recorder.saveDirTitle,
+              description: directory.path,
               detail: Text(custom ? t.settings.storageFolderCustomLabel : t.settings.storageFolderDefaultLabel),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
+              controlWidth: 260,
+              control: Wrap(
+                spacing: DsSpace.s8,
+                runSpacing: DsSpace.s8,
                 children: [
                   DsButton(
                     variant: DsButtonVariant.ghost,
