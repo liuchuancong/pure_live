@@ -1,8 +1,12 @@
-import 'dart:async' show Completer;
+import 'dart:async' show StreamIterator;
 import 'dart:convert' show utf8;
-import 'dart:io' show Directory, File, HttpClient, IOSink, Platform;
+import 'dart:io' show Directory, File, HttpClient, HttpHeaders, IOSink, Platform;
 
 import 'package:media_core/media_core.dart' show PlayerSource;
+
+const int _kMaxPlaylistReads = 2;
+const int _kMaxPlaylistBytes = 2 * 1024 * 1024;
+const int _kPlaylistSniffBytes = 64;
 
 /// Why a replay refused to download, in codes the page maps to copy.
 enum ArchiveReplayDownloadFailure {
@@ -131,19 +135,56 @@ final class ArchiveReplayPlaylist {
   final bool unsupported;
 }
 
-/// One replay download the archive page drives: the current rendition's
-/// address (an m3u8 playlist or a plain stream) fetched to a finished-video
-/// file, reporting progress as a 0–1 fraction (null while unknowable).
-///
-/// The task lives with the page that started it — leaving the page cancels
-/// the download and strikes the partial file. One task at a time.
-final class ArchiveReplayDownloader {
+/// The transfer operations the window-scoped replay task depends on.
+abstract interface class ArchiveReplayDownloading {
+  /// Runs the download to a finished file and reports a 0–1 fraction, or null
+  /// while the source withholds its size.
+  Future<File> run({
+    required PlayerSource source,
+    required String title,
+    required void Function(double? progress) onProgress,
+  });
+
+  /// Stops the active transfer so its partial file can be removed.
+  void cancel();
+
+  /// Stops the transfer and waits for its resources to close.
+  Future<void> dispose();
+}
+
+final class _ArchiveReplayStream {
+  const _ArchiveReplayStream({
+    required this.iterator,
+    required this.prefix,
+    required this.total,
+    required this.encoding,
+  });
+
+  final StreamIterator<List<int>> iterator;
+  final List<int> prefix;
+  final int total;
+  final String? encoding;
+}
+
+final class _ArchiveReplayRead {
+  const _ArchiveReplayRead.text(String this.text) : stream = null;
+  const _ArchiveReplayRead.plain() : text = null, stream = null;
+  const _ArchiveReplayRead.stream(_ArchiveReplayStream this.stream) : text = null;
+
+  final String? text;
+  final _ArchiveReplayStream? stream;
+}
+
+/// One replay download: the current rendition's address (an m3u8 playlist or
+/// a plain stream) fetched to a finished-video file. One task at a time.
+final class ArchiveReplayDownloader implements ArchiveReplayDownloading {
   /// Creates the downloader; [directory] is the finished-videos folder the
   /// file lands in.
-  ArchiveReplayDownloader({required this.directory});
+  ArchiveReplayDownloader({required this.directory, this.sinkFactory});
 
   /// The folder the finished file is written to.
   final Directory directory;
+  final IOSink Function(File file)? sinkFactory;
 
   HttpClient? _client;
   IOSink? _sink;
@@ -157,6 +198,7 @@ final class ArchiveReplayDownloader {
   /// through [onProgress]; completes with the finished file. Throws
   /// [ArchiveReplayDownloadException] when the source refuses to be
   /// downloaded. A second call while one is running throws.
+  @override
   Future<File> run({
     required PlayerSource source,
     required String title,
@@ -183,15 +225,33 @@ final class ArchiveReplayDownloader {
       final file = File('${directory.path}${Platform.pathSeparator}${_fileName(title, base)}');
       partial = file;
       await directory.create(recursive: true);
-      final sink = file.openWrite();
+      final sink = sinkFactory?.call(file) ?? file.openWrite();
       _sink = sink;
 
       var address = base;
       // A master playlist is re-read once, at the variant the document
-      // itself ranks highest; what comes back is the media playlist.
-      ArchiveReplayPlaylist playlist;
+      // itself ranks highest; cycles and longer chains are not replay shapes.
+      ArchiveReplayPlaylist? playlist;
+      _ArchiveReplayStream? progressive;
+      final visited = <Uri>{};
+      var reads = 0;
       while (true) {
-        final text = await _readText(client, address, headers);
+        if (reads >= _kMaxPlaylistReads || !visited.add(address)) {
+          throw ArchiveReplayDownloadException(ArchiveReplayDownloadFailure.playlist);
+        }
+        reads++;
+        final read = await _read(client, address, headers);
+        final stream = read.stream;
+        if (stream != null) {
+          if (address != base) {
+            await stream.iterator.cancel();
+            throw ArchiveReplayDownloadException(ArchiveReplayDownloadFailure.playlist);
+          }
+          progressive = stream;
+          break;
+        }
+        final text = read.text;
+        if (text == null) break;
         playlist = ArchiveReplayPlaylist.parse(text, address);
         if (playlist.encrypted) {
           throw ArchiveReplayDownloadException(ArchiveReplayDownloadFailure.encrypted);
@@ -199,14 +259,21 @@ final class ArchiveReplayDownloader {
         if (playlist.unsupported) {
           throw ArchiveReplayDownloadException(ArchiveReplayDownloadFailure.playlist);
         }
-        if (!playlist.isMaster) break;
+        if (!playlist.isMaster) {
+          if (playlist.segments.isEmpty) {
+            throw ArchiveReplayDownloadException(ArchiveReplayDownloadFailure.playlist);
+          }
+          break;
+        }
         final variant = playlist.variant;
         if (variant == null) {
           throw ArchiveReplayDownloadException(ArchiveReplayDownloadFailure.playlist);
         }
         address = variant;
       }
-      if (playlist.segments.isEmpty) {
+      if (progressive != null) {
+        await _pipeChunks(progressive, sink, onProgress: onProgress);
+      } else if (playlist == null || playlist.segments.isEmpty) {
         // Not a playlist at all: a plain stream (an mp4 or an flv) is one
         // progressive fetch the same sink takes.
         await _pipe(client, base, headers, sink, onProgress: onProgress);
@@ -228,9 +295,11 @@ final class ArchiveReplayDownloader {
         }
       }
       await sink.flush();
+      // Closing the sink commits the complete file. A cancel that arrives
+      // while those last bytes drain must not turn a finished take into a
+      // partial and delete it; only failures before this point strike it.
       await sink.close();
       _sink = null;
-      _throwIfCancelled();
       return file;
     } on ArchiveReplayDownloadException {
       await _strike(partial);
@@ -246,14 +315,15 @@ final class ArchiveReplayDownloader {
 
   /// Asks the running download to stop; the run throws and the partial file
   /// is struck.
+  @override
   void cancel() {
     if (_run == null) return;
     _cancelRequested = true;
     _client?.close(force: true);
   }
 
-  /// Stops any running download and waits for it to wind down (the page is
-  /// going away).
+  /// Stops any running download and waits for it to wind down.
+  @override
   Future<void> dispose() async {
     cancel();
     final run = _run;
@@ -266,14 +336,78 @@ final class ArchiveReplayDownloader {
     }
   }
 
-  Future<String> _readText(HttpClient client, Uri address, Map<String, String> headers) async {
+  Future<_ArchiveReplayRead> _read(HttpClient client, Uri address, Map<String, String> headers) async {
+    final path = address.path.toLowerCase();
+    if (path.endsWith('.mp4') || path.endsWith('.flv')) return const _ArchiveReplayRead.plain();
     final request = await client.getUrl(address);
     headers.forEach(request.headers.set);
     final response = await request.close();
     if (response.statusCode != 200) {
       throw ArchiveReplayDownloadException(ArchiveReplayDownloadFailure.network);
     }
-    return await utf8.decoder.bind(response).join();
+    final contentType = response.headers.value(HttpHeaders.contentTypeHeader)?.toLowerCase() ?? '';
+    final expectsPlaylist = path.endsWith('.m3u8') || contentType.contains('mpegurl');
+    final iterator = StreamIterator<List<int>>(response);
+    var handedOff = false;
+    try {
+      final prefix = <int>[];
+      const magic = '#EXTM3U';
+      var sniffed = false;
+      while (!sniffed && await iterator.moveNext()) {
+        final chunk = iterator.current;
+        final remaining = _kPlaylistSniffBytes - prefix.length;
+        prefix.addAll(chunk.take(remaining));
+        final sample = utf8.decode(prefix, allowMalformed: true).replaceFirst('\uFEFF', '').trimLeft();
+        if (sample.length < magic.length && magic.startsWith(sample)) continue;
+        if (!sample.startsWith(magic)) {
+          if (expectsPlaylist) {
+            throw ArchiveReplayDownloadException(ArchiveReplayDownloadFailure.playlist);
+          }
+          handedOff = true;
+          return _ArchiveReplayRead.stream(
+            _ArchiveReplayStream(
+              iterator: iterator,
+              prefix: prefix,
+              total: response.contentLength,
+              encoding: response.headers.value(HttpHeaders.contentEncodingHeader)?.trim().toLowerCase(),
+            ),
+          );
+        }
+        sniffed = true;
+        prefix.addAll(chunk.skip(remaining));
+      }
+      if (!sniffed) {
+        if (expectsPlaylist) {
+          throw ArchiveReplayDownloadException(ArchiveReplayDownloadFailure.playlist);
+        }
+        handedOff = true;
+        return _ArchiveReplayRead.stream(
+          _ArchiveReplayStream(
+            iterator: iterator,
+            prefix: prefix,
+            total: response.contentLength,
+            encoding: response.headers.value(HttpHeaders.contentEncodingHeader)?.trim().toLowerCase(),
+          ),
+        );
+      }
+      if (response.contentLength > _kMaxPlaylistBytes) {
+        throw ArchiveReplayDownloadException(ArchiveReplayDownloadFailure.playlist);
+      }
+      final bytes = [...prefix];
+      while (await iterator.moveNext()) {
+        bytes.addAll(iterator.current);
+        if (bytes.length > _kMaxPlaylistBytes) {
+          throw ArchiveReplayDownloadException(ArchiveReplayDownloadFailure.playlist);
+        }
+      }
+      try {
+        return _ArchiveReplayRead.text(utf8.decode(bytes));
+      } on FormatException {
+        throw ArchiveReplayDownloadException(ArchiveReplayDownloadFailure.playlist);
+      }
+    } finally {
+      if (!handedOff) await iterator.cancel();
+    }
   }
 
   Future<void> _pipe(
@@ -289,28 +423,48 @@ final class ArchiveReplayDownloader {
     if (response.statusCode != 200) {
       throw ArchiveReplayDownloadException(ArchiveReplayDownloadFailure.network);
     }
-    final total = response.contentLength;
-    var received = 0;
-    final piped = Completer<void>();
-    final subscription = response.listen(
-      (chunk) {
+    await _pipeChunks(
+      _ArchiveReplayStream(
+        iterator: StreamIterator<List<int>>(response),
+        prefix: const [],
+        total: response.contentLength,
+        encoding: response.headers.value(HttpHeaders.contentEncodingHeader)?.trim().toLowerCase(),
+      ),
+      sink,
+      onProgress: onProgress,
+    );
+  }
+
+  Future<void> _pipeChunks(
+    _ArchiveReplayStream stream,
+    IOSink sink, {
+    required void Function(double? progress) onProgress,
+  }) async {
+    var received = stream.prefix.length;
+    if (stream.prefix.isNotEmpty) {
+      sink.add(stream.prefix);
+      onProgress(stream.total > 0 ? received / stream.total : null);
+    }
+    try {
+      while (true) {
         _throwIfCancelled();
+        final chunk = await stream.iterator.moveNext() ? stream.iterator.current : null;
+        if (chunk == null) break;
         received += chunk.length;
         sink.add(chunk);
-        onProgress(total > 0 ? received / total : null);
-      },
-      onError: (Object error) {
-        if (!piped.isCompleted) piped.completeError(error);
-      },
-      onDone: () {
-        if (!piped.isCompleted) piped.complete();
-      },
-      cancelOnError: true,
-    );
-    try {
-      await piped.future;
+        onProgress(stream.total > 0 ? received / stream.total : null);
+      }
+      _throwIfCancelled();
+      if (received == 0) {
+        throw ArchiveReplayDownloadException(ArchiveReplayDownloadFailure.network);
+      }
+      final encoding = stream.encoding;
+      final identity = encoding == null || encoding.isEmpty || encoding == 'identity';
+      if (stream.total > 0 && received != stream.total && identity) {
+        throw ArchiveReplayDownloadException(ArchiveReplayDownloadFailure.network);
+      }
     } finally {
-      await subscription.cancel();
+      await stream.iterator.cancel();
     }
   }
 

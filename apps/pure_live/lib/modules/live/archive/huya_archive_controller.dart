@@ -1,6 +1,6 @@
 import 'dart:async' show Future, StreamSubscription, TimeoutException, Timer, unawaited;
 
-import 'package:live_net/live_net.dart' show LiveHttp;
+import 'package:live_net/live_net.dart' show CancelToken, LiveHttp;
 import 'package:live_vod/live_vod.dart' show HuyaArchiveApi, HuyaArchiveQuality, HuyaArchiveVideo, VodFailure;
 import 'package:media_core/media_core.dart'
     show
@@ -85,6 +85,7 @@ final class HuyaArchiveController extends ArchivePlaybackController {
   Duration _lastSaved = Duration.zero;
   StreamSubscription<PlayerTransportState>? _states;
   Timer? _seekDeadline;
+  CancelToken? _cancel;
   Future<void>? _retirement;
 
   @override
@@ -100,25 +101,28 @@ final class HuyaArchiveController extends ArchivePlaybackController {
   /// position, and the first playable rendition on screen.
   @override
   Future<void> open(String id, {Duration? start}) async {
-    if (_disposed) return;
+    if (_disposed || busy) return;
     if (id != video.id) {
       error = StateError('A different recording was selected');
       notifyListeners();
       return;
     }
     final volume = _ready ? session.playbackStream.value.volume : initialVolume;
-    await record().catchError((Object _) {});
+    final saving = record().catchError((Object _) {});
+    busy = true;
+    notifyListeners();
+    await saving;
     if (_disposed) return;
     _seekDeadline?.cancel();
     final generation = ++_generation;
-    busy = true;
+    _cancel?.cancel('opened another recording');
+    _cancel = CancelToken();
     error = null;
     _ready = false;
     _pending = null;
-    notifyListeners();
     try {
       await session.stop();
-      final offered = await HuyaArchiveApi(http).qualities(video.id);
+      final offered = await HuyaArchiveApi(http).qualities(video.id, cancelToken: _cancel);
       if (!_current(generation)) return;
       final selected = offered.where((item) => item.playable).firstOrNull;
       if (selected == null) {
@@ -168,7 +172,7 @@ final class HuyaArchiveController extends ArchivePlaybackController {
   /// switch's re-opened source.
   Future<PlayerSource> _refresh(int generation) async {
     if (!_current(generation)) throw StateError('The recording was replaced');
-    final offered = await HuyaArchiveApi(http).qualities(video.id);
+    final offered = await HuyaArchiveApi(http).qualities(video.id, cancelToken: _cancel);
     if (!_current(generation)) throw StateError('The recording was replaced');
     final selected =
         offered.where((item) => item.playable && item.id == qualityId).firstOrNull ??
@@ -217,8 +221,7 @@ final class HuyaArchiveController extends ArchivePlaybackController {
       if (_current(generation)) {
         qualityId = previous;
         error = failure;
-        _pending = null;
-        _ready = true;
+        _pending = at;
       }
     } finally {
       if (_current(generation)) {
@@ -292,16 +295,12 @@ final class HuyaArchiveController extends ArchivePlaybackController {
       if (_pending != null) {
         _seekDeadline = Timer(_seekTimeout, () {
           if (!current() || _pending == null) return;
-          _pending = null;
           error = TimeoutException('The archive seek recovery was not acknowledged');
           notifyListeners();
         });
       }
     } on Object catch (failure) {
-      if (current()) {
-        _pending = null;
-        error = failure;
-      }
+      if (current()) error = failure;
     } finally {
       if (current()) {
         busy = false;
@@ -318,7 +317,7 @@ final class HuyaArchiveController extends ArchivePlaybackController {
     // more ground between two of the engine's own reports.
     final tolerance = Duration(milliseconds: 1000 + (rate * 1000).round());
     if (_pending case final target?) {
-      final acked = _atEnd(state) || (state.position - target).abs() <= tolerance;
+      final acked = _atEnd(state) || (!state.command.isLoading && (state.position - target).abs() <= tolerance);
       if (acked) {
         _pending = null;
         _seekDeadline?.cancel();
@@ -355,6 +354,7 @@ final class HuyaArchiveController extends ArchivePlaybackController {
   void dispose() {
     if (_disposed) return;
     final saved = record().catchError((Object _) {});
+    _cancel?.cancel('the archive page closed');
     _seekDeadline?.cancel();
     _disposed = true;
     _generation++;

@@ -1,6 +1,6 @@
 import 'dart:async' show Future, StreamSubscription, TimeoutException, Timer, unawaited;
 
-import 'package:live_net/live_net.dart' show LiveHttp;
+import 'package:live_net/live_net.dart' show CancelToken, LiveHttp;
 import 'package:live_vod/live_vod.dart'
     show SoopArchiveApi, SoopArchivePart, SoopArchiveQuality, SoopArchiveVideo, VodFailure;
 import 'package:media_core/media_core.dart'
@@ -58,6 +58,9 @@ final class SoopArchiveController extends ArchivePlaybackController {
   /// False when another owner disposes the handle.
   final bool ownsSession;
 
+  /// Bounded direct seek before the walk re-enters the recording.
+  static const Duration _seekTimeout = Duration(seconds: 10);
+
   /// The part on screen now; null until its detail has answered.
   @override
   SoopArchivePart? video;
@@ -74,7 +77,7 @@ final class SoopArchiveController extends ArchivePlaybackController {
   @override
   String? qualityId;
 
-  /// Opening, or switching rendition.
+  /// Opening, switching rendition or re-entering after a seek.
   @override
   bool busy = false;
 
@@ -93,6 +96,7 @@ final class SoopArchiveController extends ArchivePlaybackController {
   Duration _lastSaved = Duration.zero;
   StreamSubscription<PlayerTransportState>? _states;
   Timer? _seekDeadline;
+  CancelToken? _cancel;
   Future<void>? _retirement;
 
   @override
@@ -108,7 +112,7 @@ final class SoopArchiveController extends ArchivePlaybackController {
   /// recording id to resume the part the viewer stopped in last.
   @override
   Future<void> open(String id, {Duration? start}) async {
-    if (_disposed) return;
+    if (_disposed || busy) return;
     final match = RegExp(r'^([1-9][0-9]{0,18})(?::([1-9][0-9]{0,5}))?$').firstMatch(id);
     if (match == null || match[1] != recording.id) {
       error = StateError('A different recording was selected');
@@ -116,19 +120,22 @@ final class SoopArchiveController extends ArchivePlaybackController {
       return;
     }
     final volume = _ready ? session.playbackStream.value.volume : initialVolume;
-    await record().catchError((Object _) {});
+    final saving = record().catchError((Object _) {});
+    busy = true;
+    notifyListeners();
+    await saving;
     if (_disposed) return;
     final generation = ++_generation;
+    _cancel?.cancel('opened another part');
+    _cancel = CancelToken();
     _seekSerial++;
     _seekDeadline?.cancel();
     _pending = null;
-    busy = true;
     error = null;
     _ready = false;
-    notifyListeners();
     try {
       await session.stop();
-      final offered = await SoopArchiveApi(http, cookie: cookie).detail(recording.id);
+      final offered = await SoopArchiveApi(http, cookie: cookie).detail(recording.id, cancelToken: _cancel);
       if (!_current(generation)) return;
       // An explicit order names its part; the bare recording resumes the
       // last-walked part, and a stored part the station has since dropped
@@ -189,7 +196,7 @@ final class SoopArchiveController extends ArchivePlaybackController {
   Future<PlayerSource> _refresh(int generation) async {
     if (!_current(generation)) throw StateError('The recording was replaced');
     final partId = video?.id;
-    final offered = await SoopArchiveApi(http, cookie: cookie).detail(recording.id);
+    final offered = await SoopArchiveApi(http, cookie: cookie).detail(recording.id, cancelToken: _cancel);
     if (!_current(generation)) throw StateError('The recording was replaced');
     final part = offered.where((item) => item.id == partId).firstOrNull;
     if (part == null) {
@@ -232,6 +239,8 @@ final class SoopArchiveController extends ArchivePlaybackController {
       await session.open(source, autoPlay: true);
       if (!_current(generation)) return;
       await session.setVolume(volume);
+      if (at > Duration.zero) await session.seek(at);
+      if (!_current(generation)) return;
       if (paused) await session.pause();
       await restoreRate();
       _ready = true;
@@ -239,8 +248,7 @@ final class SoopArchiveController extends ArchivePlaybackController {
       if (_current(generation)) {
         qualityId = previous;
         error = failure;
-        _pending = null;
-        _ready = true;
+        _pending = at;
       }
     } finally {
       if (_current(generation)) {
@@ -250,8 +258,9 @@ final class SoopArchiveController extends ArchivePlaybackController {
     }
   }
 
-  /// Seeks the media clock, holding a pending position until the engine's
-  /// own reports name it back.
+  /// Seeks the media clock; a seek the engine does not acknowledge inside
+  /// the window re-enters the recording at the ask instead of leaving the
+  /// viewer stranded.
   @override
   Future<void> seek(Duration requested) async {
     if (_disposed || busy || !_ready) return;
@@ -264,17 +273,20 @@ final class SoopArchiveController extends ArchivePlaybackController {
     _pending = target;
     error = null;
     _seekDeadline?.cancel();
-    _seekDeadline = Timer(const Duration(seconds: 10), () {
+    _seekDeadline = Timer(_seekTimeout, () {
       if (_current(generation) && serial == _seekSerial && _pending != null) {
-        _pending = null;
-        error = TimeoutException('The archive seek was not acknowledged');
-        notifyListeners();
+        unawaited(_recoverSeek(target, generation, serial));
       }
     });
     notifyListeners();
     try {
-      await session.seek(target).timeout(const Duration(seconds: 10));
+      await session.seek(target).timeout(_seekTimeout);
     } on Object catch (failure) {
+      if (_current(generation) && serial == _seekSerial && _pending != null) {
+        _seekDeadline?.cancel();
+        await _recoverSeek(target, generation, serial);
+        return;
+      }
       if (_current(generation) && serial == _seekSerial) {
         _pending = null;
         error = failure;
@@ -283,18 +295,59 @@ final class SoopArchiveController extends ArchivePlaybackController {
     }
   }
 
+  /// Re-enters the recording at [target] with freshly issued media addresses.
+  /// The pending position survives a failed recovery so page retry can use it.
+  Future<void> _recoverSeek(Duration target, int generation, int serial) async {
+    bool current() => _current(generation) && serial == _seekSerial;
+    if (!current() || busy) return;
+    final transport = session.playbackStream.value;
+    final paused = transport.command.isPaused;
+    final volume = transport.volume;
+    busy = true;
+    error = null;
+    _ready = false;
+    notifyListeners();
+    try {
+      final source = await _refresh(generation);
+      if (!current()) return;
+      await session.open(source, autoPlay: true);
+      if (!current()) return;
+      await session.setVolume(volume);
+      if (target > Duration.zero) await session.seek(target).timeout(_seekTimeout);
+      if (!current()) return;
+      await restoreRate();
+      if (paused) await session.pause();
+      _ready = true;
+      if (_pending != null) {
+        _seekDeadline = Timer(_seekTimeout, () {
+          if (!current() || _pending == null) return;
+          error = TimeoutException('The archive seek recovery was not acknowledged');
+          notifyListeners();
+        });
+      }
+    } on Object catch (failure) {
+      if (current()) error = failure;
+    } finally {
+      if (current()) {
+        busy = false;
+        notifyListeners();
+      }
+    }
+  }
+
   void _changed(PlayerTransportState state) {
     if (_disposed) return;
     final hadPending = _pending != null;
-    // A queued nonzero snapshot from before the seek is not its
-    // acknowledgement: the pending position clears on the end of the media
-    // or on a position come within two seconds of the ask.
+    final hadError = error != null;
+    // The acknowledgement window widens with the speed: a fast walk covers
+    // more ground between two of the engine's own reports.
+    final tolerance = Duration(milliseconds: 1000 + (rate * 1000).round());
     if (_pending case final target?) {
-      final acked =
-          _atEnd(state) || (!state.command.isLoading && (state.position - target).abs() <= const Duration(seconds: 2));
+      final acked = _atEnd(state) || (!state.command.isLoading && (state.position - target).abs() <= tolerance);
       if (acked) {
         _pending = null;
         _seekDeadline?.cancel();
+        error = null;
       }
     }
     var milestone = false;
@@ -307,8 +360,8 @@ final class SoopArchiveController extends ArchivePlaybackController {
     }
     // The tick itself is not a displayable change — the seek bar reads the
     // page's own transport field. The rebuilds are the visible flips: a
-    // seek acknowledged or a progress milestone.
-    if (hadPending != (_pending != null) || milestone) {
+    // seek acknowledged, an error cleared or a progress milestone.
+    if (hadPending != (_pending != null) || hadError != (error != null) || milestone) {
       notifyListeners();
     }
   }
@@ -328,6 +381,7 @@ final class SoopArchiveController extends ArchivePlaybackController {
   void dispose() {
     if (_disposed) return;
     final saved = record().catchError((Object _) {});
+    _cancel?.cancel('the archive page closed');
     _disposed = true;
     _generation++;
     _seekSerial++;

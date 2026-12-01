@@ -8,6 +8,7 @@ import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/account/account_providers.dart' show accountsProvider;
 import 'package:pure_live/features/settings/settings.dart' show SettingsSection, openSettingsSection;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/live/archive/archive_catalog_controller.dart';
 import 'package:pure_live/modules/live/archive/archive_navigation.dart';
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart' show VodVideoCard, VodVideoRow, kVodCardInfoExtent;
@@ -108,7 +109,7 @@ final class _ArchiveCatalogPageState extends ConsumerState<ArchiveCatalogPage> {
     final state = ref.watch(archiveCatalogProvider);
     final controller = ref.read(archiveCatalogProvider.notifier);
     final t = context.t;
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     final name = (widget.arguments.room?.anchor?.name ?? '').trim();
 
     final Widget body;

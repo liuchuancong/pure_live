@@ -43,6 +43,28 @@ void main() {
     expect(progress.recent('rec:'), 'rec:a');
   });
 
+  test('concurrent saves from separate progress instances keep both parts', () async {
+    final first = ArchiveProgress();
+    final second = ArchiveProgress();
+    final savingFirst = first.save('rec:one', const Duration(seconds: 5));
+    final savingSecond = second.save('rec:two', const Duration(seconds: 6));
+    await Future.wait([savingFirst, savingSecond]);
+
+    expect(first.position('rec:one'), const Duration(seconds: 5));
+    expect(first.position('rec:two'), const Duration(seconds: 6));
+    expect(first.recent('rec:'), 'rec:two');
+  });
+
+  test('concurrent saves of one part keep the newest position', () async {
+    final progress = ArchiveProgress();
+    final savingFirst = progress.save('rec:one', const Duration(seconds: 5));
+    final savingSecond = progress.save('rec:one', const Duration(seconds: 9));
+    await Future.wait([savingFirst, savingSecond]);
+
+    expect(progress.position('rec:one'), const Duration(seconds: 9));
+    expect(progress.recent('rec:'), 'rec:one');
+  });
+
   test('the part the recording stopped in last answers by its prefix', () async {
     final progress = ArchiveProgress();
     await progress.save('rec:one', const Duration(seconds: 5));

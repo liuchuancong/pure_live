@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:live_net/live_net.dart' show LiveHttp, LiveRequest;
+import 'package:live_net/live_net.dart' show CancelToken, LiveHttp, LiveRequest;
 import 'package:live_vod/src/archive.dart' show ArchiveQuality, ArchiveVideo;
 import 'package:live_vod/src/vod_models.dart' show VodFailure, VodVideo;
 
@@ -153,7 +153,7 @@ final class SoopArchiveApi {
 
   /// The recording's parts, each with the renditions it permits now; a
   /// restriction never produces a guessed address.
-  Future<List<SoopArchivePart>> detail(String id) async {
+  Future<List<SoopArchivePart>> detail(String id, {CancelToken? cancelToken}) async {
     if (!_id.hasMatch(id)) {
       throw const VodFailure('the recording id is not one the station gives out');
     }
@@ -161,12 +161,13 @@ final class SoopArchiveApi {
       await _send(
         Uri.https('api.m.sooplive.com', '/station/video/a/view'),
         fields: {'nTitleNo': id, 'nApiLevel': '10'},
+        cancelToken: cancelToken,
       ),
       id: id,
     );
   }
 
-  Future<Map<String, Object?>> _send(Uri url, {Map<String, String>? fields}) async {
+  Future<Map<String, Object?>> _send(Uri url, {Map<String, String>? fields, CancelToken? cancelToken}) async {
     final headers = <String, String>{
       'accept': '*/*',
       'origin': _origin,
@@ -178,8 +179,8 @@ final class SoopArchiveApi {
       if (cookie.isNotEmpty) 'cookie': cookie,
     };
     final request = fields == null
-        ? LiveRequest.get(url, headers: headers, site: 'soop')
-        : LiveRequest.form(url, fields: fields, headers: headers, site: 'soop');
+        ? LiveRequest.get(url, headers: headers, site: 'soop', cancelToken: cancelToken)
+        : LiveRequest.form(url, fields: fields, headers: headers, site: 'soop', cancelToken: cancelToken);
     final response = await http.send(request);
     if (response.statusCode == 401) {
       throw const VodFailure('the station asks a login for this replay');

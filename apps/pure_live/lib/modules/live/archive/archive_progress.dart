@@ -14,6 +14,8 @@ final class ArchiveProgress {
   /// The most positions one namespace holds before the oldest give way.
   static const int _limit = 200;
 
+  static Future<void> _writes = Future<void>.value();
+
   /// The position [partId] stopped at; a negative duration when the part
   /// has none, so `zero` keeps its meaning of "watched from the start".
   Duration position(String partId) {
@@ -34,7 +36,13 @@ final class ArchiveProgress {
 
   /// Records where [partId] stopped; a completed part saves its start, so
   /// the next open begins again.
-  Future<void> save(String partId, Duration position) async {
+  Future<void> save(String partId, Duration position) {
+    final saving = _writes.then((_) => _save(partId, position));
+    _writes = saving;
+    return saving;
+  }
+
+  Future<void> _save(String partId, Duration position) async {
     final store = _read()
       ..remove(partId)
       ..[partId] = position.inMilliseconds;

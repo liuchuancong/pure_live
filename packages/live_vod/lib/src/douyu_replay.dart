@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:live_net/live_net.dart' show LiveHttp, LiveRequest, LiveResponse;
+import 'package:live_net/live_net.dart' show CancelToken, LiveHttp, LiveRequest, LiveResponse;
 import 'package:live_vod/src/archive.dart' show ArchiveQuality, ArchiveVideo;
 import 'package:live_vod/src/douyu_sign.dart' show DouyuVodSigner;
 import 'package:live_vod/src/vod_models.dart' show VodFailure, VodVideo;
@@ -213,16 +213,16 @@ final class DouyuVodApi {
 
   /// The recording's full metadata and the current day's signing data from
   /// the official page.
-  Future<DouyuVodDetail> detail(String id) async {
+  Future<DouyuVodDetail> detail(String id, {CancelToken? cancelToken}) async {
     if (!_videoId.hasMatch(id)) {
       throw const VodFailure('the recording id is not one the station gives out');
     }
-    return parseDetail((await _get(Uri.https('v.douyu.com', '/show/$id'))).text, id: id);
+    return parseDetail((await _get(Uri.https('v.douyu.com', '/show/$id'), cancelToken: cancelToken)).text, id: id);
   }
 
   /// Fresh signed media addresses; an expired one is renewed by signing
   /// again.
-  Future<List<DouyuVodQuality>> qualities(DouyuVodDetail detail) async {
+  Future<List<DouyuVodQuality>> qualities(DouyuVodDetail detail, {CancelToken? cancelToken}) async {
     final fields = detail.signer.form(
       pointId: detail.video.pointId,
       videoId: detail.video.id,
@@ -235,6 +235,7 @@ final class DouyuVodApi {
         site: 'douyu',
         fields: fields,
         headers: _headers,
+        cancelToken: cancelToken,
       ),
     );
     return parseQualities(response.text);
@@ -242,17 +243,18 @@ final class DouyuVodApi {
 
   /// Every official segment of the recording's replay session, in the
   /// platform's order.
-  Future<List<DouyuVodVideo>> replaySegments(DouyuVodVideo video) async {
+  Future<List<DouyuVodVideo>> replaySegments(DouyuVodVideo video, {CancelToken? cancelToken}) async {
     if (!_videoId.hasMatch(video.id) || !_authorId.hasMatch(video.authorId)) return const [];
     final response = await _get(
       Uri.https('v.douyu.com', '/wgapi/vod/center/getShowReplayList', {'vid': video.id, 'up_id': video.authorId}),
+      cancelToken: cancelToken,
     );
     final data = _data(response.text);
     return _videos(_list(data['list']), replay: true, authorId: video.authorId);
   }
 
   /// A bounded batch of timeline comments beginning at [start].
-  Future<DouyuVodDanmakuChunk> danmaku(String id, Duration start) async {
+  Future<DouyuVodDanmakuChunk> danmaku(String id, Duration start, {CancelToken? cancelToken}) async {
     if (!_videoId.hasMatch(id) || start < Duration.zero) {
       throw const VodFailure('the danmaku cursor the walk carries is not a cursor');
     }
@@ -262,6 +264,7 @@ final class DouyuVodApi {
         'start_time': '${start.inMilliseconds}',
         'end_time': '-1',
       }),
+      cancelToken: cancelToken,
     );
     return parseDanmaku(response.text, start: start);
   }
@@ -303,7 +306,8 @@ final class DouyuVodApi {
     return id;
   }
 
-  Future<LiveResponse> _get(Uri uri) => _send(LiveRequest.get(uri, headers: _headers, site: 'douyu'));
+  Future<LiveResponse> _get(Uri uri, {CancelToken? cancelToken}) =>
+      _send(LiveRequest.get(uri, headers: _headers, site: 'douyu', cancelToken: cancelToken));
 
   Future<LiveResponse> _send(LiveRequest request) async {
     final response = await http.send(request);

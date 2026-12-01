@@ -156,8 +156,12 @@ final class DouyuArchiveController extends ArchivePlaybackController {
   /// the viewer's saved position, and the comment timeline underneath.
   @override
   Future<void> open(String id, {Duration? start}) async {
+    if (_disposed || busy) return;
     final volume = _ready ? session.playbackStream.value.volume : initialVolume;
-    await record().catchError((Object _) {});
+    final saving = record().catchError((Object _) {});
+    busy = true;
+    notifyListeners();
+    await saving;
     if (_disposed) return;
     _seekDeadline?.cancel();
     final generation = ++_generation;
@@ -180,18 +184,17 @@ final class DouyuArchiveController extends ArchivePlaybackController {
     qualities = const [];
     segments = const [];
     qualityId = null;
-    busy = true;
     error = null;
     notifyListeners();
     try {
       await session.stop();
-      final detail = await _api.detail(id);
+      final detail = await _api.detail(id, cancelToken: cancel);
       if (!_current(generation)) return;
       _detail = detail;
       var resume = start ?? progress.position(id);
       final duration = detail.video.duration;
       if (resume.isNegative || (duration > Duration.zero && resume >= duration)) resume = Duration.zero;
-      final offered = await _api.qualities(detail);
+      final offered = await _api.qualities(detail, cancelToken: cancel);
       if (!_current(generation)) return;
       final selected = offered.where((item) => item.playable).firstOrNull;
       if (selected == null) {
@@ -201,8 +204,11 @@ final class DouyuArchiveController extends ArchivePlaybackController {
       qualityId = selected.id;
       _lastSaved = resume;
       _pending = resume > Duration.zero ? resume : null;
-      _timeline = DouyuVodTimeline(fetch: (at, _) => _api.danmaku(id, at), clear: _retractAll, emit: _emit)
-        ..seek(resume);
+      _timeline = DouyuVodTimeline(
+        fetch: (at, cancel) => _api.danmaku(id, at, cancelToken: cancel),
+        clear: _retractAll,
+        emit: _emit,
+      )..seek(resume);
       await session.open(_source(selected), autoPlay: true);
       if (!_current(generation)) return;
       await session.setVolume(volume);
@@ -249,9 +255,9 @@ final class DouyuArchiveController extends ArchivePlaybackController {
   Future<PlayerSource> _renew(int generation) async {
     final detail = _detail;
     if (!_current(generation) || detail == null) throw StateError('The recording was replaced');
-    final fresh = await _api.detail(detail.video.id);
+    final fresh = await _api.detail(detail.video.id, cancelToken: _cancel);
     if (!_current(generation)) throw StateError('The recording was replaced');
-    final offered = await _api.qualities(fresh);
+    final offered = await _api.qualities(fresh, cancelToken: _cancel);
     if (!_current(generation)) throw StateError('The recording was replaced');
     final selected =
         offered.where((item) => item.playable && item.id == qualityId).firstOrNull ??
@@ -268,12 +274,14 @@ final class DouyuArchiveController extends ArchivePlaybackController {
 
   Future<void> _loadSegments(DouyuVodVideo video, int generation, CancelToken cancel) async {
     try {
-      final values = await _api.replaySegments(video);
+      final values = await _api.replaySegments(video, cancelToken: cancel);
       if (!_current(generation)) return;
       segments = values;
       notifyListeners();
     } on Object catch (error) {
-      appLog.forCategory('douyu.archive').warning('archive read failed', fields: {'error': '$error'});
+      if (_current(generation) && !cancel.isCancelled) {
+        appLog.forCategory('douyu.archive').warning('archive read failed', fields: {'error': '$error'});
+      }
       // The recording itself remains playable if its companion list fails.
     }
   }
@@ -314,8 +322,7 @@ final class DouyuArchiveController extends ArchivePlaybackController {
       if (_current(generation)) {
         qualityId = previous;
         error = failure;
-        _pending = null;
-        _ready = true;
+        _pending = at;
       }
     } finally {
       if (_current(generation)) {
@@ -394,16 +401,12 @@ final class DouyuArchiveController extends ArchivePlaybackController {
       if (_pending != null) {
         _seekDeadline = Timer(_seekTimeout, () {
           if (!current() || _pending == null) return;
-          _pending = null;
           error = TimeoutException('The archive seek recovery was not acknowledged');
           notifyListeners();
         });
       }
     } on Object catch (failure) {
-      if (current()) {
-        _pending = null;
-        error = failure;
-      }
+      if (current()) error = failure;
     } finally {
       if (current()) {
         busy = false;
@@ -420,7 +423,7 @@ final class DouyuArchiveController extends ArchivePlaybackController {
     // more ground between two of the engine's own reports.
     final tolerance = Duration(milliseconds: 1000 + (rate * 1000).round());
     if (_pending case final target?) {
-      final acked = _atEnd(state) || (state.position - target).abs() <= tolerance;
+      final acked = _atEnd(state) || (!state.command.isLoading && (state.position - target).abs() <= tolerance);
       if (acked) {
         _pending = null;
         _seekDeadline?.cancel();

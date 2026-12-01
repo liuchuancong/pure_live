@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:live_net/live_net.dart' show LiveHttp, LiveRequest, LiveResponse;
+import 'package:live_net/live_net.dart' show CancelToken, LiveHttp, LiveRequest, LiveResponse;
 import 'package:live_vod/src/archive.dart' show ArchiveQuality, ArchiveVideo;
 import 'package:live_vod/src/huya_ssr.dart' show HuyaSsr;
 import 'package:live_vod/src/vod_models.dart' show VodFailure, VodVideo;
@@ -116,11 +116,14 @@ final class HuyaArchiveApi {
 
   /// The recording's permitted renditions, source first; an empty answer
   /// refuses with its own message.
-  Future<List<HuyaArchiveQuality>> qualities(String videoId) async {
+  Future<List<HuyaArchiveQuality>> qualities(String videoId, {CancelToken? cancelToken}) async {
     if (!_id.hasMatch(videoId)) {
       throw const VodFailure('the recording id is not one the station gives out');
     }
-    final response = await _get(Uri.https('liveapi.huya.com', '/moment/getMomentContent', {'videoId': videoId}));
+    final response = await _get(
+      Uri.https('liveapi.huya.com', '/moment/getMomentContent', {'videoId': videoId}),
+      cancelToken: cancelToken,
+    );
     final qualities = parseQualities(response.text, status: response.statusCode);
     if (qualities.isEmpty) {
       throw const VodFailure('the recording keeps no permitted rendition');
@@ -128,8 +131,8 @@ final class HuyaArchiveApi {
     return qualities;
   }
 
-  Future<LiveResponse> _get(Uri url, {Map<String, String> headers = mediaHeaders}) async {
-    final response = await http.send(LiveRequest.get(url, headers: headers, site: 'huya'));
+  Future<LiveResponse> _get(Uri url, {Map<String, String> headers = mediaHeaders, CancelToken? cancelToken}) async {
+    final response = await http.send(LiveRequest.get(url, headers: headers, site: 'huya', cancelToken: cancelToken));
     if (response.statusCode == 404) {
       throw const VodFailure('the station keeps no such replay');
     }
