@@ -320,22 +320,26 @@ final class RoomPresentationController extends Notifier<PresentationMode> {
   /// Leaves whatever mode is active, back to the page's own layout.
   Future<void> exit(PlayerId player) => _exitMode(player);
 
-  /// The F key and the fullscreen button: enter the system fullscreen from
-  /// anywhere — the driver hands over from the window variant — or leave it
-  /// when that is the variant on. The two variants answer to their own
-  /// buttons only; neither exits the other as a side effect.
+  /// Toggles the system fullscreen for callers whose verb means the system's
+  /// own fullscreen. Surfaces that route by picture shape use
+  /// [toggleFullscreenResult] for the same transition plus the driver's answer.
   Future<void> toggleFullscreen(PlayerId player) async {
+    await toggleFullscreenResult(player);
+  }
+
+  /// The same toggle with the driver's answer, for surfaces that must report
+  /// a refused full-screen request instead of leaving a dead control.
+  Future<bool> toggleFullscreenResult(PlayerId player) {
     if (state == PresentationMode.fullscreen) {
-      await _exitTo(
+      return _exitTo(
         _returnMode == PresentationMode.windowFullscreen ? PresentationMode.windowFullscreen : PresentationMode.normal,
         player,
       );
-    } else {
-      _returnMode = state == PresentationMode.windowFullscreen
-          ? PresentationMode.windowFullscreen
-          : PresentationMode.normal;
-      await _apply(player, PresentationMode.fullscreen);
     }
+    _returnMode = state == PresentationMode.windowFullscreen
+        ? PresentationMode.windowFullscreen
+        : PresentationMode.normal;
+    return _apply(player, PresentationMode.fullscreen);
   }
 
   /// The desktop variant: the picture fills the app window while the window
@@ -364,6 +368,29 @@ final class RoomPresentationController extends Notifier<PresentationMode> {
     }
     _returnMode = state;
     return _apply(player, PresentationMode.pip);
+  }
+
+  /// Enters or leaves the system fullscreen for a surface with no player of
+  /// its own — the music page's full-screen lyrics. The driver's own toggle
+  /// answers it, and the mode mirrors the driver the way every page's does.
+  Future<void> toggleBareFullscreen() async {
+    // The cached driver first: it is the same object the provider hands out,
+    // and it is the only one left once this notifier is gone.
+    final cached = _fullscreenDriver;
+    if (cached != null) {
+      await cached.toggleFullscreen();
+      return;
+    }
+    await ref.read(fullscreenDriverProvider).toggleFullscreen();
+  }
+
+  /// Leaves that fullscreen when its page goes away. Reads the cached driver:
+  /// a leaving page asks from its dispose, by which time this notifier may
+  /// have been the last listener's and read its `ref` no more.
+  Future<void> exitBareFullscreen() async {
+    final driver = _fullscreenDriver;
+    if (driver == null || !driver.isAnyFullscreen) return;
+    await driver.exitFullscreen();
   }
 
   /// Leaves the active mode back to the mode it was opened from, or to the

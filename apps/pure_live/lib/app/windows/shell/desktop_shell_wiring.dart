@@ -1,4 +1,4 @@
-import 'dart:async' show Completer, unawaited;
+import 'dart:async' show Timer, unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
 import 'dart:io' show exit;
 
@@ -9,9 +9,6 @@ import 'package:live_shell/live_shell.dart'
         DesktopShell,
         PixelRect,
         ShellSettings,
-        TrayAction,
-        TrayDivider,
-        TrayEntry,
         TrayIconState,
         WindowGeometry,
         WindowHost,
@@ -25,16 +22,22 @@ import 'package:pure_live/app/logging/app_log.dart' show appLog;
 import 'package:pure_live/app/providers/providers.dart';
 import 'package:pure_live/app/routing/navigation/root_navigator.dart' show rootNavigatorKey;
 import 'package:pure_live/app/windows/chrome/window_close_dialog.dart' show showCloseWindowDialog;
-import 'package:pure_live/app/windows/shell/tray_screenshot.dart' show captureRoomScreenshot;
+import 'package:pure_live/app/windows/shell/tray_recording_quit.dart' show confirmRecordingQuit;
+import 'package:pure_live/app/windows/tray/desktop_tray_controller.dart' show DesktopTrayController;
 import 'package:pure_live/features/settings/settings.dart' show playbackSettingsProvider;
-import 'package:pure_live/l10n/translations.dart' show t;
+import 'package:pure_live/modules/hongguo/controller/hongguo_downloads.dart' show hongguoDownloadsProvider;
+import 'package:pure_live/modules/huya/controller/huya_downloads.dart' show huyaDownloadsProvider;
+import 'package:pure_live/modules/live/recorder/data/recording_repository.dart' show recordingTasksProvider;
+import 'package:pure_live/modules/live/recorder/engine/recorder_engine.dart' show recorderEngineProvider;
+import 'package:pure_live/modules/music/controller/library/music_downloads.dart' show musicDownloadsProvider;
+import 'package:pure_live/modules/vod/controller/vod_downloads.dart' show vodDownloadsProvider;
 
 /// Starts the primary window's shell exactly once.
 ///
 /// The window already exists when this runs (the app root calls it after the
 /// first frame), so there is no registration gap to wait through and no
 /// identity oracle: the view id is the identity.
-Future<DesktopShell> startDesktopShell(WidgetRef ref) async {
+Future<({DesktopShell shell, Future<void> Function() dispose})> startDesktopShell(WidgetRef ref) async {
   final log = appLog.forCategory('shell');
   final host = ref.read(windowHostProvider);
   if (host == null) {
@@ -42,16 +45,58 @@ Future<DesktopShell> startDesktopShell(WidgetRef ref) async {
   }
   final windows = ref.read(secondaryWindowsProvider);
   final platform = ref.read(platformRuntimeProvider).environment.runtime.kind;
-  final tray = TrayManagerHost(iconAssets: const {TrayIconState.idle: 'assets/tray/pure_live_22.png'});
-  // Sound is one of the tray's own verbs: keep the menu's label honest by
-  // rebuilding the tray whenever the global mute moves, from anywhere. The
-  // subscription lives as long as the primary window — the tray with it.
-  final shellCompleter = Completer<DesktopShell>();
-  ref.listenManual(playbackSettingsProvider.select((settings) => settings.globalMute), (_, _) async {
-    final shell = await shellCompleter.future;
-    await shell.refreshTray();
-  });
+  final tray = TrayManagerHost(
+    iconAssets: const {
+      TrayIconState.idle: 'assets/tray/pure_live_22.png',
+      TrayIconState.playing: 'assets/tray/pure_live_playing_22.png',
+      TrayIconState.recording: 'assets/tray/pure_live_recording_22.png',
+      TrayIconState.attention: 'assets/tray/pure_live_attention_22.png',
+    },
+  );
+  final trayController = DesktopTrayController(ref);
+  DesktopShell? activeShell;
+  var shellStarted = false;
+  var disposed = false;
+  Timer? refreshDebounce;
+  void scheduleTrayRefresh() {
+    if (disposed || refreshDebounce?.isActive == true) return;
+    refreshDebounce = Timer(const Duration(milliseconds: 80), () async {
+      if (disposed || !shellStarted) return;
+      final shell = activeShell;
+      if (shell == null) return;
+      try {
+        await shell.refreshTray();
+      } on Object catch (error, stackTrace) {
+        log.warning('the tray could not be refreshed', fields: {'error': '$error', 'stack': '$stackTrace'});
+      }
+    });
+  }
 
+  final recordingSubscription = ref.read(recorderEngineProvider).sessionChanges.listen((_) => scheduleTrayRefresh());
+  ref
+    ..listenManual(trayPlaybackRegistryProvider, (_, _) => scheduleTrayRefresh())
+    ..listenManual(selectedModuleProvider, (_, _) => scheduleTrayRefresh())
+    ..listenManual(
+      recordingTasksProvider.select(
+        (state) => state.tasks.map((task) => (id: task.id, title: task.roomTitle)).toList(),
+      ),
+      (_, _) => scheduleTrayRefresh(),
+    )
+    ..listenManual(playbackSettingsProvider.select((settings) => settings.globalMute), (_, _) {
+      scheduleTrayRefresh();
+    })
+    ..listenManual(vodDownloadsProvider.select((items) => items.map((item) => item.phase).toList()), (_, _) {
+      scheduleTrayRefresh();
+    })
+    ..listenManual(huyaDownloadsProvider.select((items) => items.map((item) => item.phase).toList()), (_, _) {
+      scheduleTrayRefresh();
+    })
+    ..listenManual(hongguoDownloadsProvider.select((items) => items.map((item) => item.phase).toList()), (_, _) {
+      scheduleTrayRefresh();
+    })
+    ..listenManual(musicDownloadsProvider.select((items) => items.map((item) => item.status).toList()), (_, _) {
+      scheduleTrayRefresh();
+    });
   // The plugin's window list includes this view; a peer is any other id.
   final selfViewId = host is MultiViewWindowHost ? host.viewId : null;
   bool hasPeer(List<int> ids) => selfViewId == null ? ids.isNotEmpty : ids.any((id) => id != selfViewId);
@@ -67,6 +112,15 @@ Future<DesktopShell> startDesktopShell(WidgetRef ref) async {
   }
 
   windowSet.addListener(onWindowSetChanged);
+  var listenersReleased = false;
+  Future<void> releaseListeners() async {
+    if (listenersReleased) return;
+    listenersReleased = true;
+    refreshDebounce?.cancel();
+    windowSet.removeListener(onWindowSetChanged);
+    await recordingSubscription.cancel();
+  }
+
   final shell = DesktopShell(
     platform: platform,
     window: host,
@@ -105,23 +159,31 @@ Future<DesktopShell> startDesktopShell(WidgetRef ref) async {
     // window manager parked off-screen — the minimise spot on Windows —
     // restores as-is: a start with the app "open" and nothing to see.
     readDisplays: () => const ScreenRetrieverDisplays().read(),
+    confirmQuit: () async {
+      final count = trayController.recordings.length;
+      if (count == 0) return true;
+      final context = rootNavigatorKey.currentContext;
+      if (context == null) return false;
+      if (!await confirmRecordingQuit(context, count: count)) return false;
+      await trayController.stopRecordings();
+      return true;
+    },
     onMenuAction: (id) async {
-      switch (id) {
-        case 'newWindow':
-          try {
-            await windows?.open(role: WindowRole.panel);
-          } on Object catch (error, stackTrace) {
-            log.warning(
-              'a new window could not be opened from the tray',
-              fields: {'error': '$error', 'stack': '$stackTrace'},
-            );
-          }
-        case 'screenshot':
-          await captureRoomScreenshot(ref);
-        case 'toggleSound':
-          await ref
-              .read(playbackSettingsProvider.notifier)
-              .setGlobalMute(value: !ref.read(playbackSettingsProvider).globalMute);
+      if (id == 'newWindow') {
+        try {
+          await windows?.open(role: WindowRole.panel);
+        } on Object catch (error, stackTrace) {
+          log.warning(
+            'a new window could not be opened from the tray',
+            fields: {'error': '$error', 'stack': '$stackTrace'},
+          );
+        }
+        return;
+      }
+      try {
+        await trayController.execute(id);
+      } on Object catch (error, stackTrace) {
+        log.warning('a tray command failed', fields: {'id': id, 'error': '$error', 'stack': '$stackTrace'});
       }
     },
     beforeQuit: () async {
@@ -129,35 +191,39 @@ Future<DesktopShell> startDesktopShell(WidgetRef ref) async {
       // before the one store behind them is closed. The shell's own dismiss
       // pass afterwards finds an already-empty set.
       await windows?.dismissAll();
+      await ref.read(recorderEngineProvider).settle();
       try {
         await StorageStores.closeInstance();
       } on Object catch (error, stackTrace) {
         log.warning('storage could not close on quit', fields: {'error': '$error', 'stack': '$stackTrace'});
       }
     },
-    menuEntries: () {
-      // Read at menu-build time, so the sound verb carries the current
-      // mute state (QQ's 打开所有声音/关闭声音 pair, one line either way).
-      final muted = ref.read(playbackSettingsProvider).globalMute;
-      return <TrayEntry>[
-        TrayAction(id: 'show', label: t.settings.trayShow),
-        TrayAction(id: 'hide', label: t.settings.trayHide),
-        TrayAction(id: 'newWindow', label: t.common.newWindow),
-        const TrayDivider(),
-        TrayAction(id: 'screenshot', label: t.settings.trayScreenshot),
-        TrayAction(id: 'toggleSound', label: muted ? t.settings.traySoundOn : t.settings.traySoundOff),
-        const TrayDivider(),
-        TrayAction(id: 'quit', label: t.settings.closeQuit),
-      ];
-    },
-    tooltip: () => 'Pure Live',
+    menuEntries: trayController.menu,
+    iconState: trayController.icon,
+    tooltip: trayController.tooltip,
   );
-  await shell.start();
-  shellCompleter.complete(shell);
+  activeShell = shell;
+  try {
+    await shell.start();
+  } on Object {
+    disposed = true;
+    await releaseListeners();
+    await shell.dispose();
+    await tray.dispose();
+    rethrow;
+  }
+  shellStarted = true;
   if (!shell.hasTray) {
     log.warning('tray icon unavailable', fields: {'error': '${tray.createError}'});
   }
-  return shell;
+  return (
+    shell: shell,
+    dispose: () async {
+      disposed = true;
+      await releaseListeners();
+      await shell.dispose();
+    },
+  );
 }
 
 Future<void> _reveal(WindowHost host) async {

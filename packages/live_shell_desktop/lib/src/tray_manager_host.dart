@@ -95,7 +95,7 @@ final class TrayManagerHost with TrayListener implements TrayHost {
 
   @override
   Future<void> setIcon(TrayIconState state) async {
-    final asset = iconAssets[state];
+    final asset = iconAssets[state] ?? iconAssets[TrayIconState.idle];
     if (asset == null) {
       return;
     }
@@ -114,6 +114,12 @@ final class TrayManagerHost with TrayListener implements TrayHost {
     }
     await _manager.setContextMenu(Menu(items: _toItems(entries)));
     _shown = entries;
+  }
+
+  @override
+  Future<void> openMenu() async {
+    if (!_created) return;
+    await _manager.popUpContextMenu();
   }
 
   @override

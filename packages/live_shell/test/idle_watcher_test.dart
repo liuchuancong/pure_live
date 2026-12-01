@@ -331,4 +331,7 @@ class _WorkingTray implements TrayHost {
 
   @override
   Future<void> setMenu(List<TrayEntry> entries) async {}
+
+  @override
+  Future<void> openMenu() async {}
 }

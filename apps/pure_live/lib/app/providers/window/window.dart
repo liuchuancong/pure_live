@@ -8,5 +8,6 @@ export 'multi_view_window_adapters.dart';
 export 'pip_geometry.dart';
 export 'presentation_providers.dart';
 export 'system_pip.dart';
+export 'tray_playback.dart';
 export 'window_providers.dart';
 export 'window_size_provider.dart';

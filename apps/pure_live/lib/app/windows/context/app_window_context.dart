@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_shell/live_shell.dart';
-import 'package:live_shell_desktop/live_shell_desktop.dart' show MultiViewWindowHost;
 
 /// What one OS view knows about itself.
 ///
@@ -24,7 +23,7 @@ final class AppWindowContext {
   final WindowRole role;
 
   /// The window's native operations.
-  final MultiViewWindowHost host;
+  final WindowHost host;
 
   /// The business identity (`siteId/roomId`) when the window shows one.
   final String? businessKey;

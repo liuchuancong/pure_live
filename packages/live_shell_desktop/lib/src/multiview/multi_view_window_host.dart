@@ -54,6 +54,9 @@ final class MultiViewWindowHost implements WindowHost, WindowListenerCallbacks {
 
   @override
   Future<void> show({bool inactive = false}) async {
+    if (_window.isMinimized()) {
+      _window.restore();
+    }
     _window.show();
     if (!inactive && role.takesFocusOnShow) {
       _window.focus();

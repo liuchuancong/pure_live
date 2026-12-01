@@ -10,6 +10,7 @@ import 'package:live_shell_desktop/live_shell_desktop.dart'
         DesktopMessage,
         DesktopMessageBus,
         DesktopNavigate,
+        DesktopTrayPlayback,
         DesktopWindowRecord,
         MultiViewWindowHost;
 import 'package:pure_live/app/bootstrap/pure_live_app.dart' show PureLiveApp;
@@ -25,6 +26,8 @@ import 'package:pure_live/modules/live/multiview/multiview.dart'
     show MultiviewPlaybackController, multiviewPlaybackProvider;
 import 'package:pure_live/modules/live/room/room.dart';
 import 'package:pure_live/modules/music/music.dart' show MusicPlayerController, musicPlayerProvider;
+import 'package:pure_live/modules/music/widgets/music_now_playing_bar.dart'
+    show MusicQueueOpenRequestController, musicQueueOpenRequestProvider;
 import 'package:pure_live/shared/player/cast_dialog.dart';
 
 /// One OS window's root.
@@ -103,6 +106,8 @@ final class _AppWindowRootState extends State<AppWindowRoot> {
         // One observer per window: a navigator observer can belong to a single
         // navigator, and every window has its own.
         routeObserverProvider.overrideWith((ref) => RouteObserver<ModalRoute<void>>()),
+        selectedModuleProvider.overrideWith(SelectedModuleController.new),
+        selectedNavItemProvider.overrideWith(SelectedNavItemController.new),
         appRouterProvider.overrideWith((ref) {
           final router = buildAppRouter(
             initialLocation: _context.initialRoute,
@@ -134,6 +139,7 @@ final class _AppWindowRootState extends State<AppWindowRoot> {
         // container they would ask the shared kernel — and that one has no
         // window context to build a fullscreen driver from.
         musicPlayerProvider.overrideWith(MusicPlayerController.new),
+        musicQueueOpenRequestProvider.overrideWith(MusicQueueOpenRequestController.new),
         multiviewPlaybackProvider.overrideWith(MultiviewPlaybackController.new),
         roomChatProvider.overrideWith(RoomChatController.new),
         roomPlaylistProvider.overrideWith(RoomPlaylistController.new),
@@ -161,6 +167,7 @@ final class _AppWindowRootState extends State<AppWindowRoot> {
         }),
       ],
       child: _WindowMessages(
+        viewId: widget.viewId,
         child: _MainWindowShell(
           role: widget.role,
           // Above PureLiveApp, so there is no Directionality to resolve a
@@ -202,8 +209,9 @@ final class _BoundMainApp extends ConsumerWidget {
 /// plugin's per-view stream exists. A closed window's stream is disposed by
 /// the plugin, and `dispose` cancels the subscription either way.
 final class _WindowMessages extends ConsumerStatefulWidget {
-  const _WindowMessages({required this.child});
+  const _WindowMessages({required this.viewId, required this.child});
 
+  final int viewId;
   final Widget child;
 
   @override
@@ -212,10 +220,12 @@ final class _WindowMessages extends ConsumerStatefulWidget {
 
 final class _WindowMessagesState extends ConsumerState<_WindowMessages> {
   StreamSubscription<DesktopMessage>? _subscription;
+  late final TrayPlaybackRegistry _trayRegistry;
 
   @override
   void initState() {
     super.initState();
+    _trayRegistry = ref.read(trayPlaybackRegistryProvider.notifier);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _subscription = DesktopMessageBus.instance.onDirect(context).listen(_handle);
@@ -229,6 +239,15 @@ final class _WindowMessagesState extends ConsumerState<_WindowMessages> {
         ref.read(appRouterProvider).go(location);
       case DesktopFocus():
         unawaited(ref.read(windowHostProvider)?.show() ?? Future<void>.value());
+      case DesktopTrayPlayback(:final sessionId, :final action):
+        final session = ref.read(trayPlaybackRegistryProvider).where((item) => item.id == sessionId).firstOrNull;
+        final parsed = TrayPlaybackAction.values.where((value) => value.name == action).firstOrNull;
+        if (session?.viewId != widget.viewId || parsed == null) return;
+        if (parsed != TrayPlaybackAction.show &&
+            (!session!.snapshot.actions.contains(parsed) || session.snapshot.disabled.contains(parsed))) {
+          return;
+        }
+        unawaited(_executeTrayPlayback(sessionId, parsed));
       case DesktopInvalidated():
         // Another window changed the shared settings (a theme, a language, a
         // restore): the store already holds the new values, so this window's
@@ -237,8 +256,28 @@ final class _WindowMessagesState extends ConsumerState<_WindowMessages> {
     }
   }
 
+  Future<void> _executeTrayPlayback(String sessionId, TrayPlaybackAction action) async {
+    try {
+      await _trayRegistry.execute(sessionId, action);
+    } on Object catch (error, stackTrace) {
+      appLog
+          .forCategory('shell')
+          .warning(
+            'a cross-window tray command failed',
+            fields: {
+              'view': widget.viewId,
+              'session': sessionId,
+              'action': action.name,
+              'error': '$error',
+              'stack': '$stackTrace',
+            },
+          );
+    }
+  }
+
   @override
   void dispose() {
+    _trayRegistry.unregisterWindow(widget.viewId);
     unawaited(_subscription?.cancel() ?? Future<void>.value());
     super.dispose();
   }
@@ -262,7 +301,8 @@ final class _MainWindowShell extends ConsumerStatefulWidget {
 }
 
 final class _MainWindowShellState extends ConsumerState<_MainWindowShell> {
-  DesktopShell? _shell;
+  ({DesktopShell shell, Future<void> Function() dispose})? _desktop;
+  bool _disposed = false;
 
   @override
   void initState() {
@@ -274,7 +314,12 @@ final class _MainWindowShellState extends ConsumerState<_MainWindowShell> {
 
   Future<void> _start() async {
     try {
-      _shell = await startDesktopShell(ref);
+      final desktop = await startDesktopShell(ref);
+      if (_disposed) {
+        await desktop.dispose();
+      } else {
+        _desktop = desktop;
+      }
     } on Object catch (error, stackTrace) {
       appLog.forCategory('shell').error('the desktop shell could not start', error: error, stackTrace: stackTrace);
     }
@@ -282,7 +327,8 @@ final class _MainWindowShellState extends ConsumerState<_MainWindowShell> {
 
   @override
   void dispose() {
-    unawaited(_shell?.dispose());
+    _disposed = true;
+    unawaited(_desktop?.dispose());
     super.dispose();
   }
 

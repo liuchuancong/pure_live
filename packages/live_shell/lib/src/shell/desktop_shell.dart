@@ -77,6 +77,7 @@ final class DesktopShell {
     this.idle,
     this.windows,
     this.beforeQuit,
+    this.confirmQuit,
     this.hasOtherWindows,
     this.readDisplays = _noDisplays,
     this.onMenuAction,
@@ -157,6 +158,9 @@ final class DesktopShell {
   /// lives outside the window. Runs once, before the windows are dismissed;
   /// a failure is logged by the app and must not veto the quit.
   final Future<void> Function()? beforeQuit;
+
+  /// Final veto for an explicit quit; false leaves windows and recordings untouched.
+  final Future<bool> Function()? confirmQuit;
 
   /// Whether the process still has another window besides this one.
   ///
@@ -384,7 +388,7 @@ final class DesktopShell {
   Future<void> _handleClose() async {
     final current = settings();
     var action = current.closeAction;
-    var explicitQuit = false;
+    var explicitQuit = current.closeAction == CloseAction.quit;
     final ask = confirmClose;
     // The reference asks before closing the window that owns the app, and
     // stores the answer so the next press can skip the question.
@@ -444,11 +448,20 @@ final class DesktopShell {
         _phase = ShellPhase.reclaimed;
         stateStore?.pause();
       case CloseDisposition.quit:
+        if (explicitQuit && !await _confirmExplicitQuit()) return;
         await prepareToQuit();
         await window.close();
         await exit();
     }
     await refreshTray();
+  }
+
+  Future<bool> _confirmExplicitQuit() async {
+    try {
+      return await (confirmQuit?.call() ?? Future<bool>.value(true));
+    } on Object {
+      return false;
+    }
   }
 
   /// Called when the window count has reached zero.
@@ -594,7 +607,18 @@ final class DesktopShell {
       return;
     }
     if (pointer == TrayPointer.click) {
-      await reveal();
+      // Cached visibility does not cover a native minimise or focus loss.
+      if (_phase == ShellPhase.visible) {
+        await window.show(inactive: !window.role.takesFocusOnShow);
+        stateStore?.resume();
+        _watcher?.noteActivity();
+        await refreshTray();
+      } else {
+        await reveal();
+      }
+    } else if (pointer == TrayPointer.rightClick) {
+      await refreshTray();
+      await tray?.openMenu();
     }
   }
 
@@ -606,6 +630,7 @@ final class DesktopShell {
       case 'hide':
         await conceal();
       case 'quit':
+        if (!await _confirmExplicitQuit()) return;
         await prepareToQuit();
         await window.close();
         await exit();

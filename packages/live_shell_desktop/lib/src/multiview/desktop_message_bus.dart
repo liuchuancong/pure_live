@@ -35,6 +35,18 @@ final class DesktopInvalidated extends DesktopMessage {
   final String reason;
 }
 
+/// "Run one of this window's registered tray playback actions."
+final class DesktopTrayPlayback extends DesktopMessage {
+  /// A tray playback command.
+  const new({required this.sessionId, required this.action});
+
+  /// The stable playback-session identity.
+  final String sessionId;
+
+  /// A `TrayPlaybackAction` name; the receiving app validates it.
+  final String action;
+}
+
 /// Typed routing over the plugin's in-process communicator.
 ///
 /// This is intentionally thin: shared repositories and Riverpod state remain

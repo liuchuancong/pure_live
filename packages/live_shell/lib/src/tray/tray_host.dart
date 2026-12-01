@@ -59,6 +59,9 @@ abstract interface class TrayHost {
   /// entries every second turns the tray into something that cannot be used.
   Future<void> setMenu(List<TrayEntry> entries);
 
+  /// Opens the installed native menu at the tray icon.
+  Future<void> openMenu();
+
   /// The ids of entries the viewer chose, in the order they were chosen.
   Stream<String> get selections;
 

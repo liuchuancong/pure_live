@@ -132,6 +132,9 @@ class _FakeTray implements TrayHost {
 
   @override
   Future<void> setMenu(List<TrayEntry> entries) async => calls.add('menu=${entries.length}');
+
+  @override
+  Future<void> openMenu() async => calls.add('openMenu');
 }
 
 final List<String> _exits = [];
@@ -141,6 +144,7 @@ DesktopShell _buildShell({
   PlatformKind platform = PlatformKind.windows,
   _FakeTray? tray,
   ShellSettings settings = const ShellSettings(),
+  Future<bool> Function()? confirmQuit,
   Future<void> Function()? rebuildWindow,
   bool Function()? busy,
   ReclaimCircuit? reclaim,
@@ -149,6 +153,7 @@ DesktopShell _buildShell({
   window: window,
   tray: tray,
   settings: () => settings,
+  confirmQuit: confirmQuit,
   busy: busy ?? _notBusy,
   rebuildWindow: rebuildWindow,
   reclaim: reclaim,
@@ -271,6 +276,27 @@ void main() {
       expect(_exits, contains('exit'));
     });
 
+    test('a remembered quit action still asks the app before recordings are lost', () async {
+      final window = _FakeWindow();
+      var confirmations = 0;
+      final shell = _buildShell(
+        window: window,
+        settings: const ShellSettings(closeAction: CloseAction.quit, dontAskExit: true),
+        confirmQuit: () async {
+          confirmations++;
+          return false;
+        },
+      );
+      await shell.start();
+      window.calls.clear();
+
+      await shell.handleClose();
+
+      expect(confirmations, 1);
+      expect(window.calls, isEmpty);
+      expect(_exits, isEmpty);
+    });
+
     test('one press runs the policy exactly once', () async {
       final window = _FakeWindow();
       final shell = _buildShell(window: window, tray: _FakeTray());
@@ -302,6 +328,19 @@ void main() {
       expect(shell.phase, ShellPhase.visible);
     });
 
+    test('a click refocuses an already visible window', () async {
+      final window = _FakeWindow()..focused = false;
+      final tray = _FakeTray();
+      final shell = _buildShell(window: window, tray: tray);
+      await shell.start();
+      window.calls.clear();
+
+      tray.point(TrayPointer.click);
+      await _settle();
+
+      expect(window.calls, contains('show'));
+    });
+
     test('macOS leaves the click to the menu', () async {
       final window = _FakeWindow();
       final tray = _FakeTray();
@@ -313,6 +352,76 @@ void main() {
       await _settle();
 
       expect(window.calls, isEmpty);
+    });
+
+    test('a right click refreshes and opens the native menu without revealing the window', () async {
+      final window = _FakeWindow();
+      final tray = _FakeTray();
+      final shell = DesktopShell(
+        platform: PlatformKind.windows,
+        window: window,
+        tray: tray,
+        settings: () => const ShellSettings(),
+        exit: () async {},
+        menuEntries: () => const [TrayAction(id: 'show', label: 'Show')],
+      );
+      await shell.start();
+      window.calls.clear();
+      tray.calls.clear();
+
+      tray.point(TrayPointer.rightClick);
+      await _settle();
+
+      expect(window.calls, isEmpty);
+      expect(tray.calls, ['menu=1', 'openMenu']);
+    });
+
+    test('a cancelled tray quit leaves the window and process alone', () async {
+      final window = _FakeWindow();
+      final tray = _FakeTray();
+      final shell = _buildShell(window: window, tray: tray, confirmQuit: () async => false);
+      await shell.start();
+      window.calls.clear();
+      tray.calls.clear();
+
+      tray.select('quit');
+      await _settle();
+
+      expect(window.calls, isEmpty);
+      expect(tray.calls, isEmpty);
+      expect(_exits, isEmpty);
+    });
+
+    test('an allowed tray quit closes the window and exits', () async {
+      final window = _FakeWindow();
+      final tray = _FakeTray();
+      final shell = _buildShell(window: window, tray: tray, confirmQuit: () async => true);
+      await shell.start();
+
+      tray.select('quit');
+      await _settle();
+
+      expect(window.calls, contains('close'));
+      expect(tray.calls, contains('dispose'));
+      expect(_exits, ['exit']);
+    });
+
+    test('a failing quit confirmation is a veto, not a crash', () async {
+      final window = _FakeWindow();
+      final tray = _FakeTray();
+      final shell = _buildShell(
+        window: window,
+        tray: tray,
+        confirmQuit: () async => throw StateError('the recorder cannot be checked'),
+      );
+      await shell.start();
+
+      tray.select('quit');
+      await _settle();
+
+      expect(window.calls, isNot(contains('close')));
+      expect(tray.calls, isNot(contains('dispose')));
+      expect(_exits, isEmpty);
     });
 
     test('a menu id the shell does not own is handed back to the app', () async {
