@@ -94,6 +94,7 @@ const List<BackupPrefEntry> kBackedUpPrefs = [
   ('shell.closeAction', BackupPrefKind.string),
   ('shell.dontAskExit', BackupPrefKind.boolean),
   ('shell.roomWindows', BackupPrefKind.boolean),
+  ('tray.recordingQuitConfirmed', BackupPrefKind.boolean),
   ('ui.splash', BackupPrefKind.boolean),
   ('search.history', BackupPrefKind.stringList),
   // The search's excluded platforms are one JSON string, not a string list:
@@ -159,6 +160,7 @@ const List<BackupPrefEntry> kBackedUpPrefs = [
   ('playback.muted', BackupPrefKind.boolean),
   ('playback.globalMute', BackupPrefKind.boolean),
   ('playback.floatPlay', BackupPrefKind.boolean),
+  ('playback.floatWindow', BackupPrefKind.boolean),
   ('playback.floatWindowSize', BackupPrefKind.string),
   ('playback.floatWindowLandscapeScale', BackupPrefKind.floating),
   ('playback.floatWindowPortraitScale', BackupPrefKind.floating),
@@ -189,6 +191,7 @@ const List<BackupPrefEntry> kBackedUpPrefs = [
   ('playback.danmaku', BackupPrefKind.boolean),
   ('playback.danmakuList', BackupPrefKind.boolean),
   ('playback.miniDanmaku', BackupPrefKind.boolean),
+  ('playback.danmakuDisplayMode', BackupPrefKind.string),
   ('playback.hwdec', BackupPrefKind.boolean),
   ('playback.autoPip', BackupPrefKind.boolean),
   ('playback.keepScreenOn', BackupPrefKind.boolean),
@@ -342,6 +345,8 @@ const List<BackupPrefEntry> kBackedUpPrefs = [
   ('archive.replay.progress', BackupPrefKind.string),
   // The huya video page's own column width.
   ('huya.videoColumnWidth', BackupPrefKind.floating),
+  ('huya.followedUploaders', BackupPrefKind.string),
+  ('huya.search.history', BackupPrefKind.string),
   // The default Bilibili quality number and the station's playback choices.
   ('vod.quality.qn', BackupPrefKind.integer),
   ('vod.playback.speed', BackupPrefKind.floating),
@@ -439,6 +444,8 @@ const List<BackupPrefEntry> kBackedUpPrefs = [
   ('music.recent', BackupPrefKind.string),
   ('music.playlists', BackupPrefKind.string),
   ('music.dislikes', BackupPrefKind.string),
+  ('music.dislikeTracks', BackupPrefKind.string),
+  ('music.sync.dislikeRules', BackupPrefKind.string),
   ('music.lyric.overrides', BackupPrefKind.string),
   ('music.search.history', BackupPrefKind.string),
   ('music.local.roots', BackupPrefKind.string),

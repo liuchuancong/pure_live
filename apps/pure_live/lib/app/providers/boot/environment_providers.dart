@@ -1,11 +1,19 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_platform/live_platform.dart' show FormFactor, PlatformKind, PlatformRuntime;
+import 'package:pure_live/shared/layout/adaptive_facts.dart';
 
 /// The boot's platform snapshot; only the bootstrap can produce it, so
 /// `main` overrides this and everything downstream reads it as a fact.
 final platformRuntimeProvider = Provider<PlatformRuntime>(
   (ref) => throw UnimplementedError('platformRuntimeProvider must be overridden at boot'),
 );
+
+/// The app-boundary injection for device and capability policy. Window and
+/// container measurements stay in each view's adaptive layout scope.
+final adaptiveDeviceProvider = Provider<AdaptiveDeviceFacts>((ref) {
+  final environment = ref.watch(platformRuntimeProvider).environment;
+  return AdaptiveDeviceFacts(formFactor: environment.runtime.formFactor, capabilities: environment.capabilities);
+});
 
 /// The OS family this process runs on, read through the boot snapshot.
 final platformKindProvider = Provider<PlatformKind>(

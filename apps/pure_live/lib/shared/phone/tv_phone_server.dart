@@ -146,7 +146,7 @@ final class TvPhoneServer {
       }
     }
     final note = form.note == null ? '' : '<p>${_escape(form.note!)}</p>';
-    return '<h1>${_escape(form.title)}</h1>$note<form method="post">$fields<button>发送到电视</button></form>';
+    return '<h1>${_escape(form.title)}</h1>$note<form method="post">$fields<button>${_escape(form.submitLabel)}</button></form>';
   }
 
   static String _escape(String text) => const HtmlEscape().convert(text);

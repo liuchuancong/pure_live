@@ -32,13 +32,16 @@ final class PhoneInputField {
 @immutable
 final class PhoneInputRequest {
   /// Creates the request.
-  const new({required this.title, required this.fields, this.note});
+  const new({required this.title, required this.fields, required this.submitLabel, this.note});
 
   /// What is asked.
   final String title;
 
   /// The fields.
   final List<PhoneInputField> fields;
+
+  /// The phone page's send button.
+  final String submitLabel;
 
   /// A line under the title.
   final String? note;

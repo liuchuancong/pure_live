@@ -285,6 +285,37 @@ void main() {
     expect(StoragePrefs.getString('vod.progress.BV1'), 'p1'); // keys the document does not carry stay
   });
 
+  test('the capture and restore carry the station and playback preferences added later', () async {
+    const strings = {
+      'huya.followedUploaders': '["uploader-1"]',
+      'huya.search.history': '["game"]',
+      'music.dislikeTracks': '{"bili:1":{"id":"1"}}',
+      'music.sync.dislikeRules': 'song@artist',
+    };
+    for (final entry in strings.entries) {
+      await StoragePrefs.setString(entry.key, entry.value);
+    }
+    await StoragePrefs.setBool('playback.floatWindow', true);
+    await StoragePrefs.setBool('tray.recordingQuitConfirmed', true);
+
+    final document = repository.capture(sections: {BackupSection.settings});
+    expect(document.settings, {...strings, 'playback.floatWindow': true, 'tray.recordingQuitConfirmed': true});
+
+    for (final entry in strings.entries) {
+      await StoragePrefs.setString(entry.key, 'old');
+    }
+    await StoragePrefs.setBool('playback.floatWindow', false);
+    await StoragePrefs.setBool('tray.recordingQuitConfirmed', false);
+    await repository.apply(document);
+
+    expect(StoragePrefs.getString('huya.followedUploaders'), '["uploader-1"]');
+    expect(StoragePrefs.getString('huya.search.history'), '["game"]');
+    expect(StoragePrefs.getString('music.dislikeTracks'), '{"bili:1":{"id":"1"}}');
+    expect(StoragePrefs.getString('music.sync.dislikeRules'), 'song@artist');
+    expect(StoragePrefs.getBool('playback.floatWindow'), isTrue);
+    expect(StoragePrefs.getBool('tray.recordingQuitConfirmed'), isTrue);
+  });
+
   test('the fractional kind reads a whole number as its double', () {
     expect(restorablePrefValue(BackupPrefKind.floating, 3), 3.0);
     expect(restorablePrefValue(BackupPrefKind.floating, '3'), isNull);

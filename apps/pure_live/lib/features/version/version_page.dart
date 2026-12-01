@@ -9,6 +9,7 @@ import 'package:pure_live/features/version/release_builds.dart';
 import 'package:pure_live/features/version/update_download.dart' show showUpdateDownload;
 import 'package:pure_live/features/version/update_feed.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/shared/layout/layout.dart' show AdaptiveLayoutScope;
 import 'package:pure_live/shared/shared.dart' show LiveWindow;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 import 'package:url_launcher/url_launcher.dart' show LaunchMode, launchUrl;
@@ -158,7 +159,7 @@ final class _ReleaseDownloadsPageState extends ConsumerState<ReleaseDownloadsPag
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
     final own = currentReleasePlatform();
-    final inset = LiveWindow.isCompact(MediaQuery.sizeOf(context).width) ? DsSpace.s16 : DsSpace.s24;
+    final inset = LiveWindow.isCompact(AdaptiveLayoutScope.of(context).area.size.width) ? DsSpace.s16 : DsSpace.s24;
     return ColoredBox(
       color: colors.surface,
       child: SafeArea(
@@ -291,7 +292,7 @@ final class _ReleaseHistoryPageState extends ConsumerState<ReleaseHistoryPage> {
     final t = context.t;
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
-    final inset = LiveWindow.isCompact(MediaQuery.sizeOf(context).width) ? DsSpace.s16 : DsSpace.s24;
+    final inset = LiveWindow.isCompact(AdaptiveLayoutScope.of(context).area.size.width) ? DsSpace.s16 : DsSpace.s24;
     return ColoredBox(
       color: colors.surface,
       child: SafeArea(

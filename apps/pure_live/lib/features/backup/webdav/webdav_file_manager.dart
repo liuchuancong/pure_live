@@ -29,6 +29,7 @@ import 'package:pure_live/features/backup/webdav/webdav_settings.dart' show webD
 import 'package:pure_live/features/settings/surface/settings_navigation.dart' show openSettingsChild;
 import 'package:pure_live/features/settings/surface/settings_sections.dart' show SettingsSection;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/shared/layout/layout.dart' show AdaptiveLayoutScope;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 /// The WebDAV page under Backup and restore: the saved drives as a file
@@ -883,7 +884,7 @@ final class _WebDavFileManagerState extends ConsumerState<WebDavFileManager> {
     final current = _currentOf(ref.watch(webdavAccountsProvider));
     final enabled = !_busy;
     // Without room for the verbs beside the picker, they move into the menu.
-    final compact = MediaQuery.sizeOf(context).width < 560;
+    final compact = AdaptiveLayoutScope.of(context).area.size.width < 560;
     return Row(
       spacing: DsSpace.s4,
       children: [
@@ -1064,7 +1065,7 @@ final class _WebDavFileManagerState extends ConsumerState<WebDavFileManager> {
             ),
           ),
         ),
-        if (quota != null && MediaQuery.sizeOf(context).width >= 560)
+        if (quota != null && AdaptiveLayoutScope.of(context).area.size.width >= 560)
           Text(
             t.backup.webdavQuota(used: formatBackupSize(quota.$1), total: formatBackupSize(quota.$1 + quota.$2)),
             style: theme.typography.caption.copyWith(color: colors.textSubtle),

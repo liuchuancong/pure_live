@@ -4,7 +4,7 @@ import 'dart:io' show File, FileSystemException;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:live_net/live_net.dart' show ClientProfile, LiveRequest, LiveStreamedResponse;
+import 'package:live_net/live_net.dart' show CancelToken, ClientProfile, LiveRequest, LiveStreamedResponse;
 import 'package:path/path.dart' as p;
 import 'package:pure_live/app/app.dart' show appPathsProvider, networkFactoryProvider;
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
@@ -65,6 +65,7 @@ final class _UpdateDownloadDialogState extends ConsumerState<UpdateDownloadDialo
   String? _savedPath;
   String? _savedDirectory;
   bool _cancelled = false;
+  final _cancelToken = CancelToken();
 
   // Redraws are throttled to a percent: a 130 MB download arrives in
   // thousands of chunks and the bar does not need all of them.
@@ -78,6 +79,8 @@ final class _UpdateDownloadDialogState extends ConsumerState<UpdateDownloadDialo
 
   @override
   void dispose() {
+    _cancelled = true;
+    _cancelToken.cancel();
     final response = _response;
     if (_phase == UpdateDownloadPhase.running && response != null) unawaited(response.close());
     super.dispose();
@@ -92,9 +95,15 @@ final class _UpdateDownloadDialogState extends ConsumerState<UpdateDownloadDialo
       await target.parent.create(recursive: true);
       final http = ref.read(networkFactoryProvider).create(profile: ClientProfile.api);
       final response = await http.open(
-        LiveRequest.get(Uri.parse(widget.build.url), timeout: const Duration(minutes: 10)),
+        LiveRequest.get(Uri.parse(widget.build.url), timeout: const Duration(minutes: 10), cancelToken: _cancelToken),
       );
       _response = response;
+      if (_cancelled || !mounted) {
+        await response.close();
+        await _discard(part);
+        _setPhase(UpdateDownloadPhase.cancelled);
+        return;
+      }
       if (response.statusCode < 200 || response.statusCode >= 300) {
         await response.close();
         throw FileSystemException('HTTP ${response.statusCode}', widget.build.url);
@@ -115,8 +124,22 @@ final class _UpdateDownloadDialogState extends ConsumerState<UpdateDownloadDialo
         _setPhase(UpdateDownloadPhase.cancelled);
         return;
       }
+      final encoding = response.headers['content-encoding']?.trim().toLowerCase();
+      if (_total > 0 && _received != _total && (encoding == null || encoding.isEmpty || encoding == 'identity')) {
+        throw const FileSystemException('incomplete download');
+      }
       if (target.existsSync()) await target.delete();
+      if (_cancelled) {
+        await _discard(part);
+        _setPhase(UpdateDownloadPhase.cancelled);
+        return;
+      }
       await part.rename(target.path);
+      if (_cancelled) {
+        await _discard(target);
+        _setPhase(UpdateDownloadPhase.cancelled);
+        return;
+      }
       _savedPath = target.path;
       _setPhase(UpdateDownloadPhase.done);
     } on Object catch (error) {
@@ -139,6 +162,7 @@ final class _UpdateDownloadDialogState extends ConsumerState<UpdateDownloadDialo
       return;
     }
     _cancelled = true;
+    _cancelToken.cancel();
     await _response?.close();
   }
 
