@@ -1,6 +1,7 @@
 {
   "appTitle": "Pure Live",
   "empty": "这里还没有内容",
+  "loading": "加载中",
   "loadFailed": "视频信息加载失败",
   "close": "关闭",
   "cancel": "取消",

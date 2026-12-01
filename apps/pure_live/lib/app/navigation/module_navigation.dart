@@ -143,22 +143,19 @@ const Map<AppModule, ModuleNavigation> kModuleNavigation = {
     settingsGroups: [_personalizationGroup, _liveGroup, _playbackGroup, _systemGroup, _aboutGroup],
   ),
   AppModule.iptv: ModuleNavigation(
-    // The reference's home order: 直播 first, then the recent ones. The
-    // sources are not an entry: the channel page's top-left pickers choose
-    // the playlist and the guide in place. Favourites are not a rail entry:
-    // the channels surface's own 全部/收藏 switch covers them, and a second
-    // entry opening the same page only overlapped the first in the rail.
+    // Content first: channels, source management and recent viewing. Source
+    // pickers stay on the channel page for quick switching; this entry owns
+    // imports, update policy, failures and deletion.
     menu: [
-      [NavigationItem.channels, NavigationItem.iptvRecent],
-      [NavigationItem.iptvGuide, NavigationItem.record, NavigationItem.logs],
+      [NavigationItem.channels, NavigationItem.iptvSources, NavigationItem.iptvRecent],
+      [NavigationItem.record, NavigationItem.logs],
     ],
     landing: NavigationItem.channels,
-    // IPTV's own surface is guide updates and source syncing; the app-wide
-    // groups sit around it in the live module's order. Nothing from the live
-    // room (danmaku, recording, platforms) or the Bilibili station belongs here.
+    // IPTV owns its guide and sources, and shares the recorder engine's file
+    // settings. Live-room detection and danmaku settings do not belong here.
     settingsGroups: [
       _sharedAppearanceGroup,
-      (labelKey: 'groupIptv', sections: [SettingsSection.iptv]),
+      (labelKey: 'groupIptv', sections: [SettingsSection.iptv, SettingsSection.recording]),
       _sharedPlaybackGroup,
       _systemGroup,
       _aboutGroup,
@@ -212,17 +209,12 @@ const Map<AppModule, ModuleNavigation> kModuleNavigation = {
     ],
   ),
   AppModule.music: ModuleNavigation(
-    // Two blocks above the tools: the module's own home — what the source
-    // suggests beside what the viewer has played — with the search beside it,
-    // then the lists the viewer works through — 歌单 / 排行榜 / 我的列表.
-    // The plaza the 精选 entry used to open is the 歌单 page's 在线 tab;
-    // a second entry over the same surface only overlapped the first.
-    // Three blocks in a listener's own order: what the source suggests, the
-    // library the viewer works through, then the tools. The equaliser is not
-    // a menu row: the settings group's 音效 page is its home, and the
-    // player's bar and page push it directly as well.
+    // Content first: the discovery page, then the search and the lists the
+    // viewer works through. Discovery is backed by the current source's hot
+    // searches, playlists and charts, with recent listening beside them; the
+    // plaza is the songlist page's online tab.
     menu: [
-      [NavigationItem.musicRecommend, NavigationItem.music],
+      [NavigationItem.music],
       [
         NavigationItem.musicSonglist,
         NavigationItem.musicToplist,
@@ -238,7 +230,7 @@ const Map<AppModule, ModuleNavigation> kModuleNavigation = {
         NavigationItem.logs,
       ],
     ],
-    landing: NavigationItem.musicRecommend,
+    landing: NavigationItem.music,
     // The music module's settings rail: one own heading, as every other module
     // and the live rail have — the second heading this row used to carry
     // (音效与工具) split eight pages by taste, not by kind, and read as a mess.
@@ -312,7 +304,7 @@ NavigationItem defaultNavigationItemFor(AppModule module) => navigationOf(module
 /// IPTV module's surfaces, the music module's lists.
 final Map<NavigationItem, Widget Function()> kModulePages = {
   NavigationItem.channels: IptvPage.new,
-  NavigationItem.iptvGuide: IptvGuidePage.new,
+  NavigationItem.iptvSources: IptvSourcesPage.new,
   NavigationItem.iptvRecent: IptvRecentPage.new,
   NavigationItem.vod: VodPage.new,
   NavigationItem.vodPgc: VodPgcPage.new,
@@ -326,7 +318,6 @@ final Map<NavigationItem, Widget Function()> kModulePages = {
   NavigationItem.huyaMaterial: HuyaMaterialPage.new,
   NavigationItem.huyaSearch: HuyaSearchPage.new,
   NavigationItem.huyaDownloads: HuyaDownloadsPage.new,
-  NavigationItem.musicRecommend: () => const MusicPage(view: MusicView.recommend),
   NavigationItem.music: MusicPage.new,
   NavigationItem.musicSonglist: () => const MusicPage(view: MusicView.songlists),
   NavigationItem.musicToplist: () => const MusicPage(view: MusicView.toplists),
@@ -348,11 +339,9 @@ final Map<NavigationItem, Widget Function()> kModulePages = {
   NavigationItem.hot: PopularPage.new,
   NavigationItem.search: SearchPage.new,
   NavigationItem.multiview: MultiviewPage.new,
-  // One recording centre for every module: the recorder is one machine,
-  // and its centre is the one answer to where a capture lands — whatever
-  // the module that started it. A module's own takes are the centre's
-  // platform filter, not a second page.
-  NavigationItem.record: RecorderPage.new,
+  // Live reaches this entry through its router branch; IPTV opens the same
+  // engine with its own task and file scope.
+  NavigationItem.record: () => const RecorderPage(scope: RecordingPageScope.iptv),
   NavigationItem.toolbox: ToolboxPage.new,
   // The log console is every module's tool, not the live rail's alone: the
   // record it reads is the one shared tree.

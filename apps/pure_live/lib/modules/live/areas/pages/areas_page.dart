@@ -8,6 +8,7 @@ import 'package:live_sites/live_sites.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_head_actions.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart';
 import 'package:pure_live/modules/live/areas/controllers/areas_controller.dart';
 import 'package:pure_live/modules/live/areas/data/area_follow_repository.dart';
@@ -125,7 +126,7 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
     // to a visible one instead of showing areas behind an absent tab.
     if (ids.isNotEmpty && !ids.contains(platform)) _schedulePlatformFallback();
     final query = ref.watch(areasInlineSearchProvider);
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     final views = DsSegmentedControl<AreasView>(
       segments: [
         DsSegment(value: AreasView.platform, label: Text(t.areas.viewPlatform)),
@@ -188,18 +189,79 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
     // The followed view keeps its own empty/loading shapes, so only the
     // platform view's catalogue load greys this button.
     final loadingCatalog =
-        inPlatformView && ref.watch(areasCatalogProvider.select((catalog) => catalog[platform]?.loading ?? false));
+        inPlatformView && ref.watch(areasCatalogProvider.select((catalog) => catalog[platform]?.loading != false));
     void refreshCatalog() => unawaited(ref.read(areasCatalogProvider.notifier).refresh(ref.read(areasSiteProvider)));
     final refreshButton = DsButton.icon(
       variant: DsButtonVariant.secondary,
       size: DsSize.sm,
       semanticLabel: t.common.refresh,
+      loading: loadingCatalog,
       onPressed: loadingCatalog ? null : refreshCatalog,
       icon: const DsIcon(DsIcons.refreshCw, size: 16),
     );
+    final viewChoice = DsButton(
+      variant: DsButtonVariant.secondary,
+      size: DsSize.sm,
+      semanticLabel: view == AreasView.platform ? t.areas.viewPlatform : t.areas.viewFollowed,
+      leading: const DsIcon(DsIcons.layoutGrid, size: 16),
+      onPressed: () async {
+        final picked = await showChoiceDialog<AreasView>(
+          context: context,
+          title: view == AreasView.platform ? t.areas.viewPlatform : t.areas.viewFollowed,
+          value: view,
+          options: [
+            DsSelectOption(value: AreasView.platform, label: t.areas.viewPlatform),
+            DsSelectOption(value: AreasView.followed, label: t.areas.viewFollowed),
+          ],
+        );
+        if (picked != null && context.mounted) ref.read(areasViewProvider.notifier).selected = picked;
+      },
+      child: Text(view == AreasView.platform ? t.areas.viewPlatform : t.areas.viewFollowed),
+    );
+    final layoutChoice = DsButton(
+      variant: DsButtonVariant.secondary,
+      size: DsSize.sm,
+      semanticLabel: t.common.layout,
+      leading: const DsIcon(DsIcons.layoutGrid, size: 16),
+      onPressed: () async {
+        final picked = await showChoiceDialog<AreaCardLayout>(
+          context: context,
+          title: t.common.layout,
+          value: tileLayout,
+          options: [
+            DsSelectOption(value: AreaCardLayout.tile, label: t.areas.iconTop),
+            DsSelectOption(value: AreaCardLayout.row, label: t.areas.iconLeft),
+          ],
+        );
+        if (picked != null && context.mounted) await ref.read(areaLayoutProvider.notifier).set(picked);
+      },
+      child: Text(tileLayout == AreaCardLayout.tile ? t.areas.iconTop : t.areas.iconLeft),
+    );
+    final narrow = PageLayoutScope.isNarrow(context) || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
+    final narrowActions = narrow
+        ? <Widget>[
+            viewChoice,
+            if (inPlatformView) refreshButton,
+            layoutChoice,
+            if (inPlatformView && ids.isNotEmpty)
+              PlatformChoiceButton(
+                platforms: ids,
+                current: platform,
+                nameOf: _platformName,
+                onChanged: (id) {
+                  ref.read(areasSiteProvider.notifier).selected = id;
+                  unawaited(ref.read(areasCatalogProvider.notifier).open(id));
+                },
+                onManagePlatforms: () =>
+                    unawaited(context.push(SettingsSectionRoute(section: SettingsSection.sitesDisplay.name).location)),
+              ),
+          ]
+        : const <Widget>[];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (narrow)
+          PageHeadActionsScope(owner: NavigationItem.zones, actions: narrowActions, child: const SizedBox.shrink()),
         Padding(
           padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s8),
           child: Builder(
@@ -207,12 +269,15 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
               // The shell decides how the page's width reads (PageLayoutScope):
               // a stacked toolbar hands the verbs to the head line and keeps
               // the tabs alone.
-              if (PageLayoutScope.isNarrow(context)) {
-                return SizedBox(height: 44, child: platformTabs(withWall: false) ?? _viewLabel(context));
+              if (narrow) {
+                return ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: platformTabs(withWall: false) ?? _viewLabel(context),
+                );
               }
               final tabs = platformTabs(withWall: true);
-              return SizedBox(
-                height: 44,
+              return ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
                 child: Row(
                   spacing: DsSpace.s12,
                   children: [
@@ -341,7 +406,7 @@ final class _PlatformAreasState extends ConsumerState<_PlatformAreas> {
     final tileLayout = ref.watch(areaLayoutProvider);
     final followed = ref.watch(followedAreasProvider);
     final followedKeys = {for (final area in followed.areas) area.identityKey};
-    final state = catalog ?? (areas: const <LiveArea>[], loading: false, error: null);
+    final state = catalog ?? (areas: const <LiveArea>[], loading: true, error: null);
     // The platform's own nesting: first-seen order, unique parents.
     final categories = <(String, String)>[];
     for (final area in state.areas) {
@@ -354,7 +419,7 @@ final class _PlatformAreasState extends ConsumerState<_PlatformAreas> {
     final searching = query != null && query.isNotEmpty;
     final site = ref.watch(sitesProvider).getById(widget.platform);
     final platformName = site == null ? widget.platform : localizedSiteName(site);
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     final category = categories.any((entry) => entry.$1 == _category) ? _category : '';
     // A search reads the whole platform catalogue, not only the shown
     // category: the word names the area the viewer wants, wherever the
@@ -524,6 +589,25 @@ final class _FollowedAreas extends ConsumerWidget {
         itemBuilder: (_, _) => const SizedBox.shrink(),
       );
     }
+    if (followed.error case final error?) {
+      return Center(
+        child: DsEmptyState(
+          icon: const DsIcon(DsIcons.cloudOff),
+          title: Text(t.common.loadFailed),
+          description: Text(error),
+          actions: [
+            DsButton(
+              onPressed: () {
+                ref
+                  ..invalidate(areaFollowRepositoryProvider)
+                  ..invalidate(followedAreasProvider);
+              },
+              child: Text(t.common.retry),
+            ),
+          ],
+        ),
+      );
+    }
     if (followed.areas.isEmpty) {
       return Center(
         child: DsEmptyState(
@@ -547,7 +631,7 @@ final class _FollowedAreas extends ConsumerWidget {
     // The followed areas page like the catalogue: by number on a wide
     // window, appending on a narrow one. The section head names the view
     // and counts the areas the viewer follows.
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

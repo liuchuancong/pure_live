@@ -16,7 +16,8 @@ import 'package:pure_live/app/windows/chrome/window_chrome.dart' show WindowChro
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/layouts.dart';
-import 'package:pure_live/modules/hongguo/hongguo.dart' show HongguoPage, HongguoPlayerPage, HongguoSeriesPage, HongguoView;
+import 'package:pure_live/modules/hongguo/hongguo.dart'
+    show HongguoPage, HongguoPlayerPage, HongguoSeriesPage, HongguoView;
 import 'package:pure_live/modules/huya/huya.dart' show HuyaSearchPage, HuyaUploaderPage, HuyaVideoPlayerPage;
 import 'package:pure_live/modules/iptv/iptv.dart';
 import 'package:pure_live/modules/live/archive/archive_catalog_page.dart';
@@ -284,7 +285,14 @@ final class _SettingsSectionScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return PopScope(
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop) ref.read(settingsSectionOpenProvider.notifier).open = false;
+        if (didPop &&
+            settingsStacksRoutes(
+              context,
+              formFactor: ref.read(platformRuntimeProvider).environment.runtime.formFactor,
+              desktopProfile: ref.read(deviceProfileProvider).isDesktop,
+            )) {
+          ref.read(settingsSectionOpenProvider.notifier).open = false;
+        }
       },
       child: _SettingsSubpage(
         title: section.label(context.t),
@@ -328,7 +336,7 @@ final class _SettingsCategoryScreen extends ConsumerWidget {
 ///
 /// The header's end is the page's top-right corner: a body that owns a page
 /// action puts it in [SettingsPageActionScope]'s slot and it lands there.
-final class _SettingsSubpage extends StatefulWidget {
+final class _SettingsSubpage extends ConsumerStatefulWidget {
   const _SettingsSubpage({required this.title, required this.pageIdentity, required this.child});
 
   /// The page's name in the header.
@@ -341,12 +349,31 @@ final class _SettingsSubpage extends StatefulWidget {
   final Widget child;
 
   @override
-  State<_SettingsSubpage> createState() => _SettingsSubpageState();
+  ConsumerState<_SettingsSubpage> createState() => _SettingsSubpageState();
 }
 
-final class _SettingsSubpageState extends State<_SettingsSubpage> {
+final class _SettingsSubpageState extends ConsumerState<_SettingsSubpage> {
   /// The header's end slot: the body fills it while it owns an action.
   final ValueNotifier<Widget?> _action = ValueNotifier(null);
+
+  bool _leavingForPane = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final stacked = settingsStacksRoutes(
+      context,
+      formFactor: ref.read(platformRuntimeProvider).environment.runtime.formFactor,
+      desktopProfile: ref.read(deviceProfileProvider).isDesktop,
+    );
+    if (stacked || _leavingForPane || ModalRoute.of(context)?.isCurrent != true) return;
+    _leavingForPane = true;
+    // Widening the window changes navigation from a pushed stack to the
+    // desktop pane; leave the route without closing the pane's selection.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Navigator.of(context).pop();
+    });
+  }
 
   @override
   void dispose() {
@@ -460,12 +487,12 @@ final class AreaRoomsRoute extends GoRouteData with $AreaRoomsRoute {
     // publishes it, so a missing one reads as endless at every window size
     // (the area detail's pager died exactly that way).
     final width = MediaQuery.sizeOf(context).width;
+    final layout = PageLayoutFacts.resolve(areaWidth: width, windowWidth: width);
     return WindowChromeFrame(
       child: ScrollEdgeControls(
         pageIdentity: 'areaRooms/$platform/$areaId',
         child: PageLayoutScope(
-          narrow: LiveWindow.stacksToolbar(width - 2 * LiveWindow.pageInset(width)),
-          paging: width >= LiveWindow.paging,
+          layout: layout,
           child: AreaRoomsPage(
             platform: platform,
             areaId: areaId,
@@ -566,8 +593,16 @@ GoRouter buildAppRouter({
       // the menu entries still swap the content area in place.
       GoRoute(
         path: RouteNames.vodSearch,
-        builder: (context, state) =>
-            WindowChromeFrame(child: VodSearchPage(initialWord: state.uri.queryParameters['q'])),
+        builder: (context, state) {
+          final width = MediaQuery.sizeOf(context).width;
+          final layout = PageLayoutFacts.resolve(areaWidth: width, windowWidth: width);
+          return WindowChromeFrame(
+            child: PageLayoutScope(
+              layout: layout,
+              child: VodSearchPage(initialWord: state.uri.queryParameters['q']),
+            ),
+          );
+        },
       ),
       GoRoute(
         path: RouteNames.huyaSearch,
@@ -576,13 +611,13 @@ GoRouter buildAppRouter({
       ),
       GoRoute(
         path: RouteNames.musicSearch,
-        builder: (context, state) =>
-            WindowChromeFrame(child: MusicPage(initialSearch: state.uri.queryParameters['q'])),
+        builder: (context, state) => WindowChromeFrame(child: MusicPage(initialSearch: state.uri.queryParameters['q'])),
       ),
       GoRoute(
         path: RouteNames.hongguoSearch,
-        builder: (context, state) =>
-            WindowChromeFrame(child: HongguoPage(view: HongguoView.search, initialSearch: state.uri.queryParameters['q'])),
+        builder: (context, state) => WindowChromeFrame(
+          child: HongguoPage(view: HongguoView.search, initialSearch: state.uri.queryParameters['q']),
+        ),
       ),
       // The video station's cards push one archive's page; the route is
       // written by hand rather than generated, so a cards-only change never

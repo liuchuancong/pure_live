@@ -13,6 +13,7 @@ import 'package:pure_live/features/settings/room/clipboard_rooms.dart' show dete
 import 'package:pure_live/features/settings/surface/settings_navigation.dart' show openSettingsSection;
 import 'package:pure_live/features/settings/surface/settings_sections.dart' show SettingsSection;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/modules/live/toolbox/direct_link_dialog.dart';
 import 'package:pure_live/modules/live/toolbox/log_settings_section.dart';
@@ -24,9 +25,9 @@ import 'package:pure_live/shared/shared.dart';
 /// stretched across the window. The network probe and image-cache clear that
 /// used to sit behind the same entry are settings utilities now, under
 /// System; the log console has its own rail entry beside this one.
-/// Below this window width the log console's foot drops its buttons' labels
+/// Below this container width the log console's foot drops its buttons' labels
 /// for their icons alone: the three labelled verbs together leave the line
-/// no room beside the auto-scroll notice on a narrow window.
+/// no room beside the auto-scroll notice in a narrow pane.
 const double kLogsFootTextWidth = 480;
 
 final class ToolboxPage extends ConsumerWidget {
@@ -40,7 +41,7 @@ final class ToolboxPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     final resolvable = [
       for (final site in ref.watch(sitesProvider).all)
         if (site.capability<LiveLinkResolver>() != null) site,
@@ -834,7 +835,7 @@ final class _LogsPaneState extends ConsumerState<LogsPane> {
                       // console, their icons alone where the width would
                       // otherwise overflow — the labels stay for the screen
                       // reader either way.
-                      if (MediaQuery.sizeOf(context).width >= kLogsFootTextWidth) ...[
+                      if (AdaptiveLayoutScope.of(context).area.size.width >= kLogsFootTextWidth) ...[
                         DsButton(
                           variant: DsButtonVariant.ghost,
                           size: DsSize.sm,

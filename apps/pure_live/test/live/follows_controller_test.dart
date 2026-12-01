@@ -1,3 +1,5 @@
+import 'dart:async' show Completer;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart' show Either, Left, Right;
@@ -87,6 +89,27 @@ void main() {
     final stored = repository.list().single;
     expect(stored.content.title, 'Now Live');
     expect(stored.broadcast.liveStatus, LiveStatus.live);
+  });
+
+  test('a late refresh cannot restore a room unfollowed while the ask was running', () async {
+    final room = roomOf('douyu', '1', status: LiveStatus.offline);
+    await repository.add(room);
+    await ready();
+    final gate = Completer<Either<LiveSiteError, LiveRoom>>();
+    installSites(answerFor: {'douyu': (_) => gate.future});
+    final heard = <(List<LiveRoom>, bool)>[];
+    liveAlertObserver = (rooms, {required quiet}) => heard.add((rooms, quiet));
+    addTearDown(() => liveAlertObserver = null);
+
+    final refresh = container.read(followsProvider.notifier).refreshRooms([room]);
+    await repository.remove(room.identityKey);
+    gate.complete(Right(roomOf('douyu', '1', status: LiveStatus.live)));
+    await refresh;
+    await pumpEventQueue();
+
+    expect(repository.contains(room.identityKey), isFalse);
+    expect(container.read(followsProvider).rooms, isEmpty);
+    expect(heard, isEmpty);
   });
 
   test('a platform answering under another id still lands on the follow', () async {

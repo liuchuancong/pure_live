@@ -2,13 +2,15 @@ import 'dart:async' show unawaited;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
+import 'package:pure_live/app/providers/window/window_providers.dart' show windowIdProvider;
 import 'package:pure_live/shared/shared.dart';
 
 /// Owns which module (live, IPTV, video on demand, music) the shell shows.
 ///
 /// The window, its chrome and the router stay; the sidebar's destinations
 /// and the mobile bottom bar follow the module. The choice persists under
-/// `browse.module` in the settings store; the default is live.
+/// `browse.module` in the settings store; the default is live. Each window
+/// mounts its own controller through its dependency on the window identity.
 final class SelectedModuleController extends Notifier<AppModule> {
   @override
   AppModule build() {
@@ -40,4 +42,7 @@ final class SelectedModuleController extends Notifier<AppModule> {
 }
 
 /// The module the shell is showing.
-final selectedModuleProvider = NotifierProvider<SelectedModuleController, AppModule>(SelectedModuleController.new);
+final selectedModuleProvider = NotifierProvider<SelectedModuleController, AppModule>(
+  SelectedModuleController.new,
+  dependencies: [windowIdProvider],
+);

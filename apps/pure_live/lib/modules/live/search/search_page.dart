@@ -221,7 +221,7 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
     final failureKey = ([...failed]..sort()).join('|');
     final excluded = ref.watch(searchExcludedProvider);
     final view = _viewOf(search);
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     final platforms = [kSearchAllPlatforms, ...allPlatformIds];
     void chooseScope(String id) {
       if (id == scope) return;
@@ -251,7 +251,8 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
           child: LayoutBuilder(
             builder: (context, constraints) {
               // The shell's one width decision, never a local measure.
-              final narrow = PageLayoutScope.isNarrow(context);
+              final narrow =
+                  PageLayoutScope.isNarrow(context) || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
               final tabs = PlatformTabRow(
                 platforms: platforms,
                 current: scope,
@@ -276,22 +277,35 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
                     )
                   : null;
               if (narrow) {
-                // A stacked toolbar hands the platform menu to the shell's
-                // head line; this row keeps the scope tabs alone, and the
-                // target switch stays with the results below.
-                publishPageHeadActions(context, ref, NavigationItem.search, [
-                  PlatformToolbarMore(
-                    platforms: platforms,
-                    current: scope,
-                    nameOf: _platformName,
-                    onChanged: chooseScope,
-                    onManagePlatforms: managePlatforms,
-                  ),
-                ]);
-                return SizedBox(height: 44, child: tabs);
+                return PageHeadActionsScope(
+                  owner: NavigationItem.search,
+                  actions: [
+                    const LayoutChoiceButton(),
+                    if (platforms.isNotEmpty)
+                      DsButton(
+                        variant: DsButtonVariant.secondary,
+                        size: DsSize.sm,
+                        semanticLabel: context.t.common.switchPlatform,
+                        leading: const DsIcon(DsIcons.antenna, size: 16),
+                        child: Text(context.t.common.switchPlatform),
+                        onPressed: () => unawaited(
+                          showPlatformPickerPanel(
+                            context,
+                            platforms: platforms,
+                            current: scope,
+                            nameOf: _platformName,
+                            iconOf: (id) => localizedSiteIcon(ref.read(sitesProvider).getById(id), size: 32),
+                            onChanged: chooseScope,
+                            onManagePlatforms: managePlatforms,
+                          ),
+                        ),
+                      ),
+                  ],
+                  child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 44), child: tabs),
+                );
               }
-              return SizedBox(
-                height: 44,
+              return ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
                 child: Row(
                   spacing: DsSpace.s12,
                   children: [
@@ -427,38 +441,43 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
             (search.rooms.isNotEmpty || search.anchors.isNotEmpty))
           Padding(
             padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
-            child: DsAlert(
-              title: Text(context.t.search.partialFailureTitle),
-              description: Text(
-                context.t.search.partialFailureDescription(platforms: failureNames),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              action: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: DsSpace.s4,
-                children: [
-                  DsButton(
-                    variant: DsButtonVariant.secondary,
-                    size: DsSize.sm,
-                    onPressed: () => unawaited(ref.read(searchProvider.notifier).retry()),
-                    child: Text(context.t.search.partialFailureRetry),
+            child: LayoutBuilder(
+              builder: (context, constraints) => DsAlert(
+                title: Text(context.t.search.partialFailureTitle),
+                description: Text(
+                  context.t.search.partialFailureDescription(platforms: failureNames),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                action: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.5),
+                  child: Wrap(
+                    spacing: DsSpace.s4,
+                    runSpacing: DsSpace.s4,
+                    children: [
+                      DsButton(
+                        variant: DsButtonVariant.secondary,
+                        size: DsSize.sm,
+                        onPressed: () => unawaited(ref.read(searchProvider.notifier).retry()),
+                        child: Text(context.t.search.partialFailureRetry),
+                      ),
+                      if (scope == kSearchAllPlatforms)
+                        DsButton(
+                          variant: DsButtonVariant.ghost,
+                          size: DsSize.sm,
+                          onPressed: () => unawaited(_openScope()),
+                          child: Text(context.t.search.partialFailureScope),
+                        ),
+                      DsButton.icon(
+                        variant: DsButtonVariant.ghost,
+                        size: DsSize.sm,
+                        semanticLabel: context.t.common.close,
+                        onPressed: () => setState(() => _dismissedFailures = failureKey),
+                        icon: const DsIcon(DsIcons.x, size: 16),
+                      ),
+                    ],
                   ),
-                  if (scope == kSearchAllPlatforms)
-                    DsButton(
-                      variant: DsButtonVariant.ghost,
-                      size: DsSize.sm,
-                      onPressed: () => unawaited(_openScope()),
-                      child: Text(context.t.search.partialFailureScope),
-                    ),
-                  DsButton.icon(
-                    variant: DsButtonVariant.ghost,
-                    size: DsSize.sm,
-                    semanticLabel: context.t.common.close,
-                    onPressed: () => setState(() => _dismissedFailures = failureKey),
-                    icon: const DsIcon(DsIcons.x, size: 16),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
@@ -528,7 +547,10 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
             unsupportedCoverage: scope == kSearchAllPlatforms
                 ? null
                 : searchCoverageText(context.t, SearchCapabilities.of(scope), _platformName(scope)),
-            hasHiddenOffline: !_includeOffline && view.target == LiveSearchTarget.rooms && search.rooms.isNotEmpty,
+            hasHiddenOffline:
+                !_includeOffline &&
+                ((view.target == LiveSearchTarget.rooms && search.rooms.isNotEmpty) ||
+                    (view.target == LiveSearchTarget.anchors && search.anchors.isNotEmpty)),
             onShowOffline: () => setState(() => _includeOffline = true),
           ),
         ),
@@ -1105,10 +1127,10 @@ final class _SearchResults extends ConsumerWidget {
   /// sentence when null (the "all" scope cannot be unsupported).
   final String? unsupportedCoverage;
 
-  /// Whether the only hits were non-playable rooms the offline filter hid.
+  /// Whether the only hits were offline rooms or anchors the filter hid.
   final bool hasHiddenOffline;
 
-  /// Shows the hidden offline rooms.
+  /// Shows the hidden offline rooms or anchors.
   final VoidCallback onShowOffline;
 
   @override

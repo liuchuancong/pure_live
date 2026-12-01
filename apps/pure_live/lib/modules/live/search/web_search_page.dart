@@ -144,6 +144,12 @@ final class _WebSearchPageState extends ConsumerState<WebSearchPage> {
   }
 
   Future<void> _back() async {
+    // The recognized-room bar is the page's own overlay: back dismisses it
+    // before walking WebView history or leaving the route.
+    if (_found != null) {
+      _dismissRoomLink();
+      return;
+    }
     final controller = _controller;
     if (controller != null && await controller.canGoBack()) {
       await controller.goBack();
@@ -186,9 +192,14 @@ final class _WebSearchPageState extends ConsumerState<WebSearchPage> {
     final subtitle = request == null
         ? ''
         : [if (platformName.isNotEmpty) platformName, if (request.keyword.isNotEmpty) request.keyword].join(' · ');
-    return ColoredBox(
-      color: colors.surface,
-      child: SafeArea(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) unawaited(_back());
+      },
+      child: ColoredBox(
+        color: colors.surface,
+        child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -280,6 +291,7 @@ final class _WebSearchPageState extends ConsumerState<WebSearchPage> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

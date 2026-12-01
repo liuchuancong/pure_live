@@ -100,7 +100,7 @@ final class _AreaRoomsPageState extends ConsumerState<AreaRoomsPage> {
     // The display page size is the platform's own area window (the
     // controller seeds and slices it); nothing re-measures a page here.
     final wide = PageLayoutScope.isPaging(context);
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     final showUnplayable = ref.watch(showUnplayableProvider);
 
     // The reference's hidden-count line under the rooms: what the discovery

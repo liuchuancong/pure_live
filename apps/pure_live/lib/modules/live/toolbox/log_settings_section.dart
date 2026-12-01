@@ -229,16 +229,15 @@ final class _LogSettingsSectionState extends ConsumerState<LogSettingsSection> {
         ),
         // The folder is chosen right here: the console's saved copy and the
         // rotating files both land in it.
-        DsListRow(
+        SettingsConfigRow(
           leading: const DsIcon(DsIcons.folder),
-          title: Text(t.settings.logDirectory),
-          description: DsTooltip(
-            message: settings.directory,
-            child: Text(settings.directory, maxLines: 1, overflow: TextOverflow.ellipsis),
-          ),
+          title: t.settings.logDirectory,
+          description: settings.directory,
           detail: Text(custom ? t.settings.storageFolderCustomLabel : t.settings.storageFolderDefaultLabel),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
+          controlWidth: 260,
+          control: Wrap(
+            spacing: DsSpace.s8,
+            runSpacing: DsSpace.s8,
             children: [
               DsButton(
                 variant: DsButtonVariant.ghost,

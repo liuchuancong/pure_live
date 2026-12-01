@@ -8,7 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_sites/live_sites.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/room/room_card_settings.dart'
-    show kRoomCardListDesignHeight, roomCardTileHeight;
+    show kRoomCardCoverRatio, kRoomCardInfoExtent, kRoomCardListDesignHeight;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_head_actions.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart';
@@ -101,7 +101,7 @@ final class _HistoryPageState extends ConsumerState<HistoryPage> {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     final history = ref.watch(historyProvider);
     if (!history.ready) {
       // The same grid the records will fill, so the page never reflows when
@@ -225,7 +225,7 @@ final class _HistoryPageState extends ConsumerState<HistoryPage> {
     final sections = _daySections(t, slice, DateTime.now());
     final layout = ref.watch(browseLayoutProvider);
     final settings = ref.watch(browseSettingsProvider);
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     final records = LayoutBuilder(
       builder: (context, constraints) {
         final crossSpacing = settings.crossSpacing;
@@ -245,7 +245,17 @@ final class _HistoryPageState extends ConsumerState<HistoryPage> {
         final extent = browseSettingsExtentForWidth(content, settings, crossSpacing: crossSpacing);
         final columns = math.max(1, (content / (extent + crossSpacing)).ceil());
         final tileWidth = content > 0 ? (content - crossSpacing * (columns - 1)) / columns : 0.0;
-        final tileExtent = listRow ? kRoomCardListDesignHeight : roomCardTileHeight(tileWidth);
+        final tileExtent = listRow
+            ? math.max(
+                kRoomCardListDesignHeight,
+                AdaptiveLayoutScope.textScalerOf(context).scale(kRoomCardListDesignHeight),
+              )
+            : ratioCardTileHeight(
+                context,
+                tileWidth,
+                aspectRatio: kRoomCardCoverRatio,
+                infoExtent: kRoomCardInfoExtent,
+              );
         // One scroll for every day: the sections are slivers, so a long
         // record list builds its cards lazily instead of all at once.
         return CustomScrollView(
@@ -622,13 +632,11 @@ final class _Header extends ConsumerWidget {
     final t = context.t;
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
-    final layout = ref.watch(browseLayoutProvider);
-    void chooseLayout(CardLayout value) => unawaited(ref.read(browseLayoutProvider.notifier).set(value));
     return LayoutBuilder(
       builder: (context, constraints) {
         // The shell's one width decision, never a local measure.
-        final narrow = PageLayoutScope.isNarrow(context);
-        final inset = LiveWindow.pageInset(constraints.maxWidth);
+        final narrow = PageLayoutScope.isNarrow(context) || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
+        final inset = PageLayoutScope.insetOf(context);
         final count = Text.rich(
           TextSpan(
             children: [
@@ -662,90 +670,39 @@ final class _Header extends ConsumerWidget {
           onPressed: total == 0 && !filtering ? null : onOpenFilter,
           child: Text(t.history.filter),
         );
-        // The small screen's verbs: everything the wide row shows beside the
-        // count, behind one panel (a 弹窗, not a drop-down).
-        final more = DsButton(
-          variant: DsButtonVariant.secondary,
-          size: DsSize.sm,
-          semanticLabel: t.common.more,
-          leading: const DsIcon(DsIcons.chevronDown, size: 14),
-          child: Text(t.common.more),
-          onPressed: () => unawaited(
-            showActionsPanel(
-              context,
-              title: t.common.more,
-              children: [
-                DsListSection(
-                  children: [
-                    DsListRow(
-                      leading: const DsIcon(DsIcons.refreshCw, size: 16),
-                      title: Text(t.history.refresh),
-                      onPressed: busy || total == 0
-                          ? null
-                          : () {
-                              Navigator.of(context).pop();
-                              onRefresh();
-                            },
-                    ),
-                    DsListRow(
-                      leading: const DsIcon(DsIcons.settings, size: 16),
-                      title: Text(t.navigation.settings),
-                      onPressed: busy
-                          ? null
-                          : () {
-                              Navigator.of(context).pop();
-                              onEditLimit();
-                            },
-                    ),
-                  ],
-                ),
-                DsListSection(
-                  header: Text(t.common.layout),
-                  children: [
-                    DsListRow(
-                      title: Text(t.common.layoutGrid),
-                      trailing: layout == CardLayout.grid ? const DsIcon(DsIcons.check, size: 16) : null,
-                      onPressed: () {
-                        Navigator.of(context).pop();
-                        chooseLayout(CardLayout.grid);
-                      },
-                    ),
-                    DsListRow(
-                      title: Text(t.common.layoutList),
-                      trailing: layout == CardLayout.list ? const DsIcon(DsIcons.check, size: 16) : null,
-                      onPressed: () {
-                        Navigator.of(context).pop();
-                        chooseLayout(CardLayout.list);
-                      },
-                    ),
-                  ],
-                ),
-                DsListSection(
-                  children: [
-                    DsListRow(
-                      leading: const DsIcon(DsIcons.trash2, size: 16),
-                      title: Text(t.history.clear),
-                      destructive: true,
-                      onPressed: busy || !canClear
-                          ? null
-                          : () {
-                              Navigator.of(context).pop();
-                              onClear();
-                            },
-                    ),
-                  ],
-                ),
-              ],
-            ),
+        final narrowActions = <Widget>[
+          filter,
+          DsButton.icon(
+            variant: DsButtonVariant.secondary,
+            size: DsSize.sm,
+            semanticLabel: t.history.refresh,
+            onPressed: busy || total == 0 ? null : onRefresh,
+            icon: const DsIcon(DsIcons.refreshCw, size: 16),
           ),
-        );
+          DsButton(
+            variant: DsButtonVariant.secondary,
+            size: DsSize.sm,
+            semanticLabel: t.navigation.settings,
+            leading: const DsIcon(DsIcons.settings, size: 16),
+            onPressed: busy ? null : onEditLimit,
+            child: Text(t.navigation.settings),
+          ),
+          const LayoutChoiceButton(),
+          DsButton(
+            variant: DsButtonVariant.dangerSoft,
+            size: DsSize.sm,
+            semanticLabel: t.history.clear,
+            leading: const DsIcon(DsIcons.trash2, size: 16),
+            onPressed: busy || !canClear ? null : onClear,
+            child: Text(t.history.clear),
+          ),
+        ];
         // A stacked toolbar hands the filter and the rest to the shell's head
         // line; this row keeps the count alone.
-        if (narrow) publishPageHeadActions(context, ref, NavigationItem.history, [filter, more]);
-        return Padding(
+        final toolbar = Padding(
           padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s4),
-          child: SizedBox(
-            height: 44,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
             child: Row(
               spacing: DsSpace.s8,
               children: [
@@ -779,6 +736,8 @@ final class _Header extends ConsumerWidget {
             ),
           ),
         );
+        if (!narrow) return toolbar;
+        return PageHeadActionsScope(owner: NavigationItem.history, actions: narrowActions, child: toolbar);
       },
     );
   }

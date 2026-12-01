@@ -47,11 +47,12 @@ final class FollowRepository {
   /// Merges every room of [incoming] into the stored copies in one write:
   /// a whole refresh pass is one broadcast and one re-sort, not one per
   /// card arriving.
-  Future<void> mergeAll(Iterable<LiveRoom> incoming) async {
+  Future<void> mergeAll(Iterable<LiveRoom> incoming, {bool onlyExisting = false}) async {
     final updates = <String, Map<String, Object?>>{};
     for (final room in incoming) {
       final key = room.ref.identityKey;
       final stored = store.get(key);
+      if (stored == null && onlyExisting) continue;
       final merged = stored == null ? room : LiveRoom.fromJson(_jsonOf(stored)).mergedWith(room);
       updates[key] = merged.toJson();
     }
@@ -300,8 +301,9 @@ class FollowsController extends Notifier<FollowsState> {
     final concurrency = ref.read(maxConcurrentRefreshProvider).clamp(1, 20);
     await Future.wait(<Future<void>>[for (var i = 0; i < concurrency; i++) worker()]);
     if (fresh.isNotEmpty) {
-      await repository.mergeAll(fresh);
-      liveAlertObserver?.call(fresh, quiet: quiet);
+      await repository.mergeAll(fresh, onlyExisting: true);
+      final followed = fresh.where((room) => repository.contains(room.ref.identityKey)).toList();
+      if (followed.isNotEmpty) liveAlertObserver?.call(followed, quiet: quiet);
     }
     if (failedKeys.isNotEmpty) await repository.markUnknown(failedKeys);
     return failed;
@@ -350,8 +352,8 @@ class FollowsController extends Notifier<FollowsState> {
 
     final concurrency = ref.read(maxConcurrentRefreshProvider).clamp(1, 20);
     await Future.wait(<Future<void>>[for (var i = 0; i < concurrency; i++) worker()]);
-    if (fresh.isNotEmpty) await repository.mergeAll(fresh);
-    return fresh;
+    if (fresh.isNotEmpty) await repository.mergeAll(fresh, onlyExisting: true);
+    return fresh.where((room) => repository.contains(room.ref.identityKey)).toList();
   }
 }
 

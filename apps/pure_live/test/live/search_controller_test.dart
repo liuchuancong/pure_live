@@ -45,16 +45,11 @@ void main() {
     required Map<String, Future<Either<LiveSiteError, LivePage<LiveSearchResult>>> Function(LiveSearchRequest request)>
     answerFor,
     Set<LiveSearchTarget> targets = const {LiveSearchTarget.rooms, LiveSearchTarget.anchors},
-    Map<String, List<String>> suggestionsFor = const {},
+    Map<String, Future<List<String>> Function()> suggestionsFor = const {},
   }) {
     currentSites = [
       for (final entry in answerFor.entries)
-        _FakeSearchSite(
-          entry.key,
-          targets: targets,
-          answer: entry.value,
-          suggestions: suggestionsFor[entry.key] ?? const [],
-        ),
+        _FakeSearchSite(entry.key, targets: targets, answer: entry.value, completionFor: suggestionsFor[entry.key]),
     ];
     container.invalidate(sitesProvider);
   }
@@ -114,6 +109,29 @@ void main() {
     await pumpEventQueue();
     expect(stateNow().query, 'beta');
     expect([for (final room in stateNow().rooms) room.identityKey], ['douyu:9']);
+  });
+
+  test('changing only the scope invalidates the previous scope search and suggestions', () async {
+    final searchGate = Completer<Either<LiveSiteError, LivePage<LiveSearchResult>>>();
+    final suggestionGate = Completer<List<String>>();
+    installSites(
+      answerFor: {'douyu': (request) => searchGate.future},
+      suggestionsFor: {'douyu': () => suggestionGate.future},
+    );
+    container.read(searchSiteIdProvider.notifier).selected = 'douyu';
+    final notifier = container.read(searchProvider.notifier);
+    unawaited(notifier.search('alpha'));
+    unawaited(notifier.suggest('alp'));
+
+    container.read(searchSiteIdProvider.notifier).selected = kSearchAllPlatforms;
+    expect(stateNow().query, isEmpty);
+    searchGate.complete(Right(pageOf([roomOf('douyu', '1')])));
+    suggestionGate.complete(['old suggestion']);
+    await pumpEventQueue();
+
+    expect(stateNow().query, isEmpty);
+    expect(stateNow().rooms, isEmpty);
+    expect(stateNow().suggestions, isEmpty);
   });
 
   test('a blank search clears the results', () async {
@@ -203,7 +221,7 @@ void main() {
     installSites(
       answerFor: {'douyu': (request) async => Right(pageOf(const []))},
       suggestionsFor: {
-        'douyu': ['word one', 'word two'],
+        'douyu': () async => ['word one', 'word two'],
       },
     );
     container.read(searchSiteIdProvider.notifier).selected = 'douyu';
@@ -242,12 +260,12 @@ void main() {
 /// its table hands back. Doubles as the suggest capability when completions
 /// are given.
 final class _FakeSearchSite implements LiveSite, LiveSearchProvider, LiveSuggestCapability {
-  _FakeSearchSite(this.id, {required this.targets, required this.answer, required this._suggestions});
+  _FakeSearchSite(this.id, {required this.targets, required this.answer, this.completionFor});
 
   final String id;
   final Set<LiveSearchTarget> targets;
   final Future<Either<LiveSiteError, LivePage<LiveSearchResult>>> Function(LiveSearchRequest request) answer;
-  final List<String> _suggestions;
+  final Future<List<String>> Function()? completionFor;
 
   @override
   Set<LiveSearchTarget> get supportedTargets => targets;
@@ -256,7 +274,10 @@ final class _FakeSearchSite implements LiveSite, LiveSearchProvider, LiveSuggest
   Future<Either<LiveSiteError, LivePage<LiveSearchResult>>> search(LiveSearchRequest request) => answer(request);
 
   @override
-  Future<List<String>> suggestions(String query) async => _suggestions;
+  Future<List<String>> suggestions(String query) async {
+    final completion = completionFor;
+    return completion == null ? const [] : await completion();
+  }
 
   @override
   LiveSiteManifest get manifest => LiveSiteManifest(id: id, name: {'en': id}, version: '1', contractVersion: '1');

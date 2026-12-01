@@ -72,33 +72,74 @@ final areaFollowRepositoryProvider = FutureProvider<AreaFollowRepository>((ref) 
   return AreaFollowRepository(store);
 });
 
-/// What the followed-areas view holds: the followed areas and whether the
-/// repository has opened yet.
-typedef FollowedAreasState = ({bool ready, List<LiveArea> areas});
+/// What the followed-areas view holds: the followed areas, whether the
+/// repository has answered yet, and what went wrong when it could not.
+typedef FollowedAreasState = ({bool ready, List<LiveArea> areas, String? error});
 
 /// Mirrors the area-follows repository into the widget tree, so a follow
 /// made on the areas page or the rooms page lands everywhere at once.
 final class FollowedAreasController extends Notifier<FollowedAreasState> {
   StreamSubscription<void>? _subscription;
 
+  /// The repository the subscription listens to: a retry may open a new
+  /// store, and the old stream must not keep writing over its mirror.
+  AreaFollowRepository? _subscribed;
+
   @override
   FollowedAreasState build() {
-    ref.onDispose(() => unawaited(_subscription?.cancel() ?? Future<void>.value()));
-    // The build's return seeds the state; the `state =` writes below and in
-    // _refresh go through just the same (riverpod only flags them in dev
-    // when they happen before the build returns). The seed keeps the page
-    // loading while the repository opens.
-    var initial = (ready: false, areas: const <LiveArea>[]);
-    ref.watch(areaFollowRepositoryProvider).whenData((repository) {
-      _subscription ??= repository.watch().listen((_) => _refresh(repository));
-      initial = (ready: true, areas: repository.list());
-    });
+    ref.onDispose(_cancelSubscription);
+    // The build's return seeds the state; stream events refresh it later.
+    // Loading keeps the page's skeleton, while every failure is ready with
+    // words and a retry rather than an endless wait.
+    FollowedAreasState initial = (ready: false, areas: const <LiveArea>[], error: null);
+    switch (ref.watch(areaFollowRepositoryProvider)) {
+      case AsyncData(:final value):
+        if (!identical(_subscribed, value)) {
+          _cancelSubscription();
+          _subscribed = value;
+          try {
+            _subscription = value.watch().listen(
+              (_) => _refresh(value),
+              onError: (Object error, StackTrace _) => _fail(error),
+            );
+          } on Object catch (error) {
+            _cancelSubscription();
+            initial = (ready: true, areas: const <LiveArea>[], error: error.toString());
+            break;
+          }
+        }
+        try {
+          initial = (ready: true, areas: value.list(), error: null);
+        } on Object catch (error) {
+          initial = (ready: true, areas: const <LiveArea>[], error: error.toString());
+        }
+      case AsyncError(:final error):
+        _cancelSubscription();
+        initial = (ready: true, areas: const <LiveArea>[], error: error.toString());
+      default:
+        _cancelSubscription();
+    }
     return initial;
+  }
+
+  void _cancelSubscription() {
+    unawaited(_subscription?.cancel() ?? Future<void>.value());
+    _subscription = null;
+    _subscribed = null;
   }
 
   void _refresh(AreaFollowRepository repository) {
     if (!ref.mounted) return;
-    state = (ready: true, areas: repository.list());
+    try {
+      state = (ready: true, areas: repository.list(), error: null);
+    } on Object catch (error) {
+      _fail(error);
+    }
+  }
+
+  void _fail(Object error) {
+    if (!ref.mounted) return;
+    state = (ready: true, areas: state.areas, error: error.toString());
   }
 
   /// Unfollows the area behind [identityKey].

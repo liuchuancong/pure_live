@@ -1,6 +1,7 @@
 {
   "appTitle": "Pure Live",
   "empty": "Nothing here yet",
+  "loading": "Loading",
   "loadFailed": "The video did not load",
   "close": "Close",
   "cancel": "Cancel",

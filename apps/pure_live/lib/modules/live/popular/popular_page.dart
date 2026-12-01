@@ -9,8 +9,10 @@ import 'package:live_sites/live_sites.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_head_actions.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart';
 import 'package:pure_live/modules/live/popular/popular_controller.dart';
+import 'package:pure_live/modules/live/popular/popular_top_bar_actions.dart' show PopularPlatformChoice;
 import 'package:pure_live/modules/live/popular/room_card.dart' show RoomCard;
 import 'package:pure_live/modules/live/popular/room_card_menu.dart';
 import 'package:pure_live/modules/live/search/search.dart';
@@ -119,7 +121,7 @@ final class _PopularPageState extends ConsumerState<PopularPage> with WidgetsBin
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     final platform = ref.watch(popularSiteProvider);
     // The platform list and its order are settings this page follows live:
     // watching the notifier alone would leave the tabs stale until another
@@ -169,46 +171,49 @@ final class _PopularPageState extends ConsumerState<PopularPage> with WidgetsBin
     // The feed's own reload: the shown platform's first page, asked again.
     final loadingFeed = ref.watch(popularCatalogProvider.select((catalog) => catalog[platform]?.loading ?? false));
     void refreshFeed() => unawaited(ref.read(popularCatalogProvider.notifier).refresh(platform));
+    final narrow = PageLayoutScope.isNarrow(context) || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
+    final refresh = DsButton.icon(
+      variant: DsButtonVariant.secondary,
+      size: DsSize.sm,
+      semanticLabel: t.common.refresh,
+      loading: loadingFeed,
+      onPressed: loadingFeed ? null : refreshFeed,
+      icon: const DsIcon(DsIcons.refreshCw, size: 16),
+    );
+    final narrowActions = narrow
+        ? <Widget>[refresh, const LayoutChoiceButton(), const PopularPlatformChoice()]
+        : const <Widget>[];
+    final tabs = PlatformTabRow(
+      platforms: ids,
+      current: platform,
+      nameOf: _platformName,
+      semanticLabel: t.navigation.hot,
+      showPlatformWall: !narrow,
+      showLayoutToggle: !narrow,
+      onManagePlatforms: managePlatforms,
+      onChanged: choosePlatform,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (narrow)
+          PageHeadActionsScope(owner: NavigationItem.hot, actions: narrowActions, child: const SizedBox.shrink()),
         Padding(
           padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s8),
           // The tabs stay alone when the page's width stacks its toolbar;
           // its verbs then ride the shell's head line, the usual phone rule.
-          child: Builder(
-            builder: (context) {
-              final narrow = PageLayoutScope.isNarrow(context);
-              final tabs = PlatformTabRow(
-                platforms: ids,
-                current: platform,
-                nameOf: _platformName,
-                semanticLabel: t.navigation.hot,
-                showPlatformWall: !narrow,
-                showLayoutToggle: !narrow,
-                onManagePlatforms: managePlatforms,
-                onChanged: choosePlatform,
-              );
-              final refresh = DsButton.icon(
-                variant: DsButtonVariant.secondary,
-                size: DsSize.sm,
-                semanticLabel: t.common.refresh,
-                onPressed: loadingFeed ? null : refreshFeed,
-                icon: const DsIcon(DsIcons.refreshCw, size: 16),
-              );
-              if (narrow) return SizedBox(height: 44, child: tabs);
-              return SizedBox(
-                height: 44,
-                child: Row(
-                  spacing: DsSpace.s8,
-                  children: [
-                    Expanded(child: tabs),
-                    refresh,
-                  ],
+          child: narrow
+              ? ConstrainedBox(constraints: const BoxConstraints(minHeight: 44), child: tabs)
+              : ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: Row(
+                    spacing: DsSpace.s8,
+                    children: [
+                      Expanded(child: tabs),
+                      refresh,
+                    ],
+                  ),
                 ),
-              );
-            },
-          ),
         ),
         Expanded(
           child: _PlatformFeed(key: ValueKey(platform), platform: platform, scrollController: _scrollOf(platform)),
@@ -263,7 +268,7 @@ final class _PlatformFeedState extends ConsumerState<_PlatformFeed> {
           error: null,
         );
     final wide = PageLayoutScope.isPaging(context);
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     // A platform whose native feed ended empty or failed still has its own
     // web directory: the native channel is not the only way in.
     final webUrl = webLiveUrl(platform);
@@ -509,12 +514,19 @@ final class _InlineSearchFeedState extends ConsumerState<_InlineSearchFeed> {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     final search = ref.watch(searchProvider);
     final settings = ref.watch(browseSettingsProvider);
+    final narrow = PageLayoutScope.isNarrow(context) || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (narrow)
+          const PageHeadActionsScope(
+            owner: NavigationItem.hot,
+            actions: [LayoutChoiceButton()],
+            child: SizedBox.shrink(),
+          ),
         Padding(
           padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s8),
           // The toolbar's word as the kit's callout, the areas page's own
@@ -544,7 +556,7 @@ final class _InlineSearchFeedState extends ConsumerState<_InlineSearchFeed> {
   Widget _pagedResults(BuildContext context, SearchState search, BrowseSettings settings) {
     final t = context.t;
     final wide = PageLayoutScope.isPaging(context);
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     final page = wide ? _page : 1;
     final pageSize = _pageSize;
     final rooms = wide ? roomPageOf(search.rooms, page, pageSize) : search.rooms;

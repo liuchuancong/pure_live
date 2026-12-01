@@ -8,13 +8,14 @@ import 'package:live_sites/live_sites.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_head_actions.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart';
 import 'package:pure_live/modules/live/favorites/data/favorite_rules.dart';
 import 'package:pure_live/modules/live/favorites/data/favorites_inline_search.dart';
-import 'package:pure_live/modules/live/favorites/data/favorites_refresh_handoff.dart';
 import 'package:pure_live/modules/live/favorites/data/favorites_view.dart';
 import 'package:pure_live/modules/live/favorites/data/follow_repository.dart';
 import 'package:pure_live/modules/live/favorites/data/follow_tags.dart' show followTagsProvider;
+import 'package:pure_live/modules/live/favorites/widgets/favorites_top_bar_actions.dart' show FavoritesPlatformChoice;
 import 'package:pure_live/modules/live/popular/popular.dart' show RoomCard, RoomCardMenu;
 import 'package:pure_live/shared/shared.dart';
 
@@ -54,19 +55,10 @@ final class _FavoritesPageState extends ConsumerState<FavoritesPage> with Widget
   /// [_resumeRefreshStaleAfter] does not repeat it.
   DateTime? _lastRefreshAt;
 
-  /// The phone top bar's hook holder, captured while the page is alive;
-  /// dispose clears the hook through it (`ref` is refused by then).
-  late final FavoritesPageRefresh _refreshHandoff = ref.read(followsPageRefreshProvider.notifier);
-
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    // The phone's top bar learns the page's refresh after the first frame:
-    // a provider write in initState would be a modification during build.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _refreshHandoff.handler = _runRefresh;
-    });
     // A change from the settings surface re-arms the clock in place.
     ref.listenManual(followsAutoRefreshProvider, (_, _) {
       _syncTimer();
@@ -87,9 +79,6 @@ final class _FavoritesPageState extends ConsumerState<FavoritesPage> with Widget
 
   @override
   void dispose() {
-    // The phone top bar's hook dies with the page that installed it: a
-    // press landing after teardown must not reach a dead element.
-    _refreshHandoff.handler = null;
     WidgetsBinding.instance.removeObserver(this);
     _autoRefresh?.cancel();
     _cancelResumeRefresh();
@@ -238,7 +227,7 @@ final class _FavoritesPageState extends ConsumerState<FavoritesPage> with Widget
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     final follows = ref.watch(followsProvider);
     final layout = ref.watch(browseLayoutProvider);
     final browse = ref.watch(browseSettingsProvider);
@@ -357,9 +346,18 @@ final class _FavoritesPageState extends ConsumerState<FavoritesPage> with Widget
 
     // The shell decides how the page's width reads (see PageLayoutScope).
     final narrow = PageLayoutScope.isNarrow(context);
+    final narrowActions = narrow
+        ? <Widget>[
+            _RefreshButton(refreshing: _refreshing, onRefresh: _runRefresh),
+            const LayoutChoiceButton(),
+            FavoritesPlatformChoice(rooms: follows.rooms, view: view, onChanged: _selectPlatform),
+          ]
+        : const <Widget>[];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (narrow)
+          PageHeadActionsScope(owner: NavigationItem.favorites, actions: narrowActions, child: const SizedBox.shrink()),
         Padding(
           padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s8),
           child: Column(

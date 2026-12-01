@@ -108,6 +108,10 @@ final class SearchController extends Notifier<SearchState> {
   SearchState build() {
     final scope = ref.watch(searchSiteIdProvider);
     _ensureToken++;
+    _searchGeneration++;
+    _suggestGeneration++;
+    _searchCancel.cancel();
+    _searchCancel = CancelToken();
     _resetWalks();
     // The notifier going away ends whatever this scope's search still
     // had in flight.
