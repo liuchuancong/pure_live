@@ -245,6 +245,7 @@ final class IptvChannelsController extends Notifier<IptvChannelsState> {
     }
     final target = _capped(state.shown + kIptvRevealStep, state.channels.length);
     final group = state.selectedGroup;
+    final playlistId = state.playlistId;
     final scope = state.scope;
     final query = state.query;
     state = _with(loadingMore: true);
@@ -254,7 +255,13 @@ final class IptvChannelsController extends Notifier<IptvChannelsState> {
     // for the list that asked for it. A typed filter is one of those
     // switches: revealing into the unfiltered list would answer the old
     // question after the new one.
-    if (!ref.mounted || state.selectedGroup != group || state.scope != scope || state.query != query) return;
+    if (!ref.mounted ||
+        state.selectedGroup != group ||
+        state.playlistId != playlistId ||
+        state.scope != scope ||
+        state.query != query) {
+      return;
+    }
     _mirror(library, reveal: target);
   }
 
@@ -295,7 +302,8 @@ final class IptvChannelsController extends Notifier<IptvChannelsState> {
   void _mirror(IptvLibrary library, {int? reveal, bool resetReveal = false, IptvChannelsState? from}) {
     final current = from ?? state;
     final favouritesOnly = current.scope == IptvChannelScope.favourites;
-    final playlistId = current.playlistId;
+    final requested = current.playlistId;
+    final playlistId = requested == null || library.playlistById(requested) != null ? requested : null;
     bool mine(IptvChannel channel) => playlistId == null || channel.sources.contains(playlistId);
     final walk = [
       for (final channel in library.zapSequence(favouritesOnly: favouritesOnly).channels)

@@ -7,6 +7,7 @@ import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
 import 'package:pure_live/modules/iptv/controllers/iptv_controller.dart';
 import 'package:pure_live/modules/iptv/controllers/iptv_epg_controller.dart';
+import 'package:pure_live/modules/iptv/controllers/iptv_source_updates.dart';
 
 /// What the playlist-source manager holds: the library's playlists and its
 /// channel count, the import in flight, the per-source operations running,
@@ -154,15 +155,36 @@ final class IptvSourcesController extends Notifier<IptvSourcesState> {
     state = _with(busy: {...state.busy, key});
     try {
       final result = await importer.syncPlaylist(playlist);
+      ref.read(iptvSourceUpdatesProvider.notifier).failed(key, result);
       _logVerdict('sync', playlist.url ?? playlist.name, result);
       return result;
     } on Object catch (error, stack) {
       appLog
           .forCategory('iptv.playlist')
           .error('playlist sync threw', fields: {'name': playlist.name}, error: error, stackTrace: stack);
-      return IptvImportResult(IptvImportStatus.failed, error: error);
+      final failed = IptvImportResult(IptvImportStatus.failed, error: error);
+      ref.read(iptvSourceUpdatesProvider.notifier).failed(key, failed);
+      return failed;
     } finally {
       if (ref.mounted) state = _with(busy: {...state.busy}..remove(key));
+    }
+  }
+
+  /// Turns a remote playlist's scheduled update on or off.
+  Future<void> setAutoUpdate(IptvPlaylist playlist, {required bool value}) async {
+    final library = _library();
+    final current = library?.playlistById(playlist.id);
+    if (library == null || current == null || current.autoUpdate == value) return;
+    await library.updatePlaylist(current.rebuild((b) => b..autoUpdate = value));
+  }
+
+  /// Turns scheduled updates on or off for every network playlist.
+  Future<void> setAllAutoUpdate({required bool value}) async {
+    final library = _library();
+    if (library == null) return;
+    for (final source in library.playlists) {
+      if (!iptvPlaylistIsRemote(source) || source.autoUpdate == value) continue;
+      await library.updatePlaylist(source.rebuild((b) => b..autoUpdate = value));
     }
   }
 
@@ -178,7 +200,9 @@ final class IptvSourcesController extends Notifier<IptvSourcesState> {
     if (importer == null || state.busy.contains(key)) return false;
     state = _with(busy: {...state.busy, key});
     try {
-      return await importer.deletePlaylist(playlist);
+      final deleted = await importer.deletePlaylist(playlist);
+      if (deleted) ref.read(iptvSourceUpdatesProvider.notifier).forgot(key);
+      return deleted;
     } on Object catch (error) {
       appLog
           .forCategory('iptv.playlist')
@@ -216,11 +240,8 @@ final class IptvSourcesController extends Notifier<IptvSourcesState> {
     var failed = 0;
     for (final playlist in playlists) {
       if (!ref.mounted) return (total: total, failed: failed);
-      try {
-        if (!(await importer.syncPlaylist(playlist)).isImported) failed++;
-      } on Object {
-        failed++;
-      }
+      final result = await syncPlaylist(playlist);
+      if (result?.isImported != true) failed++;
       done++;
       if (ref.mounted) state = _with(syncAll: (done: done, total: total));
     }

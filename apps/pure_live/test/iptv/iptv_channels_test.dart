@@ -129,6 +129,24 @@ void main() {
     expect(state().totalCount, 79);
   });
 
+  test('deleting the selected playlist clears its filter and restores the channels', () async {
+    await importMain();
+    final sources = container.read(iptvSourcesProvider.notifier);
+    final preview = await sources.previewText(sideList);
+    await sources.commitPreview(preview, name: 'Side');
+    await pumpEventQueue();
+    final library = container.read(iptvLibraryProvider).value!;
+    final side = library.playlistNamed('Side')!;
+    container.read(iptvChannelsProvider.notifier).selectPlaylist(side.id);
+    expect(state().channels, hasLength(2));
+
+    expect(await sources.deletePlaylist(side), isTrue);
+    await pumpEventQueue();
+
+    expect(state().playlistId, isNull);
+    expect(state().channels, hasLength(78));
+  });
+
   test('the favourites scope is its own empty, and follows the heart from anywhere', () async {
     await importMain();
     container.read(iptvChannelsProvider.notifier).selectScope(IptvChannelScope.favourites);
@@ -192,6 +210,25 @@ void main() {
     await turning;
     expect(state().query, 'chan 42');
     expect(state().channels.single.entry.name, 'Chan 42');
+    expect(state().loadingMore, isFalse);
+  });
+
+  test('a playlist switch drops the previous playlists page turn', () async {
+    await importMain();
+    final sources = container.read(iptvSourcesProvider.notifier);
+    final preview = await sources.previewText('#EXTM3U\n${block(100, 164, 'S2')}');
+    await sources.commitPreview(preview, name: 'Large side');
+    await pumpEventQueue();
+    final sideId = container.read(iptvLibraryProvider).value!.playlistNamed('Large side')!.id;
+    final notifier = container.read(iptvChannelsProvider.notifier)..selectPlaylist(sideId);
+    expect(state().shown, kIptvRevealStep);
+
+    final turning = notifier.loadMore();
+    notifier.selectPlaylist(null);
+    await turning;
+
+    expect(state().playlistId, isNull);
+    expect(state().shown, kIptvRevealStep);
     expect(state().loadingMore, isFalse);
   });
 

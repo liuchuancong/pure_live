@@ -8,6 +8,8 @@ import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/iptv/controllers/iptv_controller.dart' show iptvLibraryProvider;
 import 'package:pure_live/modules/iptv/controllers/iptv_reminders.dart'
     show IptvReminder, IptvReminderToggle, iptvRemindersProvider;
+import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
+import 'package:pure_live/shared/shared.dart' show LiveWindow;
 import 'package:pure_live/shared/widgets/app_panel.dart';
 
 /// Opens the channel's guide: one day of programmes, the one on air marked
@@ -24,7 +26,7 @@ Future<void> showIptvGuide(
   context: context,
   builder: (context) => AppPanel(
     title: Text(context.t.iptv.guideTitle),
-    child: _IptvGuidePanel(channel: channel, catchup: catchup, onCatchup: onCatchup, onBackToLive: onBackToLive),
+    child: IptvGuidePanel(channel: channel, catchup: catchup, onCatchup: onCatchup, onBackToLive: onBackToLive),
   ),
 );
 
@@ -43,7 +45,9 @@ IptvCatchupAvailability catchupAvailabilityOf(IptvChannel channel, EpgProgramme 
 /// The URL that replays [programme] on [channel], or null when the playlist
 /// offers no usable catch-up for it.
 String? catchupUrlOf(IptvChannel channel, EpgProgramme programme) {
-  if (catchupAvailabilityOf(channel, programme) != IptvCatchupAvailability.available) return null;
+  final now = DateTime.now();
+  if (!programme.stop.toUtc().isBefore(now.toUtc())) return null;
+  if (catchupAvailabilityOf(channel, programme, now: now) != IptvCatchupAvailability.available) return null;
   try {
     return buildIptvCatchupUrl(
       originalUrl: channel.entry.url,
@@ -58,15 +62,20 @@ String? catchupUrlOf(IptvChannel channel, EpgProgramme programme) {
   }
 }
 
-/// The guide's content: a day at a time, read from the library the moment
-/// it builds and once a minute while it stays open (the progress and the
-/// "on air" mark move with the clock, not with a reload).
-final class _IptvGuidePanel extends ConsumerStatefulWidget {
-  const _IptvGuidePanel({
+/// The channel's guide as one column: a day's programmes, the one on air
+/// marked with its progress, and the past ones replayable where the playlist
+/// offers catch-up. The panel closes before replaying, so the picture is never
+/// covered by the list its programme was chosen from.
+/// The minute's clock is its own: the panel re-paints once a minute while it
+/// is up (the progress and the "on air" mark move with the clock, not with a
+/// reload).
+final class IptvGuidePanel extends ConsumerStatefulWidget {
+  const IptvGuidePanel({
     required this.channel,
     required this.catchup,
     required this.onCatchup,
     required this.onBackToLive,
+    super.key,
   });
 
   final IptvChannel channel;
@@ -75,10 +84,10 @@ final class _IptvGuidePanel extends ConsumerStatefulWidget {
   final Future<void> Function() onBackToLive;
 
   @override
-  ConsumerState<_IptvGuidePanel> createState() => _IptvGuidePanelState();
+  ConsumerState<IptvGuidePanel> createState() => _IptvGuidePanelState();
 }
 
-final class _IptvGuidePanelState extends ConsumerState<_IptvGuidePanel> {
+final class _IptvGuidePanelState extends ConsumerState<IptvGuidePanel> {
   late DateTime _day = iptvStartOfDay(DateTime.now());
   Timer? _tick;
 
@@ -203,8 +212,8 @@ final class IptvProgrammeTimes extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = DsTheme.of(context);
     final colors = theme.colors;
-    return SizedBox(
-      width: 42,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 42),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: DsSpace.s3,
@@ -260,9 +269,7 @@ final class IptvGuideRow extends ConsumerWidget {
     final phase = classifyIptvProgramme(start: programme.start, stop: programme.stop, now: now);
     final live = phase == IptvProgrammePhase.live;
     final replaying = catchup != null && catchup!.start == programme.start && catchup!.stop == programme.stop;
-    final available =
-        phase == IptvProgrammePhase.catchup &&
-        catchupAvailabilityOf(channel, programme, now: now) == IptvCatchupAvailability.available;
+    final available = phase == IptvProgrammePhase.catchup && catchupUrlOf(channel, programme) != null;
     final booked =
         phase == IptvProgrammePhase.scheduled &&
         ref.watch(iptvRemindersProvider).any((reminder) => reminder.isFor(channel.id, programme.start));
@@ -274,66 +281,84 @@ final class IptvGuideRow extends ConsumerWidget {
     // The on-air row wears a quiet accent ground — the module's mark for
     // "this one is playing right now", shared with the channel list's tally.
     final marked = live || replaying;
-    return Container(
-      margin: const EdgeInsets.fromLTRB(DsSpace.s6, DsSpace.s3, DsSpace.s6, DsSpace.s3),
-      padding: const EdgeInsets.symmetric(horizontal: DsSpace.s6, vertical: DsSpace.s8),
-      decoration: BoxDecoration(color: marked ? colors.accentTint : null, borderRadius: BorderRadius.circular(8)),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: DsSpace.s12,
+    final details = Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: DsSpace.s4,
         children: [
-          IptvProgrammeTimes(start: programme.start, stop: programme.stop, live: live),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: DsSpace.s4,
-              children: [
-                Text(
-                  programme.title.isEmpty ? '—' : programme.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.typography.body.copyWith(
-                    color: live || replaying ? colors.text : colors.textMuted,
-                    fontWeight: live || replaying ? FontWeight.w600 : null,
-                  ),
-                ),
-                if (subtitle.isNotEmpty)
-                  Text(
-                    subtitle,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.typography.caption.copyWith(color: colors.textSubtle),
-                  ),
-                if (live) ...[
-                  if (progress case final value?) DsProgressBar(value: value, semanticLabel: t.iptv.onAir),
-                  Text(t.iptv.onAir, style: theme.typography.caption.copyWith(color: colors.accent)),
-                ] else if (replaying)
-                  Text(t.iptv.playingCatchup, style: theme.typography.caption.copyWith(color: colors.accent))
-                else if (phase == IptvProgrammePhase.scheduled)
-                  Text(t.iptv.upNext, style: theme.typography.caption.copyWith(color: colors.textSubtle)),
-              ],
+          Text(
+            programme.title.isEmpty ? '—' : programme.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.typography.body.copyWith(
+              color: live || replaying ? colors.text : colors.textMuted,
+              fontWeight: live || replaying ? FontWeight.w600 : null,
             ),
           ),
-          if (available)
-            DsButton(
-              variant: DsButtonVariant.secondary,
-              size: DsSize.sm,
-              onPressed: () => unawaited(onCatchup(programme)),
-              child: Text(t.iptv.catchup),
+          if (subtitle.isNotEmpty)
+            Text(
+              subtitle,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.typography.caption.copyWith(color: colors.textSubtle),
             ),
-          if (phase == IptvProgrammePhase.scheduled)
-            DsButton(
-              // The same press that books the reminder clears it, and the
-              // button's own fill says which of the two it is about to do.
-              variant: booked ? DsButtonVariant.primary : DsButtonVariant.secondary,
-              size: DsSize.sm,
-              onPressed: () => unawaited(toggleIptvReminder(context, ref, channel, programme)),
-              child: Text(booked ? t.iptv.reminderCancelAction : t.iptv.reminderAction),
-            ),
-          if (phase == IptvProgrammePhase.catchup && !available)
-            Text(t.iptv.catchupUnavailable, style: theme.typography.caption.copyWith(color: colors.textSubtle)),
+          if (live) ...[
+            if (progress case final value?) DsProgressBar(value: value, semanticLabel: t.iptv.onAir),
+            Text(t.iptv.onAir, style: theme.typography.caption.copyWith(color: colors.accent)),
+          ] else if (replaying)
+            Text(t.iptv.playingCatchup, style: theme.typography.caption.copyWith(color: colors.accent))
+          else if (phase == IptvProgrammePhase.scheduled)
+            Text(t.iptv.upNext, style: theme.typography.caption.copyWith(color: colors.textSubtle)),
         ],
       ),
+    );
+    final Widget? action;
+    if (available) {
+      action = DsButton(
+        variant: DsButtonVariant.secondary,
+        size: DsSize.sm,
+        onPressed: () => unawaited(onCatchup(programme)),
+        child: Text(t.iptv.catchup),
+      );
+    } else if (phase == IptvProgrammePhase.scheduled) {
+      action = DsButton(
+        // The same press that books the reminder clears it, and the
+        // button's own fill says which of the two it is about to do.
+        variant: booked ? DsButtonVariant.primary : DsButtonVariant.secondary,
+        size: DsSize.sm,
+        onPressed: () => unawaited(toggleIptvReminder(context, ref, channel, programme)),
+        child: Text(booked ? t.iptv.reminderCancelAction : t.iptv.reminderAction),
+      );
+    } else if (phase == IptvProgrammePhase.catchup) {
+      action = Text(t.iptv.catchupUnavailable, style: theme.typography.caption.copyWith(color: colors.textSubtle));
+    } else {
+      action = null;
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final narrow =
+            constraints.maxWidth < LiveWindow.sheet || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
+        final clock = IptvProgrammeTimes(start: programme.start, stop: programme.stop, live: live);
+        return Container(
+          margin: const EdgeInsets.fromLTRB(DsSpace.s6, DsSpace.s3, DsSpace.s6, DsSpace.s3),
+          padding: const EdgeInsets.symmetric(horizontal: DsSpace.s6, vertical: DsSpace.s8),
+          decoration: BoxDecoration(color: marked ? colors.accentTint : null, borderRadius: BorderRadius.circular(8)),
+          child: narrow
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: DsSpace.s8,
+                  children: [
+                    Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: DsSpace.s12, children: [clock, details]),
+                    if (action != null) Align(alignment: AlignmentDirectional.centerEnd, child: action),
+                  ],
+                )
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: DsSpace.s12,
+                  children: [clock, details, ?action],
+                ),
+        );
+      },
     );
   }
 }

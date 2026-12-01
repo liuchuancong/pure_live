@@ -4,26 +4,18 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/services.dart' show TextInputAction;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:live_iptv/live_iptv.dart' show EpgSourceX;
 import 'package:pure_live/features/settings/surface/settings_child_entry.dart' show SettingsChildEntry;
 import 'package:pure_live/features/settings/surface/settings_sections.dart';
 import 'package:pure_live/features/settings/surface/settings_widgets.dart';
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/iptv/controllers/iptv_auto_update.dart';
 import 'package:pure_live/modules/iptv/controllers/iptv_browse_settings.dart';
-import 'package:pure_live/modules/iptv/controllers/iptv_epg_controller.dart';
-import 'package:pure_live/modules/iptv/controllers/iptv_sources_controller.dart';
 import 'package:pure_live/modules/iptv/controllers/iptv_user_agent.dart' show iptvUserAgentProvider;
 import 'package:pure_live/modules/iptv/views/iptv_group_rail.dart' show iptvGroupLabel, iptvGroupsListed;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
-/// The IPTV module's own settings: the guide-update interval, the bulk
-/// automatic-update switch and the two subpages the reference keeps beside
-/// them — how a channel is shown and zapped, and which groups the module
-/// leaves out. The source manager (playlists, guides, their order, and the
-/// "update everything now" command) lives on the IPTV page itself; this pane
-/// carries only the schedule those pages read, and no control here is painted
-/// a second time over there.
+/// The IPTV module's own settings: the network identity its imports and
+/// playback use, and the subpages for channel display and group visibility.
+/// Subscription imports and update policy live in the source manager.
 final class IptvSettingsPane extends ConsumerWidget {
   /// The pane shown under Settings → IPTV.
   const IptvSettingsPane({super.key});
@@ -31,64 +23,7 @@ final class IptvSettingsPane extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
-    final epg = ref.watch(iptvEpgProvider);
-    final sources = ref.watch(iptvSourcesProvider);
-    final interval = ref.watch(iptvUpdateIntervalProvider);
-    final autoSync = ref.watch(iptvAutoSyncProvider);
     final userAgent = ref.watch(iptvUserAgentProvider);
-    final remoteGuides = [
-      for (final source in epg.sources)
-        if (source.isRemote) source,
-    ];
-    final autoOn = remoteGuides.where((source) => source.autoUpdate).length;
-    final allOn = remoteGuides.isNotEmpty && autoOn == remoteGuides.length;
-    final ready = epg.ready && sources.ready;
-    final round = sources.syncAll;
-    final blocked = !ready || sources.importing || epg.importing || round != null || epg.busy.isNotEmpty;
-    final status = !ready
-        ? null
-        : remoteGuides.isEmpty
-        ? t.iptv.autoUpdateNoRemote
-        : autoOn == 0
-        ? t.iptv.autoUpdateStatusNone
-        : t.iptv.autoUpdateStatusOn(count: autoOn);
-    final guideSection = DsListSection(
-      header: Text(t.settings.iptvGuideUpdates),
-      children: [
-        SettingsConfigRow(
-          leading: const DsIcon(DsIcons.refreshCw),
-          title: t.iptv.autoSyncTitle,
-          description: t.iptv.autoSyncDesc,
-          control: DsSwitch(
-            value: autoSync,
-            onChanged: (value) => unawaited(ref.read(iptvAutoSyncProvider.notifier).set(value: value)),
-          ),
-        ),
-        if (autoSync)
-          SettingsChoiceRow<IptvUpdateInterval>(
-            leading: const DsIcon(DsIcons.timer),
-            title: t.iptv.updateInterval,
-            description: t.iptv.autoUpdateHint,
-            value: interval,
-            options: [
-              for (final value in IptvUpdateInterval.values) DsSelectOption(value: value, label: value.label(t)),
-            ],
-            onChanged: (value) => unawaited(ref.read(iptvUpdateIntervalProvider.notifier).select(value)),
-          ),
-        if (autoSync)
-          SettingsConfigRow(
-            leading: const DsIcon(DsIcons.calendarClock),
-            title: t.iptv.autoUpdate,
-            description: status,
-            control: DsSwitch(
-              value: allOn,
-              onChanged: remoteGuides.isEmpty || blocked
-                  ? null
-                  : (value) => unawaited(ref.read(iptvEpgProvider.notifier).setAllAutoUpdate(value: value)),
-            ),
-          ),
-      ],
-    );
     // The user agent travels with every remote fetch the module makes —
     // playlists as much as guides — so it stands apart from the schedule.
     final networkSection = DsListSection(
@@ -122,7 +57,6 @@ final class IptvSettingsPane extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s16,
       children: [
-        guideSection,
         networkSection,
         DsListSection(
           header: Text(t.settings.iptvSections),

@@ -7,7 +7,7 @@ import 'package:go_router/go_router.dart' show GoRouterHelper;
 import 'package:live_iptv/live_iptv.dart';
 import 'package:pure_live/app/app.dart' show RouteNames;
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/layouts/page_head_actions.dart' show publishPageHeadActions;
+import 'package:pure_live/layouts/page_head_actions.dart' show PageHeadActionsScope;
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/iptv/controllers/iptv_browse_settings.dart'
     show IptvBrowseSettings, iptvBrowseSettingsProvider;
@@ -18,7 +18,7 @@ import 'package:pure_live/modules/iptv/views/iptv_group_rail.dart';
 import 'package:pure_live/modules/iptv/views/iptv_guide_panel.dart' show iptvStartOfDay;
 import 'package:pure_live/modules/iptv/views/iptv_panels.dart' show IptvChannelLogo, IptvNowCell, IptvOnAirEqualizer;
 import 'package:pure_live/shared/shared.dart'
-    show LiveWindow, ModulePageHead, NavigationItem, SectionHeader, SkeletonRows;
+    show ModulePageHead, NavigationItem, SectionHeader, SkeletonRows;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 /// One watched channel and the record that says when.
@@ -89,7 +89,7 @@ final class _IptvRecentPageState extends ConsumerState<IptvRecentPage> {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     final recent = ref.watch(iptvRecentProvider);
     // Read here, not in the row: a sliver builds its rows while the list
     // scrolls, and a provider watched then would be watched outside the page's
@@ -155,10 +155,15 @@ final class _IptvRecentPageState extends ConsumerState<IptvRecentPage> {
           child: Text(t.iptv.recentClear),
         ),
     ];
-    if (narrow) publishPageHeadActions(context, ref, NavigationItem.iptvRecent, actions);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (narrow)
+          PageHeadActionsScope(
+            owner: NavigationItem.iptvRecent,
+            actions: actions,
+            child: const SizedBox.shrink(),
+          ),
         // The page keeps its verbs on a wide head; a narrow head publishes
         // them to the shell, in the same group-then-clear order.
         Padding(
@@ -172,10 +177,7 @@ final class _IptvRecentPageState extends ConsumerState<IptvRecentPage> {
         Expanded(
           child: libraryLoading
               ? Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: LiveWindow.pageInset(MediaQuery.sizeOf(context).width),
-                    vertical: DsSpace.s16,
-                  ),
+                  padding: EdgeInsets.symmetric(horizontal: inset, vertical: DsSpace.s16),
                   child: const SkeletonRows(rows: 7),
                 )
               : libraryFailed

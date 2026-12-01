@@ -266,9 +266,10 @@ final class _OriginInputs extends ConsumerWidget {
           ),
           Text(t.iptv.importXtreamNote, style: hint),
           _XtreamStatus(flow: flow),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
+          Wrap(
+            alignment: WrapAlignment.end,
             spacing: DsSpace.s8,
+            runSpacing: DsSpace.s8,
             children: [
               DsButton(
                 variant: DsButtonVariant.secondary,

@@ -15,15 +15,8 @@ import 'package:pure_live/modules/iptv/views/iptv_group_rail.dart' show iptvGrou
 import 'package:pure_live/modules/iptv/views/iptv_guide_panel.dart'
     show IptvProgrammeTimes, catchupAvailabilityOf, iptvStartOfDay, toggleIptvReminder;
 import 'package:pure_live/modules/iptv/views/iptv_panels.dart' show IptvChannelLogo;
+import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
 import 'package:pure_live/shared/shared.dart' show OnVideoColors, PlayerBarButton;
-
-/// The height of one row in any of the panel's three columns; the keyboard
-/// scrolls by it, so the columns have to agree on it.
-const double _rowHeight = 48;
-
-/// The height of a programme row: the time and the name share the line, the
-/// subtitle and the action take a second.
-const double _programmeRowHeight = 60;
 
 /// The width of the panel's group column, and of its channel column; the
 /// day's list takes whatever the panel has left.
@@ -35,6 +28,12 @@ const double _kChannelColumnWidth = 212;
 /// for a programme row — the time and title on one line, the 回看/提醒 verb at
 /// its end. Narrower, the two fixed columns alone already outrun the panel.
 const double _kThreeColumnMinWidth = _kGroupColumnWidth + _kChannelColumnWidth + DsSpace.s8 * 2 + 220;
+
+/// The narrowest panel that can still show the channels and the day's
+/// programmes side by side once the groups ride the channel level's head:
+/// the channel column, the gap, and a day list wide enough for a programme
+/// row. Below it one level shows at a time.
+const double _kTwoColumnMinWidth = _kChannelColumnWidth + DsSpace.s8 + 220;
 
 /// A group in the panel's first column: a real group of the library, or the
 /// synthetic favourites entry the reference puts at the top.
@@ -82,10 +81,20 @@ final class IptvZapper extends ConsumerStatefulWidget {
 }
 
 final class _IptvZapperState extends ConsumerState<IptvZapper> {
+  double get _rowHeight => 48 * (AdaptiveLayoutScope.textScalerOf(context).scale(14) / 14).clamp(1.0, double.infinity);
+
+  double get _programmeRowHeight =>
+      60 * (AdaptiveLayoutScope.textScalerOf(context).scale(14) / 14).clamp(1.0, double.infinity);
+
   final FocusNode _focus = FocusNode(debugLabel: 'iptv-zapper');
   final ScrollController _groupScroll = ScrollController();
   final ScrollController _channelScroll = ScrollController();
   final ScrollController _programmeScroll = ScrollController();
+
+  /// One key per chip of the phone's group line, so a D-pad walk can bring
+  /// the group it lands on into view — the same reveal the three-column
+  /// rows get from their scroll controllers.
+  final Map<int, GlobalKey> _chipKeys = <int, GlobalKey>{};
 
   /// Which column the keys move in: 0 groups, 1 channels, 2 programmes.
   int _column = 1;
@@ -172,6 +181,7 @@ final class _IptvZapperState extends ConsumerState<IptvZapper> {
     if (library == null) return;
     final now = DateTime.now();
     final groups = _groupsOf(library);
+    if (groups.isEmpty) return;
     final key = iptvGroupKeyOf(widget.channel);
     final group = groups.indexWhere((entry) => !entry.favourites && entry.name == key);
     _groupIndex = group < 0 ? 0 : group;
@@ -373,10 +383,14 @@ final class _IptvZapperState extends ConsumerState<IptvZapper> {
                                           overflow: TextOverflow.ellipsis,
                                           style: theme.typography.caption.copyWith(color: OnVideoColors.inkSubtle),
                                         ),
-                                  detail: Text(
-                                    actionLabel(programme),
-                                    style: theme.typography.caption.copyWith(
-                                      color: live ? colors.accent : OnVideoColors.inkMuted,
+                                  detail: Flexible(
+                                    child: Text(
+                                      actionLabel(programme),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.typography.caption.copyWith(
+                                        color: live ? colors.accent : OnVideoColors.inkMuted,
+                                      ),
                                     ),
                                   ),
                                   selected: index == programmeIndex,
@@ -384,12 +398,20 @@ final class _IptvZapperState extends ConsumerState<IptvZapper> {
                                 );
                               },
                             );
-                      // Two forms of the same three levels. Wide, they stand
-                      // side by side and the keys walk across them; narrow,
-                      // the fixed group and channel columns alone would
-                      // outrun the panel (and leave the day's list no width
-                      // at all), so one level shows at a time and the keys
-                      // still move between them.
+                      // Three forms of the same three levels. Wide, they
+                      // stand side by side and the keys walk across them.
+                      // Below the three-column floor the groups leave their
+                      // column and ride the channel level's head — a
+                      // selector line over the list while two levels still
+                      // stand side by side, the library's groups as one
+                      // scroll of chips under the segments on a phone — and
+                      // the keys keep all three levels: up and down move the
+                      // group the head names, left and right step on to the
+                      // channels and the day's programmes.
+                      final groupChoices = [
+                        for (var index = 0; index < groups.length; index++)
+                          (index: index, label: groupLabel(groups[index])),
+                      ];
                       if (constraints.maxWidth >= _kThreeColumnMinWidth) {
                         return Row(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -417,16 +439,51 @@ final class _IptvZapperState extends ConsumerState<IptvZapper> {
                           ],
                         );
                       }
+                      if (constraints.maxWidth >= _kTwoColumnMinWidth) {
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          spacing: DsSpace.s8,
+                          children: [
+                            SizedBox(
+                              width: _kChannelColumnWidth,
+                              child: _Column(
+                                active: _column == 1,
+                                header: t.iptv.zapperChannels,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  spacing: DsSpace.s4,
+                                  children: [
+                                    _GroupSelectorRow(
+                                      label: group == null ? t.iptv.zapperGroups : groupLabel(group),
+                                      active: _column == 0,
+                                      selected: groupIndex,
+                                      groups: groupChoices,
+                                      onSelected: _pickGroup,
+                                    ),
+                                    Expanded(child: channelsColumn),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: _Column(
+                                active: _column == 2,
+                                header: t.iptv.zapperProgrammes,
+                                child: programmesColumn,
+                              ),
+                            ),
+                          ],
+                        );
+                      }
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         spacing: DsSpace.s8,
                         children: [
                           DsSegmentedControl<int>(
-                            value: _column,
+                            value: _column <= 1 ? 1 : _column,
                             onChanged: _showColumn,
                             semanticLabel: t.iptv.zapperTitle,
                             segments: [
-                              DsSegment(value: 0, icon: const DsIcon(DsIcons.folder), label: Text(t.iptv.zapperGroups)),
                               DsSegment(value: 1, icon: const DsIcon(DsIcons.tv), label: Text(t.iptv.zapperChannels)),
                               DsSegment(
                                 value: 2,
@@ -436,11 +493,21 @@ final class _IptvZapperState extends ConsumerState<IptvZapper> {
                             ],
                           ),
                           Expanded(
-                            child: switch (_column) {
-                              0 => groupsColumn,
-                              1 => channelsColumn,
-                              _ => programmesColumn,
-                            },
+                            child: _column == 2
+                                ? programmesColumn
+                                : Column(
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    spacing: DsSpace.s4,
+                                    children: [
+                                      _GroupChips(
+                                        groups: groupChoices,
+                                        selected: groupIndex,
+                                        keys: _chipKeys,
+                                        onSelected: _pickGroup,
+                                      ),
+                                      Expanded(child: channelsColumn),
+                                    ],
+                                  ),
                           ),
                         ],
                       );
@@ -480,6 +547,15 @@ final class _IptvZapperState extends ConsumerState<IptvZapper> {
         if (groups.isEmpty) return;
         _groupIndex = _step(_groupIndex, delta, groups.length);
         _reveal(_groupScroll, _groupIndex);
+        final chip = _chipKeys[_groupIndex]?.currentContext;
+        if (chip != null) {
+          Scrollable.ensureVisible(
+            chip,
+            duration: const Duration(milliseconds: 120),
+            curve: Curves.easeOut,
+            alignment: 0.5,
+          );
+        }
         _syncGroup(library, groups[_groupIndex]);
         setState(() {});
       case 1:
@@ -551,6 +627,20 @@ final class _IptvZapperState extends ConsumerState<IptvZapper> {
     _groupIndex = index;
     _syncGroup(library, groups[index]);
     _showColumn(1);
+  }
+
+  /// Names [index]'s group from the header's selector or the phone's chips:
+  /// the channel list follows, the viewer stays on the level they are on —
+  /// unlike [_chooseGroup], the three-column rows' way in, which lands on
+  /// the channels.
+  void _pickGroup(int index) {
+    final library = ref.read(iptvLibraryProvider).value;
+    if (library == null) return;
+    final groups = _groupsOf(library);
+    if (index < 0 || index >= groups.length) return;
+    _groupIndex = index;
+    _syncGroup(library, groups[index]);
+    setState(() {});
   }
 
   void _chooseChannel(int index) {
@@ -635,10 +725,11 @@ final class _IptvZapperState extends ConsumerState<IptvZapper> {
   }
 
   /// Scrolls the row at [index] into the middle of its column.
-  void _reveal(ScrollController controller, int index, {double height = _rowHeight}) {
+  void _reveal(ScrollController controller, int index, {double? height}) {
+    final rowHeight = height ?? _rowHeight;
     if (!controller.hasClients) return;
     final position = controller.position;
-    final target = (index * height - position.viewportDimension / 2 + height / 2)
+    final target = (index * rowHeight - position.viewportDimension / 2 + rowHeight / 2)
         .clamp(0.0, math.max(0.0, position.maxScrollExtent))
         .toDouble();
     controller.animateTo(target, duration: const Duration(milliseconds: 120), curve: Curves.easeOut);
@@ -713,7 +804,7 @@ final class _ZapperRow extends StatelessWidget {
       builder: (context, states, _) {
         final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
         return Container(
-          height: height,
+          constraints: BoxConstraints(minHeight: height),
           padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8),
           decoration: DsBoxDecoration(
             color: selected
@@ -740,6 +831,115 @@ final class _ZapperRow extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// The narrow window's group line — the groups column folded into the
+/// channel level's head: the folder glyph, the group the keys or the last
+/// choice name, the chevron, and the library's groups in a menu under it.
+/// The keys' own level lights the line while they walk the groups.
+final class _GroupSelectorRow extends StatelessWidget {
+  const _GroupSelectorRow({
+    required this.label,
+    required this.active,
+    required this.selected,
+    required this.groups,
+    required this.onSelected,
+  });
+
+  final String label;
+  final bool active;
+  final int selected;
+  final List<({int index, String label})> groups;
+  final void Function(int index) onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DsTheme.of(context);
+    return DsMenuAnchor(
+      semanticLabel: label,
+      items: [
+        for (final entry in groups)
+          DsMenuItem(
+            checked: entry.index == selected,
+            label: Text(entry.label, maxLines: 1, overflow: TextOverflow.ellipsis),
+            onPressed: () => onSelected(entry.index),
+          ),
+      ],
+      builder: (context, controller, _) => _ZapperRow(
+        height: 32 * (AdaptiveLayoutScope.textScalerOf(context).scale(14) / 14).clamp(1.0, double.infinity),
+        leading: const DsIcon(DsIcons.folder, size: 14, color: OnVideoColors.inkMuted),
+        title: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.typography.body.copyWith(color: OnVideoColors.foreground),
+        ),
+        selected: active,
+        trailing: const DsIcon(DsIcons.chevronDown, size: 14, color: OnVideoColors.inkMuted),
+        onPressed: controller.toggle,
+      ),
+    );
+  }
+}
+
+/// The phone's group line: the library's groups as one scroll of chips, the
+/// open one filled — the same surface the three-column rows give the group
+/// column, compressed to a line a narrow panel can spare.
+final class _GroupChips extends StatelessWidget {
+  const _GroupChips({required this.groups, required this.selected, required this.keys, required this.onSelected});
+
+  final List<({int index, String label})> groups;
+  final int selected;
+  final Map<int, GlobalKey> keys;
+  final void Function(int index) onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DsTheme.of(context);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        spacing: DsSpace.s6,
+        children: [
+          for (final entry in groups)
+            DsPressable(
+              key: keys.putIfAbsent(entry.index, GlobalKey.new),
+              semanticLabel: entry.label,
+              onPressed: () => onSelected(entry.index),
+              builder: (context, states, _) {
+                final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+                final on = entry.index == selected;
+                return Container(
+                  constraints: BoxConstraints(
+                    minHeight:
+                        28 * (AdaptiveLayoutScope.textScalerOf(context).scale(14) / 14).clamp(1.0, double.infinity),
+                  ),
+                  padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s8),
+                  alignment: AlignmentDirectional.center,
+                  decoration: DsBoxDecoration(
+                    color: on
+                        ? OnVideoColors.inkPressed
+                        : lit
+                        ? OnVideoColors.inkHover
+                        : null,
+                    borderRadius: BorderRadius.circular(theme.radii.control(28)),
+                  ),
+                  child: Text(
+                    entry.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.typography.caption.copyWith(
+                      color: on ? OnVideoColors.foreground : OnVideoColors.inkMuted,
+                      fontWeight: on ? FontWeight.w600 : null,
+                    ),
+                  ),
+                );
+              },
+            ),
+        ],
+      ),
     );
   }
 }

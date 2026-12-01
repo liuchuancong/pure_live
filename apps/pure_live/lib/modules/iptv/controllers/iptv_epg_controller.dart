@@ -8,6 +8,7 @@ import 'package:pure_live/app/logging/app_log.dart' show appLog;
 import 'package:pure_live/l10n/translations.dart' show t;
 import 'package:pure_live/modules/iptv/controllers/iptv_controller.dart'
     show iptvImporterProvider, iptvLibraryProvider, readyIptvImporter;
+import 'package:pure_live/modules/iptv/controllers/iptv_source_updates.dart';
 
 /// The preference the chosen guide source is kept under.
 const String _activeGuidePref = 'iptv.guide.active';
@@ -136,6 +137,7 @@ final class IptvEpgController extends Notifier<IptvEpgState> {
     } finally {
       if (ref.mounted) state = _with(busy: {...state.busy}..remove(key));
     }
+    ref.read(iptvSourceUpdatesProvider.notifier).failed(key, result);
     _logVerdict('sync', source.source, result);
     await _afterImport(result, sourceId: source.id);
     return result;
@@ -210,6 +212,7 @@ final class IptvEpgController extends Notifier<IptvEpgState> {
     state = _with(busy: {...state.busy, key});
     try {
       final deleted = await importer.deleteGuide(expected);
+      if (deleted) ref.read(iptvSourceUpdatesProvider.notifier).forgot(key);
       if (!deleted) return false;
       if (_active == expected.id) {
         final remaining = _library()?.guideSources ?? const <EpgSource>[];

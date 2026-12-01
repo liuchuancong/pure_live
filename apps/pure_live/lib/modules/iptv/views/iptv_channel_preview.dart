@@ -10,6 +10,7 @@ import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/modules/iptv/controllers/iptv_user_agent.dart'
     show iptvHeadersWithUserAgent, iptvUserAgentProvider;
+import 'package:pure_live/shared/player/player_teardown.dart' show silencePlayer;
 
 /// A channel row's hover preview: resting on the row half a second floats a
 /// small window beside it playing the channel itself, muted, and leaving the
@@ -125,7 +126,7 @@ final class _IptvChannelPreviewVideoState extends ConsumerState<IptvChannelPrevi
     // silencing it here keeps the unmount gap quiet.
     final handle = _handle;
     _handle = null;
-    if (handle != null && !handle.disposed) unawaited(handle.setMute(muted: true));
+    if (handle != null && !handle.disposed) unawaited(silencePlayer(handle));
     final playback = _playback;
     _playback = null;
     unawaited(playback?.dispose() ?? Future<void>.value());

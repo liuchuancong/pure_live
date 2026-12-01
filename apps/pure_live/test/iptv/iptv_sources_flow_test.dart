@@ -7,6 +7,7 @@ import 'package:live_storage/live_storage.dart';
 import 'package:pure_live/modules/iptv/controllers/iptv_controller.dart'
     show iptvImporterProvider, iptvLibraryProvider, iptvPlaylistIsRemote;
 import 'package:pure_live/modules/iptv/controllers/iptv_import_flow.dart';
+import 'package:pure_live/modules/iptv/controllers/iptv_source_updates.dart' show iptvSourceUpdatesProvider;
 import 'package:pure_live/modules/iptv/controllers/iptv_sources_controller.dart';
 
 /// The playlist sources manager and the import flow over the real library
@@ -150,6 +151,64 @@ void main() {
     expect(library().playlists.single.id, playlist.id);
   });
 
+  test('automatic updates default on and a remote choice survives a reopen', () async {
+    await commitText(v1, 'Local');
+    answers['http://x/list.m3u'] = v1;
+    final preview = await sourcesNotifier().previewUrl(Uri.parse('http://x/list.m3u'));
+    await sourcesNotifier().commitPreview(preview, name: 'Net');
+    final remote = library().playlistById(library().playlistNamed('Net')!.id)!;
+    expect(remote.autoUpdate, isTrue);
+
+    await sourcesNotifier().setAutoUpdate(remote, value: false);
+    expect(library().playlistById(remote.id)!.autoUpdate, isFalse);
+    final next = ProviderContainer(overrides: [iptvImporterProvider.overrideWith(importerOf)]);
+    addTearDown(next.dispose);
+    await next.read(iptvLibraryProvider.future);
+    expect(next.read(iptvLibraryProvider).value!.playlistById(remote.id)!.autoUpdate, isFalse);
+  });
+
+  test('a sync keeps a disabled policy and bulk changes only remote playlists', () async {
+    await commitText(v1, 'Local');
+    answers['http://x/list.m3u'] = v1;
+    final preview = await sourcesNotifier().previewUrl(Uri.parse('http://x/list.m3u'));
+    await sourcesNotifier().commitPreview(preview, name: 'Net');
+    final remote = library().playlistNamed('Net')!;
+    await sourcesNotifier().setAutoUpdate(remote, value: false);
+
+    answers['http://x/list.m3u'] = v2;
+    expect((await sourcesNotifier().syncPlaylist(remote))!.isImported, isTrue);
+    expect(library().playlistById(remote.id)!.autoUpdate, isFalse);
+
+    await sourcesNotifier().setAllAutoUpdate(value: false);
+    expect(library().playlistById(remote.id)!.autoUpdate, isFalse);
+    expect(library().playlistNamed('Local')!.autoUpdate, isTrue);
+    await sourcesNotifier().setAllAutoUpdate(value: true);
+    expect(library().playlistById(remote.id)!.autoUpdate, isTrue);
+    expect(library().playlistNamed('Local')!.autoUpdate, isTrue);
+  });
+
+  test('a failed sync keeps the old channels and a successful retry clears the failure', () async {
+    answers['http://x/list.m3u'] = v1;
+    final preview = await sourcesNotifier().previewUrl(Uri.parse('http://x/list.m3u'));
+    await sourcesNotifier().commitPreview(preview, name: 'Net');
+    final playlist = library().playlists.single;
+    final key = 'p:${playlist.id}';
+
+    fetchThrow = () => Exception('down');
+    expect((await sourcesNotifier().syncPlaylist(playlist))!.isImported, isFalse);
+    expect(library().channels.length, 2);
+    expect(library().channels.any((channel) => channel.entry.url == 'http://stream/1'), isTrue);
+    final failure = container.read(iptvSourceUpdatesProvider)[key];
+    expect(failure, isNotNull);
+    expect(failure!.failure, IptvImportFailure.unreachable);
+
+    fetchThrow = null;
+    answers['http://x/list.m3u'] = v2;
+    expect((await sourcesNotifier().syncPlaylist(playlist))!.isImported, isTrue);
+    expect(container.read(iptvSourceUpdatesProvider), isEmpty);
+    expect(library().channels.single.entry.url, 'http://stream/3');
+  });
+
   test('a busy source refuses the second ask and clears when done', () async {
     answers['http://x/list.m3u'] = v1;
     final preview = await sourcesNotifier().previewUrl(Uri.parse('http://x/list.m3u'));
@@ -193,13 +252,18 @@ void main() {
     // The remote source answers nothing: the round counts the failure.
     fetchThrow = () => Exception('down');
     var round = await sourcesNotifier().syncAll();
+    final remote = library().playlistNamed('Net')!;
     expect(round, (total: 1, failed: 1));
+    expect(container.read(iptvSourceUpdatesProvider)['p:${remote.id}'], isNotNull);
     expect(sources().syncAll, isNull); // the round's progress left with it
 
     // A healthy round walks the same one remote source.
+    expect(identical(library(), container.read(iptvImporterProvider)!.library), isTrue);
+    expect(library().playlistById(remote.id), isNotNull);
     fetchThrow = null;
     round = await sourcesNotifier().syncAll();
     expect(round, (total: 1, failed: 0));
+    expect(container.read(iptvSourceUpdatesProvider), isEmpty);
   });
 
   test('the flow walks source, preview with the playlist name, and done', () async {

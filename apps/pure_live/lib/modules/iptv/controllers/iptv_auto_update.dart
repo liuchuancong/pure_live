@@ -9,8 +9,7 @@ import 'package:pure_live/modules/iptv/controllers/iptv_controller.dart' show ip
 import 'package:pure_live/modules/iptv/controllers/iptv_epg_controller.dart';
 import 'package:pure_live/modules/iptv/controllers/iptv_sources_controller.dart';
 
-/// The intervals the guide updater offers, in the reference's own scale:
-/// six and twelve hours, a day, three days and a week.
+/// The update intervals, from two hours through one week.
 enum IptvUpdateInterval {
   /// Every two hours.
   twoHours(2),
@@ -28,7 +27,10 @@ enum IptvUpdateInterval {
   twoDays(48),
 
   /// Every three days.
-  threeDays(72);
+  threeDays(72),
+
+  /// Every week.
+  week(168);
 
   IptvUpdateInterval(this.hours);
 
@@ -169,7 +171,10 @@ final class IptvAutoUpdater {
     final now = DateTime.now();
     final duePlaylists = [
       for (final playlist in sources.playlists)
-        if (iptvPlaylistIsRemote(playlist) && _isDue('p:${playlist.id}', playlist.importedAt, interval, now)) playlist,
+        if (iptvPlaylistIsRemote(playlist) &&
+            playlist.autoUpdate &&
+            _isDue('p:${playlist.id}', playlist.importedAt, interval, now))
+          playlist,
     ];
     final due = [
       for (final source in epg.sources)

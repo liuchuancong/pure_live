@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:live_iptv/live_iptv.dart' show iptvUngroupedKey;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/iptv/views/iptv_panels.dart' show iptvNumber;
+import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
 import 'package:pure_live/shared/widgets/app_panel.dart';
 
 /// What one of the module's channel surfaces holds open: the library's
@@ -25,9 +26,17 @@ typedef IptvGroupFilter = ({List<String> groups, Map<String, int> groupCounts, i
 /// which also carries a picker pane of its own, waits for a wider window.
 const double kIptvGroupRailWidth = 200;
 
-/// The height of a group row — the module's list measure, the one its zapping
-/// panel already rows to.
+/// The minimum height of a group row at the default text size.
 const double kIptvGroupRowExtent = 48;
+
+/// The group row's actual height, shared by the list's fixed extent and the
+/// row's minimum so large system text grows both together.
+double iptvGroupRowExtent(BuildContext context) {
+  final style = DsTheme.of(context).typography.body;
+  final line = AdaptiveLayoutScope.textScalerOf(context).scale(style.fontSize ?? 14) * (style.height ?? 1.2);
+  final measured = line + DsSpace.s8 * 2;
+  return measured < kIptvGroupRowExtent ? kIptvGroupRowExtent : measured;
+}
 
 /// The group's own name, or the interface's name for the channels no playlist
 /// grouped — the key for those is the empty string the package leaves to the
@@ -198,9 +207,10 @@ final class IptvGroupList extends StatelessWidget {
     // and the picker all order the same groups the same way, so the catch-all
     // bucket is in one place across the module's three group surfaces.
     final groups = iptvGroupsListed(filter.groups);
+    final rowExtent = iptvGroupRowExtent(context);
     return ListView.builder(
       padding: const EdgeInsets.symmetric(vertical: DsSpace.s4),
-      itemExtent: kIptvGroupRowExtent,
+      itemExtent: rowExtent,
       itemCount: groups.length + 1,
       itemBuilder: (context, index) {
         final group = index == 0 ? null : groups[index - 1];
@@ -227,7 +237,7 @@ final class IptvGroupList extends StatelessWidget {
             ),
             selected: selected,
             style: DsListRowStyle(
-              height: kIptvGroupRowExtent,
+              height: rowExtent,
               selected: DsListRowStyle(
                 background: colors.accentTint,
                 foreground: colors.accentText,

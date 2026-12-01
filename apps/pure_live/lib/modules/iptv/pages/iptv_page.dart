@@ -6,12 +6,15 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart' show GoRouterHelper;
 import 'package:live_iptv/live_iptv.dart';
+import 'package:media_core/media_core.dart' show PresentationMode;
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 
 import 'package:pure_live/modules/iptv/controllers/iptv_browse_settings.dart'
     show IptvChannelOrder, iptvBrowseSettingsProvider;
+import 'package:pure_live/modules/iptv/controllers/iptv_channel_selection.dart';
 import 'package:pure_live/modules/iptv/controllers/iptv_controller.dart';
 import 'package:pure_live/modules/iptv/controllers/iptv_epg_controller.dart';
 import 'package:pure_live/modules/iptv/controllers/iptv_now_playing.dart' show iptvNowPlayingProvider;
@@ -112,8 +115,12 @@ final class _IptvPageState extends ConsumerState<IptvPage> {
     // lives in the controller, and a reminder set before a restart has no
     // other reason to bring it back.
     ref.watch(iptvRemindersProvider);
-    final library = ref.watch(iptvLibraryProvider);
-    if (library.hasError) {
+    final libraryAsync = ref.watch(iptvLibraryProvider);
+    final library = libraryAsync.value;
+    if (libraryAsync.isLoading && library == null) {
+      return const SkeletonRows();
+    }
+    if (libraryAsync.hasError && library == null) {
       return Center(
         child: DsEmptyState(
           icon: const DsIcon(DsIcons.cloudOff),
@@ -169,23 +176,42 @@ final class _ChannelsView extends ConsumerStatefulWidget {
 
 final class _ChannelsViewState extends ConsumerState<_ChannelsView> {
   final ScrollController _scroll = ScrollController();
-
-  /// The channel the embedded player is on — the module's three-pane makes
-  /// selection and playback one fact: a click both plays and marks.
-  String? _selected;
+  final GlobalKey _playerKey = GlobalKey();
+  final FocusNode _channelListFocus = FocusNode(debugLabel: 'iptv-channels');
+  late final IptvChannelSelectionController _selection;
 
   @override
   void initState() {
     super.initState();
+    _selection = ref.read(iptvChannelSelectionProvider.notifier);
     _scroll.addListener(_loadMoreNearEnd);
+    ref.listenManual(iptvNowPlayingProvider, (_, channelId) {
+      if (channelId == null || !mounted) return;
+      if (ref.read(iptvLibraryProvider).value?.channelById(channelId) == null) return;
+      _selection.select(channelId);
+    });
+    ref.listenManual(iptvLibraryProvider, (_, library) {
+      if (!library.hasValue) return;
+      final value = library.value;
+      _selection.clearIfMissing((id) => value?.channelById(id) != null);
+    });
   }
 
   @override
   void dispose() {
+    if (_selection.playRequested) Timer.run(_selection.clearPlayRequest);
     _scroll
       ..removeListener(_loadMoreNearEnd)
       ..dispose();
+    _channelListFocus.dispose();
     super.dispose();
+  }
+
+  /// Back from the embedded player returns the keyboard to its channel list.
+  void _restoreChannelFocus() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _channelListFocus.requestFocus();
+    });
   }
 
   void _loadMoreNearEnd() {
@@ -242,25 +268,34 @@ final class _ChannelsViewState extends ConsumerState<_ChannelsView> {
   /// selection plays here, in place; nothing selected yet is a quiet door,
   /// not an error.
   Widget _embeddedPane() {
-    final id = _selected;
+    final selection = ref.watch(iptvChannelSelectionProvider);
+    final id = selection.channelId;
     final channel = id == null ? null : ref.watch(iptvLibraryProvider).value?.channelById(id);
     if (channel == null) {
       return _PlayerIdle(broken: id != null);
     }
-    return IptvPlayPage(channelId: channel.id, channel: channel, embedded: true);
+    return IptvPlayPage(
+      key: _playerKey,
+      channelId: channel.id,
+      channel: channel,
+      autoPlay: selection.play,
+      embedded: true,
+      onEmbeddedLeave: _restoreChannelFocus,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final presentation = ref.watch(roomPresentationProvider);
+    if (presentation == PresentationMode.fullscreen || presentation == PresentationMode.windowFullscreen) {
+      return _embeddedPane();
+    }
     final channels = widget.channels;
     if (!channels.ready) {
       // The waiting face keeps the page's own gutter — a fixed 16 left the
       // skeleton proud of the loaded rows beside it on a wide window.
       return Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: LiveWindow.pageInset(MediaQuery.sizeOf(context).width),
-          vertical: DsSpace.s16,
-        ),
+        padding: EdgeInsets.symmetric(horizontal: PageLayoutScope.insetOf(context), vertical: DsSpace.s16),
         child: const SkeletonRows(),
       );
     }
@@ -277,7 +312,7 @@ final class _ChannelsViewState extends ConsumerState<_ChannelsView> {
         // display order is what the column walks.
         final hasGroups = channels.groups.length > 1;
         final rail = hasGroups && LiveWindow.isExpanded(width);
-        final inset = LiveWindow.pageInset(width);
+        final inset = PageLayoutScope.insetOf(context);
         final panel = IptvTablePanel(
           fill: true,
           toolbar: Column(
@@ -325,12 +360,14 @@ final class _ChannelsViewState extends ConsumerState<_ChannelsView> {
                               search: widget.search,
                               searchFocus: widget.searchFocus,
                               scrollController: _scroll,
+                              listFocus: _channelListFocus,
                               selected: onAir,
                               showGroupEntry: hasGroups && !rail,
                               filter: filter,
                               onSelectGroup: _selectGroup,
                               onOpenGuide: _showGuide,
-                              onSelect: (channel) => setState(() => _selected = channel.id),
+                              onSelect: (channel) =>
+                                  ref.read(iptvChannelSelectionProvider.notifier).select(channel.id, play: true),
                               onToggleFavourite: (channel) =>
                                   unawaited(ref.read(iptvChannelsProvider.notifier).toggleFavorite(channel.id)),
                             ),
@@ -415,7 +452,7 @@ final class _ChannelsToolbar extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: DsSpace.s8,
           children: [
-            Row(spacing: DsSpace.s8, children: [scope, orderButton]),
+            Wrap(spacing: DsSpace.s8, runSpacing: DsSpace.s8, children: [scope, orderButton]),
             field,
           ],
         );
@@ -457,60 +494,67 @@ final class _IptvSourcePickers extends ConsumerWidget {
     for (final source in epg.sources) {
       if (source.id == epg.activeId) guide = source.name;
     }
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: DsSpace.s8,
-      children: [
-        IptvPlaylistMenu(
-          playlists: sources.playlists,
-          activeId: channels.playlistId,
-          currentLabel: playlist,
-          loading: sources.syncAll != null,
-          onSelect: (id) => ref.read(iptvChannelsProvider.notifier).selectPlaylist(id),
-          extraItems: [
-            DsMenuItem(
-              leading: const DsIcon(DsIcons.plus, size: 16),
-              label: Text(t.iptv.importPlaylist),
-              onPressed: blocked ? null : importPlaylist,
-            ),
-            if (hasRemote)
-              DsMenuItem(
-                leading: const DsIcon(DsIcons.refreshCw, size: 16),
-                label: Text(t.iptv.syncAll),
-                onPressed: canSyncAll ? () => unawaited(syncAllIptvSources(context, ref)) : null,
-              ),
-          ],
+    final playlistPicker = IptvPlaylistMenu(
+      playlists: sources.playlists,
+      activeId: channels.playlistId,
+      currentLabel: playlist,
+      loading: sources.syncAll != null,
+      onSelect: (id) => ref.read(iptvChannelsProvider.notifier).selectPlaylist(id),
+      extraItems: [
+        DsMenuItem(
+          leading: const DsIcon(DsIcons.plus, size: 16),
+          label: Text(t.iptv.importPlaylist),
+          onPressed: blocked ? null : importPlaylist,
         ),
-        DsMenuAnchor(
-          semanticLabel: t.iptv.guideTitle,
-          items: [
-            for (final source in epg.sources)
-              DsMenuItem(
-                leading: const DsIcon(DsIcons.calendarClock, size: 16),
-                checked: source.id == epg.activeId,
-                label: Text(source.name),
-                onPressed: () => unawaited(ref.read(iptvEpgProvider.notifier).selectGuide(source)),
-              ),
-            if (epg.sources.isNotEmpty) const DsMenuDivider(),
-            DsMenuItem(
-              leading: const DsIcon(DsIcons.plus, size: 16),
-              label: Text(t.iptv.importGuide),
-              onPressed: blocked ? null : importGuide,
-            ),
-          ],
-          builder: (context, controller, _) => DsButton(
-            variant: DsButtonVariant.secondary,
-            size: DsSize.sm,
-            semanticLabel: t.iptv.guideTitle,
-            trailing: const DsIcon(DsIcons.chevronDown, size: 14),
-            onPressed: controller.toggle,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 220),
-              child: Text(guide, maxLines: 1, overflow: TextOverflow.ellipsis),
-            ),
+        if (hasRemote)
+          DsMenuItem(
+            leading: const DsIcon(DsIcons.refreshCw, size: 16),
+            label: Text(t.iptv.syncAll),
+            onPressed: canSyncAll ? () => unawaited(syncAllIptvSources(context, ref)) : null,
           ),
+      ],
+    );
+    final guidePicker = DsMenuAnchor(
+      semanticLabel: t.iptv.guideTitle,
+      items: [
+        for (final source in epg.sources)
+          DsMenuItem(
+            leading: const DsIcon(DsIcons.calendarClock, size: 16),
+            checked: source.id == epg.activeId,
+            label: Text(source.name),
+            onPressed: () => unawaited(ref.read(iptvEpgProvider.notifier).selectGuide(source)),
+          ),
+        if (epg.sources.isNotEmpty) const DsMenuDivider(),
+        DsMenuItem(
+          leading: const DsIcon(DsIcons.plus, size: 16),
+          label: Text(t.iptv.importGuide),
+          onPressed: blocked ? null : importGuide,
         ),
       ],
+      builder: (context, controller, _) => DsButton(
+        variant: DsButtonVariant.secondary,
+        size: DsSize.sm,
+        semanticLabel: t.iptv.guideTitle,
+        trailing: const DsIcon(DsIcons.chevronDown, size: 14),
+        onPressed: controller.toggle,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 220),
+          child: Text(guide, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
+      ),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final pickers = [playlistPicker, guidePicker];
+        if (constraints.maxWidth < 360) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: DsSpace.s8, children: pickers);
+        }
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: DsSpace.s8,
+          children: [for (final picker in pickers) Flexible(child: picker)],
+        );
+      },
     );
   }
 }
@@ -526,18 +570,15 @@ final class _ScopeSegments extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
-    return SizedBox(
-      height: 44,
-      child: DsTabs<IptvChannelScope>(
-        value: scope,
-        onChanged: (next) => ref.read(iptvChannelsProvider.notifier).selectScope(next),
-        semanticLabel: t.iptv.scopeLabel,
-        style: _iptvScopeTabsStyle,
-        tabs: [
-          DsTab(value: IptvChannelScope.all, label: Text(t.iptv.scopeAll)),
-          DsTab(value: IptvChannelScope.favourites, label: Text(t.iptv.scopeFavourites)),
-        ],
-      ),
+    return DsTabs<IptvChannelScope>(
+      value: scope,
+      onChanged: (next) => ref.read(iptvChannelsProvider.notifier).selectScope(next),
+      semanticLabel: t.iptv.scopeLabel,
+      style: _iptvScopeTabsStyle,
+      tabs: [
+        DsTab(value: IptvChannelScope.all, label: Text(t.iptv.scopeAll)),
+        DsTab(value: IptvChannelScope.favourites, label: Text(t.iptv.scopeFavourites)),
+      ],
     );
   }
 }
@@ -609,8 +650,9 @@ final class _ChannelsList extends ConsumerWidget {
         final channel = rows[index];
         // The stacked list wears the module's one channel row — the same
         // tile the desktop pane draws, so the two surfaces never drift: a
-        // press plays, the heart sits in its trailing slot, and the row
-        // names its group only when the list spans several.
+        // press plays another channel, the current channel opens its guide,
+        // the heart sits in its trailing slot, and the row names its group
+        // only when the list spans several.
         return IptvChannelHoverPreview(
           channel: channel,
           child: IptvChannelTile(
@@ -664,8 +706,9 @@ final class _StartView extends StatelessWidget {
 
 /// The three-pane's middle column: the module's channels as the reference's
 /// own rows — mark, name with the dial number, what is on now under it, the
-/// heart, and the tally on the row the player is showing. A click plays and
-/// marks in one motion; the search and the scope tabs ride the pane's head.
+/// heart, and the tally on the row that has reached playback. Another channel
+/// plays on click; the current channel opens its guide. The search and the
+/// scope tabs ride the pane's head.
 final class _ChannelListPane extends ConsumerWidget {
   const _ChannelListPane({
     required this.channels,
@@ -673,6 +716,7 @@ final class _ChannelListPane extends ConsumerWidget {
     required this.search,
     required this.searchFocus,
     required this.scrollController,
+    required this.listFocus,
     required this.selected,
     required this.onSelect,
     required this.onOpenGuide,
@@ -687,6 +731,7 @@ final class _ChannelListPane extends ConsumerWidget {
   final TextEditingController search;
   final FocusNode searchFocus;
   final ScrollController scrollController;
+  final FocusNode listFocus;
   final String? selected;
   final ValueChanged<IptvChannel> onSelect;
   final ValueChanged<IptvChannel> onOpenGuide;
@@ -715,28 +760,31 @@ final class _ChannelListPane extends ConsumerWidget {
       ),
       child: rows.isEmpty
           ? _channelsEmptyView(context, channels)
-          : ListView.separated(
-              controller: scrollController,
-              padding: const EdgeInsets.symmetric(vertical: DsSpace.s4),
-              itemCount: rows.length,
-              separatorBuilder: (context, _) => const DsDivider(indent: 60),
-              itemBuilder: (context, index) {
-                final channel = rows[index];
-                final row = IptvChannelTile(
-                  channel: channel,
-                  slot: slots[channel.id],
-                  selected: selected == channel.id,
-                  showNumber: browse.showChannelNumber,
-                  groupLine: channels.selectedGroup == null ? iptvGroupLabel(t, iptvGroupKeyOf(channel)) : null,
-                  onPlay: () => selected == channel.id ? onOpenGuide(channel) : onSelect(channel),
-                  onOpenGuide: () => onOpenGuide(channel),
-                  onToggleFavourite: () => onToggleFavourite(channel),
-                );
-                // The glance rides the rows the pane is not already playing:
-                // the selected channel's own stream runs in the player
-                // beside the list, and a second window of it says nothing.
-                return selected == channel.id ? row : IptvChannelHoverPreview(channel: channel, child: row);
-              },
+          : Focus(
+              focusNode: listFocus,
+              child: ListView.separated(
+                controller: scrollController,
+                padding: const EdgeInsets.symmetric(vertical: DsSpace.s4),
+                itemCount: rows.length,
+                separatorBuilder: (context, _) => const DsDivider(indent: 60),
+                itemBuilder: (context, index) {
+                  final channel = rows[index];
+                  final row = IptvChannelTile(
+                    channel: channel,
+                    slot: slots[channel.id],
+                    selected: selected == channel.id,
+                    showNumber: browse.showChannelNumber,
+                    groupLine: channels.selectedGroup == null ? iptvGroupLabel(t, iptvGroupKeyOf(channel)) : null,
+                    onPlay: () => selected == channel.id ? onOpenGuide(channel) : onSelect(channel),
+                    onOpenGuide: () => onOpenGuide(channel),
+                    onToggleFavourite: () => onToggleFavourite(channel),
+                  );
+                  // The glance rides the rows the pane is not already playing:
+                  // the selected channel's own stream runs in the player
+                  // beside the list, and a second window of it says nothing.
+                  return selected == channel.id ? row : IptvChannelHoverPreview(channel: channel, child: row);
+                },
+              ),
             ),
     );
     return pane;

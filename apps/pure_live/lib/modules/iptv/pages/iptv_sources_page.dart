@@ -1,0 +1,681 @@
+import 'dart:async' show unawaited;
+
+import 'package:desen_ui/desen_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:live_iptv/live_iptv.dart';
+import 'package:pure_live/features/settings/surface/settings_widgets.dart' show SettingsChoiceRow, SettingsConfigRow;
+import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_head_actions.dart' show PageHeadActionsScope;
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
+import 'package:pure_live/modules/iptv/controllers/iptv_auto_update.dart';
+import 'package:pure_live/modules/iptv/controllers/iptv_controller.dart' show iptvLibraryProvider, iptvPlaylistIsRemote;
+import 'package:pure_live/modules/iptv/controllers/iptv_epg_controller.dart';
+import 'package:pure_live/modules/iptv/controllers/iptv_source_updates.dart';
+import 'package:pure_live/modules/iptv/controllers/iptv_sources_controller.dart';
+import 'package:pure_live/modules/iptv/views/iptv_import_dialog.dart';
+import 'package:pure_live/modules/iptv/views/iptv_panels.dart' show IptvIconAction, syncAllIptvSources;
+import 'package:pure_live/shared/shared.dart' show ModulePageHead, NavigationItem, SkeletonRows;
+import 'package:pure_live/shared/widgets/app_dialog.dart';
+import 'package:pure_live/shared/widgets/app_panel.dart' show AppPanel, showAppPanel;
+import 'package:pure_live/shared/widgets/choice_dialog.dart' show showChoiceDialog;
+
+enum _SourceFilter { all, playlists, guides, failed }
+
+typedef _ManagedSource = ({
+  String key,
+  String name,
+  String address,
+  bool remote,
+  bool autoUpdate,
+  DateTime? updatedAt,
+  int count,
+  IptvPlaylist? playlist,
+  EpgSource? guide,
+});
+
+/// The IPTV sources' one management surface: import, find, update and remove
+/// playlists and guides, with each remote source's update policy beside it.
+final class IptvSourcesPage extends ConsumerStatefulWidget {
+  const IptvSourcesPage({super.key});
+
+  @override
+  ConsumerState<IptvSourcesPage> createState() => _IptvSourcesPageState();
+}
+
+final class _IptvSourcesPageState extends ConsumerState<IptvSourcesPage> {
+  _SourceFilter _filter = _SourceFilter.all;
+  String _query = '';
+  final _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final libraryAsync = ref.watch(iptvLibraryProvider);
+    final sources = ref.watch(iptvSourcesProvider);
+    final epg = ref.watch(iptvEpgProvider);
+    final failures = ref.watch(iptvSourceUpdatesProvider);
+    final order = ref.watch(iptvSourceOrderProvider);
+    final autoSync = ref.watch(iptvAutoSyncProvider);
+    final interval = ref.watch(iptvUpdateIntervalProvider);
+    final loading = libraryAsync.isLoading && libraryAsync.value == null;
+    final failed = libraryAsync.hasError && libraryAsync.value == null;
+    final ranks = {for (final (index, key) in order.indexed) key: index};
+    final all =
+        <_ManagedSource>[
+          for (final playlist in sources.playlists)
+            (
+              key: 'p:${playlist.id}',
+              name: playlist.name,
+              address: playlist.url ?? '',
+              remote: iptvPlaylistIsRemote(playlist),
+              autoUpdate: playlist.autoUpdate,
+              updatedAt: playlist.importedAt,
+              count: playlist.channelCount,
+              playlist: playlist,
+              guide: null,
+            ),
+          for (final guide in epg.sources)
+            (
+              key: 'g:${guide.id}',
+              name: guide.name,
+              address: guide.source,
+              remote: guide.isRemote,
+              autoUpdate: guide.autoUpdate,
+              updatedAt: guide.lastRefresh,
+              count: epg.channelCounts[guide.id] ?? 0,
+              playlist: null,
+              guide: guide,
+            ),
+        ]..sort((a, b) {
+          final rank = (ranks[a.key] ?? order.length).compareTo(ranks[b.key] ?? order.length);
+          return rank != 0 ? rank : a.key.compareTo(b.key);
+        });
+    final query = _query.trim().toLowerCase();
+    final shown = [
+      for (final source in all)
+        if ((_filter == _SourceFilter.all ||
+                (_filter == _SourceFilter.playlists && source.playlist != null) ||
+                (_filter == _SourceFilter.guides && source.guide != null) ||
+                (_filter == _SourceFilter.failed && failures.containsKey(source.key))) &&
+            (query.isEmpty ||
+                source.name.toLowerCase().contains(query) ||
+                source.address.toLowerCase().contains(query)))
+          source,
+    ];
+    final remote = [
+      for (final source in all)
+        if (source.remote) source,
+    ];
+    final autoOn = remote.where((source) => source.autoUpdate).length;
+    final busy = sources.busy.union(epg.busy);
+    final blocked = !sources.ready || !epg.ready || sources.importing || epg.importing || sources.syncAll != null;
+    final actions = _actions(t, blocked, busy.isNotEmpty);
+    final narrow = PageLayoutScope.isNarrow(context);
+    final inset = PageLayoutScope.insetOf(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (narrow)
+          PageHeadActionsScope(owner: NavigationItem.iptvSources, actions: actions, child: const SizedBox.shrink()),
+        Padding(
+          padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s4),
+          child: ModulePageHead(
+            title: t.iptv.sourcesTitle,
+            description: t.iptv.sourcesSummary(playlists: sources.playlists.length, guides: epg.sources.length),
+            actions: narrow ? const <Widget>[] : actions,
+          ),
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(inset, DsSpace.s8, inset, DsSpace.s24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: DsSpace.s16,
+              children: [
+                if (!narrow) _searchAndFilter(t),
+                DsListSection(
+                  header: Text(t.iptv.sourceUpdatePolicy),
+                  children: [
+                    SettingsConfigRow(
+                      leading: const DsIcon(DsIcons.refreshCw),
+                      title: t.iptv.autoSyncTitle,
+                      description: t.iptv.autoSyncDesc,
+                      control: DsSwitch(
+                        value: autoSync,
+                        onChanged: (value) => unawaited(ref.read(iptvAutoSyncProvider.notifier).set(value: value)),
+                      ),
+                    ),
+                    if (autoSync)
+                      SettingsChoiceRow<IptvUpdateInterval>(
+                        leading: const DsIcon(DsIcons.timer),
+                        title: t.iptv.updateInterval,
+                        description: t.iptv.autoUpdateHint,
+                        value: interval,
+                        options: [
+                          for (final value in IptvUpdateInterval.values)
+                            DsSelectOption(value: value, label: value.label(t)),
+                        ],
+                        onChanged: (value) => unawaited(ref.read(iptvUpdateIntervalProvider.notifier).select(value)),
+                      ),
+                    SettingsConfigRow(
+                      leading: const DsIcon(DsIcons.calendarClock),
+                      title: t.iptv.autoUpdate,
+                      description: remote.isEmpty
+                          ? t.iptv.autoUpdateNoRemote
+                          : t.iptv.sourcesAutoSummary(enabled: autoOn, total: remote.length),
+                      control: DsSwitch(
+                        value: remote.isNotEmpty && autoOn == remote.length,
+                        onChanged: remote.isEmpty || busy.isNotEmpty
+                            ? null
+                            : (value) => unawaited(_setAllAutoUpdate(value)),
+                      ),
+                    ),
+                  ],
+                ),
+                if (sources.syncAll case final round?)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: DsSpace.s4),
+                    child: Row(
+                      spacing: DsSpace.s8,
+                      children: [
+                        const DsSpinner(style: DsSpinnerStyle(size: 14)),
+                        Flexible(
+                          child: Text(t.iptv.sourcesSyncProgress(done: round.done, total: round.total)),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (loading)
+                  const SkeletonRows(rows: 6)
+                else if (failed)
+                  Center(
+                    child: DsEmptyState(
+                      icon: const DsIcon(DsIcons.cloudOff),
+                      title: Text(t.iptv.openFailed),
+                      description: Text(t.iptv.openFailedDescription),
+                      actions: [
+                        DsButton(onPressed: () => ref.invalidate(iptvLibraryProvider), child: Text(t.common.retry)),
+                      ],
+                    ),
+                  )
+                else if (all.isEmpty)
+                  Center(
+                    child: DsEmptyState(
+                      icon: const DsIcon(DsIcons.server),
+                      title: Text(t.iptv.sourcesEmptyTitle),
+                      description: Text(t.iptv.sourcesEmptyDescription),
+                      actions: [
+                        DsButton(
+                          onPressed: () => unawaited(runIptvPlaylistImport(context)),
+                          child: Text(t.iptv.importPlaylist),
+                        ),
+                      ],
+                    ),
+                  )
+                else if (shown.isEmpty)
+                  Center(
+                    child: DsEmptyState(
+                      icon: const DsIcon(DsIcons.search),
+                      title: Text(t.iptv.sourcesNoMatch),
+                      actions: [
+                        DsButton(
+                          variant: DsButtonVariant.secondary,
+                          onPressed: () => setState(() {
+                            _query = '';
+                            _filter = _SourceFilter.all;
+                            _searchController.clear();
+                          }),
+                          child: Text(t.iptv.sourceFilterAll),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  for (final source in shown)
+                    _SourceCard(
+                      source: source,
+                      failure: failures[source.key],
+                      busy: busy.contains(source.key),
+                      blocked: blocked,
+                      activeGuide: epg.activeId == source.guide?.id,
+                      onSync: () => unawaited(_sync(source)),
+                      onAutoUpdate: (value) => unawaited(_setAutoUpdate(source, value)),
+                      onDelete: () => unawaited(_delete(source)),
+                      onSelectGuide: source.guide == null
+                          ? null
+                          : () => unawaited(ref.read(iptvEpgProvider.notifier).selectGuide(source.guide)),
+                    ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _actions(Translations t, bool blocked, bool busy) {
+    final compact = PageLayoutScope.isNarrow(context);
+    return [
+      if (compact)
+        DsButton.icon(
+          variant: DsButtonVariant.secondary,
+          size: DsSize.sm,
+          semanticLabel: t.iptv.sourcesSearch,
+          icon: const DsIcon(DsIcons.search, size: 16),
+          onPressed: () => unawaited(
+            showAppPanel<void>(
+              context: context,
+              builder: (_) => AppPanel(title: Text(t.iptv.sourcesSearch), child: _searchField(t)),
+            ),
+          ),
+        ),
+      _filterMenu(t, compact: compact),
+      if (compact)
+        DsButton(
+          variant: DsButtonVariant.secondary,
+          size: DsSize.sm,
+          semanticLabel: t.iptv.emptyStartImportAction,
+          leading: const DsIcon(DsIcons.plus, size: 14),
+          onPressed: () => unawaited(
+            showAppPanel<void>(
+              context: context,
+              builder: (panelContext) => AppPanel(
+                title: Text(t.iptv.emptyStartImportAction),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: DsSpace.s8,
+                  children: [
+                    DsButton(
+                      variant: DsButtonVariant.secondary,
+                      size: DsSize.sm,
+                      leading: const DsIcon(DsIcons.plus, size: 16),
+                      onPressed: () {
+                        Navigator.of(panelContext).pop();
+                        unawaited(runIptvPlaylistImport(context));
+                      },
+                      child: Text(t.iptv.importPlaylist),
+                    ),
+                    DsButton(
+                      variant: DsButtonVariant.secondary,
+                      size: DsSize.sm,
+                      leading: const DsIcon(DsIcons.calendarClock, size: 16),
+                      onPressed: () {
+                        Navigator.of(panelContext).pop();
+                        unawaited(runIptvGuideImport(context));
+                      },
+                      child: Text(t.iptv.importGuide),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          child: Text(t.iptv.emptyStartImportAction),
+        )
+      else
+        DsMenuAnchor(
+          semanticLabel: t.iptv.emptyStartImportAction,
+          items: [
+            DsMenuItem(
+              leading: const DsIcon(DsIcons.plus, size: 16),
+              label: Text(t.iptv.importPlaylist),
+              onPressed: () => unawaited(runIptvPlaylistImport(context)),
+            ),
+            DsMenuItem(
+              leading: const DsIcon(DsIcons.calendarClock, size: 16),
+              label: Text(t.iptv.importGuide),
+              onPressed: () => unawaited(runIptvGuideImport(context)),
+            ),
+          ],
+          builder: (context, controller, _) => DsButton(
+            variant: DsButtonVariant.secondary,
+            size: DsSize.sm,
+            semanticLabel: t.iptv.emptyStartImportAction,
+            leading: const DsIcon(DsIcons.plus, size: 14),
+            onPressed: controller.toggle,
+            child: Text(t.iptv.emptyStartImportAction),
+          ),
+        ),
+      DsButton(
+        variant: DsButtonVariant.secondary,
+        size: DsSize.sm,
+        semanticLabel: t.iptv.syncAll,
+        leading: const DsIcon(DsIcons.refreshCw, size: 14),
+        loading: ref.watch(iptvSourcesProvider).syncAll != null,
+        onPressed: blocked || busy ? null : () => unawaited(syncAllIptvSources(context, ref)),
+        child: Text(t.iptv.syncAll),
+      ),
+    ];
+  }
+
+  Widget _searchAndFilter(Translations t) => Row(
+    spacing: DsSpace.s8,
+    children: [
+      Expanded(child: _searchField(t)),
+      _filterMenu(t),
+    ],
+  );
+
+  Widget _searchField(Translations t) => DsTextField(
+    controller: _searchController,
+    clearable: true,
+    placeholder: t.iptv.sourcesSearch,
+    leading: const DsIcon(DsIcons.search, size: 16),
+    semanticLabel: t.iptv.sourcesSearch,
+    onChanged: (value) => setState(() => _query = value),
+  );
+
+  String _filterLabel(Translations t) => switch (_filter) {
+    _SourceFilter.all => t.iptv.sourceFilterAll,
+    _SourceFilter.playlists => t.iptv.importKindPlaylist,
+    _SourceFilter.guides => t.iptv.importKindGuide,
+    _SourceFilter.failed => t.iptv.sourceFilterFailed,
+  };
+
+  Widget _filterMenu(Translations t, {bool compact = false}) {
+    if (compact) {
+      return DsButton(
+        variant: DsButtonVariant.secondary,
+        size: DsSize.sm,
+        semanticLabel: t.iptv.sourceFilter,
+        leading: const DsIcon(DsIcons.list, size: 14),
+        onPressed: () async {
+          final picked = await showChoiceDialog<_SourceFilter>(
+            context: context,
+            title: t.iptv.sourceFilter,
+            value: _filter,
+            options: [
+              for (final filter in _SourceFilter.values)
+                DsSelectOption(
+                  value: filter,
+                  label: switch (filter) {
+                    _SourceFilter.all => t.iptv.sourceFilterAll,
+                    _SourceFilter.playlists => t.iptv.importKindPlaylist,
+                    _SourceFilter.guides => t.iptv.importKindGuide,
+                    _SourceFilter.failed => t.iptv.sourceFilterFailed,
+                  },
+                ),
+            ],
+          );
+          if (picked != null && mounted) setState(() => _filter = picked);
+        },
+        child: Text(_filterLabel(t)),
+      );
+    }
+    return DsMenuAnchor(
+      semanticLabel: t.iptv.sourceFilter,
+      items: [
+        for (final filter in _SourceFilter.values)
+          DsMenuItem(
+            checked: _filter == filter,
+            label: Text(switch (filter) {
+              _SourceFilter.all => t.iptv.sourceFilterAll,
+              _SourceFilter.playlists => t.iptv.importKindPlaylist,
+              _SourceFilter.guides => t.iptv.importKindGuide,
+              _SourceFilter.failed => t.iptv.sourceFilterFailed,
+            }),
+            onPressed: () => setState(() => _filter = filter),
+          ),
+      ],
+      builder: (context, controller, _) => DsButton(
+        variant: DsButtonVariant.secondary,
+        size: DsSize.sm,
+        semanticLabel: t.iptv.sourceFilter,
+        trailing: const DsIcon(DsIcons.chevronDown, size: 14),
+        onPressed: controller.toggle,
+        child: Text(_filterLabel(t)),
+      ),
+    );
+  }
+
+  Future<void> _setAllAutoUpdate(bool value) async {
+    await ref.read(iptvSourcesProvider.notifier).setAllAutoUpdate(value: value);
+    await ref.read(iptvEpgProvider.notifier).setAllAutoUpdate(value: value);
+  }
+
+  Future<void> _setAutoUpdate(_ManagedSource source, bool value) async {
+    final playlist = source.playlist;
+    if (playlist != null) {
+      await ref.read(iptvSourcesProvider.notifier).setAutoUpdate(playlist, value: value);
+    } else if (source.guide case final guide?) {
+      await ref.read(iptvEpgProvider.notifier).setAutoUpdate(guide, value: value);
+    }
+  }
+
+  Future<void> _sync(_ManagedSource source) async {
+    final playlist = source.playlist;
+    final guide = source.guide;
+    final IptvImportResult? result;
+    if (playlist != null) {
+      result = await ref.read(iptvSourcesProvider.notifier).syncPlaylist(playlist);
+    } else if (guide != null) {
+      result = await ref.read(iptvEpgProvider.notifier).syncSource(guide);
+    } else {
+      result = null;
+    }
+    if (!mounted || result == null) return;
+    final t = context.t;
+    showDsToast(
+      context: context,
+      title: result.isImported ? t.iptv.synced(name: source.name) : _failureText(t, result),
+      status: result.isImported ? DsStatus.success : DsStatus.danger,
+    );
+  }
+
+  Future<void> _delete(_ManagedSource source) async {
+    final t = context.t;
+    final playlist = source.playlist;
+    final guide = source.guide;
+    final confirmed = await showAppConfirm(
+      context: context,
+      title: t.iptv.delete,
+      description: playlist != null
+          ? t.iptv.sourcesDeletePlaylistDesc(name: source.name, channels: source.count)
+          : t.iptv.sourcesDeleteGuideDesc(name: source.name),
+      confirmLabel: t.common.delete,
+      cancelLabel: t.common.cancel,
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
+    final deleted = switch ((playlist, guide)) {
+      (final playlist?, _) => await ref.read(iptvSourcesProvider.notifier).deletePlaylist(playlist),
+      (_, final guide?) => await ref.read(iptvEpgProvider.notifier).deleteSource(guide),
+      _ => false,
+    };
+    if (mounted && deleted) {
+      showDsToast(
+        context: context,
+        title: t.iptv.deleted(name: source.name),
+      );
+    }
+  }
+}
+
+final class _SourceCard extends StatelessWidget {
+  const _SourceCard({
+    required this.source,
+    required this.failure,
+    required this.busy,
+    required this.blocked,
+    required this.activeGuide,
+    required this.onSync,
+    required this.onAutoUpdate,
+    required this.onDelete,
+    required this.onSelectGuide,
+  });
+
+  final _ManagedSource source;
+  final IptvSourceFailure? failure;
+  final bool busy;
+  final bool blocked;
+  final bool activeGuide;
+  final VoidCallback onSync;
+  final ValueChanged<bool> onAutoUpdate;
+  final VoidCallback onDelete;
+  final VoidCallback? onSelectGuide;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    final wide = !PageLayoutScope.isNarrow(context);
+    final failure = this.failure;
+    final details = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: DsSpace.s4,
+      children: [
+        Row(
+          spacing: DsSpace.s8,
+          children: [
+            Flexible(
+              child: Text(
+                source.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.typography.body.copyWith(fontWeight: FontWeight.w600, color: colors.text),
+              ),
+            ),
+            DsBadge(label: Text(source.playlist != null ? t.iptv.importKindPlaylist : t.iptv.importKindGuide)),
+            if (activeGuide) DsBadge(label: Text(t.iptv.inUse), status: DsStatus.success),
+          ],
+        ),
+        if (source.address.isNotEmpty)
+          Text(
+            _displayAddress(source.address),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.typography.small.copyWith(color: colors.textMuted),
+          ),
+        Wrap(
+          spacing: DsSpace.s12,
+          runSpacing: DsSpace.s4,
+          children: [
+            Text(
+              t.iptv.channelCount(count: source.count),
+              style: theme.typography.caption.copyWith(color: colors.textSubtle),
+            ),
+            Text(
+              source.remote ? t.iptv.sourceRemote : t.iptv.sourceLocal,
+              style: theme.typography.caption.copyWith(color: colors.textSubtle),
+            ),
+            Text(
+              source.updatedAt == null
+                  ? t.iptv.sourceNeverUpdated
+                  : source.playlist != null
+                  ? t.iptv.importedAt(time: _timestamp(source.updatedAt!))
+                  : t.iptv.lastRefresh(time: _timestamp(source.updatedAt!)),
+              style: theme.typography.caption.copyWith(color: colors.textSubtle),
+            ),
+          ],
+        ),
+        if (failure != null)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: DsSpace.s6,
+            children: [
+              DsIcon(DsIcons.circleAlert, size: 16, color: colors.danger.fill),
+              Expanded(
+                child: Text(
+                  _failureLabel(t, failure),
+                  style: theme.typography.small.copyWith(color: colors.danger.fill),
+                ),
+              ),
+            ],
+          ),
+      ],
+    );
+    final controls = Wrap(
+      spacing: DsSpace.s4,
+      runSpacing: DsSpace.s4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (source.remote) ...[
+          Text(t.iptv.autoUpdate, style: theme.typography.small.copyWith(color: colors.textMuted)),
+          DsSwitch(
+            value: source.autoUpdate,
+            semanticLabel: '${t.iptv.autoUpdate} · ${source.name}',
+            onChanged: busy ? null : onAutoUpdate,
+          ),
+        ],
+        if (source.remote)
+          IptvIconAction(
+            icon: DsIcons.refreshCw,
+            label: failure == null ? t.iptv.sync : t.common.retry,
+            busy: busy,
+            onPressed: blocked ? null : onSync,
+          ),
+        DsMenuAnchor(
+          semanticLabel: source.name,
+          items: [
+            if (source.guide != null)
+              DsMenuItem(
+                leading: const DsIcon(DsIcons.check, size: 16),
+                checked: activeGuide,
+                label: Text(t.iptv.sourceUseGuide),
+                onPressed: onSelectGuide,
+              ),
+            DsMenuItem(
+              leading: const DsIcon(DsIcons.trash2, size: 16),
+              label: Text(t.iptv.delete, style: TextStyle(color: colors.danger.fill)),
+              onPressed: busy ? null : onDelete,
+            ),
+          ],
+          builder: (context, controller, _) =>
+              IptvIconAction(icon: DsIcons.chevronDown, label: t.iptv.colActions, onPressed: controller.toggle),
+        ),
+      ],
+    );
+    return DsCard(
+      child: wide
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: DsSpace.s12,
+              children: [
+                Expanded(child: details),
+                controls,
+              ],
+            )
+          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: DsSpace.s8, children: [details, controls]),
+    );
+  }
+}
+
+String _timestamp(DateTime value) {
+  final local = value.toLocal();
+  String two(int number) => number.toString().padLeft(2, '0');
+  return '${local.year}-${two(local.month)}-${two(local.day)} ${two(local.hour)}:${two(local.minute)}';
+}
+
+String _displayAddress(String address) {
+  final uri = Uri.tryParse(address);
+  if (uri == null || !uri.hasAuthority || uri.userInfo.isEmpty) return address;
+  return uri.replace(userInfo: 'account').toString().replaceFirst('account@', '•••@');
+}
+
+String _failureText(Translations t, IptvImportResult result) => _failureMessage(t, result.failure, result.statusCode);
+
+String _failureLabel(Translations t, IptvSourceFailure failure) =>
+    _failureMessage(t, failure.failure, failure.statusCode);
+
+String _failureMessage(Translations t, IptvImportFailure? failure, int? statusCode) => switch (failure) {
+  IptvImportFailure.httpStatus => t.iptv.failureHttpStatus(code: statusCode ?? 0),
+  IptvImportFailure.timeout => t.iptv.failureTimeout,
+  IptvImportFailure.unreachable => t.iptv.failureUnreachable,
+  IptvImportFailure.tls => t.iptv.failureTls,
+  IptvImportFailure.webPage => t.iptv.failureWebPage,
+  IptvImportFailure.guideFile => t.iptv.failureGuideFile,
+  IptvImportFailure.noChannels => t.iptv.failureNoChannels,
+  IptvImportFailure.truncated => t.iptv.failureTruncated,
+  IptvImportFailure.unreadable => t.iptv.failureUnreadable,
+  IptvImportFailure.nameTaken => t.iptv.failureNameTaken,
+  IptvImportFailure.storage => t.iptv.failureStorage,
+  null => t.iptv.sourceUpdateFailed,
+};

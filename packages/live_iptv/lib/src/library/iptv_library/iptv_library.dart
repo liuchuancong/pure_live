@@ -36,7 +36,10 @@ final class IptvLibrary {
   List<IptvGroup> _groups = const [];
   Map<String, IptvLineHealth> _health = const {};
   bool _loaded = false;
-  bool _writing = false;
+  int _writes = 0;
+  Completer<void>? _writesIdle;
+
+  bool get _writing => _writes > 0;
 
   /// Bumped by every commit this library makes, and read by [_reload] to
   /// notice a write that landed while it was reading.
@@ -579,6 +582,7 @@ final class IptvLibrary {
       importedAt: DateTime.now(),
       url: url ?? existing?.url,
       channelCount: entries.length,
+      autoUpdate: existing?.autoUpdate ?? true,
       guideUrls: result.header.guideUrls,
     );
     _channels = next;
@@ -727,6 +731,16 @@ final class IptvLibrary {
     ];
     await _commitWith(() => store.savePlaylists(_playlists));
     return true;
+  }
+
+  /// Updates a playlist record without re-reading its channels.
+  Future<void> updatePlaylist(IptvPlaylist source) async {
+    if (_playlistById(source.id) == null) return;
+    _playlists = [
+      for (final saved in _playlists)
+        if (saved.id == source.id) source else saved,
+    ];
+    await _commitWith(() => store.savePlaylists(_playlists));
   }
 
   /// The playlist held at [id], or null.
@@ -1021,23 +1035,21 @@ final class IptvLibrary {
   };
 
   Future<void> _commitGroups() async {
-    _writing = true;
-    _revision++;
+    _beginWrite();
     try {
       await store.saveGroups(_groups);
     } finally {
-      _writing = false;
+      _endWrite();
     }
     _changes.add(null);
   }
 
   Future<void> _commitHealth() async {
-    _writing = true;
-    _revision++;
+    _beginWrite();
     try {
       await store.saveLineHealth(_health.values.toList());
     } finally {
-      _writing = false;
+      _endWrite();
     }
     _changes.add(null);
   }
@@ -1178,15 +1190,14 @@ final class IptvLibrary {
   }
 
   Future<void> _commitGuide() async {
-    _writing = true;
-    _revision++;
+    _beginWrite();
     try {
       await store.saveGuideSources(_sources);
       await store.saveGuideChannels(_guideChannels);
       await store.saveGuideProgrammes(_programmes);
       await store.saveGuideMappings(_mappings);
     } finally {
-      _writing = false;
+      _endWrite();
     }
     _changes.add(null);
   }
@@ -1210,13 +1221,13 @@ final class IptvLibrary {
 
   /// A change the store reported: another writer's, or the library's own.
   ///
-  /// The library's own writes are ignored while they are in flight, because
-  /// reloading between the four lists one commit writes would undo the write
-  /// still running. A commit that has already finished is a different matter:
-  /// another window's store, and this one's own, both arrive here, and
-  /// [_reload] decides whether the snapshot it read is still current.
+  /// The library's own writes request another pass when one is running,
+  /// because reloading between the lists one commit writes would undo the
+  /// write still in flight. [_reload] starts only outside a commit and checks
+  /// its revision before installing a snapshot.
   void _storeChanged() {
-    if (_writing) {
+    if (_writing || _reloading) {
+      _reloadAgain = true;
       return;
     }
     unawaited(_reload());
@@ -1231,9 +1242,10 @@ final class IptvLibrary {
   /// the lists and checked after: if a commit got in between, this snapshot is
   /// stale and the pass is taken again rather than applied.
   ///
-  /// Requests that arrive while a pass is running do not start a second read;
-  /// they raise the re-run flag, so the pass going around once more ends up
-  /// holding whatever the store said last.
+  /// Requests that arrive during a pass wait for it to finish. A pass never
+  /// begins another read while a commit is writing: the store publishes each
+  /// document separately, so a half-committed snapshot could otherwise remove
+  /// a playlist that is still present in memory.
   Future<void> _reload() async {
     if (_reloading) {
       _reloadAgain = true;
@@ -1243,6 +1255,10 @@ final class IptvLibrary {
     try {
       do {
         _reloadAgain = false;
+        if (_writing) {
+          await _writesIdle?.future;
+          continue;
+        }
         final revision = _revision;
         final channels = await store.loadChannels();
         final playlists = await store.loadPlaylists();
@@ -1277,16 +1293,28 @@ final class IptvLibrary {
 
   Future<void> _commit() => _commitWith(() => store.saveChannels(_channels));
 
-  /// Runs [writes] as one commit: the store's change echo of them is not
-  /// taken for another writer's, and listeners hear once they all landed.
+  /// Runs [writes] as one commit. Store notifications request a fresh pass,
+  /// but that pass waits for every document to land; library listeners hear
+  /// once after the complete write.
   Future<void> _commitWith(Future<void> Function() writes) async {
-    _writing = true;
-    _revision++;
+    _beginWrite();
     try {
       await writes();
     } finally {
-      _writing = false;
+      _endWrite();
     }
     _changes.add(null);
+  }
+
+  void _beginWrite() {
+    if (_writes++ == 0) _writesIdle = Completer<void>();
+    _revision++;
+  }
+
+  void _endWrite() {
+    if (--_writes != 0) return;
+    final idle = _writesIdle!;
+    _writesIdle = null;
+    idle.complete();
   }
 }

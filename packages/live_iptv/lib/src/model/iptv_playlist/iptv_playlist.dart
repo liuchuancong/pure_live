@@ -21,6 +21,7 @@ abstract class IptvPlaylist implements Built<IptvPlaylist, IptvPlaylistBuilder> 
     required DateTime importedAt,
     String? url,
     int channelCount = 0,
+    bool autoUpdate = true,
     List<String> guideUrls = const <String>[],
   }) => IptvPlaylist(
     (b) => b
@@ -29,6 +30,7 @@ abstract class IptvPlaylist implements Built<IptvPlaylist, IptvPlaylistBuilder> 
       ..importedAt = importedAt
       ..url = url
       ..channelCount = channelCount
+      ..autoUpdate = autoUpdate
       ..guideUrls.replace(guideUrls),
   );
 
@@ -41,6 +43,7 @@ abstract class IptvPlaylist implements Built<IptvPlaylist, IptvPlaylistBuilder> 
   @BuiltValueHook(initializeBuilder: true)
   static void _initialize(IptvPlaylistBuilder b) => b
     ..channelCount = 0
+    ..autoUpdate = true
     ..guideUrls.replace(const <String>[]);
 
   /// The serializer built_value registers in [serializers].
@@ -60,6 +63,9 @@ abstract class IptvPlaylist implements Built<IptvPlaylist, IptvPlaylistBuilder> 
 
   /// How many channels the last import produced.
   int get channelCount;
+
+  /// Whether scheduled updates may re-fetch this remote playlist.
+  bool get autoUpdate;
 
   /// The guide addresses the playlist's own header declared (`x-tvg-url`,
   /// `url-tvg`), in the order it listed them: the first is the provider's

@@ -9,6 +9,7 @@ import 'package:live_iptv/live_iptv.dart' show XtreamSource;
 import 'package:live_platform/live_platform.dart' show FormFactor;
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/iptv/controllers/iptv_import_flow.dart';
 import 'package:pure_live/modules/iptv/views/iptv_import_preview_pane.dart';
 import 'package:pure_live/modules/iptv/views/iptv_import_source_pane.dart';
@@ -225,6 +226,7 @@ final class _IptvImportPageState extends ConsumerState<IptvImportPage> {
       context,
       PhoneInputRequest(
         title: t.iptv.importPageTitle,
+        submitLabel: t.common.confirm,
         note: t.iptv.importScanHint,
         fields: [
           PhoneInputField(key: 'url', label: t.iptv.playlistUrl, hint: t.iptv.playlistUrlHint),
@@ -299,7 +301,7 @@ final class _IptvImportPageState extends ConsumerState<IptvImportPage> {
             final width = constraints.maxWidth;
             final wide = width >= LiveWindow.expanded;
             final compact = width < LiveWindow.compact;
-            final inset = LiveWindow.pageInset(width);
+            final inset = PageLayoutScope.insetOf(context);
             final source = IptvImportSourcePane(inputs: inputs, rail: wide, phone: _tv);
             final Widget content;
             if (wide) {
@@ -425,23 +427,43 @@ final class _Header extends ConsumerWidget {
     final back = compact && flow.step != IptvImportStep.source && !busy
         ? controller.backToSource
         : () => Navigator.of(context).maybePop();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: DsSpace.s8,
-      children: [
-        PageHeader(
-          title: t.iptv.importPageTitle,
-          onBack: back,
-          actions: [
-            if (!compact) ...[_StepStrip(step: flow.step), kind],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final stacked =
+            compact ||
+            constraints.maxWidth < LiveWindow.toolbar ||
+            AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: DsSpace.s8,
+          children: [
+            PageHeader(
+              title: t.iptv.importPageTitle,
+              onBack: back,
+              actions: [
+                if (!stacked) ...[_StepStrip(step: flow.step), kind],
+              ],
+            ),
+            if (stacked)
+              Padding(
+                padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: DsSpace.s8,
+                  children: [
+                    if (!compact)
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: _StepStrip(step: flow.step),
+                      ),
+                    kind,
+                  ],
+                ),
+              ),
           ],
-        ),
-        if (compact)
-          Padding(
-            padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
-            child: Row(children: [Expanded(child: kind)]),
-          ),
-      ],
+        );
+      },
     );
   }
 }

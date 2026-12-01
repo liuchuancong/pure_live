@@ -8,12 +8,14 @@ import 'dart:io' show Directory;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:live_iptv/live_iptv.dart' show InMemoryIptvStore, IptvImporter, IptvLibrary;
+import 'package:live_iptv/live_iptv.dart'
+    show EpgSourceX, InMemoryIptvStore, IptvImportFailure, IptvImporter, IptvLibrary;
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 
 import 'package:pure_live/app/logging/app_log.dart' show initAppLog;
 import 'package:pure_live/modules/iptv/controllers/iptv_controller.dart' show iptvImporterProvider, iptvLibraryProvider;
 import 'package:pure_live/modules/iptv/controllers/iptv_epg_controller.dart' show iptvEpgProvider;
+import 'package:pure_live/modules/iptv/controllers/iptv_source_updates.dart' show iptvSourceUpdatesProvider;
 
 const _playlist = '''
 #EXTM3U
@@ -45,6 +47,9 @@ String _guideXml() {
 ''';
 }
 
+final answers = <String, String>{};
+Exception? Function()? fetchThrow;
+
 Future<(ProviderContainer, IptvLibrary)> _container() async {
   await StoragePrefs.initSeeded({});
   // The manager logs its post-import pass; an uninitialized log would make
@@ -59,7 +64,20 @@ Future<(ProviderContainer, IptvLibrary)> _container() async {
       iptvImporterProvider.overrideWith(
         (ref) => IptvImporter(
           library: library,
-          fetch: (url, {headers = const {}}) => throw StateError('no network in this test: $url'),
+          fetchBytes: (url, {headers = const {}}) async {
+            final thrown = fetchThrow?.call();
+            if (thrown != null) throw thrown;
+            final text = answers[url.toString()];
+            if (text == null) throw StateError('no answer for $url');
+            return utf8.encode(text);
+          },
+          fetch: (url, {headers = const {}}) async {
+            final thrown = fetchThrow?.call();
+            if (thrown != null) throw thrown;
+            final text = answers[url.toString()];
+            if (text == null) throw StateError('no answer for $url');
+            return text;
+          },
         ),
       ),
     ],
@@ -72,6 +90,11 @@ Future<(ProviderContainer, IptvLibrary)> _container() async {
 }
 
 void main() {
+  setUp(() {
+    answers.clear();
+    fetchThrow = null;
+  });
+
   test('a manager over a library without guides starts empty and unset', () async {
     final (container, _) = await _container();
     final state = container.read(iptvEpgProvider);
@@ -160,5 +183,68 @@ void main() {
     await notifier.selectGuide(source);
     expect(container.read(iptvEpgProvider).activeId, source.id);
     expect(StoragePrefs.getString('iptv.guide.active'), source.id);
+  });
+
+  test('a failed guide sync keeps its schedule and a retry clears the failure', () async {
+    final (container, library) = await _container();
+    const url = 'http://x/guide.xml';
+    answers[url] = _guideXml();
+    final notifier = container.read(iptvEpgProvider.notifier);
+    final preview = await notifier.previewUrl(Uri.parse(url));
+    expect((await notifier.commitPreview(preview, name: '中央')).isImported, isTrue);
+    final source = container.read(iptvEpgProvider).sources.single;
+    final key = 'g:${source.id}';
+
+    fetchThrow = () => Exception('down');
+    expect((await notifier.syncSource(source))!.isImported, isFalse);
+    final failure = container.read(iptvSourceUpdatesProvider)[key];
+    expect(failure, isNotNull);
+    expect(failure!.failure, IptvImportFailure.unreachable);
+    final now = DateTime.now();
+    final channelKey = library.guideKeyFor(library.channels.single);
+    expect(
+      library.programmes(
+        channelKey!,
+        from: now.subtract(const Duration(hours: 1)),
+        to: now.add(const Duration(hours: 1)),
+      ),
+      hasLength(1),
+    );
+
+    fetchThrow = null;
+    expect((await notifier.syncSource(source))!.isImported, isTrue);
+    expect(container.read(iptvSourceUpdatesProvider), isEmpty);
+    expect(
+      library.programmes(
+        channelKey,
+        from: now.subtract(const Duration(hours: 1)),
+        to: now.add(const Duration(hours: 1)),
+      ),
+      hasLength(1),
+    );
+  });
+
+  test('automatic update policy defaults on and bulk changes leave local guides alone', () async {
+    final (container, library) = await _container();
+    final notifier = container.read(iptvEpgProvider.notifier);
+    const url = 'http://x/guide.xml';
+    answers[url] = _guideXml();
+    final remotePreview = await notifier.previewUrl(Uri.parse(url));
+    await notifier.commitPreview(remotePreview, name: '远程');
+    final localPreview = await notifier.previewBytes(utf8.encode(_guideXml()), source: 'guide.xml');
+    await notifier.commitPreview(localPreview, name: '本地', replace: true);
+    final remote = library.guideSources.singleWhere((source) => source.isRemote);
+    final local = library.guideSources.singleWhere((source) => !source.isRemote);
+    expect(remote.autoUpdate, isTrue);
+    expect(local.autoUpdate, isTrue);
+
+    await notifier.setAutoUpdate(remote, value: false);
+    expect(library.guideSource(remote.id)!.autoUpdate, isFalse);
+    await notifier.setAllAutoUpdate(value: false);
+    expect(library.guideSource(remote.id)!.autoUpdate, isFalse);
+    expect(library.guideSource(local.id)!.autoUpdate, isTrue);
+    await notifier.setAllAutoUpdate(value: true);
+    expect(library.guideSource(remote.id)!.autoUpdate, isTrue);
+    expect(library.guideSource(local.id)!.autoUpdate, isTrue);
   });
 }

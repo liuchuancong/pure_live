@@ -143,7 +143,7 @@ final class IptvImportPreviewFooter extends ConsumerWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: DsSpace.s16, vertical: DsSpace.s12),
-        child: Row(mainAxisAlignment: MainAxisAlignment.end, spacing: DsSpace.s8, children: actions),
+        child: Wrap(alignment: WrapAlignment.end, spacing: DsSpace.s8, runSpacing: DsSpace.s8, children: actions),
       ),
     );
   }
@@ -178,19 +178,32 @@ String iptvImportFailureWords(IptvImportResult result, Translations t) => switch
 String _details(IptvImportResult? result, List<PlaylistIssue> issues, {String? source}) =>
     [?source, if (result != null) '$result', for (final issue in issues) '$issue'].join('\n');
 
-final class _PlaylistPreview extends ConsumerWidget {
+final class _PlaylistPreview extends ConsumerStatefulWidget {
   const _PlaylistPreview({required this.flow});
 
   final IptvImportFlowState flow;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_PlaylistPreview> createState() => _PlaylistPreviewState();
+}
+
+final class _PlaylistPreviewState extends ConsumerState<_PlaylistPreview> {
+  final _groupCounts = Expando<Map<String, int>>();
+
+  /// The parser's exact group counts, computed once for this result. Editing
+  /// the import name or toggling one group rebuilds the preview but must not
+  /// walk every source again; a newly parsed result replaces the cache.
+  Map<String, int> _groupsOf(PlaylistParseResult result) => _groupCounts[result] ??= result.groupCounts;
+
+  @override
+  Widget build(BuildContext context) {
+    final flow = widget.flow;
     final t = context.t;
     final preview = flow.playlist!;
     final result = preview.result;
     final controller = ref.read(iptvImportFlowProvider.notifier);
     final clash = controller.nameClash();
-    final groups = result.groupCounts;
+    final groups = _groupsOf(result);
     final header = result.header;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -434,6 +447,7 @@ final class _GroupPicker extends ConsumerWidget {
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
     final controller = ref.read(iptvImportFlowProvider.notifier);
+    final groupEntries = groups.entries.toList(growable: false);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s8,
@@ -464,27 +478,28 @@ final class _GroupPicker extends ConsumerWidget {
             border: Border.all(color: colors.border),
             borderRadius: BorderRadius.circular(theme.radii.card - 6),
           ),
-          child: ListView(
-            shrinkWrap: true,
+          child: ListView.builder(
             padding: const EdgeInsets.symmetric(vertical: DsSpace.s4),
-            children: [
-              for (final MapEntry(key: group, value: count) in groups.entries)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s4),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: DsCheckbox(
-                          value: !flow.hiddenGroups.contains(group),
-                          onChanged: (value) => controller.toggleGroup(group, shown: value ?? false),
-                          label: Text(group.isEmpty ? t.iptv.ungrouped : group),
-                        ),
+            itemCount: groupEntries.length,
+            itemBuilder: (context, index) {
+              final MapEntry(key: group, value: count) = groupEntries[index];
+              return Padding(
+                key: ValueKey<String>(group),
+                padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: DsCheckbox(
+                        value: !flow.hiddenGroups.contains(group),
+                        onChanged: (value) => controller.toggleGroup(group, shown: value ?? false),
+                        label: Text(group.isEmpty ? t.iptv.ungrouped : group),
                       ),
-                      Text('$count', style: theme.typography.caption.copyWith(color: colors.textMuted)),
-                    ],
-                  ),
+                    ),
+                    Text('$count', style: theme.typography.caption.copyWith(color: colors.textMuted)),
+                  ],
                 ),
-            ],
+              );
+            },
           ),
         ),
       ],
