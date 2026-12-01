@@ -10,7 +10,6 @@ import 'package:go_router/go_router.dart' show GoRouterHelper;
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:live_device/live_device.dart'
     show PlatformScreenAwakeService, PlatformScreenOrientationService, ScreenAwakeService, ScreenOrientationService;
-import 'package:live_platform/live_platform.dart';
 import 'package:live_vod/live_vod.dart';
 import 'package:media_core/media_core.dart'
     show
@@ -25,6 +24,7 @@ import 'package:media_core/media_core.dart'
         PlayerTransportState,
         PresentationMode;
 import 'package:pure_live/app/app.dart';
+import 'package:pure_live/app/windows/tray/tray_playback_binding.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/huya/controller/huya_downloads.dart';
@@ -84,7 +84,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
   /// edge brings it back.
   bool _columnOpen = true;
 
-  /// The page's own mute, the bar button's state; the slider speaks past it.
+  /// The page's own mute; the app's global mute overrides it.
   bool _muted = false;
   bool _globalMute = false;
 
@@ -150,6 +150,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
   /// The sleep timer this page owns while it stands: its fire stops this
   /// video, and leaving disarms it.
   late final SleepTimerController _sleepTimerNotifier;
+  late final TrayPlaybackExecutor _trayExecutor = _executeTrayAction;
 
   /// The presentation mode, followed through a manual listener for the same
   /// reason: the leaving page reads its own field, not `ref`.
@@ -160,6 +161,9 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
       (defaultTargetPlatform == TargetPlatform.windows ||
           defaultTargetPlatform == TargetPlatform.macOS ||
           defaultTargetPlatform == TargetPlatform.linux);
+
+  bool get _playerReady =>
+      _handle != null && _controller != null && (_transport?.initialized ?? false) && !(_controller?.busy ?? false);
 
   static final _Idle _idle = _Idle();
 
@@ -337,7 +341,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
         preferredBackend: ref.read(playerKernelBackendProvider).id,
       );
       if (_disposed) {
-        silencePlayer(handle);
+        unawaited(silencePlayer(handle));
         unawaited(kernel.release(handle.id));
         return;
       }
@@ -370,6 +374,11 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
   /// transport the bar and the hide clock read, and the geometry the
   /// fullscreen and small-window drivers shape their surfaces from.
   void _bind(PlayerHandle handle) {
+    unawaited(_transportSub?.cancel() ?? Future<void>.value());
+    unawaited(_geometrySub?.cancel() ?? Future<void>.value());
+    _transportSub = null;
+    _geometrySub = null;
+    _aspectRatio = 16 / 9;
     _transportSub = handle.playbackStream.listen((state) {
       if (!mounted) return;
       setState(() => _transport = state);
@@ -379,10 +388,12 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
       }
     });
     _geometrySub = handle.geometryController.state.listen((state) {
-      if (!mounted) return;
+      if (!mounted || !identical(_handle, handle)) return;
       final size = state.geometry.videoSize;
       if (size.width <= 0 || size.height <= 0) return;
-      _aspectRatio = size.width / size.height;
+      final ratio = size.width / size.height;
+      if (!ratio.isFinite || (_aspectRatio - ratio).abs() < 0.01) return;
+      setState(() => _aspectRatio = ratio);
       ref.read(fullscreenDriverProvider).onVideoSize(size.width, size.height);
       ref.read(pipDriverProvider).onVideoSize(size.width, size.height);
     });
@@ -441,7 +452,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
       retirement = controller.retirement;
     }
     if (handle != null && kernel != null) {
-      silencePlayer(handle);
+      unawaited(silencePlayer(handle));
       retirement = Future.wait<void>([retirement, kernel.release(handle.id)]).then((_) {});
     }
     unawaited(retirement);
@@ -490,7 +501,13 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
   }
 
   Future<void> _toggle() async {
-    await _controller?.togglePlayPause();
+    final controller = _controller;
+    if (controller == null || !_playerReady) return;
+    if (!(_transport?.isPlaying ?? false) && _sleepStopped) {
+      _sleepStopped = false;
+      if (mounted) setState(() {});
+    }
+    await controller.togglePlayPause();
   }
 
   Future<void> _step(int seconds) async {
@@ -652,7 +669,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
   /// idle, the room's keepControls rule — the remote's focus walk is the
   /// only way through the bar, and a bar that folds under a focused button
   /// strands the walk.
-  bool get _isTv => ref.read(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv;
+  bool get _isTv => ref.read(adaptiveDeviceProvider).isTv;
 
   void _scheduleHide() {
     // The tracker still walks the regions a leaving page owned: its exit
@@ -709,6 +726,15 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
       title: file == null ? t.player.screenshotFailed : t.player.screenshotSaved(name: file.uri.pathSegments.last),
       status: file == null ? DsStatus.danger : DsStatus.success,
     );
+  }
+
+  /// The rendition playing now, sent to a TV on the local network — the same
+  /// dialog the other video pages open, over the address and the station's
+  /// page headers.
+  Future<void> _cast() async {
+    final target = _controller?.castTarget;
+    if (target == null) return;
+    await showCastUriDialog(context, url: target.url, title: _controller?.video.title, headers: target.headers);
   }
 
   Future<void> _toggleFullscreen() async {
@@ -784,7 +810,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     );
     if (!ok || !mounted || _disposed) return;
     // The window now carries the sound: this page goes quiet before it pops.
-    silencePlayer(handle);
+    unawaited(silencePlayer(handle));
     if (mounted && context.mounted && Navigator.of(context).canPop()) Navigator.of(context).pop();
   }
 
@@ -800,13 +826,85 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     if (Navigator.of(context).canPop()) Navigator.of(context).pop();
   }
 
-  /// The page's own mute; the slider un-mutes by speaking.
+  TrayPlaybackSnapshot? _traySnapshot(WidgetRef ref) {
+    final handle = _handle;
+    final controller = _controller;
+    if (!_playerReady || _startFailed || controller?.error != null || handle == null || controller == null) return null;
+    final title = controller.video.title;
+    if (title.isEmpty) return null;
+    return TrayPlaybackSnapshot(
+      title: title,
+      playing: _transport?.isPlaying ?? false,
+      muted: _effectivelyMuted,
+      actions: {
+        TrayPlaybackAction.togglePlay,
+        TrayPlaybackAction.rewind,
+        TrayPlaybackAction.forward,
+        TrayPlaybackAction.mute,
+        if (handle.canCaptureScreenshot) TrayPlaybackAction.screenshot,
+        TrayPlaybackAction.close,
+      },
+    );
+  }
+
+  Future<void> _executeTrayAction(TrayPlaybackAction action) async {
+    if (!mounted) return;
+    switch (action) {
+      case TrayPlaybackAction.show:
+        await ref.read(appWindowContextProvider).host.show();
+      case TrayPlaybackAction.togglePlay:
+        await _toggle();
+      case TrayPlaybackAction.rewind:
+        await _step(-10);
+      case TrayPlaybackAction.forward:
+        await _step(10);
+      case TrayPlaybackAction.mute:
+        await _toggleMute();
+      case TrayPlaybackAction.screenshot:
+        await _screenshot();
+      case TrayPlaybackAction.close:
+        _leave();
+      case TrayPlaybackAction.previous:
+      case TrayPlaybackAction.next:
+      case TrayPlaybackAction.previousPart:
+      case TrayPlaybackAction.nextPart:
+      case TrayPlaybackAction.previousEpisode:
+      case TrayPlaybackAction.nextEpisode:
+      case TrayPlaybackAction.openQueue:
+      case TrayPlaybackAction.openGuide:
+      case TrayPlaybackAction.openChat:
+      case TrayPlaybackAction.startRecording:
+      case TrayPlaybackAction.stopRecording:
+        break;
+    }
+  }
+
+  Widget _withTrayPlayback(Widget child) => TrayPlaybackBinding(
+    sessionId: 'huya-video:${widget.id}',
+    module: AppModule.huya,
+    snapshot: _traySnapshot,
+    execute: _trayExecutor,
+    child: child,
+  );
+
+  /// The page's own mute, merged with the app's global mute. Unmuting here
+  /// clears a global mute rather than silently doing nothing.
   Future<void> _toggleMute() async {
     final handle = _handle;
     if (handle == null) return;
-    final next = !_muted;
+    final next = !_effectivelyMuted;
+    if (!next && _globalMute) {
+      _globalMute = false;
+      unawaited(ref.read(playbackSettingsProvider.notifier).setGlobalMute(value: false));
+    }
     setState(() => _muted = next);
-    await handle.setMute(muted: next);
+    await handle.setMute(muted: _effectivelyMuted).catchError((Object _) {});
+  }
+
+  Future<void> _applyGlobalMute() async {
+    final handle = _handle;
+    if (handle == null) return;
+    await handle.setMute(muted: _effectivelyMuted).catchError((Object _) {});
   }
 
   Future<void> _setVolume(double value) async {
@@ -814,12 +912,18 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     if (handle == null) return;
     if (_muted) setState(() => _muted = false);
     await handle.setVolume(value);
+    await handle.setMute(muted: _effectivelyMuted).catchError((Object _) {});
     // The module remembers it: the next huya video opens here.
     unawaited(ref.read(modulePlaybackSettingsProvider(PlayerModule.huya).notifier).setVolume(value));
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(playbackSettingsProvider.select((settings) => settings.globalMute), (previous, next) {
+      if (previous == next) return;
+      if (mounted) setState(() => _globalMute = next);
+      unawaited(_applyGlobalMute());
+    });
     final detail = ref.watch(huyaVideoDetailProvider(widget.id));
     final failed = _startFailed || (detail.hasError && _controller == null);
     final video = detail.value?.video;
@@ -851,26 +955,30 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     final immersive = presentationController.modeOwnsWindow(presentation);
     // 矮窗（高 <480）横屏沉浸：满铺画面加覆盖条，页面内容退场——判定
     // 是窗口的形状，与平台无关（与直播间同一台排版机）。
-    final windowSize = MediaQuery.sizeOf(context);
-    final landscapeImmersive = PlaybackLayout.resolve(
-      width: windowSize.width,
-      height: windowSize.height,
-    ).landscapeImmersive;
-    final tv = ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv;
+    final device = ref.watch(adaptiveDeviceProvider);
+    final playbackLayout = PlaybackLayout.fromFacts(
+      facts: AdaptiveLayoutScope.of(context),
+      device: device,
+      mediaAspectRatio: _aspectRatio,
+    );
+    final landscapeImmersive = playbackLayout.landscapeImmersive;
+    final tv = device.isTv;
     if (immersive) {
       // The owned window keeps the keyboard its page had: Escape backs out of
       // the mode it sits in (the small window back to the page, fullscreen
       // back to the layout), I raises the stream's figures.
-      return Scaffold(
-        backgroundColor: colors.canvas,
-        body: CallbackShortcuts(
-          bindings: {
-            const SingleActivator(LogicalKeyboardKey.escape): _leave,
-            if (!tv)
-              const SingleActivator(LogicalKeyboardKey.keyI): () =>
-                  ref.read(playerStatsVisibleProvider.notifier).toggle(),
-          },
-          child: Focus(autofocus: true, child: _surface(context, detail.value, immersive: true)),
+      return _withTrayPlayback(
+        Scaffold(
+          backgroundColor: colors.canvas,
+          body: CallbackShortcuts(
+            bindings: {
+              const SingleActivator(LogicalKeyboardKey.escape): _leave,
+              if (!tv)
+                const SingleActivator(LogicalKeyboardKey.keyI): () =>
+                    ref.read(playerStatsVisibleProvider.notifier).toggle(),
+            },
+            child: Focus(autofocus: true, child: _surface(context, detail.value, immersive: true)),
+          ),
         ),
       );
     }
@@ -888,91 +996,106 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
       // The sideways window takes the stage alone: the picture fills it, the
       // strip's verbs stay over it, and the back pill leads out of the page —
       // the header and the information column stepped out with the chrome.
-      return PlayerBarTier(
-        tv: tv,
-        child: Scaffold(backgroundColor: colors.canvas, body: _surface(context, detail.value, immersive: false)),
+      return _withTrayPlayback(
+        PlayerBarTier(
+          tv: tv,
+          child: Scaffold(backgroundColor: colors.canvas, body: _surface(context, detail.value, immersive: false)),
+        ),
       );
     }
-    return PlayerBarTier(
-      tv: tv,
-      child: CallbackShortcuts(
-        bindings: {
-          // A remote cannot tap the picture to raise the bar, so its transport
-          // keys wake the chrome they drive.
-          const SingleActivator(LogicalKeyboardKey.space): () {
-            _wake();
-            unawaited(_toggle());
+    return _withTrayPlayback(
+      PlayerBarTier(
+        tv: tv,
+        child: CallbackShortcuts(
+          bindings: {
+            // A remote cannot tap the picture to raise the bar, so its transport
+            // keys wake the chrome they drive.
+            const SingleActivator(LogicalKeyboardKey.space): () {
+              _wake();
+              unawaited(_toggle());
+            },
+            const SingleActivator(LogicalKeyboardKey.keyF): () {
+              _wake();
+              unawaited(_toggleFullscreen());
+            },
+            // The window variant of the same verb, on the desktop's own chord.
+            const SingleActivator(LogicalKeyboardKey.f11): () {
+              _wake();
+              unawaited(_toggleWindowFullscreen());
+            },
+            // The stream's own figures: the key every player answers to.
+            if (!tv)
+              const SingleActivator(LogicalKeyboardKey.keyI): () =>
+                  ref.read(playerStatsVisibleProvider.notifier).toggle(),
+            const SingleActivator(LogicalKeyboardKey.escape): _leave,
+            // While the bar is down a TV's arrows and OK have nothing to move
+            // through, so they raise it; while it is up they stay with focus.
+            if (tv && !_controlsVisible) ...{
+              const SingleActivator(LogicalKeyboardKey.arrowUp): _wake,
+              const SingleActivator(LogicalKeyboardKey.arrowDown): _wake,
+              const SingleActivator(LogicalKeyboardKey.arrowLeft): _wake,
+              const SingleActivator(LogicalKeyboardKey.arrowRight): _wake,
+              const SingleActivator(LogicalKeyboardKey.select): _wake,
+            },
+            if (!tv) const SingleActivator(LogicalKeyboardKey.arrowUp): () => nudgeVolume(volumeStep),
+            if (!tv) const SingleActivator(LogicalKeyboardKey.arrowDown): () => nudgeVolume(-volumeStep),
+            // A held arrow keeps stepping, and each step in a row is bigger.
+            if (!tv)
+              const SingleActivator(LogicalKeyboardKey.arrowLeft): () {
+                _wake();
+                _keySeek(-1);
+              },
+            if (!tv)
+              const SingleActivator(LogicalKeyboardKey.arrowRight): () {
+                _wake();
+                _keySeek(1);
+              },
+            if (!tv)
+              const SingleActivator(LogicalKeyboardKey.comma): () {
+                _wake();
+                unawaited(_stepSpeed(-1));
+              },
+            if (!tv)
+              const SingleActivator(LogicalKeyboardKey.period): () {
+                _wake();
+                unawaited(_stepSpeed(1));
+              },
+            if (!tv)
+              const SingleActivator(LogicalKeyboardKey.keyM): () {
+                _wake();
+                unawaited(_toggleMute());
+              },
           },
-          const SingleActivator(LogicalKeyboardKey.keyF): () {
-            _wake();
-            unawaited(_toggleFullscreen());
-          },
-          // The window variant of the same verb, on the desktop's own chord.
-          const SingleActivator(LogicalKeyboardKey.f11): () {
-            _wake();
-            unawaited(_toggleFullscreen());
-          },
-          // The stream's own figures: the key every player answers to.
-          if (!tv)
-            const SingleActivator(LogicalKeyboardKey.keyI): () =>
-                ref.read(playerStatsVisibleProvider.notifier).toggle(),
-          const SingleActivator(LogicalKeyboardKey.escape): _leave,
-          // While the bar is down a TV's arrows and OK have nothing to move
-          // through, so they raise it; while it is up they stay with focus.
-          if (tv && !_controlsVisible) ...{
-            const SingleActivator(LogicalKeyboardKey.arrowUp): _wake,
-            const SingleActivator(LogicalKeyboardKey.arrowDown): _wake,
-            const SingleActivator(LogicalKeyboardKey.arrowLeft): _wake,
-            const SingleActivator(LogicalKeyboardKey.arrowRight): _wake,
-            const SingleActivator(LogicalKeyboardKey.select): _wake,
-          },
-          if (!tv) const SingleActivator(LogicalKeyboardKey.arrowUp): () => nudgeVolume(volumeStep),
-          if (!tv) const SingleActivator(LogicalKeyboardKey.arrowDown): () => nudgeVolume(-volumeStep),
-          // A held arrow keeps stepping, and each step in a row is bigger.
-          if (!tv)
-            const SingleActivator(LogicalKeyboardKey.arrowLeft): () {
-              _wake();
-              _keySeek(-1);
-            },
-          if (!tv)
-            const SingleActivator(LogicalKeyboardKey.arrowRight): () {
-              _wake();
-              _keySeek(1);
-            },
-          if (!tv)
-            const SingleActivator(LogicalKeyboardKey.comma): () {
-              _wake();
-              unawaited(_stepSpeed(-1));
-            },
-          if (!tv)
-            const SingleActivator(LogicalKeyboardKey.period): () {
-              _wake();
-              unawaited(_stepSpeed(1));
-            },
-          if (!tv)
-            const SingleActivator(LogicalKeyboardKey.keyM): () {
-              _wake();
-              unawaited(_toggleMute());
-            },
-        },
-        child: Scaffold(
-          body: SafeArea(
-            bottom: false,
-            child: failed && _controller == null && video == null
-                ? _Failure(error: detail.error, onRetry: _retry)
-                : _page(context, detail.value),
+          child: Scaffold(
+            body: SafeArea(
+              bottom: false,
+              child: failed && _controller == null && video == null
+                  ? _Failure(error: detail.error, onRetry: _retry)
+                  : _page(context, detail.value),
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _page(BuildContext context, HuyaVideoDetail? detail) {
+  Widget _page(BuildContext context, HuyaVideoDetail? detail) => LayoutBuilder(
+    builder: (context, constraints) {
+      final layout = PlaybackLayout.fromFacts(
+        facts: AdaptiveLayoutScope.of(context),
+        device: ref.watch(adaptiveDeviceProvider),
+        containerSize: constraints.biggest,
+        mediaAspectRatio: _aspectRatio,
+      );
+      return _pageAtWidth(context, detail, constraints.maxWidth, layout);
+    },
+  );
+
+  Widget _pageAtWidth(BuildContext context, HuyaVideoDetail? detail, double width, PlaybackLayout layout) {
     final t = context.t;
     final related = ref.watch(huyaRelatedProvider(widget.id));
-    final width = MediaQuery.sizeOf(context).width;
     final inset = LiveWindow.pageInset(width);
-    final wide = width >= kPlaybackWideBreakpoint;
+    final wide = layout.containerClass == PlaybackWindowClass.wide;
     final video = detail?.video;
     final info = _Info(
       video: video,
@@ -1002,26 +1125,61 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
         ),
       );
     }
-    // The wide page is the room's split, not a dashboard: the picture owns
-    // one full-height stage, and the information column beside it drags on
-    // the same seam the room's chat drags on, remembering its width, and
-    // closes into a cinema the edge door reopens.
+    // The wide page is the video page's shape, the B站 page's own: the
+    // picture at its 16:9 over its information, and the rail beside them for
+    // what the station puts next — on the seam the room's chat drags on,
+    // remembering its width and closing into a door the edge reopens. A
+    // station with nothing to put there leaves the stage the whole width.
+    final hasRail = related.isLoading || related.hasError || (related.value ?? const <HuyaVideo>[]).isNotEmpty;
     final columnWidth = ref.watch(huyaVideoColumnWidthProvider);
     final columnMax = (width - kHuyaStageFloor).clamp(kHuyaVideoColumnMin, kHuyaVideoColumnMax);
+    final railWidth = columnWidth.clamp(kHuyaVideoColumnMin, columnMax);
     final tv = PlayerBarTier.tvOf(context);
     final column = SizedBox(
-      width: columnWidth,
-      child: SingleChildScrollView(
-        padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s16, DsSpace.s12, DsSpace.s16, DsSpace.s24),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: DsSpace.s20, children: [info, rail]),
+      width: railWidth,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s8, DsSpace.s8, 0),
+            child: Row(
+              children: [
+                const Spacer(),
+                DsButton.icon(
+                  variant: DsButtonVariant.ghost,
+                  size: DsSize.sm,
+                  onPressed: () => setState(() => _columnOpen = false),
+                  icon: const DsIcon(DsIcons.panelRightClose),
+                  semanticLabel: t.common.previewCollapseList,
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s16, DsSpace.s12, DsSpace.s16, DsSpace.s24),
+              child: rail,
+            ),
+          ),
+        ],
       ),
     );
     final stage = Expanded(
       child: Stack(
         fit: StackFit.expand,
         children: [
-          _surface(context, detail, immersive: false),
-          if (!_columnOpen) _ColumnDoor(onOpen: () => setState(() => _columnOpen = true)),
+          SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(DsSpace.s24, DsSpace.s4, DsSpace.s24, DsSpace.s24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: DsSpace.s16,
+              children: [
+                AspectRatio(aspectRatio: 16 / 9, child: _surface(context, detail, immersive: false)),
+                info,
+              ],
+            ),
+          ),
+          if (hasRail && !_columnOpen) _ColumnDoor(onOpen: () => setState(() => _columnOpen = true)),
         ],
       ),
     );
@@ -1031,15 +1189,15 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           stage,
-          if (_columnOpen) ...[
+          if (hasRail && _columnOpen) ...[
             ChatSplitter(
-              width: columnWidth.clamp(kHuyaVideoColumnMin, columnMax),
+              width: railWidth,
               minWidth: kHuyaVideoColumnMin,
               maxWidth: columnMax,
               onResize: ref.read(huyaVideoColumnWidthProvider.notifier).preview,
               onResizeEnd: (value) => unawaited(ref.read(huyaVideoColumnWidthProvider.notifier).set(value)),
               onReset: () => unawaited(ref.read(huyaVideoColumnWidthProvider.notifier).set(kHuyaVideoColumnDefault)),
-              label: t.huya.infoColumn,
+              label: t.huya.related,
               keyboard: !tv,
             ),
             column,
@@ -1051,8 +1209,9 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
 
   /// The picture and its chrome: the video the handle carries, the gestures
   /// it answers, the stream's figures, and the strip and bar that ride it on
-  /// the auto-hide clock. In the owned modes the chrome answers the mode —
-  /// the leading pill is the way out, and the small window's title drags.
+  /// the auto-hide clock. In the owned modes the chrome answers the mode: a
+  /// fullscreen's leading pill is the way out, and the desktop's small window
+  /// wears the shared chrome alone in place of the strip and the bar.
   Widget _surface(BuildContext context, HuyaVideoDetail? detail, {required bool immersive}) {
     final t = context.t;
     final theme = DsTheme.of(context);
@@ -1063,6 +1222,16 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     // Locked, nothing rides the picture: the unlock pill on the right edge
     // is the whole chrome, the room's own rule.
     final showBar = !_locked && (_controlsVisible || !playing);
+    // The desktop's small window wears the shared chrome alone: no strip, no
+    // edge column and no bar of catalogues — the way back, the title, the
+    // close, the transport, the sound and the pin — the picture keeping its
+    // gestures, its figures and its errors.
+    final smallWindow =
+        immersive && ref.watch(roomPresentationProvider) == PresentationMode.pip && _presentationNotifier.pipOwnsWindow;
+    // The page's own chrome — the strip, the edge column, the bar and the
+    // panels that hang off it — rides the clock wherever the small window's
+    // shared chrome does not stand in for it.
+    final ownChrome = showBar && !smallWindow;
     return ClipRRect(
       borderRadius: BorderRadius.circular(immersive ? 0 : theme.radii.overlay),
       child: ColoredBox(
@@ -1074,6 +1243,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
             listenable: controller ?? _idle,
             builder: (context, _) {
               final failed = _startFailed || controller?.error != null;
+              final ready = _playerReady;
               return Stack(
                 fit: StackFit.expand,
                 children: [
@@ -1081,7 +1251,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
                   if (handle != null) MediaPlayerView(handle: handle),
                   Positioned.fill(
                     child: VodPictureGestures(
-                      enabled: controller != null && !_locked,
+                      enabled: ready && !_locked,
                       onTap: _toggleControls,
                       onDoubleTap: _onDoubleTap,
                       onScrub: _onScrub,
@@ -1100,9 +1270,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
                       child: IgnorePointer(child: PlayerStatsOverlay(handle: player)),
                     ),
                   if (_tipKind case final kind?) VodGestureTip(kind: kind, value: _tipValue, note: _tipNote),
-                  if (controller != null && controller.busy)
-                    const Center(child: DsSpinner())
-                  else if (failed)
+                  if (failed)
                     Center(
                       child: DsAlert(
                         status: DsStatus.danger,
@@ -1153,17 +1321,6 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
                           mainAxisSize: MainAxisSize.min,
                           spacing: DsSpace.s8,
                           children: [
-                            if (!_locked && (_handle?.canCaptureScreenshot ?? false))
-                              PlayerGlassPill(
-                                child: PlayerBarButton(
-                                  icon: DsIcons.camera,
-                                  label: context.t.player.screenshot,
-                                  onPressed: () {
-                                    _wake();
-                                    unawaited(_screenshot());
-                                  },
-                                ),
-                              ),
                             PlayerGlassPill(
                               child: PlayerBarButton(
                                 icon: _locked ? DsIcons.unlock : DsIcons.lock,
@@ -1175,7 +1332,36 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
                         ),
                       ),
                     ),
-                  if (showBar)
+                  // The small window's chrome: the band that moves the window —
+                  // the top 44 px, under the chrome, a double press on it handing
+                  // the page back — and the shared chrome over the picture, riding
+                  // the same clock as the page's own bar.
+                  if (smallWindow) ...[
+                    PositionedDirectional(
+                      start: 0,
+                      end: 0,
+                      top: 0,
+                      height: 44,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.translucent,
+                        onPanStart: (_) {
+                          final window = ref.read(windowsPipWindowProvider);
+                          if (window != null) unawaited(window.startDragging());
+                        },
+                        onDoubleTap: () {
+                          _wake();
+                          unawaited(_togglePip());
+                        },
+                      ),
+                    ),
+                    Positioned.fill(
+                      child: LayoutBuilder(
+                        builder: (context, constraints) =>
+                            _smallWindowChrome(context, constraints.maxWidth, visible: showBar),
+                      ),
+                    ),
+                  ],
+                  if (ownChrome)
                     PositionedDirectional(
                       bottom: 0,
                       start: 0,
@@ -1190,7 +1376,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
                     ),
                   // The bar's pickers hang their cards over the picture: a
                   // tap anywhere else closes whichever one stands.
-                  if (showBar && _openPanel != null)
+                  if (ownChrome && _openPanel != null)
                     Positioned.fill(
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
@@ -1198,7 +1384,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
                         child: const SizedBox.expand(),
                       ),
                     ),
-                  if (showBar && _openPanel == 'quality' && controller != null)
+                  if (ownChrome && _openPanel == 'quality' && controller != null)
                     Positioned.fill(
                       child: PlayerPanelHost(
                         anchorKey: _qualityAnchor,
@@ -1224,7 +1410,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
                         ),
                       ),
                     ),
-                  if (showBar && _openPanel == 'speed' && controller != null)
+                  if (ownChrome && _openPanel == 'speed' && controller != null)
                     Positioned.fill(
                       child: PlayerPanelHost(
                         anchorKey: _speedAnchor,
@@ -1253,7 +1439,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
                   // The related list's own panel: the bar's list chip hangs
                   // it over the picture, and a pick replaces the picture —
                   // the page's rail and this panel read one provider.
-                  if (showBar && _openPanel == 'list')
+                  if (ownChrome && _openPanel == 'list')
                     Positioned.fill(
                       child: PlayerPanelHost(
                         anchorKey: _listAnchor,
@@ -1269,11 +1455,32 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
                               return PlayerOverlayPanel(
                                 title: t.huya.related,
                                 children: [
-                                  if (related.hasError)
-                                    PlayerPanelOption(
-                                      label: t.huya.relatedEmpty,
-                                      selected: false,
-                                      onPressed: () => ref.invalidate(huyaRelatedProvider(widget.id)),
+                                  if (related.isLoading && videos.isEmpty)
+                                    const Padding(
+                                      padding: EdgeInsetsDirectional.symmetric(
+                                        horizontal: DsSpace.s12,
+                                        vertical: DsSpace.s20,
+                                      ),
+                                      child: Center(child: DsSpinner()),
+                                    )
+                                  else if (related.hasError)
+                                    Padding(
+                                      padding: const EdgeInsetsDirectional.symmetric(
+                                        horizontal: DsSpace.s8,
+                                        vertical: DsSpace.s12,
+                                      ),
+                                      child: DsEmptyState(
+                                        icon: const DsIcon(DsIcons.cloudOff),
+                                        title: Text(t.common.loadFailed),
+                                        actions: [
+                                          DsButton(
+                                            variant: DsButtonVariant.ghost,
+                                            size: DsSize.sm,
+                                            onPressed: () => ref.invalidate(huyaRelatedProvider(widget.id)),
+                                            child: Text(t.common.retry),
+                                          ),
+                                        ],
+                                      ),
                                     )
                                   else if (videos.isEmpty)
                                     Padding(
@@ -1283,9 +1490,8 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
                                       ),
                                       child: Text(
                                         t.huya.relatedEmpty,
-                                        style: DsTheme.of(
-                                          context,
-                                        ).typography.caption.copyWith(color: OnVideoColors.inkSubtle),
+                                        style: DsTheme.of(context).typography.caption
+                                            .copyWith(color: OnVideoColors.inkSubtle),
                                       ),
                                     )
                                   else
@@ -1336,6 +1542,8 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
           description: result.error,
           status: DsStatus.danger,
         );
+      case HuyaDownloadEnqueue.unsupported:
+        showDsToast(context: context, title: t.room.replayDownloadUnsupported, status: DsStatus.danger);
     }
   }
 
@@ -1351,10 +1559,15 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     PlayerBarButton trailing;
     switch (task.phase) {
       case HuyaDownloadPhase.queued || HuyaDownloadPhase.running:
-        caption = Text(switch (task.progress) {
-          final progress? => t.settings.downloadPercent(percent: '${(progress * 100).round()}'),
-          null => t.settings.downloadPercentUnknown,
-        }, style: DsTheme.of(context).typography.small.copyWith(color: OnVideoColors.foreground));
+        caption = Text(
+          switch (task.progress) {
+            final progress? => t.settings.downloadPercent(percent: '${(progress * 100).round()}'),
+            null => t.settings.downloadPercentUnknown,
+          },
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: DsTheme.of(context).typography.small.copyWith(color: OnVideoColors.foreground),
+        );
         trailing = PlayerBarButton(
           icon: DsIcons.pause,
           label: t.player.downloadPause,
@@ -1363,6 +1576,8 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
       case HuyaDownloadPhase.paused:
         caption = Text(
           t.settings.downloadStatusPaused,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: DsTheme.of(context).typography.small.copyWith(color: OnVideoColors.foreground),
         );
         trailing = PlayerBarButton(
@@ -1373,6 +1588,8 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
       case HuyaDownloadPhase.failed:
         caption = Text(
           t.settings.downloadStatusFailed,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: DsTheme.of(context).typography.small.copyWith(color: OnVideoColors.foreground),
         );
         trailing = PlayerBarButton(
@@ -1396,7 +1613,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
               children: [
                 if (task.phase == HuyaDownloadPhase.running || task.phase == HuyaDownloadPhase.queued)
                   const DsSpinner(style: DsSpinnerStyle(size: 14)),
-                caption,
+                Flexible(child: caption),
                 trailing,
               ],
             ),
@@ -1408,19 +1625,39 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
 
   /// The strip over the picture: the way back and the name always, the frame
   /// verbs and the small window once a player exists to act on. [immersive]
-  /// swaps the back pill for the mode's way out and lets the small window's
-  /// title drag the window.
+  /// swaps the back pill for the fullscreen's way out. The desktop's small
+  /// window draws none of this strip: the shared chrome is its own.
   Widget _strip(BuildContext context, HuyaVideoDetail? detail, {required bool immersive}) {
     final t = context.t;
     final theme = DsTheme.of(context);
     final presentation = ref.watch(roomPresentationProvider);
     final pipAvailable = _handle != null && ref.read(roomPresentationProvider.notifier).pipAvailable;
-    // The cluster keeps the where-to verbs and the more door in one glass
-    // pill — the room's own single form, never two pills drifting apart.
-    // The frame's copy lives on the picture's right edge with the lock.
+    // The cluster holds every verb that acts on the picture, in one order on
+    // every video page: the frame's copy first, then where the picture goes —
+    // the cast, the small window, the app's own corner — and the more door
+    // last, all in one glass pill. The lock keeps the picture's right edge.
     final actions = <Widget>[
-      // In the small window the leading pill is the way back, so the pill
-      // here would be the same verb twice.
+      if (_handle?.canCaptureScreenshot ?? false)
+        PlayerBarButton(
+          icon: DsIcons.camera,
+          label: t.player.screenshot,
+          onPressed: () {
+            _wake();
+            unawaited(_screenshot());
+          },
+        ),
+      // The rendition playing now, sent to a TV on the local network.
+      if (_controller?.castTarget != null)
+        PlayerBarButton(
+          icon: DsIcons.cast,
+          label: t.player.cast,
+          onPressed: () {
+            _wake();
+            unawaited(_cast());
+          },
+        ),
+      // A phone's system window floats over this page instead of replacing
+      // it, so there the cluster carries no second way into it.
       if (pipAvailable && presentation != PresentationMode.pip)
         PlayerBarButton(
           icon: DsIcons.pictureInPicture,
@@ -1457,7 +1694,6 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
                 showPlayerMoreContainer(
                   context,
                   content: (context, {required labeled}) => _HuyaMoreContent(
-                    labeled: labeled,
                     // The download's home since the lock took the edge:
                     // the rendition being watched is the one the task asks
                     // for.
@@ -1477,152 +1713,428 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
       return Container(
         padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s8, DsSpace.s12, DsSpace.s20),
         decoration: BoxDecoration(gradient: OnVideoColors.shade(edge: VerticalDirection.up)),
-        child: Row(
-          spacing: DsSpace.s8,
-          children: [
-            PlayerCapsuleHead(
-              title: detail?.video.title ?? t.common.moduleHuya,
-              onBack: () {
-                _wake();
-                if (Navigator.of(context).canPop()) Navigator.of(context).pop();
-              },
-            ),
-            const Spacer(),
-            clusterPill,
-          ],
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final facts = AdaptiveLayoutScope.of(context);
+            final layout = PlaybackLayout.fromFacts(
+              facts: facts,
+              device: ref.watch(adaptiveDeviceProvider),
+              containerSize: constraints.biggest,
+              barWidth: constraints.maxWidth,
+            );
+            final compact = layout.containerSize.width < LiveWindow.pair || facts.window.textScaler.scale(14) > 21;
+            if (!compact) {
+              return Row(
+                spacing: DsSpace.s8,
+                children: [
+                  PlayerCapsuleHead(
+                    title: detail?.video.title ?? t.common.moduleHuya,
+                    onBack: () {
+                      _wake();
+                      if (Navigator.of(context).canPop()) Navigator.of(context).pop();
+                    },
+                  ),
+                  const Spacer(),
+                  clusterPill,
+                ],
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              spacing: DsSpace.s4,
+              children: [
+                PlayerCapsuleHead(
+                  title: detail?.video.title ?? t.common.moduleHuya,
+                  onBack: () {
+                    _wake();
+                    if (Navigator.of(context).canPop()) Navigator.of(context).pop();
+                  },
+                ),
+                Align(alignment: AlignmentDirectional.centerEnd, child: clusterPill),
+              ],
+            );
+          },
         ),
       );
     }
     return Container(
       padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s8, DsSpace.s12, DsSpace.s20),
       decoration: BoxDecoration(gradient: OnVideoColors.shade(edge: VerticalDirection.up)),
-      child: Row(
-        spacing: DsSpace.s8,
-        children: [
-          // The leading pill answers the mode this strip sits in: out of the
-          // small window back to the page, or out of fullscreen.
-          PlayerGlassPill(
-            child: presentation == PresentationMode.pip
-                ? PlayerBarButton(
-                    icon: DsIcons.pictureInPicture2,
-                    label: t.player.pipOff,
-                    autofocus: true,
-                    onPressed: () {
-                      _wake();
-                      unawaited(_togglePip());
-                    },
-                  )
-                : PlayerBarButton(
-                    icon: DsIcons.minimize,
-                    label: t.room.fullscreenOff,
-                    autofocus: true,
-                    onPressed: () => unawaited(_toggleFullscreen()),
-                  ),
-          ),
-          Expanded(
-            // The small window moves by its title: a grab on the words drags
-            // the window, a double press restores the page. A fullscreen
-            // strip stays inert.
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onPanStart: presentation == PresentationMode.pip
-                  ? (_) {
-                      final window = ref.read(windowsPipWindowProvider);
-                      if (window != null) unawaited(window.startDragging());
-                    }
-                  : null,
-              onDoubleTap: presentation == PresentationMode.pip
-                  ? () {
-                      _wake();
-                      unawaited(_togglePip());
-                    }
-                  : null,
-              child: Text(
-                detail?.video.title ?? t.common.moduleHuya,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.typography.bodyStrong.copyWith(color: OnVideoColors.foreground),
-              ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final facts = AdaptiveLayoutScope.of(context);
+          final layout = PlaybackLayout.fromFacts(
+            facts: facts,
+            device: ref.watch(adaptiveDeviceProvider),
+            containerSize: constraints.biggest,
+            barWidth: constraints.maxWidth,
+          );
+          final compact = layout.containerSize.width < LiveWindow.pair || facts.window.textScaler.scale(14) > 21;
+          // The leading pill is the shape's own way out: it names the shape
+          // it sits in and leaves that one — the window fullscreen hands the
+          // window back, the system fullscreen the screen — and never falls
+          // into the other on the way, the way the bar's pair never does.
+          final exit = PlayerGlassPill(
+            child: PlayerBarButton(
+              icon: switch (presentation) {
+                PresentationMode.windowFullscreen => DsIcons.squareShrinkUpLeftDownRight,
+                _ => DsIcons.minimize,
+              },
+              label: switch (presentation) {
+                PresentationMode.windowFullscreen => t.player.windowFullscreenOff,
+                _ => t.room.fullscreenOff,
+              },
+              autofocus: true,
+              onPressed: () {
+                _wake();
+                _leave();
+              },
             ),
-          ),
-          clusterPill,
-          // The small window's own close: done watching here means the window
-          // goes, and the page stays where its host left it. A window that
-          // cannot close carries no verb.
-          if (presentation == PresentationMode.pip)
-            PlayerGlassPill(
-              child: PlayerBarButton(
-                icon: DsIcons.x,
-                label: t.common.close,
-                onPressed: () {
-                  final close = ref.read(roomLeaveProvider);
-                  if (close == null) return;
-                  _wake();
-                  unawaited(_handle?.pause());
-                  unawaited(close());
-                },
-              ),
+          );
+          // The name is inert: a fullscreen strip has no window of its own
+          // to move.
+          final title = Expanded(
+            child: Text(
+              detail?.video.title ?? t.common.moduleHuya,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.typography.bodyStrong.copyWith(color: OnVideoColors.foreground),
             ),
-        ],
+          );
+          if (!compact) {
+            return Row(spacing: DsSpace.s8, children: [exit, title, clusterPill]);
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            spacing: DsSpace.s4,
+            children: [
+              Row(spacing: DsSpace.s8, children: [exit, title]),
+              Align(alignment: AlignmentDirectional.centerEnd, child: clusterPill),
+            ],
+          );
+        },
       ),
     );
   }
 
-  /// The bar under the picture: the seek line over the transport row — play,
-  /// the sound, the clock, the renditions and the speed, then the window
-  /// verbs and the way out of the picture's box.
+  /// The bar under the picture: the seek line over one control line — play
+  /// and the sound leading it, the catalogues beside them while the width
+  /// carries them and on the line above once it does not, and the fullscreen
+  /// pair at the line's end, the picture's bottom-right corner.
   Widget _bar(BuildContext context) {
     final t = context.t;
     final controller = _controller;
     final handle = _handle;
-    if (controller == null || handle == null) return const SizedBox(height: 56);
+    if (controller == null || handle == null || !_playerReady) return const SizedBox(height: 56);
     final tv = PlayerBarTier.tvOf(context);
     final presentation = ref.watch(roomPresentationProvider);
     final playing = _transport?.isPlaying ?? false;
     final position = _transport?.position ?? Duration.zero;
     final total = controller.duration > Duration.zero ? controller.duration : Duration.zero;
-    // The bar's three groups under the shared rule: the transport with the
-    // window verbs on one line, the catalogues folding to their own line
-    // below — two rows at the narrow widths, never a horizontal scroll. The
-    // bar's own width is the ladder's ruler, the one every surface reads:
-    // the volume slider 96 px when the bar is roomy, 72 when it bends, and
-    // gone under 480, where the mute and the wheel still carry the sound.
     final bar = LayoutBuilder(
       builder: (context, barConstraints) {
         final barWidth = barConstraints.maxWidth;
+        final gap = tv ? DsSpace.s8 : DsSpace.s4;
+        final control = PlayerBarTier.controlFootprint(context);
+        final pip = presentation == PresentationMode.pip;
+        // The bar's own width is the ladder's ruler, the one every surface
+        // reads: the volume slider 96 px when the bar is roomy, 72 when it
+        // bends, and gone under 480, where the mute and the wheel still carry
+        // the sound.
         final volumeWidth = barWidth >= 720 ? 96.0 : (barWidth >= 480 ? 72.0 : null);
+        // The catalogues: the rendition in force where the station offers
+        // more than one, the pace, and the related list. The line is read
+        // off the bar's own width — the words go first, then the line gives
+        // way to the one above — so play stays the first control of the
+        // bottom line and the fullscreen pair its last, whatever the width.
+        final hasQuality = controller.qualities.length > 1;
+        final qualityValue =
+            controller.qualities.where((item) => item.id == controller.qualityId).firstOrNull?.label ??
+            t.player.quality;
+        final speedValue = playerRateLabel(controller.rate);
+        // The list names itself, as every catalogue does: it is a list to
+        // choose from, not a choice in force, and the video's own title is
+        // no word to hang on a bar.
+        final listValue = t.huya.related;
+        final line = playerBarLine(
+          barWidth: barWidth,
+          gap: gap,
+          // A video is one part: play has no step either side of it.
+          fixed: [control, control, ?volumeWidth, if (_desktop && !pip) control, if (!pip) control],
+          worded: [
+            if (hasQuality) PlayerBarChoice.extentOf(context, qualityValue, compact: false),
+            PlayerBarChoice.extentOf(context, speedValue, compact: false),
+            PlayerBarChoice.extentOf(context, listValue, compact: false),
+          ],
+          glyphs: [
+            if (hasQuality) PlayerBarChoice.extentOf(context, qualityValue, compact: true),
+            PlayerBarChoice.extentOf(context, speedValue, compact: true),
+            PlayerBarChoice.extentOf(context, listValue, compact: true),
+          ],
+        );
+        final compact = !line.words;
         return PlayerBarRows(
-      // Two rows at every width: the transport on the first, the catalogue
-      // (quality, pace, the related list) along the bottom edge on the
-      // second — the pace never hides at the wide row's right end.
-      foldWidth: double.infinity,
-      gap: tv ? DsSpace.s8 : DsSpace.s4,
-      start: Row(
-        spacing: tv ? DsSpace.s8 : DsSpace.s4,
+          foldWidth: line.inline ? 0 : double.infinity,
+          foldAbove: true,
+          gap: gap,
+          start: Row(
+            spacing: gap,
+            children: [
+              PlayerBarButton(
+                icon: playing ? DsIcons.pause : DsIcons.play,
+                label: playing ? t.player.pause : t.player.play,
+                onPressed: () {
+                  _wake();
+                  unawaited(_toggle());
+                },
+              ),
+              // The bar owns the sound the way the live room's does: the mute
+              // button and the slider beside it, the slider speaking past a mute.
+              PlayerBarButton(
+                label: _effectivelyMuted ? t.player.unmute : t.player.mute,
+                icon: _effectivelyMuted ? DsIcons.volumeX : DsIcons.volume2,
+                onPressed: () {
+                  _wake();
+                  unawaited(_toggleMute());
+                },
+              ),
+              if (volumeWidth != null)
+                SizedBox(
+                  width: volumeWidth,
+                  child: DsSlider(
+                    value: _effectivelyMuted ? 0 : handle.volume,
+                    style: const DsSliderStyle(
+                      height: 24,
+                      trackHeight: 4,
+                      trackColor: OnVideoColors.track,
+                      fillColor: OnVideoColors.foreground,
+                      thumbColor: OnVideoColors.foreground,
+                      thumbSize: 12,
+                    ),
+                    onChanged: (value) {
+                      _wake();
+                      unawaited(_setVolume(value));
+                    },
+                    semanticLabel: t.player.volume,
+                  ),
+                ),
+            ],
+          ),
+          // The catalogues on the line the rule read for them; the scroll is
+          // the net under a word that draws wider than it measured.
+          middle: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              spacing: gap,
+              children: [
+                if (hasQuality)
+                  PlayerBarChoice(
+                    anchorKey: _qualityAnchor,
+                    label: t.player.quality,
+                    value: qualityValue,
+                    icon: DsIcons.gauge,
+                    selected: _openPanel == 'quality',
+                    compact: compact,
+                    onPressed: () {
+                      _wake();
+                      setState(() => _openPanel = _openPanel == 'quality' ? null : 'quality');
+                    },
+                  ),
+                PlayerBarChoice(
+                  anchorKey: _speedAnchor,
+                  label: t.player.speed,
+                  value: speedValue,
+                  icon: DsIcons.timer,
+                  selected: _openPanel == 'speed',
+                  compact: compact,
+                  onPressed: () {
+                    _wake();
+                    setState(() => _openPanel = _openPanel == 'speed' ? null : 'speed');
+                  },
+                ),
+                // The related list's chip: the same catalogue the page's rail
+                // reads, hung off the bar so a change of video never leaves the
+                // picture.
+                PlayerBarChoice(
+                  anchorKey: _listAnchor,
+                  label: t.huya.related,
+                  value: listValue,
+                  icon: DsIcons.listVideo,
+                  selected: _openPanel == 'list',
+                  compact: compact,
+                  onPressed: () {
+                    _wake();
+                    setState(() => _openPanel = _openPanel == 'list' ? null : 'list');
+                  },
+                ),
+              ],
+            ),
+          ),
+          end: Row(
+            spacing: gap,
+            children: [
+              // The window verbs, the picture's bottom-right corner: the
+              // desktop's window-fullscreen first, then the system fullscreen
+              // the phone turns for. Neither stands in a small window, whose
+              // way back rides its own chrome.
+              if (_desktop && !pip)
+                PlayerBarButton(
+                  icon: presentation == PresentationMode.windowFullscreen
+                      ? DsIcons.squareShrinkUpLeftDownRight
+                      : DsIcons.squareExpandUpRightDownLeft,
+                  label: presentation == PresentationMode.windowFullscreen
+                      ? t.player.windowFullscreenOff
+                      : t.player.windowFullscreenOn,
+                  selected: presentation == PresentationMode.windowFullscreen,
+                  onPressed: () {
+                    _wake();
+                    unawaited(_toggleWindowFullscreen());
+                  },
+                ),
+              // From the window variant this reads as the way into the
+              // system's, never as the way out of the window's.
+              if (!pip)
+                PlayerBarButton(
+                  icon: presentation == PresentationMode.fullscreen ? DsIcons.minimize : DsIcons.maximize,
+                  label: presentation == PresentationMode.fullscreen ? t.room.fullscreenOff : t.room.fullscreenOn,
+                  selected: presentation == PresentationMode.fullscreen,
+                  onPressed: () {
+                    _wake();
+                    unawaited(_toggleFullscreen());
+                  },
+                ),
+            ],
+          ),
+        );
+      },
+    );
+    return PlayerControlBar(
+      key: _barAnchor,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: DsSpace.s4,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          PlayerBarButton(
-            icon: playing ? DsIcons.pause : DsIcons.play,
-            label: playing ? t.player.pause : t.player.play,
-            onPressed: () {
+          ?_downloadPill(),
+          _seekLine(controller, position: position, total: total),
+          bar,
+        ],
+      ),
+    );
+  }
+
+  /// The bar's first layer: the clocks at the line's ends and the station's
+  /// own seek riding between them, a drag and a press seeking alike. The
+  /// page's bar and the small window's chrome draw the same line.
+  Widget _seekLine(HuyaVideoPlaybackController controller, {required Duration position, required Duration total}) {
+    return PlayerSeekLayer.replay(
+      position: position,
+      duration: total,
+      seekBar: VodSeekBar(
+        position: position,
+        duration: total,
+        buffered: _transport?.buffer.ranges ?? const [],
+        coverUrl: controller.video.cover.isEmpty ? null : controller.video.cover,
+        onSeek: (seconds) => unawaited(controller.seek(Duration(milliseconds: (seconds * 1000).round()))),
+      ),
+    );
+  }
+
+  /// The desktop's small window: the shared chrome over the video's picture.
+  /// The title beside the way back, the transport leading the bar and the
+  /// sound after it, the video's own seek line running along the bottom edge
+  /// above them — the queue's word on a download riding over that line, the
+  /// way it does over the page's bar — and the pin at the bar's end. The
+  /// picture underneath keeps every gesture it has on the page.
+  Widget _smallWindowChrome(BuildContext context, double width, {required bool visible}) {
+    final t = context.t;
+    final theme = DsTheme.of(context);
+    final controller = _controller;
+    final handle = _handle;
+    final ready = _playerReady;
+    final playing = _transport?.isPlaying ?? false;
+    final position = _transport?.position ?? Duration.zero;
+    final length = controller?.duration ?? Duration.zero;
+    final total = length > Duration.zero ? length : Duration.zero;
+    final pinTop = ref.watch(playbackSettingsProvider.select((settings) => settings.windowsPipAlwaysOnTop));
+    final control = PlayerBarTier.controlFootprint(context);
+    // The name's room: what the two corner pills and the window's insets
+    // leave of the window.
+    final nameMax = (width - 2 * control - 56).clamp(0, double.infinity).toDouble();
+    // Play and pause: the bar's first control on a desktop's window, the
+    // middle of the picture on a phone's.
+    Widget transportButton({double? size, double? glyph}) => PlayerBarButton(
+      icon: playing ? DsIcons.pause : DsIcons.play,
+      label: playing ? t.player.pause : t.player.play,
+      size: size,
+      iconSize: glyph,
+      onPressed: controller == null || !ready
+          ? null
+          : () {
               _wake();
-              unawaited(controller.togglePlayPause());
+              unawaited(_toggle());
             },
+    );
+    return PlayerPipChrome(
+      visible: visible,
+      width: width,
+      control: control,
+      onRestore: () {
+        _wake();
+        unawaited(_togglePip());
+      },
+      onClose: () {
+        _wake();
+        unawaited(_handle?.pause());
+        final close = ref.read(roomLeaveProvider);
+        if (close != null) {
+          unawaited(close());
+          return;
+        }
+        // The page's own window cannot close itself: the video stops and the
+        // small window hands the page back.
+        _leave();
+      },
+      onWake: _wake,
+      identity: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: nameMax),
+        child: Text(
+          controller?.video.title ?? '',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.typography.labelStrong.copyWith(color: OnVideoColors.foreground),
+        ),
+      ),
+      leading: transportButton(),
+      playPause: PlayerGlassPill(
+        child: Padding(
+          padding: const EdgeInsets.all(DsSpace.s8),
+          child: transportButton(size: theme.sizes.lg, glyph: DsSpace.s24),
+        ),
+      ),
+      verbs: [
+        PlayerPipVerb(
+          child: PlayerBarButton(
+            label: _effectivelyMuted ? t.player.unmute : t.player.mute,
+            icon: _effectivelyMuted ? DsIcons.volumeX : DsIcons.volume2,
+            onPressed: handle == null
+                ? null
+                : () {
+                    _wake();
+                    unawaited(_toggleMute());
+                  },
           ),
-          // The bar owns the sound the way the live room's does: the mute
-          // button and the slider beside it, the slider speaking past a mute.
-          PlayerBarButton(
-            label: _muted ? t.player.unmute : t.player.mute,
-            icon: _muted ? DsIcons.volumeX : DsIcons.volume2,
-            onPressed: () {
-              _wake();
-              unawaited(_toggleMute());
-            },
-          ),
-          if (volumeWidth != null)
-            SizedBox(
-              width: volumeWidth,
+        ),
+        // The level where the window is wide enough to trim it.
+        if (handle != null && width >= 480)
+          PlayerPipVerb(
+            extent: 88,
+            child: SizedBox(
+              width: 88,
               child: DsSlider(
-                value: handle.volume,
+                value: _effectivelyMuted ? 0 : handle.volume,
                 style: const DsSliderStyle(
                   height: 24,
                   trackHeight: 4,
@@ -1638,118 +2150,35 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
                 semanticLabel: t.player.volume,
               ),
             ),
-        ],
-      ),
-      middle: Row(
-        spacing: tv ? DsSpace.s8 : DsSpace.s4,
-        children: [
-          if (controller.qualities.length > 1)
-            PlayerBarChoice(
-              anchorKey: _qualityAnchor,
-              label: t.player.quality,
-              value:
-                  controller.qualities.where((item) => item.id == controller.qualityId).firstOrNull?.label ??
-                  t.player.quality,
-              icon: DsIcons.gauge,
-              selected: _openPanel == 'quality',
-              onPressed: () {
-                _wake();
-                setState(() => _openPanel = _openPanel == 'quality' ? null : 'quality');
-              },
-            ),
-          PlayerBarChoice(
-            anchorKey: _speedAnchor,
-            label: t.player.speed,
-            value: playerRateLabel(controller.rate),
-            icon: DsIcons.timer,
-            selected: _openPanel == 'speed',
-            onPressed: () {
-              _wake();
-              setState(() => _openPanel = _openPanel == 'speed' ? null : 'speed');
-            },
           ),
-          // The related list's chip: the same catalogue the page's rail
-          // reads, hung off the bar so a change of video never leaves the
-          // picture.
-          PlayerBarChoice(
-            anchorKey: _listAnchor,
-            label: t.huya.related,
-            value: controller.video.title.isEmpty ? t.huya.related : controller.video.title,
-            icon: DsIcons.listVideo,
-            selected: _openPanel == 'list',
-            onPressed: () {
-              _wake();
-              setState(() => _openPanel = _openPanel == 'list' ? null : 'list');
-            },
-          ),
-        ],
-      ),
-      end: Row(
-        spacing: tv ? DsSpace.s8 : DsSpace.s4,
-        children: [
-          // The window verbs, then the way out of the picture's box — the room
-          // bar's pair: the desktop's window-fullscreen first, then the system
-          // fullscreen the phone turns for. The window's own shape with the
-          // arrows that say which way it goes.
-          if (_desktop && presentation != PresentationMode.pip)
-            PlayerBarButton(
-              icon: presentation == PresentationMode.windowFullscreen
-                  ? DsIcons.squareShrinkUpLeftDownRight
-                  : DsIcons.squareExpandUpRightDownLeft,
-              label: presentation == PresentationMode.windowFullscreen
-                  ? t.player.windowFullscreenOff
-                  : t.player.windowFullscreenOn,
-              selected: presentation == PresentationMode.windowFullscreen,
-              onPressed: () {
-                _wake();
-                unawaited(_toggleWindowFullscreen());
-              },
+      ],
+      // The video's own line, how far it has run with the drag seeking, under
+      // the queue's word on a download.
+      progress: !ready || controller == null
+          ? null
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: DsSpace.s4,
+              children: [
+                ?_downloadPill(),
+                _seekLine(controller, position: position, total: total),
+              ],
             ),
-          if (presentation != PresentationMode.pip)
-            PlayerBarButton(
-              icon: presentation == PresentationMode.fullscreen ? DsIcons.minimize : DsIcons.maximize,
-              label: presentation == PresentationMode.fullscreen ? t.room.fullscreenOff : t.room.fullscreenOn,
-              selected: presentation == PresentationMode.fullscreen,
-              onPressed: () {
-                _wake();
-                unawaited(_toggleFullscreen());
-              },
-            ),
-        ],
-        ),
-        );
+      onTogglePin: () {
+        final next = !ref.read(playbackSettingsProvider).windowsPipAlwaysOnTop;
+        unawaited(ref.read(playbackSettingsProvider.notifier).setWindowsPipAlwaysOnTop(value: next));
+        unawaited(ref.read(desktopWindowHostProvider).setAlwaysOnTop(value: next));
       },
-    );
-    return PlayerControlBar(
-      key: _barAnchor,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: DsSpace.s4,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ?_downloadPill(),
-          PlayerSeekLayer.replay(
-            position: position,
-            duration: total,
-            seekBar: VodSeekBar(
-              position: position,
-              duration: total,
-              buffered: _transport?.buffer.ranges ?? const [],
-              coverUrl: controller.video.cover.isEmpty ? null : controller.video.cover,
-              onSeek: (seconds) => unawaited(controller.seek(Duration(milliseconds: (seconds * 1000).round()))),
-            ),
-          ),
-          bar,
-        ],
-      ),
+      pinned: pinTop,
     );
   }
 }
 
-/// The video's own block: what it is, who posted it, what it is about —
-/// and the one verb the page itself carries (the download), so the viewer is
-/// not sent back to a picture strip that may have settled away.
-final class _Info extends StatefulWidget {
+/// The video's own block: who posted it — their card, the way into their
+/// page and the follow — then what it is, the station's figures for it, the
+/// page's one verb (the download, kept here so it survives the strip settling
+/// away), and what it is about.
+final class _Info extends ConsumerStatefulWidget {
   const _Info({required this.video, required this.detail, required this.onUploader, this.onDownload});
 
   final HuyaVideo? video;
@@ -1758,10 +2187,10 @@ final class _Info extends StatefulWidget {
   final VoidCallback? onDownload;
 
   @override
-  State<_Info> createState() => _InfoState();
+  ConsumerState<_Info> createState() => _InfoState();
 }
 
-final class _InfoState extends State<_Info> {
+final class _InfoState extends ConsumerState<_Info> {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
@@ -1771,73 +2200,149 @@ final class _InfoState extends State<_Info> {
     if (video == null) return const _InfoSkeleton();
     final brief = widget.detail?.video.brief ?? video.brief;
     final tags = widget.detail?.tags ?? const <String>[];
-    final lines = [
-      if (video.playCount > 0) '${AudienceFormat.format(video.playCount)} ${t.huya.views}',
-      if (video.publishedAt case final at?) vodDateText(at),
-    ];
     final uploaderName = video.uploaderName.isEmpty ? t.common.moduleHuya : video.uploaderName;
+    final hasUploader = video.uploaderId.isNotEmpty;
+    // The uploader's card — the followers, the video count, the plays, the
+    // signature, whether they are on air — read once per uploader; null
+    // until it answers, and for a station that answers nothing.
+    final card = hasUploader ? ref.watch(huyaUploaderCardProvider(video.uploaderId)).value : null;
+    final followed = hasUploader && ref.watch(huyaFollowedUploadersProvider).contains(video.uploaderId);
+    final figures = [
+      if (card?.subscriberCount case final count? when count > 0) '${AudienceFormat.format(count)} ${t.huya.fans}',
+      if (card?.videoCount case final count? when count > 0) t.huya.videos(count: count),
+      if (card?.playCount case final count? when count > 0) '${AudienceFormat.format(count)} ${t.huya.views}',
+    ].join(' · ');
+    final intro = card?.intro ?? '';
+    // A figure and its name under one mark, the number in the row's own ink.
+    Widget stat(Widget icon, String value) => Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: DsSpace.s4,
+      children: [
+        icon,
+        Flexible(
+          child: Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.typography.numeric(
+              theme.typography.caption.copyWith(color: colors.text, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ),
+      ],
+    );
+    final stats = <Widget>[
+      if (video.playCount > 0)
+        stat(
+          DsIcon(DsIcons.eye, size: 14, color: colors.textSubtle),
+          '${AudienceFormat.format(video.playCount)} ${t.huya.views}',
+        ),
+      if (video.danmakuCount > 0)
+        stat(
+          DsIcon(DsIcons.messageCircle, size: 14, color: colors.textSubtle),
+          '${AudienceFormat.format(video.danmakuCount)} ${t.huya.danmaku}',
+        ),
+      if (video.duration > Duration.zero)
+        stat(DsIcon(DsIcons.clock, size: 14, color: colors.textSubtle), vodDurationText(video.duration)),
+      if (video.channelName.isNotEmpty)
+        stat(DsIcon(DsIcons.tag, size: 14, color: colors.textSubtle), video.channelName),
+      if (video.publishedAt case final at?)
+        stat(DsIcon(DsIcons.history, size: 14, color: colors.textSubtle), vodDateText(at)),
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s12,
       children: [
-        Text(video.title, style: theme.typography.title.copyWith(color: colors.text)),
-        // The whole row opens the uploader, the way a card does — not just
-        // the name's few points of text.
-        GestureDetector(
-          onTap: video.uploaderId.isEmpty ? null : () => widget.onUploader(video.uploaderId),
-          child: Row(
-            spacing: DsSpace.s8,
-            children: [
-              DsAvatar(
-                initials: avatarInitials(video.uploaderName.isEmpty ? video.title : video.uploaderName),
-                image: video.uploaderAvatar.isEmpty
-                    ? null
-                    : cachedImage(video.uploaderAvatar, policy: ImageCachePolicies.avatar),
-                size: DsSize.md,
-                semanticLabel: video.uploaderName,
-              ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: DsSpace.s3,
+        // The uploader's row leads the block: who posted the video comes
+        // before what it is called. The whole side opens the uploader, the
+        // way a card does — not just the name's few points of text — and the
+        // follow rides at the row's end.
+        Row(
+          spacing: DsSpace.s8,
+          children: [
+            Expanded(
+              child: DsPressable(
+                semanticLabel: uploaderName,
+                onPressed: hasUploader ? () => widget.onUploader(video.uploaderId) : null,
+                builder: (context, states, _) => Row(
+                  spacing: DsSpace.s8,
                   children: [
-                    Text(
-                      uploaderName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.typography.bodyStrong.copyWith(
-                        color: video.uploaderId.isEmpty ? colors.text : colors.indicator,
+                    DsAvatar(
+                      initials: avatarInitials(video.uploaderName.isEmpty ? video.title : video.uploaderName),
+                      image: video.uploaderAvatar.isEmpty
+                          ? null
+                          : cachedImage(video.uploaderAvatar, policy: ImageCachePolicies.avatar),
+                      size: DsSize.md,
+                      semanticLabel: video.uploaderName,
+                    ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: DsSpace.s3,
+                        children: [
+                          Text(
+                            uploaderName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.typography.bodyStrong.copyWith(
+                              color: !hasUploader
+                                  ? colors.text
+                                  : states.contains(WidgetState.hovered)
+                                  ? colors.accentText
+                                  : colors.indicator,
+                            ),
+                          ),
+                          if (figures.isNotEmpty)
+                            Text(
+                              figures,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.typography.caption.copyWith(color: colors.textMuted),
+                            ),
+                          if (intro.isNotEmpty)
+                            Text(
+                              intro,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.typography.caption.copyWith(color: colors.textSubtle),
+                            ),
+                        ],
                       ),
                     ),
-                    if (lines.isNotEmpty)
-                      Text(
-                        lines.join(' · '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.typography.caption.copyWith(color: colors.textMuted),
-                      ),
+                    if (card?.isLiving == true) DsBadge(label: Text(t.huya.live), status: DsStatus.danger, dot: false),
                   ],
                 ),
               ),
-            ],
-          ),
+            ),
+            if (hasUploader)
+              DsButton(
+                variant: followed ? DsButtonVariant.secondary : DsButtonVariant.primary,
+                size: DsSize.sm,
+                onPressed: () => unawaited(ref.read(huyaFollowedUploadersProvider.notifier).toggle(video.uploaderId)),
+                child: Text(followed ? t.huya.followedUp : t.huya.followUp),
+              ),
+          ],
         ),
+        Text(video.title, style: theme.typography.title.copyWith(color: colors.text)),
+        if (stats.isNotEmpty)
+          Wrap(
+            spacing: DsSpace.s16,
+            runSpacing: DsSpace.s4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: stats,
+          ),
         // The page's own verbs: the download the strip carries, kept here so
         // it survives the strip settling away.
         if (widget.onDownload != null)
-          Wrap(
-            spacing: DsSpace.s8,
-            runSpacing: DsSpace.s8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              DsButton(
-                variant: DsButtonVariant.secondary,
-                size: DsSize.sm,
-                leading: const DsIcon(DsIcons.download, size: 14),
-                onPressed: widget.onDownload,
-                child: Text(t.player.download),
-              ),
-            ],
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: DsButton(
+              variant: DsButtonVariant.secondary,
+              size: DsSize.sm,
+              leading: const DsIcon(DsIcons.download, size: 14),
+              onPressed: widget.onDownload,
+              child: Text(t.player.download),
+            ),
           ),
         if (brief.isNotEmpty) VodFoldedText(text: brief),
         if (tags.isNotEmpty)
@@ -2007,86 +2512,91 @@ final class _ColumnDoor extends StatelessWidget {
   }
 }
 
-/// The video's more container's content, in the room's own reading: the bar
-/// keeps the verbs that live on it — download, screenshot, PiP, the pace and
-/// the picture's fit — and the container carries what the bar has no room
-/// for: the timer that ends a long video by itself and the auto-hide pace,
-/// the setting the bar already obeys but no video surface could reach before.
+/// The video's more container's content, the room's own shape: what the
+/// panel does as a round tile over one list of settings. The bar keeps the
+/// verbs that live on it — screenshot, the small window, the pace — and the
+/// container carries what has no bar: the download, the timer that ends a
+/// long video by itself, and the auto-hide pace, the setting the bar already
+/// obeys.
 final class _HuyaMoreContent extends ConsumerWidget {
-  const _HuyaMoreContent({required this.labeled, this.onDownload});
+  const _HuyaMoreContent({this.onDownload});
 
-  /// Whether the group labels show — the sheet keeps them on.
-  final bool labeled;
-
-  /// Hands the video to the download queue; null hides the row.
+  /// Hands the video to the download queue; null hides the tile.
   final VoidCallback? onDownload;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
-    // The module's own settings: the pace and the timer this page reads and
+    // The module's own settings: the timer and the pace this page reads and
     // writes are huya's, not the room's.
     final settings = ref.watch(modulePlaybackSettingsProvider(PlayerModule.huya));
     final sleepMinutes = ref.watch(sleepTimerProvider).minutes;
+    // The picks run on a panel of their own, once this container is gone, so
+    // they hold the notifiers.
+    final playback = ref.read(modulePlaybackSettingsProvider(PlayerModule.huya).notifier);
+    final sleep = ref.read(sleepTimerProvider.notifier);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: DsSpace.s12,
       children: [
-        if (labeled) playerMoreSectionLabel(context, t.player.moreSettings),
-        Padding(
-          padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s8, vertical: DsSpace.s4),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: DsSpace.s4,
-            children: [
-              // The download's home since the lock took the edge: the
-              // rendition being watched is the one the task asks for.
-              if (onDownload != null)
-                PlayerMoreRow(
-                  label: t.player.download,
-                  leading: DsIcons.download,
-                  value: null,
-                  onTap: onDownload,
-                ),
-              // A long video ends itself: the choices stand in the row, the
-              // room's own ASMR panel stays with the room.
-              PlayerMoreRow(
-                label: t.player.sleep,
-                leading: DsIcons.timer,
-                value: null,
-                onTap: null,
-                trailing: PlayerMoreSeg<int>(
-                  values: const [0, 15, 30, 60, 90],
-                  labels: [
-                    t.player.sleepOff,
-                    asmrSleepDurationLabel(15),
-                    asmrSleepDurationLabel(30),
-                    asmrSleepDurationLabel(60),
-                    asmrSleepDurationLabel(90),
-                  ],
-                  current: sleepMinutes ?? 0,
-                  onPick: (value) => ref.read(sleepTimerProvider.notifier).start(value == 0 ? null : value),
-                ),
-              ),
-              // The auto-hide pace: the segments — 常显, then the four
-              // delays — written to huya's own store, not the room's.
-              PlayerMoreRow(
-                label: t.settings.controlsAutoHide,
-                leading: DsIcons.clock,
-                value: null,
-                onTap: null,
-                trailing: PlayerMoreSeg(
-                  values: const [0, 2, 4, 6, 10],
-                  labels: [t.settings.controlsAutoHideAlways, '2s', '4s', '6s', '10s'],
-                  current: settings.controlsAutoHideSeconds,
-                  onPick: (value) => unawaited(
-                    ref.read(modulePlaybackSettingsProvider(PlayerModule.huya).notifier).setControlsAutoHideSeconds(
-                      value,
-                    ),
-                  ),
-                ),
+        if (onDownload case final onDownload?)
+          PlayerMoreTiles(
+            tiles: [
+              PlayerMoreTile(
+                color: PlayerMoreHues.download,
+                icon: DsIcons.download,
+                label: t.player.download,
+                onTap: onDownload,
               ),
             ],
           ),
+        DsListSection(
+          children: [
+            // A long video ends itself; the choices stand on a panel of their
+            // own — the room's ASMR panel stays with the room.
+            PlayerMoreRow(
+              label: t.player.sleep,
+              leading: DsIcons.timer,
+              value: sleepMinutes == null ? t.player.sleepOff : asmrSleepDurationLabel(sleepMinutes),
+              onTap: () => unawaited(
+                showPlayerChoicePanel(
+                  context,
+                  title: t.player.sleep,
+                  options: [
+                    for (final minutes in const [0, 15, 30, 60, 90])
+                      PlayerChoiceOption(
+                        label: minutes == 0 ? t.player.sleepOff : asmrSleepDurationLabel(minutes),
+                        selected: (sleepMinutes ?? 0) == minutes,
+                        onPick: () => sleep.start(minutes == 0 ? null : minutes),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            // The auto-hide pace, written to huya's own store: 常显, then the
+            // delays, each the room's own panel lists.
+            PlayerMoreRow(
+              label: t.settings.controlsAutoHide,
+              leading: DsIcons.clock,
+              value: settings.controlsAutoHideSeconds == 0
+                  ? t.settings.controlsAutoHideAlways
+                  : '${settings.controlsAutoHideSeconds} s',
+              onTap: () => unawaited(
+                showPlayerChoicePanel(
+                  context,
+                  title: t.settings.controlsAutoHide,
+                  options: [
+                    for (final seconds in const [0, 2, 4, 6, 10])
+                      PlayerChoiceOption(
+                        label: seconds == 0 ? t.settings.controlsAutoHideAlways : '$seconds s',
+                        selected: settings.controlsAutoHideSeconds == seconds,
+                        onPick: () => unawaited(playback.setControlsAutoHideSeconds(seconds)),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: DsSpace.s12),
       ],

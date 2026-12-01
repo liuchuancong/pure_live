@@ -2,13 +2,19 @@
 // rows left mid-flight, and the queue verbs that answer without the wire —
 // the network half needs a live station and stays out of these.
 
+import 'dart:async' show Completer;
 import 'dart:convert' show jsonDecode, jsonEncode;
 import 'dart:io' show Directory, File, FileLock, FileMode, FileSystemException;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:live_platform/live_platform.dart' show PlatformBootstrap;
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
+import 'package:live_vod/live_vod.dart' show HuyaVideo, HuyaVideoDetail, HuyaVideoQuality;
 import 'package:path/path.dart' as p;
+import 'package:pure_live/app/providers/boot/storage_providers.dart' show appPathsProvider;
+import 'package:pure_live/app/providers/settings/storage_folder_provider.dart' show AppFolders;
+import 'package:pure_live/infrastructure/infrastructure.dart' show AppPaths, StoragePaths;
 import 'package:pure_live/modules/huya/controller/huya_downloads.dart';
 
 HuyaDownloadItem _item(String id, HuyaDownloadPhase phase) => HuyaDownloadItem(
@@ -21,16 +27,59 @@ HuyaDownloadItem _item(String id, HuyaDownloadPhase phase) => HuyaDownloadItem(
   stamp: 1000,
 );
 
-Future<ProviderContainer> _container(List<HuyaDownloadItem> seed) async {
+Future<ProviderContainer> _container(List<HuyaDownloadItem> seed, {HuyaVideoDetailResolver? resolve}) async {
   await StoragePrefs.initSeeded({
     kHuyaDownloadsKey: jsonEncode([for (final item in seed) item.toJson()]),
   });
-  final container = ProviderContainer();
+  final container = ProviderContainer(
+    overrides: [
+      appPathsProvider.overrideWithValue(AppFolders(_appPaths, const {})),
+      if (resolve != null) huyaVideoDetailResolverProvider.overrideWithValue(resolve),
+    ],
+  );
   addTearDown(container.dispose);
   return container;
 }
 
+late AppPaths _appPaths;
+
 void main() {
+  late Directory storageRoot;
+
+  setUpAll(() async {
+    storageRoot = await Directory.systemTemp.createTemp('pure-live-huya-paths-');
+    final runtime = PlatformBootstrap.init(appNamespace: 'pure_live', debug: true);
+    _appPaths = AppPaths(
+      await StoragePaths.resolve(environment: runtime.environment, dataDirOverride: storageRoot.path),
+    );
+  });
+
+  tearDownAll(() async {
+    await storageRoot.delete(recursive: true);
+  });
+
+  test('HLS is rejected before a playlist can become a finished download', () async {
+    final container = await _container([], resolve: (_) async => _detail(_hls));
+    final controller = container.read(huyaDownloadsProvider.notifier);
+
+    final result = await controller.download(videoId: 'hls', title: 'HLS', qualityId: 'source');
+
+    expect(result.outcome, HuyaDownloadEnqueue.unsupported);
+    expect(container.read(huyaDownloadsProvider), isEmpty);
+  });
+
+  test('a signed progressive URL keeps a safe mp4 extension', () async {
+    final container = await _container([], resolve: (_) async => _detail(_mp4));
+    final controller = container.read(huyaDownloadsProvider.notifier);
+
+    final result = await controller.download(videoId: 'mp4', title: 'MP4', qualityId: 'source');
+    await controller.pauseAll();
+
+    expect(result.outcome, HuyaDownloadEnqueue.queued);
+    expect(container.read(huyaDownloadsProvider).single.fileName, endsWith('.mp4'));
+    expect(container.read(huyaDownloadsProvider).single.fileName, isNot(contains('?')));
+  });
+
   test('a session restart reads the stored rows and parks the running one', () async {
     final container = await _container([
       _item('done', HuyaDownloadPhase.done),
@@ -131,4 +180,106 @@ void main() {
     addTearDown(container.dispose);
     expect(container.read(huyaDownloadsProvider), isEmpty);
   });
+
+  test('resuming the queue keeps one download in the lane', () async {
+    final api = _GatedVideoApi();
+    addTearDown(api.release);
+    final container = await _container([
+      _item('first', HuyaDownloadPhase.paused),
+      _item('second', HuyaDownloadPhase.paused),
+    ], resolve: api.detail);
+    final controller = container.read(huyaDownloadsProvider.notifier);
+    addTearDown(controller.pauseAll);
+
+    await controller.resumeAll();
+    await pumpEventQueue();
+
+    expect(api.calls, ['first']);
+    expect(container.read(huyaDownloadsProvider).map((item) => item.phase), [
+      HuyaDownloadPhase.running,
+      HuyaDownloadPhase.queued,
+    ]);
+  });
+
+  test('deleting a resolver-gated download releases the lane without its answer', () async {
+    final api = _GatedVideoApi();
+    addTearDown(api.release);
+    final container = await _container([
+      _item('first', HuyaDownloadPhase.paused),
+      _item('second', HuyaDownloadPhase.paused),
+    ], resolve: api.detail);
+    final controller = container.read(huyaDownloadsProvider.notifier);
+    addTearDown(controller.pauseAll);
+    await controller.resumeAll();
+    await pumpEventQueue();
+    expect(api.calls, ['first']);
+
+    await controller.remove('first');
+    await pumpEventQueue();
+
+    expect(api.calls, ['first', 'second']);
+    expect(container.read(huyaDownloadsProvider).single.videoId, 'second');
+    expect(container.read(huyaDownloadsProvider).single.phase, HuyaDownloadPhase.running);
+  });
+
+  test('deleting the running download starts the next queued row', () async {
+    final api = _GatedVideoApi();
+    addTearDown(api.release);
+    final container = await _container([
+      _item('first', HuyaDownloadPhase.paused),
+      _item('second', HuyaDownloadPhase.paused),
+    ], resolve: api.detail);
+    final controller = container.read(huyaDownloadsProvider.notifier);
+    addTearDown(controller.pauseAll);
+    await controller.resumeAll();
+    await pumpEventQueue();
+    expect(api.calls, ['first']);
+
+    api.release();
+    await controller.remove('first');
+    await _until(() => api.calls.length == 2);
+
+    expect(api.calls, ['first', 'second']);
+    expect(container.read(huyaDownloadsProvider).single.videoId, 'second');
+    expect(container.read(huyaDownloadsProvider).single.phase, HuyaDownloadPhase.running);
+  });
+}
+
+const _hls = HuyaVideoQuality(
+  id: 'source',
+  label: 'source',
+  url: 'https://media.huya.test/playlist.m3u8?token=a',
+  format: 'm3u8',
+);
+const _mp4 = HuyaVideoQuality(id: 'source', label: 'source', url: 'https://media.huya.test/video.mp4?token=a');
+
+HuyaVideoDetail _detail(HuyaVideoQuality quality) => HuyaVideoDetail(
+  video: const HuyaVideo(id: 'video', title: 'Video'),
+  qualities: [quality],
+);
+
+Future<void> _until(bool Function() test) async {
+  for (var i = 0; i < 200; i++) {
+    if (test()) return;
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+  }
+  fail('the awaited condition never came');
+}
+
+final class _GatedVideoApi {
+  final List<String> calls = [];
+  final Map<String, Completer<void>> _gates = {};
+
+  Future<HuyaVideoDetail> detail(String id) async {
+    calls.add(id);
+    final gate = _gates.putIfAbsent(id, Completer.new);
+    await gate.future;
+    throw StateError('the gated run stops here');
+  }
+
+  void release() {
+    for (final gate in _gates.values) {
+      if (!gate.isCompleted) gate.complete();
+    }
+  }
 }

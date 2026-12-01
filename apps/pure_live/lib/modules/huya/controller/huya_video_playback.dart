@@ -112,7 +112,7 @@ final class HuyaVideoPlaybackController extends ArchivePlaybackController {
   /// Opens the video: the ladder the page already read, the viewer's saved
   /// position, and the rendition the app opens at.
   @override
-  Future<void> open(String id, {Duration? start}) async {
+  Future<void> open(String id, {Duration? start, bool autoPlay = true}) async {
     if (_disposed) return;
     if (id != video.id) {
       error = StateError('A different video was selected');
@@ -186,6 +186,13 @@ final class HuyaVideoPlaybackController extends ArchivePlaybackController {
       format: quality.format == 'm3u8' ? SourceFormat.m3u8 : SourceFormat.mp4,
       headers: SourceHeaders(HuyaVideoApi.pageHeaders),
     );
+  }
+
+  /// What a TV would be sent: the rendition playing now — its address and the
+  /// station's page headers — or null before one is chosen.
+  ({String url, Map<String, String> headers})? get castTarget {
+    final quality = qualities.where((item) => item.id == qualityId).firstOrNull;
+    return quality == null ? null : (url: quality.url, headers: HuyaVideoApi.pageHeaders);
   }
 
   /// Re-reads the ladder; the recovery's fresh read, and the rendition

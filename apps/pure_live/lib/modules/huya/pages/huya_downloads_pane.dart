@@ -18,6 +18,7 @@ import 'package:pure_live/shared/shared.dart'
         DownloadTaskCard,
         NavigationItem,
         formatDownloadBytes;
+import 'package:pure_live/shared/widgets/app_dialog.dart' show showAppConfirm;
 import 'package:pure_live/shared/widgets/download_details.dart' show showDownloadDetails;
 
 /// 虎牙下载 — the station's downloads under Settings.
@@ -77,6 +78,46 @@ final class HuyaDownloadsPane extends ConsumerWidget {
   }
 }
 
+Future<void> _removeRecord(BuildContext context, WidgetRef ref, String videoId) async {
+  final t = context.t;
+  final confirmed = await showAppConfirm(
+    context: context,
+    title: t.settings.downloadRemove,
+    description: t.settings.downloadRemoveBody,
+    confirmLabel: t.settings.downloadRemove,
+    cancelLabel: t.common.cancel,
+    destructive: true,
+  );
+  if (!confirmed || !context.mounted) return;
+  try {
+    await ref.read(huyaDownloadsProvider.notifier).remove(videoId);
+  } on Object {
+    if (context.mounted) {
+      showDsToast(context: context, title: t.common.previewDeleteFailed, status: DsStatus.danger);
+    }
+  }
+}
+
+Future<void> _deleteFile(BuildContext context, WidgetRef ref, HuyaDownloadItem task) async {
+  final t = context.t;
+  final confirmed = await showAppConfirm(
+    context: context,
+    title: t.settings.downloadDeleteFile,
+    description: t.settings.downloadDeleteFileBody,
+    confirmLabel: t.common.delete,
+    cancelLabel: t.common.cancel,
+    destructive: true,
+  );
+  if (!confirmed || !context.mounted) return;
+  try {
+    await ref.read(huyaDownloadsProvider.notifier).remove(task.videoId, deleteFile: true);
+  } on Object {
+    if (context.mounted) {
+      showDsToast(context: context, title: t.settings.downloadDeleteFailed, status: DsStatus.danger);
+    }
+  }
+}
+
 /// Whether a finished video's file is still on disk where its row says: one
 /// stat per row, never a folder walk.
 bool huyaFileMissing(HuyaDownloadItem task) =>
@@ -91,6 +132,9 @@ DownloadRowPhase huyaRowPhaseOf(HuyaDownloadPhase phase, {required bool missing}
   HuyaDownloadPhase.failed => DownloadRowPhase.failed,
   HuyaDownloadPhase.done => missing ? DownloadRowPhase.missing : DownloadRowPhase.done,
 };
+
+String huyaDownloadError(Translations t, String? error) =>
+    error == kHuyaHlsDownloadUnsupported ? t.room.replayDownloadUnsupported : error ?? t.settings.downloadStatusFailed;
 
 /// One video's row, as the shared download row draws it — the state as a
 /// badge, the transfer's facts under it, the phase's verb and the menu with
@@ -109,7 +153,7 @@ Widget huyaTaskCard(BuildContext context, WidgetRef ref, HuyaDownloadItem task, 
       if (task.speed > 0) t.common.downloadSpeed(speed: '${formatDownloadBytes(task.speed)}/s'),
     ].join(' · '),
     DownloadRowPhase.done => task.total > 0 ? formatDownloadBytes(task.total) : t.settings.downloadStatusDone,
-    DownloadRowPhase.failed => task.error == null ? t.settings.downloadStatusFailed : '${task.error}',
+    DownloadRowPhase.failed => huyaDownloadError(t, task.error),
     _ => task.received > 0 ? formatDownloadBytes(task.received) : '',
   };
   return DownloadTaskCard(
@@ -122,10 +166,10 @@ Widget huyaTaskCard(BuildContext context, WidgetRef ref, HuyaDownloadItem task, 
     progressLabel: task.fileName,
     playable: task.phase == HuyaDownloadPhase.done,
     actions: DownloadRowActions(
-      onPause: task.phase == HuyaDownloadPhase.running ? () => unawaited(notifier.pause(task.videoId)) : null,
-      onResume: task.phase == HuyaDownloadPhase.queued || task.phase == HuyaDownloadPhase.paused
-          ? () => unawaited(notifier.resume(task.videoId))
+      onPause: task.phase == HuyaDownloadPhase.running || task.phase == HuyaDownloadPhase.queued
+          ? () => unawaited(notifier.pause(task.videoId))
           : null,
+      onResume: task.phase == HuyaDownloadPhase.paused ? () => unawaited(notifier.resume(task.videoId)) : null,
       onRetry: task.phase == HuyaDownloadPhase.failed ? () => unawaited(notifier.resume(task.videoId)) : null,
       onOpenFile: task.phase == HuyaDownloadPhase.done && !missing
           ? () => unawaited(openDownloadedPath(context, task.filePath))
@@ -133,7 +177,7 @@ Widget huyaTaskCard(BuildContext context, WidgetRef ref, HuyaDownloadItem task, 
     ),
     menu: DownloadRowMenuActions(
       onDetails: () => unawaited(showDownloadDetails(context, huyaDetailsOf(context, ref, task, missing: missing))),
-      onRemove: () => unawaited(notifier.remove(task.videoId)),
+      onRemove: () => unawaited(_removeRecord(context, ref, task.videoId)),
       missing: missing,
       onOpenFile: task.phase == HuyaDownloadPhase.done && !missing
           ? () => unawaited(openDownloadedPath(context, task.filePath))
@@ -142,7 +186,7 @@ Widget huyaTaskCard(BuildContext context, WidgetRef ref, HuyaDownloadItem task, 
           ? () => unawaited(openDownloadedPath(context, File(task.filePath).parent.path))
           : null,
       onDeleteFile: task.phase == HuyaDownloadPhase.done && !missing
-          ? () => unawaited(notifier.remove(task.videoId, deleteFile: true))
+          ? () => unawaited(_deleteFile(context, ref, task))
           : null,
     ),
   );
@@ -161,12 +205,12 @@ DownloadDetails huyaDetailsOf(BuildContext context, WidgetRef ref, HuyaDownloadI
             ? t.settings.downloadPercentUnknown
             : t.settings.downloadPercent(percent: '${(task.progress! * 100).round()}'),
       HuyaDownloadPhase.paused => t.settings.downloadStatusPaused,
-      HuyaDownloadPhase.failed => task.error == null ? t.settings.downloadStatusFailed : '${task.error}',
+      HuyaDownloadPhase.failed => huyaDownloadError(t, task.error),
       HuyaDownloadPhase.done => missing ? t.common.previewFileMissing : t.settings.downloadStatusDone,
     },
     savePath: task.filePath,
-    error: task.error ?? '',
+    error: huyaDownloadError(t, task.error),
     fileMissing: missing,
-    onRemove: () => unawaited(ref.read(huyaDownloadsProvider.notifier).remove(task.videoId)),
+    onRemove: () => unawaited(_removeRecord(context, ref, task.videoId)),
   );
 }

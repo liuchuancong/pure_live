@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart' show GoRouterHelper;
 import 'package:live_vod/live_vod.dart';
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/layouts/page_head_actions.dart' show publishPageHeadActions;
+import 'package:pure_live/layouts/page_head_actions.dart' show PageHeadActionsScope;
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/huya/controller/huya_video.dart';
 import 'package:pure_live/modules/huya/widgets/huya_widgets.dart';
@@ -113,10 +113,9 @@ Widget _viewHead(
   String? description,
 }) {
   if (PageLayoutScope.isNarrow(context)) {
-    publishPageHeadActions(context, ref, entry, actions);
-    return const SizedBox.shrink();
+    return PageHeadActionsScope(owner: entry, actions: actions, child: const SizedBox.shrink());
   }
-  final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+  final inset = PageLayoutScope.insetOf(context);
   return Padding(
     padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s4),
     child: ModulePageHead(title: title, description: description, actions: actions),
@@ -220,13 +219,13 @@ final class _HomeViewState extends ConsumerState<_HomeView> {
         if (shelves.isNotEmpty)
           Padding(
             padding: EdgeInsets.fromLTRB(
-              LiveWindow.pageInset(MediaQuery.sizeOf(context).width),
+              PageLayoutScope.insetOf(context),
               DsSpace.s4,
-              LiveWindow.pageInset(MediaQuery.sizeOf(context).width),
+              PageLayoutScope.insetOf(context),
               DsSpace.s8,
             ),
-            child: SizedBox(
-              height: 44,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
               child: DsTopNav<int>(
                 value: selected ?? -1,
                 items: [
@@ -324,8 +323,7 @@ final class _ChannelsView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
-    final width = MediaQuery.sizeOf(context).width;
-    final inset = LiveWindow.pageInset(width);
+    final inset = PageLayoutScope.insetOf(context);
     final state = ref.watch(huyaBrowseProvider);
     final controller = ref.read(huyaBrowseProvider.notifier);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -337,11 +335,15 @@ final class _ChannelsView extends ConsumerWidget {
         children: [
           _viewHead(context, ref, entry: entry, title: t.huya.channels, actions: const []),
           Expanded(
-            child: HuyaLoadPanes(
-              loading: state.groupsLoading,
-              error: state.error?.message,
-              onRetry: () => unawaited(controller.open()),
-            ),
+            child: state.groupsLoaded && !state.groupsLoading && state.error == null
+                ? Center(
+                    child: DsEmptyState(icon: const DsIcon(DsIcons.antenna), title: Text(t.huya.homeEmpty)),
+                  )
+                : HuyaLoadPanes(
+                    loading: state.groupsLoading || !state.groupsLoaded,
+                    error: state.error?.message,
+                    onRetry: () => unawaited(controller.open()),
+                  ),
           ),
         ],
       );
@@ -369,29 +371,27 @@ final class _ChannelsView extends ConsumerWidget {
       ],
       onChanged: (order) => unawaited(controller.selectOrder(order)),
     );
-    final channelStrip = SizedBox(
-      height: 40,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: group.channels.length,
-        separatorBuilder: (context, index) => const SizedBox(width: DsSpace.s8),
-        itemBuilder: (context, index) {
-          final channel = group.channels[index];
-          final selected = channel.id == state.channelId && (channel.id != 'all' || state.setId == group.setId);
-          return DsChip(
-            label: Text(channel.name),
-            selected: selected,
-            onChanged: (on) {
-              if (on) unawaited(controller.selectChannel(group, channel));
-            },
-          );
-        },
+    final channelStrip = SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: DsSpace.s8,
+        children: [
+          for (final channel in group.channels)
+            DsChip(
+              label: Text(channel.name),
+              selected: channel.id == state.channelId && (channel.id != 'all' || state.setId == group.setId),
+              onChanged: (on) {
+                if (on) unawaited(controller.selectChannel(group, channel));
+              },
+            ),
+        ],
       ),
     );
     // One toolbar line while the window pays for it — the channels narrowing
     // and the order beside it; under the toolbar width the two stack, the
     // live module's own rule.
-    final toolbar = LiveWindow.stacksToolbar(width)
+    final toolbar = PageLayoutScope.isNarrow(context)
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: DsSpace.s8,
@@ -420,8 +420,8 @@ final class _ChannelsView extends ConsumerWidget {
         ),
         Padding(
           padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, 0),
-          child: SizedBox(
-            height: 44,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
             child: DsTopNav<int>(
               value: group.setId,
               items: [for (final item in state.groups) DsTopNavItem(value: item.setId, label: Text(item.title))],
@@ -463,7 +463,7 @@ final class _RankView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     final state = ref.watch(huyaRankProvider);
     final controller = ref.read(huyaRankProvider.notifier);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -505,8 +505,8 @@ final class _RankView extends ConsumerWidget {
         ),
         Padding(
           padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, 0),
-          child: SizedBox(
-            height: 44,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
             child: DsTopNav<String>(
               value: state.boardId,
               items: [for (final board in state.boards) DsTopNavItem(value: board.id, label: Text(board.name))],

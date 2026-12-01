@@ -10,6 +10,7 @@ import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:live_vod/live_vod.dart' show HuyaUploader;
 import 'package:pure_live/app/app.dart' show browseSettingsProvider;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/huya/controller/huya_video.dart';
 import 'package:pure_live/modules/huya/widgets/huya_widgets.dart';
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart' show VodVideoCard, kVodCardInfoExtent;
@@ -78,7 +79,7 @@ final class _HuyaUploaderPageState extends ConsumerState<HuyaUploaderPage> {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     final state = ref.watch(huyaUploaderProvider);
     final controller = ref.read(huyaUploaderProvider.notifier);
     final replay = ref.watch(huyaReplayProvider);
@@ -182,7 +183,7 @@ final class _HomeTab extends ConsumerWidget {
     final t = context.t;
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     final uploader = state.uploader;
     if (uploader == null && state.error != null) {
       return HuyaLoadPanes(loading: false, error: state.error!.message, onRetry: onRetry, icon: DsIcons.circleUser);
@@ -216,7 +217,7 @@ final class _HomeTab extends ConsumerWidget {
               final content = constraints.hasBoundedWidth ? constraints.maxWidth : 0.0;
               if (content <= 0) return const SizedBox.shrink();
               final width = math.min(kBrowseCardMaxWidth, math.max(kBrowseCardMinWidth, content * 0.42));
-              final height = width * 9 / 16 + kVodCardInfoExtent;
+              final height = ratioCardTileHeight(context, width, aspectRatio: 16 / 9, infoExtent: kVodCardInfoExtent);
               return SizedBox(
                 height: height,
                 child: ListView.separated(
@@ -249,7 +250,7 @@ final class _HomeTab extends ConsumerWidget {
             final width =
                 huyaVideoCardExtent(content, browse) ??
                 browseSettingsExtentForWidth(content, browse, crossSpacing: spacing) - .01;
-            final height = width * 9 / 16 + kVodCardInfoExtent;
+            final height = ratioCardTileHeight(context, width, aspectRatio: 16 / 9, infoExtent: kVodCardInfoExtent);
             return Wrap(
               spacing: spacing,
               runSpacing: spacing,

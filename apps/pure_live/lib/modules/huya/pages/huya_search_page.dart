@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart' show GoRouterHelper;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/huya/controller/huya_video.dart';
 import 'package:pure_live/modules/huya/widgets/huya_widgets.dart';
 import 'package:pure_live/shared/shared.dart';
@@ -71,7 +72,7 @@ final class _HuyaSearchPageState extends ConsumerState<HuyaSearchPage> {
     final t = context.t;
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     final state = ref.watch(huyaSearchProvider);
     final controller = ref.read(huyaSearchProvider.notifier);
     return PageSurface(
@@ -189,7 +190,7 @@ final class _HuyaSearchIdle extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     final history = ref.watch(huyaSearchHistoryProvider);
     if (history.isEmpty) {
       return Center(
@@ -210,20 +211,28 @@ final class _HuyaSearchIdle extends ConsumerWidget {
               children: [
                 Text(t.huya.searchHistory, style: theme.typography.caption.copyWith(color: colors.textMuted)),
                 const SizedBox(height: DsSpace.s8),
-                Row(
-                  spacing: DsSpace.s8,
-                  children: [
-                    Expanded(
-                      child: Wrap(
-                        spacing: DsSpace.s8,
-                        runSpacing: DsSpace.s8,
-                        children: [
-                          for (final word in history)
-                            Row(
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final itemWidth = constraints.maxWidth.clamp(0.0, 320.0);
+                    return Wrap(
+                      spacing: DsSpace.s8,
+                      runSpacing: DsSpace.s8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        for (final word in history)
+                          ConstrainedBox(
+                            constraints: BoxConstraints(maxWidth: itemWidth),
+                            child: Row(
                               mainAxisSize: MainAxisSize.min,
                               spacing: DsSpace.s4,
                               children: [
-                                DsChip(label: Text(word), selected: false, onChanged: (_) => onPick(word)),
+                                Flexible(
+                                  child: DsChip(
+                                    label: Text(word, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                    selected: false,
+                                    onChanged: (_) => onPick(word),
+                                  ),
+                                ),
                                 DsButton.icon(
                                   variant: DsButtonVariant.ghost,
                                   size: DsSize.sm,
@@ -233,16 +242,16 @@ final class _HuyaSearchIdle extends ConsumerWidget {
                                 ),
                               ],
                             ),
-                        ],
-                      ),
-                    ),
-                    DsButton(
-                      size: DsSize.sm,
-                      variant: DsButtonVariant.ghost,
-                      onPressed: () => unawaited(_clearHistory(context, ref)),
-                      child: Text(t.huya.searchHistoryClear),
-                    ),
-                  ],
+                          ),
+                        DsButton(
+                          size: DsSize.sm,
+                          variant: DsButtonVariant.ghost,
+                          onPressed: () => unawaited(_clearHistory(context, ref)),
+                          child: Text(t.huya.searchHistoryClear),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ],
             ),

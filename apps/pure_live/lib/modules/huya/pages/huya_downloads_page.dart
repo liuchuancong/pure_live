@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pure_live/app/providers/boot/storage_providers.dart' show appPathsProvider;
 import 'package:pure_live/features/settings/pages/wallpaper_download_manager.dart' show openDownloadedPath;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/huya/controller/huya_downloads.dart';
 import 'package:pure_live/modules/huya/pages/huya_downloads_pane.dart'
     show huyaDetailsOf, huyaFileMissing, huyaRowPhaseOf, huyaTaskCard;
@@ -48,7 +49,7 @@ final class _HuyaDownloadsPageState extends ConsumerState<HuyaDownloadsPage> {
   /// The state tab the queue is cut to; all reads as every state.
   DownloadStatusGroup _statusGroup = DownloadStatusGroup.all;
 
-  double get _inset => LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+  double get _inset => PageLayoutScope.insetOf(context);
 
   bool _matches(HuyaDownloadItem task) {
     if (_query.isNotEmpty) {
@@ -98,11 +99,9 @@ final class _HuyaDownloadsPageState extends ConsumerState<HuyaDownloadsPage> {
     );
     final speed = tasks.fold<int>(0, (sum, task) => sum + task.speed);
     final finishedCount = tasks.where((task) => task.phase == HuyaDownloadPhase.done).length;
-    final width = MediaQuery.sizeOf(context).width;
     // The facts column rides beside the queue where the rows keep their
     // reading after 340 pixels are taken from them; the queue speaks about
     // the row on stage.
-    final withFacts = width >= LiveWindow.downloadWorkspace;
     final factsTask =
         shown.where((task) => task.videoId == _factsId).firstOrNull ?? (shown.isEmpty ? null : shown.first);
     final counts = <DownloadStatusGroup, int>{
@@ -123,12 +122,18 @@ final class _HuyaDownloadsPageState extends ConsumerState<HuyaDownloadsPage> {
                 title: Text(tasks.isEmpty ? t.settings.downloadQueueEmpty : t.settings.downloadFilterEmpty),
                 description: Text(tasks.isEmpty ? t.huya.downloadQueueEmptyDesc : t.settings.downloadFilterEmpty),
                 actions: [
-                  if (_statusGroup != DownloadStatusGroup.all)
+                  if (_statusGroup != DownloadStatusGroup.all || _query.isNotEmpty || inlineWord != null)
                     DsButton(
                       variant: DsButtonVariant.secondary,
                       size: DsSize.sm,
                       leading: const DsIcon(DsIcons.filter, size: 14),
-                      onPressed: () => setState(() => _statusGroup = DownloadStatusGroup.all),
+                      onPressed: () {
+                        setState(() {
+                          _statusGroup = DownloadStatusGroup.all;
+                          _query = '';
+                        });
+                        ref.read(inlineFilterProvider(NavigationItem.huyaDownloads).notifier).clear();
+                      },
                       child: Text(t.settings.downloadFilterReset),
                     ),
                   DsButton(
@@ -160,110 +165,103 @@ final class _HuyaDownloadsPageState extends ConsumerState<HuyaDownloadsPage> {
               ],
             ),
           );
-    return ColoredBox(
-      color: colors.canvas,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (inlineWord != null)
-            InlineFilterBar(
-              word: inlineWord,
-              onClear: () => ref.read(inlineFilterProvider(NavigationItem.huyaDownloads).notifier).clear(),
-            ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(_inset, DsSpace.s12, _inset, DsSpace.s8),
-            child: DownloadQueueHeader(
-              summary: [
-                t.settings.downloadTaskCount(count: tasks.length, active: moving),
-                if (finishedBytes > 0) formatDownloadBytes(finishedBytes),
-                if (speed > 0) t.common.downloadSpeed(speed: '${formatDownloadBytes(speed)}/s'),
-              ].join(' · '),
-              searchHint: t.settings.downloadSearchPlaceholder,
-              query: _query,
-              onQuery: (value) => setState(() => _query = value),
-              actions: [
-                DownloadQueueAction(
-                  label: t.settings.downloadManagerOpenFolder,
-                  icon: DsIcons.folderOpen,
-                  onPressed: () => unawaited(openDownloadedPath(context, directory)),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final withFacts = constraints.maxWidth >= LiveWindow.downloadWorkspace;
+        return ColoredBox(
+          color: colors.canvas,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (inlineWord != null)
+                InlineFilterBar(
+                  word: inlineWord,
+                  onClear: () => ref.read(inlineFilterProvider(NavigationItem.huyaDownloads).notifier).clear(),
                 ),
-                if (tasks.any((task) => task.phase == HuyaDownloadPhase.running))
-                  DownloadQueueAction(
-                    label: t.settings.downloadPauseAll,
-                    icon: DsIcons.pause,
-                    onPressed: () {
-                      final notifier = ref.read(huyaDownloadsProvider.notifier);
-                      for (final task in tasks.where((task) => task.phase == HuyaDownloadPhase.running)) {
-                        unawaited(notifier.pause(task.videoId));
-                      }
-                    },
-                  ),
-                if (tasks.any(
-                  (task) => task.phase == HuyaDownloadPhase.paused || task.phase == HuyaDownloadPhase.failed,
-                ))
-                  DownloadQueueAction(
-                    label: t.settings.downloadResumeAll,
-                    icon: DsIcons.play,
-                    onPressed: () {
-                      final notifier = ref.read(huyaDownloadsProvider.notifier);
-                      for (final task in tasks.where(
-                        (task) => task.phase == HuyaDownloadPhase.paused || task.phase == HuyaDownloadPhase.failed,
-                      )) {
-                        unawaited(notifier.resume(task.videoId));
-                      }
-                    },
-                  ),
-                if (finishedCount > 0)
-                  DownloadQueueAction(
-                    label: t.settings.downloadClearFinished,
-                    icon: DsIcons.trash2,
-                    destructive: true,
-                    onPressed: () => unawaited(_clearFinished(tasks)),
-                  ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(_inset, 0, _inset, DsSpace.s8),
-            child: Row(
-              spacing: DsSpace.s8,
-              children: [
-                Expanded(
-                  child: DownloadStatusTabs<DownloadStatusGroup>(
-                    value: _statusGroup,
-                    semanticLabel: t.settings.downloadFilterLabel,
-                    onChanged: (group) => setState(() => _statusGroup = group),
-                    tabs: [
-                      for (final group in DownloadStatusGroup.values)
-                        DownloadStatusTab(group, downloadStatusTabLabel(t, group), counts[group] ?? 0),
-                    ],
-                  ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(_inset, DsSpace.s12, _inset, DsSpace.s8),
+                child: DownloadQueueHeader(
+                  summary: [
+                    t.settings.downloadTaskCount(count: tasks.length, active: moving),
+                    if (finishedBytes > 0) formatDownloadBytes(finishedBytes),
+                    if (speed > 0) t.common.downloadSpeed(speed: '${formatDownloadBytes(speed)}/s'),
+                  ].join(' · '),
+                  searchHint: t.settings.downloadSearchPlaceholder,
+                  query: _query,
+                  onQuery: (value) => setState(() => _query = value),
+                  actions: [
+                    DownloadQueueAction(
+                      label: t.settings.downloadManagerOpenFolder,
+                      icon: DsIcons.folderOpen,
+                      onPressed: () => unawaited(openDownloadedPath(context, directory)),
+                    ),
+                    if (moving > 0)
+                      DownloadQueueAction(
+                        label: t.settings.downloadPauseAll,
+                        icon: DsIcons.pause,
+                        onPressed: () => unawaited(ref.read(huyaDownloadsProvider.notifier).pauseAll()),
+                      ),
+                    if (tasks.any(
+                      (task) => task.phase == HuyaDownloadPhase.paused || task.phase == HuyaDownloadPhase.failed,
+                    ))
+                      DownloadQueueAction(
+                        label: t.settings.downloadResumeAll,
+                        icon: DsIcons.play,
+                        onPressed: () => unawaited(ref.read(huyaDownloadsProvider.notifier).resumeAll()),
+                      ),
+                    if (finishedCount > 0)
+                      DownloadQueueAction(
+                        label: t.settings.downloadClearFinished,
+                        icon: DsIcons.trash2,
+                        destructive: true,
+                        onPressed: () => unawaited(_clearFinished(tasks)),
+                      ),
+                  ],
                 ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                queue,
-                if (withFacts)
-                  SizedBox(
-                    width: LiveWindow.downloadDetails,
-                    child: Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(0, 0, DsSpace.s20, DsSpace.s24),
-                      child: DownloadDetailsPane(
-                        details: factsTask == null
-                            ? null
-                            : huyaDetailsOf(context, ref, factsTask, missing: huyaFileMissing(factsTask)),
+              ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(_inset, 0, _inset, DsSpace.s8),
+                child: Row(
+                  spacing: DsSpace.s8,
+                  children: [
+                    Expanded(
+                      child: DownloadStatusTabs<DownloadStatusGroup>(
+                        value: _statusGroup,
+                        semanticLabel: t.settings.downloadFilterLabel,
+                        onChanged: (group) => setState(() => _statusGroup = group),
+                        tabs: [
+                          for (final group in DownloadStatusGroup.values)
+                            DownloadStatusTab(group, downloadStatusTabLabel(t, group), counts[group] ?? 0),
+                        ],
                       ),
                     ),
-                  ),
-              ],
-            ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    queue,
+                    if (withFacts)
+                      SizedBox(
+                        width: LiveWindow.downloadDetails,
+                        child: Padding(
+                          padding: const EdgeInsetsDirectional.fromSTEB(0, 0, DsSpace.s20, DsSpace.s24),
+                          child: DownloadDetailsPane(
+                            details: factsTask == null
+                                ? null
+                                : huyaDetailsOf(context, ref, factsTask, missing: huyaFileMissing(factsTask)),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

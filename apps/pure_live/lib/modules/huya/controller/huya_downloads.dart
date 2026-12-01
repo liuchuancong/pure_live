@@ -1,10 +1,10 @@
-import 'dart:async' show Timer, unawaited;
+import 'dart:async' show Completer, Timer, unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
 import 'dart:io' show Directory, File, FileMode, FileSystemException, HttpClient, HttpException, IOSink;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
-import 'package:live_vod/live_vod.dart' show HuyaVideoApi, HuyaVideoQuality;
+import 'package:live_vod/live_vod.dart' show HuyaVideoApi, HuyaVideoDetail, HuyaVideoQuality;
 import 'package:path/path.dart' as p;
 import 'package:pure_live/app/providers/boot/storage_providers.dart' show appPathsProvider;
 import 'package:pure_live/modules/huya/controller/huya_video.dart' show huyaVideoApiProvider;
@@ -12,6 +12,18 @@ import 'package:pure_live/modules/vod/controller/vod_download.dart' show freeDow
 
 /// The preference the download queue is kept under.
 const String kHuyaDownloadsKey = 'huya.downloads';
+const String kHuyaHlsDownloadUnsupported = 'HLS_DOWNLOAD_UNSUPPORTED';
+
+bool _isHls(HuyaVideoQuality quality) {
+  final path = Uri.tryParse(quality.url)?.path ?? quality.url;
+  return quality.format.toLowerCase() == 'm3u8' || p.extension(path).toLowerCase() == '.m3u8';
+}
+
+typedef HuyaVideoDetailResolver = Future<HuyaVideoDetail> Function(String videoId);
+
+final huyaVideoDetailResolverProvider = Provider<HuyaVideoDetailResolver>((ref) {
+  return ref.watch(huyaVideoApiProvider).detail;
+});
 
 /// What a task is doing.
 enum HuyaDownloadPhase {
@@ -41,6 +53,9 @@ enum HuyaDownloadEnqueue {
 
   /// Resolving the video failed; the result's error says why.
   failed,
+
+  /// The source only offers a segmented stream, not a downloadable file.
+  unsupported,
 }
 
 /// The result of asking for a download.
@@ -167,6 +182,7 @@ final class HuyaDownloadItem {
 final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
   final List<HuyaDownloadItem> _items = [];
   final Map<String, HttpClient> _clients = {};
+  final Map<String, Completer<void>> _cancellations = {};
   final Map<String, _HuyaStop> _stops = {};
   final Map<String, Object> _generations = {};
   final Map<String, bool> _deleteFiles = {};
@@ -192,6 +208,10 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
     }
     ref.onDispose(() {
       _persistTimer?.cancel();
+      for (final cancellation in _cancellations.values) {
+        if (!cancellation.isCompleted) cancellation.complete();
+      }
+      _cancellations.clear();
       for (final client in _clients.values) {
         client.close(force: true);
       }
@@ -217,19 +237,24 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
     }
     _enqueuing.add(videoId);
     try {
-      final detail = await ref.read(huyaVideoApiProvider).detail(videoId);
-      final directory = ref.read(appPathsProvider).videos;
-      // The station's video folder is made here, not trusted to boot: the
-      // folder row can point at a path that does not exist yet, and a missing
-      // directory would fail the first write deep inside the sink instead of
-      // here where the queue can report it.
-      await directory.create(recursive: true);
+      final detail = await ref.read(huyaVideoDetailResolverProvider)(videoId);
       final quality = _qualityOf(detail.qualities, qualityId);
-      final extension = p.extension(quality.url).replaceFirst('.', '');
-      final name = vodDownloadFileName(title: title, part: '', extension: extension);
+      final format = quality.format.toLowerCase();
+      final extension = p.extension(Uri.tryParse(quality.url)?.path ?? quality.url).replaceFirst('.', '').toLowerCase();
+      if (_isHls(quality)) {
+        return (outcome: HuyaDownloadEnqueue.unsupported, error: null);
+      }
+      // A missing directory must fail here where the queue can report it,
+      // not later inside the download sink.
+      final directory = ref.read(appPathsProvider).videos;
+      await directory.create(recursive: true);
+      final safeExtension = format == 'mp4' ? format : extension;
+      final name = vodDownloadFileName(title: title, part: '', extension: safeExtension);
       final sameTarget =
-          existing != null && p.extension(existing.filePath).toLowerCase() == '.$extension'.toLowerCase();
-      final target = existing != null && sameTarget ? File(existing.filePath) : freeDownloadFile(directory, name);
+          existing != null && p.extension(existing.filePath).toLowerCase() == '.$safeExtension'.toLowerCase();
+      final target = existing != null && sameTarget
+          ? File(existing.filePath)
+          : freeDownloadFile(directory, name, reservedPaths: _items.map((item) => item.filePath).toSet());
       if (!sameTarget && existing != null && !await _delete(File('${existing.filePath}.part'))) {
         throw FileSystemException('Cannot remove obsolete download part', existing.filePath);
       }
@@ -284,6 +309,7 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
       case HuyaDownloadPhase.running:
         _stops[videoId] = _HuyaStop.pause;
         _clients[videoId]?.close(force: true);
+        _cancelResolver(videoId);
       case HuyaDownloadPhase.queued:
         _replace(item.copyWith(phase: HuyaDownloadPhase.paused, speed: 0));
         await _persist();
@@ -312,6 +338,7 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
       _deleteFiles[videoId] = (_deleteFiles[videoId] ?? false) || deleteFile;
       _stops[videoId] = _HuyaStop.drop;
       _clients[videoId]?.close(force: true);
+      _cancelResolver(videoId);
       return;
     }
     await _drop(item, deleteFile: deleteFile);
@@ -327,6 +354,7 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
         case HuyaDownloadPhase.running:
           _stops[item.videoId] = _HuyaStop.pause;
           _clients[item.videoId]?.close(force: true);
+          _cancelResolver(item.videoId);
           stopped = true;
         case HuyaDownloadPhase.paused || HuyaDownloadPhase.done || HuyaDownloadPhase.failed:
           break;
@@ -389,6 +417,14 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
 
   bool _isCurrent(String id, Object generation) => identical(_generations[id], generation);
 
+  void _cancelResolver(String id) {
+    final cancellation = _cancellations[id];
+    if (cancellation != null && !cancellation.isCompleted) cancellation.complete();
+  }
+
+  Future<T> _waitOrStop<T>(Future<T> operation, Completer<void> cancellation) =>
+      Future.any<T>([operation, cancellation.future.then<T>((_) => throw const _HuyaStopped())]);
+
   static Future<bool> _delete(File file) async {
     try {
       if (file.existsSync()) await file.delete();
@@ -401,6 +437,7 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
   /// Fills the one lane with a queued task, oldest first.
   void _pump() {
     if (!ref.mounted) return;
+    if (_items.any((item) => item.phase == HuyaDownloadPhase.running)) return;
     for (final item in _items) {
       if (item.phase != HuyaDownloadPhase.queued || _dropping.contains(item.videoId)) continue;
       unawaited(_run(item.videoId));
@@ -414,6 +451,8 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
     final found = _items.where((row) => row.videoId == videoId).firstOrNull;
     if (found == null || found.phase != HuyaDownloadPhase.queued || _dropping.contains(videoId)) return;
     final generation = _generations.putIfAbsent(videoId, Object.new);
+    final cancellation = Completer<void>();
+    _cancellations[videoId] = cancellation;
     var item = found.copyWith(phase: HuyaDownloadPhase.running);
     _replace(item);
 
@@ -422,9 +461,10 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
     var received = item.received;
     var stopped = false;
     try {
-      final detail = await ref.read(huyaVideoApiProvider).detail(videoId);
+      final detail = await _waitOrStop(ref.read(huyaVideoDetailResolverProvider)(videoId), cancellation);
       if (_stops.containsKey(videoId)) throw const _HuyaStopped();
       final quality = _qualityOf(detail.qualities, item.qualityId);
+      if (_isHls(quality)) throw const FormatException(kHuyaHlsDownloadUnsupported);
       // A row kept from the last session can outlive its folder (the viewer
       // moved or deleted it); the run makes room for itself again.
       await Directory(item.filePath).parent.create(recursive: true);
@@ -513,6 +553,7 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
         _replace(item.copyWith(received: received, speed: 0, phase: HuyaDownloadPhase.failed, error: '$error'));
       }
     } finally {
+      if (identical(_cancellations[videoId], cancellation)) _cancellations.remove(videoId);
       client?.close(force: true);
       if (sink != null) {
         try {
@@ -532,6 +573,7 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
               _replace(item.copyWith(phase: HuyaDownloadPhase.failed, speed: 0, error: '$error'));
             }
           }
+          _pump();
         } else {
           _deleteFiles.remove(videoId);
           if (stop == _HuyaStop.pause && item.phase != HuyaDownloadPhase.done) {

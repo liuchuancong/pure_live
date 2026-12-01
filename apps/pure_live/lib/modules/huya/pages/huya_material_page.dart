@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart' show GoRouterHelper;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/huya/controller/huya_material.dart';
 import 'package:pure_live/modules/huya/widgets/huya_widgets.dart';
 import 'package:pure_live/shared/shared.dart';
@@ -57,7 +58,7 @@ final class _HuyaMaterialPageState extends ConsumerState<HuyaMaterialPage> {
     final t = context.t;
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     final state = ref.watch(huyaMaterialProvider);
     final controller = ref.read(huyaMaterialProvider.notifier);
     final searching = state.word.isNotEmpty;
@@ -86,28 +87,35 @@ final class _HuyaMaterialPageState extends ConsumerState<HuyaMaterialPage> {
           // 精选 leads, the landing page the library itself opens with. A
           // search keeps the strip visible, so leaving the answer is one tap
           // back onto the stand it began at.
-          SizedBox(
-            height: 40,
-            child: ListView.separated(
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 40),
+            child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               padding: EdgeInsets.symmetric(horizontal: inset),
-              itemCount: state.channels.length + 1,
-              separatorBuilder: (context, index) => const SizedBox(width: DsSpace.s8),
-              itemBuilder: (context, index) {
-                final hot = index == 0;
-                final channel = hot ? null : state.channels[index - 1];
-                final id = hot ? '' : channel!.id;
-                final selected = !searching && state.channelId == id;
-                return DsChip(
-                  label: Text(hot ? t.huya.materialHot : channel!.label),
-                  selected: selected,
-                  onChanged: (on) {
-                    if (!on) return;
-                    _field.clear();
-                    unawaited(hot ? controller.backToHot() : controller.select(channel!));
-                  },
-                );
-              },
+              child: Row(
+                children: [
+                  for (var index = 0; index < state.channels.length + 1; index++) ...[
+                    if (index > 0) const SizedBox(width: DsSpace.s8),
+                    Builder(
+                      builder: (context) {
+                        final hot = index == 0;
+                        final channel = hot ? null : state.channels[index - 1];
+                        final id = hot ? '' : channel!.id;
+                        final selected = !searching && state.channelId == id;
+                        return DsChip(
+                          label: Text(hot ? t.huya.materialHot : channel!.label),
+                          selected: selected,
+                          onChanged: (on) {
+                            if (!on) return;
+                            _field.clear();
+                            unawaited(hot ? controller.backToHot() : controller.select(channel!));
+                          },
+                        );
+                      },
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
           if (searching)

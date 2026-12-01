@@ -73,9 +73,23 @@ final class HuyaListRequest {
 }
 
 /// One listing's videos, the next page it asks and its load state.
-typedef HuyaListState = ({List<HuyaVideo> videos, int nextPage, bool hasMore, bool loading, VodFailure? error});
+typedef HuyaListState = ({
+  List<HuyaVideo> videos,
+  int nextPage,
+  bool hasMore,
+  bool loading,
+  bool loaded,
+  VodFailure? error,
+});
 
-const HuyaListState _emptyList = (videos: <HuyaVideo>[], nextPage: 1, hasMore: true, loading: false, error: null);
+const HuyaListState _emptyList = (
+  videos: <HuyaVideo>[],
+  nextPage: 1,
+  hasMore: true,
+  loading: false,
+  loaded: false,
+  error: null,
+);
 
 /// The browse surface: the station's groups, the listing on screen and the
 /// listings already walked (a tab switch keeps what was loaded).
@@ -84,6 +98,7 @@ final class HuyaBrowseState {
   const new({
     this.groups = const <HuyaChannelGroup>[],
     this.groupsLoading = false,
+    this.groupsLoaded = false,
     this.groupId = 0,
     this.channelId = 'all',
     this.setId = 0,
@@ -97,6 +112,9 @@ final class HuyaBrowseState {
 
   /// Whether the groups are being read.
   final bool groupsLoading;
+
+  /// Whether the station has answered the groups, including an empty answer.
+  final bool groupsLoaded;
 
   /// The group the page stands in, whichever channel is picked inside it.
   final int groupId;
@@ -129,6 +147,7 @@ final class HuyaBrowseState {
   HuyaBrowseState copyWith({
     List<HuyaChannelGroup>? groups,
     bool? groupsLoading,
+    bool? groupsLoaded,
     int? groupId,
     String? channelId,
     int? setId,
@@ -139,6 +158,7 @@ final class HuyaBrowseState {
   }) => HuyaBrowseState(
     groups: groups ?? this.groups,
     groupsLoading: groupsLoading ?? this.groupsLoading,
+    groupsLoaded: groupsLoaded ?? this.groupsLoaded,
     groupId: groupId ?? this.groupId,
     channelId: channelId ?? this.channelId,
     setId: setId ?? this.setId,
@@ -162,7 +182,7 @@ final class HuyaBrowseController extends Notifier<HuyaBrowseState> {
       await openList();
       return;
     }
-    if (state.groupsLoading) return;
+    if (state.groupsLoading || state.groupsLoaded) return;
     state = state.copyWith(groupsLoading: true, clearError: true);
     try {
       final groups = await ref.read(huyaVideoApiProvider).groups();
@@ -176,7 +196,7 @@ final class HuyaBrowseController extends Notifier<HuyaBrowseState> {
                     ?.setId ??
                 0
           : state.groupId;
-      state = state.copyWith(groups: groups, groupsLoading: false, groupId: groupId);
+      state = state.copyWith(groups: groups, groupsLoading: false, groupsLoaded: true, groupId: groupId);
       await openList();
     } on Object catch (failure) {
       if (!ref.mounted) return;
@@ -219,7 +239,7 @@ final class HuyaBrowseController extends Notifier<HuyaBrowseState> {
   /// Loads the listing on screen's first page when it has none.
   Future<void> openList() async {
     final current = state.current;
-    if (current.videos.isNotEmpty || current.loading) return;
+    if (current.loaded || current.loading) return;
     await _load(state.request, 1);
   }
 
@@ -235,7 +255,7 @@ final class HuyaBrowseController extends Notifier<HuyaBrowseState> {
   /// here, so the two surfaces cache one accumulation.
   Future<void> openListing(HuyaListRequest request) async {
     final current = state.lists[request.key] ?? _emptyList;
-    if (current.videos.isNotEmpty || current.loading) return;
+    if (current.loaded || current.loading) return;
     await _load(request, 1);
   }
 
@@ -260,6 +280,7 @@ final class HuyaBrowseController extends Notifier<HuyaBrowseState> {
           nextPage: current.nextPage,
           hasMore: current.hasMore,
           loading: true,
+          loaded: current.loaded,
           error: null,
         ),
       },
@@ -291,6 +312,7 @@ final class HuyaBrowseController extends Notifier<HuyaBrowseState> {
             nextPage: answer.page + 1,
             hasMore: answer.hasMore && stagnant < 2,
             loading: false,
+            loaded: true,
             error: null,
           ),
         },
@@ -303,7 +325,14 @@ final class HuyaBrowseController extends Notifier<HuyaBrowseState> {
       state = state.copyWith(
         lists: {
           ...state.lists,
-          request.key: (videos: open.videos, nextPage: open.nextPage, hasMore: false, loading: false, error: failureOf),
+          request.key: (
+            videos: open.videos,
+            nextPage: open.nextPage,
+            hasMore: false,
+            loading: false,
+            loaded: true,
+            error: failureOf,
+          ),
         },
         error: failureOf,
       );
@@ -445,7 +474,7 @@ final class HuyaRankController extends Notifier<HuyaRankState> {
         updatedAt: answer.updatedAt,
       );
     } on Object catch (failure) {
-      if (!ref.mounted) return;
+      if (!ref.mounted || state.boardId != boardId) return;
       state = state.copyWith(loading: false, hasMore: false, error: _failure(failure));
     }
   }
@@ -575,6 +604,60 @@ final class HuyaSearchHistoryController extends Notifier<List<String>> {
 final huyaSearchHistoryProvider = NotifierProvider<HuyaSearchHistoryController, List<String>>(
   HuyaSearchHistoryController.new,
 );
+
+/// The storage key of the viewer's followed uploaders.
+const String kHuyaFollowedUploadersKey = 'huya.followedUploaders';
+
+/// The uploaders the viewer follows on this station. The station is a third
+/// party with no follow of its own to call, so the list is this device's.
+final class HuyaFollowedUploadersController extends Notifier<Set<String>> {
+  @override
+  Set<String> build() {
+    try {
+      final raw = StoragePrefs.getString(kHuyaFollowedUploadersKey);
+      if (raw == null || raw.isEmpty) return const {};
+      final json = jsonDecode(raw);
+      if (json is! List) return const {};
+      return {
+        for (final entry in json)
+          if (entry is String && entry.trim().isNotEmpty) entry,
+      };
+    } on Object {
+      return const {};
+    }
+  }
+
+  /// Follows [uid], or unfollows it when it is followed already.
+  Future<void> toggle(String uid) async {
+    final id = uid.trim();
+    if (id.isEmpty) return;
+    final next = {...state};
+    if (!next.remove(id)) next.add(id);
+    state = next;
+    try {
+      await StoragePrefs.setString(kHuyaFollowedUploadersKey, jsonEncode(next.toList()));
+    } on Object {
+      // A preference; a closed store loses it.
+    }
+  }
+}
+
+/// The viewer's followed huya uploaders, by id.
+final huyaFollowedUploadersProvider = NotifierProvider<HuyaFollowedUploadersController, Set<String>>(
+  HuyaFollowedUploadersController.new,
+);
+
+/// One uploader's card — the follower count, the video count, the plays and
+/// the signature the video page's row reads — read by id, apart from the
+/// uploader page's own controller. A station that refuses answers null.
+final FutureProviderFamily<HuyaUploader?, String> huyaUploaderCardProvider =
+    FutureProvider.family<HuyaUploader?, String>((ref, uid) async {
+      try {
+        return (await ref.watch(huyaVideoApiProvider).uploader(uid)).uploader;
+      } on Object {
+        return null;
+      }
+    });
 
 /// One video's own page, read once per id and kept while the player is open.
 final FutureProviderFamily<HuyaVideoDetail, String> huyaVideoDetailProvider =

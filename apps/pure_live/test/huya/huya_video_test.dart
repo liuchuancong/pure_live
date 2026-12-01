@@ -77,6 +77,43 @@ void main() {
       expect(state.loading, isFalse);
     });
 
+    test('an old boards failure cannot overwrite the newly selected boards state', () async {
+      final http = StubHttp()
+        ..route('rank/all.html', (url) async {
+          return _ok(
+            _ssr({
+              'channelItemList': [
+                {'id': '2168', 'name': '英雄'},
+                {'id': '1', 'name': '一起看'},
+              ],
+            }),
+          );
+        })
+        ..route('rank/2168.html', (url) async => _fail())
+        ..route('rank/1.html', (url) async {
+          return _ok(_ssr({'rankData': {'list': <Object?>[], 'total': 0}}));
+        });
+      final oldBoard = http.hold('rank/2168.html');
+      final container = ProviderContainer(overrides: [huyaVideoApiProvider.overrideWith((ref) => HuyaVideoApi(http))]);
+      addTearDown(container.dispose);
+      container.listen(huyaRankProvider, (_, _) {});
+      final controller = container.read(huyaRankProvider.notifier);
+
+      unawaited(controller.open());
+      await pumpEventQueue();
+      await controller.select('1');
+      expect(container.read(huyaRankProvider).error, isNull);
+
+      oldBoard.complete();
+      await pumpEventQueue();
+
+      final state = container.read(huyaRankProvider);
+      expect(state.boardId, '1');
+      expect(state.loading, isFalse);
+      expect(state.hasMore, isFalse);
+      expect(state.error, isNull);
+    });
+
     test('a board page that failed keeps the failure, and refresh asks again', () async {
       final http = StubHttp()
         ..route('rank/all.html', (url) async {
