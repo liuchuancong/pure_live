@@ -34,9 +34,11 @@ import 'package:pure_live/features/settings/panes/sites_display_pane.dart';
 import 'package:pure_live/features/settings/panes/theme_pane.dart';
 import 'package:pure_live/features/settings/surface/settings_navigation.dart'
     show openSettingsCategory, openSettingsChild, openSettingsSection, settingsStacksRoutes;
-import 'package:pure_live/features/settings/surface/settings_search.dart' show SettingsSearchHit, settingsSearchHits;
+import 'package:pure_live/features/settings/surface/settings_search.dart'
+    show SettingsSearchHit, settingsQueryMatches, settingsSearchHits;
 import 'package:pure_live/features/settings/surface/settings_sections.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/hongguo/hongguo.dart';
 import 'package:pure_live/modules/huya/huya.dart';
 import 'package:pure_live/modules/iptv/iptv.dart';
@@ -44,7 +46,6 @@ import 'package:pure_live/modules/live/favorites/favorites.dart';
 import 'package:pure_live/modules/live/toolbox/toolbox.dart';
 import 'package:pure_live/modules/music/music.dart';
 import 'package:pure_live/modules/vod/vod.dart';
-import 'package:pure_live/shared/shared.dart';
 
 // The entry row lives on its own so a pane can offer a subpage without
 // importing this page (and, with it, every other pane).
@@ -74,10 +75,10 @@ final class SettingsPage extends ConsumerWidget {
       formFactor: runtime.formFactor,
       desktopProfile: ref.watch(deviceProfileProvider).isDesktop,
     );
-    if (stacked) return const _SettingsMenuList();
+    if (stacked) return const _SettingsSearchScaffold(menu: true, body: _SettingsMenuList());
     final section = ref.watch(settingsSectionProvider);
     final open = ref.watch(settingsSectionOpenProvider);
-    return _SettingsBodyWithSearch(
+    return _SettingsSearchScaffold(
       body: open ? SettingsSectionPane(key: ValueKey(section), section: section) : const _CategoryPage(),
     );
   }
@@ -100,21 +101,19 @@ final class _CategoryPage extends ConsumerWidget {
   }
 }
 
-/// The desktop pane with the search field over it: the sidebar itself is
-/// the shell's, so the search that filters the sections lives at the top of
-/// the pane — a query lists the matching sections, and picking one opens
-/// its page below its category.
-final class _SettingsBodyWithSearch extends ConsumerStatefulWidget {
-  const _SettingsBodyWithSearch({required this.body});
+/// The shared search surface for desktop panes and stacked mobile routes.
+/// Both use the same query, section matching, row hits and empty state.
+final class _SettingsSearchScaffold extends ConsumerStatefulWidget {
+  const _SettingsSearchScaffold({required this.body, this.menu = false});
 
-  /// The surface under the search field: the category page or a section's.
   final Widget body;
+  final bool menu;
 
   @override
-  ConsumerState<_SettingsBodyWithSearch> createState() => _SettingsBodyWithSearchState();
+  ConsumerState<_SettingsSearchScaffold> createState() => _SettingsSearchScaffoldState();
 }
 
-final class _SettingsBodyWithSearchState extends ConsumerState<_SettingsBodyWithSearch> {
+final class _SettingsSearchScaffoldState extends ConsumerState<_SettingsSearchScaffold> {
   final TextEditingController _query = TextEditingController();
 
   @override
@@ -126,30 +125,25 @@ final class _SettingsBodyWithSearchState extends ConsumerState<_SettingsBodyWith
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    // A remote's arrows belong to the focus, not a caret: the settings
-    // search would trap them, and the menu is the TV's way around.
     final tv = ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv;
-    // The font manager carries the catalogue's own search; a second field
-    // above it would search settings rows while the viewer reads fonts.
     final section = ref.watch(settingsSectionProvider);
     final paneOwnsSearch =
+        !widget.menu &&
         ref.watch(settingsSectionOpenProvider) &&
         (section == SettingsSection.fontApp || section == SettingsSection.fontDanmaku);
     final query = _query.text.trim().toLowerCase();
-    // The module's own sections, in the shared areas' order — the search
-    // never offers a page this module does not carry.
     final groups = navigationOf(ref.watch(selectedModuleProvider)).settingsGroups;
     final results = query.isEmpty ? const <SettingsSection>[] : _matchingSections(t, query, groups);
     final hits = query.isEmpty
         ? const <SettingsSearchHit>[]
         : settingsSearchHits(t, query, settingsSearchSections(groups));
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (!tv && !paneOwnsSearch)
           Padding(
-            padding: EdgeInsets.fromLTRB(inset, DsSpace.s16, inset, 0),
+            padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, 0),
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 560),
@@ -168,9 +162,12 @@ final class _SettingsBodyWithSearchState extends ConsumerState<_SettingsBodyWith
               : _SectionSearchResults(
                   sections: results,
                   hits: hits,
-                  onOpen: (section) {
+                  onOpen: (picked) {
                     _query.clear();
-                    openSettingsSection(ref, section);
+                    openSettingsSection(ref, picked);
+                    if (widget.menu) {
+                      unawaited(context.push(SettingsSectionRoute(section: picked.name).location));
+                    }
                     setState(() {});
                   },
                 ),
@@ -218,7 +215,7 @@ final class SettingsCategoryPane extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(inset, DsSpace.s20, inset, DsSpace.s24),
       child: _SettingsColumn(
@@ -246,12 +243,7 @@ final class SettingsCategoryPane extends StatelessWidget {
 List<SettingsSection> _matchingSections(Translations t, String query, List<SettingsGroup> groups) {
   // Several words narrow a search (the reference's AND): each one must
   // appear somewhere in the group, the page's name or its line.
-  final words = query.split(RegExp(r'\s+')).where((word) => word.isNotEmpty).toList();
-  if (words.isEmpty) return const [];
-  bool hasAll(String text) {
-    final lower = text.toLowerCase();
-    return words.every(lower.contains);
-  }
+  bool hasAll(String text) => settingsQueryMatches(query, text);
 
   final found = <SettingsSection>[];
   for (final group in groups) {
@@ -293,7 +285,7 @@ final class _SectionSearchResults extends StatelessWidget {
         child: DsEmptyState(icon: const DsIcon(DsIcons.searchX), title: Text(t.settings.searchNoResults)),
       );
     }
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(inset, DsSpace.s16, inset, DsSpace.s24),
       child: _SettingsColumn(
@@ -333,129 +325,46 @@ final class _SectionSearchResults extends StatelessWidget {
   }
 }
 
-/// The phone's settings page: the first-level categories as one list, each
-/// pushing its own page — the desktop sidebar's categories, reshaped for a
-/// thumb. A search skips the category step and opens the matching section
-/// directly, which is what a typed query is after.
-final class _SettingsMenuList extends ConsumerStatefulWidget {
+/// The stacked settings menu: categories as one thumb-friendly list, with
+/// search supplied by the shared scaffold above it.
+final class _SettingsMenuList extends ConsumerWidget {
   const _SettingsMenuList();
 
   @override
-  ConsumerState<_SettingsMenuList> createState() => _SettingsMenuListState();
-}
-
-final class _SettingsMenuListState extends ConsumerState<_SettingsMenuList> {
-  String _query = '';
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
-    // The areas are the shared grouping; the module's registry decides
-    // which of their sections this module carries.
     final groups = navigationOf(ref.watch(selectedModuleProvider)).settingsGroups;
-    final query = _query.trim().toLowerCase();
-    bool matches(SettingsSection section) =>
-        section.label(t).toLowerCase().contains(query) || section.description(t).toLowerCase().contains(query);
-    final hits = query.isEmpty
-        ? const <SettingsSearchHit>[]
-        : settingsSearchHits(t, query, settingsSearchSections(groups));
-    final blocks = <Widget>[
-      Padding(
-        padding: const EdgeInsets.only(top: DsSpace.s12),
-        child: DsSearchField(
-          placeholder: t.settings.searchSettings,
-          semanticLabel: t.settings.searchSettings,
-          onChanged: (value) => setState(() => _query = value),
-        ),
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        PageLayoutScope.insetOf(context),
+        DsSpace.s12,
+        PageLayoutScope.insetOf(context),
+        DsSpace.s24,
       ),
-    ];
-    var shown = 0;
-    if (query.isEmpty) {
-      shown = groups.length;
-      blocks.add(
-        DsListSection(
-          children: [
-            for (final group in groups)
-              DsListRow(
-                leading: DsIcon(settingsGroupIcon(group.labelKey)),
-                title: Text(settingsGroupLabel(t, group.labelKey)),
-                description: Text(settingsGroupDescription(t, group.labelKey)),
-                showChevron: true,
-                onPressed: () {
-                  // A category carrying one page opens it instead of listing it.
-                  final sole = settingsSolePageOf(group);
-                  if (sole != null) {
-                    openSettingsChild(context, ref, sole);
-                    return;
-                  }
-                  openSettingsCategory(ref, group.labelKey);
-                  unawaited(context.push(RouteNames.settingsCategoryFor(group.labelKey)));
-                },
-              ),
-          ],
-        ),
-      );
-    } else {
-      for (final group in groups) {
-        final byGroup = settingsGroupLabel(t, group.labelKey).toLowerCase().contains(query);
-        List<String> rowMatches(SettingsSection section) => [
-          for (final hit in hits)
-            if (hit.section == section) hit.title,
-        ];
-        // A search reaches the pages nested under each category too; the
-        // plain menu keeps them out of the row list.
-        final sections = [...group.sections, for (final category in group.sections) ...settingsDescendantsOf(category)];
-        final kept = [
-          for (final section in sections)
-            if (byGroup || matches(section) || rowMatches(section).isNotEmpty) section,
-        ];
-        if (kept.isEmpty) continue;
-        shown += kept.length;
-        blocks.add(
+      child: _SettingsColumn(
+        children: [
           DsListSection(
-            header: Text(settingsGroupLabel(t, group.labelKey)),
             children: [
-              for (final section in kept)
+              for (final group in groups)
                 DsListRow(
-                  leading: DsIcon(section.icon),
-                  title: Text(section.label(t)),
-                  description: Text(
-                    !byGroup && !matches(section) && rowMatches(section).isNotEmpty
-                        ? t.settings.searchRowMatches(items: rowMatches(section).join(' · '))
-                        : section.description(t),
-                  ),
+                  leading: DsIcon(settingsGroupIcon(group.labelKey)),
+                  title: Text(settingsGroupLabel(t, group.labelKey)),
+                  description: Text(settingsGroupDescription(t, group.labelKey)),
                   showChevron: true,
                   onPressed: () {
-                    // The route pushes the page the provider names; keeping
-                    // it in step also carries the visit over to a desktop
-                    // window the app may be resized into.
-                    openSettingsSection(ref, section);
-                    unawaited(context.push(SettingsSectionRoute(section: section.name).location));
+                    final sole = settingsSolePageOf(group);
+                    if (sole != null) {
+                      openSettingsChild(context, ref, sole);
+                      return;
+                    }
+                    openSettingsCategory(ref, group.labelKey);
+                    unawaited(context.push(RouteNames.settingsCategoryFor(group.labelKey)));
                   },
                 ),
             ],
           ),
-        );
-      }
-    }
-    if (shown == 0) {
-      blocks.add(
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: DsSpace.s32),
-          child: Center(
-            child: DsEmptyState(icon: const DsIcon(DsIcons.searchX), title: Text(t.settings.searchNoResults)),
-          ),
-        ),
-      );
-    }
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        LiveWindow.pageInset(MediaQuery.sizeOf(context).width),
-        0,
-        LiveWindow.pageInset(MediaQuery.sizeOf(context).width),
-        DsSpace.s24,
+        ],
       ),
-      child: _SettingsColumn(spacing: DsSpace.s16, children: blocks),
     );
   }
 }
@@ -557,7 +466,7 @@ final class SettingsSectionPane extends StatelessWidget {
       // or a stored deep link still opens that page on the right half.
       SettingsSection.musicEq => const MusicSettingsPane(initialSection: SettingsSection.musicEq),
     };
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     final padding = EdgeInsets.fromLTRB(inset, DsSpace.s20, inset, DsSpace.s24);
     // Some pages own their height instead of scrolling the whole pane with
     // it: a wallpaper page fills the window with as many whole rows as fit,

@@ -887,7 +887,7 @@ final class _FontManagerPageState extends ConsumerState<FontManagerPage> {
     final colors = DsTheme.colorsOf(context);
     final face = loaded ? resolvedFontFamily(entry.id) : null;
     return Container(
-      height: 104,
+      constraints: const BoxConstraints(minHeight: 104),
       padding: const EdgeInsets.all(DsSpace.s12),
       decoration: BoxDecoration(color: colors.control, borderRadius: BorderRadius.circular(theme.radii.card)),
       child: Column(

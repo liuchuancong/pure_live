@@ -10,6 +10,8 @@ import 'package:pure_live/features/settings/general/refresh_rate_section.dart' s
 import 'package:pure_live/features/settings/general/tv_preferences.dart' show tvMenuExpandedProvider;
 import 'package:pure_live/features/settings/general/window_size_row.dart' show WindowSizeRow;
 import 'package:pure_live/features/settings/playback/floating_window_settings.dart' show floatingWindowSettingsProvider;
+import 'package:pure_live/features/settings/playback/module_playback_settings.dart'
+    show PlayerModule, modulePlaybackSettingsProvider;
 import 'package:pure_live/features/settings/playback/playback_settings_providers.dart'
     show
         PlaybackFit,
@@ -146,6 +148,14 @@ String preferredQualityLabel(Translations t, String quality) => switch (quality)
   _ => quality,
 };
 
+PlayerModule? _playerModuleOf(AppModule module) => switch (module) {
+  AppModule.iptv => PlayerModule.iptv,
+  AppModule.huya => PlayerModule.huya,
+  AppModule.vod => PlayerModule.vod,
+  AppModule.hongguo => PlayerModule.hongguo,
+  AppModule.live || AppModule.music => null,
+};
+
 /// The quality-and-sound page: the stream quality a room opens with (and
 /// its cellular cap) and the audio defaults, in one page because both are
 /// the same user task — what playback sounds and looks like by default.
@@ -170,6 +180,9 @@ final class QualityAudioPane extends ConsumerWidget {
     // each row is shown where a reader exists and hidden where there is none.
     final module = ref.watch(selectedModuleProvider);
     final roomOnly = module == AppModule.live;
+    final playerModule = _playerModuleOf(module);
+    final moduleSettings = playerModule == null ? null : ref.watch(modulePlaybackSettingsProvider(playerModule));
+    final volume = moduleSettings?.volume ?? controller.volume;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s16,
@@ -313,11 +326,15 @@ final class QualityAudioPane extends ConsumerWidget {
               leading: const DsIcon(DsIcons.volume),
               title: t.settings.defaultVolume,
               description: t.settings.defaultVolumeDesc,
-              detail: Text('${(controller.volume * 100).round()}%'),
+              detail: Text('${(volume * 100).round()}%'),
               controlWidth: 220,
               control: DsSlider(
-                value: controller.volume,
-                onChanged: (value) => unawaited(controller.setVolume(value)),
+                value: volume,
+                onChanged: (value) => unawaited(
+                  playerModule == null
+                      ? controller.setVolume(value)
+                      : ref.read(modulePlaybackSettingsProvider(playerModule).notifier).setVolume(value),
+                ),
                 semanticLabel: t.settings.defaultVolume,
               ),
             ),
@@ -364,6 +381,9 @@ final class PicturePane extends ConsumerWidget {
     // a knob that turns nothing, the fault the music module's engine page had.
     final module = ref.watch(selectedModuleProvider);
     final roomOnly = module == AppModule.live;
+    final playerModule = _playerModuleOf(module);
+    final moduleSettings = playerModule == null ? null : ref.watch(modulePlaybackSettingsProvider(playerModule));
+    final autoHideSeconds = moduleSettings?.controlsAutoHideSeconds ?? settings.controlsAutoHideSeconds;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s16,
@@ -415,17 +435,23 @@ final class PicturePane extends ConsumerWidget {
                 title: t.settings.controlsAutoHide,
                 description: t.settings.controlsAutoHideDesc,
                 detail: Text(
-                  settings.controlsAutoHideSeconds == 0
+                  autoHideSeconds == 0
                       ? t.settings.controlsAutoHideAlways
-                      : t.settings.controlsAutoHideValue(count: settings.controlsAutoHideSeconds),
+                      : t.settings.controlsAutoHideValue(count: autoHideSeconds),
                 ),
                 controlWidth: 220,
                 control: DsSlider(
-                  value: settings.controlsAutoHideSeconds.toDouble(),
+                  value: autoHideSeconds.toDouble(),
                   min: kControlsAutoHideSecondsMin.toDouble(),
                   max: kControlsAutoHideSecondsMax.toDouble(),
                   divisions: kControlsAutoHideSecondsMax - kControlsAutoHideSecondsMin,
-                  onChanged: (value) => unawaited(controller.setControlsAutoHideSeconds(value.round())),
+                  onChanged: (value) => unawaited(
+                    playerModule == null
+                        ? controller.setControlsAutoHideSeconds(value.round())
+                        : ref
+                              .read(modulePlaybackSettingsProvider(playerModule).notifier)
+                              .setControlsAutoHideSeconds(value.round()),
+                  ),
                   semanticLabel: t.settings.controlsAutoHide,
                 ),
               ),

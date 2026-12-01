@@ -63,8 +63,20 @@ final class _BackgroundGuidePaneState extends ConsumerState<BackgroundGuidePane>
     final colors = DsTheme.colorsOf(context);
     final status = ref.watch(backgroundStatusProvider);
     return status.when(
-      loading: () => const Center(),
-      error: (_, _) => _Unavailable(text: t.settings.backgroundGuideUnavailable),
+      loading: () => const Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: DsSpace.s16,
+        children: [
+          DsSkeleton(width: double.infinity, height: 72),
+          DsSkeleton(width: double.infinity, height: 160),
+          DsSkeleton(width: double.infinity, height: 200),
+        ],
+      ),
+      error: (error, _) => _Unavailable(
+        text: t.settings.backgroundGuideUnavailable,
+        error: '$error',
+        onRetry: () => ref.invalidate(backgroundStatusProvider),
+      ),
       data: (value) => value == null
           ? _Unavailable(text: t.settings.backgroundGuideUnavailable)
           : Column(
@@ -199,17 +211,25 @@ final class _BackgroundGuidePaneState extends ConsumerState<BackgroundGuidePane>
 /// What a pane with nothing to say shows: not Android, or the native side
 /// failed to read.
 final class _Unavailable extends StatelessWidget {
-  const _Unavailable({required this.text});
+  const _Unavailable({required this.text, this.error, this.onRetry});
 
   final String text;
+  final String? error;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
-    final colors = DsTheme.colorsOf(context);
-    final theme = DsTheme.of(context);
     return Padding(
       padding: const EdgeInsets.all(DsSpace.s16),
-      child: Text(text, style: theme.typography.body.copyWith(color: colors.textMuted)),
+      child: DsEmptyState(
+        icon: const DsIcon(DsIcons.smartphone),
+        title: Text(text),
+        description: error == null ? null : Text(error!),
+        actions: [
+          if (onRetry case final retry?)
+            DsButton(variant: DsButtonVariant.secondary, onPressed: retry, child: Text(context.t.common.retry)),
+        ],
+      ),
     );
   }
 }

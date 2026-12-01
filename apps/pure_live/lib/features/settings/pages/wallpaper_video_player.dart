@@ -18,13 +18,15 @@ import 'package:media_core/media_core.dart'
 import 'package:media_core_media_kit/media_core_media_kit.dart' show MediaKitAdapterFactory;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/shared/player/on_video_colors.dart' show OnVideoColors;
-import 'package:pure_live/shared/shared.dart' show PlayerBarButton, PlayerBarRows;
+import 'package:pure_live/shared/player/player_seek_layer.dart' show PlayerSeekLayer;
+import 'package:pure_live/shared/player/player_teardown.dart' show silencePlayer;
+import 'package:pure_live/shared/shared.dart' show PlayerBarButton;
 
-/// The clip's own stage: the app's media_core player with its transport in
-/// one row over the picture's bottom edge — skip ±10s, play/pause, a
-/// seekable bar with the timecode, mute — and the host page's own verbs
-/// appended at the row's end. A new address means a new decoder; the
-/// transport's own state (paused, muted) belongs to this widget alone.
+/// The clip's own stage: the app's media_core player with its transport over
+/// the picture's bottom edge — the clip's line with skip ±10s at its ends,
+/// then play/pause, mute and the host page's own verbs at the line's end. A
+/// new address means a new decoder; the transport's own state (paused,
+/// muted) belongs to this widget alone.
 final class WallpaperVideoPlayer extends StatefulWidget {
   const WallpaperVideoPlayer({
     required this.uri,
@@ -37,6 +39,9 @@ final class WallpaperVideoPlayer extends StatefulWidget {
     this.barActions = const [],
     this.barTopActions = const [],
     this.barLeading,
+    this.barStepBack,
+    this.barStepForward,
+    this.barSound,
     this.barHideAfter,
     super.key,
   });
@@ -59,8 +64,9 @@ final class WallpaperVideoPlayer extends StatefulWidget {
   /// with the bar rather than floating over a picture that asked to be alone.
   final ValueChanged<bool>? onBarVisibleChanged;
 
-  /// The host page's own verbs, appended after the transport in the bar's
-  /// bottom row — the sound and file verbs, the hand already at the bar.
+  /// The host page's own verbs at the control line's end — the picture's
+  /// bottom-right corner, where the window verbs stand: the hand already at
+  /// the bar.
   final List<Widget> barActions;
 
   /// The host page's verbs for the bar's top row — the picture and window
@@ -73,6 +79,19 @@ final class WallpaperVideoPlayer extends StatefulWidget {
   /// The one verb leading the top row (the immersive layout's way back).
   /// Null draws nothing there.
   final Widget? barLeading;
+
+  /// The step to the take before this one, leading the control line before
+  /// play — where a host whose pictures run in a series walks them back, the
+  /// way a serial's episodes step either side of play. Null draws nothing.
+  final Widget? barStepBack;
+
+  /// The step to the take after this one, right after play. Null draws
+  /// nothing.
+  final Widget? barStepForward;
+
+  /// The sound's level, beside the mute — a host's volume slider. Null draws
+  /// nothing; the mute alone then names the sound.
+  final Widget? barSound;
 
   /// Painted over the picture, under the transport: the preview's mask and
   /// frost, so the controls stay as legible as they are without it.
@@ -192,18 +211,7 @@ final class _WallpaperVideoPlayerState extends State<WallpaperVideoPlayer> {
     // heard over the pane the viewer returned to while that queue drains.
     // Both are fire-and-forget; a handle already being released is silent by
     // definition, so a refusal needs no answer.
-    unawaited(() async {
-      try {
-        await handle.setMute(muted: true);
-      } on Object {
-        // Already gone.
-      }
-      try {
-        await handle.pause();
-      } on Object {
-        // Already gone.
-      }
-    }());
+    await silencePlayer(handle);
     try {
       await kernel.release(handle.id);
     } on Object {
@@ -330,13 +338,6 @@ final class _WallpaperVideoPlayerState extends State<WallpaperVideoPlayer> {
     return (_position.inMilliseconds / _duration.inMilliseconds).clamp(0.0, 1.0);
   }
 
-  static String _clock(Duration value) {
-    final minutes = value.inMinutes.remainder(60).toString().padLeft(2, '0');
-    final seconds = value.inSeconds.remainder(60).toString().padLeft(2, '0');
-    final hours = value.inHours;
-    return hours > 0 ? '$hours:$minutes:$seconds' : '$minutes:$seconds';
-  }
-
   @override
   Widget build(BuildContext context) {
     final t = context.t;
@@ -444,78 +445,77 @@ final class _WallpaperVideoPlayerState extends State<WallpaperVideoPlayer> {
                   gradient: OnVideoColors.shade(edge: VerticalDirection.down, strong: OnVideoColors.scrimDeep),
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s24, DsSpace.s12, DsSpace.s8),
-                  // Two rows, the way the live room reads: the pure transport
-                  // — skip back, play, skip forward, the mute — with the seek
-                  // line taking the row's slack and the clock beside the host
-                  // page's sound and file verbs at its end while the width
-                  // carries them; the seek line folds to its own row below
-                  // when the width does not. The picture and window verbs
-                  // live on the row above.
-                  child: PlayerBarRows(
-                    start: Row(
-                      spacing: DsSpace.s4,
-                      children: [
-                        PlayerBarButton(
-                          icon: DsIcons.goBackward10,
-                          label: t.common.previewSkipBack,
-                          onPressed: total <= Duration.zero
-                              ? null
-                              : () => unawaited(seekBy(const Duration(seconds: -10))),
-                        ),
-                        PlayerBarButton(
-                          iconAsset: _playing ? 'assets/icons/pause.svg' : 'assets/icons/play.svg',
-                          label: _playing ? t.player.pause : t.player.play,
-                          onPressed: () => unawaited(_toggle()),
-                        ),
-                        PlayerBarButton(
-                          icon: DsIcons.goForward10,
-                          label: t.common.previewSkipForward,
-                          onPressed: total <= Duration.zero ? null : () => unawaited(seekBy(const Duration(seconds: 10))),
-                        ),
-                        PlayerBarButton(
-                          iconAsset: _muted ? 'assets/icons/volume-muted.svg' : 'assets/icons/volume.svg',
-                          label: _muted ? t.player.unmute : t.player.mute,
-                          onPressed: () => unawaited(_toggleMute()),
-                        ),
-                      ],
-                    ),
-                    middle: DsSlider(
-                      value: _barValue,
-                      semanticLabel: t.settings.backgroundVideo,
-                      // The live bar's white: the seek line reads as the same
-                      // sound-and-progress language every surface wears.
-                      style: const DsSliderStyle(
-                        height: 24,
-                        trackHeight: 4,
-                        trackColor: OnVideoColors.track,
-                        fillColor: OnVideoColors.foreground,
-                        thumbColor: OnVideoColors.foreground,
-                        thumbSize: 12,
-                      ),
-                      onChanged: total <= Duration.zero ? null : (value) => setState(() => _dragValue = value),
-                      onChangeEnd: total <= Duration.zero
-                          ? null
-                          : (value) {
-                              setState(() => _dragValue = null);
-                              unawaited(_seekTo(value));
-                            },
-                    ),
-                    end: Row(
-                      spacing: DsSpace.s4,
-                      children: [
-                        SizedBox(
-                          width: 96,
-                          child: Text(
-                            '${_clock(_dragValue == null ? _position : total * _barValue)} / ${_clock(total)}',
-                            style: DsTheme.of(
-                              context,
-                            ).typography.numeric(DsTheme.of(context).typography.caption.copyWith(color: OnVideoColors.inkMuted)),
+                  padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s12, DsSpace.s12, DsSpace.s8),
+                  // Two lines, the way every player reads: the clip's own
+                  // line along the bottom edge above, the ±10s steps at its
+                  // ends; the control line below — play first, the steps
+                  // between a host's takes either side of it, then the sound
+                  // — with the host's window verbs at the line's end, the
+                  // picture's bottom-right corner.
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: DsSpace.s4,
+                    children: [
+                      Row(
+                        spacing: DsSpace.s4,
+                        children: [
+                          PlayerBarButton(
+                            icon: DsIcons.goBackward10,
+                            label: t.common.previewSkipBack,
+                            onPressed: total <= Duration.zero
+                                ? null
+                                : () => unawaited(seekBy(const Duration(seconds: -10))),
                           ),
-                        ),
-                        ...widget.barActions,
-                      ],
-                    ),
+                          Expanded(
+                            child: PlayerSeekLayer.replay(
+                              position: Duration(milliseconds: (_barValue * total.inMilliseconds).round()),
+                              duration: total,
+                              // The drag follows the finger and speaks in
+                              // seconds; the bar keeps its own share.
+                              onScrub: (seconds) => setState(
+                                () => _dragValue = seconds == null || total <= Duration.zero
+                                    ? null
+                                    : seconds * 1000 / total.inMilliseconds,
+                              ),
+                              onSeek: (seconds) => unawaited(_seekTo(seconds * 1000 / total.inMilliseconds)),
+                            ),
+                          ),
+                          PlayerBarButton(
+                            icon: DsIcons.goForward10,
+                            label: t.common.previewSkipForward,
+                            onPressed: total <= Duration.zero
+                                ? null
+                                : () => unawaited(seekBy(const Duration(seconds: 10))),
+                          ),
+                        ],
+                      ),
+                      Row(
+                        spacing: DsSpace.s4,
+                        children: [
+                          // The step to the take before: a host whose pictures
+                          // run in a series walks them from the bar, the way a
+                          // serial's episodes step either side of play.
+                          ?widget.barStepBack,
+                          PlayerBarButton(
+                            iconAsset: _playing ? 'assets/icons/pause.svg' : 'assets/icons/play.svg',
+                            label: _playing ? t.player.pause : t.player.play,
+                            onPressed: () => unawaited(_toggle()),
+                          ),
+                          ?widget.barStepForward,
+                          PlayerBarButton(
+                            iconAsset: _muted ? 'assets/icons/volume-muted.svg' : 'assets/icons/volume.svg',
+                            label: _muted ? t.player.unmute : t.player.mute,
+                            onPressed: () => unawaited(_toggleMute()),
+                          ),
+                          // The level beside the mute, where the host has a
+                          // slider to put there.
+                          ?widget.barSound,
+                          const Spacer(),
+                          ...widget.barActions,
+                        ],
+                      ),
+                    ],
                   ),
                 ),
               ),

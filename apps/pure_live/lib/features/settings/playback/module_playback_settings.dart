@@ -57,7 +57,10 @@ final class ModulePlaybackSettingsController extends Notifier<ModulePlaybackSett
           kControlsAutoHideSecondsMin,
           kControlsAutoHideSecondsMax,
         ),
-        volume: StoragePrefs.getDouble(_volumeKey)?.clamp(0.0, 1.0) ?? (usesMobileVolumeDefault ? 0.5 : 1.0),
+        volume:
+            StoragePrefs.getDouble(_volumeKey)?.clamp(0.0, 1.0) ??
+            StoragePrefs.getDouble('playback.volume')?.clamp(0.0, 1.0) ??
+            (usesMobileVolumeDefault ? 0.5 : 1.0),
       );
     } on Object {
       return (controlsAutoHideSeconds: 3, volume: usesMobileVolumeDefault ? 0.5 : 1.0);

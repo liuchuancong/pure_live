@@ -2,6 +2,7 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:pure_live/app/app.dart' show RouteCaptionTail, routeCaptionTitle;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/shared/layout/layout.dart' show AdaptiveLayoutScope;
 import 'package:pure_live/shared/shared.dart' show LiveWindow, OnVideoColors;
 
 /// The visual language the settings previews share with the wallpaper preview
@@ -82,7 +83,7 @@ final class _SettingsPreviewPageState extends State<SettingsPreviewPage> {
     // The frame follows the app's light or dark skin; the stage's backdrop is
     // the sample's own, because the sample — not the shell — owns it.
     final colors = DsTheme.colorsOf(context);
-    final wide = LiveWindow.isExpanded(MediaQuery.sizeOf(context).width);
+    final wide = LiveWindow.isExpanded(AdaptiveLayoutScope.of(context).area.size.width);
     return PopScope(
       // A folded-away panel answers the system back before the page does.
       canPop: wide || !_settingsOpen,
@@ -280,16 +281,17 @@ final class SettingsPreviewTitleBar extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s8, DsSpace.s12, DsSpace.s8),
-        child: Row(
-          spacing: DsSpace.s8,
-          children: [
-            DsButton.icon(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final compact =
+                constraints.maxWidth < LiveWindow.toolbar || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
+            final back = DsButton.icon(
               variant: DsButtonVariant.ghost,
               onPressed: onBack,
               icon: const DsIcon(DsIcons.chevronLeft),
               semanticLabel: t.common.back,
-            ),
-            Container(
+            );
+            final iconTile = Container(
               width: 32,
               height: 32,
               decoration: BoxDecoration(
@@ -297,11 +299,8 @@ final class SettingsPreviewTitleBar extends StatelessWidget {
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Center(child: DsIcon(icon, size: 18, color: colors.accent)),
-            ),
-            // The page covers the shell's strip, so its own bar is the
-            // window's caption: the subject is the drag band, the three
-            // buttons end the row.
-            Expanded(
+            );
+            final heading = Expanded(
               child: routeCaptionTitle(
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -323,10 +322,23 @@ final class SettingsPreviewTitleBar extends StatelessWidget {
                   ],
                 ),
               ),
-            ),
-            ?trailing,
-            const RouteCaptionTail(),
-          ],
+            );
+            if (!compact) {
+              return Row(spacing: DsSpace.s8, children: [back, iconTile, heading, ?trailing, const RouteCaptionTail()]);
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              spacing: DsSpace.s4,
+              children: [
+                Row(
+                  spacing: DsSpace.s8,
+                  children: [back, if (constraints.maxWidth >= 360) iconTile, heading, const RouteCaptionTail()],
+                ),
+                if (trailing != null) Align(alignment: AlignmentDirectional.centerEnd, child: trailing),
+              ],
+            );
+          },
         ),
       ),
     );

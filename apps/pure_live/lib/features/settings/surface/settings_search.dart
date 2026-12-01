@@ -318,6 +318,11 @@ List<SettingsSearchHit> settingsSearchCatalog(Translations t) {
     _hit(SettingsSection.danmakuDisplay, s.pipDanmakuScale, 'pip compact danmaku scale factor 小窗 画中画 弹幕 比例 缩放'),
     _hit(SettingsSection.danmakuDisplay, s.styleReset, 'reset default 恢复默认 弹幕'),
     _hit(SettingsSection.danmakuDisplay, s.miniDanmakuVisible, 'pip danmaku 小窗 弹幕 画中画'),
+    _hit(
+      SettingsSection.danmakuDisplay,
+      s.danmakuDisplayMode,
+      'danmaku display mode overlay bottom scrolling list 弹幕 显示方式 滚动 覆盖 底部 小窗 画中画',
+    ),
     // Kernel.
     _hit(SettingsSection.kernel, s.engineTitle, 'player kernel engine mpv ijk better_player exo 播放内核 引擎 切换播放器'),
     _hit(SettingsSection.kernel, s.hardwareDecoding, 'hardware decoder hwdec gpu 硬件解码'),
@@ -376,7 +381,6 @@ List<SettingsSearchHit> settingsSearchCatalog(Translations t) {
     _hit(SettingsSection.recording, t.recorder.cacheLimit, 'recording cache cap MB size 录制 缓存 上限 大小 自动 删除 录像'),
     _hit(SettingsSection.recording, t.recorder.cacheSize, 'recording cache size 录制 缓存 大小'),
     _hit(SettingsSection.recording, t.recorder.cacheClear, 'recording cache clear delete 录制 缓存 清理 删除'),
-    _hit(SettingsSection.recording, t.recorder.autoStartOnBoot, 'recording resume boot startup 录制 恢复 开机 启动'),
     _hit(
       SettingsSection.recording,
       t.recorder.saveDirTitle,
@@ -541,10 +545,6 @@ List<SettingsSearchHit> settingsSearchCatalog(Translations t) {
       'log folder directory path location custom default 日志 目录 路径 位置 文件夹 自定义 默认',
     ),
     // IPTV.
-    _hit(SettingsSection.iptv, t.iptv.autoSyncTitle, 'auto sync launch cold start background 自动 同步 启动 后台 节目单'),
-    _hit(SettingsSection.iptv, t.iptv.updateInterval, 'epg interval 节目单 更新 间隔'),
-    _hit(SettingsSection.iptv, t.iptv.autoUpdate, 'epg auto update 节目单 自动更新'),
-    _hit(SettingsSection.iptv, t.iptv.syncAll, 'sync all playlists 同步 全部 播放列表'),
     _hit(SettingsSection.iptv, t.iptv.customUserAgent, 'user agent ua header 请求头 自定义'),
     _hit(SettingsSection.iptvBrowse, t.iptv.browseChannelNumber, 'channel number dial 频道号 号码 换台 显示'),
     _hit(SettingsSection.iptvBrowse, t.iptv.browseReverse, 'reverse zap up down 换台 反转 上下键'),
@@ -774,11 +774,6 @@ List<SettingsSearchHit> settingsSearchCatalog(Translations t) {
     _hit(SettingsSection.huyaDownload, t.settings.downloadDirectory, 'download folder path storage 下载 文件夹 存放 路径'),
     _hit(
       SettingsSection.hongguoDownload,
-      s.downloadFilterPlayable,
-      'missing file gone disk only playable 文件 已删除 只 看 能 打开 筛选',
-    ),
-    _hit(
-      SettingsSection.hongguoDownload,
       t.settings.downloadMaxConcurrent,
       'hongguo download queue lanes quality save folder 下载 队列 同时 清晰度 保存 目录 下载管理',
     ),
@@ -795,16 +790,27 @@ List<SettingsSearchHit> settingsSearchCatalog(Translations t) {
   return _catalogCache = catalog;
 }
 
+/// Whether every whitespace-separated word in [query] appears in [text].
+///
+/// Desktop results, phone categories and row matching share this rule so a
+/// query cannot change meaning when the window crosses the shell breakpoint.
+bool settingsQueryMatches(String query, String text) {
+  final words = query.trim().toLowerCase().split(RegExp(r'\s+')).where((word) => word.isNotEmpty);
+  if (words.isEmpty) return false;
+  final lower = text.toLowerCase();
+  return words.every(lower.contains);
+}
+
 /// The catalogue's rows whose title or keywords contain [query] (already
 /// trimmed and lower case), inside [sections] and its menu order.
 List<SettingsSearchHit> settingsSearchHits(Translations t, String query, Iterable<SettingsSection> sections) {
-  if (query.isEmpty) return const [];
+  if (query.trim().isEmpty) return const [];
   final allowed = sections.toSet();
   final seen = <String>{};
   return [
     for (final hit in settingsSearchCatalog(t))
       if (allowed.contains(hit.section) &&
-          (hit.lowerTitle.contains(query) || hit.lowerKeywords.contains(query)) &&
+          settingsQueryMatches(query, '${hit.lowerTitle} ${hit.lowerKeywords}') &&
           seen.add('${hit.section.name}\u0000${hit.title}'))
         hit,
   ];

@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import 'package:pure_live/features/settings/surface/settings_page_action.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 /// One orderable list on a settings page.
@@ -217,9 +218,44 @@ class _SettingsOrderListState<T> extends State<SettingsOrderList<T>> {
     final t = context.t;
     final draft = _draft!;
     final count = draft.length;
-    final row = DsListRow(
-      // The grip leads, as the reference's editor puts it: the handle names
-      // the row as draggable before its content does.
+    final controls = Wrap(
+      spacing: DsSpace.s4,
+      runSpacing: DsSpace.s4,
+      children: [
+        _OrderButton(
+          icon: DsIcons.arrowUpToLine,
+          label: t.settings.moveToTop,
+          enabled: index > 0,
+          onPressed: () => _move(index, 0),
+        ),
+        _OrderButton(
+          icon: DsIcons.arrowUp,
+          label: t.settings.moveUp,
+          enabled: index > 0,
+          onPressed: () => _move(index, index - 1),
+        ),
+        _OrderButton(
+          icon: DsIcons.arrowDown,
+          label: t.settings.moveDown,
+          enabled: index < count - 1,
+          onPressed: () => _move(index, index + 1),
+        ),
+        _OrderButton(
+          icon: DsIcons.arrowDownToLine,
+          label: t.settings.moveToBottom,
+          enabled: index < count - 1,
+          onPressed: () => _move(index, count - 1),
+        ),
+        if (widget.removableInDraft)
+          _OrderButton(
+            icon: DsIcons.trash2,
+            label: t.common.delete,
+            enabled: count > 1,
+            onPressed: () => _removeAt(index),
+          ),
+      ],
+    );
+    DsListRow rowWith(Widget? trailing) => DsListRow(
       leading: Row(
         mainAxisSize: MainAxisSize.min,
         spacing: DsSpace.s8,
@@ -227,48 +263,27 @@ class _SettingsOrderListState<T> extends State<SettingsOrderList<T>> {
       ),
       title: Text(widget.labelOf(item)),
       description: _description(item),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: DsSpace.s4,
-        children: [
-          _OrderButton(
-            icon: DsIcons.arrowUpToLine,
-            label: t.settings.moveToTop,
-            enabled: index > 0,
-            onPressed: () => _move(index, 0),
-          ),
-          _OrderButton(
-            icon: DsIcons.arrowUp,
-            label: t.settings.moveUp,
-            enabled: index > 0,
-            onPressed: () => _move(index, index - 1),
-          ),
-          _OrderButton(
-            icon: DsIcons.arrowDown,
-            label: t.settings.moveDown,
-            enabled: index < count - 1,
-            onPressed: () => _move(index, index + 1),
-          ),
-          _OrderButton(
-            icon: DsIcons.arrowDownToLine,
-            label: t.settings.moveToBottom,
-            enabled: index < count - 1,
-            onPressed: () => _move(index, count - 1),
-          ),
-          // A list whose content is editable drops a row from the draft; the
-          // last entry stays, so the save never writes an empty list.
-          if (widget.removableInDraft)
-            _OrderButton(
-              icon: DsIcons.trash2,
-              label: t.common.delete,
-              enabled: count > 1,
-              onPressed: () => _removeAt(index),
-            ),
-        ],
-      ),
+      trailing: trailing,
     );
-    if (index == count - 1) return KeyedSubtree(key: ValueKey(widget.identityOf(item)), child: row);
-    return Column(key: ValueKey(widget.identityOf(item)), children: [row, _rowDivider(context)]);
+    final content = LayoutBuilder(
+      builder: (context, constraints) {
+        final stacked = constraints.maxWidth < 620 || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
+        final row = rowWith(stacked ? null : controls);
+        if (!stacked) return row;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            row,
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: DsSpace.s12, end: DsSpace.s12, bottom: DsSpace.s8),
+              child: Align(alignment: AlignmentDirectional.centerEnd, child: controls),
+            ),
+          ],
+        );
+      },
+    );
+    if (index == count - 1) return KeyedSubtree(key: ValueKey(widget.identityOf(item)), child: content);
+    return Column(key: ValueKey(widget.identityOf(item)), children: [content, _rowDivider(context)]);
   }
 
   @override

@@ -176,25 +176,10 @@ final class SitesDisplayPaneState extends ConsumerState<SitesDisplayPane> {
     // platform to its place, Alt+Up/Down moves it from the keyboard,
     // and the four buttons stay for the one-click 置顶/置底 — and every
     // move edits the draft; the stored order follows at the save.
-    Widget platformRow(String id, int index) => DsListRow(
-      key: ValueKey(id),
-      // In the edit the grip leads the row — drag from the left edge, the
-      // way a sortable column reads — with the platform's icon beside it.
-      leading: editing
-          ? Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: DsSpace.s8,
-              children: [
-                const DsReorderableHandle(),
-                localizedSiteIcon(sitesById[id], size: 20) ?? const DsIcon(DsIcons.antenna),
-              ],
-            )
-          : localizedSiteIcon(sitesById[id], size: 20) ?? const DsIcon(DsIcons.antenna),
-      title: Text(names[id] ?? id),
-      description: Text(id),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
+    Widget platformRow(String id, int index) {
+      final controls = Wrap(
         spacing: DsSpace.s4,
+        runSpacing: DsSpace.s4,
         children: [
           if (editing) ...[
             _orderButton(context, DsIcons.arrowUpToLine, t.settings.moveToTop, index > 0, () => _moveDraft(id, 0)),
@@ -221,9 +206,47 @@ final class SitesDisplayPaneState extends ConsumerState<SitesDisplayPane> {
             onChanged: (value) => editing ? _toggleDraft(id, value) : unawaited(_toggleShown(context, id)),
           ),
         ],
-      ),
-      semanticLabel: names[id] ?? id,
-    );
+      );
+      DsListRow rowWith(Widget? trailing) => DsListRow(
+        // In the edit the grip leads the row — drag from the left edge, the
+        // way a sortable column reads — with the platform's icon beside it.
+        leading: editing
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: DsSpace.s8,
+                children: [
+                  const DsReorderableHandle(),
+                  localizedSiteIcon(sitesById[id], size: 20) ?? const DsIcon(DsIcons.antenna),
+                ],
+              )
+            : localizedSiteIcon(sitesById[id], size: 20) ?? const DsIcon(DsIcons.antenna),
+        title: Text(names[id] ?? id),
+        description: Text(id),
+        trailing: trailing,
+        semanticLabel: names[id] ?? id,
+      );
+      return KeyedSubtree(
+        key: ValueKey(id),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final stacked =
+                editing && (constraints.maxWidth < 560 || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21);
+            final row = rowWith(stacked ? null : controls);
+            if (!stacked) return row;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                row,
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: DsSpace.s12, end: DsSpace.s12, bottom: DsSpace.s8),
+                  child: Align(alignment: AlignmentDirectional.centerEnd, child: controls),
+                ),
+              ],
+            );
+          },
+        ),
+      );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

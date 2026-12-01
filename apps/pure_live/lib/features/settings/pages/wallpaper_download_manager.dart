@@ -12,6 +12,7 @@ import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/pages/wallpaper_preview_page.dart' show showWallpaperPreview;
 import 'package:pure_live/features/settings/surface/settings_preview.dart' show SettingsPreviewTitleBar;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/shared/shared.dart';
 
 /// The room the pager takes under the table (its row plus the gap above it),
@@ -85,9 +86,9 @@ final class WallpaperDownloadsPage extends StatelessWidget {
             Expanded(
               child: Padding(
                 padding: EdgeInsets.fromLTRB(
-                  LiveWindow.pageInset(MediaQuery.sizeOf(context).width),
+                  PageLayoutScope.insetOf(context),
                   DsSpace.s16,
-                  LiveWindow.pageInset(MediaQuery.sizeOf(context).width),
+                  PageLayoutScope.insetOf(context),
                   DsSpace.s12,
                 ),
                 child: const WallpaperDownloadsPane(),
@@ -343,9 +344,9 @@ final class WallpaperDownloadDetailPage extends StatelessWidget {
             Expanded(
               child: SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(
-                  LiveWindow.pageInset(MediaQuery.sizeOf(context).width),
+                  PageLayoutScope.insetOf(context),
                   DsSpace.s16,
-                  LiveWindow.pageInset(MediaQuery.sizeOf(context).width),
+                  PageLayoutScope.insetOf(context),
                   DsSpace.s24,
                 ),
                 child: _WallpaperDownloadDetail(taskId: taskId, onGone: () => Navigator.of(context).maybePop()),
@@ -948,7 +949,9 @@ final class _WallpaperDownloadsPaneState extends ConsumerState<WallpaperDownload
             _moreButton(context, task, compact: narrow),
           ],
         ),
-        width: DsTableColumnWidth.fixed(narrow ? 88 : 176),
+        width: DsTableColumnWidth.fixed(
+          narrow ? 2 * math.max(DsTheme.sizesOf(context).sm, DsTheme.sizesOf(context).minTapTarget) + DsSpace.s8 : 176,
+        ),
       ),
     ];
   }

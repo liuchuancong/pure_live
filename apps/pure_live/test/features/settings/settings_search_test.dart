@@ -21,6 +21,12 @@ void main() {
       expect(destinations, hasLength(catalog.length)); // a row that exists here is one the viewer can be taken to
     });
 
+    test('a removed recorder control does not remain as a search result', () {
+      final t = Translations();
+      final hits = settingsSearchHits(t, '开机', [SettingsSection.recording]);
+      expect(hits.map((hit) => hit.title), isNot(contains(t.recorder.autoStartOnBoot)));
+    });
+
     test('the cache answers the same list for one Translations and rebuilds for another', () {
       final first = Translations();
       final built = settingsSearchCatalog(first);
@@ -65,6 +71,20 @@ void main() {
       expect(both, hasLength(displayOnly.length + 1)); // the app face's row joins, nothing more
     });
 
+    test('several words narrow the same way on every settings surface', () {
+      final t = Translations();
+      expect(settingsQueryMatches('  下载   队列 ', '下载 队列 并发'), isTrue);
+      expect(settingsQueryMatches('下载 保存目录', '下载队列'), isFalse);
+      expect(settingsSearchHits(t, '   ', SettingsSection.values), isEmpty);
+
+      final hits = settingsSearchHits(t, '下载 队列', SettingsSection.values);
+      expect(hits, isNotEmpty);
+      for (final hit in hits) {
+        final words = <String>['下载', '队列'];
+        expect(words.every((word) => '${hit.lowerTitle} ${hit.lowerKeywords}'.contains(word)), isTrue);
+      }
+    });
+
     test('a keyword finds a row the title never names', () {
       final t = Translations();
       final hits = settingsSearchHits(t, '坚果云', SettingsSection.values);
@@ -97,6 +117,14 @@ void main() {
         settingsSearchHits(t, '悬浮', SettingsSection.values).map((hit) => hit.title),
         contains(t.settings.backgroundGlass),
       );
+    });
+
+    test('the small-window display mode opens the danmaku display page', () {
+      final t = Translations();
+      final hits = settingsSearchHits(t, '底部 小窗', [SettingsSection.danmakuDisplay]);
+      expect(hits, hasLength(1));
+      expect(hits.single.title, t.settings.danmakuDisplayMode);
+      expect(hits.single.section, SettingsSection.danmakuDisplay);
     });
 
     test('the quality words answer across the pages that carry them', () {

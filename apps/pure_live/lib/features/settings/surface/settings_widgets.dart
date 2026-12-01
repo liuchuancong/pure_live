@@ -3,8 +3,6 @@ import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:pure_live/app/app.dart';
 import 'package:pure_live/shared/shared.dart';
 
 /// A setting row with its control at the row's end; on a narrow pane a wide
@@ -54,18 +52,27 @@ final class SettingsConfigRow extends StatelessWidget {
   /// slider drops under the label instead of squeezing both to a sliver.
   static const double _sliderInlineMinWidth = 300;
 
-  /// The control in a slot of [controlWidth] that it is allowed to shrink
-  /// inside of.
-  Widget _slot({required AlignmentGeometry alignment}) {
+  /// The label keeps enough room to remain a label rather than a clipped
+  /// value beside the control.
+  static const double _inlineLabelMinWidth = 240;
+
+  /// Whether a control of [controlWidth] can share a row [width] wide with a
+  /// readable label. The pane's width, not a device class, decides this.
+  static bool controlFitsInline(double width, double controlWidth) =>
+      width >= controlWidth + _inlineLabelMinWidth + DsSpace.s20;
+
+  /// The control in a slot no wider than [maxWidth], within [controlWidth].
+  Widget _slot({required AlignmentGeometry alignment, double? maxWidth}) {
     final sized = _controlIsIntrinsic ? Align(alignment: alignment, child: control) : control;
-    return SizedBox(width: controlWidth, child: sized);
+    final width = maxWidth == null ? controlWidth : math.min(controlWidth, math.max(0, maxWidth)).toDouble();
+    return SizedBox(width: width, child: sized);
   }
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final wide = constraints.maxWidth >= LiveWindow.sheet;
+        final wide = controlFitsInline(constraints.maxWidth, controlWidth);
         // A slider is narrow enough to sit at the row's end on any pane that
         // can still spare its share of the line — the danmaku page stacks
         // some twenty of them, and a slider under every label made that
@@ -96,7 +103,7 @@ final class SettingsConfigRow extends StatelessWidget {
             row,
             Padding(
               padding: const EdgeInsets.fromLTRB(DsSpace.s20, 0, DsSpace.s20, DsSpace.s12),
-              child: _slot(alignment: Alignment.centerLeft),
+              child: _slot(alignment: Alignment.centerLeft, maxWidth: constraints.maxWidth - DsSpace.s40),
             ),
           ],
         );
@@ -182,7 +189,7 @@ final class SettingsSegmentedRow<T> extends StatelessWidget {
     );
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth >= LiveWindow.sheet) {
+        if (SettingsConfigRow.controlFitsInline(constraints.maxWidth, controlWidth)) {
           return SettingsConfigRow(
             leading: leading,
             title: title,
@@ -209,11 +216,12 @@ final class SettingsSegmentedRow<T> extends StatelessWidget {
   }
 }
 
-/// A setting row whose value follows the shell: desktop keeps the select's
-/// dropdown, and touch opens a full-row radio dialog whose Confirm applies
-/// the choice. The dialog's rows and actions are ordinary focus stops, so a
-/// keyboard or remote can leave the options for Cancel and Confirm.
-final class SettingsChoiceRow<T> extends ConsumerWidget {
+/// A setting row whose value follows the available pane width: a wide pane
+/// keeps the select's dropdown, and a narrow one opens a full-row radio dialog
+/// whose Confirm applies the choice. The dialog's rows and actions are ordinary
+/// focus stops, so a keyboard or remote can leave the options for Cancel and
+/// Confirm.
+final class SettingsChoiceRow<T> extends StatelessWidget {
   const SettingsChoiceRow({
     required this.title,
     required this.value,
@@ -273,36 +281,40 @@ final class SettingsChoiceRow<T> extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (ref.watch(deviceProfileProvider).isDesktop) {
-      return SettingsConfigRow(
-        leading: leading,
-        title: title,
-        description: description,
-        controlWidth: controlWidth,
-        control: DsSelect<T>(
-          value: value,
-          onChanged: onChanged == null
-              ? null
-              : (picked) {
-                  if (picked != null) onChanged!(picked);
-                },
-          options: options,
-          placeholder: placeholder,
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (SettingsConfigRow.controlFitsInline(constraints.maxWidth, controlWidth)) {
+          return SettingsConfigRow(
+            leading: leading,
+            title: title,
+            description: description,
+            controlWidth: controlWidth,
+            control: DsSelect<T>(
+              value: value,
+              onChanged: onChanged == null
+                  ? null
+                  : (picked) {
+                      if (picked != null) onChanged!(picked);
+                    },
+              options: options,
+              placeholder: placeholder,
+              semanticLabel: semanticLabel,
+            ),
+          );
+        }
+        final selected = _selected;
+        final detail = selected?.label ?? placeholder;
+        return DsListRow(
+          leading: leading,
+          title: Text(title),
+          description: description == null ? null : Text(description!),
+          detail: detail == null ? null : Text(detail),
+          showChevron: onChanged != null,
+          onPressed: onChanged == null ? null : () => unawaited(_open(context)),
           semanticLabel: semanticLabel,
-        ),
-      );
-    }
-    final selected = _selected;
-    final detail = selected?.label ?? placeholder;
-    return DsListRow(
-      leading: leading,
-      title: Text(title),
-      description: description == null ? null : Text(description!),
-      detail: detail == null ? null : Text(detail),
-      showChevron: onChanged != null,
-      onPressed: onChanged == null ? null : () => unawaited(_open(context)),
-      semanticLabel: semanticLabel,
+        );
+      },
     );
   }
 }

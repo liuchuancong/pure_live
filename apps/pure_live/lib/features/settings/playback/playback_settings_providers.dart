@@ -107,6 +107,17 @@ int preferredQualityIndex(Iterable<String> labels, String? preferred) {
   return (ratio * (list.length - 1)).round().clamp(0, list.length - 1);
 }
 
+enum DanmakuDisplayMode {
+  overlay,
+  bottom;
+
+  static DanmakuDisplayMode parse(String? value) => switch (value) {
+    null => bottom,
+    'bottom' => bottom,
+    _ => overlay,
+  };
+}
+
 /// The viewer's playback preferences: the quality a room starts on, the
 /// audio it starts with, how the picture sits in its box, whether the flying
 /// danmaku (and its small-window copy) draws, whether the engine decodes in
@@ -127,6 +138,7 @@ typedef PlaybackSettings = ({
   bool danmakuVisible,
   bool danmakuListVisible,
   bool miniDanmakuVisible,
+  DanmakuDisplayMode danmakuDisplayMode,
   bool hardwareDecoding,
   bool autoPipOnLeave,
   bool floatPlay,
@@ -159,6 +171,7 @@ const PlaybackSettings _defaults = (
   danmakuVisible: true,
   danmakuListVisible: true,
   miniDanmakuVisible: true,
+  danmakuDisplayMode: DanmakuDisplayMode.bottom,
   hardwareDecoding: true,
   autoPipOnLeave: false,
   floatPlay: false,
@@ -249,6 +262,7 @@ class PlaybackSettingsController extends Notifier<PlaybackSettings> {
         danmakuVisible: StoragePrefs.getBool('playback.danmaku') ?? _defaults.danmakuVisible,
         danmakuListVisible: StoragePrefs.getBool('playback.danmakuList') ?? _defaults.danmakuListVisible,
         miniDanmakuVisible: StoragePrefs.getBool('playback.miniDanmaku') ?? _defaults.miniDanmakuVisible,
+        danmakuDisplayMode: DanmakuDisplayMode.parse(_readString('playback.danmakuDisplayMode')),
         hardwareDecoding: StoragePrefs.getBool('playback.hwdec') ?? _defaults.hardwareDecoding,
         autoPipOnLeave: StoragePrefs.getBool('playback.autoPip') ?? _defaults.autoPipOnLeave,
         floatPlay: StoragePrefs.getBool('playback.floatPlay') ?? _defaults.floatPlay,
@@ -315,6 +329,7 @@ class PlaybackSettingsController extends Notifier<PlaybackSettings> {
     bool? danmakuVisible,
     bool? danmakuListVisible,
     bool? miniDanmakuVisible,
+    DanmakuDisplayMode? danmakuDisplayMode,
     bool? hardwareDecoding,
     bool? autoPipOnLeave,
     bool? floatPlay,
@@ -345,6 +360,7 @@ class PlaybackSettingsController extends Notifier<PlaybackSettings> {
     danmakuVisible: danmakuVisible ?? state.danmakuVisible,
     danmakuListVisible: danmakuListVisible ?? state.danmakuListVisible,
     miniDanmakuVisible: miniDanmakuVisible ?? state.miniDanmakuVisible,
+    danmakuDisplayMode: danmakuDisplayMode ?? state.danmakuDisplayMode,
     hardwareDecoding: hardwareDecoding ?? state.hardwareDecoding,
     autoPipOnLeave: autoPipOnLeave ?? state.autoPipOnLeave,
     floatPlay: floatPlay ?? state.floatPlay,
@@ -632,10 +648,15 @@ class PlaybackSettingsController extends Notifier<PlaybackSettings> {
     await _write(() => StoragePrefs.setBool('playback.danmakuList', value));
   }
 
-  /// Shows or hides the flying danmaku in the small window.
+  /// Shows or hides danmaku in the small window.
   Future<void> setMiniDanmakuVisible({required bool value}) async {
     state = _with(miniDanmakuVisible: value);
     await _write(() => StoragePrefs.setBool('playback.miniDanmaku', value));
+  }
+
+  Future<void> setDanmakuDisplayMode(DanmakuDisplayMode value) async {
+    state = _with(danmakuDisplayMode: value);
+    await _write(() => StoragePrefs.setString('playback.danmakuDisplayMode', value.name));
   }
 
   /// Turns hardware decoding on or off for the next handle.

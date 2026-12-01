@@ -48,35 +48,27 @@ final class ThemePreviewSection extends StatelessWidget {
       );
     }
 
-    final ui = DsTheme.of(context);
-    final colors = DsTheme.colorsOf(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: DsSpace.s8,
+    return DsListSection(
+      header: Text(t.settings.personalizationChooseTheme),
       children: [
-        Text(t.settings.personalizationChooseTheme, style: ui.typography.heading.copyWith(color: colors.text)),
-        DsListSection(
-          children: [
-            Padding(
-              padding: const EdgeInsets.all(DsSpace.s16),
-              child: Wrap(
-                spacing: DsSpace.s12,
-                runSpacing: DsSpace.s12,
-                children: [
-                  for (final mode in DsThemeMode.values)
-                    SizedBox(
-                      width: 150,
-                      child: ThemeModeTile(
-                        theme: preview(mode),
-                        selected: settings.mode == mode,
-                        label: themeModeLabel(t, mode),
-                        onPressed: () => onChanged(mode),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
+        Padding(
+          padding: const EdgeInsets.fromLTRB(DsSpace.s16, 0, DsSpace.s16, DsSpace.s16),
+          child: Wrap(
+            spacing: DsSpace.s12,
+            runSpacing: DsSpace.s12,
+            children: [
+              for (final mode in DsThemeMode.values)
+                SizedBox(
+                  width: 150,
+                  child: ThemeModeTile(
+                    theme: preview(mode),
+                    selected: settings.mode == mode,
+                    label: themeModeLabel(t, mode),
+                    onPressed: () => onChanged(mode),
+                  ),
+                ),
+            ],
+          ),
         ),
       ],
     );

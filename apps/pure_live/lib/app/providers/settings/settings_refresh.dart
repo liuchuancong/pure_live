@@ -33,6 +33,8 @@ import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/modules/hongguo/controller/hongguo_card_settings.dart' show hongguoCardSettingsProvider;
 import 'package:pure_live/modules/hongguo/hongguo.dart';
 import 'package:pure_live/modules/huya/controller/huya_downloads.dart' show huyaDownloadsProvider;
+import 'package:pure_live/modules/huya/controller/huya_video.dart'
+    show huyaFollowedUploadersProvider, huyaSearchHistoryProvider;
 import 'package:pure_live/modules/huya/huya.dart' show huyaBatchProvider;
 import 'package:pure_live/modules/iptv/iptv.dart';
 import 'package:pure_live/modules/live/areas/controllers/areas_controller.dart' show areaLayoutProvider;
@@ -173,10 +175,10 @@ final List<ProviderOrFamily> kSettingsProviders = [
   // sources' swaps, the equaliser and its presets, the player's mode and
   // surface choices, the open API and the sync server), the danmaku save
   // formats, the areas page's layout and the two stations' card designs and
-  // download queue. Each reads a pref once and has to rebuild when a restore
-  // or another window writes it.
+  // download queues. Each reads a pref once and has to rebuild when a restore
+  // or another window writes it. The music queue itself stays alive: it listens
+  // to its concurrency setting and owns live transfers.
   musicSourceSwapsProvider,
-  musicDownloadsProvider,
   musicEqProvider,
   musicCustomPresetsProvider,
   musicUiSettingsProvider,
@@ -211,6 +213,9 @@ final List<ProviderOrFamily> kSettingsProviders = [
   // vod app session, the vod search words and the seasons' checkpoints.
   huyaBatchProvider,
   huyaDownloadsProvider,
+  huyaFollowedUploadersProvider,
+  huyaSearchHistoryProvider,
+  musicLibraryMutationSinkProvider,
   searchProvider,
   vodAppSessionProvider,
   vodSearchHistoryProvider,

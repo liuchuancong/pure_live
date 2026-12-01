@@ -917,7 +917,7 @@ final class _WallpaperPreviewPageState extends ConsumerState<WallpaperPreviewPag
   Widget _buildPage(BuildContext context) {
     final t = context.t;
     final isVideo = _currentItem?.video ?? false;
-    final wide = LiveWindow.isExpanded(MediaQuery.sizeOf(context).width);
+    final wide = LiveWindow.isExpanded(AdaptiveLayoutScope.of(context).area.size.width);
     // The page wears the app's own surface, flat like every other settings
     // page. The wallpaper being judged stands on the stage, not behind the
     // chrome framing it — a blurred copy of it under the bar would set the
@@ -1308,40 +1308,76 @@ final class _WallpaperPreviewPageState extends ConsumerState<WallpaperPreviewPag
               ],
             ),
           ),
-        Row(
-          spacing: DsSpace.s4,
-          children: [
-            DsIcon(_videoMode ? DsIcons.video : DsIcons.image, size: 16, color: colors.textSubtle),
-            const SizedBox(width: DsSpace.s4),
-            Text(label, style: theme.typography.labelStrong.copyWith(color: colors.text)),
-            const Spacer(),
-            Text(
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final counter = Text(
               '${count == 0 ? 0 : index + 1} / $count',
               style: theme.typography.caption.copyWith(color: colors.textSubtle),
-            ),
-            SettingsPreviewCircleButton(
+            );
+            final previous = SettingsPreviewCircleButton(
               icon: DsIcons.chevronLeft,
               size: 28,
               onSurface: true,
               semanticLabel: t.settings.backgroundPreviewPrevious,
               onPressed: count == 0 || index <= 0 ? null : () => _selectStrip(index - 1),
-            ),
-            SettingsPreviewCircleButton(
+            );
+            final next = SettingsPreviewCircleButton(
               icon: DsIcons.chevronRight,
               size: 28,
               onSurface: true,
               semanticLabel: t.settings.backgroundPreviewNext,
               onPressed: count == 0 || (index >= count - 1 && !_canLoadMore) ? null : () => unawaited(_advance()),
-            ),
-            if (random)
-              SettingsPreviewCircleButton(
-                icon: DsIcons.refreshCw,
-                size: 28,
-                onSurface: true,
-                semanticLabel: t.settings.backgroundPreviewNext,
-                onPressed: _loading ? null : () => unawaited(_fetch()),
-              ),
-          ],
+            );
+            final shuffle = SettingsPreviewCircleButton(
+              icon: DsIcons.refreshCw,
+              size: 28,
+              onSurface: true,
+              semanticLabel: t.settings.backgroundPreviewNext,
+              onPressed: _loading ? null : () => unawaited(_fetch()),
+            );
+            final controls = Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: DsSpace.s4,
+              children: [previous, next, if (random) shuffle],
+            );
+            final stacked =
+                constraints.maxWidth < LiveWindow.table || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
+            if (stacked) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: DsSpace.s8,
+                children: [
+                  Row(
+                    children: [
+                      DsIcon(_videoMode ? DsIcons.video : DsIcons.image, size: 16, color: colors.textSubtle),
+                      const SizedBox(width: DsSpace.s4),
+                      Expanded(
+                        child: Text(label, style: theme.typography.labelStrong.copyWith(color: colors.text)),
+                      ),
+                      const SizedBox(width: DsSpace.s8),
+                      counter,
+                    ],
+                  ),
+                  Align(alignment: AlignmentDirectional.centerEnd, child: controls),
+                ],
+              );
+            }
+            return Row(
+              spacing: DsSpace.s4,
+              children: [
+                DsIcon(_videoMode ? DsIcons.video : DsIcons.image, size: 16, color: colors.textSubtle),
+                const SizedBox(width: DsSpace.s4),
+                Flexible(
+                  child: Text(label, style: theme.typography.labelStrong.copyWith(color: colors.text)),
+                ),
+                const Spacer(),
+                counter,
+                previous,
+                next,
+                if (random) shuffle,
+              ],
+            );
+          },
         ),
         SizedBox(
           height: 76,

@@ -186,7 +186,33 @@ final class _StorageFoldersSectionState extends ConsumerState<StorageFoldersSect
               () {
                 final directory = _pathOf(folders, folder).path;
                 final custom = overrides.containsKey(folder);
-                return DsListRow(
+                final controls = Wrap(
+                  spacing: DsSpace.s4,
+                  runSpacing: DsSpace.s4,
+                  children: [
+                    DsButton.icon(
+                      variant: DsButtonVariant.ghost,
+                      size: DsSize.sm,
+                      semanticLabel: t.settings.storageFolderCopyPath,
+                      onPressed: () => unawaited(_copyPath(context, directory)),
+                      icon: const DsIcon(DsIcons.copy, size: 16),
+                    ),
+                    DsButton(
+                      variant: DsButtonVariant.ghost,
+                      size: DsSize.sm,
+                      onPressed: () => unawaited(_pick(context, ref, folder)),
+                      child: Text(t.settings.storageFolderPick),
+                    ),
+                    if (custom)
+                      DsButton(
+                        variant: DsButtonVariant.ghost,
+                        size: DsSize.sm,
+                        onPressed: () => unawaited(_reset(context, ref, folder)),
+                        child: Text(t.settings.storageFolderReset),
+                      ),
+                  ],
+                );
+                DsListRow rowWith(Widget? trailing) => DsListRow(
                   leading: DsIcon(folder.icon),
                   title: Text(_label(t, folder)),
                   description: DsTooltip(
@@ -194,31 +220,29 @@ final class _StorageFoldersSectionState extends ConsumerState<StorageFoldersSect
                     child: Text(directory, maxLines: 1, overflow: TextOverflow.ellipsis),
                   ),
                   detail: Text(custom ? t.settings.storageFolderCustomLabel : t.settings.storageFolderDefaultLabel),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      DsButton.icon(
-                        variant: DsButtonVariant.ghost,
-                        size: DsSize.sm,
-                        semanticLabel: t.settings.storageFolderCopyPath,
-                        onPressed: () => unawaited(_copyPath(context, directory)),
-                        icon: const DsIcon(DsIcons.copy, size: 16),
-                      ),
-                      DsButton(
-                        variant: DsButtonVariant.ghost,
-                        size: DsSize.sm,
-                        onPressed: () => unawaited(_pick(context, ref, folder)),
-                        child: Text(t.settings.storageFolderPick),
-                      ),
-                      if (custom)
-                        DsButton(
-                          variant: DsButtonVariant.ghost,
-                          size: DsSize.sm,
-                          onPressed: () => unawaited(_reset(context, ref, folder)),
-                          child: Text(t.settings.storageFolderReset),
+                  trailing: trailing,
+                );
+                return LayoutBuilder(
+                  builder: (context, constraints) {
+                    final stacked =
+                        constraints.maxWidth < 520 || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
+                    final row = rowWith(stacked ? null : controls);
+                    if (!stacked) return row;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        row,
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(
+                            start: DsSpace.s12,
+                            end: DsSpace.s12,
+                            bottom: DsSpace.s8,
+                          ),
+                          child: Align(alignment: AlignmentDirectional.centerEnd, child: controls),
                         ),
-                    ],
-                  ),
+                      ],
+                    );
+                  },
                 );
               }(),
             DsListRow(
@@ -378,6 +402,36 @@ final class CachePaneState extends ConsumerState<CachePane> {
       final previous = groups[group] ?? (size: 0, count: 0);
       groups[group] = (size: previous.size + row.diskSize, count: previous.count + row.fileCount);
     }
+    Widget clearActionRow({
+      required DsIconData icon,
+      required String title,
+      required String description,
+      required Widget button,
+    }) {
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final stacked = constraints.maxWidth < 520 || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
+          final row = DsListRow(
+            leading: DsIcon(icon),
+            title: Text(title),
+            description: Text(description),
+            trailing: stacked ? null : button,
+          );
+          if (!stacked) return row;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              row,
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: DsSpace.s12, end: DsSpace.s12, bottom: DsSpace.s8),
+                child: Align(alignment: AlignmentDirectional.centerEnd, child: button),
+              ),
+            ],
+          );
+        },
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s16,
@@ -515,33 +569,33 @@ final class CachePaneState extends ConsumerState<CachePane> {
         DsListSection(
           header: Text(t.settings.cacheClear),
           children: [
-            DsListRow(
-              leading: const DsIcon(DsIcons.clock),
-              title: Text(t.settings.cacheClearExpired),
-              description: Text(t.settings.cacheClearExpiredDesc),
-              trailing: DsButton(
+            clearActionRow(
+              icon: DsIcons.clock,
+              title: t.settings.cacheClearExpired,
+              description: t.settings.cacheClearExpiredDesc,
+              button: DsButton(
                 variant: DsButtonVariant.secondary,
                 size: DsSize.sm,
                 onPressed: _busy || !hasFiles ? null : () => unawaited(_run((manager) => manager.clearExpired())),
                 child: Text(t.settings.cacheClearExpired),
               ),
             ),
-            DsListRow(
-              leading: const DsIcon(DsIcons.refreshCw),
-              title: Text(t.settings.cacheRefreshThumbnails),
-              description: Text(t.settings.cacheRefreshThumbnailsDesc),
-              trailing: DsButton(
+            clearActionRow(
+              icon: DsIcons.refreshCw,
+              title: t.settings.cacheRefreshThumbnails,
+              description: t.settings.cacheRefreshThumbnailsDesc,
+              button: DsButton(
                 variant: DsButtonVariant.secondary,
                 size: DsSize.sm,
                 onPressed: _busy ? null : () => unawaited(_refreshThumbnails()),
                 child: Text(t.settings.cacheRefreshThumbnails),
               ),
             ),
-            DsListRow(
-              leading: const DsIcon(DsIcons.image),
-              title: Text(t.settings.cacheClearImages),
-              description: Text(t.settings.cacheClearImagesDesc),
-              trailing: DsButton(
+            clearActionRow(
+              icon: DsIcons.image,
+              title: t.settings.cacheClearImages,
+              description: t.settings.cacheClearImagesDesc,
+              button: DsButton(
                 variant: DsButtonVariant.dangerSoft,
                 size: DsSize.sm,
                 onPressed: _busy || !hasFiles
@@ -556,11 +610,11 @@ final class CachePaneState extends ConsumerState<CachePane> {
                 child: Text(t.settings.cacheClearImages),
               ),
             ),
-            DsListRow(
-              leading: const DsIcon(DsIcons.trash2),
-              title: Text(t.settings.cacheClearAll),
-              description: Text(t.settings.cacheClearAllDesc),
-              trailing: DsButton(
+            clearActionRow(
+              icon: DsIcons.trash2,
+              title: t.settings.cacheClearAll,
+              description: t.settings.cacheClearAllDesc,
+              button: DsButton(
                 variant: DsButtonVariant.dangerSoft,
                 size: DsSize.sm,
                 onPressed: _busy || !hasFiles

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:live_storage/live_storage.dart';
+import 'package:pure_live/features/settings/playback/module_playback_settings.dart';
 import 'package:pure_live/features/settings/playback/playback_settings_providers.dart';
 
 /// The playback preferences' arithmetic and its store: a saved tier by any
@@ -70,6 +71,54 @@ void main() {
       expect(normalizePlaybackFit('9'), PlaybackFit.contain); // a number off the list
       expect(normalizePlaybackFit('junk'), PlaybackFit.contain);
       expect(normalizePlaybackFit(null), PlaybackFit.contain);
+    });
+  });
+
+  group('the danmaku display mode', () {
+    test('a fresh start and an absent value choose the bottom list', () {
+      expect(DanmakuDisplayMode.parse(null), DanmakuDisplayMode.bottom);
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      expect(container.read(playbackSettingsProvider).danmakuDisplayMode, DanmakuDisplayMode.bottom);
+    });
+
+    test('both named modes read and an unknown value keeps the overlay fallback', () async {
+      await StoragePrefs.setString('playback.danmakuDisplayMode', 'overlay');
+      expect(ProviderContainer().read(playbackSettingsProvider).danmakuDisplayMode, DanmakuDisplayMode.overlay);
+
+      await StoragePrefs.setString('playback.danmakuDisplayMode', 'bottom');
+      expect(ProviderContainer().read(playbackSettingsProvider).danmakuDisplayMode, DanmakuDisplayMode.bottom);
+
+      await StoragePrefs.setString('playback.danmakuDisplayMode', 'junk');
+      expect(ProviderContainer().read(playbackSettingsProvider).danmakuDisplayMode, DanmakuDisplayMode.overlay);
+    });
+
+    test('the choice updates the live settings and survives a new container', () async {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      await container.read(playbackSettingsProvider.notifier).setDanmakuDisplayMode(DanmakuDisplayMode.overlay);
+      expect(container.read(playbackSettingsProvider).danmakuDisplayMode, DanmakuDisplayMode.overlay);
+      expect(ProviderContainer().read(playbackSettingsProvider).danmakuDisplayMode, DanmakuDisplayMode.overlay);
+    });
+  });
+
+  group('module playback settings', () {
+    test('a fresh module inherits the old shared volume, then keeps its own', () async {
+      await StoragePrefs.setDouble('playback.volume', 0.7);
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final vod = container.read(modulePlaybackSettingsProvider(PlayerModule.vod).notifier);
+      final hongguo = container.read(modulePlaybackSettingsProvider(PlayerModule.hongguo));
+
+      expect(hongguo.volume, 0.7);
+      await vod.setVolume(0.2);
+      await vod.setControlsAutoHideSeconds(7);
+
+      expect(container.read(modulePlaybackSettingsProvider(PlayerModule.vod)).volume, 0.2);
+      expect(container.read(modulePlaybackSettingsProvider(PlayerModule.hongguo)).volume, 0.7);
+      expect(container.read(modulePlaybackSettingsProvider(PlayerModule.hongguo)).controlsAutoHideSeconds, 3);
+      expect(StoragePrefs.getDouble('playback.vod.volume'), 0.2);
+      expect(StoragePrefs.getInt('playback.vod.controlsAutoHide'), 7);
     });
   });
 

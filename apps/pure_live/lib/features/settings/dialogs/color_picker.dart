@@ -113,17 +113,25 @@ final class ColorPickerHueBar extends StatelessWidget {
       builder: (context, constraints) {
         const height = 20.0;
         final width = constraints.maxWidth;
+        final minTarget = DsTheme.sizesOf(context).minTapTarget;
+        final targetHeight = height > minTarget ? height : minTarget;
         void pick(Offset position) => onChanged((position.dx / width).clamp(0.0, 1.0) * 360);
         return Semantics(
           label: semanticLabel,
           value: '${hue.round()}°',
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(DsRadii.pill),
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onPanDown: (details) => pick(details.localPosition),
-              onPanUpdate: (details) => pick(details.localPosition),
-              child: CustomPaint(size: Size(width, height), painter: _HueBarPainter(hue)),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onPanDown: (details) => pick(details.localPosition),
+            onPanUpdate: (details) => pick(details.localPosition),
+            child: SizedBox(
+              width: width,
+              height: targetHeight,
+              child: Center(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(DsRadii.pill),
+                  child: CustomPaint(size: Size(width, height), painter: _HueBarPainter(hue)),
+                ),
+              ),
             ),
           ),
         );

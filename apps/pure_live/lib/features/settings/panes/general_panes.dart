@@ -45,7 +45,6 @@ final class StartupPane extends ConsumerWidget {
       spacing: DsSpace.s16,
       children: [
         DsListSection(
-          header: Text(t.settings.navStartup),
           children: [
             if (primary && startup.supported)
               SettingsConfigRow(
@@ -135,7 +134,6 @@ final class RefreshPane extends ConsumerWidget {
       spacing: DsSpace.s16,
       children: [
         DsListSection(
-          header: Text(t.settings.refreshGroup),
           children: [
             SettingsConfigRow(
               leading: const DsIcon(DsIcons.heart),
@@ -373,7 +371,6 @@ final class AboutPane extends ConsumerWidget {
         ? t.settings.upToDate
         : t.settings.checkUpdateDesc;
     return DsListSection(
-      header: Text(t.settings.navAbout),
       children: [
         FutureBuilder<PackageInfo>(
           future: PackageInfo.fromPlatform(),

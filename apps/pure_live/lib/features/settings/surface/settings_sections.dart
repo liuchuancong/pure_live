@@ -458,16 +458,26 @@ List<SettingsSection> settingsChildrenOf(SettingsSection category) => switch (ca
 
 /// Every page under [section], at any depth: its own children first, then
 /// theirs, in reading order.
-List<SettingsSection> settingsDescendantsOf(SettingsSection section) => [
-  for (final child in settingsChildrenOf(section)) ...[child, ...settingsDescendantsOf(child)],
-];
+List<SettingsSection> settingsDescendantsOf(SettingsSection section) {
+  final children = <SettingsSection>{
+    ...settingsChildrenOf(section),
+    // Some nested pages (the two font managers, for example) are reached from
+    // their parent's row rather than represented by a pane segment. Keep them
+    // searchable without adding or reordering the parent's visible segments.
+    for (final candidate in SettingsSection.values)
+      if (candidate.canonical.parentSection?.canonical == section.canonical) candidate.canonical,
+  };
+  return [
+    for (final child in children) ...[child, ...settingsDescendantsOf(child)],
+  ];
+}
 
 /// Every page the settings search may open: the menu's rows plus the
 /// subpages behind them, which are not rows of the menu themselves.
 List<SettingsSection> settingsSearchSections(Iterable<SettingsGroup> groups) {
   final sections = [for (final group in groups) ...group.sections];
   for (var index = 0; index < sections.length; index++) {
-    for (final child in settingsChildrenOf(sections[index])) {
+    for (final child in settingsDescendantsOf(sections[index])) {
       if (!sections.contains(child)) sections.add(child);
     }
   }

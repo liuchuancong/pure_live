@@ -25,10 +25,11 @@ import 'package:pure_live/features/settings/dialogs/danmaku_color_dialog.dart' s
 import 'package:pure_live/features/settings/pages/font_manager_page.dart' show fontFamilyLabel, showFontManagerPage;
 import 'package:pure_live/features/settings/playback/pip_danmaku_scale_provider.dart'
     show kPipDanmakuScaleMax, kPipDanmakuScaleMin, pipDanmakuScaleProvider;
-import 'package:pure_live/features/settings/playback/playback_settings_providers.dart' show playbackSettingsProvider;
+import 'package:pure_live/features/settings/playback/playback_settings_providers.dart'
+    show DanmakuDisplayMode, playbackSettingsProvider;
 import 'package:pure_live/features/settings/surface/settings_preview.dart';
 import 'package:pure_live/features/settings/surface/settings_sections.dart' show SettingsSection, settingsChildrenOf;
-import 'package:pure_live/features/settings/surface/settings_widgets.dart' show SettingsConfigRow;
+import 'package:pure_live/features/settings/surface/settings_widgets.dart' show SettingsChoiceRow, SettingsConfigRow;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/live/shield/shield.dart' show ShieldPane;
 import 'package:pure_live/shared/danmaku/danmaku.dart' show DanmakuSaveFormatsSection;
@@ -364,6 +365,7 @@ final class _DanmakuStyleSettingsState extends ConsumerState<DanmakuStyleSetting
     unawaited(ref.read(danmakuTapInteractionProvider.notifier).reset());
     unawaited(ref.read(danmakuLongPressInteractionProvider.notifier).reset());
     unawaited(ref.read(pipDanmakuScaleProvider.notifier).reset());
+    unawaited(ref.read(playbackSettingsProvider.notifier).setDanmakuDisplayMode(DanmakuDisplayMode.bottom));
   }
 
   /// The words themselves: size, weight, colour, spacing, speed, opacity and
@@ -906,30 +908,42 @@ final class _DanmakuStyleSettingsState extends ConsumerState<DanmakuStyleSetting
                 unawaited(ref.read(playbackSettingsProvider.notifier).setMiniDanmakuVisible(value: value)),
           ),
         ),
-        SettingsConfigRow(
-          leading: const DsIcon(DsIcons.appWindow),
-          title: t.settings.pipDanmakuScaleAuto,
-          control: DsSwitch(
-            value: pipScale.auto,
-            onChanged: (value) => unawaited(pipScaleController.setAuto(value: value)),
-          ),
+        SettingsChoiceRow<DanmakuDisplayMode>(
+          leading: const DsIcon(DsIcons.captions),
+          title: t.settings.danmakuDisplayMode,
+          value: playback.danmakuDisplayMode,
+          options: [
+            DsSelectOption(value: DanmakuDisplayMode.overlay, label: t.settings.danmakuDisplayModeOverlay),
+            DsSelectOption(value: DanmakuDisplayMode.bottom, label: t.settings.danmakuDisplayModeBottom),
+          ],
+          onChanged: (value) => unawaited(ref.read(playbackSettingsProvider.notifier).setDanmakuDisplayMode(value)),
         ),
-        // The manual scale exists only while the automatic one is off.
-        if (!pipScale.auto)
+        if (playback.danmakuDisplayMode == DanmakuDisplayMode.overlay) ...[
           SettingsConfigRow(
-            leading: const DsIcon(DsIcons.scale),
-            title: t.settings.pipDanmakuScale,
-            detail: Text('x${pipScale.scale.toStringAsFixed(2)}'),
-            controlWidth: 220,
-            control: DsSlider(
-              value: pipScale.scale,
-              min: kPipDanmakuScaleMin,
-              divisions: ((kPipDanmakuScaleMax - kPipDanmakuScaleMin) / 0.01).round(),
-              onChanged: (value) => unawaited(pipScaleController.setScale(value)),
-              semanticLabel: t.settings.pipDanmakuScale,
-              semanticFormatter: (value) => 'x${value.toStringAsFixed(2)}',
+            leading: const DsIcon(DsIcons.appWindow),
+            title: t.settings.pipDanmakuScaleAuto,
+            control: DsSwitch(
+              value: pipScale.auto,
+              onChanged: (value) => unawaited(pipScaleController.setAuto(value: value)),
             ),
           ),
+          // The manual scale exists only while the automatic one is off.
+          if (!pipScale.auto)
+            SettingsConfigRow(
+              leading: const DsIcon(DsIcons.scale),
+              title: t.settings.pipDanmakuScale,
+              detail: Text('x${pipScale.scale.toStringAsFixed(2)}'),
+              controlWidth: 220,
+              control: DsSlider(
+                value: pipScale.scale,
+                min: kPipDanmakuScaleMin,
+                divisions: ((kPipDanmakuScaleMax - kPipDanmakuScaleMin) / 0.01).round(),
+                onChanged: (value) => unawaited(pipScaleController.setScale(value)),
+                semanticLabel: t.settings.pipDanmakuScale,
+                semanticFormatter: (value) => 'x${value.toStringAsFixed(2)}',
+              ),
+            ),
+        ],
       ],
     );
   }

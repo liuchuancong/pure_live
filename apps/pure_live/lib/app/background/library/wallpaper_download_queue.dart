@@ -255,6 +255,8 @@ typedef WallpaperDownloadHandover = ({WallpaperDownloadTask task, bool duplicate
 /// list rather than whatever happened to be moving.
 final class WallpaperDownloadsController extends Notifier<List<WallpaperDownloadTask>> {
   final Map<String, LiveStreamedResponse?> _transfers = {};
+  final Map<String, Object> _generations = {};
+  final Map<String, Future<void>> _workers = {};
   Timer? _persistTimer;
   DateTime? _lastPaint;
   int _serial = 0;
@@ -268,6 +270,7 @@ final class WallpaperDownloadsController extends Notifier<List<WallpaperDownload
   List<WallpaperDownloadTask> build() {
     ref.onDispose(() {
       _persistTimer?.cancel();
+      _generations.clear();
       for (final response in _transfers.values) {
         try {
           unawaited(response?.close() ?? Future<void>.value());
@@ -304,7 +307,7 @@ final class WallpaperDownloadsController extends Notifier<List<WallpaperDownload
       url: url,
     );
     _insert(task);
-    unawaited(_transfer(task));
+    unawaited(_startTransfer(task));
     return (task: task, duplicate: false);
   }
 
@@ -396,7 +399,7 @@ final class WallpaperDownloadsController extends Notifier<List<WallpaperDownload
     final restarted = task.restarted();
     _patch(id, (_) => restarted);
     _samples.remove(id);
-    await _transfer(restarted);
+    await _startTransfer(restarted);
   }
 
   /// Stops a moving transfer at the viewer's word; the row keeps its
@@ -406,12 +409,7 @@ final class WallpaperDownloadsController extends Notifier<List<WallpaperDownload
     if (task == null || !task.isRunning) return;
     _patch(id, (task) => task.withPhase(WallpaperDownloadPhase.paused));
     _samples.remove(id);
-    final response = _transfers.remove(id);
-    try {
-      await response?.close();
-    } on Object {
-      // The transfer's own unwind reports the stop.
-    }
+    await _stopTransfers([id]);
     await _persist();
   }
 
@@ -421,22 +419,18 @@ final class WallpaperDownloadsController extends Notifier<List<WallpaperDownload
     if (task == null || !task.isResumable) return;
     final restarted = task.restarted();
     _patch(id, (_) => restarted);
-    await _transfer(restarted);
+    await _startTransfer(restarted);
   }
 
-  /// Drops a row; a running transfer is stopped and its `.part` is cleaned up
-  /// by the transfer's own unwind.
+  /// Drops a row; a running transfer is stopped before its `.part` is removed.
   Future<void> remove(String id) async {
+    final task = _taskOf(id);
     state = [
       for (final task in state)
         if (task.id != id) task,
     ];
-    final response = _transfers.remove(id);
-    try {
-      await response?.close();
-    } on Object {
-      // The transfer already ended.
-    }
+    await _stopTransfers([id]);
+    if (task != null) await _deletePart(task);
     await _persist();
   }
 
@@ -445,17 +439,14 @@ final class WallpaperDownloadsController extends Notifier<List<WallpaperDownload
   Future<void> removeMany(Iterable<String> ids) async {
     if (ids.isEmpty) return;
     final dropping = ids.toSet();
+    final removed = state.where((task) => dropping.contains(task.id)).toList();
     state = [
       for (final task in state)
         if (!dropping.contains(task.id)) task,
     ];
-    for (final id in dropping) {
-      final response = _transfers.remove(id);
-      try {
-        await response?.close();
-      } on Object {
-        // The transfer already ended.
-      }
+    await _stopTransfers(dropping);
+    for (final task in removed) {
+      await _deletePart(task);
     }
     await _persist();
   }
@@ -463,15 +454,11 @@ final class WallpaperDownloadsController extends Notifier<List<WallpaperDownload
   /// Drops every row — the manager's clear-all. Moving transfers are
   /// stopped on their way out.
   Future<void> removeAll() async {
+    final removed = state;
     state = const [];
-    final responses = [..._transfers.values];
-    _transfers.clear();
-    for (final response in responses) {
-      try {
-        await response?.close();
-      } on Object {
-        // The transfer already ended.
-      }
+    await _stopTransfers(removed.map((task) => task.id));
+    for (final task in removed) {
+      await _deletePart(task);
     }
     await _persist();
   }
@@ -521,8 +508,50 @@ final class WallpaperDownloadsController extends Notifier<List<WallpaperDownload
     }
   }
 
+  Future<void> _startTransfer(WallpaperDownloadTask task) async {
+    final previous = _workers[task.id];
+    if (previous != null) await previous;
+    if (!ref.mounted || _taskOf(task.id)?.isRunning != true) return;
+    final generation = Object();
+    _generations[task.id] = generation;
+    final worker = _transfer(task, generation);
+    _workers[task.id] = worker;
+    await worker;
+    if (identical(_workers[task.id], worker)) _workers.remove(task.id)?.ignore();
+    if (identical(_generations[task.id], generation)) _generations.remove(task.id);
+  }
+
+  Future<void> _stopTransfers(Iterable<String> ids) async {
+    final stopped = ids.toList();
+    _generations.removeWhere((id, _) => stopped.contains(id));
+    final responses = [for (final id in stopped) ?_transfers[id]];
+    _transfers.removeWhere((id, _) => stopped.contains(id));
+    for (final response in responses) {
+      try {
+        await response.close();
+      } on Object {
+        // The transfer already ended.
+      }
+    }
+    final workers = [for (final id in stopped) ?_workers[id]];
+    for (final worker in workers) {
+      await worker;
+    }
+  }
+
+  Future<void> _deletePart(WallpaperDownloadTask task) async {
+    try {
+      final part = File('${p.join(task.directory, task.fileName)}.part');
+      if (part.existsSync()) await part.delete();
+    } on Object {
+      // A file already gone needs no cleanup.
+    }
+  }
+
+  bool _owns(String id) => ref.mounted && _generations[id] != null && _taskOf(id)?.isRunning == true;
+
   /// Streams one network download, painting progress as it goes.
-  Future<void> _transfer(WallpaperDownloadTask task) async {
+  Future<void> _transfer(WallpaperDownloadTask task, Object generation) async {
     LiveStreamedResponse? response;
     final target = File(p.join(task.directory, task.fileName));
     final part = File('${target.path}.part');
@@ -530,8 +559,13 @@ final class WallpaperDownloadsController extends Notifier<List<WallpaperDownload
     var total = 0;
     try {
       await target.parent.create(recursive: true);
+      if (!identical(_generations[task.id], generation) || !_owns(task.id)) return;
       final http = ref.read(networkFactoryProvider).create(profile: ClientProfile.api);
       response = await http.open(LiveRequest.get(Uri.parse(task.url!), timeout: const Duration(minutes: 10)));
+      if (!identical(_generations[task.id], generation) || !_owns(task.id)) {
+        await response.close();
+        return;
+      }
       _transfers[task.id] = response;
       if (response.statusCode < 200 || response.statusCode >= 300) {
         await response.close();
@@ -541,6 +575,7 @@ final class WallpaperDownloadsController extends Notifier<List<WallpaperDownload
       final sink = part.openWrite();
       try {
         await for (final chunk in response.stream) {
+          if (!identical(_generations[task.id], generation) || !_owns(task.id)) return;
           sink.add(chunk);
           received += chunk.length;
           _paint(task.id, received: received, total: total);
@@ -548,27 +583,31 @@ final class WallpaperDownloadsController extends Notifier<List<WallpaperDownload
       } finally {
         await sink.close();
       }
+      if (!identical(_generations[task.id], generation) || !_owns(task.id)) return;
+      final encoding = response.headers['content-encoding']?.trim().toLowerCase();
+      if (total > 0 && received != total && (encoding == null || encoding.isEmpty || encoding == 'identity')) {
+        throw const FileSystemException('incomplete download');
+      }
       if (target.existsSync()) await target.delete();
+      if (!identical(_generations[task.id], generation) || !_owns(task.id)) return;
       await part.rename(target.path);
+      if (!identical(_generations[task.id], generation) || !_owns(task.id)) {
+        await target.delete();
+        return;
+      }
       _samples.remove(task.id);
       _settle(task.id, phase: WallpaperDownloadPhase.done, filePath: target.path, received: received, total: total);
     } on Object catch (error) {
+      if (!identical(_generations[task.id], generation) || !_owns(task.id)) return;
       try {
         if (part.existsSync()) await part.delete();
       } on Object {
         // A leftover `.part` is invisible to the UI and harmless.
       }
-      // The viewer's own pause already wrote the row's next phase; a closed
-      // stream unwinding through here must not call it a failure.
-      final phase = _taskOf(task.id)?.phase;
-      if (phase == WallpaperDownloadPhase.paused) {
-        _samples.remove(task.id);
-      } else {
-        _samples.remove(task.id);
-        _settle(task.id, phase: WallpaperDownloadPhase.failed, error: '$error', received: received, total: total);
-      }
+      _samples.remove(task.id);
+      _settle(task.id, phase: WallpaperDownloadPhase.failed, error: '$error', received: received, total: total);
     } finally {
-      _transfers.remove(task.id);
+      if (identical(_transfers[task.id], response)) _transfers.remove(task.id);
     }
   }
 
