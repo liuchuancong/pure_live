@@ -126,19 +126,23 @@ final class _VodAppLoginDialogState extends ConsumerState<_VodAppLoginDialog> {
         spacing: DsSpace.s12,
         children: [
           Center(
-            child: SizedBox(
-              width: 184,
-              height: 184,
-              child: DecoratedBox(
-                decoration: DsBoxDecoration(
-                  color: const Color(0xFFFFFFFF),
-                  borderRadius: theme.radii.controlCorners(null, 16),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(DsSpace.s8),
-                  child: Center(child: _qrState(context, t)),
-                ),
-              ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final side = constraints.maxWidth.clamp(0.0, 184.0);
+                return SizedBox.square(
+                  dimension: side,
+                  child: DecoratedBox(
+                    decoration: DsBoxDecoration(
+                      color: const Color(0xFFFFFFFF),
+                      borderRadius: theme.radii.controlCorners(null, 16),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(DsSpace.s8),
+                      child: Center(child: _qrState(context, t)),
+                    ),
+                  ),
+                );
+              },
             ),
           ),
           Text(

@@ -31,6 +31,20 @@ void main() {
     });
   });
 
+  test('casting accepts only a complete progressive address', () {
+    const progressive = VodPlayInfo(url: 'https://example.com/video.mp4');
+    const empty = VodPlayInfo(url: '');
+    const dash = VodPlayInfo(
+      url: 'https://example.com/video-only.m4s',
+      videos: [VodDashVideo(id: 1, url: 'https://example.com/video-only.m4s', quality: 64, codecId: 7, codec: 'avc1')],
+      audios: [VodDashAudio(id: 2, url: 'https://example.com/audio.m4s', bandwidth: 64000)],
+    );
+
+    expect(vodCastUrlOf(progressive), progressive.url);
+    expect(vodCastUrlOf(empty), isNull);
+    expect(vodCastUrlOf(dash), isNull);
+  });
+
   test('DASH keeps the highest-bandwidth standard audio and its headers', () {
     const low = VodDashAudio(id: 30216, url: 'https://example.com/low.m4s', bandwidth: 64000);
     const high = VodDashAudio(

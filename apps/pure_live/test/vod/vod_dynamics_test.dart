@@ -150,6 +150,93 @@ void main() {
       expect(feed.items.single.id, 'd9');
       expect(feed.hasMore, isFalse);
     });
+
+    test('refresh and append failures keep the cursor and retry their own request', () async {
+      const path = '/x/polymer/web-dynamic/v1/feed/all';
+      final stub = _RouteStub()
+        ..routes[path] = jsonEncode({
+          'code': 0,
+          'data': {
+            'items': [
+              {
+                'id_str': 'd1',
+                'modules': {
+                  'module_author': {'name': '甲'},
+                },
+              },
+            ],
+            'offset': 'cursor-1',
+            'has_more': true,
+          },
+        });
+      final container = containerOver(stub, cookie: 'SESSDATA=abc; bili_jct=t');
+      addTearDown(container.dispose);
+      container.listen(vodDynamicsProvider, (_, _) {});
+      final controller = container.read(vodDynamicsProvider.notifier);
+      await controller.open();
+
+      stub.failures.add(path);
+      await controller.refresh();
+      var feed = container.read(vodDynamicsProvider);
+      expect(feed.items.map((item) => item.id), ['d1']);
+      expect(feed.offset, 'cursor-1');
+      expect(feed.hasMore, isTrue);
+      expect(feed.error, isNotNull);
+
+      stub.failures.remove(path);
+      stub.routes[path] = jsonEncode({
+        'code': 0,
+        'data': {
+          'items': [
+            {
+              'id_str': 'd2',
+              'modules': {
+                'module_author': {'name': '乙'},
+              },
+            },
+          ],
+          'offset': 'cursor-2',
+          'has_more': true,
+        },
+      });
+      await controller.retry();
+      feed = container.read(vodDynamicsProvider);
+      expect(feed.items.map((item) => item.id), ['d2']);
+      expect(feed.offset, 'cursor-2');
+      expect(feed.error, isNull);
+      expect(stub.seen.last.url.queryParameters.containsKey('offset'), isFalse);
+
+      stub.routes[path] = jsonEncode({
+        'code': 0,
+        'data': {
+          'items': [
+            {
+              'id_str': 'd3',
+              'modules': {
+                'module_author': {'name': '丙'},
+              },
+            },
+          ],
+          'offset': 'cursor-3',
+          'has_more': false,
+        },
+      });
+      stub.failures.add(path);
+      await controller.loadMore();
+      feed = container.read(vodDynamicsProvider);
+      expect(feed.items.map((item) => item.id), ['d2']);
+      expect(feed.offset, 'cursor-2');
+      expect(feed.hasMore, isTrue);
+      expect(feed.error, isNotNull);
+
+      stub.failures.remove(path);
+      await controller.retry();
+      feed = container.read(vodDynamicsProvider);
+      expect(feed.items.map((item) => item.id), ['d2', 'd3']);
+      expect(feed.offset, 'cursor-3');
+      expect(feed.error, isNull);
+      expect(stub.seen.last.url.queryParameters['offset'], 'cursor-2');
+    });
   });
 
   group('the personal lists behind the account', () {
@@ -232,12 +319,117 @@ void main() {
       await container.read(cinema.notifier).open();
       expect(stub.seen.last.url.queryParameters['type'], '2');
     });
+
+    test('a failed follow page retries without dropping earlier seasons', () async {
+      final stub = _RouteStub()
+        ..routes['/x/web-interface/nav'] = jsonEncode({
+          'code': 0,
+          'data': {'isLogin': true, 'mid': 42, 'uname': '甲', 'face': ''},
+        });
+      final container = containerOver(stub, cookie: 'SESSDATA=abc; bili_jct=t');
+      addTearDown(container.dispose);
+      final following = vodFollowingProvider(1);
+      container.listen(following, (_, _) {});
+      final controller = container.read(following.notifier);
+
+      stub.routes['/x/space/bangumi/follow/list'] = jsonEncode({
+        'code': 0,
+        'data': {
+          'list': [
+            {'season_id': 5, 'title': '第一页的番'},
+          ],
+          'total': 21,
+        },
+      });
+      await controller.open();
+
+      stub.routes['/x/space/bangumi/follow/list'] = '{"code":-404,"message":"第二页故障"}';
+      await controller.loadMore();
+      var state = container.read(following);
+      expect(state.seasons.map((season) => season.seasonId), [5]);
+      expect(state.nextPage, 2);
+      expect(state.hasMore, isTrue);
+      expect(state.error, isNotNull);
+
+      stub.routes['/x/space/bangumi/follow/list'] = jsonEncode({
+        'code': 0,
+        'data': {
+          'list': [
+            {'season_id': 6, 'title': '第二页的番'},
+          ],
+          'total': 21,
+        },
+      });
+      await controller.retry();
+      state = container.read(following);
+      expect(state.seasons.map((season) => season.seasonId), [5, 6]);
+      expect(state.nextPage, 3);
+      expect(state.error, isNull);
+      expect(stub.seen.last.url.queryParameters['pn'], '2');
+    });
+    test('a failed follow refresh retries page one instead of the stale cursor', () async {
+      final stub = _RouteStub()
+        ..routes['/x/web-interface/nav'] = jsonEncode({
+          'code': 0,
+          'data': {'isLogin': true, 'mid': 42, 'uname': '甲', 'face': ''},
+        });
+      final container = containerOver(stub, cookie: 'SESSDATA=abc; bili_jct=t');
+      addTearDown(container.dispose);
+      final following = vodFollowingProvider(1);
+      container.listen(following, (_, _) {});
+      final controller = container.read(following.notifier);
+
+      stub.routes['/x/space/bangumi/follow/list'] = jsonEncode({
+        'code': 0,
+        'data': {
+          'list': [
+            {'season_id': 5, 'title': '第一页的番'},
+          ],
+          'total': 41,
+        },
+      });
+      await controller.open();
+      stub.routes['/x/space/bangumi/follow/list'] = jsonEncode({
+        'code': 0,
+        'data': {
+          'list': [
+            {'season_id': 5, 'title': '第一页的番'},
+            {'season_id': 6, 'title': '第二页的番'},
+          ],
+          'total': 41,
+        },
+      });
+      await controller.loadMore();
+      expect(container.read(following).nextPage, 3);
+
+      stub.routes['/x/space/bangumi/follow/list'] = '{"code":-404,"message":"首页故障"}';
+      await controller.refresh();
+      expect(container.read(following).seasons.map((season) => season.seasonId), [5, 6]);
+      expect(container.read(following).hasMore, isTrue);
+      expect(container.read(following).error, isNotNull);
+
+      stub.routes['/x/space/bangumi/follow/list'] = jsonEncode({
+        'code': 0,
+        'data': {
+          'list': [
+            {'season_id': 7, 'title': '恢复后的首页'},
+          ],
+          'total': 1,
+        },
+      });
+      await controller.retry();
+      final state = container.read(following);
+      expect(state.seasons.map((season) => season.seasonId), [7]);
+      expect(state.nextPage, 2);
+      expect(state.error, isNull);
+      expect(stub.seen.last.url.queryParameters['pn'], '1');
+    });
   });
 }
 
-/// A transport answering by exact path, with one route holdable.
 final class _RouteStub implements LiveHttp {
   final Map<String, String> routes = {};
+  final Set<String> failures = {};
   final List<LiveRequest> seen = [];
   final Map<String, Completer<String>> _gates = {};
 
@@ -246,6 +438,7 @@ final class _RouteStub implements LiveHttp {
   @override
   Future<LiveResponse> send(LiveRequest request) async {
     seen.add(request);
+    if (failures.contains(request.url.path)) throw StateError('the route is down');
     final body = routes[request.url.path];
     if (body == null) throw StateError('no answer for ${request.url.path}');
     final gate = _gates[request.url.path];

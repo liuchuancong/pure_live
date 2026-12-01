@@ -18,6 +18,12 @@ bool isVodExternalAudioFailure(String message) {
       text.contains('audio trick');
 }
 
+String? vodCastUrlOf(VodPlayInfo info) {
+  if (info.videos.isNotEmpty || info.audios.isNotEmpty) return null;
+  final url = info.url.trim();
+  return url.isEmpty ? null : url;
+}
+
 List<String> vodDashAudioUrls(VodPlayInfo info) {
   final audio = info.bestAudio;
   if (audio == null) return const [];

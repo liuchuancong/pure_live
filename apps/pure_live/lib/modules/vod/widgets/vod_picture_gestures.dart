@@ -1,6 +1,8 @@
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/widgets.dart';
 
+import 'package:pure_live/l10n/translations.dart';
+
 /// Which side of the picture a double tap landed on.
 ///
 /// The side is the answer, not the coordinate: a video is stepped backwards
@@ -99,39 +101,51 @@ final class _VodPictureGesturesState extends State<VodPictureGestures> {
         }
 
         final answers = widget.enabled;
-        return Listener(
-          onPointerSignal: !answers || widget.onWheel == null
-              ? null
-              : (signal) {
-                  if (signal is PointerScrollEvent) widget.onWheel!(signal.scrollDelta.dy);
-                },
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: answers ? widget.onTap : null,
-            onDoubleTapDown: !answers || widget.onDoubleTap == null
+        return Semantics(
+          button: widget.onTap != null,
+          label: widget.onTap == null ? null : context.t.player.controlsToggle,
+          enabled: answers && widget.onTap != null,
+          onTap: answers ? widget.onTap : null,
+          child: Listener(
+            onPointerSignal: !answers || widget.onWheel == null
                 ? null
-                : (tap) => _firstPressX = tap.localPosition.dx,
-            onDoubleTap: !answers || widget.onDoubleTap == null
-                ? null
-                : () {
-                    final x = _firstPressX;
-                    _firstPressX = null;
-                    widget.onDoubleTap!(sideOf(x ?? width / 2));
+                : (signal) {
+                    if (signal is PointerScrollEvent) widget.onWheel!(signal.scrollDelta.dy);
                   },
-            onHorizontalDragUpdate: !answers || widget.onScrub == null
-                ? null
-                : (move) => widget.onScrub!(move.delta.dx, width),
-            onHorizontalDragEnd: !answers || widget.onScrubEnd == null ? null : (_) => widget.onScrubEnd!(true),
-            onHorizontalDragCancel: !answers || widget.onScrubEnd == null ? null : () => widget.onScrubEnd!(false),
-            onVerticalDragStart: !answers || widget.onAdjustStart == null
-                ? null
-                : (start) => widget.onAdjustStart!(width <= 0 ? 0.5 : start.localPosition.dx / width),
-            onVerticalDragUpdate: !answers || widget.onAdjust == null
-                ? null
-                : (move) => widget.onAdjust!(move.delta.dy),
-            onLongPressStart: !answers || widget.onHold == null ? null : (_) => widget.onHold!(true),
-            onLongPressEnd: !answers || widget.onHold == null ? null : (_) => widget.onHold!(false),
-            onLongPressCancel: !answers || widget.onHold == null ? null : () => widget.onHold!(false),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              onTap: answers ? widget.onTap : null,
+              onDoubleTapDown: !answers || widget.onDoubleTap == null
+                  ? null
+                  : (tap) => _firstPressX = tap.localPosition.dx,
+              onDoubleTap: !answers || widget.onDoubleTap == null
+                  ? null
+                  : () {
+                      final x = _firstPressX;
+                      _firstPressX = null;
+                      widget.onDoubleTap!(sideOf(x ?? width / 2));
+                    },
+              onHorizontalDragUpdate: !answers || widget.onScrub == null
+                  ? null
+                  : (move) => widget.onScrub!(move.delta.dx, width),
+              onHorizontalDragEnd: !answers || widget.onScrubEnd == null ? null : (_) => widget.onScrubEnd!(true),
+              onHorizontalDragCancel: !answers || widget.onScrubEnd == null ? null : () => widget.onScrubEnd!(false),
+              onVerticalDragStart: !answers || widget.onAdjustStart == null
+                  ? null
+                  : (start) => widget.onAdjustStart!(width <= 0 ? 0.5 : start.localPosition.dx / width),
+              onVerticalDragUpdate: !answers || widget.onAdjust == null
+                  ? null
+                  : (move) => widget.onAdjust!(move.delta.dy),
+              onLongPressStart: !answers || widget.onHold == null ? null : (_) => widget.onHold!(true),
+              onLongPressEnd: !answers || widget.onHold == null ? null : (_) => widget.onHold!(false),
+              onLongPressCancel: !answers || widget.onHold == null ? null : () => widget.onHold!(false),
+              // What the page floats under the pointer's own layer — a hover
+              // that keeps the bar, a picture of its own. It is laid out, not
+              // merely carried: a widget kept in a field draws nothing, and a
+              // hover listening inside it never hears the pointer.
+              child: widget.child,
+            ),
           ),
         );
       },

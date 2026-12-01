@@ -7,19 +7,23 @@ import 'package:go_router/go_router.dart' show GoRouterHelper;
 import 'package:live_vod/live_vod.dart';
 import 'package:pure_live/app/app.dart' show browseLayoutProvider, browseSettingsProvider;
 import 'package:pure_live/features/account/account.dart' show showBilibiliWebLoginPage;
+import 'package:pure_live/features/account/bilibili_web_cookies.dart' show bilibiliWebLoginAvailable;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/vod/controller/vod_library.dart';
 import 'package:pure_live/modules/vod/controller/vod_social.dart';
 import 'package:pure_live/modules/vod/widgets/vod_toolbar.dart' show VodFeedAction, VodFeedToolbar, kVodFeedTabsStyle;
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
     show
         VodSeasonCard,
+        VodStatePane,
         VodVideoCard,
         VodVideoRow,
         kVodCardInfoExtent,
-        kVodRowExtent,
+        kVodSeasonCardInfoExtent,
         kVodSeasonTileAspect,
         vodDurationText,
+        vodVideoRowExtent,
         vodWatchStamp;
 import 'package:pure_live/shared/shared.dart';
 
@@ -93,20 +97,15 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
   @override
   void didUpdateWidget(VodPersonalPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.tab != _tab) {
-      _clearInlineFilter();
-      setState(() {
-        _tab = widget.tab;
-        _managing = false;
-        _selected.clear();
-      });
-      WidgetsBinding.instance.addPostFrameCallback((_) => _openFollowingIfNeeded());
-    }
+    if (oldWidget.tab != widget.tab) _selectTab(widget.tab);
   }
 
   void _clearInlineFilter() {
     ref.read(inlineFilterProvider(NavigationItem.vodPersonal).notifier).clear();
   }
+
+  Widget _inlineFilterBar() =>
+      InlineFilterBar(word: ref.watch(inlineFilterProvider(NavigationItem.vodPersonal))!, onClear: _clearInlineFilter);
 
   void _open(String bvid) {
     if (bvid.isEmpty) return;
@@ -171,6 +170,19 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
     _selected.clear();
   });
 
+  void _pruneSelected(List<VodHistoryEntry> history, List<VodSavedVideo> favourites, String? filter) {
+    final visible = _tab == VodPersonalTab.history
+        ? {for (final entry in history) entry.bvid}
+        : {for (final saved in favourites) saved.bvid};
+    final kept = {
+      for (final entry in history)
+        if (inlineFilterKeeps(filter, [entry.video.video.title, ?entry.video.video.uploader])) entry.bvid,
+      for (final saved in favourites)
+        if (inlineFilterKeeps(filter, [saved.video.title, ?saved.video.uploader])) saved.bvid,
+    }.intersection(visible);
+    _selected.removeWhere((id) => !kept.contains(id));
+  }
+
   /// The head's 管理 toggle: entering hands the rows their checkboxes,
   /// leaving clears what was ticked.
   void _toggleManaging() {
@@ -215,38 +227,60 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
     final t = context.t;
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
-    return Container(
-      padding: EdgeInsets.fromLTRB(inset, DsSpace.s8, inset, DsSpace.s8),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        border: Border(top: BorderSide(color: colors.border)),
-      ),
-      child: Row(
-        spacing: DsSpace.s8,
-        children: [
-          Expanded(
-            child: Text(
-              t.vod.personalCount(count: _selected.length),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.typography.caption.copyWith(color: colors.textMuted),
-            ),
+    final count = Text(
+      t.vod.personalCount(count: _selected.length),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: theme.typography.caption.copyWith(color: colors.textMuted),
+    );
+    final actions = Wrap(
+      alignment: WrapAlignment.end,
+      spacing: DsSpace.s8,
+      runSpacing: DsSpace.s8,
+      children: [
+        DsButton(
+          variant: DsButtonVariant.dangerSoft,
+          size: DsSize.sm,
+          leading: const DsIcon(DsIcons.trash2, size: 14),
+          onPressed: _selected.isEmpty ? null : () => unawaited(_removeSelected()),
+          child: Text(t.common.deleteSelected(count: _selected.length)),
+        ),
+        DsButton(
+          variant: DsButtonVariant.secondary,
+          size: DsSize.sm,
+          onPressed: _leaveManaging,
+          child: Text(t.common.manageDone),
+        ),
+      ],
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final roomy =
+            constraints.maxWidth >= LiveWindow.compact && AdaptiveLayoutScope.textScalerOf(context).scale(14) <= 21;
+        return Container(
+          padding: EdgeInsets.fromLTRB(inset, DsSpace.s8, inset, DsSpace.s8),
+          decoration: BoxDecoration(
+            color: colors.surface,
+            border: Border(top: BorderSide(color: colors.border)),
           ),
-          DsButton(
-            variant: DsButtonVariant.dangerSoft,
-            size: DsSize.sm,
-            leading: const DsIcon(DsIcons.trash2, size: 14),
-            onPressed: _selected.isEmpty ? null : () => unawaited(_removeSelected()),
-            child: Text(t.common.deleteSelected(count: _selected.length)),
-          ),
-          DsButton(
-            variant: DsButtonVariant.secondary,
-            size: DsSize.sm,
-            onPressed: _leaveManaging,
-            child: Text(t.common.manageDone),
-          ),
-        ],
-      ),
+          child: !roomy
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: DsSpace.s8,
+                  children: [
+                    count,
+                    Align(alignment: AlignmentDirectional.centerEnd, child: actions),
+                  ],
+                )
+              : Row(
+                  spacing: DsSpace.s8,
+                  children: [
+                    Expanded(child: count),
+                    Flexible(child: actions),
+                  ],
+                ),
+        );
+      },
     );
   }
 
@@ -320,10 +354,15 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
         if (filter != null)
           SliverPadding(
             padding: const EdgeInsets.only(top: DsSpace.s12),
-            sliver: SliverToBoxAdapter(
-              child: InlineFilterBar(
-                word: filter,
-                onClear: () => ref.read(inlineFilterProvider(NavigationItem.vodPersonal).notifier).clear(),
+            sliver: SliverToBoxAdapter(child: _inlineFilterBar()),
+          ),
+        if (filter != null && sections.isEmpty)
+          SliverFillRemaining(
+            child: VodStatePane(
+              child: DsEmptyState(
+                icon: const DsIcon(DsIcons.searchX),
+                title: Text(context.t.common.empty),
+                description: Text(context.t.vod.noResultsDescription),
               ),
             ),
           ),
@@ -389,7 +428,7 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
     final t = context.t;
     final colors = DsTheme.colorsOf(context);
     final theme = DsTheme.of(context);
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     final account = ref.watch(vodAccountProvider);
     final login = account.value;
     final loggedIn = login?.isLogin ?? false;
@@ -398,6 +437,9 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
     final name = login?.name;
     final history = ref.watch(vodHistoryProvider);
     final favourites = ref.watch(vodFavouritesProvider);
+    ref.listen(inlineFilterProvider(NavigationItem.vodPersonal), (previous, next) {
+      if (_managing && previous != next) _pruneSelected(history, favourites, next);
+    });
     // The platform's two lists are asked on their first watch: read
     // them only while their own tab is the one on the screen, so a
     // guest opening the page fetches one list, not four.
@@ -408,6 +450,12 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
     if (followingState != null && !followingState.loaded && !followingState.loading) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _openFollowingIfNeeded());
     }
+    final followingSeasons = followingState?.seasons ?? const <VodSeason>[];
+    final followingError = switch (followingState?.error) {
+      null => null,
+      final failure => failure.toString(),
+    };
+    final followingLoading = followingState != null && !followingState.loaded && followingError == null;
     final toView = watchLater?.value ?? const <VodVideo>[];
     // The toolbar's word narrows the loaded lists in place.
     final personalFilter = ref.watch(inlineFilterProvider(NavigationItem.vodPersonal));
@@ -421,7 +469,7 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
       VodPersonalTab.toView => toView.length,
       VodPersonalTab.history => history.length,
       VodPersonalTab.favourites => favourites.length,
-      VodPersonalTab.following => followingState?.seasons.length ?? 0,
+      VodPersonalTab.following => followingSeasons.length,
     };
     // The 追番 sub-list is only a choice once the platform's answer is on the
     // screen; a guest gets the sign-in invitation, and an entry that opens an
@@ -489,7 +537,7 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
           child: accountLoading && _tab.needsLogin
               ? const Padding(padding: EdgeInsets.all(DsSpace.s16), child: SkeletonRows(rows: 5))
               : accountFailed && _tab.needsLogin
-              ? Center(
+              ? VodStatePane(
                   child: DsEmptyState(
                     icon: const DsIcon(DsIcons.cloudOff),
                     title: Text(t.common.loadFailed),
@@ -500,19 +548,30 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
               : !loggedIn && _tab.needsLogin
               ? _SignInState(tab: _tab)
               : switch (_tab) {
-                  VodPersonalTab.toView => _RemoteVideoList(
-                    videos: shownToView,
-                    loading: watchLater?.isLoading ?? false,
-                    error: watchLater?.error,
-                    onOpen: _open,
-                    onRetry: () => ref.invalidate(vodWatchLaterProvider),
-                    emptyIcon: DsIcons.clock3,
-                    emptyTitle: t.vod.toViewEmptyTitle,
-                    emptyDescription: t.vod.toViewEmptyDescription,
+                  VodPersonalTab.toView => Column(
+                    children: [
+                      if (personalFilter != null) _inlineFilterBar(),
+                      Expanded(
+                        child: _RemoteVideoList(
+                          videos: shownToView,
+                          loading: watchLater?.isLoading ?? false,
+                          error: watchLater?.error,
+                          onOpen: _open,
+                          onRetry: () => ref.invalidate(vodWatchLaterProvider),
+                          emptyIcon: DsIcons.clock3,
+                          emptyTitle: personalFilter != null && toView.isNotEmpty
+                              ? t.common.empty
+                              : t.vod.toViewEmptyTitle,
+                          emptyDescription: personalFilter != null && toView.isNotEmpty
+                              ? t.vod.noResultsDescription
+                              : t.vod.toViewEmptyDescription,
+                        ),
+                      ),
+                    ],
                   ),
                   VodPersonalTab.history =>
                     history.isEmpty
-                        ? Center(
+                        ? VodStatePane(
                             child: DsEmptyState(
                               icon: const DsIcon(DsIcons.history),
                               title: Text(t.vod.historyEmptyTitle),
@@ -527,9 +586,12 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
                           ),
                   VodPersonalTab.favourites => Column(
                     children: [
+                      if (personalFilter != null) _inlineFilterBar(),
                       Expanded(
                         child: PagedCardGrid<VodSavedVideo>(
                           items: favourites,
+                          itemFilter: (saved) =>
+                              inlineFilterKeeps(personalFilter, [saved.video.title, ?saved.video.uploader]),
                           // The tick boxes live on rows: managing reads
                           // the collection as rows, the history's own
                           // 管理 shape.
@@ -537,7 +599,7 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
                           // The archive row is a cover beside two text lines: a hair
                           // taller than the room row so a two-line title never
                           // presses on its edge.
-                          listMainAxisExtent: kVodRowExtent,
+                          listMainAxisExtent: vodVideoRowExtent(context),
                           listItemBuilder: (context, video) => VodVideoRow(
                             video: video.video,
                             onOpen: _managing ? null : () => _open(video.bvid),
@@ -569,8 +631,12 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
                           hasMore: false,
                           onLoadMore: () async {},
                           emptyIcon: DsIcons.heart,
-                          emptyTitle: t.vod.favouritesEmptyTitle,
-                          emptyDescription: t.vod.favouritesEmptyDescription,
+                          emptyTitle: personalFilter != null && favourites.isNotEmpty
+                              ? t.common.empty
+                              : t.vod.favouritesEmptyTitle,
+                          emptyDescription: personalFilter != null && favourites.isNotEmpty
+                              ? t.vod.noResultsDescription
+                              : t.vod.favouritesEmptyDescription,
                           itemBuilder: (context, video) =>
                               VodVideoCard(video: video.video, onOpen: () => _open(video.bvid), preview: true),
                         ),
@@ -578,25 +644,44 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
                       if (_managing) _manageBar(inset),
                     ],
                   ),
-                  VodPersonalTab.following => PagedCardGrid<VodSeason>(
-                    items: followingState?.seasons ?? const <VodSeason>[],
-                    layout: layout,
-                    aspectRatio: kVodSeasonTileAspect,
-                    crossSpacing: browse.crossSpacing,
-                    mainSpacing: browse.mainSpacing,
-                    isLoading: followingState?.loading ?? false,
-                    hasMore: followingState?.hasMore ?? false,
-                    onLoadMore: () => ref.read(vodFollowingProvider(_seasonType).notifier).loadMore(),
-                    error: switch (followingState?.error) {
-                      null => null,
-                      final failure => failure.toString(),
-                    },
-                    onRetry: () => ref.read(vodFollowingProvider(_seasonType).notifier).refresh(),
-                    emptyIcon: DsIcons.tvMinimal,
-                    emptyTitle: t.vod.followingEmptyTitle,
-                    emptyDescription: t.vod.followingEmptyDescription,
-                    itemBuilder: (context, season) =>
-                        VodSeasonCard(season: season, onOpen: () => _openSeason(season.seasonId), preview: true),
+                  VodPersonalTab.following => Column(
+                    children: [
+                      if (personalFilter != null) _inlineFilterBar(),
+                      Expanded(
+                        child: PagedCardGrid<VodSeason>(
+                          key: ValueKey(_seasonType),
+                          items: followingSeasons,
+                          itemFilter: (season) => inlineFilterKeeps(personalFilter, [season.title, season.subtitle]),
+                          layout: layout,
+                          aspectRatio: kVodSeasonTileAspect,
+                          infoExtent: kVodSeasonCardInfoExtent,
+                          crossSpacing: browse.crossSpacing,
+                          mainSpacing: browse.mainSpacing,
+                          isLoading: (followingState?.loading ?? false) || followingLoading,
+                          hasMore: followingState?.hasMore ?? false,
+                          onLoadMore: () => ref.read(vodFollowingProvider(_seasonType).notifier).loadMore(),
+                          error: followingError,
+                          refreshError: followingError,
+                          onRetry: () {
+                            final controller = ref.read(vodFollowingProvider(_seasonType).notifier);
+                            if (!(followingState?.loaded ?? false)) {
+                              unawaited(controller.open());
+                            } else {
+                              unawaited(controller.retry());
+                            }
+                          },
+                          emptyIcon: DsIcons.tvMinimal,
+                          emptyTitle: personalFilter != null && followingSeasons.isNotEmpty
+                              ? t.common.empty
+                              : t.vod.followingEmptyTitle,
+                          emptyDescription: personalFilter != null && followingSeasons.isNotEmpty
+                              ? t.vod.noResultsDescription
+                              : t.vod.followingEmptyDescription,
+                          itemBuilder: (context, season) =>
+                              VodSeasonCard(season: season, onOpen: () => _openSeason(season.seasonId), preview: true),
+                        ),
+                      ),
+                    ],
                   ),
                 },
         ),
@@ -660,17 +745,18 @@ final class _SignInState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    return Center(
+    return VodStatePane(
       child: DsEmptyState(
         icon: DsIcon(tab.icon),
         title: Text(t.vod.signInNeededTitle),
         description: Text(t.vod.signInNeededDescription),
         actions: [
-          DsButton(
-            variant: DsButtonVariant.primary,
-            onPressed: () => unawaited(showBilibiliWebLoginPage(context)),
-            child: Text(t.vod.signIn),
-          ),
+          if (bilibiliWebLoginAvailable)
+            DsButton(
+              variant: DsButtonVariant.primary,
+              onPressed: () => unawaited(showBilibiliWebLoginPage(context)),
+              child: Text(t.vod.signIn),
+            ),
         ],
       ),
     );
@@ -702,9 +788,9 @@ final class _RemoteVideoList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     if (error != null && videos.isEmpty) {
-      return Center(
+      return VodStatePane(
         child: DsEmptyState(
           icon: const DsIcon(DsIcons.cloudOff),
           title: Text(t.common.loadFailed),
@@ -717,11 +803,11 @@ final class _RemoteVideoList extends StatelessWidget {
       return const Padding(padding: EdgeInsets.all(DsSpace.s16), child: SkeletonRows(rows: 5));
     }
     if (videos.isEmpty) {
-      return Center(
+      return VodStatePane(
         child: DsEmptyState(icon: DsIcon(emptyIcon), title: Text(emptyTitle), description: Text(emptyDescription)),
       );
     }
-    return ListView.builder(
+    final list = ListView.builder(
       padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24),
       itemCount: videos.length,
       itemBuilder: (context, index) {
@@ -731,6 +817,62 @@ final class _RemoteVideoList extends StatelessWidget {
           child: VodVideoRow(video: video, onOpen: () => onOpen(video.bvid ?? video.id)),
         );
       },
+    );
+    return Stack(
+      children: [
+        if (error == null)
+          list
+        else
+          CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, 0),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final retry = DsButton(
+                        variant: DsButtonVariant.secondary,
+                        size: DsSize.sm,
+                        onPressed: onRetry,
+                        child: Text(t.common.retry),
+                      );
+                      final alert = DsAlert(
+                        status: DsStatus.danger,
+                        announce: true,
+                        title: Text(t.common.refreshFailed),
+                        description: Text('$error', maxLines: 2, overflow: TextOverflow.ellipsis),
+                        action: constraints.maxWidth < LiveWindow.table ? null : retry,
+                      );
+                      if (constraints.maxWidth >= LiveWindow.table) return alert;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: DsSpace.s8,
+                        children: [
+                          alert,
+                          Align(alignment: AlignmentDirectional.centerEnd, child: retry),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ),
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24),
+                sliver: SliverList.builder(
+                  itemCount: videos.length,
+                  itemBuilder: (context, index) {
+                    final video = videos[index];
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: DsSpace.s4),
+                      child: VodVideoRow(video: video, onOpen: () => onOpen(video.bvid ?? video.id)),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        if (loading) const Positioned(top: 0, left: 0, right: 0, child: RefreshProgressBar()),
+      ],
     );
   }
 }

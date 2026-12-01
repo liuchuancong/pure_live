@@ -23,14 +23,14 @@ final class VodVideoPreview extends ConsumerStatefulWidget {
 final class _VodVideoPreviewState extends ConsumerState<VodVideoPreview> {
   @override
   Widget build(BuildContext context) {
-    return CoverPreviewPlayer(resolve: _resolve);
+    return CoverPreviewPlayer(key: ValueKey('vod-preview:${widget.video.bvid ?? widget.video.id}'), resolve: _resolve);
   }
 
   Future<CoverPreviewSource?> _resolve() async {
     final client = ref.read(vodClientProvider);
     final video = widget.video;
     final info = await client.play(video);
-    final picture = _lowestPicture(info);
+    final picture = _lowestPreviewPicture(info.videos);
     if (picture == null) return null;
     final uri = Uri.parse(picture.url);
     return (
@@ -46,21 +46,22 @@ final class _VodVideoPreviewState extends ConsumerState<VodVideoPreview> {
       onDone: null,
     );
   }
+}
 
-  /// The ladder's own lowest tier, AVC preferred when two tiers tie — the
-  /// order the engines decode in, applied to the bottom rather than the top
-  /// of the ladder.
-  VodDashVideo? _lowestPicture(VodPlayInfo info) {
-    if (info.videos.isEmpty) return null;
-    int rank(VodDashVideo video) {
-      final codec = video.codec.toLowerCase();
-      final avc = video.codecId == 7 || codec.startsWith('avc');
-      return (avc ? 1 : 0) * 100000000 + (1000000 - video.quality) * 1000;
-    }
-
-    final sorted = [...info.videos]..sort((a, b) => rank(a).compareTo(rank(b)));
-    return sorted.first;
+/// The lowest picture track an archive serves, with AVC winning only a tie
+/// because it is the cheaper picture for a muted hover preview to decode.
+VodDashVideo? _lowestPreviewPicture(List<VodDashVideo> videos) {
+  if (videos.isEmpty) return null;
+  int compare(VodDashVideo a, VodDashVideo b) {
+    final quality = a.quality.compareTo(b.quality);
+    if (quality != 0) return quality;
+    final aAvc = a.codecId == 7 || a.codec.toLowerCase().startsWith('avc');
+    final bAvc = b.codecId == 7 || b.codec.toLowerCase().startsWith('avc');
+    return (aAvc ? 0 : 1).compareTo(bAvc ? 0 : 1);
   }
+
+  final sorted = [...videos]..sort(compare);
+  return sorted.first;
 }
 
 /// A PGC season's hover preview: the episode the card opens on — or, when
@@ -79,7 +80,10 @@ final class VodSeasonPreview extends ConsumerStatefulWidget {
 final class _VodSeasonPreviewState extends ConsumerState<VodSeasonPreview> {
   @override
   Widget build(BuildContext context) {
-    return CoverPreviewPlayer(resolve: _resolve);
+    return CoverPreviewPlayer(
+      key: ValueKey('vod-preview:pgc:${widget.season.seasonId}:${widget.season.episodeId}'),
+      resolve: _resolve,
+    );
   }
 
   Future<CoverPreviewSource?> _resolve() async {
@@ -89,9 +93,9 @@ final class _VodSeasonPreviewState extends ConsumerState<VodSeasonPreview> {
     final episodeId = season.episodeId ?? (detail == null || detail.episodes.isEmpty ? null : detail.episodes.first.id);
     if (episodeId == null) return null;
     final info = await client.pgcPlay(episodeId: episodeId);
-    if (info.videos.isEmpty) return null;
-    final picture = [...info.videos]..sort((a, b) => a.quality.compareTo(b.quality));
-    final uri = Uri.parse(picture.first.url);
+    final picture = _lowestPreviewPicture(info.videos);
+    if (picture == null) return null;
+    final uri = Uri.parse(picture.url);
     return (
       source: PlayerSource.of(
         id: SourceId('vod-preview:pgc:$episodeId'),

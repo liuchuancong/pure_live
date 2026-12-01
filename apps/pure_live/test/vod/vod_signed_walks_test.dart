@@ -188,6 +188,46 @@ void main() {
       expect(secondAttempts, 2);
     });
 
+    test('a failed refresh retries page one instead of the old cursor', () async {
+      var refreshes = 0;
+      http.route('wbi/arc/search', (url) async {
+        final page = int.parse(url.queryParameters['pn'] ?? '1');
+        if (page == 1) {
+          refreshes += 1;
+          if (refreshes == 2) throw StateError('the replacement head is down');
+        }
+        return _ok(
+          jsonEncode({
+            'code': 0,
+            'data': {
+              'list': {
+                'vlist': [spaceRow('BV${page}_$refreshes', '第 $page 次首页')],
+              },
+              'page': {'count': 88},
+            },
+          }),
+        );
+      });
+      final container = containerWith();
+      final notifier = container.read(vodUploaderProvider.notifier);
+
+      await notifier.open('977');
+      await notifier.loadMore();
+      expect(container.read(vodUploaderProvider).nextPage, 3);
+      await notifier.refresh();
+      expect(container.read(vodUploaderProvider).videos.map((video) => video.bvid), ['BV1_1', 'BV2_1']);
+      expect(container.read(vodUploaderProvider).hasMore, isTrue);
+      expect(container.read(vodUploaderProvider).error, isNotNull);
+
+      await notifier.retry();
+      final retried = container.read(vodUploaderProvider);
+      expect(retried.videos.single.bvid, 'BV1_3');
+      expect(retried.nextPage, 2);
+      expect(retried.error, isNull);
+      final spaceCalls = http.calls.where((uri) => uri.path.contains('wbi/arc/search'));
+      expect(spaceCalls.last.queryParameters['pn'], '1');
+    });
+
     test('an account change drains the previous account response', () async {
       final gate = Completer<void>();
       http.route('wbi/arc/search', (url) async {

@@ -42,11 +42,13 @@ final class VodFollowingController extends Notifier<VodFollowingState> {
   final int type;
 
   int _generation = 0;
+  int? _failedPage;
 
   @override
   VodFollowingState build() {
     ref.watch(accountsProvider.select((accounts) => accounts.credentials[SiteIds.bilibili]?.userId));
     _generation++;
+    _failedPage = null;
     return _followingInitial();
   }
 
@@ -65,10 +67,13 @@ final class VodFollowingController extends Notifier<VodFollowingState> {
   /// Reads the shelf again from its first page.
   Future<void> refresh() => _load(1);
 
+  /// Retries the failed page without discarding seasons already in hand.
+  Future<void> retry() => _load(_failedPage ?? state.nextPage);
+
   Future<void> _load(int page) async {
     final generation = ++_generation;
     state = (
-      seasons: page == 1 ? const [] : state.seasons,
+      seasons: state.seasons,
       nextPage: state.nextPage,
       hasMore: state.hasMore,
       loading: true,
@@ -85,6 +90,7 @@ final class VodFollowingController extends Notifier<VodFollowingState> {
       }
       final answer = await ref.read(vodClientProvider).followingSeasons(mid: mid, type: type, page: page);
       if (!ref.mounted || generation != _generation) return;
+      _failedPage = null;
       final seasons = page == 1 ? <VodSeason>[] : [...state.seasons];
       if (page > 1) {
         final seen = {for (final season in seasons) season.seasonId};
@@ -102,10 +108,11 @@ final class VodFollowingController extends Notifier<VodFollowingState> {
       );
     } on Object catch (failure) {
       if (!ref.mounted || generation != _generation) return;
+      _failedPage = page;
       state = (
         seasons: state.seasons,
         nextPage: state.nextPage,
-        hasMore: false,
+        hasMore: state.loaded && state.hasMore,
         loading: false,
         loaded: true,
         error: failure is VodFailure ? failure : VodFailure(failure.toString()),
@@ -136,6 +143,7 @@ VodDynamicsState _dynamicsInitial() =>
 /// cursor the last one answered, and the feed ends when the answer says so.
 final class VodDynamicsController extends Notifier<VodDynamicsState> {
   int _generation = 0;
+  String? _failedOffset;
 
   @override
   VodDynamicsState build() {
@@ -143,7 +151,9 @@ final class VodDynamicsController extends Notifier<VodDynamicsState> {
     // accounts makes what was loaded someone else's answer, so the controller
     // starts over and the page's next ask reads it again with the new cookie.
     ref.watch(accountsProvider.select((accounts) => accounts.credentials[SiteIds.bilibili]?.userId));
+    ref.watch(vodClientProvider);
     _generation++;
+    _failedOffset = null;
     return _dynamicsInitial();
   }
 
@@ -162,10 +172,13 @@ final class VodDynamicsController extends Notifier<VodDynamicsState> {
   /// Reads the feed again from its first page.
   Future<void> refresh() => _load(null);
 
+  /// Retries the failed head or cursor.
+  Future<void> retry() => _load(_failedOffset);
+
   Future<void> _load(String? offset) async {
     final generation = ++_generation;
     state = (
-      items: offset == null ? const [] : state.items,
+      items: state.items,
       offset: state.offset,
       hasMore: state.hasMore,
       loading: true,
@@ -175,6 +188,7 @@ final class VodDynamicsController extends Notifier<VodDynamicsState> {
     try {
       final page = await ref.read(vodClientProvider).dynamics(offset: offset);
       if (!ref.mounted || generation != _generation) return;
+      _failedOffset = null;
       final items = offset == null ? page.items : [...state.items];
       if (offset != null) {
         final seen = {for (final item in items) item.id};
@@ -191,10 +205,11 @@ final class VodDynamicsController extends Notifier<VodDynamicsState> {
       );
     } on Object catch (failure) {
       if (!ref.mounted || generation != _generation) return;
+      _failedOffset = offset;
       state = (
         items: state.items,
         offset: state.offset,
-        hasMore: false,
+        hasMore: state.loaded && state.hasMore,
         loading: false,
         loaded: true,
         error: failure is VodFailure ? failure : VodFailure(failure.toString()),
@@ -228,12 +243,14 @@ final class VodCommentsController extends Notifier<Map<int, VodCommentsState>> {
 
   int _generation = 0;
   final Map<int, int> _requests = {};
+  final Map<int, int> _failedPages = {};
 
   @override
   Map<int, VodCommentsState> build() {
     ref.watch(vodClientProvider);
     _generation++;
     _requests.clear();
+    _failedPages.clear();
     return const {};
   }
 
@@ -258,7 +275,7 @@ final class VodCommentsController extends Notifier<Map<int, VodCommentsState>> {
   Future<void> refresh(int aid) => _load(aid, 1);
 
   /// Retries the page that failed without discarding earlier comments.
-  Future<void> retry(int aid) => _load(aid, of(aid).nextPage);
+  Future<void> retry(int aid) => _load(aid, _failedPages[aid] ?? of(aid).nextPage);
 
   /// Reads [aid]'s comments in [sort] order, from the first page.
   Future<void> setSort(int aid, int sort) async {
@@ -283,6 +300,7 @@ final class VodCommentsController extends Notifier<Map<int, VodCommentsState>> {
       if (!ref.mounted || _requests[aid] != generation) return;
       final open = state[aid];
       if (open == null || open.sort != sort) return;
+      _failedPages.remove(aid);
       final comments = page == 1 ? answer.comments : [...open.comments];
       if (page > 1) {
         final seen = {for (final comment in comments) comment.id};
@@ -305,6 +323,7 @@ final class VodCommentsController extends Notifier<Map<int, VodCommentsState>> {
       if (!ref.mounted || _requests[aid] != generation) return;
       final open = state[aid];
       if (open == null || open.sort != sort) return;
+      _failedPages[aid] = page;
       state = {
         ...state,
         aid: _with(open, loading: false, error: failure is VodFailure ? failure : VodFailure(failure.toString())),
@@ -346,10 +365,13 @@ final vodCommentsProvider = NotifierProvider<VodCommentsController, Map<int, Vod
 /// endpoints do not take, and the pages keep their read-only shape for it.
 final vodWriteReadyProvider = Provider<bool>((ref) => ref.watch(vodClientProvider).canWrite);
 
+/// One archive's like verdict and whether its relation read is in flight.
+typedef VodLikeState = ({bool? liked, bool loading});
+
 /// One archive's like verdict: whether the signed-in viewer's like stands.
 /// A guest reads null — the action row keeps its read-only shape — and the
 /// verdict is read as one viewer, the credential changing starting it over.
-final class VodLikeController extends Notifier<bool?> {
+final class VodLikeController extends Notifier<VodLikeState> {
   VodLikeController(this.aid);
 
   /// The archive the verdict speaks of.
@@ -359,25 +381,32 @@ final class VodLikeController extends Notifier<bool?> {
   bool _writing = false;
 
   @override
-  bool? build() {
+  VodLikeState build() {
     ref.watch(accountsProvider.select((accounts) => accounts.credentials[SiteIds.bilibili]?.userId));
     _generation++;
     _writing = false;
     final client = ref.read(vodClientProvider);
-    if (!client.canWrite) return null;
+    if (!client.canWrite) return (liked: null, loading: false);
     unawaited(_read(client, ++_generation));
-    return null;
+    return (liked: null, loading: true);
   }
 
   Future<void> _read(BilibiliVodClient client, int generation) async {
     try {
       final liked = await client.hasLiked(aid: aid);
       // A flip that landed while the read was under way owns the state.
-      if (!ref.mounted || state != null || generation != _generation) return;
-      state = liked;
+      if (!ref.mounted || state.liked != null || generation != _generation) return;
+      state = (liked: liked, loading: false);
     } on Object {
-      // The read failing leaves the pill a fact, not a failure.
+      if (!ref.mounted || generation != _generation) return;
+      state = (liked: null, loading: false);
     }
+  }
+
+  /// Reads the verdict again when the first check did not answer.
+  Future<void> reload() {
+    state = (liked: null, loading: true);
+    return _read(ref.read(vodClientProvider), ++_generation);
   }
 
   /// Flips the viewer's like: the flip lands at once, and the endpoint's
@@ -386,13 +415,13 @@ final class VodLikeController extends Notifier<bool?> {
     if (_writing) return;
     _writing = true;
     final generation = ++_generation;
-    final next = !(state ?? false);
-    state = next;
+    final next = !(state.liked ?? false);
+    state = (liked: next, loading: false);
     try {
       await ref.read(vodClientProvider).setLike(aid: aid, like: next);
     } on Object {
       if (!ref.mounted || generation != _generation) return;
-      state = !next;
+      state = (liked: !next, loading: false);
       rethrow;
     } finally {
       if (generation == _generation) _writing = false;
@@ -401,12 +430,15 @@ final class VodLikeController extends Notifier<bool?> {
 }
 
 /// One archive's like verdict.
-final NotifierProviderFamily<VodLikeController, bool?, int> vodLikeProvider =
-    NotifierProvider.family<VodLikeController, bool?, int>(VodLikeController.new);
+final NotifierProviderFamily<VodLikeController, VodLikeState, int> vodLikeProvider =
+    NotifierProvider.family<VodLikeController, VodLikeState, int>(VodLikeController.new);
+
+/// One uploader's follow verdict and whether its first relation read is in flight.
+typedef VodFollowUpState = ({bool? followed, bool loading});
 
 /// One uploader's follow verdict: whether the signed-in viewer follows them.
 /// A guest reads null — the uploader row keeps its door without the chip.
-final class VodFollowUpController extends Notifier<bool?> {
+final class VodFollowUpController extends Notifier<VodFollowUpState> {
   VodFollowUpController(this.mid);
 
   /// The uploader the verdict speaks of.
@@ -416,27 +448,32 @@ final class VodFollowUpController extends Notifier<bool?> {
   bool _writing = false;
 
   @override
-  bool? build() {
+  VodFollowUpState build() {
     ref.watch(accountsProvider.select((accounts) => accounts.credentials[SiteIds.bilibili]?.userId));
     _generation++;
     _writing = false;
     final client = ref.read(vodClientProvider);
-    if (!client.canWrite) return null;
+    if (!client.canWrite) return (followed: null, loading: false);
     unawaited(_read(client, ++_generation));
-    return null;
+    return (followed: null, loading: true);
   }
 
   Future<void> _read(BilibiliVodClient client, int generation) async {
     try {
       final followed = await client.isFollowing(mid: mid);
       // A flip that landed while the read was under way owns the state.
-      if (!ref.mounted || state != null || generation != _generation) return;
-      state = followed;
+      if (!ref.mounted || state.followed != null || generation != _generation) return;
+      state = (followed: followed, loading: false);
     } on Object {
-      // The read failing leaves the chip without a verdict, not broken.
       if (!ref.mounted || generation != _generation) return;
-      state = null;
+      state = (followed: null, loading: false);
     }
+  }
+
+  /// Reads the verdict again when the first check did not answer.
+  Future<void> reload() {
+    state = (followed: null, loading: true);
+    return _read(ref.read(vodClientProvider), ++_generation);
   }
 
   /// Flips the viewer's follow: the flip lands at once, and the endpoint's
@@ -445,13 +482,13 @@ final class VodFollowUpController extends Notifier<bool?> {
     if (_writing) return;
     _writing = true;
     final generation = ++_generation;
-    final next = !(state ?? false);
-    state = next;
+    final next = !(state.followed ?? false);
+    state = (followed: next, loading: false);
     try {
       await ref.read(vodClientProvider).setFollowing(mid: mid, follow: next);
     } on Object {
       if (!ref.mounted || generation != _generation) return;
-      state = !next;
+      state = (followed: !next, loading: false);
       rethrow;
     } finally {
       if (generation == _generation) _writing = false;
@@ -460,5 +497,5 @@ final class VodFollowUpController extends Notifier<bool?> {
 }
 
 /// One uploader's follow verdict.
-final NotifierProviderFamily<VodFollowUpController, bool?, int> vodFollowUpProvider =
-    NotifierProvider.family<VodFollowUpController, bool?, int>(VodFollowUpController.new);
+final NotifierProviderFamily<VodFollowUpController, VodFollowUpState, int> vodFollowUpProvider =
+    NotifierProvider.family<VodFollowUpController, VodFollowUpState, int>(VodFollowUpController.new);

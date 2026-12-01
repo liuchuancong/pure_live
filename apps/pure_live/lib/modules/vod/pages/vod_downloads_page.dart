@@ -20,8 +20,11 @@ import 'package:pure_live/features/settings/pages/wallpaper_download_manager.dar
 import 'package:pure_live/features/settings/settings.dart'
     show SettingsChoiceRow, SettingsConfigRow, SettingsSection, openModuleItem, openSettingsSection;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/vod/controller/vod_downloads.dart';
 import 'package:pure_live/modules/vod/controller/vod_settings.dart' show VodQualityChoice;
+import 'package:pure_live/modules/vod/vod.dart' show VodStatePane;
+import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
 import 'package:pure_live/shared/shared.dart'
     show
         DownloadDetails,
@@ -78,7 +81,13 @@ Future<void> _removeRecord(BuildContext context, WidgetRef ref, String id) async
   // The tap can land after the dialog's host is gone (the list rebuilt
   // under it); a dead context must not reach the page's store callback.
   if (!confirmed || !context.mounted) return;
-  await ref.read(vodDownloadsProvider.notifier).remove(id);
+  try {
+    await ref.read(vodDownloadsProvider.notifier).remove(id);
+  } on Object {
+    if (context.mounted) {
+      showDsToast(context: context, title: t.common.previewDeleteFailed, status: DsStatus.danger);
+    }
+  }
 }
 
 /// Opens the app's own preview on [task], with the queue's other finished parts
@@ -102,7 +111,15 @@ Future<void> _openVodPreview(BuildContext context, WidgetRef ref, VodDownloadIte
     // A file deleted from the player leaves the row pointing at nothing: the
     // task goes with it (its bytes are already off disk), so the queue cannot
     // offer a part that will only fail to open.
-    onDeleted: (item) => ref.read(vodDownloadsProvider.notifier).remove(item.id),
+    onDeleted: (item) async {
+      try {
+        await ref.read(vodDownloadsProvider.notifier).remove(item.id);
+      } on Object {
+        if (context.mounted) {
+          showDsToast(context: context, title: t.common.previewDeleteFailed, status: DsStatus.danger);
+        }
+      }
+    },
   );
 }
 
@@ -122,7 +139,14 @@ DownloadRowPhase _vodRowPhase(VodDownloadPhase phase, {required bool missing}) =
 /// phase allows and the menu with the rest. Every manager's queue wears this
 /// one shape, which is what makes the app's download pages read as one
 /// surface; what the station adds is only its part/preview reading.
-Widget _vodTaskCard(BuildContext context, WidgetRef ref, VodDownloadItem task, {required bool inBlock}) {
+Widget _vodTaskCard(
+  BuildContext context,
+  WidgetRef ref,
+  VodDownloadItem task, {
+  required bool inBlock,
+  required bool missing,
+  required ValueChanged<String> onSelect,
+}) {
   final t = context.t;
   final controller = ref.read(vodDownloadsProvider.notifier);
   final total = task.total;
@@ -137,11 +161,11 @@ Widget _vodTaskCard(BuildContext context, WidgetRef ref, VodDownloadItem task, {
     context,
     task,
     t,
+    missing: missing,
     retryLimit: retryLimit,
     retryDelay: retryDelay,
     retryPending: retryPending,
   ).status;
-  final missing = _vodFileMissing(task);
   final phase = _vodRowPhase(task.phase, missing: missing);
   // The row previews the title it downloaded: its own cover where the task
   // kept one, the part it is, and the rendition asked for. Inside a block the
@@ -171,45 +195,60 @@ Widget _vodTaskCard(BuildContext context, WidgetRef ref, VodDownloadItem task, {
     }
   }
 
-  return DownloadTaskCard(
-    key: ValueKey(task.id),
-    title: inBlock ? part : preview,
-    phase: phase,
-    caption: captionText,
-    fraction: fraction,
-    showProgress: moving && (fraction != null || task.received > 0),
-    progressLabel: task.fileName,
-    playable: task.phase == VodDownloadPhase.done,
-    actions: DownloadRowActions(
-      onPause: task.phase == VodDownloadPhase.running ? () => unawaited(controller.pause(task.id)) : null,
-      onResume: task.phase == VodDownloadPhase.paused ? () => unawaited(controller.resume(task.id)) : null,
-      onRetry: task.phase == VodDownloadPhase.failed ? () => unawaited(controller.resume(task.id)) : null,
-      onPlay: task.phase == VodDownloadPhase.done ? () => unawaited(_openVodPreview(context, ref, task)) : null,
-    ),
-    menu: DownloadRowMenuActions(
-      onDetails: () => unawaited(
-        showDownloadDetails(
-          context,
-          _detailsOf(
-            context,
-            task,
-            t,
-            retryLimit: retryLimit,
-            retryDelay: retryDelay,
-            retryPending: retryPending,
-            onRemove: () => unawaited(_removeRecord(context, ref, task.id)),
+  return Listener(
+    behavior: HitTestBehavior.opaque,
+    onPointerDown: (_) => onSelect(task.id),
+    child: Focus(
+      canRequestFocus: false,
+      onFocusChange: (focused) {
+        if (focused) onSelect(task.id);
+      },
+      child: DownloadTaskCard(
+        key: ValueKey(task.id),
+        title: inBlock ? part : preview,
+        phase: phase,
+        caption: captionText,
+        fraction: fraction,
+        showProgress: moving && (fraction != null || task.received > 0),
+        progressLabel: task.fileName,
+        playable: task.phase == VodDownloadPhase.done && !missing,
+        actions: DownloadRowActions(
+          onPause: task.phase == VodDownloadPhase.running || task.phase == VodDownloadPhase.queued
+              ? () => unawaited(controller.pause(task.id))
+              : null,
+          onResume: task.phase == VodDownloadPhase.paused ? () => unawaited(controller.resume(task.id)) : null,
+          onRetry: task.phase == VodDownloadPhase.failed ? () => unawaited(controller.resume(task.id)) : null,
+          onPlay: task.phase == VodDownloadPhase.done && !missing
+              ? () => unawaited(_openVodPreview(context, ref, task))
+              : null,
+        ),
+        menu: DownloadRowMenuActions(
+          onDetails: () => unawaited(
+            showDownloadDetails(
+              context,
+              _detailsOf(
+                context,
+                task,
+                t,
+                missing: missing,
+                retryLimit: retryLimit,
+                retryDelay: retryDelay,
+                retryPending: retryPending,
+                onRemove: () => unawaited(_removeRecord(context, ref, task.id)),
+              ),
+            ),
           ),
+          onRemove: () => unawaited(_removeRecord(context, ref, task.id)),
+          missing: missing,
+          onOpenFile: task.phase == VodDownloadPhase.done && !missing
+              ? () => unawaited(openDownloadedPath(context, task.filePath))
+              : null,
+          onOpenFolder: task.phase == VodDownloadPhase.done
+              ? () => unawaited(openDownloadedPath(context, File(task.filePath).parent.path))
+              : null,
+          onDeleteFile: task.phase == VodDownloadPhase.done && !missing ? () => unawaited(deleteFile()) : null,
         ),
       ),
-      onRemove: () => unawaited(_removeRecord(context, ref, task.id)),
-      missing: missing,
-      onOpenFile: task.phase == VodDownloadPhase.done && !missing
-          ? () => unawaited(openDownloadedPath(context, task.filePath))
-          : null,
-      onOpenFolder: task.phase == VodDownloadPhase.done
-          ? () => unawaited(openDownloadedPath(context, File(task.filePath).parent.path))
-          : null,
-      onDeleteFile: task.phase == VodDownloadPhase.done && !missing ? () => unawaited(deleteFile()) : null,
     ),
   );
 }
@@ -262,7 +301,7 @@ final class VodDownloadsPane extends ConsumerWidget {
     // What the queue has already put on disk — the line's second half, so the
     // pane says how much there is and not only how many rows.
     final finishedBytes = tasks
-        .where((task) => task.phase == VodDownloadPhase.done)
+        .where((task) => task.phase == VodDownloadPhase.done && !_vodFileMissing(task))
         .fold<int>(0, (sum, task) => sum + (task.total > 0 ? task.total : task.received));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -397,6 +436,7 @@ final class _VodDownloadsPageState extends ConsumerState<VodDownloadsPage> {
   /// What the search box holds, matched against the archive, its part and the
   /// file the queue wrote.
   String _query = '';
+  final TextEditingController _searchController = TextEditingController();
 
   /// The state tab the queue is cut to; all reads as every state.
   DownloadStatusGroup _statusGroup = DownloadStatusGroup.all;
@@ -404,16 +444,45 @@ final class _VodDownloadsPageState extends ConsumerState<VodDownloadsPage> {
   /// Whether a row must still name a file the disk holds.
   bool _playableOnly = false;
 
-  /// The table's sorted column.
-  /// The row the wide window's facts column speaks about; null lets the first
-  /// visible row speak.
+  /// The row the wide window's facts column speaks about.
   String? _factsId;
+
+  /// Asks the disk again when the viewer explicitly rechecks the queue.
+  int _recheck = 0;
+
+  /// File presence by task identity and queue shape. Progress ticks republish
+  /// the queue, but only a state or path change needs another disk stat.
+  Map<String, bool> _missingCache = const {};
+  String _missingFingerprint = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _selectTask(String id) {
+    if (_factsId == id) return;
+    setState(() => _factsId = id);
+  }
+
+  void _clearFilters() {
+    ref.read(inlineFilterProvider(NavigationItem.vodDownloads).notifier).clear();
+    _searchController.clear();
+    setState(() {
+      _query = '';
+      _statusGroup = DownloadStatusGroup.all;
+      _playableOnly = false;
+      _factsId = null;
+    });
+  }
 
   /// The rows on screen: searched, cut to the ticked phases, and to the files
   /// still on disk when that is ticked — in the order the store keeps them, so
   /// the table's own sort is the only thing that reorders a queue.
-  List<VodDownloadItem> _visible(List<VodDownloadItem> tasks) {
+  List<VodDownloadItem> _visible(List<VodDownloadItem> tasks, Map<String, bool> missing) {
     final query = _query.trim().toLowerCase();
+    bool isMissing(VodDownloadItem task) => missing[task.id] ?? false;
     // The toolbar's word narrows the queue in place, beside the page's own
     // search box.
     final inlineWord = ref.watch(inlineFilterProvider(NavigationItem.vodDownloads));
@@ -421,8 +490,8 @@ final class _VodDownloadsPageState extends ConsumerState<VodDownloadsPage> {
     return [
       for (final task in tasks)
         if ((_statusGroup == DownloadStatusGroup.all ||
-                downloadRowGroupOf(_vodRowPhase(task.phase, missing: _vodFileMissing(task))) == _statusGroup) &&
-            (!_playableOnly || (task.phase == VodDownloadPhase.done && downloadFilePresent(task.filePath))) &&
+                downloadRowGroupOf(_vodRowPhase(task.phase, missing: isMissing(task))) == _statusGroup) &&
+            (!_playableOnly || (task.phase == VodDownloadPhase.done && !isMissing(task))) &&
             (query.isEmpty ||
                 task.title.toLowerCase().contains(query) ||
                 task.part.toLowerCase().contains(query) ||
@@ -446,39 +515,69 @@ final class _VodDownloadsPageState extends ConsumerState<VodDownloadsPage> {
     final retry = ref.watch(vodDownloadRetryProvider);
     final retryDelay = ref.watch(vodDownloadRetryDelayProvider);
     final inlineWord = ref.watch(inlineFilterProvider(NavigationItem.vodDownloads));
-    final shown = _visible(tasks);
+    final fingerprint =
+        '\$directory|\$_recheck|${[for (final task in tasks) '${task.id}:${task.phase.index}:${task.filePath}'].join(',')}';
+    if (fingerprint != _missingFingerprint) {
+      _missingFingerprint = fingerprint;
+      _missingCache = {for (final task in tasks) task.id: _vodFileMissing(task)};
+    }
+    final missing = _missingCache;
+    final shown = _visible(tasks, missing);
     final moving = tasks
         .where((task) => task.phase == VodDownloadPhase.queued || task.phase == VodDownloadPhase.running)
         .length;
     final stopped = tasks.any((task) => task.phase == VodDownloadPhase.paused || task.phase == VodDownloadPhase.failed);
     final finished = tasks.where((task) => task.phase == VodDownloadPhase.done).toList();
     // What the queue has already put on disk, the summary's second half.
-    final finishedBytes = finished.fold<int>(0, (sum, task) => sum + (task.total > 0 ? task.total : task.received));
+    final finishedBytes = finished
+        .where((task) => missing[task.id] != true)
+        .fold<int>(0, (sum, task) => sum + (task.total > 0 ? task.total : task.received));
     // What it is pulling right now, its third half: the lanes' own total, so a
     // running row's speed is not asked of every row to be read once.
     final speed = tasks.fold<int>(0, (sum, task) => sum + task.speed);
-    final factsTask = shown.where((task) => task.id == _factsId).firstOrNull ?? (shown.isEmpty ? null : shown.first);
-    final filterActive = _statusGroup != DownloadStatusGroup.all || _playableOnly;
+    final filterActive =
+        _query.trim().isNotEmpty ||
+        (inlineWord?.trim().isNotEmpty ?? false) ||
+        _statusGroup != DownloadStatusGroup.all ||
+        _playableOnly;
     final counts = <DownloadStatusGroup, int>{
       for (final group in DownloadStatusGroup.values)
         group: group == DownloadStatusGroup.all
             ? tasks.length
             : tasks
                   .where(
-                    (task) => downloadRowGroupOf(_vodRowPhase(task.phase, missing: _vodFileMissing(task))) == group,
+                    (task) => downloadRowGroupOf(_vodRowPhase(task.phase, missing: missing[task.id] ?? false)) == group,
                   )
                   .length,
     };
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        // The facts column rides beside the shelf only where the shelf still
-        // keeps its rows after 340 pixels are taken from it.
-        final withFacts = width >= LiveWindow.downloadWorkspace;
+        // The facts column appears only for a visible selection; a hidden or
+        // absent task must not leave a permanent empty lane beside the queue.
+        final factsTask = width >= LiveWindow.downloadWorkspace
+            ? shown.where((task) => task.id == _factsId).firstOrNull
+            : null;
+        final stackedFilters =
+            width - 2 * _inset < LiveWindow.toolbar || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
+        final statusTabs = DownloadStatusTabs<DownloadStatusGroup>(
+          value: _statusGroup,
+          semanticLabel: t.settings.downloadFilterLabel,
+          onChanged: (group) => setState(() => _statusGroup = group),
+          tabs: [
+            for (final group in DownloadStatusGroup.values)
+              DownloadStatusTab(group, downloadStatusTabLabel(t, group), counts[group] ?? 0),
+          ],
+        );
+        final playable = DsChip(
+          label: Text(t.settings.downloadFilterPlayable),
+          selected: _playableOnly,
+          onChanged: (on) => setState(() => _playableOnly = on),
+        );
         // One shelf at every width — the queue reads as cards, the way the
         // recording centre's task list does; a table of columns is the one
         // form this page never grew back.
-        final queue = shown.isEmpty ? _empty(t, tasks, directory, filterActive) : _cards(shown);
+        final queue = shown.isEmpty ? _empty(t, tasks, directory, filterActive) : _cards(shown, missing);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -500,6 +599,7 @@ final class _VodDownloadsPageState extends ConsumerState<VodDownloadsPage> {
                 ].join(' · '),
                 searchHint: t.settings.downloadSearchPlaceholder,
                 query: _query,
+                searchController: _searchController,
                 onQuery: (value) => setState(() => _query = value),
                 actions: [
                   DownloadQueueAction(
@@ -535,9 +635,9 @@ final class _VodDownloadsPageState extends ConsumerState<VodDownloadsPage> {
                   DownloadQueueAction(
                     label: t.settings.downloadRecheck,
                     icon: DsIcons.refresh,
-                    // The recheck is the rebuild itself: the live store's
-                    // stat is asked once more as the rows re-render.
-                    onPressed: () => setState(() {}),
+                    // The recheck invalidates the cached file-presence answers;
+                    // progress ticks keep using the same queue shape.
+                    onPressed: () => setState(() => _recheck++),
                   ),
                 ],
                 settingsLabel: t.settings.downloadSettings,
@@ -549,27 +649,22 @@ final class _VodDownloadsPageState extends ConsumerState<VodDownloadsPage> {
             ),
             Padding(
               padding: EdgeInsets.fromLTRB(_inset, 0, _inset, DsSpace.s8),
-              child: Row(
-                spacing: DsSpace.s8,
-                children: [
-                  Expanded(
-                    child: DownloadStatusTabs<DownloadStatusGroup>(
-                      value: _statusGroup,
-                      semanticLabel: t.settings.downloadFilterLabel,
-                      onChanged: (group) => setState(() => _statusGroup = group),
-                      tabs: [
-                        for (final group in DownloadStatusGroup.values)
-                          DownloadStatusTab(group, downloadStatusTabLabel(t, group), counts[group] ?? 0),
+              child: stackedFilters
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: DsSpace.s8,
+                      children: [
+                        statusTabs,
+                        Align(alignment: AlignmentDirectional.centerEnd, child: playable),
+                      ],
+                    )
+                  : Row(
+                      spacing: DsSpace.s8,
+                      children: [
+                        Expanded(child: statusTabs),
+                        playable,
                       ],
                     ),
-                  ),
-                  DsChip(
-                    label: Text(t.settings.downloadFilterPlayable),
-                    selected: _playableOnly,
-                    onChanged: (on) => setState(() => _playableOnly = on),
-                  ),
-                ],
-              ),
             ),
             Expanded(
               child: Row(
@@ -577,21 +672,20 @@ final class _VodDownloadsPageState extends ConsumerState<VodDownloadsPage> {
                 spacing: DsSpace.s16,
                 children: [
                   Expanded(child: queue),
-                  if (withFacts)
+                  if (factsTask case final task?)
                     SizedBox(
                       width: LiveWindow.downloadDetails,
                       child: DownloadDetailsPane(
-                        details: factsTask == null
-                            ? null
-                            : _detailsOf(
-                                context,
-                                factsTask,
-                                t,
-                                retryLimit: retry,
-                                retryDelay: retryDelay,
-                                retryPending: controller.hasPendingRetry(factsTask.id),
-                                onRemove: () => unawaited(_removeRecord(context, ref, factsTask.id)),
-                              ),
+                        details: _detailsOf(
+                          context,
+                          task,
+                          t,
+                          missing: missing[task.id] ?? false,
+                          retryLimit: retry,
+                          retryDelay: retryDelay,
+                          retryPending: controller.hasPendingRetry(task.id),
+                          onRemove: () => unawaited(_removeRecord(context, ref, task.id)),
+                        ),
                       ),
                     ),
                 ],
@@ -605,23 +699,24 @@ final class _VodDownloadsPageState extends ConsumerState<VodDownloadsPage> {
 
   /// The queue as the row cards: one block per archive, its head carrying the
   /// verbs for the parts it holds.
-  Widget _cards(List<VodDownloadItem> shown) => ListView(
+  Widget _cards(List<VodDownloadItem> shown, Map<String, bool> missing) => ListView(
     padding: EdgeInsets.only(left: _inset, right: _inset, bottom: DsSpace.s16),
     children: _vodQueueBlocks(
       shown,
-      rowOf: (task, {required inBlock}) => _vodTaskCard(context, ref, task, inBlock: inBlock),
+      rowOf: (task, {required inBlock}) =>
+          _vodTaskCard(context, ref, task, inBlock: inBlock, missing: missing[task.id] ?? false, onSelect: _selectTask),
     ),
   );
 
   /// Where the page keeps its own margin: the head and the queue read the same
   /// number, so their left edges line up.
-  double get _inset => LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+  double get _inset => PageLayoutScope.insetOf(context);
 
   /// Nothing on screen: what the queue holds in total answers better than an
   /// empty table would, because a filtered-out task is still a task the viewer
   /// has to un-tick to see — and the un-ticking is offered here rather than
   /// left for the filter panel, the way the music queue's empty page does it.
-  Widget _empty(Translations t, List<VodDownloadItem> tasks, String directory, bool filterActive) => Center(
+  Widget _empty(Translations t, List<VodDownloadItem> tasks, String directory, bool filterActive) => VodStatePane(
     child: DsEmptyState(
       icon: const DsIcon(DsIcons.download),
       title: Text(tasks.isEmpty ? t.vod.downloadEmpty : t.settings.downloadFilterEmpty),
@@ -632,10 +727,7 @@ final class _VodDownloadsPageState extends ConsumerState<VodDownloadsPage> {
             variant: DsButtonVariant.secondary,
             size: DsSize.sm,
             leading: const DsIcon(DsIcons.filter, size: 14),
-            onPressed: () => setState(() {
-              _statusGroup = DownloadStatusGroup.all;
-              _playableOnly = false;
-            }),
+            onPressed: _clearFilters,
             child: Text(t.settings.downloadFilterReset),
           ),
         DsButton(
@@ -711,7 +803,7 @@ List<_VodDownloadGroup> _vodDownloadGroups(Iterable<VodDownloadItem> tasks) {
   final order = <String>[];
   final blocks = <String, _VodDownloadGroup>{};
   for (final task in tasks) {
-    final key = task.bvid.isNotEmpty ? task.bvid : (task.epId > 0 ? 'ep${task.epId}' : task.title);
+    final key = task.bvid.isNotEmpty ? 'bvid:${task.bvid}' : 'pgc:${task.title}';
     final block = blocks[key];
     if (block == null) {
       blocks[key] = _VodDownloadGroup(title: task.title, cover: task.cover, parts: task.parts, tasks: [task]);
@@ -780,7 +872,13 @@ final class _VodArchiveHead extends ConsumerWidget {
     // The tap can land after the dialog's host is gone (the queue rebuilt
     // under it); a dead context must not reach the page's store.
     if (!confirmed || !context.mounted) return;
-    await _apply(ref, ids, (controller, id) => controller.remove(id));
+    try {
+      await _apply(ref, ids, (controller, id) => controller.remove(id));
+    } on Object {
+      if (context.mounted) {
+        showDsToast(context: context, title: t.common.previewDeleteFailed, status: DsStatus.danger);
+      }
+    }
   }
 
   @override
@@ -794,7 +892,7 @@ final class _VodArchiveHead extends ConsumerWidget {
     return DownloadGroupHead(
       title: group.title,
       countLine: '${t.vod.parts} · ${group.parts}',
-      menuSemanticLabel: group.title,
+      menuSemanticLabel: '${group.title} · ${t.common.more}',
       cover: group.cover.isEmpty
           ? null
           : ClipRRect(
@@ -865,14 +963,13 @@ DownloadDetails _detailsOf(
   BuildContext context,
   VodDownloadItem task,
   Translations t, {
+  required bool missing,
   int retryLimit = 0,
   int retryDelay = 0,
   bool retryPending = false,
   VoidCallback? onRemove,
 }) {
   final total = task.total;
-  // One stat, only for a row that claims a finished file.
-  final missing = _vodFileMissing(task);
   // A failed row says what went wrong and, when the queue still owes it an
   // automatic retry, how long the wait is.
   final failedBase = (task.error ?? '').trim().isEmpty

@@ -29,11 +29,13 @@ VodSeasonFeedState _seasonFeedInitial() =>
 /// when a cursor repeats (a catalogue cannot be walked in place).
 final class VodPgcController extends Notifier<Map<int, VodSeasonFeedState>> {
   int _generation = 0;
+  final Map<int, int> _failedCursors = {};
 
   @override
   Map<int, VodSeasonFeedState> build() {
     ref.watch(vodClientProvider);
     _generation++;
+    _failedCursors.clear();
     return const {};
   }
 
@@ -48,7 +50,7 @@ final class VodPgcController extends Notifier<Map<int, VodSeasonFeedState>> {
   }
 
   /// Reads the cursor that failed again without discarding loaded seasons.
-  Future<void> retry(int type) => _load(type, of(type).cursor);
+  Future<void> retry(int type) => _load(type, _failedCursors[type] ?? of(type).cursor);
 
   /// Reads the catalogue's next page when the last answer named one.
   Future<void> loadMore(int type) async {
@@ -70,6 +72,7 @@ final class VodPgcController extends Notifier<Map<int, VodSeasonFeedState>> {
       if (!ref.mounted || generation != _generation) return;
       final open = state[type];
       if (open == null) return;
+      _failedCursors.remove(type);
       final seasons = cursor == 0 ? answer.seasons : [...open.seasons];
       if (cursor != 0) {
         final seen = {for (final season in seasons) season.seasonId};
@@ -90,6 +93,7 @@ final class VodPgcController extends Notifier<Map<int, VodSeasonFeedState>> {
       if (!ref.mounted || generation != _generation) return;
       final open = state[type];
       if (open == null) return;
+      _failedCursors[type] = cursor;
       state = {
         ...state,
         type: _with(open, loading: false, error: failure is VodFailure ? failure : VodFailure(failure.toString())),

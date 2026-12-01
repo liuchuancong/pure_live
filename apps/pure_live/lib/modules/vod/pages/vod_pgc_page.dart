@@ -8,12 +8,13 @@ import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:live_vod/live_vod.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/vod/controller/vod_controller.dart' show vodClientProvider;
 import 'package:pure_live/modules/vod/controller/vod_library.dart' show VodSeasonProgress, vodSeasonProgressProvider;
 import 'package:pure_live/modules/vod/controller/vod_pgc.dart';
 import 'package:pure_live/modules/vod/widgets/vod_toolbar.dart' show VodFeedToolbar, kVodFeedTabsStyle;
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
-    show VodSeasonCard, kVodSeasonTileAspect, vodPosterExtentForWidth;
+    show VodSeasonCard, kVodSeasonCardInfoExtent, kVodSeasonTileAspect, vodPosterExtentForWidth;
 import 'package:pure_live/shared/shared.dart';
 
 /// The cinema's six catalogues with the platform's own names — Bilibili's
@@ -54,7 +55,7 @@ final class _VodPgcPageState extends ConsumerState<VodPgcPage> {
   @override
   void didUpdateWidget(VodPgcPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.type != _type) _select(widget.type);
+    if (oldWidget.type != widget.type) _select(widget.type);
   }
 
   @override
@@ -88,7 +89,7 @@ final class _VodPgcPageState extends ConsumerState<VodPgcPage> {
   Widget build(BuildContext context) {
     ref.listen(vodClientProvider, (_, _) => _ensure(_type));
     final t = context.t;
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     // The one series the viewer last left unfinished: a single card above the
     // wall, the door back to the episode the season page remembers. Finished
     // series drop out on their own — the checkpoint says so.
@@ -146,41 +147,39 @@ final class _PgcFeedView extends ConsumerWidget {
     // The wall's own measure: the width the page's inset leaves, spent on
     // the poster shelf's narrow tiles instead of the browse feed's landscape
     // ceiling — the viewer's column pin still raises the count.
-    final width = MediaQuery.sizeOf(context).width;
-    final content = width - LiveWindow.pageInset(width) * 2;
-    // The toolbar's word narrows the shelf's loaded seasons in place.
+    final content = PageLayoutScope.contentWidthOf(context);
     final filter = ref.watch(inlineFilterProvider(NavigationItem.vodPgc));
-    final seasons = [
-      for (final season in feed.seasons)
-        if (inlineFilterKeeps(filter, [season.title, season.subtitle])) season,
-    ];
     final grid = PagedCardGrid<VodSeason>(
       key: ValueKey(type),
       scrollController: scrollController,
-      items: seasons,
+      items: feed.seasons,
       cardExtent: vodPosterExtentForWidth(content, spacing: browse.crossSpacing, pinned: browse.gridColumns),
       aspectRatio: kVodSeasonTileAspect,
+      infoExtent: kVodSeasonCardInfoExtent,
       crossSpacing: browse.crossSpacing,
       mainSpacing: browse.mainSpacing,
       isLoading: feed.loading,
       hasMore: feed.hasMore,
       onLoadMore: () => controller.loadMore(type),
+      itemFilter: (season) => inlineFilterKeeps(filter, [season.title, season.subtitle]),
       error: feed.error?.message,
       onRetry: () => controller.retry(type),
       onRefresh: () => controller.refresh(type),
       refreshError: feed.error?.message,
       emptyIcon: DsIcons.clapperboard,
       emptyTitle: t.common.empty,
-      emptyDescription: t.vod.pgcEmptyDescription,
+      emptyDescription: filter != null && feed.seasons.isNotEmpty
+          ? t.vod.noResultsDescription
+          : t.vod.pgcEmptyDescription,
       itemBuilder: (context, season) => VodSeasonCard(season: season, onOpen: () => onOpen(season), preview: true),
     );
-    if (filter == null) return grid;
     return Column(
       children: [
-        InlineFilterBar(
-          word: filter,
-          onClear: () => ref.read(inlineFilterProvider(NavigationItem.vodPgc).notifier).clear(),
-        ),
+        if (filter != null)
+          InlineFilterBar(
+            word: filter,
+            onClear: () => ref.read(inlineFilterProvider(NavigationItem.vodPgc).notifier).clear(),
+          ),
         Expanded(child: grid),
       ],
     );
@@ -202,29 +201,36 @@ final class _SeasonResumeCard extends ConsumerWidget {
     final colors = theme.colors;
     final fallback = CoverFallback(title: entry.title, padding: const EdgeInsets.all(DsSpace.s4));
     final cover = entry.cover;
+    final progress = entry.total == null
+        ? null
+        : t.vod.seasonEpisodeProgress(index: entry.episodeIndex + 1, total: entry.total!);
     return DsPressable(
-      semanticLabel: t.vod.continueWatching,
+      semanticLabel: [t.vod.continueWatching, entry.title, ?progress].join(' · '),
       onPressed: () => unawaited(context.push('/vod/season/${entry.seasonId}')),
       builder: (context, states, _) => Container(
         padding: const EdgeInsets.all(DsSpace.s8),
         decoration: BoxDecoration(
-          color: states.contains(WidgetState.hovered) ? colors.hover : colors.surface,
+          color: states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)
+              ? colors.hover
+              : colors.surface,
           borderRadius: BorderRadius.circular(theme.radii.card),
           border: Border.all(color: colors.border),
         ),
         child: Row(
           children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(theme.radii.card),
-              child: cover == null || cover.isEmpty
-                  ? fallback
-                  : DsImage(
-                      image: cachedImage(cover, policy: ImageCachePolicies.videoCover),
-                      width: 44,
-                      height: 58,
-                      semanticLabel: entry.title,
-                      fallback: fallback,
-                    ),
+            SizedBox(
+              width: 44,
+              height: 58,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(theme.radii.card),
+                child: cover == null || cover.isEmpty
+                    ? fallback
+                    : DsImage(
+                        image: cachedImage(cover, policy: ImageCachePolicies.videoCover),
+                        semanticLabel: entry.title,
+                        fallback: fallback,
+                      ),
+              ),
             ),
             const SizedBox(width: DsSpace.s12),
             Expanded(
@@ -234,12 +240,9 @@ final class _SeasonResumeCard extends ConsumerWidget {
                   Text(t.vod.continueWatching, style: theme.typography.overline.copyWith(color: colors.textMuted)),
                   const SizedBox(height: DsSpace.s4),
                   Text(entry.title, style: theme.typography.body, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  if (entry.total != null) ...[
+                  if (progress case final value?) ...[
                     const SizedBox(height: DsSpace.s4),
-                    Text(
-                      t.vod.seasonEpisodeProgress(index: entry.episodeIndex + 1, total: entry.total!),
-                      style: theme.typography.caption.copyWith(color: colors.textMuted),
-                    ),
+                    Text(value, style: theme.typography.caption.copyWith(color: colors.textMuted)),
                   ],
                 ],
               ),

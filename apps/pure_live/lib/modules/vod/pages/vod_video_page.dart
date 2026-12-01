@@ -20,12 +20,13 @@ import 'package:live_device/live_device.dart'
         ScreenBrightnessService,
         ScreenOrientationService;
 import 'package:live_log/live_log.dart' show LiveLog;
-import 'package:live_platform/live_platform.dart' show FormFactor;
 import 'package:live_vod/live_vod.dart';
 import 'package:media_core/media_core.dart';
 import 'package:media_core_danmaku/media_core_danmaku.dart' show BarrageItemMapper, DanmakuPlayerBinding;
 import 'package:pure_live/app/app.dart';
+import 'package:pure_live/app/windows/tray/tray_playback_binding.dart' show TrayPlaybackBinding;
 import 'package:pure_live/features/account/account.dart' show showBilibiliWebLoginPage;
+import 'package:pure_live/features/account/bilibili_web_cookies.dart' show bilibiliWebLoginAvailable;
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/live/room/page/chat_splitter.dart' show ChatSplitter;
@@ -40,12 +41,12 @@ import 'package:pure_live/modules/vod/controller/vod_social.dart'
     show VodCommentsController, vodCommentsProvider, vodFollowUpProvider, vodLikeProvider, vodWriteReadyProvider;
 import 'package:pure_live/modules/vod/widgets/vod_jump_dialog.dart' show showVodJumpDialog;
 import 'package:pure_live/modules/vod/widgets/vod_media_source.dart'
-    show isVodExternalAudioFailure, vodDashAudioUrls, vodDashSourceOf, vodDashVideoOf, vodQualityLabel;
+    show isVodExternalAudioFailure, vodCastUrlOf, vodDashAudioUrls, vodDashSourceOf, vodDashVideoOf, vodQualityLabel;
 import 'package:pure_live/modules/vod/widgets/vod_picture_gestures.dart' show VodPictureGestures, VodTapSide;
 import 'package:pure_live/modules/vod/widgets/vod_player_chrome.dart'
     show VodGestureKind, VodGestureTip, VodPictureNotice, VodSeekBar, VodSubtitleLayer;
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
-    show VodFoldedText, VodRailDoor, VodStatPill, VodVideoRow, vodDateText, vodDurationText;
+    show VodFoldedText, VodRailDoor, VodStatPill, VodStatePane, VodVideoRow, vodDateText, vodDurationText;
 import 'package:pure_live/shared/player/player_danmaku_list_panel.dart';
 import 'package:pure_live/shared/player/player_danmaku_quick_controls.dart';
 import 'package:pure_live/shared/shared.dart';
@@ -188,8 +189,17 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   double? _scrubSeconds;
 
   /// How far the subtitle line stands off the picture's bottom edge while the
-  /// bar is up: the bar's own height, so the two never sit on each other.
-  static const double _subtitleInset = 72;
+  /// bar is up. It follows the whole bottom column, notices included.
+  double _subtitleInset = 72;
+
+  final GlobalKey _bottomChromeKey = GlobalKey();
+
+  void _measureBottomChrome() {
+    final box = _bottomChromeKey.currentContext?.findRenderObject();
+    final height = box is RenderBox ? box.size.height : 72.0;
+    if (!mounted || (height - _subtitleInset).abs() < 1) return;
+    setState(() => _subtitleInset = height);
+  }
 
   /// What a double tap on either side of the picture steps over.
   static const double _doubleTapStep = 10;
@@ -227,6 +237,9 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   /// Whether the overlay bars are up; a playing stream lets them settle away.
   bool _controlsVisible = true;
 
+  /// Keyboard focus inside the controls keeps the auto-hide timer disarmed.
+  bool _controlsFocused = false;
+
   /// The watching lock, the room's own rule: locked, the strip, the bar and
   /// the picture's gestures all stand down, and the unlock pill on the
   /// picture's right edge is the only thing left to press.
@@ -236,9 +249,19 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   /// or folded to its door, and the width the seam's drag left it at.
   bool _railOpen = true;
   double _railWidth = _railDefault;
+  final FocusNode _railDoorFocus = FocusNode(debugLabel: 'vod-video-rail-door');
+  final FocusNode _railCloseFocus = FocusNode(debugLabel: 'vod-video-rail-close');
   static const double _railMin = 280;
   static const double _railMax = 520;
   static const double _railDefault = 340;
+
+  void _setRailOpen(bool open) {
+    if (_railOpen == open) return;
+    setState(() => _railOpen = open);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) (open ? _railCloseFocus : _railDoorFocus).requestFocus();
+    });
+  }
 
   /// The least width the stage keeps beside the rail.
   static const double _stageFloor = 420;
@@ -261,6 +284,9 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   final GlobalKey _barAnchor = GlobalKey(debugLabel: 'vod-bar');
   final Map<_VodPanel, GlobalKey> _panelAnchors = {
     for (final panel in _VodPanel.values) panel: GlobalKey(debugLabel: 'vod-picker-${panel.name}'),
+  };
+  final Map<_VodPanel, FocusNode> _panelFocus = {
+    for (final panel in _VodPanel.values) panel: FocusNode(debugLabel: 'vod-picker-focus-${panel.name}'),
   };
 
   /// The playing part's row in the parts catalogue, so opening the catalogue
@@ -355,7 +381,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   }
 
   void _releaseHandle(PlayerHandle handle) {
-    silencePlayer(handle);
+    unawaited(silencePlayer(handle));
     unawaited(_kernel.release(handle.id));
   }
 
@@ -592,6 +618,11 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     _danmakuBinding = null;
     _barrage.dispose();
     _playFocus.dispose();
+    _railDoorFocus.dispose();
+    _railCloseFocus.dispose();
+    for (final node in _panelFocus.values) {
+      node.dispose();
+    }
     super.dispose();
   }
 
@@ -1030,7 +1061,9 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       if (!_isCurrentGeneration(generation)) return;
       final size = state.geometry.videoSize;
       if (size.width <= 0 || size.height <= 0) return;
-      _aspectRatio = size.width / size.height;
+      final ratio = size.width / size.height;
+      if (!ratio.isFinite || (_aspectRatio - ratio).abs() < 0.01) return;
+      setState(() => _aspectRatio = ratio);
       // The fullscreen and compact-window drivers shape their surfaces from
       // the picture's size. VOD used to feed them nothing, so the compact
       // window kept the config's 16:9 and never locked to the video.
@@ -1074,6 +1107,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
             _dashAudioFallbackPending = true;
             if (!_opening) unawaited(_fallbackDashAudio(handle, generation));
           } else {
+            _hideTimer?.cancel();
             setState(() => _error = error.message);
           }
         case PlayerAdapterCompleted():
@@ -1654,7 +1688,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     } on Object {
       // A track that will not answer leaves the picture without words rather
       // than failing the part.
-      if (mounted) {
+      if (mounted && _subtitleTrack?.id == track.id) {
         setState(() {
           _subtitleTrack = null;
           _subtitleLines = const [];
@@ -1735,9 +1769,11 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   Future<void> _cast() async {
     final info = _play;
     if (info == null) return;
+    final url = vodCastUrlOf(info);
+    if (url == null) return;
     await showCastUriDialog(
       context,
-      url: info.url,
+      url: url,
       title: _detail?.title ?? _partOf(_openedIdentity)?.title,
       headers: info.headers,
     );
@@ -1758,6 +1794,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   /// it: the choices the panel lists, walked in [direction] from where the
   /// picture stands now.
   Future<void> _stepSpeed(int direction) async {
+    if (_playableHandle == null) return;
     const choices = VodSpeedChoice.values;
     final current = choices.indexOf(VodSpeedChoice.nearest(_speed));
     final next = (current + (direction > 0 ? 1 : -1)).clamp(0, choices.length - 1);
@@ -1861,11 +1898,80 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     if (!ok || !mounted || _disposed) return;
     // The window now carries the sound: this page goes quiet before it
     // pops, so the two never speak over each other.
-    silencePlayer(handle);
+    unawaited(silencePlayer(handle));
     if (mounted && context.mounted && Navigator.of(context).canPop()) Navigator.of(context).pop();
   }
 
+  TrayPlaybackSnapshot? _traySnapshot() {
+    final handle = _playableHandle;
+    if (handle == null) return null;
+    final archiveTitle = _detail?.title.trim() ?? '';
+    final partTitle = _partOf(_openedIdentity)?.title.trim() ?? '';
+    final title = [
+      if (archiveTitle.isNotEmpty) archiveTitle,
+      if (partTitle.isNotEmpty && partTitle != archiveTitle) partTitle,
+    ].join(' · ');
+    return TrayPlaybackSnapshot(
+      title: title.isEmpty ? widget.bvid : title,
+      playing: _transport?.isPlaying ?? false,
+      muted: _effectivelyMuted,
+      actions: const {
+        TrayPlaybackAction.show,
+        TrayPlaybackAction.togglePlay,
+        TrayPlaybackAction.rewind,
+        TrayPlaybackAction.forward,
+        TrayPlaybackAction.mute,
+        TrayPlaybackAction.screenshot,
+        TrayPlaybackAction.previousPart,
+        TrayPlaybackAction.nextPart,
+        TrayPlaybackAction.close,
+      },
+      disabled: {
+        if (!handle.canCaptureScreenshot) TrayPlaybackAction.screenshot,
+        if (!_hasPreviousPart) TrayPlaybackAction.previousPart,
+        if (!_hasNextPart) TrayPlaybackAction.nextPart,
+      },
+    );
+  }
+
+  Future<void> _executeTray(TrayPlaybackAction action) async {
+    switch (action) {
+      case TrayPlaybackAction.show:
+        await ref.read(appWindowContextProvider).host.show();
+      case TrayPlaybackAction.togglePlay:
+        await _togglePlay();
+      case TrayPlaybackAction.rewind:
+        await _stepSeek(-10);
+      case TrayPlaybackAction.forward:
+        await _stepSeek(10);
+      case TrayPlaybackAction.mute:
+        await _setMuted(muted: !_effectivelyMuted);
+      case TrayPlaybackAction.screenshot:
+        await _screenshot();
+      case TrayPlaybackAction.previousPart:
+        _openSteppedPart(-1);
+      case TrayPlaybackAction.nextPart:
+        _openSteppedPart(1);
+      case TrayPlaybackAction.close:
+        _leave();
+      case TrayPlaybackAction.previous:
+      case TrayPlaybackAction.next:
+      case TrayPlaybackAction.previousEpisode:
+      case TrayPlaybackAction.nextEpisode:
+      case TrayPlaybackAction.openQueue:
+      case TrayPlaybackAction.openGuide:
+      case TrayPlaybackAction.openChat:
+      case TrayPlaybackAction.startRecording:
+      case TrayPlaybackAction.stopRecording:
+        return;
+    }
+  }
+
   void _leave() {
+    if (_openPanel != null) {
+      _closePanel();
+      return;
+    }
     final handle = _handle;
     // A phone's picture-in-picture window floats over the page; leaving the
     // page is the way out of it (the system owns its own close).
@@ -1971,6 +2077,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
 
   @override
   Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measureBottomChrome());
     ref.listen(playbackSettingsProvider.select((settings) => settings.globalMute), (previous, next) {
       if (previous == next) return;
       if (mounted) setState(() => _globalMute = next);
@@ -2042,7 +2149,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     // nothing closes it — and where, being open, it would hold the chrome up
     // for good.
     ref.listen(roomPresentationProvider, (previous, next) {
-      if (next == PresentationMode.pip && _presentationNotifier.pipOwnsWindow) _closePanel();
+      if (next == PresentationMode.pip && _presentationNotifier.pipOwnsWindow) _closePanel(restoreFocus: false);
     });
     final presentation = ref.watch(roomPresentationProvider);
     final presentationController = ref.read(roomPresentationProvider.notifier);
@@ -2055,25 +2162,8 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     // The arrows mirror the room page: up and down take the wheel's step (the
     // 画质与音频 setting) toward the volume, left and right skip five seconds.
     // A TV keeps its arrows for focus; the remote drives the volume itself.
-    final tv = ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv;
-    if (immersive) {
-      // The owned window keeps the keyboard its page had: Escape backs out of
-      // the mode it sits in (the small window back to the page, fullscreen
-      // back to the layout), I raises the stream's figures. The chrome's own
-      // autofocus keeps the bindings live while the strip is up.
-      return Scaffold(
-        backgroundColor: colors.canvas,
-        body: CallbackShortcuts(
-          bindings: {
-            const SingleActivator(LogicalKeyboardKey.escape): _leave,
-            if (!tv)
-              const SingleActivator(LogicalKeyboardKey.keyI): () =>
-                  ref.read(playerStatsVisibleProvider.notifier).toggle(),
-          },
-          child: Focus(autofocus: true, child: _playerSurface(context, immersive: true)),
-        ),
-      );
-    }
+    final device = ref.watch(adaptiveDeviceProvider);
+    final tv = device.isTv;
     final volumeStep = ref.watch(playbackSettingsProvider.select((settings) => settings.volumeWheelStepPercent)) / 100;
     void nudgeVolume(double delta) {
       _wake();
@@ -2081,93 +2171,116 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       unawaited(_setVolume((_volume + delta).clamp(0.0, 1.0)));
     }
 
-    return PlayerBarTier(
-      tv: tv,
-      child: CallbackShortcuts(
-        bindings: {
-          // A remote cannot tap the picture to raise the bar, so its transport
-          // keys wake the chrome they drive.
-          const SingleActivator(LogicalKeyboardKey.space): () {
-            _wake();
-            unawaited(_togglePlay());
-          },
-          const SingleActivator(LogicalKeyboardKey.keyF): () {
-            _wake();
-            unawaited(_toggleFullscreen());
-          },
-          // The window variant of the same verb, on the desktop's own chord.
-          const SingleActivator(LogicalKeyboardKey.f11): () {
-            _wake();
-            unawaited(_toggleWindowFullscreen());
-          },
-          // The stream's own figures: the key every player answers to, over
-          // the same panel the bar's menu item opens.
-          if (!tv)
-            const SingleActivator(LogicalKeyboardKey.keyI): () =>
-                ref.read(playerStatsVisibleProvider.notifier).toggle(),
-          const SingleActivator(LogicalKeyboardKey.escape): _leave,
-          // While the bar is down a TV's arrows and OK have nothing to move
-          // through, so they raise it; while it is up they stay with focus.
-          if (tv && !_controlsVisible) ...{
-            const SingleActivator(LogicalKeyboardKey.arrowUp): _wake,
-            const SingleActivator(LogicalKeyboardKey.arrowDown): _wake,
-            const SingleActivator(LogicalKeyboardKey.arrowLeft): _wake,
-            const SingleActivator(LogicalKeyboardKey.arrowRight): _wake,
-            const SingleActivator(LogicalKeyboardKey.select): _wake,
-          },
-          if (!tv) const SingleActivator(LogicalKeyboardKey.arrowUp): () => nudgeVolume(volumeStep),
-          if (!tv) const SingleActivator(LogicalKeyboardKey.arrowDown): () => nudgeVolume(-volumeStep),
-          // A held arrow keeps stepping, and each step in a row is bigger:
-          // five seconds, then ten, then twenty, so reaching the middle of an
-          // hour is one key rather than a hundred taps.
-          if (!tv)
-            const SingleActivator(LogicalKeyboardKey.arrowLeft): () {
-              _wake();
-              _keySeek(-1);
-            },
-          if (!tv)
-            const SingleActivator(LogicalKeyboardKey.arrowRight): () {
-              _wake();
-              _keySeek(1);
-            },
-          if (!tv)
-            const SingleActivator(LogicalKeyboardKey.comma): () {
-              _wake();
-              unawaited(_stepSpeed(-1));
-            },
-          if (!tv)
-            const SingleActivator(LogicalKeyboardKey.period): () {
-              _wake();
-              unawaited(_stepSpeed(1));
-            },
-          if (!tv)
-            const SingleActivator(LogicalKeyboardKey.keyM): () {
-              _wake();
-              unawaited(_setMuted(muted: !_effectivelyMuted));
-            },
+    // An owned fullscreen or PiP window keeps the page's whole keyboard, not
+    // just its exit key; transport, volume, rate and figures remain available.
+    final shortcuts = <ShortcutActivator, VoidCallback>{
+      // A remote cannot tap the picture to raise the bar, so its transport
+      // keys wake the chrome they drive.
+      const SingleActivator(LogicalKeyboardKey.space): () {
+        _wake();
+        unawaited(_togglePlay());
+      },
+      const SingleActivator(LogicalKeyboardKey.keyF): () {
+        _wake();
+        unawaited(_toggleFullscreen());
+      },
+      // The window variant of the same verb, on the desktop's own chord.
+      const SingleActivator(LogicalKeyboardKey.f11): () {
+        _wake();
+        unawaited(_toggleWindowFullscreen());
+      },
+      // The stream's own figures: the key every player answers to, over
+      // the same panel the bar's menu item opens.
+      if (!tv)
+        const SingleActivator(LogicalKeyboardKey.keyI): () => ref.read(playerStatsVisibleProvider.notifier).toggle(),
+      const SingleActivator(LogicalKeyboardKey.escape): _leave,
+      // While the bar is down a TV's arrows and OK have nothing to move
+      // through, so they raise it; while it is up they stay with focus.
+      if (tv && !_controlsVisible) ...{
+        const SingleActivator(LogicalKeyboardKey.arrowUp): _wake,
+        const SingleActivator(LogicalKeyboardKey.arrowDown): _wake,
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): _wake,
+        const SingleActivator(LogicalKeyboardKey.arrowRight): _wake,
+        const SingleActivator(LogicalKeyboardKey.select): _wake,
+      },
+      if (!tv) const SingleActivator(LogicalKeyboardKey.arrowUp): () => nudgeVolume(volumeStep),
+      if (!tv) const SingleActivator(LogicalKeyboardKey.arrowDown): () => nudgeVolume(-volumeStep),
+      // A held arrow keeps stepping, and each step in a row is bigger:
+      // five seconds, then ten, then twenty, so reaching the middle of an
+      // hour is one key rather than a hundred taps.
+      if (!tv)
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () {
+          _wake();
+          _keySeek(-1);
         },
+      if (!tv)
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () {
+          _wake();
+          _keySeek(1);
+        },
+      if (!tv)
+        const SingleActivator(LogicalKeyboardKey.comma): () {
+          _wake();
+          unawaited(_stepSpeed(-1));
+        },
+      if (!tv)
+        const SingleActivator(LogicalKeyboardKey.period): () {
+          _wake();
+          unawaited(_stepSpeed(1));
+        },
+      if (!tv)
+        const SingleActivator(LogicalKeyboardKey.keyM): () {
+          _wake();
+          unawaited(_setMuted(muted: !_effectivelyMuted));
+        },
+    };
+    Widget page;
+    if (immersive) {
+      page = PlayerBarTier(
+        tv: tv,
         child: Scaffold(
           backgroundColor: colors.canvas,
-          // The page header is gone: the strip over the picture carries the
-          // way back and the name, the room's own shape — the picture reads
-          // from the page's first pixel.
-          body: SafeArea(
-            bottom: false,
-            child: _loading && detail == null
-                ? const _VideoSkeleton()
-                : _error != null && detail == null
-                ? Center(
-                    child: DsEmptyState(
-                      icon: const DsIcon(DsIcons.cloudOff),
-                      title: Text(t.common.loadFailed),
-                      description: Text(_error!),
-                      actions: [DsButton(onPressed: () => unawaited(_load()), child: Text(t.vod.retry))],
-                    ),
-                  )
-                : _body(context, detail, t),
+          body: CallbackShortcuts(
+            bindings: shortcuts,
+            child: Focus(autofocus: true, child: _playerSurface(context, immersive: true)),
           ),
         ),
-      ),
+      );
+    } else {
+      page = PlayerBarTier(
+        tv: tv,
+        child: CallbackShortcuts(
+          bindings: shortcuts,
+          child: Scaffold(
+            backgroundColor: colors.canvas,
+            // The page header is gone: the strip over the picture carries the
+            // way back and the name, the room's own shape — the picture reads
+            // from the page's first pixel.
+            body: SafeArea(
+              bottom: false,
+              child: _loading && detail == null
+                  ? const _VideoSkeleton()
+                  : _error != null && detail == null
+                  ? VodStatePane(
+                      child: DsEmptyState(
+                        icon: const DsIcon(DsIcons.cloudOff),
+                        title: Text(t.common.loadFailed),
+                        description: Text(_error!),
+                        actions: [DsButton(onPressed: () => unawaited(_load()), child: Text(t.vod.retry))],
+                      ),
+                    )
+                  : _body(context, detail, t),
+            ),
+          ),
+        ),
+      );
+    }
+    return TrayPlaybackBinding(
+      sessionId: 'vod-video:${widget.bvid}',
+      module: AppModule.vod,
+      snapshot: (_) => _traySnapshot(),
+      execute: _executeTray,
+      child: page,
     );
   }
 
@@ -2175,10 +2288,13 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     if (detail == null) return const SizedBox.shrink();
     // 排版与直播间同一台机器，按窗口的形状判定（与平台无关）：矮窗（高
     // <480）横屏沉浸——满铺画面加覆盖条，页面内容退场，分P与画质都在
-    // 条上；窄窗（宽 <600）竖屏沉浸——画面满宽贴顶；宽窗（≥840）舞台
+    // 条上的；窄窗（宽 <600）竖屏沉浸——画面满宽贴顶；宽窗（≥840）舞台
     // 加可拖拽、可收起的侧栏。
-    final windowSize = MediaQuery.sizeOf(context);
-    final playbackLayout = PlaybackLayout.resolve(width: windowSize.width, height: windowSize.height);
+    final playbackLayout = PlaybackLayout.fromFacts(
+      facts: AdaptiveLayoutScope.of(context),
+      device: ref.watch(adaptiveDeviceProvider),
+      mediaAspectRatio: _aspectRatio,
+    );
     if (playbackLayout.landscapeImmersive) {
       return _playerSurface(context, immersive: false, fills: true);
     }
@@ -2206,19 +2322,27 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: DsSpace.s12,
             children: [
-              SectionHeader(
-                title: t.vod.related,
-                trailing: [
-                  // The reference's rail turns the page of twenty.
-                  if (_relatedPool.length > 20)
-                    DsButton(
-                      variant: DsButtonVariant.secondary,
-                      size: DsSize.sm,
-                      leading: const DsIcon(DsIcons.refreshCw, size: 14),
-                      onPressed: _relatedBusy ? null : () => unawaited(_changeRelated()),
-                      child: Text(t.vod.changeRelated),
-                    ),
-                ],
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final change = _relatedPool.length > 20
+                      ? DsButton(
+                          variant: DsButtonVariant.secondary,
+                          size: DsSize.sm,
+                          leading: const DsIcon(DsIcons.refreshCw, size: 14),
+                          onPressed: _relatedBusy ? null : () => unawaited(_changeRelated()),
+                          child: Text(t.vod.changeRelated),
+                        )
+                      : null;
+                  final narrow = constraints.maxWidth < LiveWindow.toolbar;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: narrow && change != null ? DsSpace.s8 : 0,
+                    children: [
+                      SectionHeader(title: t.vod.related, trailing: narrow ? const <Widget>[] : [?change]),
+                      if (narrow && change != null) Align(alignment: AlignmentDirectional.centerEnd, child: change),
+                    ],
+                  );
+                },
               ),
               relatedList(compact: compact),
             ],
@@ -2238,9 +2362,16 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     final rail = parts == null && window.isEmpty
         ? null
         : Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: DsSpace.s16, children: [?parts, railRelated]);
+    final railTitle = parts == null ? t.vod.related : t.vod.parts;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final wide = constraints.maxWidth >= kPlaybackWideBreakpoint;
+        final localLayout = PlaybackLayout.fromFacts(
+          facts: AdaptiveLayoutScope.of(context),
+          device: ref.watch(adaptiveDeviceProvider),
+          containerSize: constraints.biggest,
+          mediaAspectRatio: _aspectRatio,
+        );
+        final wide = localLayout.containerClass == PlaybackWindowClass.wide;
         final info = _info(context, detail, t, showParts: parts == null || !wide);
         if (!wide) {
           if (compact) {
@@ -2289,7 +2420,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                     ),
                   ),
                   if (rail != null && !_railOpen)
-                    VodRailDoor(label: t.vod.related, onOpen: () => setState(() => _railOpen = true)),
+                    VodRailDoor(label: railTitle, focusNode: _railDoorFocus, onOpen: () => _setRailOpen(true)),
                 ],
               ),
             ),
@@ -2301,7 +2432,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                 onResize: (value) => setState(() => _railWidth = value),
                 onResizeEnd: (value) => setState(() => _railWidth = value),
                 onReset: () => setState(() => _railWidth = _railDefault),
-                label: t.vod.related,
+                label: railTitle,
               ),
               SizedBox(
                 width: railWidth,
@@ -2316,7 +2447,9 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                           DsButton.icon(
                             variant: DsButtonVariant.ghost,
                             size: DsSize.sm,
-                            onPressed: () => setState(() => _railOpen = false),
+                            focusNode: _railCloseFocus,
+                            semanticExpanded: true,
+                            onPressed: () => _setRailOpen(false),
                             icon: const DsIcon(DsIcons.panelRightClose),
                             semanticLabel: t.common.previewCollapseList,
                           ),
@@ -2495,6 +2628,31 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                 ),
                 if (_opening || (transport?.isBuffering ?? false))
                   const Center(child: DsSpinner(style: DsSpinnerStyle(size: 40))),
+                if ((fills || immersive) && !smallWindow && (_error != null || (_play?.silent ?? _silent)))
+                  Positioned.fill(
+                    child: Align(
+                      child: SingleChildScrollView(
+                        padding: EdgeInsets.symmetric(horizontal: DsSpace.s16, vertical: showBar ? 88 : DsSpace.s16),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 560),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: DsSpace.s8,
+                            children: [
+                              if (_error case final error?)
+                                _RetryAlert(
+                                  title: t.vod.openFailed,
+                                  description: error,
+                                  onRetry: _part == null ? null : _retryOpen,
+                                ),
+                              if (_play?.silent ?? _silent)
+                                DsAlert(status: DsStatus.warning, title: Text(t.vod.silentNotice)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                 if (barUp)
                   PositionedDirectional(top: 0, start: 0, end: 0, child: _vodTopStrip(t, detail, immersive: immersive)),
                 // The picture's right edge keeps the lock alone, the room
@@ -2539,6 +2697,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                       onEnter: (_) => _hideTimer?.cancel(),
                       onExit: (_) => _scheduleHide(),
                       child: Column(
+                        key: _bottomChromeKey,
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -2659,10 +2818,17 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
               spacing: DsSpace.s8,
               children: [
                 const DsSpinner(style: DsSpinnerStyle(size: 14)),
-                Text(switch (download.progress) {
-                  final progress? => t.settings.downloadPercent(percent: '${(progress * 100).round()}'),
-                  null => t.settings.downloadPercentUnknown,
-                }, style: theme.typography.caption.copyWith(color: OnVideoColors.foreground)),
+                Flexible(
+                  child: Text(
+                    switch (download.progress) {
+                      final progress? => t.settings.downloadPercent(percent: '${(progress * 100).round()}'),
+                      null => t.settings.downloadPercentUnknown,
+                    },
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.typography.caption.copyWith(color: OnVideoColors.foreground),
+                  ),
+                ),
                 PlayerBarButton(
                   iconAsset: 'assets/icons/pause.svg',
                   label: t.player.downloadPause,
@@ -2899,7 +3065,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
             unawaited(_screenshot());
           },
         ),
-      if (_play != null)
+      if (_play != null && vodCastUrlOf(_play!) != null)
         PlayerBarButton(
           icon: DsIcons.cast,
           label: t.player.cast,
@@ -2936,23 +3102,6 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     // The session verbs and the more door share one pill — the room
     // cluster's single form, never two pills drifting apart. No handle, no
     // verbs: pills would only promise what cannot run yet.
-    final clusterPill = PlayerGlassPill(
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: PlayerBarTier.tvOf(context) ? DsSpace.s8 : DsSpace.s4,
-        children: [
-          ...actions,
-          PlayerBarButton(
-            icon: DsIcons.ellipsisVertical,
-            label: t.common.more,
-            onPressed: () {
-              _wake();
-              unawaited(showPlayerMoreContainer(context, content: (context, {required labeled}) => _vodMoreContent(t)));
-            },
-          ),
-        ],
-      ),
-    );
     // No title on the strip: the info block right under the picture is the
     // title's home, and two copies of one line on the same screen is one too
     // many. The strip carries the errands only.
@@ -2966,71 +3115,107 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         },
       ),
     );
-    if (!immersive) {
-      // The strip is the page's head now: the way back always, the verbs
-      // once a player exists to act on. No handle, no verbs — the pills
-      // would only promise what cannot run yet.
-      final ground = Container(
-        padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s8, DsSpace.s12, DsSpace.s20),
-        decoration: BoxDecoration(gradient: OnVideoColors.shade(edge: VerticalDirection.up)),
-        child: Row(spacing: DsSpace.s8, children: [backPill, const Spacer(), if (_playableHandle != null) clusterPill]),
-      );
-      return ground;
-    }
-    return Container(
-      padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s8, DsSpace.s12, DsSpace.s20),
-      decoration: BoxDecoration(gradient: OnVideoColors.shade(edge: VerticalDirection.up)),
-      child: Row(
-        spacing: DsSpace.s8,
-        children: [
-          // The leading pill is the shape's own way out: it names the shape
-          // it sits in and leaves that one — the window fullscreen hands the
-          // window back, the system fullscreen the screen — and never falls
-          // into the other on the way, the way the bar's pair never does. The
-          // small window has no strip: its way back, the drag on its name and
-          // its close are the shared chrome's.
-          PlayerGlassPill(
-            child: PlayerBarButton(
-              icon: switch (presentation) {
-                PresentationMode.windowFullscreen => DsIcons.squareShrinkUpLeftDownRight,
-                _ => DsIcons.minimize,
-              },
-              label: switch (presentation) {
-                PresentationMode.windowFullscreen => t.player.windowFullscreenOff,
-                _ => t.player.fullscreenOff,
-              },
-              autofocus: true,
-              onPressed: () {
-                _wake();
-                _leave();
-              },
-            ),
-          ),
-          Expanded(
-            child: Text(
-              detail?.title ?? '',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.typography.title.copyWith(color: OnVideoColors.foreground),
-            ),
-          ),
-          // The page's own bookmark, reachable from the fullscreen picture: the
-          // action row under the player is page chrome, and an immersive
-          // surface has none of it — an action that vanished with the chrome is
-          // one the viewer has to leave fullscreen to reach. One verb, so it is
-          // a button rather than a menu of one row.
-          if (detail != null)
-            PlayerGlassPill(
-              child: PlayerBarButton(
-                icon: DsIcons.heart,
-                label: savedOf(detail.bvid) ? t.vod.savedVideo : t.vod.saveVideo,
-                selected: savedOf(detail.bvid),
-                onPressed: () => unawaited(_toggleFavourite()),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final facts = AdaptiveLayoutScope.of(context);
+        final layout = PlaybackLayout.fromFacts(
+          facts: facts,
+          device: ref.watch(adaptiveDeviceProvider),
+          containerSize: constraints.biggest,
+          barWidth: constraints.maxWidth,
+        );
+        final compactActions = layout.containerSize.width < LiveWindow.table;
+        final moreButton = PlayerBarButton(
+          icon: DsIcons.ellipsisVertical,
+          label: t.common.more,
+          onPressed: () {
+            _wake();
+            unawaited(
+              showPlayerMoreContainer(
+                context,
+                content: (context, {required labeled}) => _vodMoreContent(t, compactPictureActions: compactActions),
               ),
+            );
+          },
+        );
+        final clusterPill = PlayerGlassPill(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: PlayerBarTier.tvOf(context) ? DsSpace.s8 : DsSpace.s4,
+            children: [...actions, moreButton],
+          ),
+        );
+        final actionsPill = compactActions ? PlayerGlassPill(child: moreButton) : clusterPill;
+        if (!immersive) {
+          // The strip is the page's head now: the way back always, the verbs
+          // once a player exists to act on. No handle, no verbs — the pills
+          // would only promise what cannot run yet.
+          final ground = Container(
+            padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s8, DsSpace.s12, DsSpace.s20),
+            decoration: BoxDecoration(gradient: OnVideoColors.shade(edge: VerticalDirection.up)),
+            child: Row(
+              spacing: DsSpace.s8,
+              children: [backPill, const Spacer(), if (_playableHandle != null) actionsPill],
             ),
-          clusterPill,
-        ],
-      ),
+          );
+          return ground;
+        }
+        return Container(
+          padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s8, DsSpace.s12, DsSpace.s20),
+          decoration: BoxDecoration(gradient: OnVideoColors.shade(edge: VerticalDirection.up)),
+          child: Row(
+            spacing: DsSpace.s8,
+            children: [
+              // The leading pill is the shape's own way out: it names the shape
+              // it sits in and leaves that one — the window fullscreen hands the
+              // window back, the system fullscreen the screen — and never falls
+              // into the other on the way, the way the bar's pair never does. The
+              // small window has no strip: its way back, the drag on its name and
+              // its close are the shared chrome's.
+              PlayerGlassPill(
+                child: PlayerBarButton(
+                  icon: switch (presentation) {
+                    PresentationMode.windowFullscreen => DsIcons.squareShrinkUpLeftDownRight,
+                    _ => DsIcons.minimize,
+                  },
+                  label: switch (presentation) {
+                    PresentationMode.windowFullscreen => t.player.windowFullscreenOff,
+                    _ => t.player.fullscreenOff,
+                  },
+                  autofocus: true,
+                  onPressed: () {
+                    _wake();
+                    _leave();
+                  },
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  detail?.title ?? '',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.typography.title.copyWith(color: OnVideoColors.foreground),
+                ),
+              ),
+              // The page's own bookmark, reachable from the fullscreen picture: the
+              // action row under the player is page chrome, and an immersive
+              // surface has none of it — an action that vanished with the chrome is
+              // one the viewer has to leave fullscreen to reach. One verb, so it is
+              // a button rather than a menu of one row.
+              if (detail != null)
+                PlayerGlassPill(
+                  child: PlayerBarButton(
+                    icon: DsIcons.heart,
+                    label: savedOf(detail.bvid) ? t.vod.savedVideo : t.vod.saveVideo,
+                    selected: savedOf(detail.bvid),
+                    onPressed: () => unawaited(_toggleFavourite()),
+                  ),
+                ),
+              if (_playableHandle != null) actionsPill,
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -3042,10 +3227,57 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   /// shape, the timer that ends a long video, and the viewer's own skip
   /// points. The StatefulBuilder is the panel's own redraw, so a switch never
   /// waits for the page's rebuild to look flipped.
-  Widget _vodMoreContent(Translations t) {
+  Widget _vodMoreContent(Translations t, {bool compactPictureActions = false}) {
     final handle = _playableHandle;
     return StatefulBuilder(
       builder: (context, setPanel) {
+        final pipAvailable = handle != null && ref.read(roomPresentationProvider.notifier).pipAvailable;
+        final pictureActions = <Widget>[
+          if (handle?.canCaptureScreenshot ?? false)
+            PlayerMoreRow(
+              label: t.player.screenshot,
+              leading: DsIcons.camera,
+              value: null,
+              onTap: () {
+                _wake();
+                Navigator.of(context).pop();
+                unawaited(_screenshot());
+              },
+            ),
+          if (_play != null)
+            PlayerMoreRow(
+              label: t.player.cast,
+              leading: DsIcons.cast,
+              value: null,
+              onTap: () {
+                _wake();
+                Navigator.of(context).pop();
+                unawaited(_cast());
+              },
+            ),
+          if (pipAvailable && ref.read(roomPresentationProvider) != PresentationMode.pip)
+            PlayerMoreRow(
+              label: t.player.pipOn,
+              leading: DsIcons.pictureInPicture,
+              value: null,
+              onTap: () {
+                _wake();
+                Navigator.of(context).pop();
+                unawaited(_togglePip());
+              },
+            ),
+          if (_miniWindowReady && ref.read(playbackSettingsProvider).floatWindow)
+            PlayerMoreRow(
+              label: t.common.miniWindow,
+              leading: DsIcons.appWindow,
+              value: null,
+              onTap: () {
+                _wake();
+                Navigator.of(context).pop();
+                unawaited(_enterMiniWindow());
+              },
+            ),
+        ];
         final download = _partDownload();
         final fit = ref.read(playbackSettingsProvider).fit;
         final stats = ref.read(playerStatsVisibleProvider);
@@ -3059,6 +3291,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: DsSpace.s12,
           children: [
+            if (compactPictureActions && pictureActions.isNotEmpty) DsListSection(children: pictureActions),
             PlayerMoreTiles(
               tiles: [
                 if (_detail != null)
@@ -3301,6 +3534,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     return PlayerControlBar(
       key: _barAnchor,
       padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s8, DsSpace.s12, DsSpace.s8),
+      onFocusChange: _onControlsFocus,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final barWidth = constraints.maxWidth;
@@ -3336,7 +3570,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
               control,
               if (qualities.isNotEmpty) picker(qualityLabel, words: true),
               picker(speedLabel, words: true),
-              if (hasSubtitles) picker(subtitleLabel, words: true),
+              if (hasSubtitles || _extra.needsLoginForSubtitles) picker(subtitleLabel, words: true),
               if (hasParts) picker(t.vod.parts, words: true),
             ],
             glyphs: [
@@ -3345,7 +3579,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
               control,
               if (qualities.isNotEmpty) picker(qualityLabel, words: false),
               picker(speedLabel, words: false),
-              if (hasSubtitles) picker(subtitleLabel, words: false),
+              if (hasSubtitles || _extra.needsLoginForSubtitles) picker(subtitleLabel, words: false),
               if (hasParts) picker(t.vod.parts, words: false),
             ],
           );
@@ -3465,6 +3699,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                       if (hasList)
                         PlayerBarButton(
                           key: _panelAnchors[_VodPanel.danmakuList],
+                          focusNode: _panelFocus[_VodPanel.danmakuList],
                           iconAsset: 'assets/icons/danmaku.svg',
                           label: t.room.danmakuListTitle,
                           selected: _openPanel == _VodPanel.danmakuList,
@@ -3472,14 +3707,16 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                               ? null
                               : () {
                                   _wake();
-                                  setState(
-                                    () =>
-                                        _openPanel = _openPanel == _VodPanel.danmakuList ? null : _VodPanel.danmakuList,
-                                  );
+                                  if (_openPanel == _VodPanel.danmakuList) {
+                                    _closePanel();
+                                  } else {
+                                    _showPanel(_VodPanel.danmakuList);
+                                  }
                                 },
                         ),
                       PlayerBarButton(
                         key: _panelAnchors[_VodPanel.danmaku],
+                        focusNode: _panelFocus[_VodPanel.danmaku],
                         iconAsset: 'assets/icons/danmaku-settings.svg',
                         label: t.settings.navDanmaku,
                         selected: _openPanel == _VodPanel.danmaku,
@@ -3487,7 +3724,11 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                             ? null
                             : () {
                                 _wake();
-                                setState(() => _openPanel = _openPanel == _VodPanel.danmaku ? null : _VodPanel.danmaku);
+                                if (_openPanel == _VodPanel.danmaku) {
+                                  _closePanel();
+                                } else {
+                                  _showPanel(_VodPanel.danmaku);
+                                }
                               },
                       ),
                       // The bar's three other catalogues: the rendition, the
@@ -3511,12 +3752,11 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                         label: speedLabel,
                         semanticLabel: t.player.speed,
                         compact: !line.words,
+                        enabled: _playableHandle != null,
                       ),
-                      // The words the station wrote for this part. The door
-                      // opens only where there is something behind it: a
-                      // guest gets no list, and a CC button that has nothing
-                      // to list is a button that answers nothing.
-                      if (hasSubtitles)
+                      // The station's words for this part. Guests keep the
+                      // door so the panel can explain the login requirement.
+                      if (hasSubtitles || _extra.needsLoginForSubtitles)
                         _vodPickerButton(
                           panel: _VodPanel.subtitle,
                           icon: DsIcons.captions,
@@ -3630,26 +3870,34 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     required String label,
     required String semanticLabel,
     required bool compact,
+    bool enabled = true,
   }) {
     final theme = DsTheme.of(context);
     final open = _openPanel == panel;
+    final announcedLabel = label == semanticLabel ? semanticLabel : '$semanticLabel · $label';
     return KeyedSubtree(
       key: _panelAnchors[panel],
       child: MouseRegion(
-        onEnter: (_) => _hoverPanel(panel),
+        onEnter: enabled ? (_) => _hoverPanel(panel) : null,
         onExit: (_) => _leavePanelSoon(),
         child: DsPressable(
-          semanticLabel: semanticLabel,
-          onPressed: () {
-            _wake();
-            if (_openPanel == panel) {
-              _closePanel();
-            } else {
-              _showPanel(panel);
-            }
-          },
+          focusNode: _panelFocus[panel],
+          semanticLabel: announcedLabel,
+          expanded: open,
+          onPressed: enabled
+              ? () {
+                  _wake();
+                  if (_openPanel == panel) {
+                    _closePanel();
+                  } else {
+                    _showPanel(panel);
+                  }
+                }
+              : null,
           builder: (context, states, _) {
-            final lit = open || states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+            final lit =
+                enabled && (open || states.contains(WidgetState.hovered) || states.contains(WidgetState.focused));
+            final ink = enabled ? OnVideoColors.foreground : OnVideoColors.inkMuted;
             return Container(
               height: theme.sizes.md,
               padding: EdgeInsets.symmetric(horizontal: compact ? DsSpace.s6 : DsSpace.s8),
@@ -3661,7 +3909,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                 mainAxisSize: MainAxisSize.min,
                 spacing: DsSpace.s4,
                 children: [
-                  DsIcon(icon, size: theme.sizes.iconLg, color: OnVideoColors.inkMuted),
+                  DsIcon(icon, size: theme.sizes.iconLg, color: ink),
                   if (!compact)
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 110),
@@ -3669,10 +3917,10 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                         label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.typography.caption.copyWith(color: OnVideoColors.foreground),
+                        style: theme.typography.caption.copyWith(color: ink),
                       ),
                     ),
-                  DsIcon(open ? DsIcons.chevronDown : DsIcons.chevronUp, size: 12, color: OnVideoColors.inkMuted),
+                  DsIcon(open ? DsIcons.chevronDown : DsIcons.chevronUp, size: 12, color: ink),
                 ],
               ),
             );
@@ -3737,6 +3985,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
           ],
         );
       case _VodPanel.speed:
+        final enabled = _playableHandle != null;
         return PlayerOverlayPanel(
           title: t.player.speed,
           width: _panelWidth(panel),
@@ -3745,10 +3994,12 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
               PlayerPanelOption(
                 label: choice.label,
                 selected: choice.value == _speed,
-                onPressed: () {
-                  _closePanel();
-                  unawaited(_setSpeed(choice.value));
-                },
+                onPressed: enabled
+                    ? () {
+                        _closePanel();
+                        unawaited(_setSpeed(choice.value));
+                      }
+                    : null,
               ),
           ],
         );
@@ -3793,7 +4044,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                     ),
                     // The caption alone was a dead end: the sign-in the
                     // notice asks for sits beside it.
-                    if (_extra.needsLoginForSubtitles)
+                    if (_extra.needsLoginForSubtitles && bilibiliWebLoginAvailable)
                       DsButton(
                         variant: DsButtonVariant.secondary,
                         size: DsSize.sm,
@@ -3857,9 +4108,23 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   void _toggleControls() {
     if (_controlsVisible) {
       _hideTimer?.cancel();
-      setState(() => _controlsVisible = false);
+      setState(() {
+        _controlsVisible = false;
+        _openPanel = null;
+        _controlsFocused = false;
+      });
     } else {
       _wake();
+    }
+  }
+
+  void _onControlsFocus(bool focused) {
+    if (!mounted || _controlsFocused == focused) return;
+    setState(() => _controlsFocused = focused);
+    if (focused) {
+      _hideTimer?.cancel();
+    } else {
+      _scheduleHide();
     }
   }
 
@@ -3880,7 +4145,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   /// idle, the room's keepControls rule — the remote's focus walk is the
   /// only way through the bar, and a bar that folds under a focused button
   /// strands the walk.
-  bool get _isTv => ref.read(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv;
+  bool get _isTv => ref.read(adaptiveDeviceProvider).isTv;
 
   void _scheduleHide() {
     // The tracker still walks the regions a leaving page owned: its exit
@@ -3888,7 +4153,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     if (!mounted) return;
     _hideTimer?.cancel();
     // The TV's chrome never hides on idle (see _isTv).
-    if (_isTv) return;
+    if (_isTv || _controlsFocused || _error != null) return;
     // An open catalogue holds the bar up; a paused stream keeps it too.
     if (_openPanel != null || !(_transport?.isPlaying ?? false)) return;
     final seconds = ref.read(modulePlaybackSettingsProvider(PlayerModule.vod)).controlsAutoHideSeconds;
@@ -3896,7 +4161,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     // video plays.
     if (seconds <= 0) return;
     _hideTimer = Timer(Duration(seconds: seconds), () {
-      if (mounted && (_transport?.isPlaying ?? false) && _openPanel == null) {
+      if (mounted && _error == null && !_controlsFocused && (_transport?.isPlaying ?? false) && _openPanel == null) {
         setState(() => _controlsVisible = false);
       }
     });
@@ -3906,6 +4171,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     _hoverTimer?.cancel();
     _leaveTimer?.cancel();
     if (_openPanel == panel) return;
+    if (panel == _VodPanel.speed && _playableHandle == null) return;
     setState(() => _openPanel = panel);
     _hideTimer?.cancel();
     // The parts catalogue opens on the part being played, not on the first:
@@ -3920,12 +4186,23 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     }
   }
 
-  void _closePanel() {
+  void _closePanel({bool restoreFocus = true}) {
     _hoverTimer?.cancel();
     _leaveTimer?.cancel();
-    if (_openPanel == null) return;
+    final panel = _openPanel;
+    if (panel == null) return;
     setState(() => _openPanel = null);
     _scheduleHide();
+    if (!restoreFocus) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _openPanel != null) return;
+      final opener = _panelFocus[panel];
+      if (opener != null && opener.context != null) {
+        opener.requestFocus();
+      } else if (_playFocus.context != null) {
+        _playFocus.requestFocus();
+      }
+    });
   }
 
   /// Resting the pointer on a picker opens it after a breath, so crossing the
@@ -3943,7 +4220,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     _hoverTimer?.cancel();
     _leaveTimer?.cancel();
     _leaveTimer = Timer(const Duration(milliseconds: 260), () {
-      if (mounted) _closePanel();
+      if (mounted) _closePanel(restoreFocus: false);
     });
   }
 
@@ -3988,13 +4265,16 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     // The write verbs the cookie can speak: the like's verdict, the
     // uploader's. A guest reads null and keeps the read-only shapes.
     final writable = ref.watch(vodWriteReadyProvider);
-    final liked = writable && detail.aid > 0 ? ref.watch(vodLikeProvider(detail.aid)) : null;
+    final likeState = writable && detail.aid > 0 ? ref.watch(vodLikeProvider(detail.aid)) : null;
+    final liked = likeState?.liked;
+    final likeLoading = likeState?.loading ?? false;
     if (liked == null || _likeBaseline?.aid != detail.aid) {
       _likeBaseline = liked == null ? null : (aid: detail.aid, liked: liked);
     }
-    final followed = writable && (detail.uploaderMid ?? 0) > 0
+    final followState = writable && (detail.uploaderMid ?? 0) > 0
         ? ref.watch(vodFollowUpProvider(detail.uploaderMid!))
         : null;
+    final followed = followState?.followed;
     final uploaded = detail.publishedAt;
     final plays = detail.playCount;
     final danmaku = detail.danmakuCount;
@@ -4053,6 +4333,79 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       if (uploaderCard?.videoCount case final count?) t.vod.uploaderVideos(count: count),
     ].join(' · ');
     final uploaderSign = uploaderCard?.sign ?? '';
+    final uploaderIdentity = Expanded(
+      child: DsPressable(
+        semanticLabel: uploader,
+        onPressed: (detail.uploaderMid ?? 0) <= 0
+            ? null
+            : () => unawaited(context.push('/vod/u/${detail.uploaderMid}')),
+        builder: (context, states, _) {
+          final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+          return Row(
+            spacing: DsSpace.s8,
+            children: [
+              DsAvatar(
+                initials: avatarInitials(uploader),
+                image: avatar == null || avatar.isEmpty ? null : cachedImage(avatar, policy: ImageCachePolicies.avatar),
+                size: DsSize.md,
+                toneIndex: DsAvatar.toneFor(uploader),
+                semanticLabel: uploader,
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: DsSpace.s3,
+                  children: [
+                    Text(
+                      uploader,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.typography.bodyStrong.copyWith(color: lit ? colors.accentText : colors.text),
+                    ),
+                    // The card's figures where the station gave one — the followers
+                    // and the archive count — and the signature under them; the two
+                    // lines the detail itself carries stand in until it answers.
+                    Text(
+                      uploaderFigures.isEmpty ? t.vod.up : uploaderFigures,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.typography.caption.copyWith(color: colors.textMuted),
+                    ),
+                    if (uploaderSign.isNotEmpty)
+                      Text(
+                        uploaderSign,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.typography.caption.copyWith(color: colors.textSubtle),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    final followButton = !writable || (detail.uploaderMid ?? 0) <= 0
+        ? null
+        : DsButton(
+            variant: followed == true ? DsButtonVariant.secondary : DsButtonVariant.primary,
+            size: DsSize.sm,
+            onPressed: followState?.loading ?? false
+                ? null
+                : () => unawaited(
+                    followed == null
+                        ? ref.read(vodFollowUpProvider(detail.uploaderMid!).notifier).reload()
+                        : _toggleFollowUp(),
+                  ),
+            child: Text(
+              followed == null && !(followState?.loading ?? false)
+                  ? t.common.retry
+                  : followed == true
+                  ? t.vod.followedUp
+                  : t.vod.followUp,
+            ),
+          );
     // The archive's own cover frosted behind its details: the page's
     // words sit on the picture they belong to, the season head's way.
     final cover = detail.coverUrl;
@@ -4065,102 +4418,42 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
           spacing: DsSpace.s20,
           children: [
             if (_error != null)
-              DsAlert(
-                status: DsStatus.danger,
-                title: Text(t.vod.openFailed),
-                description: Text(_error!),
-                action: _part == null
-                    ? null
-                    : DsButton(
-                        variant: DsButtonVariant.secondary,
-                        size: DsSize.sm,
-                        onPressed: _retryOpen,
-                        child: Text(t.vod.retry),
-                      ),
-              ),
+              _RetryAlert(title: t.vod.openFailed, description: _error!, onRetry: _part == null ? null : _retryOpen),
             if (silent) DsAlert(status: DsStatus.warning, title: Text(t.vod.silentNotice)),
             if (showDetails && uploader.isNotEmpty)
               // The uploader's row leads the block: who made the archive
               // comes before what it is called. The row is their own door —
               // the space page keeps their archive list, and the detail's mid
               // is its address; a source that names no mid leaves the row a
-              // name only. The follow chip rides at the row's end when the
-              // cookie can speak it — the app's one follow button's shape.
-              Row(
-                spacing: DsSpace.s8,
-                children: [
-                  Expanded(
-                    child: DsPressable(
-                      semanticLabel: uploader,
-                      onPressed: (detail.uploaderMid ?? 0) <= 0
-                          ? null
-                          : () => unawaited(context.push('/vod/u/${detail.uploaderMid}')),
-                      builder: (context, states, _) {
-                        final lit = states.contains(WidgetState.hovered);
-                        return Row(
-                          spacing: DsSpace.s8,
-                          children: [
-                            DsAvatar(
-                              initials: avatarInitials(uploader),
-                              image: avatar == null || avatar.isEmpty
-                                  ? null
-                                  : cachedImage(avatar, policy: ImageCachePolicies.avatar),
-                              size: DsSize.md,
-                              toneIndex: DsAvatar.toneFor(uploader),
-                              semanticLabel: uploader,
-                            ),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                spacing: DsSpace.s3,
-                                children: [
-                                  Text(
-                                    uploader,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.typography.bodyStrong.copyWith(
-                                      color: lit ? colors.accentText : colors.text,
-                                    ),
-                                  ),
-                                  // The card's figures where the station gave one — the followers
-                                  // and the archive count — and the signature under them; the two
-                                  // lines the detail itself carries stand in until it answers.
-                                  Text(
-                                    uploaderFigures.isEmpty ? t.vod.up : uploaderFigures,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.typography.caption.copyWith(color: colors.textMuted),
-                                  ),
-                                  if (uploaderSign.isNotEmpty)
-                                    Text(
-                                      uploaderSign,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.typography.caption.copyWith(color: colors.textSubtle),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                  if (writable && (detail.uploaderMid ?? 0) > 0 && followed == true)
-                    DsButton(
-                      variant: DsButtonVariant.secondary,
-                      size: DsSize.sm,
-                      onPressed: () => unawaited(_toggleFollowUp()),
-                      child: Text(t.vod.followedUp),
-                    )
-                  else if (writable && (detail.uploaderMid ?? 0) > 0)
-                    DsButton(
-                      variant: DsButtonVariant.primary,
-                      size: DsSize.sm,
-                      onPressed: () => unawaited(_toggleFollowUp()),
-                      child: Text(t.vod.followUp),
-                    ),
-                ],
+              // name only. The follow button sits at the row's end where
+              // there is room and moves under the identity where there is not.
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final roomy =
+                      constraints.maxWidth >= LiveWindow.pair &&
+                      AdaptiveLayoutScope.textScalerOf(context).scale(14) <= 21;
+                  if (!roomy) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: DsSpace.s8,
+                      children: [
+                        Row(spacing: DsSpace.s8, children: [uploaderIdentity]),
+                        if (followButton != null) Align(alignment: AlignmentDirectional.centerEnd, child: followButton),
+                      ],
+                    );
+                  }
+                  return Row(
+                    spacing: DsSpace.s8,
+                    children: [
+                      uploaderIdentity,
+                      if (followButton != null)
+                        ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.45),
+                          child: followButton,
+                        ),
+                    ],
+                  );
+                },
               ),
             Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -4210,7 +4503,17 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                       label: t.vod.likes,
                       value: AudienceFormat.format(displayedLikeCount(count)),
                       active: writable && liked == true,
-                      onPressed: writable && detail.aid > 0 && liked != null ? () => unawaited(_toggleLike()) : null,
+                      onPressed: writable && detail.aid > 0 && liked != null && !likeLoading
+                          ? () => unawaited(_toggleLike())
+                          : null,
+                    ),
+                  if (writable && detail.aid > 0 && liked == null && !likeLoading)
+                    DsButton.icon(
+                      variant: DsButtonVariant.secondary,
+                      size: DsSize.sm,
+                      semanticLabel: t.common.retry,
+                      onPressed: () => unawaited(ref.read(vodLikeProvider(detail.aid).notifier).reload()),
+                      icon: const DsIcon(DsIcons.refreshCw, size: 16),
                     ),
                   if (detail.coinCount case final count?)
                     VodStatPill(icon: DsIcons.coins, label: t.vod.coins, value: AudienceFormat.format(count)),
@@ -4237,7 +4540,10 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                   leading: const DsIcon(DsIcons.download, size: 14),
                   child: Text(t.player.download),
                 );
-                if (constraints.maxWidth >= 720) {
+                final roomy =
+                    constraints.maxWidth >= LiveWindow.toolbar &&
+                    AdaptiveLayoutScope.textScalerOf(context).scale(14) <= 21;
+                if (roomy) {
                   return Row(
                     children: [
                       Expanded(
@@ -4249,7 +4555,10 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                         ),
                       ),
                       const SizedBox(width: DsSpace.s8),
-                      downloadButton,
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.45),
+                        child: downloadButton,
+                      ),
                     ],
                   );
                 }
@@ -4275,10 +4584,8 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                 current: _part,
                 onOpen: (part) => unawaited(_openPart(part, resume: _resumeFor(part))),
               ),
-            if (showDetails) ...[
-              _description(context, detail, t),
-              if (detail.aid > 0) _CommentsSection(aid: detail.aid),
-            ],
+            if (showDetails) _description(context, detail, t),
+            if (detail.aid > 0) _CommentsSection(aid: detail.aid),
           ],
         ),
       ),
@@ -4339,8 +4646,14 @@ final class _PartsSection extends StatefulWidget {
 final class _PartsSectionState extends State<_PartsSection> {
   /// One row's height, and the list's ceiling: a course running to hundreds
   /// of parts scrolls inside the panel rather than stretching the rail.
-  static const double _rowHeight = 44;
+  static const double _minRowHeight = 44;
   static const double _listMaxHeight = 420;
+
+  double get _rowHeight {
+    final style = DsTheme.of(context).typography.caption;
+    final lineHeight = AdaptiveLayoutScope.textScalerOf(context).scale(style.fontSize ?? 12) * (style.height ?? 1.2);
+    return math.max(_minRowHeight, lineHeight + DsSpace.s8 * 2);
+  }
 
   final ScrollController _scroll = ScrollController();
 
@@ -4371,7 +4684,8 @@ final class _PartsSectionState extends State<_PartsSection> {
     if (index < 0) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scroll.hasClients) return;
-      final target = (index * _rowHeight).clamp(0.0, _scroll.position.maxScrollExtent);
+      final rowHeight = _rowHeight;
+      final target = (index * rowHeight).clamp(0.0, _scroll.position.maxScrollExtent);
       _scroll.jumpTo(target);
     });
   }
@@ -4411,31 +4725,47 @@ final class _PartsSectionState extends State<_PartsSection> {
     final colors = DsTheme.colorsOf(context);
     final parts = widget.parts;
     final current = _indexOf(widget.current);
+    final rowHeight = _rowHeight;
     final muted = theme.typography.caption.copyWith(color: colors.textMuted);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s8,
       children: [
-        SectionHeader(
-          title: t.vod.partsPlaylist,
-          count: parts.length,
-          trailing: [
-            DsButton(
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final jump = DsButton(
               variant: DsButtonVariant.secondary,
               size: DsSize.sm,
               leading: const DsIcon(DsIcons.listOrdered, size: 16),
               onPressed: () => unawaited(_jump()),
               child: Text(t.vod.partsJump),
-            ),
-          ],
+            );
+            final roomy =
+                constraints.maxWidth >= LiveWindow.toolbar && AdaptiveLayoutScope.textScalerOf(context).scale(14) <= 21;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: roomy ? 0 : DsSpace.s8,
+              children: [
+                SectionHeader(
+                  title: t.vod.partsPlaylist,
+                  count: parts.length,
+                  trailing: roomy ? [jump] : const <Widget>[],
+                ),
+                if (!roomy) Align(alignment: AlignmentDirectional.centerEnd, child: jump),
+              ],
+            );
+          },
         ),
         DsCard(
           style: const DsCardStyle(padding: EdgeInsets.zero),
           child: SizedBox(
-            height: math.min(parts.length * _rowHeight + DsSpace.s8 * 2, _listMaxHeight),
+            height: math.min(
+              parts.length * rowHeight + DsSpace.s8 * 2,
+              math.max(_listMaxHeight, rowHeight + DsSpace.s8 * 2),
+            ),
             child: ListView.builder(
               controller: _scroll,
-              itemExtent: _rowHeight,
+              itemExtent: rowHeight,
               padding: const EdgeInsets.symmetric(vertical: DsSpace.s4),
               itemCount: parts.length,
               itemBuilder: (context, index) {
@@ -4443,11 +4773,12 @@ final class _PartsSectionState extends State<_PartsSection> {
                 final playing = index == current;
                 return DsPressable(
                   semanticLabel: 'P${part.page} ${part.title}',
+                  selected: playing ? true : null,
                   onPressed: () => widget.onOpen(part),
                   builder: (context, states, child) => ColoredBox(
                     color: playing
                         ? colors.accent.withValues(alpha: 0.14)
-                        : states.contains(WidgetState.hovered)
+                        : states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)
                         ? colors.hover
                         : OnVideoColors.clear,
                     child: child,
@@ -4457,7 +4788,7 @@ final class _PartsSectionState extends State<_PartsSection> {
                     child: Row(
                       children: [
                         SizedBox(
-                          width: 36,
+                          width: AdaptiveLayoutScope.textScalerOf(context).scale(36),
                           child: Text(
                             'P${part.page}',
                             maxLines: 1,
@@ -4481,8 +4812,16 @@ final class _PartsSectionState extends State<_PartsSection> {
                             ),
                           ),
                         ),
-                        if (part.duration != null)
-                          Text(vodDurationText(part.duration!), style: theme.typography.numeric(muted)),
+                        if (part.duration case final duration?)
+                          Flexible(
+                            child: Text(
+                              vodDurationText(duration),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.end,
+                              style: theme.typography.numeric(muted),
+                            ),
+                          ),
                         if (playing) ...[
                           const SizedBox(width: DsSpace.s6),
                           DsIcon(DsIcons.play, size: 12, color: colors.accent),
@@ -4498,6 +4837,45 @@ final class _PartsSectionState extends State<_PartsSection> {
       ],
     );
   }
+}
+
+final class _RetryAlert extends StatelessWidget {
+  const _RetryAlert({required this.title, required this.description, required this.onRetry, this.announce = false});
+
+  final String title;
+  final String description;
+  final VoidCallback? onRetry;
+  final bool announce;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final retry = onRetry == null
+          ? null
+          : DsButton(
+              variant: DsButtonVariant.secondary,
+              size: DsSize.sm,
+              onPressed: onRetry,
+              child: Text(context.t.vod.retry),
+            );
+      final alert = DsAlert(
+        status: DsStatus.danger,
+        announce: announce,
+        title: Text(title),
+        description: Text(description),
+        action: retry == null || constraints.maxWidth < LiveWindow.table ? null : retry,
+      );
+      if (retry == null || constraints.maxWidth >= LiveWindow.table) return alert;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: DsSpace.s8,
+        children: [
+          alert,
+          Align(alignment: AlignmentDirectional.centerEnd, child: retry),
+        ],
+      );
+    },
+  );
 }
 
 final class _CommentsSection extends ConsumerStatefulWidget {
@@ -4525,6 +4903,7 @@ final class _CommentsSectionState extends ConsumerState<_CommentsSection> {
     final theme = DsTheme.of(context);
     final state = ref.watch(vodCommentsProvider.select((comments) => comments[widget.aid]));
     final comments = state?.comments ?? const <VodComment>[];
+    final loading = state?.loading ?? true;
     final controller = ref.read(vodCommentsProvider.notifier);
     // The header counts what the comments endpoint reported, not the danmaku
     // figure the detail carries — until the first page lands it says nothing.
@@ -4533,43 +4912,52 @@ final class _CommentsSectionState extends ConsumerState<_CommentsSection> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s8,
       children: [
-        SectionHeader(
-          title: t.vod.comments,
-          count: count,
-          trailing: [
-            // The reference's two orders; a pick restarts from the first page.
-            DsSegmentedControl<int>(
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final sort = DsSegmentedControl<int>(
               value: state?.sort ?? VodCommentsController.sortHot,
-              onChanged: (state?.loading ?? false) ? null : (sort) => unawaited(controller.setSort(widget.aid, sort)),
+              onChanged: loading ? null : (sort) => unawaited(controller.setSort(widget.aid, sort)),
               semanticLabel: t.vod.comments,
               segments: [
                 DsSegment(value: VodCommentsController.sortHot, label: Text(t.vod.commentsHot)),
                 DsSegment(value: VodCommentsController.sortNewest, label: Text(t.vod.commentsNew)),
               ],
-            ),
-          ],
+            );
+            final roomy =
+                constraints.maxWidth >= LiveWindow.toolbar && AdaptiveLayoutScope.textScalerOf(context).scale(14) <= 21;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: DsSpace.s8,
+              children: [
+                SectionHeader(title: t.vod.comments, count: count, trailing: roomy ? [sort] : const <Widget>[]),
+                if (!roomy) Align(alignment: AlignmentDirectional.centerEnd, child: sort),
+              ],
+            );
+          },
         ),
-        if (state?.error case final failure?)
-          DsAlert(
-            status: DsStatus.danger,
-            title: Text(t.vod.commentsFailed),
-            description: Text(failure.message),
-            action: DsButton(
-              variant: DsButtonVariant.secondary,
-              size: DsSize.sm,
-              onPressed: () => unawaited(controller.retry(widget.aid)),
-              child: Text(t.vod.retry),
-            ),
+        if (state?.error case final failure? when comments.isEmpty)
+          _RetryAlert(
+            title: t.vod.commentsFailed,
+            description: failure.message,
+            announce: true,
+            onRetry: () => unawaited(controller.retry(widget.aid)),
           ),
-        if (state != null && state.loading && comments.isEmpty)
+        if (loading && comments.isEmpty)
           const Center(child: DsSpinner(style: DsSpinnerStyle(size: 24)))
-        else if (state != null && state.error == null && comments.isEmpty)
+        else if (state != null && state.error == null && comments.isEmpty && !state.hasMore)
           Text(t.vod.commentsEmpty, style: theme.typography.body.copyWith(color: colors.textMuted)),
         for (final (index, comment) in comments.indexed) ...[
           if (index > 0) const DsDivider(),
           _CommentRow(comment: comment),
         ],
-        if ((state?.hasMore ?? false) && comments.isNotEmpty)
+        if (state?.error case final failure? when comments.isNotEmpty)
+          _RetryAlert(
+            title: t.vod.commentsFailed,
+            description: failure.message,
+            announce: true,
+            onRetry: () => unawaited(controller.retry(widget.aid)),
+          )
+        else if (state?.hasMore ?? false)
           Center(
             child: (state?.loading ?? false)
                 ? const DsSpinner(style: DsSpinnerStyle(size: 24))
@@ -4597,6 +4985,7 @@ final class _CommentRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = DsTheme.colorsOf(context);
     final theme = DsTheme.of(context);
+    final t = context.t;
     final avatar = comment.avatar;
     final posted = comment.createdAt;
     final likes = comment.likeCount ?? 0;
@@ -4618,35 +5007,62 @@ final class _CommentRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: DsSpace.s4,
               children: [
-                Text(
-                  comment.author,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.typography.caption.copyWith(color: colors.text, fontWeight: FontWeight.w600),
+                ExcludeSemantics(
+                  child: Text(
+                    comment.author,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.typography.caption.copyWith(color: colors.text, fontWeight: FontWeight.w600),
+                  ),
                 ),
                 Text(comment.message, style: theme.typography.body.copyWith(color: colors.text)),
-                Row(
+                Wrap(
                   spacing: DsSpace.s12,
+                  runSpacing: DsSpace.s4,
                   children: [
                     if (posted != null)
                       Text(
                         vodDateText(posted),
                         style: theme.typography.numeric(theme.typography.caption.copyWith(color: colors.textSubtle)),
                       ),
-                    if (likes > 0) ...[
-                      DsIcon(DsIcons.thumbsUp, size: theme.sizes.iconXs, color: colors.textSubtle),
-                      Text(
-                        AudienceFormat.format(likes),
-                        style: theme.typography.numeric(theme.typography.caption.copyWith(color: colors.textSubtle)),
+                    if (likes > 0)
+                      Semantics(
+                        label: '${t.vod.likes}: ${AudienceFormat.format(likes)}',
+                        child: ExcludeSemantics(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: DsSpace.s4,
+                            children: [
+                              DsIcon(DsIcons.thumbsUp, size: theme.sizes.iconXs, color: colors.textSubtle),
+                              Text(
+                                AudienceFormat.format(likes),
+                                style: theme.typography.numeric(
+                                  theme.typography.caption.copyWith(color: colors.textSubtle),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                    ],
-                    if ((comment.replyCount ?? 0) > 0) ...[
-                      DsIcon(DsIcons.messageCircle, size: theme.sizes.iconXs, color: colors.textSubtle),
-                      Text(
-                        AudienceFormat.format(comment.replyCount ?? 0),
-                        style: theme.typography.numeric(theme.typography.caption.copyWith(color: colors.textSubtle)),
+                    if ((comment.replyCount ?? 0) > 0)
+                      Semantics(
+                        label: t.vod.commentsReplies(count: comment.replyCount ?? 0),
+                        child: ExcludeSemantics(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: DsSpace.s4,
+                            children: [
+                              DsIcon(DsIcons.messageCircle, size: theme.sizes.iconXs, color: colors.textSubtle),
+                              Text(
+                                AudienceFormat.format(comment.replyCount ?? 0),
+                                style: theme.typography.numeric(
+                                  theme.typography.caption.copyWith(color: colors.textSubtle),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                    ],
                   ],
                 ),
               ],
@@ -4667,7 +5083,8 @@ final class _VideoSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final windowSize = MediaQuery.sizeOf(context);
+    final facts = AdaptiveLayoutScope.of(context);
+    final windowSize = facts.window.size;
     final playbackLayout = PlaybackLayout.resolve(width: windowSize.width, height: windowSize.height);
     final compact = playbackLayout.windowClass == PlaybackWindowClass.compact;
     final gutter = compact ? DsSpace.s12 : LiveWindow.pageInset(windowSize.width);
@@ -4692,13 +5109,19 @@ final class _VideoSkeleton extends StatelessWidget {
                 DsSkeleton(width: 220, height: 12),
                 Row(
                   spacing: DsSpace.s8,
-                  children: [DsSkeleton(width: 88, height: 14), DsSkeleton(width: 88, height: 14)],
+                  children: [
+                    Expanded(child: DsSkeleton(width: double.infinity, height: 14)),
+                    Expanded(child: DsSkeleton(width: double.infinity, height: 14)),
+                  ],
                 ),
                 DsSkeleton.block(width: double.infinity, height: 64),
                 DsSkeleton.block(width: double.infinity, height: 120),
                 Row(
                   spacing: DsSpace.s8,
-                  children: [DsSkeleton(width: 160, height: 14), DsSkeleton(width: 200, height: 14)],
+                  children: [
+                    Expanded(child: DsSkeleton(width: double.infinity, height: 14)),
+                    Expanded(child: DsSkeleton(width: double.infinity, height: 14)),
+                  ],
                 ),
               ],
             ),

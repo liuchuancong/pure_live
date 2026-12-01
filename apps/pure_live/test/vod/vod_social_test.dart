@@ -41,9 +41,48 @@ void main() {
       addTearDown(container.dispose);
       container.listen(vodLikeProvider(5), (_, _) {});
 
-      expect(container.read(vodLikeProvider(5)), isNull);
+      final initial = container.read(vodLikeProvider(5));
+      expect(initial.liked, isNull);
+      expect(initial.loading, isFalse);
       await pumpEventQueue();
       expect(stub.seen, isEmpty); // no read, no write: the row keeps its door
+    });
+
+    test('an unknown verdict reloads instead of guessing the relation', () async {
+      final stub = _RouteStub();
+      final container = signedIn(stub);
+      addTearDown(container.dispose);
+      container.listen(vodLikeProvider(5), (_, _) {});
+
+      final initial = container.read(vodLikeProvider(5));
+      expect(initial.liked, isNull);
+      expect(initial.loading, isTrue);
+      await pumpEventQueue();
+      expect(container.read(vodLikeProvider(5)).loading, isFalse);
+
+      stub.routes['/x/web-interface/archive/has/like'] = '{"code":0,"data":[1]}';
+      await container.read(vodLikeProvider(5).notifier).reload();
+      expect(container.read(vodLikeProvider(5)).liked, isTrue);
+      expect(container.read(vodLikeProvider(5)).loading, isFalse);
+      expect(stub.seen.where((request) => request.url.path == '/x/web-interface/archive/has/like'), hasLength(2));
+    });
+
+    test('a stale read failure does not erase the flip', () async {
+      final stub = _RouteStub();
+      final gate = Completer<String>();
+      stub.hold('/x/web-interface/archive/has/like', gate);
+      stub.routes['/x/web-interface/archive/like'] = '{"code":0}';
+      final container = signedIn(stub);
+      addTearDown(container.dispose);
+      container.listen(vodLikeProvider(5), (_, _) {});
+
+      final controller = container.read(vodLikeProvider(5).notifier);
+      await controller.toggle();
+      expect(container.read(vodLikeProvider(5)).liked, isTrue);
+
+      gate.complete('not json');
+      await pumpEventQueue();
+      expect(container.read(vodLikeProvider(5)).liked, isTrue);
     });
 
     test('a second tap waits for the in-flight write instead of racing it', () async {
@@ -62,11 +101,11 @@ void main() {
       await controller.toggle();
       final writes = stub.seen.where((request) => request.url.path == '/x/web-interface/archive/like');
       expect(writes, hasLength(1));
-      expect(container.read(vodLikeProvider(5)), isTrue);
+      expect(container.read(vodLikeProvider(5)).liked, isTrue);
 
       gate.complete('{"code":0}');
       await first;
-      expect(container.read(vodLikeProvider(5)), isTrue);
+      expect(container.read(vodLikeProvider(5)).liked, isTrue);
     });
 
     test('the verdict reads, flips optimistically, and rolls back on a refusal', () async {
@@ -77,27 +116,46 @@ void main() {
       container.listen(vodLikeProvider(5), (_, _) {});
 
       await pumpEventQueue();
-      expect(container.read(vodLikeProvider(5)), isTrue); // the stored like
+      expect(container.read(vodLikeProvider(5)).liked, isTrue); // the stored like
 
       await container.read(vodLikeProvider(5).notifier).toggle();
-      expect(container.read(vodLikeProvider(5)), isFalse);
+      expect(container.read(vodLikeProvider(5)).liked, isFalse);
       final unLike = stub.seen.where((request) => request.url.path == '/x/web-interface/archive/like').last;
       expect(Uri.splitQueryString(unLike.body!)['like'], '2'); // unlike takes 2
       expect(Uri.splitQueryString(unLike.body!)['csrf'], 'token456');
 
       await container.read(vodLikeProvider(5).notifier).toggle();
-      expect(container.read(vodLikeProvider(5)), isTrue);
+      expect(container.read(vodLikeProvider(5)).liked, isTrue);
       final reLike = stub.seen.where((request) => request.url.path == '/x/web-interface/archive/like').last;
       expect(Uri.splitQueryString(reLike.body!)['like'], '1');
 
       // The endpoint refuses: the flip comes back and the failure rethrows.
       stub.routes['/x/web-interface/archive/like'] = '{"code":-101,"message":"账号未登录"}';
       await expectLater(container.read(vodLikeProvider(5).notifier).toggle(), throwsA(isA<VodFailure>()));
-      expect(container.read(vodLikeProvider(5)), isTrue); // where it stood
+      expect(container.read(vodLikeProvider(5)).liked, isTrue); // where it stood
     });
   });
 
   group('the follow chip', () {
+    test('an unknown verdict reloads instead of guessing the relation', () async {
+      final stub = _RouteStub();
+      final container = signedIn(stub);
+      addTearDown(container.dispose);
+      container.listen(vodFollowUpProvider(7), (_, _) {});
+      final initial = container.read(vodFollowUpProvider(7));
+      expect(initial.followed, isNull);
+      expect(initial.loading, isTrue);
+      await pumpEventQueue();
+      expect(container.read(vodFollowUpProvider(7)).loading, isFalse);
+      final controller = container.read(vodFollowUpProvider(7).notifier);
+      expect(container.read(vodFollowUpProvider(7)).followed, isNull);
+
+      stub.routes['/x/relation'] = '{"code":0,"data":{"attribute":2}}';
+      await controller.reload();
+      expect(container.read(vodFollowUpProvider(7)).followed, isTrue);
+      expect(stub.seen.where((request) => request.url.path == '/x/relation'), hasLength(2));
+    });
+
     test('a second tap waits for the in-flight write instead of racing it', () async {
       final stub = _RouteStub()
         ..routes['/x/relation'] = '{"code":0,"data":{"attribute":0}}'
@@ -114,11 +172,11 @@ void main() {
       await controller.toggle();
       final writes = stub.seen.where((request) => request.url.path == '/x/relation/modify');
       expect(writes, hasLength(1));
-      expect(container.read(vodFollowUpProvider(7)), isTrue);
+      expect(container.read(vodFollowUpProvider(7)).followed, isTrue);
 
       gate.complete('{"code":0}');
       await first;
-      expect(container.read(vodFollowUpProvider(7)), isTrue);
+      expect(container.read(vodFollowUpProvider(7)).followed, isTrue);
     });
 
     test('a stale read failure does not erase the flip', () async {
@@ -132,11 +190,11 @@ void main() {
 
       final controller = container.read(vodFollowUpProvider(7).notifier);
       await controller.toggle();
-      expect(container.read(vodFollowUpProvider(7)), isTrue);
+      expect(container.read(vodFollowUpProvider(7)).followed, isTrue);
 
       gate.complete('not json');
       await pumpEventQueue();
-      expect(container.read(vodFollowUpProvider(7)), isTrue);
+      expect(container.read(vodFollowUpProvider(7)).followed, isTrue);
     });
 
     test('a stale read does not revert the flip', () async {
@@ -153,10 +211,10 @@ void main() {
       // The verdict's read is under way when the viewer flips.
       final controller = container.read(vodFollowUpProvider(7).notifier);
       await pumpEventQueue();
-      expect(container.read(vodFollowUpProvider(7)), isNull);
+      expect(container.read(vodFollowUpProvider(7)).followed, isNull);
 
       await controller.toggle();
-      expect(container.read(vodFollowUpProvider(7)), isTrue);
+      expect(container.read(vodFollowUpProvider(7)).followed, isTrue);
       final follow = stub.seen.where((request) => request.url.path == '/x/relation/modify').single;
       expect(Uri.splitQueryString(follow.body!)['act'], '1');
       expect(Uri.splitQueryString(follow.body!)['re_src'], '11');
@@ -165,11 +223,11 @@ void main() {
       // not overwrite what the viewer just chose.
       gate.complete('{"code":0,"data":{"attribute":0}}');
       await pumpEventQueue();
-      expect(container.read(vodFollowUpProvider(7)), isTrue);
+      expect(container.read(vodFollowUpProvider(7)).followed, isTrue);
 
       // The un-follow still speaks its own verb.
       await controller.toggle();
-      expect(container.read(vodFollowUpProvider(7)), isFalse);
+      expect(container.read(vodFollowUpProvider(7)).followed, isFalse);
       final unfollow = stub.seen.where((request) => request.url.path == '/x/relation/modify').last;
       expect(Uri.splitQueryString(unfollow.body!)['act'], '2');
     });
@@ -381,6 +439,46 @@ void main() {
       expect(controller.of(9).nextPage, 3);
       expect(controller.of(9).error, isNull);
       expect(secondAttempts, 2);
+    });
+
+    test('a failed refresh retries page one instead of the old next page', () async {
+      final stub = _RouteStub();
+      var refreshes = 0;
+      stub.handlers['/x/v2/reply'] = (request) {
+        final page = int.parse(request.url.queryParameters['pn'] ?? '1');
+        if (page == 1) {
+          refreshes += 1;
+          if (refreshes == 2) return '{"code":-404,"message":"首页故障"}';
+        }
+        return jsonReply(
+          replies: [
+            {
+              'rpid': page,
+              'member': {'uname': '第$page页'},
+              'content': {'message': '第$refreshes次首页'},
+            },
+          ],
+          count: 100,
+        );
+      };
+      final container = signedIn(stub);
+      addTearDown(container.dispose);
+      container.listen(vodCommentsProvider, (_, _) {});
+      final controller = container.read(vodCommentsProvider.notifier);
+
+      await controller.open(9);
+      await controller.loadMore(9);
+      expect(controller.of(9).nextPage, 3);
+      await controller.refresh(9);
+      expect(controller.of(9).error, isNotNull);
+      expect(controller.of(9).comments.map((comment) => comment.id), [1, 2]);
+
+      await controller.retry(9);
+      final retried = controller.of(9);
+      expect(retried.comments.map((comment) => comment.id), [1]);
+      expect(retried.nextPage, 2);
+      expect(retried.error, isNull);
+      expect(stub.seen.last.url.queryParameters['pn'], '1');
     });
 
     test('different videos finish their own in-flight reads', () async {

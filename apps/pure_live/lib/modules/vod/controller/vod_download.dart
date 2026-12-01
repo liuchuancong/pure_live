@@ -25,12 +25,18 @@ String vodDownloadFileName({
 }
 
 /// A file named [name] in [folder] that does not exist yet, adding `_2`,
-/// `_3` … when the name is taken.
-File freeDownloadFile(Directory folder, String name) {
+/// `_3` … when the name is taken or already reserved by a queued task.
+File freeDownloadFile(Directory folder, String name, {Set<String> reservedPaths = const {}}) {
   final base = p.basenameWithoutExtension(name);
   final extension = p.extension(name);
   var file = File(p.join(folder.path, name));
-  for (var index = 2; file.existsSync(); index++) {
+  for (
+    var index = 2;
+    file.existsSync() ||
+        File('${file.path}.part').existsSync() ||
+        reservedPaths.any((path) => p.equals(p.normalize(path), file.path));
+    index++
+  ) {
     file = File(p.join(folder.path, '${base}_$index$extension'));
   }
   return file;

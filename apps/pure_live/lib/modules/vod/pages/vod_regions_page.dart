@@ -7,10 +7,11 @@ import 'package:go_router/go_router.dart' show GoRouterHelper;
 import 'package:live_vod/live_vod.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/vod/controller/vod_controller.dart';
 import 'package:pure_live/modules/vod/widgets/vod_toolbar.dart' show VodFeedToolbar, kVodFeedTabsStyle;
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
-    show VodVideoCard, VodVideoRow, kVodCardInfoExtent, kVodRowExtent;
+    show VodVideoCard, VodVideoRow, kVodCardInfoExtent, vodVideoRowExtent;
 import 'package:pure_live/shared/shared.dart';
 
 /// The regions the 分区 page offers: the channel ids (1xxx) the region feed
@@ -91,7 +92,7 @@ final class _VodRegionsPageState extends ConsumerState<VodRegionsPage> {
   @override
   void didUpdateWidget(VodRegionsPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.channel != _channel) _select(widget.channel);
+    if (oldWidget.channel != widget.channel) _select(widget.channel);
   }
 
   @override
@@ -127,7 +128,7 @@ final class _VodRegionsPageState extends ConsumerState<VodRegionsPage> {
   Widget build(BuildContext context) {
     ref.listen(vodClientProvider, (_, _) => _ensureFeed(_key));
     final t = context.t;
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -181,18 +182,13 @@ final class _RegionFeedView extends ConsumerWidget {
     final feed = ref.watch(vodFeedProvider.select((feeds) => feeds[feedKey]));
     final state = feed ?? (videos: const <VodVideo>[], nextPage: 1, hasMore: true, loading: true, error: null);
     final controller = ref.read(vodFeedProvider.notifier);
-    // The toolbar's word narrows the region's loaded videos in place.
     final filter = ref.watch(inlineFilterProvider(NavigationItem.vodRegions));
-    final videos = [
-      for (final video in state.videos)
-        if (inlineFilterKeeps(filter, [video.title, ?video.uploader])) video,
-    ];
     final grid = PagedCardGrid<VodVideo>(
       key: ValueKey(feedKey),
       scrollController: scrollController,
-      items: videos,
+      items: state.videos,
       layout: ref.watch(browseLayoutProvider),
-      listMainAxisExtent: kVodRowExtent,
+      listMainAxisExtent: vodVideoRowExtent(context),
       listItemBuilder: (context, video) => VodVideoRow(video: video, onOpen: () => onOpen(video)),
       infoExtent: kVodCardInfoExtent,
       crossSpacing: browse.crossSpacing,
@@ -200,22 +196,23 @@ final class _RegionFeedView extends ConsumerWidget {
       isLoading: state.loading,
       hasMore: state.hasMore,
       onLoadMore: () => controller.loadMore(feedKey),
+      itemFilter: (video) => inlineFilterKeeps(filter, [video.title, ?video.uploader]),
       error: state.error?.message,
-      onRetry: () => controller.refresh(feedKey),
+      onRetry: () => controller.retry(feedKey),
       onRefresh: () => controller.refresh(feedKey),
       refreshError: state.error?.message,
       emptyIcon: DsIcons.film,
       emptyTitle: t.common.empty,
-      emptyDescription: emptyHint,
+      emptyDescription: filter != null && state.videos.isNotEmpty ? t.vod.noResultsDescription : emptyHint,
       itemBuilder: (context, video) => VodVideoCard(video: video, onOpen: () => onOpen(video), preview: true),
     );
-    if (filter == null) return grid;
     return Column(
       children: [
-        InlineFilterBar(
-          word: filter,
-          onClear: () => ref.read(inlineFilterProvider(NavigationItem.vodRegions).notifier).clear(),
-        ),
+        if (filter != null)
+          InlineFilterBar(
+            word: filter,
+            onClear: () => ref.read(inlineFilterProvider(NavigationItem.vodRegions).notifier).clear(),
+          ),
         Expanded(child: grid),
       ],
     );

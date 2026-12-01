@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:desen_ui/desen_ui.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart' show KeyDownEvent, KeyEvent, KeyRepeatEvent, LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
@@ -66,6 +69,7 @@ final class VodGestureTip extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: DsSpace.s40),
           child: Container(
+            constraints: const BoxConstraints(maxWidth: 320),
             padding: const EdgeInsets.symmetric(horizontal: DsSpace.s20, vertical: DsSpace.s12),
             decoration: DsBoxDecoration(
               color: OnVideoColors.scrimDeep,
@@ -78,12 +82,21 @@ final class VodGestureTip extends StatelessWidget {
                 DsIcon(kind.icon, size: 22, color: OnVideoColors.foreground),
                 Text(
                   value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
                   style: theme.typography.numeric(
                     theme.typography.title.copyWith(color: OnVideoColors.foreground, fontWeight: FontWeight.w600),
                   ),
                 ),
                 if (note != null && note!.isNotEmpty)
-                  Text(note!, style: theme.typography.caption.copyWith(color: OnVideoColors.inkSubtle)),
+                  Text(
+                    note!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: theme.typography.caption.copyWith(color: OnVideoColors.inkSubtle),
+                  ),
               ],
             ),
           ),
@@ -162,7 +175,7 @@ final class _VodSeekBarState extends State<VodSeekBar> {
   static const double _hoverThickness = 6;
 
   /// The height the line is given to be hit in: a 4 px rule is not a target.
-  static const double _hitHeight = 18;
+  double get _hitHeight => math.max(24, DsTheme.sizesOf(context).minTapTarget);
 
   /// The bubble's picture box, near the frame the station's own sheets cut.
   static const double _frameWidth = 168;
@@ -231,7 +244,7 @@ final class _VodSeekBarState extends State<VodSeekBar> {
   @override
   Widget build(BuildContext context) {
     if (!_enabled) {
-      return const SizedBox(height: _hitHeight, child: SizedBox.expand());
+      return SizedBox(height: _hitHeight, child: const SizedBox.expand());
     }
     final shown = _shown;
     final thickness = _hovering ? _hoverThickness : _restThickness;
@@ -260,6 +273,7 @@ final class _VodSeekBarState extends State<VodSeekBar> {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final width = constraints.maxWidth.isFinite ? constraints.maxWidth : 0.0;
+              final bubbleWidth = math.min(_frameWidth, width);
               final bubble = _hovering && shown != null
                   ? PositionedDirectional(
                       bottom: _hitHeight,
@@ -267,12 +281,12 @@ final class _VodSeekBarState extends State<VodSeekBar> {
                       // the column size itself against no constraints at all, and
                       // a box the mouse tracker meets before its layout has a
                       // size is the hit test that throws.
-                      width: _frameWidth,
-                      start: (shown / (_total / 1000) * width - _frameWidth / 2).clamp(
+                      width: bubbleWidth,
+                      start: (shown / (_total / 1000) * width - bubbleWidth / 2).clamp(
                         0.0,
-                        (width - _frameWidth).clamp(0.0, width),
+                        (width - bubbleWidth).clamp(0.0, width),
                       ),
-                      child: _bubble(context, shown),
+                      child: _bubble(context, shown, bubbleWidth),
                     )
                   : const SizedBox.shrink();
               return MouseRegion(
@@ -358,7 +372,7 @@ final class _VodSeekBarState extends State<VodSeekBar> {
     );
   }
 
-  Widget _bubble(BuildContext context, double seconds) {
+  Widget _bubble(BuildContext context, double seconds, double width) {
     final theme = DsTheme.of(context);
     final chapter = _chapterAt(seconds);
     final frame = widget.preview?.urlAt(Duration(seconds: seconds.round()));
@@ -378,11 +392,11 @@ final class _VodSeekBarState extends State<VodSeekBar> {
                 image: cachedImage(
                   picture,
                   policy: ImageCachePolicies.videoCover,
-                  width: frame == null ? _frameWidth.round() : null,
+                  width: frame == null ? width.round() : null,
                 ),
                 fit: BoxFit.cover,
-                width: _frameWidth,
-                height: _frameHeight,
+                width: width,
+                height: width * _frameHeight / _frameWidth,
               ),
             ),
           ),
@@ -490,10 +504,12 @@ final class _SeekLinePainter extends CustomPainter {
       previous.played != played ||
       previous.scrub != scrub ||
       previous.thickness != thickness ||
-      previous.buffered.length != buffered.length ||
-      previous.marks.length != marks.length ||
+      !listEquals(previous.buffered, buffered) ||
+      !listEquals(previous.marks, marks) ||
       previous.track != track ||
-      previous.playedColor != playedColor;
+      previous.held != held ||
+      previous.playedColor != playedColor ||
+      previous.markColor != markColor;
 }
 
 /// The archive's subtitle line, under the flying danmaku and above the bar.
@@ -571,14 +587,23 @@ final class VodPictureNotice extends StatelessWidget {
           spacing: DsSpace.s8,
           children: [
             if (icon != null) DsIcon(icon!, size: theme.sizes.iconSm, color: OnVideoColors.foreground),
-            Text(text, style: theme.typography.caption.copyWith(color: OnVideoColors.foreground)),
+            Flexible(
+              child: Text(
+                text,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.typography.caption.copyWith(color: OnVideoColors.foreground),
+              ),
+            ),
             if (actionLabel != null && onAction != null)
-              DsButton(
-                variant: DsButtonVariant.ghost,
-                size: DsSize.xs,
-                onPressed: onAction,
-                style: const DsButtonStyle(foreground: OnVideoColors.foreground, background: Color(0x00000000)),
-                child: Text(actionLabel!),
+              Flexible(
+                child: DsButton(
+                  variant: DsButtonVariant.ghost,
+                  size: DsSize.xs,
+                  onPressed: onAction,
+                  style: const DsButtonStyle(foreground: OnVideoColors.foreground, background: Color(0x00000000)),
+                  child: Text(actionLabel!),
+                ),
               ),
           ],
         ),

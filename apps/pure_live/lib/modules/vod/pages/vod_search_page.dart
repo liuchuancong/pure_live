@@ -9,9 +9,19 @@ import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart';
 import 'package:pure_live/modules/vod/controller/vod_controller.dart';
-import 'package:pure_live/modules/vod/widgets/vod_toolbar.dart' show VodFeedToolbar, kVodFeedTabsStyle;
+import 'package:pure_live/modules/vod/widgets/vod_toolbar.dart' show VodFeedAction, VodFeedToolbar, kVodFeedTabsStyle;
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
-    show VodSeasonCard, VodUserRow, VodVideoCard, VodVideoRow, kVodCardInfoExtent, kVodRowExtent, kVodSeasonTileAspect;
+    show
+        VodSeasonCard,
+        VodStatePane,
+        VodUserRow,
+        VodVideoCard,
+        VodVideoRow,
+        kVodCardInfoExtent,
+        kVodSeasonCardInfoExtent,
+        kVodSeasonTileAspect,
+        vodUserRowExtent,
+        vodVideoRowExtent;
 import 'package:pure_live/shared/shared.dart';
 
 /// The kind's tab words, the reference's five search types.
@@ -127,13 +137,19 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
   }
 
   void _run() {
-    // The words join the history wall before the search answers: a re-ask
-    // of the front word is the record's own no-op. An empty ask is not
-    // one at all — the same quiet stand-down the huya search keeps.
     final word = _search.text.trim();
-    if (word.isEmpty) return;
+    if (word.isEmpty) {
+      unawaited(ref.read(vodProvider.notifier).search('', kind: _kind, order: _order, duration: _duration));
+      return;
+    }
+    // The words join the history wall before the search answers: a re-ask
+    // of the front word is the record's own no-op.
     unawaited(ref.read(vodSearchHistoryProvider.notifier).record(word));
     unawaited(ref.read(vodProvider.notifier).search(word, kind: _kind, order: _order, duration: _duration));
+  }
+
+  void _onQueryChanged(String value) {
+    if (value.trim().isEmpty && ref.read(vodProvider).query.isNotEmpty) _run();
   }
 
   /// Puts a history word back in the field and asks it again — the chip's
@@ -204,7 +220,7 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     final vod = ref.watch(vodProvider);
     final settings = ref.watch(browseSettingsProvider);
     final layout = ref.watch(browseLayoutProvider);
@@ -221,45 +237,61 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // The head's first row: the field, the search verb beside it on a
-        // window that holds one (a narrow page submits from the keyboard),
-        // and the archive tab's condition entry in the accent once a
-        // condition stands away from its default.
+        // The head's first row: the field and its search verb at every width;
+        // the archive tab's condition entry follows on a window that holds it.
         Padding(
           padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s8),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: _kSearchHeadMaxWidth),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: DsSearchField(
-                      controller: _search,
-                      autofocus: true,
-                      placeholder: t.vod.searchHint,
-                      onSubmitted: (_) => _run(),
-                    ),
-                  ),
-                  if (!narrow) ...[
-                    const SizedBox(width: DsSpace.s8),
-                    DsButton(
-                      variant: DsButtonVariant.ghost,
-                      size: DsSize.sm,
-                      onPressed: _run,
-                      child: Text(t.vod.search),
-                    ),
-                  ],
-                  if (filterable) ...[
-                    const SizedBox(width: DsSpace.s8),
-                    DsButton.icon(
-                      variant: _filtered ? DsButtonVariant.tinted : DsButtonVariant.ghost,
-                      size: DsSize.sm,
-                      semanticLabel: t.vod.searchFilterTitle,
-                      onPressed: () => unawaited(_openFilters()),
-                      icon: const DsIcon(DsIcons.listFilter, size: 16),
-                    ),
-                  ],
-                ],
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final compact = constraints.maxWidth < LiveWindow.toolbar;
+                  return Row(
+                    children: [
+                      Expanded(
+                        child: DsSearchField(
+                          controller: _search,
+                          autofocus: true,
+                          placeholder: t.vod.searchHint,
+                          onChanged: _onQueryChanged,
+                          onSubmitted: (_) => _run(),
+                        ),
+                      ),
+                      const SizedBox(width: DsSpace.s8),
+                      ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: _search,
+                        builder: (context, value, _) {
+                          final enabled = value.text.trim().isNotEmpty;
+                          return compact
+                              ? DsButton.icon(
+                                  variant: DsButtonVariant.secondary,
+                                  size: DsSize.sm,
+                                  semanticLabel: t.vod.search,
+                                  onPressed: enabled ? _run : null,
+                                  icon: const DsIcon(DsIcons.search, size: 16),
+                                )
+                              : DsButton(
+                                  variant: DsButtonVariant.ghost,
+                                  size: DsSize.sm,
+                                  onPressed: enabled ? _run : null,
+                                  child: Text(t.vod.search),
+                                );
+                        },
+                      ),
+                      if (filterable && !narrow) ...[
+                        const SizedBox(width: DsSpace.s8),
+                        DsButton.icon(
+                          variant: _filtered ? DsButtonVariant.tinted : DsButtonVariant.ghost,
+                          size: DsSize.sm,
+                          semanticLabel: t.vod.searchFilterTitle,
+                          onPressed: () => unawaited(_openFilters()),
+                          icon: const DsIcon(DsIcons.listFilter, size: 16),
+                        ),
+                      ],
+                    ],
+                  );
+                },
               ),
             ),
           ),
@@ -301,6 +333,15 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
               ],
             ),
             showLayout: false,
+            localActions: true,
+            actions: [
+              if (narrow && filterable)
+                VodFeedAction(
+                  icon: DsIcons.listFilter,
+                  label: t.vod.searchFilterTitle,
+                  onPressed: () => unawaited(_openFilters()),
+                ),
+            ],
             onRefresh: searched ? _rerun : null,
           ),
         ),
@@ -309,6 +350,7 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
           // face, and the station's empty state stands in while it is bare.
           child: searched
               ? _SearchResults(
+                  key: ValueKey((vod.query, vod.kind, _order, _duration)),
                   state: vod,
                   controller: ref.read(vodProvider.notifier),
                   settings: settings,
@@ -430,6 +472,7 @@ final class _SearchResults extends StatelessWidget {
     required this.onVideo,
     required this.onSeason,
     required this.onUser,
+    super.key,
   });
 
   final VodState state;
@@ -451,7 +494,7 @@ final class _SearchResults extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.t;
     if (state.query.isEmpty) {
-      return Center(
+      return VodStatePane(
         child: DsEmptyState(
           icon: const DsIcon(DsIcons.search),
           title: Text(t.vod.idleTitle),
@@ -467,7 +510,7 @@ final class _SearchResults extends StatelessWidget {
           layout: layout,
           // The row card is a cover beside two text lines, the same fixed
           // height the browse feeds' list layout holds it at.
-          listMainAxisExtent: kVodRowExtent,
+          listMainAxisExtent: vodVideoRowExtent(context),
           listItemBuilder: (context, video) => VodVideoRow(video: video, onOpen: () => onVideo(video)),
           infoExtent: kVodCardInfoExtent,
           crossSpacing: settings.crossSpacing,
@@ -491,6 +534,7 @@ final class _SearchResults extends StatelessWidget {
         return PagedCardGrid<VodSeason>(
           items: state.seasons,
           aspectRatio: kVodSeasonTileAspect,
+          infoExtent: kVodSeasonCardInfoExtent,
           crossSpacing: settings.crossSpacing,
           mainSpacing: settings.mainSpacing,
           isLoading: state.loading,
@@ -510,7 +554,7 @@ final class _SearchResults extends StatelessWidget {
         return PagedCardGrid<VodUser>(
           items: state.users,
           layout: CardLayout.list,
-          listMainAxisExtent: kVodRowExtent,
+          listMainAxisExtent: vodUserRowExtent(context),
           listItemBuilder: (context, user) => VodUserRow(user: user, onOpen: () => onUser(user)),
           crossSpacing: settings.crossSpacing,
           mainSpacing: settings.mainSpacing,
@@ -557,10 +601,10 @@ final class _SearchIdleHistory extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     final history = ref.watch(vodSearchHistoryProvider);
     if (history.isEmpty) {
-      return Center(
+      return VodStatePane(
         child: DsEmptyState(
           icon: const DsIcon(DsIcons.search),
           title: Text(t.vod.idleTitle),
@@ -570,6 +614,18 @@ final class _SearchIdleHistory extends ConsumerWidget {
     }
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
+    final title = Text(
+      t.vod.searchHistory,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: theme.typography.caption.copyWith(color: colors.textMuted),
+    );
+    final clear = DsButton(
+      size: DsSize.sm,
+      variant: DsButtonVariant.ghost,
+      onPressed: () => unawaited(_clearHistory(context, ref)),
+      child: Text(t.vod.searchHistoryClear, maxLines: 1, overflow: TextOverflow.ellipsis),
+    );
     return ListView(
       padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s12),
       children: [
@@ -582,40 +638,58 @@ final class _SearchIdleHistory extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(t.vod.searchHistory, style: theme.typography.caption.copyWith(color: colors.textMuted)),
-                const SizedBox(height: DsSpace.s8),
-                Row(
-                  spacing: DsSpace.s8,
-                  children: [
-                    Expanded(
-                      child: Wrap(
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final roomy =
+                        constraints.maxWidth >= 520 && AdaptiveLayoutScope.textScalerOf(context).scale(14) <= 21;
+                    if (roomy) {
+                      return Row(
                         spacing: DsSpace.s8,
-                        runSpacing: DsSpace.s8,
                         children: [
-                          for (final word in history)
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              spacing: DsSpace.s4,
-                              children: [
-                                DsChip(label: Text(word), selected: false, onChanged: (_) => onPick(word)),
-                                DsButton.icon(
-                                  variant: DsButtonVariant.ghost,
-                                  size: DsSize.sm,
-                                  semanticLabel: t.vod.searchHistoryRemove(word: word),
-                                  onPressed: () => ref.read(vodSearchHistoryProvider.notifier).remove(word),
-                                  icon: const DsIcon(DsIcons.x, size: 14),
-                                ),
-                              ],
-                            ),
+                          Expanded(child: title),
+                          clear,
                         ],
+                      );
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: DsSpace.s4,
+                      children: [
+                        title,
+                        Align(alignment: AlignmentDirectional.centerEnd, child: clear),
+                      ],
+                    );
+                  },
+                ),
+                const SizedBox(height: DsSpace.s8),
+                Wrap(
+                  spacing: DsSpace.s8,
+                  runSpacing: DsSpace.s8,
+                  children: [
+                    for (final word in history)
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 320),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: DsSpace.s4,
+                          children: [
+                            Flexible(
+                              child: DsChip(
+                                label: Text(word, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                selected: false,
+                                onChanged: (_) => onPick(word),
+                              ),
+                            ),
+                            DsButton.icon(
+                              variant: DsButtonVariant.ghost,
+                              size: DsSize.sm,
+                              semanticLabel: t.vod.searchHistoryRemove(word: word),
+                              onPressed: () => ref.read(vodSearchHistoryProvider.notifier).remove(word),
+                              icon: const DsIcon(DsIcons.x, size: 14),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    DsButton(
-                      size: DsSize.sm,
-                      variant: DsButtonVariant.ghost,
-                      onPressed: () => unawaited(_clearHistory(context, ref)),
-                      child: Text(t.vod.searchHistoryClear),
-                    ),
                   ],
                 ),
               ],

@@ -1,4 +1,5 @@
 import 'dart:async' show unawaited;
+import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
@@ -8,6 +9,8 @@ import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/vod/controller/vod_card_settings.dart';
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart';
+import 'package:pure_live/shared/grids/grids.dart' show ratioCardTileHeight;
+import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 /// The piece every card of this station can draw, with the icon and the word
@@ -48,6 +51,8 @@ final class VodCardPreviewPage extends ConsumerWidget {
     final colors = DsTheme.colorsOf(context);
     final visibility = ref.watch(vodCardSettingsProvider);
     final controller = ref.read(vodCardSettingsProvider.notifier);
+    final textScaler = AdaptiveLayoutScope.textScalerOf(context);
+    final videoInfoExtent = math.max(kVodCardInfoExtent, textScaler.scale(kVodCardInfoExtent));
     return SettingsPreviewPage(
       icon: DsIcons.idCard,
       title: t.settings.roomCardPreview,
@@ -65,24 +70,50 @@ final class VodCardPreviewPage extends ConsumerWidget {
       // The card lives on the app's page, not over media: the stage takes the
       // page's colour so a light skin previews a light page.
       stageColor: colors.canvas,
-      stage: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(DsSpace.s20),
-          // Both samples keep the width a feed gives them and are scaled down
-          // whole, so a small stage shrinks them instead of squeezing the
-          // information line the switches are about.
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: DsSpace.s16,
-              children: [
-                SizedBox(width: 320, child: VodVideoCard(video: _sampleVideo(t))),
-                SizedBox(width: 320, child: VodSeasonCard(season: _sampleSeason(t))),
-              ],
-            ),
-          ),
-        ),
+      stage: LayoutBuilder(
+        builder: (context, constraints) {
+          const stagePadding = DsSpace.s20;
+          const cardsGap = DsSpace.s16;
+          const sideBySideWidth = 320 + kVodPosterCardWidth + cardsGap + stagePadding * 2;
+          final available = math.max(0, constraints.maxWidth - stagePadding * 2).toDouble();
+          final videoWidth = available < 320 ? available : 320.0;
+          final seasonWidth = math.min(kVodPosterCardWidth, available);
+          final videoHeight = videoWidth * 9 / 16 + videoInfoExtent;
+          final seasonHeight = ratioCardTileHeight(
+            context,
+            seasonWidth,
+            aspectRatio: kVodSeasonTileAspect,
+            infoExtent: kVodSeasonCardInfoExtent,
+          );
+          final video = SizedBox(
+            width: videoWidth,
+            height: videoHeight,
+            child: VodVideoCard(video: _sampleVideo(t)),
+          );
+          final season = SizedBox(
+            width: seasonWidth,
+            height: seasonHeight,
+            child: VodSeasonCard(season: _sampleSeason(t)),
+          );
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(stagePadding),
+            child: constraints.maxWidth >= sideBySideWidth
+                ? Center(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: cardsGap,
+                      children: [video, season],
+                    ),
+                  )
+                : Column(
+                    children: [
+                      Center(child: video),
+                      const SizedBox(height: cardsGap),
+                      Center(child: season),
+                    ],
+                  ),
+          );
+        },
       ),
       settings: DsListSection(
         header: Text(t.vod.cardElements),
@@ -92,6 +123,7 @@ final class VodCardPreviewPage extends ConsumerWidget {
               leading: DsIcon(icon),
               title: label,
               control: DsSwitch(
+                semanticLabel: label,
                 value: visibility.shows(element),
                 onChanged: (value) => unawaited(controller.setElement(element, visible: value)),
               ),

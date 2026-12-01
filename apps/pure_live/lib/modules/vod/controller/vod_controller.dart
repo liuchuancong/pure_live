@@ -189,7 +189,7 @@ final class VodController extends Notifier<VodState> {
         seasons: state.seasons,
         users: state.users,
         nextPage: state.nextPage,
-        hasMore: false,
+        hasMore: page != 1 && state.hasMore,
         loading: false,
         error: failure is VodFailure ? failure : VodFailure(failure.toString()),
       );
@@ -279,6 +279,9 @@ String vodFeedKey(VodFeedKind kind, {int id = 0}) => switch (kind) {
 final class VodFeedController extends Notifier<Map<String, VodFeedState>> {
   /// Pages in a row that brought nothing new, per feed key.
   final Map<String, int> _stagnant = {};
+
+  /// The page each feed's retry belongs to, which may be a failed refresh.
+  final Map<String, int> _failedPages = {};
   int _generation = 0;
 
   @override
@@ -286,6 +289,7 @@ final class VodFeedController extends Notifier<Map<String, VodFeedState>> {
     ref.watch(vodClientProvider);
     _generation++;
     _stagnant.clear();
+    _failedPages.clear();
     return const {};
   }
 
@@ -307,6 +311,9 @@ final class VodFeedController extends Notifier<Map<String, VodFeedState>> {
 
   /// Reloads the feed from its first page (the pull gesture).
   Future<void> refresh(String key) => _load(key, 1);
+
+  /// Retries the failed page, including a failed refresh.
+  Future<void> retry(String key) => _load(key, _failedPages[key] ?? feedOf(key).nextPage);
 
   Future<void> _load(String key, int page) async {
     final current = feedOf(key);
@@ -343,6 +350,7 @@ final class VodFeedController extends Notifier<Map<String, VodFeedState>> {
       final fresh = page == 1 || merged.length > open.videos.length;
       final stagnant = fresh ? 0 : (_stagnant[key] ?? 0) + 1;
       _stagnant[key] = stagnant;
+      _failedPages.remove(key);
       state = {
         ...state,
         key: _with(open, videos: merged, nextPage: page + 1, hasMore: answer.hasMore && stagnant < 2, loading: false),
@@ -351,12 +359,13 @@ final class VodFeedController extends Notifier<Map<String, VodFeedState>> {
       if (!ref.mounted || generation != _generation) return;
       final open = state[key];
       if (open == null) return;
+      _failedPages[key] = page;
       state = {
         ...state,
         key: _with(
           open,
           loading: false,
-          hasMore: false,
+          hasMore: (page != 1 || open.videos.isNotEmpty) && open.hasMore,
           error: failure is VodFailure ? failure : VodFailure(failure.toString()),
         ),
       };
@@ -422,11 +431,13 @@ final class VodUploaderState {
 /// One UP主's space videos, paged.
 final class VodUploaderController extends Notifier<VodUploaderState> {
   int _generation = 0;
+  int? _failedPage;
 
   @override
   VodUploaderState build() {
     ref.listen(vodClientProvider, (_, _) {
       _generation++;
+      _failedPage = null;
       state = const VodUploaderState();
     });
     return const VodUploaderState();
@@ -435,6 +446,7 @@ final class VodUploaderController extends Notifier<VodUploaderState> {
   /// Opens [mid]'s space; another mid starts it over.
   Future<void> open(String mid) async {
     if (state.mid == mid && (state.videos.isNotEmpty || state.loading)) return;
+    _failedPage = null;
     state = VodUploaderState(mid: mid);
     await _load(1);
   }
@@ -449,7 +461,7 @@ final class VodUploaderController extends Notifier<VodUploaderState> {
   Future<void> refresh() => _load(1);
 
   /// Retries the page that failed without discarding earlier pages.
-  Future<void> retry() => _load(state.nextPage);
+  Future<void> retry() => _load(_failedPage ?? state.nextPage);
 
   Future<void> _load(int page) async {
     if (state.loading) return;
@@ -468,6 +480,7 @@ final class VodUploaderController extends Notifier<VodUploaderState> {
           ? const VodSearchPage(videos: [])
           : await ref.read(vodClientProvider).spaceVideos(number, page: page);
       if (!ref.mounted || generation != _generation || state.mid != mid) return;
+      _failedPage = null;
       final merged = page == 1 ? [...answer.videos] : [...state.videos];
       if (page > 1) {
         final seen = {for (final video in merged) video.id};
@@ -483,11 +496,12 @@ final class VodUploaderController extends Notifier<VodUploaderState> {
       );
     } on Object catch (failure) {
       if (!ref.mounted || generation != _generation || state.mid != mid) return;
+      _failedPage = page;
       state = VodUploaderState(
         mid: mid,
         videos: state.videos,
         nextPage: state.nextPage,
-        hasMore: false,
+        hasMore: (page != 1 || state.videos.isNotEmpty) && state.hasMore,
         error: failure,
       );
     }

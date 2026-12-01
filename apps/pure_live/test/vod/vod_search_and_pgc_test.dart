@@ -157,6 +157,7 @@ void main() {
       await notifier.loadMore();
       expect(container.read(vodProvider).videos.single.bvid, 'BV1');
       expect(container.read(vodProvider).nextPage, 2);
+      expect(container.read(vodProvider).hasMore, isTrue);
       expect(container.read(vodProvider).error, isNotNull);
 
       await notifier.retry();
@@ -483,6 +484,43 @@ void main() {
       expect(retried.hasMore, isTrue);
       expect(retried.error, isNull);
       expect(attempts, 3);
+    });
+
+    test('a failed refresh retries cursor zero instead of the old cursor', () async {
+      var calls = 0;
+      http.route('pgc/page/web', (url) async {
+        calls += 1;
+        expect(url.queryParameters['coursor'], calls == 2 ? '12' : '0');
+        if (calls == 3) throw StateError('the replacement head is down');
+        return _ok(
+          jsonEncode({
+            'code': 0,
+            'data': {
+              'items': [
+                {'season_id': calls, 'season_title': '第 $calls 次回答'},
+              ],
+              'coursor': calls * 12,
+              'has_next': true,
+            },
+          }),
+        );
+      });
+      final container = containerWith();
+      final notifier = container.read(vodPgcProvider.notifier);
+
+      await notifier.open(1);
+      await notifier.loadMore(1);
+      expect(notifier.of(1).cursor, 24);
+      await notifier.refresh(1);
+      expect(notifier.of(1).error, isNotNull);
+      expect(notifier.of(1).cursor, 24);
+
+      await notifier.retry(1);
+      final retried = notifier.of(1);
+      expect(retried.seasons.map((season) => season.seasonId), [4]);
+      expect(retried.cursor, 48);
+      expect(retried.error, isNull);
+      expect(calls, 4);
     });
 
     test("a failed page lands as the catalogue's error, and a refresh starts over", () async {

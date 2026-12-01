@@ -33,6 +33,7 @@ Future<int?> showVodJumpDialog(
           keyboardType: TextInputType.number,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           placeholder: '1–$count',
+          semanticLabel: title,
           onSubmitted: (_) => Navigator.of(dialogContext).pop(parse(controller.text)),
         ),
         actions: [

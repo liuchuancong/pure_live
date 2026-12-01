@@ -197,6 +197,77 @@ void main() {
       expect(feed.error, isNotNull);
     });
 
+    test('a failed later page retries itself and keeps the first page', () async {
+      var secondAttempts = 0;
+      http.route('popular', (url) async {
+        final page = int.parse(url.queryParameters['pn'] ?? '1');
+        if (page == 2 && ++secondAttempts == 1) throw StateError('the second page is down');
+        return _ok(
+          jsonEncode({
+            'code': 0,
+            'data': {
+              'list': [videoRow('BV$page', '第 $page 页')],
+              'no_more': false,
+            },
+          }),
+        );
+      });
+      final container = containerWith();
+      final notifier = container.read(vodFeedProvider.notifier);
+
+      await notifier.open('popular');
+      await notifier.loadMore('popular');
+      final failed = notifier.feedOf('popular');
+      expect(failed.videos.single.id, 'BV1');
+      expect(failed.nextPage, 2);
+      expect(failed.hasMore, isTrue);
+      expect(failed.error, isNotNull);
+
+      await notifier.retry('popular');
+      final retried = notifier.feedOf('popular');
+      expect(retried.videos.map((video) => video.id), ['BV1', 'BV2']);
+      expect(retried.nextPage, 3);
+      expect(retried.error, isNull);
+      expect(secondAttempts, 2);
+    });
+
+    test('a failed refresh retries page one instead of the stale next page', () async {
+      var refreshes = 0;
+      http.route('popular', (url) async {
+        final page = int.parse(url.queryParameters['pn'] ?? '1');
+        if (page == 1) {
+          refreshes += 1;
+          if (refreshes == 2) throw StateError('the replacement head is down');
+        }
+        return _ok(
+          jsonEncode({
+            'code': 0,
+            'data': {
+              'list': [videoRow('BV${page}_$refreshes', '第 $page 次首页')],
+              'no_more': false,
+            },
+          }),
+        );
+      });
+      final container = containerWith();
+      final notifier = container.read(vodFeedProvider.notifier);
+
+      await notifier.open('popular');
+      await notifier.loadMore('popular');
+      expect(notifier.feedOf('popular').nextPage, 3);
+      await notifier.refresh('popular');
+      expect(notifier.feedOf('popular').videos.map((video) => video.id), ['BV1_1', 'BV2_1']);
+      expect(notifier.feedOf('popular').hasMore, isTrue);
+      expect(notifier.feedOf('popular').error, isNotNull);
+
+      await notifier.retry('popular');
+      final retried = notifier.feedOf('popular');
+      expect(retried.videos.map((video) => video.id), ['BV1_3']);
+      expect(retried.nextPage, 2);
+      expect(retried.error, isNull);
+      expect(http.calls.last.queryParameters['pn'], '1');
+    });
+
     test('a blank search clears the page without asking the platform', () async {
       final container = containerWith();
       final notifier = container.read(vodProvider.notifier);

@@ -7,12 +7,14 @@ import 'package:go_router/go_router.dart' show GoRouterHelper;
 import 'package:live_vod/live_vod.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/account/account.dart' show showBilibiliWebLoginPage;
+import 'package:pure_live/features/account/bilibili_web_cookies.dart' show bilibiliWebLoginAvailable;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/vod/controller/vod_controller.dart';
 import 'package:pure_live/modules/vod/controller/vod_social.dart';
 import 'package:pure_live/modules/vod/widgets/vod_toolbar.dart' show VodFeedToolbar, kVodFeedTabsStyle;
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
-    show VodDynamicRow, VodVideoCard, VodVideoRow, kVodCardInfoExtent, kVodRowExtent;
+    show VodDynamicRow, VodStatePane, VodVideoCard, VodVideoRow, kVodCardInfoExtent, vodVideoRowExtent;
 import 'package:pure_live/shared/shared.dart';
 
 /// The station's home: the reference's 主页 rail entry, on its three tabs in
@@ -64,7 +66,7 @@ final class _VodPageState extends ConsumerState<VodPage> {
     super.didUpdateWidget(oldWidget);
     // The shell keeps this state while the menu moves between the station's
     // entries, so a new entry has to move the page to its tab.
-    if (widget.tab != _tab) _selectTab(widget.tab);
+    if (oldWidget.tab != widget.tab) _selectTab(widget.tab);
   }
 
   @override
@@ -99,6 +101,7 @@ final class _VodPageState extends ConsumerState<VodPage> {
 
   void _selectTab(VodTab tab) {
     if (tab == _tab) return;
+    ref.read(inlineFilterProvider(NavigationItem.vod).notifier).clear();
     setState(() => _tab = tab);
     switch (tab) {
       case VodTab.recommend:
@@ -126,7 +129,6 @@ final class _VodPageState extends ConsumerState<VodPage> {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.t;
     ref.listen(vodClientProvider, (_, _) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
@@ -140,7 +142,8 @@ final class _VodPageState extends ConsumerState<VodPage> {
         }
       });
     });
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final t = context.t;
+    final inset = PageLayoutScope.insetOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -202,20 +205,24 @@ final class _VodFeedView extends ConsumerWidget {
     final feed = ref.watch(vodFeedProvider.select((feeds) => feeds[feedKey]));
     final state = feed ?? (videos: const <VodVideo>[], nextPage: 1, hasMore: true, loading: true, error: null);
     final controller = ref.read(vodFeedProvider.notifier);
-    // The toolbar's word narrows the feed's loaded videos in place — the
-    // live module's list pages' way; the server's paging is not re-asked.
+    // The toolbar's word narrows each source page after it is paged, so a
+    // page with no matches can still advance to the next block.
     final filter = ref.watch(inlineFilterProvider(NavigationItem.vod));
-    final videos = [
-      for (final video in state.videos)
-        if (inlineFilterKeeps(filter, [video.title, ?video.uploader])) video,
-    ];
+    final ranked = feedKey == vodFeedKey(VodFeedKind.popular);
+    final ranks = ranked
+        ? {
+            for (var index = 0; index < state.videos.length; index++)
+              state.videos[index].bvid ?? state.videos[index].id: index + 1,
+          }
+        : const <String, int>{};
     final grid = PagedCardGrid<VodVideo>(
       scrollController: scrollController,
-      items: videos,
+      items: state.videos,
+      itemFilter: (video) => inlineFilterKeeps(filter, [video.title, ?video.uploader]),
       layout: ref.watch(browseLayoutProvider),
       // The archive row is a cover beside two text lines: a hair taller
       // than the room row so a two-line title never presses on its edge.
-      listMainAxisExtent: kVodRowExtent,
+      listMainAxisExtent: vodVideoRowExtent(context),
       listItemBuilder: (context, video) => VodVideoRow(video: video, onOpen: () => onOpen(video)),
       infoExtent: kVodCardInfoExtent,
       crossSpacing: browse.crossSpacing,
@@ -224,21 +231,26 @@ final class _VodFeedView extends ConsumerWidget {
       hasMore: state.hasMore,
       onLoadMore: () => controller.loadMore(feedKey),
       error: state.error?.message,
-      onRetry: () => controller.refresh(feedKey),
+      onRetry: () => controller.retry(feedKey),
       onRefresh: () => controller.refresh(feedKey),
       refreshError: state.error?.message,
       emptyIcon: DsIcons.film,
       emptyTitle: t.common.empty,
       emptyDescription: t.vod.noResultsDescription,
-      itemBuilder: (context, video) => VodVideoCard(video: video, onOpen: () => onOpen(video), preview: true),
+      itemBuilder: (context, video) => VodVideoCard(
+        video: video,
+        onOpen: () => onOpen(video),
+        preview: true,
+        rank: ranked ? ranks[video.bvid ?? video.id] : null,
+      ),
     );
-    if (filter == null) return grid;
     return Column(
       children: [
-        InlineFilterBar(
-          word: filter,
-          onClear: () => ref.read(inlineFilterProvider(NavigationItem.vod).notifier).clear(),
-        ),
+        if (filter != null)
+          InlineFilterBar(
+            word: filter,
+            onClear: () => ref.read(inlineFilterProvider(NavigationItem.vod).notifier).clear(),
+          ),
         Expanded(child: grid),
       ],
     );
@@ -274,14 +286,14 @@ final class _VodDynamicsViewState extends ConsumerState<_VodDynamicsView> {
   Widget build(BuildContext context) {
     final t = context.t;
     final ref = this.ref;
-    final inset = LiveWindow.pageInset(MediaQuery.sizeOf(context).width);
+    final inset = PageLayoutScope.insetOf(context);
     final account = ref.watch(vodAccountProvider);
     final login = account.value;
     if (account.isLoading && login == null) {
       return const Padding(padding: EdgeInsets.all(DsSpace.s16), child: SkeletonRows(rows: 5));
     }
     if (account.hasError && login == null) {
-      return Center(
+      return VodStatePane(
         child: DsEmptyState(
           icon: const DsIcon(DsIcons.rss),
           title: Text(t.common.loadFailed),
@@ -297,74 +309,135 @@ final class _VodDynamicsViewState extends ConsumerState<_VodDynamicsView> {
       );
     }
     if (login == null || !login.isLogin) {
-      return Center(
+      return VodStatePane(
         child: DsEmptyState(
           icon: const DsIcon(DsIcons.rss),
           title: Text(t.vod.dynamicsLoginTitle),
           description: Text(t.vod.dynamicsLoginDescription),
           actions: [
-            DsButton(
-              variant: DsButtonVariant.primary,
-              onPressed: () => unawaited(showBilibiliWebLoginPage(context)),
-              child: Text(t.vod.signIn),
-            ),
+            if (bilibiliWebLoginAvailable)
+              DsButton(
+                variant: DsButtonVariant.primary,
+                onPressed: () => unawaited(showBilibiliWebLoginPage(context)),
+                child: Text(t.vod.signIn),
+              ),
           ],
         ),
       );
     }
     final state = ref.watch(vodDynamicsProvider);
     final controller = ref.read(vodDynamicsProvider.notifier);
+    final filter = ref.watch(inlineFilterProvider(NavigationItem.vod));
+    final shownPosts = [
+      for (final post in state.items)
+        if (inlineFilterKeeps(filter, [post.author, post.text, ?post.bvid])) post,
+    ];
+    Widget framed(Widget child) => Column(
+      children: [
+        if (state.loading && !state.hasMore && state.items.isNotEmpty) const RefreshProgressBar(),
+        if (filter != null)
+          InlineFilterBar(
+            word: filter,
+            onClear: () => ref.read(inlineFilterProvider(NavigationItem.vod).notifier).clear(),
+          ),
+        Expanded(child: child),
+      ],
+    );
     if (state.error != null && state.items.isEmpty) {
-      return Center(
-        child: DsEmptyState(
-          icon: const DsIcon(DsIcons.rss),
-          title: Text(t.vod.dynamicsFailed),
-          description: Text(state.error!.message),
-          actions: [
-            DsButton(
-              variant: DsButtonVariant.secondary,
-              onPressed: () => unawaited(controller.refresh()),
-              child: Text(t.common.retry),
-            ),
-          ],
+      return framed(
+        VodStatePane(
+          child: DsEmptyState(
+            icon: const DsIcon(DsIcons.rss),
+            title: Text(t.vod.dynamicsFailed),
+            description: Text(state.error!.message),
+            actions: [
+              DsButton(
+                variant: DsButtonVariant.secondary,
+                onPressed: () => unawaited(controller.retry()),
+                child: Text(t.common.retry),
+              ),
+            ],
+          ),
         ),
       );
     }
     if (state.loading && state.items.isEmpty) {
-      return const Padding(padding: EdgeInsets.all(DsSpace.s16), child: SkeletonRows(rows: 6));
+      return framed(const Padding(padding: EdgeInsets.all(DsSpace.s16), child: SkeletonRows(rows: 6)));
     }
     if (state.items.isEmpty) {
-      return Center(
-        child: DsEmptyState(
-          icon: const DsIcon(DsIcons.rss),
-          title: Text(t.vod.dynamicsEmptyTitle),
-          description: Text(t.vod.dynamicsEmptyDescription),
+      return framed(
+        VodStatePane(
+          child: DsEmptyState(
+            icon: const DsIcon(DsIcons.rss),
+            title: Text(t.vod.dynamicsEmptyTitle),
+            description: Text(t.vod.dynamicsEmptyDescription),
+          ),
         ),
       );
     }
-    return ListView.separated(
-      padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24),
-      itemCount: state.items.length + 1,
-      separatorBuilder: (context, index) => const SizedBox(height: DsSpace.s4),
-      itemBuilder: (context, index) {
-        if (index == state.items.length) {
-          if (!state.hasMore) return const SizedBox.shrink();
-          return Padding(
+    final loadMore = !state.hasMore && state.error == null
+        ? const SizedBox.shrink()
+        : Padding(
             padding: const EdgeInsets.symmetric(vertical: DsSpace.s12),
             child: Center(
-              child: state.loading
-                  ? const SkeletonRows(rows: 2, trailing: false)
-                  : DsButton(
-                      variant: DsButtonVariant.secondary,
-                      onPressed: () => unawaited(controller.loadMore()),
-                      child: Text(t.vod.loadMore),
-                    ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: state.loading
+                    ? const SkeletonRows(rows: 2, trailing: false)
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: DsSpace.s12,
+                        children: [
+                          if (state.error case final failure?)
+                            DsAlert(
+                              status: DsStatus.danger,
+                              announce: true,
+                              title: Text(t.vod.dynamicsFailed),
+                              description: Text(failure.message),
+                            ),
+                          DsButton(
+                            variant: DsButtonVariant.secondary,
+                            onPressed: () =>
+                                unawaited(state.error == null ? controller.loadMore() : controller.retry()),
+                            child: Text(state.error == null ? t.vod.loadMore : t.common.retry),
+                          ),
+                        ],
+                      ),
+              ),
             ),
           );
-        }
-        final post = state.items[index];
+    if (shownPosts.isEmpty) {
+      return Column(
+        children: [
+          if (state.loading && !state.hasMore && state.items.isNotEmpty) const RefreshProgressBar(),
+          if (filter != null)
+            InlineFilterBar(
+              word: filter,
+              onClear: () => ref.read(inlineFilterProvider(NavigationItem.vod).notifier).clear(),
+            ),
+          Expanded(
+            child: VodStatePane(
+              child: DsEmptyState(
+                icon: const DsIcon(DsIcons.searchX),
+                title: Text(t.common.empty),
+                description: Text(t.vod.noResultsDescription),
+              ),
+            ),
+          ),
+          loadMore,
+        ],
+      );
+    }
+    final posts = ListView.separated(
+      padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24),
+      itemCount: shownPosts.length + 1,
+      separatorBuilder: (context, index) => const SizedBox(height: DsSpace.s4),
+      itemBuilder: (context, index) {
+        if (index == shownPosts.length) return loadMore;
+        final post = shownPosts[index];
         return VodDynamicRow(post: post, onOpen: post.bvid == null ? null : () => _openPost(context, post));
       },
     );
+    return framed(posts);
   }
 }

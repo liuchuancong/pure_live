@@ -3,16 +3,16 @@ import 'dart:async' show unawaited;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:pure_live/app/app.dart' show browseLayoutProvider;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_head_actions.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart';
 import 'package:pure_live/shared/shared.dart'
-    show CardLayout, ChromeIconButton, LayoutToggle, NavigationItem, showActionsPanel;
+    show CardLayout, ChromeIconButton, LayoutChoiceButton, LayoutToggle, NavigationItem;
 
 /// The content tabs a feed page wears in [VodFeedToolbar]: the toolbar's row
-/// is 44 tall, the bar starts at the page's own inset, and the hairline would
-/// cut across only the tabs while the actions beside them sit on none.
+/// is at least 44 tall, the bar starts at the page's own inset, and the
+/// hairline would cut across only the tabs while the actions beside them sit
+/// on none.
 const DsTabsStyle kVodFeedTabsStyle = DsTabsStyle(
   height: 44,
   padding: EdgeInsets.zero,
@@ -54,6 +54,7 @@ final class VodFeedToolbar extends ConsumerWidget {
     required this.onRefresh,
     this.showLayout = true,
     this.actions = const <VodFeedAction>[],
+    this.localActions = false,
     super.key,
   });
 
@@ -73,6 +74,10 @@ final class VodFeedToolbar extends ConsumerWidget {
 
   /// The page's own actions, in the order they stand at the head's end.
   final List<VodFeedAction> actions;
+
+  /// Draws narrow actions below this toolbar for a standalone route that has
+  /// no shell header to host them.
+  final bool localActions;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -95,57 +100,22 @@ final class VodFeedToolbar extends ConsumerWidget {
             onPressed: () => unawaited(onRefresh!()),
             icon: const DsIcon(DsIcons.refreshCw, size: 16),
           );
-    final more = head.isEmpty && layouts.isEmpty
-        ? null
-        : DsButton(
-            variant: DsButtonVariant.secondary,
-            size: DsSize.sm,
-            semanticLabel: t.common.more,
-            leading: const DsIcon(DsIcons.chevronDown, size: 14),
-            child: Text(t.common.more),
-            onPressed: () => unawaited(
-              showActionsPanel(
-                context,
-                title: t.common.more,
-                children: [
-                  if (head.isNotEmpty)
-                    DsListSection(
-                      children: [
-                        for (final action in head)
-                          DsListRow(
-                            leading: DsIcon(action.icon, size: 16),
-                            title: Text(action.label),
-                            onPressed: () {
-                              Navigator.of(context).pop();
-                              action.onPressed();
-                            },
-                          ),
-                      ],
-                    ),
-                  if (layouts.isNotEmpty)
-                    DsListSection(
-                      header: Text(t.common.layout),
-                      children: [
-                        for (final (label, value) in layouts)
-                          DsListRow(
-                            title: Text(label),
-                            trailing: ref.watch(browseLayoutProvider) == value
-                                ? const DsIcon(DsIcons.check, size: 16)
-                                : null,
-                            onPressed: () {
-                              Navigator.of(context).pop();
-                              unawaited(ref.read(browseLayoutProvider.notifier).set(value));
-                            },
-                          ),
-                      ],
-                    ),
-                ],
-              ),
-            ),
-          );
-    if (narrow) publishPageHeadActions(context, ref, owner, [?refresh, ?more]);
-    return SizedBox(
-      height: 44,
+    final layoutAction = layouts.isEmpty ? null : const LayoutChoiceButton();
+    final narrowActions = <Widget>[
+      for (final action in actions)
+        DsButton(
+          variant: DsButtonVariant.secondary,
+          size: DsSize.sm,
+          semanticLabel: action.label,
+          leading: DsIcon(action.icon, size: 16),
+          onPressed: action.onPressed,
+          child: Text(action.label),
+        ),
+      ?refresh,
+      ?layoutAction,
+    ];
+    final toolbar = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 44),
       child: Row(
         children: [
           Expanded(child: tabs),
@@ -164,6 +134,22 @@ final class VodFeedToolbar extends ConsumerWidget {
           ],
         ],
       ),
+    );
+    if (!narrow) return toolbar;
+    final scoped = PageHeadActionsScope(owner: owner, actions: narrowActions, active: !localActions, child: toolbar);
+    if (!localActions) return scoped;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        scoped,
+        Padding(
+          padding: const EdgeInsets.only(top: DsSpace.s8),
+          child: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: PageHeadActionsOverflow(actions: narrowActions),
+          ),
+        ),
+      ],
     );
   }
 }

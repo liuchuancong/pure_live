@@ -9,11 +9,14 @@ import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:live_sites/live_sites.dart' show SiteIds;
 import 'package:live_vod/live_vod.dart';
 import 'package:pure_live/app/app.dart';
+import 'package:pure_live/features/account/account.dart' show showBilibiliWebLoginPage;
+import 'package:pure_live/features/account/bilibili_web_cookies.dart' show bilibiliWebLoginAvailable;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/vod/controller/vod_controller.dart';
 import 'package:pure_live/modules/vod/controller/vod_social.dart' show vodFollowUpProvider, vodWriteReadyProvider;
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
-    show VodVideoCard, VodVideoRow, kVodCardInfoExtent, kVodRowExtent;
+    show VodStatePane, VodVideoCard, VodVideoRow, kVodCardInfoExtent, vodVideoRowExtent;
 import 'package:pure_live/shared/shared.dart';
 
 /// One UP主's space page: who they are over the videos they have published —
@@ -77,7 +80,11 @@ final class _VodUploaderPageState extends ConsumerState<VodUploaderPage> {
     final mid = int.tryParse(widget.mid) ?? 0;
     final card = mid > 0 ? ref.watch(vodUploaderCardProvider(mid)).value : null;
     final writable = ref.watch(vodWriteReadyProvider);
-    final followed = writable && mid > 0 ? ref.watch(vodFollowUpProvider(mid)) : null;
+    final canSignIn = !writable && mid > 0 && bilibiliWebLoginAvailable;
+    final followState = writable && mid > 0 ? ref.watch(vodFollowUpProvider(mid)) : null;
+    final followed = followState?.followed;
+    final followLoading = followState?.loading ?? false;
+    final followController = writable && mid > 0 ? ref.watch(vodFollowUpProvider(mid).notifier) : null;
     final name = card?.name ?? (state.videos.isEmpty ? null : state.videos.first.uploader);
     final avatar = card?.avatar ?? (state.videos.isEmpty ? null : state.videos.first.uploaderAvatar);
     final uploadCount = card?.videoCount ?? state.total;
@@ -91,15 +98,40 @@ final class _VodUploaderPageState extends ConsumerState<VodUploaderPage> {
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            PageHeader(title: (name?.trim().isEmpty ?? true) ? t.common.moduleVod : name!),
+            PageHeader(title: platform),
             if (loading)
-              const Expanded(child: _SpaceSkeleton())
+              Expanded(
+                child: _SpaceSkeleton(
+                  layout: layout,
+                  canFollow: writable && mid > 0,
+                  canSignIn: canSignIn,
+                  crossSpacing: settings.crossSpacing,
+                  mainSpacing: settings.mainSpacing,
+                ),
+              )
+            else if (error != null && state.videos.isEmpty)
+              Expanded(
+                child: VodStatePane(
+                  child: DsEmptyState(
+                    icon: const DsIcon(DsIcons.circleUser),
+                    title: Text(t.common.loadFailed),
+                    description: Text(error),
+                    actions: [
+                      DsButton(
+                        variant: DsButtonVariant.secondary,
+                        onPressed: () => unawaited(controller.retry()),
+                        child: Text(t.common.retry),
+                      ),
+                    ],
+                  ),
+                ),
+              )
             else ...[
               Padding(
                 padding: EdgeInsetsDirectional.fromSTEB(
-                  LiveWindow.pageInset(MediaQuery.sizeOf(context).width),
+                  PageLayoutScope.insetOf(context),
                   DsSpace.s8,
-                  DsSpace.s16,
+                  PageLayoutScope.insetOf(context),
                   0,
                 ),
                 child: _Head(
@@ -107,21 +139,27 @@ final class _VodUploaderPageState extends ConsumerState<VodUploaderPage> {
                   avatar: avatar,
                   fans: card?.fans,
                   sign: card?.sign,
-                  platform: platform,
                   canFollow: writable && mid > 0,
+                  canSignIn: canSignIn,
                   followed: followed,
-                  onFollow: _toggleFollowUp,
+                  loading: followLoading,
+                  onFollow: () => followed == null ? followController!.reload() : _toggleFollowUp(),
                 ),
               ),
               Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s16, DsSpace.s16, DsSpace.s16, DsSpace.s4),
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  PageLayoutScope.insetOf(context),
+                  DsSpace.s16,
+                  PageLayoutScope.insetOf(context),
+                  DsSpace.s4,
+                ),
                 child: SectionHeader(title: t.vod.uploads, count: uploadCount),
               ),
               Expanded(
                 child: PagedCardGrid<VodVideo>(
                   items: state.videos,
                   layout: layout,
-                  listMainAxisExtent: kVodRowExtent,
+                  listMainAxisExtent: vodVideoRowExtent(context),
                   listItemBuilder: (context, video) => VodVideoRow(video: video, onOpen: () => _openVideo(video)),
                   infoExtent: kVodCardInfoExtent,
                   crossSpacing: settings.crossSpacing,
@@ -156,9 +194,10 @@ final class _Head extends StatelessWidget {
     required this.avatar,
     required this.fans,
     required this.sign,
-    required this.platform,
     required this.canFollow,
+    required this.canSignIn,
     required this.followed,
+    required this.loading,
     required this.onFollow,
   });
 
@@ -166,9 +205,10 @@ final class _Head extends StatelessWidget {
   final String? avatar;
   final int? fans;
   final String? sign;
-  final String platform;
   final bool canFollow;
+  final bool canSignIn;
   final bool? followed;
+  final bool loading;
   final Future<void> Function() onFollow;
 
   @override
@@ -187,19 +227,11 @@ final class _Head extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: DsSpace.s4,
       children: [
-        Row(
-          spacing: DsSpace.s8,
-          children: [
-            Flexible(
-              child: Text(
-                name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.typography.title.copyWith(color: colors.text),
-              ),
-            ),
-            DsBadge(label: Text(platform), dot: false),
-          ],
+        Text(
+          name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.typography.title.copyWith(color: colors.text),
         ),
         if (fans != null)
           Text(
@@ -215,17 +247,32 @@ final class _Head extends StatelessWidget {
           ),
       ],
     );
-    final follow = canFollow
+    final accountAction = canFollow
         ? DsButton(
-            variant: followed == true ? DsButtonVariant.secondary : DsButtonVariant.primary,
+            variant: followed == true || followed == null ? DsButtonVariant.secondary : DsButtonVariant.primary,
             size: DsSize.sm,
-            onPressed: () => unawaited(onFollow()),
-            child: Text(followed == true ? t.vod.followedUp : t.vod.followUp),
+            onPressed: loading ? null : () => unawaited(onFollow()),
+            child: Text(
+              followed == null && !loading
+                  ? t.common.retry
+                  : followed == true
+                  ? t.vod.followedUp
+                  : t.vod.followUp,
+            ),
+          )
+        : canSignIn
+        ? DsButton(
+            variant: DsButtonVariant.secondary,
+            size: DsSize.sm,
+            onPressed: () => unawaited(showBilibiliWebLoginPage(context)),
+            child: Text(t.vod.signIn, maxLines: 1, overflow: TextOverflow.ellipsis),
           )
         : null;
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth < 420) {
+        final roomy =
+            constraints.maxWidth >= LiveWindow.pair && AdaptiveLayoutScope.textScalerOf(context).scale(14) <= 21;
+        if (!roomy) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: DsSpace.s12,
@@ -238,7 +285,7 @@ final class _Head extends StatelessWidget {
                   Expanded(child: details),
                 ],
               ),
-              if (follow != null) Align(alignment: AlignmentDirectional.centerEnd, child: follow),
+              if (accountAction != null) Align(alignment: AlignmentDirectional.centerEnd, child: accountAction),
             ],
           );
         }
@@ -248,7 +295,11 @@ final class _Head extends StatelessWidget {
           children: [
             avatarWidget,
             Expanded(child: details),
-            ?follow,
+            if (accountAction != null)
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.45),
+                child: accountAction,
+              ),
           ],
         );
       },
@@ -256,47 +307,91 @@ final class _Head extends StatelessWidget {
   }
 }
 
-/// The space's loading shape: the head's face and words, then the rows the
-/// list settles into.
+/// The space's loading shape: the identity head and the same paged card
+/// geometry, spacing and list mode the uploads settle into.
 final class _SpaceSkeleton extends StatelessWidget {
-  const _SpaceSkeleton();
+  const _SpaceSkeleton({
+    required this.layout,
+    required this.canFollow,
+    required this.canSignIn,
+    required this.crossSpacing,
+    required this.mainSpacing,
+  });
+
+  final CardLayout layout;
+  final bool canFollow;
+  final bool canSignIn;
+  final double crossSpacing;
+  final double mainSpacing;
 
   @override
   Widget build(BuildContext context) {
-    return ListView.builder(
-      padding: const EdgeInsets.all(DsSpace.s16),
-      itemCount: 7,
-      itemBuilder: (context, index) => Padding(
-        padding: const EdgeInsets.only(bottom: DsSpace.s12),
-        child: index == 0
-            ? const Row(
+    final inset = PageLayoutScope.insetOf(context);
+    const identity = Row(
+      spacing: DsSpace.s12,
+      children: [
+        DsSkeleton.circle(size: 56),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: DsSpace.s8,
+            children: [
+              FractionallySizedBox(widthFactor: 0.65, child: DsSkeleton(width: double.infinity, height: 20)),
+              FractionallySizedBox(widthFactor: 0.45, child: DsSkeleton(width: double.infinity, height: 12)),
+            ],
+          ),
+        ),
+      ],
+    );
+    final account = canFollow || canSignIn ? const DsSkeleton(width: 88, height: 32) : null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsetsDirectional.fromSTEB(inset, DsSpace.s8, inset, 0),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final roomy =
+                  constraints.maxWidth >= LiveWindow.pair && AdaptiveLayoutScope.textScalerOf(context).scale(14) <= 21;
+              if (!roomy) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: DsSpace.s12,
+                  children: [
+                    identity,
+                    if (account != null) Align(alignment: AlignmentDirectional.centerEnd, child: account),
+                  ],
+                );
+              }
+              return Row(
                 spacing: DsSpace.s12,
                 children: [
-                  DsSkeleton.circle(size: 56),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: DsSpace.s8,
-                    children: [DsSkeleton(width: 180, height: 20), DsSkeleton(width: 120, height: 12)],
-                  ),
+                  const Expanded(child: identity),
+                  ?account,
                 ],
-              )
-            : const Row(
-                spacing: DsSpace.s12,
-                children: [
-                  DsSkeleton.block(width: 148, height: 83),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: DsSpace.s8,
-                      children: [
-                        DsSkeleton(width: double.infinity, height: 14),
-                        DsSkeleton(width: 140, height: 12),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-      ),
+              );
+            },
+          ),
+        ),
+        Padding(
+          padding: EdgeInsetsDirectional.fromSTEB(inset, DsSpace.s16, inset, DsSpace.s4),
+          child: SectionHeader(title: context.t.vod.uploads),
+        ),
+        Expanded(
+          child: PagedCardGrid<VodVideo>(
+            items: const <VodVideo>[],
+            itemBuilder: (context, video) => const SizedBox.shrink(),
+            layout: layout,
+            listMainAxisExtent: vodVideoRowExtent(context),
+            infoExtent: kVodCardInfoExtent,
+            crossSpacing: crossSpacing,
+            mainSpacing: mainSpacing,
+            isLoading: true,
+            hasMore: false,
+            onLoadMore: () async {},
+          ),
+        ),
+      ],
     );
   }
 }

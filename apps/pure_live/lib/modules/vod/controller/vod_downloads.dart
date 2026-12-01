@@ -1,4 +1,4 @@
-import 'dart:async' show Timer, unawaited;
+import 'dart:async' show Completer, Timer, unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
 import 'dart:io' show Directory, File, FileMode, FileSystemException, HttpClient, HttpException, IOSink;
 
@@ -83,7 +83,10 @@ final class VodDownloadItem {
       orElse: () => VodDownloadPhase.paused,
     );
     final bvid = '${json['bvid'] ?? ''}';
-    final epId = (json['epId'] as num?)?.toInt() ?? 0;
+    final storedId = '${json['id'] ?? ''}';
+    // Older records kept the cinema episode only in the task id.
+    final legacyEpId = storedId.startsWith('ep') ? int.tryParse(storedId.substring(2).split(':').first) ?? 0 : 0;
+    final epId = (json['epId'] as num?)?.toInt() ?? legacyEpId;
     return VodDownloadItem(
       id: '${json['id'] ?? '${bvid.isNotEmpty ? bvid : 'ep$epId'}:${json['cid']}'}',
       bvid: bvid,
@@ -179,6 +182,8 @@ final class VodDownloadItem {
     return VodDownloadItem(
       id: id,
       bvid: bvid,
+      epId: epId,
+      cover: cover,
       cid: cid,
       title: title,
       part: part,
@@ -413,6 +418,9 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
   final Map<String, bool> _deleteFiles = {};
   final Map<String, Future<void>> _sidecarWrites = {};
   final Map<String, Future<void>> _workers = {};
+  final Map<String, Completer<void>> _cancellations = {};
+  final Map<String, int> _taskRevisions = {};
+  int _queueRevision = 0;
   final Set<String> _dropping = {};
   final Set<String> _enqueuing = {};
   Timer? _persistTimer;
@@ -442,6 +450,10 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
         timer.cancel();
       }
       _retryTimers.clear();
+      for (final cancellation in _cancellations.values) {
+        if (!cancellation.isCompleted) cancellation.complete();
+      }
+      _cancellations.clear();
       for (final client in _clients.values) {
         client.close(force: true);
       }
@@ -487,7 +499,9 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
       final name = vodDownloadFileName(title: title, part: part, index: index, parts: parts, extension: extension);
       final sameTarget =
           existing != null && p.extension(existing.filePath).toLowerCase() == '.$extension'.toLowerCase();
-      final target = existing != null && sameTarget ? File(existing.filePath) : freeDownloadFile(directory, name);
+      final target = existing != null && sameTarget
+          ? File(existing.filePath)
+          : freeDownloadFile(directory, name, reservedPaths: _items.map((item) => item.filePath).toSet());
       if (!sameTarget && existing != null && !await _delete(File('${existing.filePath}.part'))) {
         throw FileSystemException('Cannot remove obsolete download part', existing.filePath);
       }
@@ -517,6 +531,7 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
         _items.add(item);
       }
       _generations[id] = Object();
+      _taskRevisions[id] = (_taskRevisions[id] ?? 0) + 1;
       _deleteFiles.remove(id);
       _publish();
       await _persist();
@@ -536,11 +551,13 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
   Future<void> pause(String id) async {
     final item = _items.where((row) => row.id == id).firstOrNull;
     if (item == null || _dropping.contains(id) || _stops[id] == _VodStop.drop) return;
+    _taskRevisions[id] = (_taskRevisions[id] ?? 0) + 1;
     _retryTimers.remove(id)?.cancel();
     switch (item.phase) {
       case VodDownloadPhase.running:
         _stops[id] = _VodStop.pause;
         _clients[id]?.close(force: true);
+        _cancelResolver(id);
         _replace(item.copyWith(phase: VodDownloadPhase.paused, speed: 0));
         await _persist();
       case VodDownloadPhase.queued:
@@ -554,8 +571,10 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
   /// Resumes a paused task, or retries a failed one — the bytes already
   /// written stay and a range request carries on from there.
   Future<void> resume(String id) async {
+    final revision = _taskRevisions[id] = (_taskRevisions[id] ?? 0) + 1;
     final worker = _workers[id];
     if (worker != null) await worker;
+    if (_taskRevisions[id] != revision) return;
     final item = _items.where((row) => row.id == id).firstOrNull;
     if (item == null || _dropping.contains(id)) return;
     if (item.phase != VodDownloadPhase.paused && item.phase != VodDownloadPhase.failed) return;
@@ -570,18 +589,28 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
   Future<void> remove(String id, {bool deleteFile = false}) async {
     final item = _items.where((row) => row.id == id).firstOrNull;
     if (item == null || _dropping.contains(id)) return;
-    if (item.phase == VodDownloadPhase.running) {
+    _taskRevisions[id] = (_taskRevisions[id] ?? 0) + 1;
+    final worker = _workers[id];
+    if (worker != null || item.phase == VodDownloadPhase.running) {
+      final generation = _generations[id];
       _deleteFiles[id] = (_deleteFiles[id] ?? false) || deleteFile;
       _stops[id] = _VodStop.drop;
       _clients[id]?.close(force: true);
+      _cancelResolver(id);
+      await worker;
+      if (generation != null && _isCurrent(id, generation) && _stops.remove(id) == _VodStop.drop) {
+        await _drop(item, deleteFile: _deleteFiles[id] ?? false, generation: generation);
+      }
       return;
     }
     await _drop(item, deleteFile: deleteFile);
   }
 
   Future<void> pauseAll() async {
+    _queueRevision++;
     var stopped = false;
     for (final item in _items) {
+      _taskRevisions[item.id] = (_taskRevisions[item.id] ?? 0) + 1;
       if (_dropping.contains(item.id) || _stops[item.id] == _VodStop.drop) continue;
       _retryTimers.remove(item.id)?.cancel();
       switch (item.phase) {
@@ -590,6 +619,7 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
         case VodDownloadPhase.running:
           _stops[item.id] = _VodStop.pause;
           _clients[item.id]?.close(force: true);
+          _cancelResolver(item.id);
           stopped = true;
         case VodDownloadPhase.paused || VodDownloadPhase.done || VodDownloadPhase.failed:
           break;
@@ -601,6 +631,8 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
 
   /// Resumes every paused and failed task.
   Future<void> resumeAll() async {
+    final queueRevision = _queueRevision;
+    final revisions = {for (final item in _items) item.id: _taskRevisions[item.id]};
     final workers = <Future<void>>[];
     for (final item in _items) {
       if (_dropping.contains(item.id) ||
@@ -611,9 +643,11 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
       if (worker != null) workers.add(worker);
     }
     await Future.wait(workers);
+    if (queueRevision != _queueRevision) return;
     for (var index = 0; index < _items.length; index++) {
       final item = _items[index];
       if (!_dropping.contains(item.id) &&
+          revisions[item.id] == _taskRevisions[item.id] &&
           (item.phase == VodDownloadPhase.paused || item.phase == VodDownloadPhase.failed)) {
         _retryTimers.remove(item.id)?.cancel();
         _items[index] = item.copyWith(phase: VodDownloadPhase.queued, attempts: 0, speed: 0);
@@ -671,6 +705,14 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
 
   bool _isCurrent(String id, Object generation) => identical(_generations[id], generation);
 
+  void _cancelResolver(String id) {
+    final cancellation = _cancellations[id];
+    if (cancellation != null && !cancellation.isCompleted) cancellation.complete();
+  }
+
+  Future<T> _waitOrStop<T>(Future<T> operation, Completer<void> cancellation) =>
+      Future.any<T>([operation, cancellation.future.then<T>((_) => throw const _Stopped())]);
+
   static Future<bool> _delete(File file) async {
     try {
       if (file.existsSync()) await file.delete();
@@ -709,6 +751,8 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
     final found = _items.where((row) => row.id == id).firstOrNull;
     if (found == null || found.phase != VodDownloadPhase.queued || _dropping.contains(id)) return;
     final generation = _generations.putIfAbsent(id, Object.new);
+    final cancellation = Completer<void>();
+    _cancellations[id] = cancellation;
     var item = found.copyWith(phase: VodDownloadPhase.running);
     _replace(item);
 
@@ -718,9 +762,12 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
     var stopped = false;
     try {
       final vod = ref.read(vodClientProvider);
-      final info = item.epId > 0
-          ? await vod.pgcDownloadPart(episodeId: item.epId, cid: item.cid, qn: item.qn)
-          : await vod.downloadPart(bvid: item.bvid, cid: item.cid, qn: item.qn);
+      final info = await _waitOrStop(
+        item.epId > 0
+            ? vod.pgcDownloadPart(episodeId: item.epId, cid: item.cid, qn: item.qn)
+            : vod.downloadPart(bvid: item.bvid, cid: item.cid, qn: item.qn),
+        cancellation,
+      );
       if (info.format == 'm4s') {
         throw const VodFailure('the download source separated video and audio');
       }
@@ -821,6 +868,7 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
         _scheduleRetry(item.id);
       }
     } finally {
+      if (identical(_cancellations[id], cancellation)) _cancellations.remove(id);
       client?.close(force: true);
       if (sink != null) {
         try {
