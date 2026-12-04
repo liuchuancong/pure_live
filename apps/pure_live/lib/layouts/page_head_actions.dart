@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/shared/shared.dart' show NavigationItem, showActionsPanel;
+import 'package:pure_live/shared/widgets/app_panel.dart' show AppPanel, showAppPanel;
 
 /// One page instance's narrow-mode verbs, registered under a lifecycle key.
 typedef PageHeadActions = ({NavigationItem owner, List<Widget> actions, bool active, int revision});
@@ -171,11 +172,17 @@ final class PageHeadActionsOverflow extends StatelessWidget {
             size: DsSize.sm,
             semanticLabel: t.common.more,
             onPressed: () => unawaited(
-              showActionsPanel(
+              showAppPanel<void>(
                 context,
-                title: t.common.more,
-                children: [
-                  DsListSection(
+                builder: (_) => AppPanel(
+                  // No words in the header — the rows name themselves, and the
+                  // close button is the only chrome — the way the reference's
+                  // panel wears none.
+                  title: const SizedBox.shrink(),
+                  semanticLabel: t.common.more,
+                  showClose: true,
+                  minChildHeight: 0,
+                  child: DsListSection(
                     children: [
                       for (final action in overflow)
                         if (action is HeadVerb)
@@ -193,7 +200,7 @@ final class PageHeadActionsOverflow extends StatelessWidget {
                           _OverflowAction(child: action),
                     ],
                   ),
-                ],
+                ),
               ),
             ),
             icon: const DsIcon(DsIcons.moreVert, size: 16),
