@@ -45,13 +45,15 @@ final class RefreshRateSection extends ConsumerWidget {
           leading: const DsIcon(DsIcons.monitor),
           title: t.settings.refreshRateDisplay,
           description: _rateDescription(t, snapshot),
-          controlWidth: 140,
-          control: DsButton.icon(
-            variant: DsButtonVariant.secondary,
-            loading: state.loading,
-            onPressed: state.loading ? null : () => unawaited(notifier.refresh()),
-            icon: const DsIcon(DsIcons.refreshCw),
-            semanticLabel: t.settings.refreshRateRefresh,
+          control: Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: DsButton.icon(
+              variant: DsButtonVariant.secondary,
+              loading: state.loading,
+              onPressed: state.loading ? null : () => unawaited(notifier.refresh()),
+              icon: const DsIcon(DsIcons.refreshCw),
+              semanticLabel: t.settings.refreshRateRefresh,
+            ),
           ),
         ),
         if (state.error.isNotEmpty)

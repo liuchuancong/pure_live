@@ -2962,7 +2962,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get navBackup => 'Backup & restore';
 	@override String get navAbout => 'Version & licences';
 	@override String get navBrowsing => 'Browsing';
-	@override String get navWindow => 'Window';
+	@override String get navWindow => 'Window settings';
 	@override String get navStartup => 'Startup & exit';
 	@override String get navAccounts => 'Account management';
 	@override String get navTheme => 'Theme & colours';
@@ -8011,7 +8011,7 @@ extension on TranslationsEn {
 			'settings.navBackup' => 'Backup & restore',
 			'settings.navAbout' => 'Version & licences',
 			'settings.navBrowsing' => 'Browsing',
-			'settings.navWindow' => 'Window',
+			'settings.navWindow' => 'Window settings',
 			'settings.navStartup' => 'Startup & exit',
 			'settings.navAccounts' => 'Account management',
 			'settings.navTheme' => 'Theme & colours',

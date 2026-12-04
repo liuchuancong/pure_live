@@ -8396,8 +8396,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '浏览'
 	String get navBrowsing => '浏览';
 
-	/// zh-CN: '窗口'
-	String get navWindow => '窗口';
+	/// zh-CN: '窗口设置'
+	String get navWindow => '窗口设置';
 
 	/// zh-CN: '启动与退出'
 	String get navStartup => '启动与退出';
@@ -17634,7 +17634,7 @@ extension on Translations {
 			'settings.navBackup' => '备份与恢复',
 			'settings.navAbout' => '版本与许可',
 			'settings.navBrowsing' => '浏览',
-			'settings.navWindow' => '窗口',
+			'settings.navWindow' => '窗口设置',
 			'settings.navStartup' => '启动与退出',
 			'settings.navAccounts' => '账号管理',
 			'settings.navTheme' => '主题与颜色',
