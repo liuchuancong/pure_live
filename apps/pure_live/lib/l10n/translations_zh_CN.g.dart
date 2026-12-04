@@ -12140,8 +12140,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '保存格式'
 	String get logExportFormat => '保存格式';
 
-	/// zh-CN: '「保存到本地」存成哪种文件：纯文本存为 .txt，日志文件存为 .log（内容相同），JSON Lines 存为 .jsonl 便于检索与解析。'
-	String get logExportFormatDesc => '「保存到本地」存成哪种文件：纯文本存为 .txt，日志文件存为 .log（内容相同），JSON Lines 存为 .jsonl 便于检索与解析。';
+	/// zh-CN: '「保存到本地」导出日志时使用的文件格式。'
+	String get logExportFormatDesc => '「保存到本地」导出日志时使用的文件格式。';
 
 	/// zh-CN: '纯文本 (.txt)'
 	String get logExportFormatText => '纯文本 (.txt)';
@@ -18888,7 +18888,7 @@ extension on Translations {
 			'settings.logFileNameDesc' => '日志文件与轮转文件的基名；保存的副本仍按时间命名。',
 			'settings.logFileNameHint' => '例如 PureLive',
 			'settings.logExportFormat' => '保存格式',
-			'settings.logExportFormatDesc' => '「保存到本地」存成哪种文件：纯文本存为 .txt，日志文件存为 .log（内容相同），JSON Lines 存为 .jsonl 便于检索与解析。',
+			'settings.logExportFormatDesc' => '「保存到本地」导出日志时使用的文件格式。',
 			'settings.logExportFormatText' => '纯文本 (.txt)',
 			'settings.logExportFormatLog' => '日志文件 (.log)',
 			'settings.logExportFormatJsonl' => 'JSON Lines (.jsonl)',

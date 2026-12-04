@@ -7,7 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_log/live_log.dart' show LogLevel;
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/pages/wallpaper_download_manager.dart' show openDownloadedPath;
-import 'package:pure_live/features/settings/surface/settings_widgets.dart' show SettingsChoiceRow, SettingsConfigRow;
+import 'package:pure_live/features/settings/surface/settings_widgets.dart' show SettingsChoiceRow, SettingsConfigRow, SettingsHint;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 import 'package:pure_live/shared/widgets/choice_dialog.dart' show AdaptiveChoiceField;
@@ -148,7 +148,7 @@ final class _LogSettingsSectionState extends ConsumerState<LogSettingsSection> {
       ),
       children: [
         SettingsChoiceRow<LogLevel>(
-          leading: const DsIcon(DsIcons.gauge),
+          leading: const DsIcon(DsIcons.activity),
           title: t.settings.logLevel,
           description: t.settings.logLevelDesc,
           value: settings.level,
@@ -215,7 +215,7 @@ final class _LogSettingsSectionState extends ConsumerState<LogSettingsSection> {
         // How 保存到本地 encodes the ring: it works with the file switch
         // off too, so it is not a child of that switch.
         SettingsChoiceRow<LogExportFormat>(
-          leading: const DsIcon(DsIcons.fileText),
+          leading: const DsIcon(DsIcons.fileDown),
           title: t.settings.logExportFormat,
           description: t.settings.logExportFormatDesc,
           value: settings.exportFormat,
@@ -228,25 +228,26 @@ final class _LogSettingsSectionState extends ConsumerState<LogSettingsSection> {
           onChanged: (value) => unawaited(controller.setExportFormat(value)),
         ),
         // The folder is chosen right here: the console's saved copy and the
-        // rotating files both land in it.
+        // rotating files both land in it. The row carries the state words -
+        // the raw path is the muted line under the card, where a long path
+        // cannot wrap the row apart.
         SettingsConfigRow(
           leading: const DsIcon(DsIcons.folder),
           title: t.settings.logDirectory,
-          description: settings.directory,
-          detail: Text(custom ? t.settings.storageFolderCustomLabel : t.settings.storageFolderDefaultLabel),
-          controlWidth: 260,
-          control: Wrap(
+          description: custom ? t.settings.storageFolderCustomLabel : t.settings.storageFolderDefaultLabel,
+          controlWidth: 150,
+          control: Row(
             spacing: DsSpace.s8,
-            runSpacing: DsSpace.s8,
+            mainAxisSize: MainAxisSize.min,
             children: [
               DsButton(
-                variant: DsButtonVariant.ghost,
+                variant: DsButtonVariant.secondary,
                 size: DsSize.sm,
                 onPressed: () => unawaited(_pickFolder()),
                 child: Text(t.settings.storageFolderPick),
               ),
               DsButton.icon(
-                variant: DsButtonVariant.ghost,
+                variant: DsButtonVariant.secondary,
                 size: DsSize.sm,
                 semanticLabel: t.toolbox.logsOpenFolder,
                 onPressed: settings.directory.isEmpty ? null : () => unawaited(_openFolder(settings.directory)),
@@ -255,12 +256,14 @@ final class _LogSettingsSectionState extends ConsumerState<LogSettingsSection> {
             ],
           ),
         ),
-        DsListRow(
-          leading: const DsIcon(DsIcons.rotateCcw),
-          title: Text(t.settings.logDirectoryResetTitle),
-          description: Text(custom ? t.settings.logDirectoryResetDesc : t.settings.logDirectoryDefaultInUse),
-          onPressed: custom ? () => unawaited(_resetFolder()) : null,
-        ),
+        SettingsHint(settings.directory),
+        if (custom)
+          DsListRow(
+            leading: const DsIcon(DsIcons.rotateCcw),
+            title: Text(t.settings.logDirectoryResetTitle),
+            description: Text(t.settings.logDirectoryResetDesc),
+            onPressed: () => unawaited(_resetFolder()),
+          ),
       ],
     );
   }

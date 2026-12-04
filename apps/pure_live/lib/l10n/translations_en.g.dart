@@ -4210,7 +4210,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get logFileNameDesc => 'Base name for the log file and its rotated copies; saved copies keep their time-stamped names.';
 	@override String get logFileNameHint => 'e.g. PureLive';
 	@override String get logExportFormat => 'Save format';
-	@override String get logExportFormatDesc => 'What the console\'s Save to file writes: plain text as .txt, a log file as .log (same content), or JSON Lines as .jsonl for searching and parsing.';
+	@override String get logExportFormatDesc => 'The file format the console\'s save-to-file export writes.';
 	@override String get logExportFormatText => 'Plain text (.txt)';
 	@override String get logExportFormatLog => 'Log file (.log)';
 	@override String get logExportFormatJsonl => 'JSON Lines (.jsonl)';
@@ -9265,7 +9265,7 @@ extension on TranslationsEn {
 			'settings.logFileNameDesc' => 'Base name for the log file and its rotated copies; saved copies keep their time-stamped names.',
 			'settings.logFileNameHint' => 'e.g. PureLive',
 			'settings.logExportFormat' => 'Save format',
-			'settings.logExportFormatDesc' => 'What the console\'s Save to file writes: plain text as .txt, a log file as .log (same content), or JSON Lines as .jsonl for searching and parsing.',
+			'settings.logExportFormatDesc' => 'The file format the console\'s save-to-file export writes.',
 			'settings.logExportFormatText' => 'Plain text (.txt)',
 			'settings.logExportFormatLog' => 'Log file (.log)',
 			'settings.logExportFormatJsonl' => 'JSON Lines (.jsonl)',

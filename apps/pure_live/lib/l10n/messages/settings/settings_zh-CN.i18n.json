@@ -1264,7 +1264,7 @@
   "logFileNameDesc": "日志文件与轮转文件的基名；保存的副本仍按时间命名。",
   "logFileNameHint": "例如 PureLive",
   "logExportFormat": "保存格式",
-  "logExportFormatDesc": "「保存到本地」存成哪种文件：纯文本存为 .txt，日志文件存为 .log（内容相同），JSON Lines 存为 .jsonl 便于检索与解析。",
+  "logExportFormatDesc": "「保存到本地」导出日志时使用的文件格式。",
   "logExportFormatText": "纯文本 (.txt)",
   "logExportFormatLog": "日志文件 (.log)",
   "logExportFormatJsonl": "JSON Lines (.jsonl)",

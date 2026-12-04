@@ -1264,7 +1264,7 @@
   "logFileNameDesc": "Base name for the log file and its rotated copies; saved copies keep their time-stamped names.",
   "logFileNameHint": "e.g. PureLive",
   "logExportFormat": "Save format",
-  "logExportFormatDesc": "What the console's Save to file writes: plain text as .txt, a log file as .log (same content), or JSON Lines as .jsonl for searching and parsing.",
+  "logExportFormatDesc": "The file format the console's save-to-file export writes.",
   "logExportFormatText": "Plain text (.txt)",
   "logExportFormatLog": "Log file (.log)",
   "logExportFormatJsonl": "JSON Lines (.jsonl)",
