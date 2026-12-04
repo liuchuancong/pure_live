@@ -6,6 +6,34 @@
 > 轮次 A 起，其记录全文在案；第一循环各轮已压缩为文末摘要表（明细见各自 commit 与 DEVIATIONS.md）。
 
 
+## 轮次 F（第二循环）：layouts / settings / 公共组件 复检 — 2026-12-04
+
+提交：9f675cb0a（12 文件，+60/−15）；`dart analyze lib`：**No issues found!**（本轮引入的 1 error + 1 info——math.max 钳制的 num/double 类型与 prefer_int_literals——当场清零，改用同文件既有 `math.max(0, …).toDouble()` 惯用法）；新 i18n 2 键（zh/en 同步）后 `dart run slang` 成功（0.34s）；`dart format` 7 个本轮文件 0 changed。
+审查方式：2 个并行只读代理逐文件审（settings 全 62 文件约 22.1k 行；layouts+shared/widgets+shared/layout 全 40 文件约 8.2k 行）+ 主会话逐项核实后修改。两份报告先核对了组件层兜底（desen_ui 0.3.3：AppDialog 内容层 Flexible+SingleChildScrollView、AppPanel sheetMaxShare maxHeight）与既有豁免档，未发现 P1/P2 问题，共 6 项低危全部修复：
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| panes/background_panes.dart:182 | 「清除背景」直调 `controller.clear` 无确认（同模块导入文件删除有确认）→ `showAppConfirm(destructive: true)`，标题/描述复用 `backgroundClear/-Description`（clear 仅置 kind=none、文件保留，属可逆操作故低危） |
+| panes/data_cache_panes.dart:148 | `_resetAll` 一键丢弃全部 12 项文件夹自定义位置无确认（同文件单夹重置/清理均有确认）→ 开头补 `showAppConfirm(destructive: true)`，新键 `storageFoldersResetAllDescription` |
+| panes/danmaku_panes.dart:1143 | 弹幕预览条旁注复用 `backgroundPreviewMedia`（全仓其余 6 处均为「打开预览」动作词）→ 新专用键 `danmakuPreviewSample`「实时样例/Live sample」 |
+| layouts/app_shell.dart:737、desktop/title_bar.dart:118/242 | 快捷键 tooltip 三种格式并存（`⌘K`/`Ctrl K`/`Ctrl+B`，同族不一致）→ 统一 `Ctrl+K`/`Ctrl+N` 加号格式；侧栏钮补 mac 分支显示 `⌘B`（app_shell.dart:488 已注册 meta 绑定，非谎报） |
+| shared/layout/layout_policies.dart:82 | `ShellLayoutFacts.resolve` sidebarWidth 缺 0 下限（窗口 <200px 时为负传入 DsSidebar；同文件 `PageLayoutFacts.resolve:24` 有对称钳制）→ `math.max(0, …).toDouble()`（当前入口宽度门槛下不可达，纯防御） |
+| layouts/tv/tv_input_field.dart:138 | `DsTextField.multiline` 非 TV 分支静默丢弃 `widget.focusNode`（单行分支有转发；页面声明多行字段为焦点锚点时节点不一致）→ 补 `focusNode: widget.focusNode`（kit multiline 构造器有该参数，已核实） |
+
+检查过、无需改动（代理全量清单要点）：settings 62 文件其余全部（fontSize 命中 4 处均为弹幕配置值/字体样张豁免；Color 命中全在媒体舞台覆盖层/调色板/画布豁免档；预览页 SafeArea、pane inset、列表底距、弹窗滚动约束均合规；中文画质常量是平台 API 键经 UI 侧映射 Slang）；layouts/shared 侧（RenderFlex 全部 Expanded/Flexible 配对且 download_task_card 有 textScaler 分档正例；玻璃底栏手动 safeBottom 在位；showAppConfirm cancel=secondary+autofocus+danger 一致；mounted/RouteAware/Timer/StreamSubscription 释放链完整；PageLayoutScope 边界钳制齐全；TV 焦点管线与重试链有界）。
+
+有意的边界裁决：`music_stage_artwork.dart` 黑胶写生色、`SettingsPreviewChip` on-media 白字、透明色等沿用豁免档不动；GitHub 镜像删除/代理密码清除/壁纸失败态形态/chatPanelWidth 死链路维持 DEVIATIONS 既录不重改。
+
+### 命令结果
+
+- `dart run slang`：成功（0.34s）
+- `dart format`（7 个本轮 dart 文件）：0 changed
+- `dart analyze lib`：**No issues found!**
+
+未做运行时视觉验证，等用户构建后实测。背景清除确认框、弹幕预览条旁注文案为可见变化，实测时优先核对。
+
+---
+
 ## 轮次 E（第二循环）：hongguo + bilimusic 复检 — 2026-12-04
 
 提交：代码 a2fe64fc8（34 文件，+940/−618；本会话与并行巡检实例共同落盘，修复内容以下表为准），台账为本条所在 commit；`dart analyze lib`：No issues found!（本轮引入 3 个 info 当场清零）；新 i18n 7 键（zh/en 同步）后 `dart run slang` 成功（并行实例二次验证生成零差异；校订 commit 另移除重复孤儿键 `hongguo.deviceResetDone`，toast 实际接线为 settings 家族键）。
