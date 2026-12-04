@@ -6,6 +6,84 @@
 > 轮次 A 起，其记录全文在案；第一循环各轮已压缩为文末摘要表（明细见各自 commit 与 DEVIATIONS.md）。
 
 
+## 轮次 E（第二循环）：hongguo + bilimusic 复检 — 2026-12-04
+
+提交：代码 a2fe64fc8（34 文件，+940/−618；本会话与并行巡检实例共同落盘，修复内容以下表为准），台账为本条所在 commit；`dart analyze lib`：No issues found!（本轮引入 3 个 info 当场清零）；新 i18n 4 键（zh/en 同步）后 `dart run slang` 成功。
+审查方式：4 个并行只读代理逐文件审（红果播放器页 / 红果主页+widgets / 红果其余页面+下载控制器 / bilimusic 全模块）+ 主会话逐项复核后修改。说明：部分守卫/tooltip/行高类修复由审查代理直接落盘，主会话已对每个 hunk 逐一复核（含 kBiliSongRowHeight=52 的行高推导核实）后并入本轮提交。
+
+### 红果 hongguo（17 项）
+
+| 文件 | 修复 |
+|---|---|
+| hongguo_player_page.dart:745 | **P1** `_openEpisode` 成功路径 `_settleRouteAutoplay` await 后 setState 无 mounted 守卫（退出页面窗口期抛 disposed）→ 补 `if (!mounted \|\| _disposed) return;`（同文件其余 await 后守卫齐备，唯此漏网） |
+| hongguo_player_page.dart:1044/1070 | **P3** `_transportSub/_eventSub` 两路监听缺 `_boundPlayer != handle.id` 早退（换集失败释放旧 handle 后，旧事件仍会 setState 陈旧 transport；geometry 路有守卫）→ 与 geometry 对齐 |
+| hongguo_player_page.dart:1301/1341 | **P3** 小窗 onClose 忽略 `duration/completed` 参数（完播标记依赖 dispose 前缓存的 `_transport.duration` 启发式，窗口里播完不算看完）→ `_saveProgress` 增加 `durationOverride`，窗口上报值优先 |
+| hongguo_player_page.dart:3915 | **P3** 选集面板已看刻度 `ref.read`（面板开着进度每 5 秒落库但角标停在打开那一刻）→ `ref.watch`（_panel 在 build 路径内，合法） |
+| hongguo_player_page.dart:3653/2073 | **P3** 画质/倍速/选集 picker 紧凑档与剧集栏收起钮仅 semanticLabel 无悬停 tooltip → `DsTooltip` 包裹（MediaBarButton 同款行为） |
+| hongguo_player_page.dart:2128 | **P3** `_railStageFloor=420` 注释与 clamp 实际行为不符（regular 档 280 下限先赢）→ 修正注释 |
+| hongguo_danmaku_layer.dart | **P2+P3** 暂停时 Ticker 满帧重绘（飞行中弹幕永不过期 → `wanted` 恒真 → CPU 常驻）且暂停瞬间 spawn 循环在右缘堆桩 → 重构：`wanted = playing()`，暂停即停泵 + 早退；恢复播放时屏上弹幕**保留冻结位置续飞**（重锚时钟不重绕）；seek 检测移入 didUpdateWidget（暂停期跳集照样丢弃不合时宜的弹幕） |
+| hongguo_page.dart:1168 | **P2** 收藏-账户 tab 读取失败后错误面板无重试入口（桌面死路，页头动作也不覆盖账户 tab；PagedCardGrid 仅 onRetry!=null 才渲染按钮）→ 补 `onRetry`（refresh） |
+| hongguo_page.dart:903/1543 | **P2** 收藏/历史两条批量管理底栏固定 `s8`（页面 Column 底部停靠，手机手势区压删除钮；同页滚动容器 1835/2347 已并入）→ `+ MediaQuery.paddingOf(context).bottom` |
+| hongguo_page.dart:1982 | **P2** 账户页未登录面板无水平页边距（标题/表单/二维码贴屏；已登录分支有 `_hongguoPageInset`）→ 补 Padding（代理并补了滚动底 MediaQuery） |
+| hongguo_page.dart:612 | **P3** 榜单冷启动兜底 `loading:false` 闪一帧空态（找剧视图同构处为 `loading:true` 骨架）→ 对齐 |
+| hongguo_page.dart:2567 | **P3** `_clock` 与 `hongguoDurationText` 两套 ms→h:mm:ss 实现并存 → `_clock` 收敛为共享实现薄别名 |
+| hongguo_page.dart:1366 | **P3** 历史头筛选 chips 仅按宽度分档，字号档 >1.5x 时溢出（收藏管理栏同位有 21px 上限）→ 补 `textScaler.scale(14) <= 21` 条件 |
+| hongguo_page.dart:1874/1967 | **P3** 红果号拼接走硬编码全角冒号 → 新键 `accountIdValue(id)`；退出登录确认后裸 `await` 无 mounted 早退 → 补守卫 |
+| hongguo_widgets.dart:810 | **P3** 榜单行名次列 36px 固定，三位名次 × 大字号档折行溢出（行高钉死）→ `FittedBox(scaleDown)+maxLines:1` |
+| hongguo_widgets.dart:542 | **P3** 封面红心（取消收藏）无悬停 tooltip → `DsTooltip` |
+| hongguo_comment_panel.dart:161 | **P3** vid 未就绪时评论面板整块空白 → 补 `episode.isEmpty` 静默占位文案，新键 `commentsPickEpisode` |
+| hongguo_downloads_page.dart:571 | **P2** 下载管理列表底 `s16` 固定（该页非底部 tab、shell 不注入 SafeArea；剧集页同位已并接）→ `s16 + MediaQuery bottom` |
+| hongguo_downloads_page.dart:436/450/839 | **P3** 每帧 5N+2N 次同步磁盘 stat（`_visible`/counts/详情各自 stat，注释自称"一 row 一 stat"自相矛盾；250ms tick 下 30+30 集 ≈ 每秒 600 次）→ build 一次 `missingAll` 全量表，`_visible`/counts/卡片 caption 全走表（`_detailsOf` 增加 `missingKnown` 入参，详情弹窗保留按需 stat） |
+| hongguo_downloads_page.dart:317 | **P3** 恢复默认下载目录静默完成（同屏姊妹行均有结果反馈；既有键 `downloadDirectoryResetDone` 此前未接线）→ 完成后 success toast |
+| hongguo_downloads_page.dart:163/726 | **P3** `_pickDirectory` FilePicker await 后 `ref.read` 无 mounted 早退 → 补；`_phases()` 注释与实现相悖（删除重读、暂停/继续用 build 快照+控制器二次守卫）→ 修正注释与页头过时「表格」描述 |
+| hongguo_downloads.dart:1062 | **P3** 暂停与失败同帧竞态：finally 的 pause 分支把已标 failed 的行覆写成 paused 且 copyWith 抹掉 error（自动重试被静默吞）→ failed 优先：保留失败态与错误文案、取消遗留重试 Timer（尊重暂停意图，手动重试仍可用） |
+| hongguo_series_page.dart:111 | **P3** `_play` 对空剧集列表无守卫（`episodes.first` 是 StateError；现调用点都有前置判断，公共入口补防线）→ `if (detail.episodes.isEmpty) return;` |
+| hongguo_settings_pane.dart:237 | **P3** 重置设备静默完成（同屏解码器重置有 `decoderResetDone` 反馈）→ success toast，新键 `deviceResetDone` |
+
+### B站音乐 bilimusic（15 项）
+
+| 文件 | 修复 |
+|---|---|
+| bilimusic_page.dart + bilimusic_discover_view.dart + bilimusic_playback.dart | **P1** 搜索交接（handoff）静默丢失：页面用 `ref.listen` 只响应变化，从其他页签交接时 DiscoverView 在值变更后才挂载，listener 永不触发 → 词滞留 provider、搜索不执行（music/iptv 均为 listenManual+take 同构，bilimusic 是唯一漏网）→ 控制器加 `take()`（读后即清）；页面 initState listenManual+postFrame 只切视图；发现页 initState listenManual+postFrame take 并执行搜索（深链词优先并清空 handoff） |
+| bilimusic_video_actions.dart:46/70/79 | **P2** `biliPlayVideo/biliPlayNextVideo/biliEnqueueVideo` await 展开后直接 `ref.read`（对照组 biliDownloadVideo 等三处有 `context.mounted`）→ 对齐补守卫 |
+| bilimusic_songlists_view.dart:897/279、bilimusic_player_page.dart:124/129 | **P2** 同族守卫缺口（行内 playNext 闭包、`_playRemoteVideo`、`_playRelated/_playNextRelated`）→ 补 `context.mounted`/`mounted` |
+| bilimusic_now_playing_bar.dart:84 | **P2** 托盘 close `if (_onPlayerPage && mounted)` 从左到右求值先解引用 context（悬浮条卸载后 GoRouter.of(defunct) 抛异常；:72 的 show 分支顺序是对的）→ 交换为 `mounted &&` |
+| bilimusic_downloads_view.dart:216 | **P2** 下载列表底 `s16` 固定（模块内其余全部列表均为 `s24 + MediaQuery bottom`，唯此漏网）→ 对齐 |
+| bilimusic_charts_view.dart:125 | **P3** 排行榜 API 成功但返回空时页面只剩标题（无空态；radio 有 `discoverRadioEmpty` 同位空态）→ 补 `DsEmptyState` + 重试，新键 `chartsEmpty` |
+| bilimusic_playback.dart:770 | **P3** 未知时长（durationMs≤0）的歌 `playResumed` 恒归零续播（`position >= 0-8s` 恒真）→ durationMs>0 才做尾部判定，否则信任记忆位置 |
+| bilimusic_playback.dart:755 | **P3** 随机模式 previous 到队首后跳 `_shuffle.last` 未同步 `_shufflePos`，随后 next 从头部走跳过刚落的尾部 → 置 `_shufflePos = length-1` |
+| bilimusic_playback.dart:1191 | **P3** 「播完当前暂停」完成时提前 return 漏写 `recordPlay`（用户确实听完了却不进最近播放）→ 补写历史后返回 |
+| bilimusic_discover_view.dart:207 | **P3** 搜索追页失败 `_hasMore=false` → footer 直接消失，中途失败无提示无重试（songlists 同位保留 hasMore）→ 失败保留 hasMore，footer 处渲染错误文案+重试钮；成功路径补 `_searchError=null` 清理 |
+| bilimusic_page.dart:365 | **P3** 最近播放续播卡进度未 clamp（重展开后时长元数据变小则进度 >1；queue 面板同位有 clamp）→ `.clamp(0.0, 1.0)` |
+| bilimusic_songlists_view.dart:689 | **P3** 合集磁贴副标题与段头同一文案（每个合集卡都写着段名；`ReplayCollection` 无数量字段）→ 副标题改可选并去掉（folderTile `subtitle` 参数放最后，清 lint） |
+| bilimusic_downloads.dart:300 | **P3** 死代码 `recheck()` 全仓零调用（下载页「重新检查」只触发 rebuild；missing→cancelled 持久化路径永不执行）→ 删除（保守于接线：不无验证地激活状态变更路径） |
+| bilimusic_video_actions.dart:247 | **P3** 死代码 `biliRankPill` 零调用 → 删除（连带清理 imports）；discover `_scroll` 挂接后无任何消费 → 移除 |
+| bilimusic_queue_panel.dart + bilimusic_song_row.dart | **P3** 队列「定位当前」按硬编码 60.0/行滚动，实际行高 52（cover 40+s6×2，已核实）→ 提取共享常量 `kBiliSongRowHeight`（行高调整不再漂移）；清空队列确认后 `context.mounted` 守卫；模式按钮大字号档 Flexible+ellipsis 防溢出 |
+| bilimusic_settings_pane.dart:40 | **P3** 清空历史确认后裸 `ref.read` 无 mounted 守卫 → 补 |
+| bilimusic_now_playing_bar.dart:230/347/469 | **P3** 残留 `fontSize: 11` 覆盖 caption 语义字号 ×3 → 移除（对齐上轮勋章语义化方向）；队列钮/收藏钮补 `DsTooltip`（桌面悬停） |
+
+### 上轮 E 修复复核（均在位）
+
+bilimusic 顶栏三档 LayoutBuilder（560/420）、广播页错误态+重试、悬浮条右组弹性、勋章语义色、红果沉浸 SafeArea、跳集 cancel 对齐 secondary、解码器重置确认——本轮代理未发现回归。
+
+### 有意不改 / 误报澄清
+
+- **跳集 controller dispose 竞态**（episode_shelf:148）：与轮次 A 已核实结论「DsDialog 过场后才 resolve Future」冲突，沿用既有裁决不改。
+- **取消收藏无确认**：B 站/YouTube 等主流做法均为即时取消，云端取消同口径不改。
+- **`caption.copyWith(fontSize: 11)`**（红果 `_RailAction` 计数、bilimusic song_row）：music/live 各轮保留的最小档既定约定，非钉死缺陷。
+- **评论面板骨架、图标裸尺寸 14/16、`${_wait}s` 单位、卡片裸间距**：低收益不改。
+- **vod 家族同款沉浸顶栏溢出窗口**：记 DEVIATIONS（E-2）。
+
+### 命令结果
+
+- `dart run slang`：成功（0.33s，新键 `hongguo.deviceResetDone`、`hongguo.commentsPickEpisode`、`hongguo.accountIdValue`、`bilimusic.chartsEmpty`，zh/en 同步；`downloadDirectoryResetDone` 为既有键接线）
+- `dart format`（两模块）：15 changed（均为本轮改动文件的格式收敛）
+- `dart analyze lib`：**No issues found!**（本轮引入的 3 个 info 当场清零）
+
+### 说明
+
+未做运行时视觉验证，等用户构建后实测。弹幕暂停/续飞行为、红果下载 failed 优先、搜索 handoff 接线三者属可见行为变化，实测时优先核对。
+
 ## 轮次 D（第二循环）：vod + huya 复检 — 2026-12-04
 
 提交：da6c5548d（19 文件，+139/−28）；`dart analyze lib`：No issues found!；新 i18n 5 键（zh/en 同步）后 `dart run slang` 成功。
