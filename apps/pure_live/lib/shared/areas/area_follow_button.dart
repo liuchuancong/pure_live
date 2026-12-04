@@ -3,8 +3,9 @@ import 'package:flutter/widgets.dart';
 
 import 'package:pure_live/l10n/translations.dart';
 
-/// The heart beside an area: filled in the accent while followed, hollow
-/// while not. Pressing it follows or unfollows.
+/// The heart beside an area: a bordered round button like its toolbar
+/// neighbours — filled in the accent while followed, quiet ink while not.
+/// Pressing it follows or unfollows.
 ///
 /// This is only the mark; the page that knows the follow state wraps it in a
 /// [DsTooltip] or a row of its own.
@@ -21,25 +22,13 @@ final class AreaFollowButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final theme = DsTheme.of(context);
-    final colors = theme.colors;
-    return DsPressable(
+    final colors = DsTheme.colorsOf(context);
+    return DsButton.icon(
+      variant: DsButtonVariant.secondary,
+      size: DsSize.sm,
       semanticLabel: followed ? t.areas.unfollow : t.areas.follow,
       onPressed: onPressed,
-      builder: (context, states, _) {
-        final hovered = states.contains(WidgetState.hovered);
-        return DsIcon(
-          DsIcons.heart,
-          size: theme.sizes.iconSm,
-          color: followed
-              ? hovered
-                    ? colors.danger.fill
-                    : colors.accent
-              : hovered
-              ? colors.accent
-              : colors.textSubtle,
-        );
-      },
+      icon: DsIcon(DsIcons.heart, size: 16, color: followed ? colors.accent : colors.textMuted),
     );
   }
 }
