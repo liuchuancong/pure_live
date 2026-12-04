@@ -10,7 +10,7 @@ import 'package:live_sites/live_sites.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/pages/wallpaper_download_manager.dart' show openDownloadedPath;
 import 'package:pure_live/features/settings/room/clipboard_rooms.dart' show detectClipboardRoomsProvider;
-import 'package:pure_live/features/settings/surface/settings_navigation.dart' show openSettingsSection;
+import 'package:pure_live/features/settings/surface/settings_navigation.dart' show openSettingsSectionStandalone;
 import 'package:pure_live/features/settings/surface/settings_sections.dart' show SettingsSection;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
@@ -594,10 +594,7 @@ final class LogsSettingsButton extends ConsumerWidget {
       variant: DsButtonVariant.ghost,
       size: DsSize.md,
       semanticLabel: context.t.settings.navLogs,
-      onPressed: () {
-        openSettingsSection(ref, SettingsSection.logs);
-        unawaited(context.push(SettingsSectionRoute(section: SettingsSection.logs.name).location));
-      },
+      onPressed: () => openSettingsSectionStandalone(context, ref, SettingsSection.logs),
       icon: const DsIcon(DsIcons.settings, size: 18),
     );
   }

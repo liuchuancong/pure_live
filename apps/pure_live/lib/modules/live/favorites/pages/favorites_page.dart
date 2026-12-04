@@ -3,7 +3,6 @@ import 'dart:async' show Timer, unawaited;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart' show GoRouterHelper;
 import 'package:live_sites/live_sites.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/settings.dart';
@@ -406,9 +405,7 @@ final class _FavoritesPageState extends ConsumerState<FavoritesPage> with Widget
                           ? null
                           : localizedSiteIcon(ref.watch(sitesProvider).getById(id), size: 32),
                       onChanged: _selectPlatform,
-                      onManagePlatforms: () => unawaited(
-                        context.push(SettingsSectionRoute(section: SettingsSection.sitesDisplay.name).location),
-                      ),
+                      onManagePlatforms: () => openSettingsSectionStandalone(context, ref, SettingsSection.sitesDisplay),
                       countOf: (id) =>
                           followCount(follows.rooms, platform: id == kAllPlatforms ? null : id, group: group),
                     ),
@@ -426,8 +423,7 @@ final class _FavoritesPageState extends ConsumerState<FavoritesPage> with Widget
                 countOf: (id) => followCount(follows.rooms, platform: id == kAllPlatforms ? null : id, group: group),
                 showPlatformWall: false,
                 showLayoutToggle: false,
-                onManagePlatforms: () =>
-                    unawaited(context.push(SettingsSectionRoute(section: SettingsSection.sitesDisplay.name).location)),
+                onManagePlatforms: () => openSettingsSectionStandalone(context, ref, SettingsSection.sitesDisplay),
                 onChanged: _selectPlatform,
               ),
               if (tags.isNotEmpty)

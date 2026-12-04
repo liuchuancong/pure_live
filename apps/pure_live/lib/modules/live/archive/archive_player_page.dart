@@ -45,7 +45,6 @@ import 'package:pure_live/modules/vod/widgets/vod_picture_gestures.dart' show Vo
 import 'package:pure_live/modules/vod/widgets/vod_player_chrome.dart' show VodGestureKind, VodGestureTip, VodSeekBar;
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart' show vodDurationText;
 import 'package:pure_live/shared/player/player_danmaku_list_panel.dart';
-import 'package:pure_live/shared/player/player_danmaku_quick_controls.dart';
 import 'package:pure_live/shared/shared.dart';
 
 /// A recording's player: the kernel's own handle over the archive
@@ -1552,9 +1551,7 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
                               onWake: _wake,
                               onAdvanced: () {
                                 setState(() => _openPanel = null);
-                                unawaited(
-                                  context.push(SettingsSectionRoute(section: SettingsSection.danmaku.name).location),
-                                );
+                                openSettingsSectionStandalone(context, ref, SettingsSection.danmaku);
                               },
                             ),
                           ),

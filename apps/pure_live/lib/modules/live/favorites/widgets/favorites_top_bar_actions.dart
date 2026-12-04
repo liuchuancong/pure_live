@@ -1,8 +1,5 @@
-import 'dart:async' show unawaited;
-
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart' show GoRouterHelper;
 import 'package:live_sites/live_sites.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/settings.dart';
@@ -32,8 +29,7 @@ final class FavoritesPlatformChoice extends ConsumerWidget {
         return site == null ? id : localizedSiteName(site);
       },
       onChanged: onChanged,
-      onManagePlatforms: () =>
-          unawaited(context.push(SettingsSectionRoute(section: SettingsSection.sitesDisplay.name).location)),
+      onManagePlatforms: () => openSettingsSectionStandalone(context, ref, SettingsSection.sitesDisplay),
       countOf: (id) => followCount(rooms, platform: id == kAllPlatforms ? null : id, group: view.group),
     );
   }

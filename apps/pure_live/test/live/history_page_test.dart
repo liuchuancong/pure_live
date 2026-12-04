@@ -37,19 +37,22 @@ void main() {
     await StoragePrefs.init();
   });
 
-  LiveRoom roomOf(String platform, String id, {String? title}) => LiveRoom.normalized(
-    platform: platform,
-    roomId: id,
-    content: RoomContent.of(title: title ?? 'Room $id'),
-  );
+  LiveRoom roomOf(String platform, String id, {String? title, String? anchor}) =>
+      LiveRoom.normalized(
+        platform: platform,
+        roomId: id,
+        content: RoomContent.of(title: title ?? 'Room $id'),
+      ).rebuild((b) {
+        if (anchor != null) b.anchor.name = anchor;
+      });
 
   /// Seeds three records: Alpha today, Beta yesterday, Gamma two days ago.
   Future<void> seed() async {
     final store = await StorageStores.instance.openStore('history');
     final repository = HistoryRepository(store);
     final now = DateTime.now().toUtc();
-    await repository.record(roomOf('douyu', '1', title: 'Alpha'), now);
-    await repository.record(roomOf('huya', '2', title: 'Beta'), now.subtract(const Duration(days: 1)));
+    await repository.record(roomOf('douyu', '1', title: 'Alpha', anchor: '主播甲'), now);
+    await repository.record(roomOf('huya', '2', title: 'Beta', anchor: '主播乙'), now.subtract(const Duration(days: 1)));
     await repository.record(roomOf('douyu', '3', title: 'Gamma'), now.subtract(const Duration(days: 2)));
   }
 
@@ -147,6 +150,23 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Alpha'), findsOneWidget);
     expect(find.text('Gamma'), findsOneWidget);
+    await closeHistory(tester);
+  });
+
+  testWidgets('a grid card keeps room for its streamer information block', (tester) async {
+    // The tile's height is the cover's 16:9 plus the information block: a
+    // height that was once the cover alone squeezed the avatar, the title
+    // and the anchor into nothing — this pins the regression to layout, not
+    // to the widget tree, where a zero-height text still "exists".
+    await seed();
+    await showHistory(tester);
+    final titleSize = tester.getSize(find.text('Alpha'));
+    final anchorSize = tester.getSize(find.text('主播甲'));
+    expect(titleSize.height, greaterThan(0));
+    expect(anchorSize.height, greaterThan(0));
+    // The card is taller than its cover: the block has a place to stand.
+    final cardSize = tester.getSize(find.widgetWithText(DsCard, 'Alpha'));
+    expect(cardSize.height, greaterThan(cardSize.width / (16 / 9)));
     await closeHistory(tester);
   });
 }

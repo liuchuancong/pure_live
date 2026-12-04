@@ -3,9 +3,8 @@ import 'dart:async' show unawaited;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart' show GoRouterHelper;
 import 'package:pure_live/app/app.dart';
-import 'package:pure_live/features/settings/settings.dart' show SettingsSection;
+import 'package:pure_live/features/settings/settings.dart' show SettingsSection, openSettingsSectionStandalone;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/live/areas/controllers/areas_controller.dart';
 import 'package:pure_live/shared/shared.dart';
@@ -30,8 +29,7 @@ Future<void> showAreasPlatformWall(BuildContext context, WidgetRef ref) {
       return site == null ? id : localizedSiteName(site);
     },
     iconOf: (id) => localizedSiteIcon(sites.getById(id), size: 32),
-    onManagePlatforms: () =>
-        unawaited(context.push(SettingsSectionRoute(section: SettingsSection.sitesDisplay.name).location)),
+    onManagePlatforms: () => openSettingsSectionStandalone(context, ref, SettingsSection.sitesDisplay),
     onChanged: (id) {
       ref.read(areasSiteProvider.notifier).selected = id;
       unawaited(ref.read(areasCatalogProvider.notifier).open(id));
@@ -72,18 +70,23 @@ final class _AreaSearchPanelState extends ConsumerState<_AreaSearchPanel> {
     return AppPanel(
       title: Text(t.areas.searchHint),
       footer: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
-        spacing: DsSpace.s8,
+        // The two verbs share the footer's width in equal stretches, the
+        // history filter panel's measure — a long locale's labels wrap the
+        // row instead of striping it.
         children: [
-          DsButton(
-            variant: DsButtonVariant.secondary,
-            onPressed: () {
-              ref.read(areasInlineSearchProvider.notifier).clear();
-              Navigator.of(context).pop();
-            },
-            child: Text(t.areas.backToBrowse),
+          Expanded(
+            child: DsButton(
+              variant: DsButtonVariant.secondary,
+              onPressed: () {
+                ref.read(areasInlineSearchProvider.notifier).clear();
+                Navigator.of(context).pop();
+              },
+              child: Text(t.areas.backToBrowse),
+            ),
           ),
-          DsButton(onPressed: _submit, child: Text(t.areas.search)),
+          Expanded(
+            child: DsButton(onPressed: _submit, child: Text(t.areas.search)),
+          ),
         ],
       ),
       child: DsSearchField(

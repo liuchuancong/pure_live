@@ -9,11 +9,10 @@ import 'package:pure_live/modules/live/shield/danmaku_filter_settings.dart';
 import 'package:pure_live/modules/live/shield/shield_entry_list.dart';
 import 'package:pure_live/modules/live/shield/shield_repository.dart';
 
-/// The danmaku filter's settings pane (the reference's video → danmaku
-/// filter page): the shield's master switch, then its rules one group at a
-/// time — what a line may contain, the blocked keywords, the blocked users.
-/// Every rule applies in the live room's danmaku pipeline through the
-/// settings providers.
+/// The danmaku filter's settings pane: an overview master card summarizing
+/// active rules and lists, followed by segmented rule groups — content &
+/// anti-spam filters, blocked keywords, and blocked users. Every rule applies
+/// immediately in the live room's danmaku pipeline through the shared providers.
 final class ShieldPane extends ConsumerStatefulWidget {
   /// The pane.
   const ShieldPane({super.key});
@@ -32,77 +31,99 @@ final class _ShieldPaneState extends ConsumerState<ShieldPane> {
   Widget build(BuildContext context) {
     final t = context.t;
     final rules = ref.watch(shieldRulesProvider);
+    final filter = ref.watch(danmakuFilterProvider);
+    final repeat = ref.watch(danmakuRepeatProvider);
+
+    final activeRuleCount = [
+      filter.blockEmoteOnly,
+      filter.blockLong,
+      filter.douyuSuspectedAutomated,
+      filter.coloredOnly,
+      filter.minUserLevel > 0,
+      filter.minFansLevel > 0,
+      filter.similarityEnabled,
+      repeat.enabled,
+    ].where((on) => on).length;
+
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s16,
       children: [
-        // The master switch governs every group, so it stays above the
-        // control rather than inside one of them.
-        DsListSection(
-          header: Text(t.shield.masterTitle),
-          children: [
-            SettingsConfigRow(
-              leading: const DsIcon(DsIcons.shield),
-              title: t.shield.enabled,
-              description: t.shield.enabledDescription,
-              control: DsSwitch(
-                value: rules.enabled,
-                onChanged: (value) => unawaited(ref.read(shieldRulesProvider.notifier).setEnabled(value: value)),
-              ),
-            ),
-          ],
+        _ShieldOverviewCard(
+          enabled: rules.enabled,
+          activeRules: activeRuleCount,
+          keywordCount: rules.keywords.length,
+          userCount: rules.users.length,
+          onToggle: (value) => unawaited(ref.read(shieldRulesProvider.notifier).setEnabled(value: value)),
         ),
         Align(
           alignment: AlignmentDirectional.centerStart,
-          child: DsSegmentedControl<_ShieldGroup>(
-            value: _group,
-            semanticLabel: t.shield.title,
-            segments: [
-              DsSegment(
-                value: _ShieldGroup.content,
-                label: Text(t.shield.contentTitle),
-                icon: const DsIcon(DsIcons.fileText, size: 16),
-              ),
-              DsSegment(
-                value: _ShieldGroup.keywords,
-                label: Text(t.shield.keywordsTitle),
-                icon: const DsIcon(DsIcons.filter, size: 16),
-              ),
-              DsSegment(
-                value: _ShieldGroup.users,
-                label: Text(t.shield.usersTitle),
-                icon: const DsIcon(DsIcons.users, size: 16),
-              ),
-            ],
-            onChanged: (value) => setState(() => _group = value),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: DsSegmentedControl<_ShieldGroup>(
+              value: _group,
+              semanticLabel: t.shield.title,
+              segments: [
+                DsSegment(
+                  value: _ShieldGroup.content,
+                  label: Text(
+                    activeRuleCount == 0 ? t.shield.contentTitle : '${t.shield.contentTitle} ($activeRuleCount)',
+                  ),
+                  icon: const DsIcon(DsIcons.fileText, size: 16),
+                ),
+                DsSegment(
+                  value: _ShieldGroup.keywords,
+                  label: Text(
+                    rules.keywords.isEmpty
+                        ? t.shield.keywordsTitle
+                        : '${t.shield.keywordsTitle} (${rules.keywords.length})',
+                  ),
+                  icon: const DsIcon(DsIcons.filter, size: 16),
+                ),
+                DsSegment(
+                  value: _ShieldGroup.users,
+                  label: Text(
+                    rules.users.isEmpty ? t.shield.usersTitle : '${t.shield.usersTitle} (${rules.users.length})',
+                  ),
+                  icon: const DsIcon(DsIcons.users, size: 16),
+                ),
+              ],
+              onChanged: (value) => setState(() => _group = value),
+            ),
           ),
         ),
-        switch (_group) {
-          _ShieldGroup.content => _content(context),
-          _ShieldGroup.keywords => ShieldEntryList(
-            icon: DsIcons.filter,
-            title: t.shield.keywordsTitle,
-            entries: rules.keywords,
-            fieldHint: t.shield.keywordFieldHint,
-            emptyText: t.shield.keywordsEmpty,
-            acceptsPatterns: true,
-            onAdd: (value) => ref.read(shieldRulesProvider.notifier).addKeyword(value),
-            hasRoom: () async => ref.read(shieldRulesProvider.notifier).keywordsHaveRoom,
-            onRemove: (value) => ref.read(shieldRulesProvider.notifier).removeKeyword(value),
-            onClear: () => ref.read(shieldRulesProvider.notifier).clearKeywords(),
-          ),
-          _ShieldGroup.users => ShieldEntryList(
-            icon: DsIcons.users,
-            title: t.shield.usersTitle,
-            entries: rules.users,
-            fieldHint: t.shield.userFieldHint,
-            emptyText: t.shield.usersEmpty,
-            onAdd: (value) => ref.read(shieldRulesProvider.notifier).addUser(value),
-            hasRoom: () async => ref.read(shieldRulesProvider.notifier).usersHaveRoom,
-            onRemove: (value) => ref.read(shieldRulesProvider.notifier).removeUser(value),
-            onClear: () => ref.read(shieldRulesProvider.notifier).clearUsers(),
-          ),
-        },
+        AnimatedOpacity(
+          opacity: rules.enabled ? 1 : 0.62,
+          duration: const Duration(milliseconds: 160),
+          child: switch (_group) {
+            _ShieldGroup.content => _content(context),
+            _ShieldGroup.keywords => ShieldEntryList(
+              icon: DsIcons.filter,
+              title: t.shield.keywordsTitle,
+              entries: rules.keywords,
+              fieldHint: t.shield.keywordFieldHint,
+              emptyText: t.shield.keywordsEmpty,
+              countLabel: t.shield.entriesCount(count: rules.keywords.length),
+              acceptsPatterns: true,
+              onAdd: (value) => ref.read(shieldRulesProvider.notifier).addKeyword(value),
+              hasRoom: () async => ref.read(shieldRulesProvider.notifier).keywordsHaveRoom,
+              onRemove: (value) => ref.read(shieldRulesProvider.notifier).removeKeyword(value),
+              onClear: () => ref.read(shieldRulesProvider.notifier).clearKeywords(),
+            ),
+            _ShieldGroup.users => ShieldEntryList(
+              icon: DsIcons.users,
+              title: t.shield.usersTitle,
+              entries: rules.users,
+              fieldHint: t.shield.userFieldHint,
+              emptyText: t.shield.usersEmpty,
+              countLabel: t.shield.usersCount(count: rules.users.length),
+              onAdd: (value) => ref.read(shieldRulesProvider.notifier).addUser(value),
+              hasRoom: () async => ref.read(shieldRulesProvider.notifier).usersHaveRoom,
+              onRemove: (value) => ref.read(shieldRulesProvider.notifier).removeUser(value),
+              onClear: () => ref.read(shieldRulesProvider.notifier).clearUsers(),
+            ),
+          },
+        ),
       ],
     );
   }
@@ -238,7 +259,7 @@ final class _ShieldPaneState extends ConsumerState<ShieldPane> {
             ),
             if (filter.blockLong)
               SettingsConfigRow(
-                leading: const DsIcon(DsIcons.fileText),
+                leading: const DsIcon(DsIcons.ruler),
                 title: t.shield.blockLongLength,
                 description: t.shield.blockLongLengthDescription,
                 detail: Text(t.shield.blockLongLengthValue(count: filter.blockLongLength)),
@@ -277,7 +298,7 @@ final class _ShieldPaneState extends ConsumerState<ShieldPane> {
               ),
             ),
             SettingsConfigRow(
-              leading: const DsIcon(DsIcons.users),
+              leading: const DsIcon(DsIcons.award),
               title: t.shield.minUserLevel,
               description: t.shield.minUserLevelDescription,
               detail: Text(
@@ -293,7 +314,7 @@ final class _ShieldPaneState extends ConsumerState<ShieldPane> {
               ),
             ),
             SettingsConfigRow(
-              leading: const DsIcon(DsIcons.users),
+              leading: const DsIcon(DsIcons.heart),
               title: t.shield.minFansLevel,
               description: t.shield.minFansLevelDescription,
               detail: Text(
@@ -311,6 +332,89 @@ final class _ShieldPaneState extends ConsumerState<ShieldPane> {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// Top overview card combining the master switch with live rule & list counts.
+final class _ShieldOverviewCard extends StatelessWidget {
+  const _ShieldOverviewCard({
+    required this.enabled,
+    required this.activeRules,
+    required this.keywordCount,
+    required this.userCount,
+    required this.onToggle,
+  });
+
+  final bool enabled;
+  final int activeRules;
+  final int keywordCount;
+  final int userCount;
+  final ValueChanged<bool> onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    return DsCard(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: DsSpace.s12,
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+              color: enabled ? (theme.isDark ? colors.control : colors.accentTint) : colors.control,
+              borderRadius: BorderRadius.circular(theme.radii.control(38)),
+              border: Border.all(
+                color: enabled ? colors.accent.withValues(alpha: theme.isDark ? 0.35 : 0.25) : colors.border,
+              ),
+            ),
+            alignment: Alignment.center,
+            child: DsIcon(
+              enabled ? DsIcons.shield : DsIcons.shieldOff,
+              size: 18,
+              color: enabled ? colors.accent : colors.textSubtle,
+            ),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: DsSpace.s6,
+              children: [
+                Text(t.shield.enabled, style: theme.typography.bodyStrong.copyWith(color: colors.text)),
+                Text(t.shield.enabledDescription, style: theme.typography.small.copyWith(color: colors.textMuted)),
+                Wrap(
+                  spacing: DsSpace.s6,
+                  runSpacing: DsSpace.s6,
+                  children: [
+                    if (!enabled)
+                      DsBadge(status: DsStatus.warning, label: Text(t.shield.paused))
+                    else ...[
+                      DsBadge(
+                        status: activeRules > 0 ? DsStatus.success : DsStatus.neutral,
+                        dot: activeRules > 0,
+                        label: Text(t.shield.activeRulesSummary(count: activeRules)),
+                      ),
+                      DsBadge(
+                        dot: false,
+                        label: Text('${t.shield.keywordsTitle} ${t.shield.entriesCount(count: keywordCount)}'),
+                      ),
+                      DsBadge(
+                        dot: false,
+                        label: Text('${t.shield.usersTitle} ${t.shield.usersCount(count: userCount)}'),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
+          DsSwitch(value: enabled, onChanged: onToggle),
+        ],
+      ),
     );
   }
 }

@@ -18,6 +18,7 @@ final class ShieldAddField extends ConsumerStatefulWidget {
     required this.onAdd,
     this.hasRoom,
     this.acceptsPatterns = false,
+    this.leadingIcon,
     this.padding = EdgeInsets.zero,
     this.trailing,
     super.key,
@@ -44,6 +45,10 @@ final class ShieldAddField extends ConsumerStatefulWidget {
   /// lists drop would otherwise be stored behind a "已添加" and block nothing.
   final bool acceptsPatterns;
 
+  /// Optional leading icon inside the text field. Switches to a regex glyph
+  /// automatically while typing a `/…/` pattern when [acceptsPatterns] is true.
+  final DsIconData? leadingIcon;
+
   /// Space around the field and its button.
   final EdgeInsetsGeometry padding;
 
@@ -63,6 +68,22 @@ final class _ShieldAddFieldState extends ConsumerState<ShieldAddField> {
     super.dispose();
   }
 
+  Widget? _buildLeading(BuildContext context) {
+    final colors = DsTheme.colorsOf(context);
+    if (!widget.acceptsPatterns) {
+      return widget.leadingIcon == null ? null : DsIcon(widget.leadingIcon!, size: 15, color: colors.textSubtle);
+    }
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: _field,
+      builder: (context, value, _) {
+        final isPattern = DanmakuBlockPattern.isPattern(value.text);
+        if (isPattern) return DsIcon(DsIcons.regex, size: 15, color: colors.accent);
+        final icon = widget.leadingIcon;
+        return icon == null ? const SizedBox.shrink() : DsIcon(icon, size: 15, color: colors.textSubtle);
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.t;
@@ -76,6 +97,7 @@ final class _ShieldAddFieldState extends ConsumerState<ShieldAddField> {
             child: DsTextField(
               controller: _field,
               clearable: true,
+              leading: _buildLeading(context),
               placeholder: widget.fieldHint,
               onSubmitted: (value) => unawaited(_commit()),
               semanticLabel: widget.fieldHint,

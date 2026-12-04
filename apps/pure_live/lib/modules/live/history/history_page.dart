@@ -250,10 +250,13 @@ final class _HistoryPageState extends ConsumerState<HistoryPage> {
                 kRoomCardListDesignHeight,
                 AdaptiveLayoutScope.textScalerOf(context).scale(kRoomCardListDesignHeight),
               )
-            : ratioCardTileHeight(
+            : // The cover's own 16:9 plus the information block below it: the
+              // room-card measure the grid itself uses, so the avatar, title
+              // and anchor under the cover keep their place.
+              coverCardTileHeight(
                 context,
                 tileWidth,
-                aspectRatio: kRoomCardCoverRatio,
+                coverAspect: kRoomCardCoverRatio,
                 infoExtent: kRoomCardInfoExtent,
               );
         // One scroll for every day: the sections are slivers, so a long

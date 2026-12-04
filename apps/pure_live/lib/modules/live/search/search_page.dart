@@ -239,8 +239,7 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
       });
     }
 
-    void managePlatforms() =>
-        unawaited(context.push(SettingsSectionRoute(section: SettingsSection.sitesDisplay.name).location));
+    void managePlatforms() => openSettingsSectionStandalone(context, ref, SettingsSection.sitesDisplay);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -692,10 +691,10 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
   /// none of them — every keystroke's, while the field narrows the
   /// suggestion wall — reuses it instead of re-filtering and re-sorting
   /// the whole result.
-  late SearchState? _viewCache;
-  late SearchState? _viewCacheInput;
-  late _SearchSort? _viewCacheSort;
-  late bool? _viewCacheOffline;
+  SearchState? _viewCache;
+  SearchState? _viewCacheInput;
+  _SearchSort? _viewCacheSort;
+  bool? _viewCacheOffline;
 
   /// The filtered/ordered copy of [search] the page draws: the controller
   /// keeps the raw platform pages, so a new sort or the offline toggle is
@@ -706,8 +705,12 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
   /// replay, then the rest under every sort mode.
   SearchState _viewOf(SearchState search) {
     if (search.target == LiveSearchTarget.areas) return search;
-    if (search == _viewCacheInput && _viewCacheSort == _sort && _viewCacheOffline == _includeOffline) {
-      return _viewCache!;
+    final cached = _viewCache;
+    if (cached != null &&
+        search == _viewCacheInput &&
+        _viewCacheSort == _sort &&
+        _viewCacheOffline == _includeOffline) {
+      return cached;
     }
     final rooms = [
       for (final room in search.rooms)

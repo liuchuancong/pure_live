@@ -175,8 +175,7 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
             showLayoutToggle: false,
             showPlatformWall: withWall,
             // The panel's way to the hide/reorder setting.
-            onManagePlatforms: () =>
-                unawaited(context.push(SettingsSectionRoute(section: SettingsSection.sitesDisplay.name).location)),
+            onManagePlatforms: () => openSettingsSectionStandalone(context, ref, SettingsSection.sitesDisplay),
             onChanged: (id) {
               ref.read(areasSiteProvider.notifier).selected = id;
               unawaited(ref.read(areasCatalogProvider.notifier).open(id));
@@ -252,8 +251,7 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
                   ref.read(areasSiteProvider.notifier).selected = id;
                   unawaited(ref.read(areasCatalogProvider.notifier).open(id));
                 },
-                onManagePlatforms: () =>
-                    unawaited(context.push(SettingsSectionRoute(section: SettingsSection.sitesDisplay.name).location)),
+                onManagePlatforms: () => openSettingsSectionStandalone(context, ref, SettingsSection.sitesDisplay),
               ),
           ]
         : const <Widget>[];
@@ -303,9 +301,7 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
                               variant: DsButtonVariant.secondary,
                               size: DsSize.sm,
                               leading: const DsIcon(DsIcons.antenna, size: 16),
-                              onPressed: () => unawaited(
-                                context.push(SettingsSectionRoute(section: SettingsSection.sitesDisplay.name).location),
-                              ),
+                              onPressed: () => openSettingsSectionStandalone(context, ref, SettingsSection.sitesDisplay),
                               child: Text(t.settings.sitesDisplay),
                             ),
                           ],
@@ -718,7 +714,7 @@ List<Widget> _areaMenuItems(
   return [
     DsMenuItem(leading: const DsIcon(DsIcons.layoutGrid), label: Text(t.areas.open), onPressed: onOpen),
     DsMenuItem(
-      leading: DsIcon(followed ? DsIcons.heartCrack : DsIcons.heart),
+      leading: DsIcon(followed ? DsIcons.heartMinus : DsIcons.heartPlus),
       label: Text(followed ? t.areas.unfollow : t.areas.follow),
       destructive: followed,
       onPressed: onToggle,

@@ -152,8 +152,7 @@ final class _PopularPageState extends ConsumerState<PopularPage> with WidgetsBin
               variant: DsButtonVariant.secondary,
               size: DsSize.sm,
               leading: const DsIcon(DsIcons.antenna, size: 16),
-              onPressed: () =>
-                  unawaited(context.push(SettingsSectionRoute(section: SettingsSection.sitesDisplay.name).location)),
+              onPressed: () => openSettingsSectionStandalone(context, ref, SettingsSection.sitesDisplay),
               child: Text(t.settings.sitesDisplay),
             ),
           ],
@@ -166,8 +165,7 @@ final class _PopularPageState extends ConsumerState<PopularPage> with WidgetsBin
       unawaited(ref.read(popularCatalogProvider.notifier).open(id));
     }
 
-    void managePlatforms() =>
-        unawaited(context.push(SettingsSectionRoute(section: SettingsSection.sitesDisplay.name).location));
+    void managePlatforms() => openSettingsSectionStandalone(context, ref, SettingsSection.sitesDisplay);
     // The feed's own reload: the shown platform's first page, asked again.
     final loadingFeed = ref.watch(popularCatalogProvider.select((catalog) => catalog[platform]?.loading ?? false));
     void refreshFeed() => unawaited(ref.read(popularCatalogProvider.notifier).refresh(platform));

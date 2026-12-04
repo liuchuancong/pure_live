@@ -72,7 +72,10 @@ final class RoomCardMenu extends ConsumerWidget {
           ),
           const DsMenuDivider(),
           DsMenuItem(
-            leading: DsIcon(followed ? DsIcons.heartCrack : DsIcons.heart),
+            // The menu row is the action, not the state: an open invitation
+            // carries the heart-plus, a running hold lets go with the
+            // heart-minus.
+            leading: DsIcon(followed ? DsIcons.heartMinus : DsIcons.heartPlus),
             label: Text(followed ? t.favorites.unfollow : t.room.follow),
             destructive: followed,
             onPressed: () => unawaited(

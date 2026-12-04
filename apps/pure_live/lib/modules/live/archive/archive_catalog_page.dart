@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart' show GoRouterHelper;
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/account/account_providers.dart' show accountsProvider;
-import 'package:pure_live/features/settings/settings.dart' show SettingsSection, openSettingsSection;
+import 'package:pure_live/features/settings/settings.dart' show SettingsSection, openSettingsSectionStandalone;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/live/archive/archive_catalog_controller.dart';
@@ -147,10 +147,7 @@ final class _ArchiveCatalogPageState extends ConsumerState<ArchiveCatalogPage> {
               DsButton(
                 variant: DsButtonVariant.secondary,
                 size: DsSize.sm,
-                onPressed: () {
-                  openSettingsSection(ref, SettingsSection.accounts);
-                  unawaited(context.push(SettingsSectionRoute(section: SettingsSection.accounts.name).location));
-                },
+                onPressed: () => openSettingsSectionStandalone(context, ref, SettingsSection.accounts),
                 child: Text(t.room.replayLoginAction),
               ),
           ],

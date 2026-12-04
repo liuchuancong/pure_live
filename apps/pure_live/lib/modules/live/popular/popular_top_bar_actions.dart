@@ -2,7 +2,6 @@ import 'dart:async' show unawaited;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart' show GoRouterHelper;
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/modules/live/popular/popular_controller.dart';
@@ -27,8 +26,7 @@ final class PopularPlatformChoice extends ConsumerWidget {
         ref.read(popularSiteProvider.notifier).selected = id;
         unawaited(ref.read(popularCatalogProvider.notifier).open(id));
       },
-      onManagePlatforms: () =>
-          unawaited(context.push(SettingsSectionRoute(section: SettingsSection.sitesDisplay.name).location)),
+      onManagePlatforms: () => openSettingsSectionStandalone(context, ref, SettingsSection.sitesDisplay),
     );
   }
 }

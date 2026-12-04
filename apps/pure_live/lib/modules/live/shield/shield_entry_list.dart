@@ -3,17 +3,12 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pure_live/modules/live/shield/shield_entry_wall.dart';
 
-/// One managed list — a keyword list or a blocked-user list — as the one
-/// section every surface that edits it draws: the section header over the
-/// shared wall (the add field, the removable entries, the clear), and the
-/// empty word when the list has nothing in it yet. The wall carries the
-/// entries, the head-of-a-long-list rule and the removal words; this shell
-/// only names the list.
+/// One managed list — a keyword list or a blocked-user list — as the settings
+/// section shell around [ShieldEntryWall].
 ///
-/// Sharing the widget keeps the two editors honest: a keyword added in the
-/// room's shield panel reads exactly like one added on the settings page,
-/// because the rows, the confirm and the toasts are the same code.
-final class ShieldEntryList extends ConsumerStatefulWidget {
+/// Sharing the wall keeps the room panel and the settings page identical in
+/// validation, pattern rendering, search, removal and toasts.
+final class ShieldEntryList extends ConsumerWidget {
   /// The list's section.
   const ShieldEntryList({
     required this.icon,
@@ -24,6 +19,7 @@ final class ShieldEntryList extends ConsumerStatefulWidget {
     required this.onAdd,
     required this.onRemove,
     required this.onClear,
+    this.countLabel,
     this.hasRoom,
     this.acceptsPatterns = false,
     super.key,
@@ -41,14 +37,14 @@ final class ShieldEntryList extends ConsumerStatefulWidget {
   /// The add field's placeholder.
   final String fieldHint;
 
-  /// Whether a word written `/…/` means a regular expression here. It is the
-  /// keyword list's property, not the user list's, and the guard that decides
-  /// whether a pattern is safe to run belongs to the site package — which also
-  /// owns the format the room's filter and the recording's sidecar read.
+  /// Whether a word written `/…/` means a regular expression here.
   final bool acceptsPatterns;
 
   /// What an empty list says.
   final String emptyText;
+
+  /// Optional count label shown in the wall's toolbar.
+  final String? countLabel;
 
   /// Adds an entry; answers false when it is empty or a duplicate.
   final Future<bool> Function(String value) onAdd;
@@ -64,26 +60,24 @@ final class ShieldEntryList extends ConsumerStatefulWidget {
   final Future<void> Function() onClear;
 
   @override
-  ConsumerState<ShieldEntryList> createState() => _ShieldEntryListState();
-}
-
-final class _ShieldEntryListState extends ConsumerState<ShieldEntryList> {
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return DsListSection(
-      header: Text(widget.title),
+      header: Text(title),
       children: [
         ShieldEntryWall(
-          entries: widget.entries,
-          fieldHint: widget.fieldHint,
-          acceptsPatterns: widget.acceptsPatterns,
-          onAdd: widget.onAdd,
-          hasRoom: widget.hasRoom,
-          onRemove: widget.onRemove,
-          onClear: widget.onClear,
+          entries: entries,
+          fieldHint: fieldHint,
+          acceptsPatterns: acceptsPatterns,
+          leadingIcon: icon,
+          emptyIcon: icon,
+          emptyText: emptyText,
+          countLabel: countLabel,
+          padding: const EdgeInsets.all(DsSpace.s16),
+          onAdd: onAdd,
+          hasRoom: hasRoom,
+          onRemove: onRemove,
+          onClear: onClear,
         ),
-        // The empty word stands where the wall's entries would.
-        if (widget.entries.isEmpty) DsListRow(leading: DsIcon(widget.icon), title: Text(widget.emptyText)),
       ],
     );
   }
