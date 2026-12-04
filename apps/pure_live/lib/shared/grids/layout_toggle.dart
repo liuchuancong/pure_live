@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/shared/grids/card_grid.dart' show CardLayout;
-import 'package:pure_live/shared/widgets/choice_dialog.dart' show showChoiceDialog;
 
 /// The card/list switch on the feed pages: two icon segments, the current
 /// layout filled. The choice is one preference, so every feed the viewer
@@ -42,8 +41,10 @@ final class LayoutToggle extends ConsumerWidget {
   }
 }
 
-/// The compact head's layout verb: a labelled button opens one choice dialog,
-/// never a menu nested inside the shell's overflow panel.
+/// The compact head's layout verb: a square icon button wearing the current
+/// shape, a tap flipping grid and list — the same preference the wide
+/// toolbar's segmented control sets, sized for a head that budgets verbs by
+/// the square.
 final class LayoutChoiceButton extends ConsumerWidget {
   /// The layout choice button.
   const LayoutChoiceButton({super.key});
@@ -52,24 +53,19 @@ final class LayoutChoiceButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
     final layout = ref.watch(browseLayoutProvider);
-    return DsButton(
-      variant: DsButtonVariant.secondary,
-      size: DsSize.sm,
-      semanticLabel: t.common.layout,
-      leading: const DsIcon(DsIcons.layoutGrid, size: 16),
-      onPressed: () async {
-        final picked = await showChoiceDialog<CardLayout>(
-          context: context,
-          title: t.common.layout,
-          value: layout,
-          options: [
-            DsSelectOption(value: CardLayout.grid, label: t.common.layoutGrid),
-            DsSelectOption(value: CardLayout.list, label: t.common.layoutList),
-          ],
-        );
-        if (picked != null && context.mounted) await ref.read(browseLayoutProvider.notifier).set(picked);
-      },
-      child: Text(t.common.layout),
+    return DsTooltip(
+      message: t.common.layout,
+      child: DsButton.icon(
+        variant: DsButtonVariant.secondary,
+        size: DsSize.sm,
+        semanticLabel: t.common.layout,
+        onPressed: () => unawaited(
+          ref
+              .read(browseLayoutProvider.notifier)
+              .set(layout == CardLayout.grid ? CardLayout.list : CardLayout.grid),
+        ),
+        icon: DsIcon(layout == CardLayout.grid ? DsIcons.layoutGrid : DsIcons.layoutList, size: 16),
+      ),
     );
   }
 }

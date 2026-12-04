@@ -202,24 +202,26 @@ final class PlatformChoiceButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final sites = ref.watch(sitesProvider);
-    return DsButton(
-      variant: DsButtonVariant.secondary,
-      size: DsSize.sm,
-      semanticLabel: context.t.common.switchPlatform,
-      leading: const DsIcon(DsIcons.antenna, size: 16),
-      onPressed: () => unawaited(
-        showPlatformPickerPanel(
-          context,
-          platforms: platforms,
-          current: current,
-          nameOf: nameOf,
-          iconOf: (id) => id == kAllPlatforms ? null : localizedSiteIcon(sites.getById(id), size: 32),
-          onChanged: onChanged,
-          onManagePlatforms: onManagePlatforms,
-          countOf: countOf,
+    return DsTooltip(
+      message: context.t.common.switchPlatform,
+      child: DsButton.icon(
+        variant: DsButtonVariant.secondary,
+        size: DsSize.sm,
+        semanticLabel: context.t.common.switchPlatform,
+        onPressed: () => unawaited(
+          showPlatformPickerPanel(
+            context,
+            platforms: platforms,
+            current: current,
+            nameOf: nameOf,
+            iconOf: (id) => id == kAllPlatforms ? null : localizedSiteIcon(sites.getById(id), size: 32),
+            onChanged: onChanged,
+            onManagePlatforms: onManagePlatforms,
+            countOf: countOf,
+          ),
         ),
+        icon: const DsIcon(DsIcons.antenna, size: 16),
       ),
-      child: Text(context.t.common.switchPlatform),
     );
   }
 }

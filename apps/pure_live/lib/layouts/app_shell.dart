@@ -461,7 +461,10 @@ final class _AppShellState extends ConsumerState<AppShell> {
     final themeToggle = !WindowChromeState.drawsStrip;
     final compactGlobalReserve =
         (pageSearch != null ? 48.0 : 0.0) + (logsGear ? 44.0 : 0.0) + (themeToggle ? 48.0 : 0.0);
-    final maxDirectVerbs = narrow ? ((width - 56 - compactGlobalReserve - 96 - 24) / 88).floor().clamp(0, 2) : 2;
+    // The verbs are 48px squares now, so three fit where one text button
+    // did — and the labelled 更多 panel only returns for a page that really
+    // outgrows the head.
+    final maxDirectVerbs = narrow ? ((width - 56 - compactGlobalReserve - 24) / 48).floor().clamp(0, 3) : 2;
     final directVerbCount = math.min(maxDirectVerbs, verbs.length);
     final hasOverflow = verbs.length > directVerbCount;
     final reserve =
