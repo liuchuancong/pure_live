@@ -1,5 +1,4 @@
 import 'dart:async' show unawaited;
-import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
@@ -48,7 +47,6 @@ import 'package:pure_live/modules/live/favorites/favorites.dart';
 import 'package:pure_live/modules/live/toolbox/toolbox.dart';
 import 'package:pure_live/modules/music/music.dart';
 import 'package:pure_live/modules/vod/vod.dart';
-import 'package:pure_live/shared/layout/adaptive_layout_scope.dart' show AdaptiveLayoutScope;
 
 // The entry row lives on its own so a pane can offer a subpage without
 // importing this page (and, with it, every other pane).
@@ -253,145 +251,29 @@ final class SettingsCategoryPane extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final theme = DsTheme.of(context);
-    final colors = DsTheme.colorsOf(context);
     final inset = PageLayoutScope.insetOf(context);
-    final title = settingsGroupLabel(t, group.labelKey);
-    final description = settingsGroupDescription(t, group.labelKey);
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(inset, DsSpace.s16, inset, DsSpace.s24),
-      child: _SettingsColumn(
-        spacing: DsSpace.s16,
-        children: [
-          Row(
-            spacing: DsSpace.s12,
+    // The subpage's own header already names the category and carries the
+    // way back; the page below it is the bare list, the same one the shell's
+    // category page shows — no second head, no cards.
+    return Align(
+      alignment: AlignmentDirectional.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: kSettingsContentMaxWidth),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s24),
+          child: DsListSection(
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: colors.accentTint,
-                  borderRadius: BorderRadius.circular(theme.radii.control(10)),
+              for (final section in group.sections)
+                DsListRow(
+                  leading: DsIcon(section.icon),
+                  title: Text(section.label(t)),
+                  description: Text(section.description(t)),
+                  showChevron: true,
+                  onPressed: () => onOpen(section),
                 ),
-                child: Center(child: DsIcon(settingsGroupIcon(group.labelKey), size: 20, color: colors.accentText)),
-              ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 2,
-                  children: [
-                    Text(title, style: theme.typography.title.copyWith(color: colors.text)),
-                    // One calm line under the title; the wrap belongs to the
-                    // cards' own subtitles, not the page's head.
-                    if (description.isNotEmpty)
-                      Text(
-                        description,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.typography.caption.copyWith(color: colors.textMuted),
-                      ),
-                  ],
-                ),
-              ),
             ],
           ),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              if (constraints.maxWidth < 640) {
-                return DsListSection(
-                  children: [
-                    for (final section in group.sections)
-                      DsListRow(
-                        leading: DsIcon(section.icon),
-                        title: Text(section.label(t)),
-                        description: Text(section.description(t)),
-                        showChevron: true,
-                        onPressed: () => onOpen(section),
-                      ),
-                  ],
-                );
-              }
-              // A card's tile grows with the viewer's text scale: its two
-              // description lines (a fixed 88 fit only one and clipped the
-              // second, striping the card) and the icon beside them stay
-              // whole at any size.
-              final tileExtent = math.max(96, AdaptiveLayoutScope.textScalerOf(context).scale(96)).toDouble();
-              return GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: group.sections.length,
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: DsSpace.s12,
-                  mainAxisSpacing: DsSpace.s12,
-                  mainAxisExtent: tileExtent,
-                ),
-                itemBuilder: (context, index) {
-                  final section = group.sections[index];
-                  return DsPressable(
-                    onPressed: () => onOpen(section),
-                    semanticLabel: section.label(t),
-                    builder: (context, states, _) {
-                      final hovered = states.contains(WidgetState.hovered);
-                      return AnimatedContainer(
-                        duration: const Duration(milliseconds: 140),
-                        padding: const EdgeInsets.all(DsSpace.s16),
-                        decoration: DsBoxDecoration(
-                          color: hovered ? colors.hover : colors.surface,
-                          borderRadius: BorderRadius.circular(theme.radii.card),
-                          shadows: [
-                            DsShadow.innerRing(hovered ? colors.accent.withValues(alpha: 0.35) : colors.border),
-                          ],
-                        ),
-                        child: Row(
-                          spacing: DsSpace.s12,
-                          children: [
-                            Container(
-                              width: 40,
-                              height: 40,
-                              decoration: BoxDecoration(
-                                color: hovered ? colors.accentTint : colors.control,
-                                borderRadius: BorderRadius.circular(theme.radii.control(10)),
-                              ),
-                              child: Center(
-                                child: DsIcon(section.icon, size: 19, color: hovered ? colors.accentText : colors.text),
-                              ),
-                            ),
-                            Expanded(
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                spacing: 3,
-                                children: [
-                                  Text(
-                                    section.label(t),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.typography.body.copyWith(
-                                      color: colors.text,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  Text(
-                                    section.description(t),
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.typography.caption.copyWith(color: colors.textMuted, fontSize: 12),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            DsIcon(DsIcons.chevronRight, size: 16, color: colors.textSubtle),
-                          ],
-                        ),
-                      );
-                    },
-                  );
-                },
-              );
-            },
-          ),
-        ],
+        ),
       ),
     );
   }
