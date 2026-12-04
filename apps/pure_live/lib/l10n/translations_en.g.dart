@@ -3136,18 +3136,18 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get navNetwork => 'Network';
 	@override String get proxy => 'App proxy';
 	@override String get proxyHost => 'Host';
-	@override String get proxyHostDesc => 'The proxy server\'s host name or address.';
+	@override String get proxyHostDesc => 'The proxy server\'s address.';
 	@override String get proxyPort => 'Port';
-	@override String get proxyPortDesc => 'The port that proxy server listens on.';
+	@override String get proxyPortDesc => 'The port the proxy listens on.';
 	@override String get proxyUsername => 'Username';
-	@override String get proxyUsernameDesc => 'Fill this in when the proxy asks for credentials; empty treats it as an open proxy.';
+	@override String get proxyUsernameDesc => 'Fill in when the proxy asks for credentials.';
 	@override String get proxyPassword => 'Password';
-	@override String get proxyPasswordDesc => 'Kept in the system keychain, never exported with a backup; in-app requests, playback and recording all send it. SOCKS and PAC cannot carry one.';
+	@override String get proxyPasswordDesc => 'Kept in the system keychain, never exported with a backup.';
 	@override String get proxyPasswordSaved => 'Saved';
 	@override String get proxyPasswordNone => 'Not set';
 	@override String get proxyPasswordReplace => 'Type a new password to replace it';
 	@override String get proxyPasswordClear => 'Clear the saved password';
-	@override String get proxyPasswordClearDesc => 'The proxy is then used without authentication; if it still requires a password, requests will fail.';
+	@override String get proxyPasswordClearDesc => 'After clearing, requests go unauthenticated.';
 	@override String get proxyModeOff => 'No proxy';
 	@override String get proxyModeOffDesc => 'The vod, guide and backup requests all go direct.';
 	@override String get proxyModeSystem => 'Follow the system proxy';
@@ -3161,7 +3161,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get proxySystemUnsupported => 'This platform exposes no readable system proxy; set a manual proxy instead.';
 	@override String get proxySystemFailed => 'The system proxy check failed; requests go direct.';
 	@override String get proxySystemRecheck => 'Check the system proxy again';
-	@override String get proxySystemRecheckDesc => 'No restart after the proxy app changes.';
+	@override String get proxySystemRecheckDesc => 'Re-reads the system setting without a restart.';
 	@override String get githubMirrorTitle => 'GitHub acceleration';
 	@override String get githubMirrorMode => 'Download route';
 	@override String get githubMirrorModeDesc => 'Where GitHub assets download from.';
@@ -4395,16 +4395,6 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get backgroundGuideMeizuBackgroundHow => 'Let the app through Flyme\'s background controls.';
 	@override String get backgroundGuideLockRecents => 'Lock in recents';
 	@override String get backgroundGuideLockRecentsHow => 'Pull the app down in recents to lock it, so a sweep leaves it alive.';
-	@override String get navLanRemote => 'LAN remote';
-	@override String get lanRemoteDescription => 'Pair a phone\'s browser to drive playback on this device.';
-	@override String get lanRemoteServe => 'Allow LAN remote';
-	@override String get lanRemoteServeDesc => 'Serves a remote-only page on this network; off drops every pairing at once.';
-	@override String get lanRemoteCodeLabel => 'Pairing code';
-	@override String get lanRemotePairedLabel => 'Paired devices';
-	@override String get lanRemoteRevoke => 'Unpair all';
-	@override String get lanRemoteAddressHint => 'Scan or type this address from a phone on the same network, then pair with the code.';
-	@override String get lanRemoteHint => 'The pairing code shows only here; a session expires after 12 hours.';
-	@override String get lanRemoteFailed => 'The remote could not start (network or port restricted)';
 	@override String get remoteTitle => 'PureLive remote';
 	@override String get remotePair => 'Pair';
 	@override String get remoteCodeHint => '6-digit code';
@@ -8189,18 +8179,18 @@ extension on TranslationsEn {
 			'settings.navNetwork' => 'Network',
 			'settings.proxy' => 'App proxy',
 			'settings.proxyHost' => 'Host',
-			'settings.proxyHostDesc' => 'The proxy server\'s host name or address.',
+			'settings.proxyHostDesc' => 'The proxy server\'s address.',
 			'settings.proxyPort' => 'Port',
-			'settings.proxyPortDesc' => 'The port that proxy server listens on.',
+			'settings.proxyPortDesc' => 'The port the proxy listens on.',
 			'settings.proxyUsername' => 'Username',
-			'settings.proxyUsernameDesc' => 'Fill this in when the proxy asks for credentials; empty treats it as an open proxy.',
+			'settings.proxyUsernameDesc' => 'Fill in when the proxy asks for credentials.',
 			'settings.proxyPassword' => 'Password',
-			'settings.proxyPasswordDesc' => 'Kept in the system keychain, never exported with a backup; in-app requests, playback and recording all send it. SOCKS and PAC cannot carry one.',
+			'settings.proxyPasswordDesc' => 'Kept in the system keychain, never exported with a backup.',
 			'settings.proxyPasswordSaved' => 'Saved',
 			'settings.proxyPasswordNone' => 'Not set',
 			'settings.proxyPasswordReplace' => 'Type a new password to replace it',
 			'settings.proxyPasswordClear' => 'Clear the saved password',
-			'settings.proxyPasswordClearDesc' => 'The proxy is then used without authentication; if it still requires a password, requests will fail.',
+			'settings.proxyPasswordClearDesc' => 'After clearing, requests go unauthenticated.',
 			'settings.proxyModeOff' => 'No proxy',
 			'settings.proxyModeOffDesc' => 'The vod, guide and backup requests all go direct.',
 			'settings.proxyModeSystem' => 'Follow the system proxy',
@@ -8214,7 +8204,7 @@ extension on TranslationsEn {
 			'settings.proxySystemUnsupported' => 'This platform exposes no readable system proxy; set a manual proxy instead.',
 			'settings.proxySystemFailed' => 'The system proxy check failed; requests go direct.',
 			'settings.proxySystemRecheck' => 'Check the system proxy again',
-			'settings.proxySystemRecheckDesc' => 'No restart after the proxy app changes.',
+			'settings.proxySystemRecheckDesc' => 'Re-reads the system setting without a restart.',
 			'settings.githubMirrorTitle' => 'GitHub acceleration',
 			'settings.githubMirrorMode' => 'Download route',
 			'settings.githubMirrorModeDesc' => 'Where GitHub assets download from.',
@@ -9454,16 +9444,6 @@ extension on TranslationsEn {
 			'settings.backgroundGuideMeizuBackgroundHow' => 'Let the app through Flyme\'s background controls.',
 			'settings.backgroundGuideLockRecents' => 'Lock in recents',
 			'settings.backgroundGuideLockRecentsHow' => 'Pull the app down in recents to lock it, so a sweep leaves it alive.',
-			'settings.navLanRemote' => 'LAN remote',
-			'settings.lanRemoteDescription' => 'Pair a phone\'s browser to drive playback on this device.',
-			'settings.lanRemoteServe' => 'Allow LAN remote',
-			'settings.lanRemoteServeDesc' => 'Serves a remote-only page on this network; off drops every pairing at once.',
-			'settings.lanRemoteCodeLabel' => 'Pairing code',
-			'settings.lanRemotePairedLabel' => 'Paired devices',
-			'settings.lanRemoteRevoke' => 'Unpair all',
-			'settings.lanRemoteAddressHint' => 'Scan or type this address from a phone on the same network, then pair with the code.',
-			'settings.lanRemoteHint' => 'The pairing code shows only here; a session expires after 12 hours.',
-			'settings.lanRemoteFailed' => 'The remote could not start (network or port restricted)',
 			'settings.remoteTitle' => 'PureLive remote',
 			'settings.remotePair' => 'Pair',
 			'settings.remoteCodeHint' => '6-digit code',
@@ -9767,8 +9747,6 @@ extension on TranslationsEn {
 			'vod.gestureSpeedHold' => 'back when you let go',
 			'vod.skipHeadTailSwitch' => 'Skip the opening and ending',
 			'vod.skipHeadTailSwitchDesc' => 'The part starts past its opening and ends at its ending.',
-			_ => null,
-		} ?? switch (path) {
 			'vod.longPressSpeed' => 'Held speed',
 			'vod.longPressSpeedDesc' => 'The rate a held picture runs at, back to the part\'s own when it lets go.',
 			'vod.seekPreview' => 'Seek preview',
@@ -9779,6 +9757,8 @@ extension on TranslationsEn {
 			'vod.up' => 'Uploader',
 			'vod.uploaderVideos' => ({required Object count}) => '${count} videos',
 			'vod.openingSpeed' => 'Opening speed',
+			_ => null,
+		} ?? switch (path) {
 			'vod.openingSpeedDesc' => 'Speed a video opens with; the in-player menu only changes this one.',
 			'vod.finishAction' => 'When a part ends',
 			'vod.finishActionDesc' => 'What happens after the last frame of a part.',

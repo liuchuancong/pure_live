@@ -8918,26 +8918,26 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '主机'
 	String get proxyHost => '主机';
 
-	/// zh-CN: '代理服务器的主机名或地址。'
-	String get proxyHostDesc => '代理服务器的主机名或地址。';
+	/// zh-CN: '代理服务器地址。'
+	String get proxyHostDesc => '代理服务器地址。';
 
 	/// zh-CN: '端口'
 	String get proxyPort => '端口';
 
-	/// zh-CN: '代理服务器监听的端口。'
-	String get proxyPortDesc => '代理服务器监听的端口。';
+	/// zh-CN: '代理服务器端口。'
+	String get proxyPortDesc => '代理服务器端口。';
 
 	/// zh-CN: '用户名'
 	String get proxyUsername => '用户名';
 
-	/// zh-CN: '代理要求认证时填写；留空即按开放代理处理。'
-	String get proxyUsernameDesc => '代理要求认证时填写；留空即按开放代理处理。';
+	/// zh-CN: '代理需要认证时填写。'
+	String get proxyUsernameDesc => '代理需要认证时填写。';
 
 	/// zh-CN: '密码'
 	String get proxyPassword => '密码';
 
-	/// zh-CN: '保存在系统钥匙串，不随备份导出；应用内请求、播放与录制都会带上。SOCKS 与 PAC 无法使用。'
-	String get proxyPasswordDesc => '保存在系统钥匙串，不随备份导出；应用内请求、播放与录制都会带上。SOCKS 与 PAC 无法使用。';
+	/// zh-CN: '存在系统钥匙串，不随备份导出。'
+	String get proxyPasswordDesc => '存在系统钥匙串，不随备份导出。';
 
 	/// zh-CN: '已保存'
 	String get proxyPasswordSaved => '已保存';
@@ -8951,8 +8951,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '清除已保存的密码'
 	String get proxyPasswordClear => '清除已保存的密码';
 
-	/// zh-CN: '清除后代理将按无认证方式访问；若它仍要求密码，请求会失败。'
-	String get proxyPasswordClearDesc => '清除后代理将按无认证方式访问；若它仍要求密码，请求会失败。';
+	/// zh-CN: '清除后按无认证方式访问。'
+	String get proxyPasswordClearDesc => '清除后按无认证方式访问。';
 
 	/// zh-CN: '不使用代理'
 	String get proxyModeOff => '不使用代理';
@@ -8993,8 +8993,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '重新检测系统代理'
 	String get proxySystemRecheck => '重新检测系统代理';
 
-	/// zh-CN: '代理开关变化后无需重启应用。'
-	String get proxySystemRecheckDesc => '代理开关变化后无需重启应用。';
+	/// zh-CN: '不重启应用重新检测。'
+	String get proxySystemRecheckDesc => '不重启应用重新检测。';
 
 	/// zh-CN: 'GitHub 加速'
 	String get githubMirrorTitle => 'GitHub 加速';
@@ -12694,36 +12694,6 @@ class Translations$settings$zh_CN {
 
 	/// zh-CN: '在最近任务里下拉本应用加锁，清理时不会被杀。'
 	String get backgroundGuideLockRecentsHow => '在最近任务里下拉本应用加锁，清理时不会被杀。';
-
-	/// zh-CN: '局域网遥控'
-	String get navLanRemote => '局域网遥控';
-
-	/// zh-CN: '手机浏览器扫码配对，遥控本机的播放。'
-	String get lanRemoteDescription => '手机浏览器扫码配对，遥控本机的播放。';
-
-	/// zh-CN: '允许局域网遥控'
-	String get lanRemoteServe => '允许局域网遥控';
-
-	/// zh-CN: '在本网络起一个只答遥控的页面；关掉立即断开所有配对。'
-	String get lanRemoteServeDesc => '在本网络起一个只答遥控的页面；关掉立即断开所有配对。';
-
-	/// zh-CN: '配对码'
-	String get lanRemoteCodeLabel => '配对码';
-
-	/// zh-CN: '已配对设备'
-	String get lanRemotePairedLabel => '已配对设备';
-
-	/// zh-CN: '全部断开'
-	String get lanRemoteRevoke => '全部断开';
-
-	/// zh-CN: '同一网络的手机扫码或输入此地址，输入配对码即成。'
-	String get lanRemoteAddressHint => '同一网络的手机扫码或输入此地址，输入配对码即成。';
-
-	/// zh-CN: '配对码只显示在本机；会话 12 小时后自动过期。'
-	String get lanRemoteHint => '配对码只显示在本机；会话 12 小时后自动过期。';
-
-	/// zh-CN: '遥控服务起不来（网络或端口受限）'
-	String get lanRemoteFailed => '遥控服务起不来（网络或端口受限）';
 
 	/// zh-CN: '纯粹直播遥控'
 	String get remoteTitle => '纯粹直播遥控';
@@ -17820,18 +17790,18 @@ extension on Translations {
 			'settings.navNetwork' => '网络',
 			'settings.proxy' => '应用代理',
 			'settings.proxyHost' => '主机',
-			'settings.proxyHostDesc' => '代理服务器的主机名或地址。',
+			'settings.proxyHostDesc' => '代理服务器地址。',
 			'settings.proxyPort' => '端口',
-			'settings.proxyPortDesc' => '代理服务器监听的端口。',
+			'settings.proxyPortDesc' => '代理服务器端口。',
 			'settings.proxyUsername' => '用户名',
-			'settings.proxyUsernameDesc' => '代理要求认证时填写；留空即按开放代理处理。',
+			'settings.proxyUsernameDesc' => '代理需要认证时填写。',
 			'settings.proxyPassword' => '密码',
-			'settings.proxyPasswordDesc' => '保存在系统钥匙串，不随备份导出；应用内请求、播放与录制都会带上。SOCKS 与 PAC 无法使用。',
+			'settings.proxyPasswordDesc' => '存在系统钥匙串，不随备份导出。',
 			'settings.proxyPasswordSaved' => '已保存',
 			'settings.proxyPasswordNone' => '未设置',
 			'settings.proxyPasswordReplace' => '输入新密码以替换',
 			'settings.proxyPasswordClear' => '清除已保存的密码',
-			'settings.proxyPasswordClearDesc' => '清除后代理将按无认证方式访问；若它仍要求密码，请求会失败。',
+			'settings.proxyPasswordClearDesc' => '清除后按无认证方式访问。',
 			'settings.proxyModeOff' => '不使用代理',
 			'settings.proxyModeOffDesc' => '点播、节目单与备份的请求都直连。',
 			'settings.proxyModeSystem' => '跟随系统代理',
@@ -17845,7 +17815,7 @@ extension on Translations {
 			'settings.proxySystemUnsupported' => '当前平台没有可读的系统代理设置；请改用手动代理。',
 			'settings.proxySystemFailed' => '系统代理检测失败，当前直连。',
 			'settings.proxySystemRecheck' => '重新检测系统代理',
-			'settings.proxySystemRecheckDesc' => '代理开关变化后无需重启应用。',
+			'settings.proxySystemRecheckDesc' => '不重启应用重新检测。',
 			'settings.githubMirrorTitle' => 'GitHub 加速',
 			'settings.githubMirrorMode' => '下载方式',
 			'settings.githubMirrorModeDesc' => 'GitHub 资源的下载地址。',
@@ -19085,16 +19055,6 @@ extension on Translations {
 			'settings.backgroundGuideMeizuBackgroundHow' => 'Flyme 的后台管控里放行本应用。',
 			'settings.backgroundGuideLockRecents' => '最近任务里加锁',
 			'settings.backgroundGuideLockRecentsHow' => '在最近任务里下拉本应用加锁，清理时不会被杀。',
-			'settings.navLanRemote' => '局域网遥控',
-			'settings.lanRemoteDescription' => '手机浏览器扫码配对，遥控本机的播放。',
-			'settings.lanRemoteServe' => '允许局域网遥控',
-			'settings.lanRemoteServeDesc' => '在本网络起一个只答遥控的页面；关掉立即断开所有配对。',
-			'settings.lanRemoteCodeLabel' => '配对码',
-			'settings.lanRemotePairedLabel' => '已配对设备',
-			'settings.lanRemoteRevoke' => '全部断开',
-			'settings.lanRemoteAddressHint' => '同一网络的手机扫码或输入此地址，输入配对码即成。',
-			'settings.lanRemoteHint' => '配对码只显示在本机；会话 12 小时后自动过期。',
-			'settings.lanRemoteFailed' => '遥控服务起不来（网络或端口受限）',
 			'settings.remoteTitle' => '纯粹直播遥控',
 			'settings.remotePair' => '配对',
 			'settings.remoteCodeHint' => '6 位配对码',
@@ -19398,8 +19358,6 @@ extension on Translations {
 			'vod.gestureSpeedHold' => '松手恢复',
 			'vod.skipHeadTailSwitch' => '自动跳过片头片尾',
 			'vod.skipHeadTailSwitchDesc' => '片头一到就跳到正片，片尾一到就算播完。',
-			_ => null,
-		} ?? switch (path) {
 			'vod.longPressSpeed' => '长按倍速',
 			'vod.longPressSpeedDesc' => '按住画面时用的倍速，松手回到原来的速度。',
 			'vod.seekPreview' => '进度条预览',
@@ -19410,6 +19368,8 @@ extension on Translations {
 			'vod.up' => 'UP主',
 			'vod.uploaderVideos' => ({required Object count}) => '${count} 个视频',
 			'vod.openingSpeed' => '默认倍速',
+			_ => null,
+		} ?? switch (path) {
 			'vod.openingSpeedDesc' => '打开视频时的倍速；播放器菜单只改当前视频。',
 			'vod.finishAction' => '播放结束动作',
 			'vod.finishActionDesc' => '一集播完之后做什么。',

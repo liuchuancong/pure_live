@@ -25,7 +25,6 @@ import 'package:pure_live/features/settings/panes/browse_sites_panes.dart';
 import 'package:pure_live/features/settings/panes/danmaku_panes.dart' show DanmakuPane, DanmakuTab;
 import 'package:pure_live/features/settings/panes/data_cache_panes.dart';
 import 'package:pure_live/features/settings/panes/general_panes.dart';
-import 'package:pure_live/features/settings/panes/lan_remote_pane.dart' show LanRemotePane;
 import 'package:pure_live/features/settings/panes/network_pane.dart';
 import 'package:pure_live/features/settings/panes/playback_panes.dart';
 import 'package:pure_live/features/settings/panes/player_kernel_pane.dart'
@@ -455,7 +454,6 @@ Widget settingsPaneBody(SettingsSection section) {
     SettingsSection.kernelAdvanced => const PlayerKernelAdvancedPane(),
     SettingsSection.playerGuide => const PlayerGuidePage(),
     SettingsSection.backgroundGuide => const BackgroundGuidePane(),
-    SettingsSection.lanRemote => const LanRemotePane(),
     SettingsSection.startup || SettingsSection.system => const StartupPane(),
     SettingsSection.window => const WindowPane(),
     SettingsSection.network => const NetworkPane(),
