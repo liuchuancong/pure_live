@@ -5,11 +5,9 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:file_picker/file_picker.dart' show FilePicker;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart' show GoRouterHelper;
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:path/path.dart' as p;
 
-import 'package:pure_live/app/app.dart' show SettingsSectionRoute;
 import 'package:pure_live/app/providers/boot/storage_providers.dart'
     show appPathsProvider, storageFolderOverridesProvider;
 import 'package:pure_live/app/providers/settings/storage_folder_provider.dart' show StorageFolder;
@@ -18,7 +16,7 @@ import 'package:pure_live/features/media_preview/media_preview_page.dart' show o
 import 'package:pure_live/features/settings/pages/wallpaper_download_manager.dart'
     show confirmClearFinished, downloadStampOf, openDownloadedPath;
 import 'package:pure_live/features/settings/settings.dart'
-    show SettingsChoiceRow, SettingsConfigRow, SettingsSection, openModuleItem, openSettingsSection;
+    show SettingsChoiceRow, SettingsConfigRow, SettingsSection, openModuleItem, openSettingsSectionStandalone;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/vod/controller/vod_downloads.dart';
@@ -28,7 +26,6 @@ import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
 import 'package:pure_live/shared/shared.dart'
     show
         DownloadDetails,
-        DownloadDetailsPane,
         DownloadGroupHead,
         DownloadQueueAction,
         DownloadQueueHeader,
@@ -145,7 +142,6 @@ Widget _vodTaskCard(
   VodDownloadItem task, {
   required bool inBlock,
   required bool missing,
-  required ValueChanged<String> onSelect,
 }) {
   final t = context.t;
   final controller = ref.read(vodDownloadsProvider.notifier);
@@ -195,60 +191,50 @@ Widget _vodTaskCard(
     }
   }
 
-  return Listener(
-    behavior: HitTestBehavior.opaque,
-    onPointerDown: (_) => onSelect(task.id),
-    child: Focus(
-      canRequestFocus: false,
-      onFocusChange: (focused) {
-        if (focused) onSelect(task.id);
-      },
-      child: DownloadTaskCard(
-        key: ValueKey(task.id),
-        title: inBlock ? part : preview,
-        phase: phase,
-        caption: captionText,
-        fraction: fraction,
-        showProgress: moving && (fraction != null || task.received > 0),
-        progressLabel: task.fileName,
-        playable: task.phase == VodDownloadPhase.done && !missing,
-        actions: DownloadRowActions(
-          onPause: task.phase == VodDownloadPhase.running || task.phase == VodDownloadPhase.queued
-              ? () => unawaited(controller.pause(task.id))
-              : null,
-          onResume: task.phase == VodDownloadPhase.paused ? () => unawaited(controller.resume(task.id)) : null,
-          onRetry: task.phase == VodDownloadPhase.failed ? () => unawaited(controller.resume(task.id)) : null,
-          onPlay: task.phase == VodDownloadPhase.done && !missing
-              ? () => unawaited(_openVodPreview(context, ref, task))
-              : null,
-        ),
-        menu: DownloadRowMenuActions(
-          onDetails: () => unawaited(
-            showDownloadDetails(
-              context,
-              _detailsOf(
-                context,
-                task,
-                t,
-                missing: missing,
-                retryLimit: retryLimit,
-                retryDelay: retryDelay,
-                retryPending: retryPending,
-                onRemove: () => unawaited(_removeRecord(context, ref, task.id)),
-              ),
-            ),
+  return DownloadTaskCard(
+    key: ValueKey(task.id),
+    title: inBlock ? part : preview,
+    phase: phase,
+    caption: captionText,
+    fraction: fraction,
+    showProgress: moving && (fraction != null || task.received > 0),
+    progressLabel: task.fileName,
+    playable: task.phase == VodDownloadPhase.done && !missing,
+    actions: DownloadRowActions(
+      onPause: task.phase == VodDownloadPhase.running || task.phase == VodDownloadPhase.queued
+          ? () => unawaited(controller.pause(task.id))
+          : null,
+      onResume: task.phase == VodDownloadPhase.paused ? () => unawaited(controller.resume(task.id)) : null,
+      onRetry: task.phase == VodDownloadPhase.failed ? () => unawaited(controller.resume(task.id)) : null,
+      onPlay: task.phase == VodDownloadPhase.done && !missing
+          ? () => unawaited(_openVodPreview(context, ref, task))
+          : null,
+    ),
+    menu: DownloadRowMenuActions(
+      onDetails: () => unawaited(
+        showDownloadDetails(
+          context,
+          _detailsOf(
+            context,
+            task,
+            t,
+            missing: missing,
+            retryLimit: retryLimit,
+            retryDelay: retryDelay,
+            retryPending: retryPending,
+            onRemove: () => unawaited(_removeRecord(context, ref, task.id)),
           ),
-          onRemove: () => unawaited(_removeRecord(context, ref, task.id)),
-          missing: missing,
-          onOpenFile: task.phase == VodDownloadPhase.done && !missing
-              ? () => unawaited(openDownloadedPath(context, task.filePath))
-              : null,
-          onOpenFolder: task.phase == VodDownloadPhase.done
-              ? () => unawaited(openDownloadedPath(context, File(task.filePath).parent.path))
-              : null,
-          onDeleteFile: task.phase == VodDownloadPhase.done && !missing ? () => unawaited(deleteFile()) : null,
         ),
       ),
+      onRemove: () => unawaited(_removeRecord(context, ref, task.id)),
+      missing: missing,
+      onOpenFile: task.phase == VodDownloadPhase.done && !missing
+          ? () => unawaited(openDownloadedPath(context, task.filePath))
+          : null,
+      onOpenFolder: task.phase == VodDownloadPhase.done
+          ? () => unawaited(openDownloadedPath(context, File(task.filePath).parent.path))
+          : null,
+      onDeleteFile: task.phase == VodDownloadPhase.done && !missing ? () => unawaited(deleteFile()) : null,
     ),
   );
 }
@@ -444,9 +430,6 @@ final class _VodDownloadsPageState extends ConsumerState<VodDownloadsPage> {
   /// Whether a row must still name a file the disk holds.
   bool _playableOnly = false;
 
-  /// The row the wide window's facts column speaks about.
-  String? _factsId;
-
   /// Asks the disk again when the viewer explicitly rechecks the queue.
   int _recheck = 0;
 
@@ -461,11 +444,6 @@ final class _VodDownloadsPageState extends ConsumerState<VodDownloadsPage> {
     super.dispose();
   }
 
-  void _selectTask(String id) {
-    if (_factsId == id) return;
-    setState(() => _factsId = id);
-  }
-
   void _clearFilters() {
     ref.read(inlineFilterProvider(NavigationItem.vodDownloads).notifier).clear();
     _searchController.clear();
@@ -473,7 +451,6 @@ final class _VodDownloadsPageState extends ConsumerState<VodDownloadsPage> {
       _query = '';
       _statusGroup = DownloadStatusGroup.all;
       _playableOnly = false;
-      _factsId = null;
     });
   }
 
@@ -510,10 +487,6 @@ final class _VodDownloadsPageState extends ConsumerState<VodDownloadsPage> {
     final tasks = ref.watch(vodDownloadsProvider);
     final controller = ref.read(vodDownloadsProvider.notifier);
     final directory = ref.watch(appPathsProvider).videos.path;
-    // The facts column states a failed row's retry wait, so the page follows
-    // the two settings that decide it.
-    final retry = ref.watch(vodDownloadRetryProvider);
-    final retryDelay = ref.watch(vodDownloadRetryDelayProvider);
     final inlineWord = ref.watch(inlineFilterProvider(NavigationItem.vodDownloads));
     final fingerprint =
         '\$directory|\$_recheck|${[for (final task in tasks) '${task.id}:${task.phase.index}:${task.filePath}'].join(',')}';
@@ -553,11 +526,6 @@ final class _VodDownloadsPageState extends ConsumerState<VodDownloadsPage> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        // The facts column appears only for a visible selection; a hidden or
-        // absent task must not leave a permanent empty lane beside the queue.
-        final factsTask = width >= LiveWindow.downloadWorkspace
-            ? shown.where((task) => task.id == _factsId).firstOrNull
-            : null;
         final stackedFilters =
             width - 2 * _inset < LiveWindow.toolbar || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
         final statusTabs = DownloadStatusTabs<DownloadStatusGroup>(
@@ -641,10 +609,7 @@ final class _VodDownloadsPageState extends ConsumerState<VodDownloadsPage> {
                   ),
                 ],
                 settingsLabel: t.settings.downloadSettings,
-                onSettings: () {
-                  openSettingsSection(ref, SettingsSection.vodDownload);
-                  unawaited(context.push(SettingsSectionRoute(section: SettingsSection.vodDownload.name).location));
-                },
+                onSettings: () => openSettingsSectionStandalone(context, ref, SettingsSection.vodDownload),
               ),
             ),
             Padding(
@@ -666,31 +631,7 @@ final class _VodDownloadsPageState extends ConsumerState<VodDownloadsPage> {
                       ],
                     ),
             ),
-            Expanded(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: DsSpace.s16,
-                children: [
-                  Expanded(child: queue),
-                  if (factsTask case final task?)
-                    SizedBox(
-                      width: LiveWindow.downloadDetails,
-                      child: DownloadDetailsPane(
-                        details: _detailsOf(
-                          context,
-                          task,
-                          t,
-                          missing: missing[task.id] ?? false,
-                          retryLimit: retry,
-                          retryDelay: retryDelay,
-                          retryPending: controller.hasPendingRetry(task.id),
-                          onRemove: () => unawaited(_removeRecord(context, ref, task.id)),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
+            Expanded(child: queue),
           ],
         );
       },
@@ -704,7 +645,7 @@ final class _VodDownloadsPageState extends ConsumerState<VodDownloadsPage> {
     children: _vodQueueBlocks(
       shown,
       rowOf: (task, {required inBlock}) =>
-          _vodTaskCard(context, ref, task, inBlock: inBlock, missing: missing[task.id] ?? false, onSelect: _selectTask),
+          _vodTaskCard(context, ref, task, inBlock: inBlock, missing: missing[task.id] ?? false),
     ),
   );
 

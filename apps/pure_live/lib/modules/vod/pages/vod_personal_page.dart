@@ -54,7 +54,7 @@ enum VodPersonalTab {
     VodPersonalTab.toView => DsIcons.clock3,
     VodPersonalTab.history => DsIcons.history,
     VodPersonalTab.favourites => DsIcons.heart,
-    VodPersonalTab.following => DsIcons.tvMinimal,
+    VodPersonalTab.following => DsIcons.users,
   };
 
   /// Whether the list lives on the platform and needs a sign-in.

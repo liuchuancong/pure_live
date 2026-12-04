@@ -41,14 +41,20 @@ import 'package:pure_live/modules/vod/controller/vod_social.dart'
     show VodCommentsController, vodCommentsProvider, vodFollowUpProvider, vodLikeProvider, vodWriteReadyProvider;
 import 'package:pure_live/modules/vod/widgets/vod_jump_dialog.dart' show showVodJumpDialog;
 import 'package:pure_live/modules/vod/widgets/vod_media_source.dart'
-    show isVodExternalAudioFailure, vodCastUrlOf, vodDashAudioUrls, vodDashSourceOf, vodDashVideoOf, vodQualityLabel;
+    show
+        isVodExternalAudioFailure,
+        vodCastUrlOf,
+        vodDashAudioUrls,
+        vodDashSourceOf,
+        vodDashVideoOf,
+        vodDashVideoUrls,
+        vodQualityLabel;
 import 'package:pure_live/modules/vod/widgets/vod_picture_gestures.dart' show VodPictureGestures, VodTapSide;
 import 'package:pure_live/modules/vod/widgets/vod_player_chrome.dart'
     show VodGestureKind, VodGestureTip, VodPictureNotice, VodSeekBar, VodSubtitleLayer;
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
     show VodFoldedText, VodRailDoor, VodStatPill, VodStatePane, VodVideoRow, vodDateText, vodDurationText;
 import 'package:pure_live/shared/player/player_danmaku_list_panel.dart';
-import 'package:pure_live/shared/player/player_danmaku_quick_controls.dart';
 import 'package:pure_live/shared/shared.dart';
 
 /// One Bilibili archive's page: the player over media_core, the archive's
@@ -128,7 +134,14 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   bool _loading = true;
   bool _opening = false;
   bool _dashAudioFallbackTried = false;
+  int _dashVideoUrlIndex = 0;
   int _dashAudioUrlIndex = 0;
+
+  /// How many composite-audio failures this episode has already answered
+  /// with a fallback open. The first two swap to the next mirror URL; after
+  /// that the playinfo's mirrors share one fate, and every extra round is
+  /// the same silent wait again, so the walk goes straight to muxed.
+  int _dashAudioFallbackAttempts = 0;
   bool _dashAudioFallbackPending = false;
   int _adapterAttempt = 0;
   bool _dashAudioActive = false;
@@ -193,6 +206,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   double _subtitleInset = 72;
 
   final GlobalKey _bottomChromeKey = GlobalKey();
+  final GlobalKey _playerKey = GlobalKey(debugLabel: 'vod-player');
 
   void _measureBottomChrome() {
     final box = _bottomChromeKey.currentContext?.findRenderObject();
@@ -758,7 +772,9 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       _openedIdentity = null;
       _openedGeneration = 0;
       _dashAudioFallbackTried = false;
+      _dashVideoUrlIndex = 0;
       _dashAudioUrlIndex = 0;
+      _dashAudioFallbackAttempts = 0;
       _dashAudioFallbackPending = false;
       _adapterAttempt = 0;
       _dashAudioActive = false;
@@ -865,10 +881,33 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
           try {
             await handle.openMedia(dash, autoPlay: !_sleepStopped && !_routeCovered);
           } on Object catch (error) {
-            if (error is! UnsupportedError && !isVodExternalAudioFailure('$error')) rethrow;
-            final muxed = await _openMuxedPart(handle, part, generation, autoPlay: !_sleepStopped && !_routeCovered);
-            if (muxed == null || !_isCurrentGeneration(generation)) return;
-            info = muxed;
+            final videoUrls = vodDashVideoUrls(info, maxQuality: want);
+            final audioUrls = vodDashAudioUrls(info);
+            var openedBackup = false;
+            if (error is! UnsupportedError) {
+              while (_dashVideoUrlIndex + 1 < videoUrls.length && _isCurrentGeneration(generation)) {
+                final backup = vodDashSourceOf(
+                  info,
+                  maxQuality: want,
+                  videoUrl: videoUrls[++_dashVideoUrlIndex],
+                  audioUrl: audioUrls.elementAtOrNull(_dashAudioUrlIndex),
+                );
+                if (backup == null) break;
+                _beginAdapterAttempt(handle, generation);
+                try {
+                  await handle.openMedia(backup, autoPlay: !_sleepStopped && !_routeCovered);
+                  openedBackup = true;
+                  break;
+                } on Object {
+                  // Try the next CDN mirror before downgrading to muxed MP4.
+                }
+              }
+            }
+            if (!openedBackup) {
+              final muxed = await _openMuxedPart(handle, part, generation, autoPlay: !_sleepStopped && !_routeCovered);
+              if (muxed == null || !_isCurrentGeneration(generation)) return;
+              info = muxed;
+            }
           }
         } else {
           await handle.open(_partSource(info, part), autoPlay: !_sleepStopped && !_routeCovered);
@@ -986,10 +1025,25 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     });
     try {
       final dash = _play;
-      if (dash != null) {
+      _dashAudioFallbackAttempts++;
+      if (dash != null && _dashAudioFallbackAttempts <= 2) {
+        final videoUrls = vodDashVideoUrls(dash, maxQuality: _openedQn);
         final audioUrls = vodDashAudioUrls(dash);
-        while (_dashAudioUrlIndex + 1 < audioUrls.length && _isCurrentGeneration(generation)) {
-          final source = vodDashSourceOf(dash, maxQuality: _openedQn, audioUrl: audioUrls[++_dashAudioUrlIndex]);
+        while ((_dashVideoUrlIndex + 1 < videoUrls.length || _dashAudioUrlIndex + 1 < audioUrls.length) &&
+            _isCurrentGeneration(generation)) {
+          if (_dashAudioUrlIndex + 1 < audioUrls.length) {
+            _dashAudioUrlIndex++;
+          } else if (_dashVideoUrlIndex + 1 < videoUrls.length) {
+            _dashVideoUrlIndex++;
+          } else {
+            break;
+          }
+          final source = vodDashSourceOf(
+            dash,
+            maxQuality: _openedQn,
+            videoUrl: videoUrls.elementAtOrNull(_dashVideoUrlIndex),
+            audioUrl: audioUrls.elementAtOrNull(_dashAudioUrlIndex),
+          );
           if (source == null) break;
           _holdSound();
           await handle.setVolume(_volume);
@@ -1001,8 +1055,8 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
             await handle.openMedia(source, autoPlay: autoPlay);
           } on Object catch (error) {
             if (error is UnsupportedError) break;
-            if (isVodExternalAudioFailure('$error')) continue;
-            rethrow;
+            if (isVodExternalAudioFailure('$error') || _dashVideoUrlIndex + 1 < videoUrls.length) continue;
+            break;
           }
           if (!_isCurrentGeneration(generation) || !identical(_handle, handle)) return;
           await handle.setVolume(_volume);
@@ -1103,7 +1157,10 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       if (!_isCurrentGeneration(generation) || attempt != _adapterAttempt) return;
       switch (event) {
         case final PlayerAdapterErrorEvent error:
-          if (isVodExternalAudioFailure(error.message) && _dashAudioActive && !_dashAudioFallbackTried) {
+          // Recover from BOTH external audio failures and dead primary video
+          // CDN nodes (403/5xx/mcdn timeout) by stepping through backup CDN
+          // mirrors before downgrading to muxed MP4.
+          if (_dashAudioActive && !_dashAudioFallbackTried) {
             _dashAudioFallbackPending = true;
             if (!_opening) unawaited(_fallbackDashAudio(handle, generation));
           } else {
@@ -2363,112 +2420,105 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         ? null
         : Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: DsSpace.s16, children: [?parts, railRelated]);
     final railTitle = parts == null ? t.vod.related : t.vod.parts;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final localLayout = PlaybackLayout.fromFacts(
-          facts: AdaptiveLayoutScope.of(context),
-          device: ref.watch(adaptiveDeviceProvider),
-          containerSize: constraints.biggest,
-          mediaAspectRatio: _aspectRatio,
+    final pageSize = MediaQuery.sizeOf(context);
+    final localLayout = PlaybackLayout.fromFacts(
+      facts: AdaptiveLayoutScope.of(context),
+      device: ref.watch(adaptiveDeviceProvider),
+      containerSize: pageSize,
+      mediaAspectRatio: _aspectRatio,
+    );
+    final wide = localLayout.containerClass == PlaybackWindowClass.wide;
+    final info = _info(context, detail, t, showParts: parts == null || !wide);
+    if (!wide) {
+      if (compact) {
+        const gutter = EdgeInsets.symmetric(horizontal: DsSpace.s12);
+        return SingleChildScrollView(
+          padding: const EdgeInsets.only(bottom: DsSpace.s24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: DsSpace.s20,
+            children: [
+              player,
+              Padding(padding: gutter, child: info),
+              Padding(padding: gutter, child: related(compact: false)),
+            ],
+          ),
         );
-        final wide = localLayout.containerClass == PlaybackWindowClass.wide;
-        final info = _info(context, detail, t, showParts: parts == null || !wide);
-        if (!wide) {
-          if (compact) {
-            // 竖屏沉浸（宽 <600）：画面满宽贴顶、直角贴边，文字内容留边距
-            // ——参考机型的竖屏视频页。
-            const gutter = EdgeInsets.symmetric(horizontal: DsSpace.s12);
-            return SingleChildScrollView(
-              padding: const EdgeInsets.only(bottom: DsSpace.s24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: DsSpace.s20,
-                children: [
-                  player,
-                  Padding(padding: gutter, child: info),
-                  Padding(padding: gutter, child: related(compact: false)),
-                ],
-              ),
-            );
-          }
-          final inset = LiveWindow.pageInset(constraints.maxWidth);
-          return SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: DsSpace.s20,
-              children: [player, info, related(compact: false)],
-            ),
-          );
-        }
-        // 宽窗（≥840）：舞台加可拖拽、可收起的侧栏——直播间聊天列同款的缝，
-        // 收起后舞台的右缘留一扇门。
-        final railMax = (constraints.maxWidth - _stageFloor).clamp(_railMin, _railMax);
-        final railWidth = _railWidth.clamp(_railMin, railMax);
-        return Row(
+      }
+      final inset = LiveWindow.pageInset(pageSize.width);
+      return SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s24),
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: Stack(
-                children: [
-                  SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(DsSpace.s24, DsSpace.s12, DsSpace.s24, DsSpace.s24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: DsSpace.s16,
-                      children: [player, info],
-                    ),
-                  ),
-                  if (rail != null && !_railOpen)
-                    VodRailDoor(label: railTitle, focusNode: _railDoorFocus, onOpen: () => _setRailOpen(true)),
-                ],
-              ),
-            ),
-            if (rail != null && _railOpen) ...[
-              ChatSplitter(
-                width: railWidth,
-                minWidth: _railMin,
-                maxWidth: railMax,
-                onResize: (value) => setState(() => _railWidth = value),
-                onResizeEnd: (value) => setState(() => _railWidth = value),
-                onReset: () => setState(() => _railWidth = _railDefault),
-                label: railTitle,
-              ),
-              SizedBox(
-                width: railWidth,
+          spacing: DsSpace.s20,
+          children: [player, info, related(compact: false)],
+        ),
+      );
+    }
+    final railMax = (pageSize.width - _stageFloor).clamp(_railMin, _railMax);
+    final railWidth = _railWidth.clamp(_railMin, railMax);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: Stack(
+            children: [
+              SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(DsSpace.s24, DsSpace.s12, DsSpace.s24, DsSpace.s24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s8, DsSpace.s8, 0),
-                      child: Row(
-                        children: [
-                          const Spacer(),
-                          DsButton.icon(
-                            variant: DsButtonVariant.ghost,
-                            size: DsSize.sm,
-                            focusNode: _railCloseFocus,
-                            semanticExpanded: true,
-                            onPressed: () => _setRailOpen(false),
-                            icon: const DsIcon(DsIcons.panelRightClose),
-                            semanticLabel: t.common.previewCollapseList,
-                          ),
-                        ],
-                      ),
-                    ),
-                    Expanded(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(DsSpace.s12, 0, DsSpace.s12, DsSpace.s24),
-                        child: rail,
-                      ),
-                    ),
-                  ],
+                  spacing: DsSpace.s16,
+                  children: [player, info],
                 ),
               ),
+              if (rail != null && !_railOpen)
+                VodRailDoor(label: railTitle, focusNode: _railDoorFocus, onOpen: () => _setRailOpen(true)),
             ],
-          ],
-        );
-      },
+          ),
+        ),
+        if (rail != null && _railOpen) ...[
+          ChatSplitter(
+            width: railWidth,
+            minWidth: _railMin,
+            maxWidth: railMax,
+            onResize: (value) => setState(() => _railWidth = value),
+            onResizeEnd: (value) => setState(() => _railWidth = value),
+            onReset: () => setState(() => _railWidth = _railDefault),
+            label: railTitle,
+          ),
+          SizedBox(
+            width: railWidth,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s8, DsSpace.s8, 0),
+                  child: Row(
+                    children: [
+                      const Spacer(),
+                      DsButton.icon(
+                        variant: DsButtonVariant.ghost,
+                        size: DsSize.sm,
+                        focusNode: _railCloseFocus,
+                        semanticExpanded: true,
+                        onPressed: () => _setRailOpen(false),
+                        icon: const DsIcon(DsIcons.panelRightClose),
+                        semanticLabel: t.common.previewCollapseList,
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(DsSpace.s12, 0, DsSpace.s12, DsSpace.s24),
+                    child: rail,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
     );
   }
 
@@ -2547,7 +2597,12 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
               fit: StackFit.expand,
               children: [
                 if (handle != null)
-                  MediaPlayerView(handle: handle, fit: playback.fit.boxFit, backgroundColor: colors.overlay)
+                  MediaPlayerView(
+                    key: _playerKey,
+                    handle: handle,
+                    fit: playback.fit.boxFit,
+                    backgroundColor: colors.overlay,
+                  )
                 else
                   const ColoredBox(color: Color(0xFF000000)),
                 // The part's danmaku, on a clock the player's binding keeps
@@ -2655,24 +2710,35 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                   ),
                 if (barUp)
                   PositionedDirectional(top: 0, start: 0, end: 0, child: _vodTopStrip(t, detail, immersive: immersive)),
-                // The picture's right edge keeps the lock alone, the room
-                // column's shape: the frame's copy moved into the strip's
-                // cluster with the rest of the picture's verbs. Locked, the
-                // unlock pill is the only thing drawn, whatever the page does
-                // next; the download lives in the more container now. The
-                // small window draws none of the column, the room's own rule
-                // for its compact window — but a locked picture is never left
-                // without its unlock.
+                // The picture's right edge is the room column's shape: the
+                // frame's copy floats at the middle of the edge, the lock
+                // under it — the live room's own capture-and-lock cluster.
+                // Locked, the unlock pill is the only thing drawn, whatever
+                // the page does next; the download lives in the more
+                // container now. The small window draws none of the column,
+                // the room's own rule for its compact window — but a locked
+                // picture is never left without its unlock.
                 if (barUp || _locked)
                   PositionedDirectional(
-                    end: DsSpace.s12,
+                    end: DsSpace.s8,
                     top: 0,
                     bottom: 0,
                     child: Center(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
-                        spacing: DsSpace.s8,
+                        spacing: DsSpace.s4,
                         children: [
+                          if (!_locked && (_playableHandle?.canCaptureScreenshot ?? false))
+                            PlayerGlassPill(
+                              child: PlayerBarButton(
+                                icon: DsIcons.camera,
+                                label: t.player.screenshot,
+                                onPressed: () {
+                                  _wake();
+                                  unawaited(_screenshot());
+                                },
+                              ),
+                            ),
                           PlayerGlassPill(
                             child: PlayerBarButton(
                               icon: _locked ? DsIcons.unlock : DsIcons.lock,
@@ -2995,6 +3061,34 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   /// never disagree about what is bookmarked.
   bool savedOf(String bvid) => ref.watch(vodFavouritesProvider).any((video) => video.bvid == bvid);
 
+  /// The strip's follow verb, the room's own glyph language: a muted
+  /// heart-plus invites the first follow, a solid red heart names a followed
+  /// uploader. Null where there is nothing to act on — a guest, an archive
+  /// that names no uploader, a verdict the first read never answered (the
+  /// info block's own chip carries that retry; the strip repeats nothing).
+  Widget? get _stripFollow {
+    final detail = _detail;
+    final mid = detail?.uploaderMid ?? 0;
+    if (!ref.watch(vodWriteReadyProvider) || mid <= 0) return null;
+    final state = ref.watch(vodFollowUpProvider(mid));
+    final followed = state.followed;
+    if (followed == null) return null;
+    final t = context.t;
+    return PlayerBarButton(
+      icon: followed ? DsIcons.heart : DsIcons.heartPlus,
+      label: followed ? t.vod.followedUp : t.vod.followUp,
+      selected: followed,
+      selectedColor: OnVideoColors.signal,
+      selectedFill: followed,
+      onPressed: state.loading
+          ? null
+          : () {
+              _wake();
+              unawaited(_toggleFollowUp());
+            },
+    );
+  }
+
   /// The part's own one-time offers, in the order the viewer meets them: the
   /// position the page jumped back to, the opening it is still inside, the
   /// ending it has reached, and the countdown to the next part. Each names the
@@ -3052,19 +3146,12 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     final presentation = ref.watch(roomPresentationProvider);
     final pipAvailable = _playableHandle != null && ref.read(roomPresentationProvider.notifier).pipAvailable;
     // The cluster holds every verb that acts on the picture, in one order on
-    // every video page: the frame's copy first, then where the picture goes —
-    // the cast, the small window, the app's own corner — and the more door
-    // last. The lock keeps the picture's right edge, the room's own place.
+    // every video page: the uploader's follow first, then where the picture
+    // goes — the cast, the small window, the app's own corner — and the more
+    // door last. The frame's copy keeps the picture's right edge with the
+    // lock, the room's own place; the lock keeps it there.
     final actions = <Widget>[
-      if (_playableHandle?.canCaptureScreenshot ?? false)
-        PlayerBarButton(
-          icon: DsIcons.camera,
-          label: t.player.screenshot,
-          onPressed: () {
-            _wake();
-            unawaited(_screenshot());
-          },
-        ),
+      ?_stripFollow,
       if (_play != null && vodCastUrlOf(_play!) != null)
         PlayerBarButton(
           icon: DsIcons.cast,
@@ -3102,9 +3189,6 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     // The session verbs and the more door share one pill — the room
     // cluster's single form, never two pills drifting apart. No handle, no
     // verbs: pills would only promise what cannot run yet.
-    // No title on the strip: the info block right under the picture is the
-    // title's home, and two copies of one line on the same screen is one too
-    // many. The strip carries the errands only.
     final backPill = PlayerGlassPill(
       child: PlayerBarButton(
         icon: DsIcons.arrowLeft,
@@ -3125,6 +3209,20 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
           barWidth: constraints.maxWidth,
         );
         final compactActions = layout.containerSize.width < LiveWindow.table;
+        // The title rides the strip as the live room's caption does: what is
+        // playing names itself on the picture, whatever is scrolled beneath.
+        // Narrow picture, a shorter leash.
+        final caption = PlayerGlassPill(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: compactActions ? 220.0 : 380.0),
+            child: Text(
+              _partOf(_openedIdentity)?.title ?? detail?.title ?? '',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.typography.labelStrong.copyWith(color: OnVideoColors.foreground),
+            ),
+          ),
+        );
         final moreButton = PlayerBarButton(
           icon: DsIcons.ellipsisVertical,
           label: t.common.more,
@@ -3147,15 +3245,21 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         );
         final actionsPill = compactActions ? PlayerGlassPill(child: moreButton) : clusterPill;
         if (!immersive) {
-          // The strip is the page's head now: the way back always, the verbs
-          // once a player exists to act on. No handle, no verbs — the pills
-          // would only promise what cannot run yet.
+          // The strip is the page's head now: the way back, the caption
+          // naming what plays, then the verbs once a player exists to act
+          // on. No handle, no verbs — the pills would only promise what
+          // cannot run yet.
           final ground = Container(
             padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s8, DsSpace.s12, DsSpace.s20),
             decoration: BoxDecoration(gradient: OnVideoColors.shade(edge: VerticalDirection.up)),
             child: Row(
               spacing: DsSpace.s8,
-              children: [backPill, const Spacer(), if (_playableHandle != null) actionsPill],
+              children: [
+                backPill,
+                if (!compactActions) caption,
+                const Spacer(),
+                if (_playableHandle != null) actionsPill,
+              ],
             ),
           );
           return ground;
@@ -4069,7 +4173,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                 onWake: _wake,
                 onAdvanced: () {
                   _closePanel();
-                  unawaited(context.push(SettingsSectionRoute(section: SettingsSection.danmaku.name).location));
+                  openSettingsSectionStandalone(context, ref, SettingsSection.danmaku);
                 },
               ),
             ),

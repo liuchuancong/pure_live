@@ -31,7 +31,13 @@ import 'package:pure_live/modules/vod/controller/vod_settings.dart' show vodQual
 import 'package:pure_live/modules/vod/controller/vod_social.dart' show vodWriteReadyProvider;
 import 'package:pure_live/modules/vod/widgets/vod_jump_dialog.dart' show showVodJumpDialog;
 import 'package:pure_live/modules/vod/widgets/vod_media_source.dart'
-    show isVodExternalAudioFailure, vodDashAudioUrls, vodDashSourceOf, vodDashVideoOf, vodQualityLabel;
+    show
+        isVodExternalAudioFailure,
+        vodDashAudioUrls,
+        vodDashSourceOf,
+        vodDashVideoOf,
+        vodDashVideoUrls,
+        vodQualityLabel;
 import 'package:pure_live/modules/vod/widgets/vod_picture_gestures.dart' show VodPictureGestures, VodTapSide;
 import 'package:pure_live/modules/vod/widgets/vod_player_chrome.dart'
     show VodGestureKind, VodGestureTip, VodPictureNotice, VodSeekBar;
@@ -134,6 +140,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   /// hangs centred above the pill.
   final GlobalKey _episodesAnchor = GlobalKey();
   final GlobalKey _currentEpisodeKey = GlobalKey();
+  final GlobalKey _playerKey = GlobalKey(debugLabel: 'vod-season-player');
 
   /// The bar panel standing now; a tap anywhere else puts it away.
   String? _openPanel;
@@ -207,7 +214,14 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   String? _error;
   bool _opening = false;
   bool _dashAudioFallbackTried = false;
+  int _dashVideoUrlIndex = 0;
   int _dashAudioUrlIndex = 0;
+
+  /// How many composite-audio failures this episode has already answered
+  /// with a fallback open. The first two swap to the next mirror URL; after
+  /// that the playinfo's mirrors share one fate, and every extra round is
+  /// the same silent wait again, so the walk goes straight to muxed.
+  int _dashAudioFallbackAttempts = 0;
   bool _dashAudioFallbackPending = false;
   int _adapterAttempt = 0;
   bool _dashAudioActive = false;
@@ -265,6 +279,18 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
       if (_identityOf(episode) == identity) return episode;
     }
     return null;
+  }
+
+  /// The caption the capsule over the picture names: the season's word and
+  /// the episode playing — the small window's identity line, carried to the
+  /// page's own strip. Either half may be missing before its answer lands.
+  String get _capsuleTitle {
+    final season = _seasonDetail?.title;
+    final episode = _episodeOf(_openedIdentity) ?? _episode;
+    final episodeTitle = episode?.title;
+    if (episodeTitle == null || episodeTitle.isEmpty) return season ?? '';
+    if (season == null || season.isEmpty) return episodeTitle;
+    return '$season · $episodeTitle';
   }
 
   /// Only a successfully opened source may answer transport controls. The
@@ -556,7 +582,9 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
       _openedIdentity = null;
       _openedGeneration = 0;
       _dashAudioFallbackTried = false;
+      _dashVideoUrlIndex = 0;
       _dashAudioUrlIndex = 0;
+      _dashAudioFallbackAttempts = 0;
       _dashAudioFallbackPending = false;
       _adapterAttempt = 0;
       _dashAudioActive = false;
@@ -619,6 +647,13 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
         _bind(handle, generation);
         _holdSound();
         FloatingVideoWindow.dismiss();
+        await handle.applyEngineOptions(
+          playerStoredEngineOptions(
+            hardwareDecoding: ref.read(playbackSettingsProvider).hardwareDecoding,
+            tuning: ref.read(playerTuningProvider),
+            proxy: ref.read(playerProxyProvider),
+          ),
+        );
         await handle.setMute(muted: _effectivelyMuted);
         final picture = vodDashVideoOf(info, maxQuality: want);
         _openedQn = picture?.quality ?? info.servedQuality ?? want;
@@ -633,10 +668,33 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
           try {
             await handle.openMedia(dash, autoPlay: !_routeCovered);
           } on Object catch (error) {
-            if (error is! UnsupportedError && !isVodExternalAudioFailure('$error')) rethrow;
-            final muxed = await _openMuxedEpisode(handle, episode, generation);
-            if (muxed == null || !_isCurrentGeneration(generation)) return;
-            info = muxed;
+            final videoUrls = vodDashVideoUrls(info, maxQuality: want);
+            final audioUrls = vodDashAudioUrls(info);
+            var openedBackup = false;
+            if (error is! UnsupportedError) {
+              while (_dashVideoUrlIndex + 1 < videoUrls.length && _isCurrentGeneration(generation)) {
+                final backup = vodDashSourceOf(
+                  info,
+                  maxQuality: want,
+                  videoUrl: videoUrls[++_dashVideoUrlIndex],
+                  audioUrl: audioUrls.elementAtOrNull(_dashAudioUrlIndex),
+                );
+                if (backup == null) break;
+                _beginAdapterAttempt(handle, generation);
+                try {
+                  await handle.openMedia(backup, autoPlay: !_routeCovered);
+                  openedBackup = true;
+                  break;
+                } on Object {
+                  // Try the next CDN mirror before downgrading to muxed MP4.
+                }
+              }
+            }
+            if (!openedBackup) {
+              final muxed = await _openMuxedEpisode(handle, episode, generation, autoPlay: !_routeCovered);
+              if (muxed == null || !_isCurrentGeneration(generation)) return;
+              info = muxed;
+            }
           }
         } else {
           await handle.open(_episodeSource(info, episode), autoPlay: !_routeCovered);
@@ -1210,10 +1268,25 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     });
     try {
       final dash = _play;
-      if (dash != null) {
+      _dashAudioFallbackAttempts++;
+      if (dash != null && _dashAudioFallbackAttempts <= 2) {
+        final videoUrls = vodDashVideoUrls(dash, maxQuality: _openedQn);
         final audioUrls = vodDashAudioUrls(dash);
-        while (_dashAudioUrlIndex + 1 < audioUrls.length && _isCurrentGeneration(generation)) {
-          final source = vodDashSourceOf(dash, maxQuality: _openedQn, audioUrl: audioUrls[++_dashAudioUrlIndex]);
+        while ((_dashVideoUrlIndex + 1 < videoUrls.length || _dashAudioUrlIndex + 1 < audioUrls.length) &&
+            _isCurrentGeneration(generation)) {
+          if (_dashAudioUrlIndex + 1 < audioUrls.length) {
+            _dashAudioUrlIndex++;
+          } else if (_dashVideoUrlIndex + 1 < videoUrls.length) {
+            _dashVideoUrlIndex++;
+          } else {
+            break;
+          }
+          final source = vodDashSourceOf(
+            dash,
+            maxQuality: _openedQn,
+            videoUrl: videoUrls.elementAtOrNull(_dashVideoUrlIndex),
+            audioUrl: audioUrls.elementAtOrNull(_dashAudioUrlIndex),
+          );
           if (source == null) break;
           _holdSound();
           await handle.setVolume(_volume);
@@ -1225,8 +1298,8 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
             await handle.openMedia(source, autoPlay: autoPlay);
           } on Object catch (error) {
             if (error is UnsupportedError) break;
-            if (isVodExternalAudioFailure('$error')) continue;
-            rethrow;
+            if (isVodExternalAudioFailure('$error') || _dashVideoUrlIndex + 1 < videoUrls.length) continue;
+            break;
           }
           if (!_isCurrentGeneration(generation) || !identical(_handle, handle)) return;
           await handle.setVolume(_volume);
@@ -1318,7 +1391,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
       if (!_isCurrentGeneration(generation) || attempt != _adapterAttempt) return;
       switch (event) {
         case final PlayerAdapterErrorEvent error:
-          if (isVodExternalAudioFailure(error.message) && _dashAudioActive && !_dashAudioFallbackTried) {
+          if (_dashAudioActive && !_dashAudioFallbackTried) {
             _dashAudioFallbackPending = true;
             if (!_opening) unawaited(_fallbackDashAudio(handle, generation));
           } else {
@@ -1794,7 +1867,8 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   Widget build(BuildContext context) {
     final t = context.t;
     final colors = DsTheme.colorsOf(context);
-    final immersive = _immersive;
+    final presentation = ref.watch(roomPresentationProvider);
+    final immersive = ref.read(roomPresentationProvider.notifier).modeOwnsWindow(presentation);
     ref.listen(playbackSettingsProvider.select((settings) => settings.globalMute), (previous, next) {
       if (previous == next) return;
       if (mounted) setState(() => _globalMute = next);
@@ -2017,100 +2091,93 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
       current: episode,
       onOpen: (candidate) => unawaited(_openEpisode(candidate)),
     );
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final localLayout = PlaybackLayout.fromFacts(
-          facts: AdaptiveLayoutScope.of(context),
-          device: device,
-          containerSize: constraints.biggest,
-          mediaAspectRatio: _aspectRatio,
-        );
-        // A season without episodes is one column at any width. A wide one
-        // with them splits like the video page: the stage beside a
-        // draggable, foldable episodes rail — the same seam — and a folded
-        // rail leaves its door at the stage's end edge.
-        if (episodes.isEmpty || localLayout.containerClass != PlaybackWindowClass.wide) {
-          return SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s24),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1100),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: DsSpace.s20,
-                  children: [stage(), if (episodes.isNotEmpty) shelf()],
-                ),
-              ),
+    final pageSize = MediaQuery.sizeOf(context);
+    final localLayout = PlaybackLayout.fromFacts(
+      facts: AdaptiveLayoutScope.of(context),
+      device: device,
+      containerSize: pageSize,
+      mediaAspectRatio: _aspectRatio,
+    );
+    if (episodes.isEmpty || localLayout.containerClass != PlaybackWindowClass.wide) {
+      return SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s24),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1100),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: DsSpace.s20,
+              children: [stage(), if (episodes.isNotEmpty) shelf()],
             ),
-          );
-        }
-        final railMax = (constraints.maxWidth - _railStageFloor).clamp(_railMin, _railMax);
-        final railWidth = _railWidth.clamp(_railMin, railMax);
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: Stack(
-                children: [
-                  SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(DsSpace.s24, DsSpace.s12, DsSpace.s24, DsSpace.s24),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 1100),
-                        child: stage(availableWidth: constraints.maxWidth - railWidth - DsSpace.s24 * 2),
-                      ),
-                    ),
+          ),
+        ),
+      );
+    }
+    final railMax = (pageSize.width - _railStageFloor).clamp(_railMin, _railMax);
+    final railWidth = _railWidth.clamp(_railMin, railMax);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: Stack(
+            children: [
+              SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(DsSpace.s24, DsSpace.s12, DsSpace.s24, DsSpace.s24),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1100),
+                    child: stage(availableWidth: pageSize.width - railWidth - DsSpace.s24 * 2),
                   ),
-                  if (!_railOpen)
-                    VodRailDoor(label: t.vod.episodes, focusNode: _railDoorFocus, onOpen: () => _setRailOpen(true)),
-                ],
-              ),
-            ),
-            if (_railOpen) ...[
-              ChatSplitter(
-                width: railWidth,
-                minWidth: _railMin,
-                maxWidth: railMax,
-                onResize: (value) => setState(() => _railWidth = value),
-                onResizeEnd: (value) => setState(() => _railWidth = value),
-                onReset: () => setState(() => _railWidth = _railDefaultWidth),
-                label: t.vod.episodes,
-              ),
-              SizedBox(
-                width: railWidth,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s8, DsSpace.s8, 0),
-                      child: Row(
-                        children: [
-                          const Spacer(),
-                          DsButton.icon(
-                            variant: DsButtonVariant.ghost,
-                            size: DsSize.sm,
-                            focusNode: _railCloseFocus,
-                            semanticExpanded: true,
-                            onPressed: () => _setRailOpen(false),
-                            icon: const DsIcon(DsIcons.panelRightClose),
-                            semanticLabel: t.common.previewCollapseList,
-                          ),
-                        ],
-                      ),
-                    ),
-                    Expanded(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(DsSpace.s12, 0, DsSpace.s12, DsSpace.s24),
-                        child: shelf(),
-                      ),
-                    ),
-                  ],
                 ),
               ),
+              if (!_railOpen)
+                VodRailDoor(label: t.vod.episodes, focusNode: _railDoorFocus, onOpen: () => _setRailOpen(true)),
             ],
-          ],
-        );
-      },
+          ),
+        ),
+        if (_railOpen) ...[
+          ChatSplitter(
+            width: railWidth,
+            minWidth: _railMin,
+            maxWidth: railMax,
+            onResize: (value) => setState(() => _railWidth = value),
+            onResizeEnd: (value) => setState(() => _railWidth = value),
+            onReset: () => setState(() => _railWidth = _railDefaultWidth),
+            label: t.vod.episodes,
+          ),
+          SizedBox(
+            width: railWidth,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s8, DsSpace.s8, 0),
+                  child: Row(
+                    children: [
+                      const Spacer(),
+                      DsButton.icon(
+                        variant: DsButtonVariant.ghost,
+                        size: DsSize.sm,
+                        focusNode: _railCloseFocus,
+                        semanticExpanded: true,
+                        onPressed: () => _setRailOpen(false),
+                        icon: const DsIcon(DsIcons.panelRightClose),
+                        semanticLabel: t.common.previewCollapseList,
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(DsSpace.s12, 0, DsSpace.s12, DsSpace.s24),
+                    child: shelf(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
     );
   }
 
@@ -2245,7 +2312,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
             fit: StackFit.expand,
             children: [
               if (handle != null)
-                MediaPlayerView(handle: handle, backgroundColor: colors.overlay)
+                MediaPlayerView(key: _playerKey, handle: handle, backgroundColor: colors.overlay)
               else
                 const ColoredBox(color: OnVideoColors.ground),
               // The pointer's vocabulary over the picture: a tap raises or puts
@@ -2378,13 +2445,13 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
               // on it is a door bricked from inside.
               if (handle != null && (_locked || (!smallWindow && (immersive || stageOnly || showBar))))
                 PositionedDirectional(
-                  end: DsSpace.s12,
+                  end: DsSpace.s8,
                   top: 0,
                   bottom: 0,
                   child: Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
-                      spacing: DsSpace.s8,
+                      spacing: DsSpace.s4,
                       children: [
                         if (!_locked && !smallWindow && handle.canCaptureScreenshot)
                           PlayerGlassPill(
@@ -2409,9 +2476,10 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
                   ),
                 ),
               // The page's head, over the picture: the way back and the
-              // season's name, riding the same shade the archive strip wears.
-              // The sideways stage-only body leads with its own pill, and
-              // the title would only fight it for the corner.
+              // line the small window carries — the season's name and the
+              // episode playing — riding the same shade the archive strip
+              // wears. The sideways stage-only body leads with its own
+              // pill, and the title would only fight it for the corner.
               if (showBar && !immersive && !stageOnly)
                 PositionedDirectional(
                   top: 0,
@@ -2427,7 +2495,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
                           child: Align(
                             alignment: AlignmentDirectional.centerStart,
                             child: PlayerCapsuleHead(
-                              title: null,
+                              title: _capsuleTitle,
                               onBack: () {
                                 _wake();
                                 if (Navigator.of(context).canPop()) Navigator.of(context).pop();

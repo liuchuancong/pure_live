@@ -254,6 +254,7 @@ final class DownloadTaskCard extends StatelessWidget {
     this.actions,
     this.playable = false,
     this.menu,
+    this.decoration,
     super.key,
   });
 
@@ -295,6 +296,11 @@ final class DownloadTaskCard extends StatelessWidget {
   /// The row's ⋯ menu; null keeps the glyph off.
   final DownloadRowMenuActions? menu;
 
+  /// Decoration laid behind the whole row — the host marks the row its side
+  /// pane reads, the way a master–detail table marks its selection. Null
+  /// keeps the row on the page's plain fill.
+  final DsBoxDecoration? decoration;
+
   @override
   Widget build(BuildContext context) {
     final t = context.t;
@@ -304,12 +310,10 @@ final class DownloadTaskCard extends StatelessWidget {
       DownloadRowPhase.failed || DownloadRowPhase.missing => colors.danger.text,
       _ => colors.textMuted,
     };
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: DsSpace.s6,
-        children: [
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: DsSpace.s6,
+      children: [
           Row(
             spacing: DsSpace.s8,
             children: [
@@ -399,7 +403,20 @@ final class DownloadTaskCard extends StatelessWidget {
               );
             },
           ),
-        ],
+      ],
+    );
+    if (decoration == null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s8),
+        child: content,
+      );
+    }
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: DsSpace.s6, vertical: DsSpace.s4),
+      decoration: decoration,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: DsSpace.s6, vertical: DsSpace.s4),
+        child: content,
       ),
     );
   }

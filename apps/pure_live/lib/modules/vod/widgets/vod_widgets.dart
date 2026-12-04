@@ -170,39 +170,55 @@ final class VodRailDoor extends StatelessWidget {
           semanticLabel: label,
           expanded: false,
           minTapTarget: 44,
-          builder: (context, states, child) => DsFocusRing(
-            focused: states.contains(WidgetState.focused),
-            child: SizedBox(
-              width: math.max<double>(44, captionWidth + DsSpace.s16),
-              child: Align(alignment: AlignmentDirectional.centerEnd, child: child),
-            ),
-          ),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: colors.surface.withValues(alpha: 0.92),
-              border: BorderDirectional(start: BorderSide(color: colors.border)),
-            ),
-            child: SizedBox(
-              width: captionWidth,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                spacing: DsSpace.s8,
-                children: [
-                  DsIcon(DsIcons.chevronLeft, size: theme.sizes.iconSm, color: colors.textMuted),
-                  RotatedBox(
-                    quarterTurns: 1,
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      softWrap: false,
-                      style: theme.typography.caption.copyWith(color: colors.textMuted),
+          builder: (context, states, child) {
+            final hovered = states.contains(WidgetState.hovered);
+            return DsFocusRing(
+              focused: states.contains(WidgetState.focused),
+              child: SizedBox(
+                width: math.max<double>(44, captionWidth + DsSpace.s16),
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    curve: Curves.easeOutCubic,
+                    decoration: BoxDecoration(
+                      color: (hovered ? colors.hover : colors.surface).withValues(alpha: 0.94),
+                      borderRadius: const BorderRadiusDirectional.horizontal(start: Radius.circular(10)),
+                      border: BorderDirectional(
+                        start: BorderSide(color: hovered ? colors.accent.withValues(alpha: 0.45) : colors.border),
+                        top: BorderSide(color: colors.border),
+                        bottom: BorderSide(color: colors.border),
+                      ),
+                    ),
+                    child: SizedBox(
+                      width: captionWidth,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        spacing: DsSpace.s8,
+                        children: [
+                          DsIcon(
+                            DsIcons.chevronLeft,
+                            size: theme.sizes.iconSm,
+                            color: hovered ? colors.accent : colors.textMuted,
+                          ),
+                          RotatedBox(
+                            quarterTurns: 1,
+                            child: Text(
+                              label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              softWrap: false,
+                              style: theme.typography.caption.copyWith(color: hovered ? colors.text : colors.textMuted),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ],
+                ),
               ),
-            ),
-          ),
+            );
+          },
         ),
       ),
     );
@@ -256,11 +272,16 @@ final class _VodFoldedTextState extends State<VodFoldedText> {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: DsSpace.s4,
           children: [
-            Text(
-              widget.text,
-              maxLines: _expanded ? null : widget.maxLines,
-              overflow: _expanded ? null : TextOverflow.ellipsis,
-              style: style,
+            AnimatedSize(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              alignment: AlignmentDirectional.topStart,
+              child: Text(
+                widget.text,
+                maxLines: _expanded ? null : widget.maxLines,
+                overflow: _expanded ? null : TextOverflow.ellipsis,
+                style: style,
+              ),
             ),
             DsButton(
               variant: DsButtonVariant.ghost,
@@ -367,7 +388,7 @@ final class _VodVideoCardState extends ConsumerState<VodVideoCard> with CoverPre
         padding: EdgeInsets.zero,
         hovered: DsCardStyle(
           background: colors.hover,
-          shadows: [DsShadow(color: colors.overlay, blur: DsSpace.s24, offset: const Offset(0, DsSpace.s8))],
+          shadows: const [DsShadow(color: Color(0x28000000), blur: DsSpace.s20, offset: Offset(0, DsSpace.s6))],
         ),
       ),
       child: ClipRRect(
@@ -380,18 +401,27 @@ final class _VodVideoCardState extends ConsumerState<VodVideoCard> with CoverPre
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  vodCover(video, context),
-                  // Darkens the cover's lower edge so the counts keep their
-                  // contrast over a bright picture — the room cover's scrim.
+                  ListenableBuilder(
+                    listenable: _states,
+                    builder: (context, child) => AnimatedScale(
+                      scale: _states.value.contains(WidgetState.hovered) ? 1.03 : 1.0,
+                      duration: const Duration(milliseconds: 260),
+                      curve: Curves.easeOutCubic,
+                      child: child,
+                    ),
+                    child: vodCover(video, context),
+                  ),
                   const Positioned.fill(
                     child: IgnorePointer(
                       child: DecoratedBox(decoration: BoxDecoration(gradient: kRoomCoverScrim)),
                     ),
                   ),
-                  // The hover's live preview: the archive's own picture,
-                  // played where the cover stood in for it, under the corner
-                  // ink so the counts keep reading over it.
-                  if (coverPreviewing) Positioned.fill(child: buildCoverPreview()),
+                  Positioned.fill(
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 220),
+                      child: coverPreviewing ? buildCoverPreview() : const SizedBox.shrink(),
+                    ),
+                  ),
                   if (rank != null)
                     PositionedDirectional(
                       top: DsSpace.s8,
@@ -694,7 +724,7 @@ final class _VodSeasonCardState extends ConsumerState<VodSeasonCard> with CoverP
         padding: EdgeInsets.zero,
         hovered: DsCardStyle(
           background: colors.hover,
-          shadows: [DsShadow(color: colors.overlay, blur: DsSpace.s24, offset: const Offset(0, DsSpace.s8))],
+          shadows: const [DsShadow(color: Color(0x28000000), blur: DsSpace.s20, offset: Offset(0, DsSpace.s6))],
         ),
       ),
       child: ClipRRect(
@@ -709,18 +739,29 @@ final class _VodSeasonCardState extends ConsumerState<VodSeasonCard> with CoverP
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  if (cover == null || cover.isEmpty)
-                    fallback
-                  else
-                    DsImage(
-                      image: cachedImage(cover, policy: ImageCachePolicies.videoCover),
-                      aspectRatio: 3 / 4,
-                      semanticLabel: season.title,
-                      fallback: fallback,
+                  ListenableBuilder(
+                    listenable: _states,
+                    builder: (context, child) => AnimatedScale(
+                      scale: _states.value.contains(WidgetState.hovered) ? 1.03 : 1.0,
+                      duration: const Duration(milliseconds: 260),
+                      curve: Curves.easeOutCubic,
+                      child: child,
                     ),
-                  // The hover's live preview: the episode's own picture, played
-                  // where the poster stood in for it, under the corner mark.
-                  if (coverPreviewing) Positioned.fill(child: buildCoverPreview()),
+                    child: cover == null || cover.isEmpty
+                        ? fallback
+                        : DsImage(
+                            image: cachedImage(cover, policy: ImageCachePolicies.videoCover),
+                            aspectRatio: 3 / 4,
+                            semanticLabel: season.title,
+                            fallback: fallback,
+                          ),
+                  ),
+                  Positioned.fill(
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 220),
+                      child: coverPreviewing ? buildCoverPreview() : const SizedBox.shrink(),
+                    ),
+                  ),
                   // The poster's one corner mark, at its top start: the score
                   // in the accent's ink, or the state in the capsule the
                   // archive's ink uses.

@@ -883,7 +883,7 @@ final class VodArchive {
 /// label is the collection's proof.
 final class ReplayCollection {
   /// A collection.
-  const new({required this.id, required this.name, required this.season, this.updated = 0});
+  const new({required this.id, required this.name, required this.season, this.updated = 0, this.cover = ''});
 
   /// The numeric season or series id, unique in its own namespace.
   final int id;
@@ -899,8 +899,34 @@ final class ReplayCollection {
   /// gave none.
   final int updated;
 
+  /// The collection's cover picture; '' when the answer carried none.
+  final String cover;
+
   /// The stable key a selector holds; season and series ids may collide.
   String get key => season ? 'season:$id' : 'series:$id';
+}
+
+/// One favourite folder of a member — their own or one they collected.
+/// Enough to name the shelf and size it; the contents ride the client's
+/// `favFolderResources`.
+final class VodFavFolder {
+  /// A folder.
+  const new({required this.id, required this.title, this.mediaCount = 0, this.ownerMid = 0, this.cover = ''});
+
+  /// The folder's media-list id, the one the resource endpoint takes.
+  final int id;
+
+  /// The name the folder carries.
+  final String title;
+
+  /// How many items the folder holds, as the shelf prints it.
+  final int mediaCount;
+
+  /// The member the folder belongs to; 0 when the answer said none.
+  final int ownerMid;
+
+  /// The folder's cover picture; '' when the answer carried none.
+  final String cover;
 }
 
 /// What the player's own answer adds to an archive's record: the marked

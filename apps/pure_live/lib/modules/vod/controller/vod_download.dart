@@ -21,7 +21,11 @@ String vodDownloadFileName({
   final raw = parts > 1 ? '${clip(title, 80)} - P$index ${clip(part, 30)}' : clip(title, 120);
   final clean = raw.replaceAll(RegExp(r'[\\/:*?"<>|\r\n\t]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
   final name = clean.isEmpty ? 'bilibili_$index' : clean;
-  return '$name.$extension';
+  // The container is name material too: keep its letters and digits alone,
+  // so a URL's query string that leaked into an extension can never ride
+  // along into a Windows-illegal file name (errno 123 on the `.part`).
+  final suffix = extension.replaceAll(RegExp('[^A-Za-z0-9]'), '').toLowerCase();
+  return '$name.${suffix.isEmpty ? 'mp4' : suffix}';
 }
 
 /// A file named [name] in [folder] that does not exist yet, adding `_2`,

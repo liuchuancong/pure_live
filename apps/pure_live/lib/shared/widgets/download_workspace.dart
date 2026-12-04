@@ -7,7 +7,6 @@ import 'package:flutter/widgets.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/shared/layout/window_breakpoints.dart' show LiveWindow;
 import 'package:pure_live/shared/widgets/action_panel.dart';
-import 'package:pure_live/shared/widgets/download_details.dart';
 
 /// Whether the file a finished download names is still on disk.
 ///
@@ -228,30 +227,7 @@ final class DownloadQueueHeader extends StatelessWidget {
   }
 }
 
-/// A wide download manager's right column: the selected task's facts on the
-/// page's own surface. Nothing selected leaves the column empty rather than
-/// inventing a task to talk about.
-final class DownloadDetailsPane extends StatelessWidget {
-  /// The facts [details] states; null keeps the column silent.
-  const DownloadDetailsPane({required this.details, super.key});
-
-  /// The selected task's facts, or null when the queue has nothing to show.
-  final DownloadDetails? details;
-
-  @override
-  Widget build(BuildContext context) {
-    final details = this.details;
-    final theme = DsTheme.of(context);
-    final colors = DsTheme.colorsOf(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: DsSpace.s8),
-      child: details == null
-          ? const SizedBox.shrink()
-          : DsSurface(
-              decoration: DsBoxDecoration(color: colors.control, borderRadius: BorderRadius.circular(theme.radii.card)),
-              padding: const EdgeInsets.all(DsSpace.s12),
-              child: DownloadDetailsBody(details: details),
-            ),
-    );
-  }
-}
+/// The download managers' page head lives here; the per-task facts are a
+/// row's ⋯ menu entry (DownloadDetailsBody through showDownloadDetails)
+/// rather than a side column — the column repeated what the rows already said
+/// while taking a third of their width.

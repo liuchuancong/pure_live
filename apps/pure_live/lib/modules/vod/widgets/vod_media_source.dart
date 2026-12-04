@@ -1,6 +1,29 @@
 import 'package:live_vod/live_vod.dart' show VodDashVideo, VodPlayInfo;
 import 'package:media_core/media_core.dart';
 
+/// Whether a Bilibili CDN host is a PCDN / mcdn relay edge node that is more
+/// prone to 403s, throttling, or abrupt TCP drops than official `upos` mirrors.
+bool _isPcdnHost(String url) {
+  final host = Uri.tryParse(url)?.host.toLowerCase() ?? '';
+  return host.contains('mcdn.bilivideo') || host.contains('szbdyd.com') || host.contains('.pcdn.');
+}
+
+/// Orders CDN mirror candidates so reliable `upos` mirrors are tried before
+/// flaky `mcdn`/`pcdn` edge nodes while preserving relative order within each tier.
+List<String> _rankCdnUrls(Iterable<String> raw) {
+  final unique = <String>{
+    for (final url in raw)
+      if (url.trim().isNotEmpty) url.trim(),
+  }.toList(growable: false);
+  if (unique.length <= 1) return unique;
+  return [
+    for (final url in unique)
+      if (!_isPcdnHost(url)) url,
+    for (final url in unique)
+      if (_isPcdnHost(url)) url,
+  ];
+}
+
 /// The answer's DASH pair as one composite source, or null when it carries no
 /// usable pair or the requested definition leaves no picture.
 ///
@@ -24,26 +47,34 @@ String? vodCastUrlOf(VodPlayInfo info) {
   return url.isEmpty ? null : url;
 }
 
+/// Ordered video mirror URLs for the selected DASH representation (official
+/// `upos` CDNs first, `mcdn`/`pcdn` fallback mirrors last).
+List<String> vodDashVideoUrls(VodPlayInfo info, {required int maxQuality}) {
+  final video = vodDashVideoOf(info, maxQuality: maxQuality);
+  if (video == null) return const [];
+  return _rankCdnUrls([video.url, ...video.backupUrls]);
+}
+
+/// Ordered audio mirror URLs for the selected DASH audio track (official
+/// `upos` CDNs first, `mcdn`/`pcdn` fallback mirrors last).
 List<String> vodDashAudioUrls(VodPlayInfo info) {
   final audio = info.bestAudio;
   if (audio == null) return const [];
-  return {
-    audio.url,
-    for (final url in audio.backupUrls)
-      if (url.isNotEmpty) url,
-  }.toList(growable: false);
+  return _rankCdnUrls([audio.url, ...audio.backupUrls]);
 }
 
-MediaSource? vodDashSourceOf(VodPlayInfo info, {required int maxQuality, String? audioUrl}) {
+MediaSource? vodDashSourceOf(VodPlayInfo info, {required int maxQuality, String? videoUrl, String? audioUrl}) {
   if (!info.hasDash) return null;
   final video = vodDashVideoOf(info, maxQuality: maxQuality);
   final audio = info.bestAudio;
   if (video == null || audio == null) return null;
+  final bestVideoUrl = videoUrl ?? vodDashVideoUrls(info, maxQuality: maxQuality).firstOrNull ?? video.url;
+  final bestAudioUrl = audioUrl ?? vodDashAudioUrls(info).firstOrNull ?? audio.url;
   final headers = info.headers.isEmpty ? null : SourceHeaders(info.headers);
   return CompositeMediaSource(
     videoTracks: [
       MediaTrack.of(
-        uri: Uri.parse(video.url),
+        uri: Uri.parse(bestVideoUrl),
         kind: MediaTrackType.video,
         headers: headers,
         mimeType: 'video/mp4',
@@ -53,7 +84,7 @@ MediaSource? vodDashSourceOf(VodPlayInfo info, {required int maxQuality, String?
     ],
     audioTracks: [
       MediaTrack.of(
-        uri: Uri.parse(audioUrl ?? audio.url),
+        uri: Uri.parse(bestAudioUrl),
         kind: MediaTrackType.audio,
         headers: headers,
         mimeType: 'audio/mp4',

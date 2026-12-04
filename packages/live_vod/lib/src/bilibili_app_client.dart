@@ -132,15 +132,10 @@ final class BilibiliAppClient {
   /// the ladders are read as a union. Each codec stands or falls on its own,
   /// so a service that refuses AV1 still leaves the other two.
   Future<VodPlayInfo> playUgc({required int aid, required int cid}) async {
-    final asked = await Future.wait([
-      for (final codec in _codecs) _askUgc(aid: aid, cid: cid, codec: codec),
-    ]);
+    final asked = await Future.wait([for (final codec in _codecs) _askUgc(aid: aid, cid: cid, codec: codec)]);
     final answers = [for (final answer in asked) ?answer];
     if (answers.isEmpty) throw const VodFailure('the app interface answered no codec');
-    return _infoOf(
-      answers.first.$1,
-      videos: _mergedRows([for (final answer in answers) answer.$2]),
-    );
+    return _infoOf(answers.first.$1, videos: _mergedRows([for (final answer in answers) answer.$2]));
   }
 
   /// One codec's ask; null when that codec is not on offer.
@@ -174,22 +169,13 @@ final class BilibiliAppClient {
   /// One cinema episode's play data over the app's PGC player service, read
   /// the same three codecs at once as an archive's.
   Future<VodPlayInfo> playPgc({required int epid, int? cid}) async {
-    final asked = await Future.wait([
-      for (final codec in _pgcCodecs) _askPgc(epid: epid, codec: codec, cid: cid),
-    ]);
+    final asked = await Future.wait([for (final codec in _pgcCodecs) _askPgc(epid: epid, codec: codec, cid: cid)]);
     final answers = [for (final answer in asked) ?answer];
     if (answers.isEmpty) throw const VodFailure('the app cinema answered no codec');
-    return _pgcInfoOf(
-      answers.first.$1,
-      videos: _mergedRows([for (final answer in answers) answer.$2]),
-    );
+    return _pgcInfoOf(answers.first.$1, videos: _mergedRows([for (final answer in answers) answer.$2]));
   }
 
-  Future<(pgc.VideoInfo, List<_VideoRow>)?> _askPgc({
-    required int epid,
-    required pgc.CodeType codec,
-    int? cid,
-  }) async {
+  Future<(pgc.VideoInfo, List<_VideoRow>)?> _askPgc({required int epid, required pgc.CodeType codec, int? cid}) async {
     try {
       final reply = await pgc.PlayURLClient(_channel, options: _options).playView(
         pgc.PlayViewReq(
@@ -365,24 +351,25 @@ final class BilibiliAppClient {
     required _AudioRow? flac,
     required _AudioRow? dolby,
   }) {
-    final tracks = <VodDashVideo>[
-      for (final row in videos)
-        if (row.url.startsWith('http'))
-          VodDashVideo(
-            id: row.quality,
-            url: row.url,
-            quality: row.quality,
-            codecId: row.codecId,
-            width: row.width <= 0 ? null : row.width,
-            height: row.height <= 0 ? null : row.height,
-            frameRate: double.tryParse(row.frameRate),
-            bandwidth: row.bandwidth <= 0 ? null : row.bandwidth,
-            backupUrls: row.backup,
-          ),
-    ]..sort((a, b) {
-      final byQuality = b.quality.compareTo(a.quality);
-      return byQuality != 0 ? byQuality : (b.bandwidth ?? 0).compareTo(a.bandwidth ?? 0);
-    });
+    final tracks =
+        <VodDashVideo>[
+          for (final row in videos)
+            if (row.url.startsWith('http'))
+              VodDashVideo(
+                id: row.quality,
+                url: row.url,
+                quality: row.quality,
+                codecId: row.codecId,
+                width: row.width <= 0 ? null : row.width,
+                height: row.height <= 0 ? null : row.height,
+                frameRate: double.tryParse(row.frameRate),
+                bandwidth: row.bandwidth <= 0 ? null : row.bandwidth,
+                backupUrls: row.backup,
+              ),
+        ]..sort((a, b) {
+          final byQuality = b.quality.compareTo(a.quality);
+          return byQuality != 0 ? byQuality : (b.bandwidth ?? 0).compareTo(a.bandwidth ?? 0);
+        });
     final qns = <int>{for (final video in tracks) video.quality}.toList()..sort((a, b) => b.compareTo(a));
     if (tracks.isEmpty) throw const VodFailure('the app interface answered no playable video');
     final audioTracks = [
@@ -397,11 +384,13 @@ final class BilibiliAppClient {
         ? VodDashAudio(id: dolby.id, url: dolby.url, bandwidth: dolby.bandwidth, backupUrls: dolby.backup)
         : null;
     return VodPlayInfo(
-      url: '',
+      url: tracks.isNotEmpty ? tracks.first.url : '',
+      headers: const {
+        'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
+        'referer': 'https://www.bilibili.com/',
+      },
       quality: _kQualityLabels[quality],
-      qualities: [
-        for (final qn in qns) VodQuality(qn: qn, label: _kQualityLabels[qn] ?? '${qn}P'),
-      ],
+      qualities: [for (final qn in qns) VodQuality(qn: qn, label: _kQualityLabels[qn] ?? '${qn}P')],
       servedQuality: quality,
       videos: tracks,
       audios: audioTracks,

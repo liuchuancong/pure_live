@@ -1,4 +1,5 @@
 import 'dart:convert' show jsonDecode;
+
 import 'package:live_log/live_log.dart' show LiveLog;
 
 import 'package:live_net/live_net.dart' show LiveHttp, LiveRequest, LiveResponse;
@@ -50,16 +51,20 @@ final class BilibiliVodClient {
   static const String _defaultUserAgent =
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
 
-  /// The headers every Bilibili web endpoint wants.
+  /// The headers every Bilibili web API endpoint wants.
   Map<String, String> get _headers => {
     'user-agent': userAgent,
-    'referer': 'https://www.bilibili.com',
+    'referer': 'https://www.bilibili.com/',
     if (cookie.isNotEmpty) 'cookie': cookie,
   };
 
-  /// The headers an address this client resolved must be opened with — the
-  /// CDN checks the referer and the sign-in.
-  Map<String, String> get playHeaders => _headers;
+  /// The headers Bilibili CDN media endpoints (.m4s / .mp4) require: Referer
+  /// (with trailing slash) and User-Agent, without leaking session cookies to
+  /// third-party edge/PCDN hosts or tripping mpv header parsing.
+  Map<String, String> get _cdnHeaders => {'user-agent': userAgent, 'referer': 'https://www.bilibili.com/'};
+
+  /// The headers an address this client resolved must be opened with.
+  Map<String, String> get playHeaders => _cdnHeaders;
 
   /// The headers a play request goes out with: the sign-in, and nothing else.
   ///
@@ -177,12 +182,7 @@ final class BilibiliVodClient {
   /// is what the endpoint expects of a browser.
   Future<VodSearchPage> spaceVideos(int mid, {int page = 1, int pageSize = 30}) async {
     final window = pageSize.clamp(1, 50);
-    final signed = await _signed({
-      'mid': '$mid',
-      'pn': '$page',
-      'ps': '$window',
-      'order': 'pubdate',
-    });
+    final signed = await _signed({'mid': '$mid', 'pn': '$page', 'ps': '$window', 'order': 'pubdate'});
     final response = await http.send(
       LiveRequest.custom(
         method: 'GET',
@@ -206,10 +206,7 @@ final class BilibiliVodClient {
   /// One row of the space listing: the search row's fields under other
   /// names (`length` where search says `duration`).
   VodVideo? _spaceVideoOf(Map<Object?, Object?> row) {
-    return _videoOf({
-      ...row,
-      'duration': row['length'],
-    });
+    return _videoOf({...row, 'duration': row['length']});
   }
 
   /// A creator's replay collections (`seasons_series_list`), paged.
@@ -253,6 +250,7 @@ final class BilibiliVodClient {
           name: name,
           season: season,
           updated: _intOf(meta['last_update_ts']) ?? _intOf(meta['mtime']) ?? _intOf(meta['ptime']) ?? 0,
+          cover: _plain('${meta['cover'] ?? ''}'),
         );
         if (seen.add(collection.key)) found.add(collection);
       }
@@ -479,7 +477,7 @@ final class BilibiliVodClient {
           'fnval': dash ? '4048' : '0',
           'fnver': '0',
           'fourk': '1',
-          'platform': 'oc',
+          'platform': 'pc',
           'otype': 'json',
           if (cookie.isEmpty) ..._guestParams,
         }),
@@ -510,7 +508,7 @@ final class BilibiliVodClient {
           'fnval': '0',
           'fnver': '0',
           'fourk': '1',
-          'platform': 'oc',
+          'platform': 'pc',
           'otype': 'json',
           if (cookie.isEmpty) ..._guestParams,
         }),
@@ -1044,6 +1042,176 @@ final class BilibiliVodClient {
     ];
   }
 
+  // ---------------------------------------------------------------------------
+  // Favourite folders (收藏夹)
+  // ---------------------------------------------------------------------------
+
+  /// The folders [mid] created (默认收藏夹 included), names and counts —
+  /// the shelf the music module's 收藏夹 section lists before a folder is
+  /// opened. A signed-in answer only: the endpoint answers `-101` to a
+  /// guest, which surfaces as [VodFailure] for the page to read.
+  Future<List<VodFavFolder>> createdFavFolders(int mid) async {
+    final response = await http.send(
+      LiveRequest.custom(
+        method: 'GET',
+        url: Uri.https('api.bilibili.com', '/x/v3/fav/folder/created/list-all', {'upmid': '$mid'}),
+        headers: {..._headers, 'referer': 'https://space.bilibili.com/$mid/'},
+      ),
+    );
+    final data = _body(response)['data'];
+    final list = data is Map ? (data['list'] as List<Object?>?) ?? const <Object?>[] : const <Object?>[];
+    return [
+      for (final item in list)
+        if (item is Map) ?_favFolderOf(item, mid),
+    ];
+  }
+
+  /// The folders [mid] collected from other members, paged — the shelf under
+  /// the viewer's own.
+  Future<({List<VodFavFolder> items, bool hasMore})> collectedFavFolders(int mid, {int page = 1}) async {
+    final response = await http.send(
+      LiveRequest.custom(
+        method: 'GET',
+        url: Uri.https('api.bilibili.com', '/x/v3/fav/folder/collected/list', {
+          'upmid': '$mid',
+          'pn': '$page',
+          'ps': '20',
+        }),
+        headers: {..._headers, 'referer': 'https://space.bilibili.com/$mid/'},
+      ),
+    );
+    final data = _body(response)['data'];
+    if (data is! Map) return const (items: <VodFavFolder>[], hasMore: false);
+    final list = (data['list'] as List<Object?>?) ?? const <Object?>[];
+    final folders = [
+      for (final item in list)
+        if (item is Map) ?_favFolderOf(item, mid),
+    ];
+    final total = _intOf(data['total']) ?? 0;
+    return (items: folders, hasMore: page * 20 < total);
+  }
+
+  /// One folder's contents, newest-added first, paged. Works for a folder of
+  /// the viewer's own and a collected one alike — the endpoint takes the
+  /// media id, not the owner.
+  Future<({List<VodVideo> items, bool hasMore})> favFolderResources(int mediaId, {int page = 1, int pageSize = 20}) async {
+    final window = pageSize.clamp(1, 50);
+    final response = await http.send(
+      LiveRequest.custom(
+        method: 'GET',
+        url: Uri.https('api.bilibili.com', '/x/v3/fav/resource/list', {
+          'media_id': '$mediaId',
+          'pn': '$page',
+          'ps': '$window',
+          'order': 'mtime',
+          'type': '0',
+          'tid': '0',
+          'platform': 'web',
+        }),
+        headers: {..._headers, 'referer': 'https://space.bilibili.com/'},
+      ),
+    );
+    final data = _body(response)['data'];
+    if (data is! Map) return const (items: <VodVideo>[], hasMore: false);
+    final medies = (data['medies'] as List<Object?>?) ?? const <Object?>[];
+    final videos = [
+      for (final item in medies)
+        if (item is Map) ?_favVideoOf(item),
+    ];
+    final total = _intOf(data['total']) ?? 0;
+    return (items: videos, hasMore: page * window < total);
+  }
+
+  /// One folder row of the created/collected answers. Which list a folder
+  /// came from is the caller's knowledge — the rows carry no flag.
+  VodFavFolder? _favFolderOf(Map<Object?, Object?> row, int ownerMid) {
+    final id = _intOf(row['id']) ?? 0;
+    if (id <= 0) return null;
+    return VodFavFolder(
+      id: id,
+      title: _plain('${row['title'] ?? ''}'),
+      mediaCount: _intOf(row['media_count']) ?? 0,
+      ownerMid: _intOf(row['mid']) ?? ownerMid,
+      cover: _plain('${row['cover'] ?? ''}'),
+    );
+  }
+
+  /// One favourited video row of the resource answer — the same fields the
+  /// listing rows carry, under the folder's own names (`cover` where a list
+  /// row says `pic`, `duration` already in seconds, `upper` holding the
+  /// uploader).
+  VodVideo? _favVideoOf(Map<Object?, Object?> row) {
+    final bvid = '${row['bvid'] ?? ''}';
+    final title = _plain('${row['title'] ?? ''}');
+    if (!RegExp(r'^BV[0-9A-Za-z]{10}$').hasMatch(bvid) || title.isEmpty) return null;
+    final upper = row['upper'];
+    return VodVideo(
+      id: bvid,
+      bvid: bvid,
+      title: title,
+      uploader: upper is Map ? '${upper['name'] ?? ''}' : null,
+      coverUrl: _coverOf(row['cover']),
+      duration: _secondsOf(row['duration']),
+    );
+  }
+
+  /// The endpoint's seconds field, read as a duration; null for an absent
+  /// or nonsense one.
+  Duration? _secondsOf(Object? raw) {
+    final seconds = _intOf(raw);
+    if (seconds == null || seconds <= 0) return null;
+    return Duration(seconds: seconds);
+  }
+
+  /// A creator's collections (合集/系列) without the broadcast filter — the
+  /// music module's door into a musician's own series of uploads. The same
+  /// endpoint the replay reader signs; only the label rule is dropped, so a
+  /// plain series of music videos qualifies.
+  Future<({List<ReplayCollection> items, bool hasMore})> spaceCollections(int mid, {int page = 1}) async {
+    final response = await http.send(
+      LiveRequest.custom(
+        method: 'GET',
+        url: Uri.https('api.bilibili.com', '/x/polymer/web-space/seasons_series_list', {
+          'mid': '$mid',
+          'page_num': '$page',
+          'page_size': '20',
+        }),
+        headers: {..._headers, 'referer': 'https://space.bilibili.com/$mid/'},
+      ),
+    );
+    final data = _body(response)['data'];
+    final lists = data is Map ? data['items_lists'] : null;
+    if (lists is! Map) {
+      throw const VodFailure('the collection answer lost its lists');
+    }
+    final found = <ReplayCollection>[];
+    final seen = <String>{};
+    for (final season in const [false, true]) {
+      final rows = (lists[season ? 'seasons_list' : 'series_list'] as List<Object?>?) ?? const [];
+      for (final row in rows) {
+        if (row is! Map) continue;
+        final meta = row['meta'];
+        if (meta is! Map) continue;
+        final owner = _intOf(meta['mid']) ?? 0;
+        final id = _intOf(meta[season ? 'season_id' : 'series_id']) ?? 0;
+        final name = _plain('${meta['name'] ?? ''}');
+        if (owner != mid || id <= 0 || name.isEmpty) continue;
+        final collection = ReplayCollection(
+          id: id,
+          name: name,
+          season: season,
+          updated: _intOf(meta['last_update_ts']) ?? _intOf(meta['mtime']) ?? _intOf(meta['ptime']) ?? 0,
+          cover: _plain('${meta['cover'] ?? ''}'),
+        );
+        if (seen.add(collection.key)) found.add(collection);
+      }
+    }
+    found.sort((a, b) => b.updated.compareTo(a.updated));
+    final paging = lists['page'];
+    final total = paging is Map ? _intOf(paging['total']) ?? 0 : 0;
+    return (items: List<ReplayCollection>.unmodifiable(found), hasMore: page * 20 < total);
+  }
+
   /// The seasons [mid] follows (追番追剧). [type] 1 is anime, 2 cinema.
   Future<VodSeasonPage> followingSeasons({required int mid, int type = 1, int page = 1, int pageSize = 20}) async {
     final response = await http.send(
@@ -1439,11 +1607,12 @@ final class BilibiliVodClient {
     final dolby = _dashDolbyOf(dash);
     final durl = data['durl'];
     final firstPart = durl is List && durl.isNotEmpty ? durl.first : null;
-    final address = firstPart is Map ? firstPart['url'] : null;
-    if (address is String && address.isNotEmpty) {
+    final rawAddress = firstPart is Map ? firstPart['url'] : null;
+    final address = rawAddress is String && rawAddress.isNotEmpty ? _https(rawAddress) : null;
+    if (address != null && address.isNotEmpty) {
       return VodPlayInfo(
         url: address,
-        headers: _headers,
+        headers: _cdnHeaders,
         quality: label,
         qualities: qualities,
         servedQuality: served,
@@ -1456,7 +1625,7 @@ final class BilibiliVodClient {
     if (videos.isNotEmpty) {
       return VodPlayInfo(
         url: videos.first.url,
-        headers: _headers,
+        headers: _cdnHeaders,
         format: 'm4s',
         quality: label,
         qualities: qualities,
@@ -1630,14 +1799,12 @@ final class BilibiliVodClient {
   List<String> _urlListOf(Object? value) => [
     if (value is List)
       for (final entry in value)
-        if (entry is String && entry.startsWith('http')) entry,
+        if (entry is String && entry.startsWith('http')) _https(entry),
   ];
 
   Map<String, Object?> _body(LiveResponse response) {
     if (response.statusCode != 200) {
-      _log?.forCategory('api').warning('the endpoint answered http error', fields: {
-        'status': response.statusCode,
-      });
+      _log?.forCategory('api').warning('the endpoint answered http error', fields: {'status': response.statusCode});
       throw VodFailure('HTTP ${response.statusCode}', statusCode: response.statusCode);
     }
     final text = response.text;
@@ -1649,10 +1816,9 @@ final class BilibiliVodClient {
     final code = _intOf(decoded['code']) ?? 0;
     if (code != 0) {
       final message = '${decoded['message'] ?? 'code $code'}';
-      _log?.forCategory('api').warning('the endpoint answered a business error', fields: {
-        'code': code,
-        'message': message,
-      });
+      _log
+          ?.forCategory('api')
+          .warning('the endpoint answered a business error', fields: {'code': code, 'message': message});
       throw VodFailure(message);
     }
     // A code that says OK and carries a voucher is the endpoint asking for a

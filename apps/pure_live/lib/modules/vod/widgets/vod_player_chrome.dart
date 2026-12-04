@@ -63,41 +63,68 @@ final class VodGestureTip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = DsTheme.of(context);
+    final percent = (kind == VodGestureKind.volume || kind == VodGestureKind.brightness)
+        ? double.tryParse(value.replaceAll('%', '').trim())
+        : null;
     return IgnorePointer(
       child: Align(
         alignment: kind.alignment,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: DsSpace.s40),
-          child: Container(
-            constraints: const BoxConstraints(maxWidth: 320),
-            padding: const EdgeInsets.symmetric(horizontal: DsSpace.s20, vertical: DsSpace.s12),
-            decoration: DsBoxDecoration(
-              color: OnVideoColors.scrimDeep,
-              borderRadius: BorderRadius.circular(theme.radii.card),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              spacing: DsSpace.s3,
-              children: [
-                DsIcon(kind.icon, size: 22, color: OnVideoColors.foreground),
-                Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: theme.typography.numeric(
-                    theme.typography.title.copyWith(color: OnVideoColors.foreground, fontWeight: FontWeight.w600),
-                  ),
-                ),
-                if (note != null && note!.isNotEmpty)
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0.92, end: 1),
+            duration: const Duration(milliseconds: 160),
+            curve: Curves.easeOutCubic,
+            builder: (context, scale, child) => Transform.scale(scale: scale, child: child),
+            child: Container(
+              constraints: const BoxConstraints(maxWidth: 320, minWidth: 120),
+              padding: const EdgeInsets.symmetric(horizontal: DsSpace.s20, vertical: DsSpace.s12),
+              decoration: BoxDecoration(
+                color: OnVideoColors.scrimDeep,
+                borderRadius: BorderRadius.circular(theme.radii.card),
+                border: Border.all(color: OnVideoColors.foreground.withValues(alpha: 0.14)),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: DsSpace.s4,
+                children: [
+                  DsIcon(kind.icon, size: 22, color: OnVideoColors.foreground),
                   Text(
-                    note!,
+                    value,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
-                    style: theme.typography.caption.copyWith(color: OnVideoColors.inkSubtle),
+                    style: theme.typography.numeric(
+                      theme.typography.title.copyWith(color: OnVideoColors.foreground, fontWeight: FontWeight.w600),
+                    ),
                   ),
-              ],
+                  if (percent != null)
+                    SizedBox(
+                      width: 112,
+                      height: 4,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(2),
+                        child: Stack(
+                          children: [
+                            const Positioned.fill(child: ColoredBox(color: OnVideoColors.track)),
+                            FractionallySizedBox(
+                              widthFactor: (percent / 100).clamp(0.0, 1.0),
+                              child: ColoredBox(color: DsTheme.colorsOf(context).accent),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  if (note != null && note!.isNotEmpty)
+                    Text(
+                      note!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: theme.typography.caption.copyWith(color: OnVideoColors.inkSubtle),
+                    ),
+                ],
+              ),
             ),
           ),
         ),

@@ -85,7 +85,7 @@ final class VodFeedToolbar extends ConsumerWidget {
     final head = <VodFeedAction>[
       ...actions,
       if (onRefresh != null)
-        VodFeedAction(icon: DsIcons.refresh, label: t.vod.refresh, onPressed: () => unawaited(onRefresh!())),
+        VodFeedAction(icon: DsIcons.refreshCw, label: t.vod.refresh, onPressed: () => unawaited(onRefresh!())),
     ];
     final layouts = showLayout
         ? <(String, CardLayout)>[(t.common.layoutGrid, CardLayout.grid), (t.common.layoutList, CardLayout.list)]
