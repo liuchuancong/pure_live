@@ -17,7 +17,7 @@ enum NavigationItem {
   history(DsIcons.history),
 
   /// The multi-view branch.
-  multiview(DsIcons.columns2),
+  multiview(DsIcons.galleryThumbnails),
 
   /// The favorites branch.
   favorites(DsIcons.heart),
