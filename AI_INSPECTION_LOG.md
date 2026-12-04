@@ -4,6 +4,57 @@
 > C live(multiview/recorder/room)+iptv · D vod+huya · E hongguo+bilimusic ·
 > F layouts/settings/公共组件 · G 复检收口。只保留最近有效记录。
 
+## 轮次 B：live（popular/favorites/history/areas/search）模块 — 2026-12-04
+
+**审查范围**：`lib/modules/live/` 五个子模块全部 UI 文件（search_page 1607 行、history_page 932、
+room_card 871、areas_page 731、popular_page 669、favorites_page 635、web_search_page、
+follow_tags_pane、follow_tag_picker、area_rooms_page、history_limit_dialog、room_card_menu、
+room_search_picker、areas_top_bar_actions、search_scope 面板，约 9.2k 行；favorites/alerts 为
+纯逻辑层，无 UI）。
+
+### 修复（1 项）
+
+| 文件 | 修复 |
+|---|---|
+| search/search_page.dart:1442 | 主播卡「直播」徽章硬编码 `fontSize: 10` 钉死字号：低于组件库最小字号档（overline 11）、大字体设置下不随 textScaler 缩放（DsBadgeStyle 高度注释明示"最小高度，大字体增长"即预期文字缩放），且与同一行 offline 文本（caption 12/13px）和 room_card `_StatePill`（caption + w600）两态大小不一致 → 去掉 fontSize 钉死，继承 caption，保留 w600 与 18px 最小高度 |
+
+### 检查过、无需改动
+
+- search_page：PlatformTabRow/LayoutBuilder 窄屏分档（isNarrow + textScaler 21px 档）、
+  筛选窄屏走面板/宽屏走 popover、失败横幅 Wrap+ConstrainedBox、链接解析横幅、
+  建议列表 DsListSection、`DsPopoverStyle(width: 264)` 为浮层固定宽惯例（仅非窄屏出现）、
+  骨架/空态/错误重试齐全、`_AnchorCard` meta 行最短元素远小于最小列宽无溢出点。
+- history_page：今日/昨日/更早分组分页、窄屏 verbs 全量移交 PageHeadActionsScope、
+  单条删除/批量清空均带 destructive 确认与结果 toast、筛选面板 AppPanel（默认滚动）、
+  日期双向边界防倒挂、`_DayHeader`、watch-clock 角标、分页骨架占位、wide/narrow 双形态。
+- popular_page：每平台独立 ScrollController 保位、平台隐藏回退、resume 刷新门控、
+  hidden 计数行 Expanded 防溢出、wide/narrow 分页形态、inline search 呼出与返回。
+- favorites_page：分组/平台/标签三重切片、窄屏 actions 移交、`_TabCountBadge`、
+  `_EmptySlice`（含"看离线"引导）、inline 搜索空态、拉取进度条。
+- areas_page：平台/关注双视图、类目 chips 自滚动 + 数量行、滑动切类目、
+  关注心形状态化、`_matchingAreas` 全词匹配、tile/row 双布局 measure 传递。
+- area_rooms_page：deep link 无对象时诚实失败态、`_opened` 门控骨架、
+  壁纸透明背景 `Color(0x00000000)` 为透明色非视觉色、PageHeader 动作齐全。
+- room_card：hover reveal（触屏常驻）、OnVideoColors 常量白字配 scrim 渐变保证对比度、
+  cornerNote/audience chip maxWidth 分档、list 行 meta 全部 Flexible。
+- room_card_menu / follow_tag_picker / follow_tags_pane / history_limit_dialog /
+  room_search_picker / web_search_page / search_scope 面板 / areas_top_bar_actions：
+  破坏性操作确认齐全（删标签、清空搜索历史、吊销类均在）、弹窗经 AppDialog 内部滚动、
+  面板经 AppPanel 默认滚动、SafeArea（web_search_page）、语义色、无溢出点。
+
+### 命令结果
+
+- `dart run slang`：未执行（无 i18n 改动）
+- `dart format lib/modules/live/search/search_page.dart`：0 changed（已是格式化状态）
+- `dart analyze lib`：**No issues found!**
+
+### 说明
+
+未做运行时视觉验证，等用户构建后实测。本范围此前多轮 commit（scope picker 平台行、
+compact list 控件、narrow head 约定、feed 分页等）已反复打磨，本轮仅剩 1 处可修问题。
+
+---
+
 ## 轮次 A：music（lx-music）模块 — 2026-12-04
 
 **审查范围**：`lib/modules/music/` 全部（music_page、views/ 9 文件、pages/ 6 文件、widgets/ 15 文件，约 17k 行）。

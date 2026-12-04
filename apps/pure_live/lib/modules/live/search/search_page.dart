@@ -1436,10 +1436,13 @@ final class _AnchorCard extends StatelessWidget {
                           DsBadge(
                             status: DsStatus.danger,
                             label: Text(context.t.search.liveBadge),
+                            // The offline word beside it wears the caption, so
+                            // the two states read at one size; the badge's own
+                            // height is a minimum and grows with large text.
                             style: DsBadgeStyle(
                               height: 18,
                               padding: const EdgeInsets.symmetric(horizontal: 6),
-                              textStyle: theme.typography.caption.copyWith(fontWeight: FontWeight.w600, fontSize: 10),
+                              textStyle: theme.typography.caption.copyWith(fontWeight: FontWeight.w600),
                             ),
                           )
                         else
