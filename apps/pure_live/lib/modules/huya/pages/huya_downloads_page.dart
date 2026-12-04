@@ -26,8 +26,6 @@ import 'package:pure_live/shared/shared.dart'
 import 'package:pure_live/shared/widgets/app_dialog.dart' show showAppConfirm;
 import 'package:pure_live/shared/widgets/inline_filter_bar.dart' show InlineFilterBar;
 
-/// The state tab's word — the shared status words, with 全部 at its head.
-
 /// 虎牙视频's download queue as its own page — the station's videos on one
 /// surface with the manager's own head: how big the queue is, the search, the
 /// states, the folder's row and the queue verbs, all over the same
@@ -47,16 +45,23 @@ final class _HuyaDownloadsPageState extends ConsumerState<HuyaDownloadsPage> {
   /// The state tab the queue is cut to; all reads as every state.
   DownloadStatusGroup _statusGroup = DownloadStatusGroup.all;
 
+  /// File presence by task identity and queue shape. Progress ticks republish
+  /// the queue — every row's speed beat — and each build must not stat the
+  /// disk for every row three times over; only a state or path change asks
+  /// again (the vod manager's own cache).
+  Map<String, bool> _missingCache = const {};
+  String _missingFingerprint = '';
+
   double get _inset => PageLayoutScope.insetOf(context);
 
-  bool _matches(HuyaDownloadItem task) {
+  bool _matches(HuyaDownloadItem task, Map<String, bool> missing) {
     if (_query.isNotEmpty) {
       final word = _query.toLowerCase();
       final hit = task.title.toLowerCase().contains(word) || task.fileName.toLowerCase().contains(word);
       if (!hit) return false;
     }
     if (_statusGroup == DownloadStatusGroup.all) return true;
-    return downloadRowGroupOf(huyaRowPhaseOf(task.phase, missing: huyaFileMissing(task))) == _statusGroup;
+    return downloadRowGroupOf(huyaRowPhaseOf(task.phase, missing: missing[task.videoId] ?? false)) == _statusGroup;
   }
 
   Future<void> _clearFinished(List<HuyaDownloadItem> tasks) async {
@@ -80,8 +85,14 @@ final class _HuyaDownloadsPageState extends ConsumerState<HuyaDownloadsPage> {
     final tasks = ref.watch(huyaDownloadsProvider);
     final directory = ref.watch(appPathsProvider).videos.path;
     final inlineWord = ref.watch(inlineFilterProvider(NavigationItem.huyaDownloads));
+    final fingerprint = [for (final task in tasks) '${task.videoId}:${task.phase.index}:${task.filePath}'].join(',');
+    if (fingerprint != _missingFingerprint) {
+      _missingFingerprint = fingerprint;
+      _missingCache = {for (final task in tasks) task.videoId: huyaFileMissing(task)};
+    }
+    final missing = _missingCache;
     final shown = tasks
-        .where(_matches)
+        .where((task) => _matches(task, missing))
         .where((task) => inlineFilterKeeps(inlineWord, [task.title, task.fileName]))
         .toList();
     final moving = tasks
@@ -99,7 +110,9 @@ final class _HuyaDownloadsPageState extends ConsumerState<HuyaDownloadsPage> {
             ? tasks.length
             : tasks
                   .where(
-                    (task) => downloadRowGroupOf(huyaRowPhaseOf(task.phase, missing: huyaFileMissing(task))) == group,
+                    (task) =>
+                        downloadRowGroupOf(huyaRowPhaseOf(task.phase, missing: missing[task.videoId] ?? false)) ==
+                        group,
                   )
                   .length,
     };
@@ -146,7 +159,7 @@ final class _HuyaDownloadsPageState extends ConsumerState<HuyaDownloadsPage> {
               children: [
                 DsListSection(
                   children: [
-                    for (final task in shown) huyaTaskCard(context, ref, task, missing: huyaFileMissing(task)),
+                    for (final task in shown) huyaTaskCard(context, ref, task, missing: missing[task.videoId] ?? false),
                   ],
                 ),
               ],

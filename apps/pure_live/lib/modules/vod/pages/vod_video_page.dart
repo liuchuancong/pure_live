@@ -117,6 +117,11 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   /// The part's danmaku track, kept whole: the list panel reads the
   /// recording's full timeline, not just what has flown past the clock.
   List<DanmakuEntry> _danmakuEntries = const [];
+
+  /// The list panel's rows, projected once per loaded track. The page
+  /// rebuilds on every position tick; re-projecting thousands of comments
+  /// each tick is jank the panel never asked for.
+  List<PlayerDanmakuLine> _danmakuLines = const [];
   int _qn = _defaultQn;
 
   /// The definition actually opened, which the source may answer below what
@@ -300,6 +305,13 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
 
   /// Whether the blurb shows in full rather than its first six lines.
   Timer? _hideTimer;
+
+  /// The volume write lands after the drag rests, not on every frame.
+  Timer? _volumeSaveTimer;
+
+  /// Whether this session moved the volume at all: dispose's resting-value
+  /// write only makes sense then.
+  bool _volumeTouched = false;
 
   /// The picker whose catalogue hangs over the picture, if any.
   _VodPanel? _openPanel;
@@ -663,6 +675,12 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       _gestureTimer?.cancel();
       _countdownTimer?.cancel();
       _resumedTimer?.cancel();
+      // A drag still resting when the page leaves: the resting value is
+      // what the module should remember. Untouched sessions write nothing.
+      _volumeSaveTimer?.cancel();
+      if (_volumeTouched) {
+        unawaited(ref.read(modulePlaybackSettingsProvider(PlayerModule.vod).notifier).setVolume(_volume));
+      }
       WidgetsBinding.instance.removeObserver(this);
       _backgroundGate?.dispose();
       _backgroundGate = null;
@@ -753,8 +771,14 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         _relatedPool = related;
         _relatedStart = 0;
       });
-    } on Object {
-      // Related videos are a bonus; the page stands without them.
+    } on Object catch (error) {
+      // Related videos are a bonus; the page stands without them. The log
+      // keeps the refusal visible — a rail that never fills should say why
+      // somewhere.
+      vodLog.warning(
+        'related load failed',
+        fields: {'bvid': widget.bvid, 'error': error is VodFailure ? error.message : '$error'},
+      );
     }
   }
 
@@ -763,8 +787,10 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     final pool = _relatedPool;
     if (pool.isEmpty) return const [];
     final count = pool.length < 20 ? pool.length : 20;
-    final start = _relatedStart % pool.length;
-    return [for (var index = 0; index < count; index++) pool[(start + index) % pool.length]];
+    // The window walks forward without wrapping: a pool barely longer than
+    // the window would hand back most of the rows it just showed.
+    final start = _relatedStart.clamp(0, pool.length - 1);
+    return [for (var index = 0; index < count && start + index < pool.length; index++) pool[start + index]];
   }
 
   /// Swaps the rail's twenty for the next ones: a fresh read folds in what
@@ -778,13 +804,21 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       final fresh = await ref.read(vodClientProvider).related(widget.bvid);
       final seen = {for (final video in pool) video.bvid ?? video.id};
       pool = [...pool, ...fresh.where((video) => seen.add(video.bvid ?? video.id))];
-    } on Object {
-      // Keep the pool as it was.
+    } on Object catch (error) {
+      // Keep the pool as it was; the log keeps the refusal visible.
+      vodLog.warning(
+        'related refresh failed',
+        fields: {'bvid': widget.bvid, 'error': error is VodFailure ? error.message : '$error'},
+      );
     }
     if (!mounted) return;
     setState(() {
       _relatedPool = pool;
-      _relatedStart = (_relatedStart + 20) % pool.length;
+      // The window steps a whole window forward and returns to the top
+      // only once the tail is too short to fill one — the rows the viewer
+      // just saw never come straight back.
+      final next = _relatedStart + 20;
+      _relatedStart = next < pool.length ? next : 0;
       _relatedBusy = false;
     });
   }
@@ -803,10 +837,14 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       final intent = _pendingPart!;
       _pendingPart = null;
       final part = intent.part;
+      // The source that actually reported this transport owns the checkpoint.
+      // It must read before the open generation steps: the save's own guard
+      // (_openedGeneration != _openGeneration) would refuse a write issued
+      // after the bump, and the last seconds of the part being left would
+      // never reach the history.
+      _saveProgress(force: true);
       final generation = ++_openGeneration;
       final fallback = _partOf(_openedIdentity) ?? _part;
-      // The source that actually reported this transport owns the checkpoint.
-      _saveProgress(force: true);
       _nextPartCheckpointPending = false;
       _archiveCompleted = false;
       _readSkipPoints(part.cid);
@@ -835,6 +873,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       _barrage.clear();
       _danmakuCid = 0;
       _danmakuEntries = const [];
+      _danmakuLines = const [];
       _subtitleTrack = null;
       _subtitleLines = const [];
       _subtitleText = null;
@@ -860,6 +899,10 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         _gestureKind = null;
         _gestureValue = null;
         _gestureNote = null;
+        // A hold still down while the part drains must not poison the next
+        // part: _endSpeedHold bails once the flag is gone, so the baseline
+        // rate comes back here or it would play the whole part at boost.
+        if (_speedHeld) _speed = _speedBeforeHold;
         _speedHeld = false;
         _speedBeforeHold = _speed;
       });
@@ -1171,18 +1214,34 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     });
     _transportSub = handle.playbackStream.listen((state) {
       if (!_isCurrentGeneration(generation)) return;
+      // The position ticks keep coming while the video plays; only the
+      // playing edge may restart the auto-hide clock — a tick-fed timer
+      // would be reset every beat and the bar would never fold.
+      final wasPlaying = _transport?.isPlaying ?? false;
       setState(() {
         _transport = state;
         // A recovered engine keeps playing; the notice belongs to the
         // failure that stopped it, not to a session that healed.
         if (state.isPlaying) _error = null;
+        // A finished part the viewer drags back into plays again: the end
+        // state must unlock, or the rewatch saves nothing (the pending
+        // next-part checkpoint refuses every write, dispose included) and
+        // its own tail moment never comes.
+        if (_finished && state.duration.inMilliseconds > 0) {
+          final total = state.duration.inMilliseconds / 1000;
+          final tail = _tailSeconds ?? total;
+          final rewindLine = tail > 30 ? tail - 30 : total / 2;
+          if (state.position.inMilliseconds / 1000 < rewindLine) {
+            _finished = false;
+            _archiveCompleted = false;
+            _nextPartCheckpointPending = false;
+          }
+        }
       });
       _syncSubtitle(state.position);
       _watchTail();
-      if (state.isPlaying) {
-        _scheduleHide();
-        if (_routeCovered) unawaited(_pauseForRoute(handle));
-      }
+      if (state.isPlaying && wasPlaying != state.isPlaying) _scheduleHide();
+      if (state.isPlaying && _routeCovered) unawaited(_pauseForRoute(handle));
       if (_openedGeneration == generation && _openedIdentity != null) _saveProgress();
     });
     _listenAdapterEvents(handle, generation, 0);
@@ -1238,6 +1297,14 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         ..loadTimeline(items)
         ..seekTo(_transport?.position ?? Duration.zero);
       _danmakuEntries = entries;
+      _danmakuLines = [
+        for (final entry in entries)
+          (
+            at: entry.time,
+            text: entry.text,
+            color: 0xFF000000 | (entry.color.r << 16) | (entry.color.g << 8) | entry.color.b,
+          ),
+      ];
       _danmakuCid = cid;
     } on Object {
       // The picture never depends on a comment track.
@@ -1258,17 +1325,23 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     if (next != null) {
       final detail = _detail;
       final duration = _transport?.duration ?? next.duration ?? Duration.zero;
-      unawaited(
-        _historyNotifier.save(
-          bvid: widget.bvid,
-          cid: next.cid,
-          seconds: 0,
-          title: detail?.title ?? next.title,
-          cover: detail?.coverUrl,
-          uploader: detail?.uploader,
-          durationSeconds: duration.inMilliseconds / 1000,
-        ),
-      );
+      // A zero-second stamp must not wash away a place the viewer already
+      // holds in the next part: rewatching an earlier part would otherwise
+      // hand the archive back to the very start of the part they stopped in.
+      final anchor = _historyNotifier.resumePoint(widget.bvid);
+      if (anchor == null || anchor.cid != next.cid || anchor.seconds <= 15) {
+        unawaited(
+          _historyNotifier.save(
+            bvid: widget.bvid,
+            cid: next.cid,
+            seconds: 0,
+            title: detail?.title ?? next.title,
+            cover: detail?.coverUrl,
+            uploader: detail?.uploader,
+            durationSeconds: duration.inMilliseconds / 1000,
+          ),
+        );
+      }
       _nextPartCheckpointPending = true;
     }
     switch (ref.read(vodPlaybackSettingsProvider).finish) {
@@ -1283,7 +1356,9 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       case VodFinishAction.exit:
         if (mounted) context.pop();
       case VodFinishAction.playRelated:
-        final next = _relatedPool.isEmpty ? null : _relatedPool.first;
+        // The pool sometimes quotes the video now playing; playing it
+        // again would open this same page over itself.
+        final next = _relatedPool.where((video) => (video.bvid ?? video.id) != widget.bvid).firstOrNull;
         if (next == null) return;
         final bvid = next.bvid ?? next.id;
         if (bvid.isEmpty) return;
@@ -1423,9 +1498,16 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   Future<void> _setVolume(double volume) async {
     final handle = _playableHandle;
     if (handle == null) return;
-    setState(() => _volume = volume);
-    // The module remembers it: the next part opens here.
-    unawaited(ref.read(modulePlaybackSettingsProvider(PlayerModule.vod).notifier).setVolume(volume));
+    setState(() {
+      _volume = volume;
+      _volumeTouched = true;
+    });
+    // The module remembers it — but a drag repaints every frame, so the
+    // store gets the resting value, not each beat of the gesture.
+    _volumeSaveTimer?.cancel();
+    _volumeSaveTimer = Timer(const Duration(milliseconds: 500), () {
+      unawaited(ref.read(modulePlaybackSettingsProvider(PlayerModule.vod).notifier).setVolume(volume));
+    });
     try {
       await handle.setVolume(volume);
     } on Object catch (_) {
@@ -2368,62 +2450,69 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
 
     // An owned fullscreen or PiP window keeps the page's whole keyboard, not
     // just its exit key; transport, volume, rate and figures remain available.
+    // The watch lock stands the keyboard down with the gestures — a lock a
+    // keyboard could still drive would not be one (the room's rule): only
+    // the way out of the page stays.
+    final locked = _locked;
     final shortcuts = <ShortcutActivator, VoidCallback>{
       // A remote cannot tap the picture to raise the bar, so its transport
       // keys wake the chrome they drive.
-      const SingleActivator(LogicalKeyboardKey.space): () {
-        _wake();
-        unawaited(_togglePlay());
-      },
-      const SingleActivator(LogicalKeyboardKey.keyF): () {
-        _wake();
-        unawaited(_toggleFullscreen());
-      },
+      if (!locked)
+        const SingleActivator(LogicalKeyboardKey.space): () {
+          _wake();
+          unawaited(_togglePlay());
+        },
+      if (!locked)
+        const SingleActivator(LogicalKeyboardKey.keyF): () {
+          _wake();
+          unawaited(_toggleFullscreen());
+        },
       // The window variant of the same verb, on the desktop's own chord.
-      const SingleActivator(LogicalKeyboardKey.f11): () {
-        _wake();
-        unawaited(_toggleWindowFullscreen());
-      },
+      if (!locked)
+        const SingleActivator(LogicalKeyboardKey.f11): () {
+          _wake();
+          unawaited(_toggleWindowFullscreen());
+        },
       // The stream's own figures: the key every player answers to, over
       // the same panel the bar's menu item opens.
-      if (!tv)
+      if (!tv && !locked)
         const SingleActivator(LogicalKeyboardKey.keyI): () => ref.read(playerStatsVisibleProvider.notifier).toggle(),
       const SingleActivator(LogicalKeyboardKey.escape): _leave,
       // While the bar is down a TV's arrows and OK have nothing to move
       // through, so they raise it; while it is up they stay with focus.
-      if (tv && !_controlsVisible) ...{
+      if (tv && !locked && !_controlsVisible) ...{
         const SingleActivator(LogicalKeyboardKey.arrowUp): _wake,
         const SingleActivator(LogicalKeyboardKey.arrowDown): _wake,
         const SingleActivator(LogicalKeyboardKey.arrowLeft): _wake,
         const SingleActivator(LogicalKeyboardKey.arrowRight): _wake,
         const SingleActivator(LogicalKeyboardKey.select): _wake,
       },
-      if (!tv) const SingleActivator(LogicalKeyboardKey.arrowUp): () => nudgeVolume(volumeStep),
-      if (!tv) const SingleActivator(LogicalKeyboardKey.arrowDown): () => nudgeVolume(-volumeStep),
+      if (!tv && !locked) const SingleActivator(LogicalKeyboardKey.arrowUp): () => nudgeVolume(volumeStep),
+      if (!tv && !locked) const SingleActivator(LogicalKeyboardKey.arrowDown): () => nudgeVolume(-volumeStep),
       // A held arrow keeps stepping, and each step in a row is bigger:
       // five seconds, then ten, then twenty, so reaching the middle of an
       // hour is one key rather than a hundred taps.
-      if (!tv)
+      if (!tv && !locked)
         const SingleActivator(LogicalKeyboardKey.arrowLeft): () {
           _wake();
           _keySeek(-1);
         },
-      if (!tv)
+      if (!tv && !locked)
         const SingleActivator(LogicalKeyboardKey.arrowRight): () {
           _wake();
           _keySeek(1);
         },
-      if (!tv)
+      if (!tv && !locked)
         const SingleActivator(LogicalKeyboardKey.comma): () {
           _wake();
           unawaited(_stepSpeed(-1));
         },
-      if (!tv)
+      if (!tv && !locked)
         const SingleActivator(LogicalKeyboardKey.period): () {
           _wake();
           unawaited(_stepSpeed(1));
         },
-      if (!tv)
+      if (!tv && !locked)
         const SingleActivator(LogicalKeyboardKey.keyM): () {
           _wake();
           unawaited(_setMuted(muted: !_effectivelyMuted));
@@ -3501,7 +3590,9 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                 unawaited(_screenshot());
               },
             ),
-          if (_play != null)
+          // The DASH-heavy answers have no castable URL; the row reads as a
+          // dead button there — gate it exactly like the bar's cast icon.
+          if (_play != null && vodCastUrlOf(_play!) != null)
             PlayerMoreRow(
               label: t.player.cast,
               leading: DsIcons.cast,
@@ -4337,14 +4428,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         // comment at its own position, so the list reads from the start — a
         // row's tap seeks the picture there.
         return PlayerDanmakuListPanel(
-          lines: [
-            for (final entry in _danmakuEntries)
-              (
-                at: entry.time,
-                text: entry.text,
-                color: 0xFF000000 | (entry.color.r << 16) | (entry.color.g << 8) | entry.color.b,
-              ),
-          ],
+          lines: _danmakuLines,
           onSeek: (at) {
             _closePanel();
             unawaited(_seekTo(at.inMilliseconds / 1000));

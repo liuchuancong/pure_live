@@ -4,10 +4,20 @@
 /// already wrote for a viewer.
 library;
 
+import 'dart:async' show TimeoutException;
+
 import 'package:live_net/live_net.dart' show ConnectFailure, ProtocolFailure, TimeoutFailure, TlsFailure;
 import 'package:live_sites/live_sites.dart' show LiveSiteRateLimitError;
 import 'package:live_vod/live_vod.dart' show VodFailure;
 import 'package:pure_live/l10n/translations.dart';
+
+/// The verdicts a playback controller records in its own words — the word is
+/// the contract the text layer reads, not the class it rides on. A viewer
+/// reads a sentence of their own for these; a bug report still carries the
+/// exact code.
+const String kVodFailureNoRendition = 'the video keeps no permitted rendition';
+const String kVodFailureRenditionGone = 'the rendition the viewer held is no longer offered';
+const String kVodSeekRecoveryStuck = 'The seek recovery was not acknowledged';
 
 /// The line [error] shows a viewer: a typed kind reads as its word, an
 /// expected failure keeps its own message, anything else falls through as
@@ -24,10 +34,13 @@ String networkFailureText(Object error) => switch (error) {
 /// The line a vod-source failure shows a viewer. The source's own verdict
 /// ([VodFailure.message], often the platform's answer quoted in its words)
 /// keeps its message instead of the `VodFailure(...)` wrapper its
-/// `toString` wears; every other kind reads as its [networkFailureText]
-/// sentence.
+/// `toString` wears; the controllers' stable verdicts read as sentences of
+/// their own; every other kind reads as its [networkFailureText] sentence.
 String vodFailureText(Object? error) => switch (error) {
   null => '',
+  VodFailure(message: kVodFailureNoRendition) => t.player.renditionNone,
+  VodFailure(message: kVodFailureRenditionGone) => t.player.renditionGone,
+  TimeoutException(message: kVodSeekRecoveryStuck) => t.player.seekRecoveryStuck,
   VodFailure(:final message) => message,
   _ => networkFailureText(error),
 };

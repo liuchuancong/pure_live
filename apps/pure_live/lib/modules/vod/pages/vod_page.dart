@@ -335,7 +335,10 @@ final class _VodDynamicsViewState extends ConsumerState<_VodDynamicsView> {
     ];
     Widget framed(Widget child) => Column(
       children: [
-        if (state.loading && !state.hasMore && state.items.isNotEmpty) const RefreshProgressBar(),
+        // A refresh of a feed that still has pages also gets the top bar:
+        // the tail skeleton alone sits at the list's far end and reads as
+        // nothing happening (the personal page's rule).
+        if (state.loading && state.items.isNotEmpty) const RefreshProgressBar(),
         if (filter != null)
           InlineFilterBar(
             word: filter,

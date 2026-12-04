@@ -15,6 +15,8 @@ import 'package:media_core/media_core.dart'
 
 import 'package:pure_live/modules/live/archive/archive_playback.dart';
 import 'package:pure_live/modules/live/archive/archive_progress.dart';
+import 'package:pure_live/shared/network/failure_text.dart'
+    show kVodFailureNoRendition, kVodFailureRenditionGone, kVodSeekRecoveryStuck;
 
 /// One video of the Huya station, opened on the page's own kernel handle:
 /// every rendition is a progressive mp4 (or its HLS twin) on the station's
@@ -135,7 +137,7 @@ final class HuyaVideoPlaybackController extends ArchivePlaybackController {
       if (!_current(generation)) return;
       final selected = HuyaVideoApi.openingQuality(offered, maxHeight: maxHeight);
       if (selected == null) {
-        throw const VodFailure('the video keeps no permitted rendition');
+        throw const VodFailure(kVodFailureNoRendition);
       }
       var resume = start ?? progress.position(_progressKey);
       if (!_current(generation)) return;
@@ -205,7 +207,7 @@ final class HuyaVideoPlaybackController extends ArchivePlaybackController {
         offered.where((item) => item.playable && item.id == qualityId).firstOrNull ??
         HuyaVideoApi.openingQuality(offered, maxHeight: maxHeight);
     if (selected == null) {
-      throw const VodFailure('the rendition the viewer held is no longer offered');
+      throw const VodFailure(kVodFailureRenditionGone);
     }
     qualities = offered;
     qualityId = selected.id;
@@ -325,7 +327,7 @@ final class HuyaVideoPlaybackController extends ArchivePlaybackController {
         _seekDeadline = Timer(_seekTimeout, () {
           if (!current() || _pending == null) return;
           _pending = null;
-          error = TimeoutException('The seek recovery was not acknowledged');
+          error = TimeoutException(kVodSeekRecoveryStuck);
           notifyListeners();
         });
       }

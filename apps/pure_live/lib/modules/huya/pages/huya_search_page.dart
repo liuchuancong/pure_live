@@ -11,15 +11,15 @@ import 'package:pure_live/modules/huya/widgets/huya_widgets.dart';
 import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/shared.dart';
 
-/// The station's search: its own field over the index, the result grid, and —
-/// for a word the index answered with nothing — the station's own completions
-/// to try instead. Reached from the module's 搜索 entry and from the shell's
-/// toolbar, which hands a word in as the opening query.
 /// The search head's column: a wide window reads a field and its verbs in
 /// one line, the settings page's own measure — not a field stretched
 /// across the window.
 const double _kSearchHeadMaxWidth = 960;
 
+/// The station's search: its own field over the index, the result grid, and —
+/// for a word the index answered with nothing — the station's own completions
+/// to try instead. Reached from the module's 搜索 entry and from the shell's
+/// toolbar, which hands a word in as the opening query.
 final class HuyaSearchPage extends ConsumerStatefulWidget {
   /// The search page; [initialWord] names the query a deep link arrived
   /// with, searched as though typed here.

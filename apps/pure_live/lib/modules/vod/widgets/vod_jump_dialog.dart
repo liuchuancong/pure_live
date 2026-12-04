@@ -13,7 +13,9 @@ import 'package:pure_live/shared/shared.dart';
 
 /// The ask: a number field over `1–[count]`, cancelled or confirmed. The
 /// parse runs on the caller's terms — a `P` number, an episode index, a
-/// plain row position are each their own reading.
+/// plain row position are each their own reading. An answer the parse
+/// refuses keeps the ask open with a word of why: a dialog that closes and
+/// does nothing reads as a broken button.
 Future<int?> showVodJumpDialog(
   BuildContext context, {
   required String title,
@@ -21,6 +23,19 @@ Future<int?> showVodJumpDialog(
   required int? Function(String typed) parse,
 }) async {
   final controller = TextEditingController();
+  void submit(BuildContext dialogContext) {
+    final position = parse(controller.text);
+    if (position == null) {
+      showDsToast(
+        context: dialogContext,
+        title: dialogContext.t.vod.jumpRangeInvalid(count: count),
+        status: DsStatus.danger,
+      );
+      return;
+    }
+    Navigator.of(dialogContext).pop(position);
+  }
+
   final position = await showAppDialog<int>(
     context: context,
     builder: (dialogContext) {
@@ -34,7 +49,7 @@ Future<int?> showVodJumpDialog(
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           placeholder: '1–$count',
           semanticLabel: title,
-          onSubmitted: (_) => Navigator.of(dialogContext).pop(parse(controller.text)),
+          onSubmitted: (_) => submit(dialogContext),
         ),
         actions: [
           DsButton(
@@ -42,10 +57,7 @@ Future<int?> showVodJumpDialog(
             onPressed: () => Navigator.of(dialogContext).pop(),
             child: Text(t.common.cancel),
           ),
-          DsButton(
-            onPressed: () => Navigator.of(dialogContext).pop(parse(controller.text)),
-            child: Text(t.common.confirm),
-          ),
+          DsButton(onPressed: () => submit(dialogContext), child: Text(t.common.confirm)),
         ],
       );
     },

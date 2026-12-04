@@ -17,7 +17,11 @@ String vodDownloadFileName({
   // music downloader's own 120-character trim (`sanitizeFileName`), because a
   // name is one component of a path the viewer may have parked under a deep
   // custom folder — Windows stops a whole path near 260 characters.
-  String clip(String value, int max) => value.length <= max ? value : value.substring(0, max).trim();
+  // A surrogate pair cut in half leaves a lone surrogate, which Windows
+  // reads as an illegal path character (errno 123) — the cut walks code
+  // points, not UTF-16 code units.
+  String clip(String value, int max) =>
+      value.length <= max ? value : String.fromCharCodes(value.runes.take(max)).trim();
   final raw = parts > 1 ? '${clip(title, 80)} - P$index ${clip(part, 30)}' : clip(title, 120);
   final clean = raw.replaceAll(RegExp(r'[\\/:*?"<>|\r\n\t]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
   final name = clean.isEmpty ? 'bilibili_$index' : clean;

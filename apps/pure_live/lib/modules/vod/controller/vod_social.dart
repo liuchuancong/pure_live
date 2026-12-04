@@ -271,21 +271,39 @@ final class VodCommentsController extends Notifier<Map<int, VodCommentsState>> {
     await _load(aid, comments.nextPage);
   }
 
-  /// Reads the first page again as a manual refresh.
-  Future<void> refresh(int aid) => _load(aid, 1);
+  /// Reads the first page again as a manual refresh. The press always
+  /// lands: an in-flight page of this archive retires by its own request
+  /// token and the gate reopens for the reload — a slow tail must not eat
+  /// the refresh (the other archives never notice).
+  Future<void> refresh(int aid) async {
+    _retire(aid);
+    await _load(aid, 1);
+  }
 
   /// Retries the page that failed without discarding earlier comments.
   Future<void> retry(int aid) => _load(aid, _failedPages[aid] ?? of(aid).nextPage);
 
-  /// Reads [aid]'s comments in [sort] order, from the first page.
+  /// Reads [aid]'s comments in [sort] order, from the first page — the
+  /// refresh's twin with a different sort key.
   Future<void> setSort(int aid, int sort) async {
     final comments = of(aid);
-    if (comments.sort == sort || comments.loading) return;
+    if (comments.sort == sort) return;
     state = {
       ...state,
       aid: _with(comments, sort: sort, comments: const [], nextPage: 1, hasMore: true, clearError: true),
     };
+    _retire(aid);
     await _load(aid, 1);
+  }
+
+  /// Reopens the load gate when a request of this archive is still out:
+  /// its answer retires by the request token, so nothing lands behind the
+  /// reload that takes the gate.
+  void _retire(int aid) {
+    final current = of(aid);
+    if (!current.loading) return;
+    _requests[aid] = ++_generation;
+    state = {...state, aid: _with(current, loading: false, clearError: true)};
   }
 
   Future<void> _load(int aid, int page) async {
@@ -416,9 +434,13 @@ final class VodLikeController extends Notifier<VodLikeState> {
     _writing = true;
     final generation = ++_generation;
     final next = !(state.liked ?? false);
-    state = (liked: next, loading: false);
+    // The write in flight is loading: the page's gate then stands the
+    // button down and a second click never arrives to be swallowed.
+    state = (liked: next, loading: true);
     try {
       await ref.read(vodClientProvider).setLike(aid: aid, like: next);
+      if (!ref.mounted || generation != _generation) return;
+      state = (liked: next, loading: false);
     } on Object {
       if (!ref.mounted || generation != _generation) return;
       state = (liked: !next, loading: false);
@@ -483,9 +505,13 @@ final class VodFollowUpController extends Notifier<VodFollowUpState> {
     _writing = true;
     final generation = ++_generation;
     final next = !(state.followed ?? false);
-    state = (followed: next, loading: false);
+    // The write in flight is loading: the page's gate then stands the
+    // button down and a second click never arrives to be swallowed.
+    state = (followed: next, loading: true);
     try {
       await ref.read(vodClientProvider).setFollowing(mid: mid, follow: next);
+      if (!ref.mounted || generation != _generation) return;
+      state = (followed: next, loading: false);
     } on Object {
       if (!ref.mounted || generation != _generation) return;
       state = (followed: !next, loading: false);

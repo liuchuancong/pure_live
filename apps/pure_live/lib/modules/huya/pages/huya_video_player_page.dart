@@ -121,6 +121,13 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
   bool _controlsVisible = false;
   Timer? _hideTimer;
 
+  /// The volume write lands after the drag rests, not on every frame.
+  Timer? _volumeSaveTimer;
+
+  /// Whether this session moved the volume at all: dispose's resting-value
+  /// write only makes sense then.
+  bool _volumeTouched = false;
+
   /// Holds the display awake exactly while the video plays and the
   /// preference allows it.
   bool _screenHeld = false;
@@ -386,6 +393,14 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
       _handle = handle;
       _holdSound();
       await handle.setMute(muted: _effectivelyMuted).catchError((Object _) {});
+      // The mute's await is a second leave window: dispose would have seen
+      // the handle but no controller, so nobody below would own the session
+      // about to be built here. The same retirement as the open's own gate.
+      if (_disposed) {
+        unawaited(silencePlayer(handle));
+        unawaited(kernel.release(handle.id));
+        return;
+      }
       _controller = HuyaVideoPlaybackController(
         api: ref.read(huyaVideoApiProvider),
         session: handle,
@@ -477,6 +492,15 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     _tipTimer?.cancel();
     _hideTimer?.cancel();
     _keySeekTimer?.cancel();
+    // A drag still resting when the page leaves: the resting value is what
+    // the module should remember. Untouched sessions write nothing.
+    _volumeSaveTimer?.cancel();
+    final restingStream = _volumeTouched ? _handle?.playbackStream : null;
+    if (restingStream != null) {
+      unawaited(
+        ref.read(modulePlaybackSettingsProvider(PlayerModule.huya).notifier).setVolume(restingStream.value.volume),
+      );
+    }
     _sleepTimerNotifier.onFire_ = null;
     Timer.run(() => _sleepTimerNotifier.start(null));
     // A page leaving while a mode owns the window takes the mode with it;
@@ -500,8 +524,9 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
         );
     // 返回时悬浮播放，the video pages' share of the live room's rule: a
     // playing replay leaves into the in-app mini window instead of dying,
-    // and this page's engine is torn down right behind the handoff.
-    if (_floatOnExitReady()) unawaited(_floatOnExit());
+    // and this page's engine is torn down right behind the handoff. A
+    // related pick's replacement is not this leave.
+    if (!_suppressFloatOnExit && _floatOnExitReady()) unawaited(_floatOnExit());
     if (handle != null) {
       if (_presentationMode != PresentationMode.normal) {
         unawaited(_presentationNotifier.exit(handle.id));
@@ -538,6 +563,9 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
 
   /// Shows [kind]'s answer over the picture for a moment.
   void _tip(VodGestureKind kind, String value, {String? note}) {
+    // A caller's await can outlive the page (a seek's worst path is its
+    // recovery, seconds long): the answer belongs to a living picture.
+    if (!mounted) return;
     _tipTimer?.cancel();
     setState(() {
       _tipKind = kind;
@@ -565,9 +593,15 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
   }
 
   /// A related pick replaces the picture rather than stacking a second
-  /// decoder over it.
+  /// decoder over it. The replacement is not a leaving: the dispose-side
+  /// float handoff stands down for it, or the old video would surface in
+  /// a window for a beat until the next page's answer lands and dismisses
+  /// it.
+  bool _suppressFloatOnExit = false;
+
   void _openRelated(String id) {
     if (id.isEmpty || id == widget.id) return;
+    _suppressFloatOnExit = true;
     context.pushReplacement('/huya/$id');
   }
 
@@ -657,16 +691,22 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     if (handle == null) return;
     final next = (_volumeFrom - delta / 240).clamp(0.0, 1.0);
     _volumeFrom = next;
-    unawaited(handle.setVolume(next));
+    // The shared verb, not the raw handle: a drag on a muted picture also
+    // unmutes it, and the resting value reaches the module's memory.
     _holdTip(VodGestureKind.volume, '${(next * 100).round()}%');
+    unawaited(_setVolume(next));
   }
 
   void _onWheel(double delta) {
     final handle = _handle;
     if (handle == null) return;
-    final next = (handle.playbackStream.value.volume - delta.sign * 0.05).clamp(0.0, 1.0);
-    unawaited(handle.setVolume(next));
+    // The wheel speaks the settings' step, not a private one — the same
+    // dial the keyboard's nudge reads — and through the shared verb, so
+    // mute lifts and the module remembers.
+    final step = ref.read(playbackSettingsProvider).volumeWheelStepPercent / 100;
+    final next = (handle.playbackStream.value.volume - delta.sign * step).clamp(0.0, 1.0);
     _tip(VodGestureKind.volume, '${(next * 100).round()}%');
+    unawaited(_setVolume(next));
   }
 
   /// A hold runs the picture faster until the finger lifts.
@@ -756,7 +796,13 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     if (seconds <= 0) return;
     _hideTimer = Timer(Duration(seconds: seconds), () {
       if (mounted && (_transport?.isPlaying ?? false)) {
-        setState(() => _controlsVisible = false);
+        // The open picker folds with the bar: left standing it revives at
+        // the next wake, and its close-layer eats the tap that meant the
+        // pause button.
+        setState(() {
+          _controlsVisible = false;
+          _openPanel = null;
+        });
       }
     });
   }
@@ -1034,10 +1080,15 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     final handle = _handle;
     if (handle == null) return;
     if (_muted) setState(() => _muted = false);
+    _volumeTouched = true;
     await handle.setVolume(value);
     await handle.setMute(muted: _effectivelyMuted).catchError((Object _) {});
-    // The module remembers it: the next huya video opens here.
-    unawaited(ref.read(modulePlaybackSettingsProvider(PlayerModule.huya).notifier).setVolume(value));
+    // The module remembers it — but a drag repaints every frame, so the
+    // store gets the resting value, not each beat of the gesture.
+    _volumeSaveTimer?.cancel();
+    _volumeSaveTimer = Timer(const Duration(milliseconds: 500), () {
+      unawaited(ref.read(modulePlaybackSettingsProvider(PlayerModule.huya).notifier).setVolume(value));
+    });
   }
 
   @override
@@ -1115,6 +1166,73 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
       unawaited(_setVolume(next));
     }
 
+    // The keyboard map sits above the layout branches, so the sideways small
+    // window keeps it too — the vod page's rule. The watch lock stands it
+    // down with the gestures, only the way out of the page staying: a lock
+    // a keyboard could still drive would not be one (the room's rule).
+    final locked = _locked;
+    final bindings = <ShortcutActivator, VoidCallback>{
+      // A remote cannot tap the picture to raise the bar, so its transport
+      // keys wake the chrome they drive.
+      if (!locked)
+        const SingleActivator(LogicalKeyboardKey.space): () {
+          _wake();
+          unawaited(_toggle());
+        },
+      if (!locked)
+        const SingleActivator(LogicalKeyboardKey.keyF): () {
+          _wake();
+          unawaited(_toggleFullscreen());
+        },
+      // The window variant of the same verb, on the desktop's own chord.
+      if (!locked)
+        const SingleActivator(LogicalKeyboardKey.f11): () {
+          _wake();
+          unawaited(_toggleWindowFullscreen());
+        },
+      // The stream's own figures: the key every player answers to.
+      if (!tv && !locked)
+        const SingleActivator(LogicalKeyboardKey.keyI): () => ref.read(playerStatsVisibleProvider.notifier).toggle(),
+      const SingleActivator(LogicalKeyboardKey.escape): _leave,
+      // While the bar is down a TV's arrows and OK have nothing to move
+      // through, so they raise it; while it is up they stay with focus.
+      if (tv && !locked && !_controlsVisible) ...{
+        const SingleActivator(LogicalKeyboardKey.arrowUp): _wake,
+        const SingleActivator(LogicalKeyboardKey.arrowDown): _wake,
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): _wake,
+        const SingleActivator(LogicalKeyboardKey.arrowRight): _wake,
+        const SingleActivator(LogicalKeyboardKey.select): _wake,
+      },
+      if (!tv && !locked) const SingleActivator(LogicalKeyboardKey.arrowUp): () => nudgeVolume(volumeStep),
+      if (!tv && !locked) const SingleActivator(LogicalKeyboardKey.arrowDown): () => nudgeVolume(-volumeStep),
+      // A held arrow keeps stepping, and each step in a row is bigger.
+      if (!tv && !locked)
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () {
+          _wake();
+          _keySeek(-1);
+        },
+      if (!tv && !locked)
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () {
+          _wake();
+          _keySeek(1);
+        },
+      if (!tv && !locked)
+        const SingleActivator(LogicalKeyboardKey.comma): () {
+          _wake();
+          unawaited(_stepSpeed(-1));
+        },
+      if (!tv && !locked)
+        const SingleActivator(LogicalKeyboardKey.period): () {
+          _wake();
+          unawaited(_stepSpeed(1));
+        },
+      if (!tv && !locked)
+        const SingleActivator(LogicalKeyboardKey.keyM): () {
+          _wake();
+          unawaited(_toggleMute());
+        },
+    };
+
     if (landscapeImmersive) {
       // The sideways window takes the stage alone: the picture fills it, the
       // strip's verbs stay over it, and the back pill leads out of the page —
@@ -1125,9 +1243,15 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
       return _withTrayPlayback(
         PlayerBarTier(
           tv: tv,
-          child: Scaffold(
-            backgroundColor: colors.canvas,
-            body: SafeArea(bottom: false, child: _surface(context, detail.value, immersive: false)),
+          child: CallbackShortcuts(
+            bindings: bindings,
+            child: Scaffold(
+              backgroundColor: colors.canvas,
+              body: SafeArea(
+                bottom: false,
+                child: Focus(autofocus: true, child: _surface(context, detail.value, immersive: false)),
+              ),
+            ),
           ),
         ),
       );
@@ -1136,65 +1260,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
       PlayerBarTier(
         tv: tv,
         child: CallbackShortcuts(
-          bindings: {
-            // A remote cannot tap the picture to raise the bar, so its transport
-            // keys wake the chrome they drive.
-            const SingleActivator(LogicalKeyboardKey.space): () {
-              _wake();
-              unawaited(_toggle());
-            },
-            const SingleActivator(LogicalKeyboardKey.keyF): () {
-              _wake();
-              unawaited(_toggleFullscreen());
-            },
-            // The window variant of the same verb, on the desktop's own chord.
-            const SingleActivator(LogicalKeyboardKey.f11): () {
-              _wake();
-              unawaited(_toggleWindowFullscreen());
-            },
-            // The stream's own figures: the key every player answers to.
-            if (!tv)
-              const SingleActivator(LogicalKeyboardKey.keyI): () =>
-                  ref.read(playerStatsVisibleProvider.notifier).toggle(),
-            const SingleActivator(LogicalKeyboardKey.escape): _leave,
-            // While the bar is down a TV's arrows and OK have nothing to move
-            // through, so they raise it; while it is up they stay with focus.
-            if (tv && !_controlsVisible) ...{
-              const SingleActivator(LogicalKeyboardKey.arrowUp): _wake,
-              const SingleActivator(LogicalKeyboardKey.arrowDown): _wake,
-              const SingleActivator(LogicalKeyboardKey.arrowLeft): _wake,
-              const SingleActivator(LogicalKeyboardKey.arrowRight): _wake,
-              const SingleActivator(LogicalKeyboardKey.select): _wake,
-            },
-            if (!tv) const SingleActivator(LogicalKeyboardKey.arrowUp): () => nudgeVolume(volumeStep),
-            if (!tv) const SingleActivator(LogicalKeyboardKey.arrowDown): () => nudgeVolume(-volumeStep),
-            // A held arrow keeps stepping, and each step in a row is bigger.
-            if (!tv)
-              const SingleActivator(LogicalKeyboardKey.arrowLeft): () {
-                _wake();
-                _keySeek(-1);
-              },
-            if (!tv)
-              const SingleActivator(LogicalKeyboardKey.arrowRight): () {
-                _wake();
-                _keySeek(1);
-              },
-            if (!tv)
-              const SingleActivator(LogicalKeyboardKey.comma): () {
-                _wake();
-                unawaited(_stepSpeed(-1));
-              },
-            if (!tv)
-              const SingleActivator(LogicalKeyboardKey.period): () {
-                _wake();
-                unawaited(_stepSpeed(1));
-              },
-            if (!tv)
-              const SingleActivator(LogicalKeyboardKey.keyM): () {
-                _wake();
-                unawaited(_toggleMute());
-              },
-          },
+          bindings: bindings,
           child: Scaffold(
             body: SafeArea(
               bottom: false,
@@ -1709,12 +1775,28 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
       case HuyaDownloadEnqueue.queued:
         showDsToast(context: context, title: t.settings.downloadQueuedNotice, status: DsStatus.success);
       case HuyaDownloadEnqueue.duplicate:
-        showDsToast(context: context, title: t.player.downloadDuplicate);
+        // The word says which kind of duplicate: a file already on the
+        // disk is not "in the queue", and the husk question (a done task
+        // whose file left) reads through the same look.
+        final phase = huyaDownloadOf(ref.read(huyaDownloadsProvider), widget.id)?.phase;
+        showDsToast(
+          context: context,
+          title: switch (phase) {
+            HuyaDownloadPhase.done => t.settings.downloadDuplicateDone,
+            HuyaDownloadPhase.running ||
+            HuyaDownloadPhase.queued ||
+            HuyaDownloadPhase.paused => t.settings.downloadDuplicateRunning,
+            _ => t.player.downloadDuplicate,
+          },
+        );
       case HuyaDownloadEnqueue.failed:
+        // The sentence, not the raw diagnostic line — the stable shapes the
+        // queue names (a refused status, an unwritable part file) read as
+        // themselves.
         showDsToast(
           context: context,
           title: t.settings.downloadStatusFailed,
-          description: result.error,
+          description: downloadFailureText(result.error),
           status: DsStatus.danger,
         );
       case HuyaDownloadEnqueue.unsupported:
@@ -2487,7 +2569,13 @@ final class _InfoState extends ConsumerState<_Info> {
               DsButton(
                 variant: followed ? DsButtonVariant.secondary : DsButtonVariant.primary,
                 size: DsSize.sm,
-                onPressed: () => unawaited(ref.read(huyaFollowedUploadersProvider.notifier).toggle(video.uploaderId)),
+                onPressed: () => unawaited(
+                  ref.read(huyaFollowedUploadersProvider.notifier).toggle(video.uploaderId).catchError((Object _) {
+                    if (context.mounted) {
+                      showDsToast(context: context, title: t.favorites.followFailed, status: DsStatus.danger);
+                    }
+                  }),
+                ),
                 child: Text(followed ? t.huya.followedUp : t.huya.followUp),
               ),
           ],

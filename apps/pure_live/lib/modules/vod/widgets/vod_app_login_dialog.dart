@@ -40,6 +40,10 @@ final class _VodAppLoginDialogState extends ConsumerState<_VodAppLoginDialog> {
   bool _polling = false;
   int _attempt = 0;
 
+  /// The polls that came back unanswered in a row: a run of them is a
+  /// network that is down, not a scan still pending.
+  int _pollMisses = 0;
+
   @override
   void initState() {
     super.initState();
@@ -58,6 +62,7 @@ final class _VodAppLoginDialogState extends ConsumerState<_VodAppLoginDialog> {
     final attempt = ++_attempt;
     _timer?.cancel();
     _polling = false;
+    _pollMisses = 0;
     setState(() {
       _url = null;
       _authCode = null;
@@ -80,6 +85,9 @@ final class _VodAppLoginDialogState extends ConsumerState<_VodAppLoginDialog> {
       });
     } on Object catch (error) {
       if (!mounted || attempt != _attempt) return;
+      // No code ever arrived to poll: the timer would only spin on a null
+      // answer until the dialog closed. The retry button re-arms it.
+      _timer?.cancel();
       setState(() => _failure = _login.failureText(error));
     }
   }
@@ -91,6 +99,7 @@ final class _VodAppLoginDialogState extends ConsumerState<_VodAppLoginDialog> {
     try {
       final poll = await _login.poll(authCode: authCode, deviceId: _deviceId);
       if (!mounted || attempt != _attempt || _completing) return;
+      _pollMisses = 0;
       if (poll.state == 0 && poll.result != null) {
         _completing = true;
         _timer?.cancel();
@@ -119,9 +128,16 @@ final class _VodAppLoginDialogState extends ConsumerState<_VodAppLoginDialog> {
         return;
       }
       setState(() => _scanned = poll.state == 86090);
-    } on Object {
-      // A slow poll is retried by the timer; only the QR issue failure is
-      // reported.
+    } on Object catch (error) {
+      // A slow poll is retried by the timer; a run of them is a network
+      // that is down, and silence here would spin the code forever — the
+      // words and the way back step in instead.
+      if (!mounted || attempt != _attempt) return;
+      _pollMisses++;
+      if (_pollMisses >= 5) {
+        _timer?.cancel();
+        setState(() => _failure = _login.failureText(error));
+      }
     } finally {
       if (attempt == _attempt) _polling = false;
     }

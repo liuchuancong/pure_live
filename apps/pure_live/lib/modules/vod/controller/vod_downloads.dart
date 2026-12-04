@@ -479,9 +479,14 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
   }) async {
     final id = '${bvid.isNotEmpty ? bvid : 'ep$epId'}:$cid';
     final existing = _items.where((item) => item.id == id).firstOrNull;
+    // A done record whose file the disk no longer has can come back: the
+    // record without the video is a husk, and re-downloading is the only
+    // way to fill it (the queue re-uses or rebuilds the target below).
+    final existingMissing =
+        existing != null && existing.phase == VodDownloadPhase.done && !File(existing.filePath).existsSync();
     if (_enqueuing.contains(id) ||
         _dropping.contains(id) ||
-        (existing != null && existing.phase != VodDownloadPhase.failed)) {
+        (existing != null && existing.phase != VodDownloadPhase.failed && !existingMissing)) {
       return (outcome: VodDownloadEnqueue.duplicate, error: null);
     }
     _enqueuing.add(id);

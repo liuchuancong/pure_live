@@ -598,11 +598,14 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
       final intent = _pendingEpisode!;
       _pendingEpisode = null;
       final episode = intent.episode;
+      // Checkpoint the source that actually reported a transport before its
+      // identity is cleared; the requested episode has not opened yet. The
+      // save must read before the open generation steps: its own guard
+      // (_openedGeneration != _openGeneration) would refuse a write issued
+      // after the bump.
+      _savePosition(force: true);
       final generation = ++_openGeneration;
       final fallback = _episodeOf(_openedIdentity) ?? _episode;
-      // Checkpoint the source that actually reported a transport before its
-      // identity is cleared; the requested episode has not opened yet.
-      _savePosition(force: true);
       _seasonCompleted = false;
       final detail = ref.read(vodSeasonDetailProvider(widget.seasonId)).value;
       final index = detail?.episodes.indexOf(episode) ?? -1;
@@ -1464,16 +1467,17 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   /// The episode's live download row, projected to the fields the picture's
   /// pill reads: a record compares structurally, so a tick from some other
   /// task in the queue does not rebuild this page.
-  ({VodDownloadPhase phase, double? progress, String id})? _episodeDownload(VodEpisode? episode) {
-    final episodeId = episode?.id ?? 0;
-    final cid = episode?.cid ?? 0;
-    return ref.watch(
-      vodDownloadsProvider.select((items) {
-        final item = vodDownloadOf(items, 'ep$episodeId', cid);
-        if (item == null) return null;
-        return (phase: item.phase, progress: item.progress, id: item.id);
-      }),
-    );
+  ({VodDownloadPhase phase, double? progress, String id})? _episodeDownload(VodEpisode? episode, {bool live = true}) {
+    ({VodDownloadPhase phase, double? progress, String id})? read(List<VodDownloadItem> items) {
+      final item = vodDownloadOf(items, 'ep${episode?.id ?? 0}', episode?.cid ?? 0);
+      if (item == null) return null;
+      return (phase: item.phase, progress: item.progress, id: item.id);
+    }
+
+    // The overlay panels read a snapshot: a `watch` issued outside build
+    // only dirties the page behind the overlay, and the panel itself would
+    // never redraw on it.
+    return live ? ref.watch(vodDownloadsProvider.select(read)) : read(ref.read(vodDownloadsProvider));
   }
 
   /// Hands the current episode to the app-wide download queue; the queue
@@ -1890,13 +1894,14 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   /// The more container's content, the room's own shape: what the panel does
   /// as a round tile over one list of settings — the episode's download, the
   /// home it took when the lock claimed the edge, and the stream's own
-  /// numbers. The StatefulBuilder is the panel's own redraw, so a download's
-  /// percent and the switch read fresh on every pick.
+  /// numbers. The StatefulBuilder is the panel's own redraw (the statistics
+  /// switch); the download's percent is the snapshot the panel opened with —
+  /// a tick-driven redraw never reaches an overlay.
   Widget _seasonMoreContent(Translations t, {bool includePictureActions = false}) {
     final handle = _handle;
     return StatefulBuilder(
       builder: (context, setPanel) {
-        final download = _episodeDownload(_episode);
+        final download = _episodeDownload(_episode, live: false);
         final running =
             download != null &&
             (download.phase == VodDownloadPhase.running || download.phase == VodDownloadPhase.queued);
@@ -2031,7 +2036,14 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
             status: DsStatus.success,
           );
         } else if (item.phase == VodDownloadPhase.failed) {
-          showDsToast(context: context, title: t.settings.downloadStatusFailed, status: DsStatus.danger);
+          // The reason rides along: the auto-retry chain is exactly where
+          // "why does it keep failing" needs the queue's verdict on hand.
+          showDsToast(
+            context: context,
+            title: t.settings.downloadStatusFailed,
+            description: downloadFailureText(item.error),
+            status: DsStatus.danger,
+          );
         }
       }
     });
@@ -2289,14 +2301,17 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
                   child: Row(
                     children: [
                       const Spacer(),
-                      DsButton.icon(
-                        variant: DsButtonVariant.ghost,
-                        size: DsSize.sm,
-                        focusNode: _railCloseFocus,
-                        semanticExpanded: true,
-                        onPressed: () => _setRailOpen(false),
-                        icon: const DsIcon(DsIcons.panelRightClose),
-                        semanticLabel: t.common.previewCollapseList,
+                      DsTooltip(
+                        message: t.common.previewCollapseList,
+                        child: DsButton.icon(
+                          variant: DsButtonVariant.ghost,
+                          size: DsSize.sm,
+                          focusNode: _railCloseFocus,
+                          semanticExpanded: true,
+                          onPressed: () => _setRailOpen(false),
+                          icon: const DsIcon(DsIcons.panelRightClose),
+                          semanticLabel: t.common.previewCollapseList,
+                        ),
                       ),
                     ],
                   ),
@@ -2928,6 +2943,13 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
                     ),
                   ),
                 ),
+              // Locked, the bar stands down but the step to the next
+              // episode must still speak: an auto-advance with no offer
+              // to cancel reads as the picture changing its own mind.
+              // The small window's centered notice is the shape that
+              // carries it — the cancel is a one-time offer, not a
+              // watching verb, the unlock pill's own reading.
+              if (!smallWindow && _locked && _countdown > 0) Positioned.fill(child: Center(child: _countdownNotice(t))),
               // The bar's pickers hang their cards over the picture: a tap
               // anywhere else closes whichever one stands. The small window
               // has no bar to hang a card from and no room for one — its
@@ -3057,7 +3079,9 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
                         _smallWindowChrome(context, constraints.maxWidth, visible: showBar),
                   ),
                 ),
-                if (showBar && _countdown > 0) Positioned.fill(child: Center(child: _countdownNotice(t))),
+                // The offer rides out the lock, the main stage's reading: the
+                // step to the next episode is announced wherever it is made.
+                if ((showBar || _locked) && _countdown > 0) Positioned.fill(child: Center(child: _countdownNotice(t))),
               ],
             ],
           ),
@@ -3788,19 +3812,25 @@ final class _EpisodesSectionState extends ConsumerState<_EpisodesSection> {
                 AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
             final controls = <Widget>[
               if (groups > 1) ...[
-                DsButton.icon(
-                  icon: const DsIcon(DsIcons.chevronLeft),
-                  semanticLabel: t.vod.episodesPrevious,
-                  variant: DsButtonVariant.secondary,
-                  size: DsSize.sm,
-                  onPressed: group > 0 ? () => setState(() => _group = group - 1) : null,
+                DsTooltip(
+                  message: t.vod.episodesPrevious,
+                  child: DsButton.icon(
+                    icon: const DsIcon(DsIcons.chevronLeft),
+                    semanticLabel: t.vod.episodesPrevious,
+                    variant: DsButtonVariant.secondary,
+                    size: DsSize.sm,
+                    onPressed: group > 0 ? () => setState(() => _group = group - 1) : null,
+                  ),
                 ),
-                DsButton.icon(
-                  icon: const DsIcon(DsIcons.chevronRight),
-                  semanticLabel: t.vod.episodesNext,
-                  variant: DsButtonVariant.secondary,
-                  size: DsSize.sm,
-                  onPressed: group < groups - 1 ? () => setState(() => _group = group + 1) : null,
+                DsTooltip(
+                  message: t.vod.episodesNext,
+                  child: DsButton.icon(
+                    icon: const DsIcon(DsIcons.chevronRight),
+                    semanticLabel: t.vod.episodesNext,
+                    variant: DsButtonVariant.secondary,
+                    size: DsSize.sm,
+                    onPressed: group < groups - 1 ? () => setState(() => _group = group + 1) : null,
+                  ),
                 ),
               ],
               DsButton(

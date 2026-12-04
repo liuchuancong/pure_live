@@ -46,6 +46,7 @@
   "infoColumn": "Info column",
   "infoColumnShow": "Show the info column",
   "downloadQueueEmptyDesc": "Tap Download on a huya video and the task shows up here.",
+  "downloadNoQuality": "This video has no downloadable quality",
   "materialSearchHint": "Search clips",
   "materialHot": "Picks",
   "materialEmpty": "No clips here right now.",
@@ -54,5 +55,7 @@
   "searchHistoryEmptyDesc": "Past searches stay here for a quick retry.",
   "uploaderEmptyTitle": "No videos yet",
   "uploaderEmptyDesc": "Their videos will show up here.",
-  "exchangeFailed": "The batch did not refresh"
+  "exchangeFailed": "The batch did not refresh",
+  "listingFailed": "Couldn't load this channel's list",
+  "filterNoMatch": "No videos match this filter"
 }

@@ -191,6 +191,7 @@
   "downloadEmpty": "No downloads yet",
   "downloadEmptyDesc": "Tap download on a video and its tasks appear here.",
   "partsJump": "Jump to part",
+  "jumpRangeInvalid": "Enter a part or episode between 1 and {count}",
   "episodesPrevious": "Previous group",
   "episodesNext": "Next group",
   "episodesJump": "Jump to episode",

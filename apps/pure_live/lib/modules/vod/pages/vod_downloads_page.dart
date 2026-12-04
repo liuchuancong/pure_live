@@ -229,6 +229,41 @@ Widget _vodTaskCard(
       ),
       onRemove: () => unawaited(_removeRecord(context, ref, task.id)),
       missing: missing,
+      // The husk comes back: the queue re-uses the record's own facts and
+      // either finds the file where it landed or builds it again.
+      onRedownload: missing
+          ? () => unawaited(
+              ref
+                  .read(vodDownloadsProvider.notifier)
+                  .download(
+                    cid: task.cid,
+                    title: task.title,
+                    part: task.part,
+                    index: task.index,
+                    parts: task.parts,
+                    qn: task.qn,
+                    bvid: task.bvid,
+                    epId: task.epId,
+                    cover: task.cover,
+                  )
+                  .then((result) {
+                    if (!context.mounted) return;
+                    switch (result.outcome) {
+                      case VodDownloadEnqueue.queued:
+                        showDsToast(context: context, title: t.settings.downloadQueuedNotice, status: DsStatus.success);
+                      case VodDownloadEnqueue.duplicate:
+                        showDsToast(context: context, title: t.player.downloadDuplicate);
+                      case VodDownloadEnqueue.failed:
+                        showDsToast(
+                          context: context,
+                          title: t.settings.downloadStatusFailed,
+                          description: downloadFailureText(result.error),
+                          status: DsStatus.danger,
+                        );
+                    }
+                  }),
+            )
+          : null,
       onOpenFile: task.phase == VodDownloadPhase.done && !missing
           ? () => unawaited(openDownloadedPath(context, task.filePath))
           : null,
@@ -684,8 +719,6 @@ final class _VodDownloadsPageState extends ConsumerState<VodDownloadsPage> {
   );
 }
 
-/// The state tab's word — the shared status words, with 全部 at its head.
-
 /// The preview page's list for the station's queue: every part that finished,
 /// in the queue's own order. A part whose file was cleaned out of the folder
 /// stays in the list — the page greys it and says the file is gone, which is
@@ -745,7 +778,10 @@ List<_VodDownloadGroup> _vodDownloadGroups(Iterable<VodDownloadItem> tasks) {
   final order = <String>[];
   final blocks = <String, _VodDownloadGroup>{};
   for (final task in tasks) {
-    final key = task.bvid.isNotEmpty ? 'bvid:${task.bvid}' : 'pgc:${task.title}';
+    // The episode's own id groups a cinema queue: two shows sharing a name
+    // (remakes, series) must stay two blocks — the block's 移除 speaks for
+    // every task under it.
+    final key = task.bvid.isNotEmpty ? 'bvid:${task.bvid}' : 'pgc:${task.epId}';
     final block = blocks[key];
     if (block == null) {
       blocks[key] = _VodDownloadGroup(title: task.title, cover: task.cover, parts: task.parts, tasks: [task]);

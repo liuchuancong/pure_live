@@ -155,6 +155,7 @@ final class DownloadRowMenuActions {
     this.onOpenFolder,
     this.onDeleteFile,
     this.onMenuCancel,
+    this.onRedownload,
     this.missing = false,
   });
 
@@ -176,6 +177,10 @@ final class DownloadRowMenuActions {
   /// Drops a transfer still owed a file; null keeps the row out.
   final VoidCallback? onMenuCancel;
 
+  /// Puts a husked record — its file left the disk — back into the queue;
+  /// null keeps the row out.
+  final VoidCallback? onRedownload;
+
   /// Whether the file the record names is gone from the disk.
   final bool missing;
 }
@@ -191,6 +196,12 @@ List<Widget> downloadRowMenu(BuildContext context, DownloadRowMenuActions action
     ),
     if (actions.onMenuCancel != null)
       DsMenuItem(leading: const DsIcon(DsIcons.x), label: Text(t.common.cancel), onPressed: actions.onMenuCancel),
+    if (actions.missing && actions.onRedownload != null)
+      DsMenuItem(
+        leading: const DsIcon(DsIcons.download),
+        label: Text(t.common.downloadRedownload),
+        onPressed: actions.onRedownload,
+      ),
     const DsMenuDivider(),
     if (!actions.missing) ...[
       if (actions.onOpenFile != null)
@@ -314,95 +325,95 @@ final class DownloadTaskCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: DsSpace.s6,
       children: [
-          Row(
-            spacing: DsSpace.s8,
-            children: [
-              ?leading,
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: DsSpace.s4,
-                  children: [
+        Row(
+          spacing: DsSpace.s8,
+          children: [
+            ?leading,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: DsSpace.s4,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.typography.body.copyWith(color: colors.text),
+                  ),
+                  if (meta case final rendition?)
                     Text(
-                      title,
+                      rendition,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.typography.body.copyWith(color: colors.text),
+                      style: theme.typography.caption.copyWith(color: colors.textMuted),
                     ),
-                    if (meta case final rendition?)
-                      Text(
-                        rendition,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.typography.caption.copyWith(color: colors.textMuted),
-                      ),
-                  ],
-                ),
+                ],
               ),
-              if (actions != null) downloadRowVerb(context, phase, actions!, playable: playable),
-              if (menu != null)
-                DsMenuAnchor(
+            ),
+            if (actions != null) downloadRowVerb(context, phase, actions!, playable: playable),
+            if (menu != null)
+              DsMenuAnchor(
+                semanticLabel: '$title · ${t.common.more}',
+                align: DsAlign.end,
+                builder: (context, controller, child) => DsPressable(
                   semanticLabel: '$title · ${t.common.more}',
-                  align: DsAlign.end,
-                  builder: (context, controller, child) => DsPressable(
-                    semanticLabel: '$title · ${t.common.more}',
-                    onPressed: controller.toggle,
-                    builder: (context, states, _) {
-                      final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
-                      return Padding(
-                        padding: const EdgeInsets.all(DsSpace.s4),
-                        child: DsIcon(
-                          DsIcons.ellipsisVertical,
-                          size: theme.sizes.iconSm,
-                          color: lit ? colors.text : colors.textSubtle,
-                        ),
-                      );
-                    },
-                  ),
-                  items: downloadRowMenu(context, menu!),
+                  onPressed: controller.toggle,
+                  builder: (context, states, _) {
+                    final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+                    return Padding(
+                      padding: const EdgeInsets.all(DsSpace.s4),
+                      child: DsIcon(
+                        DsIcons.ellipsisVertical,
+                        size: theme.sizes.iconSm,
+                        color: lit ? colors.text : colors.textSubtle,
+                      ),
+                    );
+                  },
                 ),
-            ],
-          ),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final badge = Flexible(child: downloadRowBadge(context, phase, label: badgeLabel));
-              final facts = Flexible(
-                child: Text(
-                  caption,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: showProgress ? TextAlign.right : TextAlign.left,
-                  style: theme.typography.caption.copyWith(color: captionColor),
-                ),
-              );
-              final progress = DsProgressBar(
-                value: fraction,
-                semanticLabel: progressLabel ?? title,
-                style: const DsProgressBarStyle(height: 8),
-              );
-              final stacked =
-                  showProgress &&
-                  (constraints.maxWidth < LiveWindow.pair || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21);
-              if (stacked) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: DsSpace.s6,
-                  children: [
-                    Row(spacing: DsSpace.s8, children: [badge, facts]),
-                    progress,
-                  ],
-                );
-              }
-              return Row(
-                spacing: DsSpace.s8,
+                items: downloadRowMenu(context, menu!),
+              ),
+          ],
+        ),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final badge = Flexible(child: downloadRowBadge(context, phase, label: badgeLabel));
+            final facts = Flexible(
+              child: Text(
+                caption,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: showProgress ? TextAlign.right : TextAlign.left,
+                style: theme.typography.caption.copyWith(color: captionColor),
+              ),
+            );
+            final progress = DsProgressBar(
+              value: fraction,
+              semanticLabel: progressLabel ?? title,
+              style: const DsProgressBarStyle(height: 8),
+            );
+            final stacked =
+                showProgress &&
+                (constraints.maxWidth < LiveWindow.pair || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21);
+            if (stacked) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: DsSpace.s6,
                 children: [
-                  badge,
-                  if (showProgress) Expanded(child: progress),
-                  facts,
+                  Row(spacing: DsSpace.s8, children: [badge, facts]),
+                  progress,
                 ],
               );
-            },
-          ),
+            }
+            return Row(
+              spacing: DsSpace.s8,
+              children: [
+                badge,
+                if (showProgress) Expanded(child: progress),
+                facts,
+              ],
+            );
+          },
+        ),
       ],
     );
     if (decoration == null) {

@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show FutureProviderFamily;
 import 'package:live_vod/live_vod.dart';
@@ -31,11 +33,16 @@ final class VodPgcController extends Notifier<Map<int, VodSeasonFeedState>> {
   int _generation = 0;
   final Map<int, int> _failedCursors = {};
 
+  /// Each catalogue's request in flight, so a refresh can wait a slow tail
+  /// out instead of being swallowed by it.
+  final Map<int, Future<void>> _inflight = {};
+
   @override
   Map<int, VodSeasonFeedState> build() {
     ref.watch(vodClientProvider);
     _generation++;
     _failedCursors.clear();
+    _inflight.clear();
     return const {};
   }
 
@@ -59,14 +66,32 @@ final class VodPgcController extends Notifier<Map<int, VodSeasonFeedState>> {
     await _load(type, feed.cursor);
   }
 
-  /// Reads [type]'s first page again (the refresh button).
-  Future<void> refresh(int type) => _load(type, 0);
+  /// Reads [type]'s first page again (the refresh button). The press always
+  /// lands: an in-flight page of this catalogue is waited out rather than
+  /// dropped. (The shared generation is not bumped here: retiring every
+  /// catalogue's request would strand the others' loading flags.)
+  Future<void> refresh(int type) async {
+    await _inflight[type];
+    if (of(type).loading) return;
+    await _load(type, 0);
+  }
 
   Future<void> _load(int type, int cursor) async {
     final current = of(type);
     if (current.loading) return;
+    final flight = _run(type, cursor);
+    _inflight[type] = flight;
+    // This await is the gate's own hold: the refresh waits the same flight
+    // out through the map, and only this function closes it — a later
+    // request's flight owns the slot then.
+    await flight;
+    // The slot's flight is done; dropping its completion is the cleanup.
+    if (identical(_inflight[type], flight)) unawaited(_inflight.remove(type) ?? Future<void>.value());
+  }
+
+  Future<void> _run(int type, int cursor) async {
     final generation = _generation;
-    state = {...state, type: _with(current, loading: true, clearError: true)};
+    state = {...state, type: _with(of(type), loading: true, clearError: true)};
     try {
       final answer = await ref.read(vodClientProvider).pgcFeed(type: type, cursor: cursor);
       if (!ref.mounted || generation != _generation) return;

@@ -135,9 +135,14 @@ DownloadRowPhase huyaRowPhaseOf(HuyaDownloadPhase phase, {required bool missing}
 };
 
 String huyaDownloadError(Translations t, String? error) {
-  if (error == kHuyaHlsDownloadUnsupported) return t.room.replayDownloadUnsupported;
-  final line = downloadFailureText(error);
-  return line.isEmpty ? t.settings.downloadStatusFailed : line;
+  // The queue's stable codes read as sentences; rows kept from sessions
+  // before the codes rode a FormatException carry the class prefix, so the
+  // match is a containment rather than an equality.
+  final line = error ?? '';
+  if (line.contains(kHuyaHlsDownloadUnsupported)) return t.room.replayDownloadUnsupported;
+  if (line.contains(kHuyaNoDownloadQuality)) return t.huya.downloadNoQuality;
+  final text = downloadFailureText(line);
+  return text.isEmpty ? t.settings.downloadStatusFailed : text;
 }
 
 /// One video's row, as the shared download row draws it — the state as a
@@ -183,6 +188,13 @@ Widget huyaTaskCard(BuildContext context, WidgetRef ref, HuyaDownloadItem task, 
       onDetails: () => unawaited(showDownloadDetails(context, huyaDetailsOf(context, ref, task, missing: missing))),
       onRemove: () => unawaited(_removeRecord(context, ref, task.videoId)),
       missing: missing,
+      // The husk comes back: the queue re-uses the record's own facts and
+      // either finds the file where it landed or builds it again.
+      onRedownload: missing
+          ? () => unawaited(
+              notifier.download(videoId: task.videoId, title: task.title, qualityId: task.qualityId, cover: task.cover),
+            )
+          : null,
       onOpenFile: task.phase == HuyaDownloadPhase.done && !missing
           ? () => unawaited(openDownloadedPath(context, task.filePath))
           : null,

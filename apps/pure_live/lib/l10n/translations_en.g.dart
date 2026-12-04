@@ -730,6 +730,7 @@ class _Translations$common$en extends Translations$common$zh_CN {
 	@override String get expand => 'More';
 	@override String get collapse => 'Less';
 	@override String get downloadFileFailed => 'Writing the file failed — check the disk\'s space or permissions';
+	@override String get downloadRedownload => 'Download again';
 }
 
 // Path: favorites
@@ -1115,6 +1116,7 @@ class _Translations$huya$en extends Translations$huya$zh_CN {
 	@override String get infoColumn => 'Info column';
 	@override String get infoColumnShow => 'Show the info column';
 	@override String get downloadQueueEmptyDesc => 'Tap Download on a huya video and the task shows up here.';
+	@override String get downloadNoQuality => 'This video has no downloadable quality';
 	@override String get materialSearchHint => 'Search clips';
 	@override String get materialHot => 'Picks';
 	@override String get materialEmpty => 'No clips here right now.';
@@ -1124,6 +1126,8 @@ class _Translations$huya$en extends Translations$huya$zh_CN {
 	@override String get uploaderEmptyTitle => 'No videos yet';
 	@override String get uploaderEmptyDesc => 'Their videos will show up here.';
 	@override String get exchangeFailed => 'The batch did not refresh';
+	@override String get listingFailed => 'Couldn\'t load this channel\'s list';
+	@override String get filterNoMatch => 'No videos match this filter';
 }
 
 // Path: iptv
@@ -2357,6 +2361,9 @@ class _Translations$player$en extends Translations$player$zh_CN {
 	@override String get downloadQualityDesc => 'The rendition a download asks the source for; 1080P+ and 4K need a signed-in account.';
 	@override String get downloadDanmaku => 'Save danmaku too';
 	@override String get downloadDanmakuDesc => 'Writes the danmaku sidecar files, in the chosen formats, beside the finished video.';
+	@override String get renditionNone => 'This video has no playable quality';
+	@override String get renditionGone => 'The quality you were watching is no longer offered; pick another';
+	@override String get seekRecoveryStuck => 'The seek never got its answer; try again';
 }
 
 // Path: popular
@@ -4856,6 +4863,7 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 	@override String get downloadEmpty => 'No downloads yet';
 	@override String get downloadEmptyDesc => 'Tap download on a video and its tasks appear here.';
 	@override String get partsJump => 'Jump to part';
+	@override String jumpRangeInvalid({required Object count}) => 'Enter a part or episode between 1 and ${count}';
 	@override String get episodesPrevious => 'Previous group';
 	@override String get episodesNext => 'Next group';
 	@override String get episodesJump => 'Jump to episode';
@@ -5951,6 +5959,7 @@ extension on TranslationsEn {
 			'common.expand' => 'More',
 			'common.collapse' => 'Less',
 			'common.downloadFileFailed' => 'Writing the file failed — check the disk\'s space or permissions',
+			'common.downloadRedownload' => 'Download again',
 			'favorites.emptyTitle' => 'No followed rooms yet',
 			'favorites.emptyDescription' => 'Follow a room and it shows up here.',
 			'favorites.unfollow' => 'Unfollow',
@@ -6209,9 +6218,9 @@ extension on TranslationsEn {
 			'hongguo.retryExhausted' => 'Three automatic retries did not help. Retry by hand or pick a lower quality.',
 			'hongguo.waitingForNetwork' => 'No network right now · playback resumes where it stopped once it is back',
 			'hongguo.decoderLessons' => 'Decoder notes',
-			'hongguo.decoderLessonsCount' => ({required Object count}) => '${count} decode failures remembered; those renditions are skipped',
 			_ => null,
 		} ?? switch (path) {
+			'hongguo.decoderLessonsCount' => ({required Object count}) => '${count} decode failures remembered; those renditions are skipped',
 			'hongguo.decoderLessonsEmpty' => 'No decode failures yet; the ladder follows the platform\'s claims',
 			'hongguo.decoderLessonsResetDesc' => ({required Object count}) => 'Drops the ${count} decode failures remembered; the ladder follows the platform\'s claims again',
 			'hongguo.decoderResetDone' => ({required Object count}) => 'Cleared ${count} decoder notes',
@@ -6302,6 +6311,7 @@ extension on TranslationsEn {
 			'huya.infoColumn' => 'Info column',
 			'huya.infoColumnShow' => 'Show the info column',
 			'huya.downloadQueueEmptyDesc' => 'Tap Download on a huya video and the task shows up here.',
+			'huya.downloadNoQuality' => 'This video has no downloadable quality',
 			'huya.materialSearchHint' => 'Search clips',
 			'huya.materialHot' => 'Picks',
 			'huya.materialEmpty' => 'No clips here right now.',
@@ -6311,6 +6321,8 @@ extension on TranslationsEn {
 			'huya.uploaderEmptyTitle' => 'No videos yet',
 			'huya.uploaderEmptyDesc' => 'Their videos will show up here.',
 			'huya.exchangeFailed' => 'The batch did not refresh',
+			'huya.listingFailed' => 'Couldn\'t load this channel\'s list',
+			'huya.filterNoMatch' => 'No videos match this filter',
 			'iptv.tabAll' => 'All',
 			'iptv.live' => 'Live',
 			'iptv.sourceLabel' => 'Source',
@@ -6720,12 +6732,12 @@ extension on TranslationsEn {
 			'music.uiSpectrum' => 'Playback spectrum',
 			'music.uiSpectrumDesc' => 'The live spectrum on the player page\'s stage',
 			'music.uiSpectrumStyle' => 'Spectrum style',
+			_ => null,
+		} ?? switch (path) {
 			'music.uiSpectrumStyleDesc' => 'Bars, a ring, or a wave; still while paused, muted, or silent',
 			'music.spectrumStyleBars' => 'Bars',
 			'music.spectrumStyleCircle' => 'Ring',
 			'music.spectrumStyleWave' => 'Wave',
-			_ => null,
-		} ?? switch (path) {
 			'music.uiReset' => 'Reset display',
 			'music.uiResetDesc' => 'Show every interface element turned off above again',
 			'music.searchTypeGroup' => 'Search type',
@@ -7234,12 +7246,12 @@ extension on TranslationsEn {
 			'music.eqFxPannerSpeed' => 'Orbit speed',
 			'music.eqFxPitch' => 'Pitch shift',
 			'music.eqFxPitchDesc' => 'asetrate shifts the pitch, atempo pays the tempo back.',
+			_ => null,
+		} ?? switch (path) {
 			'music.eqMeterTitle' => 'Loudness meter',
 			'music.eqAnalysis' => 'Loudness probe',
 			'music.eqMeterNote' => 'Loudness level meter (M = 400 ms momentary, S = 3 s short-term), not an FFT spectrum — mpv exposes no raw spectrum.',
 			'music.eqNodesTitle' => 'Parametric EQ',
-			_ => null,
-		} ?? switch (path) {
 			'music.eqNodesAdd' => 'Add node',
 			'music.eqNodeFrequency' => 'Frequency',
 			'music.eqNodeQ' => 'Q',
@@ -7494,6 +7506,9 @@ extension on TranslationsEn {
 			'player.downloadQualityDesc' => 'The rendition a download asks the source for; 1080P+ and 4K need a signed-in account.',
 			'player.downloadDanmaku' => 'Save danmaku too',
 			'player.downloadDanmakuDesc' => 'Writes the danmaku sidecar files, in the chosen formats, beside the finished video.',
+			'player.renditionNone' => 'This video has no playable quality',
+			'player.renditionGone' => 'The quality you were watching is no longer offered; pick another',
+			'player.seekRecoveryStuck' => 'The seek never got its answer; try again',
 			'popular.allPlatforms' => 'All platforms',
 			'popular.allPlatformsHint' => 'Tap one to switch to it right away; hide and reorder platforms under Platform display.',
 			'popular.page' => ({required int page, required int total}) => 'Page ${page} of ${total}',
@@ -7745,6 +7760,8 @@ extension on TranslationsEn {
 			'recorder.addStartNow' => 'Start recording',
 			'recorder.addArm' => 'Add to waiting',
 			'recorder.addArmed' => ({required int seconds}) => 'Added to waiting; checked every ${seconds} seconds',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.addAlreadyRecording' => 'This room is already being recorded',
 			'recorder.stateFileDeleted' => 'File deleted',
 			'recorder.warningFileDeleted' => 'The video was deleted from the preview; the chat files and segments in the take folder remain',
@@ -7752,8 +7769,6 @@ extension on TranslationsEn {
 			'recorder.statePaused' => 'Paused',
 			'recorder.lastRecordingAt' => ({required Object time}) => 'Last recorded ${time}',
 			'recorder.segmentsCount' => ({required Object count}) => '${count} parts',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.listView' => 'List view',
 			'recorder.gridView' => 'Grid view',
 			'recorder.segmentProgress' => ({required Object count, required Object minutes}) => 'Part ${count} · every ${minutes} min',
@@ -8259,6 +8274,8 @@ extension on TranslationsEn {
 			'settings.cornersSoft' => 'Soft',
 			'settings.cornersPill' => 'Pill',
 			'settings.density' => 'Control density',
+			_ => null,
+		} ?? switch (path) {
 			'settings.densitySystem' => 'Follow the platform',
 			'settings.densityCompact' => 'Compact',
 			'settings.densityTouch' => 'Touch',
@@ -8266,8 +8283,6 @@ extension on TranslationsEn {
 			'settings.languageSimplifiedChinese' => 'Simplified Chinese',
 			'settings.languageEnglish' => 'English',
 			'settings.refreshGroup' => 'Refresh',
-			_ => null,
-		} ?? switch (path) {
 			'settings.followsAutoRefresh' => 'Refresh follows automatically',
 			'settings.followsAutoRefreshDesc' => 'Refreshes the follow list on an interval while the page is open.',
 			'settings.autoRoomSwitch' => 'Move to the next follow when a room turns unwatchable',
@@ -8773,6 +8788,8 @@ extension on TranslationsEn {
 			'settings.scaleHermite' => 'Hermite (soft)',
 			'settings.scaleBicubicFast' => 'Bicubic Fast (fast)',
 			'settings.scaleBilinear' => 'Bilinear (fastest, soft)',
+			_ => null,
+		} ?? switch (path) {
 			'settings.scaleNearest' => 'Nearest (blocky)',
 			'settings.deinterlace' => 'Deinterlace (--deinterlace)',
 			'settings.deinterlaceDesc' => 'Leave on auto; only old capture hardware needs it.',
@@ -8780,8 +8797,6 @@ extension on TranslationsEn {
 			'settings.deinterlaceOff' => 'Off',
 			'settings.deinterlaceOn' => 'On (interlaced sources only)',
 			'settings.hwdecCodecs' => 'Hardware codecs',
-			_ => null,
-		} ?? switch (path) {
 			'settings.hwdecCodecsDesc' => 'Drop a codec here when it glitches.',
 			'settings.hwdecCodecsAll' => 'All codecs',
 			'settings.hwdecCodecsH264Hevc' => 'H264 + HEVC',
@@ -9287,6 +9302,8 @@ extension on TranslationsEn {
 			'settings.twitchLanguage_tr' => 'Turkish',
 			'settings.twitchLanguage_pl' => 'Polish',
 			'settings.holdDanmakuOnPress' => 'Freeze on hold',
+			_ => null,
+		} ?? switch (path) {
 			'settings.holdDanmakuOnPressDesc' => 'Pauses while held, resumes on release.',
 			'settings.youtubeAllChat' => 'YouTube: show all chat',
 			'settings.youtubeAllChatDesc' => 'On asks for every message; off stays Top chat.',
@@ -9294,8 +9311,6 @@ extension on TranslationsEn {
 			'settings.preferH264Desc' => 'Picks H.264 when the platform offers several.',
 			'settings.clipboardRoomTitle' => 'Open the room from the clipboard?',
 			'settings.clipboardRoomDesc' => ({required Object platform, required Object roomId}) => 'Found a ${platform} room ${roomId}. Open it?',
-			_ => null,
-		} ?? switch (path) {
 			'settings.clipboardRoomOpen' => 'Open room',
 			'settings.backgroundAudioOnly' => 'Audio only in background',
 			'settings.backgroundAudioOnlyDesc' => 'Background keeps the sound only; picture returns on resume.',
@@ -9801,6 +9816,8 @@ extension on TranslationsEn {
 			'vod.related' => 'Related',
 			'vod.changeRelated' => 'Shuffle',
 			'vod.parts' => 'Parts',
+			_ => null,
+		} ?? switch (path) {
 			'vod.views' => 'Views',
 			'vod.score' => 'Rating',
 			'vod.danmaku' => 'Danmaku',
@@ -9808,8 +9825,6 @@ extension on TranslationsEn {
 			'vod.coins' => 'Coins',
 			'vod.favorites' => 'Favourites',
 			'vod.likeNow' => 'Like',
-			_ => null,
-		} ?? switch (path) {
 			'vod.liked' => 'Liked',
 			'vod.likeFailed' => 'Like failed',
 			'vod.followUp' => 'Follow',
@@ -9922,6 +9937,7 @@ extension on TranslationsEn {
 			'vod.downloadEmpty' => 'No downloads yet',
 			'vod.downloadEmptyDesc' => 'Tap download on a video and its tasks appear here.',
 			'vod.partsJump' => 'Jump to part',
+			'vod.jumpRangeInvalid' => ({required Object count}) => 'Enter a part or episode between 1 and ${count}',
 			'vod.episodesPrevious' => 'Previous group',
 			'vod.episodesNext' => 'Next group',
 			'vod.episodesJump' => 'Jump to episode',

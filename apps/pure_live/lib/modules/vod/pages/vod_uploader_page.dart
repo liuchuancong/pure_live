@@ -118,7 +118,12 @@ final class _VodUploaderPageState extends ConsumerState<VodUploaderPage> with Ro
     final avatar = card?.avatar ?? (state.videos.isEmpty ? null : state.videos.first.uploaderAvatar);
     final uploadCount = card?.videoCount ?? state.total;
     final error = state.error == null ? null : vodFailureText(state.error);
-    final loading = state.videos.isEmpty && state.loading;
+    // The space provider is one shared record: until this page's open lands
+    // (its first step runs after the frame), the state is either untouched or
+    // still another uploader's — both read as loading here, so the first
+    // frame never flashes an empty wall or someone else's space (the pgc and
+    // region pages' own first-frame rule).
+    final loading = (state.videos.isEmpty && state.loading) || state.mid != widget.mid;
     return PageSurface(
       child: Scaffold(
         body: Column(

@@ -353,12 +353,17 @@ final class HuyaRankState {
     this.nextPage = 1,
     this.hasMore = true,
     this.loading = false,
+    this.boardsLoaded = false,
     this.updatedAt,
     this.error,
   });
 
   /// The boards the station ranks.
   final List<HuyaRankBoard> boards;
+
+  /// Whether the boards read has answered at all — an empty station answer
+  /// is settled, not still waiting, and must not re-ask on every rebuild.
+  final bool boardsLoaded;
 
   /// The board on screen.
   final String boardId;
@@ -389,6 +394,7 @@ final class HuyaRankState {
     int? nextPage,
     bool? hasMore,
     bool? loading,
+    bool? boardsLoaded,
     DateTime? updatedAt,
     VodFailure? error,
     bool clearError = false,
@@ -400,6 +406,7 @@ final class HuyaRankState {
     nextPage: nextPage ?? this.nextPage,
     hasMore: hasMore ?? this.hasMore,
     loading: loading ?? this.loading,
+    boardsLoaded: boardsLoaded ?? this.boardsLoaded,
     updatedAt: clearUpdatedAt ? null : (updatedAt ?? this.updatedAt),
     error: clearError ? null : (error ?? this.error),
   );
@@ -412,13 +419,22 @@ final class HuyaRankController extends Notifier<HuyaRankState> {
 
   /// Loads the boards and the board on screen when the page arrives.
   Future<void> open() async {
-    if (state.boards.isEmpty) {
+    if (!state.boardsLoaded) {
       if (state.loading) return;
       state = state.copyWith(loading: true, clearError: true);
       try {
         final boards = await ref.read(huyaVideoApiProvider).boards();
         if (!ref.mounted) return;
-        state = state.copyWith(boards: boards, boardId: boards.first.id, loading: false);
+        // An empty board list is the station's own answer, not a failure:
+        // first on no boards throws a Bad state that reads as one. The
+        // loaded flag settles it either way — a settled answer is not
+        // asked for again by the page's every rebuild.
+        state = state.copyWith(
+          boards: boards,
+          boardId: boards.firstOrNull?.id ?? '',
+          loading: false,
+          boardsLoaded: true,
+        );
       } on Object catch (failure) {
         if (!ref.mounted) return;
         state = state.copyWith(loading: false, hasMore: false, error: _failure(failure));
@@ -627,17 +643,22 @@ final class HuyaFollowedUploadersController extends Notifier<Set<String>> {
     }
   }
 
-  /// Follows [uid], or unfollows it when it is followed already.
+  /// Follows [uid], or unfollows it when it is followed already. A store
+  /// that refuses the write puts the flip back and rethrows for the
+  /// page's toast — a button that says 已关注 while the disk kept the old
+  /// answer would read as a lie after the next start.
   Future<void> toggle(String uid) async {
     final id = uid.trim();
     if (id.isEmpty) return;
+    final previous = state;
     final next = {...state};
     if (!next.remove(id)) next.add(id);
     state = next;
     try {
       await StoragePrefs.setString(kHuyaFollowedUploadersKey, jsonEncode(next.toList()));
     } on Object {
-      // A preference; a closed store loses it.
+      if (ref.mounted) state = previous;
+      rethrow;
     }
   }
 }
@@ -838,9 +859,16 @@ final class HuyaReplayController extends Notifier<HuyaReplayState> {
 
   /// Opens [uid]'s replays; another uid starts them over. A page whose
   /// first read failed answers the tab's retry ask again — only an answer
-  /// that stands is not asked for twice.
+  /// that stands is not asked for twice. A walk that failed past its first
+  /// page resumes its own step: the rows in hand stay and the retry
+  /// refetches only the page that failed, so one network抖动's cost is not
+  /// the whole list.
   Future<void> open(String uid) async {
     if (state.uid == uid && (state.loading || (state.loaded && state.error == null))) return;
+    if (state.uid == uid && state.loaded && state.error != null && state.page > 0) {
+      await _load(uid, state.page + 1);
+      return;
+    }
     state = HuyaReplayState(uid: uid);
     await _load(uid, 1);
   }
@@ -892,7 +920,16 @@ final class HuyaReplayController extends Notifier<HuyaReplayState> {
       );
     } on Object catch (failure) {
       if (!ref.mounted || state.uid != uid) return;
-      state = HuyaReplayState(uid: uid, videos: state.videos, page: state.page, loaded: true, error: _failure(failure));
+      // The walk keeps its future: dropping hasMore here would end the
+      // list at the last good page — 加载更多 would simply never return.
+      state = HuyaReplayState(
+        uid: uid,
+        videos: state.videos,
+        page: state.page,
+        hasMore: state.hasMore,
+        loaded: true,
+        error: _failure(failure),
+      );
     }
   }
 }

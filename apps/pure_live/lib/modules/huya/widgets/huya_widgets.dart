@@ -56,7 +56,9 @@ final class HuyaLoadPanes extends StatelessWidget {
   /// The pane for [loading] or [error]; [error] wins.
   const HuyaLoadPanes({required this.loading, required this.onRetry, this.error, this.icon = DsIcons.film, super.key});
 
-  /// Whether the first read is in flight.
+  /// Whether the first read is in flight. Settled and unanswered is an
+  /// empty surface, and it says so — a skeleton that never leaves reads as
+  /// a hang (the rank page's empty-board answer wore one for good).
   final bool loading;
 
   /// The failure's message, when there is one.
@@ -79,6 +81,11 @@ final class HuyaLoadPanes extends StatelessWidget {
           description: Text(message),
           actions: [DsButton(variant: DsButtonVariant.secondary, onPressed: onRetry, child: Text(t.common.retry))],
         ),
+      );
+    }
+    if (!loading) {
+      return Center(
+        child: DsEmptyState(icon: DsIcon(icon), title: Text(t.common.empty)),
       );
     }
     // The waiting face is the grid's own skeleton, the panes' siblings'

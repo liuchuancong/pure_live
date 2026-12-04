@@ -54,5 +54,8 @@
   "downloadQuality": "Download quality",
   "downloadQualityDesc": "The rendition a download asks the source for; 1080P+ and 4K need a signed-in account.",
   "downloadDanmaku": "Save danmaku too",
-  "downloadDanmakuDesc": "Writes the danmaku sidecar files, in the chosen formats, beside the finished video."
+  "downloadDanmakuDesc": "Writes the danmaku sidecar files, in the chosen formats, beside the finished video.",
+  "renditionNone": "This video has no playable quality",
+  "renditionGone": "The quality you were watching is no longer offered; pick another",
+  "seekRecoveryStuck": "The seek never got its answer; try again"
 }

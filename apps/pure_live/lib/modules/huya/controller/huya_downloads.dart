@@ -13,6 +13,7 @@ import 'package:pure_live/modules/vod/controller/vod_download.dart' show freeDow
 /// The preference the download queue is kept under.
 const String kHuyaDownloadsKey = 'huya.downloads';
 const String kHuyaHlsDownloadUnsupported = 'HLS_DOWNLOAD_UNSUPPORTED';
+const String kHuyaNoDownloadQuality = 'NO_DOWNLOAD_QUALITY';
 
 bool _isHls(HuyaVideoQuality quality) {
   final path = Uri.tryParse(quality.url)?.path ?? quality.url;
@@ -196,7 +197,6 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
   final Map<String, bool> _deleteFiles = {};
   final Set<String> _dropping = {};
   final Set<String> _enqueuing = {};
-  Timer? _persistTimer;
 
   @override
   List<HuyaDownloadItem> build() {
@@ -231,7 +231,6 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
       unawaited(_persist());
     }
     ref.onDispose(() {
-      _persistTimer?.cancel();
       for (final cancellation in _cancellations.values) {
         if (!cancellation.isCompleted) cancellation.complete();
       }
@@ -254,15 +253,23 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
     String cover = '',
   }) async {
     final existing = _items.where((item) => item.videoId == videoId).firstOrNull;
+    // A done record whose file the disk no longer has can come back: the
+    // record without the video is a husk, and re-downloading is the only
+    // way to fill it (the queue re-uses or rebuilds the target below).
+    final existingMissing =
+        existing != null && existing.phase == HuyaDownloadPhase.done && !File(existing.filePath).existsSync();
     if (_enqueuing.contains(videoId) ||
         _dropping.contains(videoId) ||
-        (existing != null && existing.phase != HuyaDownloadPhase.failed)) {
+        (existing != null && existing.phase != HuyaDownloadPhase.failed && !existingMissing)) {
       return (outcome: HuyaDownloadEnqueue.duplicate, error: null);
     }
     _enqueuing.add(videoId);
     try {
       final detail = await ref.read(huyaVideoDetailResolverProvider)(videoId);
       final quality = _qualityOf(detail.qualities, qualityId);
+      // A detail with no rendition at all has nothing to fetch; the code is
+      // the pane's own word for it, not a Bad state.
+      if (quality == null) throw const VodFailure(kHuyaNoDownloadQuality);
       final format = quality.format.toLowerCase();
       // A CDN address can carry characters `Uri` refuses (an unescaped title
       // in the path). When parsing fails, the raw address — query string and
@@ -326,12 +333,13 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
   }
 
   /// The rendition the task asks for, falling back to the best the source
-  /// serves when the station has dropped it.
-  static HuyaVideoQuality _qualityOf(List<HuyaVideoQuality> qualities, String qualityId) {
+  /// serves when the station has dropped it; null when the station listed no
+  /// rendition at all.
+  static HuyaVideoQuality? _qualityOf(List<HuyaVideoQuality> qualities, String qualityId) {
     for (final quality in qualities) {
       if (quality.id == qualityId) return quality;
     }
-    return qualities.first;
+    return qualities.firstOrNull;
   }
 
   /// The task for one video, when the queue has it.
@@ -499,7 +507,11 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
       final detail = await _waitOrStop(ref.read(huyaVideoDetailResolverProvider)(videoId), cancellation);
       if (_stops.containsKey(videoId)) throw const _HuyaStopped();
       final quality = _qualityOf(detail.qualities, item.qualityId);
-      if (_isHls(quality)) throw const FormatException(kHuyaHlsDownloadUnsupported);
+      // The code rides in the failure's own message: a FormatException's
+      // toString prefixes its class, and the stored line then never matches
+      // the pane's word for it.
+      if (quality == null) throw const VodFailure(kHuyaNoDownloadQuality);
+      if (_isHls(quality)) throw const VodFailure(kHuyaHlsDownloadUnsupported);
       // A row kept from the last session can outlive its folder (the viewer
       // moved or deleted it); the run makes room for itself again.
       await Directory(item.filePath).parent.create(recursive: true);

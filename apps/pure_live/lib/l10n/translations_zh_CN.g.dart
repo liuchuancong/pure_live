@@ -1969,6 +1969,9 @@ class Translations$common$zh_CN {
 
 	/// zh-CN: '写入文件失败，请检查磁盘空间或权限'
 	String get downloadFileFailed => '写入文件失败，请检查磁盘空间或权限';
+
+	/// zh-CN: '重新下载'
+	String get downloadRedownload => '重新下载';
 }
 
 // Path: favorites
@@ -3053,6 +3056,9 @@ class Translations$huya$zh_CN {
 	/// zh-CN: '在虎牙视频页点「下载」，任务会出现在这里。'
 	String get downloadQueueEmptyDesc => '在虎牙视频页点「下载」，任务会出现在这里。';
 
+	/// zh-CN: '该视频没有可下载的清晰度'
+	String get downloadNoQuality => '该视频没有可下载的清晰度';
+
 	/// zh-CN: '搜索素材'
 	String get materialSearchHint => '搜索素材';
 
@@ -3079,6 +3085,12 @@ class Translations$huya$zh_CN {
 
 	/// zh-CN: '换一批没有成功'
 	String get exchangeFailed => '换一批没有成功';
+
+	/// zh-CN: '专区列表读取失败'
+	String get listingFailed => '专区列表读取失败';
+
+	/// zh-CN: '没有匹配的视频'
+	String get filterNoMatch => '没有匹配的视频';
 }
 
 // Path: iptv
@@ -6670,6 +6682,15 @@ class Translations$player$zh_CN {
 
 	/// zh-CN: '下载完成后在视频旁写入所选格式的弹幕文件。'
 	String get downloadDanmakuDesc => '下载完成后在视频旁写入所选格式的弹幕文件。';
+
+	/// zh-CN: '这个视频没有可播放的清晰度'
+	String get renditionNone => '这个视频没有可播放的清晰度';
+
+	/// zh-CN: '当前清晰度已不再提供，请换一档'
+	String get renditionGone => '当前清晰度已不再提供，请换一档';
+
+	/// zh-CN: '进度跳转没有得到回应，请重试'
+	String get seekRecoveryStuck => '进度跳转没有得到回应，请重试';
 }
 
 // Path: popular
@@ -14006,6 +14027,9 @@ class Translations$vod$zh_CN {
 	/// zh-CN: '跳转分P'
 	String get partsJump => '跳转分P';
 
+	/// zh-CN: '请输入 1–{count} 之间的分P或集数'
+	String jumpRangeInvalid({required Object count}) => '请输入 1–${count} 之间的分P或集数';
+
 	/// zh-CN: '上一组'
 	String get episodesPrevious => '上一组';
 
@@ -15664,6 +15688,7 @@ extension on Translations {
 			'common.expand' => '展开',
 			'common.collapse' => '收起',
 			'common.downloadFileFailed' => '写入文件失败，请检查磁盘空间或权限',
+			'common.downloadRedownload' => '重新下载',
 			'favorites.emptyTitle' => '还没有关注的房间',
 			'favorites.emptyDescription' => '在房间里点关注，就会出现在这里。',
 			'favorites.unfollow' => '取消关注',
@@ -15922,9 +15947,9 @@ extension on Translations {
 			'hongguo.retryExhausted' => '已自动重试 3 次，仍无法播放。可手动重试或切换清晰度。',
 			'hongguo.waitingForNetwork' => '当前没有网络 · 联网后会自动接着播',
 			'hongguo.decoderLessons' => '设备解码记录',
-			'hongguo.decoderLessonsCount' => ({required Object count}) => '已记住 ${count} 条解码失败，选流时会跳过它们',
 			_ => null,
 		} ?? switch (path) {
+			'hongguo.decoderLessonsCount' => ({required Object count}) => '已记住 ${count} 条解码失败，选流时会跳过它们',
 			'hongguo.decoderLessonsEmpty' => '还没有解码失败记录，选流按平台声明',
 			'hongguo.decoderLessonsResetDesc' => ({required Object count}) => '将清除已记住的 ${count} 条解码失败记录，选流恢复按平台声明',
 			'hongguo.decoderResetDone' => ({required Object count}) => '已清除 ${count} 条设备解码记录',
@@ -16015,6 +16040,7 @@ extension on Translations {
 			'huya.infoColumn' => '信息栏',
 			'huya.infoColumnShow' => '展开信息栏',
 			'huya.downloadQueueEmptyDesc' => '在虎牙视频页点「下载」，任务会出现在这里。',
+			'huya.downloadNoQuality' => '该视频没有可下载的清晰度',
 			'huya.materialSearchHint' => '搜索素材',
 			'huya.materialHot' => '精选',
 			'huya.materialEmpty' => '这里暂时没有素材。',
@@ -16024,6 +16050,8 @@ extension on Translations {
 			'huya.uploaderEmptyTitle' => '还没有投稿视频',
 			'huya.uploaderEmptyDesc' => 'TA 的视频会出现在这里。',
 			'huya.exchangeFailed' => '换一批没有成功',
+			'huya.listingFailed' => '专区列表读取失败',
+			'huya.filterNoMatch' => '没有匹配的视频',
 			'iptv.tabAll' => '全部',
 			'iptv.live' => '直播',
 			'iptv.sourceLabel' => '来源',
@@ -16433,12 +16461,12 @@ extension on Translations {
 			'music.uiSpectrum' => '播放频谱',
 			'music.uiSpectrumDesc' => '播放详情页舞台上的实时频谱',
 			'music.uiSpectrumStyle' => '频谱样式',
+			_ => null,
+		} ?? switch (path) {
 			'music.uiSpectrumStyleDesc' => '柱状、圆形或波形；暂停、静音或没有声音时静止',
 			'music.spectrumStyleBars' => '柱状',
 			'music.spectrumStyleCircle' => '圆形',
 			'music.spectrumStyleWave' => '波形',
-			_ => null,
-		} ?? switch (path) {
 			'music.uiReset' => '恢复默认显示',
 			'music.uiResetDesc' => '重新显示上面关闭的全部界面元素',
 			'music.searchTypeGroup' => '搜索类型',
@@ -16947,12 +16975,12 @@ extension on Translations {
 			'music.eqFxPannerSpeed' => '环绕速度',
 			'music.eqFxPitch' => '升降调',
 			'music.eqFxPitchDesc' => 'asetrate 升降音高，atempo 补回节奏。',
+			_ => null,
+		} ?? switch (path) {
 			'music.eqMeterTitle' => '响度电平表',
 			'music.eqAnalysis' => '响度探针',
 			'music.eqMeterNote' => '响度表（M=400ms 瞬时，S=3s 短期），不是 FFT 频谱——mpv 不提供原始频谱。',
 			'music.eqNodesTitle' => '参数均衡器',
-			_ => null,
-		} ?? switch (path) {
 			'music.eqNodesAdd' => '添加节点',
 			'music.eqNodeFrequency' => '频率',
 			'music.eqNodeQ' => 'Q 值',
@@ -17207,6 +17235,9 @@ extension on Translations {
 			'player.downloadQualityDesc' => '下载向源站请求的画质；1080P+ 与 4K 需要登录账号。',
 			'player.downloadDanmaku' => '同时保存弹幕',
 			'player.downloadDanmakuDesc' => '下载完成后在视频旁写入所选格式的弹幕文件。',
+			'player.renditionNone' => '这个视频没有可播放的清晰度',
+			'player.renditionGone' => '当前清晰度已不再提供，请换一档',
+			'player.seekRecoveryStuck' => '进度跳转没有得到回应，请重试',
 			'popular.allPlatforms' => '全部平台',
 			'popular.allPlatformsHint' => '点一个直接切过去；在「平台显示」里隐藏和排序。',
 			'popular.page' => ({required int page, required int total}) => '第 ${page} 页，共 ${total} 页',
@@ -17458,6 +17489,8 @@ extension on Translations {
 			'recorder.addStartNow' => '开始录制',
 			'recorder.addArm' => '加入等待',
 			'recorder.addArmed' => ({required int seconds}) => '已加入等待，每 ${seconds} 秒检查一次开播',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.addAlreadyRecording' => '这个房间已在录制中',
 			'recorder.stateFileDeleted' => '文件已删除',
 			'recorder.warningFileDeleted' => '视频文件已在预览中删除；任务目录里的弹幕与分段仍保留',
@@ -17465,8 +17498,6 @@ extension on Translations {
 			'recorder.statePaused' => '已暂停',
 			'recorder.lastRecordingAt' => ({required Object time}) => '上次录制于 ${time}',
 			'recorder.segmentsCount' => ({required Object count}) => '${count} 段',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.listView' => '列表视图',
 			'recorder.gridView' => '网格视图',
 			'recorder.segmentProgress' => ({required Object count, required Object minutes}) => '第 ${count} 段 · 每 ${minutes} 分钟一段',
@@ -17972,6 +18003,8 @@ extension on Translations {
 			'settings.cornersSoft' => '柔和',
 			'settings.cornersPill' => '胶囊',
 			'settings.density' => '控件密度',
+			_ => null,
+		} ?? switch (path) {
 			'settings.densitySystem' => '跟随平台',
 			'settings.densityCompact' => '紧凑',
 			'settings.densityTouch' => '触控',
@@ -17979,8 +18012,6 @@ extension on Translations {
 			'settings.languageSimplifiedChinese' => '简体中文',
 			'settings.languageEnglish' => 'English',
 			'settings.refreshGroup' => '刷新',
-			_ => null,
-		} ?? switch (path) {
 			'settings.followsAutoRefresh' => '关注自动刷新',
 			'settings.followsAutoRefreshDesc' => '停留在关注页时按间隔刷新关注列表。',
 			'settings.autoRoomSwitch' => '当前房间不可看时自动换到下一个关注',
@@ -18486,6 +18517,8 @@ extension on Translations {
 			'settings.scaleHermite' => 'Hermite（柔和）',
 			'settings.scaleBicubicFast' => 'Bicubic Fast（快）',
 			'settings.scaleBilinear' => '双线性（最快，最糊）',
+			_ => null,
+		} ?? switch (path) {
 			'settings.scaleNearest' => '最近邻（块状）',
 			'settings.deinterlace' => '反交错 (--deinterlace)',
 			'settings.deinterlaceDesc' => '保持自动；仅老电视或采集卡需要。',
@@ -18493,8 +18526,6 @@ extension on Translations {
 			'settings.deinterlaceOff' => '关闭',
 			'settings.deinterlaceOn' => '开启（隔行源才需要）',
 			'settings.hwdecCodecs' => '硬解编码范围',
-			_ => null,
-		} ?? switch (path) {
 			'settings.hwdecCodecsDesc' => '某编码黑屏或花屏时，将它移出列表。',
 			'settings.hwdecCodecsAll' => '全部编码格式',
 			'settings.hwdecCodecsH264Hevc' => 'H264 + HEVC',
@@ -19000,6 +19031,8 @@ extension on Translations {
 			'settings.twitchLanguage_tr' => '土耳其语',
 			'settings.twitchLanguage_pl' => '波兰语',
 			'settings.holdDanmakuOnPress' => '按住冻结',
+			_ => null,
+		} ?? switch (path) {
 			'settings.holdDanmakuOnPressDesc' => '按住时暂停，松手继续。',
 			'settings.youtubeAllChat' => 'YouTube 显示全部聊天',
 			'settings.youtubeAllChatDesc' => '开启请求全部聊天，关闭仅默认。',
@@ -19007,8 +19040,6 @@ extension on Translations {
 			'settings.preferH264Desc' => '多种编码时优先 H.264，兼容性更好。',
 			'settings.clipboardRoomTitle' => '打开剪贴板中的直播间？',
 			'settings.clipboardRoomDesc' => ({required Object platform, required Object roomId}) => '检测到 ${platform} 直播间 ${roomId}，打开？',
-			_ => null,
-		} ?? switch (path) {
 			'settings.clipboardRoomOpen' => '打开直播间',
 			'settings.backgroundAudioOnly' => '后台仅音频',
 			'settings.backgroundAudioOnlyDesc' => '后台只保留声音，回前台恢复画面。',
@@ -19514,6 +19545,8 @@ extension on Translations {
 			'vod.related' => '相关推荐',
 			'vod.changeRelated' => '换一换',
 			'vod.parts' => '分P',
+			_ => null,
+		} ?? switch (path) {
 			'vod.views' => '播放',
 			'vod.score' => '评分',
 			'vod.danmaku' => '弹幕',
@@ -19521,8 +19554,6 @@ extension on Translations {
 			'vod.coins' => '投币',
 			'vod.favorites' => '收藏',
 			'vod.likeNow' => '点赞',
-			_ => null,
-		} ?? switch (path) {
 			'vod.liked' => '已点赞',
 			'vod.likeFailed' => '点赞失败',
 			'vod.followUp' => '关注',
@@ -19635,6 +19666,7 @@ extension on Translations {
 			'vod.downloadEmpty' => '还没有下载任务',
 			'vod.downloadEmptyDesc' => '在视频页点「下载」，任务会出现在这里。',
 			'vod.partsJump' => '跳转分P',
+			'vod.jumpRangeInvalid' => ({required Object count}) => '请输入 1–${count} 之间的分P或集数',
 			'vod.episodesPrevious' => '上一组',
 			'vod.episodesNext' => '下一组',
 			'vod.episodesJump' => '跳转集数',

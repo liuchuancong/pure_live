@@ -54,5 +54,8 @@
   "downloadQuality": "下载画质",
   "downloadQualityDesc": "下载向源站请求的画质；1080P+ 与 4K 需要登录账号。",
   "downloadDanmaku": "同时保存弹幕",
-  "downloadDanmakuDesc": "下载完成后在视频旁写入所选格式的弹幕文件。"
+  "downloadDanmakuDesc": "下载完成后在视频旁写入所选格式的弹幕文件。",
+  "renditionNone": "这个视频没有可播放的清晰度",
+  "renditionGone": "当前清晰度已不再提供，请换一档",
+  "seekRecoveryStuck": "进度跳转没有得到回应，请重试"
 }

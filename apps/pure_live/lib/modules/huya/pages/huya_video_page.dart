@@ -159,6 +159,22 @@ final class _HomeViewState extends ConsumerState<_HomeView> {
         status: DsStatus.danger,
       );
     });
+    // The chosen shelf's own walk says it failed: the home rows keep the
+    // shelf readable, so without this word the feed just stops offering
+    // more and the refusal stays invisible.
+    ref.listen(huyaBrowseProvider, (previous, next) {
+      final request = _request;
+      if (request == null) return;
+      final failure = next.listingFor(request).error;
+      if (failure == null || identical(failure, previous?.listingFor(request).error)) return;
+      if (!mounted) return;
+      showDsToast(
+        context: context,
+        title: t.huya.listingFailed,
+        description: vodFailureText(failure),
+        status: DsStatus.danger,
+      );
+    });
     final state = ref.watch(huyaVideoHomeProvider);
     final controller = ref.read(huyaVideoHomeProvider.notifier);
     final batch = ref.watch(huyaBatchProvider);
@@ -270,7 +286,9 @@ final class _HomeViewState extends ConsumerState<_HomeView> {
             error: vodFailureText(state.error),
             onRetry: () => unawaited(controller.refresh()),
             onRefresh: controller.refresh,
-            emptyTitle: t.huya.homeEmpty,
+            // The word splits: a feed with rows the filter removed is not
+            // an empty home — that difference is the whole sentence.
+            emptyTitle: filter != null && videos.isNotEmpty && shown.isEmpty ? t.huya.filterNoMatch : t.huya.homeEmpty,
           ),
         ),
       ],
@@ -317,6 +335,12 @@ final class _HomeViewState extends ConsumerState<_HomeView> {
           hasMore: walked.hasMore,
           onLoadMore: () => browseController.loadListing(listing),
         );
+      }
+      // A listing that came back refused stands down: the home rows keep the
+      // shelf readable, but a feed that claims more and never loads it is a
+      // dead end — the failure is said by the toast, the walk by nothing.
+      if (walked.loaded && walked.error != null) {
+        return (videos: shelf.videos, hasMore: false, onLoadMore: idle);
       }
       // The home answer's own rows stand in until the listing lands.
       return (videos: shelf.videos, hasMore: true, onLoadMore: () => browseController.openListing(listing));

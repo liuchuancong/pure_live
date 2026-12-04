@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -282,6 +283,10 @@ final class VodFeedController extends Notifier<Map<String, VodFeedState>> {
 
   /// The page each feed's retry belongs to, which may be a failed refresh.
   final Map<String, int> _failedPages = {};
+
+  /// Each feed's request in flight, so a pull can wait a slow tail out
+  /// instead of being swallowed by it.
+  final Map<String, Future<void>> _inflight = {};
   int _generation = 0;
 
   @override
@@ -290,6 +295,7 @@ final class VodFeedController extends Notifier<Map<String, VodFeedState>> {
     _generation++;
     _stagnant.clear();
     _failedPages.clear();
+    _inflight.clear();
     return const {};
   }
 
@@ -309,8 +315,16 @@ final class VodFeedController extends Notifier<Map<String, VodFeedState>> {
     await _load(key, feed.nextPage);
   }
 
-  /// Reloads the feed from its first page (the pull gesture).
-  Future<void> refresh(String key) => _load(key, 1);
+  /// Reloads the feed from its first page (the pull gesture). The pull
+  /// always lands: an in-flight page of this feed is waited out rather
+  /// than dropped — a slow tail must not eat the reload. (The shared
+  /// generation is not bumped here: retiring every feed's request would
+  /// strand the others' loading flags mid-flight.)
+  Future<void> refresh(String key) async {
+    await _inflight[key];
+    if (feedOf(key).loading) return;
+    await _load(key, 1);
+  }
 
   /// Retries the failed page, including a failed refresh.
   Future<void> retry(String key) => _load(key, _failedPages[key] ?? feedOf(key).nextPage);
@@ -318,9 +332,20 @@ final class VodFeedController extends Notifier<Map<String, VodFeedState>> {
   Future<void> _load(String key, int page) async {
     final current = feedOf(key);
     if (current.loading) return;
+    final flight = _run(key, page);
+    _inflight[key] = flight;
+    // This await is the gate's own hold: the pull's `refresh` waits the
+    // same flight out through the map, and only this function closes it —
+    // a later request's flight owns the slot then.
+    await flight;
+    // The slot's flight is done; dropping its completion is the cleanup.
+    if (identical(_inflight[key], flight)) unawaited(_inflight.remove(key) ?? Future<void>.value());
+  }
+
+  Future<void> _run(String key, int page) async {
     final generation = _generation;
     final parts = key.split(':');
-    state = {...state, key: _with(current, loading: true, clearError: true)};
+    state = {...state, key: _with(feedOf(key), loading: true, clearError: true)};
     final client = ref.read(vodClientProvider);
     try {
       final VodVideoPage answer;

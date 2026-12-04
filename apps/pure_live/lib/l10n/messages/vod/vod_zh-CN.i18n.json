@@ -191,6 +191,7 @@
   "downloadEmpty": "还没有下载任务",
   "downloadEmptyDesc": "在视频页点「下载」，任务会出现在这里。",
   "partsJump": "跳转分P",
+  "jumpRangeInvalid": "请输入 1–{count} 之间的分P或集数",
   "episodesPrevious": "上一组",
   "episodesNext": "下一组",
   "episodesJump": "跳转集数",
