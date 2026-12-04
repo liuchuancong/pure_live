@@ -117,5 +117,6 @@
   "downloadRetryDelay": "Retry interval",
   "downloadRetryDesc": "A failed download tries again in the background, carrying on from the bytes already written.",
   "expand": "More",
-  "collapse": "Less"
+  "collapse": "Less",
+  "downloadFileFailed": "Writing the file failed — check the disk's space or permissions"
 }

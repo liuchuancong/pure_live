@@ -727,6 +727,7 @@ class _Translations$common$en extends Translations$common$zh_CN {
 	@override String get downloadRetryDesc => 'A failed download tries again in the background, carrying on from the bytes already written.';
 	@override String get expand => 'More';
 	@override String get collapse => 'Less';
+	@override String get downloadFileFailed => 'Writing the file failed — check the disk\'s space or permissions';
 }
 
 // Path: favorites
@@ -1116,6 +1117,7 @@ class _Translations$huya$en extends Translations$huya$zh_CN {
 	@override String get searchHistoryEmptyDesc => 'Past searches stay here for a quick retry.';
 	@override String get uploaderEmptyTitle => 'No videos yet';
 	@override String get uploaderEmptyDesc => 'Their videos will show up here.';
+	@override String get exchangeFailed => 'The batch did not refresh';
 }
 
 // Path: iptv
@@ -4888,6 +4890,9 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 	@override String get searchHistoryClear => 'Clear search history';
 	@override String get episodesEmptyTitle => 'No episodes yet';
 	@override String get episodesEmptyDesc => 'They show up here once they\'re online.';
+	@override String get playerActionFailed => 'The player action did not finish — try again';
+	@override String get subtitleFailed => 'Could not load the subtitle track';
+	@override String get downloadSourceSeparated => 'This quality is a separated audio/video stream; pick another quality to download';
 }
 
 // Path: wallpaper
@@ -5945,6 +5950,7 @@ extension on TranslationsEn {
 			'common.downloadRetryDesc' => 'A failed download tries again in the background, carrying on from the bytes already written.',
 			'common.expand' => 'More',
 			'common.collapse' => 'Less',
+			'common.downloadFileFailed' => 'Writing the file failed — check the disk\'s space or permissions',
 			'favorites.emptyTitle' => 'No followed rooms yet',
 			'favorites.emptyDescription' => 'Follow a room and it shows up here.',
 			'favorites.unfollow' => 'Unfollow',
@@ -6206,9 +6212,9 @@ extension on TranslationsEn {
 			'hongguo.favoriteCheck' => 'Check for updates',
 			'hongguo.favoriteChecking' => ({required Object done, required Object total}) => 'Checking ${done}/${total}…',
 			'hongguo.favoriteChecked' => ({required Object done, required Object total}) => 'Checked ${done}/${total} · done',
-			'hongguo.favoriteCheckedSome' => ({required Object done, required Object total, required Object failures}) => 'Checked ${done}/${total} · ${failures} failed, retry later',
 			_ => null,
 		} ?? switch (path) {
+			'hongguo.favoriteCheckedSome' => ({required Object done, required Object total, required Object failures}) => 'Checked ${done}/${total} · ${failures} failed, retry later',
 			'hongguo.favoriteRecentCheck' => 'Checked within the hour — refresh to check again',
 			'hongguo.favoriteNoFavorites' => 'Favorite a series to check for new episodes',
 			'hongguo.favoriteAdded' => ({required Object count}) => '${count} new',
@@ -6300,6 +6306,7 @@ extension on TranslationsEn {
 			'huya.searchHistoryEmptyDesc' => 'Past searches stay here for a quick retry.',
 			'huya.uploaderEmptyTitle' => 'No videos yet',
 			'huya.uploaderEmptyDesc' => 'Their videos will show up here.',
+			'huya.exchangeFailed' => 'The batch did not refresh',
 			'iptv.tabAll' => 'All',
 			'iptv.live' => 'Live',
 			'iptv.sourceLabel' => 'Source',
@@ -6719,10 +6726,10 @@ extension on TranslationsEn {
 			'music.searchSourceAll' => 'All sources',
 			'music.sourceNameType' => 'Source names',
 			'music.sourceNameTypeDesc' => 'How the platforms are worded in the lists: aliases are the reference\'s stage names, real names are the platforms\' own.',
-			'music.sourceNameTypeAlias' => 'Aliases',
-			'music.sourceNameTypeReal' => 'Real names',
 			_ => null,
 		} ?? switch (path) {
+			'music.sourceNameTypeAlias' => 'Aliases',
+			'music.sourceNameTypeReal' => 'Real names',
 			'music.sourceAliasAll' => 'Aggregated',
 			'music.sourceAliasKw' => 'KW Music',
 			'music.sourceAliasKg' => 'KG Music',
@@ -7233,10 +7240,10 @@ extension on TranslationsEn {
 			'music.eqCompare' => 'Hold to hear the original',
 			'music.eqCompareHeld' => 'Playing the original — release to restore',
 			'music.eqRemoveNode' => 'Remove this equalizer node',
-			'music.eqRemovePreset' => 'Remove this preset',
-			'music.eqRemovePresetConfirm' => ({required Object name}) => '"${name}" will be removed from my presets. This cannot be undone.',
 			_ => null,
 		} ?? switch (path) {
+			'music.eqRemovePreset' => 'Remove this preset',
+			'music.eqRemovePresetConfirm' => ({required Object name}) => '"${name}" will be removed from my presets. This cannot be undone.',
 			'music.eqResetConfirm' => 'Every band and the preamp go back to zero; a hand-tuned curve not saved as a preset is lost.',
 			'music.songlistTabGroup' => 'Playlist scope',
 			'music.songlistTabMine' => 'My playlists',
@@ -7747,10 +7754,10 @@ extension on TranslationsEn {
 			'recorder.statProfile' => 'Profile',
 			'recorder.statSaved' => 'Saved file',
 			'recorder.statSavedEmpty' => 'None yet',
-			'recorder.saveLocation' => 'Saved to',
-			'recorder.roomArea' => 'Area',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.saveLocation' => 'Saved to',
+			'recorder.roomArea' => 'Area',
 			'recorder.statCodec' => 'Codec',
 			'recorder.droppedFramesNote' => ({required Object count}) => '${count} frames dropped',
 			'recorder.details' => 'Details',
@@ -8261,10 +8268,10 @@ extension on TranslationsEn {
 			'settings.liveAlert' => 'Live alerts',
 			'settings.liveAlertDesc' => 'Notifies when a followed room goes live.',
 			'settings.liveAlertTags' => 'Alert tags',
-			'settings.liveAlertTagsDesc' => 'Only follows with the chosen tags.',
-			'settings.liveAlertTagsAll' => 'All follows',
 			_ => null,
 		} ?? switch (path) {
+			'settings.liveAlertTagsDesc' => 'Only follows with the chosen tags.',
+			'settings.liveAlertTagsAll' => 'All follows',
 			'settings.liveAlertTagsNone' => 'No tags yet; alerts cover every follow.',
 			'settings.liveAlertTagCount' => ({required Object selected}) => '${selected} selected',
 			'settings.liveAlertFallbackTitle' => ({required Object roomId, required Object platform}) => 'Room ${roomId} on ${platform}',
@@ -8775,10 +8782,10 @@ extension on TranslationsEn {
 			'settings.deinterlaceOn' => 'On (interlaced sources only)',
 			'settings.hwdecCodecs' => 'Hardware codecs',
 			'settings.hwdecCodecsDesc' => 'Drop a codec here when it glitches.',
-			'settings.hwdecCodecsAll' => 'All codecs',
-			'settings.hwdecCodecsH264Hevc' => 'H264 + HEVC',
 			_ => null,
 		} ?? switch (path) {
+			'settings.hwdecCodecsAll' => 'All codecs',
+			'settings.hwdecCodecsH264Hevc' => 'H264 + HEVC',
 			'settings.hwdecCodecsH264HevcVp9' => 'H264 + HEVC + VP9',
 			'settings.hwdecCodecsH264HevcVp9Av1' => 'H264 + HEVC + VP9 + AV1',
 			'settings.audioExclusive' => 'Audio exclusive',
@@ -9289,10 +9296,10 @@ extension on TranslationsEn {
 			'settings.preferH264Desc' => 'Picks H.264 when the platform offers several.',
 			'settings.clipboardRoomTitle' => 'Open the room from the clipboard?',
 			'settings.clipboardRoomDesc' => ({required Object platform, required Object roomId}) => 'Found a ${platform} room ${roomId}. Open it?',
-			'settings.clipboardRoomOpen' => 'Open room',
-			'settings.backgroundAudioOnly' => 'Audio only in background',
 			_ => null,
 		} ?? switch (path) {
+			'settings.clipboardRoomOpen' => 'Open room',
+			'settings.backgroundAudioOnly' => 'Audio only in background',
 			'settings.backgroundAudioOnlyDesc' => 'Background keeps the sound only; picture returns on resume.',
 			'settings.pauseOnPipClose' => 'Pause when picture-in-picture closes',
 			'settings.pauseOnPipCloseDesc' => 'Closing the mini window pauses; returning resumes.',
@@ -9803,10 +9810,10 @@ extension on TranslationsEn {
 			'vod.danmaku' => 'Danmaku',
 			'vod.likes' => 'Likes',
 			'vod.coins' => 'Coins',
-			'vod.favorites' => 'Favourites',
-			'vod.likeNow' => 'Like',
 			_ => null,
 		} ?? switch (path) {
+			'vod.favorites' => 'Favourites',
+			'vod.likeNow' => 'Like',
 			'vod.liked' => 'Liked',
 			'vod.likeFailed' => 'Like failed',
 			'vod.followUp' => 'Follow',
@@ -9951,6 +9958,9 @@ extension on TranslationsEn {
 			'vod.searchHistoryClear' => 'Clear search history',
 			'vod.episodesEmptyTitle' => 'No episodes yet',
 			'vod.episodesEmptyDesc' => 'They show up here once they\'re online.',
+			'vod.playerActionFailed' => 'The player action did not finish — try again',
+			'vod.subtitleFailed' => 'Could not load the subtitle track',
+			'vod.downloadSourceSeparated' => 'This quality is a separated audio/video stream; pick another quality to download',
 			'wallpaper.title' => 'Random pictures',
 			'wallpaper.description' => 'Fetch a picture from a public random source by group; preview before applying.',
 			'wallpaper.sourceCount' => ({required Object count}) => '${count} sources',

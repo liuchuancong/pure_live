@@ -11,6 +11,7 @@ import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/huya/controller/huya_video.dart';
 import 'package:pure_live/modules/huya/widgets/huya_widgets.dart';
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart' show vodDateText;
+import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/shared.dart';
 
 /// The station's three surfaces: its home shelves, the channel listings and
@@ -146,6 +147,18 @@ final class _HomeViewState extends ConsumerState<_HomeView> {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
+    // An exchange that came back empty-handed gets its word: the button
+    // stops spinning either way, and without this the click reads as dead.
+    ref.listen(huyaBatchProvider, (previous, next) {
+      final failure = next.error;
+      if (failure == null || identical(failure, previous?.error)) return;
+      showDsToast(
+        context: context,
+        title: t.huya.exchangeFailed,
+        description: vodFailureText(failure),
+        status: DsStatus.danger,
+      );
+    });
     final state = ref.watch(huyaVideoHomeProvider);
     final controller = ref.read(huyaVideoHomeProvider.notifier);
     final batch = ref.watch(huyaBatchProvider);
@@ -254,7 +267,7 @@ final class _HomeViewState extends ConsumerState<_HomeView> {
             hasMore: hasMore,
             onLoadMore: onLoadMore,
             onOpen: widget.onOpen,
-            error: state.error?.message,
+            error: vodFailureText(state.error),
             onRetry: () => unawaited(controller.refresh()),
             onRefresh: controller.refresh,
             emptyTitle: t.huya.homeEmpty,
@@ -346,7 +359,7 @@ final class _ChannelsView extends ConsumerWidget {
                   )
                 : HuyaLoadPanes(
                     loading: state.groupsLoading || !state.groupsLoaded,
-                    error: state.error?.message,
+                    error: vodFailureText(state.error),
                     onRetry: () => unawaited(controller.open()),
                   ),
           ),
@@ -456,7 +469,7 @@ final class _ChannelsView extends ConsumerWidget {
             hasMore: list.hasMore,
             onLoadMore: controller.loadMore,
             onOpen: onOpen,
-            error: list.error?.message,
+            error: vodFailureText(list.error),
             onRetry: () => unawaited(controller.refresh()),
             onRefresh: controller.refresh,
             emptyDescription: t.huya.emptyDescription,
@@ -492,7 +505,7 @@ final class _RankView extends ConsumerWidget {
           Expanded(
             child: HuyaLoadPanes(
               loading: state.loading,
-              error: state.error?.message,
+              error: vodFailureText(state.error),
               onRetry: () => unawaited(controller.open()),
             ),
           ),
@@ -537,7 +550,7 @@ final class _RankView extends ConsumerWidget {
             hasMore: state.hasMore,
             onLoadMore: controller.loadMore,
             onOpen: onOpen,
-            error: state.error?.message,
+            error: vodFailureText(state.error),
             onRetry: () => unawaited(controller.refresh()),
             onRefresh: controller.refresh,
             ranked: true,

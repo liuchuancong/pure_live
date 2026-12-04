@@ -538,7 +538,12 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
       _pump();
       return (outcome: VodDownloadEnqueue.queued, error: null);
     } on Object catch (failure) {
-      return (outcome: VodDownloadEnqueue.failed, error: '$failure');
+      return (
+        outcome: VodDownloadEnqueue.failed,
+        // The verdict without its exception wrapper: what a viewer reads is
+        // the source's answer, not the class it rode in on.
+        error: failure is VodFailure ? failure.message : '$failure',
+      );
     } finally {
       _enqueuing.remove(id);
     }
@@ -863,7 +868,12 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
       await _saveDanmaku(id, file, item.cid, generation);
     } on Object catch (error) {
       if (_isCurrent(id, generation) && error is! _Stopped && !stopped && !_stops.containsKey(id)) {
-        item = item.copyWith(received: received, speed: 0, phase: VodDownloadPhase.failed, error: '$error');
+        item = item.copyWith(
+          received: received,
+          speed: 0,
+          phase: VodDownloadPhase.failed,
+          error: error is VodFailure ? error.message : '$error',
+        );
         _replace(item);
         _scheduleRetry(item.id);
       }
@@ -885,7 +895,13 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
             await _drop(item, deleteFile: _deleteFiles.remove(id) ?? false, generation: generation);
           } on Object catch (error) {
             if (_isCurrent(id, generation)) {
-              _replace(item.copyWith(phase: VodDownloadPhase.failed, speed: 0, error: '$error'));
+              _replace(
+                item.copyWith(
+                  phase: VodDownloadPhase.failed,
+                  speed: 0,
+                  error: error is VodFailure ? error.message : '$error',
+                ),
+              );
             }
           }
         } else {

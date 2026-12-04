@@ -9,6 +9,7 @@ import 'package:pure_live/features/settings/pages/wallpaper_download_manager.dar
 import 'package:pure_live/features/settings/surface/settings_navigation.dart' show openModuleItem;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/huya/controller/huya_downloads.dart';
+import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/shared.dart'
     show
         DownloadDetails,
@@ -133,8 +134,11 @@ DownloadRowPhase huyaRowPhaseOf(HuyaDownloadPhase phase, {required bool missing}
   HuyaDownloadPhase.done => missing ? DownloadRowPhase.missing : DownloadRowPhase.done,
 };
 
-String huyaDownloadError(Translations t, String? error) =>
-    error == kHuyaHlsDownloadUnsupported ? t.room.replayDownloadUnsupported : error ?? t.settings.downloadStatusFailed;
+String huyaDownloadError(Translations t, String? error) {
+  if (error == kHuyaHlsDownloadUnsupported) return t.room.replayDownloadUnsupported;
+  final line = downloadFailureText(error);
+  return line.isEmpty ? t.settings.downloadStatusFailed : line;
+}
 
 /// One video's row, as the shared download row draws it — the state as a
 /// badge, the transfer's facts under it, the phase's verb and the menu with

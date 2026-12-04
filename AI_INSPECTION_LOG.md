@@ -2,10 +2,49 @@
 
 > 每 20 分钟一轮、按 A–G 队列循环：A music · B live(popular/favorites/history/areas/search) ·
 > C live(multiview/recorder/room)+iptv · D vod+huya · E hongguo+bilimusic ·
-> F layouts/settings/公共组件 · G 复检收口。只保留最近有效记录：第三循环 A/B/C 三轮全文在案，
+> F layouts/settings/公共组件 · G 复检收口。只保留最近有效记录：第三循环 A/B/C/D 四轮全文在案，
 > 第二循环 F/G 两轮全文在案、A–E 压缩为文末摘要表；第一循环 A–G 均已压缩为摘要表
 > （明细见各自 commit 与 DEVIATIONS.md）。
 
+
+## 轮次 D（第三循环）：vod / huya 三审 — 2026-12-05
+
+提交：本条所在 commit（25 文件，+322/−96：16 dart + 6 i18n json + 3 slang 生成物 + 本记录）；
+`dart analyze lib`：**No issues found!**（零残留）；新 i18n 5 键（zh/en 同步）后 `dart run slang` 成功；
+`dart format` 本轮 19 个 dart 文件 0 changed。
+本轮为断点续作：上一执行器已写入代码与 i18n json 但在 slang/分析/提交前中断，且两文件（vod_page、
+vod_personal_page）的新 import 插进了 `vod_widgets.dart` 多行 show 子句中间留下语法断裂——本轮补齐
+import 归位、重跑 slang、全量分析清零后入库。
+
+**P1（1）**
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| vod/huya UP主页（vod_uploader_page、huya_uploader_page） | 共享 provider 被更深的 uploader 页 open 重置到自己的 mid/uid，返回后本页穿着**别人的空间**（头像/投稿/标签全串）→ 两页接 RouteAware `didPopNext` 重 open 自己的 mid/uid（huya replays tab 同时恢复 replay），didChangeDependencies 订阅 + dispose 退订，与 room/iptv 既有接法同构 |
+
+**P2（5）**
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| failure_text.dart（新） | 下载任务错误串把「源把音视频分开存」「写盘失败」「HTTP NNN」三类稳定形态原样直出观众 → 新 `downloadFailureText`：分离流→`vod.downloadSourceSeparated`（对齐 vod_downloads.dart:777 抛出的字面量）、FileSystemException→`common.downloadFileFailed`、HTTP NNN→`common.networkFailed`、其余保留原始诊断行（详情面板与 bug 报告仍带证据）；vod_downloads_page `_detailsOf`、vod_season/vod_video 下载 toast、huya_downloads_pane `huyaDownloadError` 四处接入 |
+| vod_downloads/huya_downloads 控制器 | 6 处 catch 把 `'$failure'`（含 `VodFailure(...)` 类包装）整串入库 → 存 `failure is VodFailure ? failure.message`（源的话而非它骑着的类），与 downloadFailureText 判定链配套 |
+| huya_video_page `_HomeViewState` | 「换一批」失败零反馈，按钮停转但点击读作死 → `ref.listen(huyaBatchProvider)` 失败 toast（新键 `huya.exchangeFailed`，同 error 不重弹） |
+| huya_video_player_page `_start` | 打开在飞时第二次点击会把第一个 handle 未绑定退役 → `_starting` 守卫 + try/finally 复位 |
+| huya_video_player_page dispose | surface build 武装的屏幕保活无人释放，手机停在视频页**永不休眠** → dispose 补 `_screenAwake.disable()` |
+| vod_season_page 近结尾续播 | checkpoint 落在片尾 30s 内（完播事件没标上的看完一集）→ 从尾恢复落地片尾再读一次完播 → 已知时长时归零重放（时长未知则 checkpoint 照旧） |
+
+**P3（8）**：`vodFailureText`（VodFailure 保留平台原话、其余归一 networkFailureText）接入 vod_page 动态、vod_personal 4 处+followingError、vod_season 3 处、vod_video 3 处、vod_uploader switch 化简、huya 十余处 `error.toString()`/`state.error?.message` 直出收口；vod_season/vod_video play/seek/播放引擎失败直出异常串 → 新键 `vod.playerActionFailed`（原始诊断入 appLog warning 4 处）；vod_video 字幕轨加载失败静默清轨 → toast（新键 `vod.subtitleFailed`）+ 日志；vod_video `_finished` 后 inTail 片尾提示条不再挂画面；vod_page 动态列表末行被 glass tab 胶囊压住 → 底距 + MediaQuery bottom（对齐他列表）；vod_video more 面板下载进度死订阅（builder 不随队列 tick 重建）→ `_partDownloadOnce()` 一次读快照；HuyaReplayController 补 `refresh()`（open 路径守卫对已定页不响应，下拉刷新此前无效），huya_uploader replays tab onRefresh 改接。
+
+检查过、无需改动：vod_personal 工具栏/收藏/历史区块（前两轮已在位）、huya_downloads_pane 行卡与守卫版删文件对齐（本轮核实在位）、两处 uploader 页 tabs/卡片布局、`routeObserverProvider` 经 `app.dart → routing.dart` 导出链可达（vod_uploader 无需显式 import，huya_uploader 因 app.dart 带 show 故显式引入，均已核实）。已知 DEVIATIONS（multiview 色值、红果 build 扫盘、music 两处）不属本轮范围未重复报告。
+
+命令结果：
+- `dart run slang`：成功（0.43s，新键 playerActionFailed/subtitleFailed/downloadSourceSeparated/downloadFileFailed/exchangeFailed）
+- `dart format`（本轮 19 个 dart 文件）：0 changed
+- `dart analyze lib`：**No issues found!**
+
+未做运行时视觉验证，等用户构建后实测。UP主页返回复显、换一批失败 toast、下载失败句子化、近结尾续播归零为可见变化，实测时优先核对。
+
+---
 
 ## 轮次 C（第三循环）：multiview / recorder / room / iptv 三审 — 2026-12-05
 

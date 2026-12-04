@@ -53,5 +53,6 @@
   "homeEmptyDesc": "刷新一下，或换个分类逛逛。",
   "searchHistoryEmptyDesc": "搜过的词会留在这里，方便再次查找。",
   "uploaderEmptyTitle": "还没有投稿视频",
-  "uploaderEmptyDesc": "TA 的视频会出现在这里。"
+  "uploaderEmptyDesc": "TA 的视频会出现在这里。",
+  "exchangeFailed": "换一批没有成功"
 }

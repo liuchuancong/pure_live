@@ -8,6 +8,7 @@ import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/huya/controller/huya_material.dart';
 import 'package:pure_live/modules/huya/widgets/huya_widgets.dart';
+import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/shared.dart';
 
 /// The station's 素材库, read over the library's own server-rendered pages
@@ -133,7 +134,7 @@ final class _HuyaMaterialPageState extends ConsumerState<HuyaMaterialPage> {
               hasMore: false,
               onLoadMore: () async {},
               onOpen: _open,
-              error: state.error?.message,
+              error: vodFailureText(state.error),
               onRetry: () => unawaited(controller.retry()),
               emptyTitle: searching ? t.huya.searchEmpty : t.huya.materialEmpty,
               emptyDescription: searching ? t.huya.searchEmptyDescription : t.huya.emptyDescription,

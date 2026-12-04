@@ -25,6 +25,7 @@ import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
         vodDurationText,
         vodVideoRowExtent,
         vodWatchStamp;
+import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/shared.dart';
 
 /// The video station's 个人 page: the four lists the reference offers.
@@ -470,10 +471,7 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
       WidgetsBinding.instance.addPostFrameCallback((_) => _openFollowingIfNeeded());
     }
     final followingSeasons = followingState?.seasons ?? const <VodSeason>[];
-    final followingError = switch (followingState?.error) {
-      null => null,
-      final failure => failure.toString(),
-    };
+    final followingError = followingState?.error == null ? null : vodFailureText(followingState?.error);
     final followingLoading = followingState != null && !followingState.loaded && followingError == null;
     final toView = watchLater?.value ?? const <VodVideo>[];
     // The toolbar's word narrows the loaded lists in place.
@@ -560,7 +558,7 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
                   child: DsEmptyState(
                     icon: const DsIcon(DsIcons.cloudOff),
                     title: Text(t.common.loadFailed),
-                    description: Text('${account.error}'),
+                    description: Text(vodFailureText(account.error)),
                     actions: [DsButton(onPressed: () => ref.invalidate(vodAccountProvider), child: Text(t.vod.retry))],
                   ),
                 )
@@ -813,7 +811,7 @@ final class _RemoteVideoList extends StatelessWidget {
         child: DsEmptyState(
           icon: const DsIcon(DsIcons.cloudOff),
           title: Text(t.common.loadFailed),
-          description: Text('$error'),
+          description: Text(vodFailureText(error)),
           actions: [DsButton(onPressed: onRetry, child: Text(t.vod.retry))],
         ),
       );
@@ -859,7 +857,7 @@ final class _RemoteVideoList extends StatelessWidget {
                         status: DsStatus.danger,
                         announce: true,
                         title: Text(t.common.refreshFailed),
-                        description: Text('$error', maxLines: 2, overflow: TextOverflow.ellipsis),
+                        description: Text(vodFailureText(error), maxLines: 2, overflow: TextOverflow.ellipsis),
                         action: constraints.maxWidth < LiveWindow.table ? null : retry,
                       );
                       if (constraints.maxWidth >= LiveWindow.table) return alert;

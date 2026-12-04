@@ -222,5 +222,8 @@
   "searchHistory": "搜索历史",
   "searchHistoryClear": "清除搜索历史",
   "episodesEmptyTitle": "还没有剧集",
-  "episodesEmptyDesc": "上线后会出现在这里。"
+  "episodesEmptyDesc": "上线后会出现在这里。",
+  "playerActionFailed": "播放操作没有完成，请重试",
+  "subtitleFailed": "字幕加载失败",
+  "downloadSourceSeparated": "该画质为音视频分离的流，暂不支持下载，换一档画质试试"
 }

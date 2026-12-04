@@ -37,6 +37,7 @@ import 'package:pure_live/modules/vod/widgets/vod_picture_gestures.dart' show Vo
 import 'package:pure_live/modules/vod/widgets/vod_player_chrome.dart' show VodGestureKind, VodGestureTip, VodSeekBar;
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
     show VodFoldedText, VodVideoRow, vodDateText, vodDurationText;
+import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/shared.dart';
 
 /// One Huya video: the picture the station's own player would show, the
@@ -79,6 +80,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
   bool _locked = false;
   bool _disposed = false;
   bool _startFailed = false;
+  bool _starting = false;
 
   /// Whether the wide layout's information column stands; closing it hands
   /// the window to the picture, the room's cinema half, and the door at the
@@ -353,9 +355,12 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
   /// opens where the viewer last stopped.
   Future<void> _start() async {
     final kernel = _kernel;
-    if (kernel == null || _disposed) return;
-    setState(() => _startFailed = false);
+    if (kernel == null || _disposed || _starting) return;
+    // A second click while the first open is still in flight would retire
+    // the first handle unbound: the guard keeps the retry to one open.
+    _starting = true;
     try {
+      setState(() => _startFailed = false);
       final detail = await ref.read(huyaVideoDetailProvider(widget.id).future);
       if (_disposed) return;
       final volume = ref.read(modulePlaybackSettingsProvider(PlayerModule.huya)).volume;
@@ -400,6 +405,8 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
       if (!_disposed && _handle != null) await _settleRouteAutoplay(_handle!);
     } on Object {
       if (!_disposed) setState(() => _startFailed = true);
+    } finally {
+      _starting = false;
     }
   }
 
@@ -455,6 +462,9 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
   @override
   void dispose() {
     _disposed = true;
+    // The keep-awake the surface build armed outlives the page otherwise:
+    // no later path disables it, so a phone left on the video never dims.
+    unawaited(_screenAwake.disable().catchError((Object _) {}));
     _routePauseGeneration++;
     _routeCovered = false;
     _routeCoverDepth = 0;
@@ -1411,7 +1421,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
                       child: DsAlert(
                         status: DsStatus.danger,
                         title: Text(t.room.replayFailed),
-                        description: controller?.error == null ? null : Text('${controller?.error}'),
+                        description: controller?.error == null ? null : Text(vodFailureText(controller?.error)),
                         action: DsButton(
                           variant: DsButtonVariant.secondary,
                           size: DsSize.sm,
@@ -2601,7 +2611,7 @@ final class _Failure extends StatelessWidget {
       child: DsEmptyState(
         icon: const DsIcon(DsIcons.film),
         title: Text(t.huya.errorTitle),
-        description: Text(error?.toString() ?? t.room.replayFailed),
+        description: Text(error == null ? t.room.replayFailed : vodFailureText(error)),
         actions: [DsButton(variant: DsButtonVariant.secondary, onPressed: onRetry, child: Text(t.common.retry))],
       ),
     );

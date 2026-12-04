@@ -55,6 +55,7 @@ import 'package:pure_live/modules/vod/widgets/vod_player_chrome.dart'
     show VodGestureKind, VodGestureTip, VodPictureNotice, VodSeekBar, VodSubtitleLayer;
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
     show VodFoldedText, VodRailDoor, VodStatPill, VodStatePane, VodVideoRow, vodDateText, vodDurationText;
+import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/player/player_danmaku_list_panel.dart';
 import 'package:pure_live/shared/shared.dart';
 
@@ -737,7 +738,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = error is VodFailure ? error.message : '$error';
+        _error = vodFailureText(error);
       });
     }
   }
@@ -1005,7 +1006,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
           _transport = null;
           _dragSeconds = null;
           _openedLabel = null;
-          _error = error is VodFailure ? error.message : '$error';
+          _error = vodFailureText(error);
         });
       }
     }
@@ -1129,9 +1130,10 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       if (_pendingPart != null) unawaited(_drainPartOpens());
     } on Object catch (error) {
       if (!_isCurrentGeneration(generation) || !identical(_handle, handle) || !mounted) return;
+      vodLog.warning('part open failed', fields: {'bvid': widget.bvid, 'error': '$error'});
       setState(() {
         _opening = false;
-        _error = error is VodFailure ? error.message : '$error';
+        _error = vodFailureText(error);
       });
       if (_pendingPart != null) unawaited(_drainPartOpens());
     }
@@ -1208,7 +1210,8 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
             if (!_opening) unawaited(_fallbackDashAudio(handle, generation));
           } else {
             _hideTimer?.cancel();
-            setState(() => _error = error.message);
+            vodLog.warning('playback engine failed', fields: {'bvid': widget.bvid, 'error': error.message});
+            setState(() => _error = t.vod.playerActionFailed);
           }
         case PlayerAdapterCompleted():
           if (_openedGeneration == generation && _openedIdentity != null) unawaited(_handleFinished());
@@ -1337,7 +1340,8 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         await handle.play();
       }
     } on Object catch (error) {
-      if (mounted) setState(() => _error = '$error');
+      vodLog.warning('play toggle failed', fields: {'error': '$error'});
+      if (mounted) setState(() => _error = t.vod.playerActionFailed);
     }
   }
 
@@ -1347,7 +1351,8 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     try {
       await handle.seek(Duration(milliseconds: (seconds * 1000).round()));
     } on Object catch (error) {
-      if (mounted) setState(() => _error = '$error');
+      vodLog.warning('seek failed', fields: {'error': '$error'});
+      if (mounted) setState(() => _error = t.vod.playerActionFailed);
     }
   }
 
@@ -1651,6 +1656,17 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     );
   }
 
+  /// The same row read once, for a transient surface (the more panel) whose
+  /// builder the queue's ticks cannot rebuild — a live subscription there
+  /// only marked this page dirty while the panel's percent stood still.
+  ({VodDownloadPhase phase, double? progress, String id})? _partDownloadOnce() {
+    final bvid = widget.bvid;
+    final cid = _part?.cid ?? 0;
+    final item = vodDownloadOf(ref.read(vodDownloadsProvider), bvid, cid);
+    if (item == null) return null;
+    return (phase: item.phase, progress: item.progress, id: item.id);
+  }
+
   /// Reads the part's own extras: its marked moments, its subtitle tracks and
   /// its scrub filmstrip. The station keeps the last two for a signed-in
   /// viewer, so an empty answer is the ordinary one and the surface simply
@@ -1797,12 +1813,14 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       setState(() => _subtitleLines = lines);
     } on Object {
       // A track that will not answer leaves the picture without words rather
-      // than failing the part.
+      // than failing the part — but the tap that picked it still gets an echo.
+      vodLog.warning('subtitle track failed', fields: {'track': track.id, 'url': track.url});
       if (mounted && _subtitleTrack?.id == track.id) {
         setState(() {
           _subtitleTrack = null;
           _subtitleLines = const [];
         });
+        showDsToast(context: context, title: t.vod.subtitleFailed, status: DsStatus.danger);
       }
     }
   }
@@ -3246,7 +3264,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
           actionLabel: t.vod.skipHead,
           onAction: () => unawaited(_seekTo(head)),
         ),
-      if (tail != null && tail > 0 && total > 0 && position >= tail)
+      if (tail != null && tail > 0 && total > 0 && position >= tail && !_finished)
         VodPictureNotice(
           icon: DsIcons.skipForward,
           text: t.vod.inTail,
@@ -3517,7 +3535,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
               },
             ),
         ];
-        final download = _partDownload();
+        final download = _partDownloadOnce();
         final fit = ref.read(playbackSettingsProvider).fit;
         final stats = ref.read(playerStatsVisibleProvider);
         final skip = ref.read(vodPlaybackSettingsProvider).skipHeadTail;
@@ -3731,7 +3749,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         showDsToast(
           context: context,
           title: t.settings.downloadStatusFailed,
-          description: result.error,
+          description: downloadFailureText(result.error),
           status: DsStatus.danger,
         );
     }

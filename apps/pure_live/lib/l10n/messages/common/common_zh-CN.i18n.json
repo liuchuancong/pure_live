@@ -117,5 +117,6 @@
   "downloadRetryDelay": "重试间隔",
   "downloadRetryDesc": "失败的下载在后台自动再试，已经下到的字节会接着用。",
   "expand": "展开",
-  "collapse": "收起"
+  "collapse": "收起",
+  "downloadFileFailed": "写入文件失败，请检查磁盘空间或权限"
 }

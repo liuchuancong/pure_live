@@ -8,6 +8,7 @@ import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/huya/controller/huya_video.dart';
 import 'package:pure_live/modules/huya/widgets/huya_widgets.dart';
+import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/shared.dart';
 
 /// The station's search: its own field over the index, the result grid, and —
@@ -162,7 +163,7 @@ final class _HuyaSearchPageState extends ConsumerState<HuyaSearchPage> {
                 hasMore: false,
                 onLoadMore: () async {},
                 onOpen: _open,
-                error: state.error?.message,
+                error: vodFailureText(state.error),
                 onRetry: () => unawaited(controller.search(_word)),
                 emptyTitle: t.huya.searchEmpty,
                 emptyDescription: t.huya.searchEmptyDescription,

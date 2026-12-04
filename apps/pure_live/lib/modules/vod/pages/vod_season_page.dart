@@ -45,6 +45,7 @@ import 'package:pure_live/modules/vod/widgets/vod_player_chrome.dart'
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
     show VodFoldedText, VodRailDoor, VodStatePane, vodDurationText;
 import 'package:pure_live/shared/enums/app_module.dart' show AppModule;
+import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/player/on_video_colors.dart';
 import 'package:pure_live/shared/player/player_bar_choice.dart' show PlayerBarChoice;
 import 'package:pure_live/shared/player/player_bar_tier.dart' show PlayerBarButton, PlayerBarTier;
@@ -616,7 +617,15 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
       if (intent.resumeFrom != null) {
         from = intent.resumeFrom;
       } else if (checkpoint != null && checkpoint.episodeIndex == index && (checkpoint.positionSeconds ?? 0) > 5) {
-        from = Duration(seconds: checkpoint.positionSeconds!.round());
+        // A checkpoint a breath from the end is a finished episode the end
+        // event never marked: resuming there lands on the tail and reads the
+        // finish again (a pause-on-finish viewer could not even rewatch).
+        // The length is known only when the source gave one; without it the
+        // checkpoint stands.
+        final seconds = checkpoint.positionSeconds!.round();
+        final duration = episode.duration;
+        final nearEnd = duration != null && Duration(seconds: seconds) >= duration - const Duration(seconds: 30);
+        from = nearEnd ? null : Duration(seconds: seconds);
       } else {
         from = null;
       }
@@ -797,7 +806,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
           _transport = null;
           _dragSeconds = null;
           _openedLabel = null;
-          _error = failure is VodFailure ? failure.message : '$failure';
+          _error = vodFailureText(failure);
         });
       }
     }
@@ -1373,9 +1382,10 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
       if (_pendingEpisode != null) unawaited(_drainEpisodeOpens());
     } on Object catch (error) {
       if (!_isCurrentGeneration(generation) || !identical(_handle, handle) || !mounted) return;
+      vodSeasonLog.warning('episode open failed', fields: {'error': '$error'});
       setState(() {
         _opening = false;
-        _error = error is VodFailure ? error.message : '$error';
+        _error = vodFailureText(error);
       });
       if (_pendingEpisode != null) unawaited(_drainEpisodeOpens());
     }
@@ -1500,7 +1510,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
         showDsToast(
           context: context,
           title: t.settings.downloadStatusFailed,
-          description: result.error,
+          description: downloadFailureText(result.error),
           status: DsStatus.danger,
         );
     }
@@ -1518,7 +1528,8 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
         await handle.play();
       }
     } on Object catch (error) {
-      if (mounted) setState(() => _error = '$error');
+      vodSeasonLog.warning('play toggle failed', fields: {'error': '$error'});
+      if (mounted) setState(() => _error = t.vod.playerActionFailed);
     }
   }
 
@@ -1528,7 +1539,8 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     try {
       await handle.seek(Duration(milliseconds: (seconds * 1000).round()));
     } on Object catch (error) {
-      if (mounted) setState(() => _error = '$error');
+      vodSeasonLog.warning('seek failed', fields: {'error': '$error'});
+      if (mounted) setState(() => _error = t.vod.playerActionFailed);
     }
   }
 
@@ -2047,7 +2059,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
         child: DsEmptyState(
           icon: const DsIcon(DsIcons.cloudOff),
           title: Text(t.common.loadFailed),
-          description: Text('${detail.error}'),
+          description: Text(vodFailureText(detail.error)),
           actions: [
             DsButton(
               onPressed: () => ref.invalidate(vodSeasonDetailProvider(widget.seasonId)),

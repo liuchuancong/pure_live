@@ -23,6 +23,7 @@ import 'package:pure_live/modules/vod/controller/vod_downloads.dart';
 import 'package:pure_live/modules/vod/controller/vod_settings.dart' show VodQualityChoice;
 import 'package:pure_live/modules/vod/vod.dart' show VodStatePane;
 import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
+import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/shared.dart'
     show
         DownloadDetails,
@@ -913,9 +914,10 @@ DownloadDetails _detailsOf(
   final total = task.total;
   // A failed row says what went wrong and, when the queue still owes it an
   // automatic retry, how long the wait is.
-  final failedBase = (task.error ?? '').trim().isEmpty
+  final failedLine = downloadFailureText(task.error);
+  final failedBase = failedLine.isEmpty
       ? t.settings.downloadStatusFailed
-      : '${t.settings.downloadStatusFailed} · ${task.error!.trim()}';
+      : '${t.settings.downloadStatusFailed} · $failedLine';
   final retryWait = retryPending && retryLimit > 0
       ? ' · ${t.common.downloadRetryPending(delay: retryDelay, left: (retryLimit - task.attempts).clamp(0, 1 << 20))}'
       : '';

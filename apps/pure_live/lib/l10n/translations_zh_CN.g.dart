@@ -1960,6 +1960,9 @@ class Translations$common$zh_CN {
 
 	/// zh-CN: '收起'
 	String get collapse => '收起';
+
+	/// zh-CN: '写入文件失败，请检查磁盘空间或权限'
+	String get downloadFileFailed => '写入文件失败，请检查磁盘空间或权限';
 }
 
 // Path: favorites
@@ -3055,6 +3058,9 @@ class Translations$huya$zh_CN {
 
 	/// zh-CN: 'TA 的视频会出现在这里。'
 	String get uploaderEmptyDesc => 'TA 的视频会出现在这里。';
+
+	/// zh-CN: '换一批没有成功'
+	String get exchangeFailed => '换一批没有成功';
 }
 
 // Path: iptv
@@ -14101,6 +14107,15 @@ class Translations$vod$zh_CN {
 
 	/// zh-CN: '上线后会出现在这里。'
 	String get episodesEmptyDesc => '上线后会出现在这里。';
+
+	/// zh-CN: '播放操作没有完成，请重试'
+	String get playerActionFailed => '播放操作没有完成，请重试';
+
+	/// zh-CN: '字幕加载失败'
+	String get subtitleFailed => '字幕加载失败';
+
+	/// zh-CN: '该画质为音视频分离的流，暂不支持下载，换一档画质试试'
+	String get downloadSourceSeparated => '该画质为音视频分离的流，暂不支持下载，换一档画质试试';
 }
 
 // Path: wallpaper
@@ -15652,6 +15667,7 @@ extension on Translations {
 			'common.downloadRetryDesc' => '失败的下载在后台自动再试，已经下到的字节会接着用。',
 			'common.expand' => '展开',
 			'common.collapse' => '收起',
+			'common.downloadFileFailed' => '写入文件失败，请检查磁盘空间或权限',
 			'favorites.emptyTitle' => '还没有关注的房间',
 			'favorites.emptyDescription' => '在房间里点关注，就会出现在这里。',
 			'favorites.unfollow' => '取消关注',
@@ -15913,9 +15929,9 @@ extension on Translations {
 			'hongguo.favoriteCheck' => '检查更新',
 			'hongguo.favoriteChecking' => ({required Object done, required Object total}) => '检查更新 ${done}/${total}…',
 			'hongguo.favoriteChecked' => ({required Object done, required Object total}) => '已检查 ${done}/${total} 部 · 检查完成',
-			'hongguo.favoriteCheckedSome' => ({required Object done, required Object total, required Object failures}) => '已检查 ${done}/${total} 部 · ${failures} 部失败，稍后可重试',
 			_ => null,
 		} ?? switch (path) {
+			'hongguo.favoriteCheckedSome' => ({required Object done, required Object total, required Object failures}) => '已检查 ${done}/${total} 部 · ${failures} 部失败，稍后可重试',
 			'hongguo.favoriteRecentCheck' => '最近一小时已检查，可手动刷新',
 			'hongguo.favoriteNoFavorites' => '收藏后可检查新集',
 			'hongguo.favoriteAdded' => ({required Object count}) => '新增 ${count} 集',
@@ -16007,6 +16023,7 @@ extension on Translations {
 			'huya.searchHistoryEmptyDesc' => '搜过的词会留在这里，方便再次查找。',
 			'huya.uploaderEmptyTitle' => '还没有投稿视频',
 			'huya.uploaderEmptyDesc' => 'TA 的视频会出现在这里。',
+			'huya.exchangeFailed' => '换一批没有成功',
 			'iptv.tabAll' => '全部',
 			'iptv.live' => '直播',
 			'iptv.sourceLabel' => '来源',
@@ -16426,10 +16443,10 @@ extension on Translations {
 			'music.searchSourceAll' => '全部音源',
 			'music.sourceNameType' => '音源名显示',
 			'music.sourceNameTypeDesc' => '列表里的平台叫什么：别名是参考应用的化名，原名是平台自己的名字。',
-			'music.sourceNameTypeAlias' => '别名',
-			'music.sourceNameTypeReal' => '原名',
 			_ => null,
 		} ?? switch (path) {
+			'music.sourceNameTypeAlias' => '别名',
+			'music.sourceNameTypeReal' => '原名',
 			'music.sourceAliasAll' => '聚合大会',
 			'music.sourceAliasKw' => '小蜗音乐',
 			'music.sourceAliasKg' => '小枸音乐',
@@ -16940,10 +16957,10 @@ extension on Translations {
 			'music.eqCompare' => '按住试听原始声音',
 			'music.eqCompareHeld' => '正在播放原始声音——松开恢复',
 			'music.eqRemoveNode' => '移除该均衡节点',
-			'music.eqRemovePreset' => '移除该预设',
-			'music.eqRemovePresetConfirm' => ({required Object name}) => '「${name}」将从我的预设中移除，此操作无法撤销。',
 			_ => null,
 		} ?? switch (path) {
+			'music.eqRemovePreset' => '移除该预设',
+			'music.eqRemovePresetConfirm' => ({required Object name}) => '「${name}」将从我的预设中移除，此操作无法撤销。',
 			'music.eqResetConfirm' => '所有频段与预放增益将归零，未保存为预设的手调曲线会丢失。',
 			'music.songlistTabGroup' => '歌单范围',
 			'music.songlistTabMine' => '我的歌单',
@@ -17454,10 +17471,10 @@ extension on Translations {
 			'recorder.statProfile' => '画面规格',
 			'recorder.statSaved' => '已保存文件',
 			'recorder.statSavedEmpty' => '还没有',
-			'recorder.saveLocation' => '保存位置',
-			'recorder.roomArea' => '分区',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.saveLocation' => '保存位置',
+			'recorder.roomArea' => '分区',
 			'recorder.statCodec' => '编码',
 			'recorder.droppedFramesNote' => ({required Object count}) => '丢帧 ${count} 帧',
 			'recorder.details' => '详情',
@@ -17968,10 +17985,10 @@ extension on Translations {
 			'settings.liveAlert' => '开播提醒',
 			'settings.liveAlertDesc' => '关注开播时发系统通知。',
 			'settings.liveAlertTags' => '提醒标签',
-			'settings.liveAlertTagsDesc' => '只提醒带所选标签的关注。',
-			'settings.liveAlertTagsAll' => '全部关注',
 			_ => null,
 		} ?? switch (path) {
+			'settings.liveAlertTagsDesc' => '只提醒带所选标签的关注。',
+			'settings.liveAlertTagsAll' => '全部关注',
 			'settings.liveAlertTagsNone' => '还没有标签；提醒将覆盖全部关注。',
 			'settings.liveAlertTagCount' => ({required Object selected}) => '已选 ${selected} 个',
 			'settings.liveAlertFallbackTitle' => ({required Object platform, required Object roomId}) => '${platform} 房间 ${roomId}',
@@ -18482,10 +18499,10 @@ extension on Translations {
 			'settings.deinterlaceOn' => '开启（隔行源才需要）',
 			'settings.hwdecCodecs' => '硬解编码范围',
 			'settings.hwdecCodecsDesc' => '某编码黑屏或花屏时，将它移出列表。',
-			'settings.hwdecCodecsAll' => '全部编码格式',
-			'settings.hwdecCodecsH264Hevc' => 'H264 + HEVC',
 			_ => null,
 		} ?? switch (path) {
+			'settings.hwdecCodecsAll' => '全部编码格式',
+			'settings.hwdecCodecsH264Hevc' => 'H264 + HEVC',
 			'settings.hwdecCodecsH264HevcVp9' => 'H264 + HEVC + VP9',
 			'settings.hwdecCodecsH264HevcVp9Av1' => 'H264 + HEVC + VP9 + AV1',
 			'settings.audioExclusive' => '音频独占',
@@ -18996,10 +19013,10 @@ extension on Translations {
 			'settings.preferH264Desc' => '多种编码时优先 H.264，兼容性更好。',
 			'settings.clipboardRoomTitle' => '打开剪贴板中的直播间？',
 			'settings.clipboardRoomDesc' => ({required Object platform, required Object roomId}) => '检测到 ${platform} 直播间 ${roomId}，打开？',
-			'settings.clipboardRoomOpen' => '打开直播间',
-			'settings.backgroundAudioOnly' => '后台仅音频',
 			_ => null,
 		} ?? switch (path) {
+			'settings.clipboardRoomOpen' => '打开直播间',
+			'settings.backgroundAudioOnly' => '后台仅音频',
 			'settings.backgroundAudioOnlyDesc' => '后台只保留声音，回前台恢复画面。',
 			'settings.pauseOnPipClose' => '关闭画中画时暂停',
 			'settings.pauseOnPipCloseDesc' => '关小窗即暂停，回应用继续。',
@@ -19510,10 +19527,10 @@ extension on Translations {
 			'vod.danmaku' => '弹幕',
 			'vod.likes' => '点赞',
 			'vod.coins' => '投币',
-			'vod.favorites' => '收藏',
-			'vod.likeNow' => '点赞',
 			_ => null,
 		} ?? switch (path) {
+			'vod.favorites' => '收藏',
+			'vod.likeNow' => '点赞',
 			'vod.liked' => '已点赞',
 			'vod.likeFailed' => '点赞失败',
 			'vod.followUp' => '关注',
@@ -19658,6 +19675,9 @@ extension on Translations {
 			'vod.searchHistoryClear' => '清除搜索历史',
 			'vod.episodesEmptyTitle' => '还没有剧集',
 			'vod.episodesEmptyDesc' => '上线后会出现在这里。',
+			'vod.playerActionFailed' => '播放操作没有完成，请重试',
+			'vod.subtitleFailed' => '字幕加载失败',
+			'vod.downloadSourceSeparated' => '该画质为音视频分离的流，暂不支持下载，换一档画质试试',
 			'wallpaper.title' => '随机图源',
 			'wallpaper.description' => '按分组从公开随机接口取图，预览后再应用。',
 			'wallpaper.sourceCount' => ({required Object count}) => '${count} 个来源',

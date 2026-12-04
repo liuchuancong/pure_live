@@ -222,5 +222,8 @@
   "searchHistory": "Search history",
   "searchHistoryClear": "Clear search history",
   "episodesEmptyTitle": "No episodes yet",
-  "episodesEmptyDesc": "They show up here once they're online."
+  "episodesEmptyDesc": "They show up here once they're online.",
+  "playerActionFailed": "The player action did not finish — try again",
+  "subtitleFailed": "Could not load the subtitle track",
+  "downloadSourceSeparated": "This quality is a separated audio/video stream; pick another quality to download"
 }

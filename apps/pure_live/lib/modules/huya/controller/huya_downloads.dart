@@ -4,7 +4,7 @@ import 'dart:io' show Directory, File, FileMode, FileSystemException, HttpClient
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
-import 'package:live_vod/live_vod.dart' show HuyaVideoApi, HuyaVideoDetail, HuyaVideoQuality;
+import 'package:live_vod/live_vod.dart' show HuyaVideoApi, HuyaVideoDetail, HuyaVideoQuality, VodFailure;
 import 'package:path/path.dart' as p;
 import 'package:pure_live/app/providers/boot/storage_providers.dart' show appPathsProvider;
 import 'package:pure_live/modules/huya/controller/huya_video.dart' show huyaVideoApiProvider;
@@ -314,7 +314,12 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
       _pump();
       return (outcome: HuyaDownloadEnqueue.queued, error: null);
     } on Object catch (failure) {
-      return (outcome: HuyaDownloadEnqueue.failed, error: '$failure');
+      return (
+        outcome: HuyaDownloadEnqueue.failed,
+        // The verdict without its exception wrapper: a viewer reads the
+        // source's answer, not the class it rode in on.
+        error: failure is VodFailure ? failure.message : '$failure',
+      );
     } finally {
       _enqueuing.remove(videoId);
     }
@@ -579,7 +584,14 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
       if (_stops.containsKey(videoId)) throw const _HuyaStopped();
     } on Object catch (error) {
       if (_isCurrent(videoId, generation) && error is! _HuyaStopped && !stopped) {
-        _replace(item.copyWith(received: received, speed: 0, phase: HuyaDownloadPhase.failed, error: '$error'));
+        _replace(
+          item.copyWith(
+            received: received,
+            speed: 0,
+            phase: HuyaDownloadPhase.failed,
+            error: error is VodFailure ? error.message : '$error',
+          ),
+        );
       }
     } finally {
       if (identical(_cancellations[videoId], cancellation)) _cancellations.remove(videoId);
@@ -599,7 +611,13 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
             await _drop(item, deleteFile: _deleteFiles.remove(videoId) ?? false, generation: generation);
           } on Object catch (error) {
             if (_isCurrent(videoId, generation)) {
-              _replace(item.copyWith(phase: HuyaDownloadPhase.failed, speed: 0, error: '$error'));
+              _replace(
+                item.copyWith(
+                  phase: HuyaDownloadPhase.failed,
+                  speed: 0,
+                  error: error is VodFailure ? error.message : '$error',
+                ),
+              );
             }
           }
           _pump();

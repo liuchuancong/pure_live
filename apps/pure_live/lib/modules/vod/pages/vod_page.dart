@@ -15,6 +15,7 @@ import 'package:pure_live/modules/vod/controller/vod_social.dart';
 import 'package:pure_live/modules/vod/widgets/vod_toolbar.dart' show VodFeedToolbar, kVodFeedTabsStyle;
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
     show VodDynamicRow, VodStatePane, VodVideoCard, VodVideoRow, kVodCardInfoExtent, vodVideoRowExtent;
+import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/shared.dart';
 
 /// The station's home: the reference's 主页 rail entry, on its three tabs in
@@ -297,7 +298,7 @@ final class _VodDynamicsViewState extends ConsumerState<_VodDynamicsView> {
         child: DsEmptyState(
           icon: const DsIcon(DsIcons.rss),
           title: Text(t.common.loadFailed),
-          description: Text('${account.error}'),
+          description: Text(vodFailureText(account.error)),
           actions: [
             DsButton(
               variant: DsButtonVariant.secondary,
@@ -429,7 +430,9 @@ final class _VodDynamicsViewState extends ConsumerState<_VodDynamicsView> {
       );
     }
     final posts = ListView.separated(
-      padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24),
+      // The glass tab shell floats its capsule over the list's tail; the
+      // scroll's last row clears it the way every other bare list here does.
+      padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
       itemCount: shownPosts.length + 1,
       separatorBuilder: (context, index) => const SizedBox(height: DsSpace.s4),
       itemBuilder: (context, index) {

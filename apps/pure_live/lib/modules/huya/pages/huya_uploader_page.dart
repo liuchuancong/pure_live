@@ -9,11 +9,13 @@ import 'package:go_router/go_router.dart' show GoRouterHelper;
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:live_vod/live_vod.dart' show HuyaUploader;
 import 'package:pure_live/app/app.dart' show browseSettingsProvider;
+import 'package:pure_live/app/routing/navigation/route_observer.dart' show routeObserverProvider;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/huya/controller/huya_video.dart';
 import 'package:pure_live/modules/huya/widgets/huya_widgets.dart';
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart' show VodVideoCard, kVodCardInfoExtent;
+import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/shared.dart';
 
 /// The uploader page's surfaces, the way the station splits them.
@@ -32,11 +34,13 @@ final class HuyaUploaderPage extends ConsumerStatefulWidget {
   ConsumerState<HuyaUploaderPage> createState() => _HuyaUploaderPageState();
 }
 
-final class _HuyaUploaderPageState extends ConsumerState<HuyaUploaderPage> {
+final class _HuyaUploaderPageState extends ConsumerState<HuyaUploaderPage> with RouteAware {
   final ScrollController _home = ScrollController();
   final ScrollController _videos = ScrollController();
   final ScrollController _replays = ScrollController();
   _UploaderTab _tab = _UploaderTab.home;
+  RouteObserver<ModalRoute<void>>? _routeObserver;
+  ModalRoute<void>? _route;
 
   @override
   void initState() {
@@ -56,7 +60,28 @@ final class _HuyaUploaderPageState extends ConsumerState<HuyaUploaderPage> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route is! ModalRoute<void> || identical(route, _route)) return;
+    if (_route != null) _routeObserver?.unsubscribe(this);
+    _route = route;
+    _routeObserver = ref.read(routeObserverProvider);
+    _routeObserver!.subscribe(this, route);
+  }
+
+  @override
+  void didPopNext() {
+    // A deeper uploader page reset the shared provider to its own uid;
+    // uncovered again, this page asks its own back, so it never wears
+    // another uploader's face.
+    unawaited(ref.read(huyaUploaderProvider.notifier).open(widget.uid));
+    if (_tab == _UploaderTab.replays) unawaited(ref.read(huyaReplayProvider.notifier).open(widget.uid));
+  }
+
+  @override
   void dispose() {
+    if (_route != null) _routeObserver?.unsubscribe(this);
     _home.dispose();
     _videos.dispose();
     _replays.dispose();
@@ -124,7 +149,7 @@ final class _HuyaUploaderPageState extends ConsumerState<HuyaUploaderPage> {
                   uploader == null && state.error != null
                       ? HuyaLoadPanes(
                           loading: false,
-                          error: state.error!.message,
+                          error: vodFailureText(state.error),
                           onRetry: () => unawaited(controller.refresh()),
                           icon: DsIcons.circleUser,
                         )
@@ -135,7 +160,7 @@ final class _HuyaUploaderPageState extends ConsumerState<HuyaUploaderPage> {
                           hasMore: state.hasMore,
                           onLoadMore: controller.loadMore,
                           onOpen: _openVideo,
-                          error: state.error?.message,
+                          error: vodFailureText(state.error),
                           onRetry: () => unawaited(controller.refresh()),
                           onRefresh: controller.refresh,
                         ),
@@ -146,9 +171,9 @@ final class _HuyaUploaderPageState extends ConsumerState<HuyaUploaderPage> {
                   hasMore: replay.hasMore,
                   onLoadMore: replayController.loadMore,
                   onOpen: _openVideo,
-                  error: replay.error?.message,
+                  error: vodFailureText(replay.error),
                   onRetry: () => unawaited(replayController.open(widget.uid)),
-                  onRefresh: () => replayController.open(widget.uid),
+                  onRefresh: replayController.refresh,
                   emptyTitle: t.huya.replayEmpty,
                 ),
               },
@@ -186,7 +211,12 @@ final class _HomeTab extends ConsumerWidget {
     final inset = PageLayoutScope.insetOf(context);
     final uploader = state.uploader;
     if (uploader == null && state.error != null) {
-      return HuyaLoadPanes(loading: false, error: state.error!.message, onRetry: onRetry, icon: DsIcons.circleUser);
+      return HuyaLoadPanes(
+        loading: false,
+        error: vodFailureText(state.error),
+        onRetry: onRetry,
+        icon: DsIcons.circleUser,
+      );
     }
     if (uploader == null) {
       return const Center(child: DsSpinner());

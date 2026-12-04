@@ -851,6 +851,14 @@ final class HuyaReplayController extends Notifier<HuyaReplayState> {
     await _load(state.uid, state.page + 1);
   }
 
+  /// Reads the first page again from the top: the pull-to-refresh ask. The
+  /// open-path's guard answers a settled page with nothing, so the refresh
+  /// carries its own unconditional run.
+  Future<void> refresh() {
+    if (state.uid.isEmpty || state.loading) return Future<void>.value();
+    return _load(state.uid, 1);
+  }
+
   Future<void> _load(String uid, int page) async {
     // The flag goes up before the first await, so the loadMore guard and
     // the grid's footer spinner both see the page in flight — a run without

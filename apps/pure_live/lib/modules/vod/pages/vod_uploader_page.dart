@@ -17,6 +17,7 @@ import 'package:pure_live/modules/vod/controller/vod_controller.dart';
 import 'package:pure_live/modules/vod/controller/vod_social.dart' show vodFollowUpProvider, vodWriteReadyProvider;
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
     show VodStatePane, VodVideoCard, VodVideoRow, kVodCardInfoExtent, vodVideoRowExtent;
+import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/shared.dart';
 
 /// One UP主's space page: who they are over the videos they have published —
@@ -34,7 +35,7 @@ final class VodUploaderPage extends ConsumerStatefulWidget {
   ConsumerState<VodUploaderPage> createState() => _VodUploaderPageState();
 }
 
-final class _VodUploaderPageState extends ConsumerState<VodUploaderPage> {
+final class _VodUploaderPageState extends ConsumerState<VodUploaderPage> with RouteAware {
   @override
   void initState() {
     super.initState();
@@ -43,12 +44,40 @@ final class _VodUploaderPageState extends ConsumerState<VodUploaderPage> {
     });
   }
 
+  RouteObserver<ModalRoute<void>>? _routeObserver;
+  ModalRoute<void>? _route;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route is! ModalRoute<void> || identical(route, _route)) return;
+    if (_route != null) _routeObserver?.unsubscribe(this);
+    _route = route;
+    _routeObserver = ref.read(routeObserverProvider);
+    _routeObserver!.subscribe(this, route);
+  }
+
+  @override
+  void didPopNext() {
+    // A deeper uploader page reset the shared provider to its own mid;
+    // uncovered again, this page asks its own back, so it never wears
+    // another uploader's space.
+    unawaited(ref.read(vodUploaderProvider.notifier).open(widget.mid));
+  }
+
   @override
   void didUpdateWidget(VodUploaderPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.mid != oldWidget.mid) {
       unawaited(ref.read(vodUploaderProvider.notifier).open(widget.mid));
     }
+  }
+
+  @override
+  void dispose() {
+    if (_route != null) _routeObserver?.unsubscribe(this);
+    super.dispose();
   }
 
   void _openVideo(VodVideo video) {
@@ -88,10 +117,7 @@ final class _VodUploaderPageState extends ConsumerState<VodUploaderPage> {
     final name = card?.name ?? (state.videos.isEmpty ? null : state.videos.first.uploader);
     final avatar = card?.avatar ?? (state.videos.isEmpty ? null : state.videos.first.uploaderAvatar);
     final uploadCount = card?.videoCount ?? state.total;
-    final error = switch (state.error) {
-      VodFailure(:final message) => message,
-      final Object? other => other?.toString(),
-    };
+    final error = state.error == null ? null : vodFailureText(state.error);
     final loading = state.videos.isEmpty && state.loading;
     return PageSurface(
       child: Scaffold(
