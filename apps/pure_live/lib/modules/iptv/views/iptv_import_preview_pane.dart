@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_iptv/live_iptv.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/iptv/controllers/iptv_controller.dart' show iptvLibraryProvider;
 import 'package:pure_live/modules/iptv/controllers/iptv_import_flow.dart';
 import 'package:pure_live/modules/iptv/views/iptv_panels.dart' show IptvChannelLogo;
@@ -142,7 +143,9 @@ final class IptvImportPreviewFooter extends ConsumerWidget {
         border: Border(top: BorderSide(color: colors.border)),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: DsSpace.s16, vertical: DsSpace.s12),
+        // The page's own inset: the commit buttons line up with the content
+        // above them on every width, not just the compact one.
+        padding: EdgeInsets.symmetric(horizontal: PageLayoutScope.insetOf(context), vertical: DsSpace.s12),
         child: Wrap(alignment: WrapAlignment.end, spacing: DsSpace.s8, runSpacing: DsSpace.s8, children: actions),
       ),
     );

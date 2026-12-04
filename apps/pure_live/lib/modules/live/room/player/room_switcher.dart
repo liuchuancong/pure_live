@@ -83,7 +83,11 @@ Future<void> refreshSwitcherFollows(BuildContext context, WidgetRef ref) async {
   }
   if (!context.mounted) return;
   if (failed > 0) {
-    showDsToast(context: context, title: context.t.favorites.refreshFailed(count: failed), status: DsStatus.warning);
+    showDsToast(
+      context: context,
+      title: context.t.favorites.refreshFailed(count: failed),
+      status: DsStatus.warning,
+    );
   }
 }
 
@@ -94,7 +98,10 @@ void switchToRoom(BuildContext context, WidgetRef ref, LiveRoom room) {
   unawaited(
     ref
         .read(appRouterProvider)
-        .pushReplacement(RoomRoute(platform: room.ref.platform, roomId: room.ref.roomId).location, extra: room),
+        .pushReplacement(
+          RoomRoute(platform: room.ref.platform, roomId: room.ref.roomId).location,
+          extra: room,
+        ),
   );
 }
 
@@ -152,11 +159,7 @@ final class _RoomSwitcherDialog extends StatelessWidget {
     final dialogHeight = math.max(320, math.min(560, screen.height - 110)).toDouble();
     final compact = dialogWidth < 540;
     return AppDialog(
-      title: RoomSwitcherHeader(
-        current: current,
-        compact: compact,
-        onClose: () => Navigator.of(context).pop(),
-      ),
+      title: RoomSwitcherHeader(current: current, compact: compact, onClose: () => Navigator.of(context).pop()),
       description: SizedBox(
         width: dialogWidth,
         height: dialogHeight,
@@ -177,12 +180,7 @@ final class _RoomSwitcherDialog extends StatelessWidget {
 /// panel's first row alike: the title with the on-air count, then the
 /// refresh, the grid/list toggle and the close.
 final class RoomSwitcherHeader extends ConsumerWidget {
-  const RoomSwitcherHeader({
-    required this.current,
-    required this.compact,
-    this.onClose,
-    super.key,
-  });
+  const RoomSwitcherHeader({required this.current, required this.compact, this.onClose, super.key});
 
   final LiveRoom current;
 
@@ -212,7 +210,9 @@ final class RoomSwitcherHeader extends ConsumerWidget {
               variant: DsButtonVariant.secondary,
               size: DsSize.sm,
               semanticLabel: t.room.switchRefreshFollows,
-              onPressed: refresh.refreshing || follows.isEmpty ? null : () => unawaited(refreshSwitcherFollows(context, ref)),
+              onPressed: refresh.refreshing || follows.isEmpty
+                  ? null
+                  : () => unawaited(refreshSwitcherFollows(context, ref)),
               icon: refresh.refreshing
                   ? const DsSpinner(style: DsSpinnerStyle(size: 14))
                   : const DsIcon(DsIcons.refreshCw, size: 15),
@@ -224,7 +224,9 @@ final class RoomSwitcherHeader extends ConsumerWidget {
             leading: refresh.refreshing
                 ? const DsSpinner(style: DsSpinnerStyle(size: 14))
                 : const DsIcon(DsIcons.refreshCw, size: 15),
-            onPressed: refresh.refreshing || follows.isEmpty ? null : () => unawaited(refreshSwitcherFollows(context, ref)),
+            onPressed: refresh.refreshing || follows.isEmpty
+                ? null
+                : () => unawaited(refreshSwitcherFollows(context, ref)),
             child: Text(
               refresh.refreshing
                   ? t.room.switchRefreshingFollows(done: refresh.done, total: refresh.total)
@@ -467,7 +469,8 @@ final class _RoomSwitcherBodyState extends ConsumerState<RoomSwitcherBody> {
           layout: layout == RoomSwitcherLayout.grid ? CardLayout.grid : CardLayout.list,
           listMatchesGridWidth: true,
           listMainAxisExtent: 86,
-          listItemBuilder: (context, room) => _SwitcherRow(room: room, onPressed: () => widget.onOpen(context, ref, room)),
+          listItemBuilder: (context, room) =>
+              _SwitcherRow(room: room, onPressed: () => widget.onOpen(context, ref, room)),
           crossSpacing: DsSpace.s12,
           mainSpacing: DsSpace.s12,
           padding: const EdgeInsets.all(DsSpace.s4),
@@ -906,12 +909,13 @@ final class _CoverGlassBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = DsTheme.colorsOf(context);
+    final theme = DsTheme.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: const Color(0xB810131A),
+        color: OnVideoColors.coverMark,
         borderRadius: BorderRadius.circular(DsRadii.pill),
-        border: Border.all(color: const Color(0x28FFFFFF), width: 0.5),
+        border: Border.all(color: OnVideoColors.edge, width: 0.5),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -923,13 +927,17 @@ final class _CoverGlassBadge extends StatelessWidget {
               height: 6,
               decoration: BoxDecoration(color: colors.danger.fill, shape: BoxShape.circle),
             ),
-          if (icon != null) DsIcon(icon!, size: 11, color: const Color(0xD8FFFFFF)),
+          if (icon != null) DsIcon(icon!, size: 11, color: OnVideoColors.iconOnChip),
           Flexible(
             child: Text(
               text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w500, color: Color(0xF0FFFFFF), height: 1.2),
+              style: theme.typography.overline.copyWith(
+                fontWeight: FontWeight.w500,
+                color: OnVideoColors.foreground,
+                height: 1.2,
+              ),
             ),
           ),
         ],

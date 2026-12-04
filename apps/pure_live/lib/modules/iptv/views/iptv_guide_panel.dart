@@ -1,4 +1,5 @@
 import 'dart:async' show Timer, unawaited;
+import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
@@ -132,8 +133,10 @@ final class _IptvGuidePanelState extends ConsumerState<IptvGuidePanel> {
         child: DsEmptyState(icon: const DsIcon(DsIcons.calendarDays), title: Text(t.iptv.guideEmpty)),
       );
     } else if (widget.docked) {
+      // Docked hosts pin the panel to the surface's bottom edge; on phones the
+      // gesture bar would cover the last rows, so the list keeps it clear.
       scheduleBody = ListView.builder(
-        padding: const EdgeInsets.only(bottom: DsSpace.s12),
+        padding: EdgeInsets.only(bottom: math.max(DsSpace.s12, MediaQuery.paddingOf(context).bottom)),
         itemCount: schedule.length,
         itemBuilder: (context, index) => IptvGuideRow(
           channel: widget.channel,

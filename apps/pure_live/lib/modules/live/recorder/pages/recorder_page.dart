@@ -682,7 +682,12 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
             ),
             if (attention.isNotEmpty)
               Padding(
-                padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s12),
+                padding: EdgeInsets.fromLTRB(
+                  inset,
+                  DsSpace.s12,
+                  inset,
+                  DsSpace.s12 + MediaQuery.paddingOf(context).bottom,
+                ),
                 child: Center(
                   child: DsPagination(
                     page: page,
@@ -1601,7 +1606,6 @@ final class _TaskCard extends ConsumerWidget {
                       'REC',
                       style: theme.typography.overline.copyWith(
                         color: colors.danger.onFill,
-                        fontSize: 8.5,
                         fontWeight: FontWeight.w700,
                         height: 1.1,
                       ),
@@ -1858,24 +1862,35 @@ final class _TaskCard extends ConsumerWidget {
                   spacing: DsSpace.s8,
                   children: [
                     if (live) qualityButton(),
+                    // The watch switch's words yield before the row overflows:
+                    // on a phone width the long locales cannot all stand.
                     if (live)
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: DsSpace.s4,
-                        children: [
-                          DsSwitch(
-                            value: task.enabled,
-                            onChanged: (_) => onToggleWatch?.call(task),
-                            semanticLabel: t.recorder.roomCheckTitle,
-                          ),
-                          Text(
-                            t.recorder.roomCheckTitle,
-                            style: theme.typography.caption.copyWith(color: colors.textMuted),
-                          ),
-                        ],
+                      Flexible(
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: DsSpace.s4,
+                          children: [
+                            DsSwitch(
+                              value: task.enabled,
+                              onChanged: (_) => onToggleWatch?.call(task),
+                              semanticLabel: t.recorder.roomCheckTitle,
+                            ),
+                            Flexible(
+                              child: Text(
+                                t.recorder.roomCheckTitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.typography.caption.copyWith(color: colors.textMuted),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     const Spacer(),
-                    ?action,
+                    // The labelled verb yields first, the way the table row's
+                    // does: at a phone width or a large text scale it
+                    // compresses with an ellipsis instead of striping the card.
+                    if (action != null) Flexible(child: action),
                     detailsButton(),
                     menuButton(),
                   ],

@@ -335,6 +335,9 @@ final class _RoomBottomPanelState extends State<RoomBottomPanel> with SingleTick
                 SizedBox(
                   height: RoomBottomPanel.handleHeight,
                   child: Stack(
+                    // The bare grip centers in the handle row; the pill, being
+                    // positioned, keeps its own place at the far edge.
+                    alignment: AlignmentDirectional.center,
                     children: [
                       widget.handle ??
                           Container(

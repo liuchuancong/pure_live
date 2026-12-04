@@ -60,7 +60,9 @@ final class _MultiviewWall extends ConsumerWidget {
         if (slot.key != null) slot,
     ];
     final horizontalInset = immersive ? DsSpace.s6 : PageLayoutScope.insetOf(context);
-    final bottomInset = immersive ? DsSpace.s6 : DsSpace.s16;
+    // The shell gives this page no bottom safe area (it is not a tab page), so
+    // the wall keeps the gesture bar clear of the last row's badges itself.
+    final bottomInset = (immersive ? DsSpace.s6 : DsSpace.s16) + MediaQuery.paddingOf(context).bottom;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(horizontalInset, DsSpace.s4, horizontalInset, bottomInset),
@@ -263,11 +265,7 @@ final class _MultiviewWall extends ConsumerWidget {
 /// Slim banner shown above an empty fixed-layout wall when followed streamers
 /// are live, enabling one-click filling of the entire wall.
 final class _QuickFillBanner extends StatelessWidget {
-  const _QuickFillBanner({
-    required this.liveFollowCount,
-    required this.onFillLiveFollows,
-    required this.onOpenPicker,
-  });
+  const _QuickFillBanner({required this.liveFollowCount, required this.onFillLiveFollows, required this.onOpenPicker});
 
   final int liveFollowCount;
   final VoidCallback onFillLiveFollows;
@@ -650,11 +648,7 @@ final class _PaneTile extends ConsumerWidget {
                       active: isSource,
                       onPressed: isSource ? onSwapWith : onSwapStart,
                     ),
-                    _PaneIslandButton(
-                      icon: DsIcons.replace,
-                      semanticLabel: t.multiview.replacePane,
-                      onPressed: onPick,
-                    ),
+                    _PaneIslandButton(icon: DsIcons.replace, semanticLabel: t.multiview.replacePane, onPressed: onPick),
                     _PaneIslandButton(
                       icon: DsIcons.externalLink,
                       semanticLabel: t.multiview.openRoom,
@@ -671,11 +665,7 @@ final class _PaneTile extends ConsumerWidget {
                       onReplace: onPick,
                       onOpen: onOpen,
                     ),
-                  _PaneIslandButton(
-                    icon: DsIcons.x,
-                    semanticLabel: t.multiview.clearPane,
-                    onPressed: onClear,
-                  ),
+                  _PaneIslandButton(icon: DsIcons.x, semanticLabel: t.multiview.clearPane, onPressed: onClear),
                 ],
               );
               return Row(
@@ -745,9 +735,7 @@ final class _PaneTile extends ConsumerWidget {
                         ? colors.control
                         : colors.control.withValues(alpha: 0.7),
                     shape: BoxShape.circle,
-                    border: Border.all(
-                      color: active ? colors.accent.withValues(alpha: 0.5) : colors.border,
-                    ),
+                    border: Border.all(color: active ? colors.accent.withValues(alpha: 0.5) : colors.border),
                   ),
                   child: Center(
                     child: DsIcon(
@@ -821,10 +809,7 @@ final class _PaneTile extends ConsumerWidget {
           Container(
             width: 6,
             height: 6,
-            decoration: BoxDecoration(
-              color: audible ? colors.accent : colors.success.fill,
-              shape: BoxShape.circle,
-            ),
+            decoration: BoxDecoration(color: audible ? colors.accent : colors.success.fill, shape: BoxShape.circle),
           ),
           if (slot.platform.isNotEmpty)
             ConstrainedBox(
@@ -883,7 +868,9 @@ final class _PaneTile extends ConsumerWidget {
         fit: StackFit.expand,
         children: [
           Opacity(opacity: 0.4, child: cover),
-          const Center(child: DsSpinner(style: DsSpinnerStyle(size: 20, color: OnVideoColors.foreground))),
+          const Center(
+            child: DsSpinner(style: DsSpinnerStyle(size: 20, color: OnVideoColors.foreground)),
+          ),
         ],
       );
     }
@@ -1019,11 +1006,7 @@ final class _PaneIsland extends StatelessWidget {
         borderRadius: BorderRadius.circular(9),
         border: Border.all(color: _paneGlassEdge),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: touch ? 0 : DsSpace.s3,
-        children: buttons,
-      ),
+      child: Row(mainAxisSize: MainAxisSize.min, spacing: touch ? 0 : DsSpace.s3, children: buttons),
     );
   }
 }
@@ -1127,11 +1110,7 @@ final class _PaneMoreMenu extends StatelessWidget {
           label: Text(swapSource ? t.multiview.swapHere : t.multiview.swapPane),
           onPressed: swapSource ? onSwapWith : onSwapStart,
         ),
-        DsMenuItem(
-          leading: const DsIcon(DsIcons.replace),
-          label: Text(t.multiview.replacePane),
-          onPressed: onReplace,
-        ),
+        DsMenuItem(leading: const DsIcon(DsIcons.replace), label: Text(t.multiview.replacePane), onPressed: onReplace),
         DsMenuItem(leading: const DsIcon(DsIcons.externalLink), label: Text(t.multiview.openRoom), onPressed: onOpen),
       ],
       builder: (context, controller, _) => DsPressable(

@@ -1252,6 +1252,8 @@ class _Translations$iptv$en extends Translations$iptv$zh_CN {
 	@override String get recentTitle => 'Recently watched';
 	@override String recentWatched({required Object time}) => 'Watched ${time}';
 	@override String get recentRemove => 'Remove from recent';
+	@override String get recentRemoveTitle => 'Remove from recently watched?';
+	@override String recentRemoveDesc({required Object name}) => '"${name}" will leave the recently watched list; the channel itself stays.';
 	@override String get recentClear => 'Clear recently watched';
 	@override String get recentClearTitle => 'Clear the recently watched list?';
 	@override String get recentClearDesc => 'Only this device\'s records are deleted; favourites and channels stay.';
@@ -6381,6 +6383,8 @@ extension on TranslationsEn {
 			'iptv.recentTitle' => 'Recently watched',
 			'iptv.recentWatched' => ({required Object time}) => 'Watched ${time}',
 			'iptv.recentRemove' => 'Remove from recent',
+			'iptv.recentRemoveTitle' => 'Remove from recently watched?',
+			'iptv.recentRemoveDesc' => ({required Object name}) => '"${name}" will leave the recently watched list; the channel itself stays.',
 			'iptv.recentClear' => 'Clear recently watched',
 			'iptv.recentClearTitle' => 'Clear the recently watched list?',
 			'iptv.recentClearDesc' => 'Only this device\'s records are deleted; favourites and channels stay.',
@@ -6673,10 +6677,10 @@ extension on TranslationsEn {
 			'music.plazaFilterGroups' => 'Category',
 			'music.plazaFilterTags' => 'Tag',
 			'music.plazaFilterDone' => 'Done',
-			'music.sortRecommend' => 'Recommended',
-			'music.sortHot' => 'Hot',
 			_ => null,
 		} ?? switch (path) {
+			'music.sortRecommend' => 'Recommended',
+			'music.sortHot' => 'Hot',
 			'music.sortNew' => 'New',
 			'music.sortHotCollect' => 'Most collected',
 			'music.sortRise' => 'Rising',
@@ -7187,10 +7191,10 @@ extension on TranslationsEn {
 			'music.syncHistoryTitle' => 'Connection history',
 			'music.syncHistoryEmpty' => 'Nothing here',
 			'music.syncHistoryDesc' => 'Addresses used before; tap one to use it.',
-			'music.syncChoose' => 'Choose',
-			'music.syncAuthCode' => 'Auth code',
 			_ => null,
 		} ?? switch (path) {
+			'music.syncChoose' => 'Choose',
+			'music.syncAuthCode' => 'Auth code',
 			'music.syncAuthCodeHint' => 'The connection code shown by the server',
 			'music.syncMode' => 'Sync mode',
 			'music.syncConnect' => 'Connect',
@@ -7701,10 +7705,10 @@ extension on TranslationsEn {
 			'recorder.warningSizeCap' => 'The take reached its size cap and stopped; the segments are kept',
 			'recorder.stateIdle' => 'Not recording',
 			'room.opening' => 'Opening the room',
-			'room.follow' => 'Follow',
-			'room.unfollow' => 'Following',
 			_ => null,
 		} ?? switch (path) {
+			'room.follow' => 'Follow',
+			'room.unfollow' => 'Following',
 			'room.unfollowAction' => 'Unfollow',
 			'room.unfollowConfirm' => ({required Object name}) => 'Unfollow ${name}\'s room?',
 			'room.reloadRoom' => 'Reopen the room',
@@ -8215,10 +8219,10 @@ extension on TranslationsEn {
 			'settings.proxyModeOff' => 'No proxy',
 			'settings.proxyModeOffDesc' => 'The vod, guide and backup requests all go direct.',
 			'settings.proxyModeSystem' => 'Follow the system proxy',
-			'settings.proxyModeSystemDesc' => 'Follows the system\'s own HTTP proxy.',
-			'settings.proxyModeManual' => 'Manual proxy',
 			_ => null,
 		} ?? switch (path) {
+			'settings.proxyModeSystemDesc' => 'Follows the system\'s own HTTP proxy.',
+			'settings.proxyModeManual' => 'Manual proxy',
 			'settings.proxyModeManualDesc' => 'Uses the host and port typed below.',
 			'settings.proxySystemProbing' => 'Checking the system proxy…',
 			'settings.proxySystemResolved' => ({required Object host}) => 'System proxy: ${host}',
@@ -8729,10 +8733,10 @@ extension on TranslationsEn {
 			'settings.playerGuideEntryHwdecBody' => 'Which hardware decode path to use. auto tries everything (may glitch on some SoCs); auto-safe only whitelisted paths (recommended); -copy variants decode back into memory, needed by some filters and screenshots.',
 			'settings.playerGuideEntryVoTitle' => '--vo',
 			'settings.playerGuideEntryVoBody' => 'Where mpv draws the picture. libmpv renders into the Flutter texture (embedded, default); gpu/gpu-next/direct3d open a standalone mpv window (outside the app); null renders nothing.',
-			'settings.playerGuideEntryAoTitle' => '--ao',
-			'settings.playerGuideEntryAoBody' => 'Which system channel carries the sound. Windows: wasapi; Android: audiotrack/aaudio/opensles; null mutes.',
 			_ => null,
 		} ?? switch (path) {
+			'settings.playerGuideEntryAoTitle' => '--ao',
+			'settings.playerGuideEntryAoBody' => 'Which system channel carries the sound. Windows: wasapi; Android: audiotrack/aaudio/opensles; null mutes.',
 			'settings.playerGuideEntryPresetDefaultTitle' => 'Balanced (recommended)',
 			'settings.playerGuideEntryPresetDefaultBody' => 'Clears custom output and decoder picks and leaves the choice to mpv. The first choice on most devices.',
 			'settings.playerGuideEntryPresetAndroidCompatTitle' => 'Android hardware-decode compat',
@@ -9243,10 +9247,10 @@ extension on TranslationsEn {
 			'settings.hongguoCardRank' => 'Board rank',
 			'settings.hongguoCardTags' => 'Source tags',
 			'settings.hongguoCardEpisodes' => 'Episode count',
-			'settings.hongguoCardToday' => '“Today” marker',
-			'settings.hongguoCardScore' => 'Score',
 			_ => null,
 		} ?? switch (path) {
+			'settings.hongguoCardToday' => '“Today” marker',
+			'settings.hongguoCardScore' => 'Score',
 			'settings.hongguoCardFavorite' => 'Favorite mark',
 			'settings.hongguoCardHot' => 'Cover heat',
 			'settings.hongguoCardCategory' => 'Cover category',
@@ -9757,10 +9761,10 @@ extension on TranslationsEn {
 			'vod.opening' => 'Opening the video…',
 			'vod.openFailed' => 'The video could not be opened',
 			'vod.up' => 'Uploader',
-			'vod.uploaderVideos' => ({required Object count}) => '${count} videos',
-			'vod.openingSpeed' => 'Opening speed',
 			_ => null,
 		} ?? switch (path) {
+			'vod.uploaderVideos' => ({required Object count}) => '${count} videos',
+			'vod.openingSpeed' => 'Opening speed',
 			'vod.openingSpeedDesc' => 'Speed a video opens with; the in-player menu only changes this one.',
 			'vod.finishAction' => 'When a part ends',
 			'vod.finishActionDesc' => 'What happens after the last frame of a part.',

@@ -305,7 +305,7 @@ final class _RecorderLibraryPaneState extends ConsumerState<RecorderLibraryPane>
         color: colors.surface,
         border: Border(top: BorderSide(color: colors.border)),
       ),
-      padding: EdgeInsets.fromLTRB(inset, DsSpace.s6, inset, DsSpace.s6),
+      padding: EdgeInsets.fromLTRB(inset, DsSpace.s6, inset, DsSpace.s6 + MediaQuery.paddingOf(context).bottom),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final wide = constraints.maxWidth >= 600;
@@ -1330,6 +1330,9 @@ final class _TakeGridCardState extends State<_TakeGridCard> {
                           onOpenRoom: widget.onOpenRoom,
                           onDelete: widget.onDelete,
                           openRoomLabel: widget.openRoomLabel,
+                          // Touch devices have no hover: the menu is the only
+                          // way onto this card to begin a multi-select.
+                          onSelect: widget.onSelect,
                         ),
                       ],
                     ),

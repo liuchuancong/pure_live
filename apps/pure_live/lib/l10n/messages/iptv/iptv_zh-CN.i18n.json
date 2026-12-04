@@ -133,6 +133,8 @@
   "recentTitle": "最近观看",
   "recentWatched": "上次观看 {time}",
   "recentRemove": "从最近观看中移除",
+  "recentRemoveTitle": "从最近观看中移除？",
+  "recentRemoveDesc": "「{name}」将移出最近观看列表，频道本身不受影响。",
   "recentClear": "清空最近观看",
   "recentClearTitle": "清空最近观看？",
   "recentClearDesc": "只删除本机的观看记录，收藏和频道本身不受影响。",

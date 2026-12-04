@@ -245,7 +245,6 @@ final class RecorderTakeCoverState extends ConsumerState<RecorderTakeCover> {
                   badge,
                   style: theme.typography.overline.copyWith(
                     color: OnVideoColors.foreground,
-                    fontSize: 10,
                     fontWeight: FontWeight.w600,
                     height: 1.1,
                   ),

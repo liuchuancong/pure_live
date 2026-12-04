@@ -85,6 +85,23 @@ final class _IptvRecentPageState extends ConsumerState<IptvRecentPage> {
     await ref.read(iptvRecentProvider.notifier).clear();
   }
 
+  /// One record's ✕ asks first, the way the page's clear and the live
+  /// module's history page do: the tap target sits by the row's own
+  /// open-tap, so an accidental pair is easy.
+  Future<void> _remove(BuildContext context, WidgetRef ref, IptvChannel channel) async {
+    final t = context.t;
+    final confirmed = await showAppConfirm(
+      context: context,
+      title: t.iptv.recentRemoveTitle,
+      description: t.iptv.recentRemoveDesc(name: channel.entry.name),
+      confirmLabel: t.common.delete,
+      cancelLabel: t.common.cancel,
+      destructive: true,
+    );
+    if (!confirmed) return;
+    await ref.read(iptvRecentProvider.notifier).remove(channel.id);
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.t;
@@ -297,7 +314,7 @@ final class _IptvRecentPageState extends ConsumerState<IptvRecentPage> {
             variant: DsButtonVariant.ghost,
             size: DsSize.sm,
             semanticLabel: t.iptv.recentRemove,
-            onPressed: () => unawaited(ref.read(iptvRecentProvider.notifier).remove(channel.id)),
+            onPressed: () => unawaited(_remove(context, ref, channel)),
             icon: const DsIcon(DsIcons.x, size: 16),
           ),
         ],

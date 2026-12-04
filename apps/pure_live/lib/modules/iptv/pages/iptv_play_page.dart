@@ -3310,7 +3310,7 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
                     borderRadius: BorderRadius.circular(theme.radii.card),
                     shadows: [DsShadow.innerRing(colors.border)],
                   )
-                : BoxDecoration(color: bare ? const Color(0xFF000000) : colors.canvas),
+                : BoxDecoration(color: bare ? OnVideoColors.ground : colors.canvas),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -3442,7 +3442,7 @@ final class _HeaderStatusBadge extends StatelessWidget {
         foreground: ink,
         borderColor: ink,
         borderRadius: BorderRadius.circular(5),
-        textStyle: theme.typography.caption.copyWith(fontSize: 10, fontWeight: FontWeight.w700),
+        textStyle: theme.typography.overline.copyWith(fontWeight: FontWeight.w700),
       ),
     );
   }
@@ -3599,10 +3599,7 @@ final class _IptvCapsule extends StatelessWidget {
                                       sub.text,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: theme.typography.caption.copyWith(
-                                        color: OnVideoColors.inkMuted,
-                                        fontSize: 10,
-                                      ),
+                                      style: theme.typography.overline.copyWith(color: OnVideoColors.inkMuted),
                                     ),
                                   ),
                                 ],

@@ -30,7 +30,11 @@ final class _MultiviewPickerDock extends StatelessWidget {
     final colors = DsTheme.colorsOf(context);
     final title = slotIndex == null ? t.multiview.pickerPanelTitle : t.multiview.pickerTitle(index: slotIndex! + 1);
     return Container(
-      margin: EdgeInsetsDirectional.only(end: PageLayoutScope.insetOf(context), top: DsSpace.s4, bottom: DsSpace.s16),
+      margin: EdgeInsetsDirectional.only(
+        end: PageLayoutScope.insetOf(context),
+        top: DsSpace.s4,
+        bottom: DsSpace.s16 + MediaQuery.paddingOf(context).bottom,
+      ),
       decoration: DsBoxDecoration(
         color: colors.surface,
         borderRadius: BorderRadius.circular(theme.radii.card),
@@ -108,11 +112,7 @@ final class _MultiviewPickerDock extends StatelessWidget {
 /// Follows (with live-only filter, refresh & one-tap fill), Popular by site,
 /// Global Search across all platforms, History, and Paste Link / `site:id` direct add.
 final class _MultiviewPickerBody extends ConsumerStatefulWidget {
-  const _MultiviewPickerBody({
-    required this.slotIndex,
-    required this.onPickRoom,
-    required this.onFillLiveFollows,
-  });
+  const _MultiviewPickerBody({required this.slotIndex, required this.onPickRoom, required this.onFillLiveFollows});
 
   final int? slotIndex;
   final void Function(LiveRoom room) onPickRoom;
@@ -196,7 +196,11 @@ final class _MultiviewPickerBodyState extends ConsumerState<_MultiviewPickerBody
     }
     if (!mounted) return;
     if (failed > 0) {
-      showDsToast(context: context, title: context.t.favorites.refreshFailed(count: failed), status: DsStatus.warning);
+      showDsToast(
+        context: context,
+        title: context.t.favorites.refreshFailed(count: failed),
+        status: DsStatus.warning,
+      );
     }
   }
 
@@ -367,9 +371,7 @@ final class _MultiviewPickerBodyState extends ConsumerState<_MultiviewPickerBody
           icon: const DsIcon(DsIcons.cloudOff),
           title: Text(t.common.loadFailed),
           description: Text(error),
-          actions: [
-            DsButton(onPressed: () => ref.invalidate(followRepositoryProvider), child: Text(t.common.retry)),
-          ],
+          actions: [DsButton(onPressed: () => ref.invalidate(followRepositoryProvider), child: Text(t.common.retry))],
         ),
       );
     }
@@ -502,10 +504,9 @@ final class _MultiviewPickerBodyState extends ConsumerState<_MultiviewPickerBody
         child: DsEmptyState(icon: const DsIcon(DsIcons.flame), title: Text(t.multiview.pickerNoMatch)),
       );
     }
-    final activeSiteId =
-        _popularSiteId != null && availableSites.any((s) => s.manifest.id == _popularSiteId)
-            ? _popularSiteId!
-            : availableSites.first.manifest.id;
+    final activeSiteId = _popularSiteId != null && availableSites.any((s) => s.manifest.id == _popularSiteId)
+        ? _popularSiteId!
+        : availableSites.first.manifest.id;
     _ensurePopularLoaded(activeSiteId);
     final feed = ref.watch(popularCatalogProvider.select((feeds) => feeds[activeSiteId]));
     final rooms = [
@@ -571,7 +572,9 @@ final class _MultiviewPickerBodyState extends ConsumerState<_MultiviewPickerBody
                   ),
                 )
               : rooms.isEmpty
-              ? Center(child: DsEmptyState(icon: const DsIcon(DsIcons.flame), title: Text(t.multiview.pickerNoMatch)))
+              ? Center(
+                  child: DsEmptyState(icon: const DsIcon(DsIcons.flame), title: Text(t.multiview.pickerNoMatch)),
+                )
               : _roomListView(rooms, sites, onWall),
         ),
       ],
@@ -606,10 +609,7 @@ final class _MultiviewPickerBodyState extends ConsumerState<_MultiviewPickerBody
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(DsSpace.s16),
-          child: DsEmptyState(
-            icon: const DsIcon(DsIcons.search),
-            title: Text(t.multiview.pickerNoMatch),
-          ),
+          child: DsEmptyState(icon: const DsIcon(DsIcons.search), title: Text(t.multiview.pickerNoMatch)),
         ),
       );
     }
@@ -633,9 +633,7 @@ final class _MultiviewPickerBodyState extends ConsumerState<_MultiviewPickerBody
           icon: const DsIcon(DsIcons.cloudOff),
           title: Text(t.common.loadFailed),
           description: Text(error),
-          actions: [
-            DsButton(onPressed: () => ref.invalidate(historyRepositoryProvider), child: Text(t.common.retry)),
-          ],
+          actions: [DsButton(onPressed: () => ref.invalidate(historyRepositoryProvider), child: Text(t.common.retry))],
         ),
       );
     }
@@ -765,11 +763,7 @@ final class _PickerRoomCard extends StatelessWidget {
                 ? colors.hover
                 : colors.control.withValues(alpha: 0.45),
             borderRadius: BorderRadius.circular(10),
-            shadows: [
-              DsShadow.innerRing(
-                onWall ? colors.accent.withValues(alpha: 0.65) : colors.border,
-              ),
-            ],
+            shadows: [DsShadow.innerRing(onWall ? colors.accent.withValues(alpha: 0.65) : colors.border)],
           ),
           child: Row(
             spacing: DsSpace.s8,
@@ -793,8 +787,7 @@ final class _PickerRoomCard extends StatelessWidget {
                           color: colors.control,
                           child: Center(child: DsIcon(DsIcons.tv, size: 16, color: colors.textSubtle)),
                         ),
-                      if (!isLive)
-                        const ColoredBox(color: Color(0x66000000)),
+                      if (!isLive) const ColoredBox(color: Color(0x66000000)),
                       PositionedDirectional(
                         top: 4,
                         start: 4,
@@ -836,7 +829,7 @@ final class _PickerRoomCard extends StatelessWidget {
                           ),
                           child: Text(
                             platformLabel,
-                            style: theme.typography.overline.copyWith(color: colors.textMuted, fontSize: 10),
+                            style: theme.typography.overline.copyWith(color: colors.textMuted),
                           ),
                         ),
                         if (anchor.isNotEmpty && anchor != title)
@@ -852,7 +845,7 @@ final class _PickerRoomCard extends StatelessWidget {
                           Text(
                             _formatViewers(viewers),
                             style: theme.typography.numeric(
-                              theme.typography.overline.copyWith(color: colors.textSubtle, fontSize: 10),
+                              theme.typography.overline.copyWith(color: colors.textSubtle),
                             ),
                           ),
                       ],
@@ -864,10 +857,7 @@ final class _PickerRoomCard extends StatelessWidget {
                 Container(
                   height: 24,
                   padding: const EdgeInsets.symmetric(horizontal: 7),
-                  decoration: BoxDecoration(
-                    color: colors.accent,
-                    borderRadius: BorderRadius.circular(DsRadii.pill),
-                  ),
+                  decoration: BoxDecoration(color: colors.accent, borderRadius: BorderRadius.circular(DsRadii.pill)),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     spacing: 2,
@@ -875,10 +865,7 @@ final class _PickerRoomCard extends StatelessWidget {
                       Text(
                         '#${assignedSlot! + 1}',
                         style: theme.typography.numeric(
-                          theme.typography.overline.copyWith(
-                            color: const Color(0xFFFFFFFF),
-                            fontWeight: FontWeight.w700,
-                          ),
+                          theme.typography.overline.copyWith(color: colors.onAccent, fontWeight: FontWeight.w700),
                         ),
                       ),
                     ],

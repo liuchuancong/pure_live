@@ -4,6 +4,87 @@
 > C live(multiview/recorder/room)+iptv · D vod+huya · E hongguo+bilimusic ·
 > F layouts/settings/公共组件 · G 复检收口。只保留最近有效记录。
 
+## 轮次 C：live（multiview/recorder/room）+ iptv 模块 — 2026-12-04
+
+**审查范围**：`lib/modules/live/multiview/`（7 文件）、`lib/modules/live/recorder/pages/`（3 文件）、
+`lib/modules/live/room/`（35 文件）、`lib/modules/iptv/`（16 UI 文件），约 4.9 万行；controller/engine/data
+纯逻辑层不在 UI 范围。另核查公共组件 `PageLayoutScope`/`AppDialog`/`showAppConfirm`（健康，无需改动），
+并删除 `apps/pure_live/AI_INSPECTION_LOG.md` 过期未跟踪副本（内容已含于本文件）。
+
+### 修复（multiview）
+
+| 文件 | 修复 |
+|---|---|
+| multiview_picker.dart:839,855 | 平台角标与观看数 `fontSize: 10` 钉死（低于 overline 最小档 11，与同行主播名 11/12 两档混排）→ 去钉死继承 overline |
+| multiview_picker.dart:879 | 「已在墙上」#N 徽标 accent 填充上硬编码白 `Color(0xFFFFFFFF)` → `colors.onAccent`（浅色品牌主题下白字对比度不足） |
+| multiview_picker.dart:33 | dock 底边距固定 16px，手机横屏 ≥760 档列表底被手势条压住 → 加 `MediaQuery.paddingOf(context).bottom` |
+| multiview_wall.dart:63 | 墙底部留白固定 16/6px，手机端本页无壳层底部 SafeArea（非 tab 页），最底行格子角标被手势条盖住 → bottomInset 加 `MediaQuery.paddingOf(context).bottom` |
+
+### 修复（room）
+
+| 文件 | 修复 |
+|---|---|
+| player_surface.dart:1244 | 播放统计浮层固定 `top: 8`，刘海屏沉浸布局（portrait/cinema/系统全屏）压进状态栏 → `widget.topInset + DsSpace.s8`（桌面 topInset=0 行为不变） |
+| player_surface.dart:1399 | 录制指示 pill 同场景同修法 → `widget.topInset + DsSpace.s8` |
+| room_switcher.dart:912-932 | `_CoverGlassBadge` 四个手写字面量（0xB810131A 底/0x28FFFFFF 描边/0xD8FFFFFF 图标/0xF0FFFFFF 文字）绕开 OnVideoColors 约定，且 fontSize 10.5 低于最小档 → 底 `coverMark`、描边 `edge`、图标 `iconOnChip`、文字 `foreground` + 主题 overline（对齐 `RoomCoverChip` 范式） |
+| room_bottom_panel.dart:337 | 拖拽把手 grip 在默认 topStart 的 Stack 中贴左上角不居中 → `alignment: AlignmentDirectional.center`（该文件当前无引用，属潜伏缺陷；死代码状态记入 DEVIATIONS.md） |
+| room_chat_line.dart:523 | `_SenderTag` `maxLines: 1` 无 overflow，超宽硬剪裁半字 → 补 `TextOverflow.ellipsis`（与同文件 `_ChatName`/`_ImmersiveCapsule` 一致） |
+
+### 修复（recorder）
+
+| 文件 | 修复 |
+|---|---|
+| recorder_page.dart:1857+ | 紧凑卡片（容器 <760，手机必走）底部操作 Row 无弹性：开关文案（英文 "Watch for a live start" ≈150px）+action 按钮不可压缩必溢出 → 开关行包 `Flexible`+文案 ellipsis，action 包 `Flexible`（对齐表格模式既有写法） |
+| recorder_page.dart:685 | 任务页底部分页栏固定 padding，手机端（record 是底部 tab，玻璃模式 extendBody / !atTab 手势条）遮挡 → 底部加 `MediaQuery.paddingOf(context).bottom` |
+| recorder_library_pane.dart:308 | 库底部状态栏（实底 surface）同宿主链路遮挡 → 底部加 `MediaQuery.paddingOf(context).bottom`（IPTV 录制页同受益） |
+| recorder_page.dart:1604 | REC 角标 `fontSize: 8.5`（低于最小档 11 且为魔法数）→ 去钉死继承 overline |
+| recorder_card_parts.dart:248 | 格式角标 `fontSize: 10`（与同文件时长角标 11 两档混排）→ 去钉死继承 overline |
+| recorder_library_pane.dart:1327 | 网格卡 `_TakeRowMenu` 未传 `onSelect`，触屏无 hover 无法进入批量多选 → 传 `widget.onSelect`（与文件管理器行既有形态一致） |
+
+### 修复（iptv）
+
+| 文件 | 修复 |
+|---|---|
+| iptv_guide_panel.dart:136 | docked 节目单 ListView 底 padding 固定 12px，手机竖屏播放页/平板停靠栏直达屏幕底，手势条盖住最后一行与「预约」钮 → `math.max(s12, MediaQuery.paddingOf(context).bottom)` |
+| iptv_play_page.dart:3445 | TV 头部状态徽章 `fontSize: 10`（同行节目名 caption 12 两档混排）→ overline + w700 |
+| iptv_play_page.dart:3604 | `_IptvCapsule` 字幕 `fontSize: 10`（capsule 内频道名 caption）→ overline |
+| iptv_play_page.dart:3313 | 裸机位台面 `Color(0xFF000000)` 与 `OnVideoColors.ground` 等值 → 统一用常量（纯一致性） |
+| iptv_import_preview_pane.dart:145 | 预览页底操作条固定 `horizontal: 16`，宽窗与正文 `insetOf`(20) 不对齐 → `PageLayoutScope.insetOf(context)` |
+| iptv_recent_page.dart:296 | 单条最近记录 ✕ 直接删无确认（同页清空、live history 单删均有确认，形态不一致）→ 新增 `_remove` 走 `showAppConfirm(destructive: true)`，新 i18n 键 `recentRemoveTitle/Desc`（中英） |
+| iptv_channel_preview.dart:208 | 预览失败后浮窗保留 320×180 空白盒无任何反馈 → 失败态改 muted 图标+「频道播放失败」文案占位（复用 `playerOpenFailed` 键，无新增 i18n） |
+
+### 检查过、无需改动（要点）
+
+- multiview_page：344px dock 有 ≥760 分档+Expanded；清空布局/恢复墙均 destructive 确认；空态 hero。
+- multiview_toolbar：112px 音量条仅在 ≥1120 渲染，同排 chip 160 封顶；<360/<440 逐级降档。
+- multiview_playback / multiview_search_handoff：纯逻辑无 UI。
+- recorder_page 其余：741-744 固定列宽 Row 有 `tableMode ≥760`/`showPlatform ≥860` 双门档+首列 Expanded，逐列核宽不溢出；删任务/停止全部/清缓存/恢复默认/合并滞留/换目录全部 destructive 确认齐全；空态/骨架/错误重试齐。
+- recorder_library_pane 其余：表格 ≥680、平台列 ≥740、格式列 ≥860 分档；单删/批量删 destructive；库空/搜索空双空态。
+- room 主页面族：room_page SafeArea 闭环完整（theater/compact/immersive 全分支传 topInset）；top_bar 锚点 chip <460 dense；control_bar 由 roomBarPlan 按宽取舍；pip 由 roomPipBarPlan 门控；room_details 宿主 AppPanel 默认滚动；record_tab 删除走确认。
+- room 聊天族 40 文件（feed/tabs/danmaku/emotes/user_card/identity_bar 等）：文本约束、四态空态、取关确认、面板滚动全部达标；聊天字号统一派生自 kChatListFontSizeFixed；礼物品牌色为 OnVideoColors.giftGold 约定。
+- iptv_page/sources_page/zapper/panels/channel_board/import_source_pane/settings_pane/group_rail/import_dialog：窄分档、语义色、确认、面板滚动均合规；`Color(0x00000000)` 透明豁免；fontSize 11 = 主题最小档不违例。
+
+### 有意不改 / 记入 DEVIATIONS.md
+
+- 取消 IPTV 预约提醒 ✕ 无确认：可从节目单重新预约的 toggle，guide 行与提醒面板两入口形态一致，加确认反而制造新的不一致 → 有意不改。
+- multiview_wall `_paneGlass`/`_paneGlassEdge` 本地字面量与 `OnVideoColors.paneGlass`（0x99000000）同用途不同值：改值无法离线验证视觉效果 → 记入 DEVIATIONS.md。
+- room_bottom_panel.dart 全库无引用（死代码）：grip 缺陷已就地修复，接线或删除待人工决策 → 记入 DEVIATIONS.md。
+- recorder `RecorderTagChip`/`recorderPunctuationHang` 全库无引用：清理候选留待轮次 G。
+- 玻璃模式 extendBody 下悬浮玻璃条与 recorder 底栏的重叠补偿（LiquidGlassMetrics.barOverlap）：本轮只做手势条最小修复，深度补偿需实测 → 留待实测后处理。
+- iptv_play_page stackedMobile 的 SafeArea 关在固定高度图片框内（白吃手势条高度压缩画面）：重构涉及全部分支的 SafeArea 语义，需实测 → 有意不改，节目单侧已由 docked padding 修复遮挡。
+
+### 命令结果
+
+- `dart run slang`：成功（0.313s），新增 `recentRemoveTitle/Desc` 中英键后 translations*.g.dart 重新生成
+- `dart format`（改动文件）：49 files (10 changed)，其中 4 个非本轮功能改动文件（iptv_page、multiview_page/playback/toolbar 的既有格式漂移）已还原出提交
+- `dart analyze lib`：**No issues found!**
+
+### 说明
+
+未做运行时视觉验证，等用户构建后实测。
+
+---
+
 ## 轮次 B：live（popular/favorites/history/areas/search）模块 — 2026-12-04
 
 **审查范围**：`lib/modules/live/` 五个子模块全部 UI 文件（search_page 1607 行、history_page 932、

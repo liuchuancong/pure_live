@@ -90,9 +90,7 @@ const Color _onVideoHover = OnVideoColors.inkHover;
 /// stream here". Busy states spin instead, and the paused picture keeps
 /// its bar's play button.
 DsIconData? _pictureMarkOf(RoomPictureKind kind) => switch (kind) {
-  RoomPictureKind.detailFailed ||
-  RoomPictureKind.playbackFailed ||
-  RoomPictureKind.notFound => DsIcons.circleAlert,
+  RoomPictureKind.detailFailed || RoomPictureKind.playbackFailed || RoomPictureKind.notFound => DsIcons.circleAlert,
   RoomPictureKind.unplayable => DsIcons.lock,
   RoomPictureKind.offline => DsIcons.antenna,
   RoomPictureKind.banned => DsIcons.ban,
@@ -1241,7 +1239,9 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                   // the handle arrives, the figures return.
                   if (ref.watch(playerStatsVisibleProvider) && handle != null)
                     PositionedDirectional(
-                      top: DsSpace.s8,
+                      // Under the notch like the top band: desktop's topInset is
+                      // zero, immersive phones pass the safe area's top.
+                      top: widget.topInset + DsSpace.s8,
                       end: DsSpace.s12,
                       child: PlayerStatsOverlay(handle: handle),
                     ),
@@ -1396,7 +1396,7 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                       // when that is open, and two glass pills stacked in one
                       // corner read as a bug. With the bar away, nothing else
                       // lives here — the strip that would is hidden with the bar.
-                      top: DsSpace.s8,
+                      top: widget.topInset + DsSpace.s8,
                       start: DsSpace.s12,
                       child: PlayerGlassPill(
                         child: RecordingIndicator(

@@ -520,7 +520,12 @@ final class _SenderTag extends StatelessWidget {
       alignment: Alignment.center,
       padding: const EdgeInsets.symmetric(horizontal: DsSpace.s4),
       decoration: BoxDecoration(color: background, borderRadius: theme.radii.controlCorners(null, height)),
-      child: Text(text, style: style.apply(color: foreground), maxLines: 1),
+      child: Text(
+        text,
+        style: style.apply(color: foreground),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
     );
   }
 }

@@ -133,6 +133,8 @@
   "recentTitle": "Recently watched",
   "recentWatched": "Watched {time}",
   "recentRemove": "Remove from recent",
+  "recentRemoveTitle": "Remove from recently watched?",
+  "recentRemoveDesc": "\"{name}\" will leave the recently watched list; the channel itself stays.",
   "recentClear": "Clear recently watched",
   "recentClearTitle": "Clear the recently watched list?",
   "recentClearDesc": "Only this device's records are deleted; favourites and channels stay.",

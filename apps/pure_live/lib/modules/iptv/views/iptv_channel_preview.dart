@@ -8,6 +8,7 @@ import 'package:media_core/media_core.dart';
 import 'package:media_core_live/media_core_live.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/settings.dart';
+import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/iptv/controllers/iptv_user_agent.dart'
     show iptvHeadersWithUserAgent, iptvUserAgentProvider;
 import 'package:pure_live/shared/player/player_teardown.dart' show silencePlayer;
@@ -205,8 +206,27 @@ final class _IptvChannelPreviewVideoState extends ConsumerState<IptvChannelPrevi
   Widget build(BuildContext context) {
     final handle = _handle;
     if (handle == null) {
+      // A failed glance says so instead of leaving the held-open frame blank:
+      // the popover keeps its 16:9 box until the pointer leaves either way.
+      final colors = DsTheme.colorsOf(context);
       return _failed
-          ? const SizedBox.shrink()
+          ? Center(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: DsSpace.s4,
+                children: [
+                  DsIcon(DsIcons.cloudOff, size: 14, color: colors.textMuted),
+                  Flexible(
+                    child: Text(
+                      context.t.iptv.playerOpenFailed,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: DsTheme.of(context).typography.caption.copyWith(color: colors.textMuted),
+                    ),
+                  ),
+                ],
+              ),
+            )
           : const Center(
               child: IgnorePointer(child: DsSpinner(style: DsSpinnerStyle(size: 20))),
             );

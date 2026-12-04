@@ -3446,6 +3446,12 @@ class Translations$iptv$zh_CN {
 	/// zh-CN: '从最近观看中移除'
 	String get recentRemove => '从最近观看中移除';
 
+	/// zh-CN: '从最近观看中移除？'
+	String get recentRemoveTitle => '从最近观看中移除？';
+
+	/// zh-CN: '「{name}」将移出最近观看列表，频道本身不受影响。'
+	String recentRemoveDesc({required Object name}) => '「${name}」将移出最近观看列表，频道本身不受影响。';
+
 	/// zh-CN: '清空最近观看'
 	String get recentClear => '清空最近观看';
 
@@ -15996,6 +16002,8 @@ extension on Translations {
 			'iptv.recentTitle' => '最近观看',
 			'iptv.recentWatched' => ({required Object time}) => '上次观看 ${time}',
 			'iptv.recentRemove' => '从最近观看中移除',
+			'iptv.recentRemoveTitle' => '从最近观看中移除？',
+			'iptv.recentRemoveDesc' => ({required Object name}) => '「${name}」将移出最近观看列表，频道本身不受影响。',
 			'iptv.recentClear' => '清空最近观看',
 			'iptv.recentClearTitle' => '清空最近观看？',
 			'iptv.recentClearDesc' => '只删除本机的观看记录，收藏和频道本身不受影响。',
@@ -16288,10 +16296,10 @@ extension on Translations {
 			'music.plazaFilterGroups' => '分类',
 			'music.plazaFilterTags' => '标签',
 			'music.plazaFilterDone' => '完成',
-			'music.sortRecommend' => '推荐',
-			'music.sortHot' => '最热',
 			_ => null,
 		} ?? switch (path) {
+			'music.sortRecommend' => '推荐',
+			'music.sortHot' => '最热',
 			'music.sortNew' => '最新',
 			'music.sortHotCollect' => '热藏',
 			'music.sortRise' => '飙升',
@@ -16802,10 +16810,10 @@ extension on Translations {
 			'music.syncHistoryTitle' => '连接历史',
 			'music.syncHistoryEmpty' => '这里啥也没有😮',
 			'music.syncHistoryDesc' => '连接过的服务器地址，点击选用。',
-			'music.syncChoose' => '选择',
-			'music.syncAuthCode' => '连接码',
 			_ => null,
 		} ?? switch (path) {
+			'music.syncChoose' => '选择',
+			'music.syncAuthCode' => '连接码',
 			'music.syncAuthCodeHint' => '服务端显示的连接码',
 			'music.syncMode' => '同步模式',
 			'music.syncConnect' => '连接',
@@ -17316,10 +17324,10 @@ extension on Translations {
 			'recorder.warningSizeCap' => '到达单个文件大小上限，这段录制已停止；分段已保留',
 			'recorder.stateIdle' => '未在录制',
 			'room.opening' => '正在打开房间',
-			'room.follow' => '关注',
-			'room.unfollow' => '已关注',
 			_ => null,
 		} ?? switch (path) {
+			'room.follow' => '关注',
+			'room.unfollow' => '已关注',
 			'room.unfollowAction' => '不再关注',
 			'room.unfollowConfirm' => ({required Object name}) => '不再关注 ${name} 的直播间？',
 			'room.reloadRoom' => '重新打开房间',
@@ -17830,10 +17838,10 @@ extension on Translations {
 			'settings.proxyModeOff' => '不使用代理',
 			'settings.proxyModeOffDesc' => '点播、节目单与备份的请求都直连。',
 			'settings.proxyModeSystem' => '跟随系统代理',
-			'settings.proxyModeSystemDesc' => '跟随系统配置的 HTTP 代理。',
-			'settings.proxyModeManual' => '手动代理',
 			_ => null,
 		} ?? switch (path) {
+			'settings.proxyModeSystemDesc' => '跟随系统配置的 HTTP 代理。',
+			'settings.proxyModeManual' => '手动代理',
 			'settings.proxyModeManualDesc' => '使用下方填写的主机与端口。',
 			'settings.proxySystemProbing' => '正在检测系统代理…',
 			'settings.proxySystemResolved' => ({required Object host}) => '系统代理：${host}',
@@ -18344,10 +18352,10 @@ extension on Translations {
 			'settings.playerGuideEntryHwdecBody' => '具体用哪种硬解路径。auto 全部尝试（个别机型可能花屏）；auto-safe 只用白名单内的安全路径（推荐）；带 -copy 的变体把解码结果拷回内存，滤镜和截图需要它。',
 			'settings.playerGuideEntryVoTitle' => '--vo',
 			'settings.playerGuideEntryVoBody' => 'mpv 把画面画到哪里。libmpv 画进 Flutter 纹理（内嵌播放器，默认）；gpu/gpu-next/direct3d 会打开独立的 mpv 原生窗口（不在应用画面内）；null 不渲染画面。',
-			'settings.playerGuideEntryAoTitle' => '--ao',
-			'settings.playerGuideEntryAoBody' => 'mpv 把声音送到哪个系统通道。Windows 用 wasapi，Android 用 audiotrack/aaudio/opensles；null 表示静音。',
 			_ => null,
 		} ?? switch (path) {
+			'settings.playerGuideEntryAoTitle' => '--ao',
+			'settings.playerGuideEntryAoBody' => 'mpv 把声音送到哪个系统通道。Windows 用 wasapi，Android 用 audiotrack/aaudio/opensles；null 表示静音。',
 			'settings.playerGuideEntryPresetDefaultTitle' => '均衡（推荐起点）',
 			'settings.playerGuideEntryPresetDefaultBody' => '清除自定义输出与解码器选择，交给 mpv 自动决定。大多数设备和网络的首选。',
 			'settings.playerGuideEntryPresetAndroidCompatTitle' => 'Android 硬解兼容',
@@ -18858,10 +18866,10 @@ extension on Translations {
 			'settings.hongguoCardRank' => '榜单排名',
 			'settings.hongguoCardTags' => '来源标签',
 			'settings.hongguoCardEpisodes' => '集数',
-			'settings.hongguoCardToday' => '今日标记',
-			'settings.hongguoCardScore' => '评分',
 			_ => null,
 		} ?? switch (path) {
+			'settings.hongguoCardToday' => '今日标记',
+			'settings.hongguoCardScore' => '评分',
 			'settings.hongguoCardFavorite' => '收藏标记',
 			'settings.hongguoCardHot' => '封面热度',
 			'settings.hongguoCardCategory' => '封面分类',
@@ -19372,10 +19380,10 @@ extension on Translations {
 			'vod.opening' => '正在打开视频…',
 			'vod.openFailed' => '视频打开失败',
 			'vod.up' => 'UP主',
-			'vod.uploaderVideos' => ({required Object count}) => '${count} 个视频',
-			'vod.openingSpeed' => '默认倍速',
 			_ => null,
 		} ?? switch (path) {
+			'vod.uploaderVideos' => ({required Object count}) => '${count} 个视频',
+			'vod.openingSpeed' => '默认倍速',
 			'vod.openingSpeedDesc' => '打开视频时的倍速；播放器菜单只改当前视频。',
 			'vod.finishAction' => '播放结束动作',
 			'vod.finishActionDesc' => '一集播完之后做什么。',
