@@ -25,6 +25,9 @@ import 'package:pure_live/modules/music/controller/sources/online_playlist_model
 /// The mg-music leaderboard view's boards, in its own order.
 const List<(String, String)> _kMgBoards = [
   ('27553319', '音乐榜'),
+  ('27186466', '咪咕尖叫热歌榜'),
+  ('23189800', '咪咕港台榜'),
+  ('23189399', '咪咕内地榜'),
   ('23603721', '影视榜'),
   ('23603926', '华语内地榜'),
   ('23603954', '华语港台榜'),
