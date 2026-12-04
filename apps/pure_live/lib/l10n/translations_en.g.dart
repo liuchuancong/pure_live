@@ -455,6 +455,8 @@ class _Translations$bilimusic$en extends Translations$bilimusic$zh_CN {
 	@override String get queue => 'Play queue';
 	@override String get lyricsEmpty => 'This subtitle track has no lines';
 	@override String get lyricsNone => 'No lyrics available (sign in to Bilibili in settings or enable LRCLIB fallback)';
+	@override String get lyricsNoSubtitle => 'This video has no subtitles; you can enable LRCLIB matching in settings';
+	@override String get lyricsNoMatch => 'This video has no subtitles, and LRCLIB found no lyrics for it either';
 	@override String get errorTitle => 'Playback failed';
 	@override String get opening => 'Loading audio stream…';
 	@override String get previous => 'Previous';
@@ -5632,6 +5634,8 @@ extension on TranslationsEn {
 			'bilimusic.queue' => 'Play queue',
 			'bilimusic.lyricsEmpty' => 'This subtitle track has no lines',
 			'bilimusic.lyricsNone' => 'No lyrics available (sign in to Bilibili in settings or enable LRCLIB fallback)',
+			'bilimusic.lyricsNoSubtitle' => 'This video has no subtitles; you can enable LRCLIB matching in settings',
+			'bilimusic.lyricsNoMatch' => 'This video has no subtitles, and LRCLIB found no lyrics for it either',
 			'bilimusic.errorTitle' => 'Playback failed',
 			'bilimusic.opening' => 'Loading audio stream…',
 			'bilimusic.previous' => 'Previous',
@@ -5643,10 +5647,10 @@ extension on TranslationsEn {
 			'bilimusic.settingsPlaybackSection' => 'Playback & audio',
 			'bilimusic.settingsDefaultPlayMode' => 'Playback mode',
 			'bilimusic.settingsDefaultPlayModeDesc' => 'Controls how the queue advances after a track ends, synced with the player bar.',
-			'bilimusic.settingsPreferDashAudio' => 'Prefer DASH audio stream',
-			'bilimusic.settingsPreferDashAudioDesc' => 'Request standalone audio tracks to save bandwidth; falls back to muxed stream when off.',
 			_ => null,
 		} ?? switch (path) {
+			'bilimusic.settingsPreferDashAudio' => 'Prefer DASH audio stream',
+			'bilimusic.settingsPreferDashAudioDesc' => 'Request standalone audio tracks to save bandwidth; falls back to muxed stream when off.',
 			'bilimusic.settingsAudioQuality' => 'Streaming audio quality',
 			'bilimusic.settingsAudioQualityDesc' => 'Preferred audio tier; falls back cleanly and reports the actual tier when unavailable.',
 			'bilimusic.settingsOfflineFirst' => 'Prefer downloaded files offline',
@@ -6157,10 +6161,10 @@ extension on TranslationsEn {
 			'hongguo.favoriteBadge' => ({required Object count}) => '${count} with new episodes',
 			'hongguo.reviews' => 'Series reviews',
 			'hongguo.reviewsEpisode' => 'This episode',
-			'hongguo.reviewsSeries' => 'Whole series',
-			'hongguo.reviewsEmpty' => 'No reviews yet',
 			_ => null,
 		} ?? switch (path) {
+			'hongguo.reviewsSeries' => 'Whole series',
+			'hongguo.reviewsEmpty' => 'No reviews yet',
 			'hongguo.rating' => ({required Object score}) => 'Rated ${score}',
 			'hongguo.ratingCount' => ({required Object count}) => '${count} ratings',
 			'hongguo.finished' => 'Ended',
@@ -6671,10 +6675,10 @@ extension on TranslationsEn {
 			'music.duplicateListTip' => ({required Object name}) => 'You collected "${name}" before. Pull the latest and overwrite its tracks?',
 			'music.onlineUpdatedToast' => ({required Object name, required Object count}) => 'Updated "${name}": ${count} tracks.',
 			'music.onlineUpdateFailed' => 'The update failed; try again later.',
-			'music.boardCollect' => 'Collect board',
-			'music.selectionReposition' => 'Reposition',
 			_ => null,
 		} ?? switch (path) {
+			'music.boardCollect' => 'Collect board',
+			'music.selectionReposition' => 'Reposition',
 			'music.repositionTitle' => ({required Object count}) => 'Move the ${count} selected songs to position:',
 			'music.repositionHint' => 'Type the position to move them to',
 			'music.selectionMoveTo' => 'Move to',
@@ -7185,10 +7189,10 @@ extension on TranslationsEn {
 			'music.syncForgetCleared' => 'Server authorization cleared',
 			'music.syncInvalidAddress' => 'Invalid server address',
 			'music.syncForgetKey' => 'Forget authorization',
-			'music.syncForgetKeyDesc' => 'Drop the stored key and re-auth with the code next time.',
-			'music.syncNote' => 'Lists sync with a lx-music desktop server: recent, favourites and your playlists. The server merges using the chosen mode.',
 			_ => null,
 		} ?? switch (path) {
+			'music.syncForgetKeyDesc' => 'Drop the stored key and re-auth with the code next time.',
+			'music.syncNote' => 'Lists sync with a lx-music desktop server: recent, favourites and your playlists. The server merges using the chosen mode.',
 			'music.syncServer' => 'Server Mode',
 			'music.syncServerEnable' => 'Enable sync service',
 			'music.syncServerTip' => 'Data is transmitted in plaintext; use it on a trusted network',
@@ -7699,10 +7703,10 @@ extension on TranslationsEn {
 			'room.emotes' => 'Emotes',
 			'room.emotesEmpty' => 'No emoticons seen in this room yet',
 			'room.fullscreenOn' => 'Enter fullscreen',
-			'room.fullscreenOff' => 'Leave fullscreen',
-			'room.fullscreenFailed' => 'Could not enter fullscreen',
 			_ => null,
 		} ?? switch (path) {
+			'room.fullscreenOff' => 'Leave fullscreen',
+			'room.fullscreenFailed' => 'Could not enter fullscreen',
 			'room.lockControls' => 'Lock the controls',
 			'room.unlockControls' => 'Unlock the controls',
 			'room.chatTitle' => 'Chat',
@@ -8213,10 +8217,10 @@ extension on TranslationsEn {
 			'settings.githubMirrorCustomDomain' => 'Custom mirror domain',
 			'settings.githubMirrorCustomDesc' => 'Starts with https:// and prefixes the original address.',
 			'settings.githubMirrorList' => 'Mirror addresses',
-			'settings.githubMirrorRefresh' => 'Fetch from the remote list',
-			'settings.githubMirrorRefreshing' => 'Fetching the remote mirrors…',
 			_ => null,
 		} ?? switch (path) {
+			'settings.githubMirrorRefresh' => 'Fetch from the remote list',
+			'settings.githubMirrorRefreshing' => 'Fetching the remote mirrors…',
 			'settings.githubMirrorNever' => 'The remote list has not been fetched yet.',
 			'settings.githubMirrorUpdated' => ({required Object time}) => 'Remote list updated ${time}',
 			'settings.githubMirrorFailed' => ({required Object error}) => 'The remote list could not be fetched: ${error}',
@@ -8727,10 +8731,10 @@ extension on TranslationsEn {
 			'settings.playerGuideEntryScaleTitle' => '--scale',
 			'settings.playerGuideEntryScaleBody' => 'Upscaling kernel. lanczos is the balanced pick; ewa_lanczossharp the sharpest; ewa_lanczos4sharpest is designed for interpolation; bilinear/nearest are fastest but soft or blocky. Mobile only offers lanczos and bilinear.',
 			'settings.playerGuideEntryDeinterlaceTitle' => '--deinterlace',
-			'settings.playerGuideEntryDeinterlaceBody' => 'Deinterlacing. Modern streams are progressive — leave on auto; only legacy TV/capture sources need yes.',
-			'settings.playerGuideEntryDanmakuLoadTitle' => 'Cutting danmaku load',
 			_ => null,
 		} ?? switch (path) {
+			'settings.playerGuideEntryDeinterlaceBody' => 'Deinterlacing. Modern streams are progressive — leave on auto; only legacy TV/capture sources need yes.',
+			'settings.playerGuideEntryDanmakuLoadTitle' => 'Cutting danmaku load',
 			'settings.playerGuideEntryDanmakuLoadBody' => 'In Settings → Danmaku style, lower the font size, speed or opacity, or hide the flying layer, to cut load on weak devices.',
 			'settings.playerGuideEntryHwdecCodecsTitle' => '--hwdec-codecs',
 			'settings.playerGuideEntryHwdecCodecsBody' => 'Which codecs hardware-decode. Defaults to all; if a codec glitches, narrow the range to one that excludes it (software fallback).',
@@ -9241,10 +9245,10 @@ extension on TranslationsEn {
 			'settings.hongguoQuality1080' => '1080P',
 			'settings.hongguoQuality720' => '720P',
 			'settings.hongguoQuality540' => '540P',
-			'settings.hongguoQuality480' => '480P',
-			'settings.hongguoQuality360' => '360P',
 			_ => null,
 		} ?? switch (path) {
+			'settings.hongguoQuality480' => '480P',
+			'settings.hongguoQuality360' => '360P',
 			'settings.hongguoDeviceReset' => 'Reset device identity',
 			'settings.hongguoDeviceResetDesc' => 'Forgets the anonymous device; registers again on the next play.',
 			'settings.navLogs' => 'Logs',
@@ -9755,10 +9759,10 @@ extension on TranslationsEn {
 			'vod.opening' => 'Opening the video…',
 			'vod.openFailed' => 'The video could not be opened',
 			'vod.up' => 'Uploader',
-			'vod.uploaderVideos' => ({required Object count}) => '${count} videos',
-			'vod.openingSpeed' => 'Opening speed',
 			_ => null,
 		} ?? switch (path) {
+			'vod.uploaderVideos' => ({required Object count}) => '${count} videos',
+			'vod.openingSpeed' => 'Opening speed',
 			'vod.openingSpeedDesc' => 'Speed a video opens with; the in-player menu only changes this one.',
 			'vod.finishAction' => 'When a part ends',
 			'vod.finishActionDesc' => 'What happens after the last frame of a part.',

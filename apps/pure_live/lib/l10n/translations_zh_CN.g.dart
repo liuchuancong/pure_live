@@ -1163,6 +1163,12 @@ class Translations$bilimusic$zh_CN {
 	/// zh-CN: '暂无可用歌词（可在设置中登录 B 站获取更多字幕或开启 LRCLIB 匹配）'
 	String get lyricsNone => '暂无可用歌词（可在设置中登录 B 站获取更多字幕或开启 LRCLIB 匹配）';
 
+	/// zh-CN: '该视频没有可用字幕；可在设置里开启 LRCLIB 匹配'
+	String get lyricsNoSubtitle => '该视频没有可用字幕；可在设置里开启 LRCLIB 匹配';
+
+	/// zh-CN: '该视频没有可用字幕，LRCLIB 也未匹配到这首歌的歌词'
+	String get lyricsNoMatch => '该视频没有可用字幕，LRCLIB 也未匹配到这首歌的歌词';
+
 	/// zh-CN: '播放失败'
 	String get errorTitle => '播放失败';
 
@@ -15243,6 +15249,8 @@ extension on Translations {
 			'bilimusic.queue' => '播放队列',
 			'bilimusic.lyricsEmpty' => '该字幕轨道暂无内容',
 			'bilimusic.lyricsNone' => '暂无可用歌词（可在设置中登录 B 站获取更多字幕或开启 LRCLIB 匹配）',
+			'bilimusic.lyricsNoSubtitle' => '该视频没有可用字幕；可在设置里开启 LRCLIB 匹配',
+			'bilimusic.lyricsNoMatch' => '该视频没有可用字幕，LRCLIB 也未匹配到这首歌的歌词',
 			'bilimusic.errorTitle' => '播放失败',
 			'bilimusic.opening' => '正在加载音频流…',
 			'bilimusic.previous' => '上一首',
@@ -15254,10 +15262,10 @@ extension on Translations {
 			'bilimusic.settingsPlaybackSection' => '播放与音频',
 			'bilimusic.settingsDefaultPlayMode' => '播放模式',
 			'bilimusic.settingsDefaultPlayModeDesc' => '控制队列播放完当前曲目后的切歌方式，与播放栏保持同步。',
-			'bilimusic.settingsPreferDashAudio' => '优先 DASH 音频流',
-			'bilimusic.settingsPreferDashAudioDesc' => '优先请求独立音频轨以节省流量；关闭时回退到合流地址。',
 			_ => null,
 		} ?? switch (path) {
+			'bilimusic.settingsPreferDashAudio' => '优先 DASH 音频流',
+			'bilimusic.settingsPreferDashAudioDesc' => '优先请求独立音频轨以节省流量；关闭时回退到合流地址。',
 			'bilimusic.settingsAudioQuality' => '在线播放音质',
 			'bilimusic.settingsAudioQualityDesc' => '偏好音质阶梯；若当前账号无权限或视频未提供该档位将自动降级并如实显示。',
 			'bilimusic.settingsOfflineFirst' => '已下载曲目离线优先',
@@ -15768,10 +15776,10 @@ extension on Translations {
 			'hongguo.favoriteBadge' => ({required Object count}) => '${count} 部有新集',
 			'hongguo.reviews' => '剧评',
 			'hongguo.reviewsEpisode' => '本集评论',
-			'hongguo.reviewsSeries' => '整剧剧评',
-			'hongguo.reviewsEmpty' => '还没有剧评',
 			_ => null,
 		} ?? switch (path) {
+			'hongguo.reviewsSeries' => '整剧剧评',
+			'hongguo.reviewsEmpty' => '还没有剧评',
 			'hongguo.rating' => ({required Object score}) => '评分 ${score}',
 			'hongguo.ratingCount' => ({required Object count}) => '${count} 人评分',
 			'hongguo.finished' => '已完结',
@@ -16282,10 +16290,10 @@ extension on Translations {
 			'music.duplicateListTip' => ({required Object name}) => '你之前已收藏过「${name}」，是否拉取最新并覆盖里面的歌曲？',
 			'music.onlineUpdatedToast' => ({required Object name, required Object count}) => '已更新「${name}」：${count} 首。',
 			'music.onlineUpdateFailed' => '更新失败，请稍后再试。',
-			'music.boardCollect' => '收藏榜单',
-			'music.selectionReposition' => '调整位置',
 			_ => null,
 		} ?? switch (path) {
+			'music.boardCollect' => '收藏榜单',
+			'music.selectionReposition' => '调整位置',
 			'music.repositionTitle' => ({required Object count}) => '将已选的 ${count} 首歌曲的位置调整到：',
 			'music.repositionHint' => '请输入要调整到第几个位置',
 			'music.selectionMoveTo' => '移动到',
@@ -16796,10 +16804,10 @@ extension on Translations {
 			'music.syncForgetCleared' => '已清除服务器授权',
 			'music.syncInvalidAddress' => '服务器地址不合法',
 			'music.syncForgetKey' => '清除授权',
-			'music.syncForgetKeyDesc' => '删除已保存的密钥，下次连接用连接码重新授权。',
-			'music.syncNote' => '与 lx-music 桌面端同步：试听、收藏与自建歌单，服务端按所选模式合并。',
 			_ => null,
 		} ?? switch (path) {
+			'music.syncForgetKeyDesc' => '删除已保存的密钥，下次连接用连接码重新授权。',
+			'music.syncNote' => '与 lx-music 桌面端同步：试听、收藏与自建歌单，服务端按所选模式合并。',
 			'music.syncServer' => '服务端模式',
 			'music.syncServerEnable' => '启用同步服务',
 			'music.syncServerTip' => '由于数据是明文传输，请在受信任的网络下使用',
@@ -17310,10 +17318,10 @@ extension on Translations {
 			'room.emotes' => '表情',
 			'room.emotesEmpty' => '这个房间还没出现过表情',
 			'room.fullscreenOn' => '进入全屏',
-			'room.fullscreenOff' => '退出全屏',
-			'room.fullscreenFailed' => '无法进入全屏',
 			_ => null,
 		} ?? switch (path) {
+			'room.fullscreenOff' => '退出全屏',
+			'room.fullscreenFailed' => '无法进入全屏',
 			'room.lockControls' => '锁定控件',
 			'room.unlockControls' => '解锁控件',
 			'room.chatTitle' => '聊天',
@@ -17824,10 +17832,10 @@ extension on Translations {
 			'settings.githubMirrorCustomDomain' => '自定义加速域名',
 			'settings.githubMirrorCustomDesc' => '以 https:// 开头，拼在原始地址前。',
 			'settings.githubMirrorList' => '镜像地址',
-			'settings.githubMirrorRefresh' => '从远程更新',
-			'settings.githubMirrorRefreshing' => '正在获取远程镜像…',
 			_ => null,
 		} ?? switch (path) {
+			'settings.githubMirrorRefresh' => '从远程更新',
+			'settings.githubMirrorRefreshing' => '正在获取远程镜像…',
 			'settings.githubMirrorNever' => '尚未获取远程镜像。',
 			'settings.githubMirrorUpdated' => ({required Object time}) => '远程更新于 ${time}',
 			'settings.githubMirrorFailed' => ({required Object error}) => '远程获取失败：${error}',
@@ -18338,10 +18346,10 @@ extension on Translations {
 			'settings.playerGuideEntryScaleTitle' => '--scale',
 			'settings.playerGuideEntryScaleBody' => '画面放大算法。lanczos 均衡推荐；ewa_lanczossharp 最锐利；ewa_lanczos4sharpest 专为插帧设计；bilinear/nearest 最快但糊或块状。移动端只提供 lanczos 与 bilinear。',
 			'settings.playerGuideEntryDeinterlaceTitle' => '--deinterlace',
-			'settings.playerGuideEntryDeinterlaceBody' => '反交错处理。直播源基本都是逐行的，保持自动即可；只有老电视信号或采集卡源才需要开启。',
-			'settings.playerGuideEntryDanmakuLoadTitle' => '弹幕较多时减轻负担',
 			_ => null,
 		} ?? switch (path) {
+			'settings.playerGuideEntryDeinterlaceBody' => '反交错处理。直播源基本都是逐行的，保持自动即可；只有老电视信号或采集卡源才需要开启。',
+			'settings.playerGuideEntryDanmakuLoadTitle' => '弹幕较多时减轻负担',
 			'settings.playerGuideEntryDanmakuLoadBody' => '在设置 → 弹幕样式里调低字号、速度或不透明度，或关闭画面飞行弹幕，可显著减轻低配设备的负担。',
 			'settings.playerGuideEntryHwdecCodecsTitle' => '--hwdec-codecs',
 			'settings.playerGuideEntryHwdecCodecsBody' => '限制哪些编码格式走硬解。默认全部编码格式；某编码黑屏或花屏时，把范围收窄到不含它的档位（回退软解）。',
@@ -18852,10 +18860,10 @@ extension on Translations {
 			'settings.hongguoQuality1080' => '1080P',
 			'settings.hongguoQuality720' => '720P',
 			'settings.hongguoQuality540' => '540P',
-			'settings.hongguoQuality480' => '480P',
-			'settings.hongguoQuality360' => '360P',
 			_ => null,
 		} ?? switch (path) {
+			'settings.hongguoQuality480' => '480P',
+			'settings.hongguoQuality360' => '360P',
 			'settings.hongguoDeviceReset' => '重置设备身份',
 			'settings.hongguoDeviceResetDesc' => '忘记匿名设备身份，下次播放重新注册。',
 			'settings.navLogs' => '日志',
@@ -19366,10 +19374,10 @@ extension on Translations {
 			'vod.opening' => '正在打开视频…',
 			'vod.openFailed' => '视频打开失败',
 			'vod.up' => 'UP主',
-			'vod.uploaderVideos' => ({required Object count}) => '${count} 个视频',
-			'vod.openingSpeed' => '默认倍速',
 			_ => null,
 		} ?? switch (path) {
+			'vod.uploaderVideos' => ({required Object count}) => '${count} 个视频',
+			'vod.openingSpeed' => '默认倍速',
 			'vod.openingSpeedDesc' => '打开视频时的倍速；播放器菜单只改当前视频。',
 			'vod.finishAction' => '播放结束动作',
 			'vod.finishActionDesc' => '一集播完之后做什么。',

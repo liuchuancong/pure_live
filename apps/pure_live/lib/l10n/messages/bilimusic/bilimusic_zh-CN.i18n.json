@@ -50,6 +50,8 @@
   "queue": "播放队列",
   "lyricsEmpty": "该字幕轨道暂无内容",
   "lyricsNone": "暂无可用歌词（可在设置中登录 B 站获取更多字幕或开启 LRCLIB 匹配）",
+  "lyricsNoSubtitle": "该视频没有可用字幕；可在设置里开启 LRCLIB 匹配",
+  "lyricsNoMatch": "该视频没有可用字幕，LRCLIB 也未匹配到这首歌的歌词",
   "errorTitle": "播放失败",
   "opening": "正在加载音频流…",
   "previous": "上一首",

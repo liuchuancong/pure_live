@@ -50,6 +50,8 @@
   "queue": "Play queue",
   "lyricsEmpty": "This subtitle track has no lines",
   "lyricsNone": "No lyrics available (sign in to Bilibili in settings or enable LRCLIB fallback)",
+  "lyricsNoSubtitle": "This video has no subtitles; you can enable LRCLIB matching in settings",
+  "lyricsNoMatch": "This video has no subtitles, and LRCLIB found no lyrics for it either",
   "errorTitle": "Playback failed",
   "opening": "Loading audio stream…",
   "previous": "Previous",

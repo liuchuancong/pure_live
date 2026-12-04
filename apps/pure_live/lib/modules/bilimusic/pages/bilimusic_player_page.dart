@@ -9,12 +9,14 @@ import 'package:flutter_lyric/flutter_lyric.dart' as fl;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart' show GoRouterHelper;
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
+import 'package:live_sites/live_sites.dart' show SiteIds;
 import 'package:live_vod/live_vod.dart' show VodVideo;
 
 import 'package:pure_live/app/background/glass/live_glass.dart' show kLiveGlassHeroFrostSigma;
 import 'package:pure_live/app/providers/boot/environment_providers.dart' show adaptiveDeviceProvider;
 import 'package:pure_live/app/windows/chrome/window_chrome.dart'
     show WindowCaptionControls, WindowChromeState, WindowDragArea;
+import 'package:pure_live/features/account/account.dart' show accountsProvider;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/bilimusic/controller/bilimusic_eq.dart';
 import 'package:pure_live/modules/bilimusic/controller/bilimusic_library.dart';
@@ -529,6 +531,17 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
     );
   }
 
+  /// The no-lyrics line, honest about which link actually failed: a signed-in
+  /// session gains nothing from being told to sign in, and the LRCLIB
+  /// suggestion only makes sense while the matcher is off.
+  String _lyricEmptyMessage(Translations t, bool trackChosen) {
+    if (trackChosen) return t.bilimusic.lyricsEmpty;
+    final loggedIn = ref.watch(accountsProvider.select((a) => a.credentials[SiteIds.bilibili] != null));
+    if (!loggedIn) return t.bilimusic.lyricsNone;
+    final fallback = ref.watch(biliMusicSettingsProvider.select((s) => s.lyricFallback));
+    return fallback ? t.bilimusic.lyricsNoMatch : t.bilimusic.lyricsNoSubtitle;
+  }
+
   Widget _lyricSheet(Translations t, BiliMusicPlayback playback, bool wide) {
     final lines = playback.lyrics;
     _syncLyrics(lines, playback.position);
@@ -537,7 +550,7 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: DsSpace.s24),
           child: Text(
-            playback.lyricName.isNotEmpty ? t.bilimusic.lyricsEmpty : t.bilimusic.lyricsNone,
+            _lyricEmptyMessage(t, playback.lyricName.isNotEmpty),
             textAlign: TextAlign.center,
             style: DsTheme.of(context).typography.body.copyWith(color: OnVideoColors.inkSubtle),
           ),
