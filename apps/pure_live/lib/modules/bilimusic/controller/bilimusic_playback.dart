@@ -295,10 +295,6 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
   int _generation = 0;
   final Random _random = Random();
 
-  /// Where the next open starts — a recent-list play carries its own resume
-  /// point; a fresh play carries zero.
-  Duration _resumeAt = Duration.zero;
-
   // -- Shuffle: a permutation the walk advances, not dice per step ----------
   /// The queue positions in the order shuffle plays them; empty unless the
   /// mode is shuffle.
@@ -490,8 +486,17 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
   /// Plays [song], optionally inside [queue] at [index]. A replay of the
   /// song already open on the engine just toggles the transport unless
   /// [forceReload] is true — a restored queue's song has no engine yet, so
-  /// its first tap opens instead of pausing.
-  Future<void> play(BiliSong song, {List<BiliSong>? queue, int? index, bool forceReload = false}) async {
+  /// its first tap opens instead of pausing. [resumeAt] is where this one
+  /// open starts; it travels with the open rather than sitting on the
+  /// controller, so a failed open can never hand its point to the next
+  /// song.
+  Future<void> play(
+    BiliSong song, {
+    List<BiliSong>? queue,
+    int? index,
+    bool forceReload = false,
+    Duration resumeAt = Duration.zero,
+  }) async {
     final current = state.song;
     if (!forceReload &&
         _handle != null &&
@@ -523,7 +528,7 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
     );
     if (state.mode == BiliPlayMode.shuffle) _syncShuffle();
     _persistQueueSoon();
-    await _open(song, generation);
+    await _open(song, generation, resumeAt: resumeAt);
   }
 
   /// Plays a whole list from its head — a playlist's or a search page's
@@ -755,10 +760,10 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
   Future<void> playResumed(BiliSong song, {required int positionMs, required List<BiliSong> queue, int? index}) {
     final settings = ref.read(biliMusicSettingsProvider);
     final tail = Duration(milliseconds: song.durationMs <= 0 ? 0 : song.durationMs);
-    _resumeAt = !settings.resumePlayback || positionMs >= tail.inMilliseconds - _kResumeTail.inMilliseconds
+    final resumeAt = !settings.resumePlayback || positionMs >= tail.inMilliseconds - _kResumeTail.inMilliseconds
         ? Duration.zero
         : Duration(milliseconds: positionMs);
-    return play(song, queue: queue, index: index, forceReload: true);
+    return play(song, queue: queue, index: index, forceReload: true, resumeAt: resumeAt);
   }
 
   /// Toggles the transport. A restored queue's song has no engine behind it
@@ -768,8 +773,7 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
     if (song == null || state.loading) return;
     final handle = _handle;
     if (handle == null) {
-      _resumeAt = state.position;
-      await play(song, queue: state.queue, index: state.index, forceReload: true);
+      await play(song, queue: state.queue, index: state.index, forceReload: true, resumeAt: state.position);
       return;
     }
     if (state.playing) {
@@ -926,7 +930,7 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
   /// Opens [song]: a downloaded file first (the offline rule — no traffic,
   /// no expiring address), then the DASH audio track at the settings' tier
   /// (the muxed answer when DASH served nothing), and the lyrics behind.
-  Future<void> _open(BiliSong song, int generation) async {
+  Future<void> _open(BiliSong song, int generation, {required Duration resumeAt}) async {
     final settings = ref.read(biliMusicSettingsProvider);
     if (settings.offlineFirst) {
       try {
@@ -939,6 +943,7 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
             generation: generation,
             served: local.toLowerCase().endsWith('.flac') ? BiliAudioQuality.flac : BiliAudioQuality.auto,
             offline: true,
+            resumeAt: resumeAt,
           );
           return;
         }
@@ -973,6 +978,7 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
       generation: generation,
       served: picked == null ? BiliAudioQuality.auto : _servedTierOf(picked),
       offline: false,
+      resumeAt: resumeAt,
     );
   }
 
@@ -992,6 +998,7 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
     required int generation,
     required BiliAudioQuality served,
     required bool offline,
+    required Duration resumeAt,
   }) async {
     if (uri.scheme.isEmpty) {
       state = state.copyWith(loading: false, error: _messageOf(const VodFailure('the source named no audio')));
@@ -1020,8 +1027,7 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
     _handle = handle;
     _bind(handle);
     _holdSound();
-    final resume = _resumeAt;
-    _resumeAt = Duration.zero;
+    final resume = resumeAt;
     try {
       await handle.open(
         PlayerSource.of(
