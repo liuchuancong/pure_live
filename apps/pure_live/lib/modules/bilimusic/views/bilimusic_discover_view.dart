@@ -187,7 +187,9 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
         _searching = false;
       });
     } on Object catch (error) {
-      if (!mounted) return;
+      // A newer ask took over while this lookup ran: its failure is not this
+      // field's anymore — the same rule the success path above obeys.
+      if (!mounted || gen != _searchGen) return;
       setState(() {
         _searchError = '$error';
         _searching = false;

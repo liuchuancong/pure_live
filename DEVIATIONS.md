@@ -124,10 +124,15 @@
      history/popular/area_rooms 固定底行与 music 两列表单独补齐；本条关闭。
 
 4. **红果下载页 build 期间同步扫盘**
-   - 位置：`apps/pure_live/lib/modules/hongguo/pages/hongguo_downloads_page.dart:239-242`
+   - 位置：`apps/pure_live/lib/modules/hongguo/pages/hongguo_downloads_page.dart:239-246`
    - 现象：`build` 中写入 `_strandedFingerprint/_strandedCache` 并同步调 `stranded()` 扫盘，
      属 build 副作用反模式，易引回归。
-   - 未自动修改的原因：数据层行为重构，非 UI 微修；无运行时验证手段。
+   - 原未自动修改的原因：数据层行为重构，非 UI 微修；无运行时验证手段。
+   - **✅ 已于轮次 G（第三循环）复核关闭（维持现状）**：录条时引用的行号（239-242）即指纹门控
+     代码本身——同步扫盘只在 done 集合/目录指纹变化时发生，running tick 不再触发 stat，实质
+     缓解已在此前轮次落地；残余的「build 内写字段」与 G（第二循环）为 bilimusic 补修后接受关闭
+     的模式完全同型（`bilimusic_downloads_view.dart:145-153` 同为 build 内指纹门控写缓存字段），
+     按同款口径维持现状，不再单列待办。
 
 ## 2026-12-04 轮次 A（music）
 

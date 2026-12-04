@@ -2,9 +2,77 @@
 
 > 每 20 分钟一轮、按 A–G 队列循环：A music · B live(popular/favorites/history/areas/search) ·
 > C live(multiview/recorder/room)+iptv · D vod+huya · E hongguo+bilimusic ·
-> F layouts/settings/公共组件 · G 复检收口。只保留最近有效记录：第三循环 A–F 六轮全文在案，
-> 第二循环 F/G 两轮全文在案、A–E 压缩为文末摘要表；第一循环 A–G 均已压缩为摘要表
+> F layouts/settings/公共组件 · G 复检收口。只保留最近有效记录：第三循环 A–G 七轮全文在案，
+> 第二循环 A–G 均已压缩为文末摘要表；第一循环 A–G 均已压缩为摘要表
 > （明细见各自 commit 与 DEVIATIONS.md）。
+
+## 轮次 G（第三循环）：复检收口 — 2026-12-05
+
+提交：本条所在 commit（3 文件：1 dart 补修 + DEVIATIONS.md + 本记录）；`dart analyze lib`：**No issues found!**（零残留）；
+本轮无 i18n 改动，`dart run slang` 未执行；`dart format` 本轮 1 个 dart 文件 0 changed。
+审查方式：3 个并行只读代理对第三循环 A–F 六轮修复逐项核对（A+B 17 项、C+D 17 项、E+F 25 项，共 59 项，
+每项引用现行 file:line 与关键代码行）+ 主会话对六轮 commit numstat 横扫（改动面与台账申报一致）+
+公共交互组件回归窗口核查（F 轮代码 commit 9ce0e3d06 即 HEAD、自该提交起 lib/shared 与 settings 零改动，
+F 轮已对其全量复审，无新增回归面）。
+
+### A–F 复检结果：59/59 在位
+
+- **A（music，6df41df7b，15 dart +364/−193）**：广场 `lastFailed`+失败横幅+失败页重试、`_import` on Object、
+  搜索 (tracks 恒等, query) 记忆化、charts 头部 45% 折叠、discover/local/榜单 extent 随字号、EQ 气泡与 4 处
+  钉宽读数 FittedBox、歌曲行三钮/最近清空/歌词预览 DsTooltip、`searchTypeGroup`/`songlistTabGroup` 双语在位。
+- **B（live，1ac0e7029）**：history `_refreshAll` on Object+danger toast、popular `_showPage` search.error
+  早退+重试 `_page=1`、搜索历史 45% ConstrainedBox、popular/areas `_persist` 写侧兜底、WebView2 下载分支
+  launchUrl 返回值 toast、stripTag `contains` 复查。
+- **C（c36dcdd20）**：room `_with` `error ?? state.error`+六成功点 clearError（实现为 `_with` 的命名参数，
+  功能等价）、multiview assign 移动语义、recorder `_editQuality` 按 id 重读、iptv 三 tab 底距、锁定态垂直
+  拖动 handler 置 null（等价门禁）、`deferDeactivate` 可取消、autoLowQuality 入状态+toolbar watch、表情面板
+  双 Flexible、发送 `_sending` 守卫、留言板失败条、`paneFailureText` 归一。
+- **D（c7b627c60）**：两 UP 主页 RouteAware didPopNext 重 open 自己（huya 兼恢复 replay tab）、
+  `downloadFailureText` 四接入点、6 处 `VodFailure.message` 入库、exchangeFailed toast（identical 去重）、
+  `_starting` 守卫+保活 dispose 释放、近结尾续播归零。
+- **E（63aa56d5c+cdaca32eb）**：QR 轮询 done 只停轮询不 pop、弹幕/评论/剧评/相关 generation 守卫四兄弟、
+  评论面板 RouteAware didPopNext、feeds 首屏失败写空集/追页失败保留、shuffle 骑现成置换表、removeAt 删当前
+  行真切歌、`renditionNone`/`favoritesRemoveDesc`/`downloadEta` 三键双语在位、`hongguoSeriesRowExtentOf`
+  恰 7 处、`_searchGen`/`_picksGen`、`kBiliSongRowHeight=56` 单源、fromJson 回读 error。
+- **F（9ce0e3d06）**：semanticFormatter 回调参数、hold `reset()`+`_resetAll` 恰十一项、module_playback
+  try/on Object、player_kernel/room_card confirm 前预捕获、`_portError` 行内报错、`_packageInfo` 问一次、
+  showAppConfirm Slang 默认文案、paged_card_list `_turningPage`、CardList StatefulWidget `_asking`、
+  RoomCoverChip `maxLines ?? 1`、bilimusic ETA 包 `downloadEta`、`proxyPortInvalid` 双语在位+13 孤儿键
+  两语言零命中（recorder/music 域同名键在用不相干，符合申报）。
+
+### 复检发现并补修（1 项，E 轮引入的回归）
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| bilimusic_discover_view.dart `_lookupBvid` catch | E 轮给 `_search`/`_loadSearchPage`/`_loadPicks` 加了 `_searchGen` 代次守卫，但 bvid 直查的**错误路径漏了**：success 分支有 `gen != _searchGen` 早退（:173），catch 只有 `!mounted`（:190）——旧 bvid 查询失败撞上新搜索在飞时，把新搜索的 loading footer 洗成旧错误并提前落 `_searching=false` → 对齐姊妹 `_loadSearchPage` catch 口径补 `gen != _searchGen` |
+
+### DEVIATIONS 复核（1 关闭，其余保留）
+
+- 「红果下载页 build 期间同步扫盘」**复核关闭（维持现状）**：录条行号即指纹门控代码本身
+  （hongguo_downloads_page.dart:239-246），同步扫盘只在 done 集合/目录指纹变化时发生，实质缓解此前轮次
+  已落地；残余的 build 内写缓存字段与 G（第二循环）为 bilimusic 补修并接受关闭的模式完全同型
+  （bilimusic_downloads_view.dart:145-153），按同款口径不再单列待办。
+- 其余 16 条复核后保留：产品/数据一致性类（superChatIncludesMembership 死置、chatPanelWidth 死置、
+  downloadWriteLyric 死设置、红果 .part 遗留、bilimusic rename 占位、代理密码清除无确认、忘记连接码/
+  吊销设备/重置设备无确认）待人工决策；视觉/交互取舍类（multiview 色值两处、卡片阴影两派、壁纸失败态
+  三形态、GitHub 镜像删除无确认、`_BarProgress` 触控高度、room_bottom_panel 死代码、沉浸顶栏极窄溢出、
+  设置域 build 同步 IO 两处、vod 剧集浮层全量构建）待实测确认或属刻意设计。
+
+### 台账维护
+
+AI_INSPECTION_LOG.md 压缩：第二循环 F/G 两节全文压入文末摘要表（第二循环 A–G 齐全），
+第三循环 A–G 七轮全文在案。
+
+### 命令结果
+
+- `dart run slang`：未执行（本轮无 i18n 改动）
+- `dart format`（本轮 1 个 dart 文件）：0 changed
+- `dart analyze lib`：**No issues found!**
+
+未做运行时视觉验证，等用户构建后实测。本轮代码变化仅 1 处守卫补齐（bvid 查询失败不再干扰并发的新搜索），
+无可见 UI 变化。
+
+---
 
 ## 轮次 F（第三循环）：layouts / settings / 公共组件 三审 — 2026-12-05
 
@@ -298,93 +366,7 @@ eq_quick_sheet/lyric_quick_settings/detail_hero/quality_pill/browse_links/music_
 
 ---
 
-## 轮次 G（第二循环）：复检收口 — 2026-12-05
-
-提交：本条所在 commit（代码 1 项补修 + 台账压缩）；`dart analyze lib`：**No issues found!**（零残留）。
-审查方式：A–F 六轮修复逐轮抽样复核（grep 定位每轮代表性修复点）+ DEVIATIONS 全量复核 +
-公共交互组件回归窗口核查（自 F 轮代码 commit 9f675cb0a 起 lib/shared 与 settings panes 零改动，
-F 轮已对其全量复审，故无新增回归面）。
-
-### A–F 修复抽查（全部在位）
-
-- **A（music，4643d8c3f）**：`musicFileNameOf` 双分隔符正则（music_widgets.dart:731）、sleepChip 两档
-  `Flexible`（music_now_playing_bar.dart:712/748）、discover shelf 动态高 `musicPlaylistInfoHeight`
-  （music_discover_view.dart:416）— 在位。
-- **B（live，ab9e1a9a8）**：`searchFailed` 失败态标题（search_page.dart:1194）、follow_tag_picker
-  `_busy` 串行窗口（:46-96）、area_rooms 两处 `math.max` 底距（:122/243）、popular 三组 onLoadMore
-  mounted 守卫（:94/361/520+）— 在位。
-- **C（multiview/recorder/room+iptv，4a26e068b）**：`_RecorderFilter.matches` 前置 `this == all ||`
-  （recorder_page.dart:81）、iptv stackedMobile 画高 `math.max<double>(180, …)` 兜底
-  （iptv_play_page.dart:3275）、租约预取 `prefetchedForUrl` ×4（recorder_engine.dart）、
-  floating_room_player `ref.listen(playing)`（:260）— 在位。
-- **D（vod/huya，da6c5548d）**：huya 详情假失败 `task.error == null ? '' : …`
-  （huya_downloads_pane.dart:215）、huya replay `_load` 入口 `loading: true`（huya_video.dart:42）、
-  vod 历史/收藏单删确认双键（vod_personal_page.dart:167）— 在位。
-- **E（hongguo/bilimusic，a2fe64fc8+76f015fb5）**：红果 openEpisode `!mounted || _disposed` 守卫组
-  （hongguo_player_page.dart:598/613/686）、bilimusic 搜索 handoff `take()`+
-  `listenManual`（bilimusic_discover_view.dart:62/81）、暂停撞失败 failed 优先分支
-  （hongguo_downloads.dart:1062-1070）— 在位。
-- **F（layouts/settings/公共组件，9f675cb0a）**：背景清除与存储目录批量重置两处
-  `showAppConfirm`（background_panes.dart:189、data_cache_panes.dart:152）、sidebarWidth 零下限
-  `math.max(0, …)`（layout_policies.dart:84）、TvInputField focusNode 转发（tv_input_field.dart:135/
-  145/152）、`danmakuPreviewSample` 专用键（danmaku_panes.dart:1145）— 在位。
-
-### DEVIATIONS 复核与补修（1 项）
-
-- **E（第二循环）-3 补修**：bilimusic 下载列表每帧对 done 任务同步 stat
-  （bilimusic_downloads_view.dart）→ 缺失表改按 done 集合指纹跨 build 缓存
-  （`_missingFingerprint`/`_missingCache`，红果下载页 `_strandedFingerprint` 同款口径）；
-  「重新检查」按钮（`_recheck++`，原先仅靠 `final _ = _recheck;` 防 lint、只触发 rebuild 无真实
-  重查）接为缓存失效条件，按钮从此真实重查磁盘。行为取舍：done 集合不变期间外部删文件不再
-  每 tick 被发现，按「重新检查」或等队列变动即可刷新——DEVIATIONS 该条标注 ✅ 关闭。
-- 其余 13 条复核后保留：数据一致性/业务规则类（红果 .part 遗留、bilimusic rename 占位失败、
-  bilimusic downloadWriteLyric 死设置、代理密码清除、chatPanelWidth 死链路）待人工决策；
-  视觉/交互取舍类（红果沉浸顶栏极窄溢出、multiview 两处色值常量、壁纸失败态三形态、
-  GitHub 镜像删除/忘记连接码无确认、`_BarProgress` 触控高度、room_bottom_panel 死代码）
-  待实测确认或属刻意设计，不重改。
-
-### 命令结果
-
-- `dart run slang`：未执行（本轮无 i18n 改动）
-- `dart format`（本轮改动文件）：0 changed
-- `dart analyze lib`：**No issues found!**
-
-### 说明
-
-未做运行时视觉验证，等用户构建后实测。bilimusic「重新检查」按钮语义变化（原仅 rebuild、
-现真实重查磁盘）与缺失态刷新时机为可见行为变化，实测时优先核对。
-
----
-
-## 轮次 F（第二循环）：layouts / settings / 公共组件 复检 — 2026-12-04
-
-提交：9f675cb0a（12 文件，+60/−15）；`dart analyze lib`：**No issues found!**（本轮引入的 1 error + 1 info——math.max 钳制的 num/double 类型与 prefer_int_literals——当场清零，改用同文件既有 `math.max(0, …).toDouble()` 惯用法）；新 i18n 2 键（zh/en 同步）后 `dart run slang` 成功（0.34s）；`dart format` 7 个本轮文件 0 changed。
-审查方式：2 个并行只读代理逐文件审（settings 全 62 文件约 22.1k 行；layouts+shared/widgets+shared/layout 全 40 文件约 8.2k 行）+ 主会话逐项核实后修改。两份报告先核对了组件层兜底（desen_ui 0.3.3：AppDialog 内容层 Flexible+SingleChildScrollView、AppPanel sheetMaxShare maxHeight）与既有豁免档，未发现 P1/P2 问题，共 6 项低危全部修复：
-
-| 位置 | 问题 → 动作 |
-|---|---|
-| panes/background_panes.dart:182 | 「清除背景」直调 `controller.clear` 无确认（同模块导入文件删除有确认）→ `showAppConfirm(destructive: true)`，标题/描述复用 `backgroundClear/-Description`（clear 仅置 kind=none、文件保留，属可逆操作故低危） |
-| panes/data_cache_panes.dart:148 | `_resetAll` 一键丢弃全部 12 项文件夹自定义位置无确认（同文件单夹重置/清理均有确认）→ 开头补 `showAppConfirm(destructive: true)`，新键 `storageFoldersResetAllDescription` |
-| panes/danmaku_panes.dart:1143 | 弹幕预览条旁注复用 `backgroundPreviewMedia`（全仓其余 6 处均为「打开预览」动作词）→ 新专用键 `danmakuPreviewSample`「实时样例/Live sample」 |
-| layouts/app_shell.dart:737、desktop/title_bar.dart:118/242 | 快捷键 tooltip 三种格式并存（`⌘K`/`Ctrl K`/`Ctrl+B`，同族不一致）→ 统一 `Ctrl+K`/`Ctrl+N` 加号格式；侧栏钮补 mac 分支显示 `⌘B`（app_shell.dart:488 已注册 meta 绑定，非谎报） |
-| shared/layout/layout_policies.dart:82 | `ShellLayoutFacts.resolve` sidebarWidth 缺 0 下限（窗口 <200px 时为负传入 DsSidebar；同文件 `PageLayoutFacts.resolve:24` 有对称钳制）→ `math.max(0, …).toDouble()`（当前入口宽度门槛下不可达，纯防御） |
-| layouts/tv/tv_input_field.dart:138 | `DsTextField.multiline` 非 TV 分支静默丢弃 `widget.focusNode`（单行分支有转发；页面声明多行字段为焦点锚点时节点不一致）→ 补 `focusNode: widget.focusNode`（kit multiline 构造器有该参数，已核实） |
-
-检查过、无需改动（代理全量清单要点）：settings 62 文件其余全部（fontSize 命中 4 处均为弹幕配置值/字体样张豁免；Color 命中全在媒体舞台覆盖层/调色板/画布豁免档；预览页 SafeArea、pane inset、列表底距、弹窗滚动约束均合规；中文画质常量是平台 API 键经 UI 侧映射 Slang）；layouts/shared 侧（RenderFlex 全部 Expanded/Flexible 配对且 download_task_card 有 textScaler 分档正例；玻璃底栏手动 safeBottom 在位；showAppConfirm cancel=secondary+autofocus+danger 一致；mounted/RouteAware/Timer/StreamSubscription 释放链完整；PageLayoutScope 边界钳制齐全；TV 焦点管线与重试链有界）。
-
-有意的边界裁决：`music_stage_artwork.dart` 黑胶写生色、`SettingsPreviewChip` on-media 白字、透明色等沿用豁免档不动；GitHub 镜像删除/代理密码清除/壁纸失败态形态/chatPanelWidth 死链路维持 DEVIATIONS 既录不重改。
-
-### 命令结果
-
-- `dart run slang`：成功（0.34s）
-- `dart format`（7 个本轮 dart 文件）：0 changed
-- `dart analyze lib`：**No issues found!**
-
-未做运行时视觉验证，等用户构建后实测。背景清除确认框、弹幕预览条旁注文案为可见变化，实测时优先核对。
-
----
-
-## 第二循环摘要（A–E） — 2026-12-04
+## 第二循环摘要（A–G） — 2026-12-04
 
 | 轮次 | 范围 | 修复 | 提交 | 要点 |
 |---|---|---|---|---|
@@ -393,6 +375,8 @@ F 轮已对其全量复审，故无新增回归面）。
 | C | multiview/recorder/room+iptv 复检（49k 行） | 31 项 | 4a26e068b | **recorder 默认过滤器恒空与租约预取永不命中两个 P1 逻辑 bug**、iptv 画高 clamp 崩溃守卫与死代码 214 行清理、统计浮层避让聊天列、悬浮窗外部暂停不显 chrome、iptv 删源失败静默、字号钉死/minHeight/extent 随字号一批、观众口径统一、发送键空文本禁用；新 i18n 2 键；DEVIATIONS +2 |
 | D | vod+huya 复检（27k 行） | 21 项 | da6c5548d、76fe47f16(记录) | **huya 详情页假失败告警 P1**、replay 翻页 loading 恒缺守卫失效、历史/收藏单删与清空跳点确认补齐、手势条底距 14 处、封面角标字号钉死、QR 取码失败态、动态空态文案；新 i18n 5 键 |
 | E | hongguo+bilimusic 复检 | 34+31 项 | a2fe64fc8、76f015fb5、d22dd7f54(台账校订)、547f9e3de(DEVIATIONS补录) | **红果 openEpisode mounted 守卫 P1、bilimusic 搜索 handoff 静默丢失 P1**、弹幕暂停停泵+续飞重构、transport 订阅串台守卫、failed 优先（暂停不吞错误）、shuffle 游标失步、未准时长续播归零、每帧 N 次磁盘 stat 收敛、charts 空态、搜索追页失败重试、行高常量 `kBiliSongRowHeight`、死代码清理；新 i18n 7 键；DEVIATIONS 补录 downloadWriteLyric 死设置 |
+| F | layouts+settings+公共件 复检（settings 22.1k + layouts/shared 8.2k 行） | 6 项 | 9f675cb0a、4cfdfdcc7(记录) | 背景清除与存储目录批量重置补确认（destructive）、弹幕预览条旁注专用键 `danmakuPreviewSample`、快捷键 tooltip 统一 `Ctrl+K`/`Ctrl+N` 与侧栏钮 mac `⌘B`、`ShellLayoutFacts.sidebarWidth` 零下限钳制、TvInputField 多行分支补 focusNode 转发；新 i18n 2 键 |
+| G | 复检收口（A–F 抽查 + DEVIATIONS 复核） | 1 项 | 30ec0e374 | DEVIATIONS E-3 补修：bilimusic 下载缺失表按 done 集合指纹跨 build 缓存（`_missingFingerprint`/`_missingCache`）、「重新检查」按钮接为缓存失效条件兑现真实重查磁盘；A–F 修复抽查全部在位；台账压缩 A–E 为摘要表 |
 
 ---
 
