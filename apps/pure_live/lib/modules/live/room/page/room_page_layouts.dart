@@ -116,16 +116,9 @@ extension _RoomPageLayouts on _RoomPageState {
             children: [
               if (!hasDesktopChrome && safe.top > 0) SizedBox(height: safe.top),
               if (hasDesktopChrome)
-                _CompactDarkChrome(
-                  onLeave: onLeave,
-                  ownChrome: ownChrome,
-                  showTitle: !budget.showInfoBar,
-                ),
+                _CompactDarkChrome(onLeave: onLeave, ownChrome: ownChrome, showTitle: !budget.showInfoBar),
               if (budget.showInfoBar)
-                _RoomInlineInfoBar(
-                  width: width,
-                  onLeave: hasDesktopChrome ? null : onLeave,
-                )
+                _RoomInlineInfoBar(width: width, onLeave: hasDesktopChrome ? null : onLeave)
               else if (!hasDesktopChrome)
                 _CompactDarkChrome(onLeave: onLeave, ownChrome: false, showTitle: true),
               if (budget.showChatPanel) ...[

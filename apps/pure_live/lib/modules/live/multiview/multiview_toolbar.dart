@@ -55,9 +55,13 @@ final class _MultiviewToolbar extends ConsumerWidget {
         (state) => state.panes.values.any((pane) => pane.stage == MultiviewPaneStage.playing && !pane.paused),
       ),
     );
+    // Watched, not read off the notifier: a toggle that only flips this
+    // field publishes an otherwise-equal record, and an unread value kept
+    // the HD badge and the menu checks stale until a pane moved.
+    final autoLowQuality = ref.watch(multiviewPlaybackProvider.select((state) => state.autoLowQuality));
     final wallMuted = playback.allMuted || globallyMuted;
     final capacity = wall.layout.panes;
-    final ecoActive = controls.autoLowQuality && activeCount >= 5;
+    final ecoActive = autoLowQuality && activeCount >= 5;
 
     void toggleMute() {
       if (globallyMuted) {
@@ -144,7 +148,7 @@ final class _MultiviewToolbar extends ConsumerWidget {
         DsMenuItem(
           leading: const DsIcon(DsIcons.hd),
           label: Text(t.multiview.autoLowQuality),
-          checked: controls.autoLowQuality,
+          checked: autoLowQuality,
           onPressed: controls.toggleAutoLowQuality,
         ),
         if (hasPanes) ...[
@@ -213,10 +217,19 @@ final class _MultiviewToolbar extends ConsumerWidget {
                   label: Text(t.multiview.retryAll),
                   onPressed: onRetryAll,
                 ),
+              // The immersive wall needs an entry the phone can reach: the
+              // wide row's button is width-gated (>= 980) and the keyboard
+              // shortcut is no answer on a touch screen.
+              if (hasPanes)
+                DsMenuItem(
+                  leading: DsIcon(immersive ? DsIcons.minimize2 : DsIcons.maximize2),
+                  label: Text(immersive ? t.multiview.immersiveExit : t.multiview.immersiveEnter),
+                  onPressed: onToggleImmersive,
+                ),
               DsMenuItem(
                 leading: const DsIcon(DsIcons.hd),
                 label: Text(t.multiview.autoLowQuality),
-                checked: controls.autoLowQuality,
+                checked: autoLowQuality,
                 onPressed: controls.toggleAutoLowQuality,
               ),
               if (hasPanes) ...[

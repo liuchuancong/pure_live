@@ -21,6 +21,10 @@ final class _RoomChatComposerState extends ConsumerState<RoomChatComposer> {
   /// itself after every face would make a run of them impossible.
   bool _emotesOpen = false;
 
+  /// A send is in flight: the key goes dark so a double press cannot post
+  /// the same danmaku twice.
+  bool _sending = false;
+
   @override
   void initState() {
     super.initState();
@@ -99,7 +103,7 @@ final class _RoomChatComposerState extends ConsumerState<RoomChatComposer> {
     final sendButton = ValueListenableBuilder<TextEditingValue>(
       valueListenable: _field,
       builder: (context, value, _) {
-        final sendable = value.text.trim().isNotEmpty;
+        final sendable = value.text.trim().isNotEmpty && !_sending;
         return widget.immersive
             ? PlayerBarButton(
                 icon: DsIcons.send,
@@ -133,7 +137,13 @@ final class _RoomChatComposerState extends ConsumerState<RoomChatComposer> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: DsSpace.s8,
-            children: [if (_emotesOpen) emotePanel, row],
+            // The panel bends like the maxHeight branch's does: a host that
+            // caps this composer (a short chat column) leaves less than the
+            // panel's intrinsic 180, and only a flex child gives it back.
+            children: [
+              if (_emotesOpen) Flexible(child: emotePanel),
+              row,
+            ],
           )
         : Column(
             mainAxisSize: MainAxisSize.min,
@@ -180,14 +190,25 @@ final class _RoomChatComposerState extends ConsumerState<RoomChatComposer> {
   }
 
   Future<void> _send(String word) async {
-    if (word.trim().isEmpty) return;
+    if (word.trim().isEmpty || _sending) return;
+    // One round trip at a time: the platform would happily take a double
+    // send as two identical danmaku, and the local echo would follow suit.
+    setState(() => _sending = true);
     final failure = await ref.read(roomProvider.notifier).sendDanmaku(word);
     if (!mounted) return;
+    setState(() => _sending = false);
     if (failure == null) {
       _field.clear();
     } else {
-      // The platform's own reason: a refused send names what refused it.
-      showDsToast(context: context, title: context.t.room.sendFailed, description: failure);
+      // The controller answers in its own vocabulary: a capability gap and a
+      // stranger's exception travel as codes, said in words here; a platform
+      // refusal is the platform's own sentence and quotes as-is.
+      final description = switch (failure) {
+        'cannot send' => context.t.room.sendUnavailable,
+        'send-failed' => context.t.room.sendFailedGeneric,
+        _ => failure,
+      };
+      showDsToast(context: context, title: context.t.room.sendFailed, description: description);
     }
   }
 }

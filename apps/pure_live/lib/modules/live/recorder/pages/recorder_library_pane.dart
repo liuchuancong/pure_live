@@ -356,19 +356,25 @@ final class _RecorderLibraryPaneState extends ConsumerState<RecorderLibraryPane>
                   mainAxisSize: MainAxisSize.min,
                   spacing: 2,
                   children: [
-                    DsButton.icon(
-                      variant: !_gridMode ? DsButtonVariant.secondary : DsButtonVariant.ghost,
-                      size: DsSize.xs,
-                      semanticLabel: t.recorder.tabFiles,
-                      onPressed: () => setState(() => _gridMode = false),
-                      icon: const DsIcon(DsIcons.list, size: 14),
+                    DsTooltip(
+                      message: t.recorder.listView,
+                      child: DsButton.icon(
+                        variant: !_gridMode ? DsButtonVariant.secondary : DsButtonVariant.ghost,
+                        size: DsSize.xs,
+                        semanticLabel: t.recorder.listView,
+                        onPressed: () => setState(() => _gridMode = false),
+                        icon: const DsIcon(DsIcons.list, size: 14),
+                      ),
                     ),
-                    DsButton.icon(
-                      variant: _gridMode ? DsButtonVariant.secondary : DsButtonVariant.ghost,
-                      size: DsSize.xs,
-                      semanticLabel: t.recorder.tabFiles,
-                      onPressed: () => setState(() => _gridMode = true),
-                      icon: const DsIcon(DsIcons.layoutGrid, size: 14),
+                    DsTooltip(
+                      message: t.recorder.gridView,
+                      child: DsButton.icon(
+                        variant: _gridMode ? DsButtonVariant.secondary : DsButtonVariant.ghost,
+                        size: DsSize.xs,
+                        semanticLabel: t.recorder.gridView,
+                        onPressed: () => setState(() => _gridMode = true),
+                        icon: const DsIcon(DsIcons.layoutGrid, size: 14),
+                      ),
                     ),
                   ],
                 )
@@ -790,7 +796,7 @@ final class _RecorderLibraryPaneState extends ConsumerState<RecorderLibraryPane>
     final store = ref.read(recordingTasksProvider.notifier);
     var removed = 0;
     for (final take in takes) {
-      if (!await controller.deleteTake(take)) continue;
+      if (!await controller.deleteTake(take, refreshTree: false)) continue;
       removed++;
       final original = take.task;
       final file = take.filePath;
@@ -813,6 +819,9 @@ final class _RecorderLibraryPaneState extends ConsumerState<RecorderLibraryPane>
         await store.add(current.copyWith(filePath: current.takeDirectory, bytes: 0));
       }
     }
+    // Each take's tree scan is a full walk of the library root, so the batch
+    // scans once when the last folder is gone, not once per take.
+    if (removed > 0) await controller.refresh();
     return removed;
   }
 }
@@ -877,15 +886,23 @@ Future<void> playRecordingTake(
       // The library can hold several takes for one room. An older file going
       // from the player must not clear the newest take's path or warning.
       if (row != null) {
-        await ref
-            .read(recordingTasksProvider.notifier)
-            .setStopped(
-              row.id,
-              expectedStartedAt: row.startedAt,
-              filePath: row.takeDirectory,
-              bytes: 0,
-              warning: kRecordingFileDeletedWarning,
-            );
+        if (row.state == RecordingTaskState.stopped) {
+          await ref
+              .read(recordingTasksProvider.notifier)
+              .setStopped(
+                row.id,
+                expectedStartedAt: row.startedAt,
+                filePath: row.takeDirectory,
+                bytes: 0,
+                warning: kRecordingFileDeletedWarning,
+              );
+        } else {
+          // A waiting or failed row keeps its own state — only the gone
+          // file's record clears, the same verdict the task card's preview
+          // gives: a file-deleted stamp here would read over a subscription
+          // that is about to start.
+          await ref.read(recordingTasksProvider.notifier).add(row.copyWith(filePath: row.takeDirectory, bytes: 0));
+        }
       }
       await ref.read(recordingLibraryProvider.notifier).refresh();
     },

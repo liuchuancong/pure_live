@@ -6,6 +6,8 @@
   "swapPane": "Swap panes",
   "swapHere": "Move here",
   "paneFailed": "This pane could not play",
+  "paneNoCapability": "This site has no playback",
+  "paneNothingToPlay": "Nothing to play in this room",
   "retryPane": "Retry this pane",
   "pickerTitle": "Pick a room for pane {index}",
   "pickerEmptyTitle": "No followed rooms yet",

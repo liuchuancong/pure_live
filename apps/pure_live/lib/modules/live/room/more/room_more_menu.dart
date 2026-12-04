@@ -16,7 +16,8 @@ import 'package:pure_live/modules/live/room/page/room_layout_mode.dart' show Roo
 import 'package:pure_live/modules/live/room/page/room_screenshot.dart' show takeRoomScreenshot;
 import 'package:pure_live/modules/live/room/page/room_shortcuts.dart' show RoomShortcutBinding, showRoomShortcuts;
 import 'package:pure_live/modules/live/room/panels/room_panel.dart' show showRoomDetails, showRoomSleepTimer;
-import 'package:pure_live/modules/live/room/player/room_switcher.dart' show roomSwitcherDockedProvider, showRoomSwitcher;
+import 'package:pure_live/modules/live/room/player/room_switcher.dart'
+    show roomSwitcherDockedProvider, showRoomSwitcher;
 import 'package:pure_live/modules/live/room/player/sleep_timer.dart' show sleepTimerProvider;
 import 'package:pure_live/shared/shared.dart';
 

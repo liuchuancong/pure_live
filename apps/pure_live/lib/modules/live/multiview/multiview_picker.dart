@@ -76,12 +76,15 @@ final class _MultiviewPickerDock extends StatelessWidget {
                     ],
                   ),
                 ),
-                DsButton.icon(
-                  variant: DsButtonVariant.ghost,
-                  size: DsSize.sm,
-                  semanticLabel: t.common.close,
-                  onPressed: onClose,
-                  icon: const DsIcon(DsIcons.x, size: 16),
+                DsTooltip(
+                  message: t.common.close,
+                  child: DsButton.icon(
+                    variant: DsButtonVariant.ghost,
+                    size: DsSize.sm,
+                    semanticLabel: t.common.close,
+                    onPressed: onClose,
+                    icon: const DsIcon(DsIcons.x, size: 16),
+                  ),
                 ),
               ],
             ),

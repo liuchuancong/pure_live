@@ -160,8 +160,10 @@ final class RecordingLibraryController extends AsyncNotifier<List<RecordingTake>
   /// Deletes one take: the folder the recorder made, with its joined file, its
   /// segments and its chat log. A take that is still being written or joined is
   /// refused rather than pulled out from under the engine; the answer says
-  /// whether the caller may count the row as gone.
-  Future<bool> deleteTake(RecordingTake take) async {
+  /// whether the caller may count the row as gone. [refreshTree] names the
+  /// tree scan that follows — a batch caller scans once at the end instead of
+  /// once per take.
+  Future<bool> deleteTake(RecordingTake take, {bool refreshTree = true}) async {
     final task = _currentTaskOf(take);
     if (task != null && (task.state == RecordingTaskState.recording || task.postProcessing)) return false;
     if (!await _deletePath(take.folder)) {
@@ -169,7 +171,7 @@ final class RecordingLibraryController extends AsyncNotifier<List<RecordingTake>
       // A hand-dropped clip under the root is a file, not a take folder.
       if (file == null || !await _deletePath(file)) return false;
     }
-    await refresh();
+    if (refreshTree) await refresh();
     return true;
   }
 

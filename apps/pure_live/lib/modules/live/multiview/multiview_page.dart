@@ -1,4 +1,4 @@
-import 'dart:async' show Timer, unawaited;
+import 'dart:async' show unawaited;
 import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
@@ -8,7 +8,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart' show GoRouterHelper;
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
-import 'package:live_sites/live_sites.dart' show LivePlayQuality, LiveRoom, LiveRoomRefIdentity, LiveSite, LiveSiteRegistry, RoomContent;
+import 'package:live_sites/live_sites.dart'
+    show LivePlayQuality, LiveRoom, LiveRoomRefIdentity, LiveSite, LiveSiteRegistry, RoomContent;
 import 'package:media_core/media_core.dart' show MediaPlayerView;
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/settings.dart';
@@ -118,7 +119,10 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
       showDsToast(context: context, title: context.t.multiview.wallFull, status: DsStatus.warning);
     } else if (result.upgraded) {
       final panes = ref.read(multiviewProvider).layout.panes;
-      showDsToast(context: context, title: context.t.multiview.pickerUpgradedLayout(panes: panes));
+      showDsToast(
+        context: context,
+        title: context.t.multiview.pickerUpgradedLayout(panes: panes),
+      );
     }
   }
 
@@ -130,7 +134,10 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
 
   @override
   void dispose() {
-    Timer.run(() => _playbackNotifier.setActive(active: false));
+    // Deferred, and cancellable by a page arriving in the same turn: a bare
+    // Timer.run once fired after the fresh page's post-frame wake and put
+    // the wall back to sleep before it drew.
+    _playbackNotifier.deferDeactivate();
     super.dispose();
   }
 
@@ -594,7 +601,10 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
       showDsToast(context: context, title: context.t.multiview.wallFull, status: DsStatus.warning);
     } else if (result.upgraded) {
       final panes = ref.read(multiviewProvider).layout.panes;
-      showDsToast(context: context, title: context.t.multiview.pickerUpgradedLayout(panes: panes));
+      showDsToast(
+        context: context,
+        title: context.t.multiview.pickerUpgradedLayout(panes: panes),
+      );
     }
   }
 
@@ -611,17 +621,18 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
     live.forEach(_playbackNotifier.rememberRoom);
     final wall = ref.read(multiviewProvider);
     final hasEmpty = wall.slots.contains(null);
-    final added = await ref.read(multiviewProvider.notifier).addRooms(
-          live,
-          autoExpand: !hasEmpty || wall.layout.isAuto,
-          maxPanes: _deviceMaxPanes,
-        );
+    final added = await ref
+        .read(multiviewProvider.notifier)
+        .addRooms(live, autoExpand: !hasEmpty || wall.layout.isAuto, maxPanes: _deviceMaxPanes);
     if (!mounted) return;
     if (added == 0) {
       showDsToast(context: context, title: context.t.multiview.pickerNoLiveFollows);
       return;
     }
-    showDsToast(context: context, title: context.t.multiview.pickerFillAdded(count: added));
+    showDsToast(
+      context: context,
+      title: context.t.multiview.pickerFillAdded(count: added),
+    );
   }
 
   Future<void> _confirmClearAll(int count) async {

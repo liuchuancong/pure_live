@@ -1345,7 +1345,7 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
     // The engine, not the store's mirror: the mirror arrives through a
     // watch stream, and a quick double-press would read a stale side for
     // the second toast.
-    final wasRecording = ref.read(recorderEngineProvider).isRecording('iptv:${channel.id}');
+    final wasRecording = ref.read(recorderEngineProvider).isRecording('$kIptvRecordingPlatform:${channel.id}');
     // The toast is this verb's only answer, so a throw must land in it too.
     String? failure;
     try {
@@ -1766,7 +1766,7 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
         : ref.watch(
             recordingTasksProvider.select((state) {
               for (final task in state.tasks) {
-                if (task.id == 'iptv:${channel.id}' && task.state == RecordingTaskState.recording) {
+                if (task.id == '$kIptvRecordingPlatform:${channel.id}' && task.state == RecordingTaskState.recording) {
                   return task.startedAt;
                 }
               }
@@ -1784,7 +1784,7 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
           recordingTasksProvider.select(
             (state) => state.tasks.any(
               (task) =>
-                  task.id == 'iptv:${channel.id}' &&
+                  task.id == '$kIptvRecordingPlatform:${channel.id}' &&
                   task.state != RecordingTaskState.recording &&
                   !task.postProcessing &&
                   (task.filePath ?? '').trim().isNotEmpty,
@@ -2329,9 +2329,13 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
                                             // Locked, the picture answers neither.
                                             onDoubleTap: _locked ? null : _togglePictureFullscreen,
                                             // A vertical drag is the volume, the room's
-                                            // rule.
-                                            onVerticalDragStart: (_) => _beginVolumeDrag(),
-                                            onVerticalDragUpdate: (move) => _dragVolumeBy(move.delta.dy),
+                                            // rule; locked, the picture answers
+                                            // nothing but its own unlock — the
+                                            // wheel and the double click above.
+                                            onVerticalDragStart: _locked ? null : (_) => _beginVolumeDrag(),
+                                            onVerticalDragUpdate: _locked
+                                                ? null
+                                                : (move) => _dragVolumeBy(move.delta.dy),
                                             child: switch (_aspect) {
                                               IptvAspectMode.ratio16x9 => Center(
                                                 child: AspectRatio(aspectRatio: 16 / 9, child: video()),

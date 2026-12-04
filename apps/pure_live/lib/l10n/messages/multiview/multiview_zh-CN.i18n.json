@@ -6,6 +6,8 @@
   "swapPane": "交换格子",
   "swapHere": "换到这格",
   "paneFailed": "这一格无法播放",
+  "paneNoCapability": "该站点不支持播放",
+  "paneNothingToPlay": "这个房间没有可播放的内容",
   "retryPane": "重试这一格",
   "pickerTitle": "为第 {index} 格选择房间",
   "pickerEmptyTitle": "还没有关注的房间",

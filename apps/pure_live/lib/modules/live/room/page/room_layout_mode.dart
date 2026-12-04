@@ -175,12 +175,7 @@ CompactLandscapeBudget resolveCompactLandscapeBudget({
 /// headers, player tool strips and menus can decide whether room tools dock
 /// inline or open a dialog without threading flags down every bar.
 final class RoomLayoutScope extends InheritedWidget {
-  const RoomLayoutScope({
-    required this.mode,
-    required this.canDockSwitcher,
-    required super.child,
-    super.key,
-  });
+  const RoomLayoutScope({required this.mode, required this.canDockSwitcher, required super.child, super.key});
 
   final RoomLayoutMode mode;
 

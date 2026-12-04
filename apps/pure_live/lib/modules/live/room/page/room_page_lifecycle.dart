@@ -39,6 +39,14 @@ extension _RoomPageLifecycle on _RoomPageState {
     final room = ref.read(roomProvider);
     final connecting = room.room != null && !room.pictureReady && room.handle == null && !room.playback.playing;
     if (connecting && _slowTimer == null) {
+      // The flag is window-global and the previous room's page can die with
+      // it up (its timer fired, then the viewer left before any reset) — a
+      // fresh room starts honest: it has been trying for no time at all.
+      if (ref.read(roomSlowProvider)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) ref.read(roomSlowProvider.notifier).slow = false;
+        });
+      }
       _slowTimer = Timer(slowAfter, () {
         if (mounted) ref.read(roomSlowProvider.notifier).slow = true;
       });

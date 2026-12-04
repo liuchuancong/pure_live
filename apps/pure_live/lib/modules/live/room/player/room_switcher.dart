@@ -156,7 +156,11 @@ final class _RoomSwitcherDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final screen = MediaQuery.sizeOf(context);
     final dialogWidth = math.max(300, math.min(820, screen.width - 40)).toDouble();
-    final dialogHeight = math.max(320, math.min(560, screen.height - 110)).toDouble();
+    // The 320 floor holds on a desk and folds away on a short screen: a
+    // landscape phone cannot show a 320 body plus the header, and a dialog
+    // taller than its window makes the viewer scroll past the search box to
+    // reach the list.
+    final dialogHeight = math.max(math.min(320, screen.height * 0.6), math.min(560, screen.height - 110)).toDouble();
     final compact = dialogWidth < 540;
     return AppDialog(
       title: RoomSwitcherHeader(current: current, compact: compact, onClose: () => Navigator.of(context).pop()),

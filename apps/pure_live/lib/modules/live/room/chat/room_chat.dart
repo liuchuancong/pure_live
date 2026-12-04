@@ -209,7 +209,11 @@ final class _RoomChatPanelState extends ConsumerState<RoomChatPanel> {
                 children: [
                   const _ChatNoticeBar(),
                   const Expanded(child: _ChatFeed()),
-                  if (widget.showComposer) const RoomChatComposer(),
+                  // Flexible, not bare: a non-flex child takes its intrinsic
+                  // height, and the composer with its emote panel out is
+                  // taller than a short column leaves — the overflow stripes
+                  // came from exactly that.
+                  if (widget.showComposer) const Flexible(child: RoomChatComposer()),
                 ],
               ),
               _ChatTab.superChats => const _SuperChatTab(),

@@ -2017,7 +2017,20 @@ final class RecorderEngine {
     final chosen = customPath.trim();
     if (_caFile != null && _caSource == chosen) return _caFile!;
     _caSource = chosen;
-    return _caFile = _loadCaFile(chosen);
+    final loading = _loadCaFile(chosen);
+    // A null answer is the one result the cache must not keep: the read can
+    // fail on a drive that is only briefly away (an unplugged stick, a
+    // sleeping network share), and the promise above is that the next start
+    // re-reads the choice instead of replaying the failure until restart.
+    unawaited(
+      loading.then((path) {
+        if (path == null && identical(_caFile, loading)) {
+          _caFile = null;
+          _caSource = null;
+        }
+      }),
+    );
+    return _caFile = loading;
   }
 
   Future<String?> _loadCaFile(String customPath) async {

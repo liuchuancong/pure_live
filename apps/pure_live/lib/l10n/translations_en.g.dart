@@ -1431,6 +1431,8 @@ class _Translations$multiview$en extends Translations$multiview$zh_CN {
 	@override String get swapPane => 'Swap panes';
 	@override String get swapHere => 'Move here';
 	@override String get paneFailed => 'This pane could not play';
+	@override String get paneNoCapability => 'This site has no playback';
+	@override String get paneNothingToPlay => 'Nothing to play in this room';
 	@override String get retryPane => 'Retry this pane';
 	@override String pickerTitle({required Object index}) => 'Pick a room for pane ${index}';
 	@override String get pickerEmptyTitle => 'No followed rooms yet';
@@ -2618,6 +2620,9 @@ class _Translations$recorder$en extends Translations$recorder$zh_CN {
 	@override String get filterPaused => 'Paused';
 	@override String get statePaused => 'Paused';
 	@override String lastRecordingAt({required Object time}) => 'Last recorded ${time}';
+	@override String segmentsCount({required Object count}) => '${count} parts';
+	@override String get listView => 'List view';
+	@override String get gridView => 'Grid view';
 	@override String segmentProgress({required Object count, required Object minutes}) => 'Part ${count} · every ${minutes} min';
 	@override String get roomSettings => 'Room settings';
 	@override String get roomCheckTitle => 'Watch for a live start';
@@ -2674,6 +2679,8 @@ class _Translations$room$en extends Translations$room$zh_CN {
 	@override String get sendHint => 'Say something';
 	@override String get send => 'Send';
 	@override String get sendFailed => 'The message failed to send';
+	@override String get sendUnavailable => 'This room does not accept messages';
+	@override String get sendFailedGeneric => 'Sending failed. Try again.';
 	@override String get emotes => 'Emotes';
 	@override String get emotesEmpty => 'No emoticons seen in this room yet';
 	@override String get fullscreenOn => 'Enter fullscreen';
@@ -6590,6 +6597,8 @@ extension on TranslationsEn {
 			'multiview.swapPane' => 'Swap panes',
 			'multiview.swapHere' => 'Move here',
 			'multiview.paneFailed' => 'This pane could not play',
+			'multiview.paneNoCapability' => 'This site has no playback',
+			'multiview.paneNothingToPlay' => 'Nothing to play in this room',
 			'multiview.retryPane' => 'Retry this pane',
 			'multiview.pickerTitle' => ({required Object index}) => 'Pick a room for pane ${index}',
 			'multiview.pickerEmptyTitle' => 'No followed rooms yet',
@@ -6712,10 +6721,10 @@ extension on TranslationsEn {
 			'music.sourceNameTypeDesc' => 'How the platforms are worded in the lists: aliases are the reference\'s stage names, real names are the platforms\' own.',
 			'music.sourceNameTypeAlias' => 'Aliases',
 			'music.sourceNameTypeReal' => 'Real names',
-			'music.sourceAliasAll' => 'Aggregated',
-			'music.sourceAliasKw' => 'KW Music',
 			_ => null,
 		} ?? switch (path) {
+			'music.sourceAliasAll' => 'Aggregated',
+			'music.sourceAliasKw' => 'KW Music',
 			'music.sourceAliasKg' => 'KG Music',
 			'music.sourceAliasTx' => 'TX Music',
 			'music.sourceAliasWy' => 'WY Music',
@@ -7226,10 +7235,10 @@ extension on TranslationsEn {
 			'music.eqRemoveNode' => 'Remove this equalizer node',
 			'music.eqRemovePreset' => 'Remove this preset',
 			'music.eqRemovePresetConfirm' => ({required Object name}) => '"${name}" will be removed from my presets. This cannot be undone.',
-			'music.eqResetConfirm' => 'Every band and the preamp go back to zero; a hand-tuned curve not saved as a preset is lost.',
-			'music.songlistTabGroup' => 'Playlist scope',
 			_ => null,
 		} ?? switch (path) {
+			'music.eqResetConfirm' => 'Every band and the preamp go back to zero; a hand-tuned curve not saved as a preset is lost.',
+			'music.songlistTabGroup' => 'Playlist scope',
 			'music.songlistTabMine' => 'My playlists',
 			'music.songlistTabOnline' => 'Online',
 			'music.onlineUnsupported' => 'The current source does not serve online playlists',
@@ -7727,6 +7736,9 @@ extension on TranslationsEn {
 			'recorder.filterPaused' => 'Paused',
 			'recorder.statePaused' => 'Paused',
 			'recorder.lastRecordingAt' => ({required Object time}) => 'Last recorded ${time}',
+			'recorder.segmentsCount' => ({required Object count}) => '${count} parts',
+			'recorder.listView' => 'List view',
+			'recorder.gridView' => 'Grid view',
 			'recorder.segmentProgress' => ({required Object count, required Object minutes}) => 'Part ${count} · every ${minutes} min',
 			'recorder.roomSettings' => 'Room settings',
 			'recorder.roomCheckTitle' => 'Watch for a live start',
@@ -7737,13 +7749,13 @@ extension on TranslationsEn {
 			'recorder.statSavedEmpty' => 'None yet',
 			'recorder.saveLocation' => 'Saved to',
 			'recorder.roomArea' => 'Area',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.statCodec' => 'Codec',
 			'recorder.droppedFramesNote' => ({required Object count}) => '${count} frames dropped',
 			'recorder.details' => 'Details',
 			'recorder.detailsTitle' => 'Recording details',
 			'recorder.detailsMetrics' => 'Recording',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.detailsLocation' => 'File',
 			'recorder.startRecording' => 'Start recording',
 			'recorder.failureGone' => 'The room is gone; the recording cannot start',
@@ -7776,6 +7788,8 @@ extension on TranslationsEn {
 			'room.sendHint' => 'Say something',
 			'room.send' => 'Send',
 			'room.sendFailed' => 'The message failed to send',
+			'room.sendUnavailable' => 'This room does not accept messages',
+			'room.sendFailedGeneric' => 'Sending failed. Try again.',
 			'room.emotes' => 'Emotes',
 			'room.emotesEmpty' => 'No emoticons seen in this room yet',
 			'room.fullscreenOn' => 'Enter fullscreen',
@@ -8249,6 +8263,8 @@ extension on TranslationsEn {
 			'settings.liveAlertTags' => 'Alert tags',
 			'settings.liveAlertTagsDesc' => 'Only follows with the chosen tags.',
 			'settings.liveAlertTagsAll' => 'All follows',
+			_ => null,
+		} ?? switch (path) {
 			'settings.liveAlertTagsNone' => 'No tags yet; alerts cover every follow.',
 			'settings.liveAlertTagCount' => ({required Object selected}) => '${selected} selected',
 			'settings.liveAlertFallbackTitle' => ({required Object roomId, required Object platform}) => 'Room ${roomId} on ${platform}',
@@ -8256,8 +8272,6 @@ extension on TranslationsEn {
 			'settings.refreshInterval' => 'Interval',
 			'settings.navNetwork' => 'Network',
 			'settings.proxy' => 'App proxy',
-			_ => null,
-		} ?? switch (path) {
 			'settings.proxyHost' => 'Host',
 			'settings.proxyHostDesc' => 'The proxy server\'s address.',
 			'settings.proxyPort' => 'Port',
@@ -8763,6 +8777,8 @@ extension on TranslationsEn {
 			'settings.hwdecCodecsDesc' => 'Drop a codec here when it glitches.',
 			'settings.hwdecCodecsAll' => 'All codecs',
 			'settings.hwdecCodecsH264Hevc' => 'H264 + HEVC',
+			_ => null,
+		} ?? switch (path) {
 			'settings.hwdecCodecsH264HevcVp9' => 'H264 + HEVC + VP9',
 			'settings.hwdecCodecsH264HevcVp9Av1' => 'H264 + HEVC + VP9 + AV1',
 			'settings.audioExclusive' => 'Audio exclusive',
@@ -8770,8 +8786,6 @@ extension on TranslationsEn {
 			'settings.forceDestroy' => 'Force Stop Player',
 			'settings.forceDestroyDesc' => 'Destroys the player on leaving; off keeps it for the next room.',
 			'settings.mpvAdvanced' => 'mpv advanced',
-			_ => null,
-		} ?? switch (path) {
 			'settings.mpvReset' => 'Restore the player defaults',
 			'settings.mpvResetConfirm' => 'These go back to their defaults:\n• Hardware decoding: on\n• Compatibility mode, RTX VSR: off\n• Force Stop Player: on\n• Custom drivers: off; the three drivers: default\nThe preferred quality in Video stays.',
 			'settings.mpvResetDone' => 'Defaults restored',
@@ -9277,6 +9291,8 @@ extension on TranslationsEn {
 			'settings.clipboardRoomDesc' => ({required Object platform, required Object roomId}) => 'Found a ${platform} room ${roomId}. Open it?',
 			'settings.clipboardRoomOpen' => 'Open room',
 			'settings.backgroundAudioOnly' => 'Audio only in background',
+			_ => null,
+		} ?? switch (path) {
 			'settings.backgroundAudioOnlyDesc' => 'Background keeps the sound only; picture returns on resume.',
 			'settings.pauseOnPipClose' => 'Pause when picture-in-picture closes',
 			'settings.pauseOnPipCloseDesc' => 'Closing the mini window pauses; returning resumes.',
@@ -9284,8 +9300,6 @@ extension on TranslationsEn {
 			'settings.superChatIncludesMembership' => 'Memberships as cards',
 			'settings.danmakuShowGifts' => 'Show gifts',
 			'settings.floatWindowSize' => 'Floating window size',
-			_ => null,
-		} ?? switch (path) {
 			'settings.floatWindowSizeDesc' => 'Base window size; drag-resizing is remembered per orientation.',
 			'settings.floatWindowSmall' => 'Small',
 			'settings.floatWindowMedium' => 'Medium',
@@ -9791,6 +9805,8 @@ extension on TranslationsEn {
 			'vod.coins' => 'Coins',
 			'vod.favorites' => 'Favourites',
 			'vod.likeNow' => 'Like',
+			_ => null,
+		} ?? switch (path) {
 			'vod.liked' => 'Liked',
 			'vod.likeFailed' => 'Like failed',
 			'vod.followUp' => 'Follow',
@@ -9798,8 +9814,6 @@ extension on TranslationsEn {
 			'vod.followFailed' => 'Follow failed',
 			'vod.seasonFollow' => 'Follow',
 			'vod.seasonFollowOn' => 'Now following',
-			_ => null,
-		} ?? switch (path) {
 			'vod.seasonFollowOff' => 'Follow removed',
 			'vod.seasonFollowFailed' => 'Follow action failed',
 			'vod.description' => 'Description',

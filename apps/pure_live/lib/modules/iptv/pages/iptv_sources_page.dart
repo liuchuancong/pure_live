@@ -134,7 +134,10 @@ final class _IptvSourcesPageState extends ConsumerState<IptvSourcesPage> {
         ),
         Expanded(
           child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(inset, DsSpace.s8, inset, DsSpace.s24),
+            // The glass tab shell names the strip its floating nav bar covers
+            // in MediaQuery; the scroll keeps it clear so the last card is
+            // reachable.
+            padding: EdgeInsets.fromLTRB(inset, DsSpace.s8, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: DsSpace.s16,

@@ -1360,7 +1360,7 @@ final class RoomController extends Notifier<RoomState> {
                 if (epoch != _openEpoch) return;
                 _openTiming?.markQualities();
                 _wantedQuality = _pickQuality(qualities);
-                state = _with(qualities: qualities, quality: _wantedQuality);
+                state = _with(clearError: true, qualities: qualities, quality: _wantedQuality);
                 await _startPlayback(playbackProvider, room);
               },
             ),
@@ -1478,7 +1478,7 @@ final class RoomController extends Notifier<RoomState> {
             fields: {'site': platform, 'room': roomId, 'manual': manual, 'message': error.message},
           );
       if (manual) state = _with(error: error.message);
-    }, (fresh) => state = _with(room: room.mergedWith(fresh)));
+    }, (fresh) => state = _with(clearError: true, room: room.mergedWith(fresh)));
   }
 
   /// The minute-by-minute re-read of the open room's figures, status and text.
@@ -1758,7 +1758,14 @@ final class RoomController extends Notifier<RoomState> {
       appLog
           .forCategory('room.chat')
           .warning('danmaku send failed', fields: {'site': state.room?.ref.platform, 'error': '$error'});
-      return error.toString();
+      // The platform's own verdict when the throw carries one; a stranger's
+      // toString is a log line, not a toast, so it answers with the stable
+      // code the composer says in words.
+      final message = switch (error) {
+        final LiveSiteError siteError => siteError.message,
+        _ => null,
+      };
+      return message ?? 'send-failed';
     }
   }
 
@@ -2006,7 +2013,7 @@ final class RoomController extends Notifier<RoomState> {
     if (isSamePlayTier(current, served)) return;
     final qualities = [...state.qualities]..[at] = served;
     _wantedQuality = served;
-    state = _with(qualities: List<LivePlayQuality>.unmodifiable(qualities), quality: served);
+    state = _with(clearError: true, qualities: List<LivePlayQuality>.unmodifiable(qualities), quality: served);
   }
 
   /// The room's controller: the parked one when the engine still matches,
@@ -2124,15 +2131,17 @@ final class RoomController extends Notifier<RoomState> {
     // even when the platform answers with the old one.
     if (keepPlayingWhenUnchanged && state.playback.playing && isSamePlayPlan(state.lines, lines)) return;
     _openTiming?.markLines();
-    state = _with(lines: lines);
+    state = _with(clearError: true, lines: lines);
     final playback = _playback ??= _openSession(capability, room);
     _states ??= playback.onStateChanged.listen((playback_) {
-      state = _with(playback: playback_);
+      // A recovery that landed spends the open's failure verdict: the room
+      // plays, so the follow-walking switch has nothing to act on — and the
+      // wall's failed card has to go with it, not wait for some unrelated
+      // write to sweep the error away.
+      state = _with(playback: playback_, clearError: playback_.playing);
       // The room's hold on the sound follows its own playing state: starting
       // claims it (hushing the other kinds' holders), stopping lets go.
       _syncSoundHold(playing: playback_.playing);
-      // A recovery that landed spends the open's failure verdict: the room
-      // plays, so the follow-walking switch has nothing to act on.
       if (playback_.playing) {
         _autoSwitchUnavailable = false;
         _autoSwitchPlayerFailure = null;
@@ -2307,7 +2316,7 @@ final class RoomController extends Notifier<RoomState> {
           _openTiming?.markOpened();
         case PlayerAdapterVideoFrameProgress() || PlayerAdapterVideoSizeChanged():
           final firstFrame = _openTiming?.markFirstFrame() ?? false;
-          if (!state.pictureReady) state = _with(pictureReady: true);
+          if (!state.pictureReady) state = _with(clearError: true, pictureReady: true);
           if (firstFrame && (_openTiming?.hasPlaying ?? false)) {
             _reportOpenTiming();
           }
@@ -2863,6 +2872,13 @@ final class RoomController extends Notifier<RoomState> {
 
   /// The state with any field replaced; the record's honest copy. Every
   /// write books the follow-walking switch a look at the settled state.
+  ///
+  /// The error travels like the other optionals: a write that does not name
+  /// one keeps the old verdict, so a volume drag or an audience tick cannot
+  /// launder a failed open into a room that is merely "connecting". Clearing
+  /// is a claim a writer must earn — [clearError], on the writes that are
+  /// success signals in their own right (qualities in, lines applied, the
+  /// picture on screen).
   RoomState _with({
     LiveRoom? room,
     List<LivePlayQuality>? qualities,
@@ -2875,6 +2891,7 @@ final class RoomController extends Notifier<RoomState> {
     bool? pictureReady,
     double? mediaAspectRatio,
     bool resetMediaAspectRatio = false,
+    bool clearError = false,
     bool? audioOnly,
     bool? muted,
     double? volume,
@@ -2897,7 +2914,7 @@ final class RoomController extends Notifier<RoomState> {
       audioOnly: audioOnly ?? state.audioOnly,
       muted: muted ?? _muted || _globalMute,
       volume: volume ?? _volume,
-      error: error,
+      error: clearError ? null : (error ?? state.error),
       chat: chat ?? state.chat,
       watchStartedAt: watchStartedAt ?? state.watchStartedAt,
     );

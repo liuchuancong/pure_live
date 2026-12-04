@@ -841,7 +841,12 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
       ],
     );
     if (picked == null || !mounted) return;
-    await ref.read(recordingTasksProvider.notifier).add(task.copyWith(quality: picked));
+    // The picked quality lands on the row as it is now, not on the snapshot
+    // the picker opened with: fetching the choices waits on the network, and
+    // a capture the monitor started in between must not be written back over.
+    final row = ref.read(recordingTasksProvider).tasks.where((item) => item.id == task.id).firstOrNull;
+    if (row == null) return;
+    await ref.read(recordingTasksProvider.notifier).add(row.copyWith(quality: picked));
   }
 
   /// Plays a library take through the entry every recording centre shares.
@@ -1295,7 +1300,14 @@ final class _TaskDetailsPanel extends ConsumerWidget {
                 if (codec.isNotEmpty) DsListRow(title: Text(t.recorder.statCodec), detail: Text(codec)),
                 DsListRow(
                   title: Text(t.recorder.statSaved),
-                  detail: Text(savingNote(task: task, size: size, empty: t.recorder.statSavedEmpty)),
+                  detail: Text(
+                    savingNote(
+                      task: task,
+                      size: size,
+                      empty: t.recorder.statSavedEmpty,
+                      segments: t.recorder.segmentsCount(count: task.segments),
+                    ),
+                  ),
                 ),
                 if (task.droppedFrames > 0)
                   DsListRow(
@@ -1377,10 +1389,10 @@ Future<void> openSavedLocation(BuildContext context, String saved) async {
   }
 }
 
-String savingNote({required RecordingTask task, required String size, required String empty}) {
+String savingNote({required RecordingTask task, required String size, required String empty, String? segments}) {
   final container = task.container.toUpperCase();
   if (task.bytes <= 0) return empty;
-  if (task.isRunning && task.segments > 0) return '$size · $container · ${task.segments}';
+  if (task.isRunning && task.segments > 0 && segments != null) return '$size · $container · $segments';
   return container.isEmpty ? size : '$size · $container';
 }
 
@@ -3000,7 +3012,12 @@ final class _RecordingCacheSectionState extends ConsumerState<_RecordingCacheSec
       final bytes = await ref.read(recorderEngineProvider).cacheBytes();
       if (mounted) setState(() => _bytes = bytes);
     } on Object {
-      if (mounted) setState(() => _bytes = 0);
+      // A folder the walk cannot reach is unknown, not empty: writing 0 here
+      // dresses the failure up as a clean cache. The row falls back to its
+      // placeholder and says so, the same verdict the clean-up path gives.
+      if (!mounted) return;
+      setState(() => _bytes = null);
+      showDsToast(context: context, title: context.t.recorder.cacheFailed, status: DsStatus.danger);
     }
   }
 
@@ -3228,6 +3245,15 @@ final class _RoomSettingsPanelState extends State<_RoomSettingsPanel> {
     return DsTime(value ~/ 60, value % 60);
   }
 
+  /// The end field's own read side: the stored end is 0–1440 and 1440 is
+  /// 24:00 — a picker shows it as 00:00 and the write side folds a picked
+  /// 00:00 back to 1440, so the read side must open the same door or every
+  /// default schedule reads 23:59.
+  static DsTime _timeOfEnd(int minutes) {
+    final value = minutes.clamp(0, 1440);
+    return value == 1440 ? const DsTime(0, 0) : DsTime(value ~/ 60, value % 60);
+  }
+
   void _toggleDay(int day, bool selected) {
     final next = {..._days};
     if (selected) {
@@ -3372,7 +3398,7 @@ final class _RoomSettingsPanelState extends State<_RoomSettingsPanel> {
                       style: theme.typography.caption.copyWith(color: colors.textMuted),
                     ),
                     DsTimePicker(
-                      value: _timeOf(_end),
+                      value: _timeOfEnd(_end),
                       onChanged: _enabled
                           ? (time) {
                               if (time == null) return;

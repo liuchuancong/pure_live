@@ -183,6 +183,11 @@ extension _PlayerSurfaceStreamPickers on _PlayerSurfaceState {
 
   void _showPicker(_Picker picker) {
     if (_openPicker == picker) return;
+    // One panel at a time — the same rule _toggleDanmakuSettings keeps in the
+    // other direction. The settings layer's barrier buries the picker card,
+    // and both layers autofocus the shared panel focus node, so a pointer
+    // lock is no guard on the keyboard/TV path.
+    _closeDanmakuSettings();
     final wasClosed = _openPicker == null;
     setState(() => _openPicker = picker);
     if (wasClosed) _setPanelOpen(true);

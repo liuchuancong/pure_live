@@ -59,11 +59,7 @@ final class RoomSwitcherPanel extends StatelessWidget {
         Expanded(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s8, DsSpace.s12, DsSpace.s8),
-            child: RoomSwitcherBody(
-              current: current,
-              compact: true,
-              onOpen: switchToRoom,
-            ),
+            child: RoomSwitcherBody(current: current, compact: true, onOpen: switchToRoom),
           ),
         ),
       ],

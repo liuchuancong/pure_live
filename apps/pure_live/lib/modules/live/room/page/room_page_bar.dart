@@ -112,11 +112,7 @@ PreferredSizeWidget _roomAppBar(
 /// info bar below is hidden for height), and window caption keys. Room tools
 /// float at the video stage's top-right corner instead.
 final class _CompactDarkChrome extends StatelessWidget {
-  const _CompactDarkChrome({
-    required this.onLeave,
-    required this.ownChrome,
-    this.showTitle = false,
-  });
+  const _CompactDarkChrome({required this.onLeave, required this.ownChrome, this.showTitle = false});
 
   final VoidCallback onLeave;
   final bool ownChrome;

@@ -3965,6 +3965,12 @@ class Translations$multiview$zh_CN {
 	/// zh-CN: '这一格无法播放'
 	String get paneFailed => '这一格无法播放';
 
+	/// zh-CN: '该站点不支持播放'
+	String get paneNoCapability => '该站点不支持播放';
+
+	/// zh-CN: '这个房间没有可播放的内容'
+	String get paneNothingToPlay => '这个房间没有可播放的内容';
+
 	/// zh-CN: '重试这一格'
 	String get retryPane => '重试这一格';
 
@@ -7418,6 +7424,15 @@ class Translations$recorder$zh_CN {
 	/// zh-CN: '上次录制于 {time}'
 	String lastRecordingAt({required Object time}) => '上次录制于 ${time}';
 
+	/// zh-CN: '{count} 段'
+	String segmentsCount({required Object count}) => '${count} 段';
+
+	/// zh-CN: '列表视图'
+	String get listView => '列表视图';
+
+	/// zh-CN: '网格视图'
+	String get gridView => '网格视图';
+
 	/// zh-CN: '第 {count} 段 · 每 {minutes} 分钟一段'
 	String segmentProgress({required Object count, required Object minutes}) => '第 ${count} 段 · 每 ${minutes} 分钟一段';
 
@@ -7567,6 +7582,12 @@ class Translations$room$zh_CN {
 
 	/// zh-CN: '发送失败'
 	String get sendFailed => '发送失败';
+
+	/// zh-CN: '当前直播间不能发言'
+	String get sendUnavailable => '当前直播间不能发言';
+
+	/// zh-CN: '发送失败了，请重试'
+	String get sendFailedGeneric => '发送失败了，请重试';
 
 	/// zh-CN: '表情'
 	String get emotes => '表情';
@@ -16283,6 +16304,8 @@ extension on Translations {
 			'multiview.swapPane' => '交换格子',
 			'multiview.swapHere' => '换到这格',
 			'multiview.paneFailed' => '这一格无法播放',
+			'multiview.paneNoCapability' => '该站点不支持播放',
+			'multiview.paneNothingToPlay' => '这个房间没有可播放的内容',
 			'multiview.retryPane' => '重试这一格',
 			'multiview.pickerTitle' => ({required Object index}) => '为第 ${index} 格选择房间',
 			'multiview.pickerEmptyTitle' => '还没有关注的房间',
@@ -16405,10 +16428,10 @@ extension on Translations {
 			'music.sourceNameTypeDesc' => '列表里的平台叫什么：别名是参考应用的化名，原名是平台自己的名字。',
 			'music.sourceNameTypeAlias' => '别名',
 			'music.sourceNameTypeReal' => '原名',
-			'music.sourceAliasAll' => '聚合大会',
-			'music.sourceAliasKw' => '小蜗音乐',
 			_ => null,
 		} ?? switch (path) {
+			'music.sourceAliasAll' => '聚合大会',
+			'music.sourceAliasKw' => '小蜗音乐',
 			'music.sourceAliasKg' => '小枸音乐',
 			'music.sourceAliasTx' => '小秋音乐',
 			'music.sourceAliasWy' => '小芸音乐',
@@ -16919,10 +16942,10 @@ extension on Translations {
 			'music.eqRemoveNode' => '移除该均衡节点',
 			'music.eqRemovePreset' => '移除该预设',
 			'music.eqRemovePresetConfirm' => ({required Object name}) => '「${name}」将从我的预设中移除，此操作无法撤销。',
-			'music.eqResetConfirm' => '所有频段与预放增益将归零，未保存为预设的手调曲线会丢失。',
-			'music.songlistTabGroup' => '歌单范围',
 			_ => null,
 		} ?? switch (path) {
+			'music.eqResetConfirm' => '所有频段与预放增益将归零，未保存为预设的手调曲线会丢失。',
+			'music.songlistTabGroup' => '歌单范围',
 			'music.songlistTabMine' => '我的歌单',
 			'music.songlistTabOnline' => '在线歌单',
 			'music.onlineUnsupported' => '当前音乐源不支持在线歌单',
@@ -17420,6 +17443,9 @@ extension on Translations {
 			'recorder.filterPaused' => '已暂停',
 			'recorder.statePaused' => '已暂停',
 			'recorder.lastRecordingAt' => ({required Object time}) => '上次录制于 ${time}',
+			'recorder.segmentsCount' => ({required Object count}) => '${count} 段',
+			'recorder.listView' => '列表视图',
+			'recorder.gridView' => '网格视图',
 			'recorder.segmentProgress' => ({required Object count, required Object minutes}) => '第 ${count} 段 · 每 ${minutes} 分钟一段',
 			'recorder.roomSettings' => '房间设置',
 			'recorder.roomCheckTitle' => '启用开播检测',
@@ -17430,13 +17456,13 @@ extension on Translations {
 			'recorder.statSavedEmpty' => '还没有',
 			'recorder.saveLocation' => '保存位置',
 			'recorder.roomArea' => '分区',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.statCodec' => '编码',
 			'recorder.droppedFramesNote' => ({required Object count}) => '丢帧 ${count} 帧',
 			'recorder.details' => '详情',
 			'recorder.detailsTitle' => '录制详情',
 			'recorder.detailsMetrics' => '录制数据',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.detailsLocation' => '文件',
 			'recorder.startRecording' => '开始录制',
 			'recorder.failureGone' => '房间已关闭，无法开始录制',
@@ -17469,6 +17495,8 @@ extension on Translations {
 			'room.sendHint' => '发个弹幕见证当下',
 			'room.send' => '发送',
 			'room.sendFailed' => '发送失败',
+			'room.sendUnavailable' => '当前直播间不能发言',
+			'room.sendFailedGeneric' => '发送失败了，请重试',
 			'room.emotes' => '表情',
 			'room.emotesEmpty' => '这个房间还没出现过表情',
 			'room.fullscreenOn' => '进入全屏',
@@ -17942,6 +17970,8 @@ extension on Translations {
 			'settings.liveAlertTags' => '提醒标签',
 			'settings.liveAlertTagsDesc' => '只提醒带所选标签的关注。',
 			'settings.liveAlertTagsAll' => '全部关注',
+			_ => null,
+		} ?? switch (path) {
 			'settings.liveAlertTagsNone' => '还没有标签；提醒将覆盖全部关注。',
 			'settings.liveAlertTagCount' => ({required Object selected}) => '已选 ${selected} 个',
 			'settings.liveAlertFallbackTitle' => ({required Object platform, required Object roomId}) => '${platform} 房间 ${roomId}',
@@ -17949,8 +17979,6 @@ extension on Translations {
 			'settings.refreshInterval' => '刷新间隔',
 			'settings.navNetwork' => '网络',
 			'settings.proxy' => '应用代理',
-			_ => null,
-		} ?? switch (path) {
 			'settings.proxyHost' => '主机',
 			'settings.proxyHostDesc' => '代理服务器地址。',
 			'settings.proxyPort' => '端口',
@@ -18456,6 +18484,8 @@ extension on Translations {
 			'settings.hwdecCodecsDesc' => '某编码黑屏或花屏时，将它移出列表。',
 			'settings.hwdecCodecsAll' => '全部编码格式',
 			'settings.hwdecCodecsH264Hevc' => 'H264 + HEVC',
+			_ => null,
+		} ?? switch (path) {
 			'settings.hwdecCodecsH264HevcVp9' => 'H264 + HEVC + VP9',
 			'settings.hwdecCodecsH264HevcVp9Av1' => 'H264 + HEVC + VP9 + AV1',
 			'settings.audioExclusive' => '音频独占',
@@ -18463,8 +18493,6 @@ extension on Translations {
 			'settings.forceDestroy' => '播放器强制销毁',
 			'settings.forceDestroyDesc' => '离开房间即销毁播放器；关闭则保留下次复用。',
 			'settings.mpvAdvanced' => 'mpv 高级设置',
-			_ => null,
-		} ?? switch (path) {
 			'settings.mpvReset' => '恢复播放内核默认设置',
 			'settings.mpvResetConfirm' => '下面这些恢复默认值：\n• 开启硬解码：开\n• 兼容模式、RTX VSR：关\n• 播放器强制销毁：开\n• 自定义驱动与硬件加速：关；三个驱动：默认\n视频设置里的首选清晰度不变。',
 			'settings.mpvResetDone' => '已恢复默认设置',
@@ -18970,6 +18998,8 @@ extension on Translations {
 			'settings.clipboardRoomDesc' => ({required Object platform, required Object roomId}) => '检测到 ${platform} 直播间 ${roomId}，打开？',
 			'settings.clipboardRoomOpen' => '打开直播间',
 			'settings.backgroundAudioOnly' => '后台仅音频',
+			_ => null,
+		} ?? switch (path) {
 			'settings.backgroundAudioOnlyDesc' => '后台只保留声音，回前台恢复画面。',
 			'settings.pauseOnPipClose' => '关闭画中画时暂停',
 			'settings.pauseOnPipCloseDesc' => '关小窗即暂停，回应用继续。',
@@ -18977,8 +19007,6 @@ extension on Translations {
 			'settings.superChatIncludesMembership' => '会员进醒目留言',
 			'settings.danmakuShowGifts' => '显示礼物',
 			'settings.floatWindowSize' => '小窗大小',
-			_ => null,
-		} ?? switch (path) {
 			'settings.floatWindowSizeDesc' => '悬浮窗基础大小；拖动缩放按横竖屏分别记住。',
 			'settings.floatWindowSmall' => '小',
 			'settings.floatWindowMedium' => '中',
@@ -19484,6 +19512,8 @@ extension on Translations {
 			'vod.coins' => '投币',
 			'vod.favorites' => '收藏',
 			'vod.likeNow' => '点赞',
+			_ => null,
+		} ?? switch (path) {
 			'vod.liked' => '已点赞',
 			'vod.likeFailed' => '点赞失败',
 			'vod.followUp' => '关注',
@@ -19491,8 +19521,6 @@ extension on Translations {
 			'vod.followFailed' => '关注失败',
 			'vod.seasonFollow' => '追番',
 			'vod.seasonFollowOn' => '追番成功',
-			_ => null,
-		} ?? switch (path) {
 			'vod.seasonFollowOff' => '已取消追番',
 			'vod.seasonFollowFailed' => '追番操作失败',
 			'vod.description' => '简介',

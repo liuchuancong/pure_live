@@ -26,13 +26,7 @@ import 'package:pure_live/modules/live/room/controller/room_controller.dart';
 import 'package:pure_live/modules/live/room/identity/room_identity_bar.dart';
 import 'package:pure_live/modules/live/room/more/room_more_menu.dart' show showRoomMore;
 import 'package:pure_live/modules/live/room/page/player_surface.dart'
-    show
-        PlayerControlsLock,
-        PlayerSurface,
-        PlayerSurfaceHud,
-        PlayerTopTools,
-        kPlayerStageColor,
-        toggleRoomRecording;
+    show PlayerControlsLock, PlayerSurface, PlayerSurfaceHud, PlayerTopTools, kPlayerStageColor, toggleRoomRecording;
 import 'package:pure_live/modules/live/room/page/room_details.dart' show shareRoom;
 import 'package:pure_live/modules/live/room/page/room_follow.dart' show toggleRoomFollow;
 import 'package:pure_live/modules/live/room/page/room_frame.dart' show kRoomFrameRatioMax, kRoomFrameRatioMin;

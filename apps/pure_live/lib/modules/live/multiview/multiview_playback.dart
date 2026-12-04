@@ -1,4 +1,4 @@
-import 'dart:async' show StreamSubscription, unawaited;
+import 'dart:async' show StreamSubscription, Timer, unawaited;
 
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +8,7 @@ import 'package:media_core/media_core.dart';
 import 'package:media_core_live/media_core_live.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/settings.dart';
+import 'package:pure_live/l10n/translations.dart' show Translations;
 import 'package:pure_live/modules/live/favorites/favorites.dart';
 import 'package:pure_live/modules/live/multiview/multiview_controller.dart' show multiviewProvider;
 import 'package:pure_live/shared/player/player_teardown.dart' show silencePlayer;
@@ -36,6 +37,7 @@ typedef MultiviewPanePlayback = ({
   MultiviewPaneStage stage,
   PlayerHandle? handle,
   String? error,
+  String? siteMessage,
   List<LivePlayQuality> qualities,
   LivePlayQuality? quality,
   bool switching,
@@ -47,14 +49,34 @@ typedef MultiviewPanePlayback = ({
 });
 
 /// The wall's sessions: one playback per assigned pane, the pane that owns
-/// the sound, whether every pane is muted, and whether the wall is on screen.
+/// the sound, whether every pane is muted, whether the wall is on screen,
+/// and the wall-level quality economizer (in the record so a toggle reaches
+/// the toolbar's HD badge and menu checks — a field left out made every
+/// publish equal to the last and the UI read stale until a pane moved).
 typedef MultiviewPlaybackState = ({
   bool active,
   bool allMuted,
   int? selected,
   Map<int, MultiviewPanePlayback> panes,
   bool pendingRestore,
+  bool autoLowQuality,
 });
+
+/// A failed pane's words. The site's own verdict is the one thing a pane
+/// quotes as-is — it is the platform's answer, often the only truth about
+/// why a room will not open. The pane's own open-path diagnostics and the
+/// engine's failure codes are a log's vocabulary: they map to sentences, and
+/// anything unknown falls to the generic failure line rather than a raw dump
+/// a viewer cannot read.
+String paneFailureText(MultiviewPanePlayback pane, Translations t) {
+  final site = pane.siteMessage?.trim();
+  if (site != null && site.isNotEmpty) return site;
+  return switch (pane.error) {
+    'the site has no playback capability' => t.multiview.paneNoCapability,
+    'the room has nothing to play' => t.multiview.paneNothingToPlay,
+    _ => t.multiview.paneFailed,
+  };
+}
 
 /// The playback facts the wall's arrangement and toolbar depend on.
 ///
@@ -100,6 +122,23 @@ class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
   final Map<String, LiveRoom> _knownRooms = {};
   bool _active = false;
   bool _autoLowQuality = true;
+
+  /// A departure [deferDeactivate] asked for, waiting one event-loop turn so
+  /// it does not publish into the frame its page is being torn down in.
+  Timer? _pendingDeactivate;
+
+  /// Marks the wall off screen, the way a dying page must: the ask arrives
+  /// from dispose, where a publish could trip the build-phase guard, so it
+  /// waits one event-loop turn. A page arriving in that turn (a same-frame
+  /// branch swap, say) cancels it via [setActive] instead of being released
+  /// by the page that just left — the old page's late word never lands.
+  void deferDeactivate() {
+    _pendingDeactivate?.cancel();
+    _pendingDeactivate = Timer(Duration.zero, () {
+      _pendingDeactivate = null;
+      setActive(active: false);
+    });
+  }
 
   /// Whether non-focused panes step down quality on focus layouts and 5+ pane walls.
   bool get autoLowQuality => _autoLowQuality;
@@ -178,13 +217,27 @@ class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
       }
     });
     ref.onDispose(_releaseAll);
-    return (active: false, allMuted: false, selected: null, panes: const {}, pendingRestore: false);
+    return (
+      active: false,
+      allMuted: false,
+      selected: null,
+      panes: const <int, MultiviewPanePlayback>{},
+      pendingRestore: false,
+      autoLowQuality: _autoLowQuality,
+    );
   }
 
   /// Tells the wall whether it is on screen; leaving releases every engine,
   /// returning opens the rooms again. The mute-all switch is a visit's
   /// choice, so a return starts with sound.
   void setActive({required bool active}) {
+    if (active) {
+      // A page coming back cancels a departure still waiting to land: the
+      // dying page's ask is one event-loop turn behind, and honoring it
+      // would release the wall the fresh page just woke.
+      _pendingDeactivate?.cancel();
+      _pendingDeactivate = null;
+    }
     if (_active == active) return;
     _active = active;
     if (active) {
@@ -258,7 +311,16 @@ class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
     final entering = _sessionOf(to);
     if (leaving == null || entering == null) return;
     final raised = leaving.quality;
-    if (raised != null) await selectQuality(to, raised);
+    if (raised != null) {
+      // The fall waits for a landed raise: a pane still opening or already
+      // mid-switch answers "fine" without moving (the guard treats any
+      // not-playing session as done), and a raise that finds no lines fails.
+      // Downgrading the donor on either would blur the old picture for
+      // nothing.
+      final target = _sessionOf(to);
+      final ready = target != null && !target.switching && target.stage == MultiviewPaneStage.playing;
+      if (!ready || !await selectQuality(to, raised)) return;
+    }
     final qualities = leaving.qualities;
     if (qualities.isEmpty) return;
     final lowest =
@@ -499,11 +561,17 @@ class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
       );
     } on Object catch (error) {
       if (stale()) return;
-      _fail(
-        session,
-        error is _PaneOpenFailure ? error.message : error.toString(),
-        siteError: error is _PaneOpenFailure ? error.siteError : null,
-      );
+      if (error is _PaneOpenFailure) {
+        _fail(session, error.message, siteError: error.siteError);
+      } else {
+        // A stranger is a dart/engine diagnostic, not a sentence for the
+        // wall: the pane takes the generic failure word and the detail stays
+        // in the log where a reader can find it.
+        appLog
+            .forCategory('multiview')
+            .warning('pane open threw', fields: {'identity': session.identity, 'error': '$error'});
+        _fail(session, null);
+      }
     }
   }
 
@@ -779,7 +847,7 @@ class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
     }
   }
 
-  void _fail(_PaneSession session, String message, {LiveSiteError? siteError}) {
+  void _fail(_PaneSession session, String? message, {LiveSiteError? siteError}) {
     session
       ..stage = MultiviewPaneStage.failed
       ..error = message
@@ -824,6 +892,7 @@ class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
       active: _active,
       allMuted: _allMuted,
       selected: _selected,
+      autoLowQuality: _autoLowQuality,
       pendingRestore:
           _active &&
           !_restoreDecided &&
@@ -838,6 +907,7 @@ class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
             stage: session.stage,
             handle: session.handle,
             error: session.error,
+            siteMessage: session.siteError?.message,
             qualities: session.qualities,
             quality: session.quality,
             switching: session.switching,
@@ -920,20 +990,17 @@ final multiviewPlaybackProvider = NotifierProvider<MultiviewPlaybackController, 
 );
 
 /// The wall's structural playback projection.
-final multiviewPlaybackShellProvider = Provider<MultiviewPlaybackShell>(
-  (ref) {
-    return ref.watch(
-      multiviewPlaybackProvider.select(
-        (playback) => MultiviewPlaybackShell(
-          selected: playback.selected,
-          allMuted: playback.allMuted,
-          rooms: {for (final pane in playback.panes.entries) pane.key: pane.value.room},
-        ),
+final multiviewPlaybackShellProvider = Provider<MultiviewPlaybackShell>((ref) {
+  return ref.watch(
+    multiviewPlaybackProvider.select(
+      (playback) => MultiviewPlaybackShell(
+        selected: playback.selected,
+        allMuted: playback.allMuted,
+        rooms: {for (final pane in playback.panes.entries) pane.key: pane.value.room},
       ),
-    );
-  },
-  dependencies: [multiviewPlaybackProvider],
-);
+    ),
+  );
+}, dependencies: [multiviewPlaybackProvider]);
 
 /// One pane's complete playback, subscribed by that pane alone.
 final ProviderFamily<MultiviewPanePlayback?, int> multiviewPanePlaybackProvider = Provider.family(

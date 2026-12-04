@@ -888,7 +888,7 @@ final class _PaneTile extends ConsumerWidget {
                 children: [
                   const DsIcon(DsIcons.wifiOff, size: 22, color: OnVideoColors.inkMuted),
                   Text(
-                    playback.error ?? t.multiview.paneFailed,
+                    paneFailureText(playback, t),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,

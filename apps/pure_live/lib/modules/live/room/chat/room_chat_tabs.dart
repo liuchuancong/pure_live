@@ -79,12 +79,47 @@ final class _SuperChatTab extends ConsumerWidget {
       );
     }
     final messages = board.messages;
-    return ListView.separated(
+    final list = ListView.separated(
       padding: const EdgeInsets.all(DsSpace.s16),
       itemCount: messages.length,
       separatorBuilder: (context, index) => const SizedBox(height: DsSpace.s8),
       // Newest on top, as the reference's super chat page keeps them.
       itemBuilder: (context, index) => _SuperChatCard(message: messages[messages.length - 1 - index]),
+    );
+    // A re-read that failed under cards already on the board still says so:
+    // the empty state's retry is unreachable once messages exist, and a
+    // silent miss would leave the viewer trusting a stale list. One bar
+    // above the list, the same shape the talk feed keeps.
+    if (error == null) return list;
+    final colors = DsTheme.colorsOf(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s8, DsSpace.s12, 0),
+          child: Row(
+            spacing: DsSpace.s8,
+            children: [
+              DsIcon(DsIcons.cloudOff, size: 14, color: colors.warning.text),
+              Expanded(
+                child: Text(
+                  t.room.superChatFailed,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: DsTheme.of(context).typography.small.copyWith(color: colors.textMuted),
+                ),
+              ),
+              DsButton(
+                variant: DsButtonVariant.secondary,
+                size: DsSize.sm,
+                onPressed: retry,
+                child: Text(t.common.retry),
+              ),
+            ],
+          ),
+        ),
+        Expanded(child: list),
+      ],
     );
   }
 }

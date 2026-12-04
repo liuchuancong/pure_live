@@ -276,12 +276,19 @@ final class MultiviewController extends Notifier<MultiviewState> {
     _refresh(repository);
   }
 
-  /// Puts [room] into slot [index], replacing whoever was there.
+  /// Puts [room] into slot [index], replacing whoever was there. A room
+  /// already on the wall moves: its old slot empties, so one room is never
+  /// carried by two panes' engine sessions — the same no-duplicate rule
+  /// [addRoom] keeps, without which removeRoomByKey would clear only the
+  /// first match.
   Future<void> assign(int index, LiveRoom room) async {
     final repository = _repository;
     if (repository == null || index < 0 || index >= state.slots.length) return;
+    final key = room.ref.identityKey;
     final slots = [...state.slots];
-    slots[index] = room.ref.identityKey;
+    final existing = slots.indexOf(key);
+    if (existing >= 0 && existing != index) slots[existing] = null;
+    slots[index] = key;
     await _save(repository, layout: state.layout, slots: slots);
   }
 

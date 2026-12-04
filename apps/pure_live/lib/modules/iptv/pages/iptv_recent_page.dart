@@ -241,7 +241,9 @@ final class _IptvRecentPageState extends ConsumerState<IptvRecentPage> {
                         ),
                       ),
                     ],
-                    const SliverToBoxAdapter(child: SizedBox(height: DsSpace.s24)),
+                    // The glass tab shell names the strip its floating nav
+                    // bar covers in MediaQuery; the tail keeps it clear.
+                    SliverToBoxAdapter(child: SizedBox(height: DsSpace.s24 + MediaQuery.paddingOf(context).bottom)),
                   ],
                 ),
         ),

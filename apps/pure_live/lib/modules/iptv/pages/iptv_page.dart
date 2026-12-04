@@ -697,7 +697,10 @@ final class _ChannelsList extends ConsumerWidget {
     if (rows.isEmpty) return _channelsEmptyView(context, channels);
     return ListView.separated(
       controller: scrollController,
-      padding: const EdgeInsets.symmetric(vertical: DsSpace.s4),
+      // The glass tab shell floats its nav bar over the page and names the
+      // covered strip in MediaQuery; the list keeps that strip clear so the
+      // last channel scrolls out from behind the capsule.
+      padding: EdgeInsets.fromLTRB(0, DsSpace.s4, 0, DsSpace.s4 + MediaQuery.paddingOf(context).bottom),
       itemCount: rows.length,
       separatorBuilder: (context, _) => const DsDivider(),
       itemBuilder: (context, index) {

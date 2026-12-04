@@ -238,6 +238,14 @@ final class _IptvImportPageState extends ConsumerState<IptvImportPage> {
     if (values == null || !mounted) return;
     final url = values['url']?.trim() ?? '';
     if (url.isEmpty) return;
+    // The phone's answer meets the same bar the link field does: a bad
+    // address is said so, not swallowed after the received toast — the flow's
+    // previewLink returns silently for one, and the page would sit still.
+    final uri = Uri.tryParse(url);
+    if (uri == null || !(uri.scheme == 'http' || uri.scheme == 'https') || uri.host.isEmpty) {
+      _toast(t.iptv.importAddressInvalid);
+      return;
+    }
     final flow = ref.read(iptvImportFlowProvider.notifier);
     _link.text = url;
     final name = values['name']?.trim() ?? '';
