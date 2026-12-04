@@ -42,6 +42,7 @@ class TranslationsEn extends Translations with BaseTranslations<AppLocale, Trans
 	@override late final _Translations$account$en account = _Translations$account$en._(_root);
 	@override late final _Translations$areas$en areas = _Translations$areas$en._(_root);
 	@override late final _Translations$backup$en backup = _Translations$backup$en._(_root);
+	@override late final _Translations$bilimusic$en bilimusic = _Translations$bilimusic$en._(_root);
 	@override late final _Translations$common$en common = _Translations$common$en._(_root);
 	@override late final _Translations$favorites$en favorites = _Translations$favorites$en._(_root);
 	@override late final _Translations$history$en history = _Translations$history$en._(_root);
@@ -396,6 +397,201 @@ class _Translations$backup$en extends Translations$backup$zh_CN {
 	@override late final _Translations$backup$cloud$en cloud = _Translations$backup$cloud$en._(_root);
 }
 
+// Path: bilimusic
+class _Translations$bilimusic$en extends Translations$bilimusic$zh_CN {
+	_Translations$bilimusic$en._(TranslationsEn root) : this._root = root, super.internal(root);
+
+	final TranslationsEn _root; // ignore: unused_field
+
+	// Translations
+	@override String get title => 'BiliMusic';
+	@override String get description => 'Discover and search Bilibili music videos with audio-first playback, charts, Bilibili favorite folders, multi-part expansion, subtitle/LRCLIB lyrics, EQ and offline downloads.';
+	@override String get navSearch => 'Discover';
+	@override String get navSonglists => 'Playlists';
+	@override String get navRecent => 'Recent';
+	@override String get navDownloads => 'Downloads';
+	@override String get navLocal => 'Local music';
+	@override String get searchHint => 'Search Bilibili songs, artists, collections or BV IDs';
+	@override String get searchEmpty => 'Search to start listening';
+	@override String get searchEmptyDescription => 'Find Bilibili videos, music compilations and multi-part uploads with audio-priority playback.';
+	@override String get searchFailed => 'Search failed';
+	@override String get loadMore => 'Load more';
+	@override String get collect => 'Add to Favorites';
+	@override String get favorited => 'Removed from Favorites';
+	@override String get collected => 'Added to Favorites';
+	@override String addedParts({required int count}) => 'Added ${count} parts to Favorites';
+	@override String get addToPlaylist => 'Add to playlist';
+	@override String addedTo({required int count}) => 'Added ${count} track(s) to playlist';
+	@override String get alreadyInList => 'Already in this playlist';
+	@override String get favorite => 'Favorites';
+	@override String get playlistName => 'Playlist name';
+	@override String get createPlaylist => 'New playlist';
+	@override String get playlistCreated => 'Playlist created';
+	@override String get playlistExists => 'A playlist with that name already exists';
+	@override String get renamePlaylist => 'Rename playlist';
+	@override String get deletePlaylist => 'Delete playlist';
+	@override String get deletePlaylistDesc => 'This cannot be undone.';
+	@override String songCount({required int count}) => '${count} tracks';
+	@override String get playAll => 'Play all';
+	@override String get playlistGone => 'This playlist no longer exists';
+	@override String get playlistEmpty => 'No tracks in this playlist yet';
+	@override String get playlistEmptyDescription => 'Add tracks from Discover or Search using the heart or playlist button.';
+	@override String get moveUp => 'Move up';
+	@override String get moveDown => 'Move down';
+	@override String get removeSong => 'Remove from playlist';
+	@override String get recentClear => 'Clear history';
+	@override String get recentClearTitle => 'Clear recent plays?';
+	@override String get recentClearDesc => 'Saved resume positions will be cleared.';
+	@override String get recentEmpty => 'No recent plays yet';
+	@override String get recentEmptyDescription => 'Tracks you play appear here and resume where you left off.';
+	@override String resumeFrom({required Object time}) => 'Left off at ${time}';
+	@override String songsCount({required int count}) => '${count} songs';
+	@override String get navCharts => 'Charts';
+	@override String get navRadio => 'Radio';
+	@override String get chartsHeading => 'Hot Charts';
+	@override String get chartsHint => 'The hottest music videos on Bilibili · updated daily';
+	@override String parts({required int count}) => '${count} parts';
+	@override String get nothingPlaying => 'Nothing is playing right now';
+	@override String get queue => 'Play queue';
+	@override String get lyricsEmpty => 'This subtitle track has no lines';
+	@override String get lyricsNone => 'No lyrics available (sign in to Bilibili in settings or enable LRCLIB fallback)';
+	@override String get errorTitle => 'Playback failed';
+	@override String get opening => 'Loading audio stream…';
+	@override String get previous => 'Previous';
+	@override String get next => 'Next';
+	@override String get modeSequential => 'Sequential';
+	@override String get modeRepeatAll => 'Repeat all';
+	@override String get modeRepeatOne => 'Repeat one';
+	@override String get modeShuffle => 'Shuffle';
+	@override String get settingsPlaybackSection => 'Playback & audio';
+	@override String get settingsDefaultPlayMode => 'Playback mode';
+	@override String get settingsDefaultPlayModeDesc => 'Controls how the queue advances after a track ends, synced with the player bar.';
+	@override String get settingsPreferDashAudio => 'Prefer DASH audio stream';
+	@override String get settingsPreferDashAudioDesc => 'Request standalone audio tracks to save bandwidth; falls back to muxed stream when off.';
+	@override String get settingsAudioQuality => 'Streaming audio quality';
+	@override String get settingsAudioQualityDesc => 'Preferred audio tier; falls back cleanly and reports the actual tier when unavailable.';
+	@override String get settingsOfflineFirst => 'Prefer downloaded files offline';
+	@override String get settingsOfflineFirstDesc => 'Play completed local downloads directly without using network traffic.';
+	@override String get settingsQueueRestore => 'Restore queue on launch';
+	@override String get settingsQueueRestoreDesc => 'Silently restore the last play queue and track position when reopening.';
+	@override String get settingsResumePlayback => 'Resume playback';
+	@override String get settingsResumePlaybackDesc => 'Automatically continue from the last saved position when playing from Recent.';
+	@override String get settingsLyricsSection => 'Subtitles & lyrics';
+	@override String get settingsAutoLoadLyrics => 'Auto-load lyrics';
+	@override String get settingsAutoLoadLyricsDesc => 'Fetch video subtitles as synced lyrics in the player page and bottom mini-bar.';
+	@override String get settingsSubtitlePreference => 'Subtitle track preference';
+	@override String get settingsSubtitlePreferenceDesc => 'Which subtitle track to select first when multiple tracks are available.';
+	@override String get settingsLyricFallback => 'Fallback to LRCLIB lyrics';
+	@override String get settingsLyricFallbackDesc => 'Search LRCLIB by title and creator when a Bilibili video has no subtitles.';
+	@override String get subtitlePrefHumanZh => 'Human Chinese subtitles first';
+	@override String get subtitlePrefAutoZh => 'Auto / AI Chinese subtitles first';
+	@override String get subtitlePrefFirst => 'First available track';
+	@override String get settingsEffectsSection => 'Sound effects & EQ';
+	@override String get settingsFollowMusicEq => 'Follow Music EQ profile';
+	@override String get settingsFollowMusicEqDesc => 'Share the Music module\'s EQ chain when on; keep an independent BiliMusic EQ profile when off.';
+	@override String get settingsDownloadSection => 'Offline downloads';
+	@override String get settingsDownloadQuality => 'Default download quality';
+	@override String get settingsDownloadQualityDesc => 'Preferred audio tier for downloads, independent of streaming quality.';
+	@override String get settingsDownloadConcurrent => 'Concurrent downloads';
+	@override String get settingsDownloadConcurrentDesc => 'Maximum simultaneous audio downloads (1–5).';
+	@override String get settingsDownloadWriteLyric => 'Save sidecar .lrc lyric file';
+	@override String get settingsDownloadWriteLyricDesc => 'Write a matching .lrc file alongside downloaded audio when lyrics are available.';
+	@override String get settingsLibrarySection => 'Library & history';
+	@override String get settingsLibrarySummary => 'Local library overview';
+	@override String settingsLibrarySummaryDesc({required int playlists, required int songs, required int recent}) => '${playlists} playlists, ${songs} saved tracks, ${recent} recent entries.';
+	@override String get columnTitle => 'Track';
+	@override String get columnUploader => 'Creator';
+	@override String get columnDuration => 'Duration';
+	@override String get discoverHeading => 'Listen to Bilibili Music';
+	@override String get backToDiscover => 'Discover';
+	@override String searchResultCount({required int count, required String keyword}) => '${count} results for "${keyword}"';
+	@override String get tagPop => 'Mandopop';
+	@override String get tagAcg => 'ACG & Anime';
+	@override String get tagInstrumental => 'Instrumental';
+	@override String get tagCover => 'Covers';
+	@override String get tagLofi => 'Lo-Fi Chill';
+	@override String get tagLive => 'Live Sessions';
+	@override String get discoverRecommended => 'Music Picks';
+	@override String get discoverRanking => 'Music Charts';
+	@override String get discoverRadio => 'Related Radio';
+	@override String discoverRadioFrom({required String title}) => 'Inspired by "${title}"';
+	@override String get discoverRadioEmpty => 'Play a song first to unlock similar music recommendations';
+	@override String get discoverRefresh => 'Refresh';
+	@override String get orderDefault => 'Default';
+	@override String get orderHot => 'Most played';
+	@override String get orderNew => 'Newest';
+	@override String get orderFav => 'Most favorited';
+	@override String get durAll => 'Any length';
+	@override String get durShort => 'Under 10m';
+	@override String get durMid => '10–30m';
+	@override String get durLong => '30–60m';
+	@override String get durExtra => 'Over 60m';
+	@override String get playNext => 'Play next';
+	@override String get enqueue => 'Add to queue';
+	@override String get queuedNext => 'Added to play next';
+	@override String get queuedTail => 'Added to queue';
+	@override String get download => 'Download audio';
+	@override String get downloadAll => 'Download all';
+	@override String get downloadQueued => 'Added to downloads';
+	@override String downloadQueuedMany({required int count}) => 'Queued ${count} tracks for download';
+	@override String get downloadedBadge => 'Offline';
+	@override String get relatedSongs => 'Related tracks';
+	@override String get noRelated => 'No related tracks available';
+	@override String get localPlaylists => 'Local playlists';
+	@override String get biliCollections => 'My Bilibili';
+	@override String get biliFavCreated => 'Created folders';
+	@override String get biliFavCollected => 'Subscribed folders';
+	@override String get biliWatchLater => 'Watch later';
+	@override String get biliSpaceCollections => 'Collections';
+	@override String get biliLoginRequired => 'Sign in to Bilibili to browse and import your favorite folders, watch-later list and collections';
+	@override String get biliGoLogin => 'Sign in';
+	@override String get biliRemoteEmpty => 'Nothing here yet';
+	@override String get importToLocal => 'Import to local playlist';
+	@override String importedToLocal({required int count, required String name}) => 'Imported ${count} tracks to "${name}"';
+	@override String get saveQueueAsPlaylist => 'Save as playlist';
+	@override String queueSaved({required int count, required String name}) => 'Saved ${count} tracks to "${name}"';
+	@override String get queueSearchHint => 'Filter tracks in queue…';
+	@override String get queueLocate => 'Locate current';
+	@override String get queueClearPlayed => 'Clear played';
+	@override String get queueClearAll => 'Clear queue';
+	@override String get queueClearConfirmTitle => 'Clear play queue?';
+	@override String get queueClearConfirmBody => 'Playback will stop and all tracks will be removed from the queue.';
+	@override String get queueUpNext => 'Up next';
+	@override String get queuePlayed => 'Played';
+	@override String get queuePlaying => 'Now playing';
+	@override String get queueEmpty => 'Play queue is empty';
+	@override String get queueFilteredEmpty => 'No matching tracks in queue';
+	@override String queueFilteredOf({required int shown, required int total}) => 'Showing ${shown} / ${total}';
+	@override String get qualityLabel => 'Quality';
+	@override String get qualityAuto => 'Auto best';
+	@override String get qualityDolby => 'Dolby Atmos';
+	@override String get qualityFlac => 'Hi-Res FLAC';
+	@override String get quality192 => 'High 192K';
+	@override String get quality132 => 'Standard 132K';
+	@override String get quality64 => 'Data saver 64K';
+	@override String qualityDowngraded({required String requested, required String served}) => 'Requested ${requested} · Served ${served}';
+	@override String get rateLabel => 'Speed';
+	@override String get preservesPitch => 'Preserve pitch';
+	@override String get sleepTimer => 'Sleep timer';
+	@override String get sleepOff => 'Off';
+	@override String get sleepAfterCurrent => 'Stop after current track';
+	@override String sleepMinutes({required int minutes}) => '${minutes} min';
+	@override String get effectsTitle => 'Sound FX';
+	@override String get effectsIndependent => 'BiliMusic EQ';
+	@override String get effectsFollowingMusic => 'Following Music EQ';
+	@override String get openEqCenter => 'Open EQ Center';
+	@override String get lyricSourceBili => 'Bilibili CC';
+	@override String get lyricSourceLrclib => 'LRCLIB';
+	@override String get downloadsTitle => 'BiliMusic Downloads';
+	@override String get downloadsEmpty => 'No downloads yet';
+	@override String get downloadsEmptyDesc => 'Download tracks from Discover, Search or Playlists to listen offline.';
+	@override String get downloadsFolder => 'Download folder';
+	@override String get downloadsSearchHint => 'Search downloaded or queued tracks…';
+	@override String get stageLyrics => 'Lyrics';
+	@override String get stageQueue => 'Queue';
+	@override String get stageRelated => 'Related';
+}
+
 // Path: common
 class _Translations$common$en extends Translations$common$zh_CN {
 	_Translations$common$en._(TranslationsEn root) : this._root = root, super.internal(root);
@@ -419,6 +615,7 @@ class _Translations$common$en extends Translations$common$zh_CN {
 	@override String get moduleIptv => 'IPTV';
 	@override String get moduleVod => 'Bilibili';
 	@override String get moduleMusic => 'Music';
+	@override String get moduleBiliMusic => 'BiliMusic';
 	@override String get retry => 'Retry';
 	@override String get back => 'Back';
 	@override String get forward => 'Forward';
@@ -485,6 +682,16 @@ class _Translations$common$en extends Translations$common$zh_CN {
 	@override String get previewLoop => 'Loop';
 	@override String get previewDrawerLabel => 'Files';
 	@override String get previewCollapseList => 'Collapse list';
+	@override String get previewInfoPane => 'Info';
+	@override String get previewInfoKind => 'Type';
+	@override String get previewInfoSize => 'Size';
+	@override String get previewInfoModified => 'Modified';
+	@override String get previewInfoSource => 'Source';
+	@override String get previewInfoLocation => 'Location';
+	@override String get previewInfoDanmakuFile => 'Danmaku file';
+	@override String get previewInfoNone => 'None';
+	@override String get previewKindVideo => 'Video';
+	@override String get previewKindAudio => 'Audio';
 	@override String get rename => 'Rename';
 	@override String get exitAppTitle => 'Exit Pure Live';
 	@override String get exitAppMessage => 'Exit the app?';
@@ -1235,6 +1442,47 @@ class _Translations$multiview$en extends Translations$multiview$zh_CN {
 	@override String restoreAskBody({required Object count}) => '${count} panes were saved and reconnect now.';
 	@override String get restoreAccept => 'Restore';
 	@override String get restoreDecline => 'Blank wall';
+	@override String get layoutAuto => 'Auto grid';
+	@override String get layoutSingle => '1×1';
+	@override String get layoutDual => '1×2';
+	@override String get layoutQuad => '2×2';
+	@override String get layoutFocus => '1+3 Focus';
+	@override String get layoutSix => '2×3 Six';
+	@override String get layoutFocusSix => '1+5 Focus';
+	@override String get layoutNine => '3×3 Nine';
+	@override String get layoutStrip => '1×4 Strip';
+	@override String get pickerPanelTitle => 'Add rooms';
+	@override String get pickerQuickHint => 'Tap to add or remove; drag to place or swap on desktop';
+	@override String get pickerTabPopular => 'Popular';
+	@override String get pickerTabSearch => 'Search';
+	@override String get pickerLiveOnly => 'Live only';
+	@override String get pickerFillLiveFollows => 'Fill live follows';
+	@override String pickerFillAdded({required int count}) => 'Added ${count} live rooms';
+	@override String get pickerNoLiveFollows => 'No live followed rooms available';
+	@override String get pickerRefreshFollows => 'Refresh follows';
+	@override String get pickerSearchAll => 'Search all';
+	@override String get pickerSearchPrompt => 'Search streamer/title, or paste link / site:id';
+	@override String pickerDirectAdd({required Object target}) => 'Add directly: ${target}';
+	@override String pickerDirectAdded({required Object target}) => 'Added ${target}';
+	@override String get pickerDirectUnsupported => 'Unrecognized room link or platform';
+	@override String pickerUpgradedLayout({required int panes}) => 'Auto-expanded to ${panes} panes';
+	@override String get pickerShowPanel => 'Open room picker';
+	@override String get pickerHidePanel => 'Hide room picker';
+	@override String get clearAll => 'Clear all';
+	@override String get clearAllTitle => 'Clear all panes?';
+	@override String clearAllBody({required int count}) => 'This closes all ${count} active panes. You can add rooms back anytime.';
+	@override String get retryAll => 'Reload all';
+	@override String get immersiveEnter => 'Immersive wall';
+	@override String get immersiveExit => 'Exit immersive';
+	@override String get autoLowQuality => 'Eco quality (5+)';
+	@override String get autoLowQualityHint => 'Lower non-audible pane quality at 5+ streams';
+	@override String get replacePane => 'Replace pane';
+	@override String get promotePane => 'Promote to main';
+	@override String get emptyWallTitle => 'Build your multiview wall';
+	@override String get emptyWallSubtitle => 'Watch up to 9 streams at once — fill live follows or search to add';
+	@override String get emptySlotDragHint => 'Click or drag a room here';
+	@override String liveFollowsCount({required int count}) => '${count} followed live now';
+	@override String get donePicking => 'Done';
 }
 
 // Path: music
@@ -1612,6 +1860,15 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get lyricDragSeek => 'Seek by dragging the lyrics';
 	@override String get lyricDragSeekDesc => 'Drag the lyric panel to pick a line; it returns to the song three seconds after you stop.';
 	@override String get lyricScrubPlay => 'Play from this line';
+	@override String get lyricStyle => 'Lyric style';
+	@override String get lyricStyleDesc => 'Switch lyric layout, word-by-word highlight, and line transitions.';
+	@override String get lyricStyleAppleMusic => 'Apple Music';
+	@override String get lyricStyleAurora => 'Aurora';
+	@override String get lyricStyleCascade => 'Cascade';
+	@override String get lyricStyleMoss => 'Moss';
+	@override String get lyricStyleCinema => 'Cinema';
+	@override String get lyricBlur => 'Lyric depth blur';
+	@override String get lyricBlurDesc => 'Softly blur distant lines to focus on the active lyric.';
 	@override String get desktopLyrics => 'Desktop lyrics';
 	@override String get desktopLyricsOn => 'Desktop lyrics shown';
 	@override String get desktopLyricsOff => 'Desktop lyrics hidden';
@@ -1920,6 +2177,24 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get audioCacheNothingToClear => 'Nothing to clear';
 	@override String audioCacheFreed({required String size}) => 'Cleared ${size} of cache';
 	@override String get downloadMaxConcurrentDesc => 'How many downloads run at once (1–5); changes apply immediately.';
+	@override String eqFxPannerSpeedValue({required Object value}) => 'speed ${value}';
+	@override String get eqQuickTitle => 'Quick effects';
+	@override String get queueLocate => 'Locate the playing song';
+	@override String get queueSaveAsPlaylist => 'Save as playlist';
+	@override String queueSaveAsPlaylistDesc({required int count}) => 'Shelve these ${count} queued songs as a new local playlist.';
+	@override String queueSavedAsPlaylist({required Object name, required int count}) => 'Saved “${name}” (${count} songs)';
+	@override String get playlistCreateFailed => 'Could not create the playlist (limit reached or empty name)';
+	@override String get queueCleanup => 'Batch cleanup';
+	@override String queueClearPlayed({required int count}) => 'Clear played (${count})';
+	@override String queueClearUnavailable({required int count}) => 'Clear unavailable (${count})';
+	@override String get queueFilter => 'Filter the queue';
+	@override String get queueFilterHint => 'Filter by title, artist or album';
+	@override String get queueFilterEmpty => 'No matching songs';
+	@override String get queueFilterEmptyDesc => 'Try another keyword, or clear the filter to see the whole queue.';
+	@override String queueFilteredOf({required int shown, required int total}) => '${shown} of ${total}';
+	@override String get clearRecentConfirmTitle => 'Clear recent plays?';
+	@override String get clearRecentConfirmBody => 'Every play record will be removed. This cannot be undone.';
+	@override String get playlistExists => 'A playlist with that name already exists';
 }
 
 // Path: navigation
@@ -2391,6 +2666,7 @@ class _Translations$room$en extends Translations$room$zh_CN {
 	@override String get copyLink => 'Copy room link';
 	@override String get linkCopied => 'Link copied';
 	@override String get record => 'Record';
+	@override String get startRecording => 'Start recording';
 	@override String get stopRecording => 'Stop recording';
 	@override String get recordStarted => 'Recording started';
 	@override String get recordStopped => 'Recording stopped';
@@ -2514,6 +2790,12 @@ class _Translations$room$en extends Translations$room$zh_CN {
 	@override String get followers => 'Followers';
 	@override String get switchShowGrid => 'Show as grid';
 	@override String get switchShowList => 'Show as list';
+	@override String get switchRefreshFollows => 'Refresh follows';
+	@override String switchRefreshingFollows({required Object done, required Object total}) => 'Refreshing follows ${done}/${total}';
+	@override String get switchSearchAllPlatforms => 'Search all platforms';
+	@override String get switchFilterHint => 'Filter list, or press Enter to search all platforms';
+	@override String switchSearchEmptyAction({required Object query}) => 'Search "${query}" across all platforms';
+	@override String switchWatching({required Object name, required Object title}) => 'Watching ${name} · ${title}';
 	@override String get cookieRefused => 'The platform refused the stored cookie and plays on anonymously; renew it on the account page';
 	@override String get bilibiliGuestNames => 'Connected as a guest — Bilibili chat hides the full nicknames';
 	@override String get bilibiliLoginExpired => 'Your Bilibili login looks expired — every nickname is masked; please sign in again';
@@ -2685,9 +2967,9 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get qualityAudioTitle => 'Quality & sound';
 	@override String get qualityAudioDescription => 'Default resolution, volume and background playback.';
 	@override String get kernelAdvancedTitle => 'Kernel advanced settings';
-	@override String get kernelAdvancedDescription => 'Output drivers, sync, scaling and decoder tuning; mpv engine only.';
+	@override String get kernelAdvancedDescription => 'Output, sync and decoder tuning; mpv only.';
 	@override String get webdavSyncTitle => 'WebDAV drive';
-	@override String get webdavSyncDescription => 'File management across several WebDAV accounts: browse, upload, download, rename and move, plus sending and restoring backups.';
+	@override String get webdavSyncDescription => 'Files and backups across WebDAV accounts.';
 	@override String get closeExitGroup => 'Close & exit';
 	@override String get navQuality => 'Quality';
 	@override String get navAudio => 'Audio & volume';
@@ -2706,17 +2988,17 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get systemDescription => 'Browsing, network, diagnostics, data and backups.';
 	@override String get dataCacheDescription => 'Watch data and the cover cache.';
 	@override String get personalizationChooseTheme => 'Choose a theme to apply';
-	@override String get sitesDescription => 'Preferred platform and platform display, account and tag management, and each platform\'s quirks.';
+	@override String get sitesDescription => 'Platform display, accounts, tags and quirks.';
 	@override String get iptvDescription => 'Guide updates and source syncing.';
-	@override String get vodDescription => 'Bilibili account, default quality and video-station behaviour.';
+	@override String get vodDescription => 'Bilibili account, quality and station behaviour.';
 	@override String get dataDescription => 'Live watch history and follows.';
 	@override String get backupDescription => 'Local backups, restores and WebDAV sync.';
 	@override String get aboutDescription => 'Version, licences and project links.';
-	@override String get browsingPageDescription => 'Cards and lists, how dense the follows page is, the audience metric and the room card.';
-	@override String get windowPageDescription => 'Caption, room windows, close behaviour, window size and display rate.';
-	@override String get startupPageDescription => 'Launch at login, the startup mark, closing the window and scheduled shutdown.';
+	@override String get browsingPageDescription => 'Cards, lists and the audience metric.';
+	@override String get windowPageDescription => 'Caption, room windows, size and display rate.';
+	@override String get startupPageDescription => 'Launch at login, the startup mark, shutdown.';
 	@override String get accountsPageDescription => 'Platform accounts and authorisation.';
-	@override String get themePageDescription => 'Theme mode, palette, contrast, type and size, language.';
+	@override String get themePageDescription => 'Theme mode, palette and type size.';
 	@override String get typographyPageDescription => 'Font, text scale and type sizes.';
 	@override String get audioPageDescription => 'Default volume, mute and background audio.';
 	@override String get picturePageDescription => 'Fit, floating window and picture-in-picture.';
@@ -2724,7 +3006,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get sharedPictureEntryDesc => 'Of the fit, the bar\'s hide delay and keeping the screen awake - the rows this module\'s player obeys.';
 	@override String get sharedSoundEntry => 'Sound and background';
 	@override String get sharedSoundEntryDesc => 'Of the global mute, the starting volume, the wheel step and background playback - the rows this module\'s player obeys.';
-	@override String get floatingWindowPageDescription => 'The in-app floating window and the system picture-in-picture: size, position and pinning.';
+	@override String get floatingWindowPageDescription => 'The floating window and PiP: size and pinning.';
 	@override String get pictureDisplayGroup => 'Picture';
 	@override String get floatWindowGroup => 'In-app floating window';
 	@override String get pipGroup => 'System picture-in-picture';
@@ -2789,7 +3071,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String refreshRateMultiMonitor({required Object count}) => '${count} displays detected';
 	@override String get refreshRateMultiMonitorDesc => 'The reading belongs to the display the current window is on.';
 	@override String get sitesDisplay => 'Platforms shown';
-	@override String get sitesDisplayDesc => 'Switched-off platforms leave the popular, areas, follows and search platform lists.';
+	@override String get sitesDisplayDesc => 'Switched-off platforms leave every list.';
 	@override String get sitesGroupCore => 'Platforms';
 	@override String get sitesGroupPlayback => 'Platform-specific settings';
 	@override String get sitesShowAll => 'Show all';
@@ -2909,7 +3191,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get moveUp => 'Move up';
 	@override String get moveDown => 'Move down';
 	@override String get navShield => 'Danmaku shield';
-	@override String get shieldDescription => 'Filter live-room danmaku by keyword, user and near-duplicate text.';
+	@override String get shieldDescription => 'Filter danmaku by keyword, user and repeats.';
 	@override String get danmakuList => 'Danmaku list';
 	@override String get danmakuInteractionGroup => 'Danmaku interaction';
 	@override String get danmakuChatListGroup => 'Chat list';
@@ -2939,7 +3221,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get danmakuFixedGroup => 'Pinned danmaku';
 	@override String get danmakuFont => 'Danmaku font';
 	@override String get danmakuFontDescription => 'For flying danmaku only; the chat list keeps the UI font.';
-	@override String get danmakuFontManagerDescription => 'Choose the danmaku typeface: MiSans comes with the app, the domestic faces come from a free-for-commercial-use collection, and the overseas ones come from Google Fonts. A choice applies to every room\'s flying danmaku at once.';
+	@override String get danmakuFontManagerDescription => 'MiSans ships with the app; pick a danmaku face.';
 	@override String get styleAdvanced => 'Advanced';
 	@override String get styleFontSize => 'Size';
 	@override String get styleFontWeight => 'Weight';
@@ -3068,7 +3350,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get fontManagerLocal => 'Local fonts';
 	@override String get fontManagerPreviewPending => 'Preview after download';
 	@override String get fontManagerGoogle => 'Google fonts';
-	@override String get fontManagerDescription => 'Choose the UI typeface: MiSans comes with the app, the domestic faces come from a free-for-commercial-use collection, and the overseas ones come from Google Fonts. A choice applies everywhere at once.';
+	@override String get fontManagerDescription => 'MiSans ships with the app; pick an interface face.';
 	@override String fontManagerSystemDescription({required Object face}) => 'The system provides it; this device uses ${face}.';
 	@override String get fontManagerBundledNote => 'Bundled with the app, the default on every platform.';
 	@override String get fontManagerGoogleNote => 'Fetched from Google Fonts the first time and cached on this device for later offline use.';
@@ -3190,10 +3472,12 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get navVodPlayback => 'Playback';
 	@override String get navVodInterface => 'Interface';
 	@override String get vodInterfaceDescription => 'What the video page shows: the details block switch.';
-	@override String get vodPlaybackDescription => 'The opening rate, what a finished part leads to, and the details under the picture.';
+	@override String get vodPlaybackDescription => 'The opening rate, next action and details.';
 	@override String get groupMusic => 'Music';
 	@override String get navMusic => 'Music';
-	@override String get musicSettingsDescription => 'Playback, lyrics, desktop lyrics, download, sources, hotkeys and sync.';
+	@override String get musicSettingsDescription => 'Playback, sound, lyrics, sources and downloads.';
+	@override String get navBiliMusic => 'BiliMusic';
+	@override String get biliMusicSettingsDescription => 'Bilibili account, play mode and lyric subtitles.';
 	@override String get navMusicPlay => 'Playback';
 	@override String get musicPlaybackDescription => 'Sources, quality and how playback behaves.';
 	@override String get navMusicSources => 'Custom sources';
@@ -3208,7 +3492,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get navMusicEq => 'Sound effects';
 	@override String get musicHotkeysDescription => 'Shortcuts for play, volume and favourites.';
 	@override String get musicSyncDescription => 'List sync with a lx-music desktop server.';
-	@override String get musicEqDescription => 'The master switch, presets, the ten-band equalizer and its preamp.';
+	@override String get musicEqDescription => 'The master switch, presets and the equalizer.';
 	@override String get musicDesktopLyricDescription => 'The floating lyric\'s switch, lock, font, colour and alignment.';
 	@override String get vodQuality => 'Default quality';
 	@override String get vodQualityDesc => 'The definition a video is asked for. Only the tiers the source grants appear in its menu: 720P for a guest, 1080P once signed in, and the high-bitrate, high-frame-rate, 4K, HDR, Dolby and 8K tiers for a paid membership.';
@@ -3221,7 +3505,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get vodQualityHdr => 'HDR';
 	@override String get vodQuality1080P60 => '1080P60';
 	@override String get vodDownloadTitle => 'Video downloads';
-	@override String get vodDownloadDescription => 'The station\'s download tasks, lanes and save folder.';
+	@override String get vodDownloadDescription => 'The station\'s download tasks and save folder.';
 	@override String get iptvNetwork => 'Network';
 	@override String get iptvSections => 'Zapping & groups';
 	@override String get vodPages => 'Playback & interface';
@@ -3229,7 +3513,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get hongguoInterface => 'Interface';
 	@override String get hongguoDevice => 'Device';
 	@override String get navIptvBrowse => 'Zapping and display';
-	@override String get iptvBrowseDescription => 'How the channel number, the zap direction, the clock and the programme line are shown.';
+	@override String get iptvBrowseDescription => 'How the channel number, zap and clock show.';
 	@override String get navIptvGroups => 'Group visibility';
 	@override String get iptvGroupsDescription => 'Chooses which groups appear in the channel lists and the zapping.';
 	@override String get navDanmaku => 'Danmaku';
@@ -3478,7 +3762,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get refreshThumbnailsDesc => 'Clears the image cache now and then; covers download again.';
 	@override String get thumbnailRefreshInterval => 'Cover refresh interval';
 	@override String get navHomeMenuTitle => 'Home menu';
-	@override String get navHomeMenuDescription => 'The home entries the sidebar, drawer and bottom bar show, and their order.';
+	@override String get navHomeMenuDescription => 'The home entries each bar shows, in order.';
 	@override String get editOrder => 'Edit order';
 	@override String get saveOrder => 'Save order';
 	@override String get discardOrderTitle => 'Discard the unsaved order?';
@@ -3504,10 +3788,10 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get navBackground => 'Background';
 	@override String get backgroundDescription => 'Set a picture, video or colour behind the app.';
 	@override String get backgroundImagesTitle => 'Online images';
-	@override String get backgroundImagesDescription => 'Official, Wallhaven, Bing and deepin sources; preview before applying.';
+	@override String get backgroundImagesDescription => 'Official, Wallhaven, Bing and deepin sources.';
 	@override String get backgroundVideosTitle => 'Live wallpapers';
 	@override String get navRandomWallpaper => 'Random pictures';
-	@override String get randomWallpaperDescription => 'Fetch from public random APIs, grouped; preview before applying.';
+	@override String get randomWallpaperDescription => 'Fetch from public random APIs; preview first.';
 	@override String get backgroundVideosDescription => 'iTab live wallpapers; preview before applying.';
 	@override String get backgroundColorsTitle => 'Colours & gradients';
 	@override String get backgroundColorsDescription => 'Palette and gradient presets.';
@@ -3789,7 +4073,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get styleTopMargin => 'Top inset';
 	@override String get styleBottomMargin => 'Bottom inset';
 	@override String get roomCardSettingsTitle => 'Room cards';
-	@override String get roomCardSettingsDescription => 'The card and list row have fixed designs; choose which details they show. Every device shares this one set.';
+	@override String get roomCardSettingsDescription => 'Choose what a card shows; shared everywhere.';
 	@override String get roomCardPreview => 'Card preview';
 	@override String get roomCardPreviewTitle => 'Late-night anime and games';
 	@override String get roomCardPreviewAnchor => 'Night Radio';
@@ -3938,7 +4222,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get logCopyPath => 'Copy path';
 	@override String get logOpenFailed => 'Could not open the folder';
 	@override String get storageFolders => 'Storage locations';
-	@override String get storageFoldersDescription => 'The folders each kind of file is saved in; change or reset one at a time.';
+	@override String get storageFoldersDescription => 'The folder each kind of file is saved in.';
 	@override String get storageFolderVideos => 'Videos';
 	@override String get storageFolderShortDramas => 'Short dramas';
 	@override String get storageFolderRecordings => 'Recordings';
@@ -3969,15 +4253,15 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get localBackupTitle => 'Local backup';
 	@override String get localBackupDescription => 'Write backup files into a folder on this device and restore from it.';
 	@override String get cloudBackupTitle => 'Cloud backup';
-	@override String get cloudBackupDescription => 'Sign in to keep a backup in the cloud; sign in on another device to restore it.';
+	@override String get cloudBackupDescription => 'Keep a backup in the cloud; restore anywhere.';
 	@override String get cloudAdminTitle => 'Accounts';
 	@override String get cloudAdminDescription => 'Admins list accounts and grant or revoke uploads.';
 	@override String get webdavHelpTitle => 'WebDAV help';
-	@override String get webdavHelpDescription => 'Jianguoyun as the example: sign up, generate an app password, fill in the details, troubleshoot.';
+	@override String get webdavHelpDescription => 'Jianguoyun as the worked example.';
 	@override String get webdavAutoBackupTitle => 'Scheduled backup';
-	@override String get webdavAutoBackupDescription => 'Uploads a backup to a WebDAV account on an interval and prunes the old copies to a count.';
+	@override String get webdavAutoBackupDescription => 'Upload a backup on an interval; prune the old.';
 	@override String get lanSync => 'LAN sync';
-	@override String get lanSyncDescription => 'Sync follows, history, settings and more with devices on the same network, picked and granted per content.';
+	@override String get lanSyncDescription => 'Sync with devices on this network, per content.';
 	@override String get lanSyncEnable => 'Enable LAN sync';
 	@override String get lanSyncEnableDesc => 'While on, this device is discoverable and accepts pairing; names and grants stay.';
 	@override String get lanSyncThisDevice => 'This device';
@@ -4069,7 +4353,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get navMusicStorage => 'Storage & reset';
 	@override String get musicStorageDescription => 'Cache cleanup and the defaults.';
 	@override String get navBackgroundGuide => 'Background playback guide';
-	@override String get backgroundGuideDescription => 'What this phone\'s system does to an app in the background, and the switches to change it.';
+	@override String get backgroundGuideDescription => 'The system\'s background limits, and switches.';
 	@override String get backgroundGuideUnavailable => 'No background guide for this device.';
 	@override String get backgroundGuideOpenFailed => 'No system page opened';
 	@override String get backgroundGuidePowerSave => 'Battery saver is on: it may stop background playback.';
@@ -4157,6 +4441,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get downloadPauseAll => 'Pause all';
 	@override String get downloadResumeAll => 'Resume all';
 	@override String get downloadQueuedNotice => 'Added to the download queue';
+	@override String get downloadRetryAllFailed => 'Retry failed';
 }
 
 // Path: shield
@@ -4228,6 +4513,16 @@ class _Translations$shield$en extends Translations$shield$zh_CN {
 	@override String rulesEnabled({required int enabled, required int total}) => '${enabled}/${total} rules on';
 	@override String entriesCount({required int count}) => '${count} entries';
 	@override String usersCount({required int count}) => '${count} users';
+	@override String get rulesTab => 'Rules';
+	@override String get openSettings => 'Full settings';
+	@override String get searchHint => 'Filter blocked entries';
+	@override String get searchEmpty => 'No matching entries';
+	@override String get regexHint => 'Supports /regex/, e.g. /spam|promo/';
+	@override String get levelTitle => 'Level floors';
+	@override String get antiSpamTitle => 'Anti-spam';
+	@override String activeRulesSummary({required int count}) => '${count} rules on';
+	@override String blockedCountBadge({required int count}) => '${count} hidden';
+	@override String get collapseMore => 'Show fewer';
 }
 
 // Path: sites
@@ -5284,6 +5579,194 @@ extension on TranslationsEn {
 			'backup.cloud.errSignedOut' => 'Sign in first',
 			'backup.cloud.errCancelled' => 'Cancelled',
 			'backup.cloud.errUnknown' => ({required String code}) => 'The action failed (${code})',
+			'bilimusic.title' => 'BiliMusic',
+			'bilimusic.description' => 'Discover and search Bilibili music videos with audio-first playback, charts, Bilibili favorite folders, multi-part expansion, subtitle/LRCLIB lyrics, EQ and offline downloads.',
+			'bilimusic.navSearch' => 'Discover',
+			'bilimusic.navSonglists' => 'Playlists',
+			'bilimusic.navRecent' => 'Recent',
+			'bilimusic.navDownloads' => 'Downloads',
+			'bilimusic.navLocal' => 'Local music',
+			'bilimusic.searchHint' => 'Search Bilibili songs, artists, collections or BV IDs',
+			'bilimusic.searchEmpty' => 'Search to start listening',
+			'bilimusic.searchEmptyDescription' => 'Find Bilibili videos, music compilations and multi-part uploads with audio-priority playback.',
+			'bilimusic.searchFailed' => 'Search failed',
+			'bilimusic.loadMore' => 'Load more',
+			'bilimusic.collect' => 'Add to Favorites',
+			'bilimusic.favorited' => 'Removed from Favorites',
+			'bilimusic.collected' => 'Added to Favorites',
+			'bilimusic.addedParts' => ({required int count}) => 'Added ${count} parts to Favorites',
+			'bilimusic.addToPlaylist' => 'Add to playlist',
+			'bilimusic.addedTo' => ({required int count}) => 'Added ${count} track(s) to playlist',
+			'bilimusic.alreadyInList' => 'Already in this playlist',
+			'bilimusic.favorite' => 'Favorites',
+			'bilimusic.playlistName' => 'Playlist name',
+			'bilimusic.createPlaylist' => 'New playlist',
+			'bilimusic.playlistCreated' => 'Playlist created',
+			'bilimusic.playlistExists' => 'A playlist with that name already exists',
+			'bilimusic.renamePlaylist' => 'Rename playlist',
+			'bilimusic.deletePlaylist' => 'Delete playlist',
+			'bilimusic.deletePlaylistDesc' => 'This cannot be undone.',
+			'bilimusic.songCount' => ({required int count}) => '${count} tracks',
+			'bilimusic.playAll' => 'Play all',
+			'bilimusic.playlistGone' => 'This playlist no longer exists',
+			'bilimusic.playlistEmpty' => 'No tracks in this playlist yet',
+			'bilimusic.playlistEmptyDescription' => 'Add tracks from Discover or Search using the heart or playlist button.',
+			'bilimusic.moveUp' => 'Move up',
+			'bilimusic.moveDown' => 'Move down',
+			'bilimusic.removeSong' => 'Remove from playlist',
+			'bilimusic.recentClear' => 'Clear history',
+			'bilimusic.recentClearTitle' => 'Clear recent plays?',
+			'bilimusic.recentClearDesc' => 'Saved resume positions will be cleared.',
+			'bilimusic.recentEmpty' => 'No recent plays yet',
+			'bilimusic.recentEmptyDescription' => 'Tracks you play appear here and resume where you left off.',
+			'bilimusic.resumeFrom' => ({required Object time}) => 'Left off at ${time}',
+			'bilimusic.songsCount' => ({required int count}) => '${count} songs',
+			'bilimusic.navCharts' => 'Charts',
+			'bilimusic.navRadio' => 'Radio',
+			'bilimusic.chartsHeading' => 'Hot Charts',
+			'bilimusic.chartsHint' => 'The hottest music videos on Bilibili · updated daily',
+			'bilimusic.parts' => ({required int count}) => '${count} parts',
+			'bilimusic.nothingPlaying' => 'Nothing is playing right now',
+			'bilimusic.queue' => 'Play queue',
+			'bilimusic.lyricsEmpty' => 'This subtitle track has no lines',
+			'bilimusic.lyricsNone' => 'No lyrics available (sign in to Bilibili in settings or enable LRCLIB fallback)',
+			'bilimusic.errorTitle' => 'Playback failed',
+			'bilimusic.opening' => 'Loading audio stream…',
+			'bilimusic.previous' => 'Previous',
+			'bilimusic.next' => 'Next',
+			'bilimusic.modeSequential' => 'Sequential',
+			'bilimusic.modeRepeatAll' => 'Repeat all',
+			'bilimusic.modeRepeatOne' => 'Repeat one',
+			'bilimusic.modeShuffle' => 'Shuffle',
+			'bilimusic.settingsPlaybackSection' => 'Playback & audio',
+			'bilimusic.settingsDefaultPlayMode' => 'Playback mode',
+			'bilimusic.settingsDefaultPlayModeDesc' => 'Controls how the queue advances after a track ends, synced with the player bar.',
+			'bilimusic.settingsPreferDashAudio' => 'Prefer DASH audio stream',
+			'bilimusic.settingsPreferDashAudioDesc' => 'Request standalone audio tracks to save bandwidth; falls back to muxed stream when off.',
+			_ => null,
+		} ?? switch (path) {
+			'bilimusic.settingsAudioQuality' => 'Streaming audio quality',
+			'bilimusic.settingsAudioQualityDesc' => 'Preferred audio tier; falls back cleanly and reports the actual tier when unavailable.',
+			'bilimusic.settingsOfflineFirst' => 'Prefer downloaded files offline',
+			'bilimusic.settingsOfflineFirstDesc' => 'Play completed local downloads directly without using network traffic.',
+			'bilimusic.settingsQueueRestore' => 'Restore queue on launch',
+			'bilimusic.settingsQueueRestoreDesc' => 'Silently restore the last play queue and track position when reopening.',
+			'bilimusic.settingsResumePlayback' => 'Resume playback',
+			'bilimusic.settingsResumePlaybackDesc' => 'Automatically continue from the last saved position when playing from Recent.',
+			'bilimusic.settingsLyricsSection' => 'Subtitles & lyrics',
+			'bilimusic.settingsAutoLoadLyrics' => 'Auto-load lyrics',
+			'bilimusic.settingsAutoLoadLyricsDesc' => 'Fetch video subtitles as synced lyrics in the player page and bottom mini-bar.',
+			'bilimusic.settingsSubtitlePreference' => 'Subtitle track preference',
+			'bilimusic.settingsSubtitlePreferenceDesc' => 'Which subtitle track to select first when multiple tracks are available.',
+			'bilimusic.settingsLyricFallback' => 'Fallback to LRCLIB lyrics',
+			'bilimusic.settingsLyricFallbackDesc' => 'Search LRCLIB by title and creator when a Bilibili video has no subtitles.',
+			'bilimusic.subtitlePrefHumanZh' => 'Human Chinese subtitles first',
+			'bilimusic.subtitlePrefAutoZh' => 'Auto / AI Chinese subtitles first',
+			'bilimusic.subtitlePrefFirst' => 'First available track',
+			'bilimusic.settingsEffectsSection' => 'Sound effects & EQ',
+			'bilimusic.settingsFollowMusicEq' => 'Follow Music EQ profile',
+			'bilimusic.settingsFollowMusicEqDesc' => 'Share the Music module\'s EQ chain when on; keep an independent BiliMusic EQ profile when off.',
+			'bilimusic.settingsDownloadSection' => 'Offline downloads',
+			'bilimusic.settingsDownloadQuality' => 'Default download quality',
+			'bilimusic.settingsDownloadQualityDesc' => 'Preferred audio tier for downloads, independent of streaming quality.',
+			'bilimusic.settingsDownloadConcurrent' => 'Concurrent downloads',
+			'bilimusic.settingsDownloadConcurrentDesc' => 'Maximum simultaneous audio downloads (1–5).',
+			'bilimusic.settingsDownloadWriteLyric' => 'Save sidecar .lrc lyric file',
+			'bilimusic.settingsDownloadWriteLyricDesc' => 'Write a matching .lrc file alongside downloaded audio when lyrics are available.',
+			'bilimusic.settingsLibrarySection' => 'Library & history',
+			'bilimusic.settingsLibrarySummary' => 'Local library overview',
+			'bilimusic.settingsLibrarySummaryDesc' => ({required int playlists, required int songs, required int recent}) => '${playlists} playlists, ${songs} saved tracks, ${recent} recent entries.',
+			'bilimusic.columnTitle' => 'Track',
+			'bilimusic.columnUploader' => 'Creator',
+			'bilimusic.columnDuration' => 'Duration',
+			'bilimusic.discoverHeading' => 'Listen to Bilibili Music',
+			'bilimusic.backToDiscover' => 'Discover',
+			'bilimusic.searchResultCount' => ({required int count, required String keyword}) => '${count} results for "${keyword}"',
+			'bilimusic.tagPop' => 'Mandopop',
+			'bilimusic.tagAcg' => 'ACG & Anime',
+			'bilimusic.tagInstrumental' => 'Instrumental',
+			'bilimusic.tagCover' => 'Covers',
+			'bilimusic.tagLofi' => 'Lo-Fi Chill',
+			'bilimusic.tagLive' => 'Live Sessions',
+			'bilimusic.discoverRecommended' => 'Music Picks',
+			'bilimusic.discoverRanking' => 'Music Charts',
+			'bilimusic.discoverRadio' => 'Related Radio',
+			'bilimusic.discoverRadioFrom' => ({required String title}) => 'Inspired by "${title}"',
+			'bilimusic.discoverRadioEmpty' => 'Play a song first to unlock similar music recommendations',
+			'bilimusic.discoverRefresh' => 'Refresh',
+			'bilimusic.orderDefault' => 'Default',
+			'bilimusic.orderHot' => 'Most played',
+			'bilimusic.orderNew' => 'Newest',
+			'bilimusic.orderFav' => 'Most favorited',
+			'bilimusic.durAll' => 'Any length',
+			'bilimusic.durShort' => 'Under 10m',
+			'bilimusic.durMid' => '10–30m',
+			'bilimusic.durLong' => '30–60m',
+			'bilimusic.durExtra' => 'Over 60m',
+			'bilimusic.playNext' => 'Play next',
+			'bilimusic.enqueue' => 'Add to queue',
+			'bilimusic.queuedNext' => 'Added to play next',
+			'bilimusic.queuedTail' => 'Added to queue',
+			'bilimusic.download' => 'Download audio',
+			'bilimusic.downloadAll' => 'Download all',
+			'bilimusic.downloadQueued' => 'Added to downloads',
+			'bilimusic.downloadQueuedMany' => ({required int count}) => 'Queued ${count} tracks for download',
+			'bilimusic.downloadedBadge' => 'Offline',
+			'bilimusic.relatedSongs' => 'Related tracks',
+			'bilimusic.noRelated' => 'No related tracks available',
+			'bilimusic.localPlaylists' => 'Local playlists',
+			'bilimusic.biliCollections' => 'My Bilibili',
+			'bilimusic.biliFavCreated' => 'Created folders',
+			'bilimusic.biliFavCollected' => 'Subscribed folders',
+			'bilimusic.biliWatchLater' => 'Watch later',
+			'bilimusic.biliSpaceCollections' => 'Collections',
+			'bilimusic.biliLoginRequired' => 'Sign in to Bilibili to browse and import your favorite folders, watch-later list and collections',
+			'bilimusic.biliGoLogin' => 'Sign in',
+			'bilimusic.biliRemoteEmpty' => 'Nothing here yet',
+			'bilimusic.importToLocal' => 'Import to local playlist',
+			'bilimusic.importedToLocal' => ({required int count, required String name}) => 'Imported ${count} tracks to "${name}"',
+			'bilimusic.saveQueueAsPlaylist' => 'Save as playlist',
+			'bilimusic.queueSaved' => ({required int count, required String name}) => 'Saved ${count} tracks to "${name}"',
+			'bilimusic.queueSearchHint' => 'Filter tracks in queue…',
+			'bilimusic.queueLocate' => 'Locate current',
+			'bilimusic.queueClearPlayed' => 'Clear played',
+			'bilimusic.queueClearAll' => 'Clear queue',
+			'bilimusic.queueClearConfirmTitle' => 'Clear play queue?',
+			'bilimusic.queueClearConfirmBody' => 'Playback will stop and all tracks will be removed from the queue.',
+			'bilimusic.queueUpNext' => 'Up next',
+			'bilimusic.queuePlayed' => 'Played',
+			'bilimusic.queuePlaying' => 'Now playing',
+			'bilimusic.queueEmpty' => 'Play queue is empty',
+			'bilimusic.queueFilteredEmpty' => 'No matching tracks in queue',
+			'bilimusic.queueFilteredOf' => ({required int shown, required int total}) => 'Showing ${shown} / ${total}',
+			'bilimusic.qualityLabel' => 'Quality',
+			'bilimusic.qualityAuto' => 'Auto best',
+			'bilimusic.qualityDolby' => 'Dolby Atmos',
+			'bilimusic.qualityFlac' => 'Hi-Res FLAC',
+			'bilimusic.quality192' => 'High 192K',
+			'bilimusic.quality132' => 'Standard 132K',
+			'bilimusic.quality64' => 'Data saver 64K',
+			'bilimusic.qualityDowngraded' => ({required String requested, required String served}) => 'Requested ${requested} · Served ${served}',
+			'bilimusic.rateLabel' => 'Speed',
+			'bilimusic.preservesPitch' => 'Preserve pitch',
+			'bilimusic.sleepTimer' => 'Sleep timer',
+			'bilimusic.sleepOff' => 'Off',
+			'bilimusic.sleepAfterCurrent' => 'Stop after current track',
+			'bilimusic.sleepMinutes' => ({required int minutes}) => '${minutes} min',
+			'bilimusic.effectsTitle' => 'Sound FX',
+			'bilimusic.effectsIndependent' => 'BiliMusic EQ',
+			'bilimusic.effectsFollowingMusic' => 'Following Music EQ',
+			'bilimusic.openEqCenter' => 'Open EQ Center',
+			'bilimusic.lyricSourceBili' => 'Bilibili CC',
+			'bilimusic.lyricSourceLrclib' => 'LRCLIB',
+			'bilimusic.downloadsTitle' => 'BiliMusic Downloads',
+			'bilimusic.downloadsEmpty' => 'No downloads yet',
+			'bilimusic.downloadsEmptyDesc' => 'Download tracks from Discover, Search or Playlists to listen offline.',
+			'bilimusic.downloadsFolder' => 'Download folder',
+			'bilimusic.downloadsSearchHint' => 'Search downloaded or queued tracks…',
+			'bilimusic.stageLyrics' => 'Lyrics',
+			'bilimusic.stageQueue' => 'Queue',
+			'bilimusic.stageRelated' => 'Related',
 			'common.appTitle' => 'Pure Live',
 			'common.empty' => 'Nothing here yet',
 			'common.loading' => 'Loading',
@@ -5300,6 +5783,7 @@ extension on TranslationsEn {
 			'common.moduleIptv' => 'IPTV',
 			'common.moduleVod' => 'Bilibili',
 			'common.moduleMusic' => 'Music',
+			'common.moduleBiliMusic' => 'BiliMusic',
 			'common.retry' => 'Retry',
 			'common.back' => 'Back',
 			'common.forward' => 'Forward',
@@ -5348,8 +5832,6 @@ extension on TranslationsEn {
 			'common.previewFileMissing' => 'The file is gone',
 			'common.previewFileMissingDescription' => 'It may have been moved, renamed or deleted — open the folder, or pick another entry in the list.',
 			'common.previewEmpty' => 'Nothing to preview',
-			_ => null,
-		} ?? switch (path) {
 			'common.previewEmptyDescription' => 'Finished recordings and downloads appear here.',
 			'common.previewDanmakuOff' => 'This entry has no danmaku file',
 			'common.previewDanmakuSettings' => 'Danmaku settings',
@@ -5368,6 +5850,16 @@ extension on TranslationsEn {
 			'common.previewLoop' => 'Loop',
 			'common.previewDrawerLabel' => 'Files',
 			'common.previewCollapseList' => 'Collapse list',
+			'common.previewInfoPane' => 'Info',
+			'common.previewInfoKind' => 'Type',
+			'common.previewInfoSize' => 'Size',
+			'common.previewInfoModified' => 'Modified',
+			'common.previewInfoSource' => 'Source',
+			'common.previewInfoLocation' => 'Location',
+			'common.previewInfoDanmakuFile' => 'Danmaku file',
+			'common.previewInfoNone' => 'None',
+			'common.previewKindVideo' => 'Video',
+			'common.previewKindAudio' => 'Audio',
 			'common.rename' => 'Rename',
 			'common.exitAppTitle' => 'Exit Pure Live',
 			'common.exitAppMessage' => 'Exit the app?',
@@ -5665,6 +6157,8 @@ extension on TranslationsEn {
 			'hongguo.reviewsEpisode' => 'This episode',
 			'hongguo.reviewsSeries' => 'Whole series',
 			'hongguo.reviewsEmpty' => 'No reviews yet',
+			_ => null,
+		} ?? switch (path) {
 			'hongguo.rating' => ({required Object score}) => 'Rated ${score}',
 			'hongguo.ratingCount' => ({required Object count}) => '${count} ratings',
 			'hongguo.finished' => 'Ended',
@@ -5862,8 +6356,6 @@ extension on TranslationsEn {
 			'iptv.autoSyncDesc' => 'Checks due sources in the background while the app is running.',
 			'iptv.browseChannelNumber' => 'Show the channel number',
 			'iptv.browseChannelNumberDesc' => 'Prints the dial number beside the channel name.',
-			_ => null,
-		} ?? switch (path) {
 			'iptv.browseReverse' => 'Reverse channel stepping',
 			'iptv.browseReverseDesc' => 'Makes the up key step down the list and the down key step up.',
 			'iptv.browseClock' => 'Show the time',
@@ -6066,6 +6558,47 @@ extension on TranslationsEn {
 			'multiview.restoreAskBody' => ({required Object count}) => '${count} panes were saved and reconnect now.',
 			'multiview.restoreAccept' => 'Restore',
 			'multiview.restoreDecline' => 'Blank wall',
+			'multiview.layoutAuto' => 'Auto grid',
+			'multiview.layoutSingle' => '1×1',
+			'multiview.layoutDual' => '1×2',
+			'multiview.layoutQuad' => '2×2',
+			'multiview.layoutFocus' => '1+3 Focus',
+			'multiview.layoutSix' => '2×3 Six',
+			'multiview.layoutFocusSix' => '1+5 Focus',
+			'multiview.layoutNine' => '3×3 Nine',
+			'multiview.layoutStrip' => '1×4 Strip',
+			'multiview.pickerPanelTitle' => 'Add rooms',
+			'multiview.pickerQuickHint' => 'Tap to add or remove; drag to place or swap on desktop',
+			'multiview.pickerTabPopular' => 'Popular',
+			'multiview.pickerTabSearch' => 'Search',
+			'multiview.pickerLiveOnly' => 'Live only',
+			'multiview.pickerFillLiveFollows' => 'Fill live follows',
+			'multiview.pickerFillAdded' => ({required int count}) => 'Added ${count} live rooms',
+			'multiview.pickerNoLiveFollows' => 'No live followed rooms available',
+			'multiview.pickerRefreshFollows' => 'Refresh follows',
+			'multiview.pickerSearchAll' => 'Search all',
+			'multiview.pickerSearchPrompt' => 'Search streamer/title, or paste link / site:id',
+			'multiview.pickerDirectAdd' => ({required Object target}) => 'Add directly: ${target}',
+			'multiview.pickerDirectAdded' => ({required Object target}) => 'Added ${target}',
+			'multiview.pickerDirectUnsupported' => 'Unrecognized room link or platform',
+			'multiview.pickerUpgradedLayout' => ({required int panes}) => 'Auto-expanded to ${panes} panes',
+			'multiview.pickerShowPanel' => 'Open room picker',
+			'multiview.pickerHidePanel' => 'Hide room picker',
+			'multiview.clearAll' => 'Clear all',
+			'multiview.clearAllTitle' => 'Clear all panes?',
+			'multiview.clearAllBody' => ({required int count}) => 'This closes all ${count} active panes. You can add rooms back anytime.',
+			'multiview.retryAll' => 'Reload all',
+			'multiview.immersiveEnter' => 'Immersive wall',
+			'multiview.immersiveExit' => 'Exit immersive',
+			'multiview.autoLowQuality' => 'Eco quality (5+)',
+			'multiview.autoLowQualityHint' => 'Lower non-audible pane quality at 5+ streams',
+			'multiview.replacePane' => 'Replace pane',
+			'multiview.promotePane' => 'Promote to main',
+			'multiview.emptyWallTitle' => 'Build your multiview wall',
+			'multiview.emptyWallSubtitle' => 'Watch up to 9 streams at once — fill live follows or search to add',
+			'multiview.emptySlotDragHint' => 'Click or drag a room here',
+			'multiview.liveFollowsCount' => ({required int count}) => '${count} followed live now',
+			'multiview.donePicking' => 'Done',
 			'music.title' => 'Music',
 			'music.search' => 'Search',
 			'music.discoverTitle' => 'Find your next sound',
@@ -6138,6 +6671,8 @@ extension on TranslationsEn {
 			'music.onlineUpdateFailed' => 'The update failed; try again later.',
 			'music.boardCollect' => 'Collect board',
 			'music.selectionReposition' => 'Reposition',
+			_ => null,
+		} ?? switch (path) {
 			'music.repositionTitle' => ({required Object count}) => 'Move the ${count} selected songs to position:',
 			'music.repositionHint' => 'Type the position to move them to',
 			'music.selectionMoveTo' => 'Move to',
@@ -6376,8 +6911,6 @@ extension on TranslationsEn {
 			'music.downloadWriteLyricDesc' => 'Write a sibling .lrc next to the audio file.',
 			'music.downloadSkipExisting' => 'Skip existing files',
 			'music.downloadSkipExistingDesc' => 'Do not download when the output file is already there.',
-			_ => null,
-		} ?? switch (path) {
 			'music.downloadGroupByList' => 'Group by playlist',
 			'music.downloadGroupByListDesc' => 'When downloading from a playlist, save into a folder named after it.',
 			'music.downloadStatusQueued' => 'Queued',
@@ -6436,6 +6969,15 @@ extension on TranslationsEn {
 			'music.lyricDragSeek' => 'Seek by dragging the lyrics',
 			'music.lyricDragSeekDesc' => 'Drag the lyric panel to pick a line; it returns to the song three seconds after you stop.',
 			'music.lyricScrubPlay' => 'Play from this line',
+			'music.lyricStyle' => 'Lyric style',
+			'music.lyricStyleDesc' => 'Switch lyric layout, word-by-word highlight, and line transitions.',
+			'music.lyricStyleAppleMusic' => 'Apple Music',
+			'music.lyricStyleAurora' => 'Aurora',
+			'music.lyricStyleCascade' => 'Cascade',
+			'music.lyricStyleMoss' => 'Moss',
+			'music.lyricStyleCinema' => 'Cinema',
+			'music.lyricBlur' => 'Lyric depth blur',
+			'music.lyricBlurDesc' => 'Softly blur distant lines to focus on the active lyric.',
 			'music.desktopLyrics' => 'Desktop lyrics',
 			'music.desktopLyricsOn' => 'Desktop lyrics shown',
 			'music.desktopLyricsOff' => 'Desktop lyrics hidden',
@@ -6643,6 +7185,8 @@ extension on TranslationsEn {
 			'music.syncForgetKeyDesc' => 'Drop the stored key and re-auth with the code next time.',
 			'music.syncNote' => 'Lists sync with a lx-music desktop server: recent, favourites and your playlists. The server merges using the chosen mode.',
 			'music.syncServer' => 'Server Mode',
+			_ => null,
+		} ?? switch (path) {
 			'music.syncServerEnable' => 'Enable sync service',
 			'music.syncServerTip' => 'Data is transmitted in plaintext; use it on a trusted network',
 			'music.syncServerPort' => 'Sync Port',
@@ -6744,6 +7288,24 @@ extension on TranslationsEn {
 			'music.audioCacheNothingToClear' => 'Nothing to clear',
 			'music.audioCacheFreed' => ({required String size}) => 'Cleared ${size} of cache',
 			'music.downloadMaxConcurrentDesc' => 'How many downloads run at once (1–5); changes apply immediately.',
+			'music.eqFxPannerSpeedValue' => ({required Object value}) => 'speed ${value}',
+			'music.eqQuickTitle' => 'Quick effects',
+			'music.queueLocate' => 'Locate the playing song',
+			'music.queueSaveAsPlaylist' => 'Save as playlist',
+			'music.queueSaveAsPlaylistDesc' => ({required int count}) => 'Shelve these ${count} queued songs as a new local playlist.',
+			'music.queueSavedAsPlaylist' => ({required Object name, required int count}) => 'Saved “${name}” (${count} songs)',
+			'music.playlistCreateFailed' => 'Could not create the playlist (limit reached or empty name)',
+			'music.queueCleanup' => 'Batch cleanup',
+			'music.queueClearPlayed' => ({required int count}) => 'Clear played (${count})',
+			'music.queueClearUnavailable' => ({required int count}) => 'Clear unavailable (${count})',
+			'music.queueFilter' => 'Filter the queue',
+			'music.queueFilterHint' => 'Filter by title, artist or album',
+			'music.queueFilterEmpty' => 'No matching songs',
+			'music.queueFilterEmptyDesc' => 'Try another keyword, or clear the filter to see the whole queue.',
+			'music.queueFilteredOf' => ({required int shown, required int total}) => '${shown} of ${total}',
+			'music.clearRecentConfirmTitle' => 'Clear recent plays?',
+			'music.clearRecentConfirmBody' => 'Every play record will be removed. This cannot be undone.',
+			'music.playlistExists' => 'A playlist with that name already exists',
 			'navigation.home' => 'Home',
 			'navigation.live' => 'Live',
 			'navigation.channels' => 'Channels',
@@ -6890,8 +7452,6 @@ extension on TranslationsEn {
 			'recorder.filterWaiting' => 'Waiting',
 			'recorder.filterFailed' => 'Failed',
 			'recorder.emptyFilterTitle' => ({required String status}) => 'No tasks in “${status}” yet',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.stateWaiting' => 'Waiting for live',
 			'recorder.stateProcessing' => 'Processing',
 			'recorder.warningJoinFailed' => 'Join failed; the segments are kept in the folder',
@@ -7139,6 +7699,8 @@ extension on TranslationsEn {
 			'room.fullscreenOff' => 'Leave fullscreen',
 			'room.fullscreenFailed' => 'Could not enter fullscreen',
 			'room.lockControls' => 'Lock the controls',
+			_ => null,
+		} ?? switch (path) {
 			'room.unlockControls' => 'Unlock the controls',
 			'room.chatTitle' => 'Chat',
 			'room.chatViewOnly' => 'This room is view-only',
@@ -7163,6 +7725,7 @@ extension on TranslationsEn {
 			'room.copyLink' => 'Copy room link',
 			'room.linkCopied' => 'Link copied',
 			'room.record' => 'Record',
+			'room.startRecording' => 'Start recording',
 			'room.stopRecording' => 'Stop recording',
 			'room.recordStarted' => 'Recording started',
 			'room.recordStopped' => 'Recording stopped',
@@ -7286,6 +7849,12 @@ extension on TranslationsEn {
 			'room.followers' => 'Followers',
 			'room.switchShowGrid' => 'Show as grid',
 			'room.switchShowList' => 'Show as list',
+			'room.switchRefreshFollows' => 'Refresh follows',
+			'room.switchRefreshingFollows' => ({required Object done, required Object total}) => 'Refreshing follows ${done}/${total}',
+			'room.switchSearchAllPlatforms' => 'Search all platforms',
+			'room.switchFilterHint' => 'Filter list, or press Enter to search all platforms',
+			'room.switchSearchEmptyAction' => ({required Object query}) => 'Search "${query}" across all platforms',
+			'room.switchWatching' => ({required Object name, required Object title}) => 'Watching ${name} · ${title}',
 			'room.cookieRefused' => 'The platform refused the stored cookie and plays on anonymously; renew it on the account page',
 			'room.bilibiliGuestNames' => 'Connected as a guest — Bilibili chat hides the full nicknames',
 			'room.bilibiliLoginExpired' => 'Your Bilibili login looks expired — every nickname is masked; please sign in again',
@@ -7404,8 +7973,6 @@ extension on TranslationsEn {
 			'search.noteKilakila' => 'KilaKila: search anchors by nickname, or enter a UID or paste a profile or share link; the live state is confirmed in the room.',
 			'search.noteKilakilaShort' => 'Find anchors by nickname, UID or link',
 			'search.noteWeibo' => 'Weibo: a session id or live link finds the room exactly; other words filter the current showcase by nickname, and the live state is confirmed on entering.',
-			_ => null,
-		} ?? switch (path) {
 			'search.noteWeiboShort' => 'Session id or live link only',
 			'search.noteYoutube' => 'YouTube: keywords find live channels only; a channel link, @handle or video link finds an offline channel too.',
 			'search.noteYoutubeShort' => 'Keywords find live channels only',
@@ -7441,9 +8008,9 @@ extension on TranslationsEn {
 			'settings.qualityAudioTitle' => 'Quality & sound',
 			'settings.qualityAudioDescription' => 'Default resolution, volume and background playback.',
 			'settings.kernelAdvancedTitle' => 'Kernel advanced settings',
-			'settings.kernelAdvancedDescription' => 'Output drivers, sync, scaling and decoder tuning; mpv engine only.',
+			'settings.kernelAdvancedDescription' => 'Output, sync and decoder tuning; mpv only.',
 			'settings.webdavSyncTitle' => 'WebDAV drive',
-			'settings.webdavSyncDescription' => 'File management across several WebDAV accounts: browse, upload, download, rename and move, plus sending and restoring backups.',
+			'settings.webdavSyncDescription' => 'Files and backups across WebDAV accounts.',
 			'settings.closeExitGroup' => 'Close & exit',
 			'settings.navQuality' => 'Quality',
 			'settings.navAudio' => 'Audio & volume',
@@ -7462,17 +8029,17 @@ extension on TranslationsEn {
 			'settings.systemDescription' => 'Browsing, network, diagnostics, data and backups.',
 			'settings.dataCacheDescription' => 'Watch data and the cover cache.',
 			'settings.personalizationChooseTheme' => 'Choose a theme to apply',
-			'settings.sitesDescription' => 'Preferred platform and platform display, account and tag management, and each platform\'s quirks.',
+			'settings.sitesDescription' => 'Platform display, accounts, tags and quirks.',
 			'settings.iptvDescription' => 'Guide updates and source syncing.',
-			'settings.vodDescription' => 'Bilibili account, default quality and video-station behaviour.',
+			'settings.vodDescription' => 'Bilibili account, quality and station behaviour.',
 			'settings.dataDescription' => 'Live watch history and follows.',
 			'settings.backupDescription' => 'Local backups, restores and WebDAV sync.',
 			'settings.aboutDescription' => 'Version, licences and project links.',
-			'settings.browsingPageDescription' => 'Cards and lists, how dense the follows page is, the audience metric and the room card.',
-			'settings.windowPageDescription' => 'Caption, room windows, close behaviour, window size and display rate.',
-			'settings.startupPageDescription' => 'Launch at login, the startup mark, closing the window and scheduled shutdown.',
+			'settings.browsingPageDescription' => 'Cards, lists and the audience metric.',
+			'settings.windowPageDescription' => 'Caption, room windows, size and display rate.',
+			'settings.startupPageDescription' => 'Launch at login, the startup mark, shutdown.',
 			'settings.accountsPageDescription' => 'Platform accounts and authorisation.',
-			'settings.themePageDescription' => 'Theme mode, palette, contrast, type and size, language.',
+			'settings.themePageDescription' => 'Theme mode, palette and type size.',
 			'settings.typographyPageDescription' => 'Font, text scale and type sizes.',
 			'settings.audioPageDescription' => 'Default volume, mute and background audio.',
 			'settings.picturePageDescription' => 'Fit, floating window and picture-in-picture.',
@@ -7480,7 +8047,7 @@ extension on TranslationsEn {
 			'settings.sharedPictureEntryDesc' => 'Of the fit, the bar\'s hide delay and keeping the screen awake - the rows this module\'s player obeys.',
 			'settings.sharedSoundEntry' => 'Sound and background',
 			'settings.sharedSoundEntryDesc' => 'Of the global mute, the starting volume, the wheel step and background playback - the rows this module\'s player obeys.',
-			'settings.floatingWindowPageDescription' => 'The in-app floating window and the system picture-in-picture: size, position and pinning.',
+			'settings.floatingWindowPageDescription' => 'The floating window and PiP: size and pinning.',
 			'settings.pictureDisplayGroup' => 'Picture',
 			'settings.floatWindowGroup' => 'In-app floating window',
 			'settings.pipGroup' => 'System picture-in-picture',
@@ -7545,7 +8112,7 @@ extension on TranslationsEn {
 			'settings.refreshRateMultiMonitor' => ({required Object count}) => '${count} displays detected',
 			'settings.refreshRateMultiMonitorDesc' => 'The reading belongs to the display the current window is on.',
 			'settings.sitesDisplay' => 'Platforms shown',
-			'settings.sitesDisplayDesc' => 'Switched-off platforms leave the popular, areas, follows and search platform lists.',
+			'settings.sitesDisplayDesc' => 'Switched-off platforms leave every list.',
 			'settings.sitesGroupCore' => 'Platforms',
 			'settings.sitesGroupPlayback' => 'Platform-specific settings',
 			'settings.sitesShowAll' => 'Show all',
@@ -7646,6 +8213,8 @@ extension on TranslationsEn {
 			'settings.githubMirrorRefresh' => 'Fetch from the remote list',
 			'settings.githubMirrorRefreshing' => 'Fetching the remote mirrors…',
 			'settings.githubMirrorNever' => 'The remote list has not been fetched yet.',
+			_ => null,
+		} ?? switch (path) {
 			'settings.githubMirrorUpdated' => ({required Object time}) => 'Remote list updated ${time}',
 			'settings.githubMirrorFailed' => ({required Object error}) => 'The remote list could not be fetched: ${error}',
 			'settings.githubMirrorAdd' => 'Add a mirror address',
@@ -7665,7 +8234,7 @@ extension on TranslationsEn {
 			'settings.moveUp' => 'Move up',
 			'settings.moveDown' => 'Move down',
 			'settings.navShield' => 'Danmaku shield',
-			'settings.shieldDescription' => 'Filter live-room danmaku by keyword, user and near-duplicate text.',
+			'settings.shieldDescription' => 'Filter danmaku by keyword, user and repeats.',
 			'settings.danmakuList' => 'Danmaku list',
 			'settings.danmakuInteractionGroup' => 'Danmaku interaction',
 			'settings.danmakuChatListGroup' => 'Chat list',
@@ -7695,7 +8264,7 @@ extension on TranslationsEn {
 			'settings.danmakuFixedGroup' => 'Pinned danmaku',
 			'settings.danmakuFont' => 'Danmaku font',
 			'settings.danmakuFontDescription' => 'For flying danmaku only; the chat list keeps the UI font.',
-			'settings.danmakuFontManagerDescription' => 'Choose the danmaku typeface: MiSans comes with the app, the domestic faces come from a free-for-commercial-use collection, and the overseas ones come from Google Fonts. A choice applies to every room\'s flying danmaku at once.',
+			'settings.danmakuFontManagerDescription' => 'MiSans ships with the app; pick a danmaku face.',
 			'settings.styleAdvanced' => 'Advanced',
 			'settings.styleFontSize' => 'Size',
 			'settings.styleFontWeight' => 'Weight',
@@ -7824,7 +8393,7 @@ extension on TranslationsEn {
 			'settings.fontManagerLocal' => 'Local fonts',
 			'settings.fontManagerPreviewPending' => 'Preview after download',
 			'settings.fontManagerGoogle' => 'Google fonts',
-			'settings.fontManagerDescription' => 'Choose the UI typeface: MiSans comes with the app, the domestic faces come from a free-for-commercial-use collection, and the overseas ones come from Google Fonts. A choice applies everywhere at once.',
+			'settings.fontManagerDescription' => 'MiSans ships with the app; pick an interface face.',
 			'settings.fontManagerSystemDescription' => ({required Object face}) => 'The system provides it; this device uses ${face}.',
 			'settings.fontManagerBundledNote' => 'Bundled with the app, the default on every platform.',
 			'settings.fontManagerGoogleNote' => 'Fetched from Google Fonts the first time and cached on this device for later offline use.',
@@ -7918,8 +8487,6 @@ extension on TranslationsEn {
 			'settings.preferPlatformDesc' => 'The platform the popular and areas pages open on, and the one a zone\'s room list and a search start from.',
 			'settings.preferPlatformFilterHint' => 'Search platforms',
 			'settings.preferPlatformFilterEmpty' => 'No platforms match',
-			_ => null,
-		} ?? switch (path) {
 			'settings.groupPlayback' => 'Playback',
 			'settings.groupApp' => 'App',
 			'settings.groupLive' => 'Live',
@@ -7948,10 +8515,12 @@ extension on TranslationsEn {
 			'settings.navVodPlayback' => 'Playback',
 			'settings.navVodInterface' => 'Interface',
 			'settings.vodInterfaceDescription' => 'What the video page shows: the details block switch.',
-			'settings.vodPlaybackDescription' => 'The opening rate, what a finished part leads to, and the details under the picture.',
+			'settings.vodPlaybackDescription' => 'The opening rate, next action and details.',
 			'settings.groupMusic' => 'Music',
 			'settings.navMusic' => 'Music',
-			'settings.musicSettingsDescription' => 'Playback, lyrics, desktop lyrics, download, sources, hotkeys and sync.',
+			'settings.musicSettingsDescription' => 'Playback, sound, lyrics, sources and downloads.',
+			'settings.navBiliMusic' => 'BiliMusic',
+			'settings.biliMusicSettingsDescription' => 'Bilibili account, play mode and lyric subtitles.',
 			'settings.navMusicPlay' => 'Playback',
 			'settings.musicPlaybackDescription' => 'Sources, quality and how playback behaves.',
 			'settings.navMusicSources' => 'Custom sources',
@@ -7966,7 +8535,7 @@ extension on TranslationsEn {
 			'settings.navMusicEq' => 'Sound effects',
 			'settings.musicHotkeysDescription' => 'Shortcuts for play, volume and favourites.',
 			'settings.musicSyncDescription' => 'List sync with a lx-music desktop server.',
-			'settings.musicEqDescription' => 'The master switch, presets, the ten-band equalizer and its preamp.',
+			'settings.musicEqDescription' => 'The master switch, presets and the equalizer.',
 			'settings.musicDesktopLyricDescription' => 'The floating lyric\'s switch, lock, font, colour and alignment.',
 			'settings.vodQuality' => 'Default quality',
 			'settings.vodQualityDesc' => 'The definition a video is asked for. Only the tiers the source grants appear in its menu: 720P for a guest, 1080P once signed in, and the high-bitrate, high-frame-rate, 4K, HDR, Dolby and 8K tiers for a paid membership.',
@@ -7979,7 +8548,7 @@ extension on TranslationsEn {
 			'settings.vodQualityHdr' => 'HDR',
 			'settings.vodQuality1080P60' => '1080P60',
 			'settings.vodDownloadTitle' => 'Video downloads',
-			'settings.vodDownloadDescription' => 'The station\'s download tasks, lanes and save folder.',
+			'settings.vodDownloadDescription' => 'The station\'s download tasks and save folder.',
 			'settings.iptvNetwork' => 'Network',
 			'settings.iptvSections' => 'Zapping & groups',
 			'settings.vodPages' => 'Playback & interface',
@@ -7987,7 +8556,7 @@ extension on TranslationsEn {
 			'settings.hongguoInterface' => 'Interface',
 			'settings.hongguoDevice' => 'Device',
 			'settings.navIptvBrowse' => 'Zapping and display',
-			'settings.iptvBrowseDescription' => 'How the channel number, the zap direction, the clock and the programme line are shown.',
+			'settings.iptvBrowseDescription' => 'How the channel number, zap and clock show.',
 			'settings.navIptvGroups' => 'Group visibility',
 			'settings.iptvGroupsDescription' => 'Chooses which groups appear in the channel lists and the zapping.',
 			'settings.navDanmaku' => 'Danmaku',
@@ -8158,6 +8727,8 @@ extension on TranslationsEn {
 			'settings.playerGuideEntryDanmakuLoadTitle' => 'Cutting danmaku load',
 			'settings.playerGuideEntryDanmakuLoadBody' => 'In Settings → Danmaku style, lower the font size, speed or opacity, or hide the flying layer, to cut load on weak devices.',
 			'settings.playerGuideEntryHwdecCodecsTitle' => '--hwdec-codecs',
+			_ => null,
+		} ?? switch (path) {
 			'settings.playerGuideEntryHwdecCodecsBody' => 'Which codecs hardware-decode. Defaults to all; if a codec glitches, narrow the range to one that excludes it (software fallback).',
 			'settings.playerGuideEntryAudioExclusiveTitle' => '--audio-exclusive',
 			'settings.playerGuideEntryAudioExclusiveBody' => 'Windows only. Claims the WASAPI device exclusively — possibly cleaner output, but other apps go silent.',
@@ -8236,7 +8807,7 @@ extension on TranslationsEn {
 			'settings.refreshThumbnailsDesc' => 'Clears the image cache now and then; covers download again.',
 			'settings.thumbnailRefreshInterval' => 'Cover refresh interval',
 			'settings.navHomeMenuTitle' => 'Home menu',
-			'settings.navHomeMenuDescription' => 'The home entries the sidebar, drawer and bottom bar show, and their order.',
+			'settings.navHomeMenuDescription' => 'The home entries each bar shows, in order.',
 			'settings.editOrder' => 'Edit order',
 			'settings.saveOrder' => 'Save order',
 			'settings.discardOrderTitle' => 'Discard the unsaved order?',
@@ -8262,10 +8833,10 @@ extension on TranslationsEn {
 			'settings.navBackground' => 'Background',
 			'settings.backgroundDescription' => 'Set a picture, video or colour behind the app.',
 			'settings.backgroundImagesTitle' => 'Online images',
-			'settings.backgroundImagesDescription' => 'Official, Wallhaven, Bing and deepin sources; preview before applying.',
+			'settings.backgroundImagesDescription' => 'Official, Wallhaven, Bing and deepin sources.',
 			'settings.backgroundVideosTitle' => 'Live wallpapers',
 			'settings.navRandomWallpaper' => 'Random pictures',
-			'settings.randomWallpaperDescription' => 'Fetch from public random APIs, grouped; preview before applying.',
+			'settings.randomWallpaperDescription' => 'Fetch from public random APIs; preview first.',
 			'settings.backgroundVideosDescription' => 'iTab live wallpapers; preview before applying.',
 			'settings.backgroundColorsTitle' => 'Colours & gradients',
 			'settings.backgroundColorsDescription' => 'Palette and gradient presets.',
@@ -8432,8 +9003,6 @@ extension on TranslationsEn {
 			'settings.floatPlay' => 'Floating player on exit',
 			'settings.floatPlayDesc' => 'Keeps the picture in a draggable mini window when you leave.',
 			'settings.videoFloatWindow' => 'Mini window on video pages',
-			_ => null,
-		} ?? switch (path) {
 			'settings.videoFloatWindowDesc' => 'Show the mini-window button on video players',
 			'settings.windowsPipAlwaysOnTop' => 'Keep the small window on top',
 			'settings.windowsPipAlwaysOnTopDesc' => 'The mini window stays above others.',
@@ -8549,7 +9118,7 @@ extension on TranslationsEn {
 			'settings.styleTopMargin' => 'Top inset',
 			'settings.styleBottomMargin' => 'Bottom inset',
 			'settings.roomCardSettingsTitle' => 'Room cards',
-			'settings.roomCardSettingsDescription' => 'The card and list row have fixed designs; choose which details they show. Every device shares this one set.',
+			'settings.roomCardSettingsDescription' => 'Choose what a card shows; shared everywhere.',
 			'settings.roomCardPreview' => 'Card preview',
 			'settings.roomCardPreviewTitle' => 'Late-night anime and games',
 			'settings.roomCardPreviewAnchor' => 'Night Radio',
@@ -8672,6 +9241,8 @@ extension on TranslationsEn {
 			'settings.hongguoQuality360' => '360P',
 			'settings.hongguoDeviceReset' => 'Reset device identity',
 			'settings.hongguoDeviceResetDesc' => 'Forgets the anonymous device; registers again on the next play.',
+			_ => null,
+		} ?? switch (path) {
 			'settings.navLogs' => 'Logs',
 			'settings.logPageDescription' => 'Record level, file rotation and where they live.',
 			'settings.logLevel' => 'Record level',
@@ -8698,7 +9269,7 @@ extension on TranslationsEn {
 			'settings.logCopyPath' => 'Copy path',
 			'settings.logOpenFailed' => 'Could not open the folder',
 			'settings.storageFolders' => 'Storage locations',
-			'settings.storageFoldersDescription' => 'The folders each kind of file is saved in; change or reset one at a time.',
+			'settings.storageFoldersDescription' => 'The folder each kind of file is saved in.',
 			'settings.storageFolderVideos' => 'Videos',
 			'settings.storageFolderShortDramas' => 'Short dramas',
 			'settings.storageFolderRecordings' => 'Recordings',
@@ -8729,15 +9300,15 @@ extension on TranslationsEn {
 			'settings.localBackupTitle' => 'Local backup',
 			'settings.localBackupDescription' => 'Write backup files into a folder on this device and restore from it.',
 			'settings.cloudBackupTitle' => 'Cloud backup',
-			'settings.cloudBackupDescription' => 'Sign in to keep a backup in the cloud; sign in on another device to restore it.',
+			'settings.cloudBackupDescription' => 'Keep a backup in the cloud; restore anywhere.',
 			'settings.cloudAdminTitle' => 'Accounts',
 			'settings.cloudAdminDescription' => 'Admins list accounts and grant or revoke uploads.',
 			'settings.webdavHelpTitle' => 'WebDAV help',
-			'settings.webdavHelpDescription' => 'Jianguoyun as the example: sign up, generate an app password, fill in the details, troubleshoot.',
+			'settings.webdavHelpDescription' => 'Jianguoyun as the worked example.',
 			'settings.webdavAutoBackupTitle' => 'Scheduled backup',
-			'settings.webdavAutoBackupDescription' => 'Uploads a backup to a WebDAV account on an interval and prunes the old copies to a count.',
+			'settings.webdavAutoBackupDescription' => 'Upload a backup on an interval; prune the old.',
 			'settings.lanSync' => 'LAN sync',
-			'settings.lanSyncDescription' => 'Sync follows, history, settings and more with devices on the same network, picked and granted per content.',
+			'settings.lanSyncDescription' => 'Sync with devices on this network, per content.',
 			'settings.lanSyncEnable' => 'Enable LAN sync',
 			'settings.lanSyncEnableDesc' => 'While on, this device is discoverable and accepts pairing; names and grants stay.',
 			'settings.lanSyncThisDevice' => 'This device',
@@ -8829,7 +9400,7 @@ extension on TranslationsEn {
 			'settings.navMusicStorage' => 'Storage & reset',
 			'settings.musicStorageDescription' => 'Cache cleanup and the defaults.',
 			'settings.navBackgroundGuide' => 'Background playback guide',
-			'settings.backgroundGuideDescription' => 'What this phone\'s system does to an app in the background, and the switches to change it.',
+			'settings.backgroundGuideDescription' => 'The system\'s background limits, and switches.',
 			'settings.backgroundGuideUnavailable' => 'No background guide for this device.',
 			'settings.backgroundGuideOpenFailed' => 'No system page opened',
 			'settings.backgroundGuidePowerSave' => 'Battery saver is on: it may stop background playback.',
@@ -8917,6 +9488,7 @@ extension on TranslationsEn {
 			'settings.downloadPauseAll' => 'Pause all',
 			'settings.downloadResumeAll' => 'Resume all',
 			'settings.downloadQueuedNotice' => 'Added to the download queue',
+			'settings.downloadRetryAllFailed' => 'Retry failed',
 			'shield.title' => 'Danmaku shield',
 			'shield.description' => 'Keep live-room danmaku out by keyword, user or near-duplicate text; the rules live on this device.',
 			'shield.masterTitle' => 'Master switch',
@@ -8946,8 +9518,6 @@ extension on TranslationsEn {
 			'shield.clear' => 'Clear all',
 			'shield.clearConfirmDesc' => 'The list empties; add entries again whenever you need them.',
 			'shield.listFull' => 'The list is full — remove some first',
-			_ => null,
-		} ?? switch (path) {
 			'shield.duplicateEntry' => 'This entry is already on the list',
 			'shield.invalidEntry' => 'The entry cannot be empty',
 			'shield.added' => 'Blocked',
@@ -8981,6 +9551,16 @@ extension on TranslationsEn {
 			'shield.rulesEnabled' => ({required int enabled, required int total}) => '${enabled}/${total} rules on',
 			'shield.entriesCount' => ({required int count}) => '${count} entries',
 			'shield.usersCount' => ({required int count}) => '${count} users',
+			'shield.rulesTab' => 'Rules',
+			'shield.openSettings' => 'Full settings',
+			'shield.searchHint' => 'Filter blocked entries',
+			'shield.searchEmpty' => 'No matching entries',
+			'shield.regexHint' => 'Supports /regex/, e.g. /spam|promo/',
+			'shield.levelTitle' => 'Level floors',
+			'shield.antiSpamTitle' => 'Anti-spam',
+			'shield.activeRulesSummary' => ({required int count}) => '${count} rules on',
+			'shield.blockedCountBadge' => ({required int count}) => '${count} hidden',
+			'shield.collapseMore' => 'Show fewer',
 			'sites.title' => 'Sites',
 			'sites.live' => 'Live',
 			'sites.search' => 'Search',
@@ -9175,6 +9755,8 @@ extension on TranslationsEn {
 			'vod.openingSpeed' => 'Opening speed',
 			'vod.openingSpeedDesc' => 'Speed a video opens with; the in-player menu only changes this one.',
 			'vod.finishAction' => 'When a part ends',
+			_ => null,
+		} ?? switch (path) {
 			'vod.finishActionDesc' => 'What happens after the last frame of a part.',
 			'vod.finishPause' => 'Stay on the last frame',
 			'vod.finishNextPart' => 'Play the next part',
