@@ -179,3 +179,41 @@ lyric_quick_settings——代理逐项核验无溢出点、弹窗均经 DsDialog
 
 未做运行时视觉验证，等用户构建后实测。本轮期间仓库存在并发写入（另一自动化会话提交了
 feed/app 两笔），经核对与本轮 music 范围无交集，未相互覆盖。
+
+---
+
+## 轮次 D：vod（Bilibili 视频站）+ huya（虎牙视频） — 2026-12-04
+
+**审查范围**：`lib/modules/vod/`（pages 11 文件 + widgets 8 文件 + vod.dart，约 19k 行）与 `lib/modules/huya/`（pages 7 文件 + widgets + controllers 4 文件，约 8k 行），共 43 文件约 27k 行。
+
+### 修复（13 项，提交 914896a03）
+
+| 文件 | 修复 |
+|---|---|
+| widgets/vod_app_login_dialog.dart | **P1** 二维码弹窗固定白底上的主题墨色深色主题不可读（3 处同根因）：已扫描盖罩文字、过期盖罩图标+文字、过期无 url 空态，全部改固定深墨 `InkOnColor.ink/inkMuted`（扫码白底属功能需要，白底上的墨必须同样固定）。**P2** `save` 失败被静默吞掉后 `_completing` 恒真、timer 已取消，弹窗永久卡在"已扫描"盖罩且无重试——save 拆出独立 try，失败时回退 `_completing` 并置 `_failure` 复用既有重试按钮路径 |
+| pages/vod_settings_pane.dart | App 接口退出登录一点击即清凭证，补 destructive 确认（对齐 account_pane `_signOut` 基线；新键 `vod.appLogoutConfirmDesc`） |
+| pages/vod_downloads_page.dart | **逻辑 bug**：缺失缓存指纹 `'\$directory|\$_recheck|…'` 两处 `\$` 转义成字面量，「重新检查」按钮 `_recheck++` 与目录变更从不参与指纹，重检恒为空操作——去掉反斜杠 |
+| pages/vod_video_page.dart | ① 顶条 caption（ConstrainedBox 380）未包 Flexible，520–650 宽档长标题+动词簇必溢出，包 `Flexible` ② 正文 compact 档硬编码 12、narrow 档 `LiveWindow.pageInset(窗口宽)` 未走 `PageLayoutScope.insetOf`，与孪生 season 页左缘错位（桌面含侧栏时窗口宽≠区域宽）——两档与 `_VideoSkeleton` 统一改 `insetOf` ③ 2716 行裸 `Color(0xFF000000)` 改语义 `OnVideoColors.ground` |
+| pages/huya_video_player_page.dart | ① **P1** 横屏沉浸分支 Scaffold body 无 SafeArea，刘海/状态栏压住返回胶囊与动作簇（vod 同场景有 `SafeArea(bottom:false)`），补齐 ② **P1** `MediaPlayerView` 未传 `fit`，全局「画面比例」设置对虎牙播放器静默失效（vod/小窗均传入），补 `ref.watch(playbackSettingsProvider).fit.boxFit` ③ 下载 pill 失败态按钮误用过去式统计词 `downloadRetried`（"已重试"），改动作词 `common.retry` ④ 起播失败兜底文案借用搜索空态「换个关键词再试试」，改 `room.replayFailed` ⑤ 控制条收起后画面底边无进度指示与唤醒区（vod/live 均有 `PlayerIdleProgress`），补同款 else 分支 |
+| pages/huya_downloads_page.dart | 筛选空态 title 与 description 显示同一句话，补 `settings.downloadFilterEmptyDesc`（对齐 vod/music/hongguo 三模块先例） |
+| pages/huya_search_page.dart | 搜索联想 chip 在 Wrap 无界约束下超长联想词撑爆横向，套历史墙同款 `LayoutBuilder + ConstrainedBox(maxWidth ≤320)` + label ellipsis |
+
+### i18n
+
+新增 2 键（zh/en 同步）：`vod.appLogoutConfirmDesc`、`settings.downloadFilterEmptyDesc`；`dart run slang` 重新生成 translations*.g.dart。
+
+### 检查过、无需改动
+
+- vod：vod_page、vod_personal_page、vod_pgc_page、vod_regions_page、vod_search_page、vod_season_page、vod_uploader_page、vod_card_preview_page（LayoutBuilder 分档、destructive 确认、Slang、insetOf 全合规）；vod_jump_dialog、vod_media_source（纯逻辑）、vod_picture_gestures（触屏/桌面双端齐备）、vod_player_chrome（键盘+Semantics+mounted 防护齐备）、vod_preview、vod_toolbar、vod_widgets（ellipsis/分档全面）。
+- huya：controllers 4 文件纯数据层零 UI 职责；huya_material_page、huya_uploader_page、huya_video_page、huya_downloads_pane（共享下载行+确认齐全）；huya_widgets（复用 vod 卡片）。
+- 硬编码色仅存合法场景：扫码白底、ShaderMask dstIn 透明遮罩、on-video 常量。
+
+### 命令结果
+
+- `dart run slang`：成功（0.30s）
+- `dart format lib/modules/vod lib/modules/huya lib/l10n`：47 files，2 changed
+- `dart analyze lib`：**No issues found!**
+
+### 说明
+
+未做运行时视觉验证，等用户构建后实测。审查方式：3 个并行只读代理逐文件审 + 主会话逐项复核验证后才修改；代理报告中「退出登录确认」按项目内 account_pane 基线处理（与轮次 A music 同步区凭证类事项不同：此处确认弹窗是项目既有基线做法，非新增交互偏好）。
