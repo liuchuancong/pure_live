@@ -49,16 +49,19 @@ enum PlayerPresetId {
   Map<String, String> get extraProperties => switch (this) {
     PlayerPresetId.rtxVsr => const {'vf': 'd3d11vpp=scale=2:scaling-mode=nvidia'},
     PlayerPresetId.balanced => const {
-      // The bounded live buffer: memory only, a small forward and back
-      // window, and the back cache may not borrow the unused forward
-      // reserve. Without it the demuxer drifts minutes behind the stream
-      // and a stall replays a growing backlog instead of catching up.
+      // Bounded memory-only live window matching the reference (32 MiB + 4 MiB)
+      // plus automatic FFmpeg HTTP/TCP reconnection so transient upstream drops
+      // do not terminate live streams prematurely.
       'cache': 'yes',
+      'cache-on-disk': 'no',
       'cache-secs': '6',
       'demuxer-max-bytes': '33554432',
       'demuxer-max-back-bytes': '4194304',
       'demuxer-donate-buffer': 'no',
       'demuxer-readahead-secs': '2',
+      'network-timeout': '15',
+      'stream-lavf-o':
+          'reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_on_http_error=4xx,5xx,reconnect_delay_max=5',
     },
     PlayerPresetId.lowEnd => const {
       'vd-lavc-threads': '2',
@@ -119,7 +122,7 @@ const PlayerTuning kDefaultPlayerTuning = (
   hwdec: 'auto-safe',
   videoSync: 'audio',
   interpolation: false,
-  scale: 'lanczos',
+  scale: 'bilinear',
   deinterlace: 'auto',
   hwdecCodecs: 'all',
   audioExclusive: false,
@@ -364,53 +367,55 @@ List<EngineOption> playerStoredEngineOptions({
   required PlayerProxyEndpoint? proxy,
 }) => [
   ...playerOutputEngineOptions(hardwareDecoding: hardwareDecoding, tuning: tuning),
-  // The reference's first two live properties (3.x `applyNativeLiveProperties`):
-  // a live input is declared seekable so the demuxer skips its seekability
-  // probe, and the protocol list admits the streaming protocols (`rtmp`,
-  // `rtmps`, `rtsp`, `srt`) on top of the engine's own defaults. Stored with
-  // the outputs so every open — a new room, line, engine or recovery — is born
-  // with them; the app's keys take precedence over the adapter defaults.
-  const EngineOption('force-seekable', 'yes'),
-  const EngineOption('protocol_whitelist', 'httpproxy,udp,rtp,tcp,tls,data,file,http,https,crypto,rtmp,rtmps,rtsp,srt'),
-  // The reference narrows the engine's codec list only when the pick differs
-  // from `all`; the default leaves the engine's own list alone. Stored with
-  // the outputs so a new line, engine or app start keeps a narrowed mask.
   if (playerHardwareDecodingActive(hardwareDecoding: hardwareDecoding, tuning: tuning) && tuning.hwdecCodecs != 'all')
     EngineOption('hwdec-codecs', tuning.hwdecCodecs),
-  // Stored with the outputs: a new line, engine or app start must keep the
-  // viewer's interpolation choice, not only a live tuning change.
   EngineOption('interpolation', tuning.interpolation ? 'yes' : 'no'),
-  // The reference sends the scale kernel as an engine property on every
-  // open, so a restart must not fall back to the engine default.
   EngineOption('scale', tuning.scale),
-  // The Windows WASAPI switch belongs to every adapter's option list too:
-  // IPTV, VOD and multiview only apply the stored set, so a new channel,
-  // line or engine must not silently fall back to shared mode.
   if (playerAudioExclusiveOptions(defaultTargetPlatform).isNotEmpty)
     EngineOption('audio-exclusive', tuning.audioExclusive ? 'yes' : 'no'),
-  // Every preset spells out its own demuxer/cache/filter recipe; a new room,
-  // channel, line or recovery has to be born with it, not wait for a live
-  // tuning change that may never come.
   for (final entry in tuning.preset.extraProperties.entries) EngineOption(entry.key, entry.value),
   playerProxyEngineOption(proxy),
 ];
 
+/// Compact, low-memory mpv options for hover previews and multi-pane walls:
+/// keeps hardware decoding and proxy routing while capping demuxer RAM,
+/// disabling disk caching, and using the lightweight `bilinear` scaler.
+List<EngineOption> playerLightweightEngineOptions({
+  required bool hardwareDecoding,
+  required PlayerTuning tuning,
+  required PlayerProxyEndpoint? proxy,
+  int maxBytes = 12 * 1024 * 1024,
+  int maxBackBytes = 2 * 1024 * 1024,
+}) => [
+  ...playerOutputEngineOptions(hardwareDecoding: hardwareDecoding, tuning: tuning),
+  const EngineOption('cache', 'yes'),
+  const EngineOption('cache-on-disk', 'no'),
+  const EngineOption('cache-secs', '4'),
+  EngineOption('demuxer-max-bytes', '$maxBytes'),
+  EngineOption('demuxer-max-back-bytes', '$maxBackBytes'),
+  const EngineOption('demuxer-donate-buffer', 'no'),
+  const EngineOption('demuxer-readahead-secs', '1'),
+  const EngineOption('network-timeout', '15'),
+  const EngineOption('interpolation', 'no'),
+  const EngineOption('scale', 'bilinear'),
+  playerProxyEngineOption(proxy),
+];
+
 /// Values that undo a preset's engine properties when another recipe takes
-/// over. A handle remembers every option it has been given and replays them
-/// after a rebuild, so switching has to overwrite the keys the previous
-/// recipe owned. Values follow the reference's live tuning baseline or mpv's
-/// own default rather than inventing a new setting.
+/// over. Kept strictly bounded to the reference's 32 MiB + 4 MiB baseline so
+/// switching presets never spikes demuxer memory.
 const Map<String, String> _presetNeutralProperties = {
   'vf': '',
   'vd-lavc-threads': '0',
   'vd-lavc-o': 'lowres=0',
   'vd-lavc-skiploopfilter': 'default',
   'audio-buffer': '0.2',
-  'demuxer-max-bytes': '100663296',
-  'demuxer-max-back-bytes': '52428800',
-  'demuxer-donate-buffer': 'yes',
-  'demuxer-readahead-secs': '8',
-  'cache-secs': '30',
+  'demuxer-max-bytes': '33554432',
+  'demuxer-max-back-bytes': '4194304',
+  'demuxer-donate-buffer': 'no',
+  'demuxer-readahead-secs': '2',
+  'cache-on-disk': 'no',
+  'cache-secs': '6',
   'cache': 'yes',
   'cache-pause': 'yes',
   'framedrop': 'decoder+vo',

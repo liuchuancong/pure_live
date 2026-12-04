@@ -1,4 +1,5 @@
 import 'dart:async' show unawaited;
+import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
@@ -39,6 +40,7 @@ import 'package:pure_live/features/settings/surface/settings_search.dart'
 import 'package:pure_live/features/settings/surface/settings_sections.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
+import 'package:pure_live/modules/bilimusic/bilimusic.dart' show BiliMusicSettingsPane;
 import 'package:pure_live/modules/hongguo/hongguo.dart';
 import 'package:pure_live/modules/huya/huya.dart';
 import 'package:pure_live/modules/iptv/iptv.dart';
@@ -46,6 +48,7 @@ import 'package:pure_live/modules/live/favorites/favorites.dart';
 import 'package:pure_live/modules/live/toolbox/toolbox.dart';
 import 'package:pure_live/modules/music/music.dart';
 import 'package:pure_live/modules/vod/vod.dart';
+import 'package:pure_live/shared/layout/adaptive_layout_scope.dart' show AdaptiveLayoutScope;
 
 // The entry row lives on its own so a pane can offer a subpage without
 // importing this page (and, with it, every other pane).
@@ -93,6 +96,10 @@ final class _CategoryPage extends ConsumerWidget {
     final groups = navigationOf(ref.watch(selectedModuleProvider)).settingsGroups;
     final key = ref.watch(settingsCategoryProvider);
     final group = groups.where((group) => group.labelKey == key).firstOrNull ?? groups.first;
+    final sole = settingsSolePageOf(group);
+    if (sole != null) {
+      return SettingsSectionPane(key: ValueKey(sole), section: sole);
+    }
     return SettingsCategoryPane(
       key: ValueKey(group.labelKey),
       group: group,
@@ -143,10 +150,10 @@ final class _SettingsSearchScaffoldState extends ConsumerState<_SettingsSearchSc
       children: [
         if (!tv && !paneOwnsSearch)
           Padding(
-            padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, 0),
+            padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s4),
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560),
+                constraints: const BoxConstraints(maxWidth: kSettingsContentMaxWidth),
                 child: DsSearchField(
                   controller: _query,
                   placeholder: t.settings.searchSettings,
@@ -215,22 +222,143 @@ final class SettingsCategoryPane extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
     final inset = PageLayoutScope.insetOf(context);
+    final title = settingsGroupLabel(t, group.labelKey);
+    final description = settingsGroupDescription(t, group.labelKey);
     return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(inset, DsSpace.s20, inset, DsSpace.s24),
+      padding: EdgeInsets.fromLTRB(inset, DsSpace.s16, inset, DsSpace.s24),
       child: _SettingsColumn(
+        spacing: DsSpace.s16,
         children: [
-          DsListSection(
+          Row(
+            spacing: DsSpace.s12,
             children: [
-              for (final section in group.sections)
-                DsListRow(
-                  leading: DsIcon(section.icon),
-                  title: Text(section.label(t)),
-                  description: Text(section.description(t)),
-                  showChevron: true,
-                  onPressed: () => onOpen(section),
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: colors.accentTint,
+                  borderRadius: BorderRadius.circular(theme.radii.control(10)),
                 ),
+                child: Center(child: DsIcon(settingsGroupIcon(group.labelKey), size: 20, color: colors.accentText)),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [
+                    Text(title, style: theme.typography.title.copyWith(color: colors.text)),
+                    // One calm line under the title; the wrap belongs to the
+                    // cards' own subtitles, not the page's head.
+                    if (description.isNotEmpty)
+                      Text(
+                        description,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.typography.caption.copyWith(color: colors.textMuted),
+                      ),
+                  ],
+                ),
+              ),
             ],
+          ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              if (constraints.maxWidth < 640) {
+                return DsListSection(
+                  children: [
+                    for (final section in group.sections)
+                      DsListRow(
+                        leading: DsIcon(section.icon),
+                        title: Text(section.label(t)),
+                        description: Text(section.description(t)),
+                        showChevron: true,
+                        onPressed: () => onOpen(section),
+                      ),
+                  ],
+                );
+              }
+              // A card's tile grows with the viewer's text scale: its two
+              // description lines (a fixed 88 fit only one and clipped the
+              // second, striping the card) and the icon beside them stay
+              // whole at any size.
+              final tileExtent = math.max(96, AdaptiveLayoutScope.textScalerOf(context).scale(96)).toDouble();
+              return GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: group.sections.length,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  crossAxisSpacing: DsSpace.s12,
+                  mainAxisSpacing: DsSpace.s12,
+                  mainAxisExtent: tileExtent,
+                ),
+                itemBuilder: (context, index) {
+                  final section = group.sections[index];
+                  return DsPressable(
+                    onPressed: () => onOpen(section),
+                    semanticLabel: section.label(t),
+                    builder: (context, states, _) {
+                      final hovered = states.contains(WidgetState.hovered);
+                      return AnimatedContainer(
+                        duration: const Duration(milliseconds: 140),
+                        padding: const EdgeInsets.all(DsSpace.s16),
+                        decoration: DsBoxDecoration(
+                          color: hovered ? colors.hover : colors.surface,
+                          borderRadius: BorderRadius.circular(theme.radii.card),
+                          shadows: [
+                            DsShadow.innerRing(hovered ? colors.accent.withValues(alpha: 0.35) : colors.border),
+                          ],
+                        ),
+                        child: Row(
+                          spacing: DsSpace.s12,
+                          children: [
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: hovered ? colors.accentTint : colors.control,
+                                borderRadius: BorderRadius.circular(theme.radii.control(10)),
+                              ),
+                              child: Center(
+                                child: DsIcon(section.icon, size: 19, color: hovered ? colors.accentText : colors.text),
+                              ),
+                            ),
+                            Expanded(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                spacing: 3,
+                                children: [
+                                  Text(
+                                    section.label(t),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.typography.body.copyWith(
+                                      color: colors.text,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  Text(
+                                    section.description(t),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.typography.caption.copyWith(color: colors.textMuted, fontSize: 12),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            DsIcon(DsIcons.chevronRight, size: 16, color: colors.textSubtle),
+                          ],
+                        ),
+                      );
+                    },
+                  );
+                },
+              );
+            },
           ),
         ],
       ),
@@ -465,6 +593,7 @@ final class SettingsSectionPane extends StatelessWidget {
       // The equaliser is a segment of the module's own page now; a search hit
       // or a stored deep link still opens that page on the right half.
       SettingsSection.musicEq => const MusicSettingsPane(initialSection: SettingsSection.musicEq),
+      SettingsSection.biliMusic => const BiliMusicSettingsPane(),
     };
     final inset = PageLayoutScope.insetOf(context);
     final padding = EdgeInsets.fromLTRB(inset, DsSpace.s20, inset, DsSpace.s24);

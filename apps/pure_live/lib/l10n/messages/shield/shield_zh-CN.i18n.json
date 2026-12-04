@@ -60,5 +60,15 @@
   "blockedLabel": "本场已屏蔽",
   "rulesEnabled": "启用 {enabled: int}/{total: int} 项",
   "entriesCount": "{count: int} 条",
-  "usersCount": "{count: int} 人"
+  "usersCount": "{count: int} 人",
+  "rulesTab": "规则",
+  "openSettings": "完整设置",
+  "searchHint": "筛选已屏蔽条目",
+  "searchEmpty": "没有匹配的条目",
+  "regexHint": "支持 /正则/ 语法，如 /代练|广告/",
+  "levelTitle": "等级门槛",
+  "antiSpamTitle": "防刷屏",
+  "activeRulesSummary": "规则 {count: int} 项",
+  "blockedCountBadge": "已屏蔽 {count: int}",
+  "collapseMore": "收起"
 }

@@ -445,6 +445,62 @@ List<SettingsSearchHit> settingsSearchCatalog(Translations t) {
       'account cookie login third party auth bind 账号 登录 cookie 第三方 授权 认证 绑定',
     ),
     _hit(SettingsSection.accounts, t.account.signOut, 'logout account 退出 登录'),
+    // BiliMusic.
+    _hit(
+      SettingsSection.biliMusic,
+      t.bilimusic.settingsDefaultPlayMode,
+      'bilimusic play mode repeat shuffle sequential loop 播放模式 顺序 循环 单曲 随机',
+    ),
+    _hit(
+      SettingsSection.biliMusic,
+      t.bilimusic.settingsPreferDashAudio,
+      'bilimusic dash audio stream quality 音频优先 音轨 码率 无损',
+    ),
+    _hit(
+      SettingsSection.biliMusic,
+      t.bilimusic.settingsResumePlayback,
+      'bilimusic resume position recent history 断点续播 进度 继续播放 最近播放',
+    ),
+    _hit(
+      SettingsSection.biliMusic,
+      t.bilimusic.settingsAutoLoadLyrics,
+      'bilimusic subtitle lyrics captions auto 歌词 字幕 自动加载',
+    ),
+    _hit(
+      SettingsSection.biliMusic,
+      t.bilimusic.settingsSubtitlePreference,
+      'bilimusic subtitle language track human ai 字幕 优先 人工 中文 自动',
+    ),
+    _hit(
+      SettingsSection.biliMusic,
+      t.bilimusic.settingsAudioQuality,
+      'bilimusic audio quality dolby flac hires 192k 132k 64k 音质 杜比 无损',
+    ),
+    _hit(
+      SettingsSection.biliMusic,
+      t.bilimusic.settingsOfflineFirst,
+      'bilimusic offline local downloaded file 离线 优先 下载 播放',
+    ),
+    _hit(
+      SettingsSection.biliMusic,
+      t.bilimusic.settingsQueueRestore,
+      'bilimusic queue restore launch startup 恢复 播放队列 启动',
+    ),
+    _hit(
+      SettingsSection.biliMusic,
+      t.bilimusic.settingsLyricFallback,
+      'bilimusic lrclib lyric fallback 歌词 兜底 匹配',
+    ),
+    _hit(
+      SettingsSection.biliMusic,
+      t.bilimusic.settingsFollowMusicEq,
+      'bilimusic eq equalizer sound effects follow music 音效 均衡器 跟随',
+    ),
+    _hit(
+      SettingsSection.biliMusic,
+      t.bilimusic.settingsDownloadQuality,
+      'bilimusic download quality flac concurrent lrc 下载 音质 并发 歌词',
+    ),
     // Data. The watch history's cap and clearing left for the history
     // page's own dialog; the follows' clipboard round trip left the page.
     _hit(

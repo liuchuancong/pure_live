@@ -1,16 +1,16 @@
 import 'dart:async' show StreamSubscription, Timer, unawaited;
 import 'dart:convert' show utf8;
-import 'dart:io' show File;
+import 'dart:io' show Directory, File;
 import 'dart:isolate' show Isolate;
 
 import 'package:desen_ui/desen_ui.dart';
-import 'package:flame_barrage/flame_barrage.dart' show BarrageController, BarrageItem, EmojiAtlas, FlameBarrageWidget;
+import 'package:flame_barrage/flame_barrage.dart'
+    show BarrageConfig, BarrageController, BarrageItem, EmojiAtlas, FlameBarrageWidget;
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart' show GoRouter;
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:live_device/live_device.dart' show PlatformScreenOrientationService, ScreenOrientationService;
 import 'package:media_core/media_core.dart'
@@ -32,11 +32,11 @@ import 'package:path/path.dart' as p;
 
 import 'package:pure_live/app/app.dart'
     show
+        AudioArbiterController,
         AudioOwner,
         AudioOwnerKind,
         RoomPresentationController,
         RouteCaptionTail,
-        SettingsSectionRoute,
         adaptiveDeviceProvider,
         appPathsProvider,
         audioArbiterProvider,
@@ -50,6 +50,7 @@ import 'package:pure_live/app/app.dart'
         rootNavigatorKey,
         routeCaptionTitle,
         windowsPipWindowProvider;
+import 'package:pure_live/app/logging/app_log.dart' show appLog;
 import 'package:pure_live/app/providers/player/player_backend_providers.dart' show playerKernelBackendProvider;
 import 'package:pure_live/features/media_preview/media_preview_item.dart';
 import 'package:pure_live/features/settings/pages/wallpaper_download_manager.dart' show openDownloadedPath;
@@ -58,7 +59,6 @@ import 'package:pure_live/features/settings/settings.dart'
     show
         PlaybackFit,
         PlayerModule,
-        SettingsSection,
         danmakuEffectiveFpsProvider,
         danmakuStyleProvider,
         fitLabels,
@@ -75,13 +75,18 @@ import 'package:pure_live/shared/shared.dart'
         PlaybackLayout,
         PlaybackWindowClass,
         PlayerBarButton,
+        PlayerBarChoice,
         PlayerBarTier,
         PlayerChoiceOption,
+        PlayerDanmakuQuickControls,
         PlayerGlassPill,
         PlayerMoreHues,
         PlayerMoreRow,
         PlayerMoreTile,
         PlayerMoreTiles,
+        PlayerOverlayPanel,
+        PlayerPanelHost,
+        PlayerPanelOption,
         PlayerPipChrome,
         PlayerStatsOverlay,
         PlayerVolumeHud,
@@ -89,10 +94,12 @@ import 'package:pure_live/shared/shared.dart'
         cachedImage,
         capturePlayerFrame,
         danmakuFileFor,
+        formatDownloadBytes,
         playerBarrageConfig,
         playerRateLabel,
         playerStatsVisibleProvider,
         showCastUriDialog,
+        showDanmakuAdvancedPanel,
         showPlayerChoicePanel,
         showPlayerMoreContainer,
         silencePlayer;
@@ -131,6 +138,14 @@ Future<void> openMediaPreview(
 /// open and must not reach back into one of them for a list.
 const List<double> kPreviewRates = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
+/// Reads a UTF-8 sidecar file in a background isolate.
+///
+/// Kept top-level so the closure captures only [path] — never a widget state's
+/// `this` or an enclosing `async` method's `_Future`, which `Isolate.run`
+/// rejects as unsendable.
+Future<String> readDanmakuSidecarInIsolate(String path) =>
+    Isolate.run(() => utf8.decode(File(path).readAsBytesSync(), allowMalformed: true));
+
 /// The preview page: one file playing, the rest of the list beside it, and
 /// the entry's danmaku over the picture when it has a sidecar.
 final class MediaPreviewPage extends ConsumerStatefulWidget {
@@ -164,13 +179,15 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
   /// The immersive drawer's two widths: the summoned column, and the tab
   /// that waits at the picture's end edge between visits.
   static const double _drawerWidth = 280;
-  static const double _drawerTabWidth = 28;
 
   late int _index = widget.items.isEmpty ? 0 : widget.initialIndex.clamp(0, widget.items.length - 1);
   double _listWidth = _listDefault;
 
   /// On a narrow window: whether the list is the view in front.
   bool _listOpen = false;
+
+  /// On a wide window: whether the right-side files/danmaku/info panel is expanded.
+  bool _panelOpen = true;
 
   /// Whether the immersive layout's file drawer is slid out over the picture.
   bool _drawerOpen = false;
@@ -191,6 +208,23 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
   DanmakuPlayerBinding? _binding;
   StreamSubscription<PlayerTransportState>? _transport;
   Duration _position = Duration.zero;
+  bool _playing = false;
+
+  /// The flying layer's read head: the next entry [BarrageController.send]
+  /// has not been given, and the position that head was computed for. The
+  /// room feeds its layer one push per chat line; a recording's lines all
+  /// exist up front, so each transport tick sends the ones the position just
+  /// crossed — the same pushes, paced by the media's own clock, and a jump
+  /// along the bar just moves the head.
+  int _sentCursor = 0;
+  Duration _sentUpTo = Duration.zero;
+  int _lastDanmakuUiSecond = -1;
+
+  /// The flying feed's own instruments: how many comments have gone out and
+  /// when the feed last spoke, so one log line every few seconds says whether
+  /// the pushes flow and whether the engine keeps them.
+  int _danmakuSentTotal = 0;
+  DateTime? _lastDanmakuLogAt;
 
   /// The stage's player and the volume the engine last reported: the page
   /// drives the number, the bar's mute button stays the player's own.
@@ -214,6 +248,12 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
   /// edge — the room's own arrangement, for the same reason a preview wants it
   /// (a take is wider than a column beside it leaves room for).
   bool _theater = false;
+  bool _locked = false;
+  bool _ratePanelOpen = false;
+  bool _danmakuPanelOpen = false;
+  final GlobalKey _barKey = GlobalKey();
+  final GlobalKey _rateAnchor = GlobalKey();
+  final GlobalKey _danmakuAnchor = GlobalKey();
 
   /// The volume a drag on the frame or a mouse wheel is setting right now; null
   /// while no gesture is showing it. The chip fades on its own, as the room's
@@ -258,10 +298,15 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
 
   bool get _hasDanmaku => _timeline?.isNotEmpty ?? false;
 
+  /// The sound table's controller, captured outside `dispose`: the leaving
+  /// page must still release its claim, and `ref` is gone by then.
+  AudioArbiterController? _arbiter;
+
   @override
   void initState() {
     super.initState();
     _presentation = ref.read(roomPresentationProvider.notifier);
+    _arbiter = ref.read(audioArbiterProvider.notifier);
     unawaited(_loadDanmaku());
   }
 
@@ -270,7 +315,7 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
     _disposed = true;
     _danmakuToken++;
     final soundOwner = _soundOwner;
-    if (soundOwner != null) ref.read(audioArbiterProvider.notifier).release(soundOwner);
+    if (soundOwner != null) _arbiter?.release(soundOwner);
     _volumeHudTimer?.cancel();
     // Cancelled here as well as in _detachPlayer so the subscription's owner
     // is the method the analyzer, and a reader, looks for it in.
@@ -304,10 +349,14 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
     _transport = null;
     if (transport != null) unawaited(transport.cancel());
     _position = Duration.zero;
+    _playing = false;
+    _sentCursor = 0;
+    _sentUpTo = Duration.zero;
   }
 
-  /// The stage's player built a handle: put the comment timeline on its clock
-  /// and keep the latest position for a timeline that arrives later.
+  /// The stage's player built a handle: the binding carries the transport's
+  /// pause, seek and speed into the engine (the room's own wiring), and the
+  /// page keeps the latest position for the pushes a later timeline will send.
   void _onHandle(PlayerHandle handle) {
     if (_disposed) return;
     _detachPlayer();
@@ -317,11 +366,30 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
     // one here supersedes it (its close path checkpoints the old).
     FloatingVideoWindow.dismiss();
     _handle = handle;
-    _binding = DanmakuPlayerBinding.forHandle(controller: _barrage, handle: handle)..attach();
+    _playing = handle.combinedSnapshot.playback.isPlaying;
+    // Do not attach `sourceChanges`: this page owns source switching explicitly
+    // via `_select`, and an initial replay on `sourceChanges` would clear the
+    // comments the next tick is about to send.
+    _binding = DanmakuPlayerBinding(controller: _barrage, playback: handle.playbackStream)..attach();
     _transport = handle.playbackStream.listen((state) {
       _position = state.position;
       final volume = state.volume;
-      if (volume != _volume && mounted) setState(() => _volume = volume);
+      final playingChanged = state.isPlaying != _playing;
+      if (playingChanged) _playing = state.isPlaying;
+      // The flying layer eats what the media clock reaches: every tick sends
+      // the comments whose moment the position just crossed — the room's own
+      // send path, where each push re-kicks the engine and no one-shot load
+      // can be missed.
+      _sendDueDanmaku();
+      final second = state.position.inSeconds;
+      final refreshDanmakuList = _listTab == _PreviewListTab.danmaku && second != _lastDanmakuUiSecond;
+      if (refreshDanmakuList) _lastDanmakuUiSecond = second;
+      // An event already in flight when dispose cancels the subscription
+      // still lands here while the element is defunct: `mounted` alone
+      // reads true through the teardown, so the disposal flag answers.
+      if (!_disposed && (volume != _volume || playingChanged || refreshDanmakuList) && mounted) {
+        setState(() => _volume = volume);
+      }
     });
     _events = handle.adapterEvents.listen(_onAdapterEvent);
     _playerId = handle.id;
@@ -460,8 +528,8 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
 
   /// Opens or closes the immersive layout's file drawer.
   void _setDrawerOpen(bool value) {
-    // The drawer's edge regions walk their exit after the preview leaves: a
-    // dead state draws nothing.
+    // The drawer may be told to close after the preview leaves (a pop walking
+    // its exit): a dead state draws nothing.
     if (!mounted) return;
     if (_drawerOpen == value) return;
     setState(() => _drawerOpen = value);
@@ -629,7 +697,20 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
     final token = ++_danmakuToken;
     final sidecar = item == null ? null : _sidecarOf(item);
     final format = sidecar == null ? null : _formatOf(sidecar);
+    appLog
+        .forCategory('preview.danmaku')
+        .info(
+          'read sidecar',
+          fields: {
+            'video': item == null ? null : p.basename(item.path),
+            'sidecar': sidecar == null ? null : p.basename(sidecar),
+            'format': format?.id,
+          },
+        );
     _barrage.clear();
+    _sentCursor = 0;
+    _sentUpTo = Duration.zero;
+    _danmakuSentTotal = 0;
     if (!mounted) return;
     setState(() {
       _timeline = null;
@@ -641,8 +722,9 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
     // the whole of it on every set change.
     String source;
     try {
-      source = await Isolate.run(() => utf8.decode(File(sidecar).readAsBytesSync(), allowMalformed: true));
-    } on Object {
+      source = await readDanmakuSidecarInIsolate(sidecar);
+    } on Object catch (error) {
+      appLog.forCategory('preview.danmaku').warning('sidecar read failed', fields: {'error': '$error'});
       if (!mounted || token != _danmakuToken) return;
       setState(() => _danmakuLoading = false);
       return;
@@ -650,45 +732,137 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
     if (!mounted || token != _danmakuToken) return;
     final timeline = [
       for (final entry in format.decode(source)) BarrageItemMapper.toItem(entry.toMessage(), at: entry.time),
-    ];
+    ]..sort((a, b) => (a.at ?? Duration.zero).compareTo(b.at ?? Duration.zero));
+    appLog
+        .forCategory('preview.danmaku')
+        .info(
+          'timeline decoded',
+          fields: {'entries': timeline.length, 'firstAt': timeline.isEmpty ? null : timeline.first.at?.inMilliseconds},
+        );
     setState(() {
       _timeline = timeline;
       _danmakuLoading = false;
     });
     _scheduleTimeline();
+    if (_playing) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _disposed || !_playing) return;
+        _barrage.resume();
+        _sendDueDanmaku();
+      });
+    }
   }
 
-  /// Puts the decoded timeline on the engine once the layer that owns it is
-  /// in the frame; a layer that is hidden or gone has nowhere to put it.
+  /// Arms the read head at the media's now: entries the position is already
+  /// past never replay (a take opened mid-file does not flood the screen with
+  /// its own history), and the ones ahead go out on the ticks that reach them.
   void _scheduleTimeline() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _disposed) return;
-      final timeline = _timeline;
-      if (timeline == null || timeline.isEmpty) return;
-      if (!ref.read(playbackSettingsProvider).danmakuVisible) return;
-      _barrage
-        ..loadTimeline(timeline)
-        ..seekTo(_position);
-    });
+    _sentUpTo = _position;
+    _sentCursor = _position <= const Duration(seconds: 1) ? 0 : _timelineIndexAt(_position);
+  }
+
+  /// Sends the comments the media clock has just reached — the room's own
+  /// live push rather than a one-shot timeline load: every push re-kicks the
+  /// engine exactly as a chat message does, so a layer that mounts or
+  /// remounts mid-play simply continues with the next tick, a paused engine
+  /// holds nothing to go stale, and the binding's seek keeps the picture and
+  /// the comments on one moment.
+  void _sendDueDanmaku() {
+    final timeline = _timeline;
+    if (!_playing || timeline == null || timeline.isEmpty) return;
+    if (!ref.read(playbackSettingsProvider).danmakuVisible) return;
+    // A jump along the bar (a drag, a list click) moves the head instead of
+    // replaying the gap; the seek itself retracts what the old moment left
+    // on screen.
+    if ((_position - _sentUpTo).abs() > const Duration(seconds: 2)) {
+      _sentCursor = _timelineIndexAt(_position);
+    }
+    while (_sentCursor < timeline.length) {
+      final at = timeline[_sentCursor].at;
+      if (at != null && at > _position) break;
+      _barrage.send(timeline[_sentCursor]);
+      _sentCursor++;
+      _danmakuSentTotal++;
+    }
+    _sentUpTo = _position;
+    // The feed speaks every few seconds while the take plays: one line that
+    // says whether the pushes flow and whether the engine holds anything —
+    // a silent layer and a fed layer log differently.
+    final now = DateTime.now();
+    final last = _lastDanmakuLogAt;
+    if (last == null || now.difference(last).inMilliseconds >= 3000) {
+      _lastDanmakuLogAt = now;
+      appLog
+          .forCategory('preview.danmaku')
+          .info(
+            'feed',
+            fields: {
+              'position': _position.inMilliseconds,
+              'cursor': _sentCursor,
+              'sent': _danmakuSentTotal,
+              'total': timeline.length,
+              'engine': _barrage.engine == null ? 'none' : 'attached',
+              'alive': _barrage.activeItemCount,
+            },
+          );
+    }
+  }
+
+  /// The first timeline index at or after [position] — the read head for a
+  /// jump, so nothing behind it replays.
+  int _timelineIndexAt(Duration position) {
+    final timeline = _timeline;
+    var low = 0;
+    var high = timeline?.length ?? 0;
+    while (low < high) {
+      final mid = (low + high) >> 1;
+      final at = timeline![mid].at ?? Duration.zero;
+      if (at < position) {
+        low = mid + 1;
+      } else {
+        high = mid;
+      }
+    }
+    return low;
   }
 
   /// The sidecar beside [item]'s file, or the module's own path when it named
-  /// one. A missing file reads as no danmaku rather than a broken track.
+  /// one. Falls back to scanning the take's folder when the video and sidecar
+  /// basenames drifted (e.g. partial rename or segment playback).
   String? _sidecarOf(MediaPreviewItem item) {
     if (!item.exists) return null;
     final named = item.danmakuPath?.trim() ?? '';
     if (named.isNotEmpty) return File(named).existsSync() ? named : null;
-    // XML is what the app writes by default; the viewer can save the same set
-    // as JSON or TXT instead, and both say the same thing to this page.
+    final video = File(item.path);
     for (final format in _danmakuFormats) {
-      final sidecar = danmakuFileFor(File(item.path), format);
+      final sidecar = danmakuFileFor(video, format);
       if (sidecar.existsSync()) return sidecar.path;
+    }
+    try {
+      final parent = Directory(video.parent.path);
+      if (parent.existsSync()) {
+        final files = parent.listSync().whereType<File>().toList();
+        for (final format in _danmakuFormats) {
+          final suffix = '.${format.extension}';
+          final found = files.where((file) => file.path.toLowerCase().endsWith(suffix)).firstOrNull;
+          if (found != null) return found.path;
+        }
+      }
+    } on Object {
+      // Directory unreadable: treat as no sidecar.
     }
     return null;
   }
 
-  /// The readable sidecar formats, best first.
-  static const List<DanmakuFormat> _danmakuFormats = [DanmakuFormat.xml, DanmakuFormat.json, DanmakuFormat.txt];
+  /// The readable sidecar formats, best first (now including ASS and SRT so
+  /// recordings saved in any format play as scrolling right-to-left danmaku).
+  static const List<DanmakuFormat> _danmakuFormats = [
+    DanmakuFormat.xml,
+    DanmakuFormat.json,
+    DanmakuFormat.ass,
+    DanmakuFormat.srt,
+    DanmakuFormat.txt,
+  ];
 
   /// The format a sidecar's name promises, or null when this page cannot read
   /// it back (an ASS or SRT save is for other players, not for the layer).
@@ -717,11 +891,10 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
     unawaited(_loadDanmaku());
   }
 
-  /// The danmaku's rules live in the settings' own section; the bar's gear
-  /// pushes it over this page, the room's own door, so the take goes on
-  /// playing underneath while the style is tuned.
+  /// Opens the advanced danmaku style settings in-place over the preview page
+  /// so playback continues underneath and nothing hides behind the root modal.
   void _openDanmakuSettings() {
-    unawaited(GoRouter.of(context).push(SettingsSectionRoute(section: SettingsSection.danmaku.name).location));
+    unawaited(showDanmakuAdvancedPanel(context));
   }
 
   Future<void> _revealFolderOf(String path) => _revealFolder(File(path).parent.path);
@@ -883,14 +1056,16 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
                             mediaAspectRatio: _aspectRatio,
                           );
                           final inline = localLayout.containerClass == PlaybackWindowClass.wide;
-                          final list = _previewList();
                           if (!inline) {
-                            if (_listOpen) return list;
+                            if (_listOpen) return _previewList();
                             return _stageOf(t, compact: localLayout.containerClass == PlaybackWindowClass.compact);
                           }
+                          final showPanel = _panelOpen;
                           // The bar's own room is what the stage got, not what the
-                          // window has: the list column takes part of the width.
-                          final stageWidth = constraints.maxWidth - _listWidth - 10;
+                          // window has: the list column takes part of the width when expanded.
+                          final stageWidth = showPanel && !_theater
+                              ? constraints.maxWidth - _listWidth - 10
+                              : constraints.maxWidth;
                           final stageLayout = PlaybackLayout.fromFacts(
                             facts: AdaptiveLayoutScope.of(context),
                             device: device,
@@ -898,6 +1073,8 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
                             mediaAspectRatio: _aspectRatio,
                           );
                           final stage = _stageOf(t, compact: stageLayout.containerClass == PlaybackWindowClass.compact);
+                          if (!showPanel) return stage;
+                          final list = _previewList(onCollapse: () => setState(() => _panelOpen = false));
                           if (_theater) {
                             // The theatre: the picture owns the body and the list
                             // floats over its end edge, on the theme's surface so
@@ -965,8 +1142,9 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
   /// The list, built once for every arrangement that shows it: the inline
   /// column, the theatre's float and the immersive drawer are three rooms for
   /// the same widget.
-  Widget _previewList() {
+  Widget _previewList({VoidCallback? onCollapse}) {
     final t = context.t;
+    final colors = DsTheme.colorsOf(context);
     final files = _PreviewList(
       items: widget.items,
       current: _index,
@@ -983,68 +1161,177 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
     // The column carries two tabs: the entries, and the danmaku record —
     // what was said beside the picture, read as a list, not flown across
     // it. One column, two readings, the room side's own pattern.
+    final tabs = DsTabs<_PreviewListTab>(
+      value: _listTab,
+      onChanged: (tab) => setState(() => _listTab = tab),
+      semanticLabel: t.common.previewDanmakuSettings,
+      tabs: [
+        DsTab(value: _PreviewListTab.files, label: Text(t.common.previewFilesPane)),
+        DsTab(value: _PreviewListTab.danmaku, label: Text(t.room.danmakuList)),
+        DsTab(value: _PreviewListTab.info, label: Text(t.common.previewInfoPane)),
+      ],
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s8, DsSpace.s8, DsSpace.s4),
-          child: DsTabs<_PreviewListTab>(
-            value: _listTab,
-            onChanged: (tab) => setState(() => _listTab = tab),
-            semanticLabel: t.common.previewDanmakuSettings,
-            tabs: [
-              DsTab(value: _PreviewListTab.files, label: Text(t.common.previewFilesPane)),
-              DsTab(value: _PreviewListTab.danmaku, label: Text(t.room.danmakuList)),
-            ],
+        DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: colors.border)),
+          ),
+          child: Padding(
+            padding: EdgeInsetsDirectional.fromSTEB(
+              DsSpace.s12,
+              DsSpace.s8,
+              onCollapse == null ? DsSpace.s12 : DsSpace.s6,
+              DsSpace.s8,
+            ),
+            child: onCollapse == null
+                ? tabs
+                : Row(
+                    spacing: DsSpace.s4,
+                    children: [
+                      Expanded(child: tabs),
+                      DsTooltip(
+                        message: t.common.previewCollapseList,
+                        child: DsButton.icon(
+                          variant: DsButtonVariant.ghost,
+                          size: DsSize.sm,
+                          semanticLabel: t.common.previewCollapseList,
+                          onPressed: onCollapse,
+                          icon: const DsIcon(DsIcons.panelRightClose),
+                        ),
+                      ),
+                    ],
+                  ),
           ),
         ),
-        Expanded(child: _listTab == _PreviewListTab.files ? files : _danmakuRecordList(t)),
+        Expanded(
+          child: switch (_listTab) {
+            _PreviewListTab.files => files,
+            _PreviewListTab.danmaku => _danmakuRecordList(t),
+            _PreviewListTab.info => _fileInfoPanel(t),
+          },
+        ),
       ],
     );
   }
 
+  /// Jumps both the video transport and the barrage timeline to [at].
+  void _seekTo(Duration at) {
+    final handle = _handle;
+    if (handle == null) return;
+    setState(() => _position = at);
+    _barrage.seekTo(at);
+    unawaited(handle.seek(at));
+  }
+
   /// The danmaku record: the decoded timeline as rows — the moment it was
-  /// said, then what was said — under its own switch. The record is a
-  /// reading surface, not the flying layer: the two live on separate
-  /// switches, and turning one off never silences the other.
+  /// said, then what was said — under its own switch. Tapping any row seeks the
+  /// player directly to that moment.
   Widget _danmakuRecordList(Translations t) {
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
     final listVisible = ref.watch(playbackSettingsProvider.select((settings) => settings.danmakuListVisible));
     final timeline = _timeline;
-    final entries = <(Duration, String)>[
+    final entries = <(Duration, String, String)>[
       if (timeline != null)
         for (final item in timeline)
-          if (item.at case final at?) (at, item.content),
+          if (item.at case final at?) (at, item.content, (item.userName ?? '').trim()),
     ]..sort((a, b) => a.$1.compareTo(b.$1));
+    final hasUsers = entries.any((entry) => entry.$3.isNotEmpty);
     String stampOf(Duration at) {
-      final minutes = at.inMinutes;
+      final hours = at.inHours;
+      final minutes = at.inMinutes % 60;
       final seconds = at.inSeconds % 60;
-      return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+      final mm = minutes.toString().padLeft(2, '0');
+      final ss = seconds.toString().padLeft(2, '0');
+      return hours > 0 ? '$hours:$mm:$ss' : '$mm:$ss';
     }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s4, DsSpace.s12, DsSpace.s4),
-          child: DsSwitch(
-            value: listVisible,
-            onChanged: _hasDanmaku
-                ? (value) => unawaited(ref.read(playbackSettingsProvider.notifier).setDanmakuListVisible(value: value))
-                : null,
-            label: Text(t.common.previewDanmakuListVisible),
+        DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: colors.border)),
+          ),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s8, DsSpace.s12, DsSpace.s8),
+            child: Row(
+              spacing: DsSpace.s8,
+              children: [
+                Expanded(
+                  child: DsSwitch(
+                    value: listVisible,
+                    onChanged: (value) =>
+                        unawaited(ref.read(playbackSettingsProvider.notifier).setDanmakuListVisible(value: value)),
+                    label: Text(t.common.previewDanmakuListVisible),
+                  ),
+                ),
+                if (entries.isNotEmpty)
+                  DsBadge(label: Text('${entries.length}', style: theme.typography.numeric(theme.typography.caption))),
+              ],
+            ),
           ),
         ),
+        if (listVisible && entries.isNotEmpty)
+          Container(
+            height: 30,
+            padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12),
+            decoration: BoxDecoration(
+              color: colors.control,
+              border: Border(bottom: BorderSide(color: colors.border)),
+            ),
+            child: Row(
+              spacing: DsSpace.s8,
+              children: [
+                SizedBox(
+                  width: 48,
+                  child: Text(
+                    t.recorder.sortDuration,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.typography.caption.copyWith(color: colors.textSubtle, fontSize: 11),
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    t.room.danmakuList,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.typography.caption.copyWith(color: colors.textSubtle, fontSize: 11),
+                  ),
+                ),
+                if (hasUsers)
+                  SizedBox(
+                    width: 68,
+                    child: Text(
+                      t.shield.usersTitle,
+                      textAlign: TextAlign.end,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.typography.caption.copyWith(color: colors.textSubtle, fontSize: 11),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         Expanded(
           child: !listVisible
               ? Center(
                   child: Padding(
                     padding: const EdgeInsets.all(DsSpace.s16),
-                    child: Text(
-                      t.common.previewDanmakuListVisible,
-                      textAlign: TextAlign.center,
-                      style: theme.typography.caption.copyWith(color: colors.textSubtle),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: DsSpace.s8,
+                      children: [
+                        DsIcon(DsIcons.messageSquare, size: 24, color: colors.textSubtle),
+                        Text(
+                          t.common.previewDanmakuListVisible,
+                          textAlign: TextAlign.center,
+                          style: theme.typography.caption.copyWith(color: colors.textSubtle),
+                        ),
+                      ],
                     ),
                   ),
                 )
@@ -1052,38 +1339,235 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
               ? Center(
                   child: Padding(
                     padding: const EdgeInsets.all(DsSpace.s16),
-                    child: Text(
-                      _danmakuLoading ? t.common.previewDanmakuLoading : t.common.previewDanmakuOff,
-                      textAlign: TextAlign.center,
-                      style: theme.typography.caption.copyWith(color: colors.textSubtle),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: DsSpace.s8,
+                      children: [
+                        DsIcon(DsIcons.messageSquare, size: 24, color: colors.textSubtle),
+                        Text(
+                          _danmakuLoading ? t.common.previewDanmakuLoading : t.common.previewDanmakuOff,
+                          textAlign: TextAlign.center,
+                          style: theme.typography.caption.copyWith(color: colors.textSubtle),
+                        ),
+                      ],
                     ),
                   ),
                 )
               : ListView.builder(
-                  padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s4, DsSpace.s12, DsSpace.s16),
+                  padding: const EdgeInsets.symmetric(vertical: DsSpace.s4),
                   itemCount: entries.length,
                   itemBuilder: (context, index) {
-                    final (at, content) = entries[index];
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: DsSpace.s4),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: DsSpace.s8,
-                        children: [
-                          Text(
-                            stampOf(at),
-                            style: theme.typography.numeric(
-                              theme.typography.caption.copyWith(color: colors.textSubtle),
-                            ),
+                    final (at, content, user) = entries[index];
+                    final nearNow = (_position - at).abs() <= const Duration(seconds: 2);
+                    return DsPressable(
+                      semanticLabel: '${stampOf(at)} $content',
+                      onPressed: _handle == null ? null : () => _seekTo(at),
+                      builder: (context, states, _) {
+                        final hovered = states.contains(WidgetState.hovered);
+                        return Container(
+                          padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s6),
+                          color: nearNow
+                              ? colors.accent.withValues(alpha: 0.10)
+                              : hovered
+                              ? colors.hover
+                              : null,
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: DsSpace.s8,
+                            children: [
+                              SizedBox(
+                                width: 48,
+                                child: Text(
+                                  stampOf(at),
+                                  style: theme.typography.numeric(
+                                    theme.typography.caption.copyWith(
+                                      fontSize: 11.5,
+                                      color: nearNow || hovered ? colors.accent : colors.textSubtle,
+                                      fontWeight: nearNow ? FontWeight.w600 : FontWeight.w400,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                child: Text(
+                                  content,
+                                  style: theme.typography.small.copyWith(
+                                    color: nearNow ? colors.accent : colors.text,
+                                    fontWeight: nearNow ? FontWeight.w500 : null,
+                                    height: 1.3,
+                                  ),
+                                ),
+                              ),
+                              if (hasUsers)
+                                SizedBox(
+                                  width: 68,
+                                  child: Text(
+                                    user,
+                                    textAlign: TextAlign.end,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.typography.caption.copyWith(color: colors.textSubtle, fontSize: 11),
+                                  ),
+                                ),
+                            ],
                           ),
-                          Expanded(
-                            child: Text(content, style: theme.typography.small.copyWith(color: colors.text)),
-                          ),
-                        ],
-                      ),
+                        );
+                      },
                     );
                   },
                 ),
+        ),
+      ],
+    );
+  }
+
+  /// The file's own page of facts: what the take is, when it landed, where it
+  /// lives and what rides beside it — the column's third reading, so the
+  /// caption above carries a name and nothing more.
+  Widget _fileInfoPanel(Translations t) {
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    final item = _current;
+    if (item == null) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: DsSpace.s8,
+          children: [
+            DsIcon(DsIcons.fileX, size: 24, color: colors.textSubtle),
+            Text(t.common.previewEmpty, style: theme.typography.caption.copyWith(color: colors.textSubtle)),
+          ],
+        ),
+      );
+    }
+    final file = File(item.path);
+    final stat = file.existsSync() ? file.statSync() : null;
+    final extension = p.extension(item.path).replaceFirst('.', '').toUpperCase();
+    final audioLike = {
+      '.mp3',
+      '.m4a',
+      '.aac',
+      '.flac',
+      '.wav',
+      '.ogg',
+      '.opus',
+    }.contains('.${extension.toLowerCase()}');
+    final kind = audioLike ? t.common.previewKindAudio : t.common.previewKindVideo;
+    final sidecar = _sidecarOf(item);
+    final coverProvider = _previewCoverImage(item.cover);
+    final folder = p.dirname(item.path);
+    String two(int value) => value.toString().padLeft(2, '0');
+    final modified = stat == null
+        ? null
+        : '${stat.modified.year}-${two(stat.modified.month)}-${two(stat.modified.day)} '
+              '${two(stat.modified.hour)}:${two(stat.modified.minute)}';
+    final rows = <(String, String)>[
+      (t.common.previewInfoKind, extension.isEmpty ? kind : '$extension · $kind'),
+      if (stat != null) (t.common.previewInfoSize, formatDownloadBytes(stat.size)),
+      if (modified != null) (t.common.previewInfoModified, modified),
+      if (item.subtitle.trim().isNotEmpty) (t.common.previewInfoSource, item.subtitle.trim()),
+      (
+        t.common.previewInfoDanmakuFile,
+        sidecar == null
+            ? t.common.previewInfoNone
+            : '${p.basename(sidecar)} (${p.extension(sidecar).replaceFirst('.', '').toUpperCase()})',
+      ),
+    ];
+    Widget row(String label, String value, {Widget? tail}) => Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s6, DsSpace.s12, DsSpace.s6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: DsSpace.s8,
+        children: [
+          SizedBox(
+            width: 72,
+            child: Text(label, style: theme.typography.caption.copyWith(color: colors.textSubtle)),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.typography.caption.copyWith(color: colors.text),
+            ),
+          ),
+          ?tail,
+        ],
+      ),
+    );
+    return ListView(
+      padding: const EdgeInsetsDirectional.symmetric(vertical: DsSpace.s8),
+      children: [
+        if (coverProvider != null)
+          Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, 0, DsSpace.s12, DsSpace.s8),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(theme.radii.control(8)),
+              child: AspectRatio(
+                aspectRatio: 16 / 9,
+                child: DsImage(
+                  image: coverProvider,
+                  aspectRatio: 16 / 9,
+                  semanticLabel: item.title,
+                  fallback: ColoredBox(color: colors.control),
+                ),
+              ),
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, 0, DsSpace.s12, DsSpace.s4),
+          child: Row(
+            spacing: DsSpace.s8,
+            children: [
+              Expanded(
+                child: Text(
+                  item.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.typography.labelStrong.copyWith(color: colors.text),
+                ),
+              ),
+              if (widget.items.length > 1)
+                Text(
+                  '${_index + 1}/${widget.items.length}',
+                  style: theme.typography.numeric(theme.typography.caption.copyWith(color: colors.textMuted)),
+                ),
+            ],
+          ),
+        ),
+        for (final (label, value) in rows) row(label, value),
+        row(
+          t.common.previewInfoLocation,
+          folder,
+          tail: DsButton.icon(
+            variant: DsButtonVariant.ghost,
+            size: DsSize.sm,
+            icon: const DsIcon(DsIcons.folderOpen, size: 14),
+            semanticLabel: t.common.previewOpenFolder,
+            onPressed: () => unawaited(_revealFolder(folder)),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s8, DsSpace.s12, 0),
+          child: Row(
+            spacing: DsSpace.s8,
+            children: [
+              DsButton(
+                variant: DsButtonVariant.secondary,
+                size: DsSize.sm,
+                leading: const DsIcon(DsIcons.folderOpen, size: 14),
+                onPressed: () => unawaited(_revealFolderOf(item.path)),
+                child: Text(t.common.previewOpenFolder),
+              ),
+              DsButton(
+                variant: DsButtonVariant.ghost,
+                size: DsSize.sm,
+                leading: const DsIcon(DsIcons.trash2, size: 14),
+                onPressed: () => unawaited(_deleteAt(_index)),
+                child: Text(t.common.previewDeleteFile),
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -1111,10 +1595,18 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
             if (handle != null) unawaited(_presentation.exit(handle.id));
           },
           onClose: () {
-            final close = ref.read(roomLeaveProvider);
-            if (close == null) return;
             unawaited(_handle?.pause());
-            unawaited(close());
+            final close = ref.read(roomLeaveProvider);
+            if (close != null) {
+              // A window that hosts this page whole closes itself.
+              unawaited(close());
+              return;
+            }
+            // The main window's small window cannot close itself: the take
+            // stops and the mode hands the page back (the archive's own
+            // rule — the restore verb without the page left playing mute).
+            final handle = _handle;
+            if (handle != null) unawaited(_presentation.exit(handle.id));
           },
           // The player's own bar wakes under the pointer and settles on its
           // clock; the corners follow it and keep no timer of their own.
@@ -1136,11 +1628,12 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
   }
 
   /// The immersive layout, the room's own arrangement: the picture fills the
-  /// the window and the file list — which the inline layout keeps beside it —
-  /// lives on a drawer at the picture's end edge. A 28px glass tab summons
-  /// the 280px column, and the column closes again when the pointer leaves
-  /// it, so a playing take is one hover away from being alone. [ownsWindow]
-  /// says whether a presentation mode holds the window (its Escape hands the
+  /// window and the file list — which the inline layout keeps beside it —
+  /// lives on a drawer over the picture's end edge. The drawer opens from the
+  /// picture pill's own list button (the top-right verb) rather than a tab
+  /// pinned to the edge, so it never crowds the capture and lock pills, and
+  /// it closes on a tap of the picture or its own close. [ownsWindow] says
+  /// whether a presentation mode holds the window (its Escape hands the
   /// screen back); a stage the window's own shape drove has a back pill
   /// instead, and Escape leaves the page.
   Widget _immersiveStage(Translations t, {required bool compact, required bool pipOwned, required bool ownsWindow}) {
@@ -1188,6 +1681,9 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
       );
     }
     final colors = DsTheme.colorsOf(context);
+    // A phone keeps some picture beside the drawer: the column never takes
+    // more than four fifths of the stage's width.
+    final drawerWidth = _drawerWidth.clamp(0.0, MediaQuery.sizeOf(context).width * 0.82);
     // The fullscreen picture keeps its page's keys: Escape hands the screen
     // back (the drawer gives way first, as it does to back), I raises the
     // stream's figures.
@@ -1216,64 +1712,70 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
                   ),
                 ),
               ),
-            PositionedDirectional(
-              top: 0,
-              bottom: 0,
-              end: 0,
-              child: MouseRegion(
-                onExit: _drawerOpen ? (_) => _setDrawerOpen(false) : null,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  curve: Curves.easeOutCubic,
-                  width: _drawerOpen ? _drawerWidth : _drawerTabWidth,
-                  child: _drawerOpen
-                      ? DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: colors.surface.withValues(alpha: 0.94),
-                            border: BorderDirectional(start: BorderSide(color: colors.border)),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Padding(
-                                padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s8, DsSpace.s4, 0),
-                                child: Row(
-                                  children: [
-                                    const Spacer(),
-                                    DsButton.icon(
-                                      variant: DsButtonVariant.ghost,
-                                      size: DsSize.sm,
-                                      onPressed: () => _setDrawerOpen(false),
-                                      icon: const DsIcon(DsIcons.panelRightClose),
-                                      semanticLabel: t.common.previewCollapseList,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Expanded(child: _previewList()),
-                            ],
-                          ),
-                        )
-                      : Center(
-                          // With the list folded away this tab is the one
-                          // way back that needs no hover: it reads as a
-                          // named button.
-                          child: Semantics(
-                            button: true,
-                            label: t.common.previewDrawerLabel,
-                            onTap: () => _setDrawerOpen(true),
-                            child: MouseRegion(
-                              onEnter: (_) => _setDrawerOpen(true),
-                              child: GestureDetector(
-                                onTap: () => _setDrawerOpen(true),
-                                child: _DrawerTab(label: t.common.previewDrawerLabel),
-                              ),
-                            ),
-                          ),
-                        ),
+            // The list comes from the picture pill's own button now, not a
+            // tab pinned to the stage's edge: on a phone that tab shared its
+            // strip with the capture and lock pills and none of the three
+            // read well. Opened, the drawer slides over the picture; the
+            // scrim — a tap on the picture — and its own close hand it back.
+            if (_drawerOpen) ...[
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _setDrawerOpen(false),
+                  child: const ColoredBox(color: OnVideoColors.dimLight),
                 ),
               ),
-            ),
+              PositionedDirectional(
+                top: 0,
+                bottom: 0,
+                end: 0,
+                width: drawerWidth,
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: 1),
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, entry, child) =>
+                      FractionalTranslation(translation: Offset(1 - entry, 0), child: child),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: colors.surface.withValues(alpha: 0.96),
+                      border: BorderDirectional(start: BorderSide(color: colors.border)),
+                      boxShadow: const [
+                        BoxShadow(color: OnVideoColors.dimLight, blurRadius: 16, offset: Offset(-2, 0)),
+                      ],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s8, DsSpace.s4, 0),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  t.common.previewDrawerLabel,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: DsTheme.of(context).typography.labelStrong.copyWith(color: colors.text),
+                                ),
+                              ),
+                              DsButton.icon(
+                                variant: DsButtonVariant.ghost,
+                                size: DsSize.sm,
+                                onPressed: () => _setDrawerOpen(false),
+                                icon: const DsIcon(DsIcons.panelRightClose),
+                                semanticLabel: t.common.previewCollapseList,
+                              ),
+                            ],
+                          ),
+                        ),
+                        Expanded(child: _previewList()),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -1282,110 +1784,119 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
 
   Widget _header(Translations t, {required bool narrow}) {
     final item = _current;
-    // The header and the list are the page's chrome, so they wear the theme's
-    // ink; only the picture's own box stays dark whatever the theme is.
-    final colors = DsTheme.colorsOf(context);
-    // The header keeps only the file's own errands — open what is playing,
-    // take it off the disk, and on a narrow window the way to the list. The
-    // verbs that act on the picture itself (the frame copy, where it goes,
-    // its sound and its danmaku) live over the picture, at its top-right
-    // corner and on the player's bar, and the walk through the list is the
-    // bar's own steps either side of play, where the hand already is while
-    // watching — once, not once more here.
-    final size = narrow ? 30.0 : 36.0;
-    Widget button(DsIconData icon, String semanticLabel, {VoidCallback? onPressed}) =>
-        _HeaderButton(icon: icon, semanticLabel: semanticLabel, onPressed: onPressed, size: size);
+    final theme = DsTheme.of(context);
+    final colors = theme.colors;
+    final size = narrow ? 30.0 : 32.0;
+    Widget button(
+      DsIconData icon,
+      String semanticLabel, {
+      VoidCallback? onPressed,
+      bool destructive = false,
+      bool active = false,
+    }) => DsTooltip(
+      message: semanticLabel,
+      child: _HeaderButton(
+        icon: icon,
+        semanticLabel: semanticLabel,
+        onPressed: onPressed,
+        size: size,
+        destructive: destructive,
+        active: active,
+      ),
+    );
     final actions = <Widget>[
       if (narrow)
         button(
           _listOpen ? DsIcons.playCircle : DsIcons.listVideo,
           _listOpen ? t.common.previewBackToStage : t.common.previewListTitle,
+          active: _listOpen,
           onPressed: () => setState(() => _listOpen = !_listOpen),
         ),
       if (item case final entry? when entry.exists) ...[
-        // The file's own verbs on the bar that names it. Hiding them in the
-        // list's row menu made the stage a viewer cannot act from: the
-        // picture on it is what they came to look at, and the moment they
-        // want another player or want it gone is here, not three taps away.
         button(
           DsIcons.externalLink,
           t.common.previewOpenFile,
           onPressed: () => unawaited(openDownloadedPath(context, entry.path)),
         ),
         button(DsIcons.folderOpen, t.common.previewOpenFolder, onPressed: () => unawaited(_revealFolderOf(entry.path))),
-        button(DsIcons.trash2, t.common.previewDeleteFile, onPressed: () => unawaited(_deleteAt(_index))),
+        button(
+          DsIcons.trash2,
+          t.common.previewDeleteFile,
+          destructive: true,
+          onPressed: () => unawaited(_deleteAt(_index)),
+        ),
       ] else if (item != null)
         button(DsIcons.folderOpen, t.common.previewOpenFolder, onPressed: () => unawaited(_revealFolderOf(item.path))),
+      if (!narrow)
+        button(
+          _panelOpen ? DsIcons.panelRightClose : DsIcons.panelRightOpen,
+          _panelOpen ? t.common.previewCollapseList : t.common.previewDrawerLabel,
+          active: _panelOpen,
+          onPressed: () => setState(() => _panelOpen = !_panelOpen),
+        ),
     ];
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s8, DsSpace.s12, DsSpace.s8),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          // Beside the title wherever the bar can hold both; on a phone the
-          // same set folds onto a line of its own rather than falling off.
-          final inline = constraints.maxWidth >= 720;
-          final row = Row(
-            spacing: DsSpace.s8,
-            children: [
-              DsButton.icon(
-                variant: DsButtonVariant.ghost,
-                size: DsSize.sm,
-                semanticLabel: t.common.back,
-                onPressed: () => _leave(context, immersive: false, narrow: narrow),
-                icon: DsIcon(DsIcons.chevronLeft, color: colors.text),
-              ),
-              // The page covers the shell's strip, so this bar is the window's
-              // caption: the title is the drag band, the three buttons end it.
-              Expanded(
-                child: routeCaptionTitle(
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: DsSpace.s3,
-                    children: [
-                      Text(
-                        widget.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: DsTheme.of(context).typography.title.copyWith(color: colors.text),
-                      ),
-                      if (item != null)
-                        Text(
-                          item.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: DsTheme.of(context).typography.caption.copyWith(color: colors.textMuted),
+    final primaryTitle = item?.title.trim().isNotEmpty == true ? item!.title : widget.title;
+    // The caption carries a name and a place in the list, nothing more: the
+    // platform, the size and the moment live on the column's 文件信息 tab,
+    // where they have room to read as facts instead of a crowded ribbon.
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border(bottom: BorderSide(color: colors.border)),
+      ),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s6, DsSpace.s12, DsSpace.s6),
+        child: Row(
+          spacing: DsSpace.s8,
+          children: [
+            DsButton.icon(
+              variant: DsButtonVariant.ghost,
+              size: DsSize.sm,
+              semanticLabel: t.common.back,
+              onPressed: () => _leave(context, immersive: false, narrow: narrow),
+              icon: DsIcon(DsIcons.chevronLeft, color: colors.text),
+            ),
+            Expanded(
+              child: routeCaptionTitle(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 1,
+                  children: [
+                    Row(
+                      spacing: DsSpace.s8,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            primaryTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.typography.body.copyWith(color: colors.text, fontWeight: FontWeight.w600),
+                          ),
                         ),
-                    ],
-                  ),
+                        if (widget.items.length > 1)
+                          DecoratedBox(
+                            decoration: BoxDecoration(color: colors.control, borderRadius: BorderRadius.circular(5)),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                              child: Text(
+                                '${_index + 1}/${widget.items.length}',
+                                style: theme.typography.numeric(
+                                  theme.typography.caption.copyWith(fontSize: 11, color: colors.textMuted),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-              if (inline)
-                Wrap(
-                  spacing: DsSpace.s4,
-                  runSpacing: DsSpace.s4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: actions,
-                ),
-              RouteCaptionTail(ink: colors.text),
-            ],
-          );
-          if (inline) return row;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: DsSpace.s4,
-            children: [
-              row,
-              Wrap(
-                spacing: DsSpace.s4,
-                runSpacing: DsSpace.s4,
-                alignment: WrapAlignment.end,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: actions,
-              ),
-            ],
-          );
-        },
+            ),
+            Row(mainAxisSize: MainAxisSize.min, spacing: DsSpace.s4, children: actions),
+            RouteCaptionTail(ink: colors.text),
+          ],
+        ),
       ),
     );
   }
@@ -1517,11 +2028,12 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
         // A preview of one take stops on its last frame; looping is the bar's
         // own switch, and the engine only honours it for the next completion.
         loop: false,
-        // The bar settles away on the app's own clock while a take plays, and
-        // stays up when it does not — the same delay every player here reads
-        // from 画面与浮窗. A TV's bar stays up full stop: the remote's focus
-        // walk is the only way through it (the room's keepControls rule, and
-        // the zero the setting itself spells 常显).
+        disableSubtitles: true,
+        tapTogglesBar: true,
+        locked: _locked,
+        barKey: _barKey,
+        onDoubleTap: () => unawaited(_toggleFullscreen()),
+        onSecondaryTap: _desktop ? () => unawaited(_toggleWindowFullscreen()) : null,
         barHideAfter: Duration(
           seconds: ref.watch(adaptiveDeviceProvider).isTv
               ? 0
@@ -1533,34 +2045,24 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
         onHandle: _onHandle,
         onBarVisibleChanged: (value) {
           if (!mounted || _chromeVisible == value) return;
-          setState(() => _chromeVisible = value);
+          setState(() {
+            _chromeVisible = value;
+            if (!value) {
+              _ratePanelOpen = false;
+              _danmakuPanelOpen = false;
+            }
+          });
         },
-        overlay: _audioOnly
-            // 音频模式 covers the picture rather than replacing the stage: the
-            // engine keeps running behind it, which is the whole point — the
-            // mode stops decoding video, not playing the file. The danmaku layer
-            // stands down for the same reason it has nothing to fly over.
-            ? _audioCover(item)
-            : showLayer
-            ? FlameBarrageWidget(
-                key: const ValueKey('media-preview-danmaku'),
-                config: playerBarrageConfig(style, fps, family: resolvedFontFamily(style.fontFamily)),
-                emojiAtlas: EmojiAtlas.instance,
-                controller: _barrage,
-              )
-            : null,
-        // Two rows, the live room's own arrangement: the way back alone
-        // above where the page's header is absent, the transport and the
-        // window verbs below — the picture's session verbs (the frame copy,
-        // the cast, the floating windows, the more) live in the stage's
-        // top-right cluster, and the bar keeps no second copy of them.
+        overlay: _audioOnly ? _audioCover(item) : null,
+        barMiddle: _barMiddle(t, compact: compact),
         barActions: _barActions(t),
-        // The takes step either side of play — a series' own order — once
-        // the bar has room for the steps; the level rides beside the mute
-        // until a touch width folds it.
         barStepBack: _barStep(t, forward: false),
         barStepForward: _barStep(t, forward: true),
         barSound: compact ? null : _barSound(t),
+        // The phone's line has no room for the skip pair: the seek layer's
+        // drag scrubs the same moments, so the compact bar keeps the
+        // transport, the sound and its own verbs.
+        showSkip10: !compact,
         barLeading: immersive && !pipOwned && !ownsWindow
             ? PlayerGlassPill(
                 child: PlayerBarButton(
@@ -1572,17 +2074,26 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
             : null,
       ),
     );
-    // The numbers sit over the picture, not in the bar: they are read against
-    // the frame they describe, and the bar has no room for eight figures. The
-    // volume chip is the picture's own answer to a drag or a wheel.
     final player = _handle;
-    // The chrome over the picture follows the bar: a take that is playing and
-    // alone has no pills over it. The small window wears the shared chrome
-    // alone: its corners and its title are the chrome's, and the transport
-    // below is the player's own bar — no cluster over it.
     final chrome = _chromeVisible;
+    final timeline = _timeline;
     final layers = <Widget>[
       stage,
+      // Mounted directly over the stage (not inside WallpaperVideoPlayer's
+      // post-boot overlay) so the layer is always over a live attached
+      // BarrageEngine across cold open, item switches, and fullscreen changes.
+      // The comments themselves ride the transport ticks as pushes — the
+      // room's own path — so a remount here loses nothing.
+      if (!_audioOnly && showLayer && timeline != null)
+        Positioned.fill(
+          child: IgnorePointer(
+            child: _TimelineBarrageLayer(
+              key: ValueKey('media-preview-danmaku:${item.path}'),
+              config: playerBarrageConfig(style, fps, family: resolvedFontFamily(style.fontFamily)),
+              controller: _barrage,
+            ),
+          ),
+        ),
       if (player != null && stats)
         Positioned.fill(
           child: IgnorePointer(child: PlayerStatsOverlay(handle: player)),
@@ -1594,48 +2105,140 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
           bottom: 0,
           child: PlayerVolumeHud(value: value),
         ),
-      if (chrome && !pipOwned) ...[
+      if (chrome && !_locked && !pipOwned)
         PositionedDirectional(
           top: DsSpace.s12,
           end: DsSpace.s12,
           child: _topActions(t, immersive: immersive),
         ),
-        // The frame's copy on the picture's right edge, the room column's
-        // verb, hung just under the cluster.
-        if ((_handle?.canCaptureScreenshot ?? false) && _current?.exists == true)
-          PositionedDirectional(
-            top: DsSpace.s20 + 40,
-            end: DsSpace.s12,
-            child: PlayerGlassPill(
-              child: PlayerBarButton(
-                icon: DsIcons.camera,
-                label: t.player.screenshot,
-                onPressed: () => unawaited(_screenshot()),
+      // Right-middle floating cluster: screenshot stacked directly above lock,
+      // matching the live room's exact side-edge placement.
+      if (chrome && !pipOwned)
+        PositionedDirectional(
+          end: DsSpace.s12,
+          top: 0,
+          bottom: 0,
+          child: Center(child: _captureLockCluster(t)),
+        ),
+      // In-video speed picker popover anchored above the bottom bar button
+      // (identical to the live room's quality picker — never pops the page).
+      if (_ratePanelOpen && !_locked && !pipOwned)
+        Positioned.fill(
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => _ratePanelOpen = false),
+                ),
               ),
-            ),
+              PlayerPanelHost(
+                anchorKey: _rateAnchor,
+                barKey: _barKey,
+                width: 148,
+                child: PlayerOverlayPanel(
+                  title: t.player.speed,
+                  width: 148,
+                  children: [
+                    for (final value in kPreviewRates)
+                      PlayerPanelOption(
+                        label: playerRateLabel(value),
+                        selected: value == _rate,
+                        onPressed: () {
+                          setState(() => _ratePanelOpen = false);
+                          unawaited(_setRate(value));
+                        },
+                      ),
+                  ],
+                ),
+              ),
+            ],
           ),
-      ],
-      // The step to the take before or after this one is the bar's, either
-      // side of play, where every player keeps it — once, and not again on
-      // the picture's edges.
+        ),
+      // In-video danmaku quick settings popover anchored above the gear button
+      // (identical to the live room's danmaku settings popover).
+      if (_danmakuPanelOpen && !_locked && !pipOwned)
+        Positioned.fill(
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => _danmakuPanelOpen = false),
+                ),
+              ),
+              PlayerPanelHost(
+                anchorKey: _danmakuAnchor,
+                barKey: _barKey,
+                width: 280,
+                child: PlayerOverlayPanel(
+                  title: t.settings.navDanmaku,
+                  width: 280,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(DsSpace.s12, 0, DsSpace.s12, DsSpace.s6),
+                      child: PlayerDanmakuQuickControls(
+                        onWake: () {},
+                        onAdvanced: () {
+                          setState(() => _danmakuPanelOpen = false);
+                          _openDanmakuSettings();
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
     ];
     final stack = Listener(
       onPointerSignal: (signal) {
+        if (_locked || _ratePanelOpen || _danmakuPanelOpen) return;
         if (signal is PointerScrollEvent) _wheelVolume(signal.scrollDelta.dy);
       },
       child: GestureDetector(
-        // Translucent and without a tap handler: the picture keeps its own
-        // tap-to-pause, and the drag claims only a gesture the frame is not
-        // already using.
         behavior: HitTestBehavior.translucent,
-        onVerticalDragStart: (_) => _beginVolumeDrag(),
-        onVerticalDragUpdate: (move) => _dragVolumeBy(move.delta.dy),
+        onVerticalDragStart: _locked ? null : (_) => _beginVolumeDrag(),
+        onVerticalDragUpdate: _locked ? null : (move) => _dragVolumeBy(move.delta.dy),
         child: Stack(fit: StackFit.expand, children: layers),
       ),
     );
-    // The bar carries every verb at every width now, so the stage is the
-    // picture and its overlays, with nothing under it to keep in step.
     return stack;
+  }
+
+  /// Right-middle floating cluster matching the live room's `_captureLockCluster`:
+  /// screenshot button stacked directly over the controls lock toggle.
+  Widget _captureLockCluster(Translations t) {
+    final handle = _handle;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: DsSpace.s4,
+      children: [
+        if (!_locked && (handle?.canCaptureScreenshot ?? false) && _current?.exists == true)
+          PlayerGlassPill(
+            child: PlayerBarButton(
+              icon: DsIcons.camera,
+              label: t.player.screenshot,
+              onPressed: () => unawaited(_screenshot()),
+            ),
+          ),
+        PlayerGlassPill(
+          child: PlayerBarButton(
+            icon: _locked ? DsIcons.unlock : DsIcons.lock,
+            label: _locked ? t.room.unlockControls : t.room.lockControls,
+            selected: _locked,
+            onPressed: () => setState(() {
+              _locked = !_locked;
+              if (_locked) {
+                _ratePanelOpen = false;
+                _danmakuPanelOpen = false;
+              }
+            }),
+          ),
+        ),
+      ],
+    );
   }
 
   /// The verbs that act on the picture itself, parked at its top-right corner
@@ -1655,6 +2258,17 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
         mainAxisSize: MainAxisSize.min,
         spacing: DsSpace.s4,
         children: [
+          // The file list leads on a stage that has no page header to carry
+          // it — the phone's and fullscreen's way in, and the verb that
+          // answers "what else is there" before "where does the picture go".
+          // It opens the end-edge drawer, never a full-body swap.
+          if (immersive)
+            PlayerBarButton(
+              icon: DsIcons.listVideo,
+              label: t.common.previewDrawerLabel,
+              selected: _drawerOpen,
+              onPressed: () => _setDrawerOpen(!_drawerOpen),
+            ),
           // The small window leads the cluster, the room's own order: where
           // the picture goes comes before what is done to it.
           if (handle != null && _presentation.pipAvailable)
@@ -1871,6 +2485,47 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
     );
   }
 
+  /// Mirrors the live room's bottom-bar middle cluster: always-available
+  /// danmaku toggle & settings popover gear, plus the live-room `PlayerBarChoice`
+  /// playback speed selector anchored to its in-video popover.
+  List<Widget> _barMiddle(Translations t, {required bool compact}) {
+    final presentation = ref.watch(roomPresentationProvider);
+    if (presentation == PresentationMode.pip) return const [];
+    final visible = ref.watch(playbackSettingsProvider.select((settings) => settings.danmakuVisible));
+    final handle = _handle;
+    return [
+      PlayerBarButton(
+        iconAsset: visible ? 'assets/icons/danmaku-on.svg' : 'assets/icons/danmaku-off.svg',
+        label: visible ? t.common.danmakuOff : t.common.danmakuOn,
+        onPressed: () => unawaited(ref.read(playbackSettingsProvider.notifier).setDanmakuVisible(value: !visible)),
+      ),
+      if (!compact)
+        PlayerBarButton(
+          key: _danmakuAnchor,
+          iconAsset: 'assets/icons/danmaku-settings.svg',
+          label: t.settings.navDanmaku,
+          selected: _danmakuPanelOpen,
+          onPressed: () => setState(() {
+            _ratePanelOpen = false;
+            _danmakuPanelOpen = !_danmakuPanelOpen;
+          }),
+        ),
+      if (handle != null)
+        PlayerBarChoice(
+          anchorKey: _rateAnchor,
+          label: t.player.speed,
+          value: playerRateLabel(_rate),
+          icon: DsIcons.timer,
+          selected: _ratePanelOpen,
+          compact: compact,
+          onPressed: () => setState(() {
+            _danmakuPanelOpen = false;
+            _ratePanelOpen = !_ratePanelOpen;
+          }),
+        ),
+    ];
+  }
+
   /// The bar's right end, the picture's bottom-right corner: the window pair
   /// — the desktop's window-fullscreen, then the system fullscreen. The frame
   /// copy and the floating mini window live at the picture's top-right pill —
@@ -1964,7 +2619,7 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
 
 /// The list itself: what the page can play, current entry first-class.
 /// The list column's two readings: the entries, and the danmaku record.
-enum _PreviewListTab { files, danmaku }
+enum _PreviewListTab { files, danmaku, info }
 
 final class _PreviewList extends StatelessWidget {
   const _PreviewList({
@@ -2033,39 +2688,36 @@ final class _PreviewList extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s16, DsSpace.s12, DsSpace.s16, DsSpace.s8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: DsSpace.s6,
-            children: [
-              Text(
-                t.common.previewCount(count: items.length),
-                style: theme.typography.overline.copyWith(color: colors.textMuted),
-              ),
-              // The walk-on rule belongs with the list it moves through, not
-              // on the picture: it is a fact about the queue, not the frame.
-              if (onAutoNext case final setAutoNext?)
-                Row(
-                  spacing: DsSpace.s8,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        t.common.previewAutoNext,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.typography.caption.copyWith(color: colors.textMuted),
-                      ),
-                    ),
-                    DsSwitch(value: autoNext, onChanged: setAutoNext),
-                  ],
+        DecoratedBox(
+          decoration: BoxDecoration(
+            border: Border(bottom: BorderSide(color: colors.border)),
+          ),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s8, DsSpace.s12, DsSpace.s8),
+            child: Row(
+              spacing: DsSpace.s8,
+              children: [
+                Text(
+                  t.common.previewCount(count: items.length),
+                  style: theme.typography.caption.copyWith(color: colors.textMuted, fontWeight: FontWeight.w500),
                 ),
-            ],
+                const Spacer(),
+                if (onAutoNext case final setAutoNext?)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: DsSpace.s6,
+                    children: [
+                      Text(t.common.previewAutoNext, style: theme.typography.caption.copyWith(color: colors.textMuted)),
+                      DsSwitch(value: autoNext, onChanged: setAutoNext),
+                    ],
+                  ),
+              ],
+            ),
           ),
         ),
         Expanded(
           child: ListView.builder(
-            padding: const EdgeInsets.only(bottom: DsSpace.s12),
+            padding: const EdgeInsets.symmetric(vertical: DsSpace.s6),
             itemCount: lines.length,
             itemBuilder: (context, position) {
               final header = lines[position].group;
@@ -2082,33 +2734,91 @@ final class _PreviewList extends StatelessWidget {
               final item = items[index];
               final selected = index == current;
               final exists = item.exists;
+              final coverProvider = _previewCoverImage(item.cover);
               return DsPressable(
                 semanticLabel: item.title,
                 onPressed: () => onSelect(index),
                 builder: (context, states, _) {
                   final hovered = states.contains(WidgetState.hovered);
                   return Container(
-                    padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s8, DsSpace.s12, DsSpace.s8),
-                    decoration: BoxDecoration(
+                    margin: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: 2),
+                    padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s6, DsSpace.s6, DsSpace.s6),
+                    decoration: DsBoxDecoration(
                       color: selected
-                          ? colors.accent.withValues(alpha: 0.22)
+                          ? colors.accent.withValues(alpha: 0.14)
                           : hovered
                           ? colors.hover
                           : null,
-                      border: BorderDirectional(
-                        start: BorderSide(color: selected ? colors.accent : const Color(0x00000000), width: 2),
-                      ),
+                      borderRadius: BorderRadius.circular(10),
+                      shadows: selected ? [DsShadow.innerRing(colors.accent.withValues(alpha: 0.32))] : const [],
                     ),
                     child: Row(
                       spacing: DsSpace.s8,
                       children: [
-                        SizedBox(
-                          width: 20,
-                          child: Text(
-                            '${index + 1}',
-                            textAlign: TextAlign.end,
-                            style: theme.typography.numeric(
-                              theme.typography.caption.copyWith(color: selected ? colors.accent : colors.textSubtle),
+                        // Mini 16:9 thumbnail with active play badge or index pill
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(6),
+                          child: SizedBox(
+                            width: 76,
+                            height: 44,
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                DsImage(
+                                  image: coverProvider,
+                                  width: 76,
+                                  height: 44,
+                                  semanticLabel: item.title,
+                                  fallback: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                        colors: [colors.control, colors.controlHover],
+                                      ),
+                                    ),
+                                    child: Center(child: DsIcon(DsIcons.video, size: 16, color: colors.textSubtle)),
+                                  ),
+                                ),
+                                if (selected)
+                                  ColoredBox(
+                                    color: OnVideoColors.scrim,
+                                    child: Center(
+                                      child: Container(
+                                        width: 24,
+                                        height: 24,
+                                        decoration: BoxDecoration(color: colors.accent, shape: BoxShape.circle),
+                                        alignment: Alignment.center,
+                                        child: DsIcon(DsIcons.play, size: 12, color: colors.onAccent),
+                                      ),
+                                    ),
+                                  )
+                                else
+                                  PositionedDirectional(
+                                    start: 4,
+                                    top: 4,
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        color: OnVideoColors.scrimDeep,
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                        child: Text(
+                                          '${index + 1}',
+                                          style: theme.typography.numeric(
+                                            theme.typography.caption.copyWith(
+                                              fontSize: 10,
+                                              height: 1.1,
+                                              color: OnVideoColors.foreground,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
                         ),
@@ -2116,15 +2826,20 @@ final class _PreviewList extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
-                            spacing: DsSpace.s3,
+                            spacing: 2,
                             children: [
                               Text(
                                 item.title,
-                                maxLines: 1,
+                                maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: theme.typography.body.copyWith(
-                                  color: exists ? colors.text : colors.textSubtle,
-                                  fontWeight: selected ? FontWeight.w600 : null,
+                                style: theme.typography.small.copyWith(
+                                  color: !exists
+                                      ? colors.textSubtle
+                                      : selected
+                                      ? colors.accent
+                                      : colors.text,
+                                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                                  height: 1.25,
                                 ),
                               ),
                               if (item.subtitle.isNotEmpty)
@@ -2132,14 +2847,14 @@ final class _PreviewList extends StatelessWidget {
                                   item.subtitle,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: theme.typography.caption.copyWith(color: colors.textMuted),
+                                  style: theme.typography.numeric(
+                                    theme.typography.caption.copyWith(color: colors.textMuted, fontSize: 11),
+                                  ),
                                 ),
                             ],
                           ),
                         ),
                         if (!exists) DsIcon(DsIcons.fileX, size: 14, color: colors.danger.fill),
-                        // The file's own verbs, on the row that names it: a
-                        // gone file has neither to offer.
                         if (exists)
                           DsMenuAnchor(
                             semanticLabel: t.common.more,
@@ -2148,19 +2863,19 @@ final class _PreviewList extends StatelessWidget {
                               semanticLabel: t.common.more,
                               onPressed: controller.toggle,
                               builder: (context, states, _) {
-                                final hovered = states.contains(WidgetState.hovered);
+                                final menuHovered = states.contains(WidgetState.hovered);
                                 return Container(
-                                  width: 28,
-                                  height: 28,
+                                  width: 26,
+                                  height: 26,
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
-                                    color: hovered ? colors.hover : null,
+                                    color: menuHovered ? colors.hover : null,
                                   ),
                                   child: Center(
                                     child: DsIcon(
                                       DsIcons.ellipsisVertical,
                                       size: 14,
-                                      color: hovered ? colors.text : colors.textSubtle,
+                                      color: menuHovered || hovered ? colors.text : colors.textSubtle,
                                     ),
                                   ),
                                 );
@@ -2229,15 +2944,21 @@ final class _Splitter extends StatelessWidget {
 
 /// One icon in the preview's header.
 final class _HeaderButton extends StatelessWidget {
-  const _HeaderButton({required this.icon, required this.semanticLabel, this.onPressed, this.size = 36});
+  const _HeaderButton({
+    required this.icon,
+    required this.semanticLabel,
+    this.onPressed,
+    this.size = 32,
+    this.destructive = false,
+    this.active = false,
+  });
 
   final DsIconData icon;
   final String semanticLabel;
   final VoidCallback? onPressed;
-
-  /// The button's square; a phone's folded line uses a tighter one so the set
-  /// still fits a thumb-wide bar.
   final double size;
+  final bool destructive;
+  final bool active;
 
   @override
   Widget build(BuildContext context) {
@@ -2247,21 +2968,25 @@ final class _HeaderButton extends StatelessWidget {
       onPressed: onPressed,
       builder: (context, states, _) {
         final hovered = states.contains(WidgetState.hovered);
+        final background = active
+            ? colors.accent.withValues(alpha: 0.14)
+            : hovered
+            ? (destructive ? colors.danger.fill.withValues(alpha: 0.12) : colors.hover)
+            : null;
+        final ink = onPressed == null
+            ? colors.textSubtle
+            : active
+            ? colors.accent
+            : hovered && destructive
+            ? colors.danger.fill
+            : hovered
+            ? colors.text
+            : colors.textMuted;
         return Container(
           width: size,
           height: size,
-          decoration: BoxDecoration(shape: BoxShape.circle, color: hovered ? colors.hover : null),
-          child: Center(
-            child: DsIcon(
-              icon,
-              size: size / 2,
-              color: onPressed == null
-                  ? colors.textSubtle
-                  : hovered
-                  ? colors.text
-                  : colors.textMuted,
-            ),
-          ),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), color: background),
+          child: Center(child: DsIcon(icon, size: 16, color: ink)),
         );
       },
     );
@@ -2272,39 +2997,6 @@ final class _HeaderButton extends StatelessWidget {
 /// and the drawer's name written down the strip — the room's chat drawer's
 /// own tab, saying 列表 instead of 弹幕列. A hover summons the column; a tap
 /// does the same where there is no pointer.
-final class _DrawerTab extends StatelessWidget {
-  const _DrawerTab({required this.label});
-
-  /// The drawer's name, written one rune per line.
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    // The tab sits on the picture's dark glass, so its letters take the
-    // overlay's ink rather than the theme's — a light skin's text would turn
-    // dark-on-dark exactly as it would on a video frame.
-    return PlayerGlassPill(
-      child: Padding(
-        padding: const EdgeInsetsDirectional.symmetric(vertical: DsSpace.s8, horizontal: DsSpace.s4),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const DsIcon(DsIcons.chevronLeft, size: 14, color: OnVideoColors.inkMuted),
-            for (final rune in label.runes)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 1),
-                child: Text(
-                  String.fromCharCode(rune),
-                  style: DsTheme.of(context).typography.caption.copyWith(color: OnVideoColors.foreground),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 /// The folder a preview's file lives in, for a caller that wants it.
 String previewFolderOf(MediaPreviewItem item) => p.dirname(item.path);
 
@@ -2330,6 +3022,19 @@ final class _PreviewLine {
 /// folder answers to on its own — showing it in the file manager. Its picture
 /// sits here rather than on every row under it, because thirty episodes of one
 /// series share it.
+/// Resolves a preview item's cover string — either a network URL or a local
+/// frame file on disk — into an [ImageProvider].
+ImageProvider? _previewCoverImage(String cover) {
+  final trimmed = cover.trim();
+  if (trimmed.isEmpty) return null;
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    return cachedImage(trimmed, policy: ImageCachePolicies.videoCover);
+  }
+  final file = File(trimmed);
+  if (!file.existsSync()) return null;
+  return FileImage(file);
+}
+
 final class _PreviewHeader extends StatelessWidget {
   const _PreviewHeader({required this.label, required this.count, required this.folder, this.cover = '', this.onOpen});
 
@@ -2349,19 +3054,20 @@ final class _PreviewHeader extends StatelessWidget {
     final t = context.t;
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
+    final coverProvider = _previewCoverImage(cover);
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, 10, DsSpace.s8, DsSpace.s4),
+      padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s12, DsSpace.s8, DsSpace.s4),
       child: Row(
-        spacing: DsSpace.s6,
+        spacing: DsSpace.s8,
         children: [
-          if (cover.isNotEmpty)
+          if (coverProvider != null)
             ClipRRect(
-              borderRadius: BorderRadius.circular(theme.radii.control(28)),
+              borderRadius: BorderRadius.circular(theme.radii.control(26)),
               child: SizedBox(
-                width: 28,
-                height: 28,
+                width: 26,
+                height: 26,
                 child: DsImage(
-                  image: cachedImage(cover, policy: ImageCachePolicies.videoCover),
+                  image: coverProvider,
                   aspectRatio: 1,
                   semanticLabel: label,
                   fallback: ColoredBox(color: colors.control),
@@ -2369,19 +3075,20 @@ final class _PreviewHeader extends StatelessWidget {
               ),
             ),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: DsSpace.s3,
+            child: Row(
+              spacing: DsSpace.s6,
               children: [
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.typography.caption.copyWith(color: colors.text, fontWeight: FontWeight.w600),
+                Flexible(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.typography.caption.copyWith(color: colors.text, fontWeight: FontWeight.w600),
+                  ),
                 ),
                 Text(
                   t.common.previewCount(count: count),
-                  style: theme.typography.caption.copyWith(color: colors.textSubtle),
+                  style: theme.typography.caption.copyWith(color: colors.textSubtle, fontSize: 11),
                 ),
               ],
             ),
@@ -2397,5 +3104,20 @@ final class _PreviewHeader extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// Mounts the flying layer's engine host over the stage. The comments ride
+/// the transport ticks as pushes, so the layer itself holds no timeline — a
+/// remount (cold open, item switch, fullscreen transition) loses nothing.
+final class _TimelineBarrageLayer extends StatelessWidget {
+  const _TimelineBarrageLayer({required this.config, required this.controller, super.key});
+
+  final BarrageConfig config;
+  final BarrageController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return FlameBarrageWidget(config: config, emojiAtlas: EmojiAtlas.instance, controller: controller);
   }
 }

@@ -4,10 +4,9 @@ import 'package:pure_live/shared/danmaku/formats/formats.dart';
 
 /// The file formats a saved danmaku set can take.
 ///
-/// Every format writes the same [DanmakuEntry] list; XML, JSON and TXT also
-/// read back, so a file this app saved (or one fetched from the platform) can
-/// be loaded again. ASS and SRT are write-only: they are for players and
-/// editors, not for this app to parse.
+/// Every format writes and reads back the same [DanmakuEntry] list so files
+/// saved by this app (or fetched from a platform) can be loaded again into the
+/// timeline overlay and danmaku list.
 enum DanmakuFormat {
   /// The Bilibili XML a live recording writes and a player overlays.
   xml('xml', 'xml', readable: true),
@@ -16,10 +15,10 @@ enum DanmakuFormat {
   json('json', 'json', readable: true),
 
   /// An ASS subtitle script with moving lanes.
-  ass('ass', 'ass'),
+  ass('ass', 'ass', readable: true),
 
   /// Plain SRT subtitles, one cue per line.
-  srt('srt', 'srt'),
+  srt('srt', 'srt', readable: true),
 
   /// A plain-text listing with `[mm:ss.cc]` timestamps.
   txt('txt', 'txt', readable: true);
@@ -57,8 +56,9 @@ enum DanmakuFormat {
   List<DanmakuEntry> decode(String source) => switch (this) {
     DanmakuFormat.xml => BilibiliDanmakuXml.decode(source),
     DanmakuFormat.json => BilibiliDanmakuJson.decode(source),
+    DanmakuFormat.ass => AssDanmaku.decode(source),
+    DanmakuFormat.srt => SrtDanmaku.decode(source),
     DanmakuFormat.txt => TextDanmaku.decode(source),
-    DanmakuFormat.ass || DanmakuFormat.srt => const [],
   };
 
   /// The format [id] names, or null.

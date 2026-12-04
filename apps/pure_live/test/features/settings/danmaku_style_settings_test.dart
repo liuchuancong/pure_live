@@ -162,10 +162,10 @@ void main() {
       expect(style.maxPendingCount, 120);
       expect(style.maxPendingAge, 5);
       expect(style.emitInterval, 0.1);
-      expect(style.rasterize, isTrue);
+      expect(style.rasterize, isFalse);
       expect(style.barragePoolMaxSize, 150);
-      expect(style.pictureCacheMaxSize, 200);
-      expect(style.textCacheMaxSize, 1000);
+      expect(style.pictureCacheMaxSize, 120);
+      expect(style.textCacheMaxSize, 256);
       expect(style.rasterCacheMb, 24);
     });
 

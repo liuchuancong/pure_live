@@ -64,6 +64,17 @@ void openSettingsChild(BuildContext context, WidgetRef ref, SettingsSection sect
   }
 }
 
+/// Opens [section] from a page outside the settings surface: a room's shield
+/// gear, a recorder's settings door, a module page's settings row. The pane
+/// its selection lands on is behind this page, not in front of it, so the
+/// section travels as a pushed page that stands wherever the surface would
+/// otherwise retire it — the viewer reads the pane only after stepping back.
+void openSettingsSectionStandalone(BuildContext context, WidgetRef ref, SettingsSection section) {
+  openSettingsSection(ref, section);
+  settingsSectionStandsAlone = true;
+  unawaited(context.push(SettingsSectionRoute(section: section.name).location));
+}
+
 /// Leaves the settings surface for [item]'s own module page.
 ///
 /// Settings owns the choices a module makes — lanes, quality, the folder — and

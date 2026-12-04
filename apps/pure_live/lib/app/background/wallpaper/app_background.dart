@@ -23,6 +23,7 @@ import 'package:pure_live/app/background/tone/analysis/background_scrim.dart' sh
 import 'package:pure_live/app/background/tone/background_tone.dart'
     show backgroundScrimOpacityFor, backgroundToneProvider;
 import 'package:pure_live/app/background/wallpaper/background_video_source.dart';
+import 'package:pure_live/modules/live/multiview/multiview_playback.dart' show multiviewPlaybackProvider;
 import 'package:pure_live/modules/live/room/room.dart';
 import 'package:pure_live/shared/shared.dart';
 
@@ -67,19 +68,28 @@ final class AppBackground extends ConsumerWidget {
       plans: tone?.plans,
       dark: DsTheme.of(context).brightness == Brightness.dark,
     );
-    final config = _configOf(context, settings, scrim);
     final roomActive = ref.watch(roomProvider.select((state) => state.handle != null));
+    final multiviewActive = ref.watch(
+      multiviewPlaybackProvider.select((state) => state.active && state.panes.isNotEmpty),
+    );
     // A preview page decodes its own clip; the wallpaper stands down
     // while one is up so the shell never runs two players.
     final previewing = ref.watch(backgroundPreviewOpenProvider);
-    final paused = !AppVisibleScope.isVisibleOf(context) || roomActive || previewing;
+    final suspendVideoWallpaper = roomActive || multiviewActive || previewing;
+    final config = _configOf(context, settings, scrim, suspendVideo: suspendVideoWallpaper);
+    final paused = !AppVisibleScope.isVisibleOf(context) || suspendVideoWallpaper;
     return BackgroundActiveScope(
       active: config != null,
       child: PureBackground(config: config, paused: paused, child: child),
     );
   }
 
-  BackgroundConfig? _configOf(BuildContext context, BackgroundSettings settings, double scrim) {
+  BackgroundConfig? _configOf(
+    BuildContext context,
+    BackgroundSettings settings,
+    double scrim, {
+    required bool suspendVideo,
+  }) {
     if (!settings.active) return null;
     final colors = DsTheme.colorsOf(context);
     final overlay = appBackgroundOverlay(context, opacity: scrim, blurSigma: settings.backgroundBlurSigma);
@@ -119,6 +129,11 @@ final class AppBackground extends ConsumerWidget {
           overlay: overlay,
         );
       case BackgroundKind.video:
+        if (suspendVideo) {
+          // Release the background libmpv player & GPU texture completely while
+          // a live room, multiview wall, or wallpaper preview owns decoding.
+          return SolidBackground(color: colors.canvas);
+        }
         final uri = _videoUri(settings);
         if (uri == null) return null;
         // The background blur goes on the decoded surface, not on the

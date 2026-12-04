@@ -10,6 +10,66 @@ import 'package:pure_live/shared/danmaku/danmaku_entry.dart';
 /// top or bottom for four seconds. The canvas is the usual 1920×1080, which
 /// every player scales to its own window.
 abstract final class AssDanmaku {
+  /// Reads an ASS subtitle script back into timeline entries.
+  static List<DanmakuEntry> decode(String source) {
+    final entries = <DanmakuEntry>[];
+    final colorPattern = RegExp(r'\\(?:1?c)&H([0-9A-Fa-f]{6})&');
+    final tagPattern = RegExp(r'\{[^}]*\}');
+    for (final rawLine in source.split(RegExp(r'\r?\n'))) {
+      final line = rawLine.trim();
+      if (!line.startsWith('Dialogue:')) continue;
+      // Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+      final body = line.substring('Dialogue:'.length);
+      final parts = <String>[];
+      var start = 0;
+      for (var i = 0; i < 9; i++) {
+        final comma = body.indexOf(',', start);
+        if (comma < 0) break;
+        parts.add(body.substring(start, comma));
+        start = comma + 1;
+      }
+      if (parts.length < 9) continue;
+      final time = _parseTime(parts[1].trim());
+      if (time == null) continue;
+      final rawText = body.substring(start);
+      final text = rawText.replaceAll(tagPattern, '').replaceAll(r'\N', ' ').replaceAll(r'\n', ' ').trim();
+      if (text.isEmpty) continue;
+      var color = DanmakuColor.white;
+      final colorMatch = colorPattern.firstMatch(rawText);
+      if (colorMatch != null) {
+        final bgr = int.tryParse(colorMatch.group(1)!, radix: 16);
+        if (bgr != null) {
+          final b = (bgr >> 16) & 0xFF;
+          final g = (bgr >> 8) & 0xFF;
+          final r = bgr & 0xFF;
+          color = DanmakuColor(r, g, b);
+        }
+      }
+      final placement = rawText.contains(r'\an8') && rawText.contains(r'\pos(')
+          ? DanmakuPlacement.top
+          : rawText.contains(r'\an2') && rawText.contains(r'\pos(')
+          ? DanmakuPlacement.bottom
+          : DanmakuPlacement.scroll;
+      entries.add(DanmakuEntry(time: time, text: text, color: color, placement: placement, user: parts[4].trim()));
+    }
+    return entries;
+  }
+
+  static Duration? _parseTime(String value) {
+    final match = RegExp(r'^(\d+):(\d{1,2}):(\d{1,2})(?:[.,](\d{1,3}))?$').firstMatch(value);
+    if (match == null) return null;
+    final hours = int.tryParse(match.group(1)!) ?? 0;
+    final minutes = int.tryParse(match.group(2)!) ?? 0;
+    final seconds = int.tryParse(match.group(3)!) ?? 0;
+    final fracRaw = match.group(4) ?? '0';
+    final millis = fracRaw.length == 2
+        ? (int.tryParse(fracRaw) ?? 0) * 10
+        : fracRaw.length == 1
+        ? (int.tryParse(fracRaw) ?? 0) * 100
+        : int.tryParse(fracRaw.padRight(3, '0').substring(0, 3)) ?? 0;
+    return Duration(hours: hours, minutes: minutes, seconds: seconds, milliseconds: millis);
+  }
+
   /// Writes [entries] as an ASS script. [title] names the script's header.
   static String encode(Iterable<DanmakuEntry> entries, {String title = 'pure_live danmaku'}) {
     final rows = [...entries.where((entry) => !entry.isEmpty)]..sort((a, b) => a.time.compareTo(b.time));

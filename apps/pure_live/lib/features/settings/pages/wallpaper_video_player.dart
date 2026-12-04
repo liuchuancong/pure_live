@@ -5,9 +5,11 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:media_core/media_core.dart'
     show
+        EngineOption,
         MediaPlayerView,
         PlayerConfig,
         PlayerHandle,
+        PlayerHandleEngineOptions,
         PlayerHandlePlayback,
         PlayerKernel,
         PlayerSource,
@@ -34,14 +36,22 @@ final class WallpaperVideoPlayer extends StatefulWidget {
     this.fit = BoxFit.contain,
     this.blurSigma = 0,
     this.loop = true,
+    this.disableSubtitles = false,
+    this.tapTogglesBar = false,
+    this.locked = false,
+    this.barKey,
+    this.onDoubleTap,
+    this.onSecondaryTap,
     this.onHandle,
     this.onBarVisibleChanged,
     this.barActions = const [],
+    this.barMiddle = const [],
     this.barTopActions = const [],
     this.barLeading,
     this.barStepBack,
     this.barStepForward,
     this.barSound,
+    this.showSkip10 = true,
     this.barHideAfter,
     super.key,
   });
@@ -52,6 +62,30 @@ final class WallpaperVideoPlayer extends StatefulWidget {
   /// Whether the clip starts over at its end. A wallpaper loops for as long
   /// as the app runs; a preview of one recording stops on its last frame.
   final bool loop;
+
+  /// Disables mpv automatic sidecar subtitle loading (`sub-auto=no`, `sid=no`)
+  /// so recorded `.srt`/`.ass` danmaku files are never burned/stacked over the
+  /// picture while the app's own scrolling danmaku layer renders them.
+  final bool disableSubtitles;
+
+  /// When true, tapping the picture toggles the control chrome (matching the
+  /// live room) instead of toggling play/pause; double-tap still fires
+  /// [onDoubleTap] cleanly without a pause flash.
+  final bool tapTogglesBar;
+
+  /// When true, picture controls and bars stay hidden and picture gestures
+  /// stand down until unlocked (matching the live room's controls lock).
+  final bool locked;
+
+  /// Key attached to the bottom control bar so host overlay popovers
+  /// (`PlayerPanelHost`) can anchor cleanly above it.
+  final GlobalKey? barKey;
+
+  /// Invoked on double-tap of the video picture (e.g. fullscreen toggle).
+  final VoidCallback? onDoubleTap;
+
+  /// Invoked on right-click of the video picture (e.g. window fullscreen).
+  final VoidCallback? onSecondaryTap;
 
   /// Told the handle the clip opened on, so a host can put another timeline
   /// (the danmaku layer) on the picture's own clock. A retry reports the
@@ -68,6 +102,11 @@ final class WallpaperVideoPlayer extends StatefulWidget {
   /// bottom-right corner, where the window verbs stand: the hand already at
   /// the bar.
   final List<Widget> barActions;
+
+  /// Controls placed between the sound cluster and the window buttons on the
+  /// bottom bar (danmaku switch/settings, playback rate — mirroring the live
+  /// room's bottom bar).
+  final List<Widget> barMiddle;
 
   /// The host page's verbs for the bar's top row — the picture and window
   /// verbs (the stream's speed, its danmaku, the way the picture fills the
@@ -92,6 +131,12 @@ final class WallpaperVideoPlayer extends StatefulWidget {
   /// The sound's level, beside the mute — a host's volume slider. Null draws
   /// nothing; the mute alone then names the sound.
   final Widget? barSound;
+
+  /// Whether the transport carries the skip ±10s pair. A small screen's line
+  /// has no room for them — the seek layer's drag and the progress bar scrub
+  /// the same moments — so a host on a phone leaves them out; the default
+  /// keeps them for the desktop's wide line.
+  final bool showSkip10;
 
   /// Painted over the picture, under the transport: the preview's mask and
   /// frost, so the controls stay as legible as they are without it.
@@ -254,6 +299,11 @@ final class _WallpaperVideoPlayerState extends State<WallpaperVideoPlayer> {
         await _release(kernel, handle);
         return;
       }
+      if (widget.disableSubtitles) {
+        // Prevent mpv from auto-loading adjacent .srt/.ass danmaku sidecars as
+        // static stacked subtitles on top of the video frame.
+        unawaited(handle.applyEngineOptions(const [EngineOption('sub-auto', 'no'), EngineOption('sid', 'no')]));
+      }
       _handle = handle;
       widget.onHandle?.call(handle);
       _states = handle.stateChanges.listen((state) {
@@ -387,42 +437,74 @@ final class _WallpaperVideoPlayerState extends State<WallpaperVideoPlayer> {
             child: picture,
           ),
         if (widget.overlay case final overlay?) Positioned.fill(child: IgnorePointer(child: overlay)),
-        // Tap the picture itself to toggle, the way every clip player does;
-        // the menu region above the stage keeps its own right click.
+        // Picture interaction: matches the live room when `tapTogglesBar` is
+        // enabled (single tap toggles chrome, double tap toggles fullscreen,
+        // right click toggles window fullscreen).
         Positioned.fill(
           child: MouseRegion(
+            cursor: !widget.locked && !_chromeUp ? SystemMouseCursors.none : MouseCursor.defer,
             onHover: (_) => _wakeBar(),
             onExit: (_) => _scheduleHideBar(),
-            child: DsPressable(
-              semanticLabel: _playing ? t.player.pause : t.player.play,
-              onPressed: () => unawaited(_toggle()),
-              builder: (context, states, _) => const SizedBox.expand(),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: widget.locked
+                  ? _wakeBar
+                  : () {
+                      if (widget.tapTogglesBar) {
+                        if (_barVisible && _playing && widget.barHideAfter != null) {
+                          _hideTimer?.cancel();
+                          setState(() => _barVisible = false);
+                          _notifyChrome();
+                        } else {
+                          _wakeBar();
+                        }
+                      } else {
+                        unawaited(_toggle());
+                      }
+                    },
+              onDoubleTap: widget.locked ? null : widget.onDoubleTap,
+              onSecondaryTapUp: widget.locked || widget.onSecondaryTap == null ? null : (_) => widget.onSecondaryTap!(),
+              child: const SizedBox.expand(),
             ),
           ),
         ),
-        if (!_playing && !_buffering)
-          const Center(child: DsIcon(DsIcons.play, size: 44, color: OnVideoColors.foreground)),
+        if (!_playing && !_buffering && !widget.locked)
+          Center(
+            child: DsPressable(
+              semanticLabel: t.player.play,
+              onPressed: () => unawaited(_toggle()),
+              builder: (context, states, _) {
+                final hovered = states.contains(WidgetState.hovered);
+                return Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: hovered ? OnVideoColors.scrimDeep : OnVideoColors.scrim,
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
+                  child: const DsIcon(DsIcons.play, size: 28, color: OnVideoColors.foreground),
+                );
+              },
+            ),
+          ),
         if (_buffering)
           const Center(
             child: DsSpinner(style: DsSpinnerStyle(size: 32, color: OnVideoColors.foreground)),
           ),
-        if (_barVisible || !_playing) ...[
+        if (!widget.locked && (_barVisible || !_playing)) ...[
           if (widget.barLeading != null || widget.barTopActions.isNotEmpty)
             PositionedDirectional(
               start: 0,
               end: 0,
               top: 0,
               child: MouseRegion(
-                // Resting on either row keeps both up; leaving settles them
-                // the way an idle pointer does.
                 onEnter: (_) => _hideTimer?.cancel(),
                 onExit: (_) => _scheduleHideBar(),
                 child: DecoratedBox(
                   decoration: BoxDecoration(gradient: OnVideoColors.shade(edge: VerticalDirection.up)),
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s8, DsSpace.s12, DsSpace.s20),
-                    // The top row: the host's way back on the left, the
-                    // picture and window verbs on the right.
                     child: Row(
                       spacing: DsSpace.s4,
                       children: [?widget.barLeading, const Spacer(), ...widget.barTopActions],
@@ -436,82 +518,64 @@ final class _WallpaperVideoPlayerState extends State<WallpaperVideoPlayer> {
             end: 0,
             bottom: 0,
             child: MouseRegion(
-              // Resting on the bar keeps it up; leaving settles it the way an
-              // idle pointer does.
               onEnter: (_) => _hideTimer?.cancel(),
               onExit: (_) => _scheduleHideBar(),
               child: DecoratedBox(
+                key: widget.barKey,
                 decoration: BoxDecoration(
                   gradient: OnVideoColors.shade(edge: VerticalDirection.down, strong: OnVideoColors.scrimDeep),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s12, DsSpace.s12, DsSpace.s8),
-                  // Two lines, the way every player reads: the clip's own
-                  // line along the bottom edge above, the ±10s steps at its
-                  // ends; the control line below — play first, the steps
-                  // between a host's takes either side of it, then the sound
-                  // — with the host's window verbs at the line's end, the
-                  // picture's bottom-right corner.
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: DsSpace.s4,
                     children: [
-                      Row(
-                        spacing: DsSpace.s4,
-                        children: [
-                          PlayerBarButton(
-                            icon: DsIcons.goBackward10,
-                            label: t.common.previewSkipBack,
-                            onPressed: total <= Duration.zero
-                                ? null
-                                : () => unawaited(seekBy(const Duration(seconds: -10))),
-                          ),
-                          Expanded(
-                            child: PlayerSeekLayer.replay(
-                              position: Duration(milliseconds: (_barValue * total.inMilliseconds).round()),
-                              duration: total,
-                              // The drag follows the finger and speaks in
-                              // seconds; the bar keeps its own share.
-                              onScrub: (seconds) => setState(
-                                () => _dragValue = seconds == null || total <= Duration.zero
-                                    ? null
-                                    : seconds * 1000 / total.inMilliseconds,
-                              ),
-                              onSeek: (seconds) => unawaited(_seekTo(seconds * 1000 / total.inMilliseconds)),
-                            ),
-                          ),
-                          PlayerBarButton(
-                            icon: DsIcons.goForward10,
-                            label: t.common.previewSkipForward,
-                            onPressed: total <= Duration.zero
-                                ? null
-                                : () => unawaited(seekBy(const Duration(seconds: 10))),
-                          ),
-                        ],
+                      PlayerSeekLayer.replay(
+                        position: Duration(milliseconds: (_barValue * total.inMilliseconds).round()),
+                        duration: total,
+                        onScrub: (seconds) => setState(
+                          () => _dragValue = seconds == null || total <= Duration.zero
+                              ? null
+                              : seconds * 1000 / total.inMilliseconds,
+                        ),
+                        onSeek: (seconds) => unawaited(_seekTo(seconds * 1000 / total.inMilliseconds)),
                       ),
                       Row(
                         spacing: DsSpace.s4,
                         children: [
-                          // The step to the take before: a host whose pictures
-                          // run in a series walks them from the bar, the way a
-                          // serial's episodes step either side of play.
                           ?widget.barStepBack,
                           PlayerBarButton(
-                            iconAsset: _playing ? 'assets/icons/pause.svg' : 'assets/icons/play.svg',
+                            icon: _playing ? DsIcons.pause : DsIcons.play,
                             label: _playing ? t.player.pause : t.player.play,
                             onPressed: () => unawaited(_toggle()),
                           ),
                           ?widget.barStepForward,
+                          if (widget.showSkip10) ...[
+                            PlayerBarButton(
+                              icon: DsIcons.goBackward10,
+                              label: t.common.previewSkipBack,
+                              onPressed: total <= Duration.zero
+                                  ? null
+                                  : () => unawaited(seekBy(const Duration(seconds: -10))),
+                            ),
+                            PlayerBarButton(
+                              icon: DsIcons.goForward10,
+                              label: t.common.previewSkipForward,
+                              onPressed: total <= Duration.zero
+                                  ? null
+                                  : () => unawaited(seekBy(const Duration(seconds: 10))),
+                            ),
+                          ],
                           PlayerBarButton(
-                            iconAsset: _muted ? 'assets/icons/volume-muted.svg' : 'assets/icons/volume.svg',
+                            icon: _muted ? DsIcons.volumeX : DsIcons.volume2,
                             label: _muted ? t.player.unmute : t.player.mute,
                             onPressed: () => unawaited(_toggleMute()),
                           ),
-                          // The level beside the mute, where the host has a
-                          // slider to put there.
                           ?widget.barSound,
                           const Spacer(),
+                          ...widget.barMiddle,
                           ...widget.barActions,
                         ],
                       ),

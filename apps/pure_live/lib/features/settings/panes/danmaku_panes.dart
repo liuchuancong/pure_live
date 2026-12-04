@@ -253,8 +253,12 @@ final class _DanmakuPaneState extends ConsumerState<DanmakuPane> {
 /// into a scroll of thirty rows. The rows keep only their names: the sidebar
 /// is too narrow for explanations.
 final class DanmakuStyleSettings extends ConsumerStatefulWidget {
-  /// The controls.
-  const DanmakuStyleSettings({super.key});
+  /// The controls; pass [initiallyExpanded] true when opened directly from a
+  /// player's "高级设置" button so the tabs are ready without a second tap.
+  const DanmakuStyleSettings({this.initiallyExpanded = false, super.key});
+
+  /// Whether the advanced category tabs are shown immediately.
+  final bool initiallyExpanded;
 
   @override
   ConsumerState<DanmakuStyleSettings> createState() => _DanmakuStyleSettingsState();
@@ -271,7 +275,7 @@ final class _DanmakuStyleSettingsState extends ConsumerState<DanmakuStyleSetting
 
   /// Whether the full bench of style knobs is out. The common controls stay
   /// above it; the engineering knobs only appear when asked for.
-  bool _advanced = false;
+  late bool _advanced = widget.initiallyExpanded;
 
   @override
   Widget build(BuildContext context) {
@@ -280,45 +284,49 @@ final class _DanmakuStyleSettingsState extends ConsumerState<DanmakuStyleSetting
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s16,
       children: [
-        _massModeSection(context),
-        DsListSection(
-          children: [
-            DsListRow(
-              leading: const DsIcon(DsIcons.settings2),
-              title: Text(t.settings.styleAdvanced),
-              showChevron: true,
-              onPressed: () => setState(() => _advanced = !_advanced),
-            ),
-          ],
-        ),
-        if (_advanced) ...[
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: DsButton(
-              variant: DsButtonVariant.secondary,
-              size: DsSize.sm,
-              leading: const DsIcon(DsIcons.rotateCw, size: 16),
-              onPressed: _resetAll,
-              child: Text(t.settings.styleReset),
-            ),
-          ),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: DsSegmentedControl<_StyleSection>(
-                value: _section,
-                semanticLabel: t.settings.danmakuStyleGroup,
-                segments: [
-                  DsSegment(value: _StyleSection.text, label: Text(t.settings.danmakuSectionText)),
-                  DsSegment(value: _StyleSection.effects, label: Text(t.settings.danmakuSectionEffects)),
-                  DsSegment(value: _StyleSection.layout, label: Text(t.settings.danmakuSectionLayout)),
-                  DsSegment(value: _StyleSection.performance, label: Text(t.settings.danmakuSectionPerformance)),
-                  DsSegment(value: _StyleSection.mini, label: Text(t.settings.danmakuSectionMini)),
-                ],
-                onChanged: (value) => setState(() => _section = value),
+        if (!widget.initiallyExpanded)
+          DsListSection(
+            children: [
+              DsListRow(
+                leading: const DsIcon(DsIcons.settings2),
+                title: Text(t.settings.styleAdvanced),
+                trailing: DsIcon(_advanced ? DsIcons.chevronDown : DsIcons.chevronRight, size: 16),
+                onPressed: () => setState(() => _advanced = !_advanced),
               ),
-            ),
+            ],
+          ),
+        if (_advanced) ...[
+          Row(
+            spacing: DsSpace.s8,
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: DsSegmentedControl<_StyleSection>(
+                    value: _section,
+                    semanticLabel: t.settings.danmakuStyleGroup,
+                    segments: [
+                      DsSegment(value: _StyleSection.text, label: Text(t.settings.danmakuSectionText)),
+                      DsSegment(value: _StyleSection.effects, label: Text(t.settings.danmakuSectionEffects)),
+                      DsSegment(value: _StyleSection.layout, label: Text(t.settings.danmakuSectionLayout)),
+                      DsSegment(value: _StyleSection.performance, label: Text(t.settings.danmakuSectionPerformance)),
+                      DsSegment(value: _StyleSection.mini, label: Text(t.settings.danmakuSectionMini)),
+                    ],
+                    onChanged: (value) => setState(() => _section = value),
+                  ),
+                ),
+              ),
+              DsTooltip(
+                message: t.settings.styleReset,
+                child: DsButton(
+                  variant: DsButtonVariant.secondary,
+                  size: DsSize.sm,
+                  leading: const DsIcon(DsIcons.rotateCw, size: 14),
+                  onPressed: _resetAll,
+                  child: Text(t.settings.styleReset),
+                ),
+              ),
+            ],
           ),
           switch (_section) {
             _StyleSection.text => _textSection(context),
@@ -328,29 +336,6 @@ final class _DanmakuStyleSettingsState extends ConsumerState<DanmakuStyleSetting
             _StyleSection.mini => _miniSection(context),
           },
         ],
-      ],
-    );
-  }
-
-  /// The knob the viewer reaches for first — how many lines the layer may
-  /// hold. The density presets that used to stand here only shadowed it:
-  /// mass mode is the ceiling's own switch, so it leads the page, and the
-  /// same-screen count it overrides waits in the performance section.
-  Widget _massModeSection(BuildContext context) {
-    final t = context.t;
-    final style = ref.watch(danmakuStyleProvider);
-    final controller = ref.read(danmakuStyleProvider.notifier);
-    return DsListSection(
-      children: [
-        SettingsConfigRow(
-          leading: const DsIcon(DsIcons.waves),
-          title: t.settings.styleMassMode,
-          description: t.settings.styleMassModeDesc,
-          control: DsSwitch(
-            value: style.massMode,
-            onChanged: (value) => unawaited(controller.setMassMode(value: value)),
-          ),
-        ),
       ],
     );
   }
@@ -731,6 +716,18 @@ final class _DanmakuStyleSettingsState extends ConsumerState<DanmakuStyleSetting
     final frameRateController = ref.read(danmakuFrameRateProvider.notifier);
     return DsListSection(
       children: [
+        // Mass mode is the ceiling's own switch and it leads the section:
+        // the same-screen count and the emit pace it takes over stand below
+        // it, stepping out while it is on.
+        SettingsConfigRow(
+          leading: const DsIcon(DsIcons.waves),
+          title: t.settings.styleMassMode,
+          description: t.settings.styleMassModeDesc,
+          control: DsSwitch(
+            value: style.massMode,
+            onChanged: (value) => unawaited(controller.setMassMode(value: value)),
+          ),
+        ),
         SettingsConfigRow(
           leading: const DsIcon(DsIcons.sparkles),
           title: t.settings.styleFpsFollow,
@@ -756,8 +753,8 @@ final class _DanmakuStyleSettingsState extends ConsumerState<DanmakuStyleSetting
               semanticFormatter: (value) => t.settings.styleFpsValue(count: '${value.round()}'),
             ),
           ),
-        // Mass mode leads the page above; these are the two knobs it takes
-        // over, so they step out while it is on.
+        // These are the two knobs mass mode takes over, so they step out
+        // while it is on.
         if (!style.massMode) ...[
           SettingsConfigRow(
             leading: const DsIcon(DsIcons.list),

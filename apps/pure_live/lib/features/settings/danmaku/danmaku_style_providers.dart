@@ -82,10 +82,13 @@ const DanmakuStyle _defaults = (
   maxPendingCount: 120,
   maxPendingAge: 5,
   emitInterval: 0.1,
-  rasterize: true,
+  // Disable synchronous GPU bitmap rasterization by default (live chat lines
+  // rarely repeat, so `toImageSync` churns GPU textures on the UI thread) and
+  // keep paragraph/picture caches compact to avoid O(N) eviction stalls.
+  rasterize: false,
   barragePoolMaxSize: 150,
-  pictureCacheMaxSize: 200,
-  textCacheMaxSize: 1000,
+  pictureCacheMaxSize: 120,
+  textCacheMaxSize: 256,
   rasterCacheMb: 24,
 );
 

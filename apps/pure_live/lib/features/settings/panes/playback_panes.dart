@@ -153,7 +153,7 @@ PlayerModule? _playerModuleOf(AppModule module) => switch (module) {
   AppModule.huya => PlayerModule.huya,
   AppModule.vod => PlayerModule.vod,
   AppModule.hongguo => PlayerModule.hongguo,
-  AppModule.live || AppModule.music => null,
+  AppModule.live || AppModule.music || AppModule.biliMusic => null,
 };
 
 /// The quality-and-sound page: the stream quality a room opens with (and

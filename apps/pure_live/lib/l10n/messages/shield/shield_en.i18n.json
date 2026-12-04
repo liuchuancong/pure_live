@@ -60,5 +60,15 @@
   "blockedLabel": "Hidden this stream",
   "rulesEnabled": "{enabled: int}/{total: int} rules on",
   "entriesCount": "{count: int} entries",
-  "usersCount": "{count: int} users"
+  "usersCount": "{count: int} users",
+  "rulesTab": "Rules",
+  "openSettings": "Full settings",
+  "searchHint": "Filter blocked entries",
+  "searchEmpty": "No matching entries",
+  "regexHint": "Supports /regex/, e.g. /spam|promo/",
+  "levelTitle": "Level floors",
+  "antiSpamTitle": "Anti-spam",
+  "activeRulesSummary": "{count: int} rules on",
+  "blockedCountBadge": "{count: int} hidden",
+  "collapseMore": "Show fewer"
 }

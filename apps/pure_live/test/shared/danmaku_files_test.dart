@@ -84,8 +84,10 @@ void main() {
       expect(DanmakuFormat.byId('xml'), DanmakuFormat.xml);
       expect(DanmakuFormat.byId('bogus'), isNull);
       expect(DanmakuFormat.xml.readable, isTrue);
-      expect(DanmakuFormat.ass.readable, isFalse); // for players, not for this app to parse
-      expect(DanmakuFormat.srt.decode('1\n00:00:01,000 --> 00:00:05,000\n一条'), isEmpty);
+      // Every saved shape reads back into the timeline overlay, players'
+      // formats included: a file this app wrote is one it can load again.
+      expect(DanmakuFormat.ass.readable, isTrue);
+      expect(DanmakuFormat.srt.decode('1\n00:00:01,000 --> 00:00:05,000\n一条'), isNotEmpty);
     });
 
     test('the choice starts at xml, toggles freely and never empties', () async {
