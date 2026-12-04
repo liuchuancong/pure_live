@@ -64,7 +64,7 @@ final class DesktopTrayController {
             task.status == audio.MusicDownloadStatus.paused ||
             task.status == audio.MusicDownloadStatus.failed,
       ),
-      AppModule.live || AppModule.iptv => (0, 0, 0),
+      AppModule.live || AppModule.iptv || AppModule.biliMusic => (0, 0, 0),
     };
     if (total == 0) return null;
     return (module: module, total: total, active: active, resumable: resumable);
@@ -195,7 +195,7 @@ final class DesktopTrayController {
       ref.read(musicDownloadsProvider.notifier).pauseAll,
       ref.read(musicDownloadsProvider.notifier).resumeAll,
     ),
-    AppModule.live || AppModule.iptv => _DownloadActions(() async {}, () async {}),
+    AppModule.live || AppModule.iptv || AppModule.biliMusic => _DownloadActions(() async {}, () async {}),
   };
 }
 
@@ -214,5 +214,5 @@ NavigationItem _downloadDestination(AppModule module) => switch (module) {
   AppModule.huya => NavigationItem.huyaDownloads,
   AppModule.hongguo => NavigationItem.hongguoDownloads,
   AppModule.music => NavigationItem.musicDownloads,
-  AppModule.live || AppModule.iptv => NavigationItem.record,
+  AppModule.live || AppModule.iptv || AppModule.biliMusic => NavigationItem.record,
 };

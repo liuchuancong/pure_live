@@ -77,11 +77,15 @@ final class LiveCacheSettings {
       );
 
   /// The cache configuration this value describes.
+  /// Caps decoded image RAM to 72 MiB (matching the reference desktop budget)
+  /// instead of inflating Flutter's ImageCache to 128 MiB.
   LiveCacheConfig toConfig() => LiveCacheConfig(
     image: ImageCacheConfig(
       diskCacheEnabled: diskCacheEnabled,
       autoClean: autoClean,
       maxDiskBytes: maxMb * 1024 * 1024,
+      maxMemoryBytes: 72 * 1024 * 1024,
+      maxMemoryEntryBytes: 12 * 1024 * 1024,
       ttlScale: freshness.ttlScale,
     ),
   );

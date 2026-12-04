@@ -147,5 +147,5 @@ NavigationItem _downloadsFor(AppModule module) => switch (module) {
   AppModule.huya => NavigationItem.huyaDownloads,
   AppModule.music => NavigationItem.musicDownloads,
   AppModule.hongguo => NavigationItem.hongguoDownloads,
-  AppModule.live || AppModule.iptv => NavigationItem.record,
+  AppModule.live || AppModule.iptv || AppModule.biliMusic => NavigationItem.record,
 };

@@ -34,9 +34,10 @@ final class LoggerConsoleSink implements LogSink {
   /// Whether a per-level emoji prefixes each line.
   final bool printEmojis;
 
-  logger.Logger get _effective => logger.Logger(
+  logger.Logger _effective({required bool includeStackTrace}) => logger.Logger(
     printer: logger.PrettyPrinter(
       methodCount: 0,
+      errorMethodCount: includeStackTrace ? 8 : 0,
       lineLength: lineLength,
       colors: colors,
       printEmojis: printEmojis,
@@ -64,7 +65,7 @@ final class LoggerConsoleSink implements LogSink {
         ..write('}');
     }
     final error = record.error;
-    _effective.log(
+    _effective(includeStackTrace: record.stackTrace != null).log(
       _severity(record.level),
       buffer.toString(),
       error: error == null
