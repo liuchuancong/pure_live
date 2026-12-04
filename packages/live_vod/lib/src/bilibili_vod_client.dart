@@ -466,13 +466,20 @@ final class BilibiliVodClient {
   /// tried `x/player/wbi/playurl` found it risk-controls harder for the same
   /// ladder, and the answer here carries the whole `accept_quality` list the
   /// viewer's session is entitled to.
+  ///
+  /// A non-positive [cid] — several list answers name one, and a queue
+  /// restored from disk may carry zero — resolves through the page list
+  /// first, so the endpoint never sees the invalid `cid=0` it answers -400
+  /// to.
   Future<VodPlayInfo> playPart({required String bvid, required int cid, bool dash = true}) async {
+    final partCid = cid > 0 ? cid : int.tryParse(await _firstCidByBvid(bvid)) ?? 0;
+    if (partCid <= 0) throw const VodFailure('the video names no cid');
     final play = await http.send(
       LiveRequest.custom(
         method: 'GET',
         url: Uri.https('api.bilibili.com', '/x/player/playurl', {
           'bvid': bvid,
-          'cid': '$cid',
+          'cid': '$partCid',
           'qn': '$ladderQuality',
           'fnval': dash ? '4048' : '0',
           'fnver': '0',
@@ -899,11 +906,13 @@ final class BilibiliVodClient {
   }
 
   /// The first part's cid, through the page list.
-  Future<String> _firstCid(VodVideo video) async {
+  Future<String> _firstCid(VodVideo video) => _firstCidByBvid(video.bvid ?? video.id);
+
+  Future<String> _firstCidByBvid(String bvid) async {
     final pages = await http.send(
       LiveRequest.custom(
         method: 'GET',
-        url: Uri.https('api.bilibili.com', '/x/player/pagelist', {'bvid': video.bvid ?? video.id}),
+        url: Uri.https('api.bilibili.com', '/x/player/pagelist', {'bvid': bvid}),
         headers: _headers,
       ),
     );
@@ -1094,7 +1103,11 @@ final class BilibiliVodClient {
   /// One folder's contents, newest-added first, paged. Works for a folder of
   /// the viewer's own and a collected one alike — the endpoint takes the
   /// media id, not the owner.
-  Future<({List<VodVideo> items, bool hasMore})> favFolderResources(int mediaId, {int page = 1, int pageSize = 20}) async {
+  Future<({List<VodVideo> items, bool hasMore})> favFolderResources(
+    int mediaId, {
+    int page = 1,
+    int pageSize = 20,
+  }) async {
     final window = pageSize.clamp(1, 50);
     final response = await http.send(
       LiveRequest.custom(

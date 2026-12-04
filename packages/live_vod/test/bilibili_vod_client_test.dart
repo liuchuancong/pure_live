@@ -115,9 +115,27 @@ void main() {
           ],
           'dash': {
             'video': [
-              {'id': 64, 'baseUrl': 'https://cdn/64-avc.m4s', 'codecid': 7, 'codecs': 'avc1.640020', 'bandwidth': 900000},
-              {'id': 80, 'baseUrl': 'https://cdn/80-avc.m4s', 'codecid': 7, 'codecs': 'avc1.640032', 'bandwidth': 1800000},
-              {'id': 80, 'baseUrl': 'https://cdn/80-hevc.m4s', 'codecid': 12, 'codecs': 'hev1.1.6.L120', 'bandwidth': 1500000},
+              {
+                'id': 64,
+                'baseUrl': 'https://cdn/64-avc.m4s',
+                'codecid': 7,
+                'codecs': 'avc1.640020',
+                'bandwidth': 900000,
+              },
+              {
+                'id': 80,
+                'baseUrl': 'https://cdn/80-avc.m4s',
+                'codecid': 7,
+                'codecs': 'avc1.640032',
+                'bandwidth': 1800000,
+              },
+              {
+                'id': 80,
+                'baseUrl': 'https://cdn/80-hevc.m4s',
+                'codecid': 12,
+                'codecs': 'hev1.1.6.L120',
+                'bandwidth': 1500000,
+              },
             ],
             'audio': [
               {'id': 30216, 'baseUrl': 'https://cdn/audio-low.m4s', 'bandwidth': 64000},
@@ -168,6 +186,42 @@ void main() {
     expect(info.url, 'https://cdn/muxed.mp4');
   });
 
+  test('a part ask with no cid resolves it through the page list first', () async {
+    final http = _FakeHttp({
+      '/x/player/pagelist': {
+        'code': 0,
+        'data': [
+          {'cid': 888, 'page': 1, 'part': 'p1'},
+        ],
+      },
+      '/x/player/playurl': {
+        'code': 0,
+        'data': {
+          'quality': 64,
+          'durl': [
+            {'url': 'https://cdn/muxed.mp4'},
+          ],
+        },
+      },
+    });
+
+    // Several list answers name no cid, and a queue restored from disk may
+    // carry zero; the endpoint itself answers -400 to a cid=0 ask.
+    final info = await BilibiliVodClient(http).playPart(bvid: 'BV1', cid: 0);
+
+    expect(info.url, 'https://cdn/muxed.mp4');
+    expect(http.asked.last.queryParameters['cid'], '888');
+  });
+
+  test('a video whose page list names no cid fails before the play ask', () async {
+    final http = _FakeHttp({
+      '/x/player/pagelist': {'code': 0, 'data': <Object>[]},
+    });
+
+    await expectLater(BilibiliVodClient(http).playPart(bvid: 'BV1', cid: 0), throwsA(isA<VodFailure>()));
+    expect(http.asked.where((uri) => uri.path.contains('playurl')), isEmpty);
+  });
+
   test('the play ask names the whole ladder, not what will be watched', () async {
     final http = _FakeHttp({
       '/x/player/playurl': {
@@ -210,8 +264,10 @@ void main() {
       },
     });
 
-    await BilibiliVodClient(http, cookie: 'buvid3=finger; SESSDATA=abc; DedeUserID=42; b_nut=1')
-        .playPart(bvid: 'BV1', cid: 7);
+    await BilibiliVodClient(
+      http,
+      cookie: 'buvid3=finger; SESSDATA=abc; DedeUserID=42; b_nut=1',
+    ).playPart(bvid: 'BV1', cid: 7);
 
     final sent = http.askedHeaders.last['cookie'] ?? '';
     expect(sent, contains('SESSDATA=abc'));
@@ -850,7 +906,9 @@ void main() {
   });
 
   test('a business error in a write comes back as VodFailure', () async {
-    final http = _FakeHttp({'/x/web-interface/archive/like': {'code': -101, 'message': '账号未登录'}});
+    final http = _FakeHttp({
+      '/x/web-interface/archive/like': {'code': -101, 'message': '账号未登录'},
+    });
     final client = BilibiliVodClient(http, cookie: 'SESSDATA=a; bili_jct=t');
     await expectLater(client.setLike(aid: 1, like: true), throwsA(isA<VodFailure>()));
   });
