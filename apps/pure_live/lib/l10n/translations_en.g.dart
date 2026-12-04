@@ -3962,7 +3962,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get floatPlay => 'Floating player on exit';
 	@override String get floatPlayDesc => 'Keeps the picture in a draggable mini window when you leave.';
 	@override String get videoFloatWindow => 'Mini window on video pages';
-	@override String get videoFloatWindowDesc => 'Show the mini-window button on video players';
+	@override String get videoFloatWindowDesc => 'Show the mini-window button on video players; leaving a playing video hands it to the in-app mini window';
 	@override String get windowsPipAlwaysOnTop => 'Keep the small window on top';
 	@override String get windowsPipAlwaysOnTopDesc => 'The mini window stays above others.';
 	@override String get rememberPipPosition => 'Remember the small window position';
@@ -9011,7 +9011,7 @@ extension on TranslationsEn {
 			'settings.floatPlay' => 'Floating player on exit',
 			'settings.floatPlayDesc' => 'Keeps the picture in a draggable mini window when you leave.',
 			'settings.videoFloatWindow' => 'Mini window on video pages',
-			'settings.videoFloatWindowDesc' => 'Show the mini-window button on video players',
+			'settings.videoFloatWindowDesc' => 'Show the mini-window button on video players; leaving a playing video hands it to the in-app mini window',
 			'settings.windowsPipAlwaysOnTop' => 'Keep the small window on top',
 			'settings.windowsPipAlwaysOnTopDesc' => 'The mini window stays above others.',
 			'settings.rememberPipPosition' => 'Remember the small window position',

@@ -1016,7 +1016,7 @@
   "floatPlay": "Floating player on exit",
   "floatPlayDesc": "Keeps the picture in a draggable mini window when you leave.",
   "videoFloatWindow": "Mini window on video pages",
-  "videoFloatWindowDesc": "Show the mini-window button on video players",
+  "videoFloatWindowDesc": "Show the mini-window button on video players; leaving a playing video hands it to the in-app mini window",
   "windowsPipAlwaysOnTop": "Keep the small window on top",
   "windowsPipAlwaysOnTopDesc": "The mini window stays above others.",
   "rememberPipPosition": "Remember the small window position",

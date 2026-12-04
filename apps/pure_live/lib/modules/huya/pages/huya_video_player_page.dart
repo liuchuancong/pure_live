@@ -162,6 +162,18 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
   /// reason: the leaving page reads its own field, not `ref`.
   PresentationMode _presentationMode = PresentationMode.normal;
 
+  /// The small-window switch, followed through a manual listener for the
+  /// same reason: dispose reads its own field, and the viewer may flip the
+  /// switch mid-video.
+  bool _floatWindowOn = false;
+
+  /// Whether this window is the app's primary — the mini window belongs to
+  /// it alone. Read once; a window's primality never changes.
+  bool _primaryWindow = true;
+
+  /// The engine backend the viewer chose; dispose reads its own field.
+  String _kernelBackendId = '';
+
   bool get _desktop =>
       !kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.windows ||
@@ -190,6 +202,10 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     _sleepTimerNotifier.onFire_ = _onSleepFire;
     _kernel = ref.read(playerKernelProvider);
     _globalMute = ref.read(playbackSettingsProvider).globalMute;
+    _floatWindowOn = ref.read(playbackSettingsProvider).floatWindow;
+    ref.listenManual(playbackSettingsProvider, (_, next) => _floatWindowOn = next.floatWindow);
+    _primaryWindow = ref.read(isPrimaryWindowProvider);
+    _kernelBackendId = ref.read(playerKernelBackendProvider).id;
     WidgetsBinding.instance.addObserver(this);
     _backgroundGate = BackgroundPlaybackGate(
       backgroundEnabled: () => ref.read(playbackSettingsProvider).backgroundPlay,
@@ -446,7 +462,6 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     _routePause = null;
     if (_route != null) _routeObserver?.unsubscribe(this);
     _route = null;
-    _audioArbiter.release(AudioOwner(AudioOwnerKind.vod, 'huya-video:${widget.id}'));
     _tipTimer?.cancel();
     _hideTimer?.cancel();
     _keySeekTimer?.cancel();
@@ -473,6 +488,10 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
         'opening': controller?.busy ?? false,
       },
     );
+    // 返回时悬浮播放，the video pages' share of the live room's rule: a
+    // playing replay leaves into the in-app mini window instead of dying,
+    // and this page's engine is torn down right behind the handoff.
+    if (_floatOnExitReady()) unawaited(_floatOnExit());
     if (handle != null) {
       if (_presentationMode != PresentationMode.normal) {
         unawaited(_presentationNotifier.exit(handle.id));
@@ -494,6 +513,10 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
       retirement = Future.wait<void>([retirement, release]).then((_) {});
     }
     unawaited(retirement);
+    // The arbiter's table is bookkeeping, and its entry goes last: the
+    // engine's silence above is the step a leaving page must never lose to
+    // whatever a provider decides to refuse mid-dispose.
+    _audioArbiter.release(AudioOwner(AudioOwnerKind.vod, 'huya-video:${widget.id}'));
     unawaited(_transportSub?.cancel() ?? Future<void>.value());
     unawaited(_geometrySub?.cancel() ?? Future<void>.value());
     _routeObserver?.unsubscribe(this);
@@ -851,6 +874,57 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     // The window now carries the sound: this page goes quiet before it pops.
     unawaited(silencePlayer(handle));
     if (mounted && context.mounted && Navigator.of(context).canPop()) Navigator.of(context).pop();
+  }
+
+  /// Whether leaving right now hands the picture to the mini window: the
+  /// switch on, this the primary window, a playing replay at normal
+  /// presentation, and no window showing yet. Every field here is cached —
+  /// dispose cannot read `ref`.
+  bool _floatOnExitReady() {
+    return _floatWindowOn &&
+        _primaryWindow &&
+        !FloatingVideoWindow.isShowing &&
+        _handle != null &&
+        _handle!.source != null &&
+        _presentationMode == PresentationMode.normal &&
+        (_transport?.isPlaying ?? false);
+  }
+
+  /// The dispose-side handoff: the same trade [_enterMiniWindow] makes — the
+  /// window opens its own handle from this one's source, resuming where the
+  /// viewer stopped — without the pop, because the leave is the thing
+  /// already happening. The scalars are read before the teardown below
+  /// moves them; the window's own handle comes from this one's source.
+  Future<void> _floatOnExit() async {
+    final handle = _handle;
+    final source = handle?.source;
+    final detail = _controller?.detail;
+    if (handle == null || source == null || detail == null) return;
+    final videoId = detail.video.id;
+    final route = '/huya/${Uri.encodeComponent(widget.id)}';
+    final ok = await FloatingVideoWindow.show(
+      FloatingVideoHandoff(
+        title: detail.video.title,
+        module: AppModule.huya,
+        resume: handle.position,
+        rate: handle.rate,
+        muted: handle.muted,
+        open: (kernel) => kernel.create(
+          source: source,
+          config: PlayerConfig(name: 'floating-video', playbackRate: handle.rate, muted: handle.muted),
+          preferredBackend: _kernelBackendId,
+        ),
+        onClose: (position, {required reopen, duration = Duration.zero, completed = false}) {
+          unawaited(ArchiveProgress().save('huya-video:$videoId', position));
+          if (reopen) {
+            final root = rootNavigatorKey.currentContext;
+            if (root != null && root.mounted) unawaited(root.push(route));
+          }
+        },
+      ),
+    );
+    if (!ok) return;
+    unawaited(silencePlayer(handle));
   }
 
   void _leave() {

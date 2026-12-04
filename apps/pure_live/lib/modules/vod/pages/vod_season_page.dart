@@ -232,6 +232,17 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   bool _silent = false;
   bool _muted = false;
   bool _globalMute = false;
+
+  /// The small-window switch, followed through a manual listener: the
+  /// leaving page reads its own field, not `ref`.
+  bool _floatWindowOn = false;
+
+  /// Whether this window is the app's primary — the mini window belongs to
+  /// it alone. Read once; a window's primality never changes.
+  bool _primaryWindow = true;
+
+  /// The engine backend the viewer chose; dispose reads its own field.
+  String _kernelBackendId = '';
   bool _disposed = false;
   bool _autoOpened = false;
   double? _dragSeconds;
@@ -350,6 +361,10 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     _volume = ref.read(modulePlaybackSettingsProvider(PlayerModule.vod)).volume;
     _speed = ref.read(vodPlaybackSettingsProvider).speed.value;
     _globalMute = ref.read(playbackSettingsProvider).globalMute;
+    _floatWindowOn = ref.read(playbackSettingsProvider).floatWindow;
+    ref.listenManual(playbackSettingsProvider, (_, next) => _floatWindowOn = next.floatWindow);
+    _primaryWindow = ref.read(isPrimaryWindowProvider);
+    _kernelBackendId = ref.read(playerKernelBackendProvider).id;
     // The background rule the video page plays by: the gate decides whether
     // leaving the app pauses this picture, and what resumes it.
     WidgetsBinding.instance.addObserver(this);
@@ -508,6 +523,10 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   @override
   void dispose() {
     _disposed = true;
+    // 返回时悬浮播放，the video pages' share of the live room's rule: a
+    // playing episode leaves into the in-app mini window instead of dying,
+    // and this page's engine is torn down right behind the handoff.
+    if (_floatOnExitReady()) unawaited(_floatOnExit());
     final handle = _handle ?? _attemptHandle;
     _handle = null;
     _attemptHandle = null;
@@ -1657,6 +1676,68 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
         handle.source != null &&
         _presentationMode == PresentationMode.normal &&
         !FloatingVideoWindow.isShowing;
+  }
+
+  /// Whether leaving right now hands the picture to the mini window: the
+  /// switch on, this the primary window, a playing episode at normal
+  /// presentation, and no window showing yet. Every field here is cached —
+  /// dispose cannot read `ref`.
+  bool _floatOnExitReady() {
+    return _floatWindowOn &&
+        _primaryWindow &&
+        !FloatingVideoWindow.isShowing &&
+        _handle != null &&
+        _handle!.source != null &&
+        _presentationMode == PresentationMode.normal &&
+        (_transport?.isPlaying ?? false);
+  }
+
+  /// The dispose-side share of [_enterMiniWindow]: the same handoff, built
+  /// from the captured writer and detail alone, without the pop — the leave
+  /// is the thing already happening.
+  Future<void> _floatOnExit() async {
+    final handle = _handle;
+    final source = handle?.source;
+    if (handle == null || source == null) return;
+    final seasonId = widget.seasonId;
+    final route = '/vod/season/$seasonId';
+    final detail = _seasonDetail;
+    final episode = _episodeOf(_openedIdentity);
+    final index = episode == null || detail == null ? -1 : detail.episodes.indexOf(episode);
+    final ok = await FloatingVideoWindow.show(
+      FloatingVideoHandoff(
+        title: detail?.title ?? '',
+        resume: handle.position,
+        rate: handle.rate,
+        muted: handle.muted,
+        open: (kernel) => kernel.create(
+          source: source,
+          config: PlayerConfig(name: 'floating-video', playbackRate: handle.rate, muted: handle.muted),
+          preferredBackend: _kernelBackendId,
+        ),
+        onClose: (position, {required reopen, duration = Duration.zero, completed = false}) {
+          if (detail != null && index >= 0 && duration.inMilliseconds > 0 && position.inMilliseconds > 0) {
+            unawaited(
+              _progressNotifier.save(
+                seasonId: '$seasonId',
+                title: detail.title,
+                cover: detail.coverUrl,
+                episodeIndex: index,
+                total: detail.episodes.length,
+                positionSeconds: position.inMilliseconds / 1000,
+                completed: completed,
+              ),
+            );
+          }
+          if (reopen) {
+            final root = rootNavigatorKey.currentContext;
+            if (root != null && root.mounted) unawaited(root.push(route));
+          }
+        },
+      ),
+    );
+    if (!ok) return;
+    unawaited(silencePlayer(handle));
   }
 
   /// Hands the episode to the floating mini window and leaves: the window

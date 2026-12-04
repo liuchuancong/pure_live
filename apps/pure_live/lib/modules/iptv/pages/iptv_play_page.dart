@@ -211,6 +211,17 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
   /// former, and the platform default the page starts on.
   bool _muted = false;
   bool _globalMute = false;
+
+  /// The small-window switch, followed through a manual listener: the
+  /// leaving page reads its own field, not `ref`.
+  bool _floatWindowOn = false;
+
+  /// Whether this window is the app's primary — the mini window belongs to
+  /// it alone. Read once; a window's primality never changes.
+  bool _primaryWindow = true;
+
+  /// The engine backend the viewer chose; dispose reads its own field.
+  String _kernelBackendId = '';
   double _volume = 1;
 
   /// The volume a drag on the picture or a wheel is setting right now; null
@@ -362,6 +373,10 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
     _sleepTimerNotifier.onFire_ = _onSleepFire;
     WidgetsBinding.instance.addObserver(this);
     _globalMute = ref.read(playbackSettingsProvider).globalMute;
+    _floatWindowOn = ref.read(playbackSettingsProvider).floatWindow;
+    ref.listenManual(playbackSettingsProvider, (_, next) => _floatWindowOn = next.floatWindow);
+    _primaryWindow = ref.read(isPrimaryWindowProvider);
+    _kernelBackendId = ref.read(playerKernelBackendProvider).id;
     _volume = ref.read(modulePlaybackSettingsProvider(PlayerModule.iptv)).volume;
     _backgroundGate = BackgroundPlaybackGate(
       backgroundEnabled: () => ref.read(playbackSettingsProvider).backgroundPlay,
@@ -536,6 +551,10 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
     // flag below closes the window. Cancelling the subscriptions first
     // also cuts the deliveries off before the cascade starts.
     _disposed = true;
+    // 返回时悬浮播放，the video pages' share of the live room's rule: a
+    // playing channel leaves into the in-app mini window instead of dying,
+    // and this page's engine is torn down right behind the handoff.
+    if (_floatOnExitReady()) unawaited(_floatOnExit());
     if (_route != null) _routeObserver?.unsubscribe(this);
     _route = null;
     _routePauseGeneration++;
@@ -1393,6 +1412,56 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
         handle.source != null &&
         _presentationMode == PresentationMode.normal &&
         !FloatingVideoWindow.isShowing;
+  }
+
+  /// Whether leaving right now hands the picture to the mini window: the
+  /// switch on, this the primary window, a playing channel at normal
+  /// presentation, and no window showing yet. Every field here is cached —
+  /// dispose cannot read `ref`.
+  bool _floatOnExitReady() {
+    return _floatWindowOn &&
+        _primaryWindow &&
+        !FloatingVideoWindow.isShowing &&
+        _handle != null &&
+        _handle!.source != null &&
+        _channel != null &&
+        _presentationMode == PresentationMode.normal &&
+        _playbackState.playing;
+  }
+
+  /// The dispose-side share of [_enterMiniWindow]: the same handoff, built
+  /// from cached fields alone, without the pop — the leave is the thing
+  /// already happening.
+  Future<void> _floatOnExit() async {
+    final handle = _handle;
+    final source = handle?.source;
+    final channel = _channel;
+    if (handle == null || source == null || channel == null) return;
+    final catchup = widget.catchupProgramme;
+    final route = RouteNames.iptvPlay.replaceFirst(':channelId', channel.id);
+    final ok = await FloatingVideoWindow.show(
+      FloatingVideoHandoff(
+        title: channel.entry.name,
+        module: AppModule.iptv,
+        rate: handle.rate,
+        muted: handle.muted,
+        open: (kernel) => kernel.create(
+          source: source,
+          config: PlayerConfig(name: 'floating-video', playbackRate: handle.rate, muted: handle.muted),
+          preferredBackend: _kernelBackendId,
+        ),
+        onClose: (position, {required reopen, duration = Duration.zero, completed = false}) {
+          if (reopen) {
+            final root = rootNavigatorKey.currentContext;
+            if (root != null && root.mounted) {
+              unawaited(root.push(route, extra: (channel: channel, catchupProgramme: catchup)));
+            }
+          }
+        },
+      ),
+    );
+    if (!ok) return;
+    unawaited(silencePlayer(handle));
   }
 
   /// Hands the channel and its current replay programme to the floating mini

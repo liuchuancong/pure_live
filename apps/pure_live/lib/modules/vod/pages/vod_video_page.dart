@@ -153,6 +153,17 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   double? _retryResume;
   bool _muted = false;
   bool _globalMute = false;
+
+  /// The small-window switch, followed through a manual listener: the
+  /// leaving page reads its own field, not `ref`.
+  bool _floatWindowOn = false;
+
+  /// Whether this window is the app's primary — the mini window belongs to
+  /// it alone. Read once; a window's primality never changes.
+  bool _primaryWindow = true;
+
+  /// The engine backend the viewer chose; dispose reads its own field.
+  String _kernelBackendId = '';
   bool _sleepStopped = false;
   double _volume = 1;
   double _speed = 1;
@@ -420,6 +431,10 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     ref.listenManual(roomPresentationProvider, (_, next) => _presentationMode = next, fireImmediately: true);
     WidgetsBinding.instance.addObserver(this);
     _globalMute = ref.read(playbackSettingsProvider).globalMute;
+    _floatWindowOn = ref.read(playbackSettingsProvider).floatWindow;
+    ref.listenManual(playbackSettingsProvider, (_, next) => _floatWindowOn = next.floatWindow);
+    _primaryWindow = ref.read(isPrimaryWindowProvider);
+    _kernelBackendId = ref.read(playerKernelBackendProvider).id;
     _volume = ref.read(modulePlaybackSettingsProvider(PlayerModule.vod)).volume;
     _backgroundGate = BackgroundPlaybackGate(
       backgroundEnabled: () => ref.read(playbackSettingsProvider).backgroundPlay,
@@ -606,6 +621,10 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     _routeAutoplayRequested = false;
     if (_route != null) _routeObserver?.unsubscribe(this);
     _route = null;
+    // 返回时悬浮播放，the video pages' share of the live room's rule: a
+    // playing replay leaves into the in-app mini window instead of dying,
+    // and this page's engine is torn down right behind the handoff.
+    if (_floatOnExitReady()) unawaited(_floatOnExit());
     final handle = _handle ?? _attemptHandle;
     _handle = null;
     _attemptHandle = null;
@@ -1922,6 +1941,69 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         handle.source != null &&
         _presentationMode == PresentationMode.normal &&
         !FloatingVideoWindow.isShowing;
+  }
+
+  /// Whether leaving right now hands the picture to the mini window: the
+  /// switch on, this the primary window, a playing replay at normal
+  /// presentation, and no window showing yet. Every field here is cached —
+  /// dispose cannot read `ref`.
+  bool _floatOnExitReady() {
+    return _floatWindowOn &&
+        _primaryWindow &&
+        !FloatingVideoWindow.isShowing &&
+        _handle != null &&
+        _handle!.source != null &&
+        _presentationMode == PresentationMode.normal &&
+        (_transport?.isPlaying ?? false);
+  }
+
+  /// The dispose-side share of [_enterMiniWindow]: the same handoff, built
+  /// from cached fields only, without the pop — the leave is the thing
+  /// already happening. The scalars are read before the teardown moves
+  /// them; the window's own handle comes from this one's source.
+  Future<void> _floatOnExit() async {
+    final handle = _handle;
+    final source = handle?.source;
+    if (handle == null || source == null) return;
+    final detail = _detail;
+    final identity = _openedIdentity;
+    final part = _partOf(identity);
+    final route = '/vod/${Uri.encodeComponent(widget.bvid)}';
+    final ok = await FloatingVideoWindow.show(
+      FloatingVideoHandoff(
+        title: detail?.title ?? part?.title ?? '',
+        resume: handle.position,
+        rate: handle.rate,
+        muted: handle.muted,
+        open: (kernel) => kernel.create(
+          source: source,
+          config: PlayerConfig(name: 'floating-video', playbackRate: handle.rate, muted: handle.muted),
+          preferredBackend: _kernelBackendId,
+        ),
+        onClose: (position, {required reopen, duration = Duration.zero, completed = false}) {
+          if (identity != null && part != null && duration.inMilliseconds > 0 && position.inMilliseconds > 0) {
+            unawaited(
+              _historyNotifier.save(
+                bvid: identity.bvid,
+                cid: identity.cid,
+                seconds: position.inMilliseconds / 1000,
+                title: detail?.title ?? part.title,
+                cover: detail?.coverUrl,
+                uploader: detail?.uploader,
+                durationSeconds: duration.inMilliseconds / 1000,
+                completed: completed,
+              ),
+            );
+          }
+          if (reopen) {
+            final root = rootNavigatorKey.currentContext;
+            if (root != null && root.mounted) unawaited(root.push(route));
+          }
+        },
+      ),
+    );
+    if (!ok) return;
+    unawaited(silencePlayer(handle));
   }
 
   /// Hands the picture to the floating mini window and leaves: the window

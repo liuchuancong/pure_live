@@ -126,6 +126,17 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
   /// The page's own mute, the bar button's state; the slider speaks past it.
   bool _muted = false;
 
+  /// The small-window switch, followed through a manual listener: the
+  /// leaving page reads its own field, not `ref`.
+  bool _floatWindowOn = false;
+
+  /// Whether this window is the app's primary — the mini window belongs to
+  /// it alone. Read once; a window's primality never changes.
+  bool _primaryWindow = true;
+
+  /// The engine backend the viewer chose; dispose reads its own field.
+  String _kernelBackendId = '';
+
   /// The module write a volume drag is waiting to settle into: a drag
   /// speaks many ticks and the store needs the last word, not every word.
   Timer? _volumeSave;
@@ -202,6 +213,10 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
     super.initState();
     _presentationNotifier = ref.read(roomPresentationProvider.notifier);
     _audioArbiter = ref.read(audioArbiterProvider.notifier);
+    _floatWindowOn = ref.read(playbackSettingsProvider).floatWindow;
+    ref.listenManual(playbackSettingsProvider, (_, next) => _floatWindowOn = next.floatWindow);
+    _primaryWindow = ref.read(isPrimaryWindowProvider);
+    _kernelBackendId = ref.read(playerKernelBackendProvider).id;
     ref.listenManual(roomPresentationProvider, (_, next) => _presentationMode = next, fireImmediately: true);
     // The sleep timer must stop this recording, not some global notion of one.
     _sleepTimerNotifier = ref.read(sleepTimerProvider.notifier);
@@ -489,6 +504,10 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
   @override
   void dispose() {
     _disposed = true;
+    // 返回时悬浮播放，the video pages' share of the live room's rule: a
+    // playing replay leaves into the in-app mini window instead of dying,
+    // and this page's engine is torn down right behind the handoff.
+    if (_floatOnExitReady()) unawaited(_floatOnExit());
     _audioArbiter.release(AudioOwner(AudioOwnerKind.archive, _soundId()));
     _tipTimer?.cancel();
     _hideTimer?.cancel();
@@ -871,6 +890,55 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
   /// with the same request — the walk's own progress store resumes from the
   /// handoff, and the minutes the window played past it are the one thing a
   /// handoff cannot carry back (the site's part key is the controller's).
+  /// Whether leaving right now hands the picture to the mini window: the
+  /// switch on, this the primary window, a playing replay at normal
+  /// presentation, and no window showing yet. Every field here is cached —
+  /// dispose cannot read `ref`.
+  bool _floatOnExitReady() {
+    return _floatWindowOn &&
+        _primaryWindow &&
+        !FloatingVideoWindow.isShowing &&
+        _handle != null &&
+        _handle!.source != null &&
+        widget.request != null &&
+        _presentationMode == PresentationMode.normal &&
+        (_transport?.isPlaying ?? false);
+  }
+
+  /// The dispose-side share of [_enterMiniWindow]: the same handoff, built
+  /// from the page's own request, without the pop — the leave is the thing
+  /// already happening.
+  Future<void> _floatOnExit() async {
+    final handle = _handle;
+    final source = handle?.source;
+    final request = widget.request;
+    if (handle == null || source == null || request == null) return;
+    final ok = await FloatingVideoWindow.show(
+      FloatingVideoHandoff(
+        title: request.title,
+        module: AppModule.live,
+        resume: handle.position,
+        rate: handle.rate,
+        muted: handle.muted,
+        open: (kernel) => kernel.create(
+          source: source,
+          config: PlayerConfig(name: 'floating-video', playbackRate: handle.rate, muted: handle.muted),
+          preferredBackend: _kernelBackendId,
+        ),
+        onClose: (position, {required reopen, duration = Duration.zero, completed = false}) {
+          if (reopen) {
+            final root = rootNavigatorKey.currentContext;
+            if (root != null && root.mounted) {
+              unawaited(root.push(RouteNames.archivePlayer, extra: request));
+            }
+          }
+        },
+      ),
+    );
+    if (!ok) return;
+    unawaited(silencePlayer(handle));
+  }
+
   Future<void> _enterMiniWindow() async {
     final handle = _handle;
     final source = handle?.source;

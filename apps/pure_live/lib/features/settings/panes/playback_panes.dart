@@ -466,7 +466,15 @@ final class PicturePane extends ConsumerWidget {
             ),
           ],
         ),
-        if (roomOnly)
+        // The small window's page is every video module's: the 小窗 chips and
+        // the leaving handoff read these switches from live rooms and the
+        // station videos alike. A module without a video surface still stays
+        // out — a switch it never reads turns nothing.
+        if (module == AppModule.live ||
+            module == AppModule.vod ||
+            module == AppModule.huya ||
+            module == AppModule.iptv ||
+            module == AppModule.hongguo)
           DsListSection(
             header: Text(t.settings.settingsMore),
             children: const [SettingsChildEntry(child: SettingsSection.floatingWindow)],
@@ -492,6 +500,9 @@ final class FloatingWindowPane extends ConsumerWidget {
     final settings = ref.watch(playbackSettingsProvider);
     final controller = ref.read(playbackSettingsProvider.notifier);
     final windows = ref.watch(platformRuntimeProvider).environment.runtime.kind == PlatformKind.windows;
+    // The room's own leaving handoff belongs to the live module alone; the
+    // rows below it are the video pages' shared kit.
+    final module = ref.watch(selectedModuleProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s16,
@@ -499,15 +510,16 @@ final class FloatingWindowPane extends ConsumerWidget {
         DsListSection(
           header: Text(t.settings.floatWindowGroup),
           children: [
-            SettingsConfigRow(
-              leading: const DsIcon(DsIcons.pictureInPicture2),
-              title: t.settings.floatPlay,
-              description: t.settings.floatPlayDesc,
-              control: DsSwitch(
-                value: settings.floatPlay,
-                onChanged: (value) => unawaited(controller.setFloatPlay(value: value)),
+            if (module == AppModule.live)
+              SettingsConfigRow(
+                leading: const DsIcon(DsIcons.pictureInPicture2),
+                title: t.settings.floatPlay,
+                description: t.settings.floatPlayDesc,
+                control: DsSwitch(
+                  value: settings.floatPlay,
+                  onChanged: (value) => unawaited(controller.setFloatPlay(value: value)),
+                ),
               ),
-            ),
             // The video pages' own compact window: off, their top bars carry
             // no 小窗 chip at all; on, the chip shows where it did.
             SettingsConfigRow(

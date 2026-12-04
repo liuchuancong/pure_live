@@ -11396,8 +11396,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '视频页小窗播放'
 	String get videoFloatWindow => '视频页小窗播放';
 
-	/// zh-CN: '在视频播放页的右上角显示「小窗」按钮'
-	String get videoFloatWindowDesc => '在视频播放页的右上角显示「小窗」按钮';
+	/// zh-CN: '视频播放页右上角显示「小窗」按钮；退出播放页时，正在播放的视频自动接续到应用内小窗'
+	String get videoFloatWindowDesc => '视频播放页右上角显示「小窗」按钮；退出播放页时，正在播放的视频自动接续到应用内小窗';
 
 	/// zh-CN: '小窗始终置顶'
 	String get windowsPipAlwaysOnTop => '小窗始终置顶';
@@ -18626,7 +18626,7 @@ extension on Translations {
 			'settings.floatPlay' => '返回时悬浮播放',
 			'settings.floatPlayDesc' => '离开房间时把画面留在可拖动的小窗。',
 			'settings.videoFloatWindow' => '视频页小窗播放',
-			'settings.videoFloatWindowDesc' => '在视频播放页的右上角显示「小窗」按钮',
+			'settings.videoFloatWindowDesc' => '视频播放页右上角显示「小窗」按钮；退出播放页时，正在播放的视频自动接续到应用内小窗',
 			'settings.windowsPipAlwaysOnTop' => '小窗始终置顶',
 			'settings.windowsPipAlwaysOnTopDesc' => '小窗始终置顶。',
 			'settings.rememberPipPosition' => '记住小窗位置',
