@@ -166,6 +166,9 @@ final class _PageSearchPanelState extends State<_PageSearchPanel> {
   Widget build(BuildContext context) {
     return AppPanel(
       title: Text(widget.search.hint),
+      // One field is the whole content: the panel hugs it instead of keeping
+      // the rows-floor, which would balloon a single line into a box.
+      minChildHeight: 0,
       child: DsSearchField(
         controller: _field,
         autofocus: true,
