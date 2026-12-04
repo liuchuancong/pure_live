@@ -6,6 +6,44 @@
 > 第三循环 A–G 七轮全文在案，第二循环 A–G 均已压缩为文末摘要表；第一循环 A–G 均已压缩为摘要表
 > （明细见各自 commit 与 DEVIATIONS.md）。
 
+## 轮次 D（第四循环）：vod / huya 四审 — 2026-12-05
+
+提交：本轮代码修复 19 dart + 6 i18n json + 3 slang 生成物已由并 行执行器以 b7132da2c「上进程遗留改动复核入库」一并收编（该 commit 同时带其自有的 huya_search_page 注释归位、vod_uploader_page 首帧 loading 守卫两处与 `huya.downloadNoQuality` 键；本审查的逐项修复——含完播回拖解锁、0s 锚点保留、速度 hold 残留清理、锁定键盘白名单、refresh 等 inflight、boardsLoaded、onRedownload、稳定码句化等——经逐 marker 核对全部在其入库内容中）；本条所在 commit 仅补记这份台账。
+`dart analyze lib`：**No issues found!**（入库前后各验一次，零残留）；新 i18n 6 键（zh/en 同步）`dart run slang` 成功，并与并行进程两键合流无冲突；`dart format` 本轮 21 个 dart 文件 10 文件归一。
+
+**P1（3）**
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| vod_video_page transport 监听 | position tick 每 ~250ms 重置自动隐藏 Timer，播放中控制栏永不收起、idle 细进度线永不出现、自动隐藏秒数设置整页失效 → 仅播放状态跃迁时调度（对齐 archive 页写法），`_routeCovered` 的 tick 级补暂停保留（防覆盖期间恢复播放） |
+| vod_video_page 更多面板 Cast 行 | 只判 `_play != null`，B 站常态 DASH 答案下 `vodCastUrlOf` 为 null，一行点死无反馈 → 条件与顶栏对齐（`vodCastUrlOf(_play!) != null` 才显示） |
+| 两页切集 drain 的 force 存档（vod_video_page + vod_season_page） | `++_openGeneration` 抢在 `_saveProgress(force:true)` 之前，存档自身代次守卫必然拦截 → 死调用；旧集最后 5 秒节流窗内进度全部丢失 → 存档提到代次自增之前 |
+
+**P2（7）**
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| vod_video_page 长按倍速遇切 P | drain 时 `_speedBeforeHold` 被污染成 3×、`_speedHeld` 清 false，新 P 以 3× 播放且抬指永不恢复 → drain 开头 `if (_speedHeld) _speed = _speedBeforeHold` 复原 |
+| vod_video_page 完播后回拖重看 | `_finished/_nextPartCheckpointPending/_archiveCompleted` 永不复位：重看期间一切进度保存被拒（含 dispose force 保存）、重看到片尾不再触发完播与 inTail → transport 监听检测位置回落至 tail−30s（短视频半程）以下即复位三态 |
+| vod_video_page 完播即写「下一P @ 0s」 | 覆盖观众在下一 P 已有的真实续播位置（重看上一 P 到完播即丢） → 锚点已在下一 P 且秒数 >15 时跳过 0s 写入 |
+| vod/huya 下载控制器 | 文件丢失的 done 任务重新下载被判 duplicate，无任何入口能重建文件 → done 且 `existsSync()==false` 放行重入队；共享 `DownloadRowMenuActions` 补 `onRedownload`（missing 行菜单「重新下载」，新键 common.downloadRedownload），vod/huya 下载管理页接线 |
+| vod 三控制器 refresh 在飞被吞 | VodFeedController/VodPgcController `if (loading) return` 静默吞掉下拉刷新（慢网下拉无任何反应）→ 按 key/type 记录在飞 Future，refresh 等其落地后再重载（不 bump 全局代次以免误杀其他 feed）；VodComments 控制器按 aid 请求令牌 retire+重开闸门，`setSort` 同路径修复 |
+| huya 播放器页键盘绕过画面锁 | Space/方向键/倍速/F/M/I 全部无视 `_locked`（room 页同类 P2 已修，此页漏修）→ 绑定表按 `!locked` 门控，仅保留 Escape 出路；TV 唤醒键保留（无控制语义） |
+| huya 矮窗横屏沉浸无快捷键 | 该分支无任何快捷键绑定，Escape/Space/F 全死 → 绑定表上提到分支之前，横屏沉浸分支同样包 CallbackShortcuts+Focus（对齐 vod 页结构） |
+
+**P3（15）**：vod_video_page 音量拖动每帧写盘（500ms 防抖 + dispose 落静值 + `_volumeTouched` 门）、跳转框非法输入静默关闭（保持打开 + toast，复用既有 `vod.jumpRangeInvalid`）、like/follow 在途 loading:true 使页面门禁生效且失败回滚（vod_social 两 toggle）、弹幕列表面板随 tick 全量重建（`_danmakuLines` 按轨道加载时一次投影）、相关视频读取失败静默（补 vodLog.warning 两处）、「换一换」回绕窗口与上一窗大面积重叠（窗口只走到池尾，start 到尾后回顶）、自动连播可能再开当前视频（过滤 `bvid == widget.bvid`）、键盘快捷键纳入锁定门控；vod_download 文件名按 UTF-16 码元截断劈开代理对（改 runes 取字符）；vod_downloads_page PGC 分组键用标题（同名两部剧并块、整块移除误删）→ 改 `pgc:{epId}`；vod_page 动态刷新进度条条件反了（`hasMore==true` 的常态刷新零反馈）→ 与个人页一致；vod_season 更多面板浮层内 `ref.watch` 反模式且百分比冻结（改 `live:false` 快照读 + 注释如实）、页面级下载失败 toast 不带原因（补 `downloadFailureText(item.error)`）；vod 登录二维码轮询异常全量吞、断网死转圈（连续失败 5 次落 `_failure` 出重试钮并停表）且 `_issue` 失败后定时器空转（失败即停）；huya 关注 UP 写盘失败静默吞（回滚 state + rethrow，页面 catchError toast `favorites.followFailed`）、回放翻页失败丢 hasMore 成绝路 + 重试清空整列表（错误路径保留 hasMore；open 对已积累页失败改续读 `page+1`）、首页专区 listing 失败死路（假 hasMore 永转 + 错误零出口）→ 失败即 `hasMore:false` + 按 view 内既有 ref.listen 先例补 toast（新键 huya.listingFailed）、内联过滤零命中误标「首页还没有视频」（新键 huya.filterNoMatch 分叉）、排行页空榜单成功永久骨架 + 每次重建重打网络（`HuyaRankState.boardsLoaded` 落定、`HuyaLoadPanes.loading` 真正消费：无错无载即空态）、自动隐藏不清 `_openPanel` 面板复活吞点击（隐藏回调一并清）、相关视频 `pushReplacement` 触发返回悬浮闪现（`_suppressFloatOnExit` 门）、done 任务重复下载 toast 语义（接现成键 downloadDuplicateRunning/Done 三分叉）、入队失败 toast 裸诊断串（走 downloadFailureText）、滚轮/竖滑音量绕过设置步长不解静音不记忆（改走 `_setVolume` 共享语义，`_setVolume` 同款防抖落盘）；huya 裸英文错误（seek 恢复超时、两版清晰度缺失/下架）→ `failure_text.dart` 稳定码常量映射（新键 player.renditionNone/renditionGone/seekRecoveryStuck）。
+
+检查过、无需改动：切集/清晰度/搜索竞态三重守卫、生命周期卫生（Timer/FocusNode/订阅 dispose、mounted 全数在位）、下载队列四套代次/停机令牌、分页追页与 seen-set 去重、弹窗面板滚动约束、UP 主页 RouteAware、huya 下载页 missing 缓存（指纹门控已在位，代理报告误读为每 tick stat）、共享 done+missing 行 play 门禁（DownloadRowPhase.missing 分支已挡）。记录不改：评论回复数不可点进回复列表（缺的是整条功能链路，非 UI 微修范围）；huya 清晰度记忆依赖起始上限设置（与 bilibili 模块同口径，属行为设计）；二维码白底裸值与卡片悬浮阴影字面量色（均已有 DEVIATIONS 在案或在案同类，改动需实测观感）；历史批量删除确认文案复用清空键（现文案语义兼容，防漂移待人工定键）。
+
+命令结果：
+- `dart run slang`：成功（0.4s，合流并行进程两键与本轮六键）
+- `dart format`（本轮 21 个 dart 文件）：10 文件归一，其余 0 changed
+- `dart analyze lib`：**No issues found!**
+
+未做运行时视觉验证，等用户构建后实测。播放中控制栏自动隐藏、锁定后键盘停用、完播回拖重看、文件丢失重新下载、慢网下拉刷新为可见变化，实测时优先核对。
+
+---
+
 ## 轮次 C（第四循环）补记：multiview / room 页面与播放器表面 / archive / 浮窗 — 2026-12-05
 
 提交：本条所在 commit（16 文件：12 dart 改 + 2 dart 删 + 2 multiview i18n json + 3 生成 g.dart + DEVIATIONS.md + 本记录）。
