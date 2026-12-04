@@ -239,9 +239,6 @@ final class _HongguoEpisodeShelfState extends ConsumerState<HongguoEpisodeShelf>
   }
 }
 
-/// The series' episodes as one scrolling list — the rail's shape on a wide
-/// window: a row per episode, with its frame where the source gives each
-/// episode one of its own, its number, how long it runs and how many
 /// The episode row's height — the extent the list's itemExtent runs on,
 /// scaled with the system text. The foldaway's opened height reads the same
 /// source, so the opened box never overshoots the rows it holds.
@@ -250,6 +247,9 @@ double hongguoEpisodeRowExtentOf(BuildContext context) {
   return 68 * (scale < 1 ? 1 : scale);
 }
 
+/// The series' episodes as one scrolling list — the rail's shape on a wide
+/// window: a row per episode, with its frame where the source gives each
+/// episode one of its own, its number, how long it runs and how many
 /// commented. A series whose episodes share one frame shows no frames: the
 /// same picture a hundred times says nothing the numbers do not. The episode
 /// on air is filled, the finished ones ticked, the one stopped part-way

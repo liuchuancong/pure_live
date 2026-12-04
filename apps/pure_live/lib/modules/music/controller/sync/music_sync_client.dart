@@ -544,11 +544,24 @@ final class MusicSyncClient {
   }
 
   int _port(MusicSyncAddress address) {
+    final path = address.hostPath;
+    // A bracketed IPv6 literal: the port, if any, follows the closing
+    // bracket — colons inside the brackets belong to the host, and the
+    // bracket-less form `[::1]` must not read its last in-bracket colon
+    // as a port separator.
+    if (path.startsWith('[')) {
+      final close = path.indexOf(']');
+      if (close > 0 && close + 1 < path.length && path[close + 1] == ':') {
+        final port = int.tryParse(path.substring(close + 2));
+        if (port != null) return port;
+      }
+      return address.httpScheme == 'https' ? 443 : 80;
+    }
     // The last colon: an unbracketed IPv6 host is not a form the address
     // field produces, and the port is whatever follows the final colon.
-    final colon = address.hostPath.lastIndexOf(':');
+    final colon = path.lastIndexOf(':');
     if (colon < 0) return address.httpScheme == 'https' ? 443 : 80;
-    return int.tryParse(address.hostPath.substring(colon + 1)) ?? (address.httpScheme == 'https' ? 443 : 80);
+    return int.tryParse(path.substring(colon + 1)) ?? (address.httpScheme == 'https' ? 443 : 80);
   }
 }
 

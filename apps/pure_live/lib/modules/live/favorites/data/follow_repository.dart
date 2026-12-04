@@ -138,6 +138,9 @@ class FollowsController extends Notifier<FollowsState> {
         _refresh(value);
         return state;
       case AsyncError(:final error):
+        // The stale instance's stream must not outlive the failed open any
+        // more than it outlives a handed-over store.
+        unawaited(_subscription?.cancel() ?? Future<void>.value());
         _subscription = null;
         return (ready: false, rooms: const [], error: error.toString());
       default:

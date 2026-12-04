@@ -93,8 +93,14 @@ final class FollowTagsController extends Notifier<List<FollowTag>> {
       for (final tag in state)
         if (tag.id != id) tag,
     ];
-    await _write();
-    await ref.read(followsProvider.notifier).stripTag(id);
+    try {
+      await _write();
+    } finally {
+      // The in-memory follows lose the dead id even when the write threw:
+      // skipping the strip would leave the orphan id riding in the snapshot,
+      // and a later successful setTags would write it back to disk.
+      await ref.read(followsProvider.notifier).stripTag(id);
+    }
   }
 
   /// Moves the item at [from] to [to] in the list's order (the favorites'

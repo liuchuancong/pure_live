@@ -3,6 +3,25 @@
 > 规则：涉及金额、权限、数据一致性、数据迁移、业务规则变更的问题只记录、不自动修改；
 > 或经判断属刻意设计、改动收益低于风险的事项，留待人工决策。
 
+## 2026-12-05 轮次 G（第四循环）复检新增
+
+1. **music 歌曲行「不喜欢」视觉态不反映 LX 远端规则 dislike（轮次 A 修复的既定取舍留下的缺口）**
+   - 位置：`apps/pure_live/lib/modules/music/widgets/music_widgets.dart:392`（歌曲行视觉态
+     `ref.watch(musicDislikesProvider).contains(key)`，provider state 是 `Set<String>` 本地键）与
+     `lib/modules/music/controller/library/music_dislikes.dart:45-48`（`contains()` 额外匹配
+     `_matchesRemoteRule` 远端 `title@artist` 规则，但 notifier 方法 watch 无法依赖）。
+   - 现象：仅经 LX 同步规则（非本地键）dislike 的歌曲，播放会被跳过（判定路径含远端规则），
+     但歌曲行不显示已不喜欢态（视觉路径只看本地键）——判定与视觉两套口径。
+   - 未自动修改的原因：轮次 A 引入 watch 是为修「dislikes 菜单 watch notifier 不重建」，注释明示
+     取舍；根治需把远端规则并入 provider 响应式 state（改公开 `Set<String>` 契约，远端规则写入方
+     是同步服务直写存储，触发重建的时机需一并设计），属数据层重构，待人工决策。
+
+## 2026-12-05 轮次 G（第四循环）复核注记
+
+- 「轮次 A（第四循环）#4 sync 失败文案硬编码中文」复核后**保留**：正确修法是错误类型枚举化 +
+  面板层 Slang 映射，涉 music_sync/client/server 三文件错误流重构，无运行时验证手段，维持原判。
+- 其余在案条目复核后维持原状（产品/数据一致性/视觉取舍类，无新增可安全补修项）。
+
 ## 2026-12-05 轮次 C（第四循环：multiview / room 播放器表面）
 
 1. **悬浮小窗与多画面墙不互斥，同房间可双引擎并行**

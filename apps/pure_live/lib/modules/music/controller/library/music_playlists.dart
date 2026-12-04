@@ -606,12 +606,13 @@ final class MusicPlaylistsController extends Notifier<List<MusicPlaylist>> {
   }
 
   /// [value] with CSV quoting applied — a quote doubles, and any field
-  /// carrying a comma, a quote or a newline wraps in quotes: a bare quote
+  /// carrying a comma, a quote or a line break wraps in quotes: a bare quote
   /// or an embedded line break outside quotes desyncs every following
   /// column of the row.
   static String _csvEscape(String value) {
     final escaped = value.replaceAll('"', '""');
-    final needsQuotes = escaped.contains(',') || escaped.contains('"') || escaped.contains('\n');
+    final needsQuotes =
+        escaped.contains(',') || escaped.contains('"') || escaped.contains('\n') || escaped.contains('\r');
     return needsQuotes ? '"$escaped"' : escaped;
   }
 

@@ -462,7 +462,10 @@ class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
   /// Follows the wall's slots and the follows: one session per assigned pane,
   /// unchanged panes keep their engine (a layout switch does not restart them).
   void _sync() {
-    if (!_active) return;
+    // `mounted` covers the deferred re-sync the build schedules: a notifier
+    // invalidated and disposed in the same event turn must not reach into
+    // ref from the timer.
+    if (!_active || !ref.mounted) return;
     final wall = ref.read(multiviewProvider);
     if (!wall.ready) return;
     if (!_arrivalSeen) {

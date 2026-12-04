@@ -272,11 +272,15 @@ final class IptvChannelsController extends Notifier<IptvChannelsState> {
     if (library == null) return;
     try {
       await library.toggleFavorite(channelId);
-    } on Object {
+    } on Object catch (error, stack) {
       // A store write failing is rare; the heart stays as it was rather
       // than throwing through the gesture — the page callers fire this
       // unawaited, and the zapper and player hearts catch the same way.
-      return;
+      // The failure still lands in the log, like the epg/sources auto-update
+      // paths.
+      appLog
+          .forCategory('iptv.library')
+          .error('favorite toggle threw', fields: {'channelId': channelId}, error: error, stackTrace: stack);
     }
   }
 

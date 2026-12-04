@@ -1235,6 +1235,10 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
             _finished = false;
             _archiveCompleted = false;
             _nextPartCheckpointPending = false;
+            // The finished state had armed the auto-advance countdown; the
+            // rewatch cancels it, or it fires mid-rewatch and yanks the
+            // player to the next part against the drag.
+            _cancelCountdown();
           }
         }
       });

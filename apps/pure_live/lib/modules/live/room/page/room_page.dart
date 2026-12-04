@@ -760,15 +760,7 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
       canCaptureScreenshot: handle?.canCaptureScreenshot ?? false,
     );
     VoidCallback shortcutAction(RoomShortcutAction action) {
-      // The lock mutes the keyboard the way the surface mutes the wheel, the
-      // drag and the tap: a viewer who locked the picture reached across
-      // neither. Only leaving the room and the shortcuts' own help stay
-      // live — read at dispatch time, so a lock flipped after this map was
-      // built still holds.
-      if (_controlsLock.value && action != RoomShortcutAction.leave && action != RoomShortcutAction.help) {
-        return () {};
-      }
-      return switch (action) {
+      final verb = switch (action) {
         RoomShortcutAction.playPause => () => unawaited(ref.read(roomProvider.notifier).togglePlayPause()),
         RoomShortcutAction.fullscreen => _toggleFullscreenVerb,
         RoomShortcutAction.systemFullscreen => _enterSystemFullscreen,
@@ -788,6 +780,18 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
         RoomShortcutAction.stats => () => ref.read(playerStatsVisibleProvider.notifier).toggle(),
         RoomShortcutAction.retry => () => unawaited(ref.read(roomProvider.notifier).retry()),
         RoomShortcutAction.help => () => unawaited(showRoomShortcuts(context, shortcuts)),
+      };
+      if (action == RoomShortcutAction.leave || action == RoomShortcutAction.help) return verb;
+      // The lock mutes the keyboard the way the surface mutes the wheel, the
+      // drag and the tap: a viewer who locked the picture reached across
+      // neither. Only leaving the room and the shortcuts' own help stay
+      // live. The check sits inside the returned verb — the page does not
+      // rebuild on lock flips, so a check at map-build time would leave a
+      // locked page's keys live and a later unlock dead until the next
+      // unrelated rebuild.
+      return () {
+        if (_controlsLock.value) return;
+        verb();
       };
     }
 
