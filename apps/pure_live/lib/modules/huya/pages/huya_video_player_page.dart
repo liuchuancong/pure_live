@@ -348,6 +348,14 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
         preferredBackend: ref.read(playerKernelBackendProvider).id,
       );
       if (_disposed) {
+        // The viewer left while the open was in flight: the handle never
+        // belonged to a living page, so it is retired right here — the log
+        // line names it, because "exited and still playing" traces either
+        // through this branch or through dispose's own silence.
+        appLog.forCategory('player').info(
+          'huya replay left while its open was loading; the unclaimed handle is retired',
+          fields: {'video': widget.id},
+        );
         unawaited(silencePlayer(handle));
         unawaited(kernel.release(handle.id));
         return;
@@ -447,20 +455,43 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     // A page leaving while a mode owns the window takes the mode with it;
     // the release's silence keeps the video from speaking over the page the
     // viewer returned to.
+    //
+    // The video goes quiet before anything else runs, and every stop below
+    // stands on its own: one step refusing must not take the steps that
+    // actually kill the picture with it — a skipped silence is the leak the
+    // viewer hears after the page is gone. The log line is the trace's first
+    // word: an exit that still plays names here whether this page even held
+    // a handle and whether its open was still in flight.
     final handle = _handle;
-    if (handle != null && _presentationMode != PresentationMode.normal) {
-      unawaited(_presentationNotifier.exit(handle.id));
-    }
     final controller = _controller;
     final kernel = _kernel;
+    appLog.forCategory('player').info(
+      'huya replay leaves',
+      fields: {
+        'video': widget.id,
+        'heldHandle': handle != null,
+        'opening': controller?.busy ?? false,
+      },
+    );
+    if (handle != null) {
+      if (_presentationMode != PresentationMode.normal) {
+        unawaited(_presentationNotifier.exit(handle.id));
+      }
+      unawaited(silencePlayer(handle));
+    }
     var retirement = Future<void>.value();
     if (controller != null) {
-      controller.dispose();
-      retirement = controller.retirement;
+      try {
+        controller.dispose();
+        retirement = controller.retirement;
+      } on Object {
+        // A save or a detach that cannot finish loses a resume point, not
+        // the silence; the release below still runs.
+      }
     }
     if (handle != null && kernel != null) {
-      unawaited(silencePlayer(handle));
-      retirement = Future.wait<void>([retirement, kernel.release(handle.id)]).then((_) {});
+      final release = kernel.release(handle.id).catchError((Object _) {});
+      retirement = Future.wait<void>([retirement, release]).then((_) {});
     }
     unawaited(retirement);
     unawaited(_transportSub?.cancel() ?? Future<void>.value());
