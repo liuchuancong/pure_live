@@ -5258,8 +5258,8 @@ class Translations$music$zh_CN {
 	/// zh-CN: '歌词景深模糊'
 	String get lyricBlur => '歌词景深模糊';
 
-	/// zh-CN: '非当前演唱行按距离柔和虚化，突出正在演唱的歌词。'
-	String get lyricBlurDesc => '非当前演唱行按距离柔和虚化，突出正在演唱的歌词。';
+	/// zh-CN: '开启时非当前行按距离柔和虚化；关闭时改为淡出渐隐，每行都保持锐利。'
+	String get lyricBlurDesc => '开启时非当前行按距离柔和虚化；关闭时改为淡出渐隐，每行都保持锐利。';
 
 	/// zh-CN: '桌面歌词'
 	String get desktopLyrics => '桌面歌词';
@@ -5287,6 +5287,9 @@ class Translations$music$zh_CN {
 
 	/// zh-CN: '样式'
 	String get desktopLyricStyleSection => '样式';
+
+	/// zh-CN: '布局'
+	String get desktopLyricLayoutSection => '布局';
 
 	/// zh-CN: '显示与锁定'
 	String get desktopLyricShow => '显示与锁定';
@@ -16587,7 +16590,7 @@ extension on Translations {
 			'music.lyricStyleMoss' => '经典素雅',
 			'music.lyricStyleCinema' => '影院字幕',
 			'music.lyricBlur' => '歌词景深模糊',
-			'music.lyricBlurDesc' => '非当前演唱行按距离柔和虚化，突出正在演唱的歌词。',
+			'music.lyricBlurDesc' => '开启时非当前行按距离柔和虚化；关闭时改为淡出渐隐，每行都保持锐利。',
 			'music.desktopLyrics' => '桌面歌词',
 			'music.desktopLyricsOn' => '桌面歌词已开启',
 			'music.desktopLyricsOff' => '桌面歌词已关闭',
@@ -16597,6 +16600,7 @@ extension on Translations {
 			'music.desktopLyricLock' => '锁定歌词',
 			'music.desktopLyricLockDesc' => '锁定后鼠标点击穿过歌词窗口，不会挡住下面的程序。',
 			'music.desktopLyricStyleSection' => '样式',
+			'music.desktopLyricLayoutSection' => '布局',
 			'music.desktopLyricShow' => '显示与锁定',
 			'music.desktopLyricFontSize' => '字号',
 			'music.desktopLyricFontSizeDesc' => '桌面歌词的字体大小。',
@@ -16794,9 +16798,9 @@ extension on Translations {
 			'music.syncForgetKey' => '清除授权',
 			'music.syncForgetKeyDesc' => '删除已保存的密钥，下次连接用连接码重新授权。',
 			'music.syncNote' => '与 lx-music 桌面端同步：试听、收藏与自建歌单，服务端按所选模式合并。',
-			'music.syncServer' => '服务端模式',
 			_ => null,
 		} ?? switch (path) {
+			'music.syncServer' => '服务端模式',
 			'music.syncServerEnable' => '启用同步服务',
 			'music.syncServerTip' => '由于数据是明文传输，请在受信任的网络下使用',
 			'music.syncServerPort' => '同步端口设置',
@@ -17308,9 +17312,9 @@ extension on Translations {
 			'room.fullscreenOn' => '进入全屏',
 			'room.fullscreenOff' => '退出全屏',
 			'room.fullscreenFailed' => '无法进入全屏',
-			'room.lockControls' => '锁定控件',
 			_ => null,
 		} ?? switch (path) {
+			'room.lockControls' => '锁定控件',
 			'room.unlockControls' => '解锁控件',
 			'room.chatTitle' => '聊天',
 			'room.chatViewOnly' => '这个房间只能查看消息',
@@ -17822,9 +17826,9 @@ extension on Translations {
 			'settings.githubMirrorList' => '镜像地址',
 			'settings.githubMirrorRefresh' => '从远程更新',
 			'settings.githubMirrorRefreshing' => '正在获取远程镜像…',
-			'settings.githubMirrorNever' => '尚未获取远程镜像。',
 			_ => null,
 		} ?? switch (path) {
+			'settings.githubMirrorNever' => '尚未获取远程镜像。',
 			'settings.githubMirrorUpdated' => ({required Object time}) => '远程更新于 ${time}',
 			'settings.githubMirrorFailed' => ({required Object error}) => '远程获取失败：${error}',
 			'settings.githubMirrorAdd' => '添加镜像地址',
@@ -18336,9 +18340,9 @@ extension on Translations {
 			'settings.playerGuideEntryDeinterlaceTitle' => '--deinterlace',
 			'settings.playerGuideEntryDeinterlaceBody' => '反交错处理。直播源基本都是逐行的，保持自动即可；只有老电视信号或采集卡源才需要开启。',
 			'settings.playerGuideEntryDanmakuLoadTitle' => '弹幕较多时减轻负担',
-			'settings.playerGuideEntryDanmakuLoadBody' => '在设置 → 弹幕样式里调低字号、速度或不透明度，或关闭画面飞行弹幕，可显著减轻低配设备的负担。',
 			_ => null,
 		} ?? switch (path) {
+			'settings.playerGuideEntryDanmakuLoadBody' => '在设置 → 弹幕样式里调低字号、速度或不透明度，或关闭画面飞行弹幕，可显著减轻低配设备的负担。',
 			'settings.playerGuideEntryHwdecCodecsTitle' => '--hwdec-codecs',
 			'settings.playerGuideEntryHwdecCodecsBody' => '限制哪些编码格式走硬解。默认全部编码格式；某编码黑屏或花屏时，把范围收窄到不含它的档位（回退软解）。',
 			'settings.playerGuideEntryAudioExclusiveTitle' => '--audio-exclusive',
@@ -18850,9 +18854,9 @@ extension on Translations {
 			'settings.hongguoQuality540' => '540P',
 			'settings.hongguoQuality480' => '480P',
 			'settings.hongguoQuality360' => '360P',
-			'settings.hongguoDeviceReset' => '重置设备身份',
 			_ => null,
 		} ?? switch (path) {
+			'settings.hongguoDeviceReset' => '重置设备身份',
 			'settings.hongguoDeviceResetDesc' => '忘记匿名设备身份，下次播放重新注册。',
 			'settings.navLogs' => '日志',
 			'settings.logPageDescription' => '记录级别、文件轮转与存放位置。',
@@ -19364,9 +19368,9 @@ extension on Translations {
 			'vod.up' => 'UP主',
 			'vod.uploaderVideos' => ({required Object count}) => '${count} 个视频',
 			'vod.openingSpeed' => '默认倍速',
-			'vod.openingSpeedDesc' => '打开视频时的倍速；播放器菜单只改当前视频。',
 			_ => null,
 		} ?? switch (path) {
+			'vod.openingSpeedDesc' => '打开视频时的倍速；播放器菜单只改当前视频。',
 			'vod.finishAction' => '播放结束动作',
 			'vod.finishActionDesc' => '一集播完之后做什么。',
 			'vod.finishPause' => '停在最后一帧',

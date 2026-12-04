@@ -70,11 +70,12 @@ final class MusicLyricsSettings {
     required this.lyricDragSeek,
     required this.lyricOffsetMs,
     this.lyricStyle = MusicLyricStyle.appleMusic,
-    this.lyricBlur = true,
+    this.lyricBlur = false,
   });
 
   /// The reference's defaults: both secondary tracks shown, word-by-word
-  /// lyrics, Apple Music style with depth blur, 140% scale and no viewer delay.
+  /// lyrics, sharp Apple Music style (depth blur off — inactive lines fall
+  /// back to the preset's own fade), 140% scale and no viewer delay.
   static const MusicLyricsSettings standard = MusicLyricsSettings(
     showTranslation: true,
     showRomanization: true,
@@ -194,7 +195,7 @@ final class MusicLyricsSettingsController extends Notifier<MusicLyricsSettings> 
     lyricDragSeek: readMusicPrefBool(_lyricDragSeekKey) ?? false,
     lyricOffsetMs: readMusicPrefInt(_lyricOffsetKey) ?? 0,
     lyricStyle: _readLyricStyle(),
-    lyricBlur: readMusicPrefBool(_lyricBlurKey) ?? true,
+    lyricBlur: readMusicPrefBool(_lyricBlurKey) ?? false,
   );
 
   static MusicLyricAlignment _readLyricAlignment() {

@@ -178,8 +178,12 @@ fl.LyricPreset buildPureLyricPreset({
 
   final activeColor = settings.playWordLyrics ? activeUnsungInk : activeHighlightColor;
   final fontFamily = theme.typography.body.fontFamily;
+  // Missing glyphs otherwise land on the engine's implicit pick, which reads
+  // uneven beside the primary face in mixed-script lyrics.
+  const fontFamilyFallback = ['Microsoft YaHei UI', 'PingFang SC', 'Noto Sans SC', 'Segoe UI'];
   final mainStyle = TextStyle(
     fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
     fontSize: baseFontSize,
     fontWeight: settings.lyricStyle == MusicLyricStyle.appleMusic ? FontWeight.w700 : FontWeight.w500,
     height: 1.32,
@@ -187,6 +191,7 @@ fl.LyricPreset buildPureLyricPreset({
   );
   final activeStyle = TextStyle(
     fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
     fontSize: settings.lyricStyle == MusicLyricStyle.appleMusic && !settings.lyricZoomActive
         ? baseFontSize
         : activeFontSize,
@@ -196,6 +201,7 @@ fl.LyricPreset buildPureLyricPreset({
   );
   final transStyle = TextStyle(
     fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
     fontSize: translationSize,
     fontWeight: FontWeight.w500,
     height: 1.42,
@@ -203,6 +209,7 @@ fl.LyricPreset buildPureLyricPreset({
   );
   final activeTransStyle = TextStyle(
     fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
     fontSize: translationSize,
     fontWeight: FontWeight.w500,
     height: 1.42,
@@ -210,22 +217,26 @@ fl.LyricPreset buildPureLyricPreset({
   );
 
   final allowBlur = settings.lyricBlur && !disableBlur && !disableAnimations && settings.lyricStyle != MusicLyricStyle.cinema;
+  // Halved sigmas: full strength smeared every non-active line under the
+  // blurred backdrop; the gentle end keeps the depth cue readable.
   final fl.LyricDistanceBlur distanceBlur;
   if (!allowBlur) {
     distanceBlur = const fl.LyricDistanceBlur();
   } else if (settings.lyricStyle == MusicLyricStyle.appleMusic) {
-    distanceBlur = fl.LyricDistanceBlur(maxSigma: compact ? 2.2 : 3.6, sigmaPerLine: 0.9, whenBrowsing: false);
+    distanceBlur = fl.LyricDistanceBlur(maxSigma: compact ? 1.1 : 1.8, sigmaPerLine: 0.45, whenBrowsing: false);
   } else {
-    distanceBlur = fl.LyricDistanceBlur(maxSigma: compact ? 1.6 : 2.4, sigmaPerLine: 0.65, whenBrowsing: false);
+    distanceBlur = fl.LyricDistanceBlur(maxSigma: compact ? 0.8 : 1.2, sigmaPerLine: 0.35, whenBrowsing: false);
   }
 
   final fl.LyricWordEffects wordEffects;
   if (disableAnimations || !settings.playWordLyrics) {
     wordEffects = const fl.LyricWordEffects();
   } else if (settings.lyricStyle == MusicLyricStyle.appleMusic) {
+    // Sub-pixel bilinear shifts read as blur on the active line, so the
+    // float stays small — a cue, not an animation showcase.
     wordEffects = fl.LyricWordEffects(
-      lift: compact ? 1.5 : 2.2,
-      floatAmplitude: compact ? 0.6 : 1.1,
+      lift: compact ? 0.8 : 1.2,
+      floatAmplitude: compact ? 0.3 : 0.5,
       simulateTiming: true,
     );
   } else {

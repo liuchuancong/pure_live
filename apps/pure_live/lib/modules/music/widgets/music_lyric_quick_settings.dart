@@ -12,9 +12,10 @@ import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
 import 'package:pure_live/shared/shared.dart' show LiveWindow;
 
 /// The lyric settings a listener reaches for while the song plays: what a line
-/// carries beside the words, how large it reads, where it sits, and whether the
-/// words also go to the desktop window. The bar raises this list; the offset,
-/// the secondary lines' order and the word timing stay on the settings page.
+/// carries beside the words, how large it reads, which style and depth blur
+/// paint it, where it sits, and whether the words also go to the desktop
+/// window. The bar raises this list; the offset, the secondary lines' order
+/// and the word timing stay on the settings page.
 final class MusicLyricQuickSettings extends ConsumerWidget {
   /// The list.
   const MusicLyricQuickSettings({super.key});
@@ -104,6 +105,14 @@ final class MusicLyricQuickSettings extends ConsumerWidget {
             onChanged: (value) {
               if (value != null) unawaited(controller.setLyricStyle(value));
             },
+          ),
+        ),
+        row(
+          const DsIcon(DsIcons.eye),
+          t.music.lyricBlur,
+          DsSwitch(
+            value: lyrics.lyricBlur,
+            onChanged: (value) => unawaited(controller.setLyricBlur(value: value)),
           ),
         ),
         row(

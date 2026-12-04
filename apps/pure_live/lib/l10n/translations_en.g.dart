@@ -1868,7 +1868,7 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get lyricStyleMoss => 'Moss';
 	@override String get lyricStyleCinema => 'Cinema';
 	@override String get lyricBlur => 'Lyric depth blur';
-	@override String get lyricBlurDesc => 'Softly blur distant lines to focus on the active lyric.';
+	@override String get lyricBlurDesc => 'While on, distant lines soften with distance; off fades them instead, keeping every line sharp.';
 	@override String get desktopLyrics => 'Desktop lyrics';
 	@override String get desktopLyricsOn => 'Desktop lyrics shown';
 	@override String get desktopLyricsOff => 'Desktop lyrics hidden';
@@ -1878,6 +1878,7 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get desktopLyricLock => 'Lock the lyrics';
 	@override String get desktopLyricLockDesc => 'A locked window lets clicks pass through to the app underneath.';
 	@override String get desktopLyricStyleSection => 'Style';
+	@override String get desktopLyricLayoutSection => 'Layout';
 	@override String get desktopLyricShow => 'Show & lock';
 	@override String get desktopLyricFontSize => 'Font size';
 	@override String get desktopLyricFontSizeDesc => 'The overlay’s text size.';
@@ -6978,7 +6979,7 @@ extension on TranslationsEn {
 			'music.lyricStyleMoss' => 'Moss',
 			'music.lyricStyleCinema' => 'Cinema',
 			'music.lyricBlur' => 'Lyric depth blur',
-			'music.lyricBlurDesc' => 'Softly blur distant lines to focus on the active lyric.',
+			'music.lyricBlurDesc' => 'While on, distant lines soften with distance; off fades them instead, keeping every line sharp.',
 			'music.desktopLyrics' => 'Desktop lyrics',
 			'music.desktopLyricsOn' => 'Desktop lyrics shown',
 			'music.desktopLyricsOff' => 'Desktop lyrics hidden',
@@ -6988,6 +6989,7 @@ extension on TranslationsEn {
 			'music.desktopLyricLock' => 'Lock the lyrics',
 			'music.desktopLyricLockDesc' => 'A locked window lets clicks pass through to the app underneath.',
 			'music.desktopLyricStyleSection' => 'Style',
+			'music.desktopLyricLayoutSection' => 'Layout',
 			'music.desktopLyricShow' => 'Show & lock',
 			'music.desktopLyricFontSize' => 'Font size',
 			'music.desktopLyricFontSizeDesc' => 'The overlay’s text size.',
@@ -7185,9 +7187,9 @@ extension on TranslationsEn {
 			'music.syncForgetKey' => 'Forget authorization',
 			'music.syncForgetKeyDesc' => 'Drop the stored key and re-auth with the code next time.',
 			'music.syncNote' => 'Lists sync with a lx-music desktop server: recent, favourites and your playlists. The server merges using the chosen mode.',
-			'music.syncServer' => 'Server Mode',
 			_ => null,
 		} ?? switch (path) {
+			'music.syncServer' => 'Server Mode',
 			'music.syncServerEnable' => 'Enable sync service',
 			'music.syncServerTip' => 'Data is transmitted in plaintext; use it on a trusted network',
 			'music.syncServerPort' => 'Sync Port',
@@ -7699,9 +7701,9 @@ extension on TranslationsEn {
 			'room.fullscreenOn' => 'Enter fullscreen',
 			'room.fullscreenOff' => 'Leave fullscreen',
 			'room.fullscreenFailed' => 'Could not enter fullscreen',
-			'room.lockControls' => 'Lock the controls',
 			_ => null,
 		} ?? switch (path) {
+			'room.lockControls' => 'Lock the controls',
 			'room.unlockControls' => 'Unlock the controls',
 			'room.chatTitle' => 'Chat',
 			'room.chatViewOnly' => 'This room is view-only',
@@ -8213,9 +8215,9 @@ extension on TranslationsEn {
 			'settings.githubMirrorList' => 'Mirror addresses',
 			'settings.githubMirrorRefresh' => 'Fetch from the remote list',
 			'settings.githubMirrorRefreshing' => 'Fetching the remote mirrors…',
-			'settings.githubMirrorNever' => 'The remote list has not been fetched yet.',
 			_ => null,
 		} ?? switch (path) {
+			'settings.githubMirrorNever' => 'The remote list has not been fetched yet.',
 			'settings.githubMirrorUpdated' => ({required Object time}) => 'Remote list updated ${time}',
 			'settings.githubMirrorFailed' => ({required Object error}) => 'The remote list could not be fetched: ${error}',
 			'settings.githubMirrorAdd' => 'Add a mirror address',
@@ -8727,9 +8729,9 @@ extension on TranslationsEn {
 			'settings.playerGuideEntryDeinterlaceTitle' => '--deinterlace',
 			'settings.playerGuideEntryDeinterlaceBody' => 'Deinterlacing. Modern streams are progressive — leave on auto; only legacy TV/capture sources need yes.',
 			'settings.playerGuideEntryDanmakuLoadTitle' => 'Cutting danmaku load',
-			'settings.playerGuideEntryDanmakuLoadBody' => 'In Settings → Danmaku style, lower the font size, speed or opacity, or hide the flying layer, to cut load on weak devices.',
 			_ => null,
 		} ?? switch (path) {
+			'settings.playerGuideEntryDanmakuLoadBody' => 'In Settings → Danmaku style, lower the font size, speed or opacity, or hide the flying layer, to cut load on weak devices.',
 			'settings.playerGuideEntryHwdecCodecsTitle' => '--hwdec-codecs',
 			'settings.playerGuideEntryHwdecCodecsBody' => 'Which codecs hardware-decode. Defaults to all; if a codec glitches, narrow the range to one that excludes it (software fallback).',
 			'settings.playerGuideEntryAudioExclusiveTitle' => '--audio-exclusive',
@@ -9241,9 +9243,9 @@ extension on TranslationsEn {
 			'settings.hongguoQuality540' => '540P',
 			'settings.hongguoQuality480' => '480P',
 			'settings.hongguoQuality360' => '360P',
-			'settings.hongguoDeviceReset' => 'Reset device identity',
 			_ => null,
 		} ?? switch (path) {
+			'settings.hongguoDeviceReset' => 'Reset device identity',
 			'settings.hongguoDeviceResetDesc' => 'Forgets the anonymous device; registers again on the next play.',
 			'settings.navLogs' => 'Logs',
 			'settings.logPageDescription' => 'Record level, file rotation and where they live.',
@@ -9755,9 +9757,9 @@ extension on TranslationsEn {
 			'vod.up' => 'Uploader',
 			'vod.uploaderVideos' => ({required Object count}) => '${count} videos',
 			'vod.openingSpeed' => 'Opening speed',
-			'vod.openingSpeedDesc' => 'Speed a video opens with; the in-player menu only changes this one.',
 			_ => null,
 		} ?? switch (path) {
+			'vod.openingSpeedDesc' => 'Speed a video opens with; the in-player menu only changes this one.',
 			'vod.finishAction' => 'When a part ends',
 			'vod.finishActionDesc' => 'What happens after the last frame of a part.',
 			'vod.finishPause' => 'Stay on the last frame',

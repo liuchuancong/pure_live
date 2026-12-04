@@ -1099,9 +1099,6 @@ final class MusicLyricPane extends ConsumerStatefulWidget {
 final class _MusicLyricPaneState extends ConsumerState<MusicLyricPane> {
   late SettingsSection _section = widget.initialSection;
 
-  static const List<int> _offsets = [-2000, -1500, -1000, -500, 0, 500, 1000, 1500, 2000];
-  static const List<int> _fontScales = [100, 120, 140, 160, 180, 200];
-
   String _offsetLabel(Translations t, int ms) {
     if (ms == 0) return t.music.lyricOffsetReset;
     final seconds = (ms / 1000).toStringAsFixed(1);
@@ -1223,13 +1220,23 @@ final class _MusicLyricPaneState extends ConsumerState<MusicLyricPane> {
                 onChanged: (value) => unawaited(controller.setLyricBlur(value: value)),
               ),
             ),
-            SettingsChoiceRow<int>(
+            // One continuous slider instead of six presets; the ten-percent
+            // steps match the quick panel's +/- buttons.
+            SettingsConfigRow(
               leading: const DsIcon(DsIcons.fontSize),
               title: t.music.lyricFontScale,
               description: t.music.lyricFontScaleDesc,
-              value: settings.lyricFontScale,
-              options: [for (final scale in _fontScales) DsSelectOption(value: scale, label: '$scale%')],
-              onChanged: (value) => unawaited(controller.setLyricFontScale(value)),
+              detail: Text('${settings.lyricFontScale}%'),
+              controlWidth: 220,
+              control: DsSlider(
+                value: settings.lyricFontScale.toDouble(),
+                min: 100,
+                max: 200,
+                divisions: 10,
+                semanticLabel: t.music.lyricFontScale,
+                semanticFormatter: (value) => '${value.round()}%',
+                onChanged: (value) => unawaited(controller.setLyricFontScale(value.round())),
+              ),
             ),
             SettingsChoiceRow<MusicLyricAlignment>(
               leading: const DsIcon(DsIcons.alignLeft),
@@ -1251,6 +1258,11 @@ final class _MusicLyricPaneState extends ConsumerState<MusicLyricPane> {
                 onChanged: (value) => unawaited(controller.setLyricZoomActive(value: value)),
               ),
             ),
+          ],
+        ),
+        DsListSection(
+          header: Text(t.music.lyricTiming),
+          children: [
             SettingsConfigRow(
               leading: const DsIcon(DsIcons.percent),
               title: t.music.lyricProgress,
@@ -1269,18 +1281,37 @@ final class _MusicLyricPaneState extends ConsumerState<MusicLyricPane> {
                 onChanged: (value) => unawaited(controller.setLyricDragSeek(value: value)),
               ),
             ),
-          ],
-        ),
-        DsListSection(
-          header: Text(t.music.lyricTiming),
-          children: [
-            SettingsChoiceRow<int>(
+            // Fine 100 ms steps with the value and the reset beside the
+            // slider: nine far-apart presets never landed on the real delay.
+            SettingsConfigRow(
               leading: const DsIcon(DsIcons.clock),
               title: t.music.lyricOffset,
               description: t.music.lyricOffsetDesc,
-              value: settings.lyricOffsetMs,
-              options: [for (final offset in _offsets) DsSelectOption(value: offset, label: _offsetLabel(t, offset))],
-              onChanged: (offset) => unawaited(controller.setLyricOffsetMs(offset)),
+              detail: Text(_offsetLabel(t, settings.lyricOffsetMs)),
+              controlWidth: 260,
+              control: Row(
+                spacing: DsSpace.s8,
+                children: [
+                  Expanded(
+                    child: DsSlider(
+                      value: settings.lyricOffsetMs.toDouble(),
+                      min: -2000,
+                      max: 2000,
+                      divisions: 40,
+                      semanticLabel: t.music.lyricOffset,
+                      semanticFormatter: (value) => _offsetLabel(t, value.round()),
+                      onChanged: (value) => unawaited(controller.setLyricOffsetMs(value.round())),
+                    ),
+                  ),
+                  DsButton.icon(
+                    variant: DsButtonVariant.ghost,
+                    size: DsSize.sm,
+                    semanticLabel: t.music.lyricOffsetReset,
+                    onPressed: settings.lyricOffsetMs == 0 ? null : () => unawaited(controller.setLyricOffsetMs(0)),
+                    icon: const DsIcon(DsIcons.rotateCcw, size: 14),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -1456,6 +1487,12 @@ final class _DesktopLyricSection extends ConsumerWidget {
                 ),
               ),
             ),
+          ],
+        ),
+        // How the lines sit, as against how they paint above.
+        DsListSection(
+          header: Text(t.music.desktopLyricLayoutSection),
+          children: [
             SettingsConfigRow(
               leading: const DsIcon(DsIcons.arrowUpDown),
               title: t.music.desktopLyricLineGap,

@@ -95,15 +95,15 @@ void main() {
     addTearDown(container.dispose);
 
     expect(container.read(musicLyricsSettingsProvider).lyricStyle, MusicLyricStyle.appleMusic);
-    expect(container.read(musicLyricsSettingsProvider).lyricBlur, isTrue);
+    expect(container.read(musicLyricsSettingsProvider).lyricBlur, isFalse);
 
     await container.read(musicLyricsSettingsProvider.notifier).setLyricStyle(MusicLyricStyle.aurora);
-    await container.read(musicLyricsSettingsProvider.notifier).setLyricBlur(value: false);
+    await container.read(musicLyricsSettingsProvider.notifier).setLyricBlur(value: true);
 
     final reloaded = ProviderContainer();
     addTearDown(reloaded.dispose);
     expect(reloaded.read(musicLyricsSettingsProvider).lyricStyle, MusicLyricStyle.aurora);
-    expect(reloaded.read(musicLyricsSettingsProvider).lyricBlur, isFalse);
+    expect(reloaded.read(musicLyricsSettingsProvider).lyricBlur, isTrue);
   });
 
   testWidgets('MusicLyricPreview renders across all presets in both light and dark themes', (tester) async {
