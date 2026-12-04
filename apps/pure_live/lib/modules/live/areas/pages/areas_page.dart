@@ -226,7 +226,7 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
             layoutChoice,
             if (inPlatformView && ids.isNotEmpty)
               HeadVerb(
-                icon: DsIcons.antenna,
+                icon: DsIcons.earth,
                 label: t.common.switchPlatform,
                 onPressed: () => unawaited(
                   showPlatformPickerPanel(

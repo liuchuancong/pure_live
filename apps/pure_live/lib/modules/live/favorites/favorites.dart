@@ -11,5 +11,4 @@ export 'data/follow_repository.dart';
 export 'data/follow_tags.dart';
 export 'pages/favorites_page.dart';
 export 'pages/follow_tags_pane.dart';
-export 'widgets/favorites_top_bar_actions.dart';
 export 'widgets/follow_tag_picker.dart';

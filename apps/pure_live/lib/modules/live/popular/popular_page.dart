@@ -12,7 +12,6 @@ import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_head_actions.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart';
 import 'package:pure_live/modules/live/popular/popular_controller.dart';
-import 'package:pure_live/modules/live/popular/popular_top_bar_actions.dart' show PopularPlatformChoice;
 import 'package:pure_live/modules/live/popular/room_card.dart' show RoomCard;
 import 'package:pure_live/modules/live/popular/room_card_menu.dart';
 import 'package:pure_live/modules/live/search/search.dart';
@@ -178,9 +177,24 @@ final class _PopularPageState extends ConsumerState<PopularPage> with WidgetsBin
       onPressed: loadingFeed ? null : refreshFeed,
       icon: const DsIcon(DsIcons.refreshCw, size: 16),
     );
-    final narrowActions = narrow
-        ? <Widget>[refresh, layoutHeadVerb(context, ref), const PopularPlatformChoice()]
-        : const <Widget>[];
+    // The platform verb as data: the head square and the menu row render one
+    // fact, so the page hands the shell the record, not a wrapper widget.
+    final platformVerb = HeadVerb(
+      icon: DsIcons.earth,
+      label: t.common.switchPlatform,
+      onPressed: () => unawaited(
+        showPlatformPickerPanel(
+          context,
+          platforms: ids,
+          current: platform,
+          iconOf: (id) => localizedSiteIcon(ref.read(sitesProvider).getById(id), size: 32),
+          nameOf: _platformName,
+          onChanged: choosePlatform,
+          onManagePlatforms: managePlatforms,
+        ),
+      ),
+    );
+    final narrowActions = narrow ? <Widget>[refresh, layoutHeadVerb(context, ref), platformVerb] : const <Widget>[];
     final tabs = PlatformTabRow(
       platforms: ids,
       current: platform,

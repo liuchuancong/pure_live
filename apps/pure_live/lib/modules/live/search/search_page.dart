@@ -282,7 +282,7 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
                     layoutHeadVerb(context, ref),
                     if (platforms.isNotEmpty)
                       HeadVerb(
-                        icon: DsIcons.antenna,
+                        icon: DsIcons.earth,
                         label: context.t.common.switchPlatform,
                         onPressed: () => unawaited(
                           showPlatformPickerPanel(

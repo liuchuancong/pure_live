@@ -14,7 +14,6 @@ import 'package:pure_live/modules/live/favorites/data/favorites_inline_search.da
 import 'package:pure_live/modules/live/favorites/data/favorites_view.dart';
 import 'package:pure_live/modules/live/favorites/data/follow_repository.dart';
 import 'package:pure_live/modules/live/favorites/data/follow_tags.dart' show followTagsProvider;
-import 'package:pure_live/modules/live/favorites/widgets/favorites_top_bar_actions.dart' show FavoritesPlatformChoice;
 import 'package:pure_live/modules/live/popular/popular.dart' show RoomCard, RoomCardMenu;
 import 'package:pure_live/shared/shared.dart';
 
@@ -349,7 +348,28 @@ final class _FavoritesPageState extends ConsumerState<FavoritesPage> with Widget
         ? <Widget>[
             _RefreshButton(refreshing: _refreshing, onRefresh: _runRefresh),
             layoutHeadVerb(context, ref),
-            FavoritesPlatformChoice(rooms: follows.rooms, view: view, onChanged: _selectPlatform),
+            HeadVerb(
+              icon: DsIcons.earth,
+              label: t.common.switchPlatform,
+              onPressed: () => unawaited(
+                showPlatformPickerPanel(
+                  context,
+                  platforms: [kAllPlatforms, ...platformTabs],
+                  current: platformTabs.contains(platform) ? platform : kAllPlatforms,
+                  iconOf: (id) => id == kAllPlatforms ? null : localizedSiteIcon(ref.read(sitesProvider).getById(id), size: 32),
+                  nameOf: (id) {
+                    if (id == kAllPlatforms) return t.favorites.statusAll;
+                    final site = ref.read(sitesProvider).getById(id);
+                    return site == null ? id : localizedSiteName(site);
+                  },
+                  onChanged: _selectPlatform,
+                  onManagePlatforms: () =>
+                      openSettingsSectionStandalone(context, ref, SettingsSection.sitesDisplay),
+                  countOf: (id) =>
+                      followCount(follows.rooms, platform: id == kAllPlatforms ? null : id, group: group),
+                ),
+              ),
+            ),
           ]
         : const <Widget>[];
     return Column(
