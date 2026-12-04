@@ -537,6 +537,22 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
         ref.read(roomPresentationProvider) == PresentationMode.normal;
   }
 
+  /// Whether the page's disposal should hand the live handle to the floating
+  /// player. The pop paths decide in `didPop` and `leave` — but the shell's
+  /// own navigation (a sidebar `go` to another module or another room) takes
+  /// this route away without a pop: Flutter completes and disposes the page
+  /// straight off and `didPop` never runs, so this getter re-asks the same
+  /// facts for that leave. Reading them late fails closed when the owning
+  /// window's scope is already gone.
+  bool get _floatsOnDispose {
+    if (_leaveToFloating || _closingRoom) return _leaveToFloating;
+    try {
+      return _shouldFloatOnExit;
+    } on Object {
+      return false;
+    }
+  }
+
   @override
   void dispose() {
     final isCurrentOwner = _roomNotifier.ownsPage(_pageToken);
@@ -574,7 +590,7 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
       _sleepTimerNotifier.onFire_ = null;
       _writeAfterFrame(() => _sleepTimerNotifier.start(null));
     }
-    if (isCurrentOwner && _leaveToFloating && FloatingRoomPlayer.canShow) {
+    if (isCurrentOwner && _floatsOnDispose && FloatingRoomPlayer.canShow) {
       // The room controller outlives this page; the overlay takes over its
       // handle until the viewer closes or re-enters the room. A handoff
       // that did not land (a same-frame hide won, the host is gone) stops
