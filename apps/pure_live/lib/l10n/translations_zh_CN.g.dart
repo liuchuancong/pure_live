@@ -8567,8 +8567,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '跟随背景明暗'
 	String get followBackgroundTone => '跟随背景明暗';
 
-	/// zh-CN: '有背景时按壁纸明暗自动选浅色或深色；手动选主题即关闭。'
-	String get followBackgroundToneDescription => '有背景时按壁纸明暗自动选浅色或深色；手动选主题即关闭。';
+	/// zh-CN: '有背景时按壁纸明暗自动选深浅色。'
+	String get followBackgroundToneDescription => '有背景时按壁纸明暗自动选深浅色。';
 
 	/// zh-CN: '语言'
 	String get language => '语言';
@@ -8618,8 +8618,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '播放时匹配视频帧率'
 	String get refreshRateMatchVideo => '播放时匹配视频帧率';
 
-	/// zh-CN: '刷新率取视频帧率的整数倍，画面更匀；只在不会闪屏时切换。'
-	String get refreshRateMatchVideoDesc => '刷新率取视频帧率的整数倍，画面更匀；只在不会闪屏时切换。';
+	/// zh-CN: '取帧率的整数倍，画面更匀。'
+	String get refreshRateMatchVideoDesc => '取帧率的整数倍，画面更匀。';
 
 	/// zh-CN: '这台设备只有 {rate} Hz，用不上'
 	String refreshRateMatchVideoSingle({required Object rate}) => '这台设备只有 ${rate} Hz，用不上';
@@ -8660,8 +8660,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '开机启动'
 	String get startup => '开机启动';
 
-	/// zh-CN: '登录系统后自动打开 Pure Live；开关读取真实启动项。'
-	String get startupDesc => '登录系统后自动打开 Pure Live；开关读取真实启动项。';
+	/// zh-CN: '登录系统后自动打开应用。'
+	String get startupDesc => '登录系统后自动打开应用。';
 
 	/// zh-CN: '开机启动设置失败'
 	String get startupFailed => '开机启动设置失败';
@@ -8780,8 +8780,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '跟随系统动态取色'
 	String get themeSeedDynamic => '跟随系统动态取色';
 
-	/// zh-CN: '动态取色开启时由系统决定；关闭后可自选主题色。'
-	String get themeSeedDynamicDescription => '动态取色开启时由系统决定；关闭后可自选主题色。';
+	/// zh-CN: '开启时由系统取色，关闭可自选。'
+	String get themeSeedDynamicDescription => '开启时由系统取色，关闭可自选。';
 
 	/// zh-CN: '动态取色'
 	String get dynamicColor => '动态取色';
@@ -8876,20 +8876,20 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '当前房间不可看时自动换到下一个关注'
 	String get autoRoomSwitch => '当前房间不可看时自动换到下一个关注';
 
-	/// zh-CN: '房间下播或播不了时，自动换到关注列表里下一个在播的房间。'
-	String get autoRoomSwitchDesc => '房间下播或播不了时，自动换到关注列表里下一个在播的房间。';
+	/// zh-CN: '下播或播不了时，换下一个在播关注。'
+	String get autoRoomSwitchDesc => '下播或播不了时，换下一个在播关注。';
 
 	/// zh-CN: '开播提醒'
 	String get liveAlert => '开播提醒';
 
-	/// zh-CN: '关注的主播开播时发系统通知；运行时每 15 分钟检查。'
-	String get liveAlertDesc => '关注的主播开播时发系统通知；运行时每 15 分钟检查。';
+	/// zh-CN: '关注开播时发系统通知。'
+	String get liveAlertDesc => '关注开播时发系统通知。';
 
 	/// zh-CN: '提醒标签'
 	String get liveAlertTags => '提醒标签';
 
-	/// zh-CN: '只提醒带有所选标签的关注；不选则覆盖全部关注。'
-	String get liveAlertTagsDesc => '只提醒带有所选标签的关注；不选则覆盖全部关注。';
+	/// zh-CN: '只提醒带所选标签的关注。'
+	String get liveAlertTagsDesc => '只提醒带所选标签的关注。';
 
 	/// zh-CN: '全部关注'
 	String get liveAlertTagsAll => '全部关注';
@@ -8963,8 +8963,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '跟随系统代理'
 	String get proxyModeSystem => '跟随系统代理';
 
-	/// zh-CN: '使用操作系统自己配置的 HTTP 代理，没有配置时直连。'
-	String get proxyModeSystemDesc => '使用操作系统自己配置的 HTTP 代理，没有配置时直连。';
+	/// zh-CN: '跟随系统配置的 HTTP 代理。'
+	String get proxyModeSystemDesc => '跟随系统配置的 HTTP 代理。';
 
 	/// zh-CN: '手动代理'
 	String get proxyModeManual => '手动代理';
@@ -9047,8 +9047,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '添加镜像地址'
 	String get githubMirrorAddTitle => '添加镜像地址';
 
-	/// zh-CN: '填一个 https:// 开头的镜像域名，作为下载前缀。'
-	String get githubMirrorAddDesc => '填一个 https:// 开头的镜像域名，作为下载前缀。';
+	/// zh-CN: '镜像域名，拼在原始地址前。'
+	String get githubMirrorAddDesc => '镜像域名，拼在原始地址前。';
 
 	/// zh-CN: '地址无效：需要以 https:// 开头'
 	String get githubMirrorAddInvalid => '地址无效：需要以 https:// 开头';
@@ -9113,8 +9113,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '只看值钱礼物'
 	String get danmakuChatGiftsAboveTier => '只看值钱礼物';
 
-	/// zh-CN: '免费与廉价礼物不进聊天列，组合礼物攒够一并显示。'
-	String get danmakuChatGiftsAboveTierDesc => '免费与廉价礼物不进聊天列，组合礼物攒够一并显示。';
+	/// zh-CN: '廉价礼物不进聊天列。'
+	String get danmakuChatGiftsAboveTierDesc => '廉价礼物不进聊天列。';
 
 	/// zh-CN: '点按弹幕'
 	String get styleTapInteraction => '点按弹幕';
@@ -9266,8 +9266,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '海量模式'
 	String get styleMassMode => '海量模式';
 
-	/// zh-CN: '同屏上限提到 1000 条并用实时渲染，适合超密弹幕。'
-	String get styleMassModeDesc => '同屏上限提到 1000 条并用实时渲染，适合超密弹幕。';
+	/// zh-CN: '同屏上限提到 1000 条，实时渲染。'
+	String get styleMassModeDesc => '同屏上限提到 1000 条，实时渲染。';
 
 	/// zh-CN: '斜体'
 	String get styleItalic => '斜体';
@@ -9545,8 +9545,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '字体'
 	String get font => '字体';
 
-	/// zh-CN: 'MiSans 随应用打包，也可换国内或国外字体。'
-	String get fontDescription => 'MiSans 随应用打包，也可换国内或国外字体。';
+	/// zh-CN: 'MiSans 随应用打包，可更换字体。'
+	String get fontDescription => 'MiSans 随应用打包，可更换字体。';
 
 	/// zh-CN: 'MiSans（默认）'
 	String get fontDefault => 'MiSans（默认）';
@@ -9791,14 +9791,14 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '启用图片磁盘缓存'
 	String get cacheDiskEnabled => '启用图片磁盘缓存';
 
-	/// zh-CN: '关闭后图片只走内存与网络；已有文件保留到下次清理。'
-	String get cacheDiskEnabledDesc => '关闭后图片只走内存与网络；已有文件保留到下次清理。';
+	/// zh-CN: '关闭后图片只走内存。'
+	String get cacheDiskEnabledDesc => '关闭后图片只走内存。';
 
 	/// zh-CN: '缓存策略'
 	String get cacheFreshness => '缓存策略';
 
-	/// zh-CN: '更新优先更快换上新封面，省流量保留更久。'
-	String get cacheFreshnessDesc => '更新优先更快换上新封面，省流量保留更久。';
+	/// zh-CN: '更新优先换新封面，省流量。'
+	String get cacheFreshnessDesc => '更新优先换新封面，省流量。';
 
 	/// zh-CN: '更新优先'
 	String get cacheFreshnessFresh => '更新优先';
@@ -9830,8 +9830,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '清理全部缓存'
 	String get cacheClearAll => '清理全部缓存';
 
-	/// zh-CN: '删除全部临时图片、缓存文件与接口内存缓存；不影响下载、录制与收藏。'
-	String get cacheClearAllDesc => '删除全部临时图片、缓存文件与接口内存缓存；不影响下载、录制与收藏。';
+	/// zh-CN: '清空所有临时缓存；下载与收藏不受影响。'
+	String get cacheClearAllDesc => '清空所有临时缓存；下载与收藏不受影响。';
 
 	/// zh-CN: '已释放 {size}'
 	String cacheClearDone({required Object size}) => '已释放 ${size}';
@@ -9845,8 +9845,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '首选平台'
 	String get preferPlatform => '首选平台';
 
-	/// zh-CN: '热门与分区的优先平台，也是分区列表与搜索的起始平台。'
-	String get preferPlatformDesc => '热门与分区的优先平台，也是分区列表与搜索的起始平台。';
+	/// zh-CN: '热门与分区的优先平台。'
+	String get preferPlatformDesc => '热门与分区的优先平台。';
 
 	/// zh-CN: '搜索平台'
 	String get preferPlatformFilterHint => '搜索平台';
@@ -10100,8 +10100,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '一键推荐配置'
 	String get playerOneClick => '一键推荐配置';
 
-	/// zh-CN: '恢复「标准」预设；播放中的立即生效，其余下次打开。'
-	String get playerOneClickDesc => '恢复「标准」预设；播放中的立即生效，其余下次打开。';
+	/// zh-CN: '恢复「标准」预设。'
+	String get playerOneClickDesc => '恢复「标准」预设。';
 
 	/// zh-CN: '应用推荐配置？'
 	String get playerOneClickConfirmTitle => '应用推荐配置？';
@@ -10115,44 +10115,44 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '花屏 / 绿屏修复'
 	String get playerCompatFix => '花屏 / 绿屏修复';
 
-	/// zh-CN: '仅 Android；直出表面并强制硬解，音画不同步或撕裂时先试。'
-	String get playerCompatFixDesc => '仅 Android；直出表面并强制硬解，音画不同步或撕裂时先试。';
+	/// zh-CN: '仅 Android；强制硬解直出，音画不同步时先试。'
+	String get playerCompatFixDesc => '仅 Android；强制硬解直出，音画不同步时先试。';
 
 	/// zh-CN: '标准（引擎默认）'
 	String get presetBalanced => '标准（引擎默认）';
 
-	/// zh-CN: '全部交给引擎决定，仅附加直播所需的缓冲调优；大多数设备最稳，也是其它预设的基线。'
-	String get presetBalancedDesc => '全部交给引擎决定，仅附加直播所需的缓冲调优；大多数设备最稳，也是其它预设的基线。';
+	/// zh-CN: '引擎默认加直播缓冲调优，大多数设备最稳。'
+	String get presetBalancedDesc => '引擎默认加直播缓冲调优，大多数设备最稳。';
 
 	/// zh-CN: 'Android 硬解兼容'
 	String get presetCompat => 'Android 硬解兼容';
 
-	/// zh-CN: 'Android 专用：mediacodec_embed 直出表面并强制硬解。默认路径花屏、绿屏或音画不同步时使用。'
-	String get presetCompatDesc => 'Android 专用：mediacodec_embed 直出表面并强制硬解。默认路径花屏、绿屏或音画不同步时使用。';
+	/// zh-CN: 'Android 专用：直出表面强制硬解，花屏或音画不同步时用。'
+	String get presetCompatDesc => 'Android 专用：直出表面强制硬解，花屏或音画不同步时用。';
 
 	/// zh-CN: 'RTX 视频超分辨率'
 	String get presetRtxVsr => 'RTX 视频超分辨率';
 
-	/// zh-CN: 'Windows + NVIDIA 专用：d3d11va 硬解叠加 RTX Video Super Resolution，把低清源放大到高分屏。'
-	String get presetRtxVsrDesc => 'Windows + NVIDIA 专用：d3d11va 硬解叠加 RTX Video Super Resolution，把低清源放大到高分屏。';
+	/// zh-CN: 'Windows + NVIDIA 专用：硬解叠加 RTX 超分放大。'
+	String get presetRtxVsrDesc => 'Windows + NVIDIA 专用：硬解叠加 RTX 超分放大。';
 
 	/// zh-CN: '低配流畅'
 	String get presetLowEnd => '低配流畅';
 
-	/// zh-CN: '软解线程上限 2、lowres 降采样、跳过环路滤波、小缓冲；核显或老机器用。'
-	String get presetLowEndDesc => '软解线程上限 2、lowres 降采样、跳过环路滤波、小缓冲；核显或老机器用。';
+	/// zh-CN: '限软解线程、降采样、小缓冲，老机器用。'
+	String get presetLowEndDesc => '限软解线程、降采样、小缓冲，老机器用。';
 
 	/// zh-CN: '弱网稳定'
 	String get presetStableNetwork => '弱网稳定';
 
-	/// zh-CN: '加大缓冲与预读、开启强制可拖动与重连退避；用内存换流畅，适合跨网或信号边缘的源。'
-	String get presetStableNetworkDesc => '加大缓冲与预读、开启强制可拖动与重连退避；用内存换流畅，适合跨网或信号边缘的源。';
+	/// zh-CN: '加大缓冲与重连退避，用内存换流畅。'
+	String get presetStableNetworkDesc => '加大缓冲与重连退避，用内存换流畅。';
 
 	/// zh-CN: '低延迟'
 	String get presetLowLatency => '低延迟';
 
-	/// zh-CN: '最小缓冲 + 解码/渲染双端丢帧，牺牲抗抖动换低延迟。适合赛事直播、连麦互动等时效优先的场景。'
-	String get presetLowLatencyDesc => '最小缓冲 + 解码/渲染双端丢帧，牺牲抗抖动换低延迟。适合赛事直播、连麦互动等时效优先的场景。';
+	/// zh-CN: '最小缓冲、双端丢帧，牺牲抗抖动换低延迟。'
+	String get presetLowLatencyDesc => '最小缓冲、双端丢帧，牺牲抗抖动换低延迟。';
 
 	/// zh-CN: '已应用预设'
 	String get playerPresetApplied => '已应用预设';
@@ -10163,8 +10163,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '硬件解码器 (--hwdec)'
 	String get hardwareDecoder => '硬件解码器 (--hwdec)';
 
-	/// zh-CN: '选择 mpv 的 hwdec 解码器（自定义输出开启时生效）。'
-	String get hardwareDecoderDesc => '选择 mpv 的 hwdec 解码器（自定义输出开启时生效）。';
+	/// zh-CN: 'mpv 的硬解解码器，自定义输出时生效。'
+	String get hardwareDecoderDesc => 'mpv 的硬解解码器，自定义输出时生效。';
 
 	/// zh-CN: 'no（软件解码，兼容性最好）'
 	String get hardwareDecoderSoftware => 'no（软件解码，兼容性最好）';
@@ -10298,8 +10298,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '视频同步模式 (--video-sync)'
 	String get videoSync => '视频同步模式 (--video-sync)';
 
-	/// zh-CN: '跟随音频时钟或显示刷新；显示重采样最平滑但更吃 GPU。'
-	String get videoSyncDesc => '跟随音频时钟或显示刷新；显示重采样最平滑但更吃 GPU。';
+	/// zh-CN: '显示重采样最平滑，更吃 GPU。'
+	String get videoSyncDesc => '显示重采样最平滑，更吃 GPU。';
 
 	/// zh-CN: '音频时钟（mpv 默认）'
 	String get videoSyncAudio => '音频时钟（mpv 默认）';
@@ -10328,8 +10328,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '运动插帧'
 	String get interpolation => '运动插帧';
 
-	/// zh-CN: '--interpolation：配合「显示重采样」，平移更顺滑，更耗 GPU。'
-	String get interpolationDesc => '--interpolation：配合「显示重采样」，平移更顺滑，更耗 GPU。';
+	/// zh-CN: '配合显示重采样，画面平移更顺滑。'
+	String get interpolationDesc => '配合显示重采样，画面平移更顺滑。';
 
 	/// zh-CN: '缩放算法'
 	String get scaleKernel => '缩放算法';
@@ -10376,8 +10376,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '反交错 (--deinterlace)'
 	String get deinterlace => '反交错 (--deinterlace)';
 
-	/// zh-CN: '直播源多为逐行，保持自动；老电视或采集卡才需要。'
-	String get deinterlaceDesc => '直播源多为逐行，保持自动；老电视或采集卡才需要。';
+	/// zh-CN: '保持自动；仅老电视或采集卡需要。'
+	String get deinterlaceDesc => '保持自动；仅老电视或采集卡需要。';
 
 	/// zh-CN: '自动'
 	String get deinterlaceAuto => '自动';
@@ -10391,8 +10391,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '硬解编码范围'
 	String get hwdecCodecs => '硬解编码范围';
 
-	/// zh-CN: '--hwdec-codecs：某编码黑屏或花屏时移出列表，回退软解。'
-	String get hwdecCodecsDesc => '--hwdec-codecs：某编码黑屏或花屏时移出列表，回退软解。';
+	/// zh-CN: '某编码黑屏或花屏时，将它移出列表。'
+	String get hwdecCodecsDesc => '某编码黑屏或花屏时，将它移出列表。';
 
 	/// zh-CN: '全部编码格式'
 	String get hwdecCodecsAll => '全部编码格式';
@@ -10409,8 +10409,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '音频独占'
 	String get audioExclusive => '音频独占';
 
-	/// zh-CN: '--audio-exclusive：独占 WASAPI 设备，其他应用无法出声。'
-	String get audioExclusiveDesc => '--audio-exclusive：独占 WASAPI 设备，其他应用无法出声。';
+	/// zh-CN: '独占声卡输出，其他应用无法出声。'
+	String get audioExclusiveDesc => '独占声卡输出，其他应用无法出声。';
 
 	/// zh-CN: '播放器强制销毁'
 	String get forceDestroy => '播放器强制销毁';
@@ -10652,8 +10652,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '蜂窝网络首选画质'
 	String get preferredQualityCellular => '蜂窝网络首选画质';
 
-	/// zh-CN: '移动数据下的清晰度；Wi-Fi 与有线沿用上面的首选。'
-	String get preferredQualityCellularDesc => '移动数据下的清晰度；Wi-Fi 与有线沿用上面的首选。';
+	/// zh-CN: '移动数据下的清晰度。'
+	String get preferredQualityCellularDesc => '移动数据下的清晰度。';
 
 	/// zh-CN: '原画'
 	String get qualityOriginal => '原画';
@@ -10709,20 +10709,20 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '后台播放'
 	String get backgroundPlay => '后台播放';
 
-	/// zh-CN: '离开应用后继续出声；关闭则切后台即暂停。'
-	String get backgroundPlayDesc => '离开应用后继续出声；关闭则切后台即暂停。';
+	/// zh-CN: '离开应用后继续出声。'
+	String get backgroundPlayDesc => '离开应用后继续出声。';
 
 	/// zh-CN: 'ASMR 睡眠模式'
 	String get asmrSleepMode => 'ASMR 睡眠模式';
 
-	/// zh-CN: '进直播间自动切音频模式，到时暂停。仅 Android。'
-	String get asmrSleepModeDesc => '进直播间自动切音频模式，到时暂停。仅 Android。';
+	/// zh-CN: '进直播间自动切音频，到时暂停（Android）。'
+	String get asmrSleepModeDesc => '进直播间自动切音频，到时暂停（Android）。';
 
 	/// zh-CN: 'ASMR 睡眠时长'
 	String get asmrSleepTimer => 'ASMR 睡眠时长';
 
-	/// zh-CN: '音频模式自动停止前的分钟数，范围 15–1440。'
-	String get asmrSleepTimerDesc => '音频模式自动停止前的分钟数，范围 15–1440。';
+	/// zh-CN: '音频模式自动停止的分钟数。'
+	String get asmrSleepTimerDesc => '音频模式自动停止的分钟数。';
 
 	/// zh-CN: '自定义分钟数'
 	String get asmrSleepCustomMinutes => '自定义分钟数';
@@ -10763,8 +10763,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '播放内核'
 	String get engineTitle => '播放内核';
 
-	/// zh-CN: '直播与视频的播放内核；默认 mpv，移动端可选 IJK 或 BetterPlayer。'
-	String get engineDesc => '直播与视频的播放内核；默认 mpv，移动端可选 IJK 或 BetterPlayer。';
+	/// zh-CN: '直播与视频的播放内核，默认 mpv。'
+	String get engineDesc => '直播与视频的播放内核，默认 mpv。';
 
 	/// zh-CN: 'mpv 播放器'
 	String get playerEngineMpv => 'mpv 播放器';
@@ -10790,8 +10790,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '最大并发刷新'
 	String get maxConcurrentRefresh => '最大并发刷新';
 
-	/// zh-CN: '同时向平台查询的房间数，参考推荐 4，范围 1–20。'
-	String get maxConcurrentRefreshDesc => '同时向平台查询的房间数，参考推荐 4，范围 1–20。';
+	/// zh-CN: '同时查询的房间数，推荐 4。'
+	String get maxConcurrentRefreshDesc => '同时查询的房间数，推荐 4。';
 
 	/// zh-CN: '推荐'
 	String get recommended => '推荐';
@@ -10874,8 +10874,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '自动避让状态色'
 	String get autoClash => '自动避让状态色';
 
-	/// zh-CN: '主题色接近危险或成功色时自动调整，避免选中状态被误读。'
-	String get autoClashDesc => '主题色接近危险或成功色时自动调整，避免选中状态被误读。';
+	/// zh-CN: '主题色接近危险或成功色时自动调整。'
+	String get autoClashDesc => '主题色接近危险或成功色时自动调整。';
 
 	/// zh-CN: '背景'
 	String get navBackground => '背景';
@@ -11000,8 +11000,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '蒙层模式'
 	String get backgroundScrimMode => '蒙层模式';
 
-	/// zh-CN: '自动按文字清晰度加深蒙层；自定义用下方浓度；关闭不加蒙层。'
-	String get backgroundScrimModeDescription => '自动按文字清晰度加深蒙层；自定义用下方浓度；关闭不加蒙层。';
+	/// zh-CN: '自动按文字清晰度加深蒙层。'
+	String get backgroundScrimModeDescription => '自动按文字清晰度加深蒙层。';
 
 	/// zh-CN: '自动'
 	String get backgroundScrimAuto => '自动';
@@ -11015,8 +11015,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '背景模糊'
 	String get backgroundOverlayBlur => '背景模糊';
 
-	/// zh-CN: '模糊壁纸本身，所有背景类型都生效；0 保持清晰。'
-	String get backgroundOverlayBlurDescription => '模糊壁纸本身，所有背景类型都生效；0 保持清晰。';
+	/// zh-CN: '模糊壁纸本身；0 保持清晰。'
+	String get backgroundOverlayBlurDescription => '模糊壁纸本身；0 保持清晰。';
 
 	/// zh-CN: '回到主题底色，已保存的媒体仍保留。'
 	String get backgroundClearDescription => '回到主题底色，已保存的媒体仍保留。';
@@ -11243,8 +11243,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '并入当前目录'
 	String get downloadMerge => '并入当前目录';
 
-	/// zh-CN: '另有 {count} 个已完成的文件在其他目录，可并入当前目录'
-	String downloadMergeDesc({required Object count}) => '另有 ${count} 个已完成的文件在其他目录，可并入当前目录';
+	/// zh-CN: '另有 {count} 个已完成文件在其他目录'
+	String downloadMergeDesc({required Object count}) => '另有 ${count} 个已完成文件在其他目录';
 
 	/// zh-CN: '把其他目录的已完成文件并入当前目录？'
 	String get downloadMergeTitle => '把其他目录的已完成文件并入当前目录？';
@@ -11384,20 +11384,20 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '离开应用时自动小窗'
 	String get autoPip => '离开应用时自动小窗';
 
-	/// zh-CN: '播放中离开应用时把画面留在系统小窗；需要悬浮窗权限。'
-	String get autoPipDesc => '播放中离开应用时把画面留在系统小窗；需要悬浮窗权限。';
+	/// zh-CN: '离开应用时把画面留在系统小窗，需悬浮窗权限。'
+	String get autoPipDesc => '离开应用时把画面留在系统小窗，需悬浮窗权限。';
 
 	/// zh-CN: '直播间小窗播放'
 	String get floatPlay => '直播间小窗播放';
 
-	/// zh-CN: '离开直播间时，把正在播放的画面接续到应用内小窗。'
-	String get floatPlayDesc => '离开直播间时，把正在播放的画面接续到应用内小窗。';
+	/// zh-CN: '离开直播间时接续到小窗。'
+	String get floatPlayDesc => '离开直播间时接续到小窗。';
 
 	/// zh-CN: '视频页小窗播放'
 	String get videoFloatWindow => '视频页小窗播放';
 
-	/// zh-CN: '视频播放页右上角显示「小窗」按钮；退出播放页时接续到应用内小窗。'
-	String get videoFloatWindowDesc => '视频播放页右上角显示「小窗」按钮；退出播放页时接续到应用内小窗。';
+	/// zh-CN: '显示「小窗」按钮；退出时接续小窗。'
+	String get videoFloatWindowDesc => '显示「小窗」按钮；退出时接续小窗。';
 
 	/// zh-CN: '小窗始终置顶'
 	String get windowsPipAlwaysOnTop => '小窗始终置顶';
@@ -11420,14 +11420,14 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '小窗最小宽度'
 	String get windowsPipMinWidth => '小窗最小宽度';
 
-	/// zh-CN: '小窗最小宽度，100–320；离开小窗后恢复常规下限。'
-	String get windowsPipMinWidthDesc => '小窗最小宽度，100–320；离开小窗后恢复常规下限。';
+	/// zh-CN: '小窗最小宽度，100–320。'
+	String get windowsPipMinWidthDesc => '小窗最小宽度，100–320。';
 
 	/// zh-CN: '小窗最小高度'
 	String get windowsPipMinHeight => '小窗最小高度';
 
-	/// zh-CN: '小窗最小高度，60–240；离开小窗后恢复常规下限。'
-	String get windowsPipMinHeightDesc => '小窗最小高度，60–240；离开小窗后恢复常规下限。';
+	/// zh-CN: '小窗最小高度，60–240。'
+	String get windowsPipMinHeightDesc => '小窗最小高度，60–240。';
 
 	/// zh-CN: '自动全屏'
 	String get fullscreenDefault => '自动全屏';
@@ -11438,14 +11438,14 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '竖屏滑动换直播间'
 	String get portraitSwipeSwitch => '竖屏滑动换直播间';
 
-	/// zh-CN: '竖屏直播间滑动画面中段，即可切到上一个或下一个直播间。'
-	String get portraitSwipeSwitchDesc => '竖屏直播间滑动画面中段，即可切到上一个或下一个直播间。';
+	/// zh-CN: '滑动竖屏画面中段切换直播间。'
+	String get portraitSwipeSwitchDesc => '滑动竖屏画面中段切换直播间。';
 
 	/// zh-CN: '播放时保持屏幕常亮'
 	String get keepScreenOn => '播放时保持屏幕常亮';
 
-	/// zh-CN: '房间或频道播放时阻止屏幕自动熄灭；暂停后恢复系统休眠。'
-	String get keepScreenOnDesc => '房间或频道播放时阻止屏幕自动熄灭；暂停后恢复系统休眠。';
+	/// zh-CN: '播放时屏幕不休眠，暂停后恢复。'
+	String get keepScreenOnDesc => '播放时屏幕不休眠，暂停后恢复。';
 
 	/// zh-CN: '控制条自动隐藏'
 	String get controlsAutoHide => '控制条自动隐藏';
@@ -11696,8 +11696,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '显示不能直接播放的直播'
 	String get showUnplayableTitle => '显示不能直接播放的直播';
 
-	/// zh-CN: '付费、加锁、仅限 App 的直播也出现在热门与分区。'
-	String get showUnplayableDesc => '付费、加锁、仅限 App 的直播也出现在热门与分区。';
+	/// zh-CN: '付费、加锁房间也进热门与分区。'
+	String get showUnplayableDesc => '付费、加锁房间也进热门与分区。';
 
 	/// zh-CN: '小窗自由比例'
 	String get windowsPipFreeAspect => '小窗自由比例';
@@ -11903,8 +11903,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: 'YouTube 显示全部聊天'
 	String get youtubeAllChat => 'YouTube 显示全部聊天';
 
-	/// zh-CN: '关闭用网页默认 Top chat；开启请求全部聊天。'
-	String get youtubeAllChatDesc => '关闭用网页默认 Top chat；开启请求全部聊天。';
+	/// zh-CN: '开启请求全部聊天，关闭仅默认。'
+	String get youtubeAllChatDesc => '开启请求全部聊天，关闭仅默认。';
 
 	/// zh-CN: '虎牙优先 H.264'
 	String get preferH264 => '虎牙优先 H.264';
@@ -11915,8 +11915,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '打开剪贴板中的直播间？'
 	String get clipboardRoomTitle => '打开剪贴板中的直播间？';
 
-	/// zh-CN: '检测到 {platform} 的直播间 {roomId}，是否打开？'
-	String clipboardRoomDesc({required Object platform, required Object roomId}) => '检测到 ${platform} 的直播间 ${roomId}，是否打开？';
+	/// zh-CN: '检测到 {platform} 直播间 {roomId}，打开？'
+	String clipboardRoomDesc({required Object platform, required Object roomId}) => '检测到 ${platform} 直播间 ${roomId}，打开？';
 
 	/// zh-CN: '打开直播间'
 	String get clipboardRoomOpen => '打开直播间';
@@ -11924,8 +11924,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '后台仅音频'
 	String get backgroundAudioOnly => '后台仅音频';
 
-	/// zh-CN: '后台播放时关闭视频解码，只保留声音；回到前台恢复画面。'
-	String get backgroundAudioOnlyDesc => '后台播放时关闭视频解码，只保留声音；回到前台恢复画面。';
+	/// zh-CN: '后台只保留声音，回前台恢复画面。'
+	String get backgroundAudioOnlyDesc => '后台只保留声音，回前台恢复画面。';
 
 	/// zh-CN: '关闭画中画时暂停'
 	String get pauseOnPipClose => '关闭画中画时暂停';
@@ -11960,14 +11960,14 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '后台暂停弹幕连接'
 	String get backgroundPauseDanmaku => '后台暂停弹幕连接';
 
-	/// zh-CN: '进后台断开弹幕连接，回来重连；聊天保留。'
-	String get backgroundPauseDanmakuDesc => '进后台断开弹幕连接，回来重连；聊天保留。';
+	/// zh-CN: '进后台断开弹幕连接，回来重连。'
+	String get backgroundPauseDanmakuDesc => '进后台断开弹幕连接，回来重连。';
 
 	/// zh-CN: '斗鱼每 5 分钟自动续期'
 	String get douyuForceRenew => '斗鱼每 5 分钟自动续期';
 
-	/// zh-CN: '登录后定期续期 Cookie，降低长时间观看掉登录的概率。'
-	String get douyuForceRenewDesc => '登录后定期续期 Cookie，降低长时间观看掉登录的概率。';
+	/// zh-CN: '定期续期 Cookie，减少掉登录。'
+	String get douyuForceRenewDesc => '定期续期 Cookie，减少掉登录。';
 
 	/// zh-CN: 'TV 侧栏始终展开'
 	String get tvMenuExpanded => 'TV 侧栏始终展开';
@@ -12020,8 +12020,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '默认清晰度'
 	String get hongguoQuality => '默认清晰度';
 
-	/// zh-CN: '打开剧集时优先请求的清晰度；不存在时自动取更低一档。'
-	String get hongguoQualityDesc => '打开剧集时优先请求的清晰度；不存在时自动取更低一档。';
+	/// zh-CN: '打开剧集时优先的清晰度。'
+	String get hongguoQualityDesc => '打开剧集时优先的清晰度。';
 
 	/// zh-CN: '卡片显示内容'
 	String get hongguoCardVisibleContent => '卡片显示内容';
@@ -12131,8 +12131,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '文件名'
 	String get logFileName => '文件名';
 
-	/// zh-CN: '日志文件与轮转文件的基名；保存的副本仍按时间命名。'
-	String get logFileNameDesc => '日志文件与轮转文件的基名；保存的副本仍按时间命名。';
+	/// zh-CN: '日志文件的基名。'
+	String get logFileNameDesc => '日志文件的基名。';
 
 	/// zh-CN: '例如 PureLive'
 	String get logFileNameHint => '例如 PureLive';
@@ -12161,8 +12161,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '保留文件数'
 	String get logFilesKept => '保留文件数';
 
-	/// zh-CN: '写满一个文件后轮转，超出保留数的旧文件会删除。'
-	String get logFilesKeptDesc => '写满一个文件后轮转，超出保留数的旧文件会删除。';
+	/// zh-CN: '轮转后删除超出的旧文件。'
+	String get logFilesKeptDesc => '轮转后删除超出的旧文件。';
 
 	/// zh-CN: '不限制'
 	String get logFilesKeptUnlimited => '不限制';
@@ -12311,8 +12311,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '启用局域网同步'
 	String get lanSyncEnable => '启用局域网同步';
 
-	/// zh-CN: '打开后本机可被发现并接受配对；设备名与授权保持不变。'
-	String get lanSyncEnableDesc => '打开后本机可被发现并接受配对；设备名与授权保持不变。';
+	/// zh-CN: '打开后本机可被发现并配对。'
+	String get lanSyncEnableDesc => '打开后本机可被发现并配对。';
 
 	/// zh-CN: '本机'
 	String get lanSyncThisDevice => '本机';
@@ -12518,14 +12518,14 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '账号凭据'
 	String get lanSyncScopeSecrets => '账号凭据';
 
-	/// zh-CN: '平台 Cookie、WebDAV 密码等，明文传给对方。'
-	String get lanSyncScopeSecretsDesc => '平台 Cookie、WebDAV 密码等，明文传给对方。';
+	/// zh-CN: 'Cookie 与密码等，明文传给对方。'
+	String get lanSyncScopeSecretsDesc => 'Cookie 与密码等，明文传给对方。';
 
 	/// zh-CN: '要同步凭据，先在「备份与恢复」里打开「包含账号凭据」。'
 	String get lanSyncScopeSecretsOff => '要同步凭据，先在「备份与恢复」里打开「包含账号凭据」。';
 
-	/// zh-CN: '两台设备改了同一项时保留哪一方；判不了的会列出等你决定。'
-	String get lanSyncConflictPolicyDesc => '两台设备改了同一项时保留哪一方；判不了的会列出等你决定。';
+	/// zh-CN: '同一项两边都改时，保留哪一方。'
+	String get lanSyncConflictPolicyDesc => '同一项两边都改时，保留哪一方。';
 
 	/// zh-CN: '授权'
 	String get lanSyncGrants => '授权';
@@ -12827,8 +12827,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '关闭状态的封面按这个间隔轮询，开播即点亮。'
 	String get thumbnailRefreshIntervalDesc => '关闭状态的封面按这个间隔轮询，开播即点亮。';
 
-	/// zh-CN: '窄屏一屏放几张卡片；放不下两张最小宽度时只能是一张。'
-	String get phoneColumnsDesc => '窄屏一屏放几张卡片；放不下两张最小宽度时只能是一张。';
+	/// zh-CN: '窄屏一屏几张卡片。'
+	String get phoneColumnsDesc => '窄屏一屏几张卡片。';
 
 	/// zh-CN: '版本'
 	String get aboutGroupVersion => '版本';
@@ -12841,6 +12841,12 @@ class Translations$settings$zh_CN {
 
 	/// zh-CN: '检查'
 	String get checkNow => '检查';
+
+	/// zh-CN: '页面'
+	String get hongguoPagesGroup => '页面';
+
+	/// zh-CN: '账号'
+	String get vodAccountGroup => '账号';
 }
 
 // Path: shield
@@ -17673,7 +17679,7 @@ extension on Translations {
 			'settings.themeModeLight' => '浅色',
 			'settings.themeModeDark' => '深色',
 			'settings.followBackgroundTone' => '跟随背景明暗',
-			'settings.followBackgroundToneDescription' => '有背景时按壁纸明暗自动选浅色或深色；手动选主题即关闭。',
+			'settings.followBackgroundToneDescription' => '有背景时按壁纸明暗自动选深浅色。',
 			'settings.language' => '语言',
 			'settings.about' => '关于',
 			'settings.refreshRateGroup' => '显示',
@@ -17690,7 +17696,7 @@ extension on Translations {
 			'settings.refreshRateReadOnly' => '此平台只支持读取刷新率',
 			'settings.refreshRateReadOnlyDesc' => '系统未开放接口，显示实际值。',
 			'settings.refreshRateMatchVideo' => '播放时匹配视频帧率',
-			'settings.refreshRateMatchVideoDesc' => '刷新率取视频帧率的整数倍，画面更匀；只在不会闪屏时切换。',
+			'settings.refreshRateMatchVideoDesc' => '取帧率的整数倍，画面更匀。',
 			'settings.refreshRateMatchVideoSingle' => ({required Object rate}) => '这台设备只有 ${rate} Hz，用不上',
 			'settings.refreshRateMatchVideoUnsupported' => '此设备的系统接口不支持按视频内容切换刷新率',
 			'settings.autoCheckUpdate' => '启动时自动检查更新',
@@ -17704,7 +17710,7 @@ extension on Translations {
 			'settings.windowSizeApplyFailed' => '窗口尺寸应用失败。',
 			'settings.windowSizeApplied' => '窗口尺寸已应用。',
 			'settings.startup' => '开机启动',
-			'settings.startupDesc' => '登录系统后自动打开 Pure Live；开关读取真实启动项。',
+			'settings.startupDesc' => '登录系统后自动打开应用。',
 			'settings.startupFailed' => '开机启动设置失败',
 			'settings.splashAnimation' => '启动动画',
 			'settings.splashAnimationDesc' => '启动时先显示应用标记。',
@@ -17744,7 +17750,7 @@ extension on Translations {
 			'settings.themeSeedSystem' => '跟随系统取色',
 			'settings.themeSeedDescription' => '用于按钮、选中态和强调色。',
 			'settings.themeSeedDynamic' => '跟随系统动态取色',
-			'settings.themeSeedDynamicDescription' => '动态取色开启时由系统决定；关闭后可自选主题色。',
+			'settings.themeSeedDynamicDescription' => '开启时由系统取色，关闭可自选。',
 			'settings.dynamicColor' => '动态取色',
 			'settings.dynamicColorDescription' => '用系统壁纸或强调色生成主题。',
 			'settings.themeColorTitle' => '主题色',
@@ -17776,11 +17782,11 @@ extension on Translations {
 			'settings.followsAutoRefresh' => '关注自动刷新',
 			'settings.followsAutoRefreshDesc' => '停留在关注页时按间隔刷新关注列表。',
 			'settings.autoRoomSwitch' => '当前房间不可看时自动换到下一个关注',
-			'settings.autoRoomSwitchDesc' => '房间下播或播不了时，自动换到关注列表里下一个在播的房间。',
+			'settings.autoRoomSwitchDesc' => '下播或播不了时，换下一个在播关注。',
 			'settings.liveAlert' => '开播提醒',
-			'settings.liveAlertDesc' => '关注的主播开播时发系统通知；运行时每 15 分钟检查。',
+			'settings.liveAlertDesc' => '关注开播时发系统通知。',
 			'settings.liveAlertTags' => '提醒标签',
-			'settings.liveAlertTagsDesc' => '只提醒带有所选标签的关注；不选则覆盖全部关注。',
+			'settings.liveAlertTagsDesc' => '只提醒带所选标签的关注。',
 			'settings.liveAlertTagsAll' => '全部关注',
 			'settings.liveAlertTagsNone' => '还没有标签；提醒将覆盖全部关注。',
 			'settings.liveAlertTagCount' => ({required Object selected}) => '已选 ${selected} 个',
@@ -17805,7 +17811,7 @@ extension on Translations {
 			'settings.proxyModeOff' => '不使用代理',
 			'settings.proxyModeOffDesc' => '点播、节目单与备份的请求都直连。',
 			'settings.proxyModeSystem' => '跟随系统代理',
-			'settings.proxyModeSystemDesc' => '使用操作系统自己配置的 HTTP 代理，没有配置时直连。',
+			'settings.proxyModeSystemDesc' => '跟随系统配置的 HTTP 代理。',
 			'settings.proxyModeManual' => '手动代理',
 			'settings.proxyModeManualDesc' => '使用下方填写的主机与端口。',
 			'settings.proxySystemProbing' => '正在检测系统代理…',
@@ -17835,7 +17841,7 @@ extension on Translations {
 			'settings.githubMirrorFailed' => ({required Object error}) => '远程获取失败：${error}',
 			'settings.githubMirrorAdd' => '添加镜像地址',
 			'settings.githubMirrorAddTitle' => '添加镜像地址',
-			'settings.githubMirrorAddDesc' => '填一个 https:// 开头的镜像域名，作为下载前缀。',
+			'settings.githubMirrorAddDesc' => '镜像域名，拼在原始地址前。',
 			'settings.githubMirrorAddInvalid' => '地址无效：需要以 https:// 开头',
 			'settings.githubMirrorEmpty' => '没有可用的镜像地址。',
 			'settings.githubMirrorRestore' => '恢复内置镜像',
@@ -17857,7 +17863,7 @@ extension on Translations {
 			'settings.danmakuChatGiftLines' => '礼物行',
 			'settings.danmakuChatGiftLinesDesc' => '在聊天列显示礼物消息行。',
 			'settings.danmakuChatGiftsAboveTier' => '只看值钱礼物',
-			'settings.danmakuChatGiftsAboveTierDesc' => '免费与廉价礼物不进聊天列，组合礼物攒够一并显示。',
+			'settings.danmakuChatGiftsAboveTierDesc' => '廉价礼物不进聊天列。',
 			'settings.styleTapInteraction' => '点按弹幕',
 			'settings.styleTapInteractionDesc' => '可复制、屏蔽；关闭后只切换控制条。',
 			'settings.styleLongPressInteraction' => '长按弹幕',
@@ -17908,7 +17914,7 @@ extension on Translations {
 			'settings.styleMaxVisible' => '同屏上限',
 			'settings.styleMaxVisibleValue' => ({required Object count}) => '${count} 条',
 			'settings.styleMassMode' => '海量模式',
-			'settings.styleMassModeDesc' => '同屏上限提到 1000 条并用实时渲染，适合超密弹幕。',
+			'settings.styleMassModeDesc' => '同屏上限提到 1000 条，实时渲染。',
 			'settings.styleItalic' => '斜体',
 			'settings.styleTextColor' => '文字颜色',
 			'settings.styleStrokeColor' => '描边颜色',
@@ -18001,7 +18007,7 @@ extension on Translations {
 			'settings.trayQuitRecordingBody' => ({required int count}) => '退出前将停止并保存 ${count} 个录制任务。',
 			'settings.trayQuitRecordingConfirm' => '停止并退出',
 			'settings.font' => '字体',
-			'settings.fontDescription' => 'MiSans 随应用打包，也可换国内或国外字体。',
+			'settings.fontDescription' => 'MiSans 随应用打包，可更换字体。',
 			'settings.fontDefault' => 'MiSans（默认）',
 			'settings.fontSystemChinese' => '系统字体',
 			'settings.fontManagerTitle' => '字体管理',
@@ -18083,9 +18089,9 @@ extension on Translations {
 			'settings.cacheCategoryOther' => '其他',
 			'settings.cacheImagesSection' => '图片缓存',
 			'settings.cacheDiskEnabled' => '启用图片磁盘缓存',
-			'settings.cacheDiskEnabledDesc' => '关闭后图片只走内存与网络；已有文件保留到下次清理。',
+			'settings.cacheDiskEnabledDesc' => '关闭后图片只走内存。',
 			'settings.cacheFreshness' => '缓存策略',
-			'settings.cacheFreshnessDesc' => '更新优先更快换上新封面，省流量保留更久。',
+			'settings.cacheFreshnessDesc' => '更新优先换新封面，省流量。',
 			'settings.cacheFreshnessFresh' => '更新优先',
 			'settings.cacheFreshnessBalanced' => '均衡',
 			'settings.cacheFreshnessThrifty' => '省流量',
@@ -18096,12 +18102,12 @@ extension on Translations {
 			'settings.cacheClearImages' => '清理图片缓存',
 			'settings.cacheClearImagesDesc' => '删除所有临时图片；不影响下载、录制和收藏。',
 			'settings.cacheClearAll' => '清理全部缓存',
-			'settings.cacheClearAllDesc' => '删除全部临时图片、缓存文件与接口内存缓存；不影响下载、录制与收藏。',
+			'settings.cacheClearAllDesc' => '清空所有临时缓存；下载与收藏不受影响。',
 			'settings.cacheClearDone' => ({required Object size}) => '已释放 ${size}',
 			'settings.cacheClearPartial' => ({required Object count}) => '${count} 个文件正在使用，下次清理再试',
 			'settings.cacheClearFailed' => '清理失败，请稍后再试',
 			'settings.preferPlatform' => '首选平台',
-			'settings.preferPlatformDesc' => '热门与分区的优先平台，也是分区列表与搜索的起始平台。',
+			'settings.preferPlatformDesc' => '热门与分区的优先平台。',
 			'settings.preferPlatformFilterHint' => '搜索平台',
 			'settings.preferPlatformFilterEmpty' => '没有匹配的平台',
 			'settings.groupPlayback' => '播放',
@@ -18186,28 +18192,28 @@ extension on Translations {
 			'settings.kernelDescription' => '内核、硬件解码、预设与画质增强。',
 			'settings.playerPresets' => '播放预设',
 			'settings.playerOneClick' => '一键推荐配置',
-			'settings.playerOneClickDesc' => '恢复「标准」预设；播放中的立即生效，其余下次打开。',
+			'settings.playerOneClickDesc' => '恢复「标准」预设。',
 			'settings.playerOneClickConfirmTitle' => '应用推荐配置？',
 			'settings.playerOneClickConfirmBody' => ({required Object preset}) => '切换到「${preset}」并撤销手动输出与解码器；正在播放的直播会短暂重建。',
 			'settings.playerOneClickApplied' => ({required Object preset}) => '已应用「${preset}」',
 			'settings.playerCompatFix' => '花屏 / 绿屏修复',
-			'settings.playerCompatFixDesc' => '仅 Android；直出表面并强制硬解，音画不同步或撕裂时先试。',
+			'settings.playerCompatFixDesc' => '仅 Android；强制硬解直出，音画不同步时先试。',
 			'settings.presetBalanced' => '标准（引擎默认）',
-			'settings.presetBalancedDesc' => '全部交给引擎决定，仅附加直播所需的缓冲调优；大多数设备最稳，也是其它预设的基线。',
+			'settings.presetBalancedDesc' => '引擎默认加直播缓冲调优，大多数设备最稳。',
 			'settings.presetCompat' => 'Android 硬解兼容',
-			'settings.presetCompatDesc' => 'Android 专用：mediacodec_embed 直出表面并强制硬解。默认路径花屏、绿屏或音画不同步时使用。',
+			'settings.presetCompatDesc' => 'Android 专用：直出表面强制硬解，花屏或音画不同步时用。',
 			'settings.presetRtxVsr' => 'RTX 视频超分辨率',
-			'settings.presetRtxVsrDesc' => 'Windows + NVIDIA 专用：d3d11va 硬解叠加 RTX Video Super Resolution，把低清源放大到高分屏。',
+			'settings.presetRtxVsrDesc' => 'Windows + NVIDIA 专用：硬解叠加 RTX 超分放大。',
 			'settings.presetLowEnd' => '低配流畅',
-			'settings.presetLowEndDesc' => '软解线程上限 2、lowres 降采样、跳过环路滤波、小缓冲；核显或老机器用。',
+			'settings.presetLowEndDesc' => '限软解线程、降采样、小缓冲，老机器用。',
 			'settings.presetStableNetwork' => '弱网稳定',
-			'settings.presetStableNetworkDesc' => '加大缓冲与预读、开启强制可拖动与重连退避；用内存换流畅，适合跨网或信号边缘的源。',
+			'settings.presetStableNetworkDesc' => '加大缓冲与重连退避，用内存换流畅。',
 			'settings.presetLowLatency' => '低延迟',
-			'settings.presetLowLatencyDesc' => '最小缓冲 + 解码/渲染双端丢帧，牺牲抗抖动换低延迟。适合赛事直播、连麦互动等时效优先的场景。',
+			'settings.presetLowLatencyDesc' => '最小缓冲、双端丢帧，牺牲抗抖动换低延迟。',
 			'settings.playerPresetApplied' => '已应用预设',
 			'settings.playerOutputLockedByPreset' => '已由当前预设固定',
 			'settings.hardwareDecoder' => '硬件解码器 (--hwdec)',
-			'settings.hardwareDecoderDesc' => '选择 mpv 的 hwdec 解码器（自定义输出开启时生效）。',
+			'settings.hardwareDecoderDesc' => 'mpv 的硬解解码器，自定义输出时生效。',
 			'settings.hardwareDecoderSoftware' => 'no（软件解码，兼容性最好）',
 			'settings.hardwareDecoderAuto' => 'auto（任意硬解路径，兼容性有风险）',
 			'settings.hardwareDecoderAutoSafe' => 'auto-safe（白名单内安全硬解，推荐）',
@@ -18252,7 +18258,7 @@ extension on Translations {
 			'settings.audioOutputPipewire' => 'PipeWire（Linux 新声音栈）',
 			'settings.audioOutputNull' => 'null（不输出声音，静音调试）',
 			'settings.videoSync' => '视频同步模式 (--video-sync)',
-			'settings.videoSyncDesc' => '跟随音频时钟或显示刷新；显示重采样最平滑但更吃 GPU。',
+			'settings.videoSyncDesc' => '显示重采样最平滑，更吃 GPU。',
 			'settings.videoSyncAudio' => '音频时钟（mpv 默认）',
 			'settings.videoSyncDisplayResample' => '显示重采样（最平滑，吃 GPU）',
 			'settings.videoSyncDisplayResampleVdrop' => '显示重采样 + 视频丢帧',
@@ -18262,7 +18268,7 @@ extension on Translations {
 			'settings.videoSyncDisplayDesync' => '显示时钟 + 不同步',
 			'settings.videoSyncDesync' => '完全不同步（调试）',
 			'settings.interpolation' => '运动插帧',
-			'settings.interpolationDesc' => '--interpolation：配合「显示重采样」，平移更顺滑，更耗 GPU。',
+			'settings.interpolationDesc' => '配合显示重采样，画面平移更顺滑。',
 			'settings.scaleKernel' => '缩放算法',
 			'settings.scaleKernelDesc' => '放大画面时的重采样算法。',
 			'settings.scaleLanczos' => 'Lanczos（均衡推荐）',
@@ -18278,18 +18284,18 @@ extension on Translations {
 			'settings.scaleBilinear' => '双线性（最快，最糊）',
 			'settings.scaleNearest' => '最近邻（块状）',
 			'settings.deinterlace' => '反交错 (--deinterlace)',
-			'settings.deinterlaceDesc' => '直播源多为逐行，保持自动；老电视或采集卡才需要。',
+			'settings.deinterlaceDesc' => '保持自动；仅老电视或采集卡需要。',
 			'settings.deinterlaceAuto' => '自动',
 			'settings.deinterlaceOff' => '关闭',
 			'settings.deinterlaceOn' => '开启（隔行源才需要）',
 			'settings.hwdecCodecs' => '硬解编码范围',
-			'settings.hwdecCodecsDesc' => '--hwdec-codecs：某编码黑屏或花屏时移出列表，回退软解。',
+			'settings.hwdecCodecsDesc' => '某编码黑屏或花屏时，将它移出列表。',
 			'settings.hwdecCodecsAll' => '全部编码格式',
 			'settings.hwdecCodecsH264Hevc' => 'H264 + HEVC',
 			'settings.hwdecCodecsH264HevcVp9' => 'H264 + HEVC + VP9',
 			'settings.hwdecCodecsH264HevcVp9Av1' => 'H264 + HEVC + VP9 + AV1',
 			'settings.audioExclusive' => '音频独占',
-			'settings.audioExclusiveDesc' => '--audio-exclusive：独占 WASAPI 设备，其他应用无法出声。',
+			'settings.audioExclusiveDesc' => '独占声卡输出，其他应用无法出声。',
 			'settings.forceDestroy' => '播放器强制销毁',
 			'settings.forceDestroyDesc' => '离开房间即销毁播放器；关闭则保留下次复用。',
 			'settings.mpvAdvanced' => 'mpv 高级设置',
@@ -18372,7 +18378,7 @@ extension on Translations {
 			'settings.preferredQuality' => '首选画质',
 			'settings.preferredQualityDesc' => '进房间的首选清晰度；没有同名档位就近选择。',
 			'settings.preferredQualityCellular' => '蜂窝网络首选画质',
-			'settings.preferredQualityCellularDesc' => '移动数据下的清晰度；Wi-Fi 与有线沿用上面的首选。',
+			'settings.preferredQualityCellularDesc' => '移动数据下的清晰度。',
 			'settings.qualityOriginal' => '原画',
 			'settings.qualityBluRay8M' => '蓝光 8M',
 			'settings.qualityBluRay4M' => '蓝光 4M',
@@ -18391,11 +18397,11 @@ extension on Translations {
 			'settings.globalMute' => '全局静音',
 			'settings.globalMuteDesc' => '静音现在与之后打开的房间、频道和视频。',
 			'settings.backgroundPlay' => '后台播放',
-			'settings.backgroundPlayDesc' => '离开应用后继续出声；关闭则切后台即暂停。',
+			'settings.backgroundPlayDesc' => '离开应用后继续出声。',
 			'settings.asmrSleepMode' => 'ASMR 睡眠模式',
-			'settings.asmrSleepModeDesc' => '进直播间自动切音频模式，到时暂停。仅 Android。',
+			'settings.asmrSleepModeDesc' => '进直播间自动切音频，到时暂停（Android）。',
 			'settings.asmrSleepTimer' => 'ASMR 睡眠时长',
-			'settings.asmrSleepTimerDesc' => '音频模式自动停止前的分钟数，范围 15–1440。',
+			'settings.asmrSleepTimerDesc' => '音频模式自动停止的分钟数。',
 			'settings.asmrSleepCustomMinutes' => '自定义分钟数',
 			'settings.asmrSleepRange' => '15–1440 分钟',
 			'settings.fit' => '画面比例',
@@ -18409,7 +18415,7 @@ extension on Translations {
 			'settings.danmakuDisplayModeBottom' => '底部显示',
 			'settings.kernelDeferredTip' => '以上改动在下一次打开播放器时生效',
 			'settings.engineTitle' => '播放内核',
-			'settings.engineDesc' => '直播与视频的播放内核；默认 mpv，移动端可选 IJK 或 BetterPlayer。',
+			'settings.engineDesc' => '直播与视频的播放内核，默认 mpv。',
 			'settings.playerEngineMpv' => 'mpv 播放器',
 			'settings.playerEngineIjk' => 'IJK 播放器',
 			'settings.playerEngineBetterPlayer' => 'BetterPlayer',
@@ -18418,7 +18424,7 @@ extension on Translations {
 			'settings.refreshOnResume' => '返回应用时刷新关注',
 			'settings.refreshOnResumeDesc' => '切回应用时刷新一遍关注列表的状态。',
 			'settings.maxConcurrentRefresh' => '最大并发刷新',
-			'settings.maxConcurrentRefreshDesc' => '同时向平台查询的房间数，参考推荐 4，范围 1–20。',
+			'settings.maxConcurrentRefreshDesc' => '同时查询的房间数，推荐 4。',
 			'settings.recommended' => '推荐',
 			'settings.refreshThumbnails' => '自动刷新封面',
 			'settings.refreshThumbnailsDesc' => '定期清空图片缓存，封面与头像重新下载。',
@@ -18446,7 +18452,7 @@ extension on Translations {
 			'settings.selectionSoft' => '柔和',
 			'settings.selectionStrong' => '强烈',
 			'settings.autoClash' => '自动避让状态色',
-			'settings.autoClashDesc' => '主题色接近危险或成功色时自动调整，避免选中状态被误读。',
+			'settings.autoClashDesc' => '主题色接近危险或成功色时自动调整。',
 			'settings.navBackground' => '背景',
 			'settings.backgroundDescription' => '用图片、视频或颜色铺底。',
 			'settings.backgroundImagesTitle' => '在线图片',
@@ -18488,12 +18494,12 @@ extension on Translations {
 			'settings.backgroundMask' => '蒙层浓度',
 			'settings.backgroundMaskDescription' => '壁纸上的压暗或提亮蒙层；越浓文字越清楚。',
 			'settings.backgroundScrimMode' => '蒙层模式',
-			'settings.backgroundScrimModeDescription' => '自动按文字清晰度加深蒙层；自定义用下方浓度；关闭不加蒙层。',
+			'settings.backgroundScrimModeDescription' => '自动按文字清晰度加深蒙层。',
 			'settings.backgroundScrimAuto' => '自动',
 			'settings.backgroundScrimCustom' => '自定义',
 			'settings.backgroundScrimOff' => '关闭',
 			'settings.backgroundOverlayBlur' => '背景模糊',
-			'settings.backgroundOverlayBlurDescription' => '模糊壁纸本身，所有背景类型都生效；0 保持清晰。',
+			'settings.backgroundOverlayBlurDescription' => '模糊壁纸本身；0 保持清晰。',
 			'settings.backgroundClearDescription' => '回到主题底色，已保存的媒体仍保留。',
 			'settings.backgroundClear' => '清除背景',
 			'settings.backgroundGlass' => '界面玻璃',
@@ -18569,7 +18575,7 @@ extension on Translations {
 			'settings.downloadFilterReset' => '清空筛选',
 			'settings.downloadRecheck' => '重新检查文件',
 			'settings.downloadMerge' => '并入当前目录',
-			'settings.downloadMergeDesc' => ({required Object count}) => '另有 ${count} 个已完成的文件在其他目录，可并入当前目录',
+			'settings.downloadMergeDesc' => ({required Object count}) => '另有 ${count} 个已完成文件在其他目录',
 			'settings.downloadMergeTitle' => '把其他目录的已完成文件并入当前目录？',
 			'settings.downloadMergeBody' => ({required Object count}) => '${count} 个已完成的文件在其他目录。同一个磁盘内只做改名；跨磁盘先复制、核对字节数，核对通过才删源。任一文件失败都原样留在原目录，记录仍指向它，不会留下断链。没下完的与下载中的不在其列。',
 			'settings.downloadMergeRunning' => ({required Object done, required Object total, required Object name}) => '正在并入 ${done}/${total}：${name}',
@@ -18616,11 +18622,11 @@ extension on Translations {
 			'settings.releaseKindOther' => '文件',
 			'settings.sitesKeepOne' => '至少保留一个平台',
 			'settings.autoPip' => '离开应用时自动小窗',
-			'settings.autoPipDesc' => '播放中离开应用时把画面留在系统小窗；需要悬浮窗权限。',
+			'settings.autoPipDesc' => '离开应用时把画面留在系统小窗，需悬浮窗权限。',
 			'settings.floatPlay' => '直播间小窗播放',
-			'settings.floatPlayDesc' => '离开直播间时，把正在播放的画面接续到应用内小窗。',
+			'settings.floatPlayDesc' => '离开直播间时接续到小窗。',
 			'settings.videoFloatWindow' => '视频页小窗播放',
-			'settings.videoFloatWindowDesc' => '视频播放页右上角显示「小窗」按钮；退出播放页时接续到应用内小窗。',
+			'settings.videoFloatWindowDesc' => '显示「小窗」按钮；退出时接续小窗。',
 			'settings.windowsPipAlwaysOnTop' => '小窗始终置顶',
 			'settings.windowsPipAlwaysOnTopDesc' => '小窗始终置顶。',
 			'settings.rememberPipPosition' => '记住小窗位置',
@@ -18628,15 +18634,15 @@ extension on Translations {
 			'settings.windowsPipBaseSize' => '小窗基准尺寸',
 			'settings.windowsPipBaseSizeDesc' => '横向取长边，竖向取高；范围 200–720。',
 			'settings.windowsPipMinWidth' => '小窗最小宽度',
-			'settings.windowsPipMinWidthDesc' => '小窗最小宽度，100–320；离开小窗后恢复常规下限。',
+			'settings.windowsPipMinWidthDesc' => '小窗最小宽度，100–320。',
 			'settings.windowsPipMinHeight' => '小窗最小高度',
-			'settings.windowsPipMinHeightDesc' => '小窗最小高度，60–240；离开小窗后恢复常规下限。',
+			'settings.windowsPipMinHeightDesc' => '小窗最小高度，60–240。',
 			'settings.fullscreenDefault' => '自动全屏',
 			'settings.fullscreenDefaultDesc' => '当进入直播播放页，自动进入全屏',
 			'settings.portraitSwipeSwitch' => '竖屏滑动换直播间',
-			'settings.portraitSwipeSwitchDesc' => '竖屏直播间滑动画面中段，即可切到上一个或下一个直播间。',
+			'settings.portraitSwipeSwitchDesc' => '滑动竖屏画面中段切换直播间。',
 			'settings.keepScreenOn' => '播放时保持屏幕常亮',
-			'settings.keepScreenOnDesc' => '房间或频道播放时阻止屏幕自动熄灭；暂停后恢复系统休眠。',
+			'settings.keepScreenOnDesc' => '播放时屏幕不休眠，暂停后恢复。',
 			'settings.controlsAutoHide' => '控制条自动隐藏',
 			'settings.controlsAutoHideDesc' => '播放时空闲这么久后隐藏控制条。',
 			'settings.controlsAutoHideValue' => ({required int count}) => '${count} 秒',
@@ -18720,7 +18726,7 @@ extension on Translations {
 			'settings.tagSortTip' => '拖动左侧把手调整顺序，关注页的标签栏按这个顺序显示。',
 			'settings.tagRooms' => ({required int count}) => '${count} 个直播间',
 			'settings.showUnplayableTitle' => '显示不能直接播放的直播',
-			'settings.showUnplayableDesc' => '付费、加锁、仅限 App 的直播也出现在热门与分区。',
+			'settings.showUnplayableDesc' => '付费、加锁房间也进热门与分区。',
 			'settings.windowsPipFreeAspect' => '小窗自由比例',
 			'settings.windowsPipFreeAspectDesc' => '可自由压高度或拉宽度；关闭则保持视频形状。',
 			'settings.windowsPipResetPosition' => '重置小窗位置和大小',
@@ -18789,14 +18795,14 @@ extension on Translations {
 			'settings.holdDanmakuOnPress' => '按住冻结',
 			'settings.holdDanmakuOnPressDesc' => '按住时暂停，松手继续。',
 			'settings.youtubeAllChat' => 'YouTube 显示全部聊天',
-			'settings.youtubeAllChatDesc' => '关闭用网页默认 Top chat；开启请求全部聊天。',
+			'settings.youtubeAllChatDesc' => '开启请求全部聊天，关闭仅默认。',
 			'settings.preferH264' => '虎牙优先 H.264',
 			'settings.preferH264Desc' => '多种编码时优先 H.264，兼容性更好。',
 			'settings.clipboardRoomTitle' => '打开剪贴板中的直播间？',
-			'settings.clipboardRoomDesc' => ({required Object platform, required Object roomId}) => '检测到 ${platform} 的直播间 ${roomId}，是否打开？',
+			'settings.clipboardRoomDesc' => ({required Object platform, required Object roomId}) => '检测到 ${platform} 直播间 ${roomId}，打开？',
 			'settings.clipboardRoomOpen' => '打开直播间',
 			'settings.backgroundAudioOnly' => '后台仅音频',
-			'settings.backgroundAudioOnlyDesc' => '后台播放时关闭视频解码，只保留声音；回到前台恢复画面。',
+			'settings.backgroundAudioOnlyDesc' => '后台只保留声音，回前台恢复画面。',
 			'settings.pauseOnPipClose' => '关闭画中画时暂停',
 			'settings.pauseOnPipCloseDesc' => '关小窗即暂停，回应用继续。',
 			'settings.chatGiftsAboveTier' => '只显示贵重礼物',
@@ -18808,9 +18814,9 @@ extension on Translations {
 			'settings.floatWindowMedium' => '中',
 			'settings.floatWindowLarge' => '大',
 			'settings.backgroundPauseDanmaku' => '后台暂停弹幕连接',
-			'settings.backgroundPauseDanmakuDesc' => '进后台断开弹幕连接，回来重连；聊天保留。',
+			'settings.backgroundPauseDanmakuDesc' => '进后台断开弹幕连接，回来重连。',
 			'settings.douyuForceRenew' => '斗鱼每 5 分钟自动续期',
-			'settings.douyuForceRenewDesc' => '登录后定期续期 Cookie，降低长时间观看掉登录的概率。',
+			'settings.douyuForceRenewDesc' => '定期续期 Cookie，减少掉登录。',
 			'settings.tvMenuExpanded' => 'TV 侧栏始终展开',
 			'settings.tvMenuExpandedDesc' => '侧栏常显名称；关闭后用图标轨。',
 			'settings.backgroundPreviewSettingsTitle' => '播放设置',
@@ -18828,7 +18834,7 @@ extension on Translations {
 			'settings.hongguoDanmakuDesc' => '弹幕开关与字号、透明度、速度、密度。',
 			'settings.hongguoDeviceDesc' => '本机注册的设备身份，可在这里重置。',
 			'settings.hongguoQuality' => '默认清晰度',
-			'settings.hongguoQualityDesc' => '打开剧集时优先请求的清晰度；不存在时自动取更低一档。',
+			'settings.hongguoQualityDesc' => '打开剧集时优先的清晰度。',
 			'settings.hongguoCardVisibleContent' => '卡片显示内容',
 			'settings.hongguoCardRank' => '榜单排名',
 			'settings.hongguoCardTags' => '来源标签',
@@ -18867,7 +18873,7 @@ extension on Translations {
 			'settings.logFile' => '写入日志文件',
 			'settings.logFileDesc' => '关闭后只保留内存中的最近日志。',
 			'settings.logFileName' => '文件名',
-			'settings.logFileNameDesc' => '日志文件与轮转文件的基名；保存的副本仍按时间命名。',
+			'settings.logFileNameDesc' => '日志文件的基名。',
 			'settings.logFileNameHint' => '例如 PureLive',
 			'settings.logExportFormat' => '保存格式',
 			'settings.logExportFormatDesc' => '「保存到本地」导出日志时使用的文件格式。',
@@ -18877,7 +18883,7 @@ extension on Translations {
 			'settings.logFileMaxBytes' => '单文件上限',
 			'settings.logFileMaxBytesDesc' => '写满就切到下一个文件。',
 			'settings.logFilesKept' => '保留文件数',
-			'settings.logFilesKeptDesc' => '写满一个文件后轮转，超出保留数的旧文件会删除。',
+			'settings.logFilesKeptDesc' => '轮转后删除超出的旧文件。',
 			'settings.logFilesKeptUnlimited' => '不限制',
 			'settings.logDirectory' => '日志目录',
 			'settings.logDirectoryResetTitle' => '恢复默认目录',
@@ -18927,7 +18933,7 @@ extension on Translations {
 			'settings.lanSync' => '局域网同步',
 			'settings.lanSyncDescription' => '与局域网设备按内容勾选同步。',
 			'settings.lanSyncEnable' => '启用局域网同步',
-			'settings.lanSyncEnableDesc' => '打开后本机可被发现并接受配对；设备名与授权保持不变。',
+			'settings.lanSyncEnableDesc' => '打开后本机可被发现并配对。',
 			'settings.lanSyncThisDevice' => '本机',
 			'settings.lanSyncDevices' => '设备',
 			'settings.lanSyncPairedCount' => ({required int count}) => '${count} 台已配对',
@@ -18996,9 +19002,9 @@ extension on Translations {
 			'settings.lanSyncScopeModules' => '模块',
 			'settings.lanSyncScopeModulesDesc' => 'IPTV、红果、点播、站点与浏览的偏好。',
 			'settings.lanSyncScopeSecrets' => '账号凭据',
-			'settings.lanSyncScopeSecretsDesc' => '平台 Cookie、WebDAV 密码等，明文传给对方。',
+			'settings.lanSyncScopeSecretsDesc' => 'Cookie 与密码等，明文传给对方。',
 			'settings.lanSyncScopeSecretsOff' => '要同步凭据，先在「备份与恢复」里打开「包含账号凭据」。',
-			'settings.lanSyncConflictPolicyDesc' => '两台设备改了同一项时保留哪一方；判不了的会列出等你决定。',
+			'settings.lanSyncConflictPolicyDesc' => '同一项两边都改时，保留哪一方。',
 			'settings.lanSyncGrants' => '授权',
 			'settings.lanSyncGrantsTitle' => ({required String name}) => '「${name}」的授权',
 			'settings.lanSyncGrantsIntro' => '按内容决定这台设备能从本机读取什么、能改动本机的什么。',
@@ -19099,11 +19105,13 @@ extension on Translations {
 			'settings.backgroundGroup' => '后台播放',
 			'settings.refreshIntervalDesc' => '关注页在前台时，按这个间隔自动刷新一次。',
 			'settings.thumbnailRefreshIntervalDesc' => '关闭状态的封面按这个间隔轮询，开播即点亮。',
-			'settings.phoneColumnsDesc' => '窄屏一屏放几张卡片；放不下两张最小宽度时只能是一张。',
+			'settings.phoneColumnsDesc' => '窄屏一屏几张卡片。',
 			'settings.aboutGroupVersion' => '版本',
 			'settings.aboutGroupRelease' => '发布',
 			'settings.aboutGroupProject' => '项目',
 			'settings.checkNow' => '检查',
+			'settings.hongguoPagesGroup' => '页面',
+			'settings.vodAccountGroup' => '账号',
 			'shield.title' => '弹幕屏蔽',
 			'shield.description' => '按关键词、用户与相似度过滤直播间弹幕，规则保存在本机。',
 			'shield.masterTitle' => '总开关',
@@ -19366,10 +19374,10 @@ extension on Translations {
 			'vod.opening' => '正在打开视频…',
 			'vod.openFailed' => '视频打开失败',
 			'vod.up' => 'UP主',
-			'vod.uploaderVideos' => ({required Object count}) => '${count} 个视频',
-			'vod.openingSpeed' => '默认倍速',
 			_ => null,
 		} ?? switch (path) {
+			'vod.uploaderVideos' => ({required Object count}) => '${count} 个视频',
+			'vod.openingSpeed' => '默认倍速',
 			'vod.openingSpeedDesc' => '打开视频时的倍速；播放器菜单只改当前视频。',
 			'vod.finishAction' => '播放结束动作',
 			'vod.finishActionDesc' => '一集播完之后做什么。',

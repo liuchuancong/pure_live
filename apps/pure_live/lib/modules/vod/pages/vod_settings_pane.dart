@@ -158,6 +158,7 @@ final class VodPlaybackPane extends ConsumerWidget {
           ],
         ),
         DsListSection(
+          header: Text(t.settings.vodAccountGroup),
           children: [
             DsListRow(
               leading: DsIcon(appSession == null ? DsIcons.qrCode : DsIcons.circleUser),

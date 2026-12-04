@@ -3019,7 +3019,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get themeModeLight => 'Light';
 	@override String get themeModeDark => 'Dark';
 	@override String get followBackgroundTone => 'Follow background brightness';
-	@override String get followBackgroundToneDescription => 'Picks light or dark from the wallpaper; choosing a theme yourself turns it off.';
+	@override String get followBackgroundToneDescription => 'With a background, the scheme follows the wallpaper.';
 	@override String get language => 'Language';
 	@override String get about => 'About';
 	@override String get refreshRateGroup => 'Display';
@@ -3036,7 +3036,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get refreshRateReadOnly => 'This platform exposes reading only';
 	@override String get refreshRateReadOnlyDesc => 'The system exposes no API; this is the real value.';
 	@override String get refreshRateMatchVideo => 'Match the video frame rate while playing';
-	@override String get refreshRateMatchVideoDesc => 'The refresh rate locks to a multiple of the video\'s, for steadier motion; it only switches when that cannot flicker.';
+	@override String get refreshRateMatchVideoDesc => 'Locks to a multiple of the video\'s frame rate.';
 	@override String refreshRateMatchVideoSingle({required Object rate}) => 'This device only has ${rate} Hz, so there is nothing to match';
 	@override String get refreshRateMatchVideoUnsupported => 'This device\'s system interface cannot switch the refresh rate to match video content';
 	@override String get autoCheckUpdate => 'Check for updates at startup';
@@ -3050,7 +3050,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get windowSizeApplyFailed => 'The window size could not be applied.';
 	@override String get windowSizeApplied => 'Window size applied.';
 	@override String get startup => 'Start at login';
-	@override String get startupDesc => 'Open Pure Live after you sign in; the switch reads the real system entry.';
+	@override String get startupDesc => 'Opens the app after you sign in.';
 	@override String get startupFailed => 'The login setting could not be changed';
 	@override String get splashAnimation => 'Startup animation';
 	@override String get splashAnimationDesc => 'Shows the app mark at launch.';
@@ -3090,7 +3090,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get themeSeedSystem => 'Follow the system accent';
 	@override String get themeSeedDescription => 'Drives buttons, selection and emphasis.';
 	@override String get themeSeedDynamic => 'Follow the system\'s dynamic colour';
-	@override String get themeSeedDynamicDescription => 'Chosen by the system while dynamic colour is on; turn it off to pick an accent.';
+	@override String get themeSeedDynamicDescription => 'On, the system picks the seed; off, you do.';
 	@override String get dynamicColor => 'Dynamic colour';
 	@override String get dynamicColorDescription => 'Builds the theme from the wallpaper or accent colour.';
 	@override String get themeColorTitle => 'Accent colour';
@@ -3122,11 +3122,11 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get followsAutoRefresh => 'Refresh follows automatically';
 	@override String get followsAutoRefreshDesc => 'Refreshes the follow list on an interval while the page is open.';
 	@override String get autoRoomSwitch => 'Move to the next follow when a room turns unwatchable';
-	@override String get autoRoomSwitchDesc => 'When a room ends or stalls, the next live follow takes its place.';
+	@override String get autoRoomSwitchDesc => 'When a room ends, the next follow takes over.';
 	@override String get liveAlert => 'Live alerts';
-	@override String get liveAlertDesc => 'Post a system notification when a followed room starts broadcasting; checked every 15 minutes while the app runs.';
+	@override String get liveAlertDesc => 'Notifies when a followed room goes live.';
 	@override String get liveAlertTags => 'Alert tags';
-	@override String get liveAlertTagsDesc => 'Only these tags\' follows notify; no tag covers every follow.';
+	@override String get liveAlertTagsDesc => 'Only follows with the chosen tags.';
 	@override String get liveAlertTagsAll => 'All follows';
 	@override String get liveAlertTagsNone => 'No tags yet; alerts cover every follow.';
 	@override String liveAlertTagCount({required Object selected}) => '${selected} selected';
@@ -3151,7 +3151,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get proxyModeOff => 'No proxy';
 	@override String get proxyModeOffDesc => 'The vod, guide and backup requests all go direct.';
 	@override String get proxyModeSystem => 'Follow the system proxy';
-	@override String get proxyModeSystemDesc => 'Uses the HTTP proxy the operating system itself is configured to use, or goes direct when it names none.';
+	@override String get proxyModeSystemDesc => 'Follows the system\'s own HTTP proxy.';
 	@override String get proxyModeManual => 'Manual proxy';
 	@override String get proxyModeManualDesc => 'Uses the host and port typed below.';
 	@override String get proxySystemProbing => 'Checking the system proxy…';
@@ -3179,7 +3179,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String githubMirrorFailed({required Object error}) => 'The remote list could not be fetched: ${error}';
 	@override String get githubMirrorAdd => 'Add a mirror address';
 	@override String get githubMirrorAddTitle => 'Add a mirror address';
-	@override String get githubMirrorAddDesc => 'An https:// mirror domain used as a prefix in front of the original address.';
+	@override String get githubMirrorAddDesc => 'A mirror domain prefixed onto the original address.';
 	@override String get githubMirrorAddInvalid => 'Invalid address: it must start with https://';
 	@override String get githubMirrorEmpty => 'No usable mirror addresses.';
 	@override String get githubMirrorRestore => 'Restore the built-in mirrors';
@@ -3201,7 +3201,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get danmakuChatGiftLines => 'Gift lines';
 	@override String get danmakuChatGiftLinesDesc => 'Show the chat list\'s gift messages as lines.';
 	@override String get danmakuChatGiftsAboveTier => 'Valuable gifts only';
-	@override String get danmakuChatGiftsAboveTierDesc => 'Free and cheap gifts stay out of the chat list; a combo shows once it adds up.';
+	@override String get danmakuChatGiftsAboveTierDesc => 'Cheap gifts stay out of the chat list.';
 	@override String get styleTapInteraction => 'Tap danmaku';
 	@override String get styleTapInteractionDesc => 'Copy or block a message; off, a tap only toggles the controls.';
 	@override String get styleLongPressInteraction => 'Long-press danmaku';
@@ -3252,7 +3252,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get styleMaxVisible => 'On-screen limit';
 	@override String styleMaxVisibleValue({required Object count}) => '${count}';
 	@override String get styleMassMode => 'Mass mode';
-	@override String get styleMassModeDesc => 'Raises the same-screen limit to 1000 and uses realtime rendering for very busy rooms.';
+	@override String get styleMassModeDesc => 'Raises the on-screen limit to 1000, realtime rendering.';
 	@override String get styleItalic => 'Italic';
 	@override String get styleTextColor => 'Text color';
 	@override String get styleStrokeColor => 'Outline colour';
@@ -3345,7 +3345,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String trayQuitRecordingBody({required int count}) => '${count} recording(s) will stop and save before the app exits.';
 	@override String get trayQuitRecordingConfirm => 'Stop and quit';
 	@override String get font => 'Font';
-	@override String get fontDescription => 'MiSans ships with the app; swap in a domestic or overseas family.';
+	@override String get fontDescription => 'MiSans ships with the app; the font is swappable.';
 	@override String get fontDefault => 'MiSans (default)';
 	@override String get fontSystemChinese => 'System font';
 	@override String get fontManagerTitle => 'Font manager';
@@ -3427,9 +3427,9 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get cacheCategoryOther => 'Other';
 	@override String get cacheImagesSection => 'Image cache';
 	@override String get cacheDiskEnabled => 'Cache images on disk';
-	@override String get cacheDiskEnabledDesc => 'Off keeps memory and network only; existing files stay until the next clear.';
+	@override String get cacheDiskEnabledDesc => 'Off, images stay in memory only.';
 	@override String get cacheFreshness => 'Freshness';
-	@override String get cacheFreshnessDesc => 'Update first swaps covers sooner; save data keeps them longer.';
+	@override String get cacheFreshnessDesc => 'Refreshes favour new covers; data saved.';
 	@override String get cacheFreshnessFresh => 'Update first';
 	@override String get cacheFreshnessBalanced => 'Balanced';
 	@override String get cacheFreshnessThrifty => 'Save data';
@@ -3440,12 +3440,12 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get cacheClearImages => 'Clear image cache';
 	@override String get cacheClearImagesDesc => 'Deletes every temporary image; downloads, recordings and favourites stay.';
 	@override String get cacheClearAll => 'Clear all cache';
-	@override String get cacheClearAllDesc => 'Clears every temp image, cache file and in-memory cache; downloads, recordings and favourites stay.';
+	@override String get cacheClearAllDesc => 'Clears every temp cache; downloads and favourites stay.';
 	@override String cacheClearDone({required Object size}) => 'Freed ${size}';
 	@override String cacheClearPartial({required Object count}) => '${count} files are in use; the next cleanup retries';
 	@override String get cacheClearFailed => 'Cleanup failed; try again later';
 	@override String get preferPlatform => 'Preferred platform';
-	@override String get preferPlatformDesc => 'The platform the popular and areas pages open on, and the one a zone\'s room list and a search start from.';
+	@override String get preferPlatformDesc => 'The platform popular and areas open on.';
 	@override String get preferPlatformFilterHint => 'Search platforms';
 	@override String get preferPlatformFilterEmpty => 'No platforms match';
 	@override String get groupPlayback => 'Playback';
@@ -3530,28 +3530,28 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get kernelDescription => 'Engine, hardware decoding, presets and picture enhancement.';
 	@override String get playerPresets => 'Playback presets';
 	@override String get playerOneClick => 'One-click recommended setup';
-	@override String get playerOneClickDesc => 'Restores the Standard preset; playing rooms apply at once, others next time.';
+	@override String get playerOneClickDesc => 'Restores the standard preset.';
 	@override String get playerOneClickConfirmTitle => 'Apply the recommended setup?';
 	@override String playerOneClickConfirmBody({required Object preset}) => 'Switches to ${preset} and drops manual output and decoders; a playing room rebuilds briefly.';
 	@override String playerOneClickApplied({required Object preset}) => 'Applied "${preset}"';
 	@override String get playerCompatFix => 'Glitch / green-screen fix';
-	@override String get playerCompatFixDesc => 'Android only; renders straight to the surface with forced hardware decoding. Try it for drift or tearing.';
+	@override String get playerCompatFixDesc => 'Android only; forced hardware surface for drift or tearing.';
 	@override String get presetBalanced => 'Standard (engine defaults)';
-	@override String get presetBalancedDesc => 'Everything left to the engine, plus the live-stream demuxer and cache tuning. The safest choice on most devices and networks, and the baseline every other preset builds on.';
+	@override String get presetBalancedDesc => 'Engine defaults plus live tuning; the safest on most devices.';
 	@override String get presetCompat => 'Android hardware-decode compat';
-	@override String get presetCompatDesc => 'On Android, switch to the mediacodec_embed surface and force mediacodec decoding. For devices where the default gl/ffmpeg path shows glitches, a green screen or drifting audio.';
+	@override String get presetCompatDesc => 'Android only: forced surface hardware decoding for glitchy defaults.';
 	@override String get presetRtxVsr => 'RTX Video Super Resolution';
-	@override String get presetRtxVsrDesc => 'Windows + NVIDIA only: d3d11va decoding plus the RTX Video Super Resolution filter, upscaling low-definition sources onto high-resolution screens.';
+	@override String get presetRtxVsrDesc => 'Windows + NVIDIA: hardware decoding with the RTX upscaling filter.';
 	@override String get presetLowEnd => 'Smooth on weak hardware';
-	@override String get presetLowEndDesc => 'Software decoding capped at 2 threads, lowres downsampling, skipped loop filters and a smaller buffer. Hands the CPU back to the picture; for iGPUs and old machines.';
+	@override String get presetLowEndDesc => 'Capped software threads, downsampling, small buffer; for old machines.';
 	@override String get presetStableNetwork => 'Stable on weak networks';
-	@override String get presetStableNetworkDesc => 'Bigger demuxer buffers and read-ahead, forced seekability and reconnect backoff. Trades memory for fewer stalls on cross-network or edge-signal streams.';
+	@override String get presetStableNetworkDesc => 'Bigger buffers and reconnect backoff; memory for fewer stalls.';
 	@override String get presetLowLatency => 'Low latency';
-	@override String get presetLowLatencyDesc => 'Minimum buffering with frame dropping on both decoder and render side, trading jitter tolerance for delay. For sports, duets and anything time-critical.';
+	@override String get presetLowLatencyDesc => 'Minimum buffering, frames dropped on both sides; delay over stability.';
 	@override String get playerPresetApplied => 'Preset applied';
 	@override String get playerOutputLockedByPreset => 'Locked by the current preset';
 	@override String get hardwareDecoder => 'Hardware decoder (--hwdec)';
-	@override String get hardwareDecoderDesc => 'Choose mpv\'s hwdec decoder (applies while custom output is on).';
+	@override String get hardwareDecoderDesc => 'mpv\'s hardware decoder, while custom output is on.';
 	@override String get hardwareDecoderSoftware => 'no (software decoding, most compatible)';
 	@override String get hardwareDecoderAuto => 'auto (any hw path, may glitch)';
 	@override String get hardwareDecoderAutoSafe => 'auto-safe (whitelisted, recommended)';
@@ -3596,7 +3596,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get audioOutputPipewire => 'PipeWire (Linux new stack)';
 	@override String get audioOutputNull => 'null (no audio, silent debugging)';
 	@override String get videoSync => 'Video sync mode (--video-sync)';
-	@override String get videoSyncDesc => 'Sync to the audio clock or the display; resampling is smoothest but costs GPU.';
+	@override String get videoSyncDesc => 'Display resampling is smoothest; costs GPU.';
 	@override String get videoSyncAudio => 'Audio clock (mpv default)';
 	@override String get videoSyncDisplayResample => 'Display resample (smoothest, GPU heavy)';
 	@override String get videoSyncDisplayResampleVdrop => 'Display resample + vdrop';
@@ -3606,7 +3606,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get videoSyncDisplayDesync => 'Display clock + desync';
 	@override String get videoSyncDesync => 'Desync (debug)';
 	@override String get interpolation => 'Motion interpolation';
-	@override String get interpolationDesc => '--interpolation: with display resampling, pans look smoother at a GPU cost.';
+	@override String get interpolationDesc => 'With display resampling, pans look smoother.';
 	@override String get scaleKernel => 'Scale kernel';
 	@override String get scaleKernelDesc => 'Resampler used when upscaling the picture.';
 	@override String get scaleLanczos => 'Lanczos (balanced)';
@@ -3622,18 +3622,18 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get scaleBilinear => 'Bilinear (fastest, soft)';
 	@override String get scaleNearest => 'Nearest (blocky)';
 	@override String get deinterlace => 'Deinterlace (--deinterlace)';
-	@override String get deinterlaceDesc => 'Live sources are progressive; only old TV signals or captures need it.';
+	@override String get deinterlaceDesc => 'Leave on auto; only old capture hardware needs it.';
 	@override String get deinterlaceAuto => 'Auto';
 	@override String get deinterlaceOff => 'Off';
 	@override String get deinterlaceOn => 'On (interlaced sources only)';
 	@override String get hwdecCodecs => 'Hardware codecs';
-	@override String get hwdecCodecsDesc => '--hwdec-codecs: drop a codec from the list to fall back to software.';
+	@override String get hwdecCodecsDesc => 'Drop a codec here when it glitches.';
 	@override String get hwdecCodecsAll => 'All codecs';
 	@override String get hwdecCodecsH264Hevc => 'H264 + HEVC';
 	@override String get hwdecCodecsH264HevcVp9 => 'H264 + HEVC + VP9';
 	@override String get hwdecCodecsH264HevcVp9Av1 => 'H264 + HEVC + VP9 + AV1';
 	@override String get audioExclusive => 'Audio exclusive';
-	@override String get audioExclusiveDesc => '--audio-exclusive: takes the WASAPI device; other apps fall silent.';
+	@override String get audioExclusiveDesc => 'Takes the audio device; other apps fall silent.';
 	@override String get forceDestroy => 'Force Stop Player';
 	@override String get forceDestroyDesc => 'Destroys the player on leaving; off keeps it for the next room.';
 	@override String get mpvAdvanced => 'mpv advanced';
@@ -3714,7 +3714,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get preferredQuality => 'Preferred quality';
 	@override String get preferredQualityDesc => 'The quality a room opens with; nearest level when missing.';
 	@override String get preferredQualityCellular => 'Preferred quality on cellular';
-	@override String get preferredQualityCellularDesc => 'Quality on mobile data; Wi-Fi and wired keep the default above.';
+	@override String get preferredQualityCellularDesc => 'Quality on mobile data.';
 	@override String get qualityOriginal => 'Original';
 	@override String get qualityBluRay8M => 'Blu-ray 8M';
 	@override String get qualityBluRay4M => 'Blu-ray 4M';
@@ -3733,11 +3733,11 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get globalMute => 'Mute all playback';
 	@override String get globalMuteDesc => 'Mutes every room, channel and video, now and later.';
 	@override String get backgroundPlay => 'Background playback';
-	@override String get backgroundPlayDesc => 'Keep playing audio after the app leaves the foreground; when off, playback pauses and resumes when you return.';
+	@override String get backgroundPlayDesc => 'Keeps playing after you leave the app.';
 	@override String get asmrSleepMode => 'ASMR sleep mode';
-	@override String get asmrSleepModeDesc => 'Starts a room in audio-only mode and pauses it after the chosen time. Android only.';
+	@override String get asmrSleepModeDesc => 'Rooms start audio-only and pause on time; Android only.';
 	@override String get asmrSleepTimer => 'ASMR sleep duration';
-	@override String get asmrSleepTimerDesc => 'Minutes before the audio-only room pauses; range 15–1440.';
+	@override String get asmrSleepTimerDesc => 'Minutes before audio-only stops.';
 	@override String get asmrSleepCustomMinutes => 'Custom minutes';
 	@override String get asmrSleepRange => '15–1440 minutes';
 	@override String get fit => 'Picture fit';
@@ -3751,7 +3751,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get danmakuDisplayModeBottom => 'Bottom list';
 	@override String get kernelDeferredTip => 'These changes take effect the next time a player opens';
 	@override String get engineTitle => 'Playback engine';
-	@override String get engineDesc => 'Kernel for live and video; mpv by default, IJK or BetterPlayer on mobile.';
+	@override String get engineDesc => 'The live and video kernel; mpv by default.';
 	@override String get playerEngineMpv => 'MPV Player';
 	@override String get playerEngineIjk => 'IJK Player';
 	@override String get playerEngineBetterPlayer => 'BetterPlayer';
@@ -3760,7 +3760,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get refreshOnResume => 'Refresh follows on return';
 	@override String get refreshOnResumeDesc => 'Refresh the follow list once when the app comes back.';
 	@override String get maxConcurrentRefresh => 'Maximum concurrent refreshes';
-	@override String get maxConcurrentRefreshDesc => 'How many rooms are queried at once. The reference recommends 4; range 1–20.';
+	@override String get maxConcurrentRefreshDesc => 'Rooms queried at once; 4 is a good pace.';
 	@override String get recommended => 'Recommended';
 	@override String get refreshThumbnails => 'Refresh covers';
 	@override String get refreshThumbnailsDesc => 'Clears the image cache now and then; covers download again.';
@@ -3788,7 +3788,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get selectionSoft => 'Soft';
 	@override String get selectionStrong => 'Strong';
 	@override String get autoClash => 'Keep status colors apart';
-	@override String get autoClashDesc => 'Shifts nearby danger and success colors automatically, so a selection is not read as an alert.';
+	@override String get autoClashDesc => 'Shifts danger-like theme colors automatically.';
 	@override String get navBackground => 'Background';
 	@override String get backgroundDescription => 'Set a picture, video or colour behind the app.';
 	@override String get backgroundImagesTitle => 'Online images';
@@ -3830,12 +3830,12 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get backgroundMask => 'Scrim';
 	@override String get backgroundMaskDescription => 'A dark or light wash over the wallpaper; stronger keeps text clearer.';
 	@override String get backgroundScrimMode => 'Scrim mode';
-	@override String get backgroundScrimModeDescription => 'Auto deepens the scrim for legible text; custom uses the level below; off adds none.';
+	@override String get backgroundScrimModeDescription => 'The scrim deepens as text legibility demands.';
 	@override String get backgroundScrimAuto => 'Auto';
 	@override String get backgroundScrimCustom => 'Custom';
 	@override String get backgroundScrimOff => 'Off';
 	@override String get backgroundOverlayBlur => 'Background blur';
-	@override String get backgroundOverlayBlurDescription => 'Blurs the wallpaper, any kind; 0 keeps it sharp.';
+	@override String get backgroundOverlayBlurDescription => 'Blurs the wallpaper itself; 0 keeps it sharp.';
 	@override String get backgroundClearDescription => 'Back to the theme colour; saved media stays.';
 	@override String get backgroundClear => 'Clear background';
 	@override String get backgroundGlass => 'Interface glass';
@@ -3911,7 +3911,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get downloadFilterReset => 'Clear filters';
 	@override String get downloadRecheck => 'Re-check files';
 	@override String get downloadMerge => 'Merge into this folder';
-	@override String downloadMergeDesc({required Object count}) => '${count} finished file(s) live in another folder and can be merged here';
+	@override String downloadMergeDesc({required Object count}) => '${count} finished files live in another folder';
 	@override String get downloadMergeTitle => 'Merge the other folder\'s finished files into this one?';
 	@override String downloadMergeBody({required Object count}) => '${count} finished files live in another folder. On one volume each is only renamed; across volumes a file is copied and its byte count checked against the source, and the source is deleted only when the copy matches. Anything that fails stays exactly where it was with its row still naming it, so no row is left pointing at nothing. Rows still downloading or unfinished are not touched.';
 	@override String downloadMergeRunning({required Object done, required Object total, required Object name}) => 'Merging ${done}/${total}: ${name}';
@@ -3958,11 +3958,11 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get releaseKindOther => 'File';
 	@override String get sitesKeepOne => 'Keep at least one platform visible';
 	@override String get autoPip => 'Small window on app leave';
-	@override String get autoPipDesc => 'Keep a playing room in a small window over the other apps when you leave; needs the "display over other apps" permission.';
+	@override String get autoPipDesc => 'Keeps the picture in a small window when you leave; needs the overlay grant.';
 	@override String get floatPlay => 'Live room mini-window';
-	@override String get floatPlayDesc => 'Leaving a live room hands the playing picture to the in-app mini window.';
+	@override String get floatPlayDesc => 'Leaving a room hands the picture to the mini window.';
 	@override String get videoFloatWindow => 'Mini window on video pages';
-	@override String get videoFloatWindowDesc => 'Shows the mini-window button on video pages; leaving hands the picture to it.';
+	@override String get videoFloatWindowDesc => 'Shows the mini-window button; leaving hands off to it.';
 	@override String get windowsPipAlwaysOnTop => 'Keep the small window on top';
 	@override String get windowsPipAlwaysOnTopDesc => 'The mini window stays above others.';
 	@override String get rememberPipPosition => 'Remember the small window position';
@@ -3970,15 +3970,15 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get windowsPipBaseSize => 'Small window base size';
 	@override String get windowsPipBaseSizeDesc => 'Long side for landscape, height for portrait; 200–720.';
 	@override String get windowsPipMinWidth => 'Small window minimum width';
-	@override String get windowsPipMinWidthDesc => 'Smallest width the compact window can be dragged to, range 100–320; applies only while compact and restores the app window\'s normal floor on exit.';
+	@override String get windowsPipMinWidthDesc => 'Smallest width while compact, 100–320.';
 	@override String get windowsPipMinHeight => 'Small window minimum height';
-	@override String get windowsPipMinHeightDesc => 'Smallest height the compact window can be dragged to, range 60–240; applies only while compact and restores the app window\'s normal floor on exit.';
+	@override String get windowsPipMinHeightDesc => 'Smallest height while compact, 60–240.';
 	@override String get fullscreenDefault => 'Auto Full Screen';
 	@override String get fullscreenDefaultDesc => 'When enter live play, auto into full screen';
 	@override String get portraitSwipeSwitch => 'Swipe between rooms in portrait';
-	@override String get portraitSwipeSwitchDesc => 'Swipe the middle of a portrait room to hop to the previous or next one.';
+	@override String get portraitSwipeSwitchDesc => 'Swipe the middle of a portrait room to switch.';
 	@override String get keepScreenOn => 'Keep the screen awake while playing';
-	@override String get keepScreenOnDesc => 'Prevents the display from sleeping while a room or channel plays; pausing returns to the system policy.';
+	@override String get keepScreenOnDesc => 'The display stays on while playing.';
 	@override String get controlsAutoHide => 'Controls auto-hide';
 	@override String get controlsAutoHideDesc => 'Hides the controls after this much idle time while playing.';
 	@override String controlsAutoHideValue({required int count}) => '${count} s';
@@ -4062,7 +4062,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get tagSortTip => 'Drag the handle on the left to reorder; the favorites page shows its tag strip in this order.';
 	@override String tagRooms({required int count}) => '${count} rooms';
 	@override String get showUnplayableTitle => 'Show streams that cannot play directly';
-	@override String get showUnplayableDesc => 'Paid, locked and app-only rooms also show in Hot and Areas.';
+	@override String get showUnplayableDesc => 'Paid and locked rooms also show in Hot and Areas.';
 	@override String get windowsPipFreeAspect => 'Free compact-window shape';
 	@override String get windowsPipFreeAspectDesc => 'Squeeze the height or stretch the width freely; off keeps the video shape.';
 	@override String get windowsPipResetPosition => 'Reset PiP position and size';
@@ -4131,14 +4131,14 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get holdDanmakuOnPress => 'Freeze on hold';
 	@override String get holdDanmakuOnPressDesc => 'Pauses while held, resumes on release.';
 	@override String get youtubeAllChat => 'YouTube: show all chat';
-	@override String get youtubeAllChatDesc => 'Off uses web Top chat; on requests every live message.';
+	@override String get youtubeAllChatDesc => 'On asks for every message; off stays Top chat.';
 	@override String get preferH264 => 'Huya: prefer H.264';
 	@override String get preferH264Desc => 'Picks H.264 when the platform offers several.';
 	@override String get clipboardRoomTitle => 'Open the room from the clipboard?';
 	@override String clipboardRoomDesc({required Object platform, required Object roomId}) => 'Found a ${platform} room ${roomId}. Open it?';
 	@override String get clipboardRoomOpen => 'Open room';
 	@override String get backgroundAudioOnly => 'Audio only in background';
-	@override String get backgroundAudioOnlyDesc => 'Stop video decoding while in the background and keep the sound; the picture returns when the app comes back.';
+	@override String get backgroundAudioOnlyDesc => 'Background keeps the sound only; picture returns on resume.';
 	@override String get pauseOnPipClose => 'Pause when picture-in-picture closes';
 	@override String get pauseOnPipCloseDesc => 'Closing the mini window pauses; returning resumes.';
 	@override String get chatGiftsAboveTier => 'Valuable gifts only';
@@ -4150,9 +4150,9 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get floatWindowMedium => 'Medium';
 	@override String get floatWindowLarge => 'Large';
 	@override String get backgroundPauseDanmaku => 'Pause the danmaku connection in background';
-	@override String get backgroundPauseDanmakuDesc => 'Drops the danmaku link in the background and reconnects on return.';
+	@override String get backgroundPauseDanmakuDesc => 'Disconnects danmaku in the background, reconnects on return.';
 	@override String get douyuForceRenew => 'Renew the Douyu login every 5 minutes';
-	@override String get douyuForceRenewDesc => 'Refresh the Douyu cookie periodically after signing in so long sessions keep their login.';
+	@override String get douyuForceRenewDesc => 'Refreshes the Douyu cookie periodically.';
 	@override String get tvMenuExpanded => 'Always expand the TV sidebar';
 	@override String get tvMenuExpandedDesc => 'Sidebar shows names; off uses an icon rail.';
 	@override String get backgroundPreviewSettingsTitle => 'Playback settings';
@@ -4170,7 +4170,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get hongguoDanmakuDesc => 'The danmaku switch, with its size, opacity, speed and density.';
 	@override String get hongguoDeviceDesc => 'The device identity this install registered; reset it here.';
 	@override String get hongguoQuality => 'Default quality';
-	@override String get hongguoQualityDesc => 'The rendition an episode opens with; a missing one falls back to the nearest lower.';
+	@override String get hongguoQualityDesc => 'The rendition an episode opens with.';
 	@override String get hongguoCardVisibleContent => 'Card visible content';
 	@override String get hongguoCardRank => 'Board rank';
 	@override String get hongguoCardTags => 'Source tags';
@@ -4207,7 +4207,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get logFile => 'Write log files';
 	@override String get logFileDesc => 'Off keeps only the recent lines in memory.';
 	@override String get logFileName => 'File name';
-	@override String get logFileNameDesc => 'Base name for the log file and its rotated copies; saved copies keep their time-stamped names.';
+	@override String get logFileNameDesc => 'The log file\'s base name.';
 	@override String get logFileNameHint => 'e.g. PureLive';
 	@override String get logExportFormat => 'Save format';
 	@override String get logExportFormatDesc => 'The file format the console\'s save-to-file export writes.';
@@ -4217,7 +4217,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get logFileMaxBytes => 'Per-file limit';
 	@override String get logFileMaxBytesDesc => 'The sink moves to the next file at this size.';
 	@override String get logFilesKept => 'Files kept';
-	@override String get logFilesKeptDesc => 'A full file rotates to the next; older files beyond the limit are deleted.';
+	@override String get logFilesKeptDesc => 'Oldest files drop as rotation exceeds the cap.';
 	@override String get logFilesKeptUnlimited => 'Unlimited';
 	@override String get logDirectory => 'Log folder';
 	@override String get logDirectoryResetTitle => 'Use the default folder';
@@ -4267,7 +4267,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get lanSync => 'LAN sync';
 	@override String get lanSyncDescription => 'Sync with devices on this network, per content.';
 	@override String get lanSyncEnable => 'Enable LAN sync';
-	@override String get lanSyncEnableDesc => 'While on, this device is discoverable and accepts pairing; names and grants stay.';
+	@override String get lanSyncEnableDesc => 'While on, this device accepts pairing.';
 	@override String get lanSyncThisDevice => 'This device';
 	@override String get lanSyncDevices => 'Devices';
 	@override String lanSyncPairedCount({required int count}) => '${count} paired';
@@ -4336,9 +4336,9 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get lanSyncScopeModules => 'Modules';
 	@override String get lanSyncScopeModulesDesc => 'IPTV, Hongguo, VOD, sites and browsing preferences.';
 	@override String get lanSyncScopeSecrets => 'Account credentials';
-	@override String get lanSyncScopeSecretsDesc => 'Platform cookies, WebDAV passwords and the like, sent to the peer in plain text.';
+	@override String get lanSyncScopeSecretsDesc => 'Cookies and passwords, sent to the peer in plain text.';
 	@override String get lanSyncScopeSecretsOff => 'To sync credentials, turn on “Include account credentials” under Backup and restore first.';
-	@override String get lanSyncConflictPolicyDesc => 'Which side wins when both devices changed one entry; undecidable ones are listed for you.';
+	@override String get lanSyncConflictPolicyDesc => 'Which side wins when both changed one entry.';
 	@override String get lanSyncGrants => 'Grants';
 	@override String lanSyncGrantsTitle({required String name}) => 'Grants for “${name}”';
 	@override String get lanSyncGrantsIntro => 'Per content, whether this device may read it from here and change it here.';
@@ -4439,11 +4439,13 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get backgroundGroup => 'Background playback';
 	@override String get refreshIntervalDesc => 'The follows page refreshes itself on this interval while on screen.';
 	@override String get thumbnailRefreshIntervalDesc => 'Offline covers are re-polled on this interval, so a stream lights up as it goes live.';
-	@override String get phoneColumnsDesc => 'Cards per screen on a phone; below two minimum widths only one fits.';
+	@override String get phoneColumnsDesc => 'Cards per screen on a phone.';
 	@override String get aboutGroupVersion => 'Version';
 	@override String get aboutGroupRelease => 'Releases';
 	@override String get aboutGroupProject => 'Project';
 	@override String get checkNow => 'Check';
+	@override String get hongguoPagesGroup => 'Pages';
+	@override String get vodAccountGroup => 'Account';
 }
 
 // Path: shield
@@ -8062,7 +8064,7 @@ extension on TranslationsEn {
 			'settings.themeModeLight' => 'Light',
 			'settings.themeModeDark' => 'Dark',
 			'settings.followBackgroundTone' => 'Follow background brightness',
-			'settings.followBackgroundToneDescription' => 'Picks light or dark from the wallpaper; choosing a theme yourself turns it off.',
+			'settings.followBackgroundToneDescription' => 'With a background, the scheme follows the wallpaper.',
 			'settings.language' => 'Language',
 			'settings.about' => 'About',
 			'settings.refreshRateGroup' => 'Display',
@@ -8079,7 +8081,7 @@ extension on TranslationsEn {
 			'settings.refreshRateReadOnly' => 'This platform exposes reading only',
 			'settings.refreshRateReadOnlyDesc' => 'The system exposes no API; this is the real value.',
 			'settings.refreshRateMatchVideo' => 'Match the video frame rate while playing',
-			'settings.refreshRateMatchVideoDesc' => 'The refresh rate locks to a multiple of the video\'s, for steadier motion; it only switches when that cannot flicker.',
+			'settings.refreshRateMatchVideoDesc' => 'Locks to a multiple of the video\'s frame rate.',
 			'settings.refreshRateMatchVideoSingle' => ({required Object rate}) => 'This device only has ${rate} Hz, so there is nothing to match',
 			'settings.refreshRateMatchVideoUnsupported' => 'This device\'s system interface cannot switch the refresh rate to match video content',
 			'settings.autoCheckUpdate' => 'Check for updates at startup',
@@ -8093,7 +8095,7 @@ extension on TranslationsEn {
 			'settings.windowSizeApplyFailed' => 'The window size could not be applied.',
 			'settings.windowSizeApplied' => 'Window size applied.',
 			'settings.startup' => 'Start at login',
-			'settings.startupDesc' => 'Open Pure Live after you sign in; the switch reads the real system entry.',
+			'settings.startupDesc' => 'Opens the app after you sign in.',
 			'settings.startupFailed' => 'The login setting could not be changed',
 			'settings.splashAnimation' => 'Startup animation',
 			'settings.splashAnimationDesc' => 'Shows the app mark at launch.',
@@ -8133,7 +8135,7 @@ extension on TranslationsEn {
 			'settings.themeSeedSystem' => 'Follow the system accent',
 			'settings.themeSeedDescription' => 'Drives buttons, selection and emphasis.',
 			'settings.themeSeedDynamic' => 'Follow the system\'s dynamic colour',
-			'settings.themeSeedDynamicDescription' => 'Chosen by the system while dynamic colour is on; turn it off to pick an accent.',
+			'settings.themeSeedDynamicDescription' => 'On, the system picks the seed; off, you do.',
 			'settings.dynamicColor' => 'Dynamic colour',
 			'settings.dynamicColorDescription' => 'Builds the theme from the wallpaper or accent colour.',
 			'settings.themeColorTitle' => 'Accent colour',
@@ -8165,11 +8167,11 @@ extension on TranslationsEn {
 			'settings.followsAutoRefresh' => 'Refresh follows automatically',
 			'settings.followsAutoRefreshDesc' => 'Refreshes the follow list on an interval while the page is open.',
 			'settings.autoRoomSwitch' => 'Move to the next follow when a room turns unwatchable',
-			'settings.autoRoomSwitchDesc' => 'When a room ends or stalls, the next live follow takes its place.',
+			'settings.autoRoomSwitchDesc' => 'When a room ends, the next follow takes over.',
 			'settings.liveAlert' => 'Live alerts',
-			'settings.liveAlertDesc' => 'Post a system notification when a followed room starts broadcasting; checked every 15 minutes while the app runs.',
+			'settings.liveAlertDesc' => 'Notifies when a followed room goes live.',
 			'settings.liveAlertTags' => 'Alert tags',
-			'settings.liveAlertTagsDesc' => 'Only these tags\' follows notify; no tag covers every follow.',
+			'settings.liveAlertTagsDesc' => 'Only follows with the chosen tags.',
 			'settings.liveAlertTagsAll' => 'All follows',
 			'settings.liveAlertTagsNone' => 'No tags yet; alerts cover every follow.',
 			'settings.liveAlertTagCount' => ({required Object selected}) => '${selected} selected',
@@ -8194,7 +8196,7 @@ extension on TranslationsEn {
 			'settings.proxyModeOff' => 'No proxy',
 			'settings.proxyModeOffDesc' => 'The vod, guide and backup requests all go direct.',
 			'settings.proxyModeSystem' => 'Follow the system proxy',
-			'settings.proxyModeSystemDesc' => 'Uses the HTTP proxy the operating system itself is configured to use, or goes direct when it names none.',
+			'settings.proxyModeSystemDesc' => 'Follows the system\'s own HTTP proxy.',
 			'settings.proxyModeManual' => 'Manual proxy',
 			'settings.proxyModeManualDesc' => 'Uses the host and port typed below.',
 			'settings.proxySystemProbing' => 'Checking the system proxy…',
@@ -8224,7 +8226,7 @@ extension on TranslationsEn {
 			'settings.githubMirrorFailed' => ({required Object error}) => 'The remote list could not be fetched: ${error}',
 			'settings.githubMirrorAdd' => 'Add a mirror address',
 			'settings.githubMirrorAddTitle' => 'Add a mirror address',
-			'settings.githubMirrorAddDesc' => 'An https:// mirror domain used as a prefix in front of the original address.',
+			'settings.githubMirrorAddDesc' => 'A mirror domain prefixed onto the original address.',
 			'settings.githubMirrorAddInvalid' => 'Invalid address: it must start with https://',
 			'settings.githubMirrorEmpty' => 'No usable mirror addresses.',
 			'settings.githubMirrorRestore' => 'Restore the built-in mirrors',
@@ -8246,7 +8248,7 @@ extension on TranslationsEn {
 			'settings.danmakuChatGiftLines' => 'Gift lines',
 			'settings.danmakuChatGiftLinesDesc' => 'Show the chat list\'s gift messages as lines.',
 			'settings.danmakuChatGiftsAboveTier' => 'Valuable gifts only',
-			'settings.danmakuChatGiftsAboveTierDesc' => 'Free and cheap gifts stay out of the chat list; a combo shows once it adds up.',
+			'settings.danmakuChatGiftsAboveTierDesc' => 'Cheap gifts stay out of the chat list.',
 			'settings.styleTapInteraction' => 'Tap danmaku',
 			'settings.styleTapInteractionDesc' => 'Copy or block a message; off, a tap only toggles the controls.',
 			'settings.styleLongPressInteraction' => 'Long-press danmaku',
@@ -8297,7 +8299,7 @@ extension on TranslationsEn {
 			'settings.styleMaxVisible' => 'On-screen limit',
 			'settings.styleMaxVisibleValue' => ({required Object count}) => '${count}',
 			'settings.styleMassMode' => 'Mass mode',
-			'settings.styleMassModeDesc' => 'Raises the same-screen limit to 1000 and uses realtime rendering for very busy rooms.',
+			'settings.styleMassModeDesc' => 'Raises the on-screen limit to 1000, realtime rendering.',
 			'settings.styleItalic' => 'Italic',
 			'settings.styleTextColor' => 'Text color',
 			'settings.styleStrokeColor' => 'Outline colour',
@@ -8390,7 +8392,7 @@ extension on TranslationsEn {
 			'settings.trayQuitRecordingBody' => ({required int count}) => '${count} recording(s) will stop and save before the app exits.',
 			'settings.trayQuitRecordingConfirm' => 'Stop and quit',
 			'settings.font' => 'Font',
-			'settings.fontDescription' => 'MiSans ships with the app; swap in a domestic or overseas family.',
+			'settings.fontDescription' => 'MiSans ships with the app; the font is swappable.',
 			'settings.fontDefault' => 'MiSans (default)',
 			'settings.fontSystemChinese' => 'System font',
 			'settings.fontManagerTitle' => 'Font manager',
@@ -8472,9 +8474,9 @@ extension on TranslationsEn {
 			'settings.cacheCategoryOther' => 'Other',
 			'settings.cacheImagesSection' => 'Image cache',
 			'settings.cacheDiskEnabled' => 'Cache images on disk',
-			'settings.cacheDiskEnabledDesc' => 'Off keeps memory and network only; existing files stay until the next clear.',
+			'settings.cacheDiskEnabledDesc' => 'Off, images stay in memory only.',
 			'settings.cacheFreshness' => 'Freshness',
-			'settings.cacheFreshnessDesc' => 'Update first swaps covers sooner; save data keeps them longer.',
+			'settings.cacheFreshnessDesc' => 'Refreshes favour new covers; data saved.',
 			'settings.cacheFreshnessFresh' => 'Update first',
 			'settings.cacheFreshnessBalanced' => 'Balanced',
 			'settings.cacheFreshnessThrifty' => 'Save data',
@@ -8485,12 +8487,12 @@ extension on TranslationsEn {
 			'settings.cacheClearImages' => 'Clear image cache',
 			'settings.cacheClearImagesDesc' => 'Deletes every temporary image; downloads, recordings and favourites stay.',
 			'settings.cacheClearAll' => 'Clear all cache',
-			'settings.cacheClearAllDesc' => 'Clears every temp image, cache file and in-memory cache; downloads, recordings and favourites stay.',
+			'settings.cacheClearAllDesc' => 'Clears every temp cache; downloads and favourites stay.',
 			'settings.cacheClearDone' => ({required Object size}) => 'Freed ${size}',
 			'settings.cacheClearPartial' => ({required Object count}) => '${count} files are in use; the next cleanup retries',
 			'settings.cacheClearFailed' => 'Cleanup failed; try again later',
 			'settings.preferPlatform' => 'Preferred platform',
-			'settings.preferPlatformDesc' => 'The platform the popular and areas pages open on, and the one a zone\'s room list and a search start from.',
+			'settings.preferPlatformDesc' => 'The platform popular and areas open on.',
 			'settings.preferPlatformFilterHint' => 'Search platforms',
 			'settings.preferPlatformFilterEmpty' => 'No platforms match',
 			'settings.groupPlayback' => 'Playback',
@@ -8575,28 +8577,28 @@ extension on TranslationsEn {
 			'settings.kernelDescription' => 'Engine, hardware decoding, presets and picture enhancement.',
 			'settings.playerPresets' => 'Playback presets',
 			'settings.playerOneClick' => 'One-click recommended setup',
-			'settings.playerOneClickDesc' => 'Restores the Standard preset; playing rooms apply at once, others next time.',
+			'settings.playerOneClickDesc' => 'Restores the standard preset.',
 			'settings.playerOneClickConfirmTitle' => 'Apply the recommended setup?',
 			'settings.playerOneClickConfirmBody' => ({required Object preset}) => 'Switches to ${preset} and drops manual output and decoders; a playing room rebuilds briefly.',
 			'settings.playerOneClickApplied' => ({required Object preset}) => 'Applied "${preset}"',
 			'settings.playerCompatFix' => 'Glitch / green-screen fix',
-			'settings.playerCompatFixDesc' => 'Android only; renders straight to the surface with forced hardware decoding. Try it for drift or tearing.',
+			'settings.playerCompatFixDesc' => 'Android only; forced hardware surface for drift or tearing.',
 			'settings.presetBalanced' => 'Standard (engine defaults)',
-			'settings.presetBalancedDesc' => 'Everything left to the engine, plus the live-stream demuxer and cache tuning. The safest choice on most devices and networks, and the baseline every other preset builds on.',
+			'settings.presetBalancedDesc' => 'Engine defaults plus live tuning; the safest on most devices.',
 			'settings.presetCompat' => 'Android hardware-decode compat',
-			'settings.presetCompatDesc' => 'On Android, switch to the mediacodec_embed surface and force mediacodec decoding. For devices where the default gl/ffmpeg path shows glitches, a green screen or drifting audio.',
+			'settings.presetCompatDesc' => 'Android only: forced surface hardware decoding for glitchy defaults.',
 			'settings.presetRtxVsr' => 'RTX Video Super Resolution',
-			'settings.presetRtxVsrDesc' => 'Windows + NVIDIA only: d3d11va decoding plus the RTX Video Super Resolution filter, upscaling low-definition sources onto high-resolution screens.',
+			'settings.presetRtxVsrDesc' => 'Windows + NVIDIA: hardware decoding with the RTX upscaling filter.',
 			'settings.presetLowEnd' => 'Smooth on weak hardware',
-			'settings.presetLowEndDesc' => 'Software decoding capped at 2 threads, lowres downsampling, skipped loop filters and a smaller buffer. Hands the CPU back to the picture; for iGPUs and old machines.',
+			'settings.presetLowEndDesc' => 'Capped software threads, downsampling, small buffer; for old machines.',
 			'settings.presetStableNetwork' => 'Stable on weak networks',
-			'settings.presetStableNetworkDesc' => 'Bigger demuxer buffers and read-ahead, forced seekability and reconnect backoff. Trades memory for fewer stalls on cross-network or edge-signal streams.',
+			'settings.presetStableNetworkDesc' => 'Bigger buffers and reconnect backoff; memory for fewer stalls.',
 			'settings.presetLowLatency' => 'Low latency',
-			'settings.presetLowLatencyDesc' => 'Minimum buffering with frame dropping on both decoder and render side, trading jitter tolerance for delay. For sports, duets and anything time-critical.',
+			'settings.presetLowLatencyDesc' => 'Minimum buffering, frames dropped on both sides; delay over stability.',
 			'settings.playerPresetApplied' => 'Preset applied',
 			'settings.playerOutputLockedByPreset' => 'Locked by the current preset',
 			'settings.hardwareDecoder' => 'Hardware decoder (--hwdec)',
-			'settings.hardwareDecoderDesc' => 'Choose mpv\'s hwdec decoder (applies while custom output is on).',
+			'settings.hardwareDecoderDesc' => 'mpv\'s hardware decoder, while custom output is on.',
 			'settings.hardwareDecoderSoftware' => 'no (software decoding, most compatible)',
 			'settings.hardwareDecoderAuto' => 'auto (any hw path, may glitch)',
 			'settings.hardwareDecoderAutoSafe' => 'auto-safe (whitelisted, recommended)',
@@ -8641,7 +8643,7 @@ extension on TranslationsEn {
 			'settings.audioOutputPipewire' => 'PipeWire (Linux new stack)',
 			'settings.audioOutputNull' => 'null (no audio, silent debugging)',
 			'settings.videoSync' => 'Video sync mode (--video-sync)',
-			'settings.videoSyncDesc' => 'Sync to the audio clock or the display; resampling is smoothest but costs GPU.',
+			'settings.videoSyncDesc' => 'Display resampling is smoothest; costs GPU.',
 			'settings.videoSyncAudio' => 'Audio clock (mpv default)',
 			'settings.videoSyncDisplayResample' => 'Display resample (smoothest, GPU heavy)',
 			'settings.videoSyncDisplayResampleVdrop' => 'Display resample + vdrop',
@@ -8651,7 +8653,7 @@ extension on TranslationsEn {
 			'settings.videoSyncDisplayDesync' => 'Display clock + desync',
 			'settings.videoSyncDesync' => 'Desync (debug)',
 			'settings.interpolation' => 'Motion interpolation',
-			'settings.interpolationDesc' => '--interpolation: with display resampling, pans look smoother at a GPU cost.',
+			'settings.interpolationDesc' => 'With display resampling, pans look smoother.',
 			'settings.scaleKernel' => 'Scale kernel',
 			'settings.scaleKernelDesc' => 'Resampler used when upscaling the picture.',
 			'settings.scaleLanczos' => 'Lanczos (balanced)',
@@ -8667,18 +8669,18 @@ extension on TranslationsEn {
 			'settings.scaleBilinear' => 'Bilinear (fastest, soft)',
 			'settings.scaleNearest' => 'Nearest (blocky)',
 			'settings.deinterlace' => 'Deinterlace (--deinterlace)',
-			'settings.deinterlaceDesc' => 'Live sources are progressive; only old TV signals or captures need it.',
+			'settings.deinterlaceDesc' => 'Leave on auto; only old capture hardware needs it.',
 			'settings.deinterlaceAuto' => 'Auto',
 			'settings.deinterlaceOff' => 'Off',
 			'settings.deinterlaceOn' => 'On (interlaced sources only)',
 			'settings.hwdecCodecs' => 'Hardware codecs',
-			'settings.hwdecCodecsDesc' => '--hwdec-codecs: drop a codec from the list to fall back to software.',
+			'settings.hwdecCodecsDesc' => 'Drop a codec here when it glitches.',
 			'settings.hwdecCodecsAll' => 'All codecs',
 			'settings.hwdecCodecsH264Hevc' => 'H264 + HEVC',
 			'settings.hwdecCodecsH264HevcVp9' => 'H264 + HEVC + VP9',
 			'settings.hwdecCodecsH264HevcVp9Av1' => 'H264 + HEVC + VP9 + AV1',
 			'settings.audioExclusive' => 'Audio exclusive',
-			'settings.audioExclusiveDesc' => '--audio-exclusive: takes the WASAPI device; other apps fall silent.',
+			'settings.audioExclusiveDesc' => 'Takes the audio device; other apps fall silent.',
 			'settings.forceDestroy' => 'Force Stop Player',
 			'settings.forceDestroyDesc' => 'Destroys the player on leaving; off keeps it for the next room.',
 			'settings.mpvAdvanced' => 'mpv advanced',
@@ -8761,7 +8763,7 @@ extension on TranslationsEn {
 			'settings.preferredQuality' => 'Preferred quality',
 			'settings.preferredQualityDesc' => 'The quality a room opens with; nearest level when missing.',
 			'settings.preferredQualityCellular' => 'Preferred quality on cellular',
-			'settings.preferredQualityCellularDesc' => 'Quality on mobile data; Wi-Fi and wired keep the default above.',
+			'settings.preferredQualityCellularDesc' => 'Quality on mobile data.',
 			'settings.qualityOriginal' => 'Original',
 			'settings.qualityBluRay8M' => 'Blu-ray 8M',
 			'settings.qualityBluRay4M' => 'Blu-ray 4M',
@@ -8780,11 +8782,11 @@ extension on TranslationsEn {
 			'settings.globalMute' => 'Mute all playback',
 			'settings.globalMuteDesc' => 'Mutes every room, channel and video, now and later.',
 			'settings.backgroundPlay' => 'Background playback',
-			'settings.backgroundPlayDesc' => 'Keep playing audio after the app leaves the foreground; when off, playback pauses and resumes when you return.',
+			'settings.backgroundPlayDesc' => 'Keeps playing after you leave the app.',
 			'settings.asmrSleepMode' => 'ASMR sleep mode',
-			'settings.asmrSleepModeDesc' => 'Starts a room in audio-only mode and pauses it after the chosen time. Android only.',
+			'settings.asmrSleepModeDesc' => 'Rooms start audio-only and pause on time; Android only.',
 			'settings.asmrSleepTimer' => 'ASMR sleep duration',
-			'settings.asmrSleepTimerDesc' => 'Minutes before the audio-only room pauses; range 15–1440.',
+			'settings.asmrSleepTimerDesc' => 'Minutes before audio-only stops.',
 			'settings.asmrSleepCustomMinutes' => 'Custom minutes',
 			'settings.asmrSleepRange' => '15–1440 minutes',
 			'settings.fit' => 'Picture fit',
@@ -8798,7 +8800,7 @@ extension on TranslationsEn {
 			'settings.danmakuDisplayModeBottom' => 'Bottom list',
 			'settings.kernelDeferredTip' => 'These changes take effect the next time a player opens',
 			'settings.engineTitle' => 'Playback engine',
-			'settings.engineDesc' => 'Kernel for live and video; mpv by default, IJK or BetterPlayer on mobile.',
+			'settings.engineDesc' => 'The live and video kernel; mpv by default.',
 			'settings.playerEngineMpv' => 'MPV Player',
 			'settings.playerEngineIjk' => 'IJK Player',
 			'settings.playerEngineBetterPlayer' => 'BetterPlayer',
@@ -8807,7 +8809,7 @@ extension on TranslationsEn {
 			'settings.refreshOnResume' => 'Refresh follows on return',
 			'settings.refreshOnResumeDesc' => 'Refresh the follow list once when the app comes back.',
 			'settings.maxConcurrentRefresh' => 'Maximum concurrent refreshes',
-			'settings.maxConcurrentRefreshDesc' => 'How many rooms are queried at once. The reference recommends 4; range 1–20.',
+			'settings.maxConcurrentRefreshDesc' => 'Rooms queried at once; 4 is a good pace.',
 			'settings.recommended' => 'Recommended',
 			'settings.refreshThumbnails' => 'Refresh covers',
 			'settings.refreshThumbnailsDesc' => 'Clears the image cache now and then; covers download again.',
@@ -8835,7 +8837,7 @@ extension on TranslationsEn {
 			'settings.selectionSoft' => 'Soft',
 			'settings.selectionStrong' => 'Strong',
 			'settings.autoClash' => 'Keep status colors apart',
-			'settings.autoClashDesc' => 'Shifts nearby danger and success colors automatically, so a selection is not read as an alert.',
+			'settings.autoClashDesc' => 'Shifts danger-like theme colors automatically.',
 			'settings.navBackground' => 'Background',
 			'settings.backgroundDescription' => 'Set a picture, video or colour behind the app.',
 			'settings.backgroundImagesTitle' => 'Online images',
@@ -8877,12 +8879,12 @@ extension on TranslationsEn {
 			'settings.backgroundMask' => 'Scrim',
 			'settings.backgroundMaskDescription' => 'A dark or light wash over the wallpaper; stronger keeps text clearer.',
 			'settings.backgroundScrimMode' => 'Scrim mode',
-			'settings.backgroundScrimModeDescription' => 'Auto deepens the scrim for legible text; custom uses the level below; off adds none.',
+			'settings.backgroundScrimModeDescription' => 'The scrim deepens as text legibility demands.',
 			'settings.backgroundScrimAuto' => 'Auto',
 			'settings.backgroundScrimCustom' => 'Custom',
 			'settings.backgroundScrimOff' => 'Off',
 			'settings.backgroundOverlayBlur' => 'Background blur',
-			'settings.backgroundOverlayBlurDescription' => 'Blurs the wallpaper, any kind; 0 keeps it sharp.',
+			'settings.backgroundOverlayBlurDescription' => 'Blurs the wallpaper itself; 0 keeps it sharp.',
 			'settings.backgroundClearDescription' => 'Back to the theme colour; saved media stays.',
 			'settings.backgroundClear' => 'Clear background',
 			'settings.backgroundGlass' => 'Interface glass',
@@ -8958,7 +8960,7 @@ extension on TranslationsEn {
 			'settings.downloadFilterReset' => 'Clear filters',
 			'settings.downloadRecheck' => 'Re-check files',
 			'settings.downloadMerge' => 'Merge into this folder',
-			'settings.downloadMergeDesc' => ({required Object count}) => '${count} finished file(s) live in another folder and can be merged here',
+			'settings.downloadMergeDesc' => ({required Object count}) => '${count} finished files live in another folder',
 			'settings.downloadMergeTitle' => 'Merge the other folder\'s finished files into this one?',
 			'settings.downloadMergeBody' => ({required Object count}) => '${count} finished files live in another folder. On one volume each is only renamed; across volumes a file is copied and its byte count checked against the source, and the source is deleted only when the copy matches. Anything that fails stays exactly where it was with its row still naming it, so no row is left pointing at nothing. Rows still downloading or unfinished are not touched.',
 			'settings.downloadMergeRunning' => ({required Object done, required Object total, required Object name}) => 'Merging ${done}/${total}: ${name}',
@@ -9005,11 +9007,11 @@ extension on TranslationsEn {
 			'settings.releaseKindOther' => 'File',
 			'settings.sitesKeepOne' => 'Keep at least one platform visible',
 			'settings.autoPip' => 'Small window on app leave',
-			'settings.autoPipDesc' => 'Keep a playing room in a small window over the other apps when you leave; needs the "display over other apps" permission.',
+			'settings.autoPipDesc' => 'Keeps the picture in a small window when you leave; needs the overlay grant.',
 			'settings.floatPlay' => 'Live room mini-window',
-			'settings.floatPlayDesc' => 'Leaving a live room hands the playing picture to the in-app mini window.',
+			'settings.floatPlayDesc' => 'Leaving a room hands the picture to the mini window.',
 			'settings.videoFloatWindow' => 'Mini window on video pages',
-			'settings.videoFloatWindowDesc' => 'Shows the mini-window button on video pages; leaving hands the picture to it.',
+			'settings.videoFloatWindowDesc' => 'Shows the mini-window button; leaving hands off to it.',
 			'settings.windowsPipAlwaysOnTop' => 'Keep the small window on top',
 			'settings.windowsPipAlwaysOnTopDesc' => 'The mini window stays above others.',
 			'settings.rememberPipPosition' => 'Remember the small window position',
@@ -9017,15 +9019,15 @@ extension on TranslationsEn {
 			'settings.windowsPipBaseSize' => 'Small window base size',
 			'settings.windowsPipBaseSizeDesc' => 'Long side for landscape, height for portrait; 200–720.',
 			'settings.windowsPipMinWidth' => 'Small window minimum width',
-			'settings.windowsPipMinWidthDesc' => 'Smallest width the compact window can be dragged to, range 100–320; applies only while compact and restores the app window\'s normal floor on exit.',
+			'settings.windowsPipMinWidthDesc' => 'Smallest width while compact, 100–320.',
 			'settings.windowsPipMinHeight' => 'Small window minimum height',
-			'settings.windowsPipMinHeightDesc' => 'Smallest height the compact window can be dragged to, range 60–240; applies only while compact and restores the app window\'s normal floor on exit.',
+			'settings.windowsPipMinHeightDesc' => 'Smallest height while compact, 60–240.',
 			'settings.fullscreenDefault' => 'Auto Full Screen',
 			'settings.fullscreenDefaultDesc' => 'When enter live play, auto into full screen',
 			'settings.portraitSwipeSwitch' => 'Swipe between rooms in portrait',
-			'settings.portraitSwipeSwitchDesc' => 'Swipe the middle of a portrait room to hop to the previous or next one.',
+			'settings.portraitSwipeSwitchDesc' => 'Swipe the middle of a portrait room to switch.',
 			'settings.keepScreenOn' => 'Keep the screen awake while playing',
-			'settings.keepScreenOnDesc' => 'Prevents the display from sleeping while a room or channel plays; pausing returns to the system policy.',
+			'settings.keepScreenOnDesc' => 'The display stays on while playing.',
 			'settings.controlsAutoHide' => 'Controls auto-hide',
 			'settings.controlsAutoHideDesc' => 'Hides the controls after this much idle time while playing.',
 			'settings.controlsAutoHideValue' => ({required int count}) => '${count} s',
@@ -9109,7 +9111,7 @@ extension on TranslationsEn {
 			'settings.tagSortTip' => 'Drag the handle on the left to reorder; the favorites page shows its tag strip in this order.',
 			'settings.tagRooms' => ({required int count}) => '${count} rooms',
 			'settings.showUnplayableTitle' => 'Show streams that cannot play directly',
-			'settings.showUnplayableDesc' => 'Paid, locked and app-only rooms also show in Hot and Areas.',
+			'settings.showUnplayableDesc' => 'Paid and locked rooms also show in Hot and Areas.',
 			'settings.windowsPipFreeAspect' => 'Free compact-window shape',
 			'settings.windowsPipFreeAspectDesc' => 'Squeeze the height or stretch the width freely; off keeps the video shape.',
 			'settings.windowsPipResetPosition' => 'Reset PiP position and size',
@@ -9178,14 +9180,14 @@ extension on TranslationsEn {
 			'settings.holdDanmakuOnPress' => 'Freeze on hold',
 			'settings.holdDanmakuOnPressDesc' => 'Pauses while held, resumes on release.',
 			'settings.youtubeAllChat' => 'YouTube: show all chat',
-			'settings.youtubeAllChatDesc' => 'Off uses web Top chat; on requests every live message.',
+			'settings.youtubeAllChatDesc' => 'On asks for every message; off stays Top chat.',
 			'settings.preferH264' => 'Huya: prefer H.264',
 			'settings.preferH264Desc' => 'Picks H.264 when the platform offers several.',
 			'settings.clipboardRoomTitle' => 'Open the room from the clipboard?',
 			'settings.clipboardRoomDesc' => ({required Object platform, required Object roomId}) => 'Found a ${platform} room ${roomId}. Open it?',
 			'settings.clipboardRoomOpen' => 'Open room',
 			'settings.backgroundAudioOnly' => 'Audio only in background',
-			'settings.backgroundAudioOnlyDesc' => 'Stop video decoding while in the background and keep the sound; the picture returns when the app comes back.',
+			'settings.backgroundAudioOnlyDesc' => 'Background keeps the sound only; picture returns on resume.',
 			'settings.pauseOnPipClose' => 'Pause when picture-in-picture closes',
 			'settings.pauseOnPipCloseDesc' => 'Closing the mini window pauses; returning resumes.',
 			'settings.chatGiftsAboveTier' => 'Valuable gifts only',
@@ -9197,9 +9199,9 @@ extension on TranslationsEn {
 			'settings.floatWindowMedium' => 'Medium',
 			'settings.floatWindowLarge' => 'Large',
 			'settings.backgroundPauseDanmaku' => 'Pause the danmaku connection in background',
-			'settings.backgroundPauseDanmakuDesc' => 'Drops the danmaku link in the background and reconnects on return.',
+			'settings.backgroundPauseDanmakuDesc' => 'Disconnects danmaku in the background, reconnects on return.',
 			'settings.douyuForceRenew' => 'Renew the Douyu login every 5 minutes',
-			'settings.douyuForceRenewDesc' => 'Refresh the Douyu cookie periodically after signing in so long sessions keep their login.',
+			'settings.douyuForceRenewDesc' => 'Refreshes the Douyu cookie periodically.',
 			'settings.tvMenuExpanded' => 'Always expand the TV sidebar',
 			'settings.tvMenuExpandedDesc' => 'Sidebar shows names; off uses an icon rail.',
 			'settings.backgroundPreviewSettingsTitle' => 'Playback settings',
@@ -9217,7 +9219,7 @@ extension on TranslationsEn {
 			'settings.hongguoDanmakuDesc' => 'The danmaku switch, with its size, opacity, speed and density.',
 			'settings.hongguoDeviceDesc' => 'The device identity this install registered; reset it here.',
 			'settings.hongguoQuality' => 'Default quality',
-			'settings.hongguoQualityDesc' => 'The rendition an episode opens with; a missing one falls back to the nearest lower.',
+			'settings.hongguoQualityDesc' => 'The rendition an episode opens with.',
 			'settings.hongguoCardVisibleContent' => 'Card visible content',
 			'settings.hongguoCardRank' => 'Board rank',
 			'settings.hongguoCardTags' => 'Source tags',
@@ -9256,7 +9258,7 @@ extension on TranslationsEn {
 			'settings.logFile' => 'Write log files',
 			'settings.logFileDesc' => 'Off keeps only the recent lines in memory.',
 			'settings.logFileName' => 'File name',
-			'settings.logFileNameDesc' => 'Base name for the log file and its rotated copies; saved copies keep their time-stamped names.',
+			'settings.logFileNameDesc' => 'The log file\'s base name.',
 			'settings.logFileNameHint' => 'e.g. PureLive',
 			'settings.logExportFormat' => 'Save format',
 			'settings.logExportFormatDesc' => 'The file format the console\'s save-to-file export writes.',
@@ -9266,7 +9268,7 @@ extension on TranslationsEn {
 			'settings.logFileMaxBytes' => 'Per-file limit',
 			'settings.logFileMaxBytesDesc' => 'The sink moves to the next file at this size.',
 			'settings.logFilesKept' => 'Files kept',
-			'settings.logFilesKeptDesc' => 'A full file rotates to the next; older files beyond the limit are deleted.',
+			'settings.logFilesKeptDesc' => 'Oldest files drop as rotation exceeds the cap.',
 			'settings.logFilesKeptUnlimited' => 'Unlimited',
 			'settings.logDirectory' => 'Log folder',
 			'settings.logDirectoryResetTitle' => 'Use the default folder',
@@ -9316,7 +9318,7 @@ extension on TranslationsEn {
 			'settings.lanSync' => 'LAN sync',
 			'settings.lanSyncDescription' => 'Sync with devices on this network, per content.',
 			'settings.lanSyncEnable' => 'Enable LAN sync',
-			'settings.lanSyncEnableDesc' => 'While on, this device is discoverable and accepts pairing; names and grants stay.',
+			'settings.lanSyncEnableDesc' => 'While on, this device accepts pairing.',
 			'settings.lanSyncThisDevice' => 'This device',
 			'settings.lanSyncDevices' => 'Devices',
 			'settings.lanSyncPairedCount' => ({required int count}) => '${count} paired',
@@ -9385,9 +9387,9 @@ extension on TranslationsEn {
 			'settings.lanSyncScopeModules' => 'Modules',
 			'settings.lanSyncScopeModulesDesc' => 'IPTV, Hongguo, VOD, sites and browsing preferences.',
 			'settings.lanSyncScopeSecrets' => 'Account credentials',
-			'settings.lanSyncScopeSecretsDesc' => 'Platform cookies, WebDAV passwords and the like, sent to the peer in plain text.',
+			'settings.lanSyncScopeSecretsDesc' => 'Cookies and passwords, sent to the peer in plain text.',
 			'settings.lanSyncScopeSecretsOff' => 'To sync credentials, turn on “Include account credentials” under Backup and restore first.',
-			'settings.lanSyncConflictPolicyDesc' => 'Which side wins when both devices changed one entry; undecidable ones are listed for you.',
+			'settings.lanSyncConflictPolicyDesc' => 'Which side wins when both changed one entry.',
 			'settings.lanSyncGrants' => 'Grants',
 			'settings.lanSyncGrantsTitle' => ({required String name}) => 'Grants for “${name}”',
 			'settings.lanSyncGrantsIntro' => 'Per content, whether this device may read it from here and change it here.',
@@ -9488,11 +9490,13 @@ extension on TranslationsEn {
 			'settings.backgroundGroup' => 'Background playback',
 			'settings.refreshIntervalDesc' => 'The follows page refreshes itself on this interval while on screen.',
 			'settings.thumbnailRefreshIntervalDesc' => 'Offline covers are re-polled on this interval, so a stream lights up as it goes live.',
-			'settings.phoneColumnsDesc' => 'Cards per screen on a phone; below two minimum widths only one fits.',
+			'settings.phoneColumnsDesc' => 'Cards per screen on a phone.',
 			'settings.aboutGroupVersion' => 'Version',
 			'settings.aboutGroupRelease' => 'Releases',
 			'settings.aboutGroupProject' => 'Project',
 			'settings.checkNow' => 'Check',
+			'settings.hongguoPagesGroup' => 'Pages',
+			'settings.vodAccountGroup' => 'Account',
 			'shield.title' => 'Danmaku shield',
 			'shield.description' => 'Keep live-room danmaku out by keyword, user or near-duplicate text; the rules live on this device.',
 			'shield.masterTitle' => 'Master switch',
@@ -9755,10 +9759,10 @@ extension on TranslationsEn {
 			'vod.opening' => 'Opening the video…',
 			'vod.openFailed' => 'The video could not be opened',
 			'vod.up' => 'Uploader',
-			'vod.uploaderVideos' => ({required Object count}) => '${count} videos',
-			'vod.openingSpeed' => 'Opening speed',
 			_ => null,
 		} ?? switch (path) {
+			'vod.uploaderVideos' => ({required Object count}) => '${count} videos',
+			'vod.openingSpeed' => 'Opening speed',
 			'vod.openingSpeedDesc' => 'Speed a video opens with; the in-player menu only changes this one.',
 			'vod.finishAction' => 'When a part ends',
 			'vod.finishActionDesc' => 'What happens after the last frame of a part.',

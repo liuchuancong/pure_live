@@ -241,7 +241,7 @@ final class _PlayerPresetSection extends ConsumerWidget {
           onChanged: (preset) => unawaited(_applyPreset(context, ref, preset)),
         ),
         DsListRow(
-          leading: const DsIcon(DsIcons.wandSparkles),
+          leading: const DsIcon(DsIcons.rotateCcw),
           title: Text(t.settings.playerOneClick),
           description: Text(t.settings.playerOneClickDesc),
           showChevron: true,

@@ -89,8 +89,9 @@ final class HongguoSettingsPane extends ConsumerWidget {
           ],
         ),
         // The three pages that carry their own controls, one row each.
-        const DsListSection(
-          children: [
+        DsListSection(
+          header: Text(t.settings.hongguoPagesGroup),
+          children: const [
             SettingsChildEntry(child: SettingsSection.hongguoInterface),
             SettingsChildEntry(child: SettingsSection.hongguoDownload),
             SettingsChildEntry(child: SettingsSection.hongguoDanmaku),
