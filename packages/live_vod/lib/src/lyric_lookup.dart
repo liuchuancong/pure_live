@@ -19,8 +19,9 @@ final class VodLyric {
 ///
 /// Bilibili's music entries are ordinary archives, so a track's title needs
 /// [LyricQuery] to become a song name and an artist. The lookup asks with
-/// those parts first and, when the index wants a free-text phrase, once more
-/// with `q`.
+/// those parts, once more with the two swapped (the title's split order is a
+/// guess: uploads write both "artist - title" and "title - artist"), and when
+/// the index still wants a free-text phrase, once more with `q`.
 final class LyricLookup {
   /// A lookup over [http].
   new(this.http, {this.userAgent = _defaultUserAgent});
@@ -45,6 +46,11 @@ final class LyricLookup {
     }, duration);
     if (lyric != null) return lyric;
     if (query.artist.isEmpty) return null;
+    final swapped = await _searchOnce({
+      'track_name': query.artist,
+      'artist_name': query.title,
+    }, duration);
+    if (swapped != null) return swapped;
     return await _searchOnce({'q': '${query.title} ${query.artist}'}, duration);
   }
 

@@ -1,6 +1,7 @@
 // The lyric lookup, pinned against canned LRCLIB answers: a synced lyric wins
-// over plain text and the closest length wins among synced ones, and a query
-// with no structured hits asks once more as free text.
+// over plain text and the closest length wins among synced ones; a query with
+// no structured hits asks again with the two parts swapped, then once more as
+// free text.
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -52,8 +53,27 @@ void main() {
     final lyric = await LyricLookup(http).search(const LyricQuery(title: '某歌', artist: '某人'));
 
     expect(lyric?.lyric, '自由查询命中');
-    expect(http.asked.length, 2);
+    expect(http.asked.length, 3);
     expect(http.asked.last.queryParameters['q'], '某歌 某人');
+  });
+
+  test('a title split in the wrong order still matches via the swapped ask', () async {
+    // A compilation upload names "title - artist", which the parser reads as
+    // "artist - title"; the swapped ask is what finds the song.
+    final http = _AnsweringHttp((uri) {
+      if (uri.queryParameters['track_name'] == '周杰伦') return const [];
+      return [
+        {'syncedLyrics': '[00:01.00]倒序命中', 'plainLyrics': ''},
+      ];
+    });
+
+    final lyric = await LyricLookup(http).search(const LyricQuery(title: '周杰伦', artist: '夜曲'));
+
+    expect(lyric?.lyric, '[00:01.00]倒序命中');
+    expect(http.asked.length, 2);
+    expect(http.asked.first.queryParameters['track_name'], '周杰伦');
+    expect(http.asked.last.queryParameters['track_name'], '夜曲');
+    expect(http.asked.last.queryParameters['artist_name'], '周杰伦');
   });
 
   test('a lookup failure leaves the track without a lyric', () async {

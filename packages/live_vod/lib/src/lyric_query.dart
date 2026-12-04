@@ -12,7 +12,8 @@ final class LyricQuery {
 
   /// Reads [videoTitle], falling back to [uploader] for the artist.
   factory fromVideoTitle(String videoTitle, {String? uploader}) {
-    final cleaned = _stripDecorations(videoTitle);
+    var cleaned = _stripDecorations(videoTitle);
+    cleaned = _stripPartMarkers(cleaned);
     // "artist - title" (the uploader's usual order); the hyphen must have
     // spaces, so a hyphenated word stays whole.
     for (final separator in const [' - ', ' – ', ' — ']) {
@@ -46,6 +47,27 @@ final class LyricQuery {
 
   @override
   String toString() => '$title - $artist';
+
+  /// Drops the leading part markers a multi-part upload prefixes ("P1·",
+  /// "EP02：", "第3集"); stripped before the scans, otherwise the marker
+  /// rides in as the artist of an "artist - title" pair.
+  static final RegExp _partMarker = RegExp(
+    // The separator is required, so a lookalike word ("P2P…") keeps its head.
+    r'^(?:P\d{1,3}|EP\d{1,3}|CD\d{1,2}|Vol\.?\s*\d{1,3}|第\s*\d{1,3}\s*[部集话期])(?:\s*[·・:：\-—]\s*|\s+)',
+    caseSensitive: false,
+  );
+
+  static String _stripPartMarkers(String text) {
+    var result = text;
+    // An upload can stack several markers; strip while they keep coming. A
+    // match that would consume everything ("P1" as the whole title) stays.
+    while (result.isNotEmpty) {
+      final match = _partMarker.firstMatch(result);
+      if (match == null || match.end >= result.length) break;
+      result = result.substring(match.end);
+    }
+    return result.trim();
+  }
 
   /// Drops the bracket groups (`【】 [] () （）`) and the bare tags uploaders
   /// sprinkle around them.
