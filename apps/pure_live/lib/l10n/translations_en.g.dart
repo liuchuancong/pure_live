@@ -4395,29 +4395,6 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get backgroundGuideMeizuBackgroundHow => 'Let the app through Flyme\'s background controls.';
 	@override String get backgroundGuideLockRecents => 'Lock in recents';
 	@override String get backgroundGuideLockRecentsHow => 'Pull the app down in recents to lock it, so a sweep leaves it alive.';
-	@override String get remoteTitle => 'PureLive remote';
-	@override String get remotePair => 'Pair';
-	@override String get remoteCodeHint => '6-digit code';
-	@override String get remoteLinkHint => 'Room share link or text';
-	@override String get remoteSend => 'Send to TV';
-	@override String get remoteUnpair => 'Disconnect';
-	@override String get remoteIdle => 'No page to control right now';
-	@override String get remoteFailed => 'The action failed';
-	@override String get remotePaired => 'Paired';
-	@override String get remoteOk => 'Done';
-	@override String get remoteTextSend => 'Type text';
-	@override String get remoteTextHint => 'Into the focused field';
-	@override String get remotePlay => 'Play';
-	@override String get remotePause => 'Pause';
-	@override String get remoteRefresh => 'Refresh';
-	@override String get remotePrevious => 'Previous';
-	@override String get remoteNext => 'Next';
-	@override String get remoteVolume => 'Volume';
-	@override String get remoteMute => 'Mute';
-	@override String get remoteFullscreen => 'Fullscreen';
-	@override String get remoteDanmaku => 'Danmaku';
-	@override String get remoteBack => 'Back';
-	@override String get remoteHome => 'Home';
 	@override String get downloadStatusQueued => 'Queued';
 	@override String get downloadStatusProcessing => 'Finishing';
 	@override String get downloadStatusCancelled => 'Cancelled';
@@ -9446,29 +9423,6 @@ extension on TranslationsEn {
 			'settings.backgroundGuideMeizuBackgroundHow' => 'Let the app through Flyme\'s background controls.',
 			'settings.backgroundGuideLockRecents' => 'Lock in recents',
 			'settings.backgroundGuideLockRecentsHow' => 'Pull the app down in recents to lock it, so a sweep leaves it alive.',
-			'settings.remoteTitle' => 'PureLive remote',
-			'settings.remotePair' => 'Pair',
-			'settings.remoteCodeHint' => '6-digit code',
-			'settings.remoteLinkHint' => 'Room share link or text',
-			'settings.remoteSend' => 'Send to TV',
-			'settings.remoteUnpair' => 'Disconnect',
-			'settings.remoteIdle' => 'No page to control right now',
-			'settings.remoteFailed' => 'The action failed',
-			'settings.remotePaired' => 'Paired',
-			'settings.remoteOk' => 'Done',
-			'settings.remoteTextSend' => 'Type text',
-			'settings.remoteTextHint' => 'Into the focused field',
-			'settings.remotePlay' => 'Play',
-			'settings.remotePause' => 'Pause',
-			'settings.remoteRefresh' => 'Refresh',
-			'settings.remotePrevious' => 'Previous',
-			'settings.remoteNext' => 'Next',
-			'settings.remoteVolume' => 'Volume',
-			'settings.remoteMute' => 'Mute',
-			'settings.remoteFullscreen' => 'Fullscreen',
-			'settings.remoteDanmaku' => 'Danmaku',
-			'settings.remoteBack' => 'Back',
-			'settings.remoteHome' => 'Home',
 			'settings.downloadStatusQueued' => 'Queued',
 			'settings.downloadStatusProcessing' => 'Finishing',
 			'settings.downloadStatusCancelled' => 'Cancelled',
@@ -9759,8 +9713,6 @@ extension on TranslationsEn {
 			'vod.opening' => 'Opening the video…',
 			'vod.openFailed' => 'The video could not be opened',
 			'vod.up' => 'Uploader',
-			_ => null,
-		} ?? switch (path) {
 			'vod.uploaderVideos' => ({required Object count}) => '${count} videos',
 			'vod.openingSpeed' => 'Opening speed',
 			'vod.openingSpeedDesc' => 'Speed a video opens with; the in-player menu only changes this one.',
@@ -9784,6 +9736,8 @@ extension on TranslationsEn {
 			'vod.cardPreviewState' => 'Updated to episode 12',
 			'vod.playbackReset' => 'Restore default playback',
 			'vod.playbackResetDesc' => 'Normal speed, the next part when one ends, details shown.',
+			_ => null,
+		} ?? switch (path) {
 			'vod.personalTitle' => 'My videos',
 			'vod.personalToView' => 'Watch later',
 			'vod.personalHistory' => 'History',

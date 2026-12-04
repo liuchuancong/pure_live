@@ -12695,75 +12695,6 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '在最近任务里下拉本应用加锁，清理时不会被杀。'
 	String get backgroundGuideLockRecentsHow => '在最近任务里下拉本应用加锁，清理时不会被杀。';
 
-	/// zh-CN: '纯粹直播遥控'
-	String get remoteTitle => '纯粹直播遥控';
-
-	/// zh-CN: '配对'
-	String get remotePair => '配对';
-
-	/// zh-CN: '6 位配对码'
-	String get remoteCodeHint => '6 位配对码';
-
-	/// zh-CN: '房间分享链接或口令'
-	String get remoteLinkHint => '房间分享链接或口令';
-
-	/// zh-CN: '发送到电视'
-	String get remoteSend => '发送到电视';
-
-	/// zh-CN: '断开连接'
-	String get remoteUnpair => '断开连接';
-
-	/// zh-CN: '当前没有可遥控的页面'
-	String get remoteIdle => '当前没有可遥控的页面';
-
-	/// zh-CN: '操作失败'
-	String get remoteFailed => '操作失败';
-
-	/// zh-CN: '已配对'
-	String get remotePaired => '已配对';
-
-	/// zh-CN: '已执行'
-	String get remoteOk => '已执行';
-
-	/// zh-CN: '输入文字'
-	String get remoteTextSend => '输入文字';
-
-	/// zh-CN: '输入到焦点输入框'
-	String get remoteTextHint => '输入到焦点输入框';
-
-	/// zh-CN: '播放'
-	String get remotePlay => '播放';
-
-	/// zh-CN: '暂停'
-	String get remotePause => '暂停';
-
-	/// zh-CN: '刷新'
-	String get remoteRefresh => '刷新';
-
-	/// zh-CN: '上一个'
-	String get remotePrevious => '上一个';
-
-	/// zh-CN: '下一个'
-	String get remoteNext => '下一个';
-
-	/// zh-CN: '音量'
-	String get remoteVolume => '音量';
-
-	/// zh-CN: '静音'
-	String get remoteMute => '静音';
-
-	/// zh-CN: '全屏'
-	String get remoteFullscreen => '全屏';
-
-	/// zh-CN: '弹幕'
-	String get remoteDanmaku => '弹幕';
-
-	/// zh-CN: '返回'
-	String get remoteBack => '返回';
-
-	/// zh-CN: '主页'
-	String get remoteHome => '主页';
-
 	/// zh-CN: '排队中'
 	String get downloadStatusQueued => '排队中';
 
@@ -19061,29 +18992,6 @@ extension on Translations {
 			'settings.backgroundGuideMeizuBackgroundHow' => 'Flyme 的后台管控里放行本应用。',
 			'settings.backgroundGuideLockRecents' => '最近任务里加锁',
 			'settings.backgroundGuideLockRecentsHow' => '在最近任务里下拉本应用加锁，清理时不会被杀。',
-			'settings.remoteTitle' => '纯粹直播遥控',
-			'settings.remotePair' => '配对',
-			'settings.remoteCodeHint' => '6 位配对码',
-			'settings.remoteLinkHint' => '房间分享链接或口令',
-			'settings.remoteSend' => '发送到电视',
-			'settings.remoteUnpair' => '断开连接',
-			'settings.remoteIdle' => '当前没有可遥控的页面',
-			'settings.remoteFailed' => '操作失败',
-			'settings.remotePaired' => '已配对',
-			'settings.remoteOk' => '已执行',
-			'settings.remoteTextSend' => '输入文字',
-			'settings.remoteTextHint' => '输入到焦点输入框',
-			'settings.remotePlay' => '播放',
-			'settings.remotePause' => '暂停',
-			'settings.remoteRefresh' => '刷新',
-			'settings.remotePrevious' => '上一个',
-			'settings.remoteNext' => '下一个',
-			'settings.remoteVolume' => '音量',
-			'settings.remoteMute' => '静音',
-			'settings.remoteFullscreen' => '全屏',
-			'settings.remoteDanmaku' => '弹幕',
-			'settings.remoteBack' => '返回',
-			'settings.remoteHome' => '主页',
 			'settings.downloadStatusQueued' => '排队中',
 			'settings.downloadStatusProcessing' => '整理中',
 			'settings.downloadStatusCancelled' => '已取消',
@@ -19374,8 +19282,6 @@ extension on Translations {
 			'vod.opening' => '正在打开视频…',
 			'vod.openFailed' => '视频打开失败',
 			'vod.up' => 'UP主',
-			_ => null,
-		} ?? switch (path) {
 			'vod.uploaderVideos' => ({required Object count}) => '${count} 个视频',
 			'vod.openingSpeed' => '默认倍速',
 			'vod.openingSpeedDesc' => '打开视频时的倍速；播放器菜单只改当前视频。',
@@ -19399,6 +19305,8 @@ extension on Translations {
 			'vod.cardPreviewState' => '更新至第 12 话',
 			'vod.playbackReset' => '恢复默认播放行为',
 			'vod.playbackResetDesc' => '默认倍速、播完下一分P、显示详情。',
+			_ => null,
+		} ?? switch (path) {
 			'vod.personalTitle' => '我的视频',
 			'vod.personalToView' => '稍后再看',
 			'vod.personalHistory' => '历史',

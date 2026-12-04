@@ -117,10 +117,6 @@ final class _AppWindowRootState extends State<AppWindowRoot> {
           ref.onDispose(router.dispose);
           return router;
         }),
-        // The remote runtime reads this window's context and router, so it
-        // mounts here: a provider no scope overrides lives in the shared
-        // root container, where neither is overridden and the mount throws.
-        remoteRuntimeProvider.overrideWith(startRemoteRuntime),
         maximizedProvider.overrideWith(MaximizedController.new),
         windowSizeProvider.overrideWith(WindowSizeController.new),
         playerKernelProvider.overrideWith(createPlayerKernel),
@@ -194,15 +190,12 @@ final class _AppWindowRootState extends State<AppWindowRoot> {
   }
 }
 
-/// The main window's app, with the receiver's app-level seams bound once:
-/// a phone lands on back/home and share links when no playback page
-/// answers. Other windows read nothing, so they take the bare app.
+/// The main window's app.
 final class _BoundMainApp extends ConsumerWidget {
   const _BoundMainApp();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    ref.watch(remoteRuntimeProvider);
     return const PureLiveApp();
   }
 }

@@ -11,7 +11,6 @@ export 'device/device.dart';
 export 'navigation/navigation.dart';
 export 'network/network.dart';
 export 'player/player.dart';
-export 'remote/remote_providers.dart';
 export 'settings/settings.dart';
 export 'theme/theme.dart';
 export 'window/window.dart';
