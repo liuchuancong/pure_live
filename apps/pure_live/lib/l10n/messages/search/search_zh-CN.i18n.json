@@ -26,6 +26,7 @@
   "webSearchOpenExternal": "在浏览器中打开",
   "webSearchExternalFailed": "无法打开系统浏览器",
   "webSearchFailed": "页面加载失败",
+  "searchFailed": "搜索失败",
   "sort": "排序",
   "sortSmart": "综合：直播→观众→粉丝",
   "sortPlatform": "平台优先：按主页顺序",

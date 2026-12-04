@@ -30,6 +30,10 @@ import 'package:webview_all/webview_all.dart' show WebViewPlatform;
 /// reach honest while bounding the panel's height in a short window.
 const int _maxSuggestionsShown = 5;
 
+/// The list joiner follows the locale — the settings dialogs' own summaries
+/// use the same branch.
+String get localeListJoiner => LocaleSettings.currentLocale.languageCode == 'zh' ? '、' : ', ';
+
 /// The order the room/anchor results show in. [smart] keeps the platforms'
 /// merged order; the others sort the received pages locally, so paging
 /// keeps asking the same server pages.
@@ -217,10 +221,14 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
     // in the field is just text until the search runs.
     final showLink = link != null && link == _checkedLink && linkState.resolved != null;
     final failed = ref.watch(searchFailuresProvider);
-    final failureNames = [for (final id in failed) _platformName(id)].join('、');
+    final failureNames = [for (final id in failed) _platformName(id)].join(localeListJoiner);
     final failureKey = ([...failed]..sort()).join('|');
     final excluded = ref.watch(searchExcludedProvider);
-    final view = _viewOf(search);
+    // The audience lens joins the build's watches: the room cards' figures
+    // refresh live with it, and the order ranking by it must follow suit.
+    final metric = ref.watch(audienceMetricProvider);
+    final policy = ref.watch(audiencePolicyProvider);
+    final view = _viewOf(search, metric: metric, policy: policy);
     final inset = PageLayoutScope.insetOf(context);
     final platforms = [kSearchAllPlatforms, ...allPlatformIds];
     void chooseScope(String id) {
@@ -692,6 +700,8 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
   SearchState? _viewCacheInput;
   _SearchSort? _viewCacheSort;
   bool? _viewCacheOffline;
+  AudienceMetricChoice? _viewCacheMetric;
+  AudiencePolicy? _viewCachePolicy;
 
   /// The filtered/ordered copy of [search] the page draws: the controller
   /// keeps the raw platform pages, so a new sort or the offline toggle is
@@ -700,13 +710,18 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
   /// "Offline" means not playable now, so hiding it keeps replays (the
   /// reference's `isPlayableNow` rule); the order puts live first, then
   /// replay, then the rest under every sort mode.
-  SearchState _viewOf(SearchState search) {
+  ///
+  /// The audience lens comes in watched from the build — a card's figure
+  /// refreshes with the setting live, so the order it ranks by must too.
+  SearchState _viewOf(SearchState search, {required AudienceMetricChoice metric, required AudiencePolicy policy}) {
     if (search.target == LiveSearchTarget.areas) return search;
     final cached = _viewCache;
     if (cached != null &&
         search == _viewCacheInput &&
         _viewCacheSort == _sort &&
-        _viewCacheOffline == _includeOffline) {
+        _viewCacheOffline == _includeOffline &&
+        _viewCacheMetric == metric &&
+        _viewCachePolicy == policy) {
       return cached;
     }
     final rooms = [
@@ -720,7 +735,7 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
     final view = (
       query: search.query,
       target: search.target,
-      rooms: _sortRooms(rooms),
+      rooms: _sortRooms(rooms, metric: metric, policy: policy),
       anchors: _sortAnchors(anchors),
       areas: search.areas,
       nextPage: search.nextPage,
@@ -732,15 +747,19 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
     _viewCacheInput = search;
     _viewCacheSort = _sort;
     _viewCacheOffline = _includeOffline;
+    _viewCacheMetric = metric;
+    _viewCachePolicy = policy;
     _viewCache = view;
     return view;
   }
 
-  List<LiveRoom> _sortRooms(List<LiveRoom> rooms) {
+  List<LiveRoom> _sortRooms(
+    List<LiveRoom> rooms, {
+    required AudienceMetricChoice metric,
+    required AudiencePolicy policy,
+  }) {
     final order = ref.read(sitesDisplayProvider.notifier).visibleIds();
     final ranks = {for (var i = 0; i < order.length; i++) order[i].trim().toLowerCase(): i};
-    final metric = ref.read(audienceMetricProvider);
-    final policy = ref.read(audiencePolicyProvider);
     int audience(LiveRoom room) => audienceFigureOf(room, metric, policy: policy) ?? -1;
     // Platforms count audiences on different scales: the audience steps rank
     // in tiers (real viewers before a platform's heat) rather than by the
@@ -855,7 +874,7 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
         for (final id in platformIds)
           if (!excluded.contains(id) && SearchCapabilities.of(id).anchors) _platformName(id),
       ];
-      return t.search.anchorPlatforms(sites: names.join('、'));
+      return t.search.anchorPlatforms(sites: names.join(localeListJoiner));
     }
     final chosen = [
       for (final id in platformIds)
@@ -888,6 +907,9 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
     final next = await showSearchScopePanel(context, sites: sites, excluded: ref.read(searchExcludedProvider));
     if (!mounted) return;
     await ref.read(searchExcludedProvider.notifier).save(next);
+    // The save is real IO: a page left while it ran stops here, like the
+    // link tool's resolve below does.
+    if (!mounted) return;
     final word = _draft.trim().isEmpty ? ref.read(searchProvider).query.trim() : _draft.trim();
     if (word.isNotEmpty) unawaited(ref.read(searchProvider.notifier).search(word));
   }
@@ -1167,7 +1189,9 @@ final class _SearchResults extends ConsumerWidget {
       return Center(
         child: DsEmptyState(
           icon: const DsIcon(DsIcons.cloudOff),
-          title: Text(t.common.empty),
+          // A failure names itself; the empty title here used to say "nothing
+          // yet" over a cloud-off icon and a retry button.
+          title: Text(t.search.searchFailed),
           description: Text(search.error!.message),
           actions: [DsButton(onPressed: ref.read(searchProvider.notifier).retry, child: Text(t.common.retry))],
         ),

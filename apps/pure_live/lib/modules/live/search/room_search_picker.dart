@@ -101,13 +101,20 @@ final class _RoomSearchPickerPanelState extends ConsumerState<_RoomSearchPickerP
     final scope = ref.watch(searchSiteIdProvider);
     final settings = ref.watch(browseSettingsProvider);
     // The platform-display choice is a browse-wide choice: a switched-off
-    // platform is not offered as a scope here either.
+    // platform is not offered as a scope here either. The search page's own
+    // scope row applies the same two further filters — a retired site and a
+    // site without the native-TLS channel are not searchable, and offering
+    // them here would start a search that cannot answer.
     ref.watch(sitesDisplayProvider);
     final visible = ref.read(sitesDisplayProvider.notifier).visibleIds();
+    final nativeTls = ref.watch(nativeTlsPlatformsProvider);
     final platforms = [
       kSearchAllPlatforms,
       for (final site in ref.watch(sitesProvider).all)
-        if (visible.contains(site.manifest.id)) site.manifest.id,
+        if (visible.contains(site.manifest.id) &&
+            !SiteFacts.isRetired(site.manifest.id) &&
+            (!SiteFacts.requiresNativeTls.contains(site.manifest.id) || nativeTls.contains(site.manifest.id)))
+          site.manifest.id,
     ];
     Widget cardFor(BuildContext context, LiveRoom room, {bool listRow = false}) {
       Future<void> pick() async {

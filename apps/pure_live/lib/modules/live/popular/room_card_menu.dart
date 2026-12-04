@@ -108,7 +108,9 @@ final class RoomCardMenu extends ConsumerWidget {
         description: t.favorites.tagFollowBody,
         confirmLabel: t.room.follow,
       );
-      if (!follow) return;
+      // The dialog's answer arrives past the host's possible disposal:
+      // touching ref after that throws before the picker's guard ever runs.
+      if (!follow || !context.mounted) return;
       await ref.read(followsProvider.notifier).add(room);
       if (!context.mounted) return;
     }

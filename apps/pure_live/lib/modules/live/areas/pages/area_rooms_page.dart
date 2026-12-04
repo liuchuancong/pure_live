@@ -177,6 +177,9 @@ final class _AreaRoomsPageState extends ConsumerState<AreaRoomsPage> {
           }
           final next = open.page + 1;
           await controller.loadPage(next);
+          // A request can outlive the room page (bottom reached, then left):
+          // the exit comes before the provider and the scroll are touched.
+          if (!mounted) return;
           // A page that really moved starts at its head; a refused or clamped
           // load leaves the viewer where they are.
           if (ref.read(areaRoomsProvider)?.page == next && _scroll.hasClients) _scroll.jumpTo(0);
@@ -230,7 +233,15 @@ final class _AreaRoomsPageState extends ConsumerState<AreaRoomsPage> {
           // A single page with nothing behind it has nothing to turn.
           if (pages > 1)
             Padding(
-              padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s12),
+              // The pager clears the gesture bar like the hidden note above
+              // does — the taller inset wins, so a landscape phone keeps the
+              // pills reachable.
+              padding: EdgeInsets.fromLTRB(
+                inset,
+                DsSpace.s12,
+                inset,
+                math.max(DsSpace.s12, MediaQuery.paddingOf(context).bottom),
+              ),
               child: Center(
                 child: DsPagination(
                   // The pill moves to the page just asked for while it loads;

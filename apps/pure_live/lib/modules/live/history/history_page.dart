@@ -301,7 +301,9 @@ final class _HistoryPageState extends ConsumerState<HistoryPage> {
                   ),
                 ),
               ),
-            const SliverToBoxAdapter(child: SizedBox(height: DsSpace.s24)),
+            // The list's tail clears the gesture bar and the glass capsule —
+            // the skeleton's and the pager's seats in this file already do.
+            SliverToBoxAdapter(child: SizedBox(height: DsSpace.s24 + MediaQuery.paddingOf(context).bottom)),
           ],
         );
       },

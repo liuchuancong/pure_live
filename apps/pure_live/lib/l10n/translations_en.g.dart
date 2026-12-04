@@ -2901,6 +2901,7 @@ class _Translations$search$en extends Translations$search$zh_CN {
 	@override String get webSearchOpenExternal => 'Open in browser';
 	@override String get webSearchExternalFailed => 'Could not open the system browser';
 	@override String get webSearchFailed => 'The page failed to load';
+	@override String get searchFailed => 'Search failed';
 	@override String get sort => 'Sort';
 	@override String get sortSmart => 'Smart: live → audience → followers';
 	@override String get sortPlatform => 'Platform order first';
@@ -7977,6 +7978,7 @@ extension on TranslationsEn {
 			'search.webSearchOpenExternal' => 'Open in browser',
 			'search.webSearchExternalFailed' => 'Could not open the system browser',
 			'search.webSearchFailed' => 'The page failed to load',
+			'search.searchFailed' => 'Search failed',
 			'search.sort' => 'Sort',
 			'search.sortSmart' => 'Smart: live → audience → followers',
 			'search.sortPlatform' => 'Platform order first',
@@ -8238,9 +8240,9 @@ extension on TranslationsEn {
 			'settings.proxyPassword' => 'Password',
 			'settings.proxyPasswordDesc' => 'Kept in the system keychain, never exported with a backup.',
 			'settings.proxyPasswordSaved' => 'Saved',
-			'settings.proxyPasswordNone' => 'Not set',
 			_ => null,
 		} ?? switch (path) {
+			'settings.proxyPasswordNone' => 'Not set',
 			'settings.proxyPasswordReplace' => 'Type a new password to replace it',
 			'settings.proxyPasswordClear' => 'Clear the saved password',
 			'settings.proxyPasswordClearDesc' => 'After clearing, requests go unauthenticated.',
@@ -8752,9 +8754,9 @@ extension on TranslationsEn {
 			'settings.playerGuideManualTitle' => 'Player manual: mpv official docs',
 			'settings.playerGuideManualHint' => 'Start with the symptom table; the basics chapter explains each setting.',
 			'settings.playerGuideChapterConcepts' => 'Core concepts',
-			'settings.playerGuideChapterPresets' => 'One-click presets',
 			_ => null,
 		} ?? switch (path) {
+			'settings.playerGuideChapterPresets' => 'One-click presets',
 			'settings.playerGuideChapterPictureSync' => 'Picture & sync',
 			'settings.playerGuideChapterQuality' => 'Quality enhancement',
 			'settings.playerGuideChapterAudio' => 'Audio',
@@ -9266,9 +9268,9 @@ extension on TranslationsEn {
 			'settings.douyuForceRenewDesc' => 'Refreshes the Douyu cookie periodically.',
 			'settings.tvMenuExpanded' => 'Always expand the TV sidebar',
 			'settings.tvMenuExpandedDesc' => 'Sidebar shows names; off uses an icon rail.',
-			'settings.backgroundPreviewSettingsTitle' => 'Playback settings',
 			_ => null,
 		} ?? switch (path) {
+			'settings.backgroundPreviewSettingsTitle' => 'Playback settings',
 			'settings.backgroundMoreImages' => 'More images',
 			'settings.backgroundMoreVideos' => 'More videos',
 			'settings.backgroundAutoPlay' => 'Autoplay',
@@ -9780,9 +9782,9 @@ extension on TranslationsEn {
 			'vod.inTail' => 'In the ending',
 			'vod.skipTail' => 'Skip ending',
 			'vod.skipHeadTail' => 'Opening and ending',
-			'vod.autoSkipHeadTail' => 'Skip them',
 			_ => null,
 		} ?? switch (path) {
+			'vod.autoSkipHeadTail' => 'Skip them',
 			'vod.setHeadHere' => 'Mark the opening here',
 			'vod.setTailHere' => 'Mark the ending here',
 			'vod.clearSkipPoints' => 'Clear the marks',

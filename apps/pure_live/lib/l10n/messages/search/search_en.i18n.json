@@ -26,6 +26,7 @@
   "webSearchOpenExternal": "Open in browser",
   "webSearchExternalFailed": "Could not open the system browser",
   "webSearchFailed": "The page failed to load",
+  "searchFailed": "Search failed",
   "sort": "Sort",
   "sortSmart": "Smart: live → audience → followers",
   "sortPlatform": "Platform order first",

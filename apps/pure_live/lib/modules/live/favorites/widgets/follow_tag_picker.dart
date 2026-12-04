@@ -40,25 +40,50 @@ final class _FollowTagPicker extends ConsumerStatefulWidget {
 final class _FollowTagPickerState extends ConsumerState<_FollowTagPicker> {
   final TextEditingController _field = TextEditingController();
 
+  /// One store write at a time: two rapid checkbox taps each computing
+  /// "next" from the same snapshot would let the second overwrite the
+  /// first's pick.
+  bool _busy = false;
+
   @override
   void dispose() {
     _field.dispose();
     super.dispose();
   }
 
-  Set<String> get _selected {
-    final followed = ref
-        .watch(followsProvider)
-        .rooms
-        .where((room) => room.ref.identityKey == widget.room.ref.identityKey)
-        .firstOrNull;
+  /// The room's tag ids from a rooms snapshot — the room's own copy until
+  /// the store answers. The snapshot comes in from the call site: build
+  /// watches it, a callback reads it, and the read never rides `watch`
+  /// outside the build's dependency cycle.
+  Set<String> _selectedOf(List<LiveRoom> rooms) {
+    final followed = rooms.where((room) => room.ref.identityKey == widget.room.ref.identityKey).firstOrNull;
     return {...(followed ?? widget.room).local.tagIds};
   }
 
-  Future<void> _toggle(String tagId) async {
-    final current = _selected;
+  /// Runs one store write inside the busy window; a failed write says so
+  /// here once, and the checkboxes snap back with the store.
+  Future<void> _write(Future<void> Function() change) async {
+    setState(() => _busy = true);
+    try {
+      await change();
+    } on Object {
+      if (mounted) showDsToast(context: context, title: context.t.settings.tagSaveFailed, status: DsStatus.danger);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// The write side of a toggle, for a caller already inside the busy
+  /// window (adding a tag joins the room to it in the same window).
+  Future<void> _join(String tagId) async {
+    final current = _selectedOf(ref.read(followsProvider).rooms);
     final next = current.contains(tagId) ? (current..remove(tagId)) : (current..add(tagId));
     await ref.read(followsProvider.notifier).setTags(widget.room.ref.identityKey, next.toList());
+  }
+
+  Future<void> _toggle(String tagId) async {
+    if (_busy) return;
+    await _write(() => _join(tagId));
   }
 
   Future<void> _add() async {
@@ -68,14 +93,17 @@ final class _FollowTagPickerState extends ConsumerState<_FollowTagPicker> {
       showDsToast(context: context, title: t.favorites.tagInvalid);
       return;
     }
-    final tag = await ref.read(followTagsProvider.notifier).add(word);
-    if (!mounted) return;
-    if (tag == null) {
-      showDsToast(context: context, title: t.favorites.tagExists);
-      return;
-    }
-    _field.clear();
-    await _toggle(tag.id);
+    if (_busy) return;
+    await _write(() async {
+      final tag = await ref.read(followTagsProvider.notifier).add(word);
+      if (!mounted) return;
+      if (tag == null) {
+        showDsToast(context: context, title: t.favorites.tagExists);
+        return;
+      }
+      _field.clear();
+      await _join(tag.id);
+    });
   }
 
   Future<void> _removeTag(FollowTag tag) async {
@@ -88,7 +116,7 @@ final class _FollowTagPickerState extends ConsumerState<_FollowTagPicker> {
       destructive: true,
     );
     if (!confirmed || !mounted) return;
-    await ref.read(followTagsProvider.notifier).remove(tag.id);
+    await _write(() => ref.read(followTagsProvider.notifier).remove(tag.id));
   }
 
   @override
@@ -97,7 +125,7 @@ final class _FollowTagPickerState extends ConsumerState<_FollowTagPicker> {
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
     final tags = ref.watch(followTagsProvider);
-    final selected = _selected;
+    final selected = _selectedOf(ref.watch(followsProvider).rooms);
     final sectionLabel = theme.typography.fieldLabel.copyWith(color: colors.textMuted);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -8231,6 +8231,9 @@ class Translations$search$zh_CN {
 	/// zh-CN: '页面加载失败'
 	String get webSearchFailed => '页面加载失败';
 
+	/// zh-CN: '搜索失败'
+	String get searchFailed => '搜索失败';
+
 	/// zh-CN: '排序'
 	String get sort => '排序';
 
@@ -17636,6 +17639,7 @@ extension on Translations {
 			'search.webSearchOpenExternal' => '在浏览器中打开',
 			'search.webSearchExternalFailed' => '无法打开系统浏览器',
 			'search.webSearchFailed' => '页面加载失败',
+			'search.searchFailed' => '搜索失败',
 			'search.sort' => '排序',
 			'search.sortSmart' => '综合：直播→观众→粉丝',
 			'search.sortPlatform' => '平台优先：按主页顺序',
@@ -17897,9 +17901,9 @@ extension on Translations {
 			'settings.proxyPassword' => '密码',
 			'settings.proxyPasswordDesc' => '存在系统钥匙串，不随备份导出。',
 			'settings.proxyPasswordSaved' => '已保存',
-			'settings.proxyPasswordNone' => '未设置',
 			_ => null,
 		} ?? switch (path) {
+			'settings.proxyPasswordNone' => '未设置',
 			'settings.proxyPasswordReplace' => '输入新密码以替换',
 			'settings.proxyPasswordClear' => '清除已保存的密码',
 			'settings.proxyPasswordClearDesc' => '清除后按无认证方式访问。',
@@ -18411,9 +18415,9 @@ extension on Translations {
 			'settings.playerGuideManualTitle' => '播放手册：mpv 官方文档',
 			'settings.playerGuideManualHint' => '遇到问题先看「症状对照」；设置含义查「基础概念」。',
 			'settings.playerGuideChapterConcepts' => '基础概念',
-			'settings.playerGuideChapterPresets' => '一键播放方案',
 			_ => null,
 		} ?? switch (path) {
+			'settings.playerGuideChapterPresets' => '一键播放方案',
 			'settings.playerGuideChapterPictureSync' => '画面与同步',
 			'settings.playerGuideChapterQuality' => '画质增强',
 			'settings.playerGuideChapterAudio' => '声音',
@@ -18925,9 +18929,9 @@ extension on Translations {
 			'settings.douyuForceRenewDesc' => '定期续期 Cookie，减少掉登录。',
 			'settings.tvMenuExpanded' => 'TV 侧栏始终展开',
 			'settings.tvMenuExpandedDesc' => '侧栏常显名称；关闭后用图标轨。',
-			'settings.backgroundPreviewSettingsTitle' => '播放设置',
 			_ => null,
 		} ?? switch (path) {
+			'settings.backgroundPreviewSettingsTitle' => '播放设置',
 			'settings.backgroundMoreImages' => '更多图片',
 			'settings.backgroundMoreVideos' => '更多视频',
 			'settings.backgroundAutoPlay' => '自动播放',
@@ -19439,9 +19443,9 @@ extension on Translations {
 			'vod.inTail' => '已进入片尾',
 			'vod.skipTail' => '跳过片尾',
 			'vod.skipHeadTail' => '片头片尾',
-			'vod.autoSkipHeadTail' => '自动跳过',
 			_ => null,
 		} ?? switch (path) {
+			'vod.autoSkipHeadTail' => '自动跳过',
 			'vod.setHeadHere' => '把这里设为片头点',
 			'vod.setTailHere' => '把这里设为片尾点',
 			'vod.clearSkipPoints' => '清除标记',

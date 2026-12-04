@@ -356,6 +356,9 @@ final class _PlatformFeedState extends ConsumerState<_PlatformFeed> {
         }
         final next = state.page + 1;
         await controller.loadPage(platform, next);
+        // A request can outlive the page (bottom reached, then the viewer
+        // closed): the same guard the pager's onChanged keeps.
+        if (!mounted) return;
         // Only a page that really moved starts at its head; a load the feed
         // refused (still working) leaves the viewer where they are.
         if (ref.read(popularCatalogProvider)[platform]?.page == next &&
@@ -617,6 +620,9 @@ final class _InlineSearchFeedState extends ConsumerState<_InlineSearchFeed> {
         }
         final next = page + 1;
         await _showPage(next, pageSize);
+        // The load can outlive the feed: take the exit before touching the
+        // detached scroll position.
+        if (!mounted) return;
         // A page that really moved starts at its head.
         if (_page == next && _scroll.hasClients) _scroll.jumpTo(0);
       },

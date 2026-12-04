@@ -27,13 +27,18 @@ final class FollowTagsPane extends ConsumerStatefulWidget {
 final class _FollowTagsPaneState extends ConsumerState<FollowTagsPane> {
   bool _busy = false;
 
-  Future<void> _run(Future<void> Function() change) async {
-    if (_busy) return;
+  /// Runs one store write inside the busy window; whether it landed comes
+  /// back so a caller can toast success only after a real change — the
+  /// failure itself is named here once.
+  Future<bool> _run(Future<void> Function() change) async {
+    if (_busy) return false;
     setState(() => _busy = true);
     try {
       await change();
+      return true;
     } on Object {
       if (mounted) showDsToast(context: context, title: context.t.settings.tagSaveFailed, status: DsStatus.danger);
+      return false;
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -61,8 +66,10 @@ final class _FollowTagsPaneState extends ConsumerState<FollowTagsPane> {
       destructive: true,
     );
     if (!confirmed) return;
-    await _run(() => ref.read(followTagsProvider.notifier).remove(tag.id));
-    if (mounted) {
+    // A failed removal already said so inside _run; a success toast after it
+    // would contradict the danger toast point for point.
+    final removed = await _run(() => ref.read(followTagsProvider.notifier).remove(tag.id));
+    if (removed && mounted) {
       showDsToast(
         context: context,
         title: t.settings.tagDeletedToast(name: tag.name),
