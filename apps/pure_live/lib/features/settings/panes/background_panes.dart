@@ -148,7 +148,7 @@ final class BackgroundOverviewPane extends ConsumerWidget {
             // auto still takes the slider as its floor.
             if (settings.scrimMode != BackgroundScrimMode.off)
               SettingsConfigRow(
-                leading: const DsIcon(DsIcons.contrast),
+                leading: const DsIcon(DsIcons.droplet),
                 title: t.settings.backgroundMask,
                 description: t.settings.backgroundMaskDescription,
                 // Auto may paint more than the slider asks for; the detail is

@@ -79,8 +79,8 @@ class Translations$account$zh_CN {
 	/// zh-CN: '账号'
 	String get title => '账号';
 
-	/// zh-CN: '各直播平台的登录状态，凭证只保存在本机安全存储中。'
-	String get description => '各直播平台的登录状态，凭证只保存在本机安全存储中。';
+	/// zh-CN: '各平台的登录状态，凭证只存本机。'
+	String get description => '各平台的登录状态，凭证只存本机。';
 
 	/// zh-CN: '暂无支持登录的平台'
 	String get empty => '暂无支持登录的平台';
@@ -115,8 +115,8 @@ class Translations$account$zh_CN {
 	/// zh-CN: '{site} 导入 Cookie'
 	String cookieDialogTitle({required Object site}) => '${site} 导入 Cookie';
 
-	/// zh-CN: '在已登录的浏览器复制 Cookie 粘贴进来（形如 name=value; name2=value2）。'
-	String get cookieDialogHint => '在已登录的浏览器复制 Cookie 粘贴进来（形如 name=value; name2=value2）。';
+	/// zh-CN: '粘贴已登录浏览器的 Cookie（形如 name=value; name2=value2）。'
+	String get cookieDialogHint => '粘贴已登录浏览器的 Cookie（形如 name=value; name2=value2）。';
 
 	/// zh-CN: '粘贴 Cookie 内容'
 	String get cookieFieldHint => '粘贴 Cookie 内容';
@@ -217,8 +217,8 @@ class Translations$account$zh_CN {
 	/// zh-CN: '立即续期'
 	String get douyuRenewNow => '立即续期';
 
-	/// zh-CN: '用当前凭据立刻换一次会话，验证续期是否可用，无需等到临近到期。'
-	String get douyuRenewNowDesc => '用当前凭据立刻换一次会话，验证续期是否可用，无需等到临近到期。';
+	/// zh-CN: '立刻验证续期是否可用。'
+	String get douyuRenewNowDesc => '立刻验证续期是否可用。';
 
 	/// zh-CN: '已抽出续期凭据，保留原有登录'
 	String get douyuCredentialsAbsorbed => '已抽出续期凭据，保留原有登录';
@@ -262,8 +262,8 @@ class Translations$account$zh_CN {
 	/// zh-CN: '已记住的账号'
 	String get savedAccounts => '已记住的账号';
 
-	/// zh-CN: '最多记住 {count} 个账号，切换不用重新扫码；只加密存在本机，退出或删除即清除。'
-	String savedAccountsNote({required Object count}) => '最多记住 ${count} 个账号，切换不用重新扫码；只加密存在本机，退出或删除即清除。';
+	/// zh-CN: '最多记住 {count} 个，只加密存在本机，删除即清除。'
+	String savedAccountsNote({required Object count}) => '最多记住 ${count} 个，只加密存在本机，删除即清除。';
 
 	/// zh-CN: 'UID {uid}'
 	String accountUid({required Object uid}) => 'UID ${uid}';
@@ -280,8 +280,8 @@ class Translations$account$zh_CN {
 	/// zh-CN: '已记住 {count} 个，再添加会删掉最久没用的那个'
 	String addAccountFull({required Object count}) => '已记住 ${count} 个，再添加会删掉最久没用的那个';
 
-	/// zh-CN: '已记住 {count} 个账号，再登录一个会删掉最久没用的那个。继续？'
-	String addFullConfirmDesc({required Object count}) => '已记住 ${count} 个账号，再登录一个会删掉最久没用的那个。继续？';
+	/// zh-CN: '已记住 {count} 个账号，再登录会删掉最久没用的。继续？'
+	String addFullConfirmDesc({required Object count}) => '已记住 ${count} 个账号，再登录会删掉最久没用的。继续？';
 
 	/// zh-CN: '切换'
 	String get switchAccount => '切换';
@@ -289,8 +289,8 @@ class Translations$account$zh_CN {
 	/// zh-CN: '切换账号'
 	String get switchTitle => '切换账号';
 
-	/// zh-CN: '切换到“{name}”？正在看的直播间会用这个账号重新连接弹幕。'
-	String switchConfirmDesc({required Object name}) => '切换到“${name}”？正在看的直播间会用这个账号重新连接弹幕。';
+	/// zh-CN: '切换到“{name}”？在看的直播间会重连弹幕。'
+	String switchConfirmDesc({required Object name}) => '切换到“${name}”？在看的直播间会重连弹幕。';
 
 	/// zh-CN: '已切换到“{name}”'
 	String switchedSuccess({required Object name}) => '已切换到“${name}”';
@@ -301,14 +301,14 @@ class Translations$account$zh_CN {
 	/// zh-CN: '删除账号'
 	String get forgetTitle => '删除账号';
 
-	/// zh-CN: '从本机删除“{name}”的登录信息？以后要用这个账号需要重新登录。'
-	String forgetConfirmDesc({required Object name}) => '从本机删除“${name}”的登录信息？以后要用这个账号需要重新登录。';
+	/// zh-CN: '删除本机“{name}”的登录信息？之后需要重新登录。'
+	String forgetConfirmDesc({required Object name}) => '删除本机“${name}”的登录信息？之后需要重新登录。';
 
 	/// zh-CN: '已删除“{name}”'
 	String forgottenSuccess({required Object name}) => '已删除“${name}”';
 
-	/// zh-CN: '登录信息没能保存：这台设备的加密存储出错，请重试'
-	String get accountsSaveFailed => '登录信息没能保存：这台设备的加密存储出错，请重试';
+	/// zh-CN: '保存失败：本机加密存储出错'
+	String get accountsSaveFailed => '保存失败：本机加密存储出错';
 
 	/// zh-CN: '扫不了？'
 	String get qrCannotScan => '扫不了？';
@@ -334,8 +334,8 @@ class Translations$account$zh_CN {
 	/// zh-CN: '这台设备没有可用的内置浏览器'
 	String get webLoginUnavailable => '这台设备没有可用的内置浏览器';
 
-	/// zh-CN: '需要内置浏览器；请改用扫码登录，或在其他浏览器登录后粘贴 Cookie。'
-	String get webLoginUnavailableDesc => '需要内置浏览器；请改用扫码登录，或在其他浏览器登录后粘贴 Cookie。';
+	/// zh-CN: '请改用扫码登录，或粘贴浏览器 Cookie。'
+	String get webLoginUnavailableDesc => '请改用扫码登录，或粘贴浏览器 Cookie。';
 
 	/// zh-CN: '{site} 暂未接入登录方式'
 	String noLoginMethod({required Object site}) => '${site} 暂未接入登录方式';
@@ -391,8 +391,8 @@ class Translations$account$zh_CN {
 	/// zh-CN: '继续编辑'
 	String get keepEditing => '继续编辑';
 
-	/// zh-CN: 'Cookie 只加密保存在本机，不会上传；在公用设备上请在离开前退出登录。'
-	String get cookiePrivacy => 'Cookie 只加密保存在本机，不会上传；在公用设备上请在离开前退出登录。';
+	/// zh-CN: 'Cookie 只加密存在本机，不上传；公用设备请离开前退出。'
+	String get cookiePrivacy => 'Cookie 只加密存在本机，不上传；公用设备请离开前退出。';
 
 	/// zh-CN: '保存：Ctrl + S（macOS 为 ⌘ + S）'
 	String get cookieSaveShortcut => '保存：Ctrl + S（macOS 为 ⌘ + S）';
@@ -502,8 +502,8 @@ class Translations$backup$zh_CN {
 	/// zh-CN: '导入备份'
 	String get importTitle => '导入备份';
 
-	/// zh-CN: '恢复完成，设置已即时应用；窗口尺寸等少数项下次启动生效'
-	String get importDone => '恢复完成，设置已即时应用；窗口尺寸等少数项下次启动生效';
+	/// zh-CN: '恢复完成；窗口尺寸等少数项重启生效'
+	String get importDone => '恢复完成；窗口尺寸等少数项重启生效';
 
 	/// zh-CN: '这不是有效的备份内容'
 	String get importBadData => '这不是有效的备份内容';
@@ -538,8 +538,8 @@ class Translations$backup$zh_CN {
 	/// zh-CN: '删除“{name}”账号？'
 	String webdavAccountDeleteTitle({required Object name}) => '删除“${name}”账号？';
 
-	/// zh-CN: '只删除本机保存的地址与密码，服务器上的文件不受影响。'
-	String get webdavAccountDeleteDesc => '只删除本机保存的地址与密码，服务器上的文件不受影响。';
+	/// zh-CN: '只删本机的地址与密码，服务器文件不动。'
+	String get webdavAccountDeleteDesc => '只删本机的地址与密码，服务器文件不动。';
 
 	/// zh-CN: '账号已删除'
 	String get webdavAccountDeleted => '账号已删除';
@@ -565,8 +565,8 @@ class Translations$backup$zh_CN {
 	/// zh-CN: '删除服务器上的这个文件夹及其中的全部内容。'
 	String get webdavDeleteFolderDesc => '删除服务器上的这个文件夹及其中的全部内容。';
 
-	/// zh-CN: '填服务器地址与账号；密码只存系统安全存储，不进备份。'
-	String get webdavConfigDescription => '填服务器地址与账号；密码只存系统安全存储，不进备份。';
+	/// zh-CN: '填地址与账号；密码只存本机安全存储。'
+	String get webdavConfigDescription => '填地址与账号；密码只存本机安全存储。';
 
 	/// zh-CN: '服务器地址'
 	String get webdavUrl => '服务器地址';
@@ -655,8 +655,8 @@ class Translations$backup$zh_CN {
 	/// zh-CN: '创建备份'
 	String get createTitle => '创建备份';
 
-	/// zh-CN: '选择要写入备份文件夹的内容：关注、观看历史、关注分区、录制任务与设置。'
-	String get createDescription => '选择要写入备份文件夹的内容：关注、观看历史、关注分区、录制任务与设置。';
+	/// zh-CN: '选择写入备份的内容：关注、历史、分区、录制与设置。'
+	String get createDescription => '选择写入备份的内容：关注、历史、分区、录制与设置。';
 
 	/// zh-CN: '创建关注备份'
 	String get createFollowsTitle => '创建关注备份';
@@ -706,8 +706,8 @@ class Translations$backup$zh_CN {
 	/// zh-CN: '这个备份里没有数据'
 	String get restoreEmptyDocument => '这个备份里没有数据';
 
-	/// zh-CN: '本机正在录制或还在处理录制结果，先结束它再恢复录制任务'
-	String get restoreRecordingsBusy => '本机正在录制或还在处理录制结果，先结束它再恢复录制任务';
+	/// zh-CN: '正在录制或处理结果，先结束再恢复'
+	String get restoreRecordingsBusy => '正在录制或处理结果，先结束再恢复';
 
 	/// zh-CN: '已有一个恢复正在进行，请等它完成后再试'
 	String get restoreBusy => '已有一个恢复正在进行，请等它完成后再试';
@@ -814,8 +814,8 @@ class Translations$backup$zh_CN {
 	/// zh-CN: '应用运行时自动备份'
 	String get webdavAutoEnabled => '应用运行时自动备份';
 
-	/// zh-CN: '只在应用前台运行时检查并上传；退到后台或关闭应用后不会备份。'
-	String get webdavAutoEnabledDesc => '只在应用前台运行时检查并上传；退到后台或关闭应用后不会备份。';
+	/// zh-CN: '仅前台运行时检查并上传。'
+	String get webdavAutoEnabledDesc => '仅前台运行时检查并上传。';
 
 	/// zh-CN: '上传到账号'
 	String get webdavAutoAccount => '上传到账号';
@@ -823,8 +823,8 @@ class Translations$backup$zh_CN {
 	/// zh-CN: '始终使用 WebDAV 网盘页当前选中的账号。'
 	String get webdavAutoAccountDesc => '始终使用 WebDAV 网盘页当前选中的账号。';
 
-	/// zh-CN: '还没有 WebDAV 账号，先在网盘页添加一个。'
-	String get webdavAutoAccountNone => '还没有 WebDAV 账号，先在网盘页添加一个。';
+	/// zh-CN: '还没有 WebDAV 账号，先添加一个。'
+	String get webdavAutoAccountNone => '还没有 WebDAV 账号，先添加一个。';
 
 	/// zh-CN: '备份间隔'
 	String get webdavAutoInterval => '备份间隔';
@@ -838,11 +838,11 @@ class Translations$backup$zh_CN {
 	/// zh-CN: '远程文件夹'
 	String get webdavAutoFolder => '远程文件夹';
 
-	/// zh-CN: '账号根目录下的相对路径，例如 pure_live 或 backup/pure_live；不随网盘页正在浏览的目录变化。'
-	String get webdavAutoFolderDesc => '账号根目录下的相对路径，例如 pure_live 或 backup/pure_live；不随网盘页正在浏览的目录变化。';
+	/// zh-CN: '账号根目录下的相对路径，如 backup/pure_live。'
+	String get webdavAutoFolderDesc => '账号根目录下的相对路径，如 backup/pure_live。';
 
-	/// zh-CN: '请输入有效的相对路径：不能为空，也不能包含 . 或 ..'
-	String get webdavAutoFolderInvalid => '请输入有效的相对路径：不能为空，也不能包含 . 或 ..';
+	/// zh-CN: '相对路径不能为空，也不能含 . 或 ..'
+	String get webdavAutoFolderInvalid => '相对路径不能为空，也不能含 . 或 ..';
 
 	/// zh-CN: '保留份数'
 	String get webdavAutoKeep => '保留份数';
@@ -850,8 +850,8 @@ class Translations$backup$zh_CN {
 	/// zh-CN: '保留最近 {count: int} 份'
 	String webdavAutoKeepValue({required int count}) => '保留最近 ${count} 份';
 
-	/// zh-CN: '只清理本功能自己上传的文件（文件名含 auto），手动上传的备份永远不会被删除。'
-	String get webdavAutoKeepDesc => '只清理本功能自己上传的文件（文件名含 auto），手动上传的备份永远不会被删除。';
+	/// zh-CN: '只清理含 auto 的自动备份，手动上传永不删除。'
+	String get webdavAutoKeepDesc => '只清理含 auto 的自动备份，手动上传永不删除。';
 
 	/// zh-CN: '备份内容'
 	String get webdavAutoScope => '备份内容';
@@ -943,8 +943,8 @@ class Translations$backup$zh_CN {
 	/// zh-CN: 'IPTV 设置'
 	String get sectionIptv => 'IPTV 设置';
 
-	/// zh-CN: '播放列表、分组、节目单源与频道映射；频道与节目内容由刷新重建。'
-	String get sectionIptvDesc => '播放列表、分组、节目单源与频道映射；频道与节目内容由刷新重建。';
+	/// zh-CN: '播放列表、分组、节目单源与频道映射。'
+	String get sectionIptvDesc => '播放列表、分组、节目单源与频道映射。';
 
 	/// zh-CN: '多画面布局'
 	String get sectionMultiview => '多画面布局';
@@ -955,8 +955,8 @@ class Translations$backup$zh_CN {
 	/// zh-CN: '账号凭据'
 	String get sectionSecrets => '账号凭据';
 
-	/// zh-CN: '平台 Cookie、WebDAV 密码等。明文写入，只放到你信任的地方。'
-	String get sectionSecretsDesc => '平台 Cookie、WebDAV 密码等。明文写入，只放到你信任的地方。';
+	/// zh-CN: '平台 Cookie、WebDAV 密码等，明文写入。'
+	String get sectionSecretsDesc => '平台 Cookie、WebDAV 密码等，明文写入。';
 
 	/// zh-CN: '{name: String} {count: int}'
 	String sectionCount({required String name, required int count}) => '${name} ${count}';
@@ -979,8 +979,8 @@ class Translations$backup$zh_CN {
 	/// zh-CN: '从 {name: String} 恢复哪些内容'
 	String pickRestoreTitle({required String name}) => '从 ${name} 恢复哪些内容';
 
-	/// zh-CN: '勾选的内容会先清空本机数据再写入；没勾选的保持不变。'
-	String get pickRestoreNote => '勾选的内容会先清空本机数据再写入；没勾选的保持不变。';
+	/// zh-CN: '勾选项先清空本机再写入；未勾选不动。'
+	String get pickRestoreNote => '勾选项先清空本机再写入；未勾选不动。';
 
 	/// zh-CN: '敏感数据'
 	String get secretsSection => '敏感数据';
@@ -988,8 +988,8 @@ class Translations$backup$zh_CN {
 	/// zh-CN: '备份与同步时包含账号凭据'
 	String get secretsSwitchTitle => '备份与同步时包含账号凭据';
 
-	/// zh-CN: '关闭时任何备份、上传与局域网同步都不会带上 Cookie 与密码；打开后在挑选内容时才会出现该项。'
-	String get secretsSwitchDescription => '关闭时任何备份、上传与局域网同步都不会带上 Cookie 与密码；打开后在挑选内容时才会出现该项。';
+	/// zh-CN: '关闭时备份、上传与同步都不带 Cookie 与密码。'
+	String get secretsSwitchDescription => '关闭时备份、上传与同步都不带 Cookie 与密码。';
 
 	/// zh-CN: '备份方式'
 	String get methodsSection => '备份方式';
@@ -12593,8 +12593,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '省电模式开着：它可能在后台停掉播放。'
 	String get backgroundGuidePowerSave => '省电模式开着：它可能在后台停掉播放。';
 
-	/// zh-CN: '{rom} 的开关系统不向应用报告，下面几项要你在系统里自己确认。'
-	String backgroundGuideManualNote({required Object rom}) => '${rom} 的开关系统不向应用报告，下面几项要你在系统里自己确认。';
+	/// zh-CN: '{rom} 不向应用报告这些开关，请在系统里自行确认。'
+	String backgroundGuideManualNote({required Object rom}) => '${rom} 不向应用报告这些开关，请在系统里自行确认。';
 
 	/// zh-CN: '正常'
 	String get backgroundGuideStateOk => '正常';
@@ -14682,7 +14682,7 @@ extension on Translations {
 	dynamic _flatMapFunction(String path) {
 		return switch (path) {
 			'account.title' => '账号',
-			'account.description' => '各直播平台的登录状态，凭证只保存在本机安全存储中。',
+			'account.description' => '各平台的登录状态，凭证只存本机。',
 			'account.empty' => '暂无支持登录的平台',
 			'account.signedInAs' => ({required Object name}) => '已登录：${name}',
 			'account.qrLogin' => '扫码登录',
@@ -14694,7 +14694,7 @@ extension on Translations {
 			'account.qrRetry' => '重新获取',
 			'account.qrPollingFailed' => '连接失败，正在重试…',
 			'account.cookieDialogTitle' => ({required Object site}) => '${site} 导入 Cookie',
-			'account.cookieDialogHint' => '在已登录的浏览器复制 Cookie 粘贴进来（形如 name=value; name2=value2）。',
+			'account.cookieDialogHint' => '粘贴已登录浏览器的 Cookie（形如 name=value; name2=value2）。',
 			'account.cookieFieldHint' => '粘贴 Cookie 内容',
 			'account.loginSuccess' => '登录成功',
 			'account.loginFailed' => ({required Object message}) => '登录失败：${message}',
@@ -14728,7 +14728,7 @@ extension on Translations {
 			'account.douyuDidLabel' => 'dy_did（设备号）',
 			'account.douyuDidHint' => '登录所属设备的 dy_did',
 			'account.douyuRenewNow' => '立即续期',
-			'account.douyuRenewNowDesc' => '用当前凭据立刻换一次会话，验证续期是否可用，无需等到临近到期。',
+			'account.douyuRenewNowDesc' => '立刻验证续期是否可用。',
 			'account.douyuCredentialsAbsorbed' => '已抽出续期凭据，保留原有登录',
 			'account.douyuCredentialsOnly' => '已保存续期凭据（斗鱼登录 Cookie 仍需单独粘贴）',
 			'account.douyuRenewNoCookie' => '请先填写带登录的 Cookie 再续期',
@@ -14743,22 +14743,22 @@ extension on Translations {
 			'account.statusHuyaNoUid' => '已保存，但 Cookie 里没有账号 ID',
 			'account.bilibiliLoginExpired' => 'B 站登录已失效，已自动退出登录',
 			'account.savedAccounts' => '已记住的账号',
-			'account.savedAccountsNote' => ({required Object count}) => '最多记住 ${count} 个账号，切换不用重新扫码；只加密存在本机，退出或删除即清除。',
+			'account.savedAccountsNote' => ({required Object count}) => '最多记住 ${count} 个，只加密存在本机，删除即清除。',
 			'account.accountUid' => ({required Object uid}) => 'UID ${uid}',
 			'account.accountCurrent' => '当前账号',
 			'account.addAccount' => '添加账号',
 			'account.addAccountHint' => '扫码登录另一个账号，现在的账号会留在这里',
 			'account.addAccountFull' => ({required Object count}) => '已记住 ${count} 个，再添加会删掉最久没用的那个',
-			'account.addFullConfirmDesc' => ({required Object count}) => '已记住 ${count} 个账号，再登录一个会删掉最久没用的那个。继续？',
+			'account.addFullConfirmDesc' => ({required Object count}) => '已记住 ${count} 个账号，再登录会删掉最久没用的。继续？',
 			'account.switchAccount' => '切换',
 			'account.switchTitle' => '切换账号',
-			'account.switchConfirmDesc' => ({required Object name}) => '切换到“${name}”？正在看的直播间会用这个账号重新连接弹幕。',
+			'account.switchConfirmDesc' => ({required Object name}) => '切换到“${name}”？在看的直播间会重连弹幕。',
 			'account.switchedSuccess' => ({required Object name}) => '已切换到“${name}”',
 			'account.forgetAccount' => '删除这个账号',
 			'account.forgetTitle' => '删除账号',
-			'account.forgetConfirmDesc' => ({required Object name}) => '从本机删除“${name}”的登录信息？以后要用这个账号需要重新登录。',
+			'account.forgetConfirmDesc' => ({required Object name}) => '删除本机“${name}”的登录信息？之后需要重新登录。',
 			'account.forgottenSuccess' => ({required Object name}) => '已删除“${name}”',
-			'account.accountsSaveFailed' => '登录信息没能保存：这台设备的加密存储出错，请重试',
+			'account.accountsSaveFailed' => '保存失败：本机加密存储出错',
 			'account.qrCannotScan' => '扫不了？',
 			'account.webLogin' => '网页登录（短信、密码）',
 			'account.pasteCookieEntry' => '填写 Cookie',
@@ -14767,7 +14767,7 @@ extension on Translations {
 			'account.webLoginReading' => '已回到主站，正在读取登录状态…',
 			'account.webLoginFailed' => '网页登录未成功',
 			'account.webLoginUnavailable' => '这台设备没有可用的内置浏览器',
-			'account.webLoginUnavailableDesc' => '需要内置浏览器；请改用扫码登录，或在其他浏览器登录后粘贴 Cookie。',
+			'account.webLoginUnavailableDesc' => '请改用扫码登录，或粘贴浏览器 Cookie。',
 			'account.noLoginMethod' => ({required Object site}) => '${site} 暂未接入登录方式',
 			'account.cookiePageTitle' => ({required Object site}) => '${site} Cookie',
 			'account.cookieSection' => 'Cookie',
@@ -14786,7 +14786,7 @@ extension on Translations {
 			'account.discardDesc' => '这些修改还没有保存，离开后会丢失。',
 			'account.discard' => '舍弃',
 			'account.keepEditing' => '继续编辑',
-			'account.cookiePrivacy' => 'Cookie 只加密保存在本机，不会上传；在公用设备上请在离开前退出登录。',
+			'account.cookiePrivacy' => 'Cookie 只加密存在本机，不上传；公用设备请离开前退出。',
 			'account.cookieSaveShortcut' => '保存：Ctrl + S（macOS 为 ⌘ + S）',
 			'areas.allAreas' => '全部分区',
 			'areas.noAreas' => '该平台没有分区',
@@ -14817,7 +14817,7 @@ extension on Translations {
 			'backup.summaryEmpty' => '还没有可备份的数据',
 			'backup.exportEmpty' => '没有可备份的数据',
 			'backup.importTitle' => '导入备份',
-			'backup.importDone' => '恢复完成，设置已即时应用；窗口尺寸等少数项下次启动生效',
+			'backup.importDone' => '恢复完成；窗口尺寸等少数项重启生效',
 			'backup.importBadData' => '这不是有效的备份内容',
 			'backup.importFailed' => '导入失败',
 			'backup.summary' => ({required Object follows, required Object history, required Object areas, required Object recordings, required Object settings}) => '关注 ${follows} · 历史 ${history} · 分区 ${areas} · 录制 ${recordings} · 设置 ${settings} 项',
@@ -14829,7 +14829,7 @@ extension on Translations {
 			'backup.webdavNoAccounts' => '还没有 WebDAV 账号',
 			'backup.webdavNoAccountsDesc' => '添加服务器后即可上传备份或恢复。',
 			'backup.webdavAccountDeleteTitle' => ({required Object name}) => '删除“${name}”账号？',
-			'backup.webdavAccountDeleteDesc' => '只删除本机保存的地址与密码，服务器上的文件不受影响。',
+			'backup.webdavAccountDeleteDesc' => '只删本机的地址与密码，服务器文件不动。',
 			'backup.webdavAccountDeleted' => '账号已删除',
 			'backup.webdavRefresh' => '刷新',
 			'backup.webdavRoot' => '根目录',
@@ -14838,7 +14838,7 @@ extension on Translations {
 			'backup.webdavFolderCreated' => '文件夹已创建',
 			'backup.webdavEnterFolder' => '打开文件夹',
 			'backup.webdavDeleteFolderDesc' => '删除服务器上的这个文件夹及其中的全部内容。',
-			'backup.webdavConfigDescription' => '填服务器地址与账号；密码只存系统安全存储，不进备份。',
+			'backup.webdavConfigDescription' => '填地址与账号；密码只存本机安全存储。',
 			'backup.webdavUrl' => '服务器地址',
 			'backup.webdavUrlHint' => 'https://dav.jianguoyun.com/dav/',
 			'backup.webdavUser' => '用户名',
@@ -14868,7 +14868,7 @@ extension on Translations {
 			'backup.folderSaveFailed' => '保存备份文件夹失败',
 			'backup.openFolderFailed' => '无法打开备份文件夹',
 			'backup.createTitle' => '创建备份',
-			'backup.createDescription' => '选择要写入备份文件夹的内容：关注、观看历史、关注分区、录制任务与设置。',
+			'backup.createDescription' => '选择写入备份的内容：关注、历史、分区、录制与设置。',
 			'backup.createFollowsTitle' => '创建关注备份',
 			'backup.createFollowsDescription' => '只备份关注的房间与分区。',
 			'backup.createDone' => ({required String name}) => '已创建 ${name}',
@@ -14885,7 +14885,7 @@ extension on Translations {
 			'backup.restoreConfirmTitle' => '恢复这个备份？',
 			'backup.restoreFailed' => '恢复失败',
 			'backup.restoreEmptyDocument' => '这个备份里没有数据',
-			'backup.restoreRecordingsBusy' => '本机正在录制或还在处理录制结果，先结束它再恢复录制任务',
+			'backup.restoreRecordingsBusy' => '正在录制或处理结果，先结束再恢复',
 			'backup.restoreBusy' => '已有一个恢复正在进行，请等它完成后再试',
 			'backup.deleteConfirmTitle' => '删除这个备份文件？',
 			'backup.deleteConfirmDesc' => ({required String name}) => '${name} 将被永久删除。',
@@ -14921,19 +14921,19 @@ extension on Translations {
 			'backup.webdavAutoContentSection' => '内容',
 			'backup.webdavAutoStatusSection' => '状态',
 			'backup.webdavAutoEnabled' => '应用运行时自动备份',
-			'backup.webdavAutoEnabledDesc' => '只在应用前台运行时检查并上传；退到后台或关闭应用后不会备份。',
+			'backup.webdavAutoEnabledDesc' => '仅前台运行时检查并上传。',
 			'backup.webdavAutoAccount' => '上传到账号',
 			'backup.webdavAutoAccountDesc' => '始终使用 WebDAV 网盘页当前选中的账号。',
-			'backup.webdavAutoAccountNone' => '还没有 WebDAV 账号，先在网盘页添加一个。',
+			'backup.webdavAutoAccountNone' => '还没有 WebDAV 账号，先添加一个。',
 			'backup.webdavAutoInterval' => '备份间隔',
 			'backup.webdavAutoIntervalHours' => ({required int hours}) => '每 ${hours} 小时',
 			'backup.webdavAutoIntervalDays' => ({required int days}) => '每 ${days} 天',
 			'backup.webdavAutoFolder' => '远程文件夹',
-			'backup.webdavAutoFolderDesc' => '账号根目录下的相对路径，例如 pure_live 或 backup/pure_live；不随网盘页正在浏览的目录变化。',
-			'backup.webdavAutoFolderInvalid' => '请输入有效的相对路径：不能为空，也不能包含 . 或 ..',
+			'backup.webdavAutoFolderDesc' => '账号根目录下的相对路径，如 backup/pure_live。',
+			'backup.webdavAutoFolderInvalid' => '相对路径不能为空，也不能含 . 或 ..',
 			'backup.webdavAutoKeep' => '保留份数',
 			'backup.webdavAutoKeepValue' => ({required int count}) => '保留最近 ${count} 份',
-			'backup.webdavAutoKeepDesc' => '只清理本功能自己上传的文件（文件名含 auto），手动上传的备份永远不会被删除。',
+			'backup.webdavAutoKeepDesc' => '只清理含 auto 的自动备份，手动上传永不删除。',
 			'backup.webdavAutoScope' => '备份内容',
 			'backup.webdavAutoScopeAll' => '全部数据',
 			'backup.webdavAutoScopeFollows' => '仅关注',
@@ -14964,11 +14964,11 @@ extension on Translations {
 			'backup.sectionSettings' => '设置',
 			'backup.sectionSettingsDesc' => '外观、播放、弹幕、导航等偏好。',
 			'backup.sectionIptv' => 'IPTV 设置',
-			'backup.sectionIptvDesc' => '播放列表、分组、节目单源与频道映射；频道与节目内容由刷新重建。',
+			'backup.sectionIptvDesc' => '播放列表、分组、节目单源与频道映射。',
 			'backup.sectionMultiview' => '多画面布局',
 			'backup.sectionMultiviewDesc' => '多画面的布局与各格子里的房间。',
 			'backup.sectionSecrets' => '账号凭据',
-			'backup.sectionSecretsDesc' => '平台 Cookie、WebDAV 密码等。明文写入，只放到你信任的地方。',
+			'backup.sectionSecretsDesc' => '平台 Cookie、WebDAV 密码等，明文写入。',
 			'backup.sectionCount' => ({required String name, required int count}) => '${name} ${count}',
 			'backup.pickAll' => '全选',
 			'backup.pickNone' => '清空',
@@ -14976,10 +14976,10 @@ extension on Translations {
 			'backup.pickCreateTitle' => '选择要备份的内容',
 			'backup.pickUploadTitle' => '选择要上传的内容',
 			'backup.pickRestoreTitle' => ({required String name}) => '从 ${name} 恢复哪些内容',
-			'backup.pickRestoreNote' => '勾选的内容会先清空本机数据再写入；没勾选的保持不变。',
+			'backup.pickRestoreNote' => '勾选项先清空本机再写入；未勾选不动。',
 			'backup.secretsSection' => '敏感数据',
 			'backup.secretsSwitchTitle' => '备份与同步时包含账号凭据',
-			'backup.secretsSwitchDescription' => '关闭时任何备份、上传与局域网同步都不会带上 Cookie 与密码；打开后在挑选内容时才会出现该项。',
+			'backup.secretsSwitchDescription' => '关闭时备份、上传与同步都不带 Cookie 与密码。',
 			'backup.methodsSection' => '备份方式',
 			'backup.moreSection' => '帮助与管理',
 			'backup.preview.changes' => '恢复后会这样变化',
@@ -18958,7 +18958,7 @@ extension on Translations {
 			'settings.backgroundGuideUnavailable' => '这台设备没有后台引导可看。',
 			'settings.backgroundGuideOpenFailed' => '没有打开任何系统页面',
 			'settings.backgroundGuidePowerSave' => '省电模式开着：它可能在后台停掉播放。',
-			'settings.backgroundGuideManualNote' => ({required Object rom}) => '${rom} 的开关系统不向应用报告，下面几项要你在系统里自己确认。',
+			'settings.backgroundGuideManualNote' => ({required Object rom}) => '${rom} 不向应用报告这些开关，请在系统里自行确认。',
 			'settings.backgroundGuideStateOk' => '正常',
 			'settings.backgroundGuideStateTodo' => '待处理',
 			'settings.backgroundGuideStateManual' => '需自查',

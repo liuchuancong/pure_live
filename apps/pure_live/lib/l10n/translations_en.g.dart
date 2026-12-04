@@ -74,7 +74,7 @@ class _Translations$account$en extends Translations$account$zh_CN {
 
 	// Translations
 	@override String get title => 'Accounts';
-	@override String get description => 'The platforms\' sign-in state; credentials live only in this device\'s secure storage.';
+	@override String get description => 'The platforms\' sign-in state; credentials stay on this device.';
 	@override String get empty => 'No platform supports signing in yet';
 	@override String signedInAs({required Object name}) => 'Signed in as ${name}';
 	@override String get qrLogin => 'Scan QR code';
@@ -86,7 +86,7 @@ class _Translations$account$en extends Translations$account$zh_CN {
 	@override String get qrRetry => 'Fetch a new code';
 	@override String get qrPollingFailed => 'Connection failed, retrying…';
 	@override String cookieDialogTitle({required Object site}) => 'Import the ${site} cookie';
-	@override String get cookieDialogHint => 'Copy the site\'s cookie from a signed-in browser and paste it below (name=value; name2=value2).';
+	@override String get cookieDialogHint => 'Paste the cookie from a signed-in browser (name=value; name2=value2).';
 	@override String get cookieFieldHint => 'Paste the cookie here';
 	@override String get loginSuccess => 'Signed in';
 	@override String loginFailed({required Object message}) => 'Sign-in failed: ${message}';
@@ -120,7 +120,7 @@ class _Translations$account$en extends Translations$account$zh_CN {
 	@override String get douyuDidLabel => 'dy_did (device id)';
 	@override String get douyuDidHint => 'The dy_did of the device the login belongs to';
 	@override String get douyuRenewNow => 'Renew now';
-	@override String get douyuRenewNowDesc => 'Trade the current credentials for a fresh session at once to prove the renewal works, without waiting until it is due.';
+	@override String get douyuRenewNowDesc => 'Renews once now to prove the renewal works.';
 	@override String get douyuCredentialsAbsorbed => 'Renewal credentials taken out; the stored login is kept';
 	@override String get douyuCredentialsOnly => 'Renewal credentials saved (the douyu login cookie still needs pasting)';
 	@override String get douyuRenewNoCookie => 'Fill in a cookie that carries the login before renewing';
@@ -135,22 +135,22 @@ class _Translations$account$en extends Translations$account$zh_CN {
 	@override String get statusHuyaNoUid => 'Saved, but the cookie has no account id';
 	@override String get bilibiliLoginExpired => 'The bilibili login expired; you were signed out';
 	@override String get savedAccounts => 'Remembered accounts';
-	@override String savedAccountsNote({required Object count}) => 'Accounts you signed in with are kept here (up to ${count}); switching needs no new scan. Sign-ins are stored encrypted on this device only, and are erased when you sign out or remove them.';
+	@override String savedAccountsNote({required Object count}) => 'Up to ${count} accounts, encrypted on this device only; removing one clears it.';
 	@override String accountUid({required Object uid}) => 'UID ${uid}';
 	@override String get accountCurrent => 'Current';
 	@override String get addAccount => 'Add an account';
 	@override String get addAccountHint => 'Sign another account in with the QR code; the current one stays here';
 	@override String addAccountFull({required Object count}) => '${count} remembered; adding another forgets the one unused the longest';
-	@override String addFullConfirmDesc({required Object count}) => '${count} accounts are remembered; signing in another one forgets the one used longest ago. Continue?';
+	@override String addFullConfirmDesc({required Object count}) => 'You keep ${count} accounts; a new sign-in drops the least used. Continue?';
 	@override String get switchAccount => 'Switch';
 	@override String get switchTitle => 'Switch account';
-	@override String switchConfirmDesc({required Object name}) => 'Switch to “${name}”? Rooms you are watching reconnect their danmaku with this account.';
+	@override String switchConfirmDesc({required Object name}) => 'Switch to “${name}”? Open rooms rejoin their danmaku with it.';
 	@override String switchedSuccess({required Object name}) => 'Switched to “${name}”';
 	@override String get forgetAccount => 'Remove this account';
 	@override String get forgetTitle => 'Remove account';
-	@override String forgetConfirmDesc({required Object name}) => 'Remove the sign-in of “${name}” from this device? Using that account again needs a new sign-in.';
+	@override String forgetConfirmDesc({required Object name}) => 'Remove “${name}”’s sign-in here? A new sign-in is needed afterwards.';
 	@override String forgottenSuccess({required Object name}) => 'Removed “${name}”';
-	@override String get accountsSaveFailed => 'The sign-in could not be saved: this device\'s secure storage failed. Try again.';
+	@override String get accountsSaveFailed => 'Saving failed: this device\'s secure storage errored.';
 	@override String get qrCannotScan => 'Cannot scan?';
 	@override String get webLogin => 'Web sign-in (SMS, password)';
 	@override String get pasteCookieEntry => 'Enter cookie';
@@ -159,7 +159,7 @@ class _Translations$account$en extends Translations$account$zh_CN {
 	@override String get webLoginReading => 'Back on the main site; reading the sign-in…';
 	@override String get webLoginFailed => 'The web sign-in did not finish';
 	@override String get webLoginUnavailable => 'This device has no built-in browser';
-	@override String get webLoginUnavailableDesc => 'The web sign-in needs one. Use the QR code, or sign in in a browser and paste its cookie in.';
+	@override String get webLoginUnavailableDesc => 'Use the QR code, or paste a browser cookie.';
 	@override String noLoginMethod({required Object site}) => '${site} has no sign-in method wired up yet';
 	@override String cookiePageTitle({required Object site}) => '${site} cookie';
 	@override String get cookieSection => 'Cookie';
@@ -178,7 +178,7 @@ class _Translations$account$en extends Translations$account$zh_CN {
 	@override String get discardDesc => 'These changes are not saved yet and are lost once you leave.';
 	@override String get discard => 'Discard';
 	@override String get keepEditing => 'Keep editing';
-	@override String get cookiePrivacy => 'The cookie is encrypted and kept on this device only; it is never uploaded. Sign out before leaving a shared device.';
+	@override String get cookiePrivacy => 'The cookie is encrypted and never leaves this device. Sign out on shared devices.';
 	@override String get cookieSaveShortcut => 'Save: Ctrl+S (Cmd+S on macOS)';
 }
 
@@ -227,7 +227,7 @@ class _Translations$backup$en extends Translations$backup$zh_CN {
 	@override String get summaryEmpty => 'Nothing to back up yet';
 	@override String get exportEmpty => 'Nothing to back up yet';
 	@override String get importTitle => 'Import backup';
-	@override String get importDone => 'Restored and applied; a few items like the window size land on the next start';
+	@override String get importDone => 'Restored and applied; a few items like the window size land on the next start.';
 	@override String get importBadData => 'This is not a valid backup';
 	@override String get importFailed => 'Import failed';
 	@override String summary({required Object follows, required Object history, required Object areas, required Object recordings, required Object settings}) => 'Follows ${follows} · History ${history} · Areas ${areas} · Recordings ${recordings} · Settings ${settings}';
@@ -239,7 +239,7 @@ class _Translations$backup$en extends Translations$backup$zh_CN {
 	@override String get webdavNoAccounts => 'No WebDAV account yet';
 	@override String get webdavNoAccountsDesc => 'Add a server to upload or restore backups.';
 	@override String webdavAccountDeleteTitle({required Object name}) => 'Delete the "${name}" account?';
-	@override String get webdavAccountDeleteDesc => 'Removes the saved address and password on this device only; the server\'s files stay as they are.';
+	@override String get webdavAccountDeleteDesc => 'Removes the saved address and password here; the server keeps its files.';
 	@override String get webdavAccountDeleted => 'Account deleted';
 	@override String get webdavRefresh => 'Refresh';
 	@override String get webdavRoot => 'Root';
@@ -248,7 +248,7 @@ class _Translations$backup$en extends Translations$backup$zh_CN {
 	@override String get webdavFolderCreated => 'Folder created';
 	@override String get webdavEnterFolder => 'Open folder';
 	@override String get webdavDeleteFolderDesc => 'Deletes the folder and everything inside it on the server.';
-	@override String get webdavConfigDescription => 'Fill in the WebDAV server address and account; the password is kept in the system\'s secure storage and never enters a backup.';
+	@override String get webdavConfigDescription => 'Fill in the server address and account; the password stays in secure storage.';
 	@override String get webdavUrl => 'Server URL';
 	@override String get webdavUrlHint => 'https://dav.jianguoyun.com/dav/';
 	@override String get webdavUser => 'Username';
@@ -278,7 +278,7 @@ class _Translations$backup$en extends Translations$backup$zh_CN {
 	@override String get folderSaveFailed => 'Could not save the backup folder';
 	@override String get openFolderFailed => 'Could not open the backup folder';
 	@override String get createTitle => 'Create backup';
-	@override String get createDescription => 'Choose what goes into a file in the backup folder: follows, watch history, followed areas, recording tasks and settings.';
+	@override String get createDescription => 'Choose what goes into the backup: follows, history, areas, recordings and settings.';
 	@override String get createFollowsTitle => 'Create follows-only backup';
 	@override String get createFollowsDescription => 'Backs up followed rooms and areas only.';
 	@override String createDone({required String name}) => 'Created ${name}';
@@ -295,7 +295,7 @@ class _Translations$backup$en extends Translations$backup$zh_CN {
 	@override String get restoreConfirmTitle => 'Restore this backup?';
 	@override String get restoreFailed => 'Restore failed';
 	@override String get restoreEmptyDocument => 'This backup holds no data';
-	@override String get restoreRecordingsBusy => 'This device is recording or still finishing a take — end it before restoring the recording tasks';
+	@override String get restoreRecordingsBusy => 'This device is recording — end it before restoring the tasks.';
 	@override String get restoreBusy => 'A restore is already running; try again once it finishes';
 	@override String get deleteConfirmTitle => 'Delete this backup file?';
 	@override String deleteConfirmDesc({required String name}) => '${name} will be permanently deleted.';
@@ -331,7 +331,7 @@ class _Translations$backup$en extends Translations$backup$zh_CN {
 	@override String get webdavAutoContentSection => 'Contents';
 	@override String get webdavAutoStatusSection => 'Status';
 	@override String get webdavAutoEnabled => 'Back up while the app runs';
-	@override String get webdavAutoEnabledDesc => 'Checked and uploaded only while the app is in the foreground; nothing runs in the background or after the app closes.';
+	@override String get webdavAutoEnabledDesc => 'Checked and uploaded only while the app is in the foreground.';
 	@override String get webdavAutoAccount => 'Upload to';
 	@override String get webdavAutoAccountDesc => 'Always the account selected on the WebDAV drive page.';
 	@override String get webdavAutoAccountNone => 'No WebDAV account yet; add one on the drive page first.';
@@ -339,11 +339,11 @@ class _Translations$backup$en extends Translations$backup$zh_CN {
 	@override String webdavAutoIntervalHours({required int hours}) => 'Every ${hours} h';
 	@override String webdavAutoIntervalDays({required int days}) => 'Every ${days} d';
 	@override String get webdavAutoFolder => 'Remote folder';
-	@override String get webdavAutoFolderDesc => 'A relative path below the account\'s root, such as pure_live or backup/pure_live; it does not follow the folder the drive page is browsing.';
+	@override String get webdavAutoFolderDesc => 'A relative path below the account\'s root, like backup/pure_live.';
 	@override String get webdavAutoFolderInvalid => 'Enter a valid relative path: not empty, and without . or ..';
 	@override String get webdavAutoKeep => 'Keep';
 	@override String webdavAutoKeepValue({required int count}) => 'Keep the newest ${count}';
-	@override String get webdavAutoKeepDesc => 'Only the files this schedule uploaded (their names carry auto) are cleaned up; a manually uploaded backup is never deleted.';
+	@override String get webdavAutoKeepDesc => 'Only this schedule’s own files (named with auto) are cleaned; manual uploads never are.';
 	@override String get webdavAutoScope => 'Contents';
 	@override String get webdavAutoScopeAll => 'Everything';
 	@override String get webdavAutoScopeFollows => 'Follows only';
@@ -374,11 +374,11 @@ class _Translations$backup$en extends Translations$backup$zh_CN {
 	@override String get sectionSettings => 'Settings';
 	@override String get sectionSettingsDesc => 'Appearance, playback, danmaku, navigation and the other preferences.';
 	@override String get sectionIptv => 'IPTV setup';
-	@override String get sectionIptvDesc => 'Playlists, groups, guide sources and channel mappings; the channels and programmes are rebuilt by a refresh.';
+	@override String get sectionIptvDesc => 'Playlists, groups, guide sources and channel mappings.';
 	@override String get sectionMultiview => 'Multiview layout';
 	@override String get sectionMultiviewDesc => 'The multiview layout and the room in each slot.';
 	@override String get sectionSecrets => 'Account credentials';
-	@override String get sectionSecretsDesc => 'Platform cookies, WebDAV passwords and the like. Written in plain text — only keep it somewhere you trust.';
+	@override String get sectionSecretsDesc => 'Platform cookies, WebDAV passwords and the like, written in plain text.';
 	@override String sectionCount({required String name, required int count}) => '${name} ${count}';
 	@override String get pickAll => 'Select all';
 	@override String get pickNone => 'Clear';
@@ -386,10 +386,10 @@ class _Translations$backup$en extends Translations$backup$zh_CN {
 	@override String get pickCreateTitle => 'What to back up';
 	@override String get pickUploadTitle => 'What to upload';
 	@override String pickRestoreTitle({required String name}) => 'What to restore from ${name}';
-	@override String get pickRestoreNote => 'A checked section replaces this device\'s data; an unchecked one stays as it is.';
+	@override String get pickRestoreNote => 'A checked section replaces this device’s data; an unchecked one stays.';
 	@override String get secretsSection => 'Sensitive data';
 	@override String get secretsSwitchTitle => 'Include account credentials in backups and syncs';
-	@override String get secretsSwitchDescription => 'Off, no backup, upload or LAN sync carries cookies or passwords; on, the section appears when you pick what to include.';
+	@override String get secretsSwitchDescription => 'Off, no backup, upload or sync carries cookies or passwords.';
 	@override String get methodsSection => 'Ways to back up';
 	@override String get moreSection => 'Help and management';
 	@override late final _Translations$backup$preview$en preview = _Translations$backup$preview$en._(_root);
@@ -5113,7 +5113,7 @@ extension on TranslationsEn {
 	dynamic _flatMapFunction(String path) {
 		return switch (path) {
 			'account.title' => 'Accounts',
-			'account.description' => 'The platforms\' sign-in state; credentials live only in this device\'s secure storage.',
+			'account.description' => 'The platforms\' sign-in state; credentials stay on this device.',
 			'account.empty' => 'No platform supports signing in yet',
 			'account.signedInAs' => ({required Object name}) => 'Signed in as ${name}',
 			'account.qrLogin' => 'Scan QR code',
@@ -5125,7 +5125,7 @@ extension on TranslationsEn {
 			'account.qrRetry' => 'Fetch a new code',
 			'account.qrPollingFailed' => 'Connection failed, retrying…',
 			'account.cookieDialogTitle' => ({required Object site}) => 'Import the ${site} cookie',
-			'account.cookieDialogHint' => 'Copy the site\'s cookie from a signed-in browser and paste it below (name=value; name2=value2).',
+			'account.cookieDialogHint' => 'Paste the cookie from a signed-in browser (name=value; name2=value2).',
 			'account.cookieFieldHint' => 'Paste the cookie here',
 			'account.loginSuccess' => 'Signed in',
 			'account.loginFailed' => ({required Object message}) => 'Sign-in failed: ${message}',
@@ -5159,7 +5159,7 @@ extension on TranslationsEn {
 			'account.douyuDidLabel' => 'dy_did (device id)',
 			'account.douyuDidHint' => 'The dy_did of the device the login belongs to',
 			'account.douyuRenewNow' => 'Renew now',
-			'account.douyuRenewNowDesc' => 'Trade the current credentials for a fresh session at once to prove the renewal works, without waiting until it is due.',
+			'account.douyuRenewNowDesc' => 'Renews once now to prove the renewal works.',
 			'account.douyuCredentialsAbsorbed' => 'Renewal credentials taken out; the stored login is kept',
 			'account.douyuCredentialsOnly' => 'Renewal credentials saved (the douyu login cookie still needs pasting)',
 			'account.douyuRenewNoCookie' => 'Fill in a cookie that carries the login before renewing',
@@ -5174,22 +5174,22 @@ extension on TranslationsEn {
 			'account.statusHuyaNoUid' => 'Saved, but the cookie has no account id',
 			'account.bilibiliLoginExpired' => 'The bilibili login expired; you were signed out',
 			'account.savedAccounts' => 'Remembered accounts',
-			'account.savedAccountsNote' => ({required Object count}) => 'Accounts you signed in with are kept here (up to ${count}); switching needs no new scan. Sign-ins are stored encrypted on this device only, and are erased when you sign out or remove them.',
+			'account.savedAccountsNote' => ({required Object count}) => 'Up to ${count} accounts, encrypted on this device only; removing one clears it.',
 			'account.accountUid' => ({required Object uid}) => 'UID ${uid}',
 			'account.accountCurrent' => 'Current',
 			'account.addAccount' => 'Add an account',
 			'account.addAccountHint' => 'Sign another account in with the QR code; the current one stays here',
 			'account.addAccountFull' => ({required Object count}) => '${count} remembered; adding another forgets the one unused the longest',
-			'account.addFullConfirmDesc' => ({required Object count}) => '${count} accounts are remembered; signing in another one forgets the one used longest ago. Continue?',
+			'account.addFullConfirmDesc' => ({required Object count}) => 'You keep ${count} accounts; a new sign-in drops the least used. Continue?',
 			'account.switchAccount' => 'Switch',
 			'account.switchTitle' => 'Switch account',
-			'account.switchConfirmDesc' => ({required Object name}) => 'Switch to “${name}”? Rooms you are watching reconnect their danmaku with this account.',
+			'account.switchConfirmDesc' => ({required Object name}) => 'Switch to “${name}”? Open rooms rejoin their danmaku with it.',
 			'account.switchedSuccess' => ({required Object name}) => 'Switched to “${name}”',
 			'account.forgetAccount' => 'Remove this account',
 			'account.forgetTitle' => 'Remove account',
-			'account.forgetConfirmDesc' => ({required Object name}) => 'Remove the sign-in of “${name}” from this device? Using that account again needs a new sign-in.',
+			'account.forgetConfirmDesc' => ({required Object name}) => 'Remove “${name}”’s sign-in here? A new sign-in is needed afterwards.',
 			'account.forgottenSuccess' => ({required Object name}) => 'Removed “${name}”',
-			'account.accountsSaveFailed' => 'The sign-in could not be saved: this device\'s secure storage failed. Try again.',
+			'account.accountsSaveFailed' => 'Saving failed: this device\'s secure storage errored.',
 			'account.qrCannotScan' => 'Cannot scan?',
 			'account.webLogin' => 'Web sign-in (SMS, password)',
 			'account.pasteCookieEntry' => 'Enter cookie',
@@ -5198,7 +5198,7 @@ extension on TranslationsEn {
 			'account.webLoginReading' => 'Back on the main site; reading the sign-in…',
 			'account.webLoginFailed' => 'The web sign-in did not finish',
 			'account.webLoginUnavailable' => 'This device has no built-in browser',
-			'account.webLoginUnavailableDesc' => 'The web sign-in needs one. Use the QR code, or sign in in a browser and paste its cookie in.',
+			'account.webLoginUnavailableDesc' => 'Use the QR code, or paste a browser cookie.',
 			'account.noLoginMethod' => ({required Object site}) => '${site} has no sign-in method wired up yet',
 			'account.cookiePageTitle' => ({required Object site}) => '${site} cookie',
 			'account.cookieSection' => 'Cookie',
@@ -5217,7 +5217,7 @@ extension on TranslationsEn {
 			'account.discardDesc' => 'These changes are not saved yet and are lost once you leave.',
 			'account.discard' => 'Discard',
 			'account.keepEditing' => 'Keep editing',
-			'account.cookiePrivacy' => 'The cookie is encrypted and kept on this device only; it is never uploaded. Sign out before leaving a shared device.',
+			'account.cookiePrivacy' => 'The cookie is encrypted and never leaves this device. Sign out on shared devices.',
 			'account.cookieSaveShortcut' => 'Save: Ctrl+S (Cmd+S on macOS)',
 			'areas.allAreas' => 'All areas',
 			'areas.noAreas' => 'This platform has no areas',
@@ -5248,7 +5248,7 @@ extension on TranslationsEn {
 			'backup.summaryEmpty' => 'Nothing to back up yet',
 			'backup.exportEmpty' => 'Nothing to back up yet',
 			'backup.importTitle' => 'Import backup',
-			'backup.importDone' => 'Restored and applied; a few items like the window size land on the next start',
+			'backup.importDone' => 'Restored and applied; a few items like the window size land on the next start.',
 			'backup.importBadData' => 'This is not a valid backup',
 			'backup.importFailed' => 'Import failed',
 			'backup.summary' => ({required Object follows, required Object history, required Object areas, required Object recordings, required Object settings}) => 'Follows ${follows} · History ${history} · Areas ${areas} · Recordings ${recordings} · Settings ${settings}',
@@ -5260,7 +5260,7 @@ extension on TranslationsEn {
 			'backup.webdavNoAccounts' => 'No WebDAV account yet',
 			'backup.webdavNoAccountsDesc' => 'Add a server to upload or restore backups.',
 			'backup.webdavAccountDeleteTitle' => ({required Object name}) => 'Delete the "${name}" account?',
-			'backup.webdavAccountDeleteDesc' => 'Removes the saved address and password on this device only; the server\'s files stay as they are.',
+			'backup.webdavAccountDeleteDesc' => 'Removes the saved address and password here; the server keeps its files.',
 			'backup.webdavAccountDeleted' => 'Account deleted',
 			'backup.webdavRefresh' => 'Refresh',
 			'backup.webdavRoot' => 'Root',
@@ -5269,7 +5269,7 @@ extension on TranslationsEn {
 			'backup.webdavFolderCreated' => 'Folder created',
 			'backup.webdavEnterFolder' => 'Open folder',
 			'backup.webdavDeleteFolderDesc' => 'Deletes the folder and everything inside it on the server.',
-			'backup.webdavConfigDescription' => 'Fill in the WebDAV server address and account; the password is kept in the system\'s secure storage and never enters a backup.',
+			'backup.webdavConfigDescription' => 'Fill in the server address and account; the password stays in secure storage.',
 			'backup.webdavUrl' => 'Server URL',
 			'backup.webdavUrlHint' => 'https://dav.jianguoyun.com/dav/',
 			'backup.webdavUser' => 'Username',
@@ -5299,7 +5299,7 @@ extension on TranslationsEn {
 			'backup.folderSaveFailed' => 'Could not save the backup folder',
 			'backup.openFolderFailed' => 'Could not open the backup folder',
 			'backup.createTitle' => 'Create backup',
-			'backup.createDescription' => 'Choose what goes into a file in the backup folder: follows, watch history, followed areas, recording tasks and settings.',
+			'backup.createDescription' => 'Choose what goes into the backup: follows, history, areas, recordings and settings.',
 			'backup.createFollowsTitle' => 'Create follows-only backup',
 			'backup.createFollowsDescription' => 'Backs up followed rooms and areas only.',
 			'backup.createDone' => ({required String name}) => 'Created ${name}',
@@ -5316,7 +5316,7 @@ extension on TranslationsEn {
 			'backup.restoreConfirmTitle' => 'Restore this backup?',
 			'backup.restoreFailed' => 'Restore failed',
 			'backup.restoreEmptyDocument' => 'This backup holds no data',
-			'backup.restoreRecordingsBusy' => 'This device is recording or still finishing a take — end it before restoring the recording tasks',
+			'backup.restoreRecordingsBusy' => 'This device is recording — end it before restoring the tasks.',
 			'backup.restoreBusy' => 'A restore is already running; try again once it finishes',
 			'backup.deleteConfirmTitle' => 'Delete this backup file?',
 			'backup.deleteConfirmDesc' => ({required String name}) => '${name} will be permanently deleted.',
@@ -5352,7 +5352,7 @@ extension on TranslationsEn {
 			'backup.webdavAutoContentSection' => 'Contents',
 			'backup.webdavAutoStatusSection' => 'Status',
 			'backup.webdavAutoEnabled' => 'Back up while the app runs',
-			'backup.webdavAutoEnabledDesc' => 'Checked and uploaded only while the app is in the foreground; nothing runs in the background or after the app closes.',
+			'backup.webdavAutoEnabledDesc' => 'Checked and uploaded only while the app is in the foreground.',
 			'backup.webdavAutoAccount' => 'Upload to',
 			'backup.webdavAutoAccountDesc' => 'Always the account selected on the WebDAV drive page.',
 			'backup.webdavAutoAccountNone' => 'No WebDAV account yet; add one on the drive page first.',
@@ -5360,11 +5360,11 @@ extension on TranslationsEn {
 			'backup.webdavAutoIntervalHours' => ({required int hours}) => 'Every ${hours} h',
 			'backup.webdavAutoIntervalDays' => ({required int days}) => 'Every ${days} d',
 			'backup.webdavAutoFolder' => 'Remote folder',
-			'backup.webdavAutoFolderDesc' => 'A relative path below the account\'s root, such as pure_live or backup/pure_live; it does not follow the folder the drive page is browsing.',
+			'backup.webdavAutoFolderDesc' => 'A relative path below the account\'s root, like backup/pure_live.',
 			'backup.webdavAutoFolderInvalid' => 'Enter a valid relative path: not empty, and without . or ..',
 			'backup.webdavAutoKeep' => 'Keep',
 			'backup.webdavAutoKeepValue' => ({required int count}) => 'Keep the newest ${count}',
-			'backup.webdavAutoKeepDesc' => 'Only the files this schedule uploaded (their names carry auto) are cleaned up; a manually uploaded backup is never deleted.',
+			'backup.webdavAutoKeepDesc' => 'Only this schedule’s own files (named with auto) are cleaned; manual uploads never are.',
 			'backup.webdavAutoScope' => 'Contents',
 			'backup.webdavAutoScopeAll' => 'Everything',
 			'backup.webdavAutoScopeFollows' => 'Follows only',
@@ -5395,11 +5395,11 @@ extension on TranslationsEn {
 			'backup.sectionSettings' => 'Settings',
 			'backup.sectionSettingsDesc' => 'Appearance, playback, danmaku, navigation and the other preferences.',
 			'backup.sectionIptv' => 'IPTV setup',
-			'backup.sectionIptvDesc' => 'Playlists, groups, guide sources and channel mappings; the channels and programmes are rebuilt by a refresh.',
+			'backup.sectionIptvDesc' => 'Playlists, groups, guide sources and channel mappings.',
 			'backup.sectionMultiview' => 'Multiview layout',
 			'backup.sectionMultiviewDesc' => 'The multiview layout and the room in each slot.',
 			'backup.sectionSecrets' => 'Account credentials',
-			'backup.sectionSecretsDesc' => 'Platform cookies, WebDAV passwords and the like. Written in plain text — only keep it somewhere you trust.',
+			'backup.sectionSecretsDesc' => 'Platform cookies, WebDAV passwords and the like, written in plain text.',
 			'backup.sectionCount' => ({required String name, required int count}) => '${name} ${count}',
 			'backup.pickAll' => 'Select all',
 			'backup.pickNone' => 'Clear',
@@ -5407,10 +5407,10 @@ extension on TranslationsEn {
 			'backup.pickCreateTitle' => 'What to back up',
 			'backup.pickUploadTitle' => 'What to upload',
 			'backup.pickRestoreTitle' => ({required String name}) => 'What to restore from ${name}',
-			'backup.pickRestoreNote' => 'A checked section replaces this device\'s data; an unchecked one stays as it is.',
+			'backup.pickRestoreNote' => 'A checked section replaces this device’s data; an unchecked one stays.',
 			'backup.secretsSection' => 'Sensitive data',
 			'backup.secretsSwitchTitle' => 'Include account credentials in backups and syncs',
-			'backup.secretsSwitchDescription' => 'Off, no backup, upload or LAN sync carries cookies or passwords; on, the section appears when you pick what to include.',
+			'backup.secretsSwitchDescription' => 'Off, no backup, upload or sync carries cookies or passwords.',
 			'backup.methodsSection' => 'Ways to back up',
 			'backup.moreSection' => 'Help and management',
 			'backup.preview.changes' => 'What the restore changes',
