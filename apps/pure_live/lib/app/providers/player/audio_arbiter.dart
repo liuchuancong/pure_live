@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show scheduleMicrotask, unawaited;
 
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -90,12 +90,22 @@ final class AudioArbiterController extends Notifier<Map<AudioOwner, Future<void>
 
   /// Lets go of [owner]'s hold. A surface that stopped on its own (or was
   /// hushed, its claim already taken) simply leaves the table.
+  ///
+  /// The write lands in a microtask on purpose: Riverpod refuses a state
+  /// write while the widget tree is building or finalizing, and the caller
+  /// here is a leaving player page's dispose — exactly that phase. A throw
+  /// there would cut the rest of the page's teardown off (the engine's
+  /// silence and release, the lines right after this call), which is the
+  /// playing-after-exit leak this table exists to help prevent.
   void release(AudioOwner owner) {
     if (!state.containsKey(owner)) return;
-    state = {
-      for (final entry in state.entries)
-        if (entry.key != owner) entry.key: entry.value,
-    };
+    scheduleMicrotask(() {
+      if (!state.containsKey(owner)) return;
+      state = {
+        for (final entry in state.entries)
+          if (entry.key != owner) entry.key: entry.value,
+      };
+    });
   }
 
   /// The kind that holds the sound now, if any.
