@@ -49,6 +49,25 @@ final class _BiliMusicPageState extends ConsumerState<BiliMusicPage> {
   late BiliMusicView _view = widget.view;
 
   @override
+  void initState() {
+    super.initState();
+    // The toolbar's word runs to the search view: the page only moves there,
+    // and the view itself takes the word (its arrival take catches one that
+    // was handed before this page even existed). The listener catches a word
+    // handed while the page is showing; the post-frame check catches one
+    // handed as the page arrives.
+    ref.listenManual<String?>(biliMusicSearchHandoffProvider, (_, _) => _arriveAtSearch());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _arriveAtSearch());
+  }
+
+  void _arriveAtSearch() {
+    if (!mounted) return;
+    final word = ref.read(biliMusicSearchHandoffProvider);
+    if (word == null || word.isEmpty) return;
+    if (_view != BiliMusicView.search) setState(() => _view = BiliMusicView.search);
+  }
+
+  @override
   void didUpdateWidget(covariant BiliMusicPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.view != widget.view) {
@@ -74,14 +93,6 @@ final class _BiliMusicPageState extends ConsumerState<BiliMusicPage> {
   Widget build(BuildContext context) {
     final t = context.t;
     final inset = PageLayoutScope.insetOf(context);
-    ref.listen<String?>(biliMusicSearchHandoffProvider, (_, next) {
-      if (next == null || next.isEmpty) return;
-      if (_view != BiliMusicView.search) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) setState(() => _view = BiliMusicView.search);
-        });
-      }
-    });
     final narrow = PageLayoutScope.isNarrow(context);
     final library = ref.watch(biliMusicLibraryProvider);
 
@@ -351,7 +362,9 @@ final class _BiliMusicPageState extends ConsumerState<BiliMusicPage> {
             ? t.bilimusic.resumeFrom(time: biliFormatClock(record.positionMs))
             : (song.up.isEmpty ? 'Bilibili' : song.up),
         cover: cover,
-        progress: hasResume && durationMs > 0 ? record.positionMs / durationMs : null,
+        // A re-read can hand back a shorter length than the record saved;
+        // the stripe stays inside the card either way.
+        progress: hasResume && durationMs > 0 ? (record.positionMs / durationMs).clamp(0.0, 1.0) : null,
         onTap: play,
         // The card speaks the song it continues, not the settings entry it
         // borrows its row from.

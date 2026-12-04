@@ -37,7 +37,7 @@ final class BiliMusicSettingsPane extends ConsumerWidget {
       cancelLabel: t.common.cancel,
       destructive: true,
     );
-    if (!confirmed) return;
+    if (!confirmed || !context.mounted) return;
     ref.read(biliMusicLibraryProvider.notifier).clearRecords();
   }
 
@@ -203,9 +203,7 @@ final class BiliMusicSettingsPane extends ConsumerWidget {
               title: t.bilimusic.settingsDownloadConcurrent,
               description: t.bilimusic.settingsDownloadConcurrentDesc,
               value: settings.downloadConcurrent,
-              options: [
-                for (var n = 1; n <= 5; n++) DsSelectOption(value: n, label: '$n'),
-              ],
+              options: [for (var n = 1; n <= 5; n++) DsSelectOption(value: n, label: '$n')],
               onChanged: controller.setDownloadConcurrent,
             ),
             SettingsConfigRow(

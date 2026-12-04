@@ -15,7 +15,7 @@ import 'package:pure_live/modules/bilimusic/views/bilimusic_actions.dart';
 import 'package:pure_live/modules/bilimusic/views/bilimusic_song_row.dart';
 import 'package:pure_live/modules/vod/controller/vod_controller.dart' show vodClientProvider;
 import 'package:pure_live/shared/shared.dart'
-    show MusicCoverCard, MusicCoverCardMenu, MusicRowPill, MusicRowPillTone, RoomCoverChip, kMusicCoverCardVideoInfoExtent;
+    show MusicCoverCard, MusicCoverCardMenu, RoomCoverChip, kMusicCoverCardVideoInfoExtent;
 
 /// The video verbs and the two video surfaces — the cover card and the song
 /// row — that the BiliMusic browse views (discover, charts, radio) all
@@ -35,15 +35,12 @@ BiliSong biliQuickSongOf(VodVideo video) => BiliSong(
 
 /// Plays [video], expanding its multi-part body first; a single-part video
 /// in a [contextList] plays with its neighbours as the queue.
-Future<void> biliPlayVideo(
-  BuildContext context,
-  WidgetRef ref,
-  VodVideo video, {
-  List<VodVideo>? contextList,
-}) async {
+Future<void> biliPlayVideo(BuildContext context, WidgetRef ref, VodVideo video, {List<VodVideo>? contextList}) async {
   final client = ref.read(vodClientProvider);
   final songs = await biliExpandVideoToSongs(client, video);
-  if (songs.isEmpty) return;
+  // The expand can take seconds; the view that asked may be gone by the
+  // time it lands, and a defunct ref cannot start a playback.
+  if (!context.mounted || songs.isEmpty) return;
   if (songs.length > 1 || contextList == null || contextList.length <= 1) {
     await ref.read(biliMusicPlaybackProvider.notifier).play(songs.first, queue: songs, index: 0, forceReload: true);
     return;
@@ -68,7 +65,7 @@ Future<void> biliPlayAllVideos(BuildContext context, WidgetRef ref, List<VodVide
 Future<void> biliPlayNextVideo(BuildContext context, WidgetRef ref, VodVideo video) async {
   final client = ref.read(vodClientProvider);
   final songs = await biliExpandVideoToSongs(client, video);
-  if (songs.isEmpty) return;
+  if (!context.mounted || songs.isEmpty) return;
   await ref.read(biliMusicPlaybackProvider.notifier).playNext(songs);
   if (context.mounted) showDsToast(context: context, title: context.t.bilimusic.queuedNext);
 }
@@ -77,7 +74,7 @@ Future<void> biliPlayNextVideo(BuildContext context, WidgetRef ref, VodVideo vid
 Future<void> biliEnqueueVideo(BuildContext context, WidgetRef ref, VodVideo video) async {
   final client = ref.read(vodClientProvider);
   final songs = await biliExpandVideoToSongs(client, video);
-  if (songs.isEmpty) return;
+  if (!context.mounted || songs.isEmpty) return;
   await ref.read(biliMusicPlaybackProvider.notifier).enqueue(songs);
   if (context.mounted) showDsToast(context: context, title: context.t.bilimusic.queuedTail);
 }
@@ -111,7 +108,10 @@ Future<void> biliFavoriteVideo(BuildContext context, WidgetRef ref, VodVideo vid
     showDsToast(context: context, title: added ? t.bilimusic.collected : t.bilimusic.favorited);
   } else {
     final added = library.addSongs(BiliMusicLibrary.kFavoritePlaylistId, songs);
-    showDsToast(context: context, title: t.bilimusic.addedParts(count: added));
+    showDsToast(
+      context: context,
+      title: t.bilimusic.addedParts(count: added),
+    );
   }
 }
 
@@ -240,6 +240,3 @@ bool biliVideoOffline(Iterable<BiliDownloadTask> downloads, VodVideo video) {
   final bvid = video.bvid ?? video.id;
   return downloads.any((task) => task.phase == BiliDownloadPhase.done && task.song.bvid == bvid);
 }
-
-/// The row pill that names a rank, when a podium badge is not wanted.
-Widget biliRankPill(int rank) => MusicRowPill('$rank', tone: MusicRowPillTone.accent);

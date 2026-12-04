@@ -539,23 +539,26 @@ final class _FavoriteHeartButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    return DsButton.icon(
-      onPressed: onPressed,
-      semanticLabel: t.hongguo.unfavorite,
-      size: DsSize.xs,
-      variant: DsButtonVariant.ghost,
-      icon: const DsIcon(DsIcons.heart),
-      style: DsButtonStyle(
-        height: 28,
-        padding: EdgeInsets.zero,
-        background: const Color(0x00000000),
-        foreground: DsTheme.colorsOf(context).danger.fill,
-        borderWidth: 0,
-        borderRadius: BorderRadius.circular(DsRadii.pill),
-        iconSize: 14,
-        shadows: const [],
-        hovered: const DsButtonStyle(background: Color(0x00000000)),
-        pressed: const DsButtonStyle(background: Color(0x00000000)),
+    return DsTooltip(
+      message: t.hongguo.unfavorite,
+      child: DsButton.icon(
+        onPressed: onPressed,
+        semanticLabel: t.hongguo.unfavorite,
+        size: DsSize.xs,
+        variant: DsButtonVariant.ghost,
+        icon: const DsIcon(DsIcons.heart),
+        style: DsButtonStyle(
+          height: 28,
+          padding: EdgeInsets.zero,
+          background: const Color(0x00000000),
+          foreground: DsTheme.colorsOf(context).danger.fill,
+          borderWidth: 0,
+          borderRadius: BorderRadius.circular(DsRadii.pill),
+          iconSize: 14,
+          shadows: const [],
+          hovered: const DsButtonStyle(background: Color(0x00000000)),
+          pressed: const DsButtonStyle(background: Color(0x00000000)),
+        ),
       ),
     );
   }
@@ -807,13 +810,19 @@ final class HongguoRankRow extends ConsumerWidget {
           child: Row(
             spacing: DsSpace.s12,
             children: [
+              // A three-digit place at a scaled-up title would wrap past the
+              // row's fixed height; shrink to fit instead of wrapping.
               SizedBox(
                 width: 36,
-                child: Text(
-                  '$rank',
-                  textAlign: TextAlign.center,
-                  style: theme.typography.numeric(
-                    theme.typography.title.copyWith(color: tone, fontWeight: FontWeight.w700),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '$rank',
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    style: theme.typography.numeric(
+                      theme.typography.title.copyWith(color: tone, fontWeight: FontWeight.w700),
+                    ),
                   ),
                 ),
               ),

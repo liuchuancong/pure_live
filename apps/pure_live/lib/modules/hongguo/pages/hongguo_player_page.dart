@@ -744,6 +744,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
       }
       if (!mounted || _disposed) return;
       await _settleRouteAutoplay(handle);
+      if (!mounted || _disposed) return;
       setState(() {
         _opening = false;
         _error = null;
@@ -1041,7 +1042,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
       ref.read(pipDriverProvider).onVideoSize(size.width, size.height);
     });
     _transportSub = handle.playbackStream.listen((state) {
-      if (!mounted) return;
+      if (!mounted || _boundPlayer != handle.id) return;
       setState(() {
         _transport = state;
         // A recovered engine keeps playing; the notice belongs to the
@@ -1067,7 +1068,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
       }
     });
     _eventSub = handle.adapterEvents.listen((event) {
-      if (!mounted) return;
+      if (!mounted || _boundPlayer != handle.id) return;
       switch (event) {
         case final PlayerAdapterErrorEvent error:
           setState(() => _opening = false);
@@ -1298,7 +1299,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
           preferredBackend: _kernelBackendId,
         ),
         onClose: (position, {required reopen, duration = Duration.zero, completed = false}) {
-          _saveProgress(force: true, positionOverride: position);
+          _saveProgress(force: true, positionOverride: position, durationOverride: duration, completed: completed);
           if (reopen) {
             final root = rootNavigatorKey.currentContext;
             if (root != null && root.mounted) {
@@ -1341,7 +1342,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
           // The page is gone by then, but its progress fields survive as
           // plain data: the write lands in the same local history row (and,
           // signed in, the same cloud copy) a return resumes from.
-          _saveProgress(force: true, positionOverride: position);
+          _saveProgress(force: true, positionOverride: position, durationOverride: duration, completed: completed);
           if (reopen) {
             final root = rootNavigatorKey.currentContext;
             if (root != null && root.mounted) {
@@ -1588,15 +1589,22 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
   /// Saves the episode and position at most once every few seconds — the
   /// local history row a return resumes from, and, signed in, the cloud's
   /// own copy (best effort; a refused upload never fails the page).
-  void _saveProgress({bool force = false, bool completed = false, Duration? positionOverride}) {
+  void _saveProgress({
+    bool force = false,
+    bool completed = false,
+    Duration? positionOverride,
+    Duration? durationOverride,
+  }) {
     final episode = _episode;
-    final transport = _transport;
-    if (episode == null || transport == null) return;
-    final total = transport.duration.inMilliseconds;
+    if (episode == null) return;
+    // The floating window hands the page its own totals on the way out; the
+    // page's transport stopped at the handoff and may name an older length,
+    // so the window's word wins when it has one.
+    final total = durationOverride?.inMilliseconds ?? _transport?.duration.inMilliseconds ?? 0;
     // The floating mini window hands the page its last position on the way
     // out: the page's own transport stopped at the handoff, so the override
     // is the only record of what the window played since.
-    final position = positionOverride?.inMilliseconds ?? transport.position.inMilliseconds;
+    final position = positionOverride?.inMilliseconds ?? _transport?.position.inMilliseconds ?? 0;
     if (total <= 0 || position <= 0) return;
     final now = DateTime.now();
     if (!force && now.difference(_lastSave) < const Duration(seconds: 5)) return;
@@ -1737,7 +1745,15 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
           backgroundColor: colors.canvas,
           body: Center(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(DsSpace.s24),
+              // A very short window scrolls this gate to its own bottom edge;
+              // the buttons clear the system gestures like the page's other
+              // edges do.
+              padding: EdgeInsets.fromLTRB(
+                DsSpace.s24,
+                DsSpace.s24,
+                DsSpace.s24,
+                DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
+              ),
               child: DsEmptyState(
                 icon: const DsIcon(DsIcons.video),
                 title: Text(t.hongguo.playbackEmpty),
@@ -2069,12 +2085,15 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                   child: Row(
                     children: [
                       const Spacer(),
-                      DsButton.icon(
-                        variant: DsButtonVariant.ghost,
-                        size: DsSize.sm,
-                        onPressed: () => setState(() => _railOpen = false),
-                        icon: const DsIcon(DsIcons.panelRightClose),
-                        semanticLabel: t.common.previewCollapseList,
+                      DsTooltip(
+                        message: t.common.previewCollapseList,
+                        child: DsButton.icon(
+                          variant: DsButtonVariant.ghost,
+                          size: DsSize.sm,
+                          onPressed: () => setState(() => _railOpen = false),
+                          icon: const DsIcon(DsIcons.panelRightClose),
+                          semanticLabel: t.common.previewCollapseList,
+                        ),
                       ),
                     ],
                   ),
@@ -2120,7 +2139,9 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
   static const double _railMax = 520;
   static const double _railDefaultWidth = 340;
 
-  /// The least width the stage keeps beside the rail.
+  /// The width the stage aims to keep beside the rail. Below regular widths
+  /// (600–700) the rail's own 280 floor wins first — the clamp order makes
+  /// 280 the real stage floor there, which a 9:16 still plays in.
   static const double _railStageFloor = 420;
 
   /// What is playing, under the stage on the stacked layout: the series'
@@ -3649,50 +3670,56 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
   }) {
     final theme = DsTheme.of(context);
     final open = _openPanel == panel;
+    // The bar's own buttons carry their words as a tooltip; the compact
+    // picker hides its words behind the chevron, so the hover needs them
+    // all the more.
     return KeyedSubtree(
       key: _panelAnchors[panel],
-      child: MouseRegion(
-        onEnter: (_) => _hoverPanel(panel),
-        onExit: (_) => _leavePanelSoon(),
-        child: DsPressable(
-          semanticLabel: semanticLabel,
-          onPressed: () {
-            _wake();
-            if (_openPanel == panel) {
-              _closePanel();
-            } else {
-              _showPanel(panel);
-            }
-          },
-          builder: (context, states, _) {
-            final lit = open || states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
-            return Container(
-              height: theme.sizes.md,
-              padding: EdgeInsets.symmetric(horizontal: compact ? DsSpace.s6 : DsSpace.s8),
-              decoration: DsBoxDecoration(
-                color: lit ? OnVideoColors.inkHover : null,
-                borderRadius: theme.radii.controlCorners(null, theme.sizes.md),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: DsSpace.s4,
-                children: [
-                  DsIcon(icon, size: theme.sizes.iconLg, color: OnVideoColors.inkMuted),
-                  if (!compact)
-                    ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: panel == _HongguoPanel.episodes ? 168 : 110),
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.typography.caption.copyWith(color: OnVideoColors.foreground),
+      child: DsTooltip(
+        message: semanticLabel,
+        child: MouseRegion(
+          onEnter: (_) => _hoverPanel(panel),
+          onExit: (_) => _leavePanelSoon(),
+          child: DsPressable(
+            semanticLabel: semanticLabel,
+            onPressed: () {
+              _wake();
+              if (_openPanel == panel) {
+                _closePanel();
+              } else {
+                _showPanel(panel);
+              }
+            },
+            builder: (context, states, _) {
+              final lit = open || states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+              return Container(
+                height: theme.sizes.md,
+                padding: EdgeInsets.symmetric(horizontal: compact ? DsSpace.s6 : DsSpace.s8),
+                decoration: DsBoxDecoration(
+                  color: lit ? OnVideoColors.inkHover : null,
+                  borderRadius: theme.radii.controlCorners(null, theme.sizes.md),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: DsSpace.s4,
+                  children: [
+                    DsIcon(icon, size: theme.sizes.iconLg, color: OnVideoColors.inkMuted),
+                    if (!compact)
+                      ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: panel == _HongguoPanel.episodes ? 168 : 110),
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.typography.caption.copyWith(color: OnVideoColors.foreground),
+                        ),
                       ),
-                    ),
-                  DsIcon(open ? DsIcons.chevronDown : DsIcons.chevronUp, size: 12, color: OnVideoColors.inkMuted),
-                ],
-              ),
-            );
-          },
+                    DsIcon(open ? DsIcons.chevronDown : DsIcons.chevronUp, size: 12, color: OnVideoColors.inkMuted),
+                  ],
+                ),
+              );
+            },
+          ),
         ),
       ),
     );
@@ -3893,7 +3920,10 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     final groups = (episodes.length + kHongguoEpisodeGroup - 1) ~/ kHongguoEpisodeGroup;
     final group = (_episodesGroup ?? hongguoEpisodeGroupOf(episodes, _episode)).clamp(0, groups <= 0 ? 0 : groups - 1);
     final shown = episodes.skip(group * kHongguoEpisodeGroup).take(kHongguoEpisodeGroup);
-    final marks = hongguoEpisodeMarks(ref.read(hongguoLibraryProvider).progressOf(widget.seriesId));
+    // Watched, not read once: the panel stands open while the episode saves
+    // its progress every few seconds, and the ticks that say 已看 should move
+    // with it, the way the quality and speed choices above do.
+    final marks = hongguoEpisodeMarks(ref.watch(hongguoLibraryProvider).progressOf(widget.seriesId));
     final current = _episode;
     return PlayerOverlayPanel(
       title: _episodesLabel(t),
@@ -4118,10 +4148,7 @@ final class _RailAction extends StatelessWidget {
                 Text(
                   figure,
                   style: theme.typography.numeric(
-                    theme.typography.caption.copyWith(
-                      color: onVideo ? OnVideoColors.foreground : colors.textMuted,
-                      fontSize: 11,
-                    ),
+                    theme.typography.caption.copyWith(color: onVideo ? OnVideoColors.foreground : colors.textMuted),
                   ),
                 ),
             ],

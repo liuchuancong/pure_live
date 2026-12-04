@@ -1060,8 +1060,16 @@ final class HongguoDownloadsController extends Notifier<List<HongguoDownloadItem
         } else {
           _deleteFiles.remove(id);
           if (stop == _HongguoStop.pause && item.phase != HongguoDownloadPhase.done) {
-            item = item.copyWith(received: received, speed: 0, phase: HongguoDownloadPhase.paused);
-            _replace(item);
+            if (item.phase == HongguoDownloadPhase.failed) {
+              // The failure landed as the pause did: the row keeps saying why
+              // it stopped — a paused caption would wipe the error — and the
+              // pause is what stands, so the automatic retry stands down; a
+              // hand resume is the way back.
+              _retryTimers.remove(id)?.cancel();
+            } else {
+              item = item.copyWith(received: received, speed: 0, phase: HongguoDownloadPhase.paused);
+              _replace(item);
+            }
           }
           await _persist();
         }

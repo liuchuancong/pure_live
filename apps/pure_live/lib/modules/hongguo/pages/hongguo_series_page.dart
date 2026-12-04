@@ -108,6 +108,9 @@ final class _HongguoSeriesPageState extends ConsumerState<HongguoSeriesPage> {
   /// along only for the episode it was written on, as the head asks for one
   /// and the shelf for another.
   void _play(HongguoSeriesDetail detail, HongguoEpisode? episode, {HongguoWatchProgress? row}) {
+    // The page's own doors all check `hasEpisode` first; the entry itself
+    // holds the same line, so a future caller cannot crash on `.first`.
+    if (detail.episodes.isEmpty) return;
     final chosen = episode ?? _resumeEpisode(detail, row) ?? detail.episodes.first;
     final resume = row != null && row.episodeVid == chosen.vid ? row.positionMs / 1000 : null;
     unawaited(context.push(RouteNames.hongguoPlayerFor(widget.seriesId, vid: chosen.vid, resumeSeconds: resume)));

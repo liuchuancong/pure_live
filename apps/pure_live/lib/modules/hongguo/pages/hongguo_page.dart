@@ -609,7 +609,9 @@ final class _RankViewState extends ConsumerState<_RankView> {
     final browse = ref.watch(browseSettingsProvider);
     final controller = ref.read(hongguoRankProvider.notifier);
     final feed = ref.watch(hongguoRankProvider.select((boards) => boards[_board.name]));
-    final held = feed ?? (items: const <HongguoSeries>[], readAt: 0, loading: false, renewing: false, error: null);
+    // The open lands in a post frame; until it does the board shows the
+    // skeleton, not a flash of an empty pane.
+    final held = feed ?? (items: const <HongguoSeries>[], readAt: 0, loading: true, renewing: false, error: null);
     final topics = controller.topicsOf(_board);
     final rows = controller.rowsOf(_board, _topic);
     // The rows keep the place the board gave them; a list row's fallback
@@ -900,7 +902,7 @@ final class _FavoritesViewState extends ConsumerState<_FavoritesView> {
     final colors = DsTheme.colorsOf(context);
     final inset = _hongguoPageInset(context);
     return Container(
-      padding: EdgeInsets.fromLTRB(inset, DsSpace.s8, inset, DsSpace.s8),
+      padding: EdgeInsets.fromLTRB(inset, DsSpace.s8, inset, DsSpace.s8 + MediaQuery.paddingOf(context).bottom),
       decoration: BoxDecoration(
         color: colors.surface,
         border: Border(top: BorderSide(color: colors.border)),
@@ -1166,6 +1168,9 @@ final class _FavoritesViewState extends ConsumerState<_FavoritesView> {
                         isLoading: !local && shelf.loading,
                         onLoadMore: () async {},
                         error: local ? null : shelf.error,
+                        onRetry: local
+                            ? null
+                            : () => unawaited(ref.read(hongguoAccountFavoritesProvider.notifier).refresh()),
                         onRefresh: local ? null : () => ref.read(hongguoAccountFavoritesProvider.notifier).refresh(),
                         refreshError: local ? null : shelf.error,
                         emptyIcon: HongguoView.favorites.icon,
@@ -1361,7 +1366,12 @@ final class _HistoryViewState extends ConsumerState<_HistoryView> {
               );
               return LayoutBuilder(
                 builder: (context, constraints) {
-                  final chipsOnLine = constraints.maxWidth >= _kHistoryHeadChipsFloor;
+                  // Scaled-up chip words widen the group past the floor's
+                  // guess; past the same 1.5x mark the favorites manage bar
+                  // uses, they take their own wrapped row.
+                  final chipsOnLine =
+                      constraints.maxWidth >= _kHistoryHeadChipsFloor &&
+                      AdaptiveLayoutScope.textScalerOf(context).scale(14) <= 21;
                   final chips = [
                     DsChip(
                       label: Text(t.hongguo.filterAll),
@@ -1540,7 +1550,7 @@ final class _HistoryViewState extends ConsumerState<_HistoryView> {
               _hongguoPageInset(context),
               DsSpace.s8,
               _hongguoPageInset(context),
-              DsSpace.s8,
+              DsSpace.s8 + MediaQuery.paddingOf(context).bottom,
             ),
             child: LayoutBuilder(
               builder: (context, constraints) {
@@ -1864,7 +1874,7 @@ final class _AccountViewState extends ConsumerState<_AccountView> {
                           style: theme.typography.title.copyWith(color: colors.text),
                         ),
                         Text(
-                          profile == null ? t.hongguo.accountReading : '${t.hongguo.accountId}：${profile.id}',
+                          profile == null ? t.hongguo.accountReading : t.hongguo.accountIdValue(id: profile.id),
                           style: theme.typography.caption.copyWith(color: colors.textMuted),
                         ),
                       ],
@@ -1957,7 +1967,8 @@ final class _AccountViewState extends ConsumerState<_AccountView> {
                       cancelLabel: t.common.cancel,
                       destructive: true,
                     );
-                    if (confirmed) await ref.read(hongguoAccountProvider.notifier).signOut();
+                    if (!confirmed || !mounted) return;
+                    await ref.read(hongguoAccountProvider.notifier).signOut();
                   }()),
                 ),
               ],
@@ -1971,77 +1982,86 @@ final class _AccountViewState extends ConsumerState<_AccountView> {
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: DsSpace.s12,
-            children: [
-              Text(t.hongguo.accountSignInTitle, style: theme.typography.title.copyWith(color: colors.text)),
-              Text(
-                t.hongguo.accountSignInDesc,
-                textAlign: TextAlign.center,
-                style: theme.typography.body.copyWith(color: colors.textMuted),
-              ),
-              Wrap(
-                alignment: WrapAlignment.center,
-                spacing: DsSpace.s8,
-                children: [
-                  DsChip(
-                    label: Text(t.hongguo.accountQrToggle),
-                    selected: !_phone,
-                    onChanged: (_) {
-                      setState(() => _phone = false);
-                      // Coming back to the code: a session that never got one
-                      // (or lost it) asks again here, not on every rebuild.
-                      if (ref.read(hongguoLoginSessionProvider).qr == null) {
-                        unawaited(ref.read(hongguoLoginSessionProvider.notifier).load());
-                        _startPolling();
-                      }
+        // The signed-out gate sits on the page canvas like the signed-in
+        // column does: the page's own gutter, not the screen's edge.
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: _hongguoPageInset(context)),
+          child: SingleChildScrollView(
+            // A short window scrolls the gate to its own bottom edge; the
+            // refresh row clears the system gestures the way the signed-in
+            // column does.
+            padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: DsSpace.s12,
+              children: [
+                Text(t.hongguo.accountSignInTitle, style: theme.typography.title.copyWith(color: colors.text)),
+                Text(
+                  t.hongguo.accountSignInDesc,
+                  textAlign: TextAlign.center,
+                  style: theme.typography.body.copyWith(color: colors.textMuted),
+                ),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: DsSpace.s8,
+                  children: [
+                    DsChip(
+                      label: Text(t.hongguo.accountQrToggle),
+                      selected: !_phone,
+                      onChanged: (_) {
+                        setState(() => _phone = false);
+                        // Coming back to the code: a session that never got one
+                        // (or lost it) asks again here, not on every rebuild.
+                        if (ref.read(hongguoLoginSessionProvider).qr == null) {
+                          unawaited(ref.read(hongguoLoginSessionProvider.notifier).load());
+                          _startPolling();
+                        }
+                      },
+                    ),
+                    DsChip(
+                      label: Text(t.hongguo.accountPhoneToggle),
+                      selected: _phone,
+                      onChanged: (_) => setState(() => _phone = true),
+                    ),
+                  ],
+                ),
+                if (_phone)
+                  const HongguoPhoneSignIn()
+                else ...[
+                  if (session.qr != null)
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(theme.radii.card),
+                      child: Image(
+                        image: MemoryImage(session.qr!.image),
+                        width: 240,
+                        height: 240,
+                        fit: BoxFit.contain,
+                        // A reader hears what the picture is for.
+                        semanticLabel: t.hongguo.accountQrLabel,
+                      ),
+                    )
+                  else if (session.error != null)
+                    Padding(
+                      padding: const EdgeInsets.all(DsSpace.s12),
+                      child: Text(session.error!, style: theme.typography.caption.copyWith(color: colors.danger.text)),
+                    )
+                  else
+                    const SizedBox(height: 240, child: Center(child: DsSpinner())),
+                  DsButton(
+                    variant: DsButtonVariant.secondary,
+                    onPressed: () {
+                      unawaited(ref.read(hongguoLoginSessionProvider.notifier).load());
+                      // A fresh code also needs its poll loop back: the last
+                      // one stopped when the old code settled, failed or was
+                      // left behind.
+                      _startPolling();
                     },
-                  ),
-                  DsChip(
-                    label: Text(t.hongguo.accountPhoneToggle),
-                    selected: _phone,
-                    onChanged: (_) => setState(() => _phone = true),
+                    child: Text(t.hongguo.accountQrRefresh),
                   ),
                 ],
-              ),
-              if (_phone)
-                const HongguoPhoneSignIn()
-              else ...[
-                if (session.qr != null)
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(theme.radii.card),
-                    child: Image(
-                      image: MemoryImage(session.qr!.image),
-                      width: 240,
-                      height: 240,
-                      fit: BoxFit.contain,
-                      // A reader hears what the picture is for.
-                      semanticLabel: t.hongguo.accountQrLabel,
-                    ),
-                  )
-                else if (session.error != null)
-                  Padding(
-                    padding: const EdgeInsets.all(DsSpace.s12),
-                    child: Text(session.error!, style: theme.typography.caption.copyWith(color: colors.danger.text)),
-                  )
-                else
-                  const SizedBox(height: 240, child: Center(child: DsSpinner())),
-                DsButton(
-                  variant: DsButtonVariant.secondary,
-                  onPressed: () {
-                    unawaited(ref.read(hongguoLoginSessionProvider.notifier).load());
-                    // A fresh code also needs its poll loop back: the last
-                    // one stopped when the old code settled, failed or was
-                    // left behind.
-                    _startPolling();
-                  },
-                  child: Text(t.hongguo.accountQrRefresh),
-                ),
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -2378,8 +2398,18 @@ final class _SignInGateState extends ConsumerState<_SignInGate> {
   Widget build(BuildContext context) {
     final t = context.t;
     if (_showQr) {
-      return const Center(
-        child: SingleChildScrollView(padding: EdgeInsets.all(DsSpace.s24), child: _QrLoginCard()),
+      // The expanded code card can scroll past the window's own bottom; the
+      // last row clears the system gestures like the account gate does.
+      return Center(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            DsSpace.s24,
+            DsSpace.s24,
+            DsSpace.s24,
+            DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
+          ),
+          child: const _QrLoginCard(),
+        ),
       );
     }
     return Center(
@@ -2556,16 +2586,7 @@ String _boardLabel(Translations t, HongguoWebsiteBoard board) => switch (board) 
   HongguoWebsiteBoard.ai => t.hongguo.boardAi,
 };
 
-String _clock(int milliseconds) {
-  final total = milliseconds ~/ 1000;
-  final minutes = total ~/ 60;
-  final seconds = total % 60;
-  final hours = minutes ~/ 60;
-  if (hours > 0) {
-    return '$hours:${(minutes % 60).toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
-  }
-  return '$minutes:${seconds.toString().padLeft(2, '0')}';
-}
+String _clock(int milliseconds) => hongguoDurationText(Duration(milliseconds: milliseconds));
 
 /// What one account shelf says about itself: the read in flight, the count
 /// it holds, or the reason it holds nothing.

@@ -213,7 +213,11 @@ final class _BiliMusicDownloadsViewState extends ConsumerState<BiliMusicDownload
           );
         } else {
           listBody = ListView.builder(
-            padding: EdgeInsets.only(left: _inset, right: _inset, bottom: DsSpace.s16),
+            padding: EdgeInsets.only(
+              left: _inset,
+              right: _inset,
+              bottom: DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
+            ),
             itemCount: shown.length,
             itemBuilder: (context, i) {
               final task = shown[i];

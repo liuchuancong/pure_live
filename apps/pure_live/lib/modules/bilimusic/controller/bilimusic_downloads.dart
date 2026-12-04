@@ -1,7 +1,6 @@
 import 'dart:async' show Completer, Timer, unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
-import 'dart:io'
-    show Directory, File, FileMode, FileSystemException, HttpClient, HttpException, IOSink, Platform;
+import 'dart:io' show Directory, File, FileMode, FileSystemException, HttpClient, HttpException, IOSink, Platform;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
@@ -36,7 +35,8 @@ enum BiliDownloadPhase {
   /// The audio file landed and plays.
   done;
 
-  bool get isTerminal => this == BiliDownloadPhase.failed || this == BiliDownloadPhase.cancelled || this == BiliDownloadPhase.done;
+  bool get isTerminal =>
+      this == BiliDownloadPhase.failed || this == BiliDownloadPhase.cancelled || this == BiliDownloadPhase.done;
 }
 
 /// One BiliMusic download task: the song it names, the tier it asked for,
@@ -130,10 +130,7 @@ final class BiliDownloadTask {
   static String _safeName(BiliSong song) {
     final base = song.up.trim().isEmpty ? song.title : '${song.up} - ${song.title}';
     final raw = song.partCount > 1 ? '$base P${song.partIndex}' : base;
-    final cleaned = raw
-        .replaceAll(RegExp(r'[\\/:*?"<>|]'), ' ')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
+    final cleaned = raw.replaceAll(RegExp(r'[\\/:*?"<>|]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
     // Windows paths cap at 260; a name over ~120 leaves room for the folder.
     final capped = cleaned.length > 120 ? cleaned.substring(0, 120).trim() : cleaned;
     return capped.isEmpty ? song.bvid : capped;
@@ -202,10 +199,7 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
     final tier = quality ?? ref.read(biliMusicSettingsProvider).downloadQuality;
     final id = '${song.key}:${tier.name}';
     if (state.any((task) => task.id == id && !task.phase.isTerminal)) return false;
-    state = [
-      BiliDownloadTask(id: id, song: song, quality: tier, phase: BiliDownloadPhase.queued),
-      ...state,
-    ];
+    state = [BiliDownloadTask(id: id, song: song, quality: tier, phase: BiliDownloadPhase.queued), ...state];
     _pump();
     _persistSoon();
     return true;
@@ -231,9 +225,7 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
   Future<void> retry(String id) async {
     final task = taskOf(id);
     if (task == null) return;
-    _replace(
-      task.copyWith(phase: BiliDownloadPhase.queued, clearError: true),
-    );
+    _replace(task.copyWith(phase: BiliDownloadPhase.queued, clearError: true));
     _pump();
     _persistSoon();
   }
@@ -284,31 +276,19 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
       }
     }
     _cancel(id);
-    state = [for (final task in state) if (task.id != id) task];
+    state = [
+      for (final task in state)
+        if (task.id != id) task,
+    ];
     _persistSoon();
   }
 
   /// Forgets every finished record, keeping the files.
   Future<void> clearFinished() async {
-    state = [for (final task in state) if (task.phase != BiliDownloadPhase.done) task];
-    _persistSoon();
-  }
-
-  /// Asks the disk again which finished files are still where their rows say
-  /// — the answer lands as a cancelled row with the missing-file error for
-  /// anything whose bytes wandered off.
-  Future<void> recheck() async {
-    final next = <BiliDownloadTask>[];
-    for (final task in state) {
-      if (task.phase != BiliDownloadPhase.done) {
-        next.add(task);
-        continue;
-      }
-      final file = File(task.filePath(_baseDir));
-      final present = file.existsSync() && file.lengthSync() > 0;
-      next.add(present ? task : task.copyWith(phase: BiliDownloadPhase.cancelled, error: 'file missing'));
-    }
-    state = next;
+    state = [
+      for (final task in state)
+        if (task.phase != BiliDownloadPhase.done) task,
+    ];
     _persistSoon();
   }
 
@@ -463,7 +443,10 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
 
   void _replace(BiliDownloadTask next) {
     if (!ref.mounted) return;
-    state = [for (final task in state) if (task.id == next.id) next else task];
+    state = [
+      for (final task in state)
+        if (task.id == next.id) next else task,
+    ];
   }
 
   void _persistSoon() {

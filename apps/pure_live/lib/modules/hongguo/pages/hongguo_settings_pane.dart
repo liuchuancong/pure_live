@@ -234,7 +234,13 @@ final class HongguoDevicePane extends ConsumerWidget {
           leading: const DsIcon(DsIcons.rotateCcw),
           title: Text(t.settings.hongguoDeviceReset),
           description: Text(t.settings.hongguoDeviceResetDesc),
-          onPressed: () => unawaited(ref.read(hongguoClientProvider).resetDevice()),
+          // The row's own description cannot confirm the reset happened; the
+          // toast does, the way the pane's sibling resets all answer.
+          onPressed: () => unawaited(() async {
+            await ref.read(hongguoClientProvider).resetDevice();
+            if (!context.mounted) return;
+            showDsToast(context: context, title: t.settings.hongguoDeviceResetDone, status: DsStatus.success);
+          }()),
         ),
       ],
     );

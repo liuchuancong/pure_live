@@ -3,6 +3,26 @@
 > 规则：涉及金额、权限、数据一致性、数据迁移、业务规则变更的问题只记录、不自动修改；
 > 或经判断属刻意设计、改动收益低于风险的事项，留待人工决策。
 
+## 2026-12-04 轮次 E（第二循环：hongguo / bilimusic）
+
+1. **红果失败任务重新下载会遗留旧 `.part` 且从零重下**
+   - 位置：`apps/pure_live/lib/modules/hongguo/controller/hongguo_downloads.dart:481`（`download()` 对 failed 行重新入队时仍走 `hongguoFreeDownloadFile` 计算新文件名）+ `:1187-1195`（自由名循环跳过已存在的 `.part`）。
+   - 现象：失败重下会落到 `X_2.mp4`，旧的 `X.mp4.part` 全仓无回收逻辑，磁盘只漏不收；已下载字节也不续传。
+   - 未自动修改的原因：涉及下载重试语义（复用原文件名=续传 vs 换名重下）与文件清理策略，属数据/磁盘一致性口径，待人工决策。
+
+2. **红果沉浸顶栏（`_topStrip`）在极窄窗口下按钮簇可横向溢出**
+   - 位置：`apps/pure_live/lib/modules/hongguo/pages/hongguo_player_page.dart:3026-3103`。
+   - 现象：按钮为纯图标固定方寸（`MediaBarButton`），完整六钮簇（截图/投屏/小窗/mini/锁/更多）+ 首尾 pill 约 390px；标题 Expanded 可缩至 0，宽度 < 约 390px 时 RenderFlex overflow 条纹。手机全屏（>360px）因 mini/投屏条件多数不满足而不触发；触发窗口集中在桌面把 windowFullscreen 窗口压到极窄。vod/huya 同族顶栏形态经两轮巡检同样保留。
+   - 未自动修改的原因：修法（宽度预算裁按钮，如 pip chrome 的 `keep(extent)`）改变 chrome 可见行为，且触发窗口极窄；待实测确认后再改。
+
+3. **bilimusic 下载列表每帧对 done 任务同步 stat**
+   - 位置：`apps/pure_live/lib/modules/bilimusic/views/bilimusic_downloads_view.dart:132-135`（每次 build 对每个 done 任务 `downloadFilePresent`）。下载 tick 250ms，N 个完成任务 = 每 tick N 次同步磁盘 stat；大库可能卡帧。
+   - 未自动修改的原因：需跨 build 缓存（按 done 集合变化重算）或接控制器 recheck 结果，属数据层重构，无运行时验证手段。
+
+4. **bilimusic 在线播放占用的 done 文件重下会在 Windows 上 rename 失败**
+   - 位置：`apps/pure_live/lib/modules/bilimusic/controller/bilimusic_downloads.dart:424-427`（`_delete` 静默吞 FileSystemException → `scratch.rename(target.path)` 因目标存在抛错，任务报 failed 而字节已完整）。
+   - 未自动修改的原因：触发路径是「正在离线播放同一首时重下」，涉及文件占用与重试口径，属业务规则待人工决策。
+
 ## 2026-12-04 轮次 C（第二循环：multiview / recorder / room / iptv）
 
 1. **multiview 墙格底色常量与 OnVideoColors.ground 并存且取值不同**

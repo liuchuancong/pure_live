@@ -85,7 +85,7 @@ Future<void> _removeRecord(BuildContext context, WidgetRef ref, String id) async
 /// episodes beside it. Hongguo saves no danmaku file, so the stage's switch
 /// says so and stays out of reach.
 ///
-/// The row card's play button, its table twin and its menu all come through
+/// The row card's play button and its menu all come through
 /// here, so the run an episode joins is one list rather than three that drift.
 Future<void> _openHongguoPreview(BuildContext context, WidgetRef ref, HongguoDownloadItem task) async {
   final t = context.t;
@@ -116,8 +116,8 @@ Future<void> _openHongguoPreview(BuildContext context, WidgetRef ref, HongguoDow
 
 /// The episode a row names: the platform's own 第N集, with the title the site
 /// gave that episode beside it when it differs from the number — the queue
-/// stores the generated label when the site named nothing. The card's title and
-/// the table's second line both read this, so one episode has one spelling.
+/// stores the generated label when the site named nothing. The card's title
+/// reads this, so one episode has one spelling.
 String _hongguoEpisodeLabel(Translations t, HongguoDownloadItem task) {
   final label = t.hongguo.episodeLabel(index: task.index);
   return task.part.isEmpty || task.part == label ? label : '$label · ${task.part}';
@@ -163,6 +163,8 @@ final class _HongguoDownloadsPaneState extends ConsumerState<HongguoDownloadsPan
     try {
       final selected = await FilePicker.getDirectoryPath(dialogTitle: t.settings.downloadDirectory);
       if (selected == null || selected.trim().isEmpty) return;
+      // The system dialog can outlive this pane; a closed pane's ref is gone.
+      if (!context.mounted) return;
       final saved = await ref.read(storageFolderOverridesProvider.notifier).set(StorageFolder.shortDramas, selected);
       if (!context.mounted) return;
       showDsToast(
@@ -314,8 +316,13 @@ final class _HongguoDownloadsPaneState extends ConsumerState<HongguoDownloadsPan
               leading: const DsIcon(DsIcons.rotateCcw),
               title: Text(t.settings.downloadDirectoryDefault),
               description: Text(t.settings.downloadDirectoryDefaultDesc),
-              onPressed: () =>
-                  unawaited(ref.read(storageFolderOverridesProvider.notifier).reset(StorageFolder.shortDramas)),
+              // The row scrolls away from its own description; the toast is
+              // how the reset says it landed, the way the picker above does.
+              onPressed: () => unawaited(() async {
+                await ref.read(storageFolderOverridesProvider.notifier).reset(StorageFolder.shortDramas);
+                if (!context.mounted) return;
+                showDsToast(context: context, title: t.settings.downloadDirectoryResetDone, status: DsStatus.success);
+              }()),
             ),
             // Only a queue that actually holds files elsewhere gets this line:
             // a verb with no object has no place to be pressed, and a greyed
@@ -378,13 +385,10 @@ String? _etaOf(Translations t, {required int speed, required int total, required
   return t.settings.downloadEta(time: downloadEtaText(Duration(seconds: (total - received) ~/ speed)));
 }
 
-/// The station's download manager as its own page: the queue as a table with
-/// its search, its states and its batch verbs, the finished episodes opened in
-/// the app's own preview, and the folder they land in.
-///
-/// A window too narrow for a table's columns keeps the row cards the station
-/// already drew: an episode's caption, its progress bar and the drama its head
-/// names say more there than four ellipsised cells would.
+/// The station's download manager as its own page: the queue as row cards
+/// grouped by their drama, with its search, its states and its batch verbs,
+/// the finished episodes opened in the app's own preview, and the folder they
+/// land in.
 final class HongguoDownloadsPage extends ConsumerStatefulWidget {
   /// The download manager, opening on the whole queue.
   const HongguoDownloadsPage({super.key});
@@ -406,13 +410,15 @@ final class _HongguoDownloadsPageState extends ConsumerState<HongguoDownloadsPag
 
   /// The rows on screen: searched, cut to the ticked phases, and to the files
   /// still on disk when that is ticked — in the order the store keeps them, so
-  /// the table's own sort is the only thing that reorders a queue.
-  List<HongguoDownloadItem> _visible(List<HongguoDownloadItem> tasks) {
+  /// the store's own order is the only thing that reorders a queue. The
+  /// missing answers come from the read's own one pass, not a stat per cell.
+  List<HongguoDownloadItem> _visible(List<HongguoDownloadItem> tasks, Map<String, bool> missingAll) {
     final query = _query.trim().toLowerCase();
     return [
       for (final task in tasks)
         if ((_statusGroup == DownloadStatusGroup.all ||
-                downloadRowGroupOf(_hongguoRowPhase(task.phase, missing: _hongguoFileMissing(task))) == _statusGroup) &&
+                downloadRowGroupOf(_hongguoRowPhase(task.phase, missing: missingAll[task.id] ?? false)) ==
+                    _statusGroup) &&
             (!_playableOnly || (task.phase == HongguoDownloadPhase.done && downloadFilePresent(task.filePath))) &&
             (query.isEmpty ||
                 task.title.toLowerCase().contains(query) ||
@@ -428,12 +434,13 @@ final class _HongguoDownloadsPageState extends ConsumerState<HongguoDownloadsPag
     final tasks = ref.watch(hongguoDownloadsProvider);
     final controller = ref.read(hongguoDownloadsProvider.notifier);
     final directory = ref.watch(appPathsProvider).shortDramas.path;
-    final shown = _visible(tasks);
-    // One stat per visible row per read, not one per cell: the same episode
-    // answers through its badge, its verb and its menu, and asking the disk
-    // three times for one row is how a queue of thirty episodes starts to cost
-    // a frame.
-    final missing = {for (final task in shown) task.id: _hongguoFileMissing(task)};
+    // One stat per row per read, not one per cell: the same episode answers
+    // through the filter, the tab counts, its badge, its verb and its menu,
+    // and asking the disk five times for one row is how a queue of thirty
+    // episodes starts to cost a frame.
+    final missingAll = {for (final task in tasks) task.id: _hongguoFileMissing(task)};
+    final shown = _visible(tasks, missingAll);
+    final missing = {for (final task in shown) task.id: missingAll[task.id] ?? false};
     final moving = tasks
         .where((task) => task.phase == HongguoDownloadPhase.queued || task.phase == HongguoDownloadPhase.running)
         .length;
@@ -454,7 +461,8 @@ final class _HongguoDownloadsPageState extends ConsumerState<HongguoDownloadsPag
             : tasks
                   .where(
                     (task) =>
-                        downloadRowGroupOf(_hongguoRowPhase(task.phase, missing: _hongguoFileMissing(task))) == group,
+                        downloadRowGroupOf(_hongguoRowPhase(task.phase, missing: missingAll[task.id] ?? false)) ==
+                        group,
                   )
                   .length,
     };
@@ -566,9 +574,11 @@ final class _HongguoDownloadsPageState extends ConsumerState<HongguoDownloadsPag
   }
 
   /// The queue as the row cards: one block per drama, its head naming the drama
-  /// and carrying the verbs for the episodes it holds.
+  /// and carrying the verbs for the episodes it holds. The page is a bare body
+  /// on this device — no bottom tab hosts it — so the last row clears the
+  /// system gestures itself.
   Widget _cards(List<HongguoDownloadItem> shown, Map<String, bool> missing) => ListView(
-    padding: EdgeInsets.only(left: _inset, right: _inset, bottom: DsSpace.s16),
+    padding: EdgeInsets.only(left: _inset, right: _inset, bottom: DsSpace.s16 + MediaQuery.paddingOf(context).bottom),
     children: [
       for (final group in _hongguoDownloadGroups(shown)) ...[
         _HongguoSeriesHead(group: group),
@@ -586,7 +596,7 @@ final class _HongguoDownloadsPageState extends ConsumerState<HongguoDownloadsPag
   double get _inset => PageLayoutScope.insetOf(context);
 
   /// Nothing on screen: what the queue holds in total answers better than an
-  /// empty table would, because a filtered-out task is still a task the viewer
+  /// empty grid would, because a filtered-out task is still a task the viewer
   /// has to un-tick to see — and the un-ticking is offered here rather than
   /// left for the filter panel, the way the music queue's empty page does it.
   Widget _empty(Translations t, List<HongguoDownloadItem> tasks, String directory, bool filterActive) => Center(
@@ -717,9 +727,11 @@ final class _HongguoSeriesHead extends ConsumerWidget {
     }
   }
 
-  /// The block's own phases, read when the action is asked for rather than
-  /// when the line was painted: a task that finished in between is no longer
-  /// something to pause.
+  /// The block's own phases. The removal calls this again when it runs, so
+  /// its count reads the queue as it stands at press time; the pause/resume
+  /// verbs capture the painted snapshot, and the controller re-guards each id
+  /// by the phase it holds at press — a task that finished in between falls
+  /// through its switch with no side effect.
   ({List<String> pausable, List<String> resumable}) _phases() => (
     pausable: [
       for (final task in group.tasks)
@@ -833,10 +845,15 @@ DownloadDetails _detailsOf(
   int retryDelay = 0,
   bool retryPending = false,
   VoidCallback? onRemove,
+
+  /// The read's own missing answer, when the caller already carries it —
+  /// null asks the disk instead.
+  bool? missingKnown,
 }) {
   final total = task.total;
-  // One stat, and only for a row that claims a finished file.
-  final missing = _hongguoFileMissing(task);
+  // One stat, and only for a row that claims a finished file and a caller
+  // that did not already ask.
+  final missing = missingKnown ?? _hongguoFileMissing(task);
   // A failed row says what went wrong and, when the queue still owes it an
   // automatic retry, how long the wait is.
   final failedBase = (task.error ?? '').trim().isEmpty
@@ -901,7 +918,7 @@ Widget _hongguoTaskCard(BuildContext context, WidgetRef ref, HongguoDownloadItem
   final fraction = total > 0 ? (task.received / total).clamp(0.0, 1.0) : null;
   final moving = task.phase == HongguoDownloadPhase.running || task.phase == HongguoDownloadPhase.paused;
   final caption =
-      '${_detailsOf(context, task, t, retryLimit: retryLimit, retryDelay: retryDelay, retryPending: retryPending).status} · ${task.qualityLabel}';
+      '${_detailsOf(context, task, t, retryLimit: retryLimit, retryDelay: retryDelay, retryPending: retryPending, missingKnown: missing).status} · ${task.qualityLabel}';
   final phase = _hongguoRowPhase(task.phase, missing: missing);
   final label = _hongguoEpisodeLabel(t, task);
   Future<void> deleteFile() async {

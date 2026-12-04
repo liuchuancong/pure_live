@@ -277,7 +277,7 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
 
   Future<void> _playRemoteVideo(VodVideo video) async {
     final songs = await biliExpandVideoToSongs(_client, video);
-    if (songs.isEmpty) return;
+    if (!mounted || songs.isEmpty) return;
     if (songs.length > 1 || _remoteItems.length <= 1) {
       await ref.read(biliMusicPlaybackProvider.notifier).play(songs.first, queue: songs, index: 0, forceReload: true);
       return;
@@ -303,8 +303,13 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
       children: [
         Padding(
           padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s8),
-          child: Row(
+          // The tab control and its verb wrap instead of stretching: the
+          // music songlists head does the same, so scaled text or a narrow
+          // pane carries the button onto its own line.
+          child: Wrap(
             spacing: DsSpace.s12,
+            runSpacing: DsSpace.s8,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               DsSegmentedControl<_SonglistsTab>(
                 value: _tab,
@@ -320,7 +325,6 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
                   DsSegment(value: _SonglistsTab.bilibili, label: Text(t.bilimusic.biliCollections)),
                 ],
               ),
-              const Spacer(),
               if (_tab == _SonglistsTab.local)
                 DsButton(
                   size: DsSize.sm,
@@ -555,9 +559,9 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
 
     Widget folderTile({
       required String title,
-      required String subtitle,
       required DsIconData icon,
       required VoidCallback onTap,
+      String? subtitle,
       String? cover,
     }) => DsPressable(
       onPressed: onTap,
@@ -610,7 +614,8 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
                       overflow: TextOverflow.ellipsis,
                       style: theme.typography.label.copyWith(color: colors.text, fontWeight: FontWeight.w600),
                     ),
-                    Text(subtitle, style: theme.typography.caption.copyWith(color: colors.textMuted)),
+                    if (subtitle != null)
+                      Text(subtitle, style: theme.typography.caption.copyWith(color: colors.textMuted)),
                   ],
                 ),
               ),
@@ -684,9 +689,10 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
         if (_mid != null)
           section(t.bilimusic.biliSpaceCollections, [
             for (final col in _collections)
+              // No subtitle: the collection carries no count, and the
+              // section's own name above it would only read twice.
               folderTile(
                 title: col.name,
-                subtitle: t.bilimusic.biliSpaceCollections,
                 icon: DsIcons.listMusic,
                 cover: col.cover,
                 onTap: () => unawaited(_openRemoteSource(_CollectionSource(_mid!, col))),
@@ -895,7 +901,7 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
                           icon: const DsIcon(DsIcons.listStart, size: 15),
                           onPressed: () => unawaited(() async {
                             final songs = await biliExpandVideoToSongs(_client, video);
-                            if (songs.isEmpty) return;
+                            if (!context.mounted || songs.isEmpty) return;
                             await ref.read(biliMusicPlaybackProvider.notifier).playNext(songs);
                             if (context.mounted) showDsToast(context: context, title: t.bilimusic.queuedNext);
                           }()),

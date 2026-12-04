@@ -1157,6 +1157,9 @@ class Translations$bilimusic$zh_CN {
 	/// zh-CN: 'B 站音乐区最热曲目 · 每日更新'
 	String get chartsHint => 'B 站音乐区最热曲目 · 每日更新';
 
+	/// zh-CN: '榜单暂时是空的，可刷新重取'
+	String get chartsEmpty => '榜单暂时是空的，可刷新重取';
+
 	/// zh-CN: '{count: int} P'
 	String parts({required int count}) => '${count} P';
 
@@ -1424,6 +1427,9 @@ class Translations$bilimusic$zh_CN {
 	/// zh-CN: '暂无相关推荐'
 	String get noRelated => '暂无相关推荐';
 
+	/// zh-CN: '相关推荐加载失败'
+	String get relatedFailed => '相关推荐加载失败';
+
 	/// zh-CN: '本地歌单'
 	String get localPlaylists => '本地歌单';
 
@@ -1495,6 +1501,9 @@ class Translations$bilimusic$zh_CN {
 
 	/// zh-CN: '没有匹配的队列曲目'
 	String get queueFilteredEmpty => '没有匹配的队列曲目';
+
+	/// zh-CN: '换个关键词，或清空筛选框查看全部队列。'
+	String get queueFilteredEmptyDesc => '换个关键词，或清空筛选框查看全部队列。';
 
 	/// zh-CN: '显示 {shown: int} / {total: int} 首'
 	String queueFilteredOf({required int shown, required int total}) => '显示 ${shown} / ${total} 首';
@@ -2531,6 +2540,9 @@ class Translations$hongguo$zh_CN {
 	/// zh-CN: '还没有评论'
 	String get commentsEmpty => '还没有评论';
 
+	/// zh-CN: '选择一集后查看该集评论'
+	String get commentsPickEpisode => '选择一集后查看该集评论';
+
 	/// zh-CN: '加载更多'
 	String get loadMore => '加载更多';
 
@@ -2660,6 +2672,9 @@ class Translations$hongguo$zh_CN {
 	/// zh-CN: '红果号'
 	String get accountId => '红果号';
 
+	/// zh-CN: '红果号：{id}'
+	String accountIdValue({required Object id}) => '红果号：${id}';
+
 	/// zh-CN: '复制'
 	String get copyAccountId => '复制';
 
@@ -2746,6 +2761,9 @@ class Translations$hongguo$zh_CN {
 
 	/// zh-CN: '已清除 {count} 条设备解码记录'
 	String decoderResetDone({required Object count}) => '已清除 ${count} 条设备解码记录';
+
+	/// zh-CN: '设备身份已重置'
+	String get deviceResetDone => '设备身份已重置';
 
 	/// zh-CN: '检查更新'
 	String get favoriteCheck => '检查更新';
@@ -12239,6 +12257,9 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '忘记匿名设备身份，下次播放重新注册。'
 	String get hongguoDeviceResetDesc => '忘记匿名设备身份，下次播放重新注册。';
 
+	/// zh-CN: '设备身份已重置'
+	String get hongguoDeviceResetDone => '设备身份已重置';
+
 	/// zh-CN: '日志'
 	String get navLogs => '日志';
 
@@ -12853,6 +12874,9 @@ class Translations$settings$zh_CN {
 
 	/// zh-CN: '保存目录已更新'
 	String get downloadDirectoryUpdated => '保存目录已更新';
+
+	/// zh-CN: '已恢复默认目录'
+	String get downloadDirectoryResetDone => '已恢复默认目录';
 
 	/// zh-CN: '保存目录未能更新'
 	String get downloadDirectoryFailed => '保存目录未能更新';
@@ -15331,6 +15355,7 @@ extension on Translations {
 			'bilimusic.navRadio' => '电台',
 			'bilimusic.chartsHeading' => '热歌排行',
 			'bilimusic.chartsHint' => 'B 站音乐区最热曲目 · 每日更新',
+			'bilimusic.chartsEmpty' => '榜单暂时是空的，可刷新重取',
 			'bilimusic.parts' => ({required int count}) => '${count} P',
 			'bilimusic.nothingPlaying' => '当前没有正在播放的歌曲',
 			'bilimusic.queue' => '播放队列',
@@ -15345,9 +15370,9 @@ extension on Translations {
 			'bilimusic.modeSequential' => '顺序播放',
 			'bilimusic.modeRepeatAll' => '列表循环',
 			'bilimusic.modeRepeatOne' => '单曲循环',
-			'bilimusic.modeShuffle' => '随机播放',
 			_ => null,
 		} ?? switch (path) {
+			'bilimusic.modeShuffle' => '随机播放',
 			'bilimusic.settingsPlaybackSection' => '播放与音频',
 			'bilimusic.settingsDefaultPlayMode' => '播放模式',
 			'bilimusic.settingsDefaultPlayModeDesc' => '控制队列播放完当前曲目后的切歌方式，与播放栏保持同步。',
@@ -15422,6 +15447,7 @@ extension on Translations {
 			'bilimusic.downloadedBadge' => '离线',
 			'bilimusic.relatedSongs' => '相关推荐',
 			'bilimusic.noRelated' => '暂无相关推荐',
+			'bilimusic.relatedFailed' => '相关推荐加载失败',
 			'bilimusic.localPlaylists' => '本地歌单',
 			'bilimusic.biliCollections' => '我的 B 站',
 			'bilimusic.biliFavCreated' => '创建的收藏夹',
@@ -15446,6 +15472,7 @@ extension on Translations {
 			'bilimusic.queuePlaying' => '正在播放',
 			'bilimusic.queueEmpty' => '播放队列为空',
 			'bilimusic.queueFilteredEmpty' => '没有匹配的队列曲目',
+			'bilimusic.queueFilteredEmptyDesc' => '换个关键词，或清空筛选框查看全部队列。',
 			'bilimusic.queueFilteredOf' => ({required int shown, required int total}) => '显示 ${shown} / ${total} 首',
 			'bilimusic.qualityLabel' => '音质',
 			'bilimusic.qualityAuto' => '自动最高',
@@ -15779,6 +15806,7 @@ extension on Translations {
 			'hongguo.reserveFailed' => '预约失败，请稍后再试。',
 			'hongguo.comments' => '评论',
 			'hongguo.commentsEmpty' => '还没有评论',
+			'hongguo.commentsPickEpisode' => '选择一集后查看该集评论',
 			'hongguo.loadMore' => '加载更多',
 			'hongguo.anonymousUser' => '红果用户',
 			'hongguo.danmaku' => '弹幕',
@@ -15822,6 +15850,7 @@ extension on Translations {
 			'hongguo.filterPanelTitle' => '筛选条件',
 			'hongguo.filterDone' => '完成',
 			'hongguo.accountId' => '红果号',
+			'hongguo.accountIdValue' => ({required Object id}) => '红果号：${id}',
 			'hongguo.copyAccountId' => '复制',
 			'hongguo.copied' => '已复制',
 			'hongguo.share' => '分享',
@@ -15851,17 +15880,18 @@ extension on Translations {
 			'hongguo.decoderLessonsEmpty' => '还没有解码失败记录，选流按平台声明',
 			'hongguo.decoderLessonsResetDesc' => ({required Object count}) => '将清除已记住的 ${count} 条解码失败记录，选流恢复按平台声明',
 			'hongguo.decoderResetDone' => ({required Object count}) => '已清除 ${count} 条设备解码记录',
+			'hongguo.deviceResetDone' => '设备身份已重置',
 			'hongguo.favoriteCheck' => '检查更新',
 			'hongguo.favoriteChecking' => ({required Object done, required Object total}) => '检查更新 ${done}/${total}…',
 			'hongguo.favoriteChecked' => ({required Object done, required Object total}) => '已检查 ${done}/${total} 部 · 检查完成',
+			_ => null,
+		} ?? switch (path) {
 			'hongguo.favoriteCheckedSome' => ({required Object done, required Object total, required Object failures}) => '已检查 ${done}/${total} 部 · ${failures} 部失败，稍后可重试',
 			'hongguo.favoriteRecentCheck' => '最近一小时已检查，可手动刷新',
 			'hongguo.favoriteNoFavorites' => '收藏后可检查新集',
 			'hongguo.favoriteAdded' => ({required Object count}) => '新增 ${count} 集',
 			'hongguo.favoriteTotal' => ({required Object total}) => '共 ${total} 集',
 			'hongguo.favoriteTotalAdded' => ({required Object total, required Object added}) => '共 ${total} 集（+${added}）',
-			_ => null,
-		} ?? switch (path) {
 			'hongguo.favoriteTotalPending' => '总集数待更新',
 			'hongguo.favoriteWatchedTo' => ({required Object index}) => '看到第 ${index} 集',
 			'hongguo.favoriteBadge' => ({required Object count}) => '${count} 部有新集',
@@ -16368,14 +16398,14 @@ extension on Translations {
 			'music.sourceNameTypeReal' => '原名',
 			'music.sourceAliasAll' => '聚合大会',
 			'music.sourceAliasKw' => '小蜗音乐',
+			_ => null,
+		} ?? switch (path) {
 			'music.sourceAliasKg' => '小枸音乐',
 			'music.sourceAliasTx' => '小秋音乐',
 			'music.sourceAliasWy' => '小芸音乐',
 			'music.sourceAliasMg' => '小蜜音乐',
 			'music.playlistHotTags' => '热门',
 			'music.plazaFilterTitle' => '筛选歌单',
-			_ => null,
-		} ?? switch (path) {
 			'music.plazaFilterSorts' => '排序',
 			'music.plazaFilterGroups' => '分类',
 			'music.plazaFilterTags' => '标签',
@@ -16882,14 +16912,14 @@ extension on Translations {
 			'music.eqRemovePresetConfirm' => ({required Object name}) => '「${name}」将从我的预设中移除，此操作无法撤销。',
 			'music.eqResetConfirm' => '所有频段与预放增益将归零，未保存为预设的手调曲线会丢失。',
 			'music.songlistTabMine' => '我的歌单',
+			_ => null,
+		} ?? switch (path) {
 			'music.songlistTabOnline' => '在线歌单',
 			'music.onlineUnsupported' => '当前音乐源不支持在线歌单',
 			'music.onlineEmpty' => '该分类下暂无歌单',
 			'music.onlineLoadFailed' => '歌单加载失败',
 			'music.onlineImport' => '导入歌单',
 			'music.onlineImported' => ({required Object count, required Object name}) => '已导入 ${count} 首到「${name}」',
-			_ => null,
-		} ?? switch (path) {
 			'music.syncHost' => '同步服务端',
 			'music.syncHostHint' => 'lx-music 同步服务地址，例如 http://192.168.1.10:23332',
 			'music.syncEdit' => '修改',
@@ -17396,14 +17426,14 @@ extension on Translations {
 			'recorder.detailsTitle' => '录制详情',
 			'recorder.detailsMetrics' => '录制数据',
 			'recorder.detailsLocation' => '文件',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.startRecording' => '开始录制',
 			'recorder.failureGone' => '房间已关闭，无法开始录制',
 			'recorder.failureBusy' => '这个房间已有录制在进行',
 			'recorder.failureNoLine' => '没有可以录制的线路',
 			'recorder.failureStoreClosed' => '录制库还没有就绪，稍后再试',
 			'recorder.failureTooMany' => '同时录制的任务已达上限',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.failureCustomCa' => '自定义证书下无法录制',
 			'recorder.failureNotRecording' => '这个房间没有正在进行的录制',
 			'recorder.failureStartFailed' => '录制启动失败',
@@ -17910,14 +17940,14 @@ extension on Translations {
 			'settings.navNetwork' => '网络',
 			'settings.proxy' => '应用代理',
 			'settings.proxyHost' => '主机',
+			_ => null,
+		} ?? switch (path) {
 			'settings.proxyHostDesc' => '代理服务器地址。',
 			'settings.proxyPort' => '端口',
 			'settings.proxyPortDesc' => '代理服务器端口。',
 			'settings.proxyUsername' => '用户名',
 			'settings.proxyUsernameDesc' => '代理需要认证时填写。',
 			'settings.proxyPassword' => '密码',
-			_ => null,
-		} ?? switch (path) {
 			'settings.proxyPasswordDesc' => '存在系统钥匙串，不随备份导出。',
 			'settings.proxyPasswordSaved' => '已保存',
 			'settings.proxyPasswordNone' => '未设置',
@@ -18424,14 +18454,14 @@ extension on Translations {
 			'settings.mpvAdvanced' => 'mpv 高级设置',
 			'settings.mpvReset' => '恢复播放内核默认设置',
 			'settings.mpvResetConfirm' => '下面这些恢复默认值：\n• 开启硬解码：开\n• 兼容模式、RTX VSR：关\n• 播放器强制销毁：开\n• 自定义驱动与硬件加速：关；三个驱动：默认\n视频设置里的首选清晰度不变。',
+			_ => null,
+		} ?? switch (path) {
 			'settings.mpvResetDone' => '已恢复默认设置',
 			'settings.mpvDocs' => '打开 mpv 官方文档',
 			'settings.mpvDocsDesc' => '每个属性的完整说明。',
 			'settings.playerGuide' => '播放器指南',
 			'settings.playerGuideDesc' => '预设、调参与常见问题的说明。',
 			'settings.playerGuideManualTitle' => '播放手册：mpv 官方文档',
-			_ => null,
-		} ?? switch (path) {
 			'settings.playerGuideManualHint' => '遇到问题先看「症状对照」；设置含义查「基础概念」。',
 			'settings.playerGuideChapterConcepts' => '基础概念',
 			'settings.playerGuideChapterPresets' => '一键播放方案',
@@ -18938,14 +18968,14 @@ extension on Translations {
 			'settings.floatWindowSize' => '小窗大小',
 			'settings.floatWindowSizeDesc' => '悬浮窗基础大小；拖动缩放按横竖屏分别记住。',
 			'settings.floatWindowSmall' => '小',
+			_ => null,
+		} ?? switch (path) {
 			'settings.floatWindowMedium' => '中',
 			'settings.floatWindowLarge' => '大',
 			'settings.backgroundPauseDanmaku' => '后台暂停弹幕连接',
 			'settings.backgroundPauseDanmakuDesc' => '进后台断开弹幕连接，回来重连。',
 			'settings.douyuForceRenew' => '斗鱼每 5 分钟自动续期',
 			'settings.douyuForceRenewDesc' => '定期续期 Cookie，减少掉登录。',
-			_ => null,
-		} ?? switch (path) {
 			'settings.tvMenuExpanded' => 'TV 侧栏始终展开',
 			'settings.tvMenuExpandedDesc' => '侧栏常显名称；关闭后用图标轨。',
 			'settings.backgroundPreviewSettingsTitle' => '播放设置',
@@ -18993,6 +19023,7 @@ extension on Translations {
 			'settings.hongguoQuality360' => '360P',
 			'settings.hongguoDeviceReset' => '重置设备身份',
 			'settings.hongguoDeviceResetDesc' => '忘记匿名设备身份，下次播放重新注册。',
+			'settings.hongguoDeviceResetDone' => '设备身份已重置',
 			'settings.navLogs' => '日志',
 			'settings.logPageDescription' => '记录级别、文件轮转与存放位置。',
 			'settings.logLevel' => '记录级别',
@@ -19198,6 +19229,7 @@ extension on Translations {
 			'settings.downloadDirectoryDefaultDesc' => '回到应用默认的视频目录。',
 			'settings.downloadDirectoryDefault' => '恢复默认目录',
 			'settings.downloadDirectoryUpdated' => '保存目录已更新',
+			'settings.downloadDirectoryResetDone' => '已恢复默认目录',
 			'settings.downloadDirectoryFailed' => '保存目录未能更新',
 			'settings.downloadDirectory' => '保存目录',
 			'settings.downloadDeleteFileBody' => '视频文件会被一并删除，此操作无法撤销。',
@@ -19450,6 +19482,8 @@ extension on Translations {
 			'vod.seasonFollowOff' => '已取消追番',
 			'vod.seasonFollowFailed' => '追番操作失败',
 			'vod.description' => '简介',
+			_ => null,
+		} ?? switch (path) {
 			'vod.noDescription' => '这个视频没有简介。',
 			'vod.nextPart' => '下一P',
 			'vod.previousPart' => '上一P',
@@ -19458,8 +19492,6 @@ extension on Translations {
 			'vod.headRemaining' => ({required Object time}) => '片头还剩 ${time}',
 			'vod.skipHead' => '跳过片头',
 			'vod.inTail' => '已进入片尾',
-			_ => null,
-		} ?? switch (path) {
 			'vod.skipTail' => '跳过片尾',
 			'vod.skipHeadTail' => '片头片尾',
 			'vod.autoSkipHeadTail' => '自动跳过',

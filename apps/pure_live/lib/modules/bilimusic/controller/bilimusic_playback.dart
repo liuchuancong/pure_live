@@ -92,6 +92,14 @@ final class BiliMusicSearchHandoffController extends Notifier<String?> {
     state = clean;
   }
 
+  /// Takes the word (null when none was handed) — the search view consumes
+  /// it on arrival, when its own listener never saw the change happen.
+  String? take() {
+    final word = state;
+    state = null;
+    return word;
+  }
+
   void clear() => state = null;
 }
 
@@ -345,16 +353,10 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
       ..listen<MusicEqConfig>(musicEqProvider, (_, eq) {
         if (ref.read(biliMusicSettingsProvider).followMusicEq) _applyEq(eq);
       })
-      ..listen<bool>(
-        biliMusicSettingsProvider.select((value) => value.followMusicEq),
-        (_, _) => _applyEq(_eqInForce()),
-      )
-      ..listen<BiliAudioQuality>(
-        biliMusicSettingsProvider.select((value) => value.audioQuality),
-        (_, quality) {
-          if (state.quality != quality) state = state.copyWith(quality: quality);
-        },
-      );
+      ..listen<bool>(biliMusicSettingsProvider.select((value) => value.followMusicEq), (_, _) => _applyEq(_eqInForce()))
+      ..listen<BiliAudioQuality>(biliMusicSettingsProvider.select((value) => value.audioQuality), (_, quality) {
+        if (state.quality != quality) state = state.copyWith(quality: quality);
+      });
     final savedMode = BiliPlayMode.fromName(StoragePrefs.getString(_kPlayModeKey));
     if (settings.queueRestore) {
       final restored = _restoredQueue(savedMode);
@@ -714,7 +716,10 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
         await playAt(_shuffle[_shufflePos]);
         return;
       }
-      final rest = [for (var i = 0; i < queue.length; i++) if (i != state.index) i]..shuffle(_random);
+      final rest = [
+        for (var i = 0; i < queue.length; i++)
+          if (i != state.index) i,
+      ]..shuffle(_random);
       _shuffle = [state.index, ...rest];
       _shufflePos = 1;
       await playAt(_shuffle[_shufflePos]);
@@ -744,6 +749,10 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
         await playAt(_shuffle[_shufflePos]);
         return;
       }
+      // Wrapping past the permutation's head: the cursor has to ride along,
+      // or the next step would walk from the head again and skip the tail
+      // this jump just landed on.
+      _shufflePos = _shuffle.length - 1;
       await playAt(_shuffle.last);
       return;
     }
@@ -759,10 +768,11 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
   /// recent list as the queue so auto-next walks the history.
   Future<void> playResumed(BiliSong song, {required int positionMs, required List<BiliSong> queue, int? index}) {
     final settings = ref.read(biliMusicSettingsProvider);
-    final tail = Duration(milliseconds: song.durationMs <= 0 ? 0 : song.durationMs);
-    final resumeAt = !settings.resumePlayback || positionMs >= tail.inMilliseconds - _kResumeTail.inMilliseconds
-        ? Duration.zero
-        : Duration(milliseconds: positionMs);
+    // A song whose length nobody recorded cannot prove it played to its end,
+    // so its remembered position is what it resumes from rather than a
+    // tail test that always answers "at the end".
+    final nearEnd = song.durationMs > 0 && positionMs >= song.durationMs - _kResumeTail.inMilliseconds;
+    final resumeAt = !settings.resumePlayback || nearEnd ? Duration.zero : Duration(milliseconds: positionMs);
     return play(song, queue: queue, index: index, forceReload: true, resumeAt: resumeAt);
   }
 
@@ -1177,6 +1187,11 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
       final song = state.song;
       if (state.pauseAfterCurrent) {
         setPauseAfterCurrentTrack(enabled: false);
+        // The song did play to its end before the pause: the history keeps
+        // it the same way the auto-next path below would.
+        if (song != null) {
+          ref.read(biliMusicLibraryProvider.notifier).recordPlay(song, positionMs: state.duration.inMilliseconds);
+        }
         state = state.copyWith(playing: false, position: state.duration);
         return;
       }

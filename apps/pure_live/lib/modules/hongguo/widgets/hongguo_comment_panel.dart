@@ -160,6 +160,11 @@ final class _CommentsListState extends ConsumerState<_CommentsList> {
           ),
         if (!state.loading && items.isEmpty && state.error == null && episode.isNotEmpty)
           Text(t.hongguo.commentsEmpty, style: theme.typography.caption.copyWith(color: colors.textMuted)),
+        // A series never watched has no episode to read yet; a bare blank
+        // block would read as a broken pane, so the tab says what it waits
+        // for instead.
+        if (!state.loading && items.isEmpty && state.error == null && episode.isEmpty)
+          Text(t.hongguo.commentsPickEpisode, style: theme.typography.caption.copyWith(color: colors.textMuted)),
         // The rows run in their own block with no spacing of its own: each
         // row carries its vertical padding and a hairline sits between
         // neighbours, so the line keeps its breathing room on both sides —

@@ -267,10 +267,12 @@ extension BiliAudioQualityPick on BiliAudioQuality {
   VodDashAudio? pickFrom(VodPlayInfo info) => switch (this) {
     BiliAudioQuality.dolby => info.dolby ?? info.flac ?? _bestStandard(info),
     BiliAudioQuality.flac => info.flac ?? _bestStandard(info),
-    BiliAudioQuality.k192 || BiliAudioQuality.k132 || BiliAudioQuality.k64 => [
-      for (final audio in info.audios)
-        if (audio.id == dashId) audio,
-    ].firstOrNull ?? _bestStandard(info),
+    BiliAudioQuality.k192 || BiliAudioQuality.k132 || BiliAudioQuality.k64 =>
+      [
+            for (final audio in info.audios)
+              if (audio.id == dashId) audio,
+          ].firstOrNull ??
+          _bestStandard(info),
     BiliAudioQuality.auto => _bestStandard(info),
   };
 

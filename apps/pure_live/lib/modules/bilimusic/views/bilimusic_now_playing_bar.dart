@@ -81,7 +81,7 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
       case TrayPlaybackAction.openQueue:
         if (mounted) unawaited(biliOpenQueuePanel(context));
       case TrayPlaybackAction.close:
-        if (_onPlayerPage && mounted) context.pop();
+        if (mounted && _onPlayerPage) context.pop();
         await controller.clearQueue();
       case TrayPlaybackAction.screenshot:
       case TrayPlaybackAction.previousPart:
@@ -227,7 +227,6 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
                     overflow: TextOverflow.ellipsis,
                     style: theme.typography.caption.copyWith(
                       color: hasLiveLyric ? colors.accentText : colors.textMuted,
-                      fontSize: 11,
                     ),
                   ),
                 ],
@@ -348,11 +347,7 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: theme.typography.numeric(
-                  theme.typography.caption.copyWith(
-                    fontSize: 11,
-                    color: colors.accentText,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  theme.typography.caption.copyWith(color: colors.accentText, fontWeight: FontWeight.w600),
                 ),
               ),
             ),
@@ -361,20 +356,24 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
       ),
     );
 
-    Widget queueButton() => DsButton(
-      variant: DsButtonVariant.ghost,
-      size: DsSize.sm,
-      onPressed: () => unawaited(biliOpenQueuePanel(context)),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: DsSpace.s4,
-        children: [
-          const DsIcon(DsIcons.listMusic, size: 16),
-          Text(
-            '${playback.queue.length}',
-            style: theme.typography.numeric(theme.typography.caption.copyWith(color: colors.textMuted)),
-          ),
-        ],
+    Widget queueButton() => DsTooltip(
+      message: t.bilimusic.queue,
+      child: DsButton(
+        variant: DsButtonVariant.ghost,
+        size: DsSize.sm,
+        semanticLabel: t.bilimusic.queue,
+        onPressed: () => unawaited(biliOpenQueuePanel(context)),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: DsSpace.s4,
+          children: [
+            const DsIcon(DsIcons.listMusic, size: 16),
+            Text(
+              '${playback.queue.length}',
+              style: theme.typography.numeric(theme.typography.caption.copyWith(color: colors.textMuted)),
+            ),
+          ],
+        ),
       ),
     );
 
@@ -470,9 +469,7 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
               alignment: AlignmentDirectional.centerEnd,
               child: Text(
                 '${biliFormatClock(playback.position.inMilliseconds)} / ${biliFormatClock(totalMs)}',
-                style: theme.typography.numeric(
-                  theme.typography.caption.copyWith(color: colors.textMuted, fontSize: 11),
-                ),
+                style: theme.typography.numeric(theme.typography.caption.copyWith(color: colors.textMuted)),
               ),
             ),
           ),
@@ -569,24 +566,27 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
                                     spacing: DsSpace.s4,
                                     children: [
                                       Expanded(child: lead(wide: true)),
-                                      DsButton.icon(
-                                        variant: DsButtonVariant.ghost,
-                                        size: DsSize.sm,
-                                        semanticLabel: t.bilimusic.collect,
-                                        icon: DsIcon(
-                                          DsIcons.heart,
-                                          size: 16,
-                                          color: isFavorite ? colors.danger.fill : null,
+                                      DsTooltip(
+                                        message: t.bilimusic.collect,
+                                        child: DsButton.icon(
+                                          variant: DsButtonVariant.ghost,
+                                          size: DsSize.sm,
+                                          semanticLabel: t.bilimusic.collect,
+                                          icon: DsIcon(
+                                            DsIcons.heart,
+                                            size: 16,
+                                            color: isFavorite ? colors.danger.fill : null,
+                                          ),
+                                          onPressed: () {
+                                            final added = ref
+                                                .read(biliMusicLibraryProvider.notifier)
+                                                .toggleFavorite(song);
+                                            showDsToast(
+                                              context: context,
+                                              title: added ? t.bilimusic.collected : t.bilimusic.favorited,
+                                            );
+                                          },
                                         ),
-                                        onPressed: () {
-                                          final added = ref
-                                              .read(biliMusicLibraryProvider.notifier)
-                                              .toggleFavorite(song);
-                                          showDsToast(
-                                            context: context,
-                                            title: added ? t.bilimusic.collected : t.bilimusic.favorited,
-                                          );
-                                        },
                                       ),
                                     ],
                                   ),
@@ -604,18 +604,25 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
                               spacing: DsSpace.s4,
                               children: [
                                 Expanded(child: lead(wide: false)),
-                                DsButton.icon(
-                                  variant: DsButtonVariant.ghost,
-                                  size: DsSize.sm,
-                                  semanticLabel: t.bilimusic.collect,
-                                  icon: DsIcon(DsIcons.heart, size: 16, color: isFavorite ? colors.danger.fill : null),
-                                  onPressed: () {
-                                    final added = ref.read(biliMusicLibraryProvider.notifier).toggleFavorite(song);
-                                    showDsToast(
-                                      context: context,
-                                      title: added ? t.bilimusic.collected : t.bilimusic.favorited,
-                                    );
-                                  },
+                                DsTooltip(
+                                  message: t.bilimusic.collect,
+                                  child: DsButton.icon(
+                                    variant: DsButtonVariant.ghost,
+                                    size: DsSize.sm,
+                                    semanticLabel: t.bilimusic.collect,
+                                    icon: DsIcon(
+                                      DsIcons.heart,
+                                      size: 16,
+                                      color: isFavorite ? colors.danger.fill : null,
+                                    ),
+                                    onPressed: () {
+                                      final added = ref.read(biliMusicLibraryProvider.notifier).toggleFavorite(song);
+                                      showDsToast(
+                                        context: context,
+                                        title: added ? t.bilimusic.collected : t.bilimusic.favorited,
+                                      );
+                                    },
+                                  ),
                                 ),
                                 if (withPrevious)
                                   DsButton.icon(

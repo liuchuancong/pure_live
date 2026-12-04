@@ -453,6 +453,7 @@ class _Translations$bilimusic$en extends Translations$bilimusic$zh_CN {
 	@override String get navRadio => 'Radio';
 	@override String get chartsHeading => 'Hot Charts';
 	@override String get chartsHint => 'The hottest music videos on Bilibili · updated daily';
+	@override String get chartsEmpty => 'The ranking is empty for now — refresh to try again';
 	@override String parts({required int count}) => '${count} parts';
 	@override String get nothingPlaying => 'Nothing is playing right now';
 	@override String get queue => 'Play queue';
@@ -542,6 +543,7 @@ class _Translations$bilimusic$en extends Translations$bilimusic$zh_CN {
 	@override String get downloadedBadge => 'Offline';
 	@override String get relatedSongs => 'Related tracks';
 	@override String get noRelated => 'No related tracks available';
+	@override String get relatedFailed => 'Couldn\'t load related tracks';
 	@override String get localPlaylists => 'Local playlists';
 	@override String get biliCollections => 'My Bilibili';
 	@override String get biliFavCreated => 'Created folders';
@@ -566,6 +568,7 @@ class _Translations$bilimusic$en extends Translations$bilimusic$zh_CN {
 	@override String get queuePlaying => 'Now playing';
 	@override String get queueEmpty => 'Play queue is empty';
 	@override String get queueFilteredEmpty => 'No matching tracks in queue';
+	@override String get queueFilteredEmptyDesc => 'Try another keyword, or clear the filter to see the whole queue.';
 	@override String queueFilteredOf({required int shown, required int total}) => 'Showing ${shown} / ${total}';
 	@override String get qualityLabel => 'Quality';
 	@override String get qualityAuto => 'Auto best';
@@ -935,6 +938,7 @@ class _Translations$hongguo$en extends Translations$hongguo$zh_CN {
 	@override String get reserveFailed => 'Could not reserve it; try again later.';
 	@override String get comments => 'Comments';
 	@override String get commentsEmpty => 'No comments yet';
+	@override String get commentsPickEpisode => 'Pick an episode to read its comments';
 	@override String get loadMore => 'Load more';
 	@override String get anonymousUser => 'Hongguo user';
 	@override String get danmaku => 'Danmaku';
@@ -978,6 +982,7 @@ class _Translations$hongguo$en extends Translations$hongguo$zh_CN {
 	@override String get filterPanelTitle => 'Filter';
 	@override String get filterDone => 'Done';
 	@override String get accountId => 'Hongguo ID';
+	@override String accountIdValue({required Object id}) => 'Hongguo ID: ${id}';
 	@override String get copyAccountId => 'Copy';
 	@override String get copied => 'Copied';
 	@override String get share => 'Share';
@@ -1007,6 +1012,7 @@ class _Translations$hongguo$en extends Translations$hongguo$zh_CN {
 	@override String get decoderLessonsEmpty => 'No decode failures yet; the ladder follows the platform\'s claims';
 	@override String decoderLessonsResetDesc({required Object count}) => 'Drops the ${count} decode failures remembered; the ladder follows the platform\'s claims again';
 	@override String decoderResetDone({required Object count}) => 'Cleared ${count} decoder notes';
+	@override String get deviceResetDone => 'Device identity reset';
 	@override String get favoriteCheck => 'Check for updates';
 	@override String favoriteChecking({required Object done, required Object total}) => 'Checking ${done}/${total}…';
 	@override String favoriteChecked({required Object done, required Object total}) => 'Checked ${done}/${total} · done';
@@ -4243,6 +4249,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get hongguoQuality360 => '360P';
 	@override String get hongguoDeviceReset => 'Reset device identity';
 	@override String get hongguoDeviceResetDesc => 'Forgets the anonymous device; registers again on the next play.';
+	@override String get hongguoDeviceResetDone => 'Device identity reset';
 	@override String get navLogs => 'Logs';
 	@override String get logPageDescription => 'Record level, file rotation and where they live.';
 	@override String get logLevel => 'Record level';
@@ -4448,6 +4455,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get downloadDirectoryDefaultDesc => 'Back to the app\'s default Videos folder.';
 	@override String get downloadDirectoryDefault => 'Restore default folder';
 	@override String get downloadDirectoryUpdated => 'Save location updated';
+	@override String get downloadDirectoryResetDone => 'Back to the default folder';
 	@override String get downloadDirectoryFailed => 'Couldn\'t update the save location';
 	@override String get downloadDirectory => 'Save location';
 	@override String get downloadDeleteFileBody => 'The video file is deleted with it; this cannot be undone.';
@@ -5660,6 +5668,7 @@ extension on TranslationsEn {
 			'bilimusic.navRadio' => 'Radio',
 			'bilimusic.chartsHeading' => 'Hot Charts',
 			'bilimusic.chartsHint' => 'The hottest music videos on Bilibili · updated daily',
+			'bilimusic.chartsEmpty' => 'The ranking is empty for now — refresh to try again',
 			'bilimusic.parts' => ({required int count}) => '${count} parts',
 			'bilimusic.nothingPlaying' => 'Nothing is playing right now',
 			'bilimusic.queue' => 'Play queue',
@@ -5674,9 +5683,9 @@ extension on TranslationsEn {
 			'bilimusic.modeSequential' => 'Sequential',
 			'bilimusic.modeRepeatAll' => 'Repeat all',
 			'bilimusic.modeRepeatOne' => 'Repeat one',
-			'bilimusic.modeShuffle' => 'Shuffle',
 			_ => null,
 		} ?? switch (path) {
+			'bilimusic.modeShuffle' => 'Shuffle',
 			'bilimusic.settingsPlaybackSection' => 'Playback & audio',
 			'bilimusic.settingsDefaultPlayMode' => 'Playback mode',
 			'bilimusic.settingsDefaultPlayModeDesc' => 'Controls how the queue advances after a track ends, synced with the player bar.',
@@ -5751,6 +5760,7 @@ extension on TranslationsEn {
 			'bilimusic.downloadedBadge' => 'Offline',
 			'bilimusic.relatedSongs' => 'Related tracks',
 			'bilimusic.noRelated' => 'No related tracks available',
+			'bilimusic.relatedFailed' => 'Couldn\'t load related tracks',
 			'bilimusic.localPlaylists' => 'Local playlists',
 			'bilimusic.biliCollections' => 'My Bilibili',
 			'bilimusic.biliFavCreated' => 'Created folders',
@@ -5775,6 +5785,7 @@ extension on TranslationsEn {
 			'bilimusic.queuePlaying' => 'Now playing',
 			'bilimusic.queueEmpty' => 'Play queue is empty',
 			'bilimusic.queueFilteredEmpty' => 'No matching tracks in queue',
+			'bilimusic.queueFilteredEmptyDesc' => 'Try another keyword, or clear the filter to see the whole queue.',
 			'bilimusic.queueFilteredOf' => ({required int shown, required int total}) => 'Showing ${shown} / ${total}',
 			'bilimusic.qualityLabel' => 'Quality',
 			'bilimusic.qualityAuto' => 'Auto best',
@@ -6108,6 +6119,7 @@ extension on TranslationsEn {
 			'hongguo.reserveFailed' => 'Could not reserve it; try again later.',
 			'hongguo.comments' => 'Comments',
 			'hongguo.commentsEmpty' => 'No comments yet',
+			'hongguo.commentsPickEpisode' => 'Pick an episode to read its comments',
 			'hongguo.loadMore' => 'Load more',
 			'hongguo.anonymousUser' => 'Hongguo user',
 			'hongguo.danmaku' => 'Danmaku',
@@ -6151,6 +6163,7 @@ extension on TranslationsEn {
 			'hongguo.filterPanelTitle' => 'Filter',
 			'hongguo.filterDone' => 'Done',
 			'hongguo.accountId' => 'Hongguo ID',
+			'hongguo.accountIdValue' => ({required Object id}) => 'Hongguo ID: ${id}',
 			'hongguo.copyAccountId' => 'Copy',
 			'hongguo.copied' => 'Copied',
 			'hongguo.share' => 'Share',
@@ -6180,17 +6193,18 @@ extension on TranslationsEn {
 			'hongguo.decoderLessonsEmpty' => 'No decode failures yet; the ladder follows the platform\'s claims',
 			'hongguo.decoderLessonsResetDesc' => ({required Object count}) => 'Drops the ${count} decode failures remembered; the ladder follows the platform\'s claims again',
 			'hongguo.decoderResetDone' => ({required Object count}) => 'Cleared ${count} decoder notes',
+			'hongguo.deviceResetDone' => 'Device identity reset',
 			'hongguo.favoriteCheck' => 'Check for updates',
 			'hongguo.favoriteChecking' => ({required Object done, required Object total}) => 'Checking ${done}/${total}…',
 			'hongguo.favoriteChecked' => ({required Object done, required Object total}) => 'Checked ${done}/${total} · done',
+			_ => null,
+		} ?? switch (path) {
 			'hongguo.favoriteCheckedSome' => ({required Object done, required Object total, required Object failures}) => 'Checked ${done}/${total} · ${failures} failed, retry later',
 			'hongguo.favoriteRecentCheck' => 'Checked within the hour — refresh to check again',
 			'hongguo.favoriteNoFavorites' => 'Favorite a series to check for new episodes',
 			'hongguo.favoriteAdded' => ({required Object count}) => '${count} new',
 			'hongguo.favoriteTotal' => ({required Object total}) => '${total} episodes',
 			'hongguo.favoriteTotalAdded' => ({required Object total, required Object added}) => '${total} episodes (+${added})',
-			_ => null,
-		} ?? switch (path) {
 			'hongguo.favoriteTotalPending' => 'Episode count pending',
 			'hongguo.favoriteWatchedTo' => ({required Object index}) => 'Watched to episode ${index}',
 			'hongguo.favoriteBadge' => ({required Object count}) => '${count} with new episodes',
@@ -6697,14 +6711,14 @@ extension on TranslationsEn {
 			'music.sourceNameTypeReal' => 'Real names',
 			'music.sourceAliasAll' => 'Aggregated',
 			'music.sourceAliasKw' => 'KW Music',
+			_ => null,
+		} ?? switch (path) {
 			'music.sourceAliasKg' => 'KG Music',
 			'music.sourceAliasTx' => 'TX Music',
 			'music.sourceAliasWy' => 'WY Music',
 			'music.sourceAliasMg' => 'MG Music',
 			'music.playlistHotTags' => 'Hot',
 			'music.plazaFilterTitle' => 'Filter playlists',
-			_ => null,
-		} ?? switch (path) {
 			'music.plazaFilterSorts' => 'Sort',
 			'music.plazaFilterGroups' => 'Category',
 			'music.plazaFilterTags' => 'Tag',
@@ -7211,14 +7225,14 @@ extension on TranslationsEn {
 			'music.eqRemovePresetConfirm' => ({required Object name}) => '"${name}" will be removed from my presets. This cannot be undone.',
 			'music.eqResetConfirm' => 'Every band and the preamp go back to zero; a hand-tuned curve not saved as a preset is lost.',
 			'music.songlistTabMine' => 'My playlists',
+			_ => null,
+		} ?? switch (path) {
 			'music.songlistTabOnline' => 'Online',
 			'music.onlineUnsupported' => 'The current source does not serve online playlists',
 			'music.onlineEmpty' => 'No playlists under this tag',
 			'music.onlineLoadFailed' => 'Could not load the playlist',
 			'music.onlineImport' => 'Import',
 			'music.onlineImported' => ({required Object count, required Object name}) => 'Imported ${count} songs into “${name}”',
-			_ => null,
-		} ?? switch (path) {
 			'music.syncHost' => 'Sync server',
 			'music.syncHostHint' => 'lx-music sync server address, e.g. http://192.168.1.10:23332',
 			'music.syncEdit' => 'Edit',
@@ -7725,14 +7739,14 @@ extension on TranslationsEn {
 			'recorder.detailsTitle' => 'Recording details',
 			'recorder.detailsMetrics' => 'Recording',
 			'recorder.detailsLocation' => 'File',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.startRecording' => 'Start recording',
 			'recorder.failureGone' => 'The room is gone; the recording cannot start',
 			'recorder.failureBusy' => 'A recording for this room is already running',
 			'recorder.failureNoLine' => 'There is no line to record',
 			'recorder.failureStoreClosed' => 'The recordings library is not ready yet; try again',
 			'recorder.failureTooMany' => 'The concurrent recordings have reached their limit',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.failureCustomCa' => 'Recording cannot run under the custom certificate',
 			'recorder.failureNotRecording' => 'Nothing is being recorded here',
 			'recorder.failureStartFailed' => 'The recording failed to start',
@@ -8239,14 +8253,14 @@ extension on TranslationsEn {
 			'settings.navNetwork' => 'Network',
 			'settings.proxy' => 'App proxy',
 			'settings.proxyHost' => 'Host',
+			_ => null,
+		} ?? switch (path) {
 			'settings.proxyHostDesc' => 'The proxy server\'s address.',
 			'settings.proxyPort' => 'Port',
 			'settings.proxyPortDesc' => 'The port the proxy listens on.',
 			'settings.proxyUsername' => 'Username',
 			'settings.proxyUsernameDesc' => 'Fill in when the proxy asks for credentials.',
 			'settings.proxyPassword' => 'Password',
-			_ => null,
-		} ?? switch (path) {
 			'settings.proxyPasswordDesc' => 'Kept in the system keychain, never exported with a backup.',
 			'settings.proxyPasswordSaved' => 'Saved',
 			'settings.proxyPasswordNone' => 'Not set',
@@ -8753,14 +8767,14 @@ extension on TranslationsEn {
 			'settings.mpvAdvanced' => 'mpv advanced',
 			'settings.mpvReset' => 'Restore the player defaults',
 			'settings.mpvResetConfirm' => 'These go back to their defaults:\n• Hardware decoding: on\n• Compatibility mode, RTX VSR: off\n• Force Stop Player: on\n• Custom drivers: off; the three drivers: default\nThe preferred quality in Video stays.',
+			_ => null,
+		} ?? switch (path) {
 			'settings.mpvResetDone' => 'Defaults restored',
 			'settings.mpvDocs' => 'Open the mpv manual',
 			'settings.mpvDocsDesc' => 'Full descriptions for every property.',
 			'settings.playerGuide' => 'Player guide',
 			'settings.playerGuideDesc' => 'Presets, tuning and common issues.',
 			'settings.playerGuideManualTitle' => 'Player manual: mpv official docs',
-			_ => null,
-		} ?? switch (path) {
 			'settings.playerGuideManualHint' => 'Start with the symptom table; the basics chapter explains each setting.',
 			'settings.playerGuideChapterConcepts' => 'Core concepts',
 			'settings.playerGuideChapterPresets' => 'One-click presets',
@@ -9267,14 +9281,14 @@ extension on TranslationsEn {
 			'settings.floatWindowSize' => 'Floating window size',
 			'settings.floatWindowSizeDesc' => 'Base window size; drag-resizing is remembered per orientation.',
 			'settings.floatWindowSmall' => 'Small',
+			_ => null,
+		} ?? switch (path) {
 			'settings.floatWindowMedium' => 'Medium',
 			'settings.floatWindowLarge' => 'Large',
 			'settings.backgroundPauseDanmaku' => 'Pause the danmaku connection in background',
 			'settings.backgroundPauseDanmakuDesc' => 'Disconnects danmaku in the background, reconnects on return.',
 			'settings.douyuForceRenew' => 'Renew the Douyu login every 5 minutes',
 			'settings.douyuForceRenewDesc' => 'Refreshes the Douyu cookie periodically.',
-			_ => null,
-		} ?? switch (path) {
 			'settings.tvMenuExpanded' => 'Always expand the TV sidebar',
 			'settings.tvMenuExpandedDesc' => 'Sidebar shows names; off uses an icon rail.',
 			'settings.backgroundPreviewSettingsTitle' => 'Playback settings',
@@ -9322,6 +9336,7 @@ extension on TranslationsEn {
 			'settings.hongguoQuality360' => '360P',
 			'settings.hongguoDeviceReset' => 'Reset device identity',
 			'settings.hongguoDeviceResetDesc' => 'Forgets the anonymous device; registers again on the next play.',
+			'settings.hongguoDeviceResetDone' => 'Device identity reset',
 			'settings.navLogs' => 'Logs',
 			'settings.logPageDescription' => 'Record level, file rotation and where they live.',
 			'settings.logLevel' => 'Record level',
@@ -9527,6 +9542,7 @@ extension on TranslationsEn {
 			'settings.downloadDirectoryDefaultDesc' => 'Back to the app\'s default Videos folder.',
 			'settings.downloadDirectoryDefault' => 'Restore default folder',
 			'settings.downloadDirectoryUpdated' => 'Save location updated',
+			'settings.downloadDirectoryResetDone' => 'Back to the default folder',
 			'settings.downloadDirectoryFailed' => 'Couldn\'t update the save location',
 			'settings.downloadDirectory' => 'Save location',
 			'settings.downloadDeleteFileBody' => 'The video file is deleted with it; this cannot be undone.',
@@ -9779,6 +9795,8 @@ extension on TranslationsEn {
 			'vod.seasonFollowOff' => 'Follow removed',
 			'vod.seasonFollowFailed' => 'Follow action failed',
 			'vod.description' => 'Description',
+			_ => null,
+		} ?? switch (path) {
 			'vod.noDescription' => 'This video has no description.',
 			'vod.nextPart' => 'Next part',
 			'vod.previousPart' => 'Previous part',
@@ -9787,8 +9805,6 @@ extension on TranslationsEn {
 			'vod.headRemaining' => ({required Object time}) => 'Opening left: ${time}',
 			'vod.skipHead' => 'Skip opening',
 			'vod.inTail' => 'In the ending',
-			_ => null,
-		} ?? switch (path) {
 			'vod.skipTail' => 'Skip ending',
 			'vod.skipHeadTail' => 'Opening and ending',
 			'vod.autoSkipHeadTail' => 'Skip them',

@@ -63,6 +63,11 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
   List<VodVideo> _related = const [];
   bool _relatedLoading = false;
 
+  /// Why the last related read failed, or null while it stands: an error
+  /// swallowed here would pass for "nothing is related", and the tab would
+  /// never offer a way back.
+  String? _relatedError;
+
   @override
   void initState() {
     super.initState();
@@ -99,11 +104,12 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
     }
   }
 
-  Future<void> _ensureRelated(String bvid) async {
-    if (bvid.isEmpty || bvid == _relatedBvid || _relatedLoading) return;
+  Future<void> _ensureRelated(String bvid, {bool force = false}) async {
+    if (bvid.isEmpty || (!force && bvid == _relatedBvid) || _relatedLoading) return;
     setState(() {
       _relatedBvid = bvid;
       _relatedLoading = true;
+      _relatedError = null;
       _related = const [];
     });
     try {
@@ -113,21 +119,24 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
         _related = list;
         _relatedLoading = false;
       });
-    } on Object {
+    } on Object catch (error) {
       if (!mounted || _relatedBvid != bvid) return;
-      setState(() => _relatedLoading = false);
+      setState(() {
+        _relatedError = '$error';
+        _relatedLoading = false;
+      });
     }
   }
 
   Future<void> _playRelated(VodVideo video) async {
     final songs = await biliExpandVideoToSongs(ref.read(vodClientProvider), video);
-    if (songs.isEmpty) return;
+    if (!mounted || songs.isEmpty) return;
     await ref.read(biliMusicPlaybackProvider.notifier).play(songs.first, queue: songs, index: 0, forceReload: true);
   }
 
   Future<void> _playNextRelated(VodVideo video) async {
     final songs = await biliExpandVideoToSongs(ref.read(vodClientProvider), video);
-    if (songs.isEmpty) return;
+    if (!mounted || songs.isEmpty) return;
     await ref.read(biliMusicPlaybackProvider.notifier).playNext(songs);
     if (mounted) showDsToast(context: context, title: context.t.bilimusic.queuedNext);
   }
@@ -702,6 +711,24 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
     if (_relatedLoading) {
       return const Center(child: DsSpinner());
     }
+    final error = _relatedError;
+    if (error != null) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: DsSpace.s12,
+          children: [
+            Text(t.bilimusic.relatedFailed, style: theme.typography.body.copyWith(color: OnVideoColors.inkSubtle)),
+            DsButton(
+              variant: DsButtonVariant.secondary,
+              size: DsSize.sm,
+              onPressed: () => unawaited(_ensureRelated(_relatedBvid, force: true)),
+              child: Text(t.common.retry),
+            ),
+          ],
+        ),
+      );
+    }
     if (_related.isEmpty) {
       return Center(
         child: Text(t.bilimusic.noRelated, style: theme.typography.body.copyWith(color: OnVideoColors.inkSubtle)),
@@ -973,6 +1000,10 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
       ),
     );
 
-    return Center(child: mainControls);
+    // A phone-narrow stage cannot hold the pill's natural width; scale it
+    // down to fit instead of pushing its right edge out of the picture.
+    return Center(
+      child: FittedBox(fit: BoxFit.scaleDown, child: mainControls),
+    );
   }
 }

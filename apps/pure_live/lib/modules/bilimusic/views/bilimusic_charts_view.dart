@@ -122,6 +122,22 @@ final class _BiliMusicChartsViewState extends ConsumerState<BiliMusicChartsView>
               ),
             ],
           )
+        else if (_list.isEmpty)
+          // The ranking answered with nothing on it: an empty page with only
+          // the heading reads as a broken page, so it says so and offers the
+          // way back the refresh button already carries.
+          DsEmptyState(
+            icon: const DsIcon(DsIcons.trophy),
+            title: Text(t.bilimusic.chartsEmpty),
+            actions: [
+              DsButton(
+                variant: DsButtonVariant.secondary,
+                size: DsSize.sm,
+                onPressed: () => unawaited(_load()),
+                child: Text(t.common.retry),
+              ),
+            ],
+          )
         else ...[
           _podium(context, t, playback, downloads),
           const SizedBox(height: DsSpace.s16),
@@ -159,22 +175,21 @@ final class _BiliMusicChartsViewState extends ConsumerState<BiliMusicChartsView>
 
     return LayoutBuilder(
       builder: (context, constraints) {
+        // A degraded board can carry fewer than three entries; the podium
+        // holds only the places the list answers for.
+        final places = [for (var i = 0; i < podium.length; i++) i + 1];
         if (constraints.maxWidth < 700) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: DsSpace.s12,
-            children: [card(1), card(2), card(3)],
+            children: [for (final place in places) card(place)],
           );
         }
         const spacing = DsSpace.s12;
         final width = (constraints.maxWidth - spacing * 2) / 3;
         return Row(
           spacing: spacing,
-          children: [
-            SizedBox(width: width, child: card(1)),
-            SizedBox(width: width, child: card(2)),
-            SizedBox(width: width, child: card(3)),
-          ],
+          children: [for (final place in places) SizedBox(width: width, child: card(place))],
         );
       },
     );

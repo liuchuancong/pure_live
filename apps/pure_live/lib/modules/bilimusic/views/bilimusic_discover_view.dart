@@ -34,7 +34,6 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
   static final RegExp _bvidPattern = RegExp(r'\b(BV[0-9A-Za-z]{10})\b');
 
   final TextEditingController _query = TextEditingController();
-  final ScrollController _scroll = ScrollController();
 
   // -- Search state --
   String _committed = '';
@@ -55,21 +54,38 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
   @override
   void initState() {
     super.initState();
+    // The shell's inline search hands its word here: the manual listener
+    // catches a word handed while this view is showing, and the post-frame
+    // take catches one handed before this view mounted — the page switches
+    // to search first, and a listener that registers after the change never
+    // sees it.
+    ref.listenManual<String?>(biliMusicSearchHandoffProvider, (_, _) => _takeHandoff());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (widget.initialSearch.trim().isNotEmpty) {
+        // The deep link's word outranks the toolbar's.
+        ref.read(biliMusicSearchHandoffProvider.notifier).clear();
         _query.text = widget.initialSearch.trim();
         unawaited(_search(widget.initialSearch.trim()));
-      } else if (_picks.isEmpty) {
+      } else {
+        _takeHandoff();
+      }
+      if (_picks.isEmpty && _committed.isEmpty && !_searching) {
         unawaited(_loadPicks(page: _feedPage));
       }
     });
   }
 
+  /// Consumes the toolbar's handoff, if one is waiting, and runs it.
+  void _takeHandoff() {
+    final word = ref.read(biliMusicSearchHandoffProvider.notifier).take();
+    if (word == null || word.isEmpty) return;
+    unawaited(_search(word));
+  }
+
   @override
   void dispose() {
     _query.dispose();
-    _scroll.dispose();
     super.dispose();
   }
 
@@ -184,6 +200,7 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
           _hits.addAll(answer.videos);
         }
         _hasMore = answer.hasMore;
+        _searchError = null;
         _searching = false;
       });
     } on Object catch (error) {
@@ -191,7 +208,10 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
       setState(() {
         _searchError = '$error';
         _searching = false;
-        _hasMore = false;
+        // A first page that failed has nothing to continue from; an append
+        // that failed keeps its door open — the footer's retry is how the
+        // page comes back, the way the songlists' own pager does it.
+        if (_hits.isEmpty) _hasMore = false;
       });
     }
   }
@@ -209,16 +229,6 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
 
   @override
   Widget build(BuildContext context) {
-    // Consume shell inline search handoffs.
-    ref.listen<String?>(biliMusicSearchHandoffProvider, (_, word) {
-      if (word == null || word.trim().isEmpty) return;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        ref.read(biliMusicSearchHandoffProvider.notifier).clear();
-        unawaited(_search(word));
-      });
-    });
-
     final t = context.t;
     final inset = PageLayoutScope.insetOf(context);
     final playback = ref.watch(biliMusicPlaybackProvider);
@@ -281,7 +291,6 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
     ];
 
     return ListView(
-      controller: _scroll,
       padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
       children: [
         // The front door: the accent wash, the page's name, and the search
@@ -504,16 +513,36 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
                     final hitIndex = i - 1;
                     _askForNextSearchPage(hitIndex);
                     if (hitIndex >= _hits.length) {
+                      // A mid-scroll page that failed says so where the next
+                      // page would have appeared, with the retry in the same
+                      // button — the append's door stayed open for it.
+                      final failed = !_searching && _searchError != null;
                       return Padding(
                         padding: const EdgeInsets.symmetric(vertical: DsSpace.s16),
                         child: Center(
-                          child: DsButton(
-                            variant: DsButtonVariant.secondary,
-                            size: DsSize.sm,
-                            onPressed: _searching
-                                ? null
-                                : () => unawaited(_loadSearchPage(_searchPage + 1, fresh: false)),
-                            child: _searching ? const DsSpinner() : Text(t.bilimusic.loadMore),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: DsSpace.s8,
+                            children: [
+                              if (failed)
+                                Text(
+                                  _searchError!,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
+                                  style: theme.typography.caption.copyWith(color: colors.textMuted),
+                                ),
+                              DsButton(
+                                variant: DsButtonVariant.secondary,
+                                size: DsSize.sm,
+                                onPressed: _searching
+                                    ? null
+                                    : () => unawaited(_loadSearchPage(_searchPage + 1, fresh: false)),
+                                child: _searching
+                                    ? const DsSpinner()
+                                    : Text(failed ? t.common.retry : t.bilimusic.loadMore),
+                              ),
+                            ],
                           ),
                         ),
                       );

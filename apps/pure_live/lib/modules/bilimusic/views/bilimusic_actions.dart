@@ -142,10 +142,7 @@ Future<String?> biliPromptName(
             onPressed: () => Navigator.of(context).pop(),
             child: Text(t.common.cancel),
           ),
-          DsButton(
-            onPressed: () => Navigator.of(context).pop(field.text),
-            child: Text(t.common.confirm),
-          ),
+          DsButton(onPressed: () => Navigator.of(context).pop(field.text), child: Text(t.common.confirm)),
         ],
       ),
     );
@@ -171,9 +168,7 @@ Future<void> biliShowAddToPlaylistDialog(BuildContext context, WidgetRef ref, Li
         children: [
           for (final list in library.all)
             DsListRow(
-              leading: DsIcon(
-                list.id == BiliMusicLibrary.kFavoritePlaylistId ? DsIcons.heart : DsIcons.listMusic,
-              ),
+              leading: DsIcon(list.id == BiliMusicLibrary.kFavoritePlaylistId ? DsIcons.heart : DsIcons.listMusic),
               title: Text(list.name.isEmpty ? t.bilimusic.favorite : list.name),
               description: Text(t.bilimusic.songCount(count: list.songs.length)),
               onPressed: () => Navigator.of(context).pop(list.id),
@@ -261,9 +256,7 @@ Future<void> biliOpenSleepMenu(BuildContext context, WidgetRef ref) {
       child: Consumer(
         builder: (context, ref, _) {
           final state = ref.watch(
-            biliMusicPlaybackProvider.select(
-              (s) => (remaining: s.sleepRemaining, afterCurrent: s.pauseAfterCurrent),
-            ),
+            biliMusicPlaybackProvider.select((s) => (remaining: s.sleepRemaining, afterCurrent: s.pauseAfterCurrent)),
           );
           final controller = ref.read(biliMusicPlaybackProvider.notifier);
           final colors = DsTheme.colorsOf(context);
@@ -310,10 +303,7 @@ Future<void> biliOpenEqQuickSheet(BuildContext context) {
   final t = context.t;
   return showAppPanel<void>(
     context: context,
-    builder: (context) => AppPanel(
-      title: Text(t.bilimusic.effectsTitle),
-      child: const BiliMusicEqQuickSheet(),
-    ),
+    builder: (context) => AppPanel(title: Text(t.bilimusic.effectsTitle), child: const BiliMusicEqQuickSheet()),
   );
 }
 
@@ -362,7 +352,10 @@ final class BiliMusicEqQuickSheet extends ConsumerWidget {
       label: Row(
         mainAxisSize: MainAxisSize.min,
         spacing: DsSpace.s4,
-        children: [DsIcon(icon, size: 13, color: selected ? colors.accentText : colors.textMuted), Text(label)],
+        children: [
+          DsIcon(icon, size: 13, color: selected ? colors.accentText : colors.textMuted),
+          Text(label),
+        ],
       ),
       selected: selected,
       onChanged: eq.enabled && onPressed != null ? (_) => onPressed() : null,
@@ -493,9 +486,7 @@ final class BiliMusicEqQuickSheet extends ConsumerWidget {
                 width: 112,
                 child: DsSelect<double>(
                   value: kMusicRates.contains(playback.rate) ? playback.rate : 1,
-                  options: [
-                    for (final rate in kMusicRates) DsSelectOption(value: rate, label: playerRateLabel(rate)),
-                  ],
+                  options: [for (final rate in kMusicRates) DsSelectOption(value: rate, label: playerRateLabel(rate))],
                   onChanged: (value) {
                     if (value != null) unawaited(playbackController.setRate(value));
                   },

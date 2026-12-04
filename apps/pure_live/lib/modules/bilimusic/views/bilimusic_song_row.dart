@@ -12,6 +12,11 @@ const double _kBiliCoverWidth = 64;
 const double _kBiliCoverHeight = 40;
 const double _kBiliDurationWidth = 56;
 
+/// The queue row's own height: the cover plus its s6 gutters. The queue
+/// panel's locate jump measures the scroll by it, so the two never drift
+/// apart when one is tuned.
+const double kBiliSongRowHeight = _kBiliCoverHeight + DsSpace.s6 * 2;
+
 /// Formats milliseconds into `mm:ss` or `h:mm:ss`.
 String biliFormatClock(int milliseconds) {
   if (milliseconds <= 0) return '--:--';
@@ -144,144 +149,147 @@ final class BiliSongRow extends StatelessWidget {
                         : const SizedBox.shrink(),
                   ),
                   Row(
-                spacing: DsSpace.s12,
-                children: [
-                  if (leadingIndex != null)
-                    SizedBox(
-                      width: _kBiliIndexWidth,
-                      child: playing
-                          ? Center(child: DsIcon(DsIcons.audioLines, size: 16, color: colors.accent))
-                          : Text(
-                              '$leadingIndex',
-                              textAlign: TextAlign.center,
-                              style: theme.typography.numeric(
-                                theme.typography.caption.copyWith(
-                                  // Ranked lists medal their top three so the
-                                  // chart reads at a glance.
-                                  color: rankAccent && leadingIndex! >= 1 && leadingIndex! <= 3
-                                      ? [colors.danger.fill, colors.warning.fill, colors.accent][leadingIndex! - 1]
-                                      : colors.textSubtle,
-                                  fontWeight: rankAccent && leadingIndex! >= 1 && leadingIndex! <= 3
-                                      ? FontWeight.w800
-                                      : null,
-                                ),
-                              ),
-                            ),
-                    ),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(theme.radii.control(6)),
-                    child: SizedBox(
-                      width: _kBiliCoverWidth,
-                      height: _kBiliCoverHeight,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          if (cover == null)
-                            DecoratedBox(
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: AlignmentDirectional.topStart,
-                                  end: AlignmentDirectional.bottomEnd,
-                                  colors: [colors.accentTint, colors.control],
-                                ),
-                              ),
-                              child: Center(child: DsIcon(DsIcons.music, size: 16, color: colors.accentText)),
-                            )
-                          else
-                            DsImage(
-                              image: cover,
-                              aspectRatio: 16 / 9,
-                              semanticLabel: song.title,
-                              fallback: ColoredBox(color: colors.control),
-                            ),
-                          if (hovered || playing)
-                            ColoredBox(
-                              color: OnVideoColors.dimLight,
-                              child: Center(
-                                child: DsIcon(
-                                  playing ? DsIcons.audioLines : DsIcons.play,
-                                  size: 16,
-                                  color: OnVideoColors.foreground,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    flex: 5,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      spacing: 3,
-                      children: [
-                        Row(
-                          spacing: DsSpace.s6,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                song.displayTitle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.typography.body.copyWith(
-                                  color: playing ? colors.accentText : colors.text,
-                                  fontWeight: playing ? FontWeight.w600 : FontWeight.w500,
-                                ),
-                              ),
-                            ),
-                            if (song.partCount > 1)
-                              MusicRowPill(t.bilimusic.parts(count: song.partCount), tone: MusicRowPillTone.accent),
-                            if (offline) MusicRowPill(t.bilimusic.downloadedBadge, tone: MusicRowPillTone.success),
-                            if (hasResume) MusicRowPill(biliFormatClock(resumePositionMs!)),
-                          ],
-                        ),
-                        if (!wide)
-                          Row(
-                            spacing: DsSpace.s6,
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  uploader,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.typography.caption.copyWith(color: colors.textMuted, fontSize: 11),
-                                ),
-                              ),
-                              if (song.durationMs > 0)
-                                Text(
-                                  biliFormatClock(song.durationMs),
+                    spacing: DsSpace.s12,
+                    children: [
+                      if (leadingIndex != null)
+                        SizedBox(
+                          width: _kBiliIndexWidth,
+                          child: playing
+                              ? Center(child: DsIcon(DsIcons.audioLines, size: 16, color: colors.accent))
+                              : Text(
+                                  '$leadingIndex',
+                                  textAlign: TextAlign.center,
                                   style: theme.typography.numeric(
-                                    theme.typography.caption.copyWith(fontSize: 11, color: colors.textSubtle),
+                                    theme.typography.caption.copyWith(
+                                      // Ranked lists medal their top three so the
+                                      // chart reads at a glance.
+                                      color: rankAccent && leadingIndex! >= 1 && leadingIndex! <= 3
+                                          ? [colors.danger.fill, colors.warning.fill, colors.accent][leadingIndex! - 1]
+                                          : colors.textSubtle,
+                                      fontWeight: rankAccent && leadingIndex! >= 1 && leadingIndex! <= 3
+                                          ? FontWeight.w800
+                                          : null,
+                                    ),
+                                  ),
+                                ),
+                        ),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(theme.radii.control(6)),
+                        child: SizedBox(
+                          width: _kBiliCoverWidth,
+                          height: _kBiliCoverHeight,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              if (cover == null)
+                                DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: AlignmentDirectional.topStart,
+                                      end: AlignmentDirectional.bottomEnd,
+                                      colors: [colors.accentTint, colors.control],
+                                    ),
+                                  ),
+                                  child: Center(child: DsIcon(DsIcons.music, size: 16, color: colors.accentText)),
+                                )
+                              else
+                                DsImage(
+                                  image: cover,
+                                  aspectRatio: 16 / 9,
+                                  semanticLabel: song.title,
+                                  fallback: ColoredBox(color: colors.control),
+                                ),
+                              if (hovered || playing)
+                                ColoredBox(
+                                  color: OnVideoColors.dimLight,
+                                  child: Center(
+                                    child: DsIcon(
+                                      playing ? DsIcons.audioLines : DsIcons.play,
+                                      size: 16,
+                                      color: OnVideoColors.foreground,
+                                    ),
                                   ),
                                 ),
                             ],
                           ),
-                      ],
-                    ),
+                        ),
+                      ),
+                      Expanded(
+                        flex: 5,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          spacing: 3,
+                          children: [
+                            Row(
+                              spacing: DsSpace.s6,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    song.displayTitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.typography.body.copyWith(
+                                      color: playing ? colors.accentText : colors.text,
+                                      fontWeight: playing ? FontWeight.w600 : FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                                if (song.partCount > 1)
+                                  MusicRowPill(t.bilimusic.parts(count: song.partCount), tone: MusicRowPillTone.accent),
+                                if (offline) MusicRowPill(t.bilimusic.downloadedBadge, tone: MusicRowPillTone.success),
+                                if (hasResume) MusicRowPill(biliFormatClock(resumePositionMs!)),
+                              ],
+                            ),
+                            if (!wide)
+                              Row(
+                                spacing: DsSpace.s6,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      uploader,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.typography.caption.copyWith(color: colors.textMuted),
+                                    ),
+                                  ),
+                                  if (song.durationMs > 0)
+                                    Text(
+                                      biliFormatClock(song.durationMs),
+                                      style: theme.typography.numeric(
+                                        theme.typography.caption.copyWith(color: colors.textSubtle),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                          ],
+                        ),
+                      ),
+                      if (wide)
+                        Expanded(
+                          flex: 3,
+                          child: Text(
+                            uploader,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.typography.caption.copyWith(color: colors.textMuted),
+                          ),
+                        ),
+                      if (wide)
+                        SizedBox(
+                          width: _kBiliDurationWidth,
+                          child: Text(
+                            song.durationMs > 0 ? biliFormatClock(song.durationMs) : '',
+                            textAlign: TextAlign.end,
+                            style: theme.typography.numeric(
+                              theme.typography.caption.copyWith(color: colors.textSubtle),
+                            ),
+                          ),
+                        ),
+                      if (trailing.isNotEmpty)
+                        Row(mainAxisSize: MainAxisSize.min, spacing: DsSpace.s4, children: trailing),
+                    ],
                   ),
-                  if (wide)
-                    Expanded(
-                      flex: 3,
-                      child: Text(
-                        uploader,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.typography.caption.copyWith(color: colors.textMuted),
-                      ),
-                    ),
-                  if (wide)
-                    SizedBox(
-                      width: _kBiliDurationWidth,
-                      child: Text(
-                        song.durationMs > 0 ? biliFormatClock(song.durationMs) : '',
-                        textAlign: TextAlign.end,
-                        style: theme.typography.numeric(theme.typography.caption.copyWith(color: colors.textSubtle)),
-                      ),
-                    ),
-                  if (trailing.isNotEmpty) Row(mainAxisSize: MainAxisSize.min, spacing: DsSpace.s4, children: trailing),
-                ],
-              ),
                 ],
               ),
             );

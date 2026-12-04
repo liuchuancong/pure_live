@@ -53,7 +53,9 @@ final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel>
 
   void _revealPlaying(int positionInList) {
     if (!_scroll.hasClients || positionInList < 0) return;
-    final target = (positionInList * 60.0 - 90.0).clamp(0.0, _scroll.position.maxScrollExtent);
+    // The rows are the song row's own height; measuring by the row's
+    // constant keeps the landing row on the air one as rows are tuned.
+    final target = (positionInList * kBiliSongRowHeight - 90.0).clamp(0.0, _scroll.position.maxScrollExtent);
     _scroll.animateTo(target, duration: const Duration(milliseconds: 240), curve: Curves.easeOutCubic);
   }
 
@@ -67,7 +69,7 @@ final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel>
       cancelLabel: t.common.cancel,
       destructive: true,
     );
-    if (!confirmed) return;
+    if (!confirmed || !context.mounted) return;
     await controller.clearQueue();
   }
 
@@ -168,14 +170,23 @@ final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel>
     final toolbar = Row(
       spacing: DsSpace.s6,
       children: [
-        DsButton(
-          variant: DsButtonVariant.ghost,
-          size: DsSize.sm,
-          onPressed: controller.cycleMode,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: DsSpace.s6,
-            children: [DsIcon(biliPlayModeIcon(playback.mode), size: 15), Text(biliPlayModeLabel(t, playback.mode))],
+        // The mode's own word can outgrow a narrow sheet at scaled text;
+        // the button bends and ellipsizes instead of pushing the bar out.
+        Flexible(
+          child: DsButton(
+            variant: DsButtonVariant.ghost,
+            size: DsSize.sm,
+            onPressed: controller.cycleMode,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: DsSpace.s6,
+              children: [
+                DsIcon(biliPlayModeIcon(playback.mode), size: 15),
+                Flexible(
+                  child: Text(biliPlayModeLabel(t, playback.mode), maxLines: 1, overflow: TextOverflow.ellipsis),
+                ),
+              ],
+            ),
           ),
         ),
         Flexible(
@@ -189,44 +200,55 @@ final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel>
           ),
         ),
         const Spacer(),
+        // Hover names the glyphs the way the music queue's toolbar does; the
+        // words are the screen-reader labels'.
         if (!filtering && currentOrderPos >= 0)
-          DsButton.icon(
-            variant: DsButtonVariant.ghost,
-            size: DsSize.sm,
-            semanticLabel: t.bilimusic.queueLocate,
-            icon: const DsIcon(DsIcons.locateFixed, size: 16),
-            onPressed: () => _revealPlaying(currentOrderPos),
-          ),
-        DsButton.icon(
-          variant: DsButtonVariant.ghost,
-          size: DsSize.sm,
-          semanticLabel: t.bilimusic.saveQueueAsPlaylist,
-          icon: const DsIcon(DsIcons.bookPlus, size: 16),
-          onPressed: () => unawaited(biliSaveQueueAsPlaylistDialog(context, ref)),
-        ),
-        DsMenuAnchor(
-          semanticLabel: t.common.more,
-          align: DsAlign.end,
-          items: [
-            if (playedIndices.isNotEmpty)
-              DsMenuItem(
-                leading: const DsIcon(DsIcons.broom),
-                label: Text(t.bilimusic.queueClearPlayed),
-                onPressed: () => unawaited(controller.removeIndices(playedIndices)),
-              ),
-            DsMenuItem(
-              leading: const DsIcon(DsIcons.trash2),
-              label: Text(t.bilimusic.queueClearAll),
-              destructive: true,
-              onPressed: () => unawaited(_confirmClearAll(context, controller)),
+          DsTooltip(
+            message: t.bilimusic.queueLocate,
+            child: DsButton.icon(
+              variant: DsButtonVariant.ghost,
+              size: DsSize.sm,
+              semanticLabel: t.bilimusic.queueLocate,
+              icon: const DsIcon(DsIcons.locateFixed, size: 16),
+              onPressed: () => _revealPlaying(currentOrderPos),
             ),
-          ],
-          builder: (context, menu, _) => DsButton.icon(
+          ),
+        DsTooltip(
+          message: t.bilimusic.saveQueueAsPlaylist,
+          child: DsButton.icon(
             variant: DsButtonVariant.ghost,
             size: DsSize.sm,
+            semanticLabel: t.bilimusic.saveQueueAsPlaylist,
+            icon: const DsIcon(DsIcons.bookPlus, size: 16),
+            onPressed: () => unawaited(biliSaveQueueAsPlaylistDialog(context, ref)),
+          ),
+        ),
+        DsTooltip(
+          message: t.common.more,
+          child: DsMenuAnchor(
             semanticLabel: t.common.more,
-            icon: const DsIcon(DsIcons.ellipsisVertical, size: 16),
-            onPressed: menu.toggle,
+            align: DsAlign.end,
+            items: [
+              if (playedIndices.isNotEmpty)
+                DsMenuItem(
+                  leading: const DsIcon(DsIcons.broom),
+                  label: Text(t.bilimusic.queueClearPlayed),
+                  onPressed: () => unawaited(controller.removeIndices(playedIndices)),
+                ),
+              DsMenuItem(
+                leading: const DsIcon(DsIcons.trash2),
+                label: Text(t.bilimusic.queueClearAll),
+                destructive: true,
+                onPressed: () => unawaited(_confirmClearAll(context, controller)),
+              ),
+            ],
+            builder: (context, menu, _) => DsButton.icon(
+              variant: DsButtonVariant.ghost,
+              size: DsSize.sm,
+              semanticLabel: t.common.more,
+              icon: const DsIcon(DsIcons.ellipsisVertical, size: 16),
+              onPressed: menu.toggle,
+            ),
           ),
         ),
       ],
@@ -237,7 +259,11 @@ final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel>
     Widget listBody;
     if (visibleOrder.isEmpty) {
       listBody = Center(
-        child: DsEmptyState(icon: const DsIcon(DsIcons.search), title: Text(t.bilimusic.queueFilteredEmpty)),
+        child: DsEmptyState(
+          icon: const DsIcon(DsIcons.search),
+          title: Text(t.bilimusic.queueFilteredEmpty),
+          description: Text(t.bilimusic.queueFilteredEmptyDesc),
+        ),
       );
     } else if (canReorder) {
       listBody = SingleChildScrollView(
@@ -287,7 +313,9 @@ final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel>
     );
 
     if (widget.inSheet) {
-      return SizedBox(height: 500, child: content);
+      // The sheet rides the window, the way the music stage's panels do: a
+      // fixed height runs past a short (phone landscape, split view) viewport.
+      return SizedBox(height: (MediaQuery.sizeOf(context).height * 0.6).clamp(320.0, 560.0), child: content);
     }
     return content;
   }

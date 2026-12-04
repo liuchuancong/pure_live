@@ -83,7 +83,14 @@ final class _HongguoDanmakuLayerState extends State<HongguoDanmakuLayer> with Si
   @override
   void didUpdateWidget(HongguoDanmakuLayer oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.items, widget.items)) _rewind();
+    if (!identical(oldWidget.items, widget.items)) {
+      _rewind();
+    } else if ((widget.positionMs() - _lastSample).abs() > _seekThresholdMs) {
+      // A seek lands here rather than in a tick: the pump rests while the
+      // picture is paused, and a jumped-to position still drops the words
+      // that no longer belong to its moment.
+      _rewind();
+    }
     _syncTicker();
   }
 
@@ -100,18 +107,27 @@ final class _HongguoDanmakuLayerState extends State<HongguoDanmakuLayer> with Si
     super.dispose();
   }
 
-  /// The ticker only runs while it has work: a paused sky with nothing in
-  /// it (or a take whose words are all past) stops the frame pump, and a
-  /// play, a seek or new words arm it again. The paused early return below
-  /// stays as the belt for the frames before the stop lands.
+  /// The pump only runs while the picture plays: a paused sky freezes — its
+  /// words hang where they stopped, the pump rests, and nothing stacks up on
+  /// the right edge while nobody is watching it move. A play arms the pump
+  /// again; flights still on the sky keep flying from where they froze (a
+  /// fresh clock, not a rewind), an empty sky rewinds so the moment's own
+  /// words come round.
   void _syncTicker() {
-    final wanted = widget.playing() || _flights.isNotEmpty || _cursor < widget.items.length;
+    final wanted = widget.playing();
     if (wanted && !_ticker.isActive) {
       _ticker.start();
-      // The anchor re-reads the position: a stopped period's elapsed book
-      // keeping is stale by definition, and the flights are empty here by
-      // the same fact that stopped the ticker.
-      _rewind();
+      if (_flights.isEmpty) {
+        _rewind();
+      } else {
+        // The restarted pump's elapsed book starts at zero again, so the
+        // clock re-anchors under the frozen flights instead of rewinding
+        // them away.
+        _lastSample = widget.positionMs();
+        _anchorMs = _lastSample;
+        _anchorTick = Duration.zero;
+        _lastElapsed = Duration.zero;
+      }
     } else if (!wanted && _ticker.isActive) {
       _ticker.stop();
       _frame.value++;
@@ -149,11 +165,10 @@ final class _HongguoDanmakuLayerState extends State<HongguoDanmakuLayer> with Si
       _anchorMs = real;
       _anchorTick = elapsed;
     }
-    // Paused with an empty sky and nothing left to spawn: the last frame
-    // these ticks drew is the frame they would draw, so stop paying for
-    // them. A seek rewinds (and bumps the frame below) even while paused,
-    // so a jumped-to position still shows its own words.
-    if (!widget.playing() && _flights.isEmpty && _cursor >= widget.items.length) return;
+    // Paused: the update above already followed any jump, and the frozen sky
+    // is the frame — spawning here would stack the backlog frozen on the
+    // right edge, and expiry cannot run on a stopped clock.
+    if (!widget.playing()) return;
     _currentMs = widget.playing() ? _anchorMs + (elapsed - _anchorTick).inMilliseconds : _anchorMs;
     _travel = _travelMs / widget.settings.speed;
 
