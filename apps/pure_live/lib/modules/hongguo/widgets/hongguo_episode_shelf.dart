@@ -242,6 +242,14 @@ final class _HongguoEpisodeShelfState extends ConsumerState<HongguoEpisodeShelf>
 /// The series' episodes as one scrolling list — the rail's shape on a wide
 /// window: a row per episode, with its frame where the source gives each
 /// episode one of its own, its number, how long it runs and how many
+/// The episode row's height — the extent the list's itemExtent runs on,
+/// scaled with the system text. The foldaway's opened height reads the same
+/// source, so the opened box never overshoots the rows it holds.
+double hongguoEpisodeRowExtentOf(BuildContext context) {
+  final scale = AdaptiveLayoutScope.textScalerOf(context).scale(14) / 14;
+  return 68 * (scale < 1 ? 1 : scale);
+}
+
 /// commented. A series whose episodes share one frame shows no frames: the
 /// same picture a hundred times says nothing the numbers do not. The episode
 /// on air is filled, the finished ones ticked, the one stopped part-way
@@ -279,10 +287,7 @@ final class _HongguoEpisodeListState extends ConsumerState<HongguoEpisodeList> {
 
   /// The row's rhythm follows system text scaling as well as the app's own
   /// type, so the index-based reveal and the list never disagree.
-  double get _rowExtent {
-    final scale = AdaptiveLayoutScope.textScalerOf(context).scale(14) / 14;
-    return 68 * (scale < 1 ? 1 : scale);
-  }
+  double get _rowExtent => hongguoEpisodeRowExtentOf(context);
 
   @override
   void initState() {
@@ -630,10 +635,7 @@ final class _HongguoEpisodeFoldawayState extends ConsumerState<HongguoEpisodeFol
   /// The height the opened list grows to; beyond it the list scrolls inside.
   static const double _openedHeight = 420;
 
-  double get _rowRun {
-    final scale = AdaptiveLayoutScope.textScalerOf(context).scale(14) / 14;
-    return 72 * (scale < 1 ? 1 : scale);
-  }
+  double get _rowRun => hongguoEpisodeRowExtentOf(context);
 
   @override
   Widget build(BuildContext context) {
@@ -668,7 +670,7 @@ final class _HongguoEpisodeFoldawayState extends ConsumerState<HongguoEpisodeFol
             _EpisodeRow(episode: current, playing: true, marks: marks, withFrame: frames > 1, onPressed: null),
         ] else
           SizedBox(
-            height: math.min(_openedHeight, episodes.length * _rowRun + DsSpace.s8),
+            height: math.min(_openedHeight, episodes.length * _rowRun + DsSpace.s4),
             child: HongguoEpisodeList(
               detail: widget.detail,
               current: current,

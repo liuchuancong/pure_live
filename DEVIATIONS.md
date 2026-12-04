@@ -278,3 +278,30 @@
    - 未自动修改的原因：多窗口收藏同步语义属产品决策——收藏是用户策展状态，watch 重读会与
      本窗口乐观更新在途写竞争（需先补 tombstone/合并语义才能安全接入）；待人工决定是否对齐
      history 的订阅模型。
+
+## 2026-12-05 轮次 E（第四循环：hongguo / bilimusic）
+
+1. **music/bilimusic 视图错误态 description 直出原始异常串**
+   - 位置：`bilimusic_charts_view.dart:115`、`bilimusic_discover_view.dart`（picks/search 两处）、
+     `bilimusic_radio_view.dart:164`、`bilimusic_songlists_view.dart`（索引/远端详情两处），
+     music 模块各视图同款写法。
+   - 现象：空态/失败态结构良好（本地化 `loadFailed` 标题 + retry 在位），但 description 直出
+     `_error!` 的 toString（`HttpException: HTTP 403` 类英文开发串），与 hongguo/vod 已收口的
+     `hongguoFailureText`/`vodFailureText` 句化器口径不一致。
+   - 未自动修改的原因：跨模块统一口径决策——单独改 bilimusic 会与 music 不一致，改 music 超出
+     本轮范围；需一次全局决策（视图错误串统一走句化器 + 原始串留日志）后一起改。
+
+2. **bilimusic 搜索 tab 切走即销毁，切回丢搜索结果并重触发深链搜索**
+   - 位置：`bilimusic_page.dart:150-155`（`AnimatedSwitcher + KeyedSubtree(ValueKey(_view))`）。
+   - 现象：切走搜索 tab 再切回，`BiliMusicDiscoverView` 重建，搜索结果丢失；深链 `initialSearch`
+     每次回来重发一次搜索。
+   - 未自动修改的原因：全 app 各模块主页（music/live/iptv 等）均为 `switch (_view)` 直接重建
+     同构口径，keepalive/状态提升属跨模块行为决策；music 模块同款，待产品口径统一后一起定。
+
+3. **hongguo 账户页 _LibraryTile 云端货架为空时回退显示本机计数**
+   - 位置：`hongguo_page.dart:1906-1917`。
+   - 现象：`count: favorites.items.isEmpty ? library.favorites.length : favorites.items.length` ——
+     已登录但云端读取失败/为空时，把本机数字标在「收藏/历史」名下。tile 点击打开的恰是本机
+     货架视图（数字与目的地自洽），但账户语境下来源可能误导。
+   - 未自动修改的原因：行为口径取舍待实测确认（tile 语义是「入口计数」还是「云端状态」），
+     无运行时验证手段。

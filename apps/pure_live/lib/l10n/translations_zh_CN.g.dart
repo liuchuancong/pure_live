@@ -1424,6 +1424,18 @@ class Translations$bilimusic$zh_CN {
 	/// zh-CN: '已将 {count: int} 首加入下载队列'
 	String downloadQueuedMany({required int count}) => '已将 ${count} 首加入下载队列';
 
+	/// zh-CN: '所选歌曲已在下载队列'
+	String get downloadQueuedNone => '所选歌曲已在下载队列';
+
+	/// zh-CN: '这一分P没有可用的音频轨'
+	String get partNoAudioTrack => '这一分P没有可用的音频轨';
+
+	/// zh-CN: '没有拿到可播放的音频地址'
+	String get audioUrlMissing => '没有拿到可播放的音频地址';
+
+	/// zh-CN: '部分 B 站内容读取失败，列表可能不全'
+	String get biliPartialFailed => '部分 B 站内容读取失败，列表可能不全';
+
 	/// zh-CN: '离线'
 	String get downloadedBadge => '离线';
 
@@ -15509,6 +15521,10 @@ extension on Translations {
 			'bilimusic.downloadAll' => '下载全部',
 			'bilimusic.downloadQueued' => '已加入下载队列',
 			'bilimusic.downloadQueuedMany' => ({required int count}) => '已将 ${count} 首加入下载队列',
+			'bilimusic.downloadQueuedNone' => '所选歌曲已在下载队列',
+			'bilimusic.partNoAudioTrack' => '这一分P没有可用的音频轨',
+			'bilimusic.audioUrlMissing' => '没有拿到可播放的音频地址',
+			'bilimusic.biliPartialFailed' => '部分 B 站内容读取失败，列表可能不全',
 			'bilimusic.downloadedBadge' => '离线',
 			'bilimusic.relatedSongs' => '相关推荐',
 			'bilimusic.noRelated' => '暂无相关推荐',
@@ -15943,12 +15959,12 @@ extension on Translations {
 			'hongguo.retryLower' => ({required Object height}) => '尝试 ${height}P',
 			'hongguo.backToEpisodes' => '返回选集',
 			'hongguo.stopAutoRetry' => '停止自动重试',
+			_ => null,
+		} ?? switch (path) {
 			'hongguo.autoRetry' => ({required Object attempt, required Object seconds}) => '即将重试 ${attempt}/3 · ${seconds} 秒后',
 			'hongguo.retryExhausted' => '已自动重试 3 次，仍无法播放。可手动重试或切换清晰度。',
 			'hongguo.waitingForNetwork' => '当前没有网络 · 联网后会自动接着播',
 			'hongguo.decoderLessons' => '设备解码记录',
-			_ => null,
-		} ?? switch (path) {
 			'hongguo.decoderLessonsCount' => ({required Object count}) => '已记住 ${count} 条解码失败，选流时会跳过它们',
 			'hongguo.decoderLessonsEmpty' => '还没有解码失败记录，选流按平台声明',
 			'hongguo.decoderLessonsResetDesc' => ({required Object count}) => '将清除已记住的 ${count} 条解码失败记录，选流恢复按平台声明',
@@ -16457,12 +16473,12 @@ extension on Translations {
 			'music.playerModeSwitch' => '播放器模式',
 			'music.playerModeStandard' => '标准',
 			'music.playerModeCover' => '封面',
+			_ => null,
+		} ?? switch (path) {
 			'music.playerModeLyrics' => '歌词',
 			'music.uiSpectrum' => '播放频谱',
 			'music.uiSpectrumDesc' => '播放详情页舞台上的实时频谱',
 			'music.uiSpectrumStyle' => '频谱样式',
-			_ => null,
-		} ?? switch (path) {
 			'music.uiSpectrumStyleDesc' => '柱状、圆形或波形；暂停、静音或没有声音时静止',
 			'music.spectrumStyleBars' => '柱状',
 			'music.spectrumStyleCircle' => '圆形',
@@ -16971,12 +16987,12 @@ extension on Translations {
 			'music.eqFxReverb' => '混响',
 			'music.eqFxReverbDesc' => 'aecho 回声叠加，铺出房间混响尾音。',
 			'music.eqFxPanner' => '3D 环绕',
+			_ => null,
+		} ?? switch (path) {
 			'music.eqFxPannerDesc' => 'apulsator 声像绕场旋转，模拟现场包围感。',
 			'music.eqFxPannerSpeed' => '环绕速度',
 			'music.eqFxPitch' => '升降调',
 			'music.eqFxPitchDesc' => 'asetrate 升降音高，atempo 补回节奏。',
-			_ => null,
-		} ?? switch (path) {
 			'music.eqMeterTitle' => '响度电平表',
 			'music.eqAnalysis' => '响度探针',
 			'music.eqMeterNote' => '响度表（M=400ms 瞬时，S=3s 短期），不是 FFT 频谱——mpv 不提供原始频谱。',
@@ -17485,12 +17501,12 @@ extension on Translations {
 			'recorder.searchHint' => '搜索任务与直播间',
 			'recorder.addTitle' => '添加录制',
 			'recorder.addBodyLive' => ({required String title}) => '「${title}」正在直播，立即开始录制？',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.addBodyOffline' => ({required String title}) => '「${title}」未开播，加入等待列表，开播后自动开始录制？',
 			'recorder.addStartNow' => '开始录制',
 			'recorder.addArm' => '加入等待',
 			'recorder.addArmed' => ({required int seconds}) => '已加入等待，每 ${seconds} 秒检查一次开播',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.addAlreadyRecording' => '这个房间已在录制中',
 			'recorder.stateFileDeleted' => '文件已删除',
 			'recorder.warningFileDeleted' => '视频文件已在预览中删除；任务目录里的弹幕与分段仍保留',
@@ -17999,12 +18015,12 @@ extension on Translations {
 			'settings.seedIndigo' => '靛蓝',
 			'settings.corners' => '圆角',
 			'settings.cornersStandard' => '标准',
+			_ => null,
+		} ?? switch (path) {
 			'settings.cornersSharp' => '锐利',
 			'settings.cornersSoft' => '柔和',
 			'settings.cornersPill' => '胶囊',
 			'settings.density' => '控件密度',
-			_ => null,
-		} ?? switch (path) {
 			'settings.densitySystem' => '跟随平台',
 			'settings.densityCompact' => '紧凑',
 			'settings.densityTouch' => '触控',
@@ -18513,12 +18529,12 @@ extension on Translations {
 			'settings.scaleSpline36' => 'Spline36',
 			'settings.scaleSpline16' => 'Spline16（快）',
 			'settings.scaleCatmullRom' => 'Catmull-Rom',
+			_ => null,
+		} ?? switch (path) {
 			'settings.scaleMitchell' => 'Mitchell',
 			'settings.scaleHermite' => 'Hermite（柔和）',
 			'settings.scaleBicubicFast' => 'Bicubic Fast（快）',
 			'settings.scaleBilinear' => '双线性（最快，最糊）',
-			_ => null,
-		} ?? switch (path) {
 			'settings.scaleNearest' => '最近邻（块状）',
 			'settings.deinterlace' => '反交错 (--deinterlace)',
 			'settings.deinterlaceDesc' => '保持自动；仅老电视或采集卡需要。',
@@ -19027,12 +19043,12 @@ extension on Translations {
 			'settings.twitchLanguage_it' => '意大利语',
 			'settings.twitchLanguage_th' => '泰语',
 			'settings.twitchLanguage_vi' => '越南语',
+			_ => null,
+		} ?? switch (path) {
 			'settings.twitchLanguage_id' => '印度尼西亚语',
 			'settings.twitchLanguage_tr' => '土耳其语',
 			'settings.twitchLanguage_pl' => '波兰语',
 			'settings.holdDanmakuOnPress' => '按住冻结',
-			_ => null,
-		} ?? switch (path) {
 			'settings.holdDanmakuOnPressDesc' => '按住时暂停，松手继续。',
 			'settings.youtubeAllChat' => 'YouTube 显示全部聊天',
 			'settings.youtubeAllChatDesc' => '开启请求全部聊天，关闭仅默认。',
@@ -19541,12 +19557,12 @@ extension on Translations {
 			'vod.durationUnder10' => '10 分钟以下',
 			'vod.duration10to30' => '10–30 分钟',
 			'vod.duration30to60' => '30–60 分钟',
+			_ => null,
+		} ?? switch (path) {
 			'vod.durationOver60' => '60 分钟以上',
 			'vod.related' => '相关推荐',
 			'vod.changeRelated' => '换一换',
 			'vod.parts' => '分P',
-			_ => null,
-		} ?? switch (path) {
 			'vod.views' => '播放',
 			'vod.score' => '评分',
 			'vod.danmaku' => '弹幕',

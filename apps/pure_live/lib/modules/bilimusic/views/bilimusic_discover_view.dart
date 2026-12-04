@@ -15,6 +15,7 @@ import 'package:pure_live/modules/bilimusic/views/bilimusic_song_row.dart';
 import 'package:pure_live/modules/bilimusic/views/bilimusic_video_actions.dart';
 import 'package:pure_live/modules/vod/controller/vod_controller.dart' show vodClientProvider;
 import 'package:pure_live/shared/shared.dart' show MusicHeroBanner, MusicSectionHead;
+import 'package:pure_live/shared/widgets/skeletons.dart' show SkeletonRows;
 
 const int _kBiliMusicRegionTid = 1003;
 
@@ -363,8 +364,8 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
         const SizedBox(height: DsSpace.s12),
         if (_picksLoading && _picks.isEmpty)
           const Padding(
-            padding: EdgeInsets.symmetric(vertical: DsSpace.s32),
-            child: Center(child: DsSpinner()),
+            padding: EdgeInsets.symmetric(vertical: DsSpace.s32, horizontal: DsSpace.s12),
+            child: SkeletonRows(rows: 6),
           )
         else if (_picksError != null && _picks.isEmpty)
           DsEmptyState(
@@ -496,7 +497,10 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
         ),
         Expanded(
           child: _searching && _hits.isEmpty
-              ? const Center(child: DsSpinner())
+              ? const Padding(
+                  padding: EdgeInsets.symmetric(vertical: DsSpace.s32, horizontal: DsSpace.s12),
+                  child: SkeletonRows(rows: 6),
+                )
               : _searchError != null && _hits.isEmpty
               ? Center(
                   child: DsEmptyState(

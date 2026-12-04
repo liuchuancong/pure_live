@@ -60,6 +60,10 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
   _BiliStageTab _tab = _BiliStageTab.lyrics;
 
   String _relatedBvid = '';
+
+  /// The newer song's ask that landed while a related read was still out —
+  /// it re-fires itself when that read lands.
+  String _relatedPending = '';
   List<VodVideo> _related = const [];
   bool _relatedLoading = false;
 
@@ -105,7 +109,13 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
   }
 
   Future<void> _ensureRelated(String bvid, {bool force = false}) async {
-    if (bvid.isEmpty || (!force && bvid == _relatedBvid) || _relatedLoading) return;
+    if (bvid.isEmpty || (!force && bvid == _relatedBvid) || _relatedLoading) {
+      // A read is already running for an older song: remember the newer ask
+      // so it re-fires the moment that read lands, instead of the panel
+      // waiting for the viewer to leave and reopen the tab.
+      if (_relatedLoading && bvid.isNotEmpty && bvid != _relatedBvid) _relatedPending = bvid;
+      return;
+    }
     setState(() {
       _relatedBvid = bvid;
       _relatedLoading = true;
@@ -114,18 +124,33 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
     });
     try {
       final list = await ref.read(vodClientProvider).related(bvid);
-      if (!mounted || _relatedBvid != bvid) return;
+      if (!mounted) return;
+      if (_relatedBvid != bvid) {
+        // A song switch landed while this read ran: the answer is stale, so
+        // the newer bvid asks again instead of waiting for the next tab
+        // visit — the guard above kept the older answer off the new song.
+        unawaited(_ensureRelated(_relatedBvid));
+        return;
+      }
       setState(() {
         _related = list;
         _relatedLoading = false;
       });
     } on Object catch (error) {
-      if (!mounted || _relatedBvid != bvid) return;
+      if (!mounted) return;
+      if (_relatedBvid != bvid) {
+        unawaited(_ensureRelated(_relatedBvid));
+        return;
+      }
       setState(() {
         _relatedError = '$error';
         _relatedLoading = false;
       });
     }
+    // The ask that arrived while this read ran takes the wheel now.
+    final pending = _relatedPending;
+    _relatedPending = '';
+    if (mounted && pending.isNotEmpty && pending != _relatedBvid) unawaited(_ensureRelated(pending));
   }
 
   Future<void> _playRelated(VodVideo video) async {

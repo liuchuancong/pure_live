@@ -16,6 +16,7 @@ import 'package:pure_live/modules/bilimusic/views/bilimusic_video_actions.dart';
 import 'package:pure_live/modules/vod/controller/vod_controller.dart' show vodClientProvider;
 import 'package:pure_live/shared/player/on_video_colors.dart';
 import 'package:pure_live/shared/shared.dart' show MusicSectionHead;
+import 'package:pure_live/shared/widgets/skeletons.dart' show SkeletonRows;
 
 const int _kBiliMusicRankingRid = 3;
 
@@ -105,8 +106,8 @@ final class _BiliMusicChartsViewState extends ConsumerState<BiliMusicChartsView>
         const SizedBox(height: DsSpace.s12),
         if (_loading && _list.isEmpty)
           const Padding(
-            padding: EdgeInsets.symmetric(vertical: DsSpace.s32),
-            child: Center(child: DsSpinner()),
+            padding: EdgeInsets.symmetric(vertical: DsSpace.s32, horizontal: DsSpace.s12),
+            child: SkeletonRows(rows: 6),
           )
         else if (_error != null && _list.isEmpty)
           DsEmptyState(

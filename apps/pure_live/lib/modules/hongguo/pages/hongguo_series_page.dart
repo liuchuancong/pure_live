@@ -129,7 +129,12 @@ final class _HongguoSeriesPageState extends ConsumerState<HongguoSeriesPage> {
           PageHeader(title: detail?.meta.title ?? t.hongguo.opening),
           Expanded(
             child: _loading && detail == null
-                ? const Center(child: DsSpinner(style: DsSpinnerStyle(size: 28)))
+                // The shelf's silhouette while the detail reads, not a bare
+                // spinner that reads as a stall.
+                ? const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: DsSpace.s24, vertical: DsSpace.s16),
+                    child: SkeletonRows(rows: 6),
+                  )
                 : _error != null && detail == null
                 ? Center(
                     child: DsEmptyState(

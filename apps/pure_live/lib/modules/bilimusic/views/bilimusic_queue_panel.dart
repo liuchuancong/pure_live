@@ -290,7 +290,10 @@ final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel>
             final queueIndex = visibleOrder[i];
             return KeyedSubtree(
               key: ValueKey('bili-reorder-${queue[queueIndex].key}-$queueIndex'),
-              child: rowFor(queueIndex, displayNumber: i + 1, showPlayNext: i > currentOrderPos),
+              // Same rule as the plain list below: any row but the one on
+              // air (rowFor's own gate) may cut in next — a played row
+              // queueing again is as valid an ask as an upcoming one.
+              child: rowFor(queueIndex, displayNumber: i + 1, showPlayNext: true),
             );
           },
         ),

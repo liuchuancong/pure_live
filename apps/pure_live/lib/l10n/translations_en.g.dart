@@ -542,6 +542,10 @@ class _Translations$bilimusic$en extends Translations$bilimusic$zh_CN {
 	@override String get downloadAll => 'Download all';
 	@override String get downloadQueued => 'Added to downloads';
 	@override String downloadQueuedMany({required int count}) => 'Queued ${count} tracks for download';
+	@override String get downloadQueuedNone => 'Those tracks are already in the download queue';
+	@override String get partNoAudioTrack => 'This part has no usable audio track';
+	@override String get audioUrlMissing => 'No playable audio address came back';
+	@override String get biliPartialFailed => 'Some Bilibili sections failed to load — the list may be incomplete';
 	@override String get downloadedBadge => 'Offline';
 	@override String get relatedSongs => 'Related tracks';
 	@override String get noRelated => 'No related tracks available';
@@ -5780,6 +5784,10 @@ extension on TranslationsEn {
 			'bilimusic.downloadAll' => 'Download all',
 			'bilimusic.downloadQueued' => 'Added to downloads',
 			'bilimusic.downloadQueuedMany' => ({required int count}) => 'Queued ${count} tracks for download',
+			'bilimusic.downloadQueuedNone' => 'Those tracks are already in the download queue',
+			'bilimusic.partNoAudioTrack' => 'This part has no usable audio track',
+			'bilimusic.audioUrlMissing' => 'No playable audio address came back',
+			'bilimusic.biliPartialFailed' => 'Some Bilibili sections failed to load — the list may be incomplete',
 			'bilimusic.downloadedBadge' => 'Offline',
 			'bilimusic.relatedSongs' => 'Related tracks',
 			'bilimusic.noRelated' => 'No related tracks available',
@@ -6214,12 +6222,12 @@ extension on TranslationsEn {
 			'hongguo.retryLower' => ({required Object height}) => 'Try ${height}P',
 			'hongguo.backToEpisodes' => 'Back to episodes',
 			'hongguo.stopAutoRetry' => 'Stop auto-retry',
+			_ => null,
+		} ?? switch (path) {
 			'hongguo.autoRetry' => ({required Object attempt, required Object seconds}) => 'Retrying ${attempt}/3 in ${seconds}s',
 			'hongguo.retryExhausted' => 'Three automatic retries did not help. Retry by hand or pick a lower quality.',
 			'hongguo.waitingForNetwork' => 'No network right now · playback resumes where it stopped once it is back',
 			'hongguo.decoderLessons' => 'Decoder notes',
-			_ => null,
-		} ?? switch (path) {
 			'hongguo.decoderLessonsCount' => ({required Object count}) => '${count} decode failures remembered; those renditions are skipped',
 			'hongguo.decoderLessonsEmpty' => 'No decode failures yet; the ladder follows the platform\'s claims',
 			'hongguo.decoderLessonsResetDesc' => ({required Object count}) => 'Drops the ${count} decode failures remembered; the ladder follows the platform\'s claims again',
@@ -6728,12 +6736,12 @@ extension on TranslationsEn {
 			'music.playerModeSwitch' => 'Player mode',
 			'music.playerModeStandard' => 'Standard',
 			'music.playerModeCover' => 'Cover',
+			_ => null,
+		} ?? switch (path) {
 			'music.playerModeLyrics' => 'Lyrics',
 			'music.uiSpectrum' => 'Playback spectrum',
 			'music.uiSpectrumDesc' => 'The live spectrum on the player page\'s stage',
 			'music.uiSpectrumStyle' => 'Spectrum style',
-			_ => null,
-		} ?? switch (path) {
 			'music.uiSpectrumStyleDesc' => 'Bars, a ring, or a wave; still while paused, muted, or silent',
 			'music.spectrumStyleBars' => 'Bars',
 			'music.spectrumStyleCircle' => 'Ring',
@@ -7242,12 +7250,12 @@ extension on TranslationsEn {
 			'music.eqFxReverb' => 'Reverb',
 			'music.eqFxReverbDesc' => 'aecho echo layering lays down a room\'s reverb tail.',
 			'music.eqFxPanner' => '3D surround',
+			_ => null,
+		} ?? switch (path) {
 			'music.eqFxPannerDesc' => 'apulsator orbits the stereo image around the room.',
 			'music.eqFxPannerSpeed' => 'Orbit speed',
 			'music.eqFxPitch' => 'Pitch shift',
 			'music.eqFxPitchDesc' => 'asetrate shifts the pitch, atempo pays the tempo back.',
-			_ => null,
-		} ?? switch (path) {
 			'music.eqMeterTitle' => 'Loudness meter',
 			'music.eqAnalysis' => 'Loudness probe',
 			'music.eqMeterNote' => 'Loudness level meter (M = 400 ms momentary, S = 3 s short-term), not an FFT spectrum — mpv exposes no raw spectrum.',
@@ -7756,12 +7764,12 @@ extension on TranslationsEn {
 			'recorder.searchHint' => 'Search tasks and rooms',
 			'recorder.addTitle' => 'Add recording',
 			'recorder.addBodyLive' => ({required String title}) => '“${title}” is live. Start recording now?',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.addBodyOffline' => ({required String title}) => '“${title}” is offline. Add it to the waiting list and record once it goes live?',
 			'recorder.addStartNow' => 'Start recording',
 			'recorder.addArm' => 'Add to waiting',
 			'recorder.addArmed' => ({required int seconds}) => 'Added to waiting; checked every ${seconds} seconds',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.addAlreadyRecording' => 'This room is already being recorded',
 			'recorder.stateFileDeleted' => 'File deleted',
 			'recorder.warningFileDeleted' => 'The video was deleted from the preview; the chat files and segments in the take folder remain',
@@ -8270,12 +8278,12 @@ extension on TranslationsEn {
 			'settings.seedIndigo' => 'Indigo',
 			'settings.corners' => 'Corners',
 			'settings.cornersStandard' => 'Standard',
+			_ => null,
+		} ?? switch (path) {
 			'settings.cornersSharp' => 'Sharp',
 			'settings.cornersSoft' => 'Soft',
 			'settings.cornersPill' => 'Pill',
 			'settings.density' => 'Control density',
-			_ => null,
-		} ?? switch (path) {
 			'settings.densitySystem' => 'Follow the platform',
 			'settings.densityCompact' => 'Compact',
 			'settings.densityTouch' => 'Touch',
@@ -8784,12 +8792,12 @@ extension on TranslationsEn {
 			'settings.scaleSpline36' => 'Spline36',
 			'settings.scaleSpline16' => 'Spline16 (fast)',
 			'settings.scaleCatmullRom' => 'Catmull-Rom',
+			_ => null,
+		} ?? switch (path) {
 			'settings.scaleMitchell' => 'Mitchell',
 			'settings.scaleHermite' => 'Hermite (soft)',
 			'settings.scaleBicubicFast' => 'Bicubic Fast (fast)',
 			'settings.scaleBilinear' => 'Bilinear (fastest, soft)',
-			_ => null,
-		} ?? switch (path) {
 			'settings.scaleNearest' => 'Nearest (blocky)',
 			'settings.deinterlace' => 'Deinterlace (--deinterlace)',
 			'settings.deinterlaceDesc' => 'Leave on auto; only old capture hardware needs it.',
@@ -9298,12 +9306,12 @@ extension on TranslationsEn {
 			'settings.twitchLanguage_it' => 'Italian',
 			'settings.twitchLanguage_th' => 'Thai',
 			'settings.twitchLanguage_vi' => 'Vietnamese',
+			_ => null,
+		} ?? switch (path) {
 			'settings.twitchLanguage_id' => 'Indonesian',
 			'settings.twitchLanguage_tr' => 'Turkish',
 			'settings.twitchLanguage_pl' => 'Polish',
 			'settings.holdDanmakuOnPress' => 'Freeze on hold',
-			_ => null,
-		} ?? switch (path) {
 			'settings.holdDanmakuOnPressDesc' => 'Pauses while held, resumes on release.',
 			'settings.youtubeAllChat' => 'YouTube: show all chat',
 			'settings.youtubeAllChatDesc' => 'On asks for every message; off stays Top chat.',
@@ -9812,12 +9820,12 @@ extension on TranslationsEn {
 			'vod.durationUnder10' => 'Under 10 min',
 			'vod.duration10to30' => '10–30 min',
 			'vod.duration30to60' => '30–60 min',
+			_ => null,
+		} ?? switch (path) {
 			'vod.durationOver60' => 'Over 60 min',
 			'vod.related' => 'Related',
 			'vod.changeRelated' => 'Shuffle',
 			'vod.parts' => 'Parts',
-			_ => null,
-		} ?? switch (path) {
 			'vod.views' => 'Views',
 			'vod.score' => 'Rating',
 			'vod.danmaku' => 'Danmaku',

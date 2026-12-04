@@ -17,6 +17,7 @@ import 'package:pure_live/modules/bilimusic/controller/bilimusic_playback.dart';
 import 'package:pure_live/modules/bilimusic/views/bilimusic_actions.dart' show biliQualityLabel, biliQualityShortLabel;
 import 'package:pure_live/modules/bilimusic/views/bilimusic_song_row.dart' show biliFormatClock;
 import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
+import 'package:pure_live/shared/network/failure_text.dart' show downloadFailureText;
 import 'package:pure_live/shared/shared.dart'
     show
         DownloadDetails,
@@ -253,7 +254,12 @@ final class _BiliMusicDownloadsViewState extends ConsumerState<BiliMusicDownload
                 if (task.song.durationMs > 0) biliFormatClock(task.song.durationMs),
               ].join(' · ');
               final caption = switch (phase) {
-                DownloadRowPhase.failed => task.error ?? t.settings.downloadStatusFailed,
+                // The row reads the shared sentence a failed task shows
+                // everywhere else; the details pane keeps the raw line.
+                DownloadRowPhase.failed =>
+                  downloadFailureText(task.error).isEmpty
+                      ? t.settings.downloadStatusFailed
+                      : downloadFailureText(task.error),
                 DownloadRowPhase.missing => t.common.previewFileMissing,
                 DownloadRowPhase.done => [
                   if (task.total > 0) formatDownloadBytes(task.total) else t.settings.downloadStatusDone,

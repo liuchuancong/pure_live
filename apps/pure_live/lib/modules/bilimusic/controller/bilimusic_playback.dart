@@ -35,6 +35,7 @@ import 'package:media_core_mpv_audio/media_core_mpv_audio.dart' show MpvAudioPla
 
 import 'package:pure_live/app/app.dart'
     show AudioOwner, AudioOwnerKind, audioArbiterProvider, networkFactoryProvider, playerKernelProvider;
+import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/bilimusic/controller/bilimusic_downloads.dart' show biliMusicDownloadsProvider;
 import 'package:pure_live/modules/bilimusic/controller/bilimusic_eq.dart' show biliMusicEqProvider;
 import 'package:pure_live/modules/bilimusic/controller/bilimusic_library.dart' show biliMusicLibraryProvider;
@@ -994,10 +995,7 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
     final picked = settings.preferDashAudio ? settings.audioQuality.pickFrom(info) : null;
     final url = picked?.url ?? info.url;
     if (url.isEmpty) {
-      state = state.copyWith(
-        loading: false,
-        error: _messageOf(const VodFailure('the source named no audio track for this part')),
-      );
+      state = state.copyWith(loading: false, error: t.bilimusic.partNoAudioTrack);
       return;
     }
     await _openUri(
@@ -1030,7 +1028,7 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
     required Duration resumeAt,
   }) async {
     if (uri.scheme.isEmpty) {
-      state = state.copyWith(loading: false, error: _messageOf(const VodFailure('the source named no audio')));
+      state = state.copyWith(loading: false, error: t.bilimusic.audioUrlMissing);
       return;
     }
     final kernel = ref.read(playerKernelProvider);

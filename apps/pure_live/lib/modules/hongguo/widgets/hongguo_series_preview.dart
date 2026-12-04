@@ -46,13 +46,18 @@ final class _HongguoSeriesPreviewState extends ConsumerState<HongguoSeriesPrevie
   }
 
   Future<CoverPreviewSource?> _resolve() async {
+    // The proxy instance is captured here, not through `ref` in [onDone]:
+    // the player calls that after its own dispose — the preview may have
+    // left long before — and a disposed element's `ref.read` throws, which
+    // would strand the loopback registration this widget exists to forget.
+    final proxy = ref.read(hongguoStreamProxyProvider);
     final client = ref.read(hongguoClientProvider);
     final detail = await client.detail(widget.series.seriesId);
     if (detail.episodes.isEmpty) return null;
     final ladder = await client.playbackLadder(detail.episodes.first.vid);
     final rendition = hongguoPreviewRendition(ladder);
     if (rendition == null) return null;
-    final url = await ref.read(hongguoStreamProxyProvider).register(rendition);
+    final url = await proxy.register(rendition);
     return (
       source: PlayerSource.of(
         id: SourceId('hongguo-preview:${widget.series.seriesId}'),
@@ -62,7 +67,7 @@ final class _HongguoSeriesPreviewState extends ConsumerState<HongguoSeriesPrevie
         format: SourceFormat.fromUri(Uri.parse(url)),
         title: widget.series.title,
       ),
-      onDone: () => ref.read(hongguoStreamProxyProvider).forget(url),
+      onDone: () => proxy.forget(url),
     );
   }
 }

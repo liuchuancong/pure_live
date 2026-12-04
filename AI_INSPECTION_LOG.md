@@ -722,3 +722,113 @@ eq_quick_sheet/lyric_quick_settings/detail_hero/quality_pill/browse_links/music_
 | E | hongguo+bilimusic | 21 项 | 6bf559910 | bilimusic 顶栏三档 LayoutBuilder（560/420）防手机溢出；广播页静默失败补错误态+重试；悬浮条右组刚性三处弹性；勋章白墨/字号钉死语义化；红果沉浸 SafeArea、历史单删确认、解码器重置确认、跳集 cancel 对齐 secondary；共享 MusicRowPill 字号；新 i18n 2 键 |
 | F | layouts+settings+公共件 | 18 项 | 58a9d7a5d | **DEVIATIONS E-3 收口**：feedGutter 并接 MediaQuery bottom；shell 全屏注入条件对齐；骨架 insetOf；设置分类页滚动容器；弹幕/壁纸删除确认；弹幕预览样例走 Slang（12 新键）；排序草稿取消确认、刷新率谎报修正 |
 | G | 复检收口 | 1 项 | 8bd91e382 | recorder 死代码清理（RecorderTagChip）；A–F 修复抽查全部在位；DEVIATIONS 复核（E-3 关闭）；analyze No issues |
+
+---
+
+## 轮次 D（第四循环） vod / huya 剩余页面巡检 — 2026-12-05
+
+**范围**：lib/modules/vod/、lib/modules/huya/ 全部剩余文件（widgets 6 + pages 6 + huya 页面 2 + vod 控制器 5，约 6.5k 行；三大页面 vod_video/vod_season/huya_video_player 与 downloads/page/uploader 等已在上进程遗留批次复核入库，commit b7132da2c，26 项）。
+**审查方式**：3 个并行只读代理逐文件审 + 主会话逐项对照 shared/desen_ui 源码核实后修改。
+
+### 遗留批次入库（b7132da2c，26 项）
+huya 队列无清晰度/换清晰度失效稳定码（VodFailure 常量取代裸串，FormatException 类前缀含匹配）、缺失文件重下载入口（common.downloadRedownload）、榜单空答案 boardsLoaded 防骨架常驻、replay 翻页失败续走 hasMore 保留+失败续页仅重问失败页、关注写盘失败回翻+toast、home 专区失败 toast（huya.listingFailed）+过滤无匹配空态区分（huya.filterNoMatch）+失败 feed stands down、两播放器键盘表上提统一锁定白名单（仅 escape）+横屏小窗接入、音量写盘防抖 500ms 静置值+dispose 补写+touched 门禁、滚轮音量走共享动词（解除静音+设置步长）、自动隐藏折叠打开 picker、换视频 suppressFloatOnExit 防旧视频浮窗闪现、mute await 后 dispose 竞态退役句柄、vod feed/pgc refresh 等待 in-flight 防慢尾吞刷新、comments refresh/setSort 退役 token 重开门、like/follow 写中 loading 闸门、下载文件名 rune 裁剪防孤立代理（errno 123）、pgc 下载分组按 epId 防同名剧合并、失败详情带原因、锁定时倒计时提示仍可见、集数分组钮 tooltip、uploader 首帧他人空间闪帧、cast 死按钮门禁、弹幕列表投影记忆化、自动前进同 bvid 防自播、rewind 解锁 finished、零秒进度不冲抵他 P 锚点、速度 hold 残留清理、related 窗口前进不回绕+失败日志、QR 轮询连败 5 次失败态+无码停轮、跳集解析失败 toast 不关弹窗（vod.jumpRangeInvalid）；新 i18n 9 键。
+
+### 本轮修复（21 项，commit 1a982b371）
+| 位置 | 问题 → 动作 |
+|---|---|
+| huya_material.dart | **P2** 频道条读取失败后整个会话无重试（open 早退挡死）→ videos 已有时 channels 空仍补问 stands（rank 页 boardsLoaded 同型）；stands 成功回写携带 loading/error（搜索与 stands 并发时 loading 标志被清可达）；_shelf 补 loading 闸防重试双发 |
+| huya_material_page.dart | 搜索在飞时计数行闪「找到 0 个」→ loading 期间隐藏 |
+| huya_uploader_page.dart | **P2** 主页 tab 空态与失败文案混用（videos 空+error 显示「暂无视频」）→ 补错误分支 HuyaLoadPanes+retry；首载裸 DsSpinner ×2 → SkeletonRows（模块自身「裸 spinner 读作卡死」约定） |
+| vod_library.dart | **P2** season 进度删除无 tombstone，在播 5s checkpoint 会复活已删记录 → 补 _tombstones（history 同型 1 分钟窗）；updatedAt 损坏回退 DateTime.now() 使坏条目浮到列表顶 ×3 → 回退 epoch 沉底 |
+| vod_app_login.dart | 登出三键顺序删、中途失败吞错致会话重启复活 → 逐键独立 try |
+| vod_playback_settings.dart | reset() 7 次顺序写盘中途失败留半新半旧 → StoragePrefs.setPrefs 一次批量写 |
+| vod_personal_page.dart | **P2** _removeSelected 成功路径 await 后无 mounted 守卫 → 补；摘要行首载闪「共 0 部」→ 首载中省略 count 段 |
+| vod_search_page.dart | 深链 initState 同步 _run 违反模块首帧惯例 → postFrame；筛选条件说明行门槛 searched && filterable 放宽为 filterable（条件先行设置后可见，消解确认无反馈死入口） |
+| vod_pgc_page.dart / vod_regions_page.dart | 切目录/分区不清 inline filter（旧词静默过滤新目录）→ _select 补 clear（feed 页惯例）；DsTabs 补 semanticLabel（pgcTitle/regions） |
+| vod_search_page.dart | DsTabs 补 semanticLabel（t.vod.search） |
+| vod_settings_pane.dart | 三个 DsSwitch 补 semanticLabel；退出登录/重置播放设置两确认流补 context.mounted 守卫 |
+| vod_widgets.dart | VodStatPill 图标 16 → theme.sizes.iconSm（密度缩放）；评分徽标 Text 补 maxLines/ellipsis（对齐 RoomCoverChip） |
+| vod_player_chrome.dart | 焦点环 borderRadius 4 → DsRadii.pill（与宿主 _SeekKeyboard 壳一致，双壳问题本体记 DEVIATIONS） |
+| vod_toolbar.dart | 窄态刷新图标钮补 DsTooltip（宽态 ChromeIconButton 有 hover 词，两态不一致） |
+| vod_media_source.dart | dash rank() 码率项 clamp(0,9999) 进位隔离 + 权重注释（未来高码率档防静默改选） |
+
+### 核实后不修（附理由）
+卡片 hover 阴影字面量 ×3（跨模块视觉调校，提共享常量需实测观感）、头像占位 'UP'（注释明示刻意角色标记，B 站黑话专名）、卡片信息区 padding 常量提取（跨模块零行为）、VodRailDoor RTL chevron（无 RTL 语言）、seek 条禁用态无轨道（边角，多被上层遮蔽）、'.pcdn.' 启发式（影响极低）、vodDashSourceOf 重复排序（微优化）、预览 hover 重复拉详情（代理自评非必改）。
+
+### DEVIATIONS +2
+seek 条双壳（Semantics/Focus 冗余+外层 excludeSemantics 吞内层语义+semanticLabel 死参数，涉共享 player_seek_layer 契约）；vod 收藏不订阅 store watch（跨窗口不同步，多窗口同步语义属产品决策，需先补 tombstone/合并语义）。
+
+### 检查过、无需改动
+vod_card_settings/vod_settings（零发现）、vod_card_preview_page（干净）、vod_picture_gestures（干净）、vod_preview（功能干净）、vod_uploader_page/huya 素材页布局层（A-I 全过）、regions/pgc 首帧判定与翻页守卫（已核实到位）、personal 页近期修复复核仍成立。
+
+### 命令结果
+- `dart run slang`：遗留批次执行成功（0.50s）；本轮无新键，未执行
+- `dart format`（15 个本轮文件）：1 changed（vod_library.dart）
+- `dart analyze lib`：**No issues found!**
+
+未做运行时视觉验证，等用户构建后实测。uploader 主页 tab 错误分支、素材页计数行隐藏、搜索条件说明行常显为可见变化，实测时优先核对。
+
+---
+
+## 轮次 E（第四循环）：hongguo / bilimusic 四审 — 2026-12-05
+
+提交：本条所在 commit（26 文件，+400/−120 约：18 dart + 2 i18n json + 3 slang 生成物 + DEVIATIONS + 本记录，
+另含上轮 D 的台账补记一并入库）；`dart analyze lib`：**No issues found!**（零残留）；
+新 i18n 4 键（zh/en 同步）后 `dart run slang` 成功（0.33s）；`dart format` 本轮 18 个 dart 文件 3 changed 后归零。
+审查方式：3 个并行只读代理逐文件审（bilimusic 全模块约 9k 行；hongguo pages 约 8.8k 行；hongguo
+widgets+controller 约 8.5k 行）+ 主会话逐项对照 media_core/live_vod/riverpod 源码核实后修改。
+第四遍巡检，实际修复 18 项（2×P2、7×P2 群组内、9×P3）：
+
+**hongguo（9 项）**
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| hongguo_series_preview `_resolve` | **P2** onDone 闭包经宿主 `ref.read` 拿 proxy：CoverPreviewPlayer 在自身 dispose 之后才调 onDone（resolve 完成前预览已离开路径），riverpod 3.3.2 对 disposed 元素的 ref.read 无条件抛 StateError → forget 不执行，解密代理 loopback 注册项泄漏（正是该文件注释声称要防的），debug 每次悬停中途移开必报错 → `_resolve` 开头捕获 proxy 实例，register/onDone 均用实例，闭包不再触 ref |
+| hongguo_player_page `_startDownload` | **P2** 入队失败 toast description 直出 `result.error` 原始异常串（`FileSystemException: ...`）→ 走共享 `downloadFailureText`（与下载页行卡同源，import 已在位） |
+| hongguo_player_page 详情首屏 | **P3** 裸 `DsSpinner(28)` → 复用页内 `_HeadSkeleton`（本页 2118 行 shelf 已用骨架，头部首屏反而裸 spinner） |
+| hongguo_series_page 详情首屏 | **P3** 同型裸 spinner → SkeletonRows |
+| hongguo_history `_removeSelected` | **P3** 批量删历史成功无反馈（单条删除有 toast、清空有 toast）→ 补 `historyRemove` toast |
+| hongguo_downloads_page `_HongguoDownloadsPageState` | **P3** `missingAll` 对每个 done 行逐个 existsSync，运行中下载每 250ms tick 重扫（同文件 239 行 stranded 读已用指纹门控，两处自相矛盾）→ 同款指纹门控（done 行 id:filePath 指纹不变不重扫，State 新增 _missingFingerprint/_missingCache） |
+| hongguo_library `_persist` | **P3** 每次变更全量重写 favorites/history/updates 三 key，播放期间 saveProgress 每 5s 白写两个未变 key → 改 named 参数按变更分写，7 个调用点各自声明只写触碰的 shelf |
+| hongguo_comment_panel ×2 | **P3** 评论/剧评首屏裸 `Center(DsSpinner)` → SkeletonRows(rows:4, leading:32, trailing:false)（对齐模块骨架惯例） |
+| hongguo_episode_shelf | **P3** foldaway `_rowRun = 72*scale` 与 `HongguoEpisodeList._rowExtent = 68*scale` 两套公式漂移：少集数时展开容器比内容多 n*4*scale+4px 空白 → 提文件级 `hongguoEpisodeRowExtentOf(context)` 单一来源（第三轮 kBiliSongRowHeight 同款修法），foldaway 高度公式 s8→s4 贴合列表自身底距 |
+
+**bilimusic（9 项）**
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| bilimusic_playback `_openPart`/`_openUri` | **P2** 两处硬编码英文 VodFailure（'the source named no audio track…' / 'no audio'）经播放页 errorTitle 前缀直出 → 新键 `partNoAudioTrack`/`audioUrlMissing`（zh/en），controller 引入 translations 后 error 直接落句子；`_messageOf` 兜底 `'$error'` 保留（动态网络异常原文 + errorTitle 前缀 = vod D 轮「失败详情带原因」口径） |
+| charts/discover(picks+search)/radio/songlists(索引+远端详情) 六处首屏 | **P3** 裸 `Center(DsSpinner)` → SkeletonRows(rows:6)（模块惯例；player related sheet 的暗叠层 spinner 保留——OnVideo 暗调无骨架先例，不新造组件） |
+| bilimusic_player_page `_ensureRelated` | **P3** loading 中切歌的请求被 early-return 吞掉且不补发：related 面板短暂展示上一首列表，需再点 tab 才刷新 → early-return 记 `_relatedPending`，运行中的读落地后自动补发新 bvid；force 路径 `_relatedBvid != bvid` 分支同样补发 |
+| bilimusic_radio_view `_syncSeed` | **P3** 有播放中/最近种子时「换一批」恒重拉同一 bvid 的 related（B 站 related 对同一 bvid 稳定，按钮等于空操作）→ 上一把列表里的下一个视频接棒做种子（_seedCursor 轮转，跳过在播），列表用尽才回退 feed 换页分支 |
+| bilimusic_actions `biliDownloadSongsWithToast` | **P3** 全部已在队列时 `enqueueAll` 返回 0 仍弹 success「已加入下载队列」→ count==0 改中性 toast 新键 `downloadQueuedNone` |
+| bilimusic_queue_panel reorder 分支 | **P3** `showPlayNext: i > currentOrderPos` 只给未播行，普通 ListView 分支给所有行，同一数据两套规则 → 统一 `true`（rowFor 内部 `&& !isCurrent` 已过滤在播行；已播行插队回听与网易云/B 站队列惯例一致） |
+| bilimusic_actions `biliExpandVideoToSongs` | **P3** 秒级 detail 展开无 in-flight 去重，连点并发多请求 → 模块级 `_biliExpandsInFlight` map（bvid→共享 Future，whenComplete 移除），播放/下一首/相关面板全部调用点受益 |
+| bilimusic_songlists `_loadBilibili` | **P3** 四子请求各自 catchError 吞错返回空，板块失败与真为空不可区分 → `partialFailed` 聚合旗标 + 新键 `biliPartialFailed` 失败条（danger 文案 + ghost retry）置顶索引区 |
+| bilimusic_downloads_view 行卡 caption | **P3** failed 行直出 `task.error` 原始串 → `downloadFailureText` 句化（空回退 downloadStatusFailed；详情 sheet 保留原文供排查的既有口径不动） |
+
+**核实后不修（附理由）**：bilimusic_playback `_messageOf` 兜底 `'$error'`（动态异常原文在 errorTitle 前缀下可读，D 轮口径）；
+adapter 事件只处理 `PlayerAdapterCompleted`（media_core PlayerAdapterEvent 全变体核实：opened/playing/paused/stopped/
+buffering/completed/position/duration/videoSize/volume——**无 error 变体**，内核失败走 open 的 try/catch，忽略其余事件正确）；
+account_state 4 处 `error is HongguoLoginFailure ? error.message : '$error'` 改走 hongguoFailureText 的建议（核实后放弃：
+hongguoFailureText 兜底同为 `'$error'` 且不识别 HongguoLoginFailure，现状写法更精确）；hongguo_widgets `_FavoriteHeartButton`
+三处透明色字面量换 Colors.transparent（撤回：文件无 material import，`const Color(0x00000000)` 已是 const 语境唯一选择）；
+_hongguoFileMissing 已有「One stat per row build, never a folder scan」注释但缺跨 tick 门控（本轮补门控即此条的落实）。
+
+**检查过、无需改动**（代理清单要点）：bilimusic settings_pane/song_row/library/eq/settings 控制器、player 顶栏 560 阈值
+宽度核算、全部 async-gap mounted 守卫、队列边界与 ETA 除零守卫、三控制器 timer/订阅清理；hongguo card_menu/card_preview/
+phone_sign_in/danmaku_layer/comfort/covers/card_settings/settings/decoder、downloads 控制器代次与 json 读回、feeds/social/
+danmaku 代次守卫（三审已修复核在位）、official 对外失败串全为成句中文、player_page 4249 行换集/恢复/睡眠/降级链路、
+downloads 页确认流与守卫、settings_pane 设备重置（已知 DEVIATION 不重复）。
+
+**新 DEVIATIONS 3 条**：① music/bilimusic 视图错误态 description 直出原始串（跨模块句化口径，music 同款不在单模块轮改）；
+② bilimusic 搜索 tab 切走重建丢结果（全 app switch(_view) 同构口径）；③ hongguo 账户 tile 云端空回退本机计数
+（行为口径待实测）。上轮 D 的台账补记（1a982b371 文字版漏 add）随本条一并入库。
+
+命令结果：
+- `dart run slang`：成功（0.33s，新键 partNoAudioTrack/audioUrlMissing/downloadQueuedNone/biliPartialFailed 四枚，zh/en）
+- `dart format`（本轮 18 dart 文件）：3 changed → 归零复核 0 changed
+- `dart analyze lib`：**No issues found!**
+
+未做运行时视觉验证，等用户构建后实测。优先核对：悬停预览移开不再报错且代理注册项收敛、播放失败文案为中文句子、
+六视图首屏骨架、related 换歌即补发、电台换一批真换内容、下载页多车道滚动不再逐 tick 扫盘、歌单页部分失败条。

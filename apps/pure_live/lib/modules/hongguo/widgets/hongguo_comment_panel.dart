@@ -11,6 +11,7 @@ import 'package:pure_live/modules/hongguo/official/hongguo_official.dart' show k
 import 'package:pure_live/modules/hongguo/official/hongguo_public_reviews.dart' show HongguoPublicReview;
 import 'package:pure_live/shared/shared.dart' show SectionHeader;
 import 'package:pure_live/shared/utils/utils.dart' show avatarInitials;
+import 'package:pure_live/shared/widgets/skeletons.dart' show SkeletonRows;
 
 /// One episode's comments and the series' reviews, behind the reference's two
 /// tabs: the list reads its next pages through the footer button, and the
@@ -179,7 +180,11 @@ final class _CommentsListState extends ConsumerState<_CommentsList> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s8,
       children: [
-        if (state.loading && items.isEmpty) const Center(child: DsSpinner()),
+        if (state.loading && items.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: DsSpace.s8, horizontal: DsSpace.s12),
+            child: SkeletonRows(rows: 4, leading: 32, trailing: false),
+          ),
         // The failure names itself above whatever the list holds — with the
         // rows standing (a page that failed mid-walk) the retry here and the
         // footer button are the way forward.
@@ -326,7 +331,11 @@ final class _ReviewsListState extends ConsumerState<_ReviewsList> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s8,
       children: [
-        if (state.loading && data == null) const Center(child: DsSpinner()),
+        if (state.loading && data == null)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: DsSpace.s8, horizontal: DsSpace.s12),
+            child: SkeletonRows(rows: 4, leading: 32, trailing: false),
+          ),
         // A failed re-read keeps the rows it already holds; the failure
         // still names itself above them, with the retry beside it.
         if (state.error != null)

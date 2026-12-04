@@ -409,6 +409,11 @@ final class _HongguoDownloadsPageState extends ConsumerState<HongguoDownloadsPag
   /// Whether a row must still name a file the disk holds.
   bool _playableOnly = false;
 
+  /// The missing answers of the done shelf, keyed by row, read only when
+  /// the done shelf itself changed — the fingerprint gate above the read.
+  String _missingFingerprint = '';
+  Map<String, bool> _missingCache = const {};
+
   /// The rows on screen: searched, cut to the ticked phases, and to the files
   /// still on disk when that is ticked — in the order the store keeps them, so
   /// the store's own order is the only thing that reorders a queue. The
@@ -437,9 +442,20 @@ final class _HongguoDownloadsPageState extends ConsumerState<HongguoDownloadsPag
     final directory = ref.watch(appPathsProvider).shortDramas.path;
     // One stat per row per read, not one per cell: the same episode answers
     // through the filter, the tab counts, its badge, its verb and its menu,
-    // and asking the disk five times for one row is how a queue of thirty
-    // episodes starts to cost a frame.
-    final missingAll = {for (final task in tasks) task.id: _hongguoFileMissing(task)};
+    // One stat per row per change of the done shelf, not per row per tick:
+    // a running download republishes every 250ms, and the pane's stranded
+    // read above gates on the same fingerprint for the same reason. A done
+    // row that re-downloads, moves or drops off the queue changes the
+    // fingerprint and the disk answers again.
+    final fingerprint = [
+      for (final task in tasks)
+        if (task.phase == HongguoDownloadPhase.done) '${task.id}:${task.filePath}',
+    ].join(',');
+    if (fingerprint != _missingFingerprint) {
+      _missingFingerprint = fingerprint;
+      _missingCache = {for (final task in tasks) task.id: _hongguoFileMissing(task)};
+    }
+    final missingAll = _missingCache;
     final shown = _visible(tasks, missingAll);
     final missing = {for (final task in shown) task.id: missingAll[task.id] ?? false};
     final moving = tasks

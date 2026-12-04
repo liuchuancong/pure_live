@@ -1941,7 +1941,10 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                         ),
                         Expanded(
                           child: _loading && detail == null
-                              ? const Center(child: DsSpinner(style: DsSpinnerStyle(size: 28)))
+                              // First paint in the page's own silhouette —
+                              // a bare spinner here reads as a stall, the
+                              // way every other shelf's loading does.
+                              ? const Padding(padding: EdgeInsets.all(DsSpace.s24), child: _HeadSkeleton())
                               : _error != null && detail == null
                               ? Center(
                                   child: DsEmptyState(
@@ -2358,10 +2361,13 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
       case HongguoDownloadEnqueue.duplicate:
         showDsToast(context: context, title: t.hongguo.downloadDuplicate);
       case HongguoDownloadEnqueue.failed:
+        // The row's own sentence (the shared mapper), not the raw
+        // exception the queue recorded — the download page's line and this
+        // toast read the same way.
         showDsToast(
           context: context,
           title: t.settings.downloadStatusFailed,
-          description: result.error,
+          description: downloadFailureText(result.error),
           status: DsStatus.danger,
         );
     }

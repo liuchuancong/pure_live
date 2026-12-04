@@ -22,6 +22,7 @@ import 'package:pure_live/modules/bilimusic/views/bilimusic_song_row.dart';
 import 'package:pure_live/modules/vod/controller/vod_controller.dart' show vodClientProvider;
 import 'package:pure_live/shared/shared.dart' show DetailHeroBackdrop, HeroPlayDisc, MusicSectionHead, cachedImage;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
+import 'package:pure_live/shared/widgets/skeletons.dart' show SkeletonRows;
 
 enum _SonglistsTab { local, bilibili }
 
@@ -79,6 +80,10 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
   int _remotePage = 1;
   String? _remoteError;
 
+  /// Whether one of the Bilibili sections answered empty because its read
+  /// failed — the section head then carries the retry.
+  bool _biliPartial = false;
+
   BilibiliVodClient get _client => ref.read(vodClientProvider);
 
   Future<void> _loadBilibili({bool force = false}) async {
@@ -99,11 +104,24 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
         });
         return;
       }
+      var partialFailed = false;
       final results = await Future.wait([
-        _client.watchLater().catchError((Object _) => const <VodVideo>[]),
-        _client.createdFavFolders(mid).catchError((Object _) => const <VodFavFolder>[]),
-        _client.collectedFavFolders(mid).catchError((Object _) => (items: const <VodFavFolder>[], hasMore: false)),
-        _client.spaceCollections(mid).catchError((Object _) => (items: const <ReplayCollection>[], hasMore: false)),
+        _client.watchLater().catchError((Object _) {
+          partialFailed = true;
+          return const <VodVideo>[];
+        }),
+        _client.createdFavFolders(mid).catchError((Object _) {
+          partialFailed = true;
+          return const <VodFavFolder>[];
+        }),
+        _client.collectedFavFolders(mid).catchError((Object _) {
+          partialFailed = true;
+          return (items: const <VodFavFolder>[], hasMore: false);
+        }),
+        _client.spaceCollections(mid).catchError((Object _) {
+          partialFailed = true;
+          return (items: const <ReplayCollection>[], hasMore: false);
+        }),
       ]);
       if (!mounted) return;
       setState(() {
@@ -112,6 +130,10 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
         _createdFolders = results[1] as List<VodFavFolder>;
         _collectedFolders = (results[2] as ({List<VodFavFolder> items, bool hasMore})).items;
         _collections = (results[3] as ({List<ReplayCollection> items, bool hasMore})).items;
+        // A section that failed with empty shelves used to be
+        // indistinguishable from one that is truly empty; the flag names it,
+        // with the retry beside the section head.
+        _biliPartial = partialFailed;
         _biliLoading = false;
         _biliLoaded = true;
       });
@@ -537,7 +559,10 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
       );
     }
     if (_biliLoading && !_biliLoaded) {
-      return const Center(child: DsSpinner());
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: DsSpace.s32, horizontal: DsSpace.s12),
+        child: SkeletonRows(rows: 6),
+      );
     }
     if (_biliError != null) {
       return Center(
@@ -657,6 +682,29 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
     return ListView(
       padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
       children: [
+        // A section that failed names itself here — the empty tile it would
+        // otherwise leave reads as "nothing saved", not as a network miss.
+        if (_biliPartial)
+          Padding(
+            padding: const EdgeInsets.only(bottom: DsSpace.s8),
+            child: Row(
+              spacing: DsSpace.s12,
+              children: [
+                Expanded(
+                  child: Text(
+                    t.bilimusic.biliPartialFailed,
+                    style: theme.typography.caption.copyWith(color: colors.danger.fill),
+                  ),
+                ),
+                DsButton(
+                  variant: DsButtonVariant.ghost,
+                  size: DsSize.sm,
+                  onPressed: () => unawaited(_loadBilibili(force: true)),
+                  child: Text(t.common.retry),
+                ),
+              ],
+            ),
+          ),
         section(t.bilimusic.biliWatchLater, [
           folderTile(
             title: t.bilimusic.biliWatchLater,
@@ -841,7 +889,10 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
         _remoteHero(context, t, inset, source),
         Expanded(
           child: _remoteLoading && _remoteItems.isEmpty
-              ? const Center(child: DsSpinner())
+              ? const Padding(
+                  padding: EdgeInsets.symmetric(vertical: DsSpace.s32, horizontal: DsSpace.s12),
+                  child: SkeletonRows(rows: 6),
+                )
               : _remoteError != null && _remoteItems.isEmpty
               ? Center(
                   child: DsEmptyState(

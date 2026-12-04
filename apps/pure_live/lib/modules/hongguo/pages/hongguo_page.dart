@@ -1258,6 +1258,9 @@ final class _HistoryViewState extends ConsumerState<_HistoryView> {
     if (!confirmed || !mounted) return;
     ref.read(hongguoLibraryProvider.notifier).removeHistoryRows(_selected);
     _leaveManaging();
+    // The one-row delete and the clear-all both answer with a toast; the
+    // batch delete staying silent would read as a click that did nothing.
+    showDsToast(context: context, title: t.hongguo.historyRemove);
   }
 
   /// Forgets one row of this device's history, after the same ask the

@@ -13,6 +13,7 @@ import 'package:pure_live/modules/bilimusic/controller/bilimusic_playback.dart';
 import 'package:pure_live/modules/bilimusic/views/bilimusic_video_actions.dart';
 import 'package:pure_live/modules/vod/controller/vod_controller.dart' show vodClientProvider;
 import 'package:pure_live/shared/shared.dart' show MusicSectionHead;
+import 'package:pure_live/shared/widgets/skeletons.dart' show SkeletonRows;
 
 const int _kBiliMusicRegionTid = 1003;
 
@@ -31,6 +32,7 @@ final class _BiliMusicRadioViewState extends ConsumerState<BiliMusicRadioView> {
   String _seedBvid = '';
   String _seedTitle = '';
   int _seedPage = 1;
+  int _seedCursor = 0;
   List<VodVideo> _list = const [];
   bool _loading = false;
   bool _loaded = false;
@@ -59,6 +61,22 @@ final class _BiliMusicRadioViewState extends ConsumerState<BiliMusicRadioView> {
       if (seed != null && seed.bvid.isNotEmpty) {
         seedBvid = seed.bvid;
         seedTitle = seed.displayTitle;
+      }
+    } else {
+      // 换一批 over a played/recent seed: the related answer for one bvid is
+      // the same every time, so re-asking the seed returns the identical
+      // board. The next video already on the board steps up as the seed
+      // instead — a walk through the radio, not a re-read — and the feed
+      // branch below (page advancing) takes over once the board is used up.
+      final candidates = [
+        for (final v in _list)
+          if ((v.bvid ?? v.id) != _seedBvid) v,
+      ];
+      if (candidates.isNotEmpty) {
+        final pick = candidates[_seedCursor.clamp(0, candidates.length - 1)];
+        _seedCursor = (_seedCursor + 1) % candidates.length;
+        seedBvid = pick.bvid ?? pick.id;
+        seedTitle = pick.title;
       }
     }
     if (seedBvid.isEmpty) {
@@ -154,8 +172,8 @@ final class _BiliMusicRadioViewState extends ConsumerState<BiliMusicRadioView> {
         const SizedBox(height: DsSpace.s12),
         if (_loading && _list.isEmpty)
           const Padding(
-            padding: EdgeInsets.symmetric(vertical: DsSpace.s32),
-            child: Center(child: DsSpinner()),
+            padding: EdgeInsets.symmetric(vertical: DsSpace.s32, horizontal: DsSpace.s12),
+            child: SkeletonRows(rows: 6),
           )
         else if (_error != null && _list.isEmpty)
           DsEmptyState(

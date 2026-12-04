@@ -59,7 +59,22 @@ String biliQualityShortLabel(Translations t, BiliAudioQuality quality) => switch
 };
 
 /// Expands a Bilibili [VodVideo] into one or more [BiliSong] parts via detail.
-Future<List<BiliSong>> biliExpandVideoToSongs(BilibiliVodClient client, VodVideo video) async {
+///
+/// One read per video at a time: a double-tap on a row (or a play and its
+/// queue neighbour asking the same video) shares the running read instead of
+/// firing a second detail request behind it.
+final Map<String, Future<List<BiliSong>>> _biliExpandsInFlight = {};
+
+Future<List<BiliSong>> biliExpandVideoToSongs(BilibiliVodClient client, VodVideo video) {
+  final bvid = video.bvid ?? video.id;
+  final running = _biliExpandsInFlight[bvid];
+  if (running != null) return running;
+  final future = _biliExpandVideoToSongsNow(client, video).whenComplete(() => _biliExpandsInFlight.remove(bvid));
+  _biliExpandsInFlight[bvid] = future;
+  return future;
+}
+
+Future<List<BiliSong>> _biliExpandVideoToSongsNow(BilibiliVodClient client, VodVideo video) async {
   final bvid = video.bvid ?? video.id;
   try {
     final detail = await client.detail(bvid);
@@ -109,6 +124,12 @@ void biliDownloadSongsWithToast(BuildContext context, WidgetRef ref, List<BiliSo
   final t = context.t;
   final count = ref.read(biliMusicDownloadsProvider.notifier).enqueueAll(songs);
   if (!context.mounted) return;
+  if (count <= 0) {
+    // Every song was already queued: a success toast would claim an enqueue
+    // that did not happen, so the toast says so instead.
+    showDsToast(context: context, title: t.bilimusic.downloadQueuedNone);
+    return;
+  }
   showDsToast(
     context: context,
     title: count <= 1 ? t.bilimusic.downloadQueued : t.bilimusic.downloadQueuedMany(count: count),

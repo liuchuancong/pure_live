@@ -264,35 +264,45 @@ final class HongguoLibraryController extends Notifier<HongguoLibraryState> {
     }
   }
 
-  void _persist() {
+  /// Writes back only the shelves a change touched: the playback walk lands
+  /// here every few seconds through [saveProgress], and rewriting the
+  /// favorites and updates keys it never touched each time was encode-and-
+  /// disk work with nothing to show for it.
+  void _persist({bool favorites = true, bool history = true, bool updates = true}) {
     try {
-      unawaited(
-        StoragePrefs.setString(
-          _kFavoritesKey,
-          jsonEncode([
-            for (final series in state.favorites)
-              {
-                'seriesId': series.seriesId,
-                'title': series.title,
-                'cover': series.cover,
-                'intro': series.intro,
-                'episodeCount': series.episodeCount,
-              },
-          ]),
-        ).catchError((Object _) => false),
-      );
-      unawaited(
-        StoragePrefs.setString(
-          _kHistoryKey,
-          jsonEncode([for (final row in state.history) row.toJson()]),
-        ).catchError((Object _) => false),
-      );
-      unawaited(
-        StoragePrefs.setString(
-          _kUpdatesKey,
-          jsonEncode({for (final entry in state.updates.entries) entry.key: entry.value.toJson()}),
-        ).catchError((Object _) => false),
-      );
+      if (favorites) {
+        unawaited(
+          StoragePrefs.setString(
+            _kFavoritesKey,
+            jsonEncode([
+              for (final series in state.favorites)
+                {
+                  'seriesId': series.seriesId,
+                  'title': series.title,
+                  'cover': series.cover,
+                  'intro': series.intro,
+                  'episodeCount': series.episodeCount,
+                },
+            ]),
+          ).catchError((Object _) => false),
+        );
+      }
+      if (history) {
+        unawaited(
+          StoragePrefs.setString(
+            _kHistoryKey,
+            jsonEncode([for (final row in state.history) row.toJson()]),
+          ).catchError((Object _) => false),
+        );
+      }
+      if (updates) {
+        unawaited(
+          StoragePrefs.setString(
+            _kUpdatesKey,
+            jsonEncode({for (final entry in state.updates.entries) entry.key: entry.value.toJson()}),
+          ).catchError((Object _) => false),
+        );
+      }
     } on Object {
       // A closed store loses the shelves; the next change retries.
     }
@@ -317,7 +327,7 @@ final class HongguoLibraryController extends Notifier<HongguoLibraryState> {
               if (entry.key != series.seriesId) entry.key: entry.value,
           };
     state = state.copyWith(favorites: favorites, updates: updates);
-    _persist();
+    _persist(history: false);
     return added;
   }
 
@@ -337,7 +347,7 @@ final class HongguoLibraryController extends Notifier<HongguoLibraryState> {
         if (!dropped.contains(entry.key)) entry.key: entry.value,
     };
     state = state.copyWith(favorites: favorites, updates: updates);
-    _persist();
+    _persist(history: false);
   }
 
   /// Acknowledges what a check found when the viewer opens the series: the
@@ -348,7 +358,7 @@ final class HongguoLibraryController extends Notifier<HongguoLibraryState> {
     final updates = Map<String, HongguoFavoriteUpdate>.of(state.updates);
     updates[seriesId] = HongguoFavoriteUpdate(total: row.total, seen: row.total, checkedAt: row.checkedAt);
     state = state.copyWith(updates: updates);
-    _persist();
+    _persist(favorites: false, history: false);
   }
 
   /// Records [progress], moving the series to the history's head. An
@@ -364,7 +374,7 @@ final class HongguoLibraryController extends Notifier<HongguoLibraryState> {
     final history = ([progress, ...state.history.where((row) => row.seriesId != progress.seriesId)].take(200).toList()
       ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt)));
     state = state.copyWith(history: history);
-    _persist();
+    _persist(favorites: false, updates: false);
   }
 
   /// Forgets one series' progress; its favorite, if any, stays.
@@ -380,13 +390,13 @@ final class HongguoLibraryController extends Notifier<HongguoLibraryState> {
           if (!drop.contains(row.seriesId)) row,
       ],
     );
-    _persist();
+    _persist(favorites: false, updates: false);
   }
 
   /// Clears the whole history.
   void clearHistory() {
     state = state.copyWith(history: const []);
-    _persist();
+    _persist(favorites: false, updates: false);
   }
 
   /// Reads the favorited series' episode counts, one at a time, so the shelf
@@ -442,7 +452,7 @@ final class HongguoLibraryController extends Notifier<HongguoLibraryState> {
       checkFailures: failures,
       checkError: failures == 0 ? null : state.checkError,
     );
-    _persist();
+    _persist(favorites: false, history: false);
   }
 
   /// The walk's snapshot minus the rows of favorites the viewer removed
