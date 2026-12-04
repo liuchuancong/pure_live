@@ -598,6 +598,7 @@ final class RecorderEngine {
     LiveRoom? room,
     LiveDanmakuProvider? danmaku,
     bool requireEnabled = false,
+    bool allowCreate = false,
   }) async {
     if (_sessions.containsKey(task.id)) return 'already recording';
     if (isPostProcessing(task.id)) return 'busy';
@@ -647,6 +648,7 @@ final class RecorderEngine {
         expectedStartedAt: task.startedAt,
         startedAt: startedAt,
         requireEnabled: requireEnabled,
+        fallback: allowCreate ? task : null,
       );
     } on Object {
       await releaseRecordingClaim(claim);
@@ -1407,6 +1409,10 @@ final class RecorderEngine {
           }
           await target.close();
           await _archiveOriginals(target, keepPath: source, delete: deleteOriginals);
+          // Windows refuses Directory.rename while an open lock file handle
+          // still lives inside `target.root`. Release it now that join/archive
+          // finished so the take moves into `live/<day>/<platform>/<room>/`.
+          await release();
           final renamed = await _renameTake(target, sourceFile: source);
           finalFile = renamed.filePath;
           finalBytes = bytes;
@@ -1424,6 +1430,7 @@ final class RecorderEngine {
         // No usable single file (or the join is off): the folder itself is
         // what the take is, and its title still belongs on it.
         await target.close();
+        await release();
         final renamed = await _renameTake(target);
         await repository?.setFinalPath(target.taskId, expectedStartedAt: target.startedAt, filePath: renamed.directory);
       }

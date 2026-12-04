@@ -134,7 +134,10 @@ final recordingLibraryProvider = AsyncNotifierProvider<RecordingLibraryControlle
 /// capture does not.
 final recordingSettledSignalProvider = Provider<String>((ref) {
   final tasks = ref.watch(recordingTasksProvider).tasks;
-  return [for (final task in tasks) '${task.id}:${task.state.name}:${task.postProcessing}'].join('|');
+  return [
+    for (final task in tasks)
+      '${task.id}:${task.state.name}:${task.postProcessing}:${task.state == RecordingTaskState.recording ? '' : (task.filePath ?? '')}',
+  ].join('|');
 });
 
 /// Owns the scan and its refresh; the page never touches `dart:io`.
@@ -233,6 +236,7 @@ final class RecordingLibraryController extends AsyncNotifier<List<RecordingTake>
             platformFolder: platformFolder,
             roomFolder: p.basename(roomEntry.path),
             byFolderKey: byFolderKey,
+            tasks: tasks,
             takes: takes,
           );
         }
@@ -263,6 +267,7 @@ final class RecordingLibraryController extends AsyncNotifier<List<RecordingTake>
           platformFolder: '',
           roomFolder: name,
           byFolderKey: byFolderKey,
+          tasks: tasks,
           takes: takes,
         );
       }
@@ -281,6 +286,7 @@ final class RecordingLibraryController extends AsyncNotifier<List<RecordingTake>
     required String platformFolder,
     required String roomFolder,
     required Map<String, RecordingTask> byFolderKey,
+    required List<RecordingTask> tasks,
     required List<RecordingTake> takes,
   }) async {
     final direct = _playableFileOf(folder);
@@ -293,6 +299,7 @@ final class RecordingLibraryController extends AsyncNotifier<List<RecordingTake>
         platformFolder: platformFolder,
         roomFolder: roomFolder,
         byFolderKey: byFolderKey,
+        tasks: tasks,
       );
       return;
     }
@@ -309,6 +316,7 @@ final class RecordingLibraryController extends AsyncNotifier<List<RecordingTake>
         platformFolder: platformFolder,
         roomFolder: roomFolder,
         byFolderKey: byFolderKey,
+        tasks: tasks,
       );
     }
   }
@@ -321,6 +329,7 @@ final class RecordingLibraryController extends AsyncNotifier<List<RecordingTake>
     required String platformFolder,
     required String roomFolder,
     required Map<String, RecordingTask> byFolderKey,
+    required List<RecordingTask> tasks,
   }) {
     final FileStat stamp;
     try {
@@ -328,7 +337,15 @@ final class RecordingLibraryController extends AsyncNotifier<List<RecordingTake>
     } on Object {
       return;
     }
-    final task = byFolderKey[_folderKey(platformFolder, roomFolder)];
+    var task = byFolderKey[_folderKey(platformFolder, roomFolder)];
+    if (task == null) {
+      for (final candidate in tasks) {
+        if (taskOwnsFile(candidate, file.path) || taskOwnsFile(candidate, takeFolder.path)) {
+          task = candidate;
+          break;
+        }
+      }
+    }
     takes.add(
       RecordingTake(
         folder: takeFolder.path,

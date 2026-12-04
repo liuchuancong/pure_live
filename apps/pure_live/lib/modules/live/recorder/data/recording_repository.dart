@@ -57,29 +57,75 @@ final class RecordingTaskRepository {
 
   /// Starts a new session on the expected row without replacing subscription
   /// settings that may have changed while the engine prepared its capture.
+  ///
+  /// When [fallback] is given (manual / ad-hoc start from a live room, IPTV
+  /// channel, or search picker), a missing row is created from [fallback] and
+  /// an idle existing row refreshes its room snapshot while preserving its
+  /// subscription settings (`enabled`, schedule, check cadence). A row that is
+  /// already recording or post-processing is still refused.
   Future<RecordingTask?> beginSession(
     String id, {
     required DateTime expectedStartedAt,
     required DateTime startedAt,
     bool requireEnabled = false,
+    RecordingTask? fallback,
   }) async {
     final stored = store.get(id);
-    if (stored == null) return null;
+    if (stored == null) {
+      if (fallback == null || requireEnabled) return null;
+      final created = RecordingTask(
+        id: fallback.id,
+        platform: fallback.platform,
+        roomId: fallback.roomId,
+        roomTitle: fallback.roomTitle,
+        quality: fallback.quality,
+        enabled: fallback.enabled,
+        checkSeconds: fallback.checkSeconds,
+        checkBackoff: fallback.checkBackoff,
+        maxCheckSeconds: fallback.maxCheckSeconds,
+        anchorName: fallback.anchorName,
+        anchorAvatarUrl: fallback.anchorAvatarUrl,
+        coverUrl: fallback.coverUrl,
+        state: RecordingTaskState.stopped,
+        startedAt: startedAt,
+        scheduleEnabled: fallback.scheduleEnabled,
+        scheduleDays: fallback.scheduleDays,
+        scheduleStartMinutes: fallback.scheduleStartMinutes,
+        scheduleEndMinutes: fallback.scheduleEndMinutes,
+        stopAtWindowEnd: fallback.stopAtWindowEnd,
+      );
+      await save(created);
+      return created;
+    }
     final task = RecordingTask.fromJson(stored);
-    if (!task.startedAt.isAtSameMomentAs(expectedStartedAt) || (requireEnabled && !task.enabled)) return null;
+    if (requireEnabled && !task.enabled) return null;
+    if (fallback == null) {
+      if (!task.startedAt.isAtSameMomentAs(expectedStartedAt)) return null;
+    } else if (task.state == RecordingTaskState.recording || task.postProcessing) {
+      return null;
+    }
+    final roomTitle = fallback != null && fallback.roomTitle.trim().isNotEmpty ? fallback.roomTitle : task.roomTitle;
+    final quality = fallback != null && fallback.quality.trim().isNotEmpty ? fallback.quality : task.quality;
+    final anchorName = fallback != null && fallback.anchorName.trim().isNotEmpty
+        ? fallback.anchorName
+        : task.anchorName;
+    final anchorAvatarUrl = fallback != null && fallback.anchorAvatarUrl.trim().isNotEmpty
+        ? fallback.anchorAvatarUrl
+        : task.anchorAvatarUrl;
+    final coverUrl = fallback != null && fallback.coverUrl.trim().isNotEmpty ? fallback.coverUrl : task.coverUrl;
     final started = RecordingTask(
       id: task.id,
       platform: task.platform,
       roomId: task.roomId,
-      roomTitle: task.roomTitle,
-      quality: task.quality,
+      roomTitle: roomTitle,
+      quality: quality,
       enabled: task.enabled,
       checkSeconds: task.checkSeconds,
       checkBackoff: task.checkBackoff,
       maxCheckSeconds: task.maxCheckSeconds,
-      anchorName: task.anchorName,
-      anchorAvatarUrl: task.anchorAvatarUrl,
-      coverUrl: task.coverUrl,
+      anchorName: anchorName,
+      anchorAvatarUrl: anchorAvatarUrl,
+      coverUrl: coverUrl,
       state: RecordingTaskState.stopped,
       startedAt: startedAt,
       scheduleEnabled: task.scheduleEnabled,
@@ -395,6 +441,7 @@ class RecordingTasksController extends Notifier<RecordingTasksState> {
     final repository = ref.read(recordingRepositoryProvider).value;
     if (repository == null) return;
     await repository.save(task);
+    _refresh(repository);
   }
 
   /// Drops the task behind [id].
@@ -402,6 +449,7 @@ class RecordingTasksController extends Notifier<RecordingTasksState> {
     final repository = ref.read(recordingRepositoryProvider).value;
     if (repository == null) return;
     await repository.remove(id);
+    _refresh(repository);
   }
 
   /// Drops every task.
@@ -409,6 +457,7 @@ class RecordingTasksController extends Notifier<RecordingTasksState> {
     final repository = ref.read(recordingRepositoryProvider).value;
     if (repository == null) return;
     await repository.clear();
+    _refresh(repository);
   }
 
   /// Marks the task behind [id] as recording (a new session starts).
@@ -435,6 +484,7 @@ class RecordingTasksController extends Notifier<RecordingTasksState> {
     final repository = ref.read(recordingRepositoryProvider).value;
     if (repository == null) return;
     await repository.setEnabled(id, enabled: enabled);
+    _refresh(repository);
   }
 
   /// Marks the task behind [id] as ended with its file saved; [warning] is

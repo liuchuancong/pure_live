@@ -144,15 +144,24 @@ List<String> recorderPlatformsOf(Iterable<String> ids, String Function(String id
 
 /// The take's own frame, cut from the file by the recording backend's FFmpeg.
 ///
-/// A take with nothing playable, or one FFmpeg could not open, keeps the tile
-/// the library always drew: the picture is what a row gains, never what it
-/// depends on.
+/// Works both at fixed dimensions ([width] / [height]) and stretched inside an
+/// [AspectRatio] when omitted, with a frosted duration pill and optional
+/// top-right format/resolution badge and hover play affordance.
 final class RecorderTakeCover extends ConsumerStatefulWidget {
-  const RecorderTakeCover({required this.take, required this.width, required this.height, super.key});
+  const RecorderTakeCover({
+    required this.take,
+    this.width,
+    this.height,
+    this.topRightBadge,
+    this.showPlayOverlay = false,
+    super.key,
+  });
 
   final RecordingTake take;
-  final double width;
-  final double height;
+  final double? width;
+  final double? height;
+  final String? topRightBadge;
+  final bool showPlayOverlay;
 
   @override
   ConsumerState<RecorderTakeCover> createState() => RecorderTakeCoverState();
@@ -187,40 +196,90 @@ final class RecorderTakeCoverState extends ConsumerState<RecorderTakeCover> {
     final colors = DsTheme.colorsOf(context);
     final cover = ref.watch(recordingCoversProvider)[widget.take.filePath ?? ''];
     final duration = widget.take.duration;
-    return SizedBox(
-      width: widget.width,
-      height: widget.height,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: DsImage(
-              image: cover == null ? null : FileImage(File(cover)),
-              width: widget.width,
-              height: widget.height,
-              semanticLabel: widget.take.roomTitle,
-              fallback: DecoratedBox(
-                decoration: BoxDecoration(color: colors.accentTint, borderRadius: BorderRadius.circular(6)),
-                child: Center(child: DsIcon(DsIcons.video, size: 20, color: colors.accentText)),
+    final badge = (widget.topRightBadge ?? '').trim();
+    final stage = Stack(
+      fit: StackFit.expand,
+      children: [
+        DsImage(
+          image: cover == null ? null : FileImage(File(cover)),
+          width: widget.width,
+          height: widget.height,
+          semanticLabel: widget.take.roomTitle,
+          fallback: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [colors.control, colors.controlHover],
+              ),
+            ),
+            child: Center(child: DsIcon(DsIcons.video, size: 22, color: colors.textSubtle)),
+          ),
+        ),
+        if (widget.showPlayOverlay)
+          ColoredBox(
+            color: OnVideoColors.scrim,
+            child: Center(
+              child: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: colors.accent,
+                  shape: BoxShape.circle,
+                  boxShadow: const [BoxShadow(color: OnVideoColors.scrimDeep, blurRadius: 12, offset: Offset(0, 4))],
+                ),
+                alignment: Alignment.center,
+                child: DsIcon(DsIcons.play, size: 18, color: colors.onAccent),
               ),
             ),
           ),
-          if (duration != null)
-            Positioned(
-              right: 4,
-              bottom: 4,
-              child: DecoratedBox(
-                decoration: BoxDecoration(color: OnVideoColors.scrim, borderRadius: BorderRadius.circular(4)),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                  child: Text(
-                    formatRecordingDuration(duration),
-                    style: theme.typography.overline.copyWith(color: const Color(0xFFFFFFFF)),
+        if (badge.isNotEmpty)
+          PositionedDirectional(
+            top: 6,
+            end: 6,
+            child: DecoratedBox(
+              decoration: BoxDecoration(color: OnVideoColors.scrimDeep, borderRadius: BorderRadius.circular(5)),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                child: Text(
+                  badge,
+                  style: theme.typography.overline.copyWith(
+                    color: OnVideoColors.foreground,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    height: 1.1,
                   ),
                 ),
               ),
             ),
-        ],
-      ),
+          ),
+        if (duration != null)
+          PositionedDirectional(
+            end: 6,
+            bottom: 6,
+            child: DecoratedBox(
+              decoration: BoxDecoration(color: OnVideoColors.scrimDeep, borderRadius: BorderRadius.circular(5)),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                child: Text(
+                  formatRecordingDuration(duration),
+                  style: theme.typography.numeric(
+                    theme.typography.caption.copyWith(
+                      color: OnVideoColors.foreground,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      height: 1.1,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
+    if (widget.width != null || widget.height != null) {
+      return SizedBox(width: widget.width, height: widget.height, child: stage);
+    }
+    return stage;
   }
 }

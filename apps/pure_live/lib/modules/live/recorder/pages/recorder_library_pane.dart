@@ -160,6 +160,10 @@ final class _RecorderLibraryPaneState extends ConsumerState<RecorderLibraryPane>
 
   final Set<String> _selected = {};
 
+  /// Desktop defaults to the crisp File Manager list table; users can flip to
+  /// thumbnail grid anytime from the status bar.
+  bool _gridMode = false;
+
   /// A day as the viewer reads it: today and yesterday name themselves, so a
   /// week of takes reads as a calendar. Grouping uses the folder's real name;
   /// only this says it in words.
@@ -190,8 +194,6 @@ final class _RecorderLibraryPaneState extends ConsumerState<RecorderLibraryPane>
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final theme = DsTheme.of(context);
-    final colors = theme.colors;
     final library = ref.watch(recordingLibraryProvider);
     final scoped = scopeLibraryTakes(
       library.value ?? const <RecordingTake>[],
@@ -276,110 +278,418 @@ final class _RecorderLibraryPaneState extends ConsumerState<RecorderLibraryPane>
                 ],
               ),
             ),
-            (false, false) => _dayGroups(shown, inset),
+            (false, false) => _libraryBody(shown, filtered, shownKeys, filter.sort, inset),
           },
         ),
         if (filtered.isNotEmpty)
-          Padding(
-            padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s8),
-            child: Center(
-              child: DsPagination(page: page, pageCount: pageCount, onChanged: (next) => setState(() => _page = next)),
-            ),
-          ),
-        if (_selected.isNotEmpty)
-          Container(
-            decoration: BoxDecoration(
-              color: colors.surface,
-              border: Border(top: BorderSide(color: colors.border)),
-            ),
-            padding: EdgeInsets.fromLTRB(inset, DsSpace.s8, inset, DsSpace.s8),
-            child: Row(
-              spacing: DsSpace.s8,
-              children: [
-                DsCheckbox(
-                  value: shownKeys.isNotEmpty && shownKeys.every(_selected.contains),
-                  semanticLabel: t.recorder.selectAll,
-                  onChanged: (value) => setState(() {
-                    if (value == true) {
-                      _selected.addAll(shownKeys);
-                    } else {
-                      _selected.removeAll(shownKeys);
-                    }
-                  }),
-                ),
-                Expanded(
-                  child: Text(
-                    t.recorder.selectedCount(count: _selected.length),
-                    style: theme.typography.small.copyWith(color: colors.textMuted),
-                  ),
-                ),
-                DsButton(
-                  variant: DsButtonVariant.dangerSoft,
-                  size: DsSize.sm,
-                  leading: const DsIcon(DsIcons.trash2, size: 16),
-                  onPressed: () => unawaited(_deleteSelectedTakes(filtered)),
-                  child: Text(t.recorder.deleteSelected),
-                ),
-              ],
-            ),
-          ),
+          _statusBar(filtered: filtered, shownKeys: shownKeys, page: page, pageCount: pageCount, inset: inset),
       ],
     );
   }
 
-  /// The file list: one day after another, each day opening with its own
-  /// header and folding away under it.
-  ///
-  /// The days are ordinary slivers of one list rather than a
-  /// `SliverMainAxisGroup` around a pinned header: the group emits a geometry
-  /// whose layout extent exceeds its paint extent once a pinned child sits
-  /// inside it, which aborts the viewport's layout and leaves the next pointer
-  /// event hit-testing slivers that were never laid out.
-  Widget _dayGroups(List<RecordingTake> shown, double inset) {
+  /// Bottom file-manager status bar: selection actions or total file count &
+  /// disk footprint, inline pagination, and list/grid view switch.
+  Widget _statusBar({
+    required List<RecordingTake> filtered,
+    required Set<String> shownKeys,
+    required int page,
+    required int pageCount,
+    required double inset,
+  }) {
     final t = context.t;
-    final grouped = <String, List<RecordingTake>>{};
-    for (final take in shown) {
-      grouped.putIfAbsent(take.day, () => <RecordingTake>[]).add(take);
-    }
-    return Padding(
-      padding: EdgeInsets.fromLTRB(inset, DsSpace.s8, inset, DsSpace.s12),
-      child: CustomScrollView(
-        slivers: [
-          for (final entry in grouped.entries) ...[
-            SliverToBoxAdapter(
-              child: _DayHeader(
-                title: _dayTitle(entry.key),
-                summary: t.recorder.groupSummary(
-                  count: entry.value.length,
-                  size: formatRecordingBytes(entry.value.fold<int>(0, (total, take) => total + take.bytes)),
+    final theme = DsTheme.of(context);
+    final colors = theme.colors;
+    final totalBytes = filtered.fold<int>(0, (sum, take) => sum + take.bytes);
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border(top: BorderSide(color: colors.border)),
+      ),
+      padding: EdgeInsets.fromLTRB(inset, DsSpace.s6, inset, DsSpace.s6),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth >= 600;
+          final leading = _selected.isNotEmpty
+              ? Wrap(
+                  spacing: DsSpace.s8,
+                  runSpacing: DsSpace.s6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    DsCheckbox(
+                      value: shownKeys.isNotEmpty && shownKeys.every(_selected.contains),
+                      semanticLabel: t.recorder.selectAll,
+                      onChanged: (value) => setState(() {
+                        if (value == true) {
+                          _selected.addAll(shownKeys);
+                        } else {
+                          _selected.removeAll(shownKeys);
+                        }
+                      }),
+                    ),
+                    Text(
+                      t.recorder.selectedCount(count: _selected.length),
+                      style: theme.typography.small.copyWith(color: colors.text, fontWeight: FontWeight.w500),
+                    ),
+                    DsButton(
+                      variant: DsButtonVariant.dangerSoft,
+                      size: DsSize.xs,
+                      leading: const DsIcon(DsIcons.trash2, size: 14),
+                      onPressed: () => unawaited(_deleteSelectedTakes(filtered)),
+                      child: Text(t.recorder.deleteSelected),
+                    ),
+                    DsButton(
+                      variant: DsButtonVariant.ghost,
+                      size: DsSize.xs,
+                      onPressed: () => setState(_selected.clear),
+                      child: Text(t.common.cancel),
+                    ),
+                  ],
+                )
+              : Text(
+                  t.recorder.librarySummary(count: filtered.length, size: formatRecordingBytes(totalBytes)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.typography.numeric(theme.typography.caption.copyWith(color: colors.textMuted)),
+                );
+          final viewSwitch = constraints.maxWidth >= 680
+              ? Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 2,
+                  children: [
+                    DsButton.icon(
+                      variant: !_gridMode ? DsButtonVariant.secondary : DsButtonVariant.ghost,
+                      size: DsSize.xs,
+                      semanticLabel: t.recorder.tabFiles,
+                      onPressed: () => setState(() => _gridMode = false),
+                      icon: const DsIcon(DsIcons.list, size: 14),
+                    ),
+                    DsButton.icon(
+                      variant: _gridMode ? DsButtonVariant.secondary : DsButtonVariant.ghost,
+                      size: DsSize.xs,
+                      semanticLabel: t.recorder.tabFiles,
+                      onPressed: () => setState(() => _gridMode = true),
+                      icon: const DsIcon(DsIcons.layoutGrid, size: 14),
+                    ),
+                  ],
+                )
+              : null;
+          if (!wide) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: DsSpace.s6,
+              children: [
+                leading,
+                if (pageCount > 1)
+                  Align(
+                    child: DsPagination(
+                      page: page,
+                      pageCount: pageCount,
+                      onChanged: (next) => setState(() => _page = next),
+                    ),
+                  ),
+              ],
+            );
+          }
+          return Row(
+            spacing: DsSpace.s8,
+            children: [
+              Expanded(child: leading),
+              if (pageCount > 1)
+                DsPagination(page: page, pageCount: pageCount, onChanged: (next) => setState(() => _page = next)),
+              ?viewSwitch,
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  /// Renders the file library: desktop defaults to a crisp Finder/Explorer-like
+  /// sortable table list, with optional thumbnail grid and responsive compact
+  /// rows on narrow screens.
+  Widget _libraryBody(
+    List<RecordingTake> shown,
+    List<RecordingTake> filtered,
+    Set<String> shownKeys,
+    RecorderLibrarySort sort,
+    double inset,
+  ) {
+    final t = context.t;
+    final colors = DsTheme.colorsOf(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final contentWidth = math.max(0, constraints.maxWidth - inset * 2);
+        if (!_gridMode && contentWidth >= 680) {
+          return _fileManagerTable(
+            shown: shown,
+            shownKeys: shownKeys,
+            sort: sort,
+            inset: inset,
+            contentWidth: contentWidth.toDouble(),
+          );
+        }
+        final grouped = <String, List<RecordingTake>>{};
+        for (final take in shown) {
+          grouped.putIfAbsent(take.day, () => <RecordingTake>[]).add(take);
+        }
+        final useGrid = _gridMode && contentWidth >= 560;
+        final columns = contentWidth >= 1120
+            ? 4
+            : contentWidth >= 820
+            ? 3
+            : 2;
+        return Padding(
+          padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s12),
+          child: CustomScrollView(
+            slivers: [
+              for (final entry in grouped.entries) ...[
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: DsSpace.s8, bottom: DsSpace.s6),
+                    child: _DayHeader(
+                      title: _dayTitle(entry.key),
+                      summary: t.recorder.groupSummary(
+                        count: entry.value.length,
+                        size: formatRecordingBytes(entry.value.fold<int>(0, (total, take) => total + take.bytes)),
+                      ),
+                      collapsed: _collapsed.contains(entry.key),
+                      onToggle: () => setState(() {
+                        if (!_collapsed.remove(entry.key)) _collapsed.add(entry.key);
+                      }),
+                    ),
+                  ),
                 ),
-                collapsed: _collapsed.contains(entry.key),
-                onToggle: () => setState(() {
-                  if (!_collapsed.remove(entry.key)) _collapsed.add(entry.key);
-                }),
+                if (!_collapsed.contains(entry.key))
+                  if (useGrid)
+                    SliverGrid(
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: columns,
+                        mainAxisSpacing: DsSpace.s12,
+                        crossAxisSpacing: DsSpace.s12,
+                        mainAxisExtent: ((contentWidth - (columns - 1) * DsSpace.s12) / columns) * 9 / 16 + 86,
+                      ),
+                      delegate: SliverChildBuilderDelegate((context, index) {
+                        final take = entry.value[index];
+                        return KeyedSubtree(
+                          key: ValueKey(take.filePath ?? take.folder),
+                          child: _TakeGridCard(
+                            take: take,
+                            selected: _selected.contains(take.filePath ?? take.folder),
+                            selectionMode: _selected.isNotEmpty,
+                            onSelect: () => _toggle(take),
+                            onPlay: () => _selected.isNotEmpty ? _toggle(take) : _play(take),
+                            onOpenRoom: take.task == null ? null : () => widget.onOpenRoom(take),
+                            onDelete: () => unawaited(_confirmDeleteTake(take)),
+                            openRoomLabel: widget.openRoomLabel ?? t.recorder.openRoom,
+                            platformName: widget.platformName,
+                          ),
+                        );
+                      }, childCount: entry.value.length),
+                    )
+                  else
+                    SliverToBoxAdapter(
+                      child: DecoratedBox(
+                        decoration: DsBoxDecoration(
+                          color: colors.surface,
+                          borderRadius: BorderRadius.circular(DsTheme.of(context).radii.card),
+                          shadows: [DsShadow.innerRing(colors.border)],
+                        ),
+                        child: Column(
+                          children: [
+                            for (var i = 0; i < entry.value.length; i++) ...[
+                              if (i > 0)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12),
+                                  child: DsLine(color: colors.border),
+                                ),
+                              _TakeRow(
+                                key: ValueKey(entry.value[i].filePath ?? entry.value[i].folder),
+                                take: entry.value[i],
+                                selected: _selected,
+                                onSelect: _toggle,
+                                onPlay: () => _selected.isNotEmpty ? _toggle(entry.value[i]) : _play(entry.value[i]),
+                                onOpenRoom: entry.value[i].task == null
+                                    ? null
+                                    : () => widget.onOpenRoom(entry.value[i]),
+                                onDelete: () => unawaited(_confirmDeleteTake(entry.value[i])),
+                                openRoomLabel: widget.openRoomLabel ?? t.recorder.openRoom,
+                                platformName: widget.platformName,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  /// Desktop File Manager table view: sticky sortable header row + clean
+  /// tabular rows with thumbnail, metadata columns, and hover action icons.
+  Widget _fileManagerTable({
+    required List<RecordingTake> shown,
+    required Set<String> shownKeys,
+    required RecorderLibrarySort sort,
+    required double inset,
+    required double contentWidth,
+  }) {
+    final t = context.t;
+    final theme = DsTheme.of(context);
+    final colors = theme.colors;
+    final sortController = ref.read(recorderLibraryFilterProvider.notifier);
+    final showFormat = contentWidth >= 860;
+    final showPlatform = contentWidth >= 740;
+    final allSelected = shownKeys.isNotEmpty && shownKeys.every(_selected.contains);
+
+    Widget headerCell(
+      String label, {
+      double? width,
+      TextAlign align = TextAlign.start,
+      bool active = false,
+      bool ascending = false,
+      VoidCallback? onTap,
+    }) {
+      final text = Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: align == TextAlign.end ? MainAxisAlignment.end : MainAxisAlignment.start,
+        spacing: 3,
+        children: [
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.typography.caption.copyWith(
+                color: active ? colors.text : colors.textMuted,
+                fontWeight: active ? FontWeight.w600 : FontWeight.w500,
               ),
             ),
-            if (!_collapsed.contains(entry.key))
-              SliverList(
-                delegate: SliverChildBuilderDelegate((context, index) {
-                  final take = entry.value[index];
-                  return KeyedSubtree(
-                    key: ValueKey(take.filePath ?? take.folder),
-                    child: _TakeRow(
+          ),
+          if (active) DsIcon(ascending ? DsIcons.chevronUp : DsIcons.chevronDown, size: 12, color: colors.accent),
+        ],
+      );
+      final inner = onTap == null
+          ? Align(
+              alignment: align == TextAlign.end ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+              child: text,
+            )
+          : DsPressable(
+              semanticLabel: label,
+              onPressed: onTap,
+              builder: (context, states, _) => Align(
+                alignment: align == TextAlign.end ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+                child: text,
+              ),
+            );
+      if (width != null) return SizedBox(width: width, child: inner);
+      return Expanded(child: inner);
+    }
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(inset, DsSpace.s8, inset, DsSpace.s8),
+      child: DecoratedBox(
+        decoration: DsBoxDecoration(
+          color: colors.surface,
+          borderRadius: BorderRadius.circular(theme.radii.card),
+          shadows: [DsShadow.innerRing(colors.border)],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(theme.radii.card),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Sticky column header
+              Container(
+                height: 36,
+                padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12),
+                decoration: BoxDecoration(
+                  color: colors.control,
+                  border: Border(bottom: BorderSide(color: colors.border)),
+                ),
+                child: Row(
+                  spacing: DsSpace.s12,
+                  children: [
+                    SizedBox(
+                      width: 22,
+                      child: DsCheckbox(
+                        value: allSelected,
+                        semanticLabel: t.recorder.selectAll,
+                        onChanged: (value) => setState(() {
+                          if (value == true) {
+                            _selected.addAll(shownKeys);
+                          } else {
+                            _selected.removeAll(shownKeys);
+                          }
+                        }),
+                      ),
+                    ),
+                    headerCell(
+                      t.recorder.sortName,
+                      active: sort == RecorderLibrarySort.name,
+                      ascending: true,
+                      onTap: () => sortController.setSort(RecorderLibrarySort.name),
+                    ),
+                    if (showPlatform) headerCell(t.recorder.filterPlatformGroup, width: 92),
+                    if (showFormat) headerCell(t.room.recordLabelQuality, width: 96),
+                    headerCell(
+                      t.recorder.sortDuration,
+                      width: 74,
+                      align: TextAlign.end,
+                      active: sort == RecorderLibrarySort.duration,
+                      onTap: () => sortController.setSort(RecorderLibrarySort.duration),
+                    ),
+                    headerCell(
+                      t.recorder.sortSize,
+                      width: 82,
+                      align: TextAlign.end,
+                      active: sort == RecorderLibrarySort.size,
+                      onTap: () => sortController.setSort(RecorderLibrarySort.size),
+                    ),
+                    headerCell(
+                      t.recorder.sortNewest,
+                      width: 112,
+                      align: TextAlign.end,
+                      active: sort == RecorderLibrarySort.newest || sort == RecorderLibrarySort.oldest,
+                      ascending: sort == RecorderLibrarySort.oldest,
+                      onTap: () => sortController.setSort(
+                        sort == RecorderLibrarySort.newest ? RecorderLibrarySort.oldest : RecorderLibrarySort.newest,
+                      ),
+                    ),
+                    const SizedBox(width: 96),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: ListView.separated(
+                  itemCount: shown.length,
+                  separatorBuilder: (_, _) => DsLine(color: colors.border),
+                  itemBuilder: (context, index) {
+                    final take = shown[index];
+                    final key = take.filePath ?? take.folder;
+                    return _FileManagerRow(
+                      key: ValueKey(key),
                       take: take,
-                      selected: _selected,
-                      onSelect: _toggle,
-                      onPlay: () => _play(take),
+                      selected: _selected.contains(key),
+                      showPlatform: showPlatform,
+                      showFormat: showFormat,
+                      onSelect: () => _toggle(take),
+                      onPlay: () => _selected.isNotEmpty ? _toggle(take) : _play(take),
+                      onOpenFolder: () => unawaited(openDownloadedPath(context, take.folder)),
                       onOpenRoom: take.task == null ? null : () => widget.onOpenRoom(take),
                       onDelete: () => unawaited(_confirmDeleteTake(take)),
                       openRoomLabel: widget.openRoomLabel ?? t.recorder.openRoom,
                       platformName: widget.platformName,
-                    ),
-                  );
-                }, childCount: entry.value.length),
+                    );
+                  },
+                ),
               ),
-          ],
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -520,15 +830,19 @@ Future<void> playRecordingTake(
 }) async {
   final t = context.t;
   final root = ref.read(appPathsProvider).recordings.path;
+  final covers = ref.read(recordingCoversProvider);
   final items = <MediaPreviewItem>[];
   for (final candidate in around) {
     final file = candidate.filePath;
     if (!candidate.playable || file == null || file.isEmpty) continue;
+    final extractedCover = covers[file] ?? '';
+    final cover = extractedCover.isNotEmpty ? extractedCover : (candidate.task?.coverUrl ?? '').trim();
     items.add(
       MediaPreviewItem(
         id: file,
         title: candidate.roomTitle,
         path: file,
+        cover: cover,
         groupPath: p.join(root, candidate.kind, candidate.day, candidate.platformFolder, candidate.roomFolder),
         groupLabel: [
           candidate.dayTitle(today: t.history.today, yesterday: t.history.yesterday),
@@ -825,11 +1139,7 @@ String recorderLibrarySortLabel(Translations t, RecorderLibrarySort order) => sw
   RecorderLibrarySort.duration => t.recorder.sortDuration,
 };
 
-/// The day's header: what it folds away, how many takes it holds and how big
-/// they are together.
-///
-/// It paints its own background because the rows scroll under it; a
-/// transparent one would print the date through the take it is passing.
+/// Airy collapsible day divider: date label + subtle count/size pill + hairline.
 final class _DayHeader extends StatelessWidget {
   const _DayHeader({required this.title, required this.summary, required this.collapsed, required this.onToggle});
 
@@ -838,42 +1148,195 @@ final class _DayHeader extends StatelessWidget {
   final bool collapsed;
   final VoidCallback onToggle;
 
-  /// The header's own height: one label line with its breathing room.
-  static const double _height = 36;
+  @override
+  Widget build(BuildContext context) {
+    final theme = DsTheme.of(context);
+    final colors = theme.colors;
+    return DsPressable(
+      onPressed: onToggle,
+      builder: (context, states, _) {
+        final hovered = states.contains(WidgetState.hovered);
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: DsSpace.s4),
+          child: Row(
+            spacing: DsSpace.s8,
+            children: [
+              DsIcon(
+                collapsed ? DsIcons.chevronRight : DsIcons.chevronDown,
+                size: 15,
+                color: hovered ? colors.text : colors.textMuted,
+              ),
+              Text(title, style: theme.typography.bodyStrong.copyWith(color: colors.text)),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colors.control,
+                  borderRadius: BorderRadius.circular(DsRadii.pill),
+                  border: Border.all(color: colors.border),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: 2),
+                  child: Text(summary, style: theme.typography.caption.copyWith(color: colors.textMuted)),
+                ),
+              ),
+              Expanded(child: DsLine(color: colors.border)),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Modern video-gallery card for desktop & tablet recording libraries:
+/// edge-to-edge 16:9 thumbnail with hover play overlay, top-left selection
+/// checkbox, top-right format/resolution badge, bottom-right duration pill,
+/// and a clean 2-line title + metadata footer below.
+final class _TakeGridCard extends StatefulWidget {
+  const _TakeGridCard({
+    required this.take,
+    required this.selected,
+    required this.selectionMode,
+    required this.onSelect,
+    required this.onPlay,
+    required this.onOpenRoom,
+    required this.onDelete,
+    required this.openRoomLabel,
+    required this.platformName,
+  });
+
+  final RecordingTake take;
+  final bool selected;
+  final bool selectionMode;
+  final VoidCallback onSelect;
+  final VoidCallback onPlay;
+  final VoidCallback? onOpenRoom;
+  final VoidCallback onDelete;
+  final String openRoomLabel;
+  final String Function(String platformId) platformName;
+
+  @override
+  State<_TakeGridCard> createState() => _TakeGridCardState();
+}
+
+final class _TakeGridCardState extends State<_TakeGridCard> {
+  bool _hovered = false;
 
   @override
   Widget build(BuildContext context) {
     final theme = DsTheme.of(context);
     final colors = theme.colors;
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: _height),
-      child: ColoredBox(
-        color: colors.surface,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border(bottom: BorderSide(color: colors.border)),
-          ),
-          child: DsPressable(
-            onPressed: onToggle,
-            builder: (context, states, _) => Padding(
-              padding: const EdgeInsets.symmetric(horizontal: DsSpace.s4, vertical: DsSpace.s6),
-              child: Row(
-                spacing: DsSpace.s8,
-                children: [
-                  DsIcon(collapsed ? DsIcons.chevronRight : DsIcons.chevronDown, size: 16, color: colors.textMuted),
-                  Text(title, style: theme.typography.labelStrong.copyWith(color: colors.text)),
-                  Expanded(
-                    child: Text(
-                      summary,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.end,
-                      style: theme.typography.caption.copyWith(color: colors.textMuted),
+    final take = widget.take;
+    final task = take.task;
+    final name = take.roomTitle;
+    final anchor = (task?.anchorName ?? '').trim();
+    final avatarUrl = (task?.anchorAvatarUrl ?? '').trim();
+    final avatarLabel = anchor.isNotEmpty ? anchor : _initialsOfTitle(name);
+    final ownsTask = task != null && (take.filePath == null || taskOwnsFile(task, take.filePath!));
+    final formatBadge = [
+      if (ownsTask && task.videoHeight > 0) '${task.videoHeight}P',
+      if (take.filePath case final file?) p.extension(file).replaceFirst('.', '').toUpperCase(),
+    ].where((part) => part.isNotEmpty).join(' · ');
+    final meta = [
+      if (anchor.isNotEmpty) anchor,
+      widget.platformName(take.platformId),
+      if (take.bytes > 0) formatRecordingBytes(take.bytes),
+      formatRecordingMoment(take.takenAt),
+    ].where((part) => part.isNotEmpty).join(' · ');
+
+    return MouseRegion(
+      onEnter: (_) {
+        if (mounted) setState(() => _hovered = true);
+      },
+      onExit: (_) {
+        if (mounted) setState(() => _hovered = false);
+      },
+      child: DsCard(
+        onPressed: take.playable ? widget.onPlay : null,
+        style: DsCardStyle(
+          padding: EdgeInsets.zero,
+          borderRadius: BorderRadius.circular(theme.radii.card),
+          shadows: widget.selected
+              ? [DsShadow.innerRing(colors.accent, width: 2)]
+              : [DsShadow.innerRing(_hovered ? colors.borderControl : colors.border)],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(theme.radii.card),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    RecorderTakeCover(
+                      take: take,
+                      topRightBadge: formatBadge,
+                      showPlayOverlay: _hovered && take.playable && !widget.selectionMode,
                     ),
-                  ),
-                ],
+                    if (_hovered || widget.selected || widget.selectionMode)
+                      PositionedDirectional(
+                        top: DsSpace.s6,
+                        start: DsSpace.s6,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: colors.surface.withValues(alpha: 0.90),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(2),
+                            child: DsCheckbox(
+                              value: widget.selected,
+                              semanticLabel: name,
+                              onChanged: (_) => widget.onSelect(),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s8, DsSpace.s6, DsSpace.s8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: DsSpace.s6,
+                  children: [
+                    Text(
+                      name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.typography.labelStrong.copyWith(color: colors.text, height: 1.3),
+                    ),
+                    Row(
+                      spacing: DsSpace.s6,
+                      children: [
+                        DsAvatar(
+                          initials: avatarInitials(avatarLabel),
+                          image: avatarUrl.isEmpty ? null : cachedImage(avatarUrl, policy: ImageCachePolicies.avatar),
+                          size: DsSize.xs,
+                          semanticLabel: avatarLabel,
+                        ),
+                        Expanded(
+                          child: Text(
+                            meta,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.typography.caption.copyWith(color: colors.textMuted),
+                          ),
+                        ),
+                        _TakeRowMenu(
+                          take: take,
+                          onPlay: take.playable ? widget.onPlay : null,
+                          onOpenRoom: widget.onOpenRoom,
+                          onDelete: widget.onDelete,
+                          openRoomLabel: widget.openRoomLabel,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -881,9 +1344,241 @@ final class _DayHeader extends StatelessWidget {
   }
 }
 
-/// One take as the subscription cards draw a room: the selection, the cover
-/// with its length, the avatar and the room's name over the take's own line,
-/// the facts as small chips, and the four verbs at the header's right.
+/// One desktop File Manager row: checkbox, 16:9 thumbnail, title + anchor,
+/// platform, format/resolution, tabular duration/size/date, and hover actions.
+final class _FileManagerRow extends ConsumerStatefulWidget {
+  const _FileManagerRow({
+    required this.take,
+    required this.selected,
+    required this.showPlatform,
+    required this.showFormat,
+    required this.onSelect,
+    required this.onPlay,
+    required this.onOpenFolder,
+    required this.onOpenRoom,
+    required this.onDelete,
+    required this.openRoomLabel,
+    required this.platformName,
+    super.key,
+  });
+
+  final RecordingTake take;
+  final bool selected;
+  final bool showPlatform;
+  final bool showFormat;
+  final VoidCallback onSelect;
+  final VoidCallback onPlay;
+  final VoidCallback onOpenFolder;
+  final VoidCallback? onOpenRoom;
+  final VoidCallback onDelete;
+  final String openRoomLabel;
+  final String Function(String platformId) platformName;
+
+  @override
+  ConsumerState<_FileManagerRow> createState() => _FileManagerRowState();
+}
+
+final class _FileManagerRowState extends ConsumerState<_FileManagerRow> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final theme = DsTheme.of(context);
+    final colors = theme.colors;
+    final take = widget.take;
+    final task = take.task;
+    final name = take.roomTitle;
+    final anchor = (task?.anchorName ?? '').trim();
+    final ownsTask = task != null && (take.filePath == null || taskOwnsFile(task, take.filePath!));
+    final ext = take.filePath == null ? '' : p.extension(take.filePath!).replaceFirst('.', '').toUpperCase();
+    final formatParts = <String>[if (ownsTask && task.videoHeight > 0) '${task.videoHeight}P', if (ext.isNotEmpty) ext];
+    final formatLabel = formatParts.isEmpty ? '—' : formatParts.join(' · ');
+    final site = ref.watch(sitesProvider).getById(take.platformId);
+    final siteIcon = localizedSiteIcon(site, size: 14);
+    final subtitleParts = <String>[
+      if (anchor.isNotEmpty && anchor != name) anchor,
+      if (take.name.isNotEmpty && take.name != name) take.name,
+    ];
+    final subtitle = subtitleParts.join(' · ');
+
+    return MouseRegion(
+      onEnter: (_) {
+        if (mounted) setState(() => _hovered = true);
+      },
+      onExit: (_) {
+        if (mounted) setState(() => _hovered = false);
+      },
+      child: DsPressable(
+        semanticLabel: name,
+        onPressed: take.playable ? widget.onPlay : null,
+        builder: (context, states, _) => Container(
+          height: 54,
+          padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12),
+          color: widget.selected
+              ? colors.accent.withValues(alpha: 0.10)
+              : _hovered
+              ? colors.hover
+              : null,
+          child: Row(
+            spacing: DsSpace.s12,
+            children: [
+              SizedBox(
+                width: 22,
+                child: DsCheckbox(value: widget.selected, semanticLabel: name, onChanged: (_) => widget.onSelect()),
+              ),
+              Expanded(
+                child: Row(
+                  spacing: DsSpace.s12,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(5),
+                      child: RecorderTakeCover(
+                        take: take,
+                        width: 64,
+                        height: 36,
+                        showPlayOverlay: _hovered && take.playable,
+                      ),
+                    ),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 2,
+                        children: [
+                          Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.typography.small.copyWith(color: colors.text, fontWeight: FontWeight.w500),
+                          ),
+                          if (subtitle.isNotEmpty)
+                            Text(
+                              subtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.typography.caption.copyWith(color: colors.textMuted, fontSize: 11),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (widget.showPlatform)
+                SizedBox(
+                  width: 92,
+                  child: Row(
+                    spacing: DsSpace.s6,
+                    children: [
+                      ?siteIcon,
+                      Expanded(
+                        child: Text(
+                          widget.platformName(take.platformId),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.typography.caption.copyWith(color: colors.textMuted),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              if (widget.showFormat)
+                SizedBox(
+                  width: 96,
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(color: colors.control, borderRadius: BorderRadius.circular(5)),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        child: Text(
+                          formatLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.typography.numeric(
+                            theme.typography.caption.copyWith(color: colors.textMuted, fontSize: 11),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              SizedBox(
+                width: 74,
+                child: Text(
+                  take.duration == null ? '—' : formatRecordingDuration(take.duration!),
+                  textAlign: TextAlign.end,
+                  maxLines: 1,
+                  style: theme.typography.numeric(theme.typography.caption.copyWith(color: colors.textMuted)),
+                ),
+              ),
+              SizedBox(
+                width: 82,
+                child: Text(
+                  take.bytes > 0 ? formatRecordingBytes(take.bytes) : '—',
+                  textAlign: TextAlign.end,
+                  maxLines: 1,
+                  style: theme.typography.numeric(theme.typography.caption.copyWith(color: colors.text)),
+                ),
+              ),
+              SizedBox(
+                width: 112,
+                child: Text(
+                  formatRecordingMoment(take.takenAt),
+                  textAlign: TextAlign.end,
+                  maxLines: 1,
+                  style: theme.typography.numeric(theme.typography.caption.copyWith(color: colors.textMuted)),
+                ),
+              ),
+              SizedBox(
+                width: 96,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  spacing: 2,
+                  children: [
+                    if (_hovered && take.playable)
+                      DsTooltip(
+                        message: t.recorder.playRecording,
+                        child: DsButton.icon(
+                          variant: DsButtonVariant.ghost,
+                          size: DsSize.xs,
+                          semanticLabel: t.recorder.playRecording,
+                          onPressed: widget.onPlay,
+                          icon: const DsIcon(DsIcons.play, size: 14),
+                        ),
+                      ),
+                    if (_hovered)
+                      DsTooltip(
+                        message: t.recorder.openFolder,
+                        child: DsButton.icon(
+                          variant: DsButtonVariant.ghost,
+                          size: DsSize.xs,
+                          semanticLabel: t.recorder.openFolder,
+                          onPressed: widget.onOpenFolder,
+                          icon: const DsIcon(DsIcons.folderOpen, size: 14),
+                        ),
+                      ),
+                    _TakeRowMenu(
+                      take: take,
+                      onPlay: take.playable ? widget.onPlay : null,
+                      onOpenRoom: widget.onOpenRoom,
+                      onDelete: widget.onDelete,
+                      openRoomLabel: widget.openRoomLabel,
+                      onSelect: widget.onSelect,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Compact file-manager row for narrow/phone viewports inside a bordered surface.
 final class _TakeRow extends StatelessWidget {
   const _TakeRow({
     required this.take,
@@ -894,6 +1589,7 @@ final class _TakeRow extends StatelessWidget {
     required this.onDelete,
     required this.openRoomLabel,
     required this.platformName,
+    super.key,
   });
 
   final RecordingTake take;
@@ -902,186 +1598,146 @@ final class _TakeRow extends StatelessWidget {
   final VoidCallback onPlay;
   final VoidCallback? onOpenRoom;
   final VoidCallback onDelete;
-
-  /// The pane's word for going to the room, so a channel library names its
-  /// own page instead of a live room.
   final String openRoomLabel;
-
   final String Function(String platformId) platformName;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DsTheme.of(context);
+    final colors = theme.colors;
+    final key = take.filePath ?? take.folder;
+    final isSelected = selected.contains(key);
+    final name = take.roomTitle;
+    final task = take.task;
+    final anchor = (task?.anchorName ?? '').trim();
+    final meta = [
+      platformName(take.platformId),
+      if (anchor.isNotEmpty) anchor,
+      if (take.bytes > 0) formatRecordingBytes(take.bytes),
+      formatRecordingMoment(take.takenAt),
+    ].where((part) => part.isNotEmpty).join(' · ');
+    final ext = take.filePath == null ? '' : p.extension(take.filePath!).replaceFirst('.', '').toUpperCase();
+
+    return DsPressable(
+      semanticLabel: name,
+      onPressed: take.playable ? onPlay : null,
+      builder: (context, states, _) {
+        final hovered = states.contains(WidgetState.hovered);
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s8),
+          color: isSelected
+              ? colors.accent.withValues(alpha: 0.10)
+              : hovered
+              ? colors.hover
+              : null,
+          child: Row(
+            spacing: DsSpace.s12,
+            children: [
+              if (selected.isNotEmpty)
+                DsCheckbox(value: isSelected, semanticLabel: name, onChanged: (_) => onSelect(take)),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: RecorderTakeCover(take: take, width: 88, height: 50, topRightBadge: ext),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 3,
+                  children: [
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.typography.small.copyWith(color: colors.text, fontWeight: FontWeight.w500),
+                    ),
+                    Text(
+                      meta,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.typography.numeric(
+                        theme.typography.caption.copyWith(color: colors.textMuted, fontSize: 11),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              _TakeRowMenu(
+                take: take,
+                onPlay: take.playable ? onPlay : null,
+                onOpenRoom: onOpenRoom,
+                onDelete: onDelete,
+                openRoomLabel: openRoomLabel,
+                onSelect: () => onSelect(take),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Shared overflow menu for both gallery cards and compact rows.
+final class _TakeRowMenu extends StatelessWidget {
+  const _TakeRowMenu({
+    required this.take,
+    required this.onPlay,
+    required this.onOpenRoom,
+    required this.onDelete,
+    required this.openRoomLabel,
+    this.onSelect,
+  });
+
+  final RecordingTake take;
+  final VoidCallback? onPlay;
+  final VoidCallback? onOpenRoom;
+  final VoidCallback onDelete;
+  final String openRoomLabel;
+  final VoidCallback? onSelect;
 
   @override
   Widget build(BuildContext context) {
     final t = context.t;
     final theme = DsTheme.of(context);
     final colors = theme.colors;
-    final key = take.filePath ?? take.folder;
-    final name = take.roomTitle;
-    final ok = take.playable;
-    final task = take.task;
-    final duration = take.duration;
-    final anchor = (task?.anchorName ?? '').trim();
-    final avatarUrl = (task?.anchorAvatarUrl ?? '').trim();
-    // The stats the transfer used to spend two rows on — who was live,
-    // when, how much disk it took and at what rate — one muted line, the
-    // way the download queues' captions read.
-    final caption = [
-      platformName(take.platformId),
-      anchor,
-      formatRecordingMoment(take.takenAt),
-      if (take.bytes > 0) formatRecordingBytes(take.bytes),
-      if (duration != null) formatRecordingBitrate(take.bytes, duration),
-    ].where((part) => part.isNotEmpty).join(' · ');
-    final hang = recorderPunctuationHang(name, theme.typography.heading.fontSize ?? 14);
-    // The store keeps one row per room, so its media facts belong to the last
-    // take only; an older file under the same row must not wear them.
-    final ownsTask = task != null && (take.filePath == null || taskOwnsFile(task, take.filePath!));
-    // The length sits on the cover; the file's own shape — its container
-    // and its pixels — stays in the chip row.
-    final chips = [
-      if (take.filePath case final file?) p.extension(file).replaceFirst('.', '').toUpperCase(),
-      if (ownsTask && task.videoWidth > 0 && task.videoHeight > 0) '${task.videoWidth}×${task.videoHeight}',
-    ].where((part) => part.isNotEmpty).toList();
-    final avatarLabel = anchor.isNotEmpty ? anchor : _initialsOfTitle(name);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: DsSpace.s4),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final width = constraints.maxWidth;
-          final (coverWidth, coverHeight) = width >= 700 ? (160.0, 90.0) : (96.0, 54.0);
-          // Four verbs in two rows of two, the same shape the subscription
-          // cards use: what the take does first, what it names second.
-          // The play verb stands alone where the window affords it; the rest
-          // of what a recording can do — into its room, its folder, out of
-          // the library — folds into the ⋯ menu the download queues' rows
-          // wear, so a card carries two controls instead of a keypad.
-          final verbs = Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: DsSpace.s4,
-            children: [
-              DsButton(
-                variant: DsButtonVariant.primary,
-                size: DsSize.sm,
-                leading: const DsIcon(DsIcons.play, size: 14),
-                onPressed: ok ? onPlay : null,
-                child: Text(t.recorder.playRecording),
-              ),
-              DsMenuAnchor(
-                semanticLabel: t.common.more,
-                align: DsAlign.end,
-                builder: (context, controller, child) => DsPressable(
-                  semanticLabel: t.common.more,
-                  onPressed: controller.toggle,
-                  builder: (context, states, _) {
-                    final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
-                    return Padding(
-                      padding: const EdgeInsets.all(DsSpace.s4),
-                      child: DsIcon(
-                        DsIcons.ellipsisVertical,
-                        size: theme.sizes.iconSm,
-                        color: lit ? colors.text : colors.textSubtle,
-                      ),
-                    );
-                  },
-                ),
-                items: [
-                  DsMenuItem(
-                    leading: const DsIcon(DsIcons.externalLink),
-                    label: Text(openRoomLabel),
-                    onPressed: onOpenRoom,
-                  ),
-                  DsMenuItem(
-                    leading: const DsIcon(DsIcons.folderOpen),
-                    label: Text(t.recorder.openFolder),
-                    onPressed: () => unawaited(openDownloadedPath(context, take.folder)),
-                  ),
-                  const DsMenuDivider(),
-                  DsMenuItem(
-                    leading: const DsIcon(DsIcons.trash2),
-                    label: Text(t.recorder.delete),
-                    destructive: true,
-                    onPressed: onDelete,
-                  ),
-                ],
-              ),
-            ],
-          );
-          final content = Row(
-            spacing: DsSpace.s16,
-            children: [
-              DsCheckbox(value: selected.contains(key), semanticLabel: name, onChanged: (_) => onSelect(take)),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: RecorderTakeCover(take: take, width: coverWidth, height: coverHeight),
-              ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: DsSpace.s4,
-                  children: [
-                    Row(
-                      spacing: DsSpace.s8,
-                      children: [
-                        DsAvatar(
-                          initials: avatarInitials(avatarLabel),
-                          image: avatarUrl.isEmpty ? null : cachedImage(avatarUrl, policy: ImageCachePolicies.avatar),
-                          size: DsSize.sm,
-                          semanticLabel: avatarLabel,
-                        ),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            spacing: 1,
-                            children: [
-                              Text(
-                                name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.typography.heading.copyWith(color: colors.text),
-                              ),
-                              if (caption.isNotEmpty)
-                                Padding(
-                                  padding: EdgeInsetsDirectional.only(start: hang),
-                                  child: Text(
-                                    caption,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.typography.caption.copyWith(color: colors.textMuted),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (chips.isNotEmpty)
-                      Wrap(
-                        spacing: DsSpace.s6,
-                        runSpacing: DsSpace.s4,
-                        children: [for (final chip in chips) RecorderTagChip(text: chip)],
-                      ),
-                  ],
-                ),
-              ),
-              if (width >= 620) ...[const SizedBox(width: DsSpace.s16), verbs],
-            ],
-          );
-          return DsCard(
-            onPressed: onPlay,
-            style: DsCardStyle(
-              padding: const EdgeInsets.all(DsSpace.s16),
-              borderRadius: BorderRadius.circular(theme.radii.card),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: DsSpace.s12,
-              children: [
-                content,
-                if (width < 620) Align(alignment: AlignmentDirectional.centerEnd, child: verbs),
-              ],
+    return DsMenuAnchor(
+      semanticLabel: t.common.more,
+      align: DsAlign.end,
+      builder: (context, controller, _) => DsPressable(
+        semanticLabel: t.common.more,
+        onPressed: controller.toggle,
+        builder: (context, states, _) {
+          final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+          return Padding(
+            padding: const EdgeInsets.all(DsSpace.s4),
+            child: DsIcon(
+              DsIcons.ellipsisVertical,
+              size: theme.sizes.iconSm,
+              color: lit ? colors.text : colors.textSubtle,
             ),
           );
         },
       ),
+      items: [
+        if (onPlay != null)
+          DsMenuItem(leading: const DsIcon(DsIcons.play), label: Text(t.recorder.playRecording), onPressed: onPlay),
+        if (onSelect != null)
+          DsMenuItem(leading: const DsIcon(DsIcons.check), label: Text(t.recorder.selectAll), onPressed: onSelect),
+        if (onOpenRoom != null)
+          DsMenuItem(leading: const DsIcon(DsIcons.externalLink), label: Text(openRoomLabel), onPressed: onOpenRoom),
+        DsMenuItem(
+          leading: const DsIcon(DsIcons.folderOpen),
+          label: Text(t.recorder.openFolder),
+          onPressed: () => unawaited(openDownloadedPath(context, take.folder)),
+        ),
+        const DsMenuDivider(),
+        DsMenuItem(
+          leading: const DsIcon(DsIcons.trash2),
+          label: Text(t.recorder.delete),
+          destructive: true,
+          onPressed: onDelete,
+        ),
+      ],
     );
   }
 }

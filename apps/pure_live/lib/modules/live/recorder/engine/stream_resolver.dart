@@ -28,19 +28,25 @@ final class RecordableStream {
   final LivePlayLine line;
 }
 
-/// Resolves the room behind [platform]/[roomId] to the live stream a
+/// Picks the best matching quality from [qualities] for [wanted]:
+/// exact label match (case-insensitive) -> substring match (e.g. "1080P" in
+/// "蓝光1080P") -> first (highest) quality offered by the platform.
+LivePlayQuality matchRecordingQuality(List<LivePlayQuality> qualities, String wanted) {
+  final needle = wanted.trim().toLowerCase();
+  if (needle.isEmpty) return qualities.first;
+  for (final item in qualities) {
+    if (item.label.trim().toLowerCase() == needle) return item;
+  }
+  for (final item in qualities) {
+    final label = item.label.trim().toLowerCase();
+    if (label.contains(needle) || needle.contains(label)) return item;
+  }
+  return qualities.first;
+}
+
+/// Asks [site] for the room's live stream right now and returns the line a
 /// recording takes: the quality named by [qualityLabel] when the room offers
-/// it (otherwise its first, the platform's best), the line beside it with
-/// the headers its address needs.
-///
-/// [lineOffset] picks which of the quality's lines the recording opens: zero
-/// is the platform's own first, and a take that keeps losing its line counts
-/// up to move off a CDN that answers for nobody. It wraps, so a room with two
-/// lines handed `5` opens its second.
-///
-/// The room's own API answers — the same call the player makes, run for the
-/// recorder so a task whose room is not the open one records the real
-/// current stream, not a stale address.
+/// it, otherwise the platform's first (highest) quality.
 Future<RecordableStream> resolveRecordableStream({
   required LiveSite site,
   required String platform,
@@ -61,10 +67,7 @@ Future<RecordableStream> resolveRecordableStream({
   final qualitiesAnswer = await playbackProvider.getQualities(room: room);
   final qualities = qualitiesAnswer.fold((_) => const <LivePlayQuality>[], (answer) => answer);
   if (qualities.isEmpty) throw const NoRecordableStream.noStream();
-  final wanted = qualityLabel.trim().toLowerCase();
-  final quality = wanted.isEmpty
-      ? qualities.first
-      : qualities.where((item) => item.label.trim().toLowerCase() == wanted).firstOrNull ?? qualities.first;
+  final quality = matchRecordingQuality(qualities, qualityLabel);
   final linesAnswer = await playbackProvider.getLines(room: room, quality: quality);
   final lines = linesAnswer.fold((_) => const <LivePlayLine>[], (answer) => answer);
   if (lines.isEmpty) throw const NoRecordableStream.noStream();

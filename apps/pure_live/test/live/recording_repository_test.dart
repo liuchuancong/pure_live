@@ -317,4 +317,67 @@ void main() {
     expect(task.durationMs, 3000);
     expect(task.postProcessing, isTrue);
   });
+
+  test('manual start with fallback creates a missing row and begins a session', () async {
+    final repo = RecordingTaskRepository(_MemoryStore());
+    final adHoc = RecordingTask(
+      id: 'huya:99',
+      platform: 'huya',
+      roomId: '99',
+      roomTitle: '新房间',
+      quality: '蓝光',
+      anchorName: '主播A',
+      state: RecordingTaskState.stopped,
+      startedAt: first,
+    );
+
+    final prepared = await repo.beginSession('huya:99', expectedStartedAt: first, startedAt: second, fallback: adHoc);
+
+    expect(prepared, isNotNull);
+    expect(prepared!.startedAt, second);
+    expect(prepared.roomTitle, '新房间');
+    expect(prepared.anchorName, '主播A');
+    expect(prepared.enabled, isFalse);
+    expect(repo.taskById('huya:99')!.startedAt, second);
+    expect(await repo.setRunning('huya:99', expectedStartedAt: second, startedAt: second), isTrue);
+    expect(repo.taskById('huya:99')!.state, RecordingTaskState.recording);
+  });
+
+  test('manual start with fallback on an existing idle row preserves subscription settings', () async {
+    final repo = RecordingTaskRepository(_MemoryStore());
+    await repo.save(_task(startedAt: first).copyWith(enabled: true, checkSeconds: 45));
+    final manual = RecordingTask(
+      id: 'bili:1',
+      platform: 'bili',
+      roomId: '1',
+      roomTitle: '最新标题',
+      quality: '4K',
+      anchorName: '新主播名',
+      state: RecordingTaskState.stopped,
+      startedAt: second, // different from stored `first`
+    );
+
+    final prepared = await repo.beginSession('bili:1', expectedStartedAt: second, startedAt: second, fallback: manual);
+
+    expect(prepared, isNotNull);
+    expect(prepared!.roomTitle, '最新标题');
+    expect(prepared.quality, '4K');
+    expect(prepared.anchorName, '新主播名');
+    expect(prepared.enabled, isTrue);
+    expect(prepared.checkSeconds, 45);
+    expect(prepared.scheduleEnabled, isTrue);
+    expect(prepared.scheduleDays, [1, 3, 5]);
+    expect(prepared.startedAt, second);
+  });
+
+  test('manual start with fallback still refuses a recording or post-processing row', () async {
+    final repo = RecordingTaskRepository(_MemoryStore());
+    await repo.save(_task(startedAt: first, state: RecordingTaskState.recording));
+    final manual = _task(startedAt: second);
+
+    expect(await repo.beginSession('bili:1', expectedStartedAt: second, startedAt: second, fallback: manual), isNull);
+
+    await repo.save(_task(startedAt: first).copyWith(postProcessing: true));
+    expect(await repo.beginSession('bili:1', expectedStartedAt: second, startedAt: second, fallback: manual), isNull);
+  });
 }

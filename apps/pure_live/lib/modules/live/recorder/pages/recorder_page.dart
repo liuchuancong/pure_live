@@ -10,7 +10,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderFamily;
 import 'package:go_router/go_router.dart' show GoRouterHelper;
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
-import 'package:live_sites/live_sites.dart' show LiveAudienceMetricType, LiveDanmakuProvider, LiveRoom;
+import 'package:live_sites/live_sites.dart'
+    show LiveDanmakuProvider, LivePlayQuality, LivePlaybackProvider, LiveRoom, LiveRoomProvider;
 import 'package:path/path.dart' as p;
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/media_preview/media_preview_item.dart';
@@ -298,7 +299,7 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
             state: RecordingTaskState.stopped,
             startedAt: now,
           );
-      await _startNow(task);
+      await _startNow(task, allowCreate: true);
       return;
     }
     // Nothing begins a take on its own with the live check off.
@@ -309,6 +310,7 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
         existing?.copyWith(
           roomTitle: room.content.title,
           quality: settings.defaultQuality,
+          enabled: true,
           anchorName: anchorName,
           anchorAvatarUrl: avatarUrl,
           coverUrl: coverUrl,
@@ -324,6 +326,7 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
           roomId: room.ref.roomId,
           roomTitle: room.content.title,
           quality: settings.defaultQuality,
+          enabled: true,
           anchorName: anchorName,
           anchorAvatarUrl: avatarUrl,
           coverUrl: coverUrl,
@@ -345,8 +348,6 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final theme = DsTheme.of(context);
-    final colors = DsTheme.colorsOf(context);
     final live = widget.scope == RecordingPageScope.live;
     final centerTab = _tab;
     final rooms = live ? ref.watch(recorderJoinedRoomsProvider) : const <String, LiveRoom>{};
@@ -355,7 +356,6 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
     final scopedTasks = centerTab == RecorderCenterTab.tasks
         ? ref.watch(recorderScopedTaskStructuresProvider(widget.scope))
         : const <RecorderTaskStructure>[];
-    final platformFilter = ref.watch(recorderPlatformFilterProvider);
     final listed = centerTab == RecorderCenterTab.tasks
         ? ref.watch(recorderScopedListedTaskStructuresProvider(widget.scope))
         : const <RecorderTaskStructure>[];
@@ -400,13 +400,6 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
       platforms: live ? const {} : const {kIptvRecordingPlatform},
       excluded: live ? const {kIptvRecordingPlatform} : const {},
     );
-    final libraryQuery = centerTab == RecorderCenterTab.files ? ref.watch(recorderLibrarySearchProvider) : '';
-    final libraryTakes = [
-      for (final take in scopedLibraryTakes)
-        if ((!live || platformFilter == kAllPlatforms || take.platformId == platformFilter) &&
-            recordingTakeMatchesQuery(take, libraryQuery, _platformName))
-          take,
-    ];
     final filePlatforms = recorderPlatformsOf(scopedLibraryTakes.map((take) => take.platformId), _platformName);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -465,18 +458,30 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
                 child: Row(spacing: DsSpace.s8, children: [switchRow]),
               );
             }
-            return Row(
-              spacing: DsSpace.s8,
-              children: [
-                switchRow,
-                if (files)
-                  Expanded(
-                    child: Align(alignment: AlignmentDirectional.centerEnd, child: toolbar),
-                  )
-                else
-                  const Spacer(),
-                settingsButton,
-              ],
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                if (files && constraints.maxWidth < 720) {
+                  return Wrap(
+                    spacing: DsSpace.s8,
+                    runSpacing: DsSpace.s8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [switchRow, toolbar, settingsButton],
+                  );
+                }
+                return Row(
+                  spacing: DsSpace.s8,
+                  children: [
+                    switchRow,
+                    if (files)
+                      Expanded(
+                        child: Align(alignment: AlignmentDirectional.centerEnd, child: toolbar),
+                      )
+                    else
+                      const Spacer(),
+                    settingsButton,
+                  ],
+                );
+              },
             );
           }(),
         ),
@@ -494,20 +499,7 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
               rooms: rooms,
             ),
           )
-        else ...[
-          // The files page opens with its own total: the day groups below
-          // say per-day counts, and the page should say what the tree holds.
-          if (libraryTakes.isNotEmpty)
-            Padding(
-              padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
-              child: Text(
-                t.recorder.librarySummary(
-                  count: libraryTakes.length,
-                  size: formatRecordingBytes(libraryTakes.fold<int>(0, (sum, take) => sum + take.bytes)),
-                ),
-                style: theme.typography.caption.copyWith(color: colors.textMuted),
-              ),
-            ),
+        else
           Expanded(
             child: RecorderLibraryPane(
               showHeading: false,
@@ -523,7 +515,6 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
               platformName: _platformName,
             ),
           ),
-        ],
       ],
     );
   }
@@ -581,7 +572,7 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
                   : store.hasError
                   ? Center(
                       child: DsEmptyState(
-                        icon: const DsIcon(DsIcons.trash2),
+                        icon: const DsIcon(DsIcons.circleAlert),
                         title: Text(t.recorder.libraryFailedTitle),
                         description: Text(t.recorder.libraryFailedBody(error: '${store.error}')),
                         actions: [
@@ -643,16 +634,48 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
                       ),
                     )
                   : Padding(
-                      padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
+                      padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s8),
                       child: _LiveClock(
                         active: attention.any((task) => task.state == RecordingTaskState.recording),
-                        child: (_) => SingleChildScrollView(
-                          padding: const EdgeInsets.only(bottom: DsSpace.s8),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            spacing: DsSpace.s8,
-                            children: [for (final task in shown) ..._taskCards(context, task, rooms)],
-                          ),
+                        child: (_) => LayoutBuilder(
+                          builder: (context, constraints) {
+                            final theme = DsTheme.of(context);
+                            final colors = theme.colors;
+                            final tableMode = constraints.maxWidth >= 760;
+                            final showPlatform = constraints.maxWidth >= 860;
+                            final rows = [
+                              for (final task in shown)
+                                ..._taskCards(context, task, rooms, tableMode: tableMode, showPlatform: showPlatform),
+                            ];
+                            return DecoratedBox(
+                              decoration: DsBoxDecoration(
+                                color: colors.surface,
+                                borderRadius: BorderRadius.circular(theme.radii.card),
+                                shadows: [DsShadow.innerRing(colors.border)],
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(theme.radii.card),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    if (tableMode)
+                                      _tasksTableHeader(
+                                        context,
+                                        showPlatform: showPlatform,
+                                        liveScope: widget.scope == RecordingPageScope.live,
+                                      ),
+                                    Expanded(
+                                      child: ListView.separated(
+                                        itemCount: rows.length,
+                                        separatorBuilder: (_, _) => DsLine(color: colors.border),
+                                        itemBuilder: (context, index) => rows[index],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
                         ),
                       ),
                     ),
@@ -688,8 +711,53 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
     return _playableCache.putIfAbsent(key, () => playableFileAt(task.filePath));
   }
 
-  /// One task as its card, with the actions that depend on the store's answer.
-  List<Widget> _taskCards(BuildContext context, RecorderTaskStructure structure, Map<String, LiveRoom> rooms) {
+  Widget _tasksTableHeader(BuildContext context, {required bool showPlatform, required bool liveScope}) {
+    final t = context.t;
+    final theme = DsTheme.of(context);
+    final colors = theme.colors;
+    Widget label(String text, {double? width, TextAlign align = TextAlign.start}) {
+      final child = Text(
+        text,
+        textAlign: align,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: theme.typography.caption.copyWith(color: colors.textMuted, fontWeight: FontWeight.w500),
+      );
+      if (width != null) return SizedBox(width: width, child: child);
+      return Expanded(child: child);
+    }
+
+    return Container(
+      height: 36,
+      padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12),
+      decoration: BoxDecoration(
+        color: colors.control,
+        border: Border(bottom: BorderSide(color: colors.border)),
+      ),
+      child: Row(
+        spacing: DsSpace.s12,
+        children: [
+          label(liveScope ? t.recorder.tabTasks : t.iptv.viewRecordings),
+          if (showPlatform) label(t.recorder.filterPlatformGroup, width: 92),
+          if (liveScope) label(t.room.recordLabelQuality, width: 108),
+          label(t.recorder.filterAll, width: 148),
+          if (liveScope) label(t.recorder.roomCheckTitle, width: 64, align: TextAlign.center),
+          // The actions column: the widest labelled verb (播放录像 beside the
+          // two icon verbs) fits whole, so the row's tail never stripes.
+          const SizedBox(width: 168),
+        ],
+      ),
+    );
+  }
+
+  /// One task as its table or compact row, with actions bound to the store.
+  List<Widget> _taskCards(
+    BuildContext context,
+    RecorderTaskStructure structure,
+    Map<String, LiveRoom> rooms, {
+    required bool tableMode,
+    required bool showPlatform,
+  }) {
     final task = ref.read(recordingTasksProvider).tasks.firstWhere((item) => item.id == structure.id);
     final live = !task.isIptv;
     return [
@@ -697,11 +765,14 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
         task: task,
         room: rooms[task.id] ?? rooms['${task.platform.toLowerCase()}:${task.roomId.trim()}'],
         platformName: _platformName(task.platform),
+        tableMode: tableMode,
+        showPlatform: showPlatform,
         canPreview: _canPreview,
         isRecording: (id) => ref.read(recorderEngineProvider).isRecording(id),
         onOpenRoom: (task) => unawaited(_openRecordingSource(task.platform, task.roomId)),
         onDelete: (task) => unawaited(_deleteTask(task)),
         onSchedule: live ? (task) => unawaited(_editSchedule(task)) : null,
+        onEditQuality: live ? (task) => unawaited(_editQuality(task)) : null,
         onToggleWatch: live ? (task) => unawaited(_setWatched(task, watched: !task.enabled)) : null,
         onStop: (task) => unawaited(_stop(task.id)),
         onStartNow: live ? (task) => unawaited(_startNow(task)) : null,
@@ -711,6 +782,53 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
         onPlayExternal: (task) => unawaited(_playExternal(task)),
       ),
     ];
+  }
+
+  /// Lets the user choose the recording quality for an individual room task:
+  /// fetches live qualities when available, falling back to standard presets.
+  Future<void> _editQuality(RecordingTask task) async {
+    final t = context.t;
+    final defaultQuality = ref.read(recordingSettingsProvider).defaultQuality;
+    final choices = <String>[];
+    final site = ref.read(sitesProvider).getById(task.platform);
+    final roomProvider = site?.capability<LiveRoomProvider>();
+    final playbackProvider = site?.capability<LivePlaybackProvider>();
+    if (roomProvider != null && playbackProvider != null) {
+      try {
+        final roomAnswer = await roomProvider.getRoom(task.roomId).timeout(const Duration(seconds: 4));
+        final liveRoom = roomAnswer.fold((_) => null, (value) => value);
+        if (liveRoom != null && liveRoom.broadcast.isLiveNow) {
+          final qAnswer = await playbackProvider.getQualities(room: liveRoom).timeout(const Duration(seconds: 4));
+          final liveQualities = qAnswer.fold((_) => const <LivePlayQuality>[], (value) => value);
+          for (final q in liveQualities) {
+            final label = q.label.trim();
+            if (label.isNotEmpty) choices.add(label);
+          }
+        }
+      } on Object {
+        // Offline or slow lookup: fall back cleanly to preset choices.
+      }
+    }
+    if (choices.isEmpty) choices.addAll(kPreferredResolutionChoices);
+    final current = task.quality.trim();
+    final seen = <String>{};
+    final unique = <String>[
+      if (current.isNotEmpty && seen.add(current)) current,
+      for (final label in choices)
+        if (seen.add(label)) label,
+    ];
+    if (!mounted) return;
+    final picked = await showChoiceDialog<String>(
+      context: context,
+      title: t.room.recordLabelQuality,
+      value: current,
+      options: [
+        DsSelectOption(value: '', label: '${t.recorder.qualityBest} ($defaultQuality)'),
+        for (final label in unique) DsSelectOption(value: label, label: label),
+      ],
+    );
+    if (picked == null || !mounted) return;
+    await ref.read(recordingTasksProvider.notifier).add(task.copyWith(quality: picked));
   }
 
   /// Plays a library take through the entry every recording centre shares.
@@ -782,8 +900,7 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
   /// opens that page with the recording category chosen, the same page the
   /// sidebar reaches, instead of a dialog over this one.
   void _openSettings() {
-    openSettingsSection(ref, SettingsSection.recording);
-    unawaited(context.push(SettingsSectionRoute(section: SettingsSection.recording.name).location));
+    openSettingsSectionStandalone(context, ref, SettingsSection.recording);
   }
 
   /// Cancels the take's running join/transcode; the files it already has stay.
@@ -940,7 +1057,7 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
   /// This is the manual override a viewer uses when they know the room is live:
   /// it resolves the current line exactly as the monitor does and hands it to
   /// the engine.
-  Future<void> _startNow(RecordingTask task) async {
+  Future<void> _startNow(RecordingTask task, {bool allowCreate = false}) async {
     final t = context.t;
     final site = ref.read(sitesProvider).getById(task.platform);
     if (site == null) {
@@ -961,7 +1078,13 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
       if (!mounted) return;
       final failure = await ref
           .read(recorderEngineProvider)
-          .start(task, stream.line, room: stream.room, danmaku: site.capability<LiveDanmakuProvider>());
+          .start(
+            task,
+            stream.line,
+            room: stream.room,
+            danmaku: site.capability<LiveDanmakuProvider>(),
+            allowCreate: allowCreate,
+          );
       if (!mounted) return;
       showDsToast(
         context: context,
@@ -1278,11 +1401,14 @@ final class _TaskCard extends ConsumerWidget {
     required this.task,
     required this.room,
     required this.platformName,
+    required this.tableMode,
+    required this.showPlatform,
     required this.canPreview,
     required this.isRecording,
     required this.onOpenRoom,
     required this.onDelete,
     required this.onSchedule,
+    required this.onEditQuality,
     required this.onToggleWatch,
     this.onStop,
     this.onCancelProcessing,
@@ -1293,22 +1419,17 @@ final class _TaskCard extends ConsumerWidget {
   });
 
   final RecordingTask task;
-
-  /// The room's stored snapshot, when follows or history has one.
   final LiveRoom? room;
-
-  /// The task's platform's display name (the page resolves it).
   final String platformName;
-
-  /// Whether the current task has a settled file a player can open.
+  final bool tableMode;
+  final bool showPlatform;
   final bool Function(RecordingTask task) canPreview;
-
-  /// Whether this window's engine currently owns the task's capture.
   final bool Function(String taskId) isRecording;
 
   final void Function(RecordingTask task) onOpenRoom;
   final void Function(RecordingTask task) onDelete;
   final void Function(RecordingTask task)? onSchedule;
+  final void Function(RecordingTask task)? onEditQuality;
   final void Function(RecordingTask task)? onToggleWatch;
   final void Function(RecordingTask task)? onStop;
   final void Function(RecordingTask task)? onCancelProcessing;
@@ -1356,11 +1477,6 @@ final class _TaskCard extends ConsumerWidget {
     final failed = task.state == RecordingTaskState.failed && !processing;
     final live = !task.isIptv;
     final area = (room?.area?.areaName ?? '').trim();
-    // A title that opens with a bracket starts half an em in; the caption
-    // under it starts at the box's edge, so it takes the same blank to read
-    // as one left edge with the title.
-    final category = [area, anchor].where((part) => part.isNotEmpty).join(' · ');
-    final categoryHang = recorderPunctuationHang(title, theme.typography.heading.fontSize ?? 14);
     final liveElapsed = task.isRunning ? DateTime.now().difference(task.startedAt) : elapsed;
     final segmentSeconds = ref.watch(recordingSettingsProvider).segmentSeconds;
     final segmentMinutes = segmentSeconds <= 0 ? 0 : (segmentSeconds / 60).ceil();
@@ -1376,277 +1492,406 @@ final class _TaskCard extends ConsumerWidget {
     );
     final statusTone = display.tone;
     final statusNote = recording
-        ? segment
+        ? [
+            if (liveElapsed > Duration.zero) formatRecordingDuration(liveElapsed),
+            if (task.bytes > 0) formatRecordingBytes(task.bytes),
+            if (segment.isNotEmpty) segment,
+          ].join(' · ')
         : (lastRun.isNotEmpty ? lastRun : (fileDeleted ? t.recorder.warningFileDeleted : ''));
-    final audience = _audienceOf(room);
-    final tags = [
-      if (task.quality.isNotEmpty) task.quality else t.recorder.qualityBest,
-      if (audience.isNotEmpty) audience,
-      if (task.videoCodec.isNotEmpty) task.videoCodec.toUpperCase(),
-      if (live) '${t.recorder.roomArea} ${task.roomId}',
-    ];
     final preview = canPreview(task);
     final stop = recording && isRecording(task.id) ? onStop : null;
     final cancelProcessing = processing ? onCancelProcessing : null;
     final startNow = live && !processing && task.state != RecordingTaskState.recording ? onStartNow : null;
-    // A take the app never finished still holds its segments: offer the
-    // finish again whenever the task names a file and nothing runs.
     final retryJoin = !processing && task.state != RecordingTaskState.recording && (task.filePath ?? '').isNotEmpty
         ? onRetryJoin
         : null;
     final openPreview = preview ? onPreview : null;
     final playExternal = preview ? onPlayExternal : null;
     final schedule = onSchedule;
+    final editQuality = onEditQuality;
+    final qualityLabel = task.quality.trim().isNotEmpty ? task.quality.trim() : t.recorder.qualityBest;
     final Widget? action = processing && cancelProcessing != null
         ? DsButton(
             variant: DsButtonVariant.secondary,
-            size: DsSize.sm,
-            leading: const DsIcon(DsIcons.x, size: 14),
+            size: DsSize.xs,
+            leading: const DsIcon(DsIcons.x, size: 13),
             onPressed: () => cancelProcessing(task),
             child: Text(t.recorder.cancelProcessing),
           )
         : recording && stop != null
         ? DsButton(
-            variant: DsButtonVariant.secondary,
-            size: DsSize.sm,
-            leading: const DsIcon(DsIcons.squareStop, size: 14),
+            variant: DsButtonVariant.dangerSoft,
+            size: DsSize.xs,
+            leading: const DsIcon(DsIcons.squareStop, size: 13),
             onPressed: () => stop(task),
             child: Text(t.recorder.stop),
           )
         : !live && openPreview != null
         ? DsButton(
             variant: DsButtonVariant.primary,
-            size: DsSize.sm,
-            leading: const DsIcon(DsIcons.play, size: 14),
+            size: DsSize.xs,
+            leading: const DsIcon(DsIcons.play, size: 13),
             onPressed: () => openPreview(task),
             child: Text(t.recorder.playRecording),
           )
         : failed && retryJoin != null
         ? DsButton(
             variant: DsButtonVariant.primary,
-            size: DsSize.sm,
-            leading: const DsIcon(DsIcons.refreshCw, size: 14),
+            size: DsSize.xs,
+            leading: const DsIcon(DsIcons.refreshCw, size: 13),
             onPressed: () => retryJoin(task),
             child: Text(t.recorder.retryJoin),
           )
         : failed && live && startNow != null
         ? DsButton(
             variant: DsButtonVariant.primary,
-            size: DsSize.sm,
-            leading: const DsIcon(DsIcons.refreshCw, size: 14),
+            size: DsSize.xs,
+            leading: const DsIcon(DsIcons.refreshCw, size: 13),
             onPressed: () => startNow(task),
             child: Text(t.common.retry),
           )
         : live && startNow != null
         ? DsButton(
-            variant: DsButtonVariant.primary,
-            size: DsSize.sm,
-            leading: const DsIcon(DsIcons.play, size: 14),
+            variant: DsButtonVariant.secondary,
+            size: DsSize.xs,
+            leading: const DsIcon(DsIcons.disc, size: 13),
             onPressed: () => startNow(task),
             child: Text(t.recorder.startRecording),
           )
         : null;
     final saved = (task.filePath ?? '').trim();
-    return DsCard(
-      onPressed: preview && openPreview != null ? () => openPreview(task) : () => onOpenRoom(task),
-      semanticLabel: title,
-      style: DsCardStyle(
-        padding: const EdgeInsets.all(DsSpace.s16),
-        borderRadius: BorderRadius.circular(theme.radii.card),
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final width = constraints.maxWidth;
-          final roomy = width >= LiveWindow.pair && AdaptiveLayoutScope.textScalerOf(context).scale(14) <= 21;
-          final (coverWidth, coverHeight) = width >= 560 ? (132.0, 74.0) : (96.0, 54.0);
-          Widget watch() => Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: DsSpace.s8,
-            children: [
-              Text(t.recorder.roomCheckTitle, style: theme.typography.caption.copyWith(color: colors.textMuted)),
-              DsSwitch(
-                value: task.enabled,
-                onChanged: (value) => onToggleWatch?.call(task),
-                semanticLabel: t.recorder.roomCheckTitle,
-              ),
-            ],
-          );
-          Widget details() => DsButton(
-            variant: DsButtonVariant.secondary,
-            size: DsSize.sm,
-            leading: const DsIcon(DsIcons.info, size: 14),
-            onPressed: () => unawaited(
-              showAppPanel<void>(
-                context: context,
-                builder: (context) => _TaskDetailsPanel(task: task, room: room, platformName: platformName),
-              ),
+    final alertText = task.state == RecordingTaskState.recording && stop == null
+        ? t.recorder.stateRecordingElsewhere
+        : task.state == RecordingTaskState.failed && task.errorText.trim().isNotEmpty
+        ? task.errorText.trim()
+        : !processing && task.warning.isNotEmpty && !fileDeleted
+        ? _warningLabel(t, task.warning)
+        : '';
+    final alertTone = task.state == RecordingTaskState.failed ? DsStatus.danger : DsStatus.warning;
+    final subtitleLine = [
+      if (anchor.isNotEmpty && anchor != title) anchor,
+      if (!showPlatform || !tableMode) platformName,
+      if (area.isNotEmpty) area,
+    ].join(' · ');
+
+    Widget coverThumb() => ClipRRect(
+      borderRadius: BorderRadius.circular(5),
+      child: SizedBox(
+        width: 64,
+        height: 36,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            DsImage(
+              image: cover.isEmpty ? null : cachedImage(cover, policy: ImageCachePolicies.videoCover),
+              width: 64,
+              height: 36,
+              semanticLabel: title,
+              fallback: _CoverFallback(letter: platformLetter(task.platform)),
             ),
-            child: Text(t.recorder.details),
-          );
-          Widget menu() => _TaskMenu(
-            task: task,
-            hasFile: saved.isNotEmpty,
-            onPlay: openPreview == null ? null : () => openPreview(task),
-            onPlayExternal: playExternal == null ? null : () => playExternal(task),
-            onOpenRoom: () => onOpenRoom(task),
-            onStop: stop == null ? null : () => stop(task),
-            onDelete: () => onDelete(task),
-            onSchedule: schedule == null ? null : () => schedule(task),
-            onCancelProcessing: cancelProcessing == null ? null : () => cancelProcessing(task),
-            onRetryJoin: retryJoin == null ? null : () => retryJoin(task),
-          );
-          final badge = DsBadge(label: Text(statusText), status: statusTone);
-          final note = statusNote.isEmpty
-              ? null
-              : Text(
-                  statusNote,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.typography.caption.copyWith(color: colors.textSubtle),
-                );
-          // The state's own verb leads, the details follow, and the rest of
-          // what a recording can do folds behind the menu — the download
-          // rows' three-key grammar, so every manager's rows answer with the
-          // same three shapes. The card's own press stays the play verb
-          // where a take is on disk.
-          final controls = Wrap(spacing: DsSpace.s8, runSpacing: DsSpace.s8, children: [?action, details(), menu()]);
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: DsSpace.s12,
-            children: [
-              Row(
-                spacing: DsSpace.s16,
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(theme.radii.card),
-                    child: DsImage(
-                      image: cover.isEmpty ? null : cachedImage(cover, policy: ImageCachePolicies.videoCover),
-                      width: coverWidth,
-                      height: coverHeight,
-                      semanticLabel: title,
-                      fallback: _CoverFallback(letter: platformLetter(task.platform)),
+            if (recording)
+              PositionedDirectional(
+                top: 3,
+                start: 3,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(color: colors.danger.fill, borderRadius: BorderRadius.circular(3)),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                    child: Text(
+                      'REC',
+                      style: theme.typography.overline.copyWith(
+                        color: colors.danger.onFill,
+                        fontSize: 8.5,
+                        fontWeight: FontWeight.w700,
+                        height: 1.1,
+                      ),
                     ),
                   ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: DsSpace.s4,
-                      children: [
-                        // The avatar, the title and the room's own category on
-                        // one line; the tags that describe the room follow
-                        // underneath it.
-                        Row(
-                          spacing: DsSpace.s8,
-                          children: [
-                            DsAvatar(
-                              initials: avatarInitials(anchor.isEmpty ? title : anchor),
-                              image: avatarUrl.isEmpty
-                                  ? null
-                                  : cachedImage(avatarUrl, policy: ImageCachePolicies.avatar),
-                              size: DsSize.sm,
-                              semanticLabel: anchor.isEmpty ? title : anchor,
-                            ),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                spacing: DsSpace.s3,
-                                children: [
-                                  Text(
-                                    title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.typography.heading.copyWith(color: colors.text),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+
+    Widget qualityButton() => DsPressable(
+      semanticLabel: '${t.room.recordLabelQuality}: $qualityLabel',
+      onPressed: editQuality == null || recording || processing ? null : () => editQuality(task),
+      builder: (context, states, _) {
+        final hovered = states.contains(WidgetState.hovered);
+        final editable = editQuality != null && !recording && !processing;
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: 4),
+          decoration: BoxDecoration(
+            color: hovered && editable ? colors.controlHover : colors.control,
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: hovered && editable ? colors.borderControl : colors.border),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: DsSpace.s4,
+            children: [
+              Flexible(
+                child: Text(
+                  qualityLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.typography.caption.copyWith(color: colors.text, fontWeight: FontWeight.w500),
+                ),
+              ),
+              if (editable) DsIcon(DsIcons.chevronDown, size: 12, color: colors.textSubtle),
+            ],
+          ),
+        );
+      },
+    );
+
+    Widget detailsButton() => DsTooltip(
+      message: t.recorder.details,
+      child: DsButton.icon(
+        variant: DsButtonVariant.ghost,
+        size: DsSize.xs,
+        semanticLabel: t.recorder.details,
+        icon: const DsIcon(DsIcons.info, size: 14),
+        onPressed: () => unawaited(
+          showAppPanel<void>(
+            context: context,
+            builder: (context) => _TaskDetailsPanel(task: task, room: room, platformName: platformName),
+          ),
+        ),
+      ),
+    );
+
+    Widget menuButton() => _TaskMenu(
+      task: task,
+      hasFile: saved.isNotEmpty,
+      onPlay: openPreview == null ? null : () => openPreview(task),
+      onPlayExternal: playExternal == null ? null : () => playExternal(task),
+      onOpenRoom: () => onOpenRoom(task),
+      onDelete: () => onDelete(task),
+      onSchedule: schedule == null ? null : () => schedule(task),
+      onEditQuality: editQuality == null || recording || processing ? null : () => editQuality(task),
+      onStop: stop == null ? null : () => stop(task),
+      onCancelProcessing: cancelProcessing == null ? null : () => cancelProcessing(task),
+      onRetryJoin: retryJoin == null ? null : () => retryJoin(task),
+    );
+
+    final badge = DsBadge(label: Text(statusText), status: statusTone);
+    final leftAccent = recording
+        ? colors.danger.signal
+        : processing
+        ? colors.info.signal
+        : const Color(0x00000000);
+
+    return DsPressable(
+      semanticLabel: title,
+      onPressed: preview && openPreview != null ? () => openPreview(task) : () => onOpenRoom(task),
+      builder: (context, states, _) {
+        final hovered = states.contains(WidgetState.hovered);
+        return Container(
+          decoration: BoxDecoration(
+            color: hovered ? colors.hover : null,
+            border: BorderDirectional(start: BorderSide(color: leftAccent, width: 3)),
+          ),
+          padding: EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: tableMode ? DsSpace.s8 : DsSpace.s12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: DsSpace.s6,
+            children: [
+              if (tableMode)
+                Row(
+                  spacing: DsSpace.s12,
+                  children: [
+                    Expanded(
+                      child: Row(
+                        spacing: DsSpace.s12,
+                        children: [
+                          coverThumb(),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              spacing: 2,
+                              children: [
+                                Text(
+                                  title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.typography.small.copyWith(
+                                    color: colors.text,
+                                    fontWeight: FontWeight.w500,
                                   ),
-                                  if (category.isNotEmpty)
-                                    Padding(
-                                      padding: EdgeInsetsDirectional.only(start: categoryHang),
+                                ),
+                                Row(
+                                  spacing: DsSpace.s6,
+                                  children: [
+                                    if (avatarUrl.isNotEmpty)
+                                      DsAvatar(
+                                        initials: avatarInitials(anchor.isEmpty ? title : anchor),
+                                        image: cachedImage(avatarUrl, policy: ImageCachePolicies.avatar),
+                                        size: DsSize.xs,
+                                        semanticLabel: anchor.isEmpty ? title : anchor,
+                                      ),
+                                    if (!showPlatform) ?platformIcon,
+                                    Expanded(
                                       child: Text(
-                                        category,
+                                        subtitleLine.isNotEmpty ? subtitleLine : task.roomId,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: theme.typography.caption.copyWith(color: colors.textMuted),
+                                        style: theme.typography.caption.copyWith(color: colors.textMuted, fontSize: 11),
                                       ),
                                     ),
-                                ],
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (showPlatform)
+                      SizedBox(
+                        width: 92,
+                        child: Row(
+                          spacing: DsSpace.s6,
+                          children: [
+                            ?platformIcon,
+                            Expanded(
+                              child: Text(
+                                platformName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.typography.caption.copyWith(color: colors.textMuted),
                               ),
                             ),
                           ],
                         ),
-                        Wrap(
-                          spacing: DsSpace.s6,
-                          runSpacing: DsSpace.s4,
-                          children: [
-                            RecorderTagChip(text: platformName, icon: platformIcon),
-                            for (final tag in tags) RecorderTagChip(text: tag),
-                          ],
-                        ),
-                      ],
+                      ),
+                    if (live)
+                      SizedBox(
+                        width: 108,
+                        child: Align(alignment: AlignmentDirectional.centerStart, child: qualityButton()),
+                      ),
+                    SizedBox(
+                      width: 148,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 2,
+                        children: [
+                          badge,
+                          if (statusNote.isNotEmpty)
+                            Text(
+                              statusNote,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.typography.numeric(
+                                theme.typography.caption.copyWith(color: colors.textSubtle, fontSize: 11),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                  if (roomy && width >= 620) ...[const SizedBox(width: DsSpace.s16), controls],
-                ],
-              ),
-              // The state, the note and the watch switch share one line, so
-              // the switch sits level with the badge and the last-take note.
-              if (roomy)
+                    if (live)
+                      SizedBox(
+                        width: 64,
+                        child: Center(
+                          child: DsSwitch(
+                            value: task.enabled,
+                            onChanged: (_) => onToggleWatch?.call(task),
+                            semanticLabel: t.recorder.roomCheckTitle,
+                          ),
+                        ),
+                      ),
+                    SizedBox(
+                      width: 168,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        spacing: DsSpace.s4,
+                        children: [
+                          // The labelled verb yields first: at a large text
+                          // scale it compresses with an ellipsis instead of
+                          // striping the row's edge.
+                          if (action != null) Flexible(child: action),
+                          detailsButton(),
+                          menuButton(),
+                        ],
+                      ),
+                    ),
+                  ],
+                )
+              else ...[
+                Row(
+                  spacing: DsSpace.s12,
+                  children: [
+                    coverThumb(),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 3,
+                        children: [
+                          Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.typography.small.copyWith(color: colors.text, fontWeight: FontWeight.w500),
+                          ),
+                          Row(
+                            spacing: DsSpace.s6,
+                            children: [
+                              ?platformIcon,
+                              Expanded(
+                                child: Text(
+                                  subtitleLine.isNotEmpty ? subtitleLine : task.roomId,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.typography.caption.copyWith(color: colors.textMuted, fontSize: 11),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    badge,
+                  ],
+                ),
                 Row(
                   spacing: DsSpace.s8,
                   children: [
-                    badge,
-                    if (note != null) Expanded(child: note) else const Spacer(),
-                    if (live) watch(),
-                  ],
-                )
-              else
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: DsSpace.s8,
-                  children: [
-                    Row(
-                      spacing: DsSpace.s8,
-                      children: [
-                        badge,
-                        if (note != null) Expanded(child: note),
-                      ],
-                    ),
-                    if (live) watch(),
+                    if (live) qualityButton(),
+                    if (live)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: DsSpace.s4,
+                        children: [
+                          DsSwitch(
+                            value: task.enabled,
+                            onChanged: (_) => onToggleWatch?.call(task),
+                            semanticLabel: t.recorder.roomCheckTitle,
+                          ),
+                          Text(
+                            t.recorder.roomCheckTitle,
+                            style: theme.typography.caption.copyWith(color: colors.textMuted),
+                          ),
+                        ],
+                      ),
+                    const Spacer(),
+                    ?action,
+                    detailsButton(),
+                    menuButton(),
                   ],
                 ),
-              // A narrow card puts the verbs under the state line, held to the
-              // card's right edge instead of stretching across it.
-              if (!roomy || width < 620) Align(alignment: AlignmentDirectional.centerEnd, child: controls),
-              if (task.state == RecordingTaskState.recording && stop == null)
-                Text(
-                  t.recorder.stateRecordingElsewhere,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.typography.caption.copyWith(color: colors.warning.text),
-                )
-              else if (task.state == RecordingTaskState.failed && task.errorText.trim().isNotEmpty)
-                Text(
-                  task.errorText.trim(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.typography.caption.copyWith(color: colors.danger.text),
-                )
-              else if (!processing && task.warning.isNotEmpty)
-                Text(
-                  _warningLabel(t, task.warning),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.typography.caption.copyWith(color: colors.warning.text),
-                ),
-              if (processing) ...[
+              ],
+              if (processing)
                 DsProgressBar(
                   value: task.postProcessingProgress >= 0 ? task.postProcessingProgress.clamp(0.0, 1.0) : null,
                   semanticLabel: t.recorder.stateProcessing,
-                  style: const DsProgressBarStyle(height: 8),
+                  style: const DsProgressBarStyle(height: 4),
                 ),
-              ],
+              if (alertText.isNotEmpty) DsAlert(status: alertTone, title: Text(alertText)),
             ],
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 
@@ -1721,6 +1966,7 @@ final class _TaskMenu extends StatelessWidget {
     required this.onOpenRoom,
     required this.onDelete,
     required this.onSchedule,
+    this.onEditQuality,
     this.onPlay,
     this.onPlayExternal,
     this.onStop,
@@ -1729,31 +1975,15 @@ final class _TaskMenu extends StatelessWidget {
   });
 
   final RecordingTask task;
-
-  /// Whether the task has a saved file (so a folder to open).
   final bool hasFile;
-
-  /// Plays the take — the app's preview where it is one of the centre's,
-  /// the system's player otherwise; null when nothing is playable.
   final VoidCallback? onPlay;
-
-  /// Opens the take in the system's player.
   final VoidCallback? onPlayExternal;
-
-  /// Opens the room or channel the task records.
   final VoidCallback onOpenRoom;
-
   final VoidCallback onDelete;
   final VoidCallback? onSchedule;
-
-  /// Stops a running capture, null when the task is not being recorded.
+  final VoidCallback? onEditQuality;
   final VoidCallback? onStop;
-
-  /// Cancels a running join/transcode, null when there is none.
   final VoidCallback? onCancelProcessing;
-
-  /// Re-runs the post-recording steps on a take the app never finished, null
-  /// while the task is being captured or finished.
   final VoidCallback? onRetryJoin;
 
   @override
@@ -1764,10 +1994,10 @@ final class _TaskMenu extends StatelessWidget {
       align: DsAlign.end,
       builder: (context, controller, child) => DsButton.icon(
         variant: DsButtonVariant.ghost,
-        size: DsSize.sm,
+        size: DsSize.xs,
         semanticLabel: t.recorder.menuMore,
         onPressed: controller.toggle,
-        icon: const DsIcon(DsIcons.ellipsisVertical),
+        icon: const DsIcon(DsIcons.ellipsisVertical, size: 14),
       ),
       items: [
         if (onPlay != null)
@@ -1792,6 +2022,12 @@ final class _TaskMenu extends StatelessWidget {
             leading: const DsIcon(DsIcons.folderOpen),
             label: Text(t.recorder.openFolder),
             onPressed: () => unawaited(_openFolder(context)),
+          ),
+        if (onEditQuality case final editQuality?)
+          DsMenuItem(
+            leading: const DsIcon(DsIcons.slidersHorizontal),
+            label: Text(t.room.recordLabelQuality),
+            onPressed: editQuality,
           ),
         if (onSchedule != null)
           DsMenuItem(
@@ -1870,20 +2106,6 @@ final class _CoverFallback extends StatelessWidget {
     );
   }
 }
-
-/// A room's leading audience figure, in the page's number words.
-String _audienceOf(LiveRoom? room) {
-  final audience = room?.audience;
-  if (audience == null) return '';
-  final figure = switch (audience.primaryMetric) {
-    LiveAudienceMetricType.onlineViewers => audience.onlineViewers ?? audience.popularity,
-    LiveAudienceMetricType.totalViewers => audience.totalViewers ?? audience.popularity,
-    _ => audience.popularity,
-  };
-  return AudienceFormat.format(figure);
-}
-
-/// Renders a bytes figure the way a file manager would: the largest unit
 
 /// A recording cap in the unit the settings use: whole megabytes below a
 /// gigabyte, one decimal above.
@@ -2074,35 +2296,40 @@ final class _RecordingSettingsPaneState extends ConsumerState<RecordingSettingsP
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s16,
       children: [
-        // On its own page the reset lives in the header's end; an in-place
-        // desktop pane has no header, so it draws the same action here.
-        if (_slot == null)
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: DsButton(
-              variant: DsButtonVariant.secondary,
-              size: DsSize.sm,
-              leading: const DsIcon(DsIcons.rotateCw, size: 16),
-              onPressed: () => unawaited(_resetAll()),
-              child: Text(t.recorder.resetAll),
+        // One line: the tabs lead it, and the reset stands at its end — an
+        // in-place desktop pane has no header of its own, so it carries the
+        // reset here; on its own page the header's end holds it instead. The
+        // row's remaining width absorbs a narrow host (the recording centre
+        // opens this same pane in a dialog) instead of squeezing the
+        // segments.
+        Row(
+          spacing: DsSpace.s12,
+          children: [
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: DsTabs<RecordingTab>(
+                  value: _tab,
+                  semanticLabel: t.recorder.settingsTitle,
+                  style: const DsTabsStyle(padding: EdgeInsets.zero),
+                  onChanged: (value) => setState(() => _tab = value),
+                  tabs: [
+                    DsTab(value: RecordingTab.files, label: Text(t.recorder.settingsTabFiles)),
+                    DsTab(value: RecordingTab.capture, label: Text(t.recorder.settingsTabCapture)),
+                    DsTab(value: RecordingTab.runtime, label: Text(t.recorder.settingsTabRuntime)),
+                  ],
+                ),
+              ),
             ),
-          ),
-        // Four names do not always fit a narrow pane — the recording centre
-        // opens this same pane in a dialog: the control scrolls sideways
-        // instead of squeezing its own segments.
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: DsTabs<RecordingTab>(
-            value: _tab,
-            semanticLabel: t.recorder.settingsTitle,
-            style: const DsTabsStyle(padding: EdgeInsets.zero),
-            onChanged: (value) => setState(() => _tab = value),
-            tabs: [
-              DsTab(value: RecordingTab.files, label: Text(t.recorder.settingsTabFiles)),
-              DsTab(value: RecordingTab.capture, label: Text(t.recorder.settingsTabCapture)),
-              DsTab(value: RecordingTab.runtime, label: Text(t.recorder.settingsTabRuntime)),
-            ],
-          ),
+            if (_slot == null)
+              DsButton(
+                variant: DsButtonVariant.secondary,
+                size: DsSize.sm,
+                leading: const DsIcon(DsIcons.rotateCw, size: 16),
+                onPressed: () => unawaited(_resetAll()),
+                child: Text(t.recorder.resetAll),
+              ),
+          ],
         ),
         switch (_tab) {
           RecordingTab.files => _files(context),

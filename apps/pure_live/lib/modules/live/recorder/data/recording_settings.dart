@@ -122,7 +122,7 @@ final class RecordingSettings {
   /// choices.
   const RecordingSettings({
     this.defaultQuality = '原画',
-    this.recordDanmaku = false,
+    this.recordDanmaku = true,
     this.recordDanmakuGifts = false,
     this.namingTemplate = kDefaultNamingTemplate,
     this.maxSizeMb = 2048,
@@ -304,7 +304,7 @@ final class RecordingSettingsController extends Notifier<RecordingSettings> {
   RecordingSettings build() {
     return RecordingSettings(
       defaultQuality: _storedString('recorder.defaultQuality') ?? RecordingSettings.defaults.defaultQuality,
-      recordDanmaku: _storedBool('recorder.recordDanmaku') ?? false,
+      recordDanmaku: _storedBool('recorder.recordDanmaku') ?? RecordingSettings.defaults.recordDanmaku,
       recordDanmakuGifts: _storedBool('recorder.chatGifts') ?? false,
       namingTemplate: _storedString('recorder.naming') ?? kDefaultNamingTemplate,
       maxSizeMb: _storedSize() ?? RecordingSettings.defaults.maxSizeMb,
