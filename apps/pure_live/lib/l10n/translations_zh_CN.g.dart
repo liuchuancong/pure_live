@@ -9509,6 +9509,9 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '模块主页'
 	String get trayModuleHome => '模块主页';
 
+	/// zh-CN: '全部停止播放'
+	String get trayStopAllPlayback => '全部停止播放';
+
 	/// zh-CN: '关闭播放器'
 	String get trayClosePlayer => '关闭播放器';
 
@@ -17983,6 +17986,7 @@ extension on Translations {
 			'settings.trayResumeAll' => '全部继续',
 			'settings.trayRecordingCenter' => '录制中心',
 			'settings.trayModuleHome' => '模块主页',
+			'settings.trayStopAllPlayback' => '全部停止播放',
 			'settings.trayClosePlayer' => '关闭播放器',
 			'settings.trayOpenChat' => '打开聊天',
 			'settings.trayRecording' => '正在录制',
@@ -18333,9 +18337,9 @@ extension on Translations {
 			'settings.playerGuideEntryDeinterlaceBody' => '反交错处理。直播源基本都是逐行的，保持自动即可；只有老电视信号或采集卡源才需要开启。',
 			'settings.playerGuideEntryDanmakuLoadTitle' => '弹幕较多时减轻负担',
 			'settings.playerGuideEntryDanmakuLoadBody' => '在设置 → 弹幕样式里调低字号、速度或不透明度，或关闭画面飞行弹幕，可显著减轻低配设备的负担。',
-			'settings.playerGuideEntryHwdecCodecsTitle' => '--hwdec-codecs',
 			_ => null,
 		} ?? switch (path) {
+			'settings.playerGuideEntryHwdecCodecsTitle' => '--hwdec-codecs',
 			'settings.playerGuideEntryHwdecCodecsBody' => '限制哪些编码格式走硬解。默认全部编码格式；某编码黑屏或花屏时，把范围收窄到不含它的档位（回退软解）。',
 			'settings.playerGuideEntryAudioExclusiveTitle' => '--audio-exclusive',
 			'settings.playerGuideEntryAudioExclusiveBody' => '仅 Windows。独占 WASAPI 设备，绕过系统混音器，可能有更好的音质；代价是其他应用无法出声。',
@@ -18847,9 +18851,9 @@ extension on Translations {
 			'settings.hongguoQuality480' => '480P',
 			'settings.hongguoQuality360' => '360P',
 			'settings.hongguoDeviceReset' => '重置设备身份',
-			'settings.hongguoDeviceResetDesc' => '忘记匿名设备身份，下次播放重新注册。',
 			_ => null,
 		} ?? switch (path) {
+			'settings.hongguoDeviceResetDesc' => '忘记匿名设备身份，下次播放重新注册。',
 			'settings.navLogs' => '日志',
 			'settings.logPageDescription' => '记录级别、文件轮转与存放位置。',
 			'settings.logLevel' => '记录级别',
@@ -19361,9 +19365,9 @@ extension on Translations {
 			'vod.uploaderVideos' => ({required Object count}) => '${count} 个视频',
 			'vod.openingSpeed' => '默认倍速',
 			'vod.openingSpeedDesc' => '打开视频时的倍速；播放器菜单只改当前视频。',
-			'vod.finishAction' => '播放结束动作',
 			_ => null,
 		} ?? switch (path) {
+			'vod.finishAction' => '播放结束动作',
 			'vod.finishActionDesc' => '一集播完之后做什么。',
 			'vod.finishPause' => '停在最后一帧',
 			'vod.finishNextPart' => '播放下一分P',

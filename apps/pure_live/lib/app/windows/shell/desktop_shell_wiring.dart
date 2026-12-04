@@ -187,6 +187,10 @@ Future<({DesktopShell shell, Future<void> Function() dispose})> startDesktopShel
       }
     },
     beforeQuit: () async {
+      // Every watched window's players go quiet first: the dismiss pass
+      // below destroys views whose widget trees may never unmount, and the
+      // engines outlive the views until the process itself ends.
+      ref.read(windowPlaybackGuardProvider).stopAll();
       // The room windows go first: their kernels and subscriptions must stop
       // before the one store behind them is closed. The shell's own dismiss
       // pass afterwards finds an already-empty set.

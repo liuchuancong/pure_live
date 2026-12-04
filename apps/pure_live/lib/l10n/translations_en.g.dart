@@ -3333,6 +3333,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get trayResumeAll => 'Resume all';
 	@override String get trayRecordingCenter => 'Recording centre';
 	@override String get trayModuleHome => 'Module home';
+	@override String get trayStopAllPlayback => 'Stop all playback';
 	@override String get trayClosePlayer => 'Close player';
 	@override String get trayOpenChat => 'Open chat';
 	@override String get trayRecording => 'Recording';
@@ -8376,6 +8377,7 @@ extension on TranslationsEn {
 			'settings.trayResumeAll' => 'Resume all',
 			'settings.trayRecordingCenter' => 'Recording centre',
 			'settings.trayModuleHome' => 'Module home',
+			'settings.trayStopAllPlayback' => 'Stop all playback',
 			'settings.trayClosePlayer' => 'Close player',
 			'settings.trayOpenChat' => 'Open chat',
 			'settings.trayRecording' => 'Recording',
@@ -8726,9 +8728,9 @@ extension on TranslationsEn {
 			'settings.playerGuideEntryDeinterlaceBody' => 'Deinterlacing. Modern streams are progressive — leave on auto; only legacy TV/capture sources need yes.',
 			'settings.playerGuideEntryDanmakuLoadTitle' => 'Cutting danmaku load',
 			'settings.playerGuideEntryDanmakuLoadBody' => 'In Settings → Danmaku style, lower the font size, speed or opacity, or hide the flying layer, to cut load on weak devices.',
-			'settings.playerGuideEntryHwdecCodecsTitle' => '--hwdec-codecs',
 			_ => null,
 		} ?? switch (path) {
+			'settings.playerGuideEntryHwdecCodecsTitle' => '--hwdec-codecs',
 			'settings.playerGuideEntryHwdecCodecsBody' => 'Which codecs hardware-decode. Defaults to all; if a codec glitches, narrow the range to one that excludes it (software fallback).',
 			'settings.playerGuideEntryAudioExclusiveTitle' => '--audio-exclusive',
 			'settings.playerGuideEntryAudioExclusiveBody' => 'Windows only. Claims the WASAPI device exclusively — possibly cleaner output, but other apps go silent.',
@@ -9240,9 +9242,9 @@ extension on TranslationsEn {
 			'settings.hongguoQuality480' => '480P',
 			'settings.hongguoQuality360' => '360P',
 			'settings.hongguoDeviceReset' => 'Reset device identity',
-			'settings.hongguoDeviceResetDesc' => 'Forgets the anonymous device; registers again on the next play.',
 			_ => null,
 		} ?? switch (path) {
+			'settings.hongguoDeviceResetDesc' => 'Forgets the anonymous device; registers again on the next play.',
 			'settings.navLogs' => 'Logs',
 			'settings.logPageDescription' => 'Record level, file rotation and where they live.',
 			'settings.logLevel' => 'Record level',
@@ -9754,9 +9756,9 @@ extension on TranslationsEn {
 			'vod.uploaderVideos' => ({required Object count}) => '${count} videos',
 			'vod.openingSpeed' => 'Opening speed',
 			'vod.openingSpeedDesc' => 'Speed a video opens with; the in-player menu only changes this one.',
-			'vod.finishAction' => 'When a part ends',
 			_ => null,
 		} ?? switch (path) {
+			'vod.finishAction' => 'When a part ends',
 			'vod.finishActionDesc' => 'What happens after the last frame of a part.',
 			'vod.finishPause' => 'Stay on the last frame',
 			'vod.finishNextPart' => 'Play the next part',

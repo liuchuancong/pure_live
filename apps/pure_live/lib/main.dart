@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:desen_ui/desen_ui.dart' show DsThemeMode;
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/widgets.dart';
@@ -167,21 +169,29 @@ void _runDesktop(Boot boot) {
       // logs/mvd.log`): it is the only place the native view ids and the
       // shell/animation decisions are written down when a window misbehaves.
       fileLogParams: kDebugMode ? const LogParams(enable: true) : const LogParams(),
-      observers: [_WindowRegistryObserver(registry: registry, windows: windows)],
+      observers: [_WindowRegistryObserver(registry: registry, windows: windows, container: container)],
     ),
   );
 }
 
 /// Keeps the process's window table honest when a view goes away.
 final class _WindowRegistryObserver extends WindowObserver {
-  _WindowRegistryObserver({required this.registry, required this.windows});
+  _WindowRegistryObserver({required this.registry, required this.windows, required this.container});
 
   final DesktopWindowRegistry registry;
   final SecondaryWindows windows;
+  final ProviderContainer container;
 
   @override
   void onWindowClosed(int viewId) {
     registry.remove(viewId);
     windows.noteGone('$viewId');
+    // The close-time hook normally stopped this window's players inside the
+    // parked cascade; the fallback covers the path where the view went
+    // without either the hook or its widget tree ever running. A cleanly
+    // disposed scope unregistered on its way out, so this is silent there;
+    // where an entry remains, the closure silences engines that belong to
+    // this process no matter what happened to the view.
+    unawaited(container.read(windowPlaybackGuardProvider).stopView(viewId));
   }
 }

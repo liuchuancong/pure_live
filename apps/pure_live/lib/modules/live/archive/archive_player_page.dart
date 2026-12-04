@@ -875,6 +875,7 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
     final ok = await FloatingVideoWindow.show(
       FloatingVideoHandoff(
         title: request.title,
+        module: AppModule.live,
         resume: handle.position,
         rate: handle.rate,
         muted: handle.muted,

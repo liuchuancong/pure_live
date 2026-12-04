@@ -600,44 +600,61 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     _routeAutoplayRequested = false;
     if (_route != null) _routeObserver?.unsubscribe(this);
     _route = null;
-    ref.read(audioArbiterProvider.notifier).release(AudioOwner(AudioOwnerKind.vod, 'vod-video:${widget.bvid}'));
-    unawaited(_screenAwake.disable().catchError((Object _) {}));
-    _saveProgress(force: true);
-    // The player goes quiet before anything else: the route's leave animation
-    // runs while the release's queue drains, and the video must not be heard
-    // over the page the viewer returned to.
     final handle = _handle ?? _attemptHandle;
     _handle = null;
     _attemptHandle = null;
-    if (handle != null) {
-      if (_presentationMode != PresentationMode.normal) {
+    // Everything this method once ran ahead of the release could throw — the
+    // arbiter read, the progress write, the presentation exit — and a dispose
+    // that throws skips its tail: the video kept sounding with no page left
+    // to stop it. So the release is the one step nothing above it gets a
+    // vote on: the earlier work runs guarded, and the release itself rides
+    // the finally.
+    try {
+      ref.read(audioArbiterProvider.notifier).release(AudioOwner(AudioOwnerKind.vod, 'vod-video:${widget.bvid}'));
+      unawaited(_screenAwake.disable().catchError((Object _) {}));
+      _saveProgress(force: true);
+      if (handle != null && _presentationMode != PresentationMode.normal) {
         unawaited(_presentationNotifier.exit(handle.id));
       }
-      _releaseHandle(handle);
+    } on Object catch (error, stackTrace) {
+      vodLog.error(
+        'teardown steps ahead of the release threw',
+        fields: {'bvid': widget.bvid},
+        error: error,
+        stackTrace: stackTrace,
+      );
+    } finally {
+      // The player goes quiet before anything else: the route's leave
+      // animation runs while the release's queue drains, and the video must
+      // not be heard over the page the viewer returned to.
+      if (handle != null) _releaseHandle(handle);
     }
-    _hideTimer?.cancel();
-    _hoverTimer?.cancel();
-    _leaveTimer?.cancel();
-    _gestureTimer?.cancel();
-    _countdownTimer?.cancel();
-    _resumedTimer?.cancel();
-    WidgetsBinding.instance.removeObserver(this);
-    _backgroundGate?.dispose();
-    _backgroundGate = null;
-    _sleepTimerNotifier.onFire_ = null;
-    Timer.run(() => _sleepTimerNotifier.start(null));
-    _routeObserver?.unsubscribe(this);
-    _clearTransportSubscriptions();
-    unawaited(_danmakuBinding?.dispose() ?? Future<void>.value());
-    _danmakuBinding = null;
-    _barrage.dispose();
-    _playFocus.dispose();
-    _railDoorFocus.dispose();
-    _railCloseFocus.dispose();
-    for (final node in _panelFocus.values) {
-      node.dispose();
+    try {
+      _hideTimer?.cancel();
+      _hoverTimer?.cancel();
+      _leaveTimer?.cancel();
+      _gestureTimer?.cancel();
+      _countdownTimer?.cancel();
+      _resumedTimer?.cancel();
+      WidgetsBinding.instance.removeObserver(this);
+      _backgroundGate?.dispose();
+      _backgroundGate = null;
+      _sleepTimerNotifier.onFire_ = null;
+      Timer.run(() => _sleepTimerNotifier.start(null));
+      _routeObserver?.unsubscribe(this);
+      _clearTransportSubscriptions();
+      unawaited(_danmakuBinding?.dispose() ?? Future<void>.value());
+      _danmakuBinding = null;
+      _barrage.dispose();
+      _playFocus.dispose();
+      _railDoorFocus.dispose();
+      _railCloseFocus.dispose();
+      for (final node in _panelFocus.values) {
+        node.dispose();
+      }
+    } finally {
+      super.dispose();
     }
-    super.dispose();
   }
 
   Future<void> _load() async {
@@ -1960,6 +1977,10 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   }
 
   TrayPlaybackSnapshot? _traySnapshot() {
+    // A page sitting under another route is a suspended session: publishing
+    // it would let the tray resume sound beneath the page the viewer is on.
+    // Uncovered again, the binding republishes on its own.
+    if (_routeCovered) return null;
     final handle = _playableHandle;
     if (handle == null) return null;
     final archiveTitle = _detail?.title.trim() ?? '';

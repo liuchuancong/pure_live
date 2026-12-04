@@ -124,6 +124,8 @@ final class DesktopTrayController {
     switch (id) {
       case 'newWindow':
         await ref.read(secondaryWindowsProvider)?.open(role: WindowRole.panel);
+      case 'playback.stopAll':
+        await stopAllPlayback();
       case 'toggleSound':
         await ref
             .read(playbackSettingsProvider.notifier)
@@ -161,6 +163,29 @@ final class DesktopTrayController {
     if (failure != null) Error.throwWithStackTrace(failure, failureStack!);
     await engine.settle();
     return true;
+  }
+
+  /// Closes every registered playback session — the tray's one-press answer
+  /// to a sound the viewer could not find: rooms in their own windows, the
+  /// pages that hid with the window to the tray, and the floating mini
+  /// window that no page owns any more.
+  Future<void> stopAllPlayback() async {
+    final sessions = ref.read(trayPlaybackRegistryProvider);
+    final ownView = ref.read(appWindowContextProvider).viewId;
+    for (final session in [...sessions]) {
+      try {
+        if (session.viewId == ownView) {
+          await ref.read(trayPlaybackRegistryProvider.notifier).execute(session.id, TrayPlaybackAction.close);
+        } else {
+          DesktopMessageBus.instance.send(
+            session.viewId,
+            DesktopTrayPlayback(sessionId: session.id, action: TrayPlaybackAction.close.name),
+          );
+        }
+      } on Object {
+        // One dead surface must not keep the rest from stopping.
+      }
+    }
   }
 
   void _openDestination(NavigationItem destination) {

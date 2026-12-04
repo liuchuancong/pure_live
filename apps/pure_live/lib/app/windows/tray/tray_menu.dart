@@ -65,6 +65,10 @@ List<TrayEntry> composeTrayMenu({
         ),
       );
     }
+    // The one-press answer to a sound the viewer cannot find: rooms in their
+    // own windows, the pages under the tray and the floating mini window all
+    // close at once.
+    entries.add(TrayAction(id: 'playback.stopAll', label: t.settings.trayStopAllPlayback));
   }
   final download = downloads;
   if (download != null && download.total > 0) {

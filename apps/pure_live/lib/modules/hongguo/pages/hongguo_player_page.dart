@@ -1250,6 +1250,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     final ok = await FloatingVideoWindow.show(
       FloatingVideoHandoff(
         title: title,
+        module: AppModule.hongguo,
         resume: handle.position,
         rate: handle.rate,
         muted: handle.muted,

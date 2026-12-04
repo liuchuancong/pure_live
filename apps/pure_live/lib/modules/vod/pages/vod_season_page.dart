@@ -11,6 +11,7 @@ import 'package:go_router/go_router.dart' show GoRouterHelper;
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:live_device/live_device.dart'
     show PlatformScreenBrightnessService, ScreenBrightnessScope, ScreenBrightnessService;
+import 'package:live_log/live_log.dart' show LiveLog;
 import 'package:live_vod/live_vod.dart';
 import 'package:media_core/media_core.dart';
 import 'package:pure_live/app/app.dart';
@@ -84,6 +85,9 @@ import 'package:pure_live/shared/shared.dart'
         showPlayerMoreContainer,
         silencePlayer;
 import 'package:share_plus/share_plus.dart' show ShareParams, SharePlus;
+
+/// The season page's own slice of the app log tree.
+final LiveLog vodSeasonLog = appLog.forCategory('vod.season');
 
 /// One cinema title's page: the player over media_core, the season's blurb,
 /// and its episodes — the reference's PgcFeatureScreen, with the station's own
@@ -498,25 +502,39 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   @override
   void dispose() {
     _disposed = true;
-    ref.read(audioArbiterProvider.notifier).release(AudioOwner(AudioOwnerKind.vod, 'vod-season:${widget.seasonId}'));
-    // The page's last position lands through the captured writer and
-    // ladder; no `ref` read below this line.
-    _savePosition(force: true);
-    // The player goes quiet before anything else: the route's leave animation
-    // runs while the release's queue drains, and the episode must not be heard
-    // over the page the viewer returned to. Everything the leaving page needs
-    // was captured while it was alive: a `ref` read here throws, and a page
-    // that throws on its way out never releases the handle — the picture keeps
-    // sounding with nothing left on screen to stop it.
     final handle = _handle ?? _attemptHandle;
     _handle = null;
     _attemptHandle = null;
-    if (handle != null) {
-      if (_presentationNotifier.modeOwnsWindow(_presentationMode)) {
+    // The steps this method once ran ahead of the release — the arbiter read,
+    // the position write, the presentation exit — could throw, and a dispose
+    // that throws skips its tail: the episode kept sounding with nothing left
+    // on screen to stop it. So the release is the one step nothing above it
+    // gets a vote on: the earlier work runs guarded, and the release itself
+    // rides the finally.
+    try {
+      ref.read(audioArbiterProvider.notifier).release(AudioOwner(AudioOwnerKind.vod, 'vod-season:${widget.seasonId}'));
+      // The page's last position lands through the captured writer and
+      // ladder; no `ref` read below this line.
+      _savePosition(force: true);
+      if (handle != null && _presentationNotifier.modeOwnsWindow(_presentationMode)) {
         unawaited(_presentationNotifier.exit(handle.id));
       }
-      unawaited(silencePlayer(handle));
-      unawaited(_kernel.release(handle.id));
+    } on Object catch (error, stackTrace) {
+      vodSeasonLog.error(
+        'teardown steps ahead of the release threw',
+        fields: {'seasonId': '${widget.seasonId}'},
+        error: error,
+        stackTrace: stackTrace,
+      );
+    } finally {
+      // The player goes quiet before anything else: the route's leave
+      // animation runs while the release's queue drains, and the episode must
+      // not be heard over the page the viewer returned to. Everything the
+      // leaving page needs was captured while it was alive.
+      if (handle != null) {
+        unawaited(silencePlayer(handle));
+        unawaited(_kernel.release(handle.id));
+      }
     }
     _routePauseGeneration++;
     _routeCovered = false;
@@ -525,16 +543,19 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     _routeAutoplayRequested = false;
     if (_route != null) _routeObserver?.unsubscribe(this);
     _route = null;
-    WidgetsBinding.instance.removeObserver(this);
-    _backgroundGate?.dispose();
-    _backgroundGate = null;
-    _gestureTimer?.cancel();
-    _hideTimer?.cancel();
-    _countdownTimer?.cancel();
-    _clearTransportSubscriptions();
-    _railDoorFocus.dispose();
-    _railCloseFocus.dispose();
-    super.dispose();
+    try {
+      WidgetsBinding.instance.removeObserver(this);
+      _backgroundGate?.dispose();
+      _backgroundGate = null;
+      _gestureTimer?.cancel();
+      _hideTimer?.cancel();
+      _countdownTimer?.cancel();
+      _clearTransportSubscriptions();
+      _railDoorFocus.dispose();
+      _railCloseFocus.dispose();
+    } finally {
+      super.dispose();
+    }
   }
 
   Future<void> _openEpisode(VodEpisode episode, {int? qn, Duration? resumeFrom}) async {
@@ -1499,6 +1520,10 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   }
 
   TrayPlaybackSnapshot? _traySnapshot() {
+    // A page sitting under another route is a suspended session: publishing
+    // it would let the tray resume sound beneath the page the viewer is on.
+    // Uncovered again, the binding republishes on its own.
+    if (_routeCovered) return null;
     final handle = _playableHandle;
     if (handle == null) return null;
     final seasonTitle = _seasonDetail?.title.trim() ?? '';

@@ -166,23 +166,27 @@ final class _AppWindowRootState extends State<AppWindowRoot> {
           return ref.read(roomProvider.notifier).barrage;
         }),
       ],
-      child: _WindowMessages(
+      child: _WindowPlaybackGuardBinding(
         viewId: widget.viewId,
-        child: _MainWindowShell(
-          role: widget.role,
-          // Above PureLiveApp, so there is no Directionality to resolve a
-          // directional alignment; the children are all positioned anyway.
-          child: Stack(
-            alignment: Alignment.topLeft,
-            children: [
-              Positioned.fill(
-                // The main window binds the receiver's app-level seams once:
-                // a phone lands on back/home and share links when no
-                // playback page answers. Other windows read nothing.
-                child: _context.isMain ? const _BoundMainApp() : const PureLiveApp(showStartupSplash: false),
-              ),
-              Positioned(left: 0, right: 0, top: 0, child: WindowTopResizeBand(viewId: widget.viewId)),
-            ],
+        host: _host,
+        child: _WindowMessages(
+          viewId: widget.viewId,
+          child: _MainWindowShell(
+            role: widget.role,
+            // Above PureLiveApp, so there is no Directionality to resolve a
+            // directional alignment; the children are all positioned anyway.
+            child: Stack(
+              alignment: Alignment.topLeft,
+              children: [
+                Positioned.fill(
+                  // The main window binds the receiver's app-level seams once:
+                  // a phone lands on back/home and share links when no
+                  // playback page answers. Other windows read nothing.
+                  child: _context.isMain ? const _BoundMainApp() : const PureLiveApp(showStartupSplash: false),
+                ),
+                Positioned(left: 0, right: 0, top: 0, child: WindowTopResizeBand(viewId: widget.viewId)),
+              ],
+            ),
           ),
         ),
       ),
@@ -329,6 +333,78 @@ final class _MainWindowShellState extends ConsumerState<_MainWindowShell> {
   void dispose() {
     _disposed = true;
     unawaited(_desktop?.dispose());
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+/// Puts this window's players under the process's playback guard, and makes
+/// the window's own host answer a destructive close with it.
+///
+/// A secondary window's ✕ destroys the view with or without its widget tree
+/// unmounting — which is why a page's dispose is not a guarantee — so the
+/// host's close cascade parks on [MultiViewWindowHost.beforeDestructiveClose]
+/// and the guard runs there: engines are the process's, not the view's, so
+/// the silencing lands even when the tree is already gone. A scope that
+/// disposes cleanly unregisters on the way out, and the close-time fallback
+/// in `main.dart` covers the path where it never got the chance.
+final class _WindowPlaybackGuardBinding extends ConsumerStatefulWidget {
+  const _WindowPlaybackGuardBinding({required this.viewId, required this.host, required this.child});
+
+  final int viewId;
+  final MultiViewWindowHost host;
+  final Widget child;
+
+  @override
+  ConsumerState<_WindowPlaybackGuardBinding> createState() => _WindowPlaybackGuardBindingState();
+}
+
+final class _WindowPlaybackGuardBindingState extends ConsumerState<_WindowPlaybackGuardBinding> {
+  // Captured while mounted: the unregister in dispose must not read `ref`
+  // — a disposed scope refuses it, and that refusal is one of the ways a
+  // teardown used to lose its own release.
+  late final WindowPlaybackGuard _guard = ref.read(windowPlaybackGuardProvider);
+
+  @override
+  void initState() {
+    super.initState();
+    _guard.register(widget.viewId, _stop);
+    widget.host.beforeDestructiveClose = () => _guard.stopView(widget.viewId);
+  }
+
+  Future<void> _stop() async {
+    // Every handle this window's kernels hold, quiet first; the releases
+    // ride behind the silences without waiting on them. The engines are the
+    // process's, so this works even with the view already gone.
+    final silences = <Future<void>>[];
+    for (final kernel in [ref.read(playerKernelProvider), ref.read(previewKernelProvider)]) {
+      for (final handle in kernel.handles) {
+        silences.add(handle.silenceNow());
+        unawaited(kernel.release(handle.id).catchError((Object _) {}));
+      }
+    }
+    try {
+      await Future.wait(silences).timeout(const Duration(milliseconds: 600));
+    } on Object {
+      // A hung engine keeps its own silence budget; the releases proceed
+      // regardless.
+    }
+    // The music engine is its own kernel, and a window going away takes its
+    // sound with it. A window that never mounted the bar has nothing to
+    // pause — the miss is the point.
+    try {
+      await ref.read(musicPlayerProvider.notifier).pause().timeout(const Duration(milliseconds: 400));
+    } on Object {
+      // Nothing playing here; the scope's own disposal settles the rest.
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.host.beforeDestructiveClose = null;
+    _guard.unregister(widget.viewId);
     super.dispose();
   }
 

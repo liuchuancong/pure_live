@@ -28,7 +28,18 @@ final class TrayPlaybackBinding extends ConsumerStatefulWidget {
 
 final class _TrayPlaybackBindingState extends ConsumerState<TrayPlaybackBinding> {
   late final TrayPlaybackRegistry _registry = ref.read(trayPlaybackRegistryProvider.notifier);
-  late final int _viewId = ref.read(appWindowContextProvider).viewId;
+
+  /// The view this binding publishes under, or null where the form factor
+  /// has no window at all (a phone, a TV): there is no tray to publish to,
+  /// and the read would throw, so the whole binding stands down.
+  int? get _viewId {
+    try {
+      return ref.read(appWindowContextProvider).viewId;
+    } on Object {
+      return null;
+    }
+  }
+
   String? _id;
   AppModule? _module;
   TrayPlaybackExecutor? _executor;
@@ -44,7 +55,9 @@ final class _TrayPlaybackBindingState extends ConsumerState<TrayPlaybackBinding>
   }
 
   void _publish(TrayPlaybackSnapshot? next) {
-    final id = '$_viewId:${widget.sessionId}';
+    final viewId = _viewId;
+    if (viewId == null) return;
+    final id = '$viewId:${widget.sessionId}';
     if (_id != id) {
       final previous = _id;
       if (previous != null) _registry.unregister(previous);
@@ -62,7 +75,7 @@ final class _TrayPlaybackBindingState extends ConsumerState<TrayPlaybackBinding>
     _published = next;
     _executor = widget.execute;
     _module = widget.module;
-    _registry.register(id: id, viewId: _viewId, module: widget.module, snapshot: next, execute: widget.execute);
+    _registry.register(id: id, viewId: viewId, module: widget.module, snapshot: next, execute: widget.execute);
   }
 
   @override

@@ -122,6 +122,17 @@ final class _CoverPreviewPlayerState extends ConsumerState<CoverPreviewPlayer> {
         ),
       );
       await handle.open(answer.source, autoPlay: true);
+      // The open awaited; the widget may have left the tree while the engine
+      // loaded it. The assign below is the only path that keeps the handle,
+      // so a stale arrival here retires it the same way the early guards do —
+      // otherwise the decoder lives on under a state that can never let it
+      // go.
+      if (!mounted || epoch != _epoch) {
+        unawaited(silencePlayer(handle));
+        unawaited(_release(kernel, handle));
+        answer.onDone?.call();
+        return;
+      }
     } on Object {
       if (mounted && epoch == _epoch) setState(() => _failed = true);
       answer.onDone?.call();

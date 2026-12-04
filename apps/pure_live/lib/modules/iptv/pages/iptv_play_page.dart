@@ -1407,6 +1407,7 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
     final ok = await FloatingVideoWindow.show(
       FloatingVideoHandoff(
         title: channel.entry.name,
+        module: AppModule.iptv,
         rate: handle.rate,
         muted: handle.muted,
         open: (kernel) => kernel.create(

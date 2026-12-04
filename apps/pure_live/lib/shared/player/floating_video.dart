@@ -10,8 +10,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 // leave the extension behind.
 import 'package:media_core/media_core.dart';
 import 'package:pure_live/app/app.dart';
+import 'package:pure_live/app/windows/tray/tray_playback_binding.dart' show TrayPlaybackBinding;
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/shared/enums/app_module.dart' show AppModule;
 import 'package:pure_live/shared/layout/layout.dart';
 import 'package:pure_live/shared/player/on_video_colors.dart';
 import 'package:pure_live/shared/player/playback_layout.dart';
@@ -38,11 +40,17 @@ final class FloatingVideoHandoff {
     this.resume = Duration.zero,
     this.rate,
     this.muted,
+    this.module = AppModule.vod,
     this.onClose,
   });
 
   /// What the window's drag bar says.
   final String title;
+
+  /// The module the content came from, so the tray's entry names the right
+  /// station: the window itself lives above every module, but the sound is
+  /// the handing page's, and the tray should tell the viewer whose.
+  final AppModule module;
 
   /// Opens the picture on the window's kernel. The closure captures whatever
   /// the page needed at handoff time (the source, the preferred backend), so
@@ -434,6 +442,58 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
 
   void _returnToVideo() => _close(reopen: true);
 
+  // The window rides the same tray registry a page's own session does: with
+  // the handing page gone, this was the one surface the tray could not
+  // reach — the viewer closed the window to the tray and the sound went on
+  // with nowhere to stop it.
+  TrayPlaybackSnapshot? _traySnapshot() {
+    final handle = _handle;
+    final handoff = FloatingVideoWindow._handoff;
+    if (handle == null || handoff == null) return null;
+    return TrayPlaybackSnapshot(
+      title: handoff.title,
+      playing: _playing,
+      muted: _muted,
+      actions: const {
+        TrayPlaybackAction.show,
+        TrayPlaybackAction.togglePlay,
+        TrayPlaybackAction.mute,
+        TrayPlaybackAction.close,
+      },
+    );
+  }
+
+  Future<void> _executeTray(TrayPlaybackAction action) async {
+    final handle = _handle;
+    switch (action) {
+      case TrayPlaybackAction.show:
+        await ref.read(appWindowContextProvider).host.show();
+      case TrayPlaybackAction.togglePlay:
+        if (handle != null) {
+          await (_playing ? handle.pause() : handle.play());
+        }
+      case TrayPlaybackAction.mute:
+        if (handle != null) await handle.setMute(muted: !_muted);
+      case TrayPlaybackAction.close:
+        _close(reopen: false);
+      case TrayPlaybackAction.screenshot:
+      case TrayPlaybackAction.rewind:
+      case TrayPlaybackAction.forward:
+      case TrayPlaybackAction.previous:
+      case TrayPlaybackAction.next:
+      case TrayPlaybackAction.previousPart:
+      case TrayPlaybackAction.nextPart:
+      case TrayPlaybackAction.previousEpisode:
+      case TrayPlaybackAction.nextEpisode:
+      case TrayPlaybackAction.openQueue:
+      case TrayPlaybackAction.openGuide:
+      case TrayPlaybackAction.openChat:
+      case TrayPlaybackAction.startRecording:
+      case TrayPlaybackAction.stopRecording:
+        return;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.t;
@@ -474,207 +534,213 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
       onPressed: handle == null ? null : () => unawaited(playing ? handle.pause() : handle.play()),
     );
 
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        Positioned(
-          left: left,
-          top: top,
-          width: width,
-          height: height,
-          child: MouseRegion(
-            // The pointer's presence is the chrome's on a desktop: in, and it
-            // comes; out, and it goes.
-            onEnter: (_) {
-              if (!_hovered) setState(() => _hovered = true);
-            },
-            onExit: (_) {
-              if (mounted && _hovered) setState(() => _hovered = false);
-            },
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(theme.radii.card),
-              child: ColoredBox(
-                color: OnVideoColors.ground,
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final control = PlayerBarTier.controlFootprint(context);
-                    // The name's room: what the two corner pills and the
-                    // window's insets leave of the window.
-                    final nameMax = (constraints.maxWidth - 2 * control - 56).clamp(0, double.infinity).toDouble();
-                    // The line reads where the drag stands, the picture
-                    // where it is.
-                    final scrub = _scrub;
-                    return Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        if (handle != null)
-                          MediaPlayerView(handle: handle, fit: playback.fit.boxFit)
-                        else
-                          Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(DsSpace.s8),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                spacing: DsSpace.s8,
-                                children: [
-                                  if (_opening) const DsSpinner(style: DsSpinnerStyle(size: 18)),
-                                  Text(
-                                    _failed ? t.common.refreshFailed : handoff.title,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    textAlign: TextAlign.center,
-                                    style: theme.typography.caption.copyWith(color: OnVideoColors.inkMuted),
-                                  ),
-                                  if (_failed && !_opening)
-                                    DsButton(
-                                      variant: DsButtonVariant.secondary,
-                                      size: DsSize.sm,
-                                      onPressed: () => unawaited(_open()),
-                                      child: Text(t.common.retry),
+    return TrayPlaybackBinding(
+      sessionId: 'floating-video',
+      module: handoff.module,
+      snapshot: (_) => _traySnapshot(),
+      execute: _executeTray,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned(
+            left: left,
+            top: top,
+            width: width,
+            height: height,
+            child: MouseRegion(
+              // The pointer's presence is the chrome's on a desktop: in, and it
+              // comes; out, and it goes.
+              onEnter: (_) {
+                if (!_hovered) setState(() => _hovered = true);
+              },
+              onExit: (_) {
+                if (mounted && _hovered) setState(() => _hovered = false);
+              },
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(theme.radii.card),
+                child: ColoredBox(
+                  color: OnVideoColors.ground,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final control = PlayerBarTier.controlFootprint(context);
+                      // The name's room: what the two corner pills and the
+                      // window's insets leave of the window.
+                      final nameMax = (constraints.maxWidth - 2 * control - 56).clamp(0, double.infinity).toDouble();
+                      // The line reads where the drag stands, the picture
+                      // where it is.
+                      final scrub = _scrub;
+                      return Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          if (handle != null)
+                            MediaPlayerView(handle: handle, fit: playback.fit.boxFit)
+                          else
+                            Center(
+                              child: Padding(
+                                padding: const EdgeInsets.all(DsSpace.s8),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  spacing: DsSpace.s8,
+                                  children: [
+                                    if (_opening) const DsSpinner(style: DsSpinnerStyle(size: 18)),
+                                    Text(
+                                      _failed ? t.common.refreshFailed : handoff.title,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.center,
+                                      style: theme.typography.caption.copyWith(color: OnVideoColors.inkMuted),
                                     ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        // The band that moves the window: the top 44 px,
-                        // whether or not the chrome is showing over it.
-                        PositionedDirectional(
-                          start: 0,
-                          end: 0,
-                          top: 0,
-                          height: 44,
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onPanUpdate: (details) {
-                              final base = _origin ?? Offset(left, top);
-                              setState(() => _origin = base + details.delta);
-                            },
-                          ),
-                        ),
-                        // The picture's tap: where there is no pointer to
-                        // hover with, it is what shows the chrome (and what
-                        // puts it away).
-                        Positioned.fill(
-                          child: GestureDetector(behavior: HitTestBehavior.translucent, onTapUp: _onPictureTap),
-                        ),
-                        Positioned.fill(
-                          child: Focus(
-                            canRequestFocus: false,
-                            includeSemantics: false,
-                            onFocusChange: _onControlsFocus,
-                            child: PlayerPipChrome(
-                              visible: _chromeVisible,
-                              width: constraints.maxWidth,
-                              control: control,
-                              onRestore: _returnToVideo,
-                              // In the app's own window the way back is to the
-                              // page, not out of a picture-in-picture.
-                              restoreLabel: t.common.backToVideo,
-                              onClose: () => _close(reopen: false),
-                              onWake: _pokeChrome,
-                              identity: ConstrainedBox(
-                                constraints: BoxConstraints(maxWidth: nameMax),
-                                child: Text(
-                                  handoff.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.typography.labelStrong.copyWith(color: OnVideoColors.foreground),
-                                ),
-                              ),
-                              leading: handle == null ? null : transport(),
-                              playPause: handle == null
-                                  ? null
-                                  : PlayerGlassPill(
-                                      child: Padding(
-                                        padding: const EdgeInsets.all(DsSpace.s8),
-                                        child: transport(size: theme.sizes.lg, glyph: DsSpace.s24),
+                                    if (_failed && !_opening)
+                                      DsButton(
+                                        variant: DsButtonVariant.secondary,
+                                        size: DsSize.sm,
+                                        onPressed: () => unawaited(_open()),
+                                        child: Text(t.common.retry),
                                       ),
-                                    ),
-                              verbs: [
-                                PlayerPipVerb(
-                                  child: PlayerBarButton(
-                                    icon: muted ? DsIcons.volumeX : DsIcons.volume2,
-                                    label: muted ? t.player.unmute : t.player.mute,
-                                    onPressed: handle == null ? null : () => unawaited(handle.setMute(muted: !muted)),
-                                  ),
+                                  ],
                                 ),
-                              ],
-                              // The take's line along the bottom edge: how far
-                              // it has run, the drag seeking. A picture with no
-                              // length to read — still opening — draws none.
-                              progress: handle == null || _duration <= Duration.zero
-                                  ? null
-                                  : PlayerSeekLayer.replay(
-                                      position: scrub == null
-                                          ? _position
-                                          : Duration(milliseconds: (scrub * 1000).round()),
-                                      duration: _duration,
-                                      buffered: handle.buffer.ranges,
-                                      onScrub: (seconds) => setState(() => _scrub = seconds),
-                                      onSeek: (seconds) {
-                                        setState(() => _scrub = null);
-                                        unawaited(handle.seek(Duration(milliseconds: (seconds * 1000).round())));
-                                      },
-                                    ),
+                              ),
                             ),
-                          ),
-                        ),
-                        PositionedDirectional(
-                          end: 0,
-                          bottom: 0,
-                          child: Focus(
-                            canRequestFocus: false,
-                            includeSemantics: false,
-                            onFocusChange: _onControlsFocus,
+                          // The band that moves the window: the top 44 px,
+                          // whether or not the chrome is showing over it.
+                          PositionedDirectional(
+                            start: 0,
+                            end: 0,
+                            top: 0,
+                            height: 44,
                             child: GestureDetector(
                               behavior: HitTestBehavior.opaque,
                               onPanUpdate: (details) {
-                                final limit = math.max(200, math.min(720, maxWidth)).toDouble();
-                                setState(() {
-                                  final current = _width ?? width;
-                                  _width = (current + details.delta.dx).clamp(200, limit).toDouble();
-                                });
+                                final base = _origin ?? Offset(left, top);
+                                setState(() => _origin = base + details.delta);
                               },
-                              onPanEnd: (_) {
-                                final pulled = _width;
-                                if (pulled != null) {
-                                  unawaited(
-                                    ref
-                                        .read(floatingWindowSettingsProvider.notifier)
-                                        .setScale(portrait: portrait, value: pulled / base),
-                                  );
-                                }
-                              },
-                              child: PlayerBarButton(
-                                icon: DsIcons.expand,
-                                label: t.common.resizeWindow,
-                                size: 44,
-                                iconSize: 12,
-                                onPressed: () {
-                                  final limit = math.max(200, math.min(720, maxWidth)).toDouble();
-                                  final smallest = math.min(240, limit);
-                                  final next = (width + 48 >= limit ? smallest : width + 48).toDouble();
-                                  if (next == width) return;
-                                  setState(() => _width = next);
-                                  unawaited(
-                                    ref
-                                        .read(floatingWindowSettingsProvider.notifier)
-                                        .setScale(portrait: portrait, value: next / base),
-                                  );
-                                },
+                            ),
+                          ),
+                          // The picture's tap: where there is no pointer to
+                          // hover with, it is what shows the chrome (and what
+                          // puts it away).
+                          Positioned.fill(
+                            child: GestureDetector(behavior: HitTestBehavior.translucent, onTapUp: _onPictureTap),
+                          ),
+                          Positioned.fill(
+                            child: Focus(
+                              canRequestFocus: false,
+                              includeSemantics: false,
+                              onFocusChange: _onControlsFocus,
+                              child: PlayerPipChrome(
+                                visible: _chromeVisible,
+                                width: constraints.maxWidth,
+                                control: control,
+                                onRestore: _returnToVideo,
+                                // In the app's own window the way back is to the
+                                // page, not out of a picture-in-picture.
+                                restoreLabel: t.common.backToVideo,
+                                onClose: () => _close(reopen: false),
+                                onWake: _pokeChrome,
+                                identity: ConstrainedBox(
+                                  constraints: BoxConstraints(maxWidth: nameMax),
+                                  child: Text(
+                                    handoff.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.typography.labelStrong.copyWith(color: OnVideoColors.foreground),
+                                  ),
+                                ),
+                                leading: handle == null ? null : transport(),
+                                playPause: handle == null
+                                    ? null
+                                    : PlayerGlassPill(
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(DsSpace.s8),
+                                          child: transport(size: theme.sizes.lg, glyph: DsSpace.s24),
+                                        ),
+                                      ),
+                                verbs: [
+                                  PlayerPipVerb(
+                                    child: PlayerBarButton(
+                                      icon: muted ? DsIcons.volumeX : DsIcons.volume2,
+                                      label: muted ? t.player.unmute : t.player.mute,
+                                      onPressed: handle == null ? null : () => unawaited(handle.setMute(muted: !muted)),
+                                    ),
+                                  ),
+                                ],
+                                // The take's line along the bottom edge: how far
+                                // it has run, the drag seeking. A picture with no
+                                // length to read — still opening — draws none.
+                                progress: handle == null || _duration <= Duration.zero
+                                    ? null
+                                    : PlayerSeekLayer.replay(
+                                        position: scrub == null
+                                            ? _position
+                                            : Duration(milliseconds: (scrub * 1000).round()),
+                                        duration: _duration,
+                                        buffered: handle.buffer.ranges,
+                                        onScrub: (seconds) => setState(() => _scrub = seconds),
+                                        onSeek: (seconds) {
+                                          setState(() => _scrub = null);
+                                          unawaited(handle.seek(Duration(milliseconds: (seconds * 1000).round())));
+                                        },
+                                      ),
                               ),
                             ),
                           ),
-                        ),
-                      ],
-                    );
-                  },
+                          PositionedDirectional(
+                            end: 0,
+                            bottom: 0,
+                            child: Focus(
+                              canRequestFocus: false,
+                              includeSemantics: false,
+                              onFocusChange: _onControlsFocus,
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onPanUpdate: (details) {
+                                  final limit = math.max(200, math.min(720, maxWidth)).toDouble();
+                                  setState(() {
+                                    final current = _width ?? width;
+                                    _width = (current + details.delta.dx).clamp(200, limit).toDouble();
+                                  });
+                                },
+                                onPanEnd: (_) {
+                                  final pulled = _width;
+                                  if (pulled != null) {
+                                    unawaited(
+                                      ref
+                                          .read(floatingWindowSettingsProvider.notifier)
+                                          .setScale(portrait: portrait, value: pulled / base),
+                                    );
+                                  }
+                                },
+                                child: PlayerBarButton(
+                                  icon: DsIcons.expand,
+                                  label: t.common.resizeWindow,
+                                  size: 44,
+                                  iconSize: 12,
+                                  onPressed: () {
+                                    final limit = math.max(200, math.min(720, maxWidth)).toDouble();
+                                    final smallest = math.min(240, limit);
+                                    final next = (width + 48 >= limit ? smallest : width + 48).toDouble();
+                                    if (next == width) return;
+                                    setState(() => _width = next);
+                                    unawaited(
+                                      ref
+                                          .read(floatingWindowSettingsProvider.notifier)
+                                          .setScale(portrait: portrait, value: next / base),
+                                    );
+                                  },
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

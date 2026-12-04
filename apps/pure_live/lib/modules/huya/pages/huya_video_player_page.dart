@@ -788,6 +788,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     final ok = await FloatingVideoWindow.show(
       FloatingVideoHandoff(
         title: detail.video.title,
+        module: AppModule.huya,
         resume: handle.position,
         rate: handle.rate,
         muted: handle.muted,
