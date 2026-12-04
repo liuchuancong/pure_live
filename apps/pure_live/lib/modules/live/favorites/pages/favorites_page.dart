@@ -134,7 +134,10 @@ final class _FavoritesPageState extends ConsumerState<FavoritesPage> with Widget
     _autoRefresh = Timer.periodic(Duration(minutes: choice.minutes), (_) {
       if (!mounted || _refreshing) return;
       // The clock keeps every follow current, whatever tab is shown (the
-      // reference's `autoRefreshFavorite`); it stays silent.
+      // reference's `autoRefreshFavorite`). The pass is not quiet: a room
+      // newly on air announces through the alert observer, once per
+      // broadcast — the shared tracker keeps the next check from saying it
+      // again.
       unawaited(_refresh(ref.read(followsProvider).rooms, showProgress: false));
     });
   }
@@ -195,6 +198,14 @@ final class _FavoritesPageState extends ConsumerState<FavoritesPage> with Widget
           title: context.t.favorites.refreshFailed(count: failed),
           status: DsStatus.danger,
         );
+      }
+    } on Object catch (error) {
+      // A pass that died whole (the store write refused) says so once:
+      // every caller rides in unawaited, and a silent stop would leave the
+      // viewer reading hours-old states as current.
+      appLog.forCategory('follows.refresh').warning('follow refresh pass failed', fields: {'error': '$error'});
+      if (mounted && showProgress) {
+        showDsToast(context: context, title: context.t.favorites.refreshPassFailed, status: DsStatus.danger);
       }
     } finally {
       _lastRefreshAt = DateTime.now();
@@ -356,17 +367,16 @@ final class _FavoritesPageState extends ConsumerState<FavoritesPage> with Widget
                   context,
                   platforms: [kAllPlatforms, ...platformTabs],
                   current: platformTabs.contains(platform) ? platform : kAllPlatforms,
-                  iconOf: (id) => id == kAllPlatforms ? null : localizedSiteIcon(ref.read(sitesProvider).getById(id), size: 32),
+                  iconOf: (id) =>
+                      id == kAllPlatforms ? null : localizedSiteIcon(ref.read(sitesProvider).getById(id), size: 32),
                   nameOf: (id) {
                     if (id == kAllPlatforms) return t.favorites.statusAll;
                     final site = ref.read(sitesProvider).getById(id);
                     return site == null ? id : localizedSiteName(site);
                   },
                   onChanged: _selectPlatform,
-                  onManagePlatforms: () =>
-                      openSettingsSectionStandalone(context, ref, SettingsSection.sitesDisplay),
-                  countOf: (id) =>
-                      followCount(follows.rooms, platform: id == kAllPlatforms ? null : id, group: group),
+                  onManagePlatforms: () => openSettingsSectionStandalone(context, ref, SettingsSection.sitesDisplay),
+                  countOf: (id) => followCount(follows.rooms, platform: id == kAllPlatforms ? null : id, group: group),
                 ),
               ),
             ),
@@ -425,7 +435,8 @@ final class _FavoritesPageState extends ConsumerState<FavoritesPage> with Widget
                           ? null
                           : localizedSiteIcon(ref.watch(sitesProvider).getById(id), size: 32),
                       onChanged: _selectPlatform,
-                      onManagePlatforms: () => openSettingsSectionStandalone(context, ref, SettingsSection.sitesDisplay),
+                      onManagePlatforms: () =>
+                          openSettingsSectionStandalone(context, ref, SettingsSection.sitesDisplay),
                       countOf: (id) =>
                           followCount(follows.rooms, platform: id == kAllPlatforms ? null : id, group: group),
                     ),

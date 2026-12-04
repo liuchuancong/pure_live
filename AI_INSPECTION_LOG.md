@@ -2,9 +2,93 @@
 
 > 每 20 分钟一轮、按 A–G 队列循环：A music · B live(popular/favorites/history/areas/search) ·
 > C live(multiview/recorder/room)+iptv · D vod+huya · E hongguo+bilimusic ·
-> F layouts/settings/公共组件 · G 复检收口。只保留最近有效记录：第四循环自本轮起在案，
+> F layouts/settings/公共组件 · G 复检收口。只保留最近有效记录：第四循环 A–B 在案，
 > 第三循环 A–G 七轮全文在案，第二循环 A–G 均已压缩为文末摘要表；第一循环 A–G 均已压缩为摘要表
 > （明细见各自 commit 与 DEVIATIONS.md）。
+
+## 轮次 B（第四循环）：live 五子模块第四遍 — 2026-12-05
+
+提交：本条所在 commit（30 文件：23 dart + 8 i18n json（4 命名空间）+ 3 生成 g.dart + DEVIATIONS.md + 本记录）；
+`dart analyze lib`：**No issues found!**（首轮报 8 个本轮引入错误当场清零）；新/改 i18n：5 新键
+（`favorites.refreshPassFailed`/`favorites.followFailed`/`areas.areaNoCapability`/`areas.followFailed`/
+`popular.feedNoCapability`）+ 改 1 键（`settings.liveAlertNotificationBody` 补 `{name}` 占位），
+zh/en 同步后 `dart run slang` 成功；`dart format` live 目录 46 文件 6 changed（其中 search_scope/
+web_search_page 为既有格式漂移，已还原不入提交）。
+审查方式：4 个并行只读代理分片通读 popular（2.1k）/favorites（2.4k）/history+search（3.4k）/areas（1.6k）
+共 11.5k 行 + 主会话逐项核实全部报告并实施修复。
+
+### 修复（32 项；P1×3、P2×6、P3×23）
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| popular/popular_controller.dart:240 | **P1** `_refresh` 失败分支把本次全新（全失败时为空）的抓取列表写回 `_fullRooms`，摧毁旧目录：手机端追页静默死亡、一次可见性刷新即清屏 → 失败分支不再写 `_fullRooms`（有进度页时 publish 已写、全失败时旧目录+旧 walk/seen 保持一致） |
+| history/history_repository.dart:155 | **P1** `HistoryController` 订阅 `_subscription ??=` 在 provider 重建后永久失联（Riverpod 3 Notifier 实例跨 build 保留，onDispose 已 cancel 旧流但字段非空拒绝重订）：重试后新观看不进列表、单删不消失 → dispose 置空字段 + AsyncData 每 build 先 cancel 再重订 |
+| favorites/widgets/follow_tag_picker.dart:65 | **P1** `_removeTag` 确认后绕过 `_busy` 串行窗，与在飞 toggle 写交错时把已删标签从陈旧快照整体写回（死标签复活）→ 守卫下沉到 `_write` 开头一处管住全部入口 |
+| popular/popular_controller.dart:93 | **P2** `refreshVisibility` 收缩可见列表不钳 page：深页码桌面端落在空白页（切片越界返回 []）→ 按 `pageCountOf` 钳制 |
+| popular/popular_page.dart(_InlineSearchFeed) | **P2** 内嵌搜索翻页在途时改词/切平台，旧 `_showPage` 无凭据把过期页码写进新查询（换词落深页+最多 20 次补抓）→ `_epoch` 世代贯穿 `_run`/`_ensurePage`/`_showPage` |
+| areas/controllers/area_rooms_controller.dart | **P2** 跨分区切换不打断在途 `_fill`：`publishProgress` 无条件以旧分区整体覆盖新分区 state，连锁让新分区 `_reload` 把正确结果误判为陈旧丢弃、`_seen` 被污染致追页永久失效 → `_generation` 世代：init 自增、publishProgress/收尾/`_collect` 每页比对（死分区停止拉页） |
+| search/room_search_picker.dart:68/87 | **P2** picker 用持久化 setter `selected=` 覆写 `browse.search.site`，与自身注释矛盾（进程被杀即永久丢失用户偏好）→ 两处改 `showTransient`，dispose 恢复逻辑保留 |
+| favorites/data/follow_tags.dart:139 | **P2** `_write` 的 `unawaited(setString)` 失败无人知（未处理异步错误+UI 假成功+重启丢数据）→ 改 async await 传播；pane/picker 既有 catch 接住 toast，编辑对话框 `_submit` 补 try→tagSaveFailed |
+| favorites/alerts/live_alerts.dart:246 | **P2** `_post` 无逐条容错：一条通知插件异常中断整批+跳过 watch 文件写入+异常逃逸 zone → `_post` 整体 try/appLog（对齐后台路径"一个房间拒绝不停整趟"），循环必走完、`_writeWatch` 必达 |
+| favorites/pages/favorites_page.dart:174 | **P2** `_refresh` try 只有 finally：mergeAll/markUnknown 存储写失败零反馈且成未处理错误 → 补 `on Object` + appLog + toast（新键 `refreshPassFailed`，仅手动档） |
+| favorites/data/follow_repository.dart:121 | **P2** `FollowsController` 订阅同 history 的 `??=` 陈旧实例 bug（multiview picker invalidate 仓库后跨界面失联）→ 同修（dispose 置空+重订） |
+| favorites/alerts/live_alert_watch.dart | P3 `{name}` 占位符死代码：机制在 `contentOf` 全建好、模板却无 `{name}`，主播名认真采集写盘但永不显示 → zh 模板「{name} 正在 {platform} 直播」、en「{name} · Live on {platform}」，新 `liveAlertBodyOf` 统一应用内+后台填充路径，空名剥占位符回退原文案 |
+| favorites/alerts/live_alerts.dart:244 | P3 quiet 检查（标签覆盖面变更）早于 `_writeWatch` return：后台最长 15 分钟按旧名单提醒已排除房间 → quiet 分支也落盘 watch 文件 |
+| favorites/alerts/live_alerts.dart:284 | P3 `_writeWatch` 写盘前的 provider/paths 读取裸抛（unawaited 即未处理）→ 整体 try 静默容错（文件 courtesy 层） |
+| favorites/pages/favorites_page.dart:137 | P3 时钟注释"it stays silent"与事实相反（quiet:false 会通告开播）→ 修正注释 |
+| favorites/widgets/follow_tag_picker.dart:26 | P3 footer「保存」实为关闭（全部写穿即时生效）→ 改 `t.common.close` |
+| favorites/data/favorites_refresh_handoff.dart | P3 整文件死代码（`followsPageRefreshProvider` 全仓零引用，机制实由 PageHeadActionsScope 承担）→ 删除 |
+| history/history_repository.dart:159 | P3 AsyncError 分支置空订阅未先 cancel → 补 cancel（防御） |
+| search/search_page.dart:450 | P3 部分失败横幅只认 rooms/anchors 有结果：areas 目标下部分平台失败永不显示 → 条件补 `search.areas.isNotEmpty` |
+| search/search_page.dart:74/487 | P3 关闭横幅按失败集合键记忆：同集合的新搜索永远沉默（横幅是唯一部分失败重试入口）→ `_submit`/`_openScope` 实际发起新查询时重置 `_dismissedFailures` |
+| search/search_page.dart:911 | P3 scope 面板取消（点外部）也白写一次存储+无条件重发全平台搜索 → 深比较相等即跳过 save+search |
+| search/search_page.dart:534 | P3 scope 句 `DsPressable` 缺 semanticLabel（同文件其余两处都有）→ 补 `scopeTitle` |
+| search/search_page.dart:148 | P3 `_submit` 对防抖已解析的链接整段重走 resolve（每平台 12s 超时循环跑两遍）→ 防抖完成时本地捕获 `_resolvedLinkRoom`（防 web_search 页 _detectRoom 污染共享 linkTool），submit 直接开房 |
+| areas/pages/area_rooms_page.dart | P3 房间页关注钮显示按镜像、操作按底层 store：镜像未 ready/error 时点「关注」实际静默取关 → 镜像未 ready IgnorePointer 等待 + toggle 失败 toast（新键 `areas.followFailed`） |
+| areas/pages/areas_page.dart:458/689 | P3 两处 `AreaFollowButton` 缺 DsTooltip（组件文档要求页面侧包裹，rooms 页已包）→ 补齐 |
+| areas/controllers/area_rooms_controller.dart:145/188 | P3 `'no area capability'` 裸英文直达错误面板/刷新条 → 页面层 `_areaFailureText` 按 `LiveSiteUnsupported` 映射句子（新键 `areas.areaNoCapability`，对齐 multiview paneFailureText 先例） |
+| areas/controllers/area_rooms_controller.dart:125 | P3 `resize` 无任何调用死代码 → 删除 |
+| areas/controllers/areas_controller.dart:42 | P3 零分区平台每次切回空转一轮 loading（刷新钮 spinner 闪帧）→ `_answered` 位：已应答过（含缓存命中/合法空目录）不再重跑，错误态保留切回即重试 |
+| popular/popular_page.dart:63 | P3 initState post-frame 回调缺 `mounted` 守卫（同文件另两处都有）→ 补齐 |
+| popular/popular_page.dart:173 | P3 头部刷新钮与卡片 hover 红心/✕ 缺 DsTooltip（hover-reveal 恰最需要）→ 三处补齐（❤/✕ 语义标签复用） |
+| popular/room_card.dart:139 + room_card_menu.dart | P3 关注/取关/先关注再设标签三处 `unawaited` 写存储失败零反馈 → `_unfollow`/`_toggleFollow`/`_setTags` 补 catch+toast（新键 `favorites.followFailed`） |
+| popular/popular_controller.dart:210 + popular_page.dart:172 | P3 桌面刷新成功后 pager 归 1 但滚动停在旧页深处（页码与画面不一致）→ `refreshFeed` 完成后 `jumpTo(0)`（对齐 pager/追页路径惯例） |
+| popular/popular_page.dart:295/369/374 | P3 `'no discovery capability'` 裸英文直达空态描述 → `_feedFailureText` 映射（新键 `popular.feedNoCapability`） |
+| popular/popular_page.dart:352/616 | P3 宽屏 `onLoadMore` 分支死代码（CardGrid paged:true 全部滚动路径短路，注释宣称的"滚轮翻页"不存在）→ 两处删死分支留 null + 注释纠正 |
+
+### 核实后不改的代理发现（附理由）
+
+- history_page `_watchClock` 非 `MM-DD`（如 `12月5日`）：与 B 站等成熟中文 App 观看历史的紧凑日期惯例一致，不改。
+- 取关（卡片红心/菜单）无确认：可逆操作，成熟直播 App（B 站/抖音关注列表）均单击即取关，与本项目
+  GitHub 镜像行删除的既定豁免口径一致，不改。
+- web_search_page 两项极轻观察（build 内 `ref.read(sitesProvider)`、`onPageStarted` 不重置 `_currentUrl`）：
+  代理未定级，收益低于风险，不改。
+- areas_page 卡片/关注页关注路径写存储失败仍静默（仅房间页补了 toast）：显示均由镜像派生无「假心」风险，
+  写失败为稀有 SQLite 异常，跨 3 处复制 toast 逻辑收益低，不改。
+
+### 检查过、无需改动
+
+favorites：follow_tags_pane（busy 窗/确认/stale 拒绝）、live_alert_background（逐条 post 有 catch、
+worker next++ 同步段安全、合并以最新文件为准）、watch 文件写（临时名+rename 原子+_inTurn 串行）、
+favorites_view/favorite_rules/favorites_inline_search；search：search_controller（generation+CancelToken
++stagnant 三重竞态防护完备）、search_capability、search_scope 防全排除、web_search_page 主体、
+web_live_urls/web_search_urls、history_limit_dialog；areas：areas_top_bar_actions、AreasCatalogController
+并发写入、`_stepCategory` 负索引环绕、RoomWalk 游标停滞终止、listenManual 生命周期、SafeArea 底距拼接；
+popular：SearchController 控制器层竞态体系、openRoom 桌面窗口去重、`_setTags` context.mounted 双查、
+RoomWalk/`_fill` 失败写回（以旧目录为底，正确）、room_card 布局无 overflow/无字号钉死。
+公共交互组件顺带核查：follow_tag_picker/follow_tags_pane 编辑对话框（showAppDialog）、scope/filter 面板
+（showAppPanel，内容层改动不涉容器）、PageLayoutScope.insetOf/isNarrow 使用与各页一致。
+
+### 命令结果
+
+- `dart run slang`：成功（0.33s，5 新键 + 1 键改值）
+- `dart format`（live 目录 46 文件）：6 changed，其中 2 文件为既有格式漂移已还原
+- `dart analyze lib`：**No issues found!**
+
+未做运行时视觉验证，等用户构建后实测。通知文案（`{name}` 进开播通知）、收藏页刷新失败 toast、
+内嵌搜索世代守卫、areas 跨分区世代守卫为可见行为变化，实测时优先核对。
+
+---
 
 ## 轮次 A（第四循环）：music 控制器层深查 + UI 第四遍 — 2026-12-05
 

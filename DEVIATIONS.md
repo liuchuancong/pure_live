@@ -3,6 +3,16 @@
 > 规则：涉及金额、权限、数据一致性、数据迁移、业务规则变更的问题只记录、不自动修改；
 > 或经判断属刻意设计、改动收益低于风险的事项，留待人工决策。
 
+## 2026-12-05 轮次 B（第四循环：live 五子模块）
+
+1. **follow_tags 标签列表无跨窗口镜像（与 follows 的 watch 镜像策略不对称）**
+   - 位置：`apps/pure_live/lib/modules/live/favorites/data/follow_tags.dart:28-46`（`build` 一次性读
+     `StoragePrefs.getString` 快照，未订阅存储变化）。
+   - 现象：多窗口场景下，另一窗口新增的标签在本窗口不出现、删除的标签仍残留（点它因 `remove` 的
+     `state.any` 检查静默 no-op；卡片标签名因 `?tagNames[id]` 静默缺失）。单窗口使用不受影响。
+   - 未自动修改的原因：补存储监听（listenManual 过滤 `_tagsKey` 重建）或改走带 watch 的 JsonStore
+     属数据层行为重构；多窗口为小众场景，无运行时验证手段。
+
 ## 2026-12-05 轮次 A（第四循环：music 控制器层深查）
 
 1. **music_tag_writer 写盘安全与标签保真（数据一致性敏感区）**

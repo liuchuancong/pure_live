@@ -90,7 +90,11 @@ final class PopularCatalogController extends Notifier<Map<String, PopularFeedSta
           if (_playable(room)) room,
       ];
       if (visible.length == feed.rooms.length && visible.length == full.length) continue;
-      state = {...state, platform: _with(feed, rooms: visible, hidden: full.length - visible.length)};
+      // A catalogue that shrank cannot strand the viewer past its last
+      // page: the pager clamps its own number, but the slice is taken from
+      // the rooms here, and an unclamped page would land on an empty one.
+      final page = math.min(feed.page, pageCountOf(_with(feed, rooms: visible, hidden: full.length - visible.length)));
+      state = {...state, platform: _with(feed, rooms: visible, hidden: full.length - visible.length, page: page)};
     }
   }
 
@@ -238,8 +242,12 @@ final class PopularCatalogController extends Notifier<Map<String, PopularFeedSta
     );
     if (state[platform] == null) return;
     if (failure != null) {
-      // A failure keeps what arrived: the catalogue and the shown page stay.
-      _fullRooms[platform] = List<LiveRoom>.unmodifiable(rooms);
+      // A failure keeps the feed standing. When pages had arrived they were
+      // already published by the progress steps (catalogue and screen
+      // together); when none did, the old catalogue, its walk and its dedupe
+      // set stay untouched — writing the empty fresh list over them would
+      // kill the endless list's continuation and desync the catalogue from
+      // the rooms still on screen.
       state = {...state, platform: _with(state[platform]!, loading: false, error: failure)};
       return;
     }

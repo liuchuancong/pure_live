@@ -182,7 +182,7 @@
   "liveAlertTagsNone": "No tags yet; alerts cover every follow.",
   "liveAlertTagCount": "{selected} selected",
   "liveAlertFallbackTitle": "Room {roomId} on {platform}",
-  "liveAlertNotificationBody": "Live now on {platform}",
+  "liveAlertNotificationBody": "{name} · Live on {platform}",
   "refreshInterval": "Interval",
   "navNetwork": "Network",
   "proxy": "App proxy",

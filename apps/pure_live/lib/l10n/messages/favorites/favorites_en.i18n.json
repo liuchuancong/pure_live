@@ -41,5 +41,7 @@
   "inlineMatches": "Searching “{query: String}”: {count: int} results",
   "inlineReset": "Clear search",
   "inlineEmptyTitle": "No follows match",
-  "inlineEmptyHint": "Try another word, or clear the search to see every follow."
+  "inlineEmptyHint": "Try another word, or clear the search to see every follow.",
+  "refreshPassFailed": "Couldn't refresh follows. Try again later.",
+  "followFailed": "Couldn't update the follow"
 }

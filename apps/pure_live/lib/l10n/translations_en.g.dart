@@ -212,6 +212,8 @@ class _Translations$areas$en extends Translations$areas$zh_CN {
 	@override String areaCount({required int count}) => '${count} categories';
 	@override String hiddenUnplayable({required int count}) => '${count} streams that cannot play here are hidden (paid, password, app only…)';
 	@override String get openFailedDesc => 'The area never arrived — go back and open it again.';
+	@override String get areaNoCapability => 'This platform has no area listings yet';
+	@override String get followFailed => 'Couldn\'t update the follow';
 }
 
 // Path: backup
@@ -780,6 +782,8 @@ class _Translations$favorites$en extends Translations$favorites$zh_CN {
 	@override String get inlineReset => 'Clear search';
 	@override String get inlineEmptyTitle => 'No follows match';
 	@override String get inlineEmptyHint => 'Try another word, or clear the search to see every follow.';
+	@override String get refreshPassFailed => 'Couldn\'t refresh follows. Try again later.';
+	@override String get followFailed => 'Couldn\'t update the follow';
 }
 
 // Path: history
@@ -2368,6 +2372,7 @@ class _Translations$popular$en extends Translations$popular$zh_CN {
 	@override String get backToBrowse => 'Back to browsing';
 	@override String hiddenUnplayable({required int count}) => '${count} streams that cannot play here are hidden (paid, locked, app only…)';
 	@override String get emptyDescription => 'No live platforms are enabled yet — add one first.';
+	@override String get feedNoCapability => 'This platform has no recommendation feed yet';
 }
 
 // Path: recorder
@@ -3177,7 +3182,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get liveAlertTagsNone => 'No tags yet; alerts cover every follow.';
 	@override String liveAlertTagCount({required Object selected}) => '${selected} selected';
 	@override String liveAlertFallbackTitle({required Object roomId, required Object platform}) => 'Room ${roomId} on ${platform}';
-	@override String liveAlertNotificationBody({required Object platform}) => 'Live now on ${platform}';
+	@override String liveAlertNotificationBody({required Object name, required Object platform}) => '${name} · Live on ${platform}';
 	@override String get refreshInterval => 'Interval';
 	@override String get navNetwork => 'Network';
 	@override String get proxy => 'App proxy';
@@ -5307,6 +5312,8 @@ extension on TranslationsEn {
 			'areas.areaCount' => ({required int count}) => '${count} categories',
 			'areas.hiddenUnplayable' => ({required int count}) => '${count} streams that cannot play here are hidden (paid, password, app only…)',
 			'areas.openFailedDesc' => 'The area never arrived — go back and open it again.',
+			'areas.areaNoCapability' => 'This platform has no area listings yet',
+			'areas.followFailed' => 'Couldn\'t update the follow',
 			'backup.title' => 'Backup & restore',
 			'backup.localSection' => 'Local backup',
 			'backup.folderSection' => 'Backup location',
@@ -5687,10 +5694,10 @@ extension on TranslationsEn {
 			'bilimusic.previous' => 'Previous',
 			'bilimusic.next' => 'Next',
 			'bilimusic.modeSequential' => 'Sequential',
-			'bilimusic.modeRepeatAll' => 'Repeat all',
-			'bilimusic.modeRepeatOne' => 'Repeat one',
 			_ => null,
 		} ?? switch (path) {
+			'bilimusic.modeRepeatAll' => 'Repeat all',
+			'bilimusic.modeRepeatOne' => 'Repeat one',
 			'bilimusic.modeShuffle' => 'Shuffle',
 			'bilimusic.settingsPlaybackSection' => 'Playback & audio',
 			'bilimusic.settingsDefaultPlayMode' => 'Playback mode',
@@ -5985,6 +5992,8 @@ extension on TranslationsEn {
 			'favorites.inlineReset' => 'Clear search',
 			'favorites.inlineEmptyTitle' => 'No follows match',
 			'favorites.inlineEmptyHint' => 'Try another word, or clear the search to see every follow.',
+			'favorites.refreshPassFailed' => 'Couldn\'t refresh follows. Try again later.',
+			'favorites.followFailed' => 'Couldn\'t update the follow',
 			'history.emptyTitle' => 'No watch history yet',
 			'history.emptyDescription' => 'Watch a stream and it lands here.',
 			'history.clear' => 'Clear history',
@@ -6199,12 +6208,12 @@ extension on TranslationsEn {
 			'hongguo.waitingForNetwork' => 'No network right now · playback resumes where it stopped once it is back',
 			'hongguo.decoderLessons' => 'Decoder notes',
 			'hongguo.decoderLessonsCount' => ({required Object count}) => '${count} decode failures remembered; those renditions are skipped',
+			_ => null,
+		} ?? switch (path) {
 			'hongguo.decoderLessonsEmpty' => 'No decode failures yet; the ladder follows the platform\'s claims',
 			'hongguo.decoderLessonsResetDesc' => ({required Object count}) => 'Drops the ${count} decode failures remembered; the ladder follows the platform\'s claims again',
 			'hongguo.decoderResetDone' => ({required Object count}) => 'Cleared ${count} decoder notes',
 			'hongguo.favoriteCheck' => 'Check for updates',
-			_ => null,
-		} ?? switch (path) {
 			'hongguo.favoriteChecking' => ({required Object done, required Object total}) => 'Checking ${done}/${total}…',
 			'hongguo.favoriteChecked' => ({required Object done, required Object total}) => 'Checked ${done}/${total} · done',
 			'hongguo.favoriteCheckedSome' => ({required Object done, required Object total, required Object failures}) => 'Checked ${done}/${total} · ${failures} failed, retry later',
@@ -6713,12 +6722,12 @@ extension on TranslationsEn {
 			'music.spectrumStyleWave' => 'Wave',
 			'music.uiReset' => 'Reset display',
 			'music.uiResetDesc' => 'Show every interface element turned off above again',
+			_ => null,
+		} ?? switch (path) {
 			'music.searchTypeGroup' => 'Search type',
 			'music.searchTypeSongs' => 'Songs',
 			'music.searchTypeSonglists' => 'Songlists',
 			'music.searchSourceAll' => 'All sources',
-			_ => null,
-		} ?? switch (path) {
 			'music.sourceNameType' => 'Source names',
 			'music.sourceNameTypeDesc' => 'How the platforms are worded in the lists: aliases are the reference\'s stage names, real names are the platforms\' own.',
 			'music.sourceNameTypeAlias' => 'Aliases',
@@ -7227,12 +7236,12 @@ extension on TranslationsEn {
 			'music.eqNodesTitle' => 'Parametric EQ',
 			'music.eqNodesAdd' => 'Add node',
 			'music.eqNodeFrequency' => 'Frequency',
+			_ => null,
+		} ?? switch (path) {
 			'music.eqNodeQ' => 'Q',
 			'music.eqNodeEnabled' => 'Enable node',
 			'music.eqNodeGain' => 'Gain',
 			'music.eqCompareTitle' => 'A/B compare',
-			_ => null,
-		} ?? switch (path) {
 			'music.eqCompare' => 'Hold to hear the original',
 			'music.eqCompareHeld' => 'Playing the original — release to restore',
 			'music.eqRemoveNode' => 'Remove this equalizer node',
@@ -7489,6 +7498,7 @@ extension on TranslationsEn {
 			'popular.backToBrowse' => 'Back to browsing',
 			'popular.hiddenUnplayable' => ({required int count}) => '${count} streams that cannot play here are hidden (paid, locked, app only…)',
 			'popular.emptyDescription' => 'No live platforms are enabled yet — add one first.',
+			'popular.feedNoCapability' => 'This platform has no recommendation feed yet',
 			'recorder.clearFinished' => 'Clear finished',
 			'recorder.emptyTitle' => 'No rooms are being watched yet',
 			'recorder.iptvEmptyTitle' => 'No channel recordings yet',
@@ -7740,13 +7750,13 @@ extension on TranslationsEn {
 			'recorder.segmentsCount' => ({required Object count}) => '${count} parts',
 			'recorder.listView' => 'List view',
 			'recorder.gridView' => 'Grid view',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.segmentProgress' => ({required Object count, required Object minutes}) => 'Part ${count} · every ${minutes} min',
 			'recorder.roomSettings' => 'Room settings',
 			'recorder.roomCheckTitle' => 'Watch for a live start',
 			'recorder.roomCheckDesc' => 'Checks this room at its interval and starts recording when it goes live.',
 			'recorder.checkEvery' => ({required Object seconds}) => 'Every ${seconds}s',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.statProfile' => 'Profile',
 			'recorder.statSaved' => 'Saved file',
 			'recorder.statSavedEmpty' => 'None yet',
@@ -8254,19 +8264,19 @@ extension on TranslationsEn {
 			'settings.refreshGroup' => 'Refresh',
 			'settings.followsAutoRefresh' => 'Refresh follows automatically',
 			'settings.followsAutoRefreshDesc' => 'Refreshes the follow list on an interval while the page is open.',
+			_ => null,
+		} ?? switch (path) {
 			'settings.autoRoomSwitch' => 'Move to the next follow when a room turns unwatchable',
 			'settings.autoRoomSwitchDesc' => 'When a room ends, the next follow takes over.',
 			'settings.liveAlert' => 'Live alerts',
 			'settings.liveAlertDesc' => 'Notifies when a followed room goes live.',
 			'settings.liveAlertTags' => 'Alert tags',
-			_ => null,
-		} ?? switch (path) {
 			'settings.liveAlertTagsDesc' => 'Only follows with the chosen tags.',
 			'settings.liveAlertTagsAll' => 'All follows',
 			'settings.liveAlertTagsNone' => 'No tags yet; alerts cover every follow.',
 			'settings.liveAlertTagCount' => ({required Object selected}) => '${selected} selected',
 			'settings.liveAlertFallbackTitle' => ({required Object roomId, required Object platform}) => 'Room ${roomId} on ${platform}',
-			'settings.liveAlertNotificationBody' => ({required Object platform}) => 'Live now on ${platform}',
+			'settings.liveAlertNotificationBody' => ({required Object name, required Object platform}) => '${name} · Live on ${platform}',
 			'settings.refreshInterval' => 'Interval',
 			'settings.navNetwork' => 'Network',
 			'settings.proxy' => 'App proxy',
@@ -8768,13 +8778,13 @@ extension on TranslationsEn {
 			'settings.hwdecCodecs' => 'Hardware codecs',
 			'settings.hwdecCodecsDesc' => 'Drop a codec here when it glitches.',
 			'settings.hwdecCodecsAll' => 'All codecs',
+			_ => null,
+		} ?? switch (path) {
 			'settings.hwdecCodecsH264Hevc' => 'H264 + HEVC',
 			'settings.hwdecCodecsH264HevcVp9' => 'H264 + HEVC + VP9',
 			'settings.hwdecCodecsH264HevcVp9Av1' => 'H264 + HEVC + VP9 + AV1',
 			'settings.audioExclusive' => 'Audio exclusive',
 			'settings.audioExclusiveDesc' => 'Takes the audio device; other apps fall silent.',
-			_ => null,
-		} ?? switch (path) {
 			'settings.forceDestroy' => 'Force Stop Player',
 			'settings.forceDestroyDesc' => 'Destroys the player on leaving; off keeps it for the next room.',
 			'settings.mpvAdvanced' => 'mpv advanced',
@@ -9282,13 +9292,13 @@ extension on TranslationsEn {
 			'settings.clipboardRoomDesc' => ({required Object platform, required Object roomId}) => 'Found a ${platform} room ${roomId}. Open it?',
 			'settings.clipboardRoomOpen' => 'Open room',
 			'settings.backgroundAudioOnly' => 'Audio only in background',
+			_ => null,
+		} ?? switch (path) {
 			'settings.backgroundAudioOnlyDesc' => 'Background keeps the sound only; picture returns on resume.',
 			'settings.pauseOnPipClose' => 'Pause when picture-in-picture closes',
 			'settings.pauseOnPipCloseDesc' => 'Closing the mini window pauses; returning resumes.',
 			'settings.chatGiftsAboveTier' => 'Valuable gifts only',
 			'settings.superChatIncludesMembership' => 'Memberships as cards',
-			_ => null,
-		} ?? switch (path) {
 			'settings.floatWindowSize' => 'Floating window size',
 			'settings.floatWindowSizeDesc' => 'Base window size; drag-resizing is remembered per orientation.',
 			'settings.floatWindowSmall' => 'Small',
@@ -9796,13 +9806,13 @@ extension on TranslationsEn {
 			'vod.likeNow' => 'Like',
 			'vod.liked' => 'Liked',
 			'vod.likeFailed' => 'Like failed',
+			_ => null,
+		} ?? switch (path) {
 			'vod.followUp' => 'Follow',
 			'vod.followedUp' => 'Following',
 			'vod.followFailed' => 'Follow failed',
 			'vod.seasonFollow' => 'Follow',
 			'vod.seasonFollowOn' => 'Now following',
-			_ => null,
-		} ?? switch (path) {
 			'vod.seasonFollowOff' => 'Follow removed',
 			'vod.seasonFollowFailed' => 'Follow action failed',
 			'vod.description' => 'Description',

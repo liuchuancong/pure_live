@@ -41,5 +41,7 @@
   "inlineMatches": "搜索“{query: String}”：{count: int} 个结果",
   "inlineReset": "清除搜索",
   "inlineEmptyTitle": "没有匹配的关注",
-  "inlineEmptyHint": "换个关键词试试，或清除搜索查看全部关注。"
+  "inlineEmptyHint": "换个关键词试试，或清除搜索查看全部关注。",
+  "refreshPassFailed": "关注刷新失败，请稍后重试",
+  "followFailed": "关注操作失败"
 }

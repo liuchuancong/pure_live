@@ -164,32 +164,23 @@ final class _AreaRoomsPageState extends ConsumerState<AreaRoomsPage> {
         crossSpacing: settings.crossSpacing,
         mainSpacing: settings.mainSpacing,
         isLoading: open.loading,
-        // The end of the list pages it in both shapes: the endless list
-        // appends the platform's next block, a desktop page asks the pager
-        // for its next page — the same ask its arrows and numbers make — and
-        // only a scroll that really reached the bottom moves it on.
+        // The end of the list pages it in both shapes: only the endless list
+        // asks from a scroll; the paged grid never does (a paged CardGrid's
+        // scroll paths all stand down), its moves belong to the pager and
+        // its own handler below.
         hasMore: open.hasMore,
         paged: !endless,
-        onLoadMore: () async {
-          if (endless) {
-            await controller.loadMore();
-            return;
-          }
-          final next = open.page + 1;
-          await controller.loadPage(next);
-          // A request can outlive the room page (bottom reached, then left):
-          // the exit comes before the provider and the scroll are touched.
-          if (!mounted) return;
-          // A page that really moved starts at its head; a refused or clamped
-          // load leaves the viewer where they are.
-          if (ref.read(areaRoomsProvider)?.page == next && _scroll.hasClients) _scroll.jumpTo(0);
-        },
-        error: open.error?.message,
+        onLoadMore: endless
+            ? () async {
+                await controller.loadMore();
+              }
+            : null,
+        error: _areaFailureText(context.t, open.error),
         onRetry: controller.reload,
         // A pull reloads the first page; a failure keeps the rooms and is
         // explained in the bar over them.
         onRefresh: controller.reload,
-        refreshError: open.error?.message,
+        refreshError: _areaFailureText(context.t, open.error),
         itemBuilder: cardFor,
         emptyTitle: context.t.areas.roomsEmptyTitle,
         emptyDescription: context.t.areas.roomsEmptyDescription,
@@ -304,10 +295,34 @@ final class _AreaRoomsPageState extends ConsumerState<AreaRoomsPage> {
 
 /// The heart beside the rooms page's title: filled when the area is
 /// followed, hollow when not; pressing toggles it.
+/// The rooms feed's failure words. This app's own verdicts — the open
+/// path's capability refusal — read as sentences; the platform's answers
+/// stay as they came, like the multiview pane's rule.
+String? _areaFailureText(Translations t, LiveSiteError? error) {
+  if (error == null) return null;
+  if (error is LiveSiteUnsupported && error.message == 'no area capability') return t.areas.areaNoCapability;
+  return error.message;
+}
+
+/// The heart beside the rooms page's title: filled when the area is
+/// followed, hollow when not; pressing toggles it.
 final class _AreaFollowButton extends ConsumerWidget {
   const _AreaFollowButton({required this.area});
 
   final LiveArea area;
+
+  /// Follows or unfollows. A store write that refuses says so instead of
+  /// leaving the heart to pretend the press did nothing.
+  Future<void> _toggle(BuildContext context, WidgetRef ref) async {
+    final t = context.t;
+    final repository = ref.read(areaFollowRepositoryProvider).value;
+    if (repository == null) return;
+    try {
+      await repository.toggle(area);
+    } on Object {
+      if (context.mounted) showDsToast(context: context, title: t.areas.followFailed, status: DsStatus.danger);
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -317,12 +332,13 @@ final class _AreaFollowButton extends ConsumerWidget {
       // The tooltip names the press, as the card menu and the heart's own
       // label do — "followed areas" is the view's name, not this action.
       message: isFollowed ? context.t.areas.unfollow : context.t.areas.follow,
-      child: AreaFollowButton(
-        followed: isFollowed,
-        onPressed: () async {
-          final repository = ref.read(areaFollowRepositoryProvider).value;
-          if (repository != null) await repository.toggle(area);
-        },
+      // The heart shows and acts on the mirror's answer. Before the mirror
+      // has one (the store still opening, or open failed) a press would ask
+      // the store behind it and could unfollow for real while the heart
+      // says unfollowed: it waits until the mirror can tell.
+      child: IgnorePointer(
+        ignoring: !followed.ready,
+        child: AreaFollowButton(followed: isFollowed, onPressed: () => unawaited(_toggle(context, ref))),
       ),
     );
   }

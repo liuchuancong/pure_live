@@ -61,6 +61,7 @@ final class _PopularPageState extends ConsumerState<PopularPage> with WidgetsBin
     // The feed never loads from inside its own build; the page asks, and
     // only for the platform the viewer is looking at.
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       unawaited(ref.read(popularCatalogProvider.notifier).open(ref.read(popularSiteProvider)));
     });
   }
@@ -167,16 +168,28 @@ final class _PopularPageState extends ConsumerState<PopularPage> with WidgetsBin
 
     void managePlatforms() => openSettingsSectionStandalone(context, ref, SettingsSection.sitesDisplay);
     // The feed's own reload: the shown platform's first page, asked again.
+    // The refreshed catalogue restarts at its first page, so the scroll goes
+    // with it — the same reset a pager move makes.
     final loadingFeed = ref.watch(popularCatalogProvider.select((catalog) => catalog[platform]?.loading ?? false));
-    void refreshFeed() => unawaited(ref.read(popularCatalogProvider.notifier).refresh(platform));
+    Future<void> refreshFeed() async {
+      await ref.read(popularCatalogProvider.notifier).refresh(platform);
+      if (!mounted) return;
+      final scroller = _scrolls[platform];
+      if (scroller == null || !scroller.hasClients) return;
+      scroller.jumpTo(0);
+    }
+
     final narrow = PageLayoutScope.isNarrow(context) || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
-    final refresh = DsButton.icon(
-      variant: DsButtonVariant.secondary,
-      size: DsSize.sm,
-      semanticLabel: t.common.refresh,
-      loading: loadingFeed,
-      onPressed: loadingFeed ? null : refreshFeed,
-      icon: const DsIcon(DsIcons.refreshCw, size: 16),
+    final refresh = DsTooltip(
+      message: t.common.refresh,
+      child: DsButton.icon(
+        variant: DsButtonVariant.secondary,
+        size: DsSize.sm,
+        semanticLabel: t.common.refresh,
+        loading: loadingFeed,
+        onPressed: loadingFeed ? null : () => unawaited(refreshFeed()),
+        icon: const DsIcon(DsIcons.refreshCw, size: 16),
+      ),
     );
     // The platform verb as data: the head square and the menu row render one
     // fact, so the page hands the shell the record, not a wrapper widget.
@@ -292,7 +305,7 @@ final class _PlatformFeedState extends ConsumerState<_PlatformFeed> {
         child: DsEmptyState(
           icon: const DsIcon(DsIcons.globe),
           title: Text(t.search.webVersionTitle),
-          description: Text(state.error?.message ?? t.search.webVersionDescription),
+          description: Text(_feedFailureText(t, state.error) ?? t.search.webVersionDescription),
           actions: [
             if (state.error != null)
               DsButton(
@@ -346,32 +359,21 @@ final class _PlatformFeedState extends ConsumerState<_PlatformFeed> {
       // the same ask its arrows and numbers make — so the wheel and
       // DsPagination never disagree about which page is shown.
       hasMore: state.hasMore,
-      // Desktop: the wheel's end is the pager's next page, so it only moves
-      // on a scroll that really reached the bottom.
+      // Only the endless list asks from a scroll; a paged grid never does
+      // (its scroll paths all stand down), the desktop page belongs to the
+      // pager and its own handler below.
       paged: wide,
-      onLoadMore: () async {
-        if (!wide) {
-          await controller.loadMore(platform);
-          return;
-        }
-        final next = state.page + 1;
-        await controller.loadPage(platform, next);
-        // A request can outlive the page (bottom reached, then the viewer
-        // closed): the same guard the pager's onChanged keeps.
-        if (!mounted) return;
-        // Only a page that really moved starts at its head; a load the feed
-        // refused (still working) leaves the viewer where they are.
-        if (ref.read(popularCatalogProvider)[platform]?.page == next &&
-            (widget.scrollController?.hasClients ?? false)) {
-          widget.scrollController!.jumpTo(0);
-        }
-      },
-      error: state.error?.message,
+      onLoadMore: wide
+          ? null
+          : () async {
+              await controller.loadMore(platform);
+            },
+      error: _feedFailureText(t, state.error),
       onRetry: () => controller.refresh(platform),
       // A pull reloads the first page; a failure keeps the rooms and is
       // explained in the bar over them.
       onRefresh: () => controller.refresh(platform),
-      refreshError: state.error?.message,
+      refreshError: _feedFailureText(t, state.error),
       itemBuilder: cardFor,
     );
     // The reference's hidden-count line: rooms the discovery filter keeps
@@ -468,6 +470,15 @@ final class _PlatformFeedState extends ConsumerState<_PlatformFeed> {
 /// over the browsed platform (rooms), the results as the feed's own card
 /// grid, the search bar above naming the word and the platform with the
 /// way back.
+/// The feed's failure words. This app's own verdicts — the open path's
+/// capability refusal — read as sentences; the platform's answers stay as
+/// they came, like the multiview pane's rule.
+String? _feedFailureText(Translations t, LiveSiteError? error) {
+  if (error == null) return null;
+  if (error is LiveSiteUnsupported && error.message == 'no discovery capability') return t.popular.feedNoCapability;
+  return error.message;
+}
+
 final class _InlineSearchFeed extends ConsumerStatefulWidget {
   const _InlineSearchFeed({required this.platform, required this.query});
 
@@ -492,6 +503,11 @@ final class _InlineSearchFeedState extends ConsumerState<_InlineSearchFeed> {
   /// The results grid's scroll position across page jumps.
   final ScrollController _scroll = ScrollController();
 
+  /// One more than the newest search this feed started. A page turn still
+  /// in flight when the word or the platform changed checks it when its ask
+  /// lands: the stale turn must not move the new search's page number.
+  int _epoch = 0;
+
   @override
   void initState() {
     super.initState();
@@ -511,6 +527,7 @@ final class _InlineSearchFeedState extends ConsumerState<_InlineSearchFeed> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.query != widget.query || oldWidget.platform != widget.platform) {
       _page = 1;
+      _epoch++;
       WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_run()));
     }
   }
@@ -518,20 +535,21 @@ final class _InlineSearchFeedState extends ConsumerState<_InlineSearchFeed> {
   /// Runs the search from page 1 and fills the first display page.
   Future<void> _run() async {
     if (!mounted) return;
+    final epoch = ++_epoch;
     // The browsed platform names the scope for this word only: a passing
     // feed must not rewrite the viewer's own stored search scope.
     ref.read(searchSiteIdProvider.notifier).showTransient(widget.platform);
     await ref.read(searchProvider.notifier).search(widget.query);
-    if (!mounted) return;
-    await _ensurePage();
+    if (!mounted || epoch != _epoch) return;
+    await _ensurePage(epoch);
   }
 
   /// Fetches whatever the shown page of [_pageSize] hits still needs, then
   /// clamps the local page when the walk ended short.
-  Future<void> _ensurePage() async {
+  Future<void> _ensurePage(int epoch) async {
     if (!mounted) return;
     await ref.read(searchProvider.notifier).ensureResultsFor(page: _page, pageSize: _pageSize);
-    if (!mounted) return;
+    if (!mounted || epoch != _epoch) return;
     final search = ref.read(searchProvider);
     if (!search.hasMore) {
       final last = roomLastPage(search.rooms.length, _pageSize);
@@ -609,23 +627,15 @@ final class _InlineSearchFeedState extends ConsumerState<_InlineSearchFeed> {
       crossSpacing: settings.crossSpacing,
       mainSpacing: settings.mainSpacing,
       isLoading: search.loading,
-      // The end of the results pages them, exactly as the browse feed does:
-      // the phone appends, the desktop moves its pager one page.
+      // Only the endless list asks from a scroll; a paged grid never does,
+      // the desktop page belongs to the pager below.
       hasMore: search.hasMore,
       paged: wide,
-      onLoadMore: () async {
-        if (!wide) {
-          await ref.read(searchProvider.notifier).loadMore();
-          return;
-        }
-        final next = page + 1;
-        await _showPage(next, pageSize);
-        // The load can outlive the feed: take the exit before touching the
-        // detached scroll position.
-        if (!mounted) return;
-        // A page that really moved starts at its head.
-        if (_page == next && _scroll.hasClients) _scroll.jumpTo(0);
-      },
+      onLoadMore: wide
+          ? null
+          : () async {
+              await ref.read(searchProvider.notifier).loadMore();
+            },
       error: search.error?.message,
       // The retry restarts the search at page 1, so the feed's cursor must
       // follow: left on a page the fresh results never reach, the grid
@@ -681,8 +691,11 @@ final class _InlineSearchFeedState extends ConsumerState<_InlineSearchFeed> {
   /// Moves to [page], fetching more results first when the local catalogue
   /// does not reach it.
   Future<void> _showPage(int page, int pageSize) async {
+    final epoch = _epoch;
     await ref.read(searchProvider.notifier).ensureResultsFor(page: page, pageSize: pageSize);
-    if (!mounted) return;
+    // A word or platform that arrived while the ask ran owns the page
+    // number now; the stale turn has nothing to say about it.
+    if (!mounted || epoch != _epoch) return;
     final search = ref.read(searchProvider);
     // A page that failed leaves the cursor where it was: the error card
     // owns the grid, and the retry above restarts the walk at page 1.

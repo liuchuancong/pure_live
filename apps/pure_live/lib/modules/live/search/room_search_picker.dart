@@ -65,7 +65,9 @@ final class _RoomSearchPickerPanelState extends ConsumerState<_RoomSearchPickerP
     // from the toolbar is a room to find, not a platform to browse.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      ref.read(searchSiteIdProvider.notifier).selected = kSearchAllPlatforms;
+      // Transient, per the panel's own rule: a picker passing by must not
+      // write the viewer's persisted scope over.
+      ref.read(searchSiteIdProvider.notifier).showTransient(kSearchAllPlatforms);
       unawaited(ref.read(searchProvider.notifier).search(widget.query));
     });
   }
@@ -84,7 +86,9 @@ final class _RoomSearchPickerPanelState extends ConsumerState<_RoomSearchPickerP
 
   void _chooseScope(String id) {
     if (id == ref.read(searchSiteIdProvider)) return;
-    ref.read(searchSiteIdProvider.notifier).selected = id;
+    // The picker's scope is this session's choice: transient, like the
+    // forced "all" on arrival.
+    ref.read(searchSiteIdProvider.notifier).showTransient(id);
     unawaited(ref.read(searchProvider.notifier).search(_field.text));
   }
 

@@ -182,7 +182,7 @@
   "liveAlertTagsNone": "还没有标签；提醒将覆盖全部关注。",
   "liveAlertTagCount": "已选 {selected} 个",
   "liveAlertFallbackTitle": "{platform} 房间 {roomId}",
-  "liveAlertNotificationBody": "正在 {platform} 直播",
+  "liveAlertNotificationBody": "{name} 正在 {platform} 直播",
   "refreshInterval": "刷新间隔",
   "navNetwork": "网络",
   "proxy": "应用代理",

@@ -64,6 +64,12 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
   /// for an answer, so an ordinary address does not claim to be a room.
   String? _checkedLink;
 
+  /// The room that ask found, kept here rather than re-read from the shared
+  /// link tool at submit time: another surface's resolve (the web view's
+  /// room detection) can overwrite the tool while this page sits idle, and
+  /// its room must not stand in for this draft's link.
+  ResolvedRoom? _resolvedLinkRoom;
+
   /// The viewer's local filters over the received results.
   _SearchSort _sort = _SearchSort.smart;
   bool _includeOffline = true;
@@ -120,7 +126,10 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
   void _onDraftChanged(String draft) {
     final word = draft.trim();
     if (word == _draft) return;
-    if (_linkIn(word) == null) _checkedLink = null;
+    if (_linkIn(word) == null) {
+      _checkedLink = null;
+      _resolvedLinkRoom = null;
+    }
     setState(() => _draft = word);
     _suggestDebounce?.cancel();
     _suggestDebounce = Timer(const Duration(milliseconds: 300), () {
@@ -128,10 +137,16 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
       final link = _linkIn(draft);
       if (link != null && link != _checkedLink) {
         _checkedLink = link;
+        _resolvedLinkRoom = null;
         // The previous room's answer must not stand in for this link while
         // the platforms are still being asked.
         ref.read(linkToolProvider.notifier).reset();
-        unawaited(ref.read(linkToolProvider.notifier).resolve(link));
+        unawaited(
+          ref.read(linkToolProvider.notifier).resolve(link).then((_) {
+            if (!mounted || link != _checkedLink) return;
+            _resolvedLinkRoom = ref.read(linkToolProvider).resolved;
+          }),
+        );
       }
     });
   }
@@ -152,9 +167,21 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
       return;
     }
     final link = _linkIn(word);
+    // The ask already ran while the word was being typed: submit opens the
+    // room it found instead of walking every platform a second time.
+    if (link != null && link == _checkedLink) {
+      final room = _resolvedLinkRoom;
+      if (room != null) {
+        await openRoom(context, platform: room.platform, roomId: room.roomId);
+        return;
+      }
+    }
     if (link != null && await _openLink(link)) return;
     if (!mounted) return;
     unawaited(ref.read(searchHistoryProvider.notifier).commit(word));
+    // A fresh word speaks again about the platforms it loses, even when the
+    // failure set matches one the viewer closed earlier.
+    _dismissedFailures = null;
     unawaited(ref.read(searchProvider.notifier).search(word));
   }
 
@@ -450,7 +477,7 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
         if (search.query.isNotEmpty &&
             failed.isNotEmpty &&
             _dismissedFailures != failureKey &&
-            (search.rooms.isNotEmpty || search.anchors.isNotEmpty))
+            (search.rooms.isNotEmpty || search.anchors.isNotEmpty || search.areas.isNotEmpty))
           Padding(
             padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
             child: LayoutBuilder(
@@ -533,6 +560,7 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
             padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s4),
             child: DsPressable(
               onPressed: () => unawaited(_openScope()),
+              semanticLabel: context.t.search.scopeTitle,
               builder: (context, states, _) {
                 final colors = DsTheme.colorsOf(context);
                 return Row(
@@ -917,14 +945,25 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
             when !SiteFacts.isRetired(id) && (!SiteFacts.requiresNativeTls.contains(id) || nativeTls.contains(id)))
           site,
     ];
-    final next = await showSearchScopePanel(context, sites: sites, excluded: ref.read(searchExcludedProvider));
+    final before = ref.read(searchExcludedProvider);
+    final next = await showSearchScopePanel(context, sites: sites, excluded: before);
     if (!mounted) return;
+    // A panel closed without a change (the cancel, or a toggle undone)
+    // writes nothing and re-asks nothing: the same word searched again only
+    // shuffles the merged wall.
+    final unchanged = before.length == next.length && before.containsAll(next);
+    if (unchanged) return;
     await ref.read(searchExcludedProvider.notifier).save(next);
     // The save is real IO: a page left while it ran stops here, like the
     // link tool's resolve below does.
     if (!mounted) return;
     final word = _draft.trim().isEmpty ? ref.read(searchProvider).query.trim() : _draft.trim();
-    if (word.isNotEmpty) unawaited(ref.read(searchProvider.notifier).search(word));
+    if (word.isNotEmpty) {
+      // A changed scope speaks again about the platforms it loses, even
+      // when the failure set matches one the viewer closed earlier.
+      _dismissedFailures = null;
+      unawaited(ref.read(searchProvider.notifier).search(word));
+    }
   }
 
   Future<bool> _openLink(String text) async {

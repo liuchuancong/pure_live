@@ -149,14 +149,24 @@ class HistoryController extends Notifier<HistoryState> {
 
   @override
   HistoryState build() {
-    ref.onDispose(() => unawaited(_subscription?.cancel() ?? Future<void>.value()));
+    ref.onDispose(() {
+      final subscription = _subscription;
+      _subscription = null;
+      unawaited(subscription?.cancel() ?? Future<void>.value());
+    });
     final repository = ref.watch(historyRepositoryProvider);
     switch (repository) {
       case AsyncData(:final value):
-        _subscription ??= value.watch().listen((_) => _refresh(value));
+        // The notifier instance survives a rebuild, and the repository
+        // behind it can change (a retry opens a new store): re-subscribe
+        // every build, or the stale field would silence the new store's
+        // watch stream for good.
+        unawaited(_subscription?.cancel() ?? Future<void>.value());
+        _subscription = value.watch().listen((_) => _refresh(value));
         _refresh(value);
         return state;
       case AsyncError(:final error):
+        unawaited(_subscription?.cancel() ?? Future<void>.value());
         _subscription = null;
         return (ready: false, records: const [], error: error.toString());
       default:

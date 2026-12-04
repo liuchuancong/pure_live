@@ -1,4 +1,3 @@
-import 'dart:async' show unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -65,7 +64,7 @@ final class FollowTagsController extends Notifier<List<FollowTag>> {
       description: _clip(description.trim(), kFollowTagDescriptionMaxLength),
     );
     state = [...state, tag];
-    _write();
+    await _write();
     return tag;
   }
 
@@ -82,7 +81,7 @@ final class FollowTagsController extends Notifier<List<FollowTag>> {
         else
           tag,
     ];
-    _write();
+    await _write();
     return true;
   }
 
@@ -94,7 +93,7 @@ final class FollowTagsController extends Notifier<List<FollowTag>> {
       for (final tag in state)
         if (tag.id != id) tag,
     ];
-    _write();
+    await _write();
     await ref.read(followsProvider.notifier).stripTag(id);
   }
 
@@ -105,7 +104,7 @@ final class FollowTagsController extends Notifier<List<FollowTag>> {
     final next = [...state];
     next.insert(to, next.removeAt(from));
     state = next;
-    _write();
+    await _write();
   }
 
   /// Puts the tag behind [id] first (the reference's `pinToTop`).
@@ -136,15 +135,14 @@ final class FollowTagsController extends Notifier<List<FollowTag>> {
   static String _clip(String value, int maxLength) =>
       value.runes.length <= maxLength ? value : String.fromCharCodes(value.runes.take(maxLength));
 
-  void _write() {
-    try {
-      final encoded = jsonEncode([
-        for (final tag in state) {'id': tag.id, 'name': tag.name, 'description': tag.description},
-      ]);
-      unawaited(StoragePrefs.setString(_tagsKey, encoded));
-    } on Object {
-      // The tags are a preference; a closed store loses them.
-    }
+  /// Persists the list. The await is part of the write: a failed store put
+  /// throws to the caller, so the pane and the picker can name the failure
+  /// instead of toasting a success the next launch will contradict.
+  Future<void> _write() async {
+    final encoded = jsonEncode([
+      for (final tag in state) {'id': tag.id, 'name': tag.name, 'description': tag.description},
+    ]);
+    await StoragePrefs.setString(_tagsKey, encoded);
   }
 }
 

@@ -23,7 +23,7 @@ Future<void> showFollowTagPicker(BuildContext context, LiveRoom room) => showApp
   context: context,
   builder: (context) => AppPanel(
     title: Text(context.t.favorites.setTags),
-    footer: DsButton(onPressed: () => Navigator.of(context).pop(), child: Text(context.t.common.save)),
+    footer: DsButton(onPressed: () => Navigator.of(context).pop(), child: Text(context.t.common.close)),
     child: _FollowTagPicker(room: room),
   ),
 );
@@ -61,8 +61,12 @@ final class _FollowTagPickerState extends ConsumerState<_FollowTagPicker> {
   }
 
   /// Runs one store write inside the busy window; a failed write says so
-  /// here once, and the checkboxes snap back with the store.
+  /// here once, and the checkboxes snap back with the store. The guard
+  /// lives here, not at the entries: the remove row's confirm can resolve
+  /// while a toggle write is still in flight, and two writes interleaved
+  /// would write a removed tag back from a stale snapshot.
   Future<void> _write(Future<void> Function() change) async {
+    if (_busy) return;
     setState(() => _busy = true);
     try {
       await change();

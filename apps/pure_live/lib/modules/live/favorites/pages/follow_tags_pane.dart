@@ -280,12 +280,19 @@ final class _FollowTagEditorDialogState extends ConsumerState<_FollowTagEditorDi
     });
     final original = widget.tag;
     final FollowTag? saved;
-    if (original == null) {
-      saved = await controller.add(name, description: _description.text);
-    } else {
-      saved = await controller.rename(original.id, name: name, description: _description.text)
-          ? controller.byId(original.id)
-          : null;
+    try {
+      if (original == null) {
+        saved = await controller.add(name, description: _description.text);
+      } else {
+        saved = await controller.rename(original.id, name: name, description: _description.text)
+            ? controller.byId(original.id)
+            : null;
+      }
+    } on Object {
+      // The store write behind the save refused; the dialog stays open and
+      // names it, the same as a refused name would.
+      if (mounted) _refuse(t, t.settings.tagSaveFailed);
+      return;
     }
     if (!mounted) return;
     if (saved == null) {

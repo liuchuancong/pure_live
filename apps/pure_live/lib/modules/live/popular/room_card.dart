@@ -136,9 +136,7 @@ final class RoomCard extends ConsumerWidget {
             (follows) => follows.rooms.any((entry) => entry.ref.identityKey == room.ref.identityKey),
           ),
         );
-    final onFollow = followable
-        ? () => unawaited(ref.read(followsProvider.notifier).remove(room.ref.identityKey))
-        : null;
+    final onFollow = followable ? () => unawaited(_unfollow(context, ref, room)) : null;
     return RoomCardView(
       room: room,
       onOpen: onOpen,
@@ -733,6 +731,18 @@ final class _ListRow extends StatelessWidget {
   }
 }
 
+/// Lets a followed room go from the card's corner heart. A store write that
+/// refuses says so: the heart only draws on followed rooms, and silence
+/// after a press would read as success while the room stays followed.
+Future<void> _unfollow(BuildContext context, WidgetRef ref, LiveRoom room) async {
+  final t = context.t;
+  try {
+    await ref.read(followsProvider.notifier).remove(room.ref.identityKey);
+  } on Object {
+    if (context.mounted) showDsToast(context: context, title: t.favorites.followFailed, status: DsStatus.danger);
+  }
+}
+
 /// The card's heart, drawn only while the room is followed: a filled heart
 /// in the theme's vivid status red over the cover, and the press lets the
 /// room go.
@@ -742,12 +752,17 @@ final class _FollowButton extends StatelessWidget {
   final VoidCallback? onPressed;
 
   @override
-  Widget build(BuildContext context) => _CornerButton(
-    icon: DsIcons.heart,
-    fill: true,
-    color: DsTheme.colorsOf(context).danger.signal,
-    semanticLabel: context.t.favorites.unfollow,
-    onPressed: onPressed,
+  Widget build(BuildContext context) => DsTooltip(
+    // Hover-reveal over the cover: without the tip, a desktop pointer has
+    // no way to learn what the press does.
+    message: context.t.favorites.unfollow,
+    child: _CornerButton(
+      icon: DsIcons.heart,
+      fill: true,
+      color: DsTheme.colorsOf(context).danger.signal,
+      semanticLabel: context.t.favorites.unfollow,
+      onPressed: onPressed,
+    ),
   );
 }
 
@@ -763,11 +778,14 @@ final class _RemoveButton extends StatelessWidget {
   final bool onCover;
 
   @override
-  Widget build(BuildContext context) => _CornerButton(
-    icon: DsIcons.x,
-    semanticLabel: semanticLabel,
-    onPressed: onPressed,
-    color: onCover ? OnVideoColors.foreground : DsTheme.colorsOf(context).textMuted,
+  Widget build(BuildContext context) => DsTooltip(
+    message: semanticLabel,
+    child: _CornerButton(
+      icon: DsIcons.x,
+      semanticLabel: semanticLabel,
+      onPressed: onPressed,
+      color: onCover ? OnVideoColors.foreground : DsTheme.colorsOf(context).textMuted,
+    ),
   );
 }
 

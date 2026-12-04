@@ -10,6 +10,17 @@ import 'package:pure_live/modules/live/favorites/alerts/live_alerts.dart' show L
 /// `{name}`/`{platform}`/`{roomId}` placeholders the background fills.
 typedef LiveAlertTexts = ({String bodyTemplate, String fallbackTemplate});
 
+/// Fills the body template for one room: the streamer's name goes where
+/// `{name}` stands, and with no name known the placeholder and its
+/// separator drop out, so the line still reads whole. The in-app poster and
+/// the background check fill through this one shape.
+String liveAlertBodyOf(String bodyTemplate, {required String name, required String platformLabel}) {
+  final withName = name.isEmpty
+      ? bodyTemplate.replaceAll('{name} · ', '').replaceAll('{name} ', '').replaceAll('{name}', '')
+      : bodyTemplate.replaceAll('{name}', name);
+  return withName.replaceAll('{platform}', platformLabel).trim();
+}
+
 /// One covered follow, the row the background check reads: its identity and
 /// the two names a notification needs, no live state of any kind.
 final class LiveAlertRoom {
@@ -61,7 +72,7 @@ final class LiveAlertRoom {
     final filled = title.isEmpty
         ? texts.fallbackTemplate.replaceAll('{platform}', platformLabel).replaceAll('{roomId}', roomId)
         : title;
-    final body = texts.bodyTemplate.replaceAll('{platform}', platformLabel).replaceAll('{name}', name);
+    final body = liveAlertBodyOf(texts.bodyTemplate, name: name, platformLabel: platformLabel);
     return (title: filled, body: body);
   }
 }

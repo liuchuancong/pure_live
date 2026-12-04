@@ -42,6 +42,13 @@ final class AreaRoomsController extends Notifier<AreaRoomsState?> {
   /// `RoomFeed.allRooms`).
   List<LiveRoom> _fullRooms = const [];
 
+  /// One more than the newest open this controller took. An in-flight walk
+  /// from an earlier area checks it before touching anything: a switch's
+  /// late answers must not overwrite the new area's state (and its stale
+  /// write must not make the new area's own reload throw its correct result
+  /// away as stale).
+  int _generation = 0;
+
   /// Whether [room] belongs on the page as the settings stand: the
   /// reference's `cannotPlayHere` rule, with a stored credential making a
   /// 需要登录/成年 room playable.
@@ -73,6 +80,7 @@ final class AreaRoomsController extends Notifier<AreaRoomsState?> {
   Future<void> init({required LiveSite site, required LiveArea area}) async {
     final current = state;
     if (current != null && current.site == site && current.area == area) return;
+    _generation++;
     _walk = null;
     _seen = {};
     _fullRooms = const [];
@@ -120,23 +128,10 @@ final class AreaRoomsController extends Notifier<AreaRoomsState?> {
     await _fill(target: target, page: page);
   }
 
-  /// Re-measures the catalogue in [pageSize] rooms per page, keeping the
-  /// first room of the shown page in view.
-  Future<void> resize(int pageSize) async {
-    final current = state;
-    if (current == null || pageSize < 1 || current.pageSize == pageSize || current.loading) return;
-    final first = (current.page - 1) * current.pageSize;
-    final requested = first ~/ pageSize + 1;
-    final last = roomLastPage(current.rooms.length, pageSize);
-    final page = current.hasMore ? requested : math.min(requested, last);
-    state = _with(current, page: page, pageSize: pageSize);
-    if (current.rooms.length >= page * pageSize || !current.hasMore) return;
-    await _fill(target: page * pageSize, page: page);
-  }
-
   Future<void> _reload() async {
     final current = state;
     if (current == null || current.loading) return;
+    final generation = _generation;
     final capability = current.site.capability<LiveAreaProvider>();
     if (capability == null) {
       state = _with(
@@ -153,9 +148,17 @@ final class AreaRoomsController extends Notifier<AreaRoomsState?> {
     final rooms = <LiveRoom>[];
     final seen = <String>{};
     state = _with(current, loading: true, clearError: true, page: 1);
-    final failure = await _collect(walk: walk, rooms: rooms, seen: seen, target: current.pageSize);
+    final failure = await _collect(
+      walk: walk,
+      rooms: rooms,
+      seen: seen,
+      target: current.pageSize,
+      generation: generation,
+    );
     final open = state;
-    if (open == null || open.area != current.area) return;
+    // The generation, not the area record, is the truth: a late write from
+    // an earlier area can no longer confuse this answer into dropping.
+    if (open == null || generation != _generation) return;
     if (failure != null) {
       state = _with(open, loading: false, error: failure);
       return;
@@ -180,6 +183,7 @@ final class AreaRoomsController extends Notifier<AreaRoomsState?> {
   Future<void> _fill({required int target, required int page}) async {
     final current = state;
     if (current == null || current.loading) return;
+    final generation = _generation;
     final capability = current.site.capability<LiveAreaProvider>();
     if (capability == null) {
       state = _with(
@@ -197,8 +201,11 @@ final class AreaRoomsController extends Notifier<AreaRoomsState?> {
     final rooms = [..._fullRooms];
     state = _with(current, loading: true, clearError: true);
     // Each fetched page lands at once: a later failure keeps the rooms and
-    // the walk stays on the page that failed, so nothing is stranded.
+    // the walk stays on the page that failed, so nothing is stranded. A
+    // page that opened another area mid-walk stops the publishing: the old
+    // area's rooms must not write over the new one's state.
     void publishProgress() {
+      if (generation != _generation) return;
       _seen = seen;
       _fullRooms = List.unmodifiable(rooms);
       final visible = _visibleOf(rooms);
@@ -215,9 +222,18 @@ final class AreaRoomsController extends Notifier<AreaRoomsState?> {
       );
     }
 
-    final failure = await _collect(walk: walk, rooms: rooms, seen: seen, target: target, onProgress: publishProgress);
+    final failure = await _collect(
+      walk: walk,
+      rooms: rooms,
+      seen: seen,
+      target: target,
+      onProgress: publishProgress,
+      generation: generation,
+    );
     final open = state;
-    if (open == null || open.area != current.area) return;
+    // The generation, not the area record, is the truth: a late write from
+    // an earlier area can no longer confuse this answer into dropping.
+    if (open == null || generation != _generation) return;
     if (failure != null) {
       _fullRooms = List.unmodifiable(rooms);
       final visible = _visibleOf(rooms);
@@ -257,12 +273,16 @@ final class AreaRoomsController extends Notifier<AreaRoomsState?> {
     required List<LiveRoom> rooms,
     required Set<String> seen,
     required int target,
+    required int generation,
     void Function()? onProgress,
   }) async {
     var requests = 0;
     var visible = rooms.where(_playable).length;
     while (visible < target && walk.hasMore && requests < 20) {
       final answer = await walk.next(seen);
+      // The page moved to another area mid-walk: stop asking for rooms no
+      // one is watching anymore.
+      if (generation != _generation) return null;
       final failure = answer.fold<LiveSiteError?>((error) => error, (fresh) {
         rooms.addAll(fresh);
         visible += fresh.where(_playable).length;

@@ -118,14 +118,23 @@ class FollowsController extends Notifier<FollowsState> {
 
   @override
   FollowsState build() {
-    ref.onDispose(() => unawaited(_subscription?.cancel() ?? Future<void>.value()));
+    ref.onDispose(() {
+      final subscription = _subscription;
+      _subscription = null;
+      unawaited(subscription?.cancel() ?? Future<void>.value());
+    });
     final repository = ref.watch(followRepositoryProvider);
     // Every state the open can be in lands here: loading keeps the page's
     // skeleton, an error (a failed database open, a broken store) reaches
     // the page as words with a retry, and data mirrors.
     switch (repository) {
       case AsyncData(:final value):
-        _subscription ??= value.watch().listen((_) => _refresh(value));
+        // The repository instance can change (an invalidated open hands a
+        // new store over to the same notifier), and the stale instance's
+        // stream must not keep speaking for the old one: re-subscribe every
+        // build, not only when the field is still empty.
+        unawaited(_subscription?.cancel() ?? Future<void>.value());
+        _subscription = value.watch().listen((_) => _refresh(value));
         _refresh(value);
         return state;
       case AsyncError(:final error):

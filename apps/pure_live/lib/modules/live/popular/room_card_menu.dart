@@ -78,11 +78,7 @@ final class RoomCardMenu extends ConsumerWidget {
             leading: DsIcon(followed ? DsIcons.heartMinus : DsIcons.heartPlus),
             label: Text(followed ? t.favorites.unfollow : t.room.follow),
             destructive: followed,
-            onPressed: () => unawaited(
-              followed
-                  ? ref.read(followsProvider.notifier).remove(room.ref.identityKey)
-                  : ref.read(followsProvider.notifier).add(room),
-            ),
+            onPressed: () => unawaited(_toggleFollow(context, ref, followed)),
           ),
           DsMenuItem(
             leading: const DsIcon(DsIcons.tag),
@@ -94,6 +90,21 @@ final class RoomCardMenu extends ConsumerWidget {
         child: child,
       ),
     );
+  }
+
+  /// Follows or unfollows from the menu. A store write that refuses says
+  /// so once here — every feed's menu shares this one path.
+  Future<void> _toggleFollow(BuildContext context, WidgetRef ref, bool followed) async {
+    final t = context.t;
+    try {
+      if (followed) {
+        await ref.read(followsProvider.notifier).remove(room.ref.identityKey);
+      } else {
+        await ref.read(followsProvider.notifier).add(room);
+      }
+    } on Object {
+      if (context.mounted) showDsToast(context: context, title: t.favorites.followFailed, status: DsStatus.danger);
+    }
   }
 
   /// Opens the room's tags. Tags belong to a followed room, so an
@@ -111,7 +122,14 @@ final class RoomCardMenu extends ConsumerWidget {
       // The dialog's answer arrives past the host's possible disposal:
       // touching ref after that throws before the picker's guard ever runs.
       if (!follow || !context.mounted) return;
-      await ref.read(followsProvider.notifier).add(room);
+      try {
+        await ref.read(followsProvider.notifier).add(room);
+      } on Object {
+        if (context.mounted) {
+          showDsToast(context: context, title: t.favorites.followFailed, status: DsStatus.danger);
+        }
+        return;
+      }
       if (!context.mounted) return;
     }
     await showFollowTagPicker(context, room);

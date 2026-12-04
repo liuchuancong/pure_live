@@ -12,7 +12,7 @@ import 'package:pure_live/modules/live/favorites/alerts/live_alert_background.da
 import 'package:pure_live/modules/live/favorites/alerts/live_alert_events.dart'
     show LiveAlertObserver, liveAlertObserver;
 import 'package:pure_live/modules/live/favorites/alerts/live_alert_watch.dart'
-    show LiveAlertRoom, LiveAlertTexts, LiveAlertWatch, LiveAlertWatchFile, writeLiveAlertWatch;
+    show LiveAlertRoom, LiveAlertTexts, LiveAlertWatch, LiveAlertWatchFile, liveAlertBodyOf, writeLiveAlertWatch;
 import 'package:pure_live/modules/live/favorites/data/follow_repository.dart' show followsProvider;
 import 'package:pure_live/modules/live/favorites/data/follow_tags.dart' show FollowTag, followTagsProvider;
 import 'package:pure_live/shared/shared.dart';
@@ -241,7 +241,14 @@ final class _LiveAlertWatcherState extends ConsumerState<LiveAlertWatcher> with 
       if (!mounted || !container.read(liveAlertSettingsProvider).enabled) return;
       final started = _tracker.observe(fresh, quiet: quiet || !_seeded);
       _seeded = true;
-      if (quiet) return;
+      if (quiet) {
+        // A scope-only pass (a tag change) still lays the watch file down:
+        // the background check reads the covered rooms from it, and an app
+        // frozen right after the scope changed must not leave it reminding
+        // rooms the viewer just excluded.
+        unawaited(_writeWatch(covered: covered));
+        return;
+      }
       final keys = {for (final room in covered) room.ref.identityKey};
       for (final room in started) {
         if (!keys.contains(room.ref.identityKey)) continue;
@@ -270,7 +277,7 @@ final class _LiveAlertWatcherState extends ConsumerState<LiveAlertWatcher> with 
     try {
       final t = context.t;
       return (
-        bodyTemplate: t.settings.liveAlertNotificationBody(platform: '{platform}'),
+        bodyTemplate: t.settings.liveAlertNotificationBody(platform: '{platform}', name: '{name}'),
         fallbackTemplate: t.settings.liveAlertFallbackTitle(platform: '{platform}', roomId: '{roomId}'),
       );
     } on Object {
@@ -280,8 +287,19 @@ final class _LiveAlertWatcherState extends ConsumerState<LiveAlertWatcher> with 
 
   /// Lays the shared state down: the covered follows, what the tracker has
   /// seen, and the words. The background check skips while this file says
-  /// the app is current, and merges what it learns into what is here.
+  /// the app is current, and merges what it learns into what is here. A
+  /// failed write stays silent — the file is a courtesy to the frozen app,
+  /// and the background check's next pass repairs what is missed.
   Future<void> _writeWatch({required List<LiveRoom> covered}) async {
+    try {
+      await _writeWatchNow(covered: covered);
+    } on Object {
+      // The read-only steps before the write (a provider read, the paths)
+      // can throw; the file itself already swallows its own failures.
+    }
+  }
+
+  Future<void> _writeWatchNow({required List<LiveRoom> covered}) async {
     final file = _watchFile();
     final texts = _texts();
     if (file == null || texts == null) return;
@@ -331,18 +349,34 @@ final class _LiveAlertWatcherState extends ConsumerState<LiveAlertWatcher> with 
     }
   }
 
+  /// Posts one room's alert. A refusal from the notification plug-in is a
+  /// logged line, not a break in the walk: one room's failure must not
+  /// swallow the rooms behind it or the watch file after them (the same
+  /// rule the background check posts under).
   Future<void> _post(LiveRoom room) async {
-    if (!mounted) return;
-    final site = _container?.read(sitesProvider).getById(room.ref.platform);
-    final platform = site == null ? room.ref.platform : localizedSiteName(site);
-    final title = room.content.title.trim();
-    await postLiveAlert(
-      identityKey: room.ref.identityKey,
-      title: title.isEmpty
-          ? _translations.settings.liveAlertFallbackTitle(platform: platform, roomId: room.ref.roomId)
-          : title,
-      body: _translations.settings.liveAlertNotificationBody(platform: platform),
-    );
+    try {
+      if (!mounted) return;
+      final site = _container?.read(sitesProvider).getById(room.ref.platform);
+      final platform = site == null ? room.ref.platform : localizedSiteName(site);
+      final title = room.content.title.trim();
+      await postLiveAlert(
+        identityKey: room.ref.identityKey,
+        title: title.isEmpty
+            ? _translations.settings.liveAlertFallbackTitle(platform: platform, roomId: room.ref.roomId)
+            : title,
+        // The same fill the background check runs: the streamer's name in,
+        // a whole line out when the name is unknown.
+        body: liveAlertBodyOf(
+          _translations.settings.liveAlertNotificationBody(platform: '{platform}', name: '{name}'),
+          name: room.anchor?.name ?? '',
+          platformLabel: platform,
+        ),
+      );
+    } on Object catch (error) {
+      appLog
+          .forCategory('live-alerts')
+          .warning('live alert post failed', fields: {'room': room.ref.identityKey, 'error': '$error'});
+    }
   }
 
   void _openAlertedRoom(String identityKey) {

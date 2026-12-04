@@ -219,8 +219,9 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
       // off the shelf back to the platform's antenna.
       icon: view == AreasView.platform ? DsIcons.heart : DsIcons.antenna,
       label: other,
-      onPressed: () => ref.read(areasViewProvider.notifier).selected =
-          view == AreasView.platform ? AreasView.followed : AreasView.platform,
+      onPressed: () => ref.read(areasViewProvider.notifier).selected = view == AreasView.platform
+          ? AreasView.followed
+          : AreasView.platform,
     );
     final layoutChoice = HeadVerb(
       icon: tileLayout == AreaCardLayout.tile ? DsIcons.layoutGrid : DsIcons.layoutList,
@@ -254,8 +255,7 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
                       ref.read(areasSiteProvider.notifier).selected = id;
                       unawaited(ref.read(areasCatalogProvider.notifier).open(id));
                     },
-                    onManagePlatforms: () =>
-                        openSettingsSectionStandalone(context, ref, SettingsSection.sitesDisplay),
+                    onManagePlatforms: () => openSettingsSectionStandalone(context, ref, SettingsSection.sitesDisplay),
                   ),
                 ),
               ),
@@ -277,8 +277,7 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
                 return ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 44),
                   child:
-                      platformTabs(withWall: false) ??
-                      (inPlatformView ? _viewLabel(context) : const SizedBox.shrink()),
+                      platformTabs(withWall: false) ?? (inPlatformView ? _viewLabel(context) : const SizedBox.shrink()),
                 );
               }
               final tabs = platformTabs(withWall: true);
@@ -309,7 +308,8 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
                               variant: DsButtonVariant.secondary,
                               size: DsSize.sm,
                               leading: const DsIcon(DsIcons.antenna, size: 16),
-                              onPressed: () => openSettingsSectionStandalone(context, ref, SettingsSection.sitesDisplay),
+                              onPressed: () =>
+                                  openSettingsSectionStandalone(context, ref, SettingsSection.sitesDisplay),
                               child: Text(t.settings.sitesDisplay),
                             ),
                           ],
@@ -455,7 +455,12 @@ final class _PlatformAreasState extends ConsumerState<_PlatformAreas> {
           // The heart is the followed state, not an offer — the room card's
           // rule: an area the viewer does not follow says nothing there and
           // is followed from the card's menu instead.
-          trailing: followed ? AreaFollowButton(followed: true, onPressed: toggle) : null,
+          trailing: followed
+              ? DsTooltip(
+                  message: context.t.areas.unfollow,
+                  child: AreaFollowButton(followed: true, onPressed: toggle),
+                )
+              : null,
         ),
       );
     }
@@ -686,7 +691,10 @@ final class _FollowedAreaCard extends StatelessWidget {
         area: area,
         layout: layout,
         onPressed: onSelect,
-        trailing: AreaFollowButton(followed: true, onPressed: onUnfollow),
+        trailing: DsTooltip(
+          message: context.t.areas.unfollow,
+          child: AreaFollowButton(followed: true, onPressed: onUnfollow),
+        ),
       ),
     );
   }

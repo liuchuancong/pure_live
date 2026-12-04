@@ -474,6 +474,12 @@ class Translations$areas$zh_CN {
 
 	/// zh-CN: '分区信息没有送达，返回后重新进入试试。'
 	String get openFailedDesc => '分区信息没有送达，返回后重新进入试试。';
+
+	/// zh-CN: '该平台暂不支持分区浏览'
+	String get areaNoCapability => '该平台暂不支持分区浏览';
+
+	/// zh-CN: '关注操作失败'
+	String get followFailed => '关注操作失败';
 }
 
 // Path: backup
@@ -2101,6 +2107,12 @@ class Translations$favorites$zh_CN {
 
 	/// zh-CN: '换个关键词试试，或清除搜索查看全部关注。'
 	String get inlineEmptyHint => '换个关键词试试，或清除搜索查看全部关注。';
+
+	/// zh-CN: '关注刷新失败，请稍后重试'
+	String get refreshPassFailed => '关注刷新失败，请稍后重试';
+
+	/// zh-CN: '关注操作失败'
+	String get followFailed => '关注操作失败';
 }
 
 // Path: history
@@ -6685,6 +6697,9 @@ class Translations$popular$zh_CN {
 
 	/// zh-CN: '还没有启用的直播平台，先去添加一个。'
 	String get emptyDescription => '还没有启用的直播平台，先去添加一个。';
+
+	/// zh-CN: '该平台暂不支持热门推荐'
+	String get feedNoCapability => '该平台暂不支持热门推荐';
 }
 
 // Path: recorder
@@ -9041,8 +9056,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '{platform} 房间 {roomId}'
 	String liveAlertFallbackTitle({required Object platform, required Object roomId}) => '${platform} 房间 ${roomId}';
 
-	/// zh-CN: '正在 {platform} 直播'
-	String liveAlertNotificationBody({required Object platform}) => '正在 ${platform} 直播';
+	/// zh-CN: '{name} 正在 {platform} 直播'
+	String liveAlertNotificationBody({required Object name, required Object platform}) => '${name} 正在 ${platform} 直播';
 
 	/// zh-CN: '刷新间隔'
 	String get refreshInterval => '刷新间隔';
@@ -15006,6 +15021,8 @@ extension on Translations {
 			'areas.areaCount' => ({required int count}) => '${count} 个分区',
 			'areas.hiddenUnplayable' => ({required int count}) => '已隐藏 ${count} 个不能播放的直播（付费、加密、仅限 App 等）',
 			'areas.openFailedDesc' => '分区信息没有送达，返回后重新进入试试。',
+			'areas.areaNoCapability' => '该平台暂不支持分区浏览',
+			'areas.followFailed' => '关注操作失败',
 			'backup.title' => '备份与恢复',
 			'backup.localSection' => '本地备份',
 			'backup.folderSection' => '备份位置',
@@ -15386,10 +15403,10 @@ extension on Translations {
 			'bilimusic.previous' => '上一首',
 			'bilimusic.next' => '下一首',
 			'bilimusic.modeSequential' => '顺序播放',
-			'bilimusic.modeRepeatAll' => '列表循环',
-			'bilimusic.modeRepeatOne' => '单曲循环',
 			_ => null,
 		} ?? switch (path) {
+			'bilimusic.modeRepeatAll' => '列表循环',
+			'bilimusic.modeRepeatOne' => '单曲循环',
 			'bilimusic.modeShuffle' => '随机播放',
 			'bilimusic.settingsPlaybackSection' => '播放与音频',
 			'bilimusic.settingsDefaultPlayMode' => '播放模式',
@@ -15684,6 +15701,8 @@ extension on Translations {
 			'favorites.inlineReset' => '清除搜索',
 			'favorites.inlineEmptyTitle' => '没有匹配的关注',
 			'favorites.inlineEmptyHint' => '换个关键词试试，或清除搜索查看全部关注。',
+			'favorites.refreshPassFailed' => '关注刷新失败，请稍后重试',
+			'favorites.followFailed' => '关注操作失败',
 			'history.emptyTitle' => '还没有观看记录',
 			'history.emptyDescription' => '看过一场直播后，就会出现在这里。',
 			'history.clear' => '清空记录',
@@ -15898,12 +15917,12 @@ extension on Translations {
 			'hongguo.waitingForNetwork' => '当前没有网络 · 联网后会自动接着播',
 			'hongguo.decoderLessons' => '设备解码记录',
 			'hongguo.decoderLessonsCount' => ({required Object count}) => '已记住 ${count} 条解码失败，选流时会跳过它们',
+			_ => null,
+		} ?? switch (path) {
 			'hongguo.decoderLessonsEmpty' => '还没有解码失败记录，选流按平台声明',
 			'hongguo.decoderLessonsResetDesc' => ({required Object count}) => '将清除已记住的 ${count} 条解码失败记录，选流恢复按平台声明',
 			'hongguo.decoderResetDone' => ({required Object count}) => '已清除 ${count} 条设备解码记录',
 			'hongguo.favoriteCheck' => '检查更新',
-			_ => null,
-		} ?? switch (path) {
 			'hongguo.favoriteChecking' => ({required Object done, required Object total}) => '检查更新 ${done}/${total}…',
 			'hongguo.favoriteChecked' => ({required Object done, required Object total}) => '已检查 ${done}/${total} 部 · 检查完成',
 			'hongguo.favoriteCheckedSome' => ({required Object done, required Object total, required Object failures}) => '已检查 ${done}/${total} 部 · ${failures} 部失败，稍后可重试',
@@ -16412,12 +16431,12 @@ extension on Translations {
 			'music.spectrumStyleWave' => '波形',
 			'music.uiReset' => '恢复默认显示',
 			'music.uiResetDesc' => '重新显示上面关闭的全部界面元素',
+			_ => null,
+		} ?? switch (path) {
 			'music.searchTypeGroup' => '搜索类型',
 			'music.searchTypeSongs' => '歌曲',
 			'music.searchTypeSonglists' => '歌单',
 			'music.searchSourceAll' => '全部音源',
-			_ => null,
-		} ?? switch (path) {
 			'music.sourceNameType' => '音源名显示',
 			'music.sourceNameTypeDesc' => '列表里的平台叫什么：别名是参考应用的化名，原名是平台自己的名字。',
 			'music.sourceNameTypeAlias' => '别名',
@@ -16926,12 +16945,12 @@ extension on Translations {
 			'music.eqNodesTitle' => '参数均衡器',
 			'music.eqNodesAdd' => '添加节点',
 			'music.eqNodeFrequency' => '频率',
+			_ => null,
+		} ?? switch (path) {
 			'music.eqNodeQ' => 'Q 值',
 			'music.eqNodeEnabled' => '启用节点',
 			'music.eqNodeGain' => '增益',
 			'music.eqCompareTitle' => 'A/B 对比',
-			_ => null,
-		} ?? switch (path) {
 			'music.eqCompare' => '按住试听原始声音',
 			'music.eqCompareHeld' => '正在播放原始声音——松开恢复',
 			'music.eqRemoveNode' => '移除该均衡节点',
@@ -17188,6 +17207,7 @@ extension on Translations {
 			'popular.backToBrowse' => '返回浏览',
 			'popular.hiddenUnplayable' => ({required int count}) => '已隐藏 ${count} 个暂时不能播放的直播（付费、加锁、仅限 App 等）',
 			'popular.emptyDescription' => '还没有启用的直播平台，先去添加一个。',
+			'popular.feedNoCapability' => '该平台暂不支持热门推荐',
 			'recorder.clearFinished' => '清空已完成',
 			'recorder.emptyTitle' => '还没有监控的直播间',
 			'recorder.iptvEmptyTitle' => '还没有频道录制',
@@ -17439,13 +17459,13 @@ extension on Translations {
 			'recorder.segmentsCount' => ({required Object count}) => '${count} 段',
 			'recorder.listView' => '列表视图',
 			'recorder.gridView' => '网格视图',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.segmentProgress' => ({required Object count, required Object minutes}) => '第 ${count} 段 · 每 ${minutes} 分钟一段',
 			'recorder.roomSettings' => '房间设置',
 			'recorder.roomCheckTitle' => '启用开播检测',
 			'recorder.roomCheckDesc' => '开启后按设定的间隔检查这个直播间，开播时自动开始录制。',
 			'recorder.checkEvery' => ({required Object seconds}) => '每 ${seconds} 秒',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.statProfile' => '画面规格',
 			'recorder.statSaved' => '已保存文件',
 			'recorder.statSavedEmpty' => '还没有',
@@ -17953,19 +17973,19 @@ extension on Translations {
 			'settings.refreshGroup' => '刷新',
 			'settings.followsAutoRefresh' => '关注自动刷新',
 			'settings.followsAutoRefreshDesc' => '停留在关注页时按间隔刷新关注列表。',
+			_ => null,
+		} ?? switch (path) {
 			'settings.autoRoomSwitch' => '当前房间不可看时自动换到下一个关注',
 			'settings.autoRoomSwitchDesc' => '下播或播不了时，换下一个在播关注。',
 			'settings.liveAlert' => '开播提醒',
 			'settings.liveAlertDesc' => '关注开播时发系统通知。',
 			'settings.liveAlertTags' => '提醒标签',
-			_ => null,
-		} ?? switch (path) {
 			'settings.liveAlertTagsDesc' => '只提醒带所选标签的关注。',
 			'settings.liveAlertTagsAll' => '全部关注',
 			'settings.liveAlertTagsNone' => '还没有标签；提醒将覆盖全部关注。',
 			'settings.liveAlertTagCount' => ({required Object selected}) => '已选 ${selected} 个',
 			'settings.liveAlertFallbackTitle' => ({required Object platform, required Object roomId}) => '${platform} 房间 ${roomId}',
-			'settings.liveAlertNotificationBody' => ({required Object platform}) => '正在 ${platform} 直播',
+			'settings.liveAlertNotificationBody' => ({required Object name, required Object platform}) => '${name} 正在 ${platform} 直播',
 			'settings.refreshInterval' => '刷新间隔',
 			'settings.navNetwork' => '网络',
 			'settings.proxy' => '应用代理',
@@ -18467,13 +18487,13 @@ extension on Translations {
 			'settings.hwdecCodecs' => '硬解编码范围',
 			'settings.hwdecCodecsDesc' => '某编码黑屏或花屏时，将它移出列表。',
 			'settings.hwdecCodecsAll' => '全部编码格式',
+			_ => null,
+		} ?? switch (path) {
 			'settings.hwdecCodecsH264Hevc' => 'H264 + HEVC',
 			'settings.hwdecCodecsH264HevcVp9' => 'H264 + HEVC + VP9',
 			'settings.hwdecCodecsH264HevcVp9Av1' => 'H264 + HEVC + VP9 + AV1',
 			'settings.audioExclusive' => '音频独占',
 			'settings.audioExclusiveDesc' => '独占声卡输出，其他应用无法出声。',
-			_ => null,
-		} ?? switch (path) {
 			'settings.forceDestroy' => '播放器强制销毁',
 			'settings.forceDestroyDesc' => '离开房间即销毁播放器；关闭则保留下次复用。',
 			'settings.mpvAdvanced' => 'mpv 高级设置',
@@ -18981,13 +19001,13 @@ extension on Translations {
 			'settings.clipboardRoomDesc' => ({required Object platform, required Object roomId}) => '检测到 ${platform} 直播间 ${roomId}，打开？',
 			'settings.clipboardRoomOpen' => '打开直播间',
 			'settings.backgroundAudioOnly' => '后台仅音频',
+			_ => null,
+		} ?? switch (path) {
 			'settings.backgroundAudioOnlyDesc' => '后台只保留声音，回前台恢复画面。',
 			'settings.pauseOnPipClose' => '关闭画中画时暂停',
 			'settings.pauseOnPipCloseDesc' => '关小窗即暂停，回应用继续。',
 			'settings.chatGiftsAboveTier' => '只显示贵重礼物',
 			'settings.superChatIncludesMembership' => '会员进醒目留言',
-			_ => null,
-		} ?? switch (path) {
 			'settings.floatWindowSize' => '小窗大小',
 			'settings.floatWindowSizeDesc' => '悬浮窗基础大小；拖动缩放按横竖屏分别记住。',
 			'settings.floatWindowSmall' => '小',
@@ -19495,13 +19515,13 @@ extension on Translations {
 			'vod.likeNow' => '点赞',
 			'vod.liked' => '已点赞',
 			'vod.likeFailed' => '点赞失败',
+			_ => null,
+		} ?? switch (path) {
 			'vod.followUp' => '关注',
 			'vod.followedUp' => '已关注',
 			'vod.followFailed' => '关注失败',
 			'vod.seasonFollow' => '追番',
 			'vod.seasonFollowOn' => '追番成功',
-			_ => null,
-		} ?? switch (path) {
 			'vod.seasonFollowOff' => '已取消追番',
 			'vod.seasonFollowFailed' => '追番操作失败',
 			'vod.description' => '简介',

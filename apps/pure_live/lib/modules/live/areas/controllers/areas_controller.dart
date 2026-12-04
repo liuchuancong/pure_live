@@ -21,6 +21,12 @@ final class AreasCatalogController extends Notifier<Map<String, PlatformAreasSta
   @override
   Map<String, PlatformAreasState> build() => const {};
 
+  /// The platforms whose catalogue was already answered once. An empty
+  /// catalogue is a legitimate answer (a failed one keeps its error);
+  /// without this bit, every switch back to a legitimately empty platform
+  /// re-ran the load and flashed a loading turn for nothing.
+  final Set<String> _answered = {};
+
   /// The ids of the platforms that have areas, in registry order.
   List<String> platformIds() {
     final display = ref.read(sitesDisplayProvider.notifier);
@@ -37,11 +43,11 @@ final class AreasCatalogController extends Notifier<Map<String, PlatformAreasSta
   /// The catalogue of [platform], made on first ask.
   PlatformAreasState catalogOf(String platform) => state[platform] ?? _initial();
 
-  /// Loads [platform]'s areas when its catalogue is still empty and idle.
+  /// Loads [platform]'s areas when it has never been answered and is idle.
   /// A site with no areas of its own keeps an honest empty catalogue.
   Future<void> open(String platform) async {
     final catalog = catalogOf(platform);
-    if (catalog.areas.isNotEmpty || catalog.loading) return;
+    if (_answered.contains(platform) || catalog.areas.isNotEmpty || catalog.loading) return;
     await _load(platform);
   }
 
@@ -59,6 +65,7 @@ final class AreasCatalogController extends Notifier<Map<String, PlatformAreasSta
     state = {...state, platform: (areas: current.areas, loading: true, error: null)};
     final capability = ref.read(sitesProvider).getById(platform)?.capability<LiveAreaProvider>();
     if (capability == null) {
+      _answered.add(platform);
       state = {...state, platform: (areas: const [], loading: false, error: null)};
       return;
     }
@@ -66,6 +73,7 @@ final class AreasCatalogController extends Notifier<Map<String, PlatformAreasSta
     if (useCache) {
       final cached = api.get('areas:$platform');
       if (cached is List<LiveArea> && state.containsKey(platform)) {
+        _answered.add(platform);
         state = {...state, platform: (areas: cached, loading: false, error: null)};
         return;
       }
@@ -74,6 +82,7 @@ final class AreasCatalogController extends Notifier<Map<String, PlatformAreasSta
     final open = state[platform];
     if (open == null) return;
     answer.match((error) => state = {...state, platform: (areas: open.areas, loading: false, error: error)}, (areas) {
+      _answered.add(platform);
       api.set('areas:$platform', areas.toList(), ttl: _areasTtl);
       state = {...state, platform: (areas: areas.toList(), loading: false, error: null)};
     });
