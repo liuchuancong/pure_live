@@ -2,10 +2,58 @@
 
 > 每 20 分钟一轮、按 A–G 队列循环：A music · B live(popular/favorites/history/areas/search) ·
 > C live(multiview/recorder/room)+iptv · D vod+huya · E hongguo+bilimusic ·
-> F layouts/settings/公共组件 · G 复检收口。只保留最近有效记录：第三循环 A/B 两轮全文在案，
+> F layouts/settings/公共组件 · G 复检收口。只保留最近有效记录：第三循环 A/B/C 三轮全文在案，
 > 第二循环 F/G 两轮全文在案、A–E 压缩为文末摘要表；第一循环 A–G 均已压缩为摘要表
 > （明细见各自 commit 与 DEVIATIONS.md）。
 
+
+## 轮次 C（第三循环）：multiview / recorder / room / iptv 三审 — 2026-12-05
+
+提交：d1d209055（37 文件，+471/−167，其中 6 文件为 format 对旧入库格式的纯规范化）；
+`dart analyze lib`：**No issues found!**（本轮引入的 1 error + 5 lint 当场清零：build 初始记录补
+autoLowQuality/Map 显式类型、模式变量补 final、math.min 整型字面量）；新 i18n 7 键（zh/en 同步）
+后 `dart run slang` 成功；`dart format` 本轮模块 0 changed（第二次运行）。
+审查方式：4 个并行只读代理逐文件审（iptv 32 文件约 13k 行；recorder 约 10.8k 行；multiview+room 播放器表面约 9k 行；
+room 页面聊天约 8.5k 行，共约 48.7k 行）+ 主会话逐项核实后修改。第三遍巡检，实际新问题 28 条全部修复
+（4×P1、6×P2、18×P3）：
+
+**P1（4）**
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| room_controller.dart `_with` | `error: error` 无透传——观众数心跳/音量拖动等任何无关写入数秒内把失败洗白成"连接中" → 改 `error ?? state.error`，新增 `clearError` 显式清除语义，六个成功点（qualities/refresh/plan/lines/playing 恢复/pictureReady）兑现清除 |
+| multiview_controller.dart `assign` | 指定格路径无去重，同房间可占两面墙（双引擎会话）且 `removeRoomByKey` 只清第一个 → 移动语义：旧槽清空 |
+| recorder_page.dart `_editQuality` | 质量探测最多 8s await 后用打开菜单时的过期快照整行写回，可覆盖监控已 re-arm 的录制行（engine setProgress 拒收→永久失真）→ 照 `_editSchedule` 范本重读当前行只改 quality |
+| multiview_playback/page `deferDeactivate` | dispose 里 `Timer.run(setActive(false))` 晚于同帧新页的 postFrame `setActive(true)` 执行——刚激活的墙被旧页迟到回调放倒 → 控制器侧 `deferDeactivate()`：延迟落点可被 `setActive(true)` 取消 |
+
+**P2（6）**
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| iptv_page/recent/sources 三 tab 页 | 玻璃模式注入的 MediaQuery bottom 全部未消费，末行沉入悬浮导航条 → 三处底距统一 `+ MediaQuery.paddingOf(context).bottom`（feedGutter 同式） |
+| iptv_play_page | 画面锁定后垂直拖动仍调音量并弹 HUD（滚轮/双击已门禁，拖动漏了）→ `onVerticalDragStart/Update` 补 `_locked` 门禁 |
+| player_surface_pickers | 画质/线路 picker 与弹幕设置面板单向互斥（键盘/TV 路径可双层同开，共享 FocusNode 双 attach）→ `_showPicker` 对称补 `_closeDanmakuSettings()` |
+| multiview_toolbar | 手机 compact 档无沉浸墙入口（宽档按钮 ≥980 门禁、快捷键触屏不可达）→ compact more 菜单补同口径 immersive 项 |
+| multiview_playback | `autoLowQuality` 不在状态记录，toggle 后 HD 角标与菜单勾选永久滞后 → 并入 `MultiviewPlaybackState`，工具栏改 `ref.watch` |
+| multiview_wall | 墙格失败态直画开发用英文串/`error.toString()` → `paneFailureText` 归一化（站点原话保留、内部诊断映射新键、未知落 paneFailed），pane 记录补 `siteMessage`，异常详情入 appLog |
+
+**P3（18）**：iptv TV 扫码无效地址静默吞（补 `importAddressInvalid` 校验）、iptv 录制 ID 三处字面量统一走 `kIptvRecordingPlatform`、recorder 库播放器删文件无条件 setStopped（对齐任务卡守卫版：waiting/failed 只清文件记录）、recorder `_timeOf` 把 24:00 钳成 23:59（补 `_timeOfEnd` 0–1440 域）、recorder `_ensureCaFile` 永久缓存失败的 null Future（完成值为 null 即弃缓存）、recorder 已保存行裸分段数字（新键 `segmentsCount`）、recorder 批量删除 N 次全树扫描（`refreshTree:false` + 收尾单次 refresh）、recorder 视图切换两钮同 semanticLabel（新键 listView/gridView + DsTooltip）、recorder 缓存测量失败伪装 0 MB（保留占位 + cacheFailed toast）、room_switcher 对话框 320px 高度地板横屏溢出（地板随屏幕 0.6 折让）、multiview `_promoteSwap` 升级未落地仍降级旧格（ready 预检 + 返回值把关）、multiview picker 关闭钮补 DsTooltip、room `roomSlowProvider.slow` 跨房间残牌（fresh arm 先清）、room 聊天 composer 表情面板无界溢出（宿主 Flexible + null 分支补 Flexible 双层）、room 发送 `'cannot send'`/toString 直出（稳定码 + 新键 sendUnavailable/sendFailedGeneric，站点原话照引）、room 发送无 in-flight 守卫（`_sending` + 按钮禁用）、room 留言板有卡片时重读失败全静默（列表顶补同款失败条+重试）。
+
+检查过、无需改动：iptv 三档 zapper/四形态 import/源卡分档、recorder 窄档弹性与 extent 随字号（前两轮在位）、
+multiview `_PaneIsland` 宽度预算与沉浸浮条顶部安全区、room `kChatListFontSizeFixed` 仍随 textScaler 缩放、
+user_level_badge 平台徽章色（豁免档）；xtream 账号错误 `'rejected'` 嗅探经核为本仓 package 自有消息
+（xtream_catalog_service.dart:79/109 自抛 FormatException），分类可靠，跨包结构化改造不属 UI 轮范围不重改。
+已知 DEVIATIONS（multiview 两处色值常量、chatPanelWidth 死链路、room_bottom_panel 死代码、沉浸顶栏极窄溢出同族）未重复报告。
+
+命令结果：
+- `dart run slang`：成功（0.34s，新键 segmentsCount/listView/gridView/paneNoCapability/paneNothingToPlay/sendUnavailable/sendFailedGeneric）
+- `dart format`（本轮模块）：第二次运行 0 changed
+- `dart analyze lib`：**No issues found!**
+
+未做运行时视觉验证，等用户构建后实测。room 失败卡片驻留语义（error 驻留到成功点才清）、multiview 沉浸菜单项、
+autoLowQuality 即时反馈、IPTV 三 tab 页底距为可见变化，实测时优先核对。
+
+---
 
 ## 轮次 B（第三循环）：live 五子模块复检（popular / favorites / history / areas / search） — 2026-12-05
 
