@@ -2,7 +2,7 @@
 
 > 每 20 分钟一轮、按 A–G 队列循环：A music · B live(popular/favorites/history/areas/search) ·
 > C live(multiview/recorder/room)+iptv · D vod+huya · E hongguo+bilimusic ·
-> F layouts/settings/公共组件 · G 复检收口。只保留最近有效记录：第四循环 A–C 在案，
+> F layouts/settings/公共组件 · G 复检收口。只保留最近有效记录：第四循环 A–D 在案，
 > 第三循环 A–G 七轮全文在案，第二循环 A–G 均已压缩为文末摘要表；第一循环 A–G 均已压缩为摘要表
 > （明细见各自 commit 与 DEVIATIONS.md）。
 
@@ -41,6 +41,28 @@
 - `dart analyze lib`：**No issues found!**
 
 未做运行时视觉验证，等用户构建后实测。播放中控制栏自动隐藏、锁定后键盘停用、完播回拖重看、文件丢失重新下载、慢网下拉刷新为可见变化，实测时优先核对。
+
+---
+
+## 轮次 D（第四循环）补记：双执行器切片对账 — 2026-12-05
+
+提交：本条所在 commit（仅本记录）。上条 D 轮 commit（b7132da2c）实际入库 **34 文件**（非台账所记 25）——另一执行器（本条）的全部改动在该提交前的最终 add 一并扫入；台账中「huya_search_page/vod_uploader_page 两文件改动留在工作区未随本轮入库」系时点差，两文件实际已随 commit 入库（stat 各 8/7 行），以本条为准。
+
+另一执行器直接核实并实施、上条台账未单列或需澄清口径的修复：
+
+1. **huya_video_player_page `_start`（P2）**：`setMute` 的 await 是第二个离开窗口——dispose 已见 handle 不见 controller，随后的 HuyaVideoPlaybackController 构造+`_bind` 三订阅在无主页面泄漏、句柄已被 release → 镜像 kernel.create 后的退役分支补第二道 `_disposed` 门（上条 commit message 有「mute await后dispose竞态退役句柄」，P1/P2 表未列）。
+2. **huya_video_player_page `_tip`**：入口补 mounted 门——seek 最坏路径（超时+恢复重开）秒级 await 后 defunct setState（经 unawaited 运行异常无人接）。
+3. **huya_video.dart `open`**：空榜单 `boards.first` Bad state 被上层 catch 当失败文案 → `boards.firstOrNull?.id ?? ''`（页面 519 行已有空榜单分支；与上条「排行页空榜单成功永久骨架」同函数相邻问题，互补）。
+4. **huya_downloads `_qualityOf`（连带死亡映射）**：详情零清晰度时 `qualities.first` Bad state 不可读 → 可空化，两调用点抛 `VodFailure(kHuyaNoDownloadQuality)`；顺带修复 HLS 不支持码永不命中——原 `throw FormatException(code)` 存储为 "FormatException: …" 带类前缀，`huyaDownloadError` 相等比较恒 false → 改抛 `VodFailure(code)` + pane 改 contains（容忍已存量旧行）；`_persistTimer` 死字段删除；新键 `huya.downloadNoQuality` 为本执行器为其映射补建。
+5. **huya_downloads_page missing 指纹缓存**：原代码 `_matches`/counts/卡片三处调用点每 build 每行直查 `File.existsSync()`，进度 tick 高频 rebuild 时反复 stat → 移植 vod 同页 `_missingFingerprint`/`_missingCache` 门控（第二循环 bilimusic 先例）。上条「指纹门控已在位，代理报告误读」系其代理读到本执行器已落盘的修复，时点差非误报。
+6. **vod_season_page 锁定态片尾自动连播（P3）**：倒计时提示两渲染点均被 `showBar = !_locked && …` 挡死，锁定者面对画面自行换集、5 秒内无从取消 → 主栈补锁定专属 centered 提示 + smallWindow 条件放宽 `showBar || _locked`（cancel 属一次性提议非观看动词，对齐房间页解锁 pill 先例）；同页三处纯图标钮补 DsTooltip（集栏收起钮 + 分组翻页双箭头；DsButton 不内建 tooltip）。
+7. **vod_uploader_page 首帧闪帧（P3）**：共享 uploader provider 首帧是空态或上一个 UP 主的已加载内容，闪一帧才落骨架 → `state.mid != widget.mid` 计入 loading（pgc/regions 页既有首帧规则对齐）。
+8. **注释劈半/孤儿三处**（前轮 B 补记同型）：huya_search_page `_kSearchHeadMaxWidth` 声明插进 HuyaSearchPage 类 doc 中间致类文档丢失→归位；huya_downloads_page 与 vod_downloads_page 各一处孤儿 doc 注释→删除。
+9. **接续更早中断进程遗留并复核入库**：vod_social like/follow 写中 `loading:true` 使页面既有 `!likeLoading`/`loading` 门禁在写途生效（双击不再吞）、失败回翻+rethrow；vod_jump_dialog 解析失败保持打开+toast（`vod.jumpRangeInvalid` 系本执行器为其补建的缺失键，非既有键）；vod_video_page 15 项（弹幕列表 `_danmakuLines` 投影记忆化、音量 500ms 防抖写盘+dispose 落静值、键盘表纳入 `_locked` 白名单、cast 行 `vodCastUrlOf` 门禁、rewind 复位 `_finished` 三态、零秒写不冲抵他 P 锚点、速度 hold 残留清理、related 窗口前进不回绕+失败日志、下一集存档提到代次自增前等）——上条 P1/P2 表已按其视角收录，不重复。
+
+待核实未动（代理报告，本执行器核实后维持不改）：huya home 批次仅按 `channelId` 匹配 shelf（重复 channelId+不同 setId 是否存在需站点数据佐证，代理自评无害）；vod `_EpisodesSection._groupOf` 失配归组 0（B 站 ep_id 稳定，未找到触发路径）。代理报告其余「待核实」P3-7（dispose fire-and-forget）已核实 `silencePlayer` 内部吞错，不成立。
+
+`dart format` 本切片 9 文件 0 changed；`dart analyze lib`：**No issues found!**（与上条同树双跑一致）。
 
 ---
 
