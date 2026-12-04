@@ -190,12 +190,22 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
     final loadingCatalog =
         inPlatformView && ref.watch(areasCatalogProvider.select((catalog) => catalog[platform]?.loading != false));
     void refreshCatalog() => unawaited(ref.read(areasCatalogProvider.notifier).refresh(ref.read(areasSiteProvider)));
+    // One refresh verb for both views: the catalogue reloads its platform's
+    // areas, the follow shelf re-reads the store.
     final refreshButton = DsButton.icon(
       variant: DsButtonVariant.secondary,
       size: DsSize.sm,
       semanticLabel: t.common.refresh,
       loading: loadingCatalog,
-      onPressed: loadingCatalog ? null : refreshCatalog,
+      onPressed: loadingCatalog
+          ? null
+          : () {
+              if (inPlatformView) {
+                refreshCatalog();
+              } else {
+                ref.invalidate(followedAreasProvider);
+              }
+            },
       icon: const DsIcon(DsIcons.refreshCw, size: 16),
     );
     // The view verb: a square wearing the current view (antenna = platform,
@@ -223,7 +233,7 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
     // heads read the same; the view flip menus with the rest.
     final narrowActions = narrow
         ? <Widget>[
-            if (inPlatformView) refreshButton,
+            refreshButton,
             viewChoice,
             layoutChoice,
             if (inPlatformView && ids.isNotEmpty)
@@ -263,7 +273,9 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
               if (narrow) {
                 return ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 44),
-                  child: platformTabs(withWall: false) ?? _viewLabel(context),
+                  child:
+                      platformTabs(withWall: false) ??
+                      (inPlatformView ? _viewLabel(context) : const SizedBox.shrink()),
                 );
               }
               final tabs = platformTabs(withWall: true);
