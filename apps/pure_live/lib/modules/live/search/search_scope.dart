@@ -154,56 +154,42 @@ final class _SearchScopePanelState extends State<_SearchScopePanel> {
         ),
         child: Text(text, style: theme.typography.caption.copyWith(color: colors.textMuted)),
       );
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: DsSpace.s4,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: DsSpace.s8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(title, style: theme.typography.bodyStrong.copyWith(color: accent)),
-                ),
-                Text(
-                  '${members.where((site) => !_excluded.contains(site.manifest.id)).length}/${members.length}',
-                  style: muted,
-                ),
-              ],
+      return DsListSection(
+        header: Row(
+          children: [
+            Expanded(child: Text(title, style: theme.typography.bodyStrong.copyWith(color: accent))),
+            Text(
+              '${members.where((site) => !_excluded.contains(site.manifest.id)).length}/${members.length}',
+              style: muted,
             ),
-          ),
+          ],
+        ),
+        children: [
           for (final site in members)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: DsSpace.s8,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: DsSpace.s8),
-                  child: localizedSiteIcon(site, size: 24) ?? const SizedBox.square(dimension: 24),
-                ),
-                Expanded(
-                  child: DsCheckbox(
-                    value: !_excluded.contains(site.manifest.id),
-                    // The last chosen platform cannot be left out.
-                    onChanged: _chosen == 1 && !_excluded.contains(site.manifest.id)
-                        ? null
-                        : (value) => _toggle(site.manifest.id, included: value ?? false),
-                    label: Wrap(
-                      spacing: DsSpace.s3,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(localizedSiteName(site)),
-                        if (SearchCapabilities.of(site.manifest.id).anchors) tag(t.search.scopeTagAnchors),
-                        if (SearchCapabilities.of(site.manifest.id).webSearch) tag(t.search.scopeTagWeb),
-                      ],
-                    ),
-                    description: Text(
-                      searchCoverageShortText(t, SearchCapabilities.of(site.manifest.id)),
-                      style: muted,
-                    ),
-                  ),
-                ),
-              ],
+            DsListRow(
+              leading: localizedSiteIcon(site, size: 20) ?? const DsIcon(DsIcons.antenna),
+              title: Wrap(
+                spacing: DsSpace.s3,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(localizedSiteName(site)),
+                  if (SearchCapabilities.of(site.manifest.id).anchors) tag(t.search.scopeTagAnchors),
+                  if (SearchCapabilities.of(site.manifest.id).webSearch) tag(t.search.scopeTagWeb),
+                ],
+              ),
+              description: Text(searchCoverageShortText(t, SearchCapabilities.of(site.manifest.id))),
+              trailing: DsCheckbox(
+                value: !_excluded.contains(site.manifest.id),
+                // The last chosen platform cannot be left out.
+                onChanged: _chosen == 1 && !_excluded.contains(site.manifest.id)
+                    ? null
+                    : (value) => _toggle(site.manifest.id, included: value ?? false),
+              ),
+              // The whole row answers: the checkbox is the state, the row is
+              // the tap target, as wide as the panel.
+              onPressed: _chosen == 1 && !_excluded.contains(site.manifest.id)
+                  ? null
+                  : () => _toggle(site.manifest.id, included: !_excluded.contains(site.manifest.id)),
             ),
         ],
       );
