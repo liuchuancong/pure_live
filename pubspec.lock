@@ -573,10 +573,10 @@ packages:
     dependency: transitive
     description:
       name: crypto
-      sha256: c8ea0233063ba03258fbcf2ca4d6dadfefe14f02fab57702265467a19f27fadf
+      sha256: e3626ae6270383c9e3a549f34c9e4cd26c09ae6a9adaab2bf4737a00340efdc4
       url: "https://pub.dev"
     source: hosted
-    version: "3.0.7"
+    version: "3.0.8"
   cryptography:
     dependency: transitive
     description:
@@ -829,18 +829,18 @@ packages:
     dependency: transitive
     description:
       name: ffigen_js
-      sha256: ef53d70a1b7b4a48483613d3e0f5464615026d2abf68f887488bc606a54173ce
+      sha256: c4fadc2fab74ff60bb2d62a139fa572fc93d7d1ff9e6943dfc3eaa9b3c56502f
       url: "https://pub.dev"
     source: hosted
-    version: "0.0.16-pre"
+    version: "0.1.3"
   ffmpeg_kit_extended_flutter:
     dependency: "direct overridden"
     description:
       name: ffmpeg_kit_extended_flutter
-      sha256: "9623aa07d20953669b7cf1cfe4bcbd85c13e25b1b7ce4f7eb67b188bf86fdf73"
+      sha256: e7b71489e2300e057df528af3ebc550bf7c708c7daa70ed24122c9b9caea6b0c
       url: "https://pub.dev"
     source: hosted
-    version: "1.0.0"
+    version: "1.0.2"
   fftea:
     dependency: transitive
     description:
@@ -1156,6 +1156,14 @@ packages:
     description: flutter
     source: sdk
     version: "0.0.0"
+  flutter_lyric:
+    dependency: transitive
+    description:
+      name: flutter_lyric
+      sha256: "71ea9ed607c1e5f4261135764be5ee70e21b9332d553dd9d94a9ceb83cfe4be0"
+      url: "https://pub.dev"
+    source: hosted
+    version: "4.1.0"
   flutter_mailer:
     dependency: transitive
     description:
@@ -1659,10 +1667,10 @@ packages:
     dependency: transitive
     description:
       name: material_ui
-      sha256: e4031746f96c8316864d9b92bce375f1320a36ed56e166307e1e1bda9d90b4ab
+      sha256: "222670e8b0340f8dd873b21e7a5fcc7fd1872402faa3b21848cd6d96366a3c88"
       url: "https://pub.dev"
     source: hosted
-    version: "1.8.0"
+    version: "1.12.0"
   mcp_dart:
     dependency: transitive
     description:

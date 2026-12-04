@@ -54,7 +54,10 @@ dependency_overrides:
   code_assets: ^2.1.0
   dbus: ^0.8.0
   equatable: ^3.0.0
-  ffmpeg_kit_extended_flutter: ^1.0.0
+  # 1.0.1 起修复「应用无 web 目录时 hook 误建 WASM」（flutter run 启动后的空
+  # asset-types pass 由此整场失败），并给 Windows 重命名加防杀软锁退避；
+  # 1.0.2 新增 material_ui 依赖。锁到 1.0.2。
+  ffmpeg_kit_extended_flutter: 1.0.2
   # 启动即死修复暂时缺位：媒体会话插件的 winrt::init_apartment() 在 runner 的 STA 平台
   # 线程上必然抛 RPC_E_CHANGED_MODE，而该异常经 hresult_error 构造内的
   # RoOriginateError 路径会直接终止进程（debug/release/profile 全档位复现）。
