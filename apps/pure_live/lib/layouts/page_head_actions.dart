@@ -181,7 +181,6 @@ final class PageHeadActionsOverflow extends StatelessWidget {
                   // panel wears none.
                   title: const SizedBox.shrink(),
                   semanticLabel: t.common.more,
-                  showClose: true,
                   minChildHeight: kAppPanelContentFloor,
                   child: DsListSection(
                     children: [
