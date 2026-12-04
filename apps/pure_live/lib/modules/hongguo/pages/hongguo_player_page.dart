@@ -47,7 +47,8 @@ import 'package:pure_live/modules/hongguo/controller/hongguo_settings.dart'
 import 'package:pure_live/modules/hongguo/controller/hongguo_social.dart'
     show HongguoDanmakuController, hongguoDanmakuProvider;
 import 'package:pure_live/modules/hongguo/official/hongguo_account.dart' show HongguoAccountClient, HongguoCredentials;
-import 'package:pure_live/modules/hongguo/official/hongguo_official.dart' show HongguoRendition, kHongguoSite;
+import 'package:pure_live/modules/hongguo/official/hongguo_official.dart'
+    show HongguoRendition, kHongguoSite, kHongguoVidPattern;
 import 'package:pure_live/modules/hongguo/widgets/hongguo_comment_panel.dart' show HongguoCommentPanel;
 import 'package:pure_live/modules/hongguo/widgets/hongguo_danmaku_layer.dart' show HongguoDanmakuLayer;
 import 'package:pure_live/modules/hongguo/widgets/hongguo_episode_shelf.dart'
@@ -155,6 +156,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
   /// The bar and each picker's box: the open catalogue hangs over the button
   /// that raised it rather than at the picture's end edge.
   final GlobalKey _barAnchor = GlobalKey(debugLabel: 'hongguo-bar');
+  final GlobalKey _playerKey = GlobalKey(debugLabel: 'hongguo-player');
   final Map<_HongguoPanel, GlobalKey> _panelAnchors = {
     for (final panel in _HongguoPanel.values) panel: GlobalKey(debugLabel: 'hongguo-picker-${panel.name}'),
   };
@@ -1028,11 +1030,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
       }
       final detail = _detail;
       final episode = _episode;
-      if (state.initialized &&
-          detail != null &&
-          episode != null &&
-          episode.vid.isNotEmpty &&
-          RegExp(r'^[0-9]{6,30}$').hasMatch(episode.vid)) {
+      if (state.initialized && detail != null && episode != null && kHongguoVidPattern.hasMatch(episode.vid)) {
         ref
             .read(hongguoDanmakuProvider.notifier)
             .start(
@@ -1815,29 +1813,49 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                       ),
                     ],
                   )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      PageHeader(
-                        title: _episode == null
-                            ? detail?.meta.title ?? t.hongguo.opening
-                            : '${detail?.meta.title ?? ''} · ${t.hongguo.episodeLabel(index: _episode!.index)}',
-                      ),
-                      Expanded(
-                        child: _loading && detail == null
-                            ? const Center(child: DsSpinner(style: DsSpinnerStyle(size: 28)))
-                            : _error != null && detail == null
-                            ? Center(
-                                child: DsEmptyState(
-                                  icon: const DsIcon(DsIcons.cloudOff),
-                                  title: Text(t.hongguo.loadFailed),
-                                  description: Text(_error!),
-                                  actions: [DsButton(onPressed: () => unawaited(_load()), child: Text(t.common.retry))],
-                                ),
-                              )
-                            : _body(context, detail),
-                      ),
-                    ],
+                : SafeArea(
+                    // The page's own Scaffold draws no app bar, so the bottom
+                    // gesture bar's inset is paid here — a phone's last
+                    // comment row would otherwise sit under it.
+                    top: false,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        PageHeader(
+                          title: _episode == null
+                              ? _error != null && detail == null
+                                    ? t.hongguo.loadFailed
+                                    : detail?.meta.title ?? t.hongguo.opening
+                              : '${detail?.meta.title ?? ''} · ${t.hongguo.episodeLabel(index: _episode!.index)}',
+                        ),
+                        Expanded(
+                          child: _loading && detail == null
+                              ? const Center(child: DsSpinner(style: DsSpinnerStyle(size: 28)))
+                              : _error != null && detail == null
+                              ? Center(
+                                  child: DsEmptyState(
+                                    icon: const DsIcon(DsIcons.cloudOff),
+                                    title: Text(t.hongguo.loadFailed),
+                                    description: Text(_error!),
+                                    actions: [
+                                      DsButton(onPressed: () => unawaited(_load()), child: Text(t.common.retry)),
+                                      // A series whose data never arrived must
+                                      // not strand the viewer here: the way
+                                      // back to the shelf is the second way
+                                      // out.
+                                      if (Navigator.of(context).canPop())
+                                        DsButton(
+                                          variant: DsButtonVariant.secondary,
+                                          onPressed: () => Navigator.of(context).pop(),
+                                          child: Text(t.hongguo.backToEpisodes),
+                                        ),
+                                    ],
+                                  ),
+                                )
+                              : _body(context, detail),
+                        ),
+                      ],
+                    ),
                   ),
           ),
         ),
@@ -1866,17 +1884,16 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
   /// back. A compact window (a phone, or a window under it) stacks: the
   /// stage on top, then what is playing, the comments, and the episodes
   /// folded to the one on air.
-  Widget _body(BuildContext context, HongguoSeriesDetail? detail) => LayoutBuilder(
-    builder: (context, constraints) {
-      final layout = PlaybackLayout.fromFacts(
-        facts: AdaptiveLayoutScope.of(context),
-        device: ref.watch(adaptiveDeviceProvider),
-        containerSize: constraints.biggest,
-        mediaAspectRatio: _aspectRatio,
-      );
-      return _bodyAtWidth(context, detail, constraints.maxWidth, layout);
-    },
-  );
+  Widget _body(BuildContext context, HongguoSeriesDetail? detail) {
+    final size = MediaQuery.sizeOf(context);
+    final layout = PlaybackLayout.fromFacts(
+      facts: AdaptiveLayoutScope.of(context),
+      device: ref.watch(adaptiveDeviceProvider),
+      containerSize: size,
+      mediaAspectRatio: _aspectRatio,
+    );
+    return _bodyAtWidth(context, detail, size.width, layout);
+  }
 
   Widget _bodyAtWidth(BuildContext context, HongguoSeriesDetail? detail, double width, PlaybackLayout layout) {
     final t = context.t;
@@ -2409,7 +2426,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
               fit: StackFit.expand,
               children: [
                 if (handle != null)
-                  MediaPlayerView(handle: handle, fit: fit.boxFit, backgroundColor: colors.overlay)
+                  MediaPlayerView(key: _playerKey, handle: handle, fit: fit.boxFit, backgroundColor: colors.overlay)
                 else
                   const ColoredBox(color: OnVideoColors.ground),
                 if (handle != null && danmaku.enabled && danmakuItems.isNotEmpty)
@@ -2638,19 +2655,28 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                                           onPressed: () => unawaited(_retryLower(lower.quality)),
                                           child: Text(t.hongguo.retryLower(height: lower.quality)),
                                         ),
-                                      if (immersive)
-                                        DsButton(
-                                          variant: DsButtonVariant.ghost,
-                                          // The small window has no fullscreen to
-                                          // fall into: back to the page is what
-                                          // 「回选集」 means there.
-                                          onPressed: () => unawaited(
+                                      // The way back to the series page: an
+                                      // immersive surface hands the mode
+                                      // back (the small window has no
+                                      // fullscreen to fall into), and a
+                                      // normal one pops the route — an
+                                      // episode that cannot load must not
+                                      // strand the viewer on this page.
+                                      DsButton(
+                                        variant: DsButtonVariant.ghost,
+                                        onPressed: () {
+                                          if (!immersive) {
+                                            if (Navigator.of(context).canPop()) Navigator.of(context).pop();
+                                            return;
+                                          }
+                                          unawaited(
                                             ref.read(roomPresentationProvider) == PresentationMode.pip
                                                 ? _togglePip()
                                                 : _toggleFullscreen(),
-                                          ),
-                                          child: Text(t.hongguo.backToEpisodes),
-                                        ),
+                                          );
+                                        },
+                                        child: Text(t.hongguo.backToEpisodes),
+                                      ),
                                       if (_autoRecovery)
                                         DsButton(
                                           variant: DsButtonVariant.ghost,

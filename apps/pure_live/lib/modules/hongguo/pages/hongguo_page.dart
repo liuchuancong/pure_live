@@ -134,16 +134,24 @@ final class _HongguoPageState extends ConsumerState<HongguoPage> {
             // The head line names the view; the view's own row keeps the live
             // module's top measure under it.
             padding: const EdgeInsets.only(top: DsSpace.s12),
-            child: switch (_view) {
-              HongguoView.home => const _HomeView(),
-              HongguoView.find => const _FindView(),
-              HongguoView.rank => const _RankView(),
-              HongguoView.favorites => const _FavoritesView(),
-              HongguoView.history => const _HistoryView(),
-              HongguoView.reservations => const _ReservationsView(),
-              HongguoView.account => _AccountView(onGo: (view) => setState(() => _view = view)),
-              HongguoView.search => _SearchView(initialSearch: widget.initialSearch),
-            },
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              switchInCurve: Curves.easeOutCubic,
+              switchOutCurve: Curves.easeInCubic,
+              child: KeyedSubtree(
+                key: ValueKey(_view),
+                child: switch (_view) {
+                  HongguoView.home => const _HomeView(),
+                  HongguoView.find => const _FindView(),
+                  HongguoView.rank => const _RankView(),
+                  HongguoView.favorites => const _FavoritesView(),
+                  HongguoView.history => const _HistoryView(),
+                  HongguoView.reservations => const _ReservationsView(),
+                  HongguoView.account => _AccountView(onGo: (view) => setState(() => _view = view)),
+                  HongguoView.search => _SearchView(initialSearch: widget.initialSearch),
+                },
+              ),
+            ),
           ),
         ),
       ],

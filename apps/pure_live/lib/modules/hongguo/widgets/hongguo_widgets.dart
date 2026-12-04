@@ -310,9 +310,13 @@ final class _HongguoSeriesCardState extends ConsumerState<HongguoSeriesCard> wit
       onPressed: widget.onOpen,
       semanticLabel: series.title,
       statesController: _states,
-      // The room card lifts on hover and tints nothing; a fill here would recolour
-      // only the name block, and `colors.overlay` is an opaque surface, not a shadow.
-      style: const DsCardStyle(padding: EdgeInsets.zero),
+      style: DsCardStyle(
+        padding: EdgeInsets.zero,
+        hovered: DsCardStyle(
+          background: colors.hover,
+          shadows: const [DsShadow(color: Color(0x28000000), blur: DsSpace.s20, offset: Offset(0, DsSpace.s6))],
+        ),
+      ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(theme.radii.card),
         child: LayoutBuilder(
@@ -350,26 +354,34 @@ final class _HongguoSeriesCardState extends ConsumerState<HongguoSeriesCard> wit
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      if (widget.poster == null && series.cover.isEmpty)
-                        fallback
-                      else
-                        DsImage(
-                          image: widget.poster ?? hongguoCoverImage(series.cover),
-                          aspectRatio: 3 / 4,
-                          semanticLabel: series.title,
-                          fallback: fallback,
+                      ListenableBuilder(
+                        listenable: _states,
+                        builder: (context, child) => AnimatedScale(
+                          scale: _states.value.contains(WidgetState.hovered) ? 1.03 : 1.0,
+                          duration: const Duration(milliseconds: 260),
+                          curve: Curves.easeOutCubic,
+                          child: child,
                         ),
-                      // Darkens the cover's edges so the chips keep their
-                      // contrast over a bright picture — the room cover's scrim.
+                        child: widget.poster == null && series.cover.isEmpty
+                            ? fallback
+                            : DsImage(
+                                image: widget.poster ?? hongguoCoverImage(series.cover),
+                                aspectRatio: 3 / 4,
+                                semanticLabel: series.title,
+                                fallback: fallback,
+                              ),
+                      ),
                       const Positioned.fill(
                         child: IgnorePointer(
                           child: DecoratedBox(decoration: BoxDecoration(gradient: kRoomCoverScrim)),
                         ),
                       ),
-                      // The hover's live preview: the series' own episode,
-                      // played where the poster stood in for it, under the
-                      // corner pieces so their readings keep working.
-                      if (coverPreviewing) Positioned.fill(child: buildCoverPreview()),
+                      Positioned.fill(
+                        child: AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 220),
+                          child: coverPreviewing ? buildCoverPreview() : const SizedBox.shrink(),
+                        ),
+                      ),
                       if (showsRank || showsTag)
                         PositionedDirectional(
                           top: DsSpace.s8,
@@ -502,14 +514,14 @@ final class _CoverMark extends StatelessWidget {
       dot: false,
       icon: rank == null ? null : const DsIcon(DsIcons.trophy),
       style: DsBadgeStyle(
-        height: 28,
-        padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8),
+        height: 22,
+        padding: const EdgeInsets.symmetric(horizontal: DsSpace.s6),
         background: leading ? colors.accent : OnVideoColors.scrim,
         foreground: leading ? colors.onAccent : OnVideoColors.foreground,
-        borderRadius: BorderRadius.circular(8),
-        textStyle: theme.typography.labelStrong,
-        iconSize: 14,
-        gap: DsSpace.s6,
+        borderRadius: BorderRadius.circular(6),
+        textStyle: theme.typography.caption.copyWith(fontWeight: FontWeight.w700),
+        iconSize: 12,
+        gap: DsSpace.s4,
       ),
     );
   }

@@ -8,6 +8,7 @@ import 'dart:typed_data' show Uint8List;
 
 import 'package:live_net/live_net.dart' show LiveHttp, LiveRequest;
 import 'package:pure_live/modules/hongguo/controller/hongguo_models.dart';
+import 'package:pure_live/modules/hongguo/official/hongguo_official.dart' show kHongguoVidPattern;
 import 'package:pure_live/modules/hongguo/official/hongguo_signer.dart' show HongguoSigner;
 import 'package:pure_live/modules/hongguo/official/hongguo_vendor.dart' show HongguoVendor;
 
@@ -229,7 +230,7 @@ final class HongguoAccountClient {
       if (row is! Map<String, Object?>) continue;
       final id = _str(row, 'series_id').isNotEmpty ? _str(row, 'series_id') : _str(row, 'book_id');
       final vid = _str(row, 'vid');
-      if (!RegExp(r'^[0-9]{1,30}$').hasMatch(id) || !RegExp(r'^[0-9]{1,30}$').hasMatch(vid)) continue;
+      if (!RegExp(r'^[0-9]{1,30}$').hasMatch(id) || !kHongguoVidPattern.hasMatch(vid)) continue;
       var stamp = (row['last_watch_time'] as num?)?.toInt() ?? 0;
       if (stamp >= 1 && stamp <= 9999999999) stamp *= 1000;
       rows.add((
@@ -500,7 +501,7 @@ final class HongguoAccountClient {
     required int durationMs,
     required int episodeCount,
   }) async {
-    if (!RegExp(r'^[0-9]{1,30}$').hasMatch(seriesId) || !RegExp(r'^[0-9]{1,30}$').hasMatch(episodeVid)) {
+    if (!RegExp(r'^[0-9]{1,30}$').hasMatch(seriesId) || !kHongguoVidPattern.hasMatch(episodeVid)) {
       return;
     }
     final rate = durationMs > 0 ? (positionMs / durationMs).clamp(0.0, 1.0).toString() : '0';

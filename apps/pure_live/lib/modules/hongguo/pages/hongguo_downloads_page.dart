@@ -27,7 +27,6 @@ import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
 import 'package:pure_live/shared/shared.dart'
     show
         DownloadDetails,
-        DownloadDetailsPane,
         DownloadGroupHead,
         DownloadQueueAction,
         DownloadQueueHeader,
@@ -405,10 +404,6 @@ final class _HongguoDownloadsPageState extends ConsumerState<HongguoDownloadsPag
   /// Whether a row must still name a file the disk holds.
   bool _playableOnly = false;
 
-  /// The row the wide window's facts column speaks about; null lets the first
-  /// visible row speak.
-  String? _factsId;
-
   /// The rows on screen: searched, cut to the ticked phases, and to the files
   /// still on disk when that is ticked — in the order the store keeps them, so
   /// the table's own sort is the only thing that reorders a queue.
@@ -433,10 +428,6 @@ final class _HongguoDownloadsPageState extends ConsumerState<HongguoDownloadsPag
     final tasks = ref.watch(hongguoDownloadsProvider);
     final controller = ref.read(hongguoDownloadsProvider.notifier);
     final directory = ref.watch(appPathsProvider).shortDramas.path;
-    // The facts column states a failed row's retry wait, so the page follows
-    // the two settings that decide it.
-    final retry = ref.watch(hongguoDownloadRetryProvider);
-    final retryDelay = ref.watch(hongguoDownloadRetryDelayProvider);
     final shown = _visible(tasks);
     // One stat per visible row per read, not one per cell: the same episode
     // answers through its badge, its verb and its menu, and asking the disk
@@ -455,7 +446,6 @@ final class _HongguoDownloadsPageState extends ConsumerState<HongguoDownloadsPag
     // What it is pulling right now, its third half: the lanes' own total, so a
     // running row's speed is not asked of every row to be read once.
     final speed = tasks.fold<int>(0, (sum, task) => sum + task.speed);
-    final factsTask = shown.where((task) => task.id == _factsId).firstOrNull ?? (shown.isEmpty ? null : shown.first);
     final filterActive = _statusGroup != DownloadStatusGroup.all || _playableOnly || _query.isNotEmpty;
     final counts = <DownloadStatusGroup, int>{
       for (final group in DownloadStatusGroup.values)
@@ -471,9 +461,6 @@ final class _HongguoDownloadsPageState extends ConsumerState<HongguoDownloadsPag
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        // The facts column rides beside the queue where the rows keep their
-        // reading after 340 pixels are taken from them.
-        final withFacts = width >= LiveWindow.downloadWorkspace;
         final stackedFilters =
             width - 2 * _inset < LiveWindow.toolbar || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
         final statusTabs = DownloadStatusTabs<DownloadStatusGroup>(
@@ -571,38 +558,7 @@ final class _HongguoDownloadsPageState extends ConsumerState<HongguoDownloadsPag
                       ],
                     ),
             ),
-            Expanded(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: DsSpace.s16,
-                children: [
-                  Expanded(child: queue),
-                  if (withFacts)
-                    SizedBox(
-                      width: LiveWindow.downloadDetails,
-                      // The twin manager's facts pane keeps a right and
-                      // bottom gutter so the card's shadow has somewhere to
-                      // fall; this one sat flush to the window's edge.
-                      child: Padding(
-                        padding: const EdgeInsetsDirectional.fromSTEB(0, 0, DsSpace.s20, DsSpace.s24),
-                        child: DownloadDetailsPane(
-                          details: factsTask == null
-                              ? null
-                              : _detailsOf(
-                                  context,
-                                  factsTask,
-                                  t,
-                                  retryLimit: retry,
-                                  retryDelay: retryDelay,
-                                  retryPending: controller.hasPendingRetry(factsTask.id),
-                                  onRemove: () => unawaited(_removeRecord(context, ref, factsTask.id)),
-                                ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
+            Expanded(child: queue),
           ],
         );
       },
@@ -935,10 +891,17 @@ DownloadDetails _detailsOf(
 Widget _hongguoTaskCard(BuildContext context, WidgetRef ref, HongguoDownloadItem task, {required bool missing}) {
   final t = context.t;
   final controller = ref.read(hongguoDownloadsProvider.notifier);
+  // The row states the same facts the details do — including the wait before
+  // a pending automatic retry, which the side column this page no longer has
+  // used to be the only place to say it.
+  final retryLimit = ref.watch(hongguoDownloadRetryProvider);
+  final retryDelay = ref.watch(hongguoDownloadRetryDelayProvider);
+  final retryPending = controller.hasPendingRetry(task.id);
   final total = task.total;
   final fraction = total > 0 ? (task.received / total).clamp(0.0, 1.0) : null;
   final moving = task.phase == HongguoDownloadPhase.running || task.phase == HongguoDownloadPhase.paused;
-  final caption = '${_detailsOf(context, task, t).status} · ${task.qualityLabel}';
+  final caption =
+      '${_detailsOf(context, task, t, retryLimit: retryLimit, retryDelay: retryDelay, retryPending: retryPending).status} · ${task.qualityLabel}';
   final phase = _hongguoRowPhase(task.phase, missing: missing);
   final label = _hongguoEpisodeLabel(t, task);
   Future<void> deleteFile() async {
@@ -981,7 +944,15 @@ Widget _hongguoTaskCard(BuildContext context, WidgetRef ref, HongguoDownloadItem
       onDetails: () => unawaited(
         showDownloadDetails(
           context,
-          _detailsOf(context, task, t, onRemove: () => unawaited(_removeRecord(context, ref, task.id))),
+          _detailsOf(
+            context,
+            task,
+            t,
+            retryLimit: retryLimit,
+            retryDelay: retryDelay,
+            retryPending: retryPending,
+            onRemove: () => unawaited(_removeRecord(context, ref, task.id)),
+          ),
         ),
       ),
       onRemove: () => unawaited(_removeRecord(context, ref, task.id)),

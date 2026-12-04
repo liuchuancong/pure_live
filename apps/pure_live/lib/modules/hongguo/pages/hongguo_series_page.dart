@@ -333,18 +333,11 @@ final class _HongguoSeriesHeadState extends ConsumerState<HongguoSeriesHead> {
                       semanticLabel: meta.title,
                       fallback: fallback,
                     ),
-                  // The soft band under the cover's bottom edge, so anything
-                  // riding the picture stays legible over a bright one.
                   const Positioned.fill(
                     child: IgnorePointer(
                       child: DecoratedBox(decoration: BoxDecoration(gradient: kRoomCoverScrim)),
                     ),
                   ),
-                  // The score on the poster's corner, the season page's
-                  // accent stamp: the one figure worth reading before the
-                  // words.
-                  if (rating.isNotEmpty)
-                    PositionedDirectional(top: DsSpace.s6, end: DsSpace.s6, child: _scoreBadge(context, rating)),
                 ],
               ),
             ),
@@ -421,13 +414,10 @@ final class _HongguoSeriesHeadState extends ConsumerState<HongguoSeriesHead> {
                       onPressed: () => widget.onPlay(episode: detail.episodes.first),
                       child: Text(t.player.playFromStart),
                     ),
-                  // The bookmark stays a quiet ghost whether it is on or off —
-                  // only the heart and the word change, so the row keeps one
-                  // primary voice.
                   DsButton(
-                    variant: DsButtonVariant.ghost,
+                    variant: favored ? DsButtonVariant.secondary : DsButtonVariant.ghost,
                     size: DsSize.sm,
-                    leading: DsIcon(favored ? DsIcons.heart : DsIcons.heartOff, size: 14),
+                    leading: DsIcon(DsIcons.heart, size: 14, color: favored ? colors.accent : null),
                     onPressed: () {
                       final added = ref.read(hongguoLibraryProvider.notifier).toggleFavorite(snapshot);
                       showDsToast(

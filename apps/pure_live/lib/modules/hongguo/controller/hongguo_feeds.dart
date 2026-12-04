@@ -187,13 +187,7 @@ final class HongguoLatestController extends Notifier<Map<String, HongguoLatestFe
     final current = feedOf(genre);
     final generation = (_generations[genre.name] ?? 0) + 1;
     _generations[genre.name] = generation;
-    _write(genre, (
-      items: current.items,
-      cursor: cursor,
-      loading: true,
-      hasMore: current.hasMore,
-      error: null,
-    ));
+    _write(genre, (items: current.items, cursor: cursor, loading: true, hasMore: current.hasMore, error: null));
     try {
       final page = await ref
           .read(hongguoClientProvider)

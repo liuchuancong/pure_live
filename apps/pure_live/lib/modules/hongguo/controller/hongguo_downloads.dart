@@ -1176,7 +1176,10 @@ String hongguoDownloadFileName({
   final raw = parts > 1 ? '${clip(title, 80)} - EP$index ${clip(part, 30)}' : clip(title, 120);
   final clean = raw.replaceAll(RegExp(r'[\\/:*?"<>|\r\n\t]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
   final name = clean.isEmpty ? 'hongguo_$index' : clean;
-  return '$name.$extension';
+  // The container is name material too: keep its letters and digits alone,
+  // so a source's query string can never ride into an illegal file name.
+  final suffix = extension.replaceAll(RegExp('[^A-Za-z0-9]'), '').toLowerCase();
+  return '$name.${suffix.isEmpty ? 'mp4' : suffix}';
 }
 
 /// A file named [name] in [folder] that does not exist yet, adding `_2`,

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/hongguo/controller/hongguo_social.dart'
     show hongguoCommentsProvider, hongguoPublicReviewsProvider;
+import 'package:pure_live/modules/hongguo/official/hongguo_official.dart' show kHongguoVidPattern;
 import 'package:pure_live/modules/hongguo/official/hongguo_public_reviews.dart' show HongguoPublicReview;
 import 'package:pure_live/shared/shared.dart' show SectionHeader;
 import 'package:pure_live/shared/utils/utils.dart' show avatarInitials;
@@ -123,7 +124,7 @@ final class _CommentsListState extends ConsumerState<_CommentsList> {
   /// where every rebuild would ask again.
   void _open() {
     final episode = widget.episodeVid;
-    if (!RegExp(r'^[0-9]{6,30}$').hasMatch(episode)) return;
+    if (!kHongguoVidPattern.hasMatch(episode)) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(ref.read(hongguoCommentsProvider.notifier).open(widget.seriesId, episode));
     });
@@ -262,7 +263,7 @@ final class _ReviewsListState extends ConsumerState<_ReviewsList> {
   /// Reads the pair once per mount or episode change; `build` never asks.
   void _open() {
     final episode = widget.episodeVid;
-    if (!RegExp(r'^[0-9]{6,30}$').hasMatch(episode)) return;
+    if (!kHongguoVidPattern.hasMatch(episode)) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(ref.read(hongguoPublicReviewsProvider.notifier).open(widget.seriesId, episode));
     });

@@ -9,7 +9,7 @@ import 'package:crypto/crypto.dart' show sha256;
 import 'package:live_net/live_net.dart' show LiveHttp, LiveRequest;
 
 import 'package:pure_live/modules/hongguo/official/hongguo_official.dart'
-    show HongguoOfficialClient, HongguoOfficialFailure;
+    show HongguoOfficialClient, HongguoOfficialFailure, kHongguoVidPattern;
 
 /// One public review, as either page lists it.
 final class HongguoPublicReview {
@@ -100,8 +100,7 @@ final class HongguoPublicReviewsClient {
 
   /// Reads the series' and the episode's reviews together.
   Future<HongguoPublicReviews> read(String seriesId, String episodeVid) async {
-    final pattern = RegExp(r'^[0-9]{6,30}$');
-    if (!pattern.hasMatch(seriesId) || !pattern.hasMatch(episodeVid)) {
+    if (!RegExp(r'^[0-9]{6,30}$').hasMatch(seriesId) || !kHongguoVidPattern.hasMatch(episodeVid)) {
       throw const HongguoOfficialFailure('评论编号异常');
     }
     final player = await _page('https://hongguoduanju.com/player/$seriesId/$episodeVid');

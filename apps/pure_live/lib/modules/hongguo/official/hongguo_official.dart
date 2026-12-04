@@ -135,6 +135,11 @@ const Map<String, String> kHongguoDimensionLabels = {
 
 /// The station's public web address, and the page a series opens on.
 const String kHongguoSite = 'https://hongguoduanju.com';
+
+/// One episode vid the platform names. The detail pages used to print plain
+/// numbers; they now carry the `v1_…` base64url form beside them, and both
+/// travel through the same playback and comment endpoints verbatim.
+final RegExp kHongguoVidPattern = RegExp(r'^(?:[0-9]{1,30}|v[0-9]_[A-Za-z0-9_-]{8,80})$');
 const String _kLandpageHost = 'https://api5-normal-sinfonlineb.fqnovel.com';
 const String _kSearchHost = 'https://api5-normal-sinfonlinea.fqnovel.com';
 const String _kPlayerUa =
@@ -465,7 +470,7 @@ base class HongguoOfficialClient {
       throw const HongguoOfficialFailure('分集暂不可用');
     }
     final vids = [for (final vid in vidList) vid.toString()];
-    if (vids.any((vid) => !RegExp(r'^[0-9]{1,30}$').hasMatch(vid))) {
+    if (vids.any((vid) => !kHongguoVidPattern.hasMatch(vid))) {
       throw const HongguoOfficialFailure('分集数据异常');
     }
     // The figures the phone prints under the series' own star sit beside the
@@ -794,15 +799,14 @@ base class HongguoOfficialClient {
   /// its own player takes. Only when no address answers at all does the model
   /// call's own refusal reach the viewer.
   Future<List<HongguoRendition>> playbackLadder(String vid, {List<String> ahead = const []}) async {
-    final pattern = RegExp(r'^[0-9]{1,30}$');
-    if (!pattern.hasMatch(vid)) {
+    if (!kHongguoVidPattern.hasMatch(vid)) {
       throw const HongguoOfficialFailure('分集编号异常');
     }
     final wanted = [
       for (final id in ahead)
         if (id != vid) id,
     ].take(2).toList();
-    if (wanted.any((id) => !pattern.hasMatch(id))) {
+    if (wanted.any((id) => !kHongguoVidPattern.hasMatch(id))) {
       throw const HongguoOfficialFailure('分集编号异常');
     }
     final cached = _takeAhead(vid);

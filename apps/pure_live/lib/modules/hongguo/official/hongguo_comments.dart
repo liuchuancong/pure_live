@@ -11,6 +11,7 @@ import 'dart:typed_data' show BytesBuilder;
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:live_net/live_net.dart' show LiveHttp, LiveRequest;
 import 'package:pointycastle/export.dart' show AESEngine, CBCBlockCipher, KeyParameter, ParametersWithIV, SM3Digest;
+import 'package:pure_live/modules/hongguo/official/hongguo_official.dart' show kHongguoVidPattern;
 
 const String _kCommentHost = 'https://api5-normal-sinfonlineb.fqnovel.com';
 const String _kVideoUa =
@@ -380,7 +381,7 @@ final class HongguoCommentClient {
 
   /// One page of an episode's comments; an empty [cursor] starts the list.
   Future<HongguoCommentPage> comments(String seriesId, String episodeVid, String cursor) async {
-    if (!RegExp(r'^[0-9]{6,30}$').hasMatch(seriesId) || !RegExp(r'^[0-9]{6,30}$').hasMatch(episodeVid)) {
+    if (!RegExp(r'^[0-9]{6,30}$').hasMatch(seriesId) || !kHongguoVidPattern.hasMatch(episodeVid)) {
       throw const HongguoCommentFailure('剧集编号无效');
     }
     if (cursor.length > 8192) {
@@ -466,7 +467,7 @@ final class HongguoCommentClient {
 
   /// One window of the episode's timed comments after [startMs].
   Future<HongguoDanmakuWindow> danmaku(String seriesId, String episodeVid, int startMs, int durationMs) async {
-    if (!RegExp(r'^[0-9]{6,30}$').hasMatch(seriesId) || !RegExp(r'^[0-9]{6,30}$').hasMatch(episodeVid)) {
+    if (!RegExp(r'^[0-9]{6,30}$').hasMatch(seriesId) || !kHongguoVidPattern.hasMatch(episodeVid)) {
       throw const HongguoCommentFailure('剧集编号无效');
     }
     if (startMs < 0 || durationMs <= startMs || durationMs > 86400000) {
