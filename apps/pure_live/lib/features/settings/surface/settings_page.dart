@@ -82,6 +82,12 @@ final class SettingsPage extends ConsumerWidget {
     final section = ref.watch(settingsSectionProvider);
     final open = ref.watch(settingsSectionOpenProvider);
     final inset = PageLayoutScope.insetOf(context);
+    // The head names a section the viewer navigated into. A group's sole
+    // page (关于, 版本与许可) is reached straight from the sidebar, which
+    // already names it - the head would say the same thing twice.
+    final groups = navigationOf(ref.watch(selectedModuleProvider)).settingsGroups;
+    final soleOfGroup = settingsSolePageOf(settingsGroupOf(groups, section) ?? groups.first);
+    final headed = open && soleOfGroup != section;
     return _SettingsSearchScaffold(
       body: open
           // The pane under its own head — the category card's anatomy (icon
@@ -90,15 +96,16 @@ final class SettingsPage extends ConsumerWidget {
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Padding(
-                  padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s4),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: kSettingsContentMaxWidth),
-                      child: _SectionPaneHead(section: section),
+                if (headed)
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s4),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: kSettingsContentMaxWidth),
+                        child: _SectionPaneHead(section: section),
+                      ),
                     ),
                   ),
-                ),
                 Expanded(child: SettingsSectionPane(key: ValueKey(section), section: section)),
               ],
             )
@@ -174,36 +181,26 @@ final class _CategoryPage extends ConsumerWidget {
     // such a group here as a section already; this branch is the fallback.
     final sole = settingsSolePageOf(group);
     if (sole != null) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s4),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: kSettingsContentMaxWidth),
-                child: _SectionPaneHead(section: sole),
-              ),
-            ),
-          ),
-          Expanded(child: SettingsSectionPane(key: ValueKey(sole), section: sole)),
-        ],
-      );
+      return SettingsSectionPane(key: ValueKey(sole), section: sole);
     }
-    return Center(
+    return Align(
+      alignment: AlignmentDirectional.topCenter,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: kSettingsContentMaxWidth),
-        child: DsListSection(
-          children: [
-            for (final section in group.sections)
-              DsListRow(
-                leading: DsIcon(section.icon),
-                title: Text(section.label(t)),
-                description: Text(section.description(t)),
-                showChevron: true,
-                onPressed: () => openSettingsSection(ref, section),
-              ),
-          ],
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s24),
+          child: DsListSection(
+            children: [
+              for (final section in group.sections)
+                DsListRow(
+                  leading: DsIcon(section.icon),
+                  title: Text(section.label(t)),
+                  description: Text(section.description(t)),
+                  showChevron: true,
+                  onPressed: () => openSettingsSection(ref, section),
+                ),
+            ],
+          ),
         ),
       ),
     );
