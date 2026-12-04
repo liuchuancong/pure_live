@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
+import 'package:pure_live/l10n/translations.dart';
 
 /// Flagship music player stage artwork shared by both lx-music and BiliMusic:
 /// - **Vinyl Turntable mode** (default): rotating matte-obsidian vinyl disc
@@ -256,7 +257,13 @@ final class _MusicStageArtworkState extends State<MusicStageArtwork> with Single
     if (widget.onToggleStyle == null) return stage;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
-      child: GestureDetector(onTap: widget.onToggleStyle, child: stage),
+      child: Semantics(
+        // The tap flips vinyl/floating cover; without this the gesture is
+        // invisible to a screen reader.
+        button: true,
+        label: context.t.common.stageStyleToggle,
+        child: GestureDetector(onTap: widget.onToggleStyle, child: stage),
+      ),
     );
   }
 }

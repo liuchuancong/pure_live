@@ -57,6 +57,16 @@ final class _SidebarResizerState extends State<SidebarResizer> {
   final FocusNode _focusNode = FocusNode(debugLabel: 'sidebar-resizer');
 
   @override
+  void initState() {
+    super.initState();
+    // A Tab landing on (or leaving) the strip repaints the hairline: the
+    // keyboard user gets the same accent the pointer user does.
+    _focusNode.addListener(() {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
   void dispose() {
     _focusNode.dispose();
     super.dispose();
@@ -122,7 +132,7 @@ final class _SidebarResizerState extends State<SidebarResizer> {
   Widget build(BuildContext context) {
     final colors = DsTheme.colorsOf(context);
     final motion = DsTheme.of(context).motion;
-    final active = _hovering || _dragging;
+    final active = _hovering || _dragging || _focusNode.hasFocus;
     final t = context.t;
     return Semantics(
       label: t.common.sidebarWidth,

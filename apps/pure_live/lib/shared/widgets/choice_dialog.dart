@@ -228,7 +228,10 @@ final class _DialogChoiceField<T> extends StatelessWidget {
       value: value,
       semanticLabel: semanticLabel,
     );
-    if (picked != null) onChanged?.call(picked);
+    // The field's page can be gone when the answer lands (a programmatic pop
+    // beneath the open dialog); its callback would then fire into a dead
+    // element — the answer is dropped with it.
+    if (picked != null && context.mounted) onChanged?.call(picked);
   }
 
   @override

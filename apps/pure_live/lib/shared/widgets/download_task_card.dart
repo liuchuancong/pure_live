@@ -223,7 +223,10 @@ List<Widget> downloadRowMenu(BuildContext context, DownloadRowMenuActions action
           destructive: true,
           onPressed: actions.onDeleteFile,
         ),
-      const DsMenuDivider(),
+      // Only when the section kept a row: a running task has no file yet,
+      // and two dividers in a row read as a glitch.
+      if (actions.onOpenFile != null || actions.onOpenFolder != null || actions.onDeleteFile != null)
+        const DsMenuDivider(),
     ],
     DsMenuItem(
       leading: const DsIcon(DsIcons.trash2),

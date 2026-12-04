@@ -195,11 +195,18 @@ final class _FontManagerPageState extends ConsumerState<FontManagerPage> {
         return;
       }
     }
+    // The family the theme wore before this row: a Google face that never
+    // lands must not leave the theme wearing a font that never loaded, with
+    // the row claiming it is in use.
+    final previous = widget.danmaku
+        ? ref.read(danmakuStyleProvider).fontFamily
+        : AppThemeScope.of(context).settings.fontFamily;
     _setFamily(entry.isDefault ? null : entry.id);
     if (entry.source != FontSource.google) return;
     final loaded = await loadGoogleFont(entry.id);
     if (!mounted) return;
     if (!loaded) {
+      _setFamily(previous);
       showDsToast(context: context, title: t.settings.fontManagerDownloadFailed, status: DsStatus.danger);
       return;
     }

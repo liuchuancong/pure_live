@@ -252,6 +252,7 @@ final class QualityAudioPane extends ConsumerWidget {
                       : ref.read(modulePlaybackSettingsProvider(playerModule).notifier).setVolume(value),
                 ),
                 semanticLabel: t.settings.defaultVolume,
+                semanticFormatter: (value) => '${(value * 100).round()}%',
               ),
             ),
             // Every player that reaches this page handles a pointer wheel:
@@ -347,7 +348,7 @@ final class QualityAudioPane extends ConsumerWidget {
                       leading: const DsIcon(DsIcons.timer),
                       title: Text(t.settings.asmrSleepTimer),
                       description: Text(t.settings.asmrSleepTimerDesc),
-                      trailing: Text(asmrSleepDurationLabel(settings.asmrSleepMinutes)),
+                      trailing: Text(asmrSleepDurationLabel(t, settings.asmrSleepMinutes)),
                       onPressed: () => unawaited(showAsmrSleepMinutesDialog(context, ref)),
                     ),
                 ],
@@ -462,6 +463,9 @@ final class PicturePane extends ConsumerWidget {
                               .setControlsAutoHideSeconds(value.round()),
                   ),
                   semanticLabel: t.settings.controlsAutoHide,
+                  semanticFormatter: (value) => value.round() == 0
+                      ? t.settings.controlsAutoHideAlways
+                      : t.settings.controlsAutoHideValue(count: value.round()),
                 ),
               ),
             SettingsConfigRow(
@@ -624,6 +628,7 @@ final class FloatingWindowPane extends ConsumerWidget {
                     _syncWindowsPipConfig(ref);
                   },
                   semanticLabel: t.settings.windowsPipMinWidth,
+                  semanticFormatter: (value) => '${value.round()} px',
                 ),
               ),
               SettingsConfigRow(
@@ -642,6 +647,7 @@ final class FloatingWindowPane extends ConsumerWidget {
                     _syncWindowsPipConfig(ref);
                   },
                   semanticLabel: t.settings.windowsPipMinHeight,
+                  semanticFormatter: (value) => '${value.round()} px',
                 ),
               ),
               SettingsConfigRow(

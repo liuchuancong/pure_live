@@ -90,6 +90,9 @@ final class _TvInputFieldState extends ConsumerState<TvInputField> {
   @override
   void dispose() {
     _own.removeListener(_onControllerChanged);
+    // Only the controller this field created is ours to release; a caller's
+    // controller outlives the widget.
+    if (widget.controller == null) _own.dispose();
     _displayNode.dispose();
     _editNode.dispose();
     super.dispose();
@@ -116,7 +119,7 @@ final class _TvInputFieldState extends ConsumerState<TvInputField> {
     if (!_editing) return;
     setState(() => _editing = false);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _displayNode.requestFocus();
+      if (mounted) (widget.focusNode ?? _displayNode).requestFocus();
     });
   }
 

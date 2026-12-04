@@ -97,7 +97,7 @@ Widget roomPanelSheet(BuildContext sheetContext, RoomPanelKind kind) => switch (
                       ),
                     for (final minutes in kAsmrSleepMinuteChoices)
                       DsListRow(
-                        title: Text(asmrSleepDurationLabel(minutes)),
+                        title: Text(asmrSleepDurationLabel(sheetContext.t, minutes)),
                         trailing: timer.minutes == minutes
                             ? DsIcon(DsIcons.check, size: 16, color: colors.accent)
                             : null,

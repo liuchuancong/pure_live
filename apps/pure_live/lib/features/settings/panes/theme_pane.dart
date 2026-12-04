@@ -440,6 +440,7 @@ final class ThemePane extends ConsumerWidget {
                 divisions: ((kMaxTextScaleFactor - kMinTextScaleFactor) / kTextScaleStep).round(),
                 onChanged: (value) => ref.read(textScaleFactorProvider.notifier).factor = value,
                 semanticLabel: t.settings.textScale,
+                semanticFormatter: (value) => '${(value * 100).round()}%',
               ),
             ),
           ],

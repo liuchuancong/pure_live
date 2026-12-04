@@ -3725,7 +3725,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                 PlayerMoreRow(
                   label: t.player.sleep,
                   leading: DsIcons.timer,
-                  value: sleepMinutes == null ? t.player.sleepOff : asmrSleepDurationLabel(sleepMinutes),
+                  value: sleepMinutes == null ? t.player.sleepOff : asmrSleepDurationLabel(t, sleepMinutes),
                   onTap: () => unawaited(
                     showPlayerChoicePanel(
                       context,
@@ -3733,7 +3733,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                       options: [
                         for (final minutes in const [0, 15, 30, 60, 90])
                           PlayerChoiceOption(
-                            label: minutes == 0 ? t.player.sleepOff : asmrSleepDurationLabel(minutes),
+                            label: minutes == 0 ? t.player.sleepOff : asmrSleepDurationLabel(t, minutes),
                             selected: (sleepMinutes ?? 0) == minutes,
                             onPick: () => sleep.start(minutes == 0 ? null : minutes),
                           ),

@@ -62,18 +62,26 @@ final class _PreferPlatformDialogState extends State<_PreferPlatformDialog> {
               ),
             )
           else
-            DsListSection(
-              children: [
-                for (final option in matches)
-                  DsListRow(
-                    leading: option.leading,
-                    title: Text(option.label),
-                    description: option.detail == null ? null : Text(option.detail!),
-                    selected: option.value == widget.value,
-                    trailing: option.value == widget.value ? const DsIcon(DsIcons.check) : null,
-                    onPressed: option.enabled ? () => Navigator.of(context).pop(option.value) : null,
-                  ),
-              ],
+            // The catalogue is long enough to need the filter, so the unfiltered
+            // list scrolls inside a capped box instead of stretching the dialog
+            // past the window — the config preview's own rule.
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 400),
+              child: SingleChildScrollView(
+                child: DsListSection(
+                  children: [
+                    for (final option in matches)
+                      DsListRow(
+                        leading: option.leading,
+                        title: Text(option.label),
+                        description: option.detail == null ? null : Text(option.detail!),
+                        selected: option.value == widget.value,
+                        trailing: option.value == widget.value ? const DsIcon(DsIcons.check) : null,
+                        onPressed: option.enabled ? () => Navigator.of(context).pop(option.value) : null,
+                      ),
+                  ],
+                ),
+              ),
             ),
         ],
       ),

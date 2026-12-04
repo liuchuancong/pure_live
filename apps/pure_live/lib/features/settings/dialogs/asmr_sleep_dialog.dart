@@ -93,7 +93,7 @@ final class _AsmrSleepDialogState extends ConsumerState<_AsmrSleepDialog> {
                           _minutes.text = minutes.toString();
                           _clearError();
                         },
-                  child: Text(asmrSleepDurationLabel(minutes)),
+                  child: Text(asmrSleepDurationLabel(t, minutes)),
                 ),
             ],
           ),

@@ -1700,6 +1700,9 @@ class Translations$common$zh_CN {
 	/// zh-CN: '切换排版'
 	String get layout => '切换排版';
 
+	/// zh-CN: '切换封面样式'
+	String get stageStyleToggle => '切换封面样式';
+
 	/// zh-CN: '卡片排版'
 	String get layoutGrid => '卡片排版';
 
@@ -1711,6 +1714,12 @@ class Translations$common$zh_CN {
 
 	/// zh-CN: '回到底部'
 	String get backToBottom => '回到底部';
+
+	/// zh-CN: '{n} 分钟'
+	String durationMin({required Object n}) => '${n} 分钟';
+
+	/// zh-CN: '{n} 小时'
+	String durationHour({required Object n}) => '${n} 小时';
 
 	/// zh-CN: '更多'
 	String get more => '更多';
@@ -15610,10 +15619,13 @@ extension on Translations {
 			'common.refreshFailed' => '刷新失败',
 			'common.refresh' => '刷新',
 			'common.layout' => '切换排版',
+			'common.stageStyleToggle' => '切换封面样式',
 			'common.layoutGrid' => '卡片排版',
 			'common.layoutList' => '列表排版',
 			'common.backToTop' => '回到顶部',
 			'common.backToBottom' => '回到底部',
+			'common.durationMin' => ({required Object n}) => '${n} 分钟',
+			'common.durationHour' => ({required Object n}) => '${n} 小时',
 			'common.more' => '更多',
 			'common.switchPlatform' => '切换平台',
 			'common.delete' => '删除',
@@ -15956,11 +15968,11 @@ extension on Translations {
 			'hongguo.sleepEpisodes' => ({required Object count}) => '再播完 ${count} 集',
 			'hongguo.sleepStopped' => '定时停止已生效 · 观看位置已保存 · 按播放可继续',
 			'hongguo.retryNow' => '立即重试',
+			_ => null,
+		} ?? switch (path) {
 			'hongguo.retryLower' => ({required Object height}) => '尝试 ${height}P',
 			'hongguo.backToEpisodes' => '返回选集',
 			'hongguo.stopAutoRetry' => '停止自动重试',
-			_ => null,
-		} ?? switch (path) {
 			'hongguo.autoRetry' => ({required Object attempt, required Object seconds}) => '即将重试 ${attempt}/3 · ${seconds} 秒后',
 			'hongguo.retryExhausted' => '已自动重试 3 次，仍无法播放。可手动重试或切换清晰度。',
 			'hongguo.waitingForNetwork' => '当前没有网络 · 联网后会自动接着播',
@@ -16470,11 +16482,11 @@ extension on Translations {
 			'music.uiBlurredBackdropDesc' => '播放详情页以当前歌曲的封面放大模糊作为背景',
 			'music.playerMode' => '默认播放器模式',
 			'music.playerModeDesc' => '播放页打开时舞台的样子：封面卡片，或只让歌词占满舞台；播放页里可以随时切换。',
+			_ => null,
+		} ?? switch (path) {
 			'music.playerModeSwitch' => '播放器模式',
 			'music.playerModeStandard' => '标准',
 			'music.playerModeCover' => '封面',
-			_ => null,
-		} ?? switch (path) {
 			'music.playerModeLyrics' => '歌词',
 			'music.uiSpectrum' => '播放频谱',
 			'music.uiSpectrumDesc' => '播放详情页舞台上的实时频谱',
@@ -16984,11 +16996,11 @@ extension on Translations {
 			'music.eqFxSurroundDesc' => 'haas 交叉延迟伪环绕。',
 			'music.eqFxDynamics' => '动态压缩与限幅',
 			'music.eqFxDynamicsDesc' => 'acompressor 平滑峰值，alimiter 守住输出上限。',
+			_ => null,
+		} ?? switch (path) {
 			'music.eqFxReverb' => '混响',
 			'music.eqFxReverbDesc' => 'aecho 回声叠加，铺出房间混响尾音。',
 			'music.eqFxPanner' => '3D 环绕',
-			_ => null,
-		} ?? switch (path) {
 			'music.eqFxPannerDesc' => 'apulsator 声像绕场旋转，模拟现场包围感。',
 			'music.eqFxPannerSpeed' => '环绕速度',
 			'music.eqFxPitch' => '升降调',
@@ -17498,11 +17510,11 @@ extension on Translations {
 			'recorder.startNowFailed' => ({required Object error}) => '无法开始录制：${error}',
 			'recorder.cacheBusy' => '有录制任务正在进行（可能在另一个窗口），缓存不会被清理或自动裁剪。',
 			'recorder.cacheOtherRoot' => '另有录制正在旧目录进行；本页的统计、清理与自动裁剪只针对当前目录。',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.searchHint' => '搜索任务与直播间',
 			'recorder.addTitle' => '添加录制',
 			'recorder.addBodyLive' => ({required String title}) => '「${title}」正在直播，立即开始录制？',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.addBodyOffline' => ({required String title}) => '「${title}」未开播，加入等待列表，开播后自动开始录制？',
 			'recorder.addStartNow' => '开始录制',
 			'recorder.addArm' => '加入等待',
@@ -18012,11 +18024,11 @@ extension on Translations {
 			'settings.seedGraphite' => '石墨',
 			'settings.seedOxblood' => '绛红',
 			'settings.seedForest' => '森绿',
+			_ => null,
+		} ?? switch (path) {
 			'settings.seedIndigo' => '靛蓝',
 			'settings.corners' => '圆角',
 			'settings.cornersStandard' => '标准',
-			_ => null,
-		} ?? switch (path) {
 			'settings.cornersSharp' => '锐利',
 			'settings.cornersSoft' => '柔和',
 			'settings.cornersPill' => '胶囊',
@@ -18526,11 +18538,11 @@ extension on Translations {
 			'settings.scaleEwaLanczosSharp' => 'EWA Lanczos Sharp（锐利，吃 GPU）',
 			'settings.scaleEwaLanczos4Sharpest' => 'EWA Lanczos 4 Sharpest（配合插帧）',
 			'settings.scaleEwaLanczos' => 'EWA Lanczos',
+			_ => null,
+		} ?? switch (path) {
 			'settings.scaleSpline36' => 'Spline36',
 			'settings.scaleSpline16' => 'Spline16（快）',
 			'settings.scaleCatmullRom' => 'Catmull-Rom',
-			_ => null,
-		} ?? switch (path) {
 			'settings.scaleMitchell' => 'Mitchell',
 			'settings.scaleHermite' => 'Hermite（柔和）',
 			'settings.scaleBicubicFast' => 'Bicubic Fast（快）',
@@ -19040,11 +19052,11 @@ extension on Translations {
 			'settings.twitchLanguage_de' => '德语',
 			'settings.twitchLanguage_fr' => '法语',
 			'settings.twitchLanguage_ru' => '俄语',
+			_ => null,
+		} ?? switch (path) {
 			'settings.twitchLanguage_it' => '意大利语',
 			'settings.twitchLanguage_th' => '泰语',
 			'settings.twitchLanguage_vi' => '越南语',
-			_ => null,
-		} ?? switch (path) {
 			'settings.twitchLanguage_id' => '印度尼西亚语',
 			'settings.twitchLanguage_tr' => '土耳其语',
 			'settings.twitchLanguage_pl' => '波兰语',
@@ -19554,11 +19566,11 @@ extension on Translations {
 			'vod.sortStow' => '收藏多',
 			'vod.duration' => '时长',
 			'vod.durationAny' => '全部时长',
+			_ => null,
+		} ?? switch (path) {
 			'vod.durationUnder10' => '10 分钟以下',
 			'vod.duration10to30' => '10–30 分钟',
 			'vod.duration30to60' => '30–60 分钟',
-			_ => null,
-		} ?? switch (path) {
 			'vod.durationOver60' => '60 分钟以上',
 			'vod.related' => '相关推荐',
 			'vod.changeRelated' => '换一换',

@@ -52,6 +52,9 @@ void showDownloadHandoverToast(BuildContext context, WallpaperDownloadHandover h
         : t.settings.downloadQueued(title: task.title),
     actionLabel: t.settings.downloadManagerView,
     onAction: () {
+      // The toast floats past the page that queued the download; a tap after
+      // that page popped must not walk a dead context.
+      if (!context.mounted) return;
       if (openManager != null) {
         openManager();
       } else {
@@ -194,8 +197,8 @@ final class _WallpaperDownloadDetail extends ConsumerWidget {
             child: Container(
               width: 56,
               height: 56,
-              decoration: const BoxDecoration(color: Color(0x8A000000), shape: BoxShape.circle),
-              child: const Center(child: DsIcon(DsIcons.play, size: 26, color: Color(0xFFFFFFFF))),
+              decoration: const BoxDecoration(color: InkOnColor.darkMuted, shape: BoxShape.circle),
+              child: const Center(child: DsIcon(DsIcons.play, size: 26, color: OnVideoColors.foreground)),
             ),
           ),
         ],
@@ -1148,7 +1151,7 @@ final class _Thumb extends StatelessWidget {
               height: _height,
               fallback: _glyph(colors),
             ),
-            if (video) const Center(child: DsIcon(DsIcons.play, size: 18, color: Color(0xE6FFFFFF))),
+            if (video) const Center(child: DsIcon(DsIcons.play, size: 18, color: OnVideoColors.inkMuted)),
           ],
         ),
       ),

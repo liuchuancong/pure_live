@@ -360,11 +360,11 @@ final class SettingsPreviewChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0x8A000000),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0x1FFFFFFF)),
+        border: Border.all(color: OnVideoColors.chipFill),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: DsSpace.s4),
-        child: Text(label, style: theme.typography.caption.copyWith(color: const Color(0xFFFFFFFF))),
+        child: Text(label, style: theme.typography.caption.copyWith(color: OnVideoColors.foreground)),
       ),
     );
   }
@@ -420,15 +420,15 @@ final class SettingsPreviewCircleButton extends StatelessWidget {
           ? colors.textSubtle
           : colors.text;
     } else {
-      background = selected ? const Color(0xE6FFFFFF) : const Color(0x66000000);
-      border = selected ? const Color(0xFFFFFFFF) : const Color(0x26FFFFFF);
+      background = selected ? OnVideoColors.inkMuted : OnVideoColors.dimLight;
+      border = selected ? OnVideoColors.foreground : OnVideoColors.edge;
       glyph = selected
-          ? const Color(0xFF000000)
+          ? OnVideoColors.ground
           : onPressed == null
           // Over the picture the muted ink is a surface token — invisible on
           // the scrim in the light theme. The picture's own dim ink stands in.
           ? OnVideoColors.iconDim
-          : const Color(0xFFFFFFFF);
+          : OnVideoColors.foreground;
     }
     return DsPressable(
       semanticLabel: semanticLabel,

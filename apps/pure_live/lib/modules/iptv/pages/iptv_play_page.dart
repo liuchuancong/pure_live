@@ -1609,7 +1609,7 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
       options: [
         for (final choice in const [0, 15, 30, 60, 90])
           PlayerChoiceOption(
-            label: choice == 0 ? t.player.sleepOff : asmrSleepDurationLabel(choice),
+            label: choice == 0 ? t.player.sleepOff : asmrSleepDurationLabel(t, choice),
             selected: (minutes ?? 0) == choice,
             onPick: () => timer.start(choice == 0 ? null : choice),
           ),

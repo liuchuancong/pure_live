@@ -372,7 +372,7 @@ final class _RoomMoreContent extends ConsumerWidget {
             DsListRow(
               title: Text(t.player.sleep),
               leading: const DsIcon(DsIcons.timer),
-              detail: Text(sleepMinutes == null ? t.player.sleepOff : asmrSleepDurationLabel(sleepMinutes)),
+              detail: Text(sleepMinutes == null ? t.player.sleepOff : asmrSleepDurationLabel(t, sleepMinutes)),
               showChevron: true,
               // The timer's panel takes the menu's place: the menu puts
               // itself away first, per the sheet's own traffic.

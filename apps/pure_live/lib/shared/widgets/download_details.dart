@@ -80,7 +80,10 @@ Future<void> showDownloadDetails(BuildContext context, DownloadDetails details) 
       title: Text(context.t.common.downloadDetails),
       scrollable: false,
       child: SizedBox(
-        height: (MediaQuery.sizeOf(context).height * 0.62).clamp(360.0, 640.0),
+        // The floor follows the window: a forced 360 turns a short view
+        // (landscape phone, a squat desktop window) into an overflow — the
+        // body is a ListView and reads fine at 240.
+        height: (MediaQuery.sizeOf(context).height * 0.62).clamp(240.0, 640.0),
         child: DownloadDetailsBody(details: details),
       ),
     ),

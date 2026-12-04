@@ -216,11 +216,11 @@ const List<int> kAsmrSleepMinuteChoices = [15, 30, 45, 60, 90, 120, 240, 480, 72
 
 /// A sleep duration in the reference's words: minutes below an hour, whole
 /// hours above, half hours as a decimal.
-String asmrSleepDurationLabel(int minutes) {
-  if (minutes < 60) return '$minutes min';
-  if (minutes % 60 == 0) return '${minutes ~/ 60} h';
-  if (minutes % 30 == 0) return '${(minutes / 60).toStringAsFixed(1)} h';
-  return '$minutes min';
+String asmrSleepDurationLabel(Translations t, int minutes) {
+  if (minutes < 60) return t.common.durationMin(n: '$minutes');
+  if (minutes % 60 == 0) return t.common.durationHour(n: '${minutes ~/ 60}');
+  if (minutes % 30 == 0) return t.common.durationHour(n: (minutes / 60).toStringAsFixed(1));
+  return t.common.durationMin(n: '$minutes');
 }
 
 /// Whether this build's new players use the mobile volume default. TV

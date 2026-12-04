@@ -277,7 +277,9 @@ final class SettingsChoiceRow<T> extends StatelessWidget {
       value: value,
       semanticLabel: semanticLabel ?? title,
     );
-    if (picked != null) onChanged?.call(picked);
+    // The pane under the open dialog can be swapped out (a section page
+    // closed beneath it); its callbacks would fire into dead refs.
+    if (picked != null && context.mounted) onChanged?.call(picked);
   }
 
   @override

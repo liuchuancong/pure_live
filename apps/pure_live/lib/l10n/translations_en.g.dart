@@ -640,10 +640,13 @@ class _Translations$common$en extends Translations$common$zh_CN {
 	@override String get refreshFailed => 'Refresh failed';
 	@override String get refresh => 'Refresh';
 	@override String get layout => 'Switch layout';
+	@override String get stageStyleToggle => 'Switch cover style';
 	@override String get layoutGrid => 'Card layout';
 	@override String get layoutList => 'List layout';
 	@override String get backToTop => 'Back to top';
 	@override String get backToBottom => 'Back to bottom';
+	@override String durationMin({required Object n}) => '${n} min';
+	@override String durationHour({required Object n}) => '${n} hr';
 	@override String get more => 'More';
 	@override String get switchPlatform => 'Switch platform';
 	@override String get delete => 'Delete';
@@ -5873,10 +5876,13 @@ extension on TranslationsEn {
 			'common.refreshFailed' => 'Refresh failed',
 			'common.refresh' => 'Refresh',
 			'common.layout' => 'Switch layout',
+			'common.stageStyleToggle' => 'Switch cover style',
 			'common.layoutGrid' => 'Card layout',
 			'common.layoutList' => 'List layout',
 			'common.backToTop' => 'Back to top',
 			'common.backToBottom' => 'Back to bottom',
+			'common.durationMin' => ({required Object n}) => '${n} min',
+			'common.durationHour' => ({required Object n}) => '${n} hr',
 			'common.more' => 'More',
 			'common.switchPlatform' => 'Switch platform',
 			'common.delete' => 'Delete',
@@ -6219,11 +6225,11 @@ extension on TranslationsEn {
 			'hongguo.sleepEpisodes' => ({required Object count}) => '${count} episodes left',
 			'hongguo.sleepStopped' => 'Sleep timer stopped playback · position saved · press play to continue',
 			'hongguo.retryNow' => 'Retry now',
+			_ => null,
+		} ?? switch (path) {
 			'hongguo.retryLower' => ({required Object height}) => 'Try ${height}P',
 			'hongguo.backToEpisodes' => 'Back to episodes',
 			'hongguo.stopAutoRetry' => 'Stop auto-retry',
-			_ => null,
-		} ?? switch (path) {
 			'hongguo.autoRetry' => ({required Object attempt, required Object seconds}) => 'Retrying ${attempt}/3 in ${seconds}s',
 			'hongguo.retryExhausted' => 'Three automatic retries did not help. Retry by hand or pick a lower quality.',
 			'hongguo.waitingForNetwork' => 'No network right now · playback resumes where it stopped once it is back',
@@ -6733,11 +6739,11 @@ extension on TranslationsEn {
 			'music.uiBlurredBackdropDesc' => 'Paint the player page over the playing song\'s cover, blown up and blurred',
 			'music.playerMode' => 'Default player mode',
 			'music.playerModeDesc' => 'How the player page opens: the cover card, or the words alone. The player page switches it any time.',
+			_ => null,
+		} ?? switch (path) {
 			'music.playerModeSwitch' => 'Player mode',
 			'music.playerModeStandard' => 'Standard',
 			'music.playerModeCover' => 'Cover',
-			_ => null,
-		} ?? switch (path) {
 			'music.playerModeLyrics' => 'Lyrics',
 			'music.uiSpectrum' => 'Playback spectrum',
 			'music.uiSpectrumDesc' => 'The live spectrum on the player page\'s stage',
@@ -7247,11 +7253,11 @@ extension on TranslationsEn {
 			'music.eqFxSurroundDesc' => 'haas pseudo-surround from a small cross delay.',
 			'music.eqFxDynamics' => 'Compression & limiter',
 			'music.eqFxDynamicsDesc' => 'acompressor evens the peaks, alimiter guards the output.',
+			_ => null,
+		} ?? switch (path) {
 			'music.eqFxReverb' => 'Reverb',
 			'music.eqFxReverbDesc' => 'aecho echo layering lays down a room\'s reverb tail.',
 			'music.eqFxPanner' => '3D surround',
-			_ => null,
-		} ?? switch (path) {
 			'music.eqFxPannerDesc' => 'apulsator orbits the stereo image around the room.',
 			'music.eqFxPannerSpeed' => 'Orbit speed',
 			'music.eqFxPitch' => 'Pitch shift',
@@ -7761,11 +7767,11 @@ extension on TranslationsEn {
 			'recorder.startNowFailed' => ({required Object error}) => 'Could not start recording: ${error}',
 			'recorder.cacheBusy' => 'A recording is in progress (possibly in another window); the cache will not be cleared or trimmed now.',
 			'recorder.cacheOtherRoot' => 'A take is still writing to the old folder; this page\'s size, clear and automatic trimming cover the current folder only.',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.searchHint' => 'Search tasks and rooms',
 			'recorder.addTitle' => 'Add recording',
 			'recorder.addBodyLive' => ({required String title}) => '“${title}” is live. Start recording now?',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.addBodyOffline' => ({required String title}) => '“${title}” is offline. Add it to the waiting list and record once it goes live?',
 			'recorder.addStartNow' => 'Start recording',
 			'recorder.addArm' => 'Add to waiting',
@@ -8275,11 +8281,11 @@ extension on TranslationsEn {
 			'settings.seedGraphite' => 'Graphite',
 			'settings.seedOxblood' => 'Oxblood',
 			'settings.seedForest' => 'Forest',
+			_ => null,
+		} ?? switch (path) {
 			'settings.seedIndigo' => 'Indigo',
 			'settings.corners' => 'Corners',
 			'settings.cornersStandard' => 'Standard',
-			_ => null,
-		} ?? switch (path) {
 			'settings.cornersSharp' => 'Sharp',
 			'settings.cornersSoft' => 'Soft',
 			'settings.cornersPill' => 'Pill',
@@ -8789,11 +8795,11 @@ extension on TranslationsEn {
 			'settings.scaleEwaLanczosSharp' => 'EWA Lanczos Sharp (sharpest, heavy)',
 			'settings.scaleEwaLanczos4Sharpest' => 'EWA Lanczos 4 Sharpest (with interpolation)',
 			'settings.scaleEwaLanczos' => 'EWA Lanczos',
+			_ => null,
+		} ?? switch (path) {
 			'settings.scaleSpline36' => 'Spline36',
 			'settings.scaleSpline16' => 'Spline16 (fast)',
 			'settings.scaleCatmullRom' => 'Catmull-Rom',
-			_ => null,
-		} ?? switch (path) {
 			'settings.scaleMitchell' => 'Mitchell',
 			'settings.scaleHermite' => 'Hermite (soft)',
 			'settings.scaleBicubicFast' => 'Bicubic Fast (fast)',
@@ -9303,11 +9309,11 @@ extension on TranslationsEn {
 			'settings.twitchLanguage_de' => 'German',
 			'settings.twitchLanguage_fr' => 'French',
 			'settings.twitchLanguage_ru' => 'Russian',
+			_ => null,
+		} ?? switch (path) {
 			'settings.twitchLanguage_it' => 'Italian',
 			'settings.twitchLanguage_th' => 'Thai',
 			'settings.twitchLanguage_vi' => 'Vietnamese',
-			_ => null,
-		} ?? switch (path) {
 			'settings.twitchLanguage_id' => 'Indonesian',
 			'settings.twitchLanguage_tr' => 'Turkish',
 			'settings.twitchLanguage_pl' => 'Polish',
@@ -9817,11 +9823,11 @@ extension on TranslationsEn {
 			'vod.sortStow' => 'Most favourited',
 			'vod.duration' => 'Length',
 			'vod.durationAny' => 'Any length',
+			_ => null,
+		} ?? switch (path) {
 			'vod.durationUnder10' => 'Under 10 min',
 			'vod.duration10to30' => '10–30 min',
 			'vod.duration30to60' => '30–60 min',
-			_ => null,
-		} ?? switch (path) {
 			'vod.durationOver60' => 'Over 60 min',
 			'vod.related' => 'Related',
 			'vod.changeRelated' => 'Shuffle',

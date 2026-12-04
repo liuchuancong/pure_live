@@ -154,6 +154,13 @@ final class _RoomLivePreviewState extends ConsumerState<RoomLivePreview> {
       line: lines.first,
     );
     if (ingest == null) return lines;
+    // The relay standing up outlived the preview (dispose ran under the
+    // await): assigning it now would orphan it past the teardown that
+    // already emptied _ingest — close it here instead.
+    if (!mounted) {
+      unawaited(ingest.close());
+      return lines;
+    }
     final previous = _ingest;
     _ingest = ingest;
     unawaited(previous?.close() ?? Future<void>.value());

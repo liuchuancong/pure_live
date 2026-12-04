@@ -832,3 +832,55 @@ downloads 页确认流与守卫、settings_pane 设备重置（已知 DEVIATION 
 
 未做运行时视觉验证，等用户构建后实测。优先核对：悬停预览移开不再报错且代理注册项收敛、播放失败文案为中文句子、
 六视图首屏骨架、related 换歌即补发、电台换一批真换内容、下载页多车道滚动不再逐 tick 扫盘、歌单页部分失败条。
+
+## 轮次 F（第四循环）：layouts / settings / 公共组件 四审 — 2026-12-05
+
+审查方式：4 个并行只读代理逐文件审（lib/layouts 约 2.6k 行；lib/shared/widgets+paging 约 4.2k 行；
+settings pages+surface 约 7.5k 行；settings panes/danmaku/playback/browse/general+dialogs 约 9.3k 行）
++ 主会话逐项对照源码核实后修改（含 desen_ui DsDialog 滚动契约、OnVideoColors 令牌等值性核对）。
+第四遍巡检，实际修复 20 项（1×P1、5×P2、14×P3/批组）：
+
+**P1（1）**
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| wallpaper_preview_page `_advance` | **P1** 随机图源「下一张」失效/跳错：游标读 `_index`，而随机模式游标在 `_shotIndex`、`_index` 恒 0 → 从第 3 张按下一张跳回第 1 张且之后无反应（对照：上一张按钮已用 `_stripIndex`）→ 改读 `_stripIndex` 并注释游标归属 |
+
+**P2（5）**
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| room_live_preview `_resolveLines` | **P2** 中继泄漏：`startLiveIngest` await 期间 dispose 跑完（`_ingest` 已被 teardown 清空）后无条件回赋 `_ingest = ingest`，该解密中继（socket/代理路由）永不 close → 赋值前 mounted 门，stale 即 `ingest.close()` |
+| scroll_edge_controls `_jump` | **P2** 页面被替换的当帧按钮仍可点：直接触碰 `_tracked.$2`，违反本文件自身「dead position 对任何触碰都 assert、以 owner element 为证人」契约（`_detach`/`dispose` 都有 `$1.mounted` 门，唯独用户可触发的 `_jump` 没有）→ 同款证人门 |
+| choice_dialog `_DialogChoiceField._open` | **P2** `await showChoiceDialog` 后 `onChanged` 直调，无 mounted 守卫；下层页面被程序化 pop（登出清栈等）时回调打进已卸载元素 → `context.mounted` 门 |
+| tv_input_field | **P2** 双缺陷：① State 自建 `TextEditingController`（caller 传 null 时）从不 dispose；② `_stopEditing` 固定还焦 `_displayNode`，而 caller 传入 `focusNode` 时该节点不挂树、`requestFocus` 静默无效（iptv 搜索框等三处在用）→ 按所有权释放 + `(widget.focusNode ?? _displayNode)` |
+| font_manager_page `_use` | **P2** Google 字体「使用」失败留半态：先写 fontFamily 再 `await loadGoogleFont`，拉取失败只弹 toast 不回滚——主题穿着未加载字体、行上显示「使用中」→ 失败分支回滚 previous family（回滚路径自带补载旧字体）再 toast |
+
+**P3（14）**
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| download_details 面板 | **P3** 高度 `.clamp(360, 640)` 矮视口（横屏手机/矮桌面窗）被强抬下限 → 加面板头超出 sheet 份额且 `scrollable:false` 无兜底 overflow → 下限 360→240（内容本身 ListView，240 可读） |
+| download_task_card 行菜单 | **P3** 非丢失且 openFile/openFolder/deleteFile 皆 null（下载中任务常态）时相邻双 `DsMenuDivider` → 分区块尾分隔符条件化 |
+| music_stage_artwork | **P3** 黑胶/封面切换纯 `GestureDetector` 无语义，读屏用户无法触达切换 → `Semantics(button)` + 新键 `common.stageStyleToggle`（zh/en） |
+| prefer_platform_dialog | **P3** 平台目录列表无滚动约束（本文件注释自述「目录够长到需要过滤器」，同级 config_preview/live_alert_tags 均有 `ConstrainedBox(maxHeight)` 先例）→ maxHeight 400 + 滚动 |
+| settings_widgets `SettingsChoiceRow._open` | **P3** 同 choice_dialog 同款 await 后直调 `onChanged`（调用方闭包捕获面板 ref）→ `context.mounted` 门 |
+| sidebar_resizer | **P3** 键盘可聚焦（Tab+方向键调宽）但视觉态 `active` 只含 hover/drag，键盘聚焦零指示 → `hasFocus` 入视觉态 + focus 监听触发重建 |
+| app_shell `_clearInlineSearches` | **P3** 只清 popular/areas/favorites 三槽，而 pageInlineSearch 另向 vod/huya/hongguo 12 个 filter 槽与 6 个 handoff 槽投词，切页/切模块后词留存（与同函数上方「leaving the page drops its word」注释承诺相悖）→ 12 filter 槽 `clear()` + 6 handoff 槽 `take()` 全量清 |
+| background_panes 色板分页 | **P3** 窗口变宽 pageSize 增大后 `_solidPage/_gradientPage` 可越界，`_slice` 返回空页且 pager 消失（整板空白无提示）→ build 内按新页数 clamp |
+| background_panes 库面板 | **P3** 缓冲已全载（`!_hasMore`）且窗口变高页起点越界时，空 slice 误显「库为空」DsEmptyState（库里有内容）→ 越界且无续载可能时回退末页 |
+| semanticFormatter ×9 | **P3** playback_panes volume/controlsAutoHide/windowsPipMinWidth/MinHeight、theme_pane textScale、background_panes scrimOpacity/blurSigma、wallpaper_preview 蒙层/模糊——读屏默认读「范围百分比」与行内 px/s/%/「常显」两套数值对不上（desen_ui 无 formatter 即 percent）→ 按 detail 同款格式补 formatter；danmaku_panes 四滑杆系代理误报（已有 formatter，核实不动） |
+| asmrSleepDurationLabel/_intervalLabel | **P3** `'min'`/`'h'` 单位串绕过 Slang → 新键 `common.durationMin/durationHour`（zh/en），helper 带 Translations 参数；9 处调用点随迁（asmr 弹窗/playback 行/general 三处 + huya/iptv/archive/vod 四播放器 + room 面板/更多菜单） |
+| wallpaper_download_manager toast | **P3** `showDownloadHandoverToast` 的 `onAction` 捕获调用方页面 context，toast 根层悬浮长于页面，pop 后点「查看」对死 element `Navigator.of` 抛错 → `context.mounted` 门 |
+| OnVideo 字面量 → 令牌 ×12 | **P3** wallpaper_preview（ground/dimLight/foreground/lightMuted）、wallpaper_download_manager（InkOnColor.darkMuted/foreground/inkMuted）、settings_preview（chipFill/inkMuted/dimLight/foreground/edge/ground）——逐一核对与 OnVideoColors/InkOnColor 等值，零视觉差；settings_preview chip 底 `0x8A000000` 无精确令牌（coverMark 0x8C000000 不等值）保留字面量 |
+| wallpaper_preview `_FailureView`/toast | 核实不动：失败标题已本地化（fetchFailed/unsupported/importFailed），原始串只作 muted detail 行——与 D 轮「失败详情带原因」既定口径同型，不重复记 DEVIATION |
+
+**并行执行器对账**：本轮 `asmrSleepDurationLabel` 签名迁移入库过程中，并行执行器（同任务会话，活动时间与三文件 mtime 吻合）按分析器补齐 room_panel（`sheetContext.t`，非 State 上下文正确解）/room_more_menu/vod_video_page 三处调用点——属签名迁移必要组成，本 commit 一并收编。
+
+**检查过、无需改动**：layouts 全部（app_layout 守卫链/app_switcher/tv 五件/page_head_actions 溢出契约/title_bar 窄窗降级；app_switcher 品牌渐变与 liquid_glass 玻璃光效系物理色豁免）；shared/widgets 其余 22 文件（cover_preview_player epoch 三段式/scroll_edge_controls 生命周期其余/app_panel 契约/paging 三组件 in-flight 守卫无回归）；settings pages/surface 其余（wallpaper_video_player teardown/settings_search 缓存失效/settings_page switch 全覆盖）；settings panes 其余（providers 全键 clamp/reset 批量一次性写/danmaku 预览 Timer 双 dispose/general RefreshPane 区间并集）；i18n 卫生（F 范围 `Text('中文…')` 字面量为零）。
+
+**命令结果**：
+- `dart run slang`：成功 ×2（common 新键 stageStyleToggle/durationMin/durationHour，zh/en 同步；生成物 3 文件）
+- `dart format`：30 个改动 dart 文件 0 changed（编辑即按格式写入）
+- `dart analyze lib`：**No issues found!**（零残留）
+- 未做运行时视觉验证，等用户构建后实测。优先核对：随机壁纸「下一张」连续步进、悬停预览移开不再泄漏中继、TV iptv 搜索框编辑退出后焦点回落、下载中任务行菜单无双分隔线、各滑杆读屏播 px/s/%、窗口缩放后色板/库面板不空白。

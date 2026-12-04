@@ -161,6 +161,7 @@ final class BackgroundOverviewPane extends ConsumerWidget {
                   divisions: 16,
                   onChanged: controller.setScrimOpacity,
                   semanticLabel: t.settings.backgroundMask,
+                  semanticFormatter: (value) => '${(value * 100).round()}%',
                 ),
               ),
             SettingsConfigRow(
@@ -177,6 +178,7 @@ final class BackgroundOverviewPane extends ConsumerWidget {
                 divisions: 24,
                 onChanged: controller.setBackgroundBlur,
                 semanticLabel: t.settings.backgroundOverlayBlur,
+                semanticFormatter: (value) => value.round().toString(),
               ),
             ),
             DsListRow(
@@ -322,6 +324,13 @@ final class _BackgroundColorsPaneState extends ConsumerState<BackgroundColorsPan
         // is never one swatch short.
         final columns = gridColumnsFor(constraints.maxWidth, _kSwatchTileWidth.toDouble(), DsSpace.s8);
         final pageSize = columns * _kPageRows;
+        // A wider window grows the page, so a page held from a narrower one
+        // can sit past the new end: clamp before slicing or the pane paints
+        // an empty page with no words on it.
+        final solidPages = (kBackgroundSolidPresets.length / pageSize).ceil().clamp(1, 1 << 20);
+        final gradientPages = (kBackgroundGradientPresets.length / pageSize).ceil().clamp(1, 1 << 20);
+        if (_solidPage > solidPages) _solidPage = solidPages;
+        if (_gradientPage > gradientPages) _gradientPage = gradientPages;
         final solids = _slice(kBackgroundSolidPresets, _solidPage, pageSize);
         final gradients = _slice(kBackgroundGradientPresets, _gradientPage, pageSize);
         // The preview walks the whole table from the tapped swatch, so a
@@ -846,6 +855,15 @@ final class _BackgroundLibraryPaneState extends ConsumerState<BackgroundLibraryP
                         WidgetsBinding.instance.addPostFrameCallback((_) {
                           if (mounted) unawaited(_load());
                         });
+                      } else if (!_loading &&
+                          !_hasMore &&
+                          _buffer.isNotEmpty &&
+                          pageSize * (_page - 1) >= _buffer.length) {
+                        // The buffer is already whole and the grown page start
+                        // sits past its end: nothing will fill this page, so
+                        // fall back to the last one that has rows — otherwise
+                        // a taller window would read the library as empty.
+                        _page = (_buffer.length / pageSize).ceil().clamp(1, 1 << 20);
                       }
                     }
                     final items = _slice(_page, pageSize);

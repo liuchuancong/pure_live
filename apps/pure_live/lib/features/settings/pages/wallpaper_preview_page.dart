@@ -481,8 +481,12 @@ final class _WallpaperPreviewPageState extends ConsumerState<WallpaperPreviewPag
 
   /// Walks one entry forward, loading the next page when the strip ends on it.
   Future<void> _advance() async {
-    if (_index < _stripCount - 1) {
-      _selectStrip(_index + 1);
+    // The strip's cursor, not _index: a random subject's cursor lives in
+    // _shotIndex and _index never moves, so reading it here would send the
+    // next button back to the first shot and stick there.
+    final at = _stripIndex;
+    if (at < _stripCount - 1) {
+      _selectStrip(at + 1);
       return;
     }
     if (!_canLoadMore || _loadingMore) return;
@@ -1126,7 +1130,7 @@ final class _WallpaperPreviewPageState extends ConsumerState<WallpaperPreviewPag
     final media = ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: ColoredBox(
-        color: const Color(0xFF000000),
+        color: OnVideoColors.ground,
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -1159,11 +1163,11 @@ final class _WallpaperPreviewPageState extends ConsumerState<WallpaperPreviewPag
             // current one under a dim and a spinner rather than going blank.
             if (_loading && widget.subject.isRandom)
               ColoredBox(
-                color: const Color(0x66000000),
+                color: OnVideoColors.dimLight,
                 child: Center(
                   child: DsSpinner(
                     semanticLabel: t.settings.backgroundImage,
-                    style: const DsSpinnerStyle(size: 36, color: Color(0xFFFFFFFF)),
+                    style: const DsSpinnerStyle(size: 36, color: OnVideoColors.foreground),
                   ),
                 ),
               ),
@@ -1609,6 +1613,7 @@ final class _PreviewSettings extends ConsumerWidget {
                 divisions: 16,
                 onChanged: onScrimOpacity,
                 semanticLabel: t.settings.backgroundMask,
+                semanticFormatter: (value) => '${(value * 100).round()}%',
               ),
             ),
             SettingsConfigRow(
@@ -1621,6 +1626,7 @@ final class _PreviewSettings extends ConsumerWidget {
                 divisions: 24,
                 onChanged: onBackgroundBlur,
                 semanticLabel: t.settings.backgroundOverlayBlur,
+                semanticFormatter: (value) => value.round().toString(),
               ),
             ),
           ],
@@ -1712,7 +1718,7 @@ final class _ThumbTile extends StatelessWidget {
                 DecoratedBox(decoration: paint)
               else if (image case final picture?)
                 DsImage(image: picture, width: 116, height: 72, semanticLabel: semanticLabel),
-              if (video && !selected) const Center(child: DsIcon(DsIcons.play, size: 20, color: Color(0xCCFFFFFF))),
+              if (video && !selected) const Center(child: DsIcon(DsIcons.play, size: 20, color: InkOnColor.lightMuted)),
               if (selected)
                 PositionedDirectional(
                   end: 4,

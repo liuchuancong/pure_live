@@ -163,7 +163,7 @@ final class RefreshPane extends ConsumerWidget {
                 description: t.settings.refreshIntervalDesc,
                 value: autoRefresh.minutes,
                 options: [
-                  for (final minutes in intervals) DsSelectOption(value: minutes, label: _intervalLabel(minutes)),
+                  for (final minutes in intervals) DsSelectOption(value: minutes, label: _intervalLabel(t, minutes)),
                 ],
                 onChanged: (value) => unawaited(ref.read(followsAutoRefreshProvider.notifier).setMinutes(value)),
               ),
@@ -210,7 +210,7 @@ final class RefreshPane extends ConsumerWidget {
                 value: thumbnails.minutes,
                 options: [
                   for (final minutes in thumbnailIntervals)
-                    DsSelectOption(value: minutes, label: _intervalLabel(minutes)),
+                    DsSelectOption(value: minutes, label: _intervalLabel(t, minutes)),
                 ],
                 onChanged: (value) => unawaited(ref.read(thumbnailRefreshProvider.notifier).setMinutes(value)),
               ),
@@ -344,11 +344,11 @@ final class NavToolOrderPane extends ConsumerWidget {
 
 /// A refresh interval's label: minutes under an hour, whole hours above,
 /// half hours as the decimal the reference shows ("1.5 h").
-String _intervalLabel(int minutes) {
-  if (minutes < 60) return '$minutes min';
-  if (minutes % 60 == 0) return '${minutes ~/ 60} h';
-  if (minutes % 30 == 0) return '${minutes / 60} h';
-  return '$minutes min';
+String _intervalLabel(Translations t, int minutes) {
+  if (minutes < 60) return t.common.durationMin(n: '$minutes');
+  if (minutes % 60 == 0) return t.common.durationHour(n: '${minutes ~/ 60}');
+  if (minutes % 30 == 0) return t.common.durationHour(n: (minutes / 60).toStringAsFixed(1));
+  return t.common.durationMin(n: '$minutes');
 }
 
 /// The platform's package info, asked once: the version never changes within

@@ -272,8 +272,13 @@ final class _ScrollEdgeControlsState extends State<ScrollEdgeControls> {
   }
 
   void _jump({required bool toTop}) {
-    final position = _tracked?.$2;
-    if (position == null || !position.hasContentDimensions) return;
+    // The owner element is the witness, as in _detach and dispose: a page
+    // swapped out this frame still shows the buttons for a beat, and a dead
+    // position answers even a read with an assert.
+    final tracked = _tracked;
+    if (tracked == null || !tracked.$1.mounted) return;
+    final position = tracked.$2;
+    if (!position.hasContentDimensions) return;
     unawaited(
       position.animateTo(toTop ? _min : _max, duration: const Duration(milliseconds: 320), curve: Curves.easeOutCubic),
     );
