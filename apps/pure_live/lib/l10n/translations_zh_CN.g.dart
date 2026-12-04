@@ -4814,6 +4814,12 @@ class Translations$music$zh_CN {
 	/// zh-CN: '清除规则'
 	String get dislikeRulesClear => '清除规则';
 
+	/// zh-CN: '清空不喜欢规则？'
+	String get dislikeRulesClearTitle => '清空不喜欢规则？';
+
+	/// zh-CN: '全部不喜欢规则将被移除，此操作无法撤销。'
+	String get dislikeRulesClearBody => '全部不喜欢规则将被移除，此操作无法撤销。';
+
 	/// zh-CN: '已清除不喜欢规则'
 	String get dislikeRulesCleared => '已清除不喜欢规则';
 
@@ -5821,6 +5827,12 @@ class Translations$music$zh_CN {
 
 	/// zh-CN: '移除该预设'
 	String get eqRemovePreset => '移除该预设';
+
+	/// zh-CN: '「{name}」将从我的预设中移除，此操作无法撤销。'
+	String eqRemovePresetConfirm({required Object name}) => '「${name}」将从我的预设中移除，此操作无法撤销。';
+
+	/// zh-CN: '所有频段与预放增益将归零，未保存为预设的手调曲线会丢失。'
+	String get eqResetConfirm => '所有频段与预放增益将归零，未保存为预设的手调曲线会丢失。';
 
 	/// zh-CN: '我的歌单'
 	String get songlistTabMine => '我的歌单';
@@ -16436,6 +16448,8 @@ extension on Translations {
 			'music.settingsReset' => '重置',
 			'music.dislikeRulesDesc' => '这些歌曲出现在播放队列里时会自动跳过。',
 			'music.dislikeRulesClear' => '清除规则',
+			'music.dislikeRulesClearTitle' => '清空不喜欢规则？',
+			'music.dislikeRulesClearBody' => '全部不喜欢规则将被移除，此操作无法撤销。',
 			'music.dislikeRulesCleared' => '已清除不喜欢规则',
 			'music.downloadAll' => '下载全部',
 			'music.downloadAllQueued' => ({required Object count}) => '已加入 ${count} 首到下载队列',
@@ -16772,6 +16786,8 @@ extension on Translations {
 			'music.eqCompareHeld' => '正在播放原始声音——松开恢复',
 			'music.eqRemoveNode' => '移除该均衡节点',
 			'music.eqRemovePreset' => '移除该预设',
+			'music.eqRemovePresetConfirm' => ({required Object name}) => '「${name}」将从我的预设中移除，此操作无法撤销。',
+			'music.eqResetConfirm' => '所有频段与预放增益将归零，未保存为预设的手调曲线会丢失。',
 			'music.songlistTabMine' => '我的歌单',
 			'music.songlistTabOnline' => '在线歌单',
 			'music.onlineUnsupported' => '当前音乐源不支持在线歌单',
@@ -16788,12 +16804,12 @@ extension on Translations {
 			'music.syncHistoryDesc' => '连接过的服务器地址，点击选用。',
 			'music.syncChoose' => '选择',
 			'music.syncAuthCode' => '连接码',
+			_ => null,
+		} ?? switch (path) {
 			'music.syncAuthCodeHint' => '服务端显示的连接码',
 			'music.syncMode' => '同步模式',
 			'music.syncConnect' => '连接',
 			'music.syncDisconnect' => '断开',
-			_ => null,
-		} ?? switch (path) {
 			'music.syncRemoveDevice' => '移除该设备',
 			'music.syncRemoveHost' => '移除该历史地址',
 			'music.syncStatusConnected' => '已连接',
@@ -17302,12 +17318,12 @@ extension on Translations {
 			'room.opening' => '正在打开房间',
 			'room.follow' => '关注',
 			'room.unfollow' => '已关注',
+			_ => null,
+		} ?? switch (path) {
 			'room.unfollowAction' => '不再关注',
 			'room.unfollowConfirm' => ({required Object name}) => '不再关注 ${name} 的直播间？',
 			'room.reloadRoom' => '重新打开房间',
 			'room.quality' => '画质',
-			_ => null,
-		} ?? switch (path) {
 			'room.chatColumnWidth' => '聊天列宽度',
 			'room.noChat' => '还没有弹幕',
 			'room.chatConnecting' => '正在连接聊天…',
@@ -17816,12 +17832,12 @@ extension on Translations {
 			'settings.proxyModeSystem' => '跟随系统代理',
 			'settings.proxyModeSystemDesc' => '跟随系统配置的 HTTP 代理。',
 			'settings.proxyModeManual' => '手动代理',
+			_ => null,
+		} ?? switch (path) {
 			'settings.proxyModeManualDesc' => '使用下方填写的主机与端口。',
 			'settings.proxySystemProbing' => '正在检测系统代理…',
 			'settings.proxySystemResolved' => ({required Object host}) => '系统代理：${host}',
 			'settings.proxySystemNone' => '未检测到系统代理，当前直连。',
-			_ => null,
-		} ?? switch (path) {
 			'settings.proxySystemNotExpressible' => '系统代理是 PAC 脚本或非 HTTP 代理，无法自动套用；请改用手动代理。',
 			'settings.proxySystemUnsupported' => '当前平台没有可读的系统代理设置；请改用手动代理。',
 			'settings.proxySystemFailed' => '系统代理检测失败，当前直连。',
@@ -18330,12 +18346,12 @@ extension on Translations {
 			'settings.playerGuideEntryVoBody' => 'mpv 把画面画到哪里。libmpv 画进 Flutter 纹理（内嵌播放器，默认）；gpu/gpu-next/direct3d 会打开独立的 mpv 原生窗口（不在应用画面内）；null 不渲染画面。',
 			'settings.playerGuideEntryAoTitle' => '--ao',
 			'settings.playerGuideEntryAoBody' => 'mpv 把声音送到哪个系统通道。Windows 用 wasapi，Android 用 audiotrack/aaudio/opensles；null 表示静音。',
+			_ => null,
+		} ?? switch (path) {
 			'settings.playerGuideEntryPresetDefaultTitle' => '均衡（推荐起点）',
 			'settings.playerGuideEntryPresetDefaultBody' => '清除自定义输出与解码器选择，交给 mpv 自动决定。大多数设备和网络的首选。',
 			'settings.playerGuideEntryPresetAndroidCompatTitle' => 'Android 硬解兼容',
 			'settings.playerGuideEntryPresetAndroidCompatBody' => '改用 mediacodec_embed 直通表面并强制 mediacodec 硬解，花屏、绿屏或音画不同步时使用。仅 Android 显示。',
-			_ => null,
-		} ?? switch (path) {
 			'settings.playerGuideEntryPresetRtxSrTitle' => 'NVIDIA RTX 视频超分',
 			'settings.playerGuideEntryPresetRtxSrBody' => '使用 d3d11va 硬解并叠加 RTX Video Super Resolution 滤镜，把低清源放大观看；会锁定解码器为 d3d11va。仅 Windows 显示。',
 			'settings.playerGuideEntryPresetLowEndTitle' => '低配流畅',
@@ -18844,12 +18860,12 @@ extension on Translations {
 			'settings.hongguoCardEpisodes' => '集数',
 			'settings.hongguoCardToday' => '今日标记',
 			'settings.hongguoCardScore' => '评分',
+			_ => null,
+		} ?? switch (path) {
 			'settings.hongguoCardFavorite' => '收藏标记',
 			'settings.hongguoCardHot' => '封面热度',
 			'settings.hongguoCardCategory' => '封面分类',
 			'settings.hongguoCardMeta' => '信息行',
-			_ => null,
-		} ?? switch (path) {
 			'settings.hongguoCardSettingsTitle' => '剧集卡片',
 			'settings.hongguoCardPreview' => '卡片预览',
 			'settings.hongguoCardPreviewHint' => '改动会立即反映在这张卡片上。',
@@ -19358,12 +19374,12 @@ extension on Translations {
 			'vod.up' => 'UP主',
 			'vod.uploaderVideos' => ({required Object count}) => '${count} 个视频',
 			'vod.openingSpeed' => '默认倍速',
+			_ => null,
+		} ?? switch (path) {
 			'vod.openingSpeedDesc' => '打开视频时的倍速；播放器菜单只改当前视频。',
 			'vod.finishAction' => '播放结束动作',
 			'vod.finishActionDesc' => '一集播完之后做什么。',
 			'vod.finishPause' => '停在最后一帧',
-			_ => null,
-		} ?? switch (path) {
 			'vod.finishNextPart' => '播放下一分P',
 			'vod.finishExit' => '退出播放',
 			'vod.finishRelated' => '播放相关推荐',

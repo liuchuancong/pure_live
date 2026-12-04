@@ -54,7 +54,6 @@ List<AudioEffect> musicEqAudioEffects(MusicEqConfig config) {
     effects.add(const Ebur128Effect(enabled: true, metadata: true));
   }
 
-
   // The enhancement effects, in the chain order the DSP layer documents:
   // loudness settles the level first, tonal shapes next, the stereo-field
   // ones after the finished mix, dynamics last as the safety stage.

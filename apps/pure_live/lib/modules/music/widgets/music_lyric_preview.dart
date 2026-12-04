@@ -132,10 +132,7 @@ final class _MusicLyricPreviewState extends ConsumerState<MusicLyricPreview> wit
     );
     if (sig == _docSignature) return;
     _docSignature = sig;
-    final doc = toFlutterLyricDocument(
-      _sampleDocument(traditional: settings.traditionalizeLyric),
-      settings: settings,
-    );
+    final doc = toFlutterLyricDocument(_sampleDocument(traditional: settings.traditionalizeLyric), settings: settings);
     _controller
       ..loadDocument(doc)
       ..setPosition(_position);
@@ -154,12 +151,8 @@ final class _MusicLyricPreviewState extends ConsumerState<MusicLyricPreview> wit
       settings: settings,
       onDarkStage: false,
       compact: true,
-      selectionForegroundBuilder: (context, details) => buildPureLyricSelectionOverlay(
-        context,
-        details,
-        playLabel: t.music.lyricScrubPlay,
-        onDarkStage: false,
-      ),
+      selectionForegroundBuilder: (context, details) =>
+          buildPureLyricSelectionOverlay(context, details, playLabel: t.music.lyricScrubPlay, onDarkStage: false),
     );
 
     return Column(
@@ -345,13 +338,7 @@ final class _MusicDesktopLyricPreviewState extends ConsumerState<MusicDesktopLyr
       return Stack(
         alignment: alignment,
         children: [
-          Text(
-            text,
-            textAlign: textAlign,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: strokeStyle,
-          ),
+          Text(text, textAlign: textAlign, maxLines: 1, overflow: TextOverflow.ellipsis, style: strokeStyle),
           fill,
         ],
       );

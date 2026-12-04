@@ -122,7 +122,11 @@ final class MusicEqCenterPage extends ConsumerWidget {
                           Row(
                             spacing: DsSpace.s8,
                             children: [
+                              // The short last row is padded with spacers, not
+                              // stretched cards: one leftover preset wearing the
+                              // width of eight reads as a different thing.
                               for (final card in cards.skip(row * columns).take(columns)) Expanded(child: card),
+                              for (var pad = cards.length - row * columns; pad < columns; pad++) const Spacer(),
                             ],
                           ),
                       ],
@@ -202,7 +206,7 @@ final class MusicEqCenterPage extends ConsumerWidget {
                         variant: DsButtonVariant.secondary,
                         size: DsSize.sm,
                         leading: const DsIcon(DsIcons.rotateCcw, size: 15),
-                        onPressed: () => unawaited(controller.reset()),
+                        onPressed: () => unawaited(_resetEqCurve(context, controller)),
                         child: Text(t.music.eqReset),
                       ),
                     ),
@@ -295,6 +299,41 @@ final class MusicEqCenterPage extends ConsumerWidget {
 
 /// The hero card: the current track's cover blurred behind a surface scrim,
 /// the effect in force in large type, the master switch at the right.
+/// A hand-tuned curve asks before it flattens: bands not saved as a preset
+/// cannot be brought back, so the reset wears the guard every other reset
+/// in the module wears.
+Future<void> _resetEqCurve(BuildContext context, MusicEqController controller) async {
+  final t = context.t;
+  final confirmed = await showAppConfirm(
+    context: context,
+    title: t.music.eqReset,
+    description: t.music.eqResetConfirm,
+    confirmLabel: t.music.eqReset,
+    cancelLabel: t.common.cancel,
+    destructive: true,
+  );
+  if (!confirmed || !context.mounted) return;
+  await controller.reset();
+}
+
+/// A saved preset asks before it goes: one was tuned and named by hand, and
+/// a stray tap on the shelf's bin must not take it without a word. The name
+/// and the remove verb come from the shelf's own row — the list holds them,
+/// the helper only guards them.
+Future<void> _removeCustomPreset(BuildContext context, String name, Future<void> Function() remove) async {
+  final t = context.t;
+  final confirmed = await showAppConfirm(
+    context: context,
+    title: t.music.eqRemovePreset,
+    description: t.music.eqRemovePresetConfirm(name: name),
+    confirmLabel: t.music.eqRemovePreset,
+    cancelLabel: t.common.cancel,
+    destructive: true,
+  );
+  if (!confirmed || !context.mounted) return;
+  await remove();
+}
+
 final class _Hero extends ConsumerWidget {
   const _Hero({required this.eq});
 
@@ -729,7 +768,8 @@ final class _MyPresetsList extends ConsumerWidget {
                           variant: DsButtonVariant.ghost,
                           size: DsSize.sm,
                           semanticLabel: t.music.eqRemovePreset,
-                          onPressed: () => unawaited(custom.remove(preset.id)),
+                          onPressed: () =>
+                              unawaited(_removeCustomPreset(context, preset.name, () => custom.remove(preset.id))),
                           icon: DsIcon(DsIcons.trash2, size: 16, color: colors.textMuted),
                         ),
                       ],
@@ -922,9 +962,15 @@ final class _LoudnessBar extends StatelessWidget {
         ),
         SizedBox(
           width: 56,
-          child: Text(
-            '${(fraction * 60 - 60).round()} LUFS',
-            style: theme.typography.caption.copyWith(color: theme.colors.textMuted),
+          // The reading shrinks before it wraps: "-60 LUFS" under a magnified
+          // font folding onto a second line broke the bar's single-line rhythm.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              '${(fraction * 60 - 60).round()} LUFS',
+              maxLines: 1,
+              style: theme.typography.caption.copyWith(color: theme.colors.textMuted),
+            ),
           ),
         ),
       ],

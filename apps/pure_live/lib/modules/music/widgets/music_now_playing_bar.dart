@@ -131,7 +131,10 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
     unawaited(
       showAppPanel<void>(
         context: context,
-        builder: (context) => AppPanel(title: Text(t.music.eqQuickTitle), child: const SingleChildScrollView(child: MusicEqQuickSheet())),
+        builder: (context) => AppPanel(
+          title: Text(t.music.eqQuickTitle),
+          child: const SingleChildScrollView(child: MusicEqQuickSheet()),
+        ),
       ),
     );
   }
@@ -553,9 +556,7 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
         if (rateShown)
           DsMenuItem.submenu(
             leading: const DsIcon(DsIcons.gauge),
-            label: Text(
-              '${t.music.playbackRate} · ${playerRateLabel(state.rate)}',
-            ),
+            label: Text('${t.music.playbackRate} · ${playerRateLabel(state.rate)}'),
             submenu: [
               for (final rate in kMusicRates)
                 DsMenuItem(
@@ -668,10 +669,13 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
             onPressed: () => unawaited(controller.setMuted(muted: !state.muted)),
             icon: DsIcon(state.muted ? DsIcons.volumeOff : DsIcons.volume),
           ),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 96),
-            child: SizedBox(
-              width: 96,
+          // The slider yields before the row does: at the expanded bar's
+          // floor a rigid 96 px seat plus the sleep chip's standing seat
+          // overflowed the right group, so the slider now gives what the
+          // width lacks, 96 px being only its ceiling.
+          Flexible(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 96),
               child: DsSlider(
                 value: state.muted ? 0 : state.volume,
                 semanticLabel: t.player.volume,
@@ -713,7 +717,14 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
           final stageLeft = Row(
             mainAxisSize: MainAxisSize.min,
             spacing: DsSpace.s6,
-            children: [favouriteButton(), if (!track.isLocal) commentsButton(), sleepChip()],
+            // The sleep chip bends, the verbs don't: a timer running on a
+            // phone leaves the group room to give without pushing the row
+            // past its edge.
+            children: [
+              favouriteButton(),
+              if (!track.isLocal) commentsButton(),
+              Flexible(child: sleepChip()),
+            ],
           );
           final row = regular
               ? Padding(
@@ -729,7 +740,12 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
                               : lead(compact: false),
                         ),
                         transport(regular: true, withPrevious: withPrevious),
-                        Expanded(child: Align(alignment: AlignmentDirectional.centerEnd, child: soundEnd(expanded: expanded))),
+                        Expanded(
+                          child: Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: soundEnd(expanded: expanded),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -751,24 +767,35 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
                         ),
                         transport(regular: false, withPrevious: withPrevious),
                         queueButton(),
-                        moreButton(rateShown: true, qualityShown: true, sleepShown: true, outputShown: devices.length > 1),
+                        moreButton(
+                          rateShown: true,
+                          qualityShown: true,
+                          sleepShown: true,
+                          outputShown: devices.length > 1,
+                        ),
                       ],
                     ),
                   ),
                 );
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (!regular) const _BarProgress(),
-              if (regular && widget.onStage)
-                const Padding(
-                  padding: EdgeInsets.only(top: DsSpace.s6),
-                  child: _BarSeek(),
-                ),
-              row,
-              if (regular && !widget.onStage) const _BarSeek(),
-            ],
+          // The surface paints to the screen's physical edge; the dock's
+          // contents keep clear of the system's gesture band — the padding
+          // inside the glass so the bar itself still reaches the bottom.
+          return Padding(
+            padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!regular) const _BarProgress(),
+                if (regular && widget.onStage)
+                  const Padding(
+                    padding: EdgeInsets.only(top: DsSpace.s6),
+                    child: _BarSeek(),
+                  ),
+                row,
+                if (regular && !widget.onStage) const _BarSeek(),
+              ],
+            ),
           );
         },
       ),
@@ -885,7 +912,15 @@ final class _SleepChip extends ConsumerWidget {
           spacing: DsSpace.s3,
           children: [
             DsIcon(DsIcons.timer, size: 12, color: colors.textMuted),
-            Text(label, maxLines: 1, style: theme.typography.caption.copyWith(color: colors.textMuted)),
+            // Ellipsis, not a rigid width: the remaining time rides beside the
+            // verbs in the bar's narrow left group, and a long word there must
+            // give way instead of pushing the row past its edge.
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.typography.caption.copyWith(color: colors.textMuted),
+            ),
           ],
         ),
       ),
@@ -896,7 +931,7 @@ final class _SleepChip extends ConsumerWidget {
       semanticLabel: '${t.music.sleepTimer} · $label',
       builder: (context, states, _) => DecoratedBox(
         decoration: DsBoxDecoration(
-          color: states.contains(WidgetState.hovered) ? colors.hover : null,
+          color: states.contains(WidgetState.hovered) || states.contains(WidgetState.pressed) ? colors.hover : null,
           borderRadius: BorderRadius.circular(theme.radii.control(20)),
         ),
         child: chip,
@@ -992,9 +1027,8 @@ final class _BarProgress extends ConsumerWidget {
     final total = state.duration.inMilliseconds;
     final shownPosition = state.position.inMilliseconds.clamp(0, total < 0 ? 0 : total);
     final progress = total <= 0 ? 0.0 : shownPosition / total;
-    void seekTo(double share) => unawaited(
-      controller.seek(Duration(milliseconds: (share.clamp(0.0, 1.0) * total).round())),
-    );
+    void seekTo(double share) =>
+        unawaited(controller.seek(Duration(milliseconds: (share.clamp(0.0, 1.0) * total).round())));
     return Semantics(
       // The hairline is the mini bar's only seek: a reader walks it as an
       // adjustable, a nudge a second either way.

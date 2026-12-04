@@ -437,7 +437,8 @@ final class MusicEqController extends Notifier<MusicEqConfig> {
 /// with the preset remembered — the shape a fresh install and a reset both
 /// start from.
 extension MusicEqPresetConfig on MusicEqPreset {
-  MusicEqConfig get enabledFlat => MusicEqConfig(enabled: true, preampDb: 0, gains: List<double>.of(gains), presetId: id);
+  MusicEqConfig get enabledFlat =>
+      MusicEqConfig(enabled: true, preampDb: 0, gains: List<double>.of(gains), presetId: id);
 }
 
 /// The sound-effect configuration the module edits.

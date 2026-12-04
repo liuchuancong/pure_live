@@ -1720,6 +1720,8 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get settingsReset => 'Reset';
 	@override String get dislikeRulesDesc => 'Songs with a rule are skipped when the queue reaches them.';
 	@override String get dislikeRulesClear => 'Clear rules';
+	@override String get dislikeRulesClearTitle => 'Clear the dislike rules?';
+	@override String get dislikeRulesClearBody => 'Every dislike rule will be removed. This cannot be undone.';
 	@override String get dislikeRulesCleared => 'Dislike rules cleared';
 	@override String get downloadAll => 'Download all';
 	@override String downloadAllQueued({required Object count}) => 'Queued ${count} songs';
@@ -2056,6 +2058,8 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get eqCompareHeld => 'Playing the original — release to restore';
 	@override String get eqRemoveNode => 'Remove this equalizer node';
 	@override String get eqRemovePreset => 'Remove this preset';
+	@override String eqRemovePresetConfirm({required Object name}) => '"${name}" will be removed from my presets. This cannot be undone.';
+	@override String get eqResetConfirm => 'Every band and the preamp go back to zero; a hand-tuned curve not saved as a preset is lost.';
 	@override String get songlistTabMine => 'My playlists';
 	@override String get songlistTabOnline => 'Online';
 	@override String get onlineUnsupported => 'The current source does not serve online playlists';
@@ -6829,6 +6833,8 @@ extension on TranslationsEn {
 			'music.settingsReset' => 'Reset',
 			'music.dislikeRulesDesc' => 'Songs with a rule are skipped when the queue reaches them.',
 			'music.dislikeRulesClear' => 'Clear rules',
+			'music.dislikeRulesClearTitle' => 'Clear the dislike rules?',
+			'music.dislikeRulesClearBody' => 'Every dislike rule will be removed. This cannot be undone.',
 			'music.dislikeRulesCleared' => 'Dislike rules cleared',
 			'music.downloadAll' => 'Download all',
 			'music.downloadAllQueued' => ({required Object count}) => 'Queued ${count} songs',
@@ -7165,6 +7171,8 @@ extension on TranslationsEn {
 			'music.eqCompareHeld' => 'Playing the original — release to restore',
 			'music.eqRemoveNode' => 'Remove this equalizer node',
 			'music.eqRemovePreset' => 'Remove this preset',
+			'music.eqRemovePresetConfirm' => ({required Object name}) => '"${name}" will be removed from my presets. This cannot be undone.',
+			'music.eqResetConfirm' => 'Every band and the preamp go back to zero; a hand-tuned curve not saved as a preset is lost.',
 			'music.songlistTabMine' => 'My playlists',
 			'music.songlistTabOnline' => 'Online',
 			'music.onlineUnsupported' => 'The current source does not serve online playlists',
@@ -7181,12 +7189,12 @@ extension on TranslationsEn {
 			'music.syncHistoryDesc' => 'Addresses used before; tap one to use it.',
 			'music.syncChoose' => 'Choose',
 			'music.syncAuthCode' => 'Auth code',
+			_ => null,
+		} ?? switch (path) {
 			'music.syncAuthCodeHint' => 'The connection code shown by the server',
 			'music.syncMode' => 'Sync mode',
 			'music.syncConnect' => 'Connect',
 			'music.syncDisconnect' => 'Disconnect',
-			_ => null,
-		} ?? switch (path) {
 			'music.syncRemoveDevice' => 'Remove this device',
 			'music.syncRemoveHost' => 'Remove this saved address',
 			'music.syncStatusConnected' => 'Connected',
@@ -7695,12 +7703,12 @@ extension on TranslationsEn {
 			'room.opening' => 'Opening the room',
 			'room.follow' => 'Follow',
 			'room.unfollow' => 'Following',
+			_ => null,
+		} ?? switch (path) {
 			'room.unfollowAction' => 'Unfollow',
 			'room.unfollowConfirm' => ({required Object name}) => 'Unfollow ${name}\'s room?',
 			'room.reloadRoom' => 'Reopen the room',
 			'room.quality' => 'Quality',
-			_ => null,
-		} ?? switch (path) {
 			'room.chatColumnWidth' => 'Chat column width',
 			'room.noChat' => 'No chat yet',
 			'room.chatConnecting' => 'Connecting to chat…',
@@ -8209,12 +8217,12 @@ extension on TranslationsEn {
 			'settings.proxyModeSystem' => 'Follow the system proxy',
 			'settings.proxyModeSystemDesc' => 'Follows the system\'s own HTTP proxy.',
 			'settings.proxyModeManual' => 'Manual proxy',
+			_ => null,
+		} ?? switch (path) {
 			'settings.proxyModeManualDesc' => 'Uses the host and port typed below.',
 			'settings.proxySystemProbing' => 'Checking the system proxy…',
 			'settings.proxySystemResolved' => ({required Object host}) => 'System proxy: ${host}',
 			'settings.proxySystemNone' => 'No system proxy found; requests go direct.',
-			_ => null,
-		} ?? switch (path) {
 			'settings.proxySystemNotExpressible' => 'The system proxy is a PAC script or a non-HTTP proxy, which cannot be applied automatically; set a manual proxy instead.',
 			'settings.proxySystemUnsupported' => 'This platform exposes no readable system proxy; set a manual proxy instead.',
 			'settings.proxySystemFailed' => 'The system proxy check failed; requests go direct.',
@@ -8723,12 +8731,12 @@ extension on TranslationsEn {
 			'settings.playerGuideEntryVoBody' => 'Where mpv draws the picture. libmpv renders into the Flutter texture (embedded, default); gpu/gpu-next/direct3d open a standalone mpv window (outside the app); null renders nothing.',
 			'settings.playerGuideEntryAoTitle' => '--ao',
 			'settings.playerGuideEntryAoBody' => 'Which system channel carries the sound. Windows: wasapi; Android: audiotrack/aaudio/opensles; null mutes.',
+			_ => null,
+		} ?? switch (path) {
 			'settings.playerGuideEntryPresetDefaultTitle' => 'Balanced (recommended)',
 			'settings.playerGuideEntryPresetDefaultBody' => 'Clears custom output and decoder picks and leaves the choice to mpv. The first choice on most devices.',
 			'settings.playerGuideEntryPresetAndroidCompatTitle' => 'Android hardware-decode compat',
 			'settings.playerGuideEntryPresetAndroidCompatBody' => 'mediacodec_embed surface + forced mediacodec decode, for glitch/green-screen/AV-desync devices. Android only.',
-			_ => null,
-		} ?? switch (path) {
 			'settings.playerGuideEntryPresetRtxSrTitle' => 'NVIDIA RTX video upscaling',
 			'settings.playerGuideEntryPresetRtxSrBody' => 'd3d11va decode plus the RTX Video Super Resolution filter for low-res sources; locks the decoder to d3d11va. Windows only.',
 			'settings.playerGuideEntryPresetLowEndTitle' => 'Low-end smooth',
@@ -9237,12 +9245,12 @@ extension on TranslationsEn {
 			'settings.hongguoCardEpisodes' => 'Episode count',
 			'settings.hongguoCardToday' => '“Today” marker',
 			'settings.hongguoCardScore' => 'Score',
+			_ => null,
+		} ?? switch (path) {
 			'settings.hongguoCardFavorite' => 'Favorite mark',
 			'settings.hongguoCardHot' => 'Cover heat',
 			'settings.hongguoCardCategory' => 'Cover category',
 			'settings.hongguoCardMeta' => 'Listing line',
-			_ => null,
-		} ?? switch (path) {
 			'settings.hongguoCardSettingsTitle' => 'Series cards',
 			'settings.hongguoCardPreview' => 'Card preview',
 			'settings.hongguoCardPreviewHint' => 'Changes show up in this card at once.',
@@ -9751,12 +9759,12 @@ extension on TranslationsEn {
 			'vod.up' => 'Uploader',
 			'vod.uploaderVideos' => ({required Object count}) => '${count} videos',
 			'vod.openingSpeed' => 'Opening speed',
+			_ => null,
+		} ?? switch (path) {
 			'vod.openingSpeedDesc' => 'Speed a video opens with; the in-player menu only changes this one.',
 			'vod.finishAction' => 'When a part ends',
 			'vod.finishActionDesc' => 'What happens after the last frame of a part.',
 			'vod.finishPause' => 'Stay on the last frame',
-			_ => null,
-		} ?? switch (path) {
 			'vod.finishNextPart' => 'Play the next part',
 			'vod.finishExit' => 'Leave the player',
 			'vod.finishRelated' => 'Play the first related video',

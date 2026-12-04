@@ -41,16 +41,23 @@ final class MusicEqQuickSheet extends ConsumerWidget {
     final rate = ref.watch(musicPlayerProvider.select((state) => state.rate));
     final playback = ref.watch(musicPlaybackSettingsProvider);
 
-    Widget presetChip(String label, {required bool selected, VoidCallback? onPressed, DsIconData icon = DsIcons.waves}) =>
-      DsChip(
-        label: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: DsSpace.s4,
-          children: [DsIcon(icon, size: 13, color: selected ? colors.accentText : colors.textMuted), Text(label)],
-        ),
-        selected: selected,
-        onChanged: eq.enabled && onPressed != null ? (_) => onPressed() : null,
-      );
+    Widget presetChip(
+      String label, {
+      required bool selected,
+      VoidCallback? onPressed,
+      DsIconData icon = DsIcons.waves,
+    }) => DsChip(
+      label: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: DsSpace.s4,
+        children: [
+          DsIcon(icon, size: 13, color: selected ? colors.accentText : colors.textMuted),
+          Text(label),
+        ],
+      ),
+      selected: selected,
+      onChanged: eq.enabled && onPressed != null ? (_) => onPressed() : null,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -138,9 +145,7 @@ final class MusicEqQuickSheet extends ConsumerWidget {
               trailing: DsSelect<double>(
                 value: rate,
                 semanticLabel: t.music.playbackRate,
-                options: [
-                  for (final step in kMusicRates) DsSelectOption(value: step, label: playerRateLabel(step)),
-                ],
+                options: [for (final step in kMusicRates) DsSelectOption(value: step, label: playerRateLabel(step))],
                 onChanged: (value) {
                   if (value != null) unawaited(ref.read(musicPlayerProvider.notifier).setRate(value));
                 },

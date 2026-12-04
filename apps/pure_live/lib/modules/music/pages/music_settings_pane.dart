@@ -462,6 +462,18 @@ final class _MusicSettingsPaneState extends ConsumerState<MusicSettingsPane> {
   }
 
   Future<void> _clearDislikes(BuildContext context, WidgetRef ref) async {
+    final t = context.t;
+    // A whole rulebook's wipe asks first, the way every other clear in the
+    // pane does — a mis-tap must not silence half the queue for good.
+    final confirmed = await showAppConfirm(
+      context: context,
+      title: t.music.dislikeRulesClearTitle,
+      description: t.music.dislikeRulesClearBody,
+      confirmLabel: t.music.dislikeRulesClear,
+      cancelLabel: t.common.cancel,
+      destructive: true,
+    );
+    if (!confirmed || !context.mounted) return;
     await ref.read(musicDislikesProvider.notifier).clear();
     if (!context.mounted) return;
     showDsToast(context: context, title: context.t.music.dislikeRulesCleared, status: DsStatus.success);
@@ -1397,7 +1409,8 @@ final class _DesktopLyricSection extends ConsumerWidget {
               description: t.music.desktopLyricLockDesc,
               control: DsSwitch(
                 value: settings.desktopLyricLocked,
-                onChanged: (value) => unawaited(ref.read(musicPlayerProvider.notifier).setDesktopLyricLocked(locked: value)),
+                onChanged: (value) =>
+                    unawaited(ref.read(musicPlayerProvider.notifier).setDesktopLyricLocked(locked: value)),
               ),
             ),
           ],
@@ -1480,10 +1493,18 @@ final class _DesktopLyricSection extends ConsumerWidget {
                   value: settings.desktopLyricStrokeColor,
                   labelOf: (color) => _colorLabel(t, color),
                   customLabel: t.settings.themeColorCustom,
-                  onSelect: (value) => unawaited(controller.setDesktopLyricStrokeColor(value)),
-                  onCustom: () => unawaited(
-                    _pickCustomColor(context, settings.desktopLyricStrokeColor, controller.setDesktopLyricStrokeColor),
-                  ),
+                  onSelect: strokeWidth <= 0
+                      ? null
+                      : (value) => unawaited(controller.setDesktopLyricStrokeColor(value)),
+                  onCustom: strokeWidth <= 0
+                      ? null
+                      : () => unawaited(
+                          _pickCustomColor(
+                            context,
+                            settings.desktopLyricStrokeColor,
+                            controller.setDesktopLyricStrokeColor,
+                          ),
+                        ),
                 ),
               ),
             ),
@@ -1572,8 +1593,12 @@ final class _DesktopColorSwatchStrip extends StatelessWidget {
   final int value;
   final String Function(int color) labelOf;
   final String customLabel;
-  final ValueChanged<int> onSelect;
-  final VoidCallback onCustom;
+
+  /// Null while the stroke is off: the row's half opacity says the swatches
+  /// are asleep, so they answer nothing rather than quietly setting a colour
+  /// nothing uses.
+  final ValueChanged<int>? onSelect;
+  final VoidCallback? onCustom;
 
   @override
   Widget build(BuildContext context) {
@@ -1584,7 +1609,7 @@ final class _DesktopColorSwatchStrip extends StatelessWidget {
       required Color fill,
       required bool selected,
       required String semanticLabel,
-      required VoidCallback onPressed,
+      required VoidCallback? onPressed,
       DsIconData? glyph,
     }) {
       final light = fill.computeLuminance() > 0.55;
@@ -1639,7 +1664,7 @@ final class _DesktopColorSwatchStrip extends StatelessWidget {
             fill: Color(preset),
             selected: value == preset,
             semanticLabel: labelOf(preset),
-            onPressed: () => onSelect(preset),
+            onPressed: onSelect == null ? null : () => onSelect!(preset),
           ),
         dot(
           fill: isCustom ? Color(value) : colors.control,
@@ -1734,7 +1759,7 @@ final class MusicEqPane extends ConsumerWidget {
               leading: const DsIcon(DsIcons.rotateCcw),
               title: Text(t.music.eqReset),
               description: Text(t.music.eqResetDesc),
-              onPressed: () => unawaited(controller.reset()),
+              onPressed: () => unawaited(_resetEq(context, ref)),
             ),
           ],
         ),
@@ -1762,6 +1787,23 @@ final class MusicEqPane extends ConsumerWidget {
         ),
       ],
     );
+  }
+
+  /// The pane's reset asks first, the way this pane's clears and the sound
+  /// centre's own reset do — a hand-tuned curve that never became a preset
+  /// cannot be brought back.
+  Future<void> _resetEq(BuildContext context, WidgetRef ref) async {
+    final t = context.t;
+    final confirmed = await showAppConfirm(
+      context: context,
+      title: t.music.eqReset,
+      description: t.music.eqResetConfirm,
+      confirmLabel: t.music.eqReset,
+      cancelLabel: t.common.cancel,
+      destructive: true,
+    );
+    if (!confirmed || !context.mounted) return;
+    await ref.read(musicEqProvider.notifier).reset();
   }
 
   /// The preset's display name; the ids are the model's, the words are the
@@ -1953,7 +1995,10 @@ final class MusicFxRow extends ConsumerWidget {
         ),
         trailing: DsSwitch(
           value: node.enabled,
-          onChanged: (value) => unawaited(controller.setEffect(id, enabled: value)),
+          // Null while the whole chain is off: the row's half opacity says
+          // asleep, so the switch answers nothing instead of toggling a
+          // number nothing plays.
+          onChanged: eq.enabled ? (value) => unawaited(controller.setEffect(id, enabled: value)) : null,
         ),
       ),
     );

@@ -190,9 +190,7 @@ final class MusicLocalViewState extends ConsumerState<MusicLocalView> {
           child: MusicHeroBanner(
             title: t.music.discoverLocal,
             description: state.tracks.isEmpty ? t.music.localHint : t.music.localFiles(count: state.tracks.length),
-            child: headActions
-                ? null
-                : Wrap(spacing: DsSpace.s8, runSpacing: DsSpace.s8, children: actions),
+            child: headActions ? null : Wrap(spacing: DsSpace.s8, runSpacing: DsSpace.s8, children: actions),
           ),
         ),
         if (_selecting)

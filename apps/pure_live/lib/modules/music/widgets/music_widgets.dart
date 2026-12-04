@@ -496,10 +496,15 @@ final class MusicSongRow extends ConsumerWidget {
                 // hover or keyboard focus the verbs cross-fade over it, and
                 // the drag grip, when the list owns one, leads the group.
                 SizedBox(
-                  width: trailingHandle == null ? _kSongActionsWidth : _kSongHandleActionsWidth,
+                  width: _songActionsSlotWidth(context, withHandle: trailingHandle != null),
                   child: Builder(
                     builder: (context) {
-                      final reveal = selecting || hovered || states.contains(WidgetState.focused);
+                      // A touch platform never raises `hovered`, and its taps
+                      // raise no keyboard-gated focus, so the verbs would stay
+                      // behind the glass for good; there they keep the slot
+                      // visible, and the length yields it to them.
+                      final touch = DsTheme.sizesOf(context).minTapTarget > _kPointerTapTarget;
+                      final reveal = selecting || hovered || states.contains(WidgetState.focused) || touch;
                       if (selecting) {
                         return Align(
                           alignment: AlignmentDirectional.centerEnd,
@@ -644,6 +649,23 @@ const double _kSongActionsWidth = 108;
 /// The hover actions' width when the row also carries the list's drag grip:
 /// four 32 px controls and their gaps.
 const double _kSongHandleActionsWidth = 140;
+
+/// The pointer density's own tap floor, the desktop theme's measure.
+const double _kPointerTapTarget = 24;
+
+/// The trailing slot's measure for the platform the window is on: the
+/// constants carry the compact pointer sizes, where a ghost button is the
+/// 32 px it draws. On a touch platform the 44 px tap band takes real space
+/// around the same 32 px drawing, so the slot asks for the band's footprint
+/// instead — the verbs fit the slot, and neither the row nor the header's
+/// duration word gets squeezed or pushed off its column.
+double _songActionsSlotWidth(BuildContext context, {required bool withHandle}) {
+  final tap = DsTheme.sizesOf(context).minTapTarget;
+  if (tap <= _kPointerTapTarget) return withHandle ? _kSongHandleActionsWidth : _kSongActionsWidth;
+  final buttons = withHandle ? 4 : 3;
+  return buttons * tap + (buttons - 1) * DsSpace.s4;
+}
+
 const double _kSongArtWidth = 40;
 const double _kSongRowHeight = 56;
 
@@ -678,7 +700,7 @@ final class MusicSongTableHeader extends StatelessWidget {
                 Expanded(flex: 5, child: Text(t.music.songTableTitle, style: style)),
                 if (wide) Expanded(flex: 3, child: Text(t.music.songTableAlbum, style: style)),
                 SizedBox(
-                  width: _kSongActionsWidth,
+                  width: _songActionsSlotWidth(context, withHandle: false),
                   child: Text(t.music.songTableDuration, textAlign: TextAlign.end, style: style),
                 ),
               ],

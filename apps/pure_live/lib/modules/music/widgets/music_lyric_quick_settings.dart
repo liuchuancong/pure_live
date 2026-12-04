@@ -99,9 +99,7 @@ final class MusicLyricQuickSettings extends ConsumerWidget {
           DsSelect<MusicLyricStyle>(
             value: lyrics.lyricStyle,
             semanticLabel: t.music.lyricStyle,
-            options: [
-              for (final style in MusicLyricStyle.values) DsSelectOption(value: style, label: style.label(t)),
-            ],
+            options: [for (final style in MusicLyricStyle.values) DsSelectOption(value: style, label: style.label(t))],
             onChanged: (value) {
               if (value != null) unawaited(controller.setLyricStyle(value));
             },

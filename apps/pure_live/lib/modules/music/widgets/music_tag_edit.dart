@@ -320,8 +320,11 @@ final class _EditTagsDialogState extends ConsumerState<_EditTagsDialog> {
               children: [
                 _field(
                   t.music.tagEditFileName,
+                  // The file's own name, not the whole road to it: the
+                  // dialog's fixed width would ellipsis a long path's tail —
+                  // the very part this field exists to show.
                   Text(
-                    widget.track.localPath ?? '',
+                    widget.track.localPath?.split(Platform.pathSeparator).last ?? '',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.typography.caption.copyWith(color: colors.textSubtle),

@@ -47,7 +47,16 @@ final class MusicEqEditor extends ConsumerWidget {
             for (final frequency in kMusicEqFrequencies)
               Expanded(
                 child: Center(
-                  child: Text(bandLabel(frequency), style: theme.typography.caption.copyWith(color: colors.textMuted)),
+                  // ScaleDown, not a wrap or a clip: the hertz figures have no
+                  // break point, and a magnified phone font must not let one
+                  // band's numerals wander into its neighbour's cell.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      bandLabel(frequency),
+                      style: theme.typography.caption.copyWith(color: colors.textMuted),
+                    ),
+                  ),
                 ),
               ),
           ],

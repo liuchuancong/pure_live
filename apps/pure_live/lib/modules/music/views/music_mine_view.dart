@@ -63,6 +63,22 @@ final class MusicMineView extends ConsumerWidget {
       if (confirmed) await favouriteController.clear();
     }
 
+    /// The recent shelf's own 清空 with the guard the favourites' wipe has —
+    /// the player page's recent panel asks too, and a whole-shelf wipe that
+    /// cannot be undone does not run on one tap.
+    Future<void> clearRecent() async {
+      final t = context.t;
+      final confirmed = await showAppConfirm(
+        context: context,
+        title: t.music.clearRecentConfirmTitle,
+        description: t.music.clearRecentConfirmBody,
+        confirmLabel: t.music.clearRecent,
+        cancelLabel: t.common.cancel,
+        destructive: true,
+      );
+      if (confirmed) await recentController.clear();
+    }
+
     // One section as slivers: the caption over a card whose top carries the
     // table header and whose rows the SliverList builds as they scroll into
     // view — favourites are unbounded, and the eager Column built every one
@@ -207,7 +223,7 @@ final class MusicMineView extends ConsumerWidget {
             trailing: DsButton(
               variant: DsButtonVariant.secondary,
               size: DsSize.sm,
-              onPressed: () => unawaited(recentController.clear()),
+              onPressed: () => unawaited(clearRecent()),
               child: Text(t.music.clearRecent),
             ),
           ),

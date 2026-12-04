@@ -148,12 +148,8 @@ final class MusicLyricsPanelState extends ConsumerState<MusicLyricsPanel> {
       settings: settings,
       onDarkStage: onDarkStage,
       disableBlur: isTv,
-      selectionForegroundBuilder: (context, details) => buildPureLyricSelectionOverlay(
-        context,
-        details,
-        playLabel: t.music.lyricScrubPlay,
-        onDarkStage: onDarkStage,
-      ),
+      selectionForegroundBuilder: (context, details) =>
+          buildPureLyricSelectionOverlay(context, details, playLabel: t.music.lyricScrubPlay, onDarkStage: onDarkStage),
       emptyBuilder: (context) => Center(child: DsEmptyState(title: Text(t.music.lyricsEmpty))),
     );
 
