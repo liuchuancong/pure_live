@@ -260,7 +260,7 @@ final class BiliMusicPlaylistPage extends ConsumerWidget {
                           ),
                           child: Padding(
                             padding: const EdgeInsets.fromLTRB(DsSpace.s4, DsSpace.s4, DsSpace.s4, 0),
-                            child: BiliSongTableHeader(trailingWidth: compact ? 36 : 104),
+                            child: BiliSongTableHeader(trailingWidth: compact ? 36 : 176),
                           ),
                         ),
                       ),
@@ -304,7 +304,9 @@ final class BiliMusicPlaylistPage extends ConsumerWidget {
                                                 leading: const DsIcon(DsIcons.listStart),
                                                 label: Text(t.bilimusic.playNext),
                                                 onPressed: () {
-                                                  unawaited(ref.read(biliMusicPlaybackProvider.notifier).playNext([song]));
+                                                  unawaited(
+                                                    ref.read(biliMusicPlaybackProvider.notifier).playNext([song]),
+                                                  );
                                                   showDsToast(context: context, title: t.bilimusic.queuedNext);
                                                 },
                                               ),
@@ -409,7 +411,7 @@ final class BiliMusicPlaylistPage extends ConsumerWidget {
                       ),
                     ),
                     SliverPadding(
-                      padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s24),
+                      padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
                       sliver: SliverToBoxAdapter(
                         child: DecoratedBox(
                           decoration: DsBoxDecoration(

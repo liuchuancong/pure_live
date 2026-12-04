@@ -396,103 +396,217 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
         ? t.bilimusic.downloadedBadge
         : biliQualityShortLabel(t, playback.servedQuality ?? playback.quality);
 
+    Widget qualityPill() => DsMenuAnchor(
+      semanticLabel: t.bilimusic.qualityLabel,
+      items: [
+        for (final tier in BiliAudioQuality.values)
+          DsMenuItem(
+            checked: tier == playback.quality,
+            label: Text(biliQualityLabel(t, tier)),
+            onPressed: () => unawaited(controller.setQuality(tier)),
+          ),
+      ],
+      builder: (context, menu, _) => PlayerGlassPill(
+        child: DsPressable(
+          onPressed: menu.toggle,
+          semanticLabel: t.bilimusic.qualityLabel,
+          builder: (context, _, _) => Padding(
+            padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s6),
+            child: Text(
+              qualityBadge,
+              style: theme.typography.caption.copyWith(color: OnVideoColors.foreground, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    Widget lyricPill() => PlayerGlassPill(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: DsSpace.s4,
+          children: [
+            const DsIcon(DsIcons.captions, size: 13, color: OnVideoColors.inkMuted),
+            // A lyric's name can be any length: the pill yields, the words
+            // cutting off rather than pushing the bar past its width.
+            Flexible(
+              child: Text(
+                playback.lyricName.isEmpty ? lyricSourceLabel : '$lyricSourceLabel · ${playback.lyricName}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.typography.caption.copyWith(color: OnVideoColors.inkMuted),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    // The overflow menu the narrow bars keep: every verb the wide pill
+    // spreads out, gathered behind one button — the quality choice as a
+    // submenu, the favorite carrying its state as a checked item when it
+    // has no seat on the bar.
+    List<DsMenuItem> overflowItems({required bool withQuality, required bool withQueue, required bool withFavorite}) {
+      final current = song;
+      if (current == null) return const [];
+      return [
+        if (withQuality)
+          DsMenuItem.submenu(
+            leading: const DsIcon(DsIcons.audioLines),
+            label: Text('${t.bilimusic.qualityLabel} · $qualityBadge'),
+            submenu: [
+              for (final tier in BiliAudioQuality.values)
+                DsMenuItem(
+                  checked: tier == playback.quality,
+                  label: Text(biliQualityLabel(t, tier)),
+                  onPressed: () => unawaited(controller.setQuality(tier)),
+                ),
+            ],
+          ),
+        if (withFavorite)
+          DsMenuItem(
+            checked: isFavorite,
+            label: Text(t.bilimusic.collect),
+            onPressed: () => ref.read(biliMusicLibraryProvider.notifier).toggleFavorite(current),
+          ),
+        if (withQueue)
+          DsMenuItem(
+            leading: const DsIcon(DsIcons.listMusic),
+            label: Text(t.bilimusic.queue),
+            onPressed: playback.queue.isEmpty ? null : () => unawaited(biliOpenQueuePanel(context)),
+          ),
+        DsMenuItem(
+          leading: const DsIcon(DsIcons.waves),
+          label: Text(t.bilimusic.effectsTitle),
+          onPressed: () => unawaited(biliOpenEqQuickSheet(context)),
+        ),
+        DsMenuItem(
+          leading: const DsIcon(DsIcons.timer),
+          label: Text(t.bilimusic.sleepTimer),
+          onPressed: () => unawaited(biliOpenSleepMenu(context, ref)),
+        ),
+        DsMenuItem(
+          leading: const DsIcon(DsIcons.download),
+          label: Text(t.bilimusic.download),
+          onPressed: () => biliDownloadSongsWithToast(context, ref, [current]),
+        ),
+        DsMenuItem(
+          leading: const DsIcon(DsIcons.listPlus),
+          label: Text(t.bilimusic.addToPlaylist),
+          onPressed: () => unawaited(biliShowAddToPlaylistDialog(context, ref, [current])),
+        ),
+      ];
+    }
+
+    Widget overflowPill({required bool withQuality, required bool withQueue, required bool withFavorite}) =>
+        DsMenuAnchor(
+          semanticLabel: t.common.more,
+          items: overflowItems(withQuality: withQuality, withQueue: withQueue, withFavorite: withFavorite),
+          builder: (context, menu, _) => PlayerGlassPill(
+            child: PlayerBarButton(icon: DsIcons.ellipsisVertical, label: t.common.more, onPressed: menu.toggle),
+          ),
+        );
+
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s8, DsSpace.s12, 0),
-      child: Row(
-        spacing: DsSpace.s8,
-        children: [
-          PlayerGlassPill(
-            child: PlayerBarButton(icon: DsIcons.chevronDown, label: t.common.back, onPressed: _leave),
-          ),
-          if (song != null)
-            DsMenuAnchor(
-              semanticLabel: t.bilimusic.qualityLabel,
-              items: [
-                for (final tier in BiliAudioQuality.values)
-                  DsMenuItem(
-                    checked: tier == playback.quality,
-                    label: Text(biliQualityLabel(t, tier)),
-                    onPressed: () => unawaited(controller.setQuality(tier)),
-                  ),
-              ],
-              builder: (context, menu, _) => PlayerGlassPill(
-                child: DsPressable(
-                  onPressed: menu.toggle,
-                  semanticLabel: t.bilimusic.qualityLabel,
-                  builder: (context, _, _) => Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s6),
-                    child: Text(
-                      qualityBadge,
-                      style: theme.typography.caption.copyWith(
-                        color: OnVideoColors.foreground,
-                        fontWeight: FontWeight.w600,
-                      ),
+      // The bar's own width is the ruler: while it carries the six verbs on
+      // one pill they ride together; below that the favorite and the queue
+      // keep their seats and the rest gather under the overflow; the
+      // narrowest bar keeps the favorite alone beside the overflow — and a
+      // window that draws caption buttons lets the menu take all the verbs,
+      // the caption's own width being part of the same line.
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          final full = width >= 560;
+          final slim = width < 420;
+          return Row(
+            spacing: DsSpace.s8,
+            children: [
+              PlayerGlassPill(
+                child: PlayerBarButton(icon: DsIcons.chevronDown, label: t.common.back, onPressed: _leave),
+              ),
+              if (song != null && full) qualityPill(),
+              if (lyricSourceLabel.isNotEmpty) Flexible(child: lyricPill()),
+              if (drawsCaption) const Expanded(child: WindowDragArea(child: SizedBox(height: 36))) else const Spacer(),
+              if (song != null)
+                if (full)
+                  PlayerGlassPill(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        PlayerBarButton(
+                          icon: DsIcons.waves,
+                          label: t.bilimusic.effectsTitle,
+                          selected: eqEnabled,
+                          onPressed: () => unawaited(biliOpenEqQuickSheet(context)),
+                        ),
+                        PlayerBarButton(
+                          icon: DsIcons.timer,
+                          label: t.bilimusic.sleepTimer,
+                          selected: sleepActive,
+                          onPressed: () => unawaited(biliOpenSleepMenu(context, ref)),
+                        ),
+                        PlayerBarButton(
+                          icon: DsIcons.download,
+                          label: t.bilimusic.download,
+                          onPressed: () => biliDownloadSongsWithToast(context, ref, [song]),
+                        ),
+                        PlayerBarButton(
+                          icon: DsIcons.listPlus,
+                          label: t.bilimusic.addToPlaylist,
+                          onPressed: () => unawaited(biliShowAddToPlaylistDialog(context, ref, [song])),
+                        ),
+                        PlayerBarButton(
+                          icon: DsIcons.listMusic,
+                          label: t.bilimusic.queue,
+                          onPressed: playback.queue.isEmpty ? null : () => unawaited(biliOpenQueuePanel(context)),
+                        ),
+                        PlayerBarButton(
+                          icon: DsIcons.heart,
+                          label: t.bilimusic.collect,
+                          selected: isFavorite,
+                          onPressed: () => ref.read(biliMusicLibraryProvider.notifier).toggleFavorite(song),
+                        ),
+                      ],
+                    ),
+                  )
+                else if (slim && drawsCaption)
+                  overflowPill(withQuality: true, withQueue: true, withFavorite: true)
+                else
+                  PlayerGlassPill(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        PlayerBarButton(
+                          icon: DsIcons.heart,
+                          label: t.bilimusic.collect,
+                          selected: isFavorite,
+                          onPressed: () => ref.read(biliMusicLibraryProvider.notifier).toggleFavorite(song),
+                        ),
+                        PlayerBarButton(
+                          icon: DsIcons.listMusic,
+                          label: t.bilimusic.queue,
+                          onPressed: playback.queue.isEmpty ? null : () => unawaited(biliOpenQueuePanel(context)),
+                        ),
+                        DsMenuAnchor(
+                          semanticLabel: t.common.more,
+                          items: overflowItems(withQuality: true, withQueue: false, withFavorite: false),
+                          builder: (context, menu, _) => PlayerBarButton(
+                            icon: DsIcons.ellipsisVertical,
+                            label: t.common.more,
+                            onPressed: menu.toggle,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ),
-              ),
-            ),
-          if (lyricSourceLabel.isNotEmpty)
-            PlayerGlassPill(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s6),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: DsSpace.s4,
-                  children: [
-                    const DsIcon(DsIcons.captions, size: 13, color: OnVideoColors.inkMuted),
-                    Text(
-                      playback.lyricName.isEmpty ? lyricSourceLabel : '$lyricSourceLabel · ${playback.lyricName}',
-                      style: theme.typography.caption.copyWith(color: OnVideoColors.inkMuted),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          if (drawsCaption) const Expanded(child: WindowDragArea(child: SizedBox(height: 36))) else const Spacer(),
-          if (song != null)
-            PlayerGlassPill(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  PlayerBarButton(
-                    icon: DsIcons.waves,
-                    label: t.bilimusic.effectsTitle,
-                    selected: eqEnabled,
-                    onPressed: () => unawaited(biliOpenEqQuickSheet(context)),
-                  ),
-                  PlayerBarButton(
-                    icon: DsIcons.timer,
-                    label: t.bilimusic.sleepTimer,
-                    selected: sleepActive,
-                    onPressed: () => unawaited(biliOpenSleepMenu(context, ref)),
-                  ),
-                  PlayerBarButton(
-                    icon: DsIcons.download,
-                    label: t.bilimusic.download,
-                    onPressed: () => biliDownloadSongsWithToast(context, ref, [song]),
-                  ),
-                  PlayerBarButton(
-                    icon: DsIcons.listPlus,
-                    label: t.bilimusic.addToPlaylist,
-                    onPressed: () => unawaited(biliShowAddToPlaylistDialog(context, ref, [song])),
-                  ),
-                  PlayerBarButton(
-                    icon: DsIcons.listMusic,
-                    label: t.bilimusic.queue,
-                    onPressed: playback.queue.isEmpty ? null : () => unawaited(biliOpenQueuePanel(context)),
-                  ),
-                  PlayerBarButton(
-                    icon: DsIcons.heart,
-                    label: t.bilimusic.collect,
-                    selected: isFavorite,
-                    onPressed: () => ref.read(biliMusicLibraryProvider.notifier).toggleFavorite(song),
-                  ),
-                ],
-              ),
-            ),
-          if (drawsCaption) const WindowCaptionControls(height: 36, ink: OnVideoColors.foreground),
-        ],
+              if (drawsCaption) const WindowCaptionControls(height: 36, ink: OnVideoColors.foreground),
+            ],
+          );
+        },
       ),
     );
   }
@@ -566,12 +680,8 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
       settings: lyricSettings,
       onDarkStage: true,
       disableBlur: isTv,
-      selectionForegroundBuilder: (context, details) => buildPureLyricSelectionOverlay(
-        context,
-        details,
-        playLabel: t.music.lyricScrubPlay,
-        onDarkStage: true,
-      ),
+      selectionForegroundBuilder: (context, details) =>
+          buildPureLyricSelectionOverlay(context, details, playLabel: t.music.lyricScrubPlay, onDarkStage: true),
     );
     return RepaintBoundary(
       child: fl.LyricView(
@@ -594,10 +704,7 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
     }
     if (_related.isEmpty) {
       return Center(
-        child: Text(
-          t.bilimusic.noRelated,
-          style: theme.typography.body.copyWith(color: OnVideoColors.inkSubtle),
-        ),
+        child: Text(t.bilimusic.noRelated, style: theme.typography.body.copyWith(color: OnVideoColors.inkSubtle)),
       );
     }
     return ListView.separated(
@@ -694,7 +801,9 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
               Expanded(
                 child: Text(
                   '${t.bilimusic.errorTitle} · ${playback.error}',
-                  maxLines: 1,
+                  // A network failure's words run long: three lines before
+                  // the cut, so the reason stays readable beside the retry.
+                  maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                   style: theme.typography.caption.copyWith(color: colors.danger.fill),
                 ),

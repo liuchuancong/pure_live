@@ -10,6 +10,7 @@
   "searchEmpty": "输入关键词开始搜歌",
   "searchEmptyDescription": "支持搜索 Bilibili 视频、音频合集与多 P 分集，自动按音频流播放。",
   "searchFailed": "搜索失败",
+  "loadFailed": "加载失败",
   "loadMore": "加载更多",
   "collect": "收藏到我喜欢的",
   "favorited": "已取消收藏",

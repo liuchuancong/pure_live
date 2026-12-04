@@ -357,7 +357,7 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
     final all = library.all;
 
     return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24),
+      padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final cols = constraints.maxWidth >= 1040
@@ -372,10 +372,7 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
             runSpacing: spacing,
             children: [
               for (final playlist in all)
-                SizedBox(
-                  width: tileWidth,
-                  child: _localPlaylistCard(context, t, theme, colors, playlist),
-                ),
+                SizedBox(width: tileWidth, child: _localPlaylistCard(context, t, theme, colors, playlist)),
             ],
           );
         },
@@ -403,7 +400,9 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
           color: colors.surface,
           borderRadius: BorderRadius.circular(theme.radii.card),
           shadows: [
-            DsShadow.innerRing(states.contains(WidgetState.hovered) ? colors.accent.withValues(alpha: 0.4) : colors.border),
+            DsShadow.innerRing(
+              states.contains(WidgetState.hovered) ? colors.accent.withValues(alpha: 0.4) : colors.border,
+            ),
           ],
         ),
         // DsBoxDecoration cannot produce a clip path, so the cover clips
@@ -540,7 +539,7 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
       return Center(
         child: DsEmptyState(
           icon: const DsIcon(DsIcons.folderOpen),
-          title: Text(t.bilimusic.searchFailed),
+          title: Text(t.bilimusic.loadFailed),
           description: Text(_biliError!),
           actions: [
             DsButton(
@@ -651,7 +650,7 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
     }
 
     return ListView(
-      padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24),
+      padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
       children: [
         section(t.bilimusic.biliWatchLater, [
           folderTile(
@@ -719,8 +718,7 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
       _FavFolderSource() => DsIcons.star,
       _CollectionSource() => DsIcons.listMusic,
     };
-    final firstCover = _sourceCover(source) ??
-        (_remoteItems.isEmpty ? '' : (_remoteItems.first.coverUrl ?? '').trim());
+    final firstCover = _sourceCover(source) ?? (_remoteItems.isEmpty ? '' : (_remoteItems.first.coverUrl ?? '').trim());
     final loaded = _remoteItems.isNotEmpty || (_remoteError != null && _remoteItems.isEmpty);
 
     return Padding(
@@ -770,9 +768,7 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
                             style: theme.typography.heading.copyWith(color: colors.text),
                           ),
                           Text(
-                            loaded
-                                ? t.bilimusic.songsCount(count: _remoteItems.length)
-                                : t.bilimusic.opening,
+                            loaded ? t.bilimusic.songsCount(count: _remoteItems.length) : t.bilimusic.opening,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: theme.typography.caption.copyWith(color: colors.textMuted),
@@ -809,11 +805,8 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
                         variant: DsButtonVariant.secondary,
                         size: DsSize.sm,
                         leading: const DsIcon(DsIcons.download, size: 14),
-                        onPressed: () => biliDownloadSongsWithToast(
-                          context,
-                          ref,
-                          [for (final v in _remoteItems) _quickSongOf(v)],
-                        ),
+                        onPressed: () =>
+                            biliDownloadSongsWithToast(context, ref, [for (final v in _remoteItems) _quickSongOf(v)]),
                         child: Text(t.bilimusic.downloadAll),
                       ),
                     ],
@@ -847,7 +840,7 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
               ? Center(
                   child: DsEmptyState(
                     icon: const DsIcon(DsIcons.folderOpen),
-                    title: Text(t.bilimusic.searchFailed),
+                    title: Text(t.bilimusic.loadFailed),
                     description: Text(_remoteError!),
                     actions: [
                       DsButton(
@@ -861,13 +854,10 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
                 )
               : _remoteItems.isEmpty
               ? Center(
-                  child: DsEmptyState(
-                    icon: const DsIcon(DsIcons.listMusic),
-                    title: Text(t.bilimusic.biliRemoteEmpty),
-                  ),
+                  child: DsEmptyState(icon: const DsIcon(DsIcons.listMusic), title: Text(t.bilimusic.biliRemoteEmpty)),
                 )
               : ListView.builder(
-                  padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s24),
+                  padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
                   itemCount: _remoteItems.length + 1 + (_remoteHasMore ? 1 : 0),
                   itemBuilder: (context, i) {
                     if (i == 0) return const BiliSongTableHeader(trailingWidth: 112);

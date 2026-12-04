@@ -88,7 +88,8 @@ final class _BiliMusicPageState extends ConsumerState<BiliMusicPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (narrow || (_view != BiliMusicView.search && _view != BiliMusicView.downloads && _view != BiliMusicView.local))
+        if (narrow ||
+            (_view != BiliMusicView.search && _view != BiliMusicView.downloads && _view != BiliMusicView.local))
           Padding(
             padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s4),
             child: ModulePageHead(
@@ -189,75 +190,128 @@ final class _BiliMusicPageState extends ConsumerState<BiliMusicPage> {
       );
     }
     final queue = [for (final record in records) record.song];
-    return ListView.builder(
-      padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24),
-      itemCount: records.length + 2,
-      itemBuilder: (context, i) {
-        // The resume strip leads: the song the listener last played, how
-        // far they got, and one tap to continue — the page's hero moment
-        // above its table.
-        if (i == 0) return _resumeCard(t, records.first, queue);
-        if (i == 1) {
-          return const Padding(
-            padding: EdgeInsets.only(top: DsSpace.s4, bottom: DsSpace.s4),
-            child: BiliSongTableHeader(trailingWidth: 140),
-          );
-        }
-        final index = i - 2;
-        final record = records[index];
-        final song = record.song;
-        final isFav = library.isFavorite(song);
-        final isOffline = doneKeys.contains(song.key);
-        return BiliSongRow(
-          song: song,
-          playing: playback.song?.key == song.key,
-          offline: isOffline,
-          leadingIndex: index + 1,
-          resumePositionMs: record.positionMs,
-          onPlay: () {
-            unawaited(
-              ref
-                  .read(biliMusicPlaybackProvider.notifier)
-                  .playResumed(song, positionMs: record.positionMs, queue: queue, index: index),
+    // The table reads as one grammar with the playlist page: below the same
+    // 560 mark the four verbs fold behind one overflow button, so a phone's
+    // title keeps its room.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 560;
+        return ListView.builder(
+          padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
+          itemCount: records.length + 2,
+          itemBuilder: (context, i) {
+            // The resume strip leads: the song the listener last played, how
+            // far they got, and one tap to continue — the page's hero moment
+            // above its table.
+            if (i == 0) return _resumeCard(t, records.first, queue);
+            if (i == 1) {
+              return Padding(
+                padding: const EdgeInsets.only(top: DsSpace.s4, bottom: DsSpace.s4),
+                child: BiliSongTableHeader(trailingWidth: compact ? 36 : 140),
+              );
+            }
+            final index = i - 2;
+            final record = records[index];
+            final song = record.song;
+            final isFav = library.isFavorite(song);
+            final isOffline = doneKeys.contains(song.key);
+            void playRow() {
+              unawaited(
+                ref
+                    .read(biliMusicPlaybackProvider.notifier)
+                    .playResumed(song, positionMs: record.positionMs, queue: queue, index: index),
+              );
+              unawaited(context.push(RouteNames.biliMusicPlayer));
+            }
+
+            final trailing = compact
+                ? [
+                    DsMenuAnchor(
+                      semanticLabel: t.common.more,
+                      align: DsAlign.end,
+                      items: [
+                        DsMenuItem(
+                          leading: const DsIcon(DsIcons.listStart),
+                          label: Text(t.bilimusic.playNext),
+                          onPressed: () {
+                            unawaited(ref.read(biliMusicPlaybackProvider.notifier).playNext([song]));
+                            showDsToast(context: context, title: t.bilimusic.queuedNext);
+                          },
+                        ),
+                        DsMenuItem(
+                          leading: DsIcon(DsIcons.heart, color: isFav ? colors.danger.fill : null),
+                          label: Text(t.bilimusic.collect),
+                          onPressed: () {
+                            final added = ref.read(biliMusicLibraryProvider.notifier).toggleFavorite(song);
+                            showDsToast(context: context, title: added ? t.bilimusic.collected : t.bilimusic.favorited);
+                          },
+                        ),
+                        DsMenuItem(
+                          leading: const DsIcon(DsIcons.listPlus),
+                          label: Text(t.bilimusic.addToPlaylist),
+                          onPressed: () => unawaited(biliShowAddToPlaylistDialog(context, ref, [song])),
+                        ),
+                        DsMenuItem(
+                          leading: const DsIcon(DsIcons.download),
+                          label: Text(t.bilimusic.download),
+                          onPressed: () => biliDownloadSongsWithToast(context, ref, [song]),
+                        ),
+                      ],
+                      builder: (context, menu, _) => DsButton.icon(
+                        variant: DsButtonVariant.ghost,
+                        size: DsSize.sm,
+                        semanticLabel: t.common.more,
+                        onPressed: menu.toggle,
+                        icon: const DsIcon(DsIcons.ellipsisVertical, size: 16),
+                      ),
+                    ),
+                  ]
+                : [
+                    DsButton.icon(
+                      variant: DsButtonVariant.ghost,
+                      size: DsSize.sm,
+                      semanticLabel: t.bilimusic.playNext,
+                      icon: const DsIcon(DsIcons.listStart, size: 15),
+                      onPressed: () {
+                        unawaited(ref.read(biliMusicPlaybackProvider.notifier).playNext([song]));
+                        showDsToast(context: context, title: t.bilimusic.queuedNext);
+                      },
+                    ),
+                    DsButton.icon(
+                      variant: DsButtonVariant.ghost,
+                      size: DsSize.sm,
+                      semanticLabel: t.bilimusic.collect,
+                      icon: DsIcon(DsIcons.heart, size: 15, color: isFav ? colors.danger.fill : null),
+                      onPressed: () {
+                        final added = ref.read(biliMusicLibraryProvider.notifier).toggleFavorite(song);
+                        showDsToast(context: context, title: added ? t.bilimusic.collected : t.bilimusic.favorited);
+                      },
+                    ),
+                    DsButton.icon(
+                      variant: DsButtonVariant.ghost,
+                      size: DsSize.sm,
+                      semanticLabel: t.bilimusic.addToPlaylist,
+                      icon: const DsIcon(DsIcons.listPlus, size: 15),
+                      onPressed: () => unawaited(biliShowAddToPlaylistDialog(context, ref, [song])),
+                    ),
+                    DsButton.icon(
+                      variant: DsButtonVariant.ghost,
+                      size: DsSize.sm,
+                      semanticLabel: t.bilimusic.download,
+                      icon: DsIcon(DsIcons.download, size: 15, color: isOffline ? colors.success.fill : null),
+                      onPressed: () => biliDownloadSongsWithToast(context, ref, [song]),
+                    ),
+                  ];
+            return BiliSongRow(
+              song: song,
+              playing: playback.song?.key == song.key,
+              offline: isOffline,
+              leadingIndex: index + 1,
+              resumePositionMs: record.positionMs,
+              onPlay: playRow,
+              trailing: trailing,
             );
-            unawaited(context.push(RouteNames.biliMusicPlayer));
           },
-          trailing: [
-            DsButton.icon(
-              variant: DsButtonVariant.ghost,
-              size: DsSize.sm,
-              semanticLabel: t.bilimusic.playNext,
-              icon: const DsIcon(DsIcons.listStart, size: 15),
-              onPressed: () {
-                unawaited(ref.read(biliMusicPlaybackProvider.notifier).playNext([song]));
-                showDsToast(context: context, title: t.bilimusic.queuedNext);
-              },
-            ),
-            DsButton.icon(
-              variant: DsButtonVariant.ghost,
-              size: DsSize.sm,
-              semanticLabel: t.bilimusic.collect,
-              icon: DsIcon(DsIcons.heart, size: 15, color: isFav ? colors.danger.fill : null),
-              onPressed: () {
-                final added = ref.read(biliMusicLibraryProvider.notifier).toggleFavorite(song);
-                showDsToast(context: context, title: added ? t.bilimusic.collected : t.bilimusic.favorited);
-              },
-            ),
-            DsButton.icon(
-              variant: DsButtonVariant.ghost,
-              size: DsSize.sm,
-              semanticLabel: t.bilimusic.addToPlaylist,
-              icon: const DsIcon(DsIcons.listPlus, size: 15),
-              onPressed: () => unawaited(biliShowAddToPlaylistDialog(context, ref, [song])),
-            ),
-            DsButton.icon(
-              variant: DsButtonVariant.ghost,
-              size: DsSize.sm,
-              semanticLabel: t.bilimusic.download,
-              icon: DsIcon(DsIcons.download, size: 15, color: isOffline ? colors.success.fill : null),
-              onPressed: () => biliDownloadSongsWithToast(context, ref, [song]),
-            ),
-          ],
         );
       },
     );
@@ -299,7 +353,11 @@ final class _BiliMusicPageState extends ConsumerState<BiliMusicPage> {
         cover: cover,
         progress: hasResume && durationMs > 0 ? record.positionMs / durationMs : null,
         onTap: play,
-        semanticLabel: t.bilimusic.settingsResumePlayback,
+        // The card speaks the song it continues, not the settings entry it
+        // borrows its row from.
+        semanticLabel: hasResume
+            ? '${song.displayTitle} · ${t.bilimusic.resumeFrom(time: biliFormatClock(record.positionMs))}'
+            : song.displayTitle,
       ),
     );
   }

@@ -141,7 +141,7 @@ final class _HongguoEpisodeShelfState extends ConsumerState<HongguoEpisodeShelf>
           ),
           actions: [
             DsButton(
-              variant: DsButtonVariant.ghost,
+              variant: DsButtonVariant.secondary,
               onPressed: () => Navigator.of(dialogContext).pop(),
               child: Text(t.common.cancel),
             ),

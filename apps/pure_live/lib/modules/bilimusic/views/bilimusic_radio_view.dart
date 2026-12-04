@@ -34,6 +34,7 @@ final class _BiliMusicRadioViewState extends ConsumerState<BiliMusicRadioView> {
   List<VodVideo> _list = const [];
   bool _loading = false;
   bool _loaded = false;
+  String? _error;
 
   @override
   void initState() {
@@ -71,9 +72,12 @@ final class _BiliMusicRadioViewState extends ConsumerState<BiliMusicRadioView> {
         if (reshuffle) {
           _seedPage = _seedPage >= 10 ? 1 : _seedPage + 1;
         }
-      } on Object {
+      } on Object catch (error) {
         if (!mounted) return;
-        setState(() => _loading = false);
+        setState(() {
+          _loading = false;
+          _error = '$error';
+        });
         return;
       }
     }
@@ -90,6 +94,7 @@ final class _BiliMusicRadioViewState extends ConsumerState<BiliMusicRadioView> {
       _seedTitle = title;
       _loading = true;
       _loaded = true;
+      _error = null;
     });
     try {
       final list = await _client.related(bvid);
@@ -98,9 +103,12 @@ final class _BiliMusicRadioViewState extends ConsumerState<BiliMusicRadioView> {
         _list = list.take(12).toList();
         _loading = false;
       });
-    } on Object {
+    } on Object catch (error) {
       if (!mounted || _seedBvid != bvid) return;
-      setState(() => _loading = false);
+      setState(() {
+        _loading = false;
+        _error = '$error';
+      });
     }
   }
 
@@ -120,7 +128,7 @@ final class _BiliMusicRadioViewState extends ConsumerState<BiliMusicRadioView> {
     });
 
     return ListView(
-      padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24),
+      padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
       children: [
         MusicSectionHead(
           title: t.bilimusic.discoverRadio,
@@ -149,29 +157,22 @@ final class _BiliMusicRadioViewState extends ConsumerState<BiliMusicRadioView> {
             padding: EdgeInsets.symmetric(vertical: DsSpace.s32),
             child: Center(child: DsSpinner()),
           )
-        else if (_list.isEmpty)
-          Container(
-            padding: const EdgeInsets.all(DsSpace.s16),
-            decoration: DsBoxDecoration(
-              color: DsTheme.colorsOf(context).surface,
-              borderRadius: BorderRadius.circular(DsTheme.of(context).radii.card),
-              shadows: [DsShadow.innerRing(DsTheme.colorsOf(context).border)],
-            ),
-            child: Row(
-              spacing: DsSpace.s12,
-              children: [
-                DsIcon(DsIcons.radio, size: 20, color: DsTheme.colorsOf(context).accent),
-                Expanded(
-                  child: Text(
-                    t.bilimusic.discoverRadioEmpty,
-                    style: DsTheme.of(
-                      context,
-                    ).typography.body.copyWith(color: DsTheme.colorsOf(context).textMuted),
-                  ),
-                ),
-              ],
-            ),
+        else if (_error != null && _list.isEmpty)
+          DsEmptyState(
+            icon: const DsIcon(DsIcons.radio),
+            title: Text(t.bilimusic.loadFailed),
+            description: Text(_error!),
+            actions: [
+              DsButton(
+                variant: DsButtonVariant.secondary,
+                size: DsSize.sm,
+                onPressed: () => unawaited(_syncSeed(reshuffle: false)),
+                child: Text(t.common.retry),
+              ),
+            ],
           )
+        else if (_list.isEmpty)
+          DsEmptyState(icon: const DsIcon(DsIcons.radio), title: Text(t.bilimusic.discoverRadioEmpty))
         else
           LayoutBuilder(
             builder: (context, constraints) {

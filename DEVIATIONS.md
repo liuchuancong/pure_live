@@ -3,6 +3,34 @@
 > 规则：涉及金额、权限、数据一致性、数据迁移、业务规则变更的问题只记录、不自动修改；
 > 或经判断属刻意设计、改动收益低于风险的事项，留待人工决策。
 
+## 2026-12-04 轮次 E（hongguo / bilimusic）
+
+1. **红果设置「重置设备」无确认弹窗**
+   - 位置：`apps/pure_live/lib/modules/hongguo/pages/hongguo_settings_pane.dart`（HongguoDevicePane）
+   - 现象：单击即清除设备身份（`hongguo_device.dart` `reset()` 删存储键），下次使用自动重新注册。
+   - 未自动修改的原因：与轮次 A music「吊销设备」同类——属设备/凭证生命周期操作而非数据丢失，
+     可自动恢复；同轮已按基线给「解码器教训重置」（缓存类）补了确认，设备类保持与 music 一致的
+     豁免口径，待人工决定是否统一加确认。
+
+2. **卡片悬浮阴影两种写法并存**
+   - 位置：`hongguo_widgets.dart:317`、`vod_widgets.dart:391,727` 用字面量 `Color(0x28000000)`；
+     `bilimusic_playlist_page.dart:121`、`music_detail_hero.dart:110`、`vod_season_page.dart:3427` 用
+     `colors.overlay`。两派各 3 处、数值不同。
+   - 未自动修改的原因：改语义色会随主题变值，无法离线验证观感；跨 vod/music/hongguo 三模块的统一
+     方向（改值或上收 token）需人工决策。
+
+3. **玻璃模式 tab 页滚动列表固定底边距（跨模块）**
+   - 位置：shell（`app_shell.dart:593-599`）在玻璃模式给 tab 页注入 `padding.bottom = safeBottom +
+     barOverlap`，但多数列表仍写死 `DsSpace.s24` 底边距。本轮已修 hongguo/bilimusic 两模块全部
+     列表；live（history 等）与 music 部分列表仍是固定值。
+   - 未自动修改的原因：跨 A/B 两轮已审过的模块，超出本轮范围；留待 F/G 轮统一扫尾。
+
+4. **红果下载页 build 期间同步扫盘**
+   - 位置：`apps/pure_live/lib/modules/hongguo/pages/hongguo_downloads_page.dart:239-242`
+   - 现象：`build` 中写入 `_strandedFingerprint/_strandedCache` 并同步调 `stranded()` 扫盘，
+     属 build 副作用反模式，易引回归。
+   - 未自动修改的原因：数据层行为重构，非 UI 微修；无运行时验证手段。
+
 ## 2026-12-04 轮次 A（music）
 
 1. **同步设置「忘记连接码 / 吊销设备」无确认弹窗**

@@ -14,6 +14,7 @@ import 'package:pure_live/modules/bilimusic/controller/bilimusic_playback.dart';
 import 'package:pure_live/modules/bilimusic/views/bilimusic_song_row.dart';
 import 'package:pure_live/modules/bilimusic/views/bilimusic_video_actions.dart';
 import 'package:pure_live/modules/vod/controller/vod_controller.dart' show vodClientProvider;
+import 'package:pure_live/shared/player/on_video_colors.dart';
 import 'package:pure_live/shared/shared.dart' show MusicSectionHead;
 
 const int _kBiliMusicRankingRid = 3;
@@ -78,7 +79,7 @@ final class _BiliMusicChartsViewState extends ConsumerState<BiliMusicChartsView>
     };
 
     return ListView(
-      padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24),
+      padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
       children: [
         MusicSectionHead(
           title: t.bilimusic.chartsHeading,
@@ -110,7 +111,7 @@ final class _BiliMusicChartsViewState extends ConsumerState<BiliMusicChartsView>
         else if (_error != null && _list.isEmpty)
           DsEmptyState(
             icon: const DsIcon(DsIcons.trophy),
-            title: Text(t.bilimusic.searchFailed),
+            title: Text(t.bilimusic.loadFailed),
             description: Text(_error!),
             actions: [
               DsButton(
@@ -221,12 +222,13 @@ final class _BiliMusicChartsViewState extends ConsumerState<BiliMusicChartsView>
 }
 
 /// The medal a podium place wears: a filled disc in the place's own color
-/// — red, orange, accent — with the rank in white over the cover.
+/// — red, orange, accent — with the rank in the fill's own ink over the
+/// cover, ringed by a bright rim that lifts it off any picture.
 Widget _medalDisc(DsColors colors, int place) {
-  final discColor = switch (place) {
-    1 => colors.danger.fill,
-    2 => colors.warning.fill,
-    _ => colors.accent,
+  final (discColor, onDisc) = switch (place) {
+    1 => (colors.danger.fill, colors.danger.onFill),
+    2 => (colors.warning.fill, colors.warning.onFill),
+    _ => (colors.accent, colors.onAccent),
   };
   return Container(
     width: 28,
@@ -234,12 +236,12 @@ Widget _medalDisc(DsColors colors, int place) {
     decoration: BoxDecoration(
       shape: BoxShape.circle,
       color: discColor,
-      border: Border.all(color: const Color(0xFFFFFFFF).withValues(alpha: 0.85), width: 1.5),
+      border: Border.all(color: OnVideoColors.foreground.withValues(alpha: 0.85), width: 1.5),
     ),
     child: Center(
       child: Text(
         '$place',
-        style: const TextStyle(color: Color(0xFFFFFFFF), fontSize: 13, fontWeight: FontWeight.w800, height: 1),
+        style: TextStyle(color: onDisc, fontSize: 13, fontWeight: FontWeight.w800, height: 1),
       ),
     ),
   );

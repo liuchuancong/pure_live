@@ -47,7 +47,7 @@ final class MusicRowPill extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: theme.typography.caption.copyWith(fontSize: 10, color: foreground, fontWeight: FontWeight.w600),
+              style: theme.typography.overline.copyWith(color: foreground, fontWeight: FontWeight.w600),
             ),
           ],
         ),

@@ -297,7 +297,6 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
             child: Text(
               qualityText,
               style: theme.typography.caption.copyWith(
-                fontSize: 10,
                 fontWeight: FontWeight.w700,
                 color: playback.offline ? colors.success.text : colors.text,
               ),
@@ -341,12 +340,20 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
           spacing: DsSpace.s4,
           children: [
             DsIcon(DsIcons.timer, size: 12, color: colors.accentText),
-            Text(
-              playback.pauseAfterCurrent
-                  ? t.bilimusic.sleepAfterCurrent
-                  : biliFormatSleepRemaining(playback.sleepRemaining!),
-              style: theme.typography.numeric(
-                theme.typography.caption.copyWith(fontSize: 11, color: colors.accentText, fontWeight: FontWeight.w600),
+            Flexible(
+              child: Text(
+                playback.pauseAfterCurrent
+                    ? t.bilimusic.sleepAfterCurrent
+                    : biliFormatSleepRemaining(playback.sleepRemaining!),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.typography.numeric(
+                  theme.typography.caption.copyWith(
+                    fontSize: 11,
+                    color: colors.accentText,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
             ),
           ],
@@ -371,52 +378,53 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
       ),
     );
 
-    Widget moreButton({required bool includeRate, required bool includeQuality, required bool includeEq}) => DsMenuAnchor(
-      semanticLabel: t.common.more,
-      align: DsAlign.end,
-      items: [
-        if (includeQuality)
-          DsMenuItem.submenu(
-            leading: const DsIcon(DsIcons.audioLines),
-            label: Text('${t.bilimusic.qualityLabel} · $qualityText'),
-            submenu: qualityMenuItems(),
+    Widget moreButton({required bool includeRate, required bool includeQuality, required bool includeEq}) =>
+        DsMenuAnchor(
+          semanticLabel: t.common.more,
+          align: DsAlign.end,
+          items: [
+            if (includeQuality)
+              DsMenuItem.submenu(
+                leading: const DsIcon(DsIcons.audioLines),
+                label: Text('${t.bilimusic.qualityLabel} · $qualityText'),
+                submenu: qualityMenuItems(),
+              ),
+            if (includeRate)
+              DsMenuItem.submenu(
+                leading: const DsIcon(DsIcons.gauge),
+                label: Text('${t.bilimusic.rateLabel} · ${playerRateLabel(playback.rate)}'),
+                submenu: rateMenuItems(),
+              ),
+            if (includeEq)
+              DsMenuItem(
+                leading: const DsIcon(DsIcons.waves),
+                label: Text(t.bilimusic.effectsTitle),
+                onPressed: () => unawaited(biliOpenEqQuickSheet(context)),
+              ),
+            DsMenuItem.submenu(
+              leading: const DsIcon(DsIcons.timer),
+              label: Text(t.bilimusic.sleepTimer),
+              submenu: sleepMenuItems(),
+            ),
+            DsMenuItem(
+              leading: const DsIcon(DsIcons.download),
+              label: Text(t.bilimusic.download),
+              onPressed: () => biliDownloadSongsWithToast(context, ref, [song]),
+            ),
+            DsMenuItem(
+              leading: const DsIcon(DsIcons.listPlus),
+              label: Text(t.bilimusic.addToPlaylist),
+              onPressed: () => unawaited(biliShowAddToPlaylistDialog(context, ref, [song])),
+            ),
+          ],
+          builder: (context, menu, _) => DsButton.icon(
+            variant: DsButtonVariant.ghost,
+            size: DsSize.sm,
+            semanticLabel: t.common.more,
+            icon: const DsIcon(DsIcons.ellipsisVertical, size: 16),
+            onPressed: menu.toggle,
           ),
-        if (includeRate)
-          DsMenuItem.submenu(
-            leading: const DsIcon(DsIcons.gauge),
-            label: Text('${t.bilimusic.rateLabel} · ${playerRateLabel(playback.rate)}'),
-            submenu: rateMenuItems(),
-          ),
-        if (includeEq)
-          DsMenuItem(
-            leading: const DsIcon(DsIcons.waves),
-            label: Text(t.bilimusic.effectsTitle),
-            onPressed: () => unawaited(biliOpenEqQuickSheet(context)),
-          ),
-        DsMenuItem.submenu(
-          leading: const DsIcon(DsIcons.timer),
-          label: Text(t.bilimusic.sleepTimer),
-          submenu: sleepMenuItems(),
-        ),
-        DsMenuItem(
-          leading: const DsIcon(DsIcons.download),
-          label: Text(t.bilimusic.download),
-          onPressed: () => biliDownloadSongsWithToast(context, ref, [song]),
-        ),
-        DsMenuItem(
-          leading: const DsIcon(DsIcons.listPlus),
-          label: Text(t.bilimusic.addToPlaylist),
-          onPressed: () => unawaited(biliShowAddToPlaylistDialog(context, ref, [song])),
-        ),
-      ],
-      builder: (context, menu, _) => DsButton.icon(
-        variant: DsButtonVariant.ghost,
-        size: DsSize.sm,
-        semanticLabel: t.common.more,
-        icon: const DsIcon(DsIcons.ellipsisVertical, size: 16),
-        onPressed: menu.toggle,
-      ),
-    );
+        );
 
     Widget transport({required bool wide}) => Row(
       mainAxisSize: MainAxisSize.min,
@@ -451,11 +459,22 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
       mainAxisSize: MainAxisSize.min,
       spacing: DsSpace.s6,
       children: [
-        if (sleepActive) sleepChip(),
+        // The chip yields before the row does: with the timer on, a standing
+        // seat for it plus the clock and the slider's own seat overflowed the
+        // right group at the expanded bar's floor.
+        if (sleepActive) Flexible(child: sleepChip()),
         if (expanded)
-          Text(
-            '${biliFormatClock(playback.position.inMilliseconds)} / ${biliFormatClock(totalMs)}',
-            style: theme.typography.numeric(theme.typography.caption.copyWith(color: colors.textMuted, fontSize: 11)),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerEnd,
+              child: Text(
+                '${biliFormatClock(playback.position.inMilliseconds)} / ${biliFormatClock(totalMs)}',
+                style: theme.typography.numeric(
+                  theme.typography.caption.copyWith(color: colors.textMuted, fontSize: 11),
+                ),
+              ),
+            ),
           ),
         qualityPill(),
         if (expanded) ratePill(),
@@ -481,12 +500,16 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
             ),
             onPressed: () => unawaited(controller.setMuted(muted: !playback.muted)),
           ),
-          SizedBox(
-            width: 84,
-            child: DsSlider(
-              value: effectiveVolume,
-              semanticLabel: t.player.volume,
-              onChanged: (value) => unawaited(controller.setVolume(value)),
+          // The slider yields before the row does: 84 px is only its
+          // ceiling, the music bar's own rule.
+          Flexible(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 84),
+              child: DsSlider(
+                value: effectiveVolume,
+                semanticLabel: t.player.volume,
+                onChanged: (value) => unawaited(controller.setVolume(value)),
+              ),
             ),
           ),
         ],
@@ -556,7 +579,9 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
                                           color: isFavorite ? colors.danger.fill : null,
                                         ),
                                         onPressed: () {
-                                          final added = ref.read(biliMusicLibraryProvider.notifier).toggleFavorite(song);
+                                          final added = ref
+                                              .read(biliMusicLibraryProvider.notifier)
+                                              .toggleFavorite(song);
                                           showDsToast(
                                             context: context,
                                             title: added ? t.bilimusic.collected : t.bilimusic.favorited,
@@ -583,11 +608,7 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
                                   variant: DsButtonVariant.ghost,
                                   size: DsSize.sm,
                                   semanticLabel: t.bilimusic.collect,
-                                  icon: DsIcon(
-                                    DsIcons.heart,
-                                    size: 16,
-                                    color: isFavorite ? colors.danger.fill : null,
-                                  ),
+                                  icon: DsIcon(DsIcons.heart, size: 16, color: isFavorite ? colors.danger.fill : null),
                                   onPressed: () {
                                     final added = ref.read(biliMusicLibraryProvider.notifier).toggleFavorite(song);
                                     showDsToast(

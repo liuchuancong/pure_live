@@ -168,6 +168,7 @@
   "decoderLessons": "设备解码记录",
   "decoderLessonsCount": "已记住 {count} 条解码失败，选流时会跳过它们",
   "decoderLessonsEmpty": "还没有解码失败记录，选流按平台声明",
+  "decoderLessonsResetDesc": "将清除已记住的 {count} 条解码失败记录，选流恢复按平台声明",
   "decoderResetDone": "已清除 {count} 条设备解码记录",
   "favoriteCheck": "检查更新",
   "favoriteChecking": "检查更新 {done}/{total}…",

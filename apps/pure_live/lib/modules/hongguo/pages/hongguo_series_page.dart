@@ -175,7 +175,10 @@ final class _HongguoSeriesPageState extends ConsumerState<HongguoSeriesPage> {
         // menu.
         final side = constraints.maxWidth >= 1000 ? DsSpace.s24 : LiveWindow.pageInset(constraints.maxWidth);
         return SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(side, DsSpace.s12, side, DsSpace.s24),
+          // The bottom padding pays the gesture bar's own inset: a pushed
+          // route gets no shell bottom safety, so the last comment row would
+          // otherwise sit under it.
+          padding: EdgeInsets.fromLTRB(side, DsSpace.s12, side, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1100),

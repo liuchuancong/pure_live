@@ -1767,14 +1767,20 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
       return _withTrayPlayback(
         Scaffold(
           backgroundColor: colors.canvas,
-          body: CallbackShortcuts(
-            bindings: {
-              const SingleActivator(LogicalKeyboardKey.escape): _leave,
-              if (!tv)
-                const SingleActivator(LogicalKeyboardKey.keyI): () =>
-                    ref.read(playerStatsVisibleProvider.notifier).toggle(),
-            },
-            child: Focus(autofocus: true, child: _playerSurface(context, immersive: true)),
+          // The notch's inset is paid once here, the way the huya page's
+          // own body does: a phone's top strip would otherwise sit under
+          // the status bar, while the picture keeps its bottom edge.
+          body: SafeArea(
+            bottom: false,
+            child: CallbackShortcuts(
+              bindings: {
+                const SingleActivator(LogicalKeyboardKey.escape): _leave,
+                if (!tv)
+                  const SingleActivator(LogicalKeyboardKey.keyI): () =>
+                      ref.read(playerStatsVisibleProvider.notifier).toggle(),
+              },
+              child: Focus(autofocus: true, child: _playerSurface(context, immersive: true)),
+            ),
           ),
         ),
       );

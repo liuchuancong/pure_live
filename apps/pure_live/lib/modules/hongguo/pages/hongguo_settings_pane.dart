@@ -16,6 +16,7 @@ import 'package:pure_live/modules/hongguo/controller/hongguo_decoder.dart' show 
 import 'package:pure_live/modules/hongguo/controller/hongguo_settings.dart';
 import 'package:pure_live/modules/hongguo/widgets/hongguo_card_preview.dart' show showHongguoCardPreview;
 import 'package:pure_live/shared/player/player_rate_label.dart' show playerRateLabel;
+import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 /// The station's own settings, split the way every module's are: the
 /// rendition an episode opens with on its own page, the poster card's pieces,
@@ -76,6 +77,18 @@ final class HongguoSettingsPane extends ConsumerWidget {
               onPressed: learned.isEmpty
                   ? null
                   : () async {
+                      // The lessons are the player's own learning, but a reset
+                      // drops them all at one tap: it asks first, the way the
+                      // module's clears do.
+                      final confirmed = await showAppConfirm(
+                        context: context,
+                        title: t.hongguo.decoderLessons,
+                        description: t.hongguo.decoderLessonsResetDesc(count: learned.length),
+                        confirmLabel: t.common.confirm,
+                        cancelLabel: t.common.cancel,
+                        destructive: true,
+                      );
+                      if (!confirmed || !context.mounted) return;
                       final count = learned.length;
                       await ref.read(hongguoDecoderLessonsProvider.notifier).reset();
                       if (context.mounted) {

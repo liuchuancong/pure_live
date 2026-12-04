@@ -1049,6 +1049,9 @@ class Translations$bilimusic$zh_CN {
 	/// zh-CN: '搜索失败'
 	String get searchFailed => '搜索失败';
 
+	/// zh-CN: '加载失败'
+	String get loadFailed => '加载失败';
+
 	/// zh-CN: '加载更多'
 	String get loadMore => '加载更多';
 
@@ -2737,6 +2740,9 @@ class Translations$hongguo$zh_CN {
 
 	/// zh-CN: '还没有解码失败记录，选流按平台声明'
 	String get decoderLessonsEmpty => '还没有解码失败记录，选流按平台声明';
+
+	/// zh-CN: '将清除已记住的 {count} 条解码失败记录，选流恢复按平台声明'
+	String decoderLessonsResetDesc({required Object count}) => '将清除已记住的 ${count} 条解码失败记录，选流恢复按平台声明';
 
 	/// zh-CN: '已清除 {count} 条设备解码记录'
 	String decoderResetDone({required Object count}) => '已清除 ${count} 条设备解码记录';
@@ -15223,6 +15229,7 @@ extension on Translations {
 			'bilimusic.searchEmpty' => '输入关键词开始搜歌',
 			'bilimusic.searchEmptyDescription' => '支持搜索 Bilibili 视频、音频合集与多 P 分集，自动按音频流播放。',
 			'bilimusic.searchFailed' => '搜索失败',
+			'bilimusic.loadFailed' => '加载失败',
 			'bilimusic.loadMore' => '加载更多',
 			'bilimusic.collect' => '收藏到我喜欢的',
 			'bilimusic.favorited' => '已取消收藏',
@@ -15273,9 +15280,9 @@ extension on Translations {
 			'bilimusic.modeRepeatAll' => '列表循环',
 			'bilimusic.modeRepeatOne' => '单曲循环',
 			'bilimusic.modeShuffle' => '随机播放',
-			'bilimusic.settingsPlaybackSection' => '播放与音频',
 			_ => null,
 		} ?? switch (path) {
+			'bilimusic.settingsPlaybackSection' => '播放与音频',
 			'bilimusic.settingsDefaultPlayMode' => '播放模式',
 			'bilimusic.settingsDefaultPlayModeDesc' => '控制队列播放完当前曲目后的切歌方式，与播放栏保持同步。',
 			'bilimusic.settingsPreferDashAudio' => '优先 DASH 音频流',
@@ -15776,6 +15783,7 @@ extension on Translations {
 			'hongguo.decoderLessons' => '设备解码记录',
 			'hongguo.decoderLessonsCount' => ({required Object count}) => '已记住 ${count} 条解码失败，选流时会跳过它们',
 			'hongguo.decoderLessonsEmpty' => '还没有解码失败记录，选流按平台声明',
+			'hongguo.decoderLessonsResetDesc' => ({required Object count}) => '将清除已记住的 ${count} 条解码失败记录，选流恢复按平台声明',
 			'hongguo.decoderResetDone' => ({required Object count}) => '已清除 ${count} 条设备解码记录',
 			'hongguo.favoriteCheck' => '检查更新',
 			'hongguo.favoriteChecking' => ({required Object done, required Object total}) => '检查更新 ${done}/${total}…',
@@ -15786,10 +15794,10 @@ extension on Translations {
 			'hongguo.favoriteAdded' => ({required Object count}) => '新增 ${count} 集',
 			'hongguo.favoriteTotal' => ({required Object total}) => '共 ${total} 集',
 			'hongguo.favoriteTotalAdded' => ({required Object total, required Object added}) => '共 ${total} 集（+${added}）',
-			'hongguo.favoriteTotalPending' => '总集数待更新',
-			'hongguo.favoriteWatchedTo' => ({required Object index}) => '看到第 ${index} 集',
 			_ => null,
 		} ?? switch (path) {
+			'hongguo.favoriteTotalPending' => '总集数待更新',
+			'hongguo.favoriteWatchedTo' => ({required Object index}) => '看到第 ${index} 集',
 			'hongguo.favoriteBadge' => ({required Object count}) => '${count} 部有新集',
 			'hongguo.reviews' => '剧评',
 			'hongguo.reviewsEpisode' => '本集评论',
@@ -16300,10 +16308,10 @@ extension on Translations {
 			'music.plazaFilterTitle' => '筛选歌单',
 			'music.plazaFilterSorts' => '排序',
 			'music.plazaFilterGroups' => '分类',
-			'music.plazaFilterTags' => '标签',
-			'music.plazaFilterDone' => '完成',
 			_ => null,
 		} ?? switch (path) {
+			'music.plazaFilterTags' => '标签',
+			'music.plazaFilterDone' => '完成',
 			'music.sortRecommend' => '推荐',
 			'music.sortHot' => '最热',
 			'music.sortNew' => '最新',
@@ -16814,10 +16822,10 @@ extension on Translations {
 			'music.syncEdit' => '修改',
 			'music.syncHistory' => '历史地址',
 			'music.syncHistoryTitle' => '连接历史',
-			'music.syncHistoryEmpty' => '这里啥也没有😮',
-			'music.syncHistoryDesc' => '连接过的服务器地址，点击选用。',
 			_ => null,
 		} ?? switch (path) {
+			'music.syncHistoryEmpty' => '这里啥也没有😮',
+			'music.syncHistoryDesc' => '连接过的服务器地址，点击选用。',
 			'music.syncChoose' => '选择',
 			'music.syncAuthCode' => '连接码',
 			'music.syncAuthCodeHint' => '服务端显示的连接码',
@@ -17328,10 +17336,10 @@ extension on Translations {
 			'recorder.failureStopFailed' => '录制停止失败',
 			'recorder.failureGeneric' => '录制操作失败',
 			'recorder.warningSizeCap' => '到达单个文件大小上限，这段录制已停止；分段已保留',
-			'recorder.stateIdle' => '未在录制',
-			'room.opening' => '正在打开房间',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.stateIdle' => '未在录制',
+			'room.opening' => '正在打开房间',
 			'room.follow' => '关注',
 			'room.unfollow' => '已关注',
 			'room.unfollowAction' => '不再关注',
@@ -17842,10 +17850,10 @@ extension on Translations {
 			'settings.proxyPasswordClear' => '清除已保存的密码',
 			'settings.proxyPasswordClearDesc' => '清除后按无认证方式访问。',
 			'settings.proxyModeOff' => '不使用代理',
-			'settings.proxyModeOffDesc' => '点播、节目单与备份的请求都直连。',
-			'settings.proxyModeSystem' => '跟随系统代理',
 			_ => null,
 		} ?? switch (path) {
+			'settings.proxyModeOffDesc' => '点播、节目单与备份的请求都直连。',
+			'settings.proxyModeSystem' => '跟随系统代理',
 			'settings.proxyModeSystemDesc' => '跟随系统配置的 HTTP 代理。',
 			'settings.proxyModeManual' => '手动代理',
 			'settings.proxyModeManualDesc' => '使用下方填写的主机与端口。',
@@ -18356,10 +18364,10 @@ extension on Translations {
 			'settings.playerGuideEntryHardwareSwitchBody' => '让显卡代替 CPU 解码视频。开启后 CPU 占用低、发热小；关闭则走软解，兼容性最好，老机器反而可能更流畅。',
 			'settings.playerGuideEntryHwdecTitle' => '--hwdec',
 			'settings.playerGuideEntryHwdecBody' => '具体用哪种硬解路径。auto 全部尝试（个别机型可能花屏）；auto-safe 只用白名单内的安全路径（推荐）；带 -copy 的变体把解码结果拷回内存，滤镜和截图需要它。',
-			'settings.playerGuideEntryVoTitle' => '--vo',
-			'settings.playerGuideEntryVoBody' => 'mpv 把画面画到哪里。libmpv 画进 Flutter 纹理（内嵌播放器，默认）；gpu/gpu-next/direct3d 会打开独立的 mpv 原生窗口（不在应用画面内）；null 不渲染画面。',
 			_ => null,
 		} ?? switch (path) {
+			'settings.playerGuideEntryVoTitle' => '--vo',
+			'settings.playerGuideEntryVoBody' => 'mpv 把画面画到哪里。libmpv 画进 Flutter 纹理（内嵌播放器，默认）；gpu/gpu-next/direct3d 会打开独立的 mpv 原生窗口（不在应用画面内）；null 不渲染画面。',
 			'settings.playerGuideEntryAoTitle' => '--ao',
 			'settings.playerGuideEntryAoBody' => 'mpv 把声音送到哪个系统通道。Windows 用 wasapi，Android 用 audiotrack/aaudio/opensles；null 表示静音。',
 			'settings.playerGuideEntryPresetDefaultTitle' => '均衡（推荐起点）',
@@ -18870,10 +18878,10 @@ extension on Translations {
 			'settings.hongguoQuality' => '默认清晰度',
 			'settings.hongguoQualityDesc' => '打开剧集时优先的清晰度。',
 			'settings.hongguoCardVisibleContent' => '卡片显示内容',
-			'settings.hongguoCardRank' => '榜单排名',
-			'settings.hongguoCardTags' => '来源标签',
 			_ => null,
 		} ?? switch (path) {
+			'settings.hongguoCardRank' => '榜单排名',
+			'settings.hongguoCardTags' => '来源标签',
 			'settings.hongguoCardEpisodes' => '集数',
 			'settings.hongguoCardToday' => '今日标记',
 			'settings.hongguoCardScore' => '评分',
@@ -19384,10 +19392,10 @@ extension on Translations {
 			'vod.seekPreview' => '进度条预览',
 			'vod.seekPreviewDesc' => '指针停在进度条上时，显示那一帧的画面和它的时间。',
 			'vod.silentNotice' => '这个清晰度只有画面，没有声音；换一个清晰度试试。',
-			'vod.opening' => '正在打开视频…',
-			'vod.openFailed' => '视频打开失败',
 			_ => null,
 		} ?? switch (path) {
+			'vod.opening' => '正在打开视频…',
+			'vod.openFailed' => '视频打开失败',
 			'vod.up' => 'UP主',
 			'vod.uploaderVideos' => ({required Object count}) => '${count} 个视频',
 			'vod.openingSpeed' => '默认倍速',

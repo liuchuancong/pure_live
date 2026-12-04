@@ -168,6 +168,7 @@
   "decoderLessons": "Decoder notes",
   "decoderLessonsCount": "{count} decode failures remembered; those renditions are skipped",
   "decoderLessonsEmpty": "No decode failures yet; the ladder follows the platform's claims",
+  "decoderLessonsResetDesc": "Drops the {count} decode failures remembered; the ladder follows the platform's claims again",
   "decoderResetDone": "Cleared {count} decoder notes",
   "favoriteCheck": "Check for updates",
   "favoriteChecking": "Checking {done}/{total}…",

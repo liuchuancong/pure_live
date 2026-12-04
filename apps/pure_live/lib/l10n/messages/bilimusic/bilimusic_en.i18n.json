@@ -10,6 +10,7 @@
   "searchEmpty": "Search to start listening",
   "searchEmptyDescription": "Find Bilibili videos, music compilations and multi-part uploads with audio-priority playback.",
   "searchFailed": "Search failed",
+  "loadFailed": "Couldn't load",
   "loadMore": "Load more",
   "collect": "Add to Favorites",
   "favorited": "Removed from Favorites",

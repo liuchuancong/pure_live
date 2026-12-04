@@ -417,6 +417,7 @@ class _Translations$bilimusic$en extends Translations$bilimusic$zh_CN {
 	@override String get searchEmpty => 'Search to start listening';
 	@override String get searchEmptyDescription => 'Find Bilibili videos, music compilations and multi-part uploads with audio-priority playback.';
 	@override String get searchFailed => 'Search failed';
+	@override String get loadFailed => 'Couldn\'t load';
 	@override String get loadMore => 'Load more';
 	@override String get collect => 'Add to Favorites';
 	@override String get favorited => 'Removed from Favorites';
@@ -1004,6 +1005,7 @@ class _Translations$hongguo$en extends Translations$hongguo$zh_CN {
 	@override String get decoderLessons => 'Decoder notes';
 	@override String decoderLessonsCount({required Object count}) => '${count} decode failures remembered; those renditions are skipped';
 	@override String get decoderLessonsEmpty => 'No decode failures yet; the ladder follows the platform\'s claims';
+	@override String decoderLessonsResetDesc({required Object count}) => 'Drops the ${count} decode failures remembered; the ladder follows the platform\'s claims again';
 	@override String decoderResetDone({required Object count}) => 'Cleared ${count} decoder notes';
 	@override String get favoriteCheck => 'Check for updates';
 	@override String favoriteChecking({required Object done, required Object total}) => 'Checking ${done}/${total}…';
@@ -5600,6 +5602,7 @@ extension on TranslationsEn {
 			'bilimusic.searchEmpty' => 'Search to start listening',
 			'bilimusic.searchEmptyDescription' => 'Find Bilibili videos, music compilations and multi-part uploads with audio-priority playback.',
 			'bilimusic.searchFailed' => 'Search failed',
+			'bilimusic.loadFailed' => 'Couldn\'t load',
 			'bilimusic.loadMore' => 'Load more',
 			'bilimusic.collect' => 'Add to Favorites',
 			'bilimusic.favorited' => 'Removed from Favorites',
@@ -5650,9 +5653,9 @@ extension on TranslationsEn {
 			'bilimusic.modeRepeatAll' => 'Repeat all',
 			'bilimusic.modeRepeatOne' => 'Repeat one',
 			'bilimusic.modeShuffle' => 'Shuffle',
-			'bilimusic.settingsPlaybackSection' => 'Playback & audio',
 			_ => null,
 		} ?? switch (path) {
+			'bilimusic.settingsPlaybackSection' => 'Playback & audio',
 			'bilimusic.settingsDefaultPlayMode' => 'Playback mode',
 			'bilimusic.settingsDefaultPlayModeDesc' => 'Controls how the queue advances after a track ends, synced with the player bar.',
 			'bilimusic.settingsPreferDashAudio' => 'Prefer DASH audio stream',
@@ -6153,6 +6156,7 @@ extension on TranslationsEn {
 			'hongguo.decoderLessons' => 'Decoder notes',
 			'hongguo.decoderLessonsCount' => ({required Object count}) => '${count} decode failures remembered; those renditions are skipped',
 			'hongguo.decoderLessonsEmpty' => 'No decode failures yet; the ladder follows the platform\'s claims',
+			'hongguo.decoderLessonsResetDesc' => ({required Object count}) => 'Drops the ${count} decode failures remembered; the ladder follows the platform\'s claims again',
 			'hongguo.decoderResetDone' => ({required Object count}) => 'Cleared ${count} decoder notes',
 			'hongguo.favoriteCheck' => 'Check for updates',
 			'hongguo.favoriteChecking' => ({required Object done, required Object total}) => 'Checking ${done}/${total}…',
@@ -6163,10 +6167,10 @@ extension on TranslationsEn {
 			'hongguo.favoriteAdded' => ({required Object count}) => '${count} new',
 			'hongguo.favoriteTotal' => ({required Object total}) => '${total} episodes',
 			'hongguo.favoriteTotalAdded' => ({required Object total, required Object added}) => '${total} episodes (+${added})',
-			'hongguo.favoriteTotalPending' => 'Episode count pending',
-			'hongguo.favoriteWatchedTo' => ({required Object index}) => 'Watched to episode ${index}',
 			_ => null,
 		} ?? switch (path) {
+			'hongguo.favoriteTotalPending' => 'Episode count pending',
+			'hongguo.favoriteWatchedTo' => ({required Object index}) => 'Watched to episode ${index}',
 			'hongguo.favoriteBadge' => ({required Object count}) => '${count} with new episodes',
 			'hongguo.reviews' => 'Series reviews',
 			'hongguo.reviewsEpisode' => 'This episode',
@@ -6677,10 +6681,10 @@ extension on TranslationsEn {
 			'music.plazaFilterTitle' => 'Filter playlists',
 			'music.plazaFilterSorts' => 'Sort',
 			'music.plazaFilterGroups' => 'Category',
-			'music.plazaFilterTags' => 'Tag',
-			'music.plazaFilterDone' => 'Done',
 			_ => null,
 		} ?? switch (path) {
+			'music.plazaFilterTags' => 'Tag',
+			'music.plazaFilterDone' => 'Done',
 			'music.sortRecommend' => 'Recommended',
 			'music.sortHot' => 'Hot',
 			'music.sortNew' => 'New',
@@ -7191,10 +7195,10 @@ extension on TranslationsEn {
 			'music.syncEdit' => 'Edit',
 			'music.syncHistory' => 'History address',
 			'music.syncHistoryTitle' => 'Connection history',
-			'music.syncHistoryEmpty' => 'Nothing here',
-			'music.syncHistoryDesc' => 'Addresses used before; tap one to use it.',
 			_ => null,
 		} ?? switch (path) {
+			'music.syncHistoryEmpty' => 'Nothing here',
+			'music.syncHistoryDesc' => 'Addresses used before; tap one to use it.',
 			'music.syncChoose' => 'Choose',
 			'music.syncAuthCode' => 'Auth code',
 			'music.syncAuthCodeHint' => 'The connection code shown by the server',
@@ -7705,10 +7709,10 @@ extension on TranslationsEn {
 			'recorder.failureStopFailed' => 'The recording failed to stop',
 			'recorder.failureGeneric' => 'The recording action failed',
 			'recorder.warningSizeCap' => 'The take reached its size cap and stopped; the segments are kept',
-			'recorder.stateIdle' => 'Not recording',
-			'room.opening' => 'Opening the room',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.stateIdle' => 'Not recording',
+			'room.opening' => 'Opening the room',
 			'room.follow' => 'Follow',
 			'room.unfollow' => 'Following',
 			'room.unfollowAction' => 'Unfollow',
@@ -8219,10 +8223,10 @@ extension on TranslationsEn {
 			'settings.proxyPasswordClear' => 'Clear the saved password',
 			'settings.proxyPasswordClearDesc' => 'After clearing, requests go unauthenticated.',
 			'settings.proxyModeOff' => 'No proxy',
-			'settings.proxyModeOffDesc' => 'The vod, guide and backup requests all go direct.',
-			'settings.proxyModeSystem' => 'Follow the system proxy',
 			_ => null,
 		} ?? switch (path) {
+			'settings.proxyModeOffDesc' => 'The vod, guide and backup requests all go direct.',
+			'settings.proxyModeSystem' => 'Follow the system proxy',
 			'settings.proxyModeSystemDesc' => 'Follows the system\'s own HTTP proxy.',
 			'settings.proxyModeManual' => 'Manual proxy',
 			'settings.proxyModeManualDesc' => 'Uses the host and port typed below.',
@@ -8733,10 +8737,10 @@ extension on TranslationsEn {
 			'settings.playerGuideEntryHardwareSwitchBody' => 'Let the GPU decode video instead of the CPU. Lower usage and heat when on; software decoding is the most compatible fallback and can be faster on old devices.',
 			'settings.playerGuideEntryHwdecTitle' => '--hwdec',
 			'settings.playerGuideEntryHwdecBody' => 'Which hardware decode path to use. auto tries everything (may glitch on some SoCs); auto-safe only whitelisted paths (recommended); -copy variants decode back into memory, needed by some filters and screenshots.',
-			'settings.playerGuideEntryVoTitle' => '--vo',
-			'settings.playerGuideEntryVoBody' => 'Where mpv draws the picture. libmpv renders into the Flutter texture (embedded, default); gpu/gpu-next/direct3d open a standalone mpv window (outside the app); null renders nothing.',
 			_ => null,
 		} ?? switch (path) {
+			'settings.playerGuideEntryVoTitle' => '--vo',
+			'settings.playerGuideEntryVoBody' => 'Where mpv draws the picture. libmpv renders into the Flutter texture (embedded, default); gpu/gpu-next/direct3d open a standalone mpv window (outside the app); null renders nothing.',
 			'settings.playerGuideEntryAoTitle' => '--ao',
 			'settings.playerGuideEntryAoBody' => 'Which system channel carries the sound. Windows: wasapi; Android: audiotrack/aaudio/opensles; null mutes.',
 			'settings.playerGuideEntryPresetDefaultTitle' => 'Balanced (recommended)',
@@ -9247,10 +9251,10 @@ extension on TranslationsEn {
 			'settings.hongguoQuality' => 'Default quality',
 			'settings.hongguoQualityDesc' => 'The rendition an episode opens with.',
 			'settings.hongguoCardVisibleContent' => 'Card visible content',
-			'settings.hongguoCardRank' => 'Board rank',
-			'settings.hongguoCardTags' => 'Source tags',
 			_ => null,
 		} ?? switch (path) {
+			'settings.hongguoCardRank' => 'Board rank',
+			'settings.hongguoCardTags' => 'Source tags',
 			'settings.hongguoCardEpisodes' => 'Episode count',
 			'settings.hongguoCardToday' => '“Today” marker',
 			'settings.hongguoCardScore' => 'Score',
@@ -9761,10 +9765,10 @@ extension on TranslationsEn {
 			'vod.seekPreview' => 'Seek preview',
 			'vod.seekPreviewDesc' => 'A paused pointer on the line shows that frame and its time.',
 			'vod.silentNotice' => 'This rendition has picture only; pick another quality for sound.',
-			'vod.opening' => 'Opening the video…',
-			'vod.openFailed' => 'The video could not be opened',
 			_ => null,
 		} ?? switch (path) {
+			'vod.opening' => 'Opening the video…',
+			'vod.openFailed' => 'The video could not be opened',
 			'vod.up' => 'Uploader',
 			'vod.uploaderVideos' => ({required Object count}) => '${count} videos',
 			'vod.openingSpeed' => 'Opening speed',

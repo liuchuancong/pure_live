@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/hongguo/controller/hongguo_account_state.dart'
     show hongguoAccountProvider, hongguoLoginSessionProvider;
+import 'package:pure_live/modules/hongguo/controller/hongguo_client.dart' show hongguoFailureText;
 
 /// The account's second way in: a phone number and the code the website
 /// passport sends it. The session behind it is the same one the QR code
@@ -68,7 +69,7 @@ final class _HongguoPhoneSignInState extends ConsumerState<HongguoPhoneSignIn> {
       });
       _startTicker();
     } on Object catch (error) {
-      if (mounted) setState(() => _error = '$error');
+      if (mounted) setState(() => _error = hongguoFailureText(error));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -86,7 +87,7 @@ final class _HongguoPhoneSignInState extends ConsumerState<HongguoPhoneSignIn> {
       // The session change rebuilds the account view into the signed-in one.
       if (mounted && ref.read(hongguoAccountProvider).signedIn) _code.clear();
     } on Object catch (error) {
-      if (mounted) setState(() => _error = '$error');
+      if (mounted) setState(() => _error = hongguoFailureText(error));
     } finally {
       if (mounted) setState(() => _verifying = false);
     }

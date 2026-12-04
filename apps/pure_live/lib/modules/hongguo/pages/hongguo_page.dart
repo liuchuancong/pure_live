@@ -1255,10 +1255,21 @@ final class _HistoryViewState extends ConsumerState<_HistoryView> {
     _leaveManaging();
   }
 
-  /// Forgets one row of this device's history; the shelf's own words say so.
-  void _removeRow(HongguoWatchProgress row) {
+  /// Forgets one row of this device's history, after the same ask the
+  /// clear-all and the batch delete make; the shelf's own words say so.
+  Future<void> _removeRow(HongguoWatchProgress row) async {
+    final t = context.t;
+    final confirmed = await showAppConfirm(
+      context: context,
+      title: t.hongguo.historyRemove,
+      description: t.hongguo.historyRemoveDesc,
+      confirmLabel: t.common.confirm,
+      cancelLabel: t.common.cancel,
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
     ref.read(hongguoLibraryProvider.notifier).removeHistory(row.seriesId);
-    showDsToast(context: context, title: context.t.hongguo.historyRemove);
+    showDsToast(context: context, title: t.hongguo.historyRemove);
   }
 
   void _leaveManaging() => setState(() {
@@ -1817,7 +1828,12 @@ final class _AccountViewState extends ConsumerState<_AccountView> {
       final library = ref.watch(hongguoLibraryProvider);
       final profile = account.profile;
       return SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(_hongguoPageInset(context), DsSpace.s4, _hongguoPageInset(context), DsSpace.s24),
+        padding: EdgeInsets.fromLTRB(
+          _hongguoPageInset(context),
+          DsSpace.s4,
+          _hongguoPageInset(context),
+          DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: DsSpace.s16,
@@ -2324,7 +2340,12 @@ final class _SeriesList extends StatelessWidget {
       );
     }
     return ListView.separated(
-      padding: EdgeInsets.fromLTRB(_hongguoPageInset(context), DsSpace.s4, _hongguoPageInset(context), DsSpace.s24),
+      padding: EdgeInsets.fromLTRB(
+        _hongguoPageInset(context),
+        DsSpace.s4,
+        _hongguoPageInset(context),
+        DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
+      ),
       itemCount: rows.length,
       separatorBuilder: (_, _) => const SizedBox(height: DsSpace.s8),
       itemBuilder: (context, index) {

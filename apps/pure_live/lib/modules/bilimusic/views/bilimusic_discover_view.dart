@@ -282,7 +282,7 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
 
     return ListView(
       controller: _scroll,
-      padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24),
+      padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
       children: [
         // The front door: the accent wash, the page's name, and the search
         // field with the genre tags as the opening move.
@@ -344,7 +344,7 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
         else if (_picksError != null && _picks.isEmpty)
           DsEmptyState(
             icon: const DsIcon(DsIcons.music),
-            title: Text(t.bilimusic.searchFailed),
+            title: Text(t.bilimusic.loadFailed),
             description: Text(_picksError!),
             actions: [
               DsButton(
@@ -497,7 +497,7 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
                   ),
                 )
               : ListView.builder(
-                  padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s24),
+                  padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
                   itemCount: _hits.length + 1 + (_hasMore ? 1 : 0),
                   itemBuilder: (context, i) {
                     if (i == 0) return const BiliSongTableHeader(trailingWidth: 140);
@@ -510,7 +510,9 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
                           child: DsButton(
                             variant: DsButtonVariant.secondary,
                             size: DsSize.sm,
-                            onPressed: _searching ? null : () => unawaited(_loadSearchPage(_searchPage + 1, fresh: false)),
+                            onPressed: _searching
+                                ? null
+                                : () => unawaited(_loadSearchPage(_searchPage + 1, fresh: false)),
                             child: _searching ? const DsSpinner() : Text(t.bilimusic.loadMore),
                           ),
                         ),

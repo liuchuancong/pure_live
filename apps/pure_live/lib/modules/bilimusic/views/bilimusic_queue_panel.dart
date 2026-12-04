@@ -21,11 +21,8 @@ Future<void> biliOpenQueuePanel(BuildContext context) {
   final t = context.t;
   return showAppPanel<void>(
     context: context,
-    builder: (context) => AppPanel(
-      title: Text(t.bilimusic.queue),
-      scrollable: false,
-      child: const BiliMusicQueuePanel(inSheet: true),
-    ),
+    builder: (context) =>
+        AppPanel(title: Text(t.bilimusic.queue), scrollable: false, child: const BiliMusicQueuePanel(inSheet: true)),
   );
 }
 
@@ -93,10 +90,7 @@ final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel>
       return SizedBox(
         height: widget.inSheet ? 280 : null,
         child: Center(
-          child: DsEmptyState(
-            icon: const DsIcon(DsIcons.listMusic),
-            title: Text(t.bilimusic.queueEmpty),
-          ),
+          child: DsEmptyState(icon: const DsIcon(DsIcons.listMusic), title: Text(t.bilimusic.queueEmpty)),
         ),
       );
     }
@@ -181,17 +175,18 @@ final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel>
           child: Row(
             mainAxisSize: MainAxisSize.min,
             spacing: DsSpace.s6,
-            children: [
-              DsIcon(biliPlayModeIcon(playback.mode), size: 15),
-              Text(biliPlayModeLabel(t, playback.mode)),
-            ],
+            children: [DsIcon(biliPlayModeIcon(playback.mode), size: 15), Text(biliPlayModeLabel(t, playback.mode))],
           ),
         ),
-        Text(
-          filtering
-              ? t.bilimusic.queueFilteredOf(shown: visibleOrder.length, total: queue.length)
-              : t.bilimusic.songCount(count: queue.length),
-          style: theme.typography.caption.copyWith(color: colors.textMuted),
+        Flexible(
+          child: Text(
+            filtering
+                ? t.bilimusic.queueFilteredOf(shown: visibleOrder.length, total: queue.length)
+                : t.bilimusic.songCount(count: queue.length),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.typography.caption.copyWith(color: colors.textMuted),
+          ),
         ),
         const Spacer(),
         if (!filtering && currentOrderPos >= 0)
@@ -242,10 +237,7 @@ final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel>
     Widget listBody;
     if (visibleOrder.isEmpty) {
       listBody = Center(
-        child: DsEmptyState(
-          icon: const DsIcon(DsIcons.search),
-          title: Text(t.bilimusic.queueFilteredEmpty),
-        ),
+        child: DsEmptyState(icon: const DsIcon(DsIcons.search), title: Text(t.bilimusic.queueFilteredEmpty)),
       );
     } else if (canReorder) {
       listBody = SingleChildScrollView(

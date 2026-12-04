@@ -4,6 +4,70 @@
 > C live(multiview/recorder/room)+iptv · D vod+huya · E hongguo+bilimusic ·
 > F layouts/settings/公共组件 · G 复检收口。只保留最近有效记录。
 
+## 轮次 E：hongguo（红果短剧）+ bilimusic（B站音乐） — 2026-12-04
+
+**审查范围**：`lib/modules/hongguo/` pages 5 + widgets 8 文件、`lib/modules/bilimusic/` pages 4 +
+views 10 文件，另涉共享 `MusicRowPill`；controller/official 纯逻辑层不在 UI 范围，约 19k 行 UI。
+公共组件复查：`PageLayoutScope`/`app_dialog.dart` 自轮次 C 后无变化，健康。
+审查方式：3 个并行只读代理逐文件审 + 主会话逐项复核验证后才修改。
+
+### 修复（21 项，提交见 git log）
+
+| 文件 | 修复 |
+|---|---|
+| pages/bilimusic_player_page.dart | **P1** 顶栏 Row 无任何弹性：返回胶囊+音质胶囊+歌词源胶囊（`Text` 无界增长）+右侧 6 按钮（≈264px）+窗口按钮，手机 360px 必溢出、桌面 300px 地板更甚 → 重构为 `LayoutBuilder` 三档：≥560 全量 6 按钮单 pill；<560 收藏+队列保留座位、EQ/睡眠/下载/加歌单/音质收进 overflow 菜单；<420 收窄为收藏+菜单（画窗口按钮时菜单独占全部动词，音质转 checked 菜单项）；歌词源胶囊包 `Flexible`+ellipsis（歌名可任意长）。另：facts 错误行 `maxLines` 1→3（网络错误长文案可读） |
+| views/bilimusic_now_playing_bar.dart | ① **P2** `soundEnd` 右组刚性溢出（对照 music 基线同位置先例注释）：音量滑杆 `SizedBox(84)` → `Flexible(ConstrainedBox(maxWidth: 84))`；睡眠 chip 包 `Flexible`+文本 ellipsis；时钟文本包 `Flexible+FittedBox(scaleDown)`——1020–1150 宽度档 + 睡眠激活不再溢出 ② quality pill `fontSize: 10` 钉死（低于最小档 11）→ 去钉死继承 caption |
+| views/bilimusic_charts_view.dart | `_medalDisc` 奖牌徽章硬编码白 `Color(0xFFFFFFFF)` 两处：数字白字在 danger/warning/accent 亮色填充上浅色主题对比度不足（multiview 同款先例）→ `danger.onFill`/`warning.onFill`/`onAccent` 语义墨色；描边圈 `0.85` 白 → `OnVideoColors.foreground.withValues(alpha: 0.85)`（渲染值不变，纯常量一致性）；榜单失败空态标题 `searchFailed` → 新键 `loadFailed` |
+| views/bilimusic_songlists_view.dart | 稍后再看/收藏夹/合集加载失败空态标题 `searchFailed`（"搜索失败"语义错位，×2）→ `loadFailed`；3 处滚动列表固定底 `s24` 补 `MediaQuery.paddingOf(context).bottom` |
+| views/bilimusic_discover_view.dart | 推荐流失败空态标题 `searchFailed` → `loadFailed`（搜索失败态 479 行是真搜索，保留原键）；2 处列表底 `s24` 补手势条 inset |
+| views/bilimusic_radio_view.dart | **静默失败**：种子 feed 与 related 拉取异常只清 loading 无任何反馈，用户点「换一批」无响应 → 补 `_error` 状态 + `DsEmptyState(loadFailed + 重试)`（对齐 charts 同款模式）；空态自绘 Container+Row → `DsEmptyState`（视图族形态一致）；列表底 `s24` 补 inset |
+| views/bilimusic_queue_panel.dart | 工具行计数文本（"显示 3 / 120 首"）无弹性，窄面板与模式按钮+3 图标键同排溢出 → 包 `Flexible`+ellipsis |
+| pages/bilimusic_page.dart | ① recent 行 4 个尾按钮全宽度常显，与同模块 playlist 页 <560 折叠 overflow 菜单形态不一致 → 对齐同款 compact 分档（表头 trailingWidth 同步 36/140）② `_resumeCard` 语义标签误用设置项文案 `settingsResumePlayback`（读屏把歌曲卡读成"续播设置"）→ 歌名+续播时刻组合标签 ③ recent 列表底 `s24` 补 inset |
+| pages/bilimusic_playlist_page.dart | 宽档表头 `trailingWidth: 104` 与实际 5 按钮（5×32+4×4=176px）错位，表头列与数据列不对齐 → 176；列表底 `s24` 补 inset（推入路由，手势条直接压尾行） |
+| pages/hongguo_player_page.dart | **P2** 沉浸分支（portrait/系统全屏/窗口全屏/PIP 共用）Scaffold body 无 SafeArea，`_topStrip`/动作列/解锁 pill/错误卡贴 raw top 边缘，刘海压住 → `SafeArea(bottom: false)` 包 body（对齐轮次 D huya 同款先例；桌面 padding=0 无变化；画面保持底边贴边） |
+| pages/hongguo_series_page.dart | 推入式详情页 `SingleChildScrollView` 底部固定 `s24`，手势条压最后一行评论 → 补 `MediaQuery.paddingOf(context).bottom` |
+| pages/hongguo_settings_pane.dart | 「解码器教训」重置一键清空学习数据无确认 → 补 `showAppConfirm(destructive: true)`（缓存/重置类项目基线；新键 `decoderLessonsResetDesc`） |
+| pages/hongguo_page.dart | 历史单条删除（菜单+行尾按钮，3 入口）直接删仅 toast，而同页清空/批量删均确认，与 live history 单删基线不一致 → `_removeRow` 补 `showAppConfirm(destructive: true)`（复用现有 `historyRemove/Desc` 键，无新增 i18n） |
+| widgets/hongguo_episode_shelf.dart | 跳集对话框 cancel 用 `ghost`（全库 31/34 的 cancel 用 secondary）→ 对齐 secondary |
+| widgets/hongguo_phone_sign_in.dart | 发送/验证失败直接上屏原始异常串 → 走模块既有 `hongguoFailureText` 映射（typed failure 显示人话，未知仍回退原串） |
+| shared/music/music_row_pills.dart | 共享行徽章 `fontSize: 10` 钉死（两音乐模块的 分P/已下载/续播 徽章全经它渲染，低于最小档）→ 继承 overline + w600 |
+
+### i18n
+
+新增 2 键（zh/en 同步）：`bilimusic.loadFailed`（加载失败 / Couldn't load）、
+`hongguo.decoderLessonsResetDesc(count)`；`dart run slang` 重新生成 translations*.g.dart。
+
+### 检查过、无需改动（要点）
+
+- bilimusic：`biliVideoRow` 4 键表头 140 对齐正确；加入歌单弹窗 DsDialog 内部滚动兜底、EQ/睡眠面板 `scrollable: true`、队列面板 90% 视高钳制；下载行删除/删文件/清空已完成/删歌单/清空队列确认齐全；触屏可达性（trailing 常显、封面 hover 由整行 press 兜底、⋮ 常显）优于 music 已修基线；inset 全走 `PageLayoutScope.insetOf`；空态 title/desc 全部异句；`'Bilibili'/'AUTO'/'192K'` 为品牌/制式豁免。
+- hongguo：播放器 `fit` 已接全局画面比例（2508）、`PlayerIdleProgress` 在位（2829）、横屏 landscapeImmersive 返回 pill 已有 SafeArea；`_topStrip` 等长文本 ellipsis 齐全；下载页全部删除有确认（恢复默认目录与 vod/music/recorder 同惯例可逆，不判违规）；收藏单条取消为 toggle 类（成熟 APP 标准+live 同形态）不加确认；弹幕白字黑影/`Color(0x00000000)`/hover 遮罩为 on-video 与透明豁免档；`'${_wait}s'` 与全库 `'${seconds}s'` 数值单位形态一致；卡片预览重置有确认；评论/影评/空态四态齐全；episode shelf 自动滚至当前集、danmaku ticker 生命周期正确。
+
+### 有意不改 / 记入 DEVIATIONS.md
+
+- 红果「重置设备」无确认：与轮次 A music「吊销设备」同口径（设备身份可自动重注册）→ DEVIATIONS。
+- 卡片悬浮阴影字面量 `0x28000000` 与 `colors.overlay` 两派并存（各 3 处，跨 3 模块）→ DEVIATIONS。
+- 玻璃模式 tab 列表固定底边距为跨模块存量（live/music 部分），本轮已清 hongguo/bilimusic，其余留待 F/G → DEVIATIONS。
+- 下载页 build 期间同步扫盘（数据层反模式）→ DEVIATIONS。
+- 播放条 20px seek 命中层压内容行上缘：music 基线同款 `_BarProgress` 为刻意取舍（已记偏差），不动。
+- 队列「清除已播」无确认：与 music 模块同款操作一致（两模块形态统一），从严加确认反而制造不一致。
+- 队列单行移除无确认：music/bilimusic 两模块一致；歌单移除单曲同理（可逆，成熟 APP 标准）。
+- 远程详情行 3 键（缺收藏）vs discover/charts 4 键：不同列表语境的不同 affordance，非不合理。
+- `_revealPlaying` 60px 行高估算定位偏差：滚动逻辑，无运行时验证手段。
+- 原始异常串进 DsEmptyState.description 为全模块既有形态（charts/songlists/discover/downloads 一致），全局改造超出本轮。
+
+### 命令结果
+
+- `dart run slang`：成功（0.308s），新增 2 键后 translations*.g.dart 重新生成
+- `dart format lib/modules/bilimusic lib/modules/hongguo lib/shared/music/music_row_pills.dart lib/l10n`：65 files (16 changed)，其中 7 个非本轮修复文件为既有格式漂移已 `git checkout` 还原出提交
+- `dart analyze lib`：**No issues found!**
+
+### 说明
+
+未做运行时视觉验证，等用户构建后实测。顶栏三档分档的宽度档位（560/420）为静态推算（按
+`sizes.md=40`、触屏 44 footprint、caption 144 估算），实际观感待实测微调。
+
+---
+
 ## 轮次 C：live（multiview/recorder/room）+ iptv 模块 — 2026-12-04
 
 **审查范围**：`lib/modules/live/multiview/`（7 文件）、`lib/modules/live/recorder/pages/`（3 文件）、
