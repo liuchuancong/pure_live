@@ -1012,7 +1012,6 @@ class _Translations$hongguo$en extends Translations$hongguo$zh_CN {
 	@override String get decoderLessonsEmpty => 'No decode failures yet; the ladder follows the platform\'s claims';
 	@override String decoderLessonsResetDesc({required Object count}) => 'Drops the ${count} decode failures remembered; the ladder follows the platform\'s claims again';
 	@override String decoderResetDone({required Object count}) => 'Cleared ${count} decoder notes';
-	@override String get deviceResetDone => 'Device identity reset';
 	@override String get favoriteCheck => 'Check for updates';
 	@override String favoriteChecking({required Object done, required Object total}) => 'Checking ${done}/${total}…';
 	@override String favoriteChecked({required Object done, required Object total}) => 'Checked ${done}/${total} · done';
@@ -6193,13 +6192,12 @@ extension on TranslationsEn {
 			'hongguo.decoderLessonsEmpty' => 'No decode failures yet; the ladder follows the platform\'s claims',
 			'hongguo.decoderLessonsResetDesc' => ({required Object count}) => 'Drops the ${count} decode failures remembered; the ladder follows the platform\'s claims again',
 			'hongguo.decoderResetDone' => ({required Object count}) => 'Cleared ${count} decoder notes',
-			'hongguo.deviceResetDone' => 'Device identity reset',
 			'hongguo.favoriteCheck' => 'Check for updates',
 			'hongguo.favoriteChecking' => ({required Object done, required Object total}) => 'Checking ${done}/${total}…',
 			'hongguo.favoriteChecked' => ({required Object done, required Object total}) => 'Checked ${done}/${total} · done',
+			'hongguo.favoriteCheckedSome' => ({required Object done, required Object total, required Object failures}) => 'Checked ${done}/${total} · ${failures} failed, retry later',
 			_ => null,
 		} ?? switch (path) {
-			'hongguo.favoriteCheckedSome' => ({required Object done, required Object total, required Object failures}) => 'Checked ${done}/${total} · ${failures} failed, retry later',
 			'hongguo.favoriteRecentCheck' => 'Checked within the hour — refresh to check again',
 			'hongguo.favoriteNoFavorites' => 'Favorite a series to check for new episodes',
 			'hongguo.favoriteAdded' => ({required Object count}) => '${count} new',
@@ -6711,9 +6709,9 @@ extension on TranslationsEn {
 			'music.sourceNameTypeReal' => 'Real names',
 			'music.sourceAliasAll' => 'Aggregated',
 			'music.sourceAliasKw' => 'KW Music',
+			'music.sourceAliasKg' => 'KG Music',
 			_ => null,
 		} ?? switch (path) {
-			'music.sourceAliasKg' => 'KG Music',
 			'music.sourceAliasTx' => 'TX Music',
 			'music.sourceAliasWy' => 'WY Music',
 			'music.sourceAliasMg' => 'MG Music',
@@ -7225,9 +7223,9 @@ extension on TranslationsEn {
 			'music.eqRemovePresetConfirm' => ({required Object name}) => '"${name}" will be removed from my presets. This cannot be undone.',
 			'music.eqResetConfirm' => 'Every band and the preamp go back to zero; a hand-tuned curve not saved as a preset is lost.',
 			'music.songlistTabMine' => 'My playlists',
+			'music.songlistTabOnline' => 'Online',
 			_ => null,
 		} ?? switch (path) {
-			'music.songlistTabOnline' => 'Online',
 			'music.onlineUnsupported' => 'The current source does not serve online playlists',
 			'music.onlineEmpty' => 'No playlists under this tag',
 			'music.onlineLoadFailed' => 'Could not load the playlist',
@@ -7739,9 +7737,9 @@ extension on TranslationsEn {
 			'recorder.detailsTitle' => 'Recording details',
 			'recorder.detailsMetrics' => 'Recording',
 			'recorder.detailsLocation' => 'File',
+			'recorder.startRecording' => 'Start recording',
 			_ => null,
 		} ?? switch (path) {
-			'recorder.startRecording' => 'Start recording',
 			'recorder.failureGone' => 'The room is gone; the recording cannot start',
 			'recorder.failureBusy' => 'A recording for this room is already running',
 			'recorder.failureNoLine' => 'There is no line to record',
@@ -8253,9 +8251,9 @@ extension on TranslationsEn {
 			'settings.navNetwork' => 'Network',
 			'settings.proxy' => 'App proxy',
 			'settings.proxyHost' => 'Host',
+			'settings.proxyHostDesc' => 'The proxy server\'s address.',
 			_ => null,
 		} ?? switch (path) {
-			'settings.proxyHostDesc' => 'The proxy server\'s address.',
 			'settings.proxyPort' => 'Port',
 			'settings.proxyPortDesc' => 'The port the proxy listens on.',
 			'settings.proxyUsername' => 'Username',
@@ -8767,9 +8765,9 @@ extension on TranslationsEn {
 			'settings.mpvAdvanced' => 'mpv advanced',
 			'settings.mpvReset' => 'Restore the player defaults',
 			'settings.mpvResetConfirm' => 'These go back to their defaults:\n• Hardware decoding: on\n• Compatibility mode, RTX VSR: off\n• Force Stop Player: on\n• Custom drivers: off; the three drivers: default\nThe preferred quality in Video stays.',
+			'settings.mpvResetDone' => 'Defaults restored',
 			_ => null,
 		} ?? switch (path) {
-			'settings.mpvResetDone' => 'Defaults restored',
 			'settings.mpvDocs' => 'Open the mpv manual',
 			'settings.mpvDocsDesc' => 'Full descriptions for every property.',
 			'settings.playerGuide' => 'Player guide',
@@ -9281,9 +9279,9 @@ extension on TranslationsEn {
 			'settings.floatWindowSize' => 'Floating window size',
 			'settings.floatWindowSizeDesc' => 'Base window size; drag-resizing is remembered per orientation.',
 			'settings.floatWindowSmall' => 'Small',
+			'settings.floatWindowMedium' => 'Medium',
 			_ => null,
 		} ?? switch (path) {
-			'settings.floatWindowMedium' => 'Medium',
 			'settings.floatWindowLarge' => 'Large',
 			'settings.backgroundPauseDanmaku' => 'Pause the danmaku connection in background',
 			'settings.backgroundPauseDanmakuDesc' => 'Disconnects danmaku in the background, reconnects on return.',
@@ -9795,9 +9793,9 @@ extension on TranslationsEn {
 			'vod.seasonFollowOff' => 'Follow removed',
 			'vod.seasonFollowFailed' => 'Follow action failed',
 			'vod.description' => 'Description',
+			'vod.noDescription' => 'This video has no description.',
 			_ => null,
 		} ?? switch (path) {
-			'vod.noDescription' => 'This video has no description.',
 			'vod.nextPart' => 'Next part',
 			'vod.previousPart' => 'Previous part',
 			'vod.resumedAt' => ({required Object time}) => 'Resumed at ${time}',

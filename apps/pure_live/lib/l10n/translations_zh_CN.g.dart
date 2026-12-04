@@ -2762,9 +2762,6 @@ class Translations$hongguo$zh_CN {
 	/// zh-CN: '已清除 {count} 条设备解码记录'
 	String decoderResetDone({required Object count}) => '已清除 ${count} 条设备解码记录';
 
-	/// zh-CN: '设备身份已重置'
-	String get deviceResetDone => '设备身份已重置';
-
 	/// zh-CN: '检查更新'
 	String get favoriteCheck => '检查更新';
 
@@ -15880,13 +15877,12 @@ extension on Translations {
 			'hongguo.decoderLessonsEmpty' => '还没有解码失败记录，选流按平台声明',
 			'hongguo.decoderLessonsResetDesc' => ({required Object count}) => '将清除已记住的 ${count} 条解码失败记录，选流恢复按平台声明',
 			'hongguo.decoderResetDone' => ({required Object count}) => '已清除 ${count} 条设备解码记录',
-			'hongguo.deviceResetDone' => '设备身份已重置',
 			'hongguo.favoriteCheck' => '检查更新',
 			'hongguo.favoriteChecking' => ({required Object done, required Object total}) => '检查更新 ${done}/${total}…',
 			'hongguo.favoriteChecked' => ({required Object done, required Object total}) => '已检查 ${done}/${total} 部 · 检查完成',
+			'hongguo.favoriteCheckedSome' => ({required Object done, required Object total, required Object failures}) => '已检查 ${done}/${total} 部 · ${failures} 部失败，稍后可重试',
 			_ => null,
 		} ?? switch (path) {
-			'hongguo.favoriteCheckedSome' => ({required Object done, required Object total, required Object failures}) => '已检查 ${done}/${total} 部 · ${failures} 部失败，稍后可重试',
 			'hongguo.favoriteRecentCheck' => '最近一小时已检查，可手动刷新',
 			'hongguo.favoriteNoFavorites' => '收藏后可检查新集',
 			'hongguo.favoriteAdded' => ({required Object count}) => '新增 ${count} 集',
@@ -16398,9 +16394,9 @@ extension on Translations {
 			'music.sourceNameTypeReal' => '原名',
 			'music.sourceAliasAll' => '聚合大会',
 			'music.sourceAliasKw' => '小蜗音乐',
+			'music.sourceAliasKg' => '小枸音乐',
 			_ => null,
 		} ?? switch (path) {
-			'music.sourceAliasKg' => '小枸音乐',
 			'music.sourceAliasTx' => '小秋音乐',
 			'music.sourceAliasWy' => '小芸音乐',
 			'music.sourceAliasMg' => '小蜜音乐',
@@ -16912,9 +16908,9 @@ extension on Translations {
 			'music.eqRemovePresetConfirm' => ({required Object name}) => '「${name}」将从我的预设中移除，此操作无法撤销。',
 			'music.eqResetConfirm' => '所有频段与预放增益将归零，未保存为预设的手调曲线会丢失。',
 			'music.songlistTabMine' => '我的歌单',
+			'music.songlistTabOnline' => '在线歌单',
 			_ => null,
 		} ?? switch (path) {
-			'music.songlistTabOnline' => '在线歌单',
 			'music.onlineUnsupported' => '当前音乐源不支持在线歌单',
 			'music.onlineEmpty' => '该分类下暂无歌单',
 			'music.onlineLoadFailed' => '歌单加载失败',
@@ -17426,9 +17422,9 @@ extension on Translations {
 			'recorder.detailsTitle' => '录制详情',
 			'recorder.detailsMetrics' => '录制数据',
 			'recorder.detailsLocation' => '文件',
+			'recorder.startRecording' => '开始录制',
 			_ => null,
 		} ?? switch (path) {
-			'recorder.startRecording' => '开始录制',
 			'recorder.failureGone' => '房间已关闭，无法开始录制',
 			'recorder.failureBusy' => '这个房间已有录制在进行',
 			'recorder.failureNoLine' => '没有可以录制的线路',
@@ -17940,9 +17936,9 @@ extension on Translations {
 			'settings.navNetwork' => '网络',
 			'settings.proxy' => '应用代理',
 			'settings.proxyHost' => '主机',
+			'settings.proxyHostDesc' => '代理服务器地址。',
 			_ => null,
 		} ?? switch (path) {
-			'settings.proxyHostDesc' => '代理服务器地址。',
 			'settings.proxyPort' => '端口',
 			'settings.proxyPortDesc' => '代理服务器端口。',
 			'settings.proxyUsername' => '用户名',
@@ -18454,9 +18450,9 @@ extension on Translations {
 			'settings.mpvAdvanced' => 'mpv 高级设置',
 			'settings.mpvReset' => '恢复播放内核默认设置',
 			'settings.mpvResetConfirm' => '下面这些恢复默认值：\n• 开启硬解码：开\n• 兼容模式、RTX VSR：关\n• 播放器强制销毁：开\n• 自定义驱动与硬件加速：关；三个驱动：默认\n视频设置里的首选清晰度不变。',
+			'settings.mpvResetDone' => '已恢复默认设置',
 			_ => null,
 		} ?? switch (path) {
-			'settings.mpvResetDone' => '已恢复默认设置',
 			'settings.mpvDocs' => '打开 mpv 官方文档',
 			'settings.mpvDocsDesc' => '每个属性的完整说明。',
 			'settings.playerGuide' => '播放器指南',
@@ -18968,9 +18964,9 @@ extension on Translations {
 			'settings.floatWindowSize' => '小窗大小',
 			'settings.floatWindowSizeDesc' => '悬浮窗基础大小；拖动缩放按横竖屏分别记住。',
 			'settings.floatWindowSmall' => '小',
+			'settings.floatWindowMedium' => '中',
 			_ => null,
 		} ?? switch (path) {
-			'settings.floatWindowMedium' => '中',
 			'settings.floatWindowLarge' => '大',
 			'settings.backgroundPauseDanmaku' => '后台暂停弹幕连接',
 			'settings.backgroundPauseDanmakuDesc' => '进后台断开弹幕连接，回来重连。',
@@ -19482,9 +19478,9 @@ extension on Translations {
 			'vod.seasonFollowOff' => '已取消追番',
 			'vod.seasonFollowFailed' => '追番操作失败',
 			'vod.description' => '简介',
+			'vod.noDescription' => '这个视频没有简介。',
 			_ => null,
 		} ?? switch (path) {
-			'vod.noDescription' => '这个视频没有简介。',
 			'vod.nextPart' => '下一P',
 			'vod.previousPart' => '上一P',
 			'vod.resumedAt' => ({required Object time}) => '已为你续播到 ${time}',

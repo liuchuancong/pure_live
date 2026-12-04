@@ -8,7 +8,7 @@
 
 ## 轮次 E（第二循环）：hongguo + bilimusic 复检 — 2026-12-04
 
-提交：代码 a2fe64fc8（34 文件，+940/−618；本会话与并行巡检实例共同落盘，修复内容以下表为准），台账为本条所在 commit；`dart analyze lib`：No issues found!（本轮引入 3 个 info 当场清零）；新 i18n 4 键（zh/en 同步）后 `dart run slang` 成功。
+提交：代码 a2fe64fc8（34 文件，+940/−618；本会话与并行巡检实例共同落盘，修复内容以下表为准），台账为本条所在 commit；`dart analyze lib`：No issues found!（本轮引入 3 个 info 当场清零）；新 i18n 7 键（zh/en 同步）后 `dart run slang` 成功（并行实例二次验证生成零差异；校订 commit 另移除重复孤儿键 `hongguo.deviceResetDone`，toast 实际接线为 settings 家族键）。
 审查方式：4 个并行只读代理逐文件审（红果播放器页 / 红果主页+widgets / 红果其余页面+下载控制器 / bilimusic 全模块）+ 主会话逐项复核后修改。说明：部分守卫/tooltip/行高类修复由审查代理直接落盘，主会话已对每个 hunk 逐一复核（含 kBiliSongRowHeight=52 的行高推导核实）后并入本轮提交。
 
 ### 红果 hongguo（17 项）
@@ -38,7 +38,7 @@
 | hongguo_downloads_page.dart:163/726 | **P3** `_pickDirectory` FilePicker await 后 `ref.read` 无 mounted 早退 → 补；`_phases()` 注释与实现相悖（删除重读、暂停/继续用 build 快照+控制器二次守卫）→ 修正注释与页头过时「表格」描述 |
 | hongguo_downloads.dart:1062 | **P3** 暂停与失败同帧竞态：finally 的 pause 分支把已标 failed 的行覆写成 paused 且 copyWith 抹掉 error（自动重试被静默吞）→ failed 优先：保留失败态与错误文案、取消遗留重试 Timer（尊重暂停意图，手动重试仍可用） |
 | hongguo_series_page.dart:111 | **P3** `_play` 对空剧集列表无守卫（`episodes.first` 是 StateError；现调用点都有前置判断，公共入口补防线）→ `if (detail.episodes.isEmpty) return;` |
-| hongguo_settings_pane.dart:237 | **P3** 重置设备静默完成（同屏解码器重置有 `decoderResetDone` 反馈）→ success toast，新键 `deviceResetDone` |
+| hongguo_settings_pane.dart:237 | **P3** 重置设备静默完成（同屏解码器重置有 `decoderResetDone` 反馈）→ success toast，新键走 settings 家族 `hongguoDeviceResetDone`（与 `hongguoQuality360`/`hongguoDeviceReset` 同族） |
 
 ### B站音乐 bilimusic（15 项）
 
@@ -76,7 +76,7 @@ bilimusic 顶栏三档 LayoutBuilder（560/420）、广播页错误态+重试、
 
 ### 命令结果
 
-- `dart run slang`：成功（0.33s，新键 `hongguo.deviceResetDone`、`hongguo.commentsPickEpisode`、`hongguo.accountIdValue`、`bilimusic.chartsEmpty`，zh/en 同步；`downloadDirectoryResetDone` 为既有键接线）
+- `dart run slang`：成功（0.33s，新键 `hongguo.commentsPickEpisode`、`hongguo.accountIdValue`、`bilimusic.chartsEmpty`、`bilimusic.relatedFailed`、`bilimusic.queueFilteredEmptyDesc`、`settings.hongguoDeviceResetDone`、`settings.downloadDirectoryResetDone`，zh/en 同步；早稿记 4 键并称 `downloadDirectoryResetDone` 为既有键，经复核实为本轮新增，校订 commit 已更正计数并移除同义孤儿键 `hongguo.deviceResetDone`）
 - `dart format`（两模块）：15 changed（均为本轮改动文件的格式收敛）
 - `dart analyze lib`：**No issues found!**（本轮引入的 3 个 info 当场清零）
 

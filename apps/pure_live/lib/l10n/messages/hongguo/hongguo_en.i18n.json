@@ -172,7 +172,6 @@
   "decoderLessonsEmpty": "No decode failures yet; the ladder follows the platform's claims",
   "decoderLessonsResetDesc": "Drops the {count} decode failures remembered; the ladder follows the platform's claims again",
   "decoderResetDone": "Cleared {count} decoder notes",
-  "deviceResetDone": "Device identity reset",
   "favoriteCheck": "Check for updates",
   "favoriteChecking": "Checking {done}/{total}…",
   "favoriteChecked": "Checked {done}/{total} · done",
