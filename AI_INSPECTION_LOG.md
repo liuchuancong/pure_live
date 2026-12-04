@@ -6,6 +6,73 @@
 > 轮次 A 起，其记录全文在案；第一循环各轮已压缩为文末摘要表（明细见各自 commit 与 DEVIATIONS.md）。
 
 
+## 轮次 B（第二循环）：live 五子模块复检 — 2026-12-04
+
+**审查范围**：`lib/modules/live/` popular/favorites/history/areas/search 五子模块 UI 层约 11.4k 行
+（search_page 1610、history_page 925、room_card 871、areas_page 731、popular_page 684、
+favorites_page 635 等）；controllers/data/alerts 逻辑层不在范围。上一循环 B 轮仅 1 项
+（fc12adc74 搜索徽章字号），F 轮 feedGutter/hiddenNote/分页行底距修复均复核在位。
+审查方式：3 个并行只读代理逐文件审 + 主会话逐项复核验证后才修改；riverpod 3.3.2
+`ref.read` disposed 后抛错经 consumer.dart 源码核实。公共交互组件自 G 轮（8bd91e382）
+全量复审后零改动，本轮顺带检查通过。
+
+### 修复（13 项，提交 ab9e1a9a8）
+
+| 文件 | 修复 |
+|---|---|
+| popular/popular_page.dart:358 | **P3** 宽档 onLoadMore await 后无守卫即 `ref.read`+`jumpTo`（请求在飞时退出页面抛 disposed，同文件分页 onChanged 有 `if (mounted)` 先例）→ 补 `if (!mounted) return` |
+| popular/popular_page.dart:622 | **P3** `_InlineSearchFeed` onLoadMore 同型（`_showPage` 返回后触碰已 dispose 的 `_scroll`）→ 同补 |
+| popular/room_card_menu.dart:111 | **P3** `_setTags` 确认弹窗后 `ref.read` 先于 mounted 检查（弹窗期间宿主页销毁，守卫错后一个 await）→ 合并为 `if (!follow ‖ !context.mounted) return` |
+| areas/pages/area_rooms_page.dart:233 | **P2** 分页行底距固定 s12（同文件 hiddenNote :122 与 popular 两分页行均已 `math.max`，唯此漏网）→ `math.max(s12, MediaQuery.bottom)` |
+| areas/pages/area_rooms_page.dart:179 | **P3** onLoadMore 同型缺守卫 → 同补 |
+| favorites/pages/follow_tags_pane.dart:30 | **P2** `_run` 吞错后 `_delete` 无条件弹「已删除标签」——删除失败时先后出现 danger toast 与成功 toast，破坏性操作报假成功 → `_run` 改返 `bool`（onPin/onReorder 两调用点不受影响），成功才弹 |
+| favorites/widgets/follow_tag_picker.dart:49 | **P3** `_selected` getter 内 `ref.watch` 被 `_toggle/_add` 异步回调调用（riverpod watch 仅限 build 契约误用）→ 拆 `_selectedOf(rooms)` 纯读快照：build 传 `ref.watch`、回调传 `ref.read` |
+| favorites/widgets/follow_tag_picker.dart:58 | **P2** 勾选读-改-写竞态：快速连点两个 checkbox 同取一快照，后次 `setTags` 整体覆盖前次（同目录 pane 与 history_page 均 `_busy` 串行，此处缺口）→ `_busy` 窗口 + `_write` 包裹（in-flight 点击丢弃，同 pane 惯例） |
+| favorites/widgets/follow_tag_picker.dart:61/71/91 | **P2** `setTags/add/remove` 三处裸 await 无错误处理（存储抛错即未处理异步异常，界面无反馈）→ 统一 `_write` 内 `on Object` + danger toast `tagSaveFailed`（同模块惯例键） |
+| history/history_page.dart:304 | **P2** 主列表（内容 slivers，非已修的 :118 骨架/:336 分页）收尾 spacer 固定 s24，手势条/玻璃胶囊压最后一行 → `s24 + MediaQuery.bottom` |
+| search/search_page.dart:892 | **P3** `_openScope` 持久化 `save()`（真实 IO）后无 mounted 重查即 `ref.read`（同文件 `_openLink/_openWebSearch/_clearHistory` 均有守卫）→ 补 |
+| search/search_page.dart:1172 | **P2** 整体失败态（cloudOff+错误描述+重试）标题用空态文案 `t.common.empty`（「这里还没有内容」），语义错位；search 命名空间无通用失败标题 → 新键 `searchFailed`（zh「搜索失败」/en "Search failed"），与 `webSearchFailed` 平行 |
+| search/room_search_picker.dart:107 | **P2 逻辑一致性** picker 平台列表漏掉 search_page:202-208 同数据源的 `isRetired`/`requiresNativeTls` 两过滤（注册表 `all` 不滤），tab 会提供必败 scope → 补齐同款谓词 + watch `nativeTlsPlatformsProvider` |
+| search/search_page.dart:742 | **P3** 观众口径（metric/policy）`ref.read` 参与 `_sortRooms`，且未入 `_viewOf` 缓存键：同窗改口径时卡片人数刷新（card 自己 watch）而排序停留旧口径 → build 期 `ref.watch` 后作参传入 `_viewOf/_sortRooms`，并入缓存键四字段 |
+| search/search_page.dart:220/858 | **P3** 失败横幅与主播覆盖行 `join('、')` 英文环境渲染中文顿号（F 轮 twitch 语言摘要已立 locale 分支先例）→ 顶层 `localeListJoiner` getter（zh '、'/en ', '）两处共用 |
+
+### i18n
+
+新增 1 键（zh/en 同步）：`search.searchFailed`；`dart run slang` 重新生成 translations*.g.dart。
+
+### 检查过、无需改动（要点）
+
+- search：300ms 建议防抖与 dispose 取消、scope 切换重跑当前词、`_viewOf` 以 SearchState record
+  相等作缓存键、失败横幅 key 化记忆关闭、TV 输入走 TvInputField、webview 房间识别 generation
+  防旧盖新、三套骨架/错误/空/hidden-offline 专用空态齐全；`_TargetSegments` 仅出现在宽档；
+  `fontSize` 零字面量、零硬编码色（web_search_page 全语义色）。
+- popular/areas：房卡封面区全 `OnVideoColors`（on-video 豁免）、`_RemoveButton` 信息区正确切
+  textMuted；分区关注心形只显示已关注态、菜单 heartPlus/heartMinus 区分动作、桌面分页 loading
+  丢弃翻页点击、resume 15 秒刷新；四态齐全且 area_rooms `state == null` 区分骨架与深链失败。
+- favorites/history：live 历史单删基线=已确认（:494-502 destructive+房间名描述），与 hongguo 一致；
+  清空历史区分过滤与否；favorites 走 PagedCardGrid→feedGutter 自动含底距；listMainAxisExtent 的
+  textScaler 缩放 favorites（kit 内）/history（手动 :251）两口径一致；全部 await 点守卫逐一核查无漏。
+- 弹窗/面板：`_SearchFilterPanel`（AppPanel scrollable）、`_pickWebSearchPlatform`（自带滚动）、
+  history_limit_dialog（DsDialog 兜底）、follow_tag_picker（DsPanel 消费 bottom inset 并对子树
+  removePadding，s16 底距不属清单 6 情形）均安全。
+- 附注不计项：`_watchClock` 'HH:mm'/'MM-dd' 数字格式（数值豁免档，国际化取裁待人工）；follow_tags_pane
+  复用 `t.recorder.menuMore`（语义无误）；favorites :515 空 onLoadMore 占位（hasMore:false）。
+
+### 命令结果
+
+- `dart run slang`：成功（0.31s）
+- `dart format lib/modules/live lib/l10n`：15 changed，其中 14 个非本轮文件为既有格式漂移已
+  `git checkout` 还原出提交（areas_page/favorites_page/multiview×3/room×8/search_scope/
+  web_search_page/log_settings_section）
+- `dart analyze lib`：**No issues found!**
+
+### 说明
+
+未做运行时视觉验证，等用户构建后实测。本轮无桌面可见像素级大改（一处底距、一处失败态标题），
+实测时优先核对标签选择器连点不丢勾、删标签失败不再报假成功。
+
+---
+
 ## 轮次 A（第二循环）：music 复检 — 2026-12-04
 
 **审查范围**：`lib/modules/music/` UI 层 30 文件约 17k 行（pages/views/widgets + music_page.dart），
