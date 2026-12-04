@@ -154,4 +154,75 @@ void main() {
     await pumpEventQueue();
     expect(container.read(multiviewProvider).slots, ['douyu:1', 'huya:2', null, null]);
   });
+
+  test('new 6/9/auto layouts persist and addRoom auto-expands from 4 to 6 to 9', () async {
+    await container.read(multiviewRepositoryProvider.future);
+    final controller = container.read(multiviewProvider.notifier);
+
+    // Fill 4 rooms in the default quad layout.
+    for (var i = 1; i <= 4; i++) {
+      final result = await controller.addRoom(room('douyu', '$i'));
+      expect(result.slot, i - 1);
+      expect(result.upgraded, isFalse);
+      expect(result.alreadyOnWall, isFalse);
+    }
+    await pumpEventQueue();
+    expect(container.read(multiviewProvider).layout, MultiviewLayout.quad);
+
+    // Adding a duplicate room is a no-op.
+    final dup = await controller.addRoom(room('douyu', '2'));
+    expect(dup.alreadyOnWall, isTrue);
+    expect(dup.slot, 1);
+
+    // Adding a 5th room auto-expands quad (4) -> six (6).
+    final fifth = await controller.addRoom(room('huya', '5'));
+    await pumpEventQueue();
+    expect(fifth.slot, 4);
+    expect(fifth.upgraded, isTrue);
+    expect(container.read(multiviewProvider).layout, MultiviewLayout.six);
+    expect(container.read(multiviewProvider).slots.length, 6);
+
+    // Adding 6th stays in six; adding 7th auto-expands six (6) -> nine (9).
+    await controller.addRoom(room('huya', '6'));
+    final seventh = await controller.addRoom(room('bilibili', '7'));
+    await pumpEventQueue();
+    expect(seventh.slot, 6);
+    expect(seventh.upgraded, isTrue);
+    expect(container.read(multiviewProvider).layout, MultiviewLayout.nine);
+    expect(container.read(multiviewProvider).slots.length, 9);
+
+    // Remove by key and clearAll.
+    await controller.removeRoomByKey('huya:5');
+    await pumpEventQueue();
+    expect(container.read(multiviewProvider).slots[4], isNull);
+
+    await controller.clearAll();
+    await pumpEventQueue();
+    expect(container.read(multiviewProvider).slots, everyElement(isNull));
+  });
+
+  test('addRooms batch-fills live rooms and auto-expands layout up to 9 panes', () async {
+    await container.read(multiviewRepositoryProvider.future);
+    final controller = container.read(multiviewProvider.notifier);
+
+    final rooms = [for (var i = 1; i <= 7; i++) room('douyu', '$i')];
+    final addedCount = await controller.addRooms(rooms, autoExpand: true);
+    await pumpEventQueue();
+
+    expect(addedCount, 7);
+    final state = container.read(multiviewProvider);
+    expect(state.layout, MultiviewLayout.nine);
+    expect(state.slots.whereType<String>().length, 7);
+  });
+
+  test('auto and focusSix layouts round-trip through repository', () async {
+    for (final layout in [MultiviewLayout.auto, MultiviewLayout.six, MultiviewLayout.focusSix, MultiviewLayout.nine]) {
+      await repository.save(layout: layout, slots: ['douyu:1', 'huya:2']);
+      final loaded = repository.load();
+      expect(loaded.layout, layout);
+      expect(loaded.slots.length, layout.panes);
+      expect(loaded.slots[0], 'douyu:1');
+      expect(loaded.slots[1], 'huya:2');
+    }
+  });
 }

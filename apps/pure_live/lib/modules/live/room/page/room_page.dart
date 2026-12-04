@@ -26,11 +26,18 @@ import 'package:pure_live/modules/live/room/controller/room_controller.dart';
 import 'package:pure_live/modules/live/room/identity/room_identity_bar.dart';
 import 'package:pure_live/modules/live/room/more/room_more_menu.dart' show showRoomMore;
 import 'package:pure_live/modules/live/room/page/player_surface.dart'
-    show PlayerControlsLock, PlayerSurface, PlayerSurfaceHud, PlayerTopTools, kPlayerStageColor, toggleRoomRecording;
+    show
+        PlayerControlsLock,
+        PlayerSurface,
+        PlayerSurfaceHud,
+        PlayerTopTools,
+        kPlayerStageColor,
+        toggleRoomRecording;
 import 'package:pure_live/modules/live/room/page/room_details.dart' show shareRoom;
 import 'package:pure_live/modules/live/room/page/room_follow.dart' show toggleRoomFollow;
 import 'package:pure_live/modules/live/room/page/room_frame.dart' show kRoomFrameRatioMax, kRoomFrameRatioMin;
 import 'package:pure_live/modules/live/room/page/room_glass_card.dart';
+import 'package:pure_live/modules/live/room/page/room_layout_mode.dart';
 import 'package:pure_live/modules/live/room/page/room_refresh_rate.dart' show roomRefreshRateProvider;
 import 'package:pure_live/modules/live/room/page/room_screenshot.dart' show takeRoomScreenshot;
 import 'package:pure_live/modules/live/room/page/room_shortcuts.dart'
@@ -48,21 +55,37 @@ import 'package:pure_live/modules/live/room/panels/room_panel.dart'
 import 'package:pure_live/modules/live/room/player/floating_room_player.dart' show FloatingRoomPlayer;
 import 'package:pure_live/modules/live/room/player/room_playlist.dart'
     show RoomPlaylistController, roomPlaylistProvider;
-import 'package:pure_live/modules/live/room/player/room_switcher.dart' show roomSwipeList;
+import 'package:pure_live/modules/live/room/player/room_switcher.dart'
+    show openRoomSwitcher, roomSwipeList, roomSwitcherDockedProvider;
+import 'package:pure_live/modules/live/room/player/room_switcher_panel.dart' show RoomSwitcherPanel;
 import 'package:pure_live/modules/live/room/player/sleep_timer.dart';
 import 'package:pure_live/shared/navigation/room_seed.dart' show takeRoomSeed;
 import 'package:pure_live/shared/shared.dart';
+
+export 'room_layout_mode.dart';
+
 part 'room_page_bar.dart';
 part 'room_page_compact.dart';
 part 'room_page_hero.dart';
 part 'room_page_lifecycle.dart';
 part 'room_page_layouts.dart';
 
+/// Which composition a room page wears. The immersive full-bleed surface is a
+/// handheld shape; a desktop window keeps its bar, page inset and workspace.
+enum RoomSurfaceKind { handheld, desktop, tv }
+
+RoomSurfaceKind roomSurfaceKindOf(FormFactor formFactor) => switch (formFactor) {
+  FormFactor.phone || FormFactor.tablet => RoomSurfaceKind.handheld,
+  FormFactor.tv => RoomSurfaceKind.tv,
+  _ => RoomSurfaceKind.desktop,
+};
+
 /// The live room: media_core's picture with the app's control layer over it.
 ///
-/// Portrait windows fill the page with the picture and overlay the room
-/// identity and lower messages. Landscape windows keep a compact identity
-/// strip above the picture and a persistent message area below it. Fullscreen,
+/// Handhelds own the full-bleed surfaces: portrait fills the page with the
+/// picture and overlays identity and messages; landscape keeps a compact
+/// identity strip above the picture and a message strip below it. Desktop
+/// windows keep the bar and a docked workspace around a rounded stage. Fullscreen,
 /// window fullscreen and PiP hand the page to the picture through media_core's
 /// presentation drivers; TV keeps its focus-driven floating chat column.
 final class RoomPage extends ConsumerStatefulWidget {
@@ -145,6 +168,10 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
   /// chat and the composer bar give way to the picture alone, and a pill at
   /// the picture's side takes them back.
   bool _cleanScreen = false;
+
+  /// Whether the cinema landscape room (phone/tablet held sideways) has its
+  /// translucent right chat drawer open.
+  bool _landscapeChatOpen = false;
 
   /// Whether a room switch from the portrait full screen is in flight; the
   /// page keeps its surface while the next room opens on the same controller.
@@ -247,10 +274,14 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
   /// The phone's view of this room, registered for as long as the page is.
   late final RemotePlaybackTarget _remoteTarget;
 
+  /// Unique ownership token for this page instance, preventing an outgoing
+  /// page's `dispose()` from tearing down an incoming replacement room.
+  final Object _pageToken = Object();
+
   @override
   void initState() {
     super.initState();
-    _roomNotifier = ref.read(roomProvider.notifier);
+    _roomNotifier = ref.read(roomProvider.notifier)..claimPage(_pageToken);
     _immersiveNotifier = ref.read(roomImmersiveProvider.notifier);
     _playlistNotifier = ref.read(roomPlaylistProvider.notifier);
     _sleepTimerNotifier = ref.read(sleepTimerProvider.notifier);
@@ -300,7 +331,8 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
     // shelf) is the page's first frame; the detail request replaces it.
     final seed = widget.room ?? takeRoomSeed(widget.platform, widget.roomId);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(ref.read(roomProvider.notifier).open(platform: widget.platform, roomId: widget.roomId, known: seed));
+      if (!mounted || !_roomNotifier.ownsPage(_pageToken)) return;
+      unawaited(_roomNotifier.open(platform: widget.platform, roomId: widget.roomId, known: seed));
     });
     // A PiP window closed while the app is away means "stop", when the
     // setting says so; the system ends the window without a lifecycle event.
@@ -507,11 +539,14 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
 
   @override
   void dispose() {
+    final isCurrentOwner = _roomNotifier.ownsPage(_pageToken);
     _controlsLock.dispose();
     playbackRemote.unregister(_remoteTarget);
     // The page may be destroyed while it fills the window; the next route
     // must get its window strip back.
-    _writeAfterFrame(() => _immersiveNotifier.set(value: false));
+    if (isCurrentOwner) {
+      _writeAfterFrame(() => _immersiveNotifier.set(value: false));
+    }
     _writeAfterFrame(() => _playlistNotifier.clearIfCurrent(_currentRoomKey));
     if (_openPanelKind != null) {
       _rootNav?.popUntil((route) => !isRoomPanelRoute(route));
@@ -530,14 +565,16 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
     // The page that owned the arm is going; a room kept in the floating
     // player arms nothing until it opens a page again.
     _floatingArmed = false;
-    if (FloatingOverlay.supported) unawaited(FloatingOverlay.disarm());
+    if (isCurrentOwner && FloatingOverlay.supported) unawaited(FloatingOverlay.disarm());
     _backgroundGate?.dispose();
     _backgroundGate = null;
     _slowTimer?.cancel();
-    unawaited(_screenAwake.disable().catchError((Object _) {}));
-    _sleepTimerNotifier.onFire_ = null;
-    _writeAfterFrame(() => _sleepTimerNotifier.start(null));
-    if (_leaveToFloating && FloatingRoomPlayer.canShow) {
+    if (isCurrentOwner) {
+      unawaited(_screenAwake.disable().catchError((Object _) {}));
+      _sleepTimerNotifier.onFire_ = null;
+      _writeAfterFrame(() => _sleepTimerNotifier.start(null));
+    }
+    if (isCurrentOwner && _leaveToFloating && FloatingRoomPlayer.canShow) {
       // The room controller outlives this page; the overlay takes over its
       // handle until the viewer closes or re-enters the room. A handoff
       // that did not land (a same-frame hide won, the host is gone) stops
@@ -551,10 +588,10 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
           if (controller != null && player != null) await controller.exit(player);
         }),
       );
-    } else {
+    } else if (isCurrentOwner) {
       // Leaving the route stops the stream rather than keeping it behind
       // the next page.
-      unawaited(_roomNotifier.closeFromPage());
+      unawaited(_roomNotifier.closeFromPage(expectedKey: _currentRoomKey, pageToken: _pageToken));
       final controller = _presentationController;
       final player = _player;
       if (controller != null && player != null) {
@@ -655,14 +692,14 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
     final colors = DsTheme.colorsOf(context);
     // A TV remote uses the arrows to move focus and its own volume keys
     // for sound; a desktop keyboard keeps the arrows on the volume.
-    final formFactor = device.formFactor;
-    final tv = formFactor == FormFactor.tv;
-    final mobile = formFactor == FormFactor.phone || formFactor == FormFactor.tablet;
-    // Only a real touch device inherits the phone's immersive shapes. A tall
-    // Windows window is a compact desktop room, not a phone with a huge backdrop.
-    final tabletSized = mobile && isTabletSized(windowSize);
+    final surfaceKind = roomSurfaceKindOf(device.formFactor);
+    final tv = surfaceKind == RoomSurfaceKind.tv;
+    final handheld = surfaceKind == RoomSurfaceKind.handheld;
+    // Only a real touch device inherits the phone's immersive shapes. A
+    // desktop window — however narrow — keeps its bar and workspace.
+    final tabletSized = handheld && isTabletSized(windowSize);
     final phone =
-        mobile && (windowSize.width < kPlaybackCompactBreakpoint || windowSize.height < kPlaybackLandscapeMaxHeight);
+        handheld && (windowSize.width < kPlaybackCompactBreakpoint || windowSize.height < kPlaybackLandscapeMaxHeight);
     // The machine resolves both axes once and the page's branches read it —
     // the policy table's whole point (P1's fold): a phone held sideways in a
     // short window takes the landscape arrangement before any width is asked
@@ -674,6 +711,7 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
     /// T 键与栏上按钮共用：宽屏把聊天列收起/展开——收起时回到列（必要时
     /// 从弹幕流切回），开着时收起。一个方向一对动作，不再是单程门。
     void toggleChatColumn() {
+      ref.read(roomSwitcherDockedProvider.notifier).close();
       final opening = ref.read(chatCollapsedProvider);
       if (opening) {
         unawaited(ref.read(chatCollapsedProvider.notifier).set(value: false));
@@ -761,6 +799,18 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
     // keeps the bindings honest after a change.
     final volumeStep = ref.watch(playbackSettingsProvider.select((settings) => settings.volumeWheelStepPercent)) / 100;
 
+    final viewport = adaptiveFacts.area.size.width > 0 && adaptiveFacts.area.size.height > 0
+        ? adaptiveFacts.area.size
+        : windowSize;
+    final layoutMode = resolveRoomLayoutMode(
+      formFactor: device.formFactor,
+      width: viewport.width,
+      height: viewport.height,
+      mediaAspectRatio: pictureRatio,
+      portraitFullscreen: _portraitFullscreen,
+    );
+    final ownChrome = WindowChromeState.drawsCaptionControls;
+
     // One table feeds the keys this page answers to and the `?` help sheet:
     // a line the sheet shows is a key that works. Its conditions are the
     // same ones the verbs run under — a TV remote keeps the arrows on focus,
@@ -769,7 +819,7 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
     final shortcuts = roomShortcutBindings(
       t,
       tv: tv,
-      chatColumn: tv && wideWindow,
+      chatColumn: (tv || layoutMode == RoomLayoutMode.theaterWorkspace) && wideWindow,
       canCaptureScreenshot: handle?.canCaptureScreenshot ?? false,
     );
     VoidCallback shortcutAction(RoomShortcutAction action) => switch (action) {
@@ -819,7 +869,7 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
     }
     final chatCollapsed = ref.watch(chatCollapsedProvider);
 
-    void openMore({bool immersive = false}) => unawaited(
+    void openMore({bool immersive = false, bool onSurfaceVerbs = false}) => unawaited(
       showRoomMore(
         context,
         shortcuts: shortcuts,
@@ -827,12 +877,13 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
         onCleanScreen: immersive ? (value) => setState(() => _cleanScreen = value) : null,
         controlsLocked: _controlsLock.value,
         onToggleControlsLock: _controlsLock.toggle,
+        // The portrait room floats the capture and the lock at the picture's
+        // right-middle edge; its menu then carries neither row again.
+        captureAndLockOnSurface: onSurfaceVerbs,
       ),
     );
 
-    /// The picture surface with the page's reference layout around it. The
-    /// immersive shapes suppress its old top strip and carry the shared
-    /// presentation tools in their own room information row.
+    /// The picture surface configured for the active [RoomLayoutMode].
     Widget playerWith({
       Widget? overlay,
       double bottomInset = 0,
@@ -840,160 +891,127 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
       double topBarEndInset = DsSpace.s12,
       bool? portraitSurface,
       bool? ambientOverride,
+      bool? immersiveOverride,
       bool? showCapsule,
       bool flyingDanmaku = true,
       bool danmakuBelowPicture = false,
+      bool controlBarShade = true,
+      double controlBarStartInset = 0,
       double topInset = 0,
       bool liftsOverKeyboard = false,
       bool allowPortraitRestore = true,
       bool showTopBar = true,
+      bool showTitleCaption = true,
+      bool showTopBack = false,
+      Widget? topTrailingExtra,
+      EdgeInsetsDirectional danmakuPadding = EdgeInsetsDirectional.zero,
       VoidCallback? onMoreOverride,
     }) => PlayerSurface(
       key: _playerKey,
       onLeave: leave,
       onCloseRoom: closeRoom,
-      immersive: ownsWindow || _portraitFullscreen,
+      immersive: immersiveOverride ?? (ownsWindow || _portraitFullscreen),
       showCapsule: showCapsule,
-      // The TV room starts on its play button and keeps its bars: a remote
-      // has no pointer to wake them, and arrows must walk controls.
       keepControls: tv,
       autofocusFirstControl: tv,
-      // The remote's Up and Down on the picture switch rooms — the same
-      // step walk the portrait full screen's swipe runs, the playlist when
-      // the room came from one, the switcher's list otherwise.
       onSwitchRoom: tv ? _switchRoomByStep : null,
-      // A TV's bars take their own tier: larger controls, wider gaps and a
-      // focus ring, since the remote has no pointer and the viewer sits back.
       tv: tv,
       portraitFullscreen: portraitSurface ?? _portraitFullscreen,
-      // The room's own framing, not only the source's: a portrait frame the
-      // viewer chose sits over the room's art too, a landscape one keeps the
-      // stage's black — except on the immersive surfaces, where whatever the
-      // stream's shape the room's art stands behind the frame.
       ambient: ambientOverride ?? (pictureRatio < 1 || _portraitFullscreen),
       flyingDanmaku: flyingDanmaku,
       danmakuBelowPicture: danmakuBelowPicture,
+      controlBarShade: controlBarShade,
+      controlBarStartInset: controlBarStartInset,
       overlay: overlay,
       bottomInset: bottomInset,
       controlBarEndInset: controlBarEndInset,
-      // A presentation mode that owns the window has no chat to float, and a
-      // narrow page stacks it under the picture.
       onMore: onMoreOverride ?? openMore,
       controlsLock: _controlsLock,
       showTopBar: showTopBar,
+      showTitleCaption: showTitleCaption,
+      showTopBack: showTopBack,
+      topTrailingExtra: topTrailingExtra,
+      danmakuPadding: danmakuPadding,
       topBarEndInset: topBarEndInset,
       hud: _surfaceHud,
-      // The portrait full screen's own verbs, now reachable: the swipe up
-      // along the picture's lowest band puts the page's layout back, the
-      // sideways swipe in the middle third walks the room list where the
-      // viewer asked for one, and the fullscreen verb follows the frame's
-      // shape.
       topInset: topInset,
       liftsOverKeyboard: liftsOverKeyboard,
-      // The restore band listens only where a restore exists: an immersive
-      // layout has no page layout under it, and its lowest band keeps the
-      // volume drag the band would otherwise swallow.
       onPortraitRestore: allowPortraitRestore ? () => _setPortraitFullscreen(false) : null,
       onPortraitSwipe: swipeSwitch && phone ? _switchRoomByStep : null,
       onFullscreen: _toggleFullscreenVerb,
     );
 
-    final body = _portraitFullscreen
-        ? _buildReferenceRoom(
-            context,
-            player: playerWith(
-              showTopBar: false,
+    final portraitFlyingDanmaku = ref.watch(
+      playbackSettingsProvider.select((settings) => settings.danmakuDisplayMode != DanmakuDisplayMode.bottom),
+    );
+
+    final body = switch (layoutMode) {
+      RoomLayoutMode.theaterWorkspace => _buildTheaterWorkspace(
+        context,
+        player: playerWith(
+          allowPortraitRestore: false,
+          showTitleCaption: false,
+          danmakuPadding: const EdgeInsetsDirectional.fromSTEB(0, DsSpace.s8, 0, DsSpace.s8),
+        ),
+      ),
+      RoomLayoutMode.compactLandscapeStack => _buildCompactLandscapeStack(
+        context,
+        player: playerWith(
+          allowPortraitRestore: false,
+          showTitleCaption: false,
+          onMoreOverride: () => openMore(onSurfaceVerbs: true),
+          danmakuPadding: const EdgeInsetsDirectional.fromSTEB(0, DsSpace.s6, 0, DsSpace.s6),
+        ),
+        mediaAspectRatio: pictureRatio,
+        hasDesktopChrome: surfaceKind == RoomSurfaceKind.desktop,
+        ownChrome: ownChrome,
+        onLeave: leave,
+      ),
+      RoomLayoutMode.portraitImmersive => _buildPortraitImmersive(
+        context,
+        buildPlayer: ({required danmakuPadding, controlBarShade = true, controlBarStartInset = 0}) => playerWith(
+          showTopBar: false,
+          portraitSurface: true,
+          ambientOverride: true,
+          topInset: adaptiveFacts.area.safeArea.top,
+          bottomInset: adaptiveFacts.area.safeArea.bottom,
+          liftsOverKeyboard: true,
+          allowPortraitRestore: _portraitFullscreen,
+          flyingDanmaku: portraitFlyingDanmaku,
+          danmakuPadding: danmakuPadding,
+          controlBarShade: controlBarShade,
+          controlBarStartInset: controlBarStartInset,
+        ),
+        canSwipeRooms: swipeSwitch && phone,
+        ownChrome: surfaceKind == RoomSurfaceKind.desktop && ownChrome,
+        onLeave: leave,
+        onMore: () => openMore(immersive: true, onSurfaceVerbs: true),
+      ),
+      RoomLayoutMode.cinemaLandscape => _buildCinemaLandscape(
+        context,
+        buildPlayer:
+            ({
+              required topBarEndInset,
+              required controlBarEndInset,
+              required danmakuPadding,
+              required topTrailingExtra,
+              overlay,
+            }) => playerWith(
+              immersiveOverride: true,
+              showCapsule: true,
               topInset: adaptiveFacts.area.safeArea.top,
               bottomInset: adaptiveFacts.area.safeArea.bottom,
-              liftsOverKeyboard: true,
-              flyingDanmaku: false,
+              topBarEndInset: topBarEndInset,
+              controlBarEndInset: controlBarEndInset,
+              danmakuPadding: danmakuPadding,
+              topTrailingExtra: topTrailingExtra,
+              overlay: overlay,
+              allowPortraitRestore: false,
+              onMoreOverride: () => openMore(immersive: true),
             ),
-            portrait: true,
-            canSwipeRooms: swipeSwitch && phone,
-            onLeave: leave,
-            onMore: () => openMore(immersive: true),
-          )
-        : LayoutBuilder(
-            builder: (context, constraints) {
-              if (!tv) {
-                final portrait = constraints.maxHeight >= constraints.maxWidth;
-                return _buildReferenceRoom(
-                  context,
-                  player: playerWith(
-                    showTopBar: false,
-                    portraitSurface: true,
-                    ambientOverride: true,
-                    topInset: adaptiveFacts.area.safeArea.top,
-                    bottomInset: portrait ? adaptiveFacts.area.safeArea.bottom : 0,
-                    liftsOverKeyboard: portrait,
-                    allowPortraitRestore: false,
-                    flyingDanmaku: false,
-                  ),
-                  portrait: portrait,
-                  canSwipeRooms: swipeSwitch && phone && portrait,
-                  onLeave: leave,
-                  onMore: () => openMore(immersive: true),
-                );
-              }
-              final maxChatWidth = math.max(
-                kChatPanelWidthMin,
-                math.min(kChatPanelWidthMax, constraints.maxWidth - _wideStageFloor),
-              );
-              final chatWidth = kChatPanelWidthFixed.clamp(kChatPanelWidthMin, maxChatWidth);
-              void toggleChat() {
-                unawaited(ref.read(chatCollapsedProvider.notifier).set(value: !chatCollapsed));
-              }
-
-              Widget chatColumn({required VoidCallback onClose}) => PositionedDirectional(
-                top: 0,
-                bottom: 0,
-                end: 0,
-                child: SizedBox(
-                  width: chatWidth,
-                  child: RoomGlassCard(
-                    child: RoomChatPanel(
-                      translucent: true,
-                      trailing: DsButton.icon(
-                        variant: DsButtonVariant.ghost,
-                        size: DsSize.sm,
-                        onPressed: onClose,
-                        icon: const DsIcon(DsIcons.panelRightClose),
-                        semanticLabel: t.room.collapseChat,
-                      ),
-                    ),
-                  ),
-                ),
-              );
-              if (chatCollapsed) {
-                return Stack(
-                  children: [
-                    Positioned.fill(
-                      child: ColoredBox(color: kPlayerStageColor, child: playerWith()),
-                    ),
-                    PositionedDirectional(
-                      top: DsSpace.s8,
-                      end: DsSpace.s8,
-                      child: DsButton.icon(
-                        variant: DsButtonVariant.secondary,
-                        size: DsSize.sm,
-                        onPressed: toggleChat,
-                        icon: const DsIcon(DsIcons.panelRightOpen),
-                        semanticLabel: t.room.expandChat,
-                      ),
-                    ),
-                  ],
-                );
-              }
-              return ColoredBox(
-                color: kPlayerStageColor,
-                child: playerWith(
-                  topBarEndInset: chatWidth + DsSpace.s12,
-                  controlBarEndInset: chatWidth,
-                  overlay: chatColumn(onClose: toggleChat),
-                ),
-              );
-            },
-          );
+      ),
+      RoomLayoutMode.tvTheater => _buildTvTheater(context, chatCollapsed: chatCollapsed, buildPlayer: playerWith),
+    };
 
     // The page, not the body, holds the shortcuts: Space and the arrows
     // must work while an AppBar action or a chat field has focus too.
@@ -1005,18 +1023,11 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
       child: CallbackShortcuts(bindings: keys, child: child),
     );
 
-    // A presentation mode that owns the window keeps the whole page; the
-    // inline room (and a phone's picture-in-picture, whose window floats over
-    // the app) keeps the app bar with its header, follow button and menu.
-    // Both branches keep the same root (an opaque stage under a Scaffold), so
-    // a mode change never unmounts the player's ancestors wholesale and a
-    // transition's missing frame paints the picture's own black instead of
-    // the theme's surface.
-    final ownChrome = WindowChromeState.drawsCaptionControls;
     final systemFullscreenInsets = presentation == PresentationMode.fullscreen
         ? MediaQuery.paddingOf(context)
         : EdgeInsets.zero;
-    final immersiveSurface = !_portraitFullscreen && !tv;
+    final showTheaterHeader = layoutMode == RoomLayoutMode.theaterWorkspace;
+    final showThemedSurface = showTheaterHeader || layoutMode == RoomLayoutMode.compactLandscapeStack;
     Widget withTray(Widget child) {
       return TrayPlaybackBinding(
         sessionId: 'live:${widget.platform}:${widget.roomId}',
@@ -1100,46 +1111,66 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
       );
     }
 
+    final switcherDocked = ref.watch(roomSwitcherDockedProvider);
+    final hasRightColumn = !chatCollapsed || (switcherDocked && ref.watch(roomProvider.select((r) => r.room)) != null);
     final page = withShortcuts(
-      RoomPanelScope(
-        notifier: _panels,
-        child: ColoredBox(
-          color: kPlayerStageColor,
-          child: ownsWindow
-              ? Scaffold(
-                  backgroundColor: kPlayerStageColor,
-                  body: presentation == PresentationMode.windowFullscreen
-                      ? Column(
-                          children: [
-                            _WindowFullscreenCaption(onBack: leave),
-                            Expanded(child: playerWith()),
-                          ],
-                        )
-                      : playerWith(topInset: systemFullscreenInsets.top, bottomInset: systemFullscreenInsets.bottom),
-                )
-              : PopScope(
-                  // The portrait full screen holds the back gesture: a pop here
-                  // would leave the room itself, and the mode has its own way
-                  // out first — the same first step `leave` takes. Any other
-                  // layout pops as the route always did.
-                  canPop: !_portraitFullscreen,
-                  onPopInvokedWithResult: (didPop, _) {
-                    if (!didPop && _portraitFullscreen) _setPortraitFullscreen(false);
-                  },
-                  child: Scaffold(
-                    // The portrait full-screen surface is the page's own way of
-                    // filling the window: it keeps its black stage and drops the
-                    // app bar with it, so no header survives into the mode. The
-                    // immersive phone's surfaces are the same kind of layout —
-                    // the page's own full-bleed — and drop the chrome with it.
-                    backgroundColor: _portraitFullscreen || immersiveSurface ? kPlayerStageColor : colors.canvas,
-                    resizeToAvoidBottomInset: false,
-                    appBar: _portraitFullscreen || immersiveSurface
-                        ? null
-                        : _roomAppBar(context, colors: colors, ownChrome: ownChrome, leave: leave),
-                    body: _portraitFullscreen || immersiveSurface ? body : SafeArea(child: body),
+      RoomLayoutScope(
+        mode: layoutMode,
+        canDockSwitcher: layoutMode == RoomLayoutMode.theaterWorkspace && !ownsWindow,
+        child: RoomPanelScope(
+          notifier: _panels,
+          child: ColoredBox(
+            color: !ownsWindow && showThemedSurface ? colors.surface : kPlayerStageColor,
+            child: ownsWindow
+                ? Scaffold(
+                    backgroundColor: kPlayerStageColor,
+                    body: presentation == PresentationMode.windowFullscreen
+                        ? Column(
+                            children: [
+                              _WindowFullscreenCaption(onBack: leave),
+                              Expanded(
+                                child: playerWith(
+                                  danmakuPadding: const EdgeInsetsDirectional.fromSTEB(0, DsSpace.s8, 0, DsSpace.s8),
+                                ),
+                              ),
+                            ],
+                          )
+                        : playerWith(
+                            topInset: systemFullscreenInsets.top,
+                            bottomInset: systemFullscreenInsets.bottom,
+                            danmakuPadding: EdgeInsetsDirectional.fromSTEB(
+                              systemFullscreenInsets.left,
+                              systemFullscreenInsets.top + DsSpace.s8,
+                              systemFullscreenInsets.right,
+                              systemFullscreenInsets.bottom + DsSpace.s8,
+                            ),
+                          ),
+                  )
+                : PopScope(
+                    // The portrait full screen holds the back gesture: a pop here
+                    // would leave the room itself, and the mode has its own way
+                    // out first — the same first step `leave` takes. Any other
+                    // layout pops as the route always did.
+                    canPop: !_portraitFullscreen,
+                    onPopInvokedWithResult: (didPop, _) {
+                      if (!didPop && _portraitFullscreen) _setPortraitFullscreen(false);
+                    },
+                    child: Scaffold(
+                      backgroundColor: showThemedSurface ? colors.surface : kPlayerStageColor,
+                      resizeToAvoidBottomInset: false,
+                      appBar: showTheaterHeader
+                          ? _roomAppBar(
+                              context,
+                              colors: colors,
+                              ownChrome: ownChrome,
+                              leave: leave,
+                              chatColumnWidth: hasRightColumn ? _theaterChatWidth(viewport.width) : 0,
+                            )
+                          : null,
+                      body: showTheaterHeader ? SafeArea(top: false, child: body) : body,
+                    ),
                   ),
-                ),
+          ),
         ),
       ),
     );

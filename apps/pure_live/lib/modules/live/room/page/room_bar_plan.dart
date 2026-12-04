@@ -184,38 +184,33 @@ RoomCapsulePlan roomCapsulePlan({required double stageWidth}) => RoomCapsulePlan
 /// arrow and the avatar on one side and the close pill on the other; past
 /// cap a longer name is cut there, so a wide window keeps a
 /// one-line identity instead of a banner.
-double roomCompactNameMax({required double width, required double control}) {
+double roomCompactNameMax({required double width, required double control, int trailingControls = 1}) {
   const cap = 160.0;
-  // Both pills' padding, the avatar, the three gaps inside the left pill and
-  // the one between the pills, and the window's two insets.
+  // Both pills' padding, the avatar, gaps inside the pills, and the window's
+  // two insets plus any extra icons in the top-right cluster (audio mode, pin).
   const chrome = 76.0;
-  final room = width - 2 * control - chrome;
+  final extraTrailing = math.max(0, trailingControls - 1) * (control + 3);
+  final room = width - 2 * control - chrome - extraTrailing;
   // Under two characters a name is a smudge: the avatar says it better.
   if (room < 28) return 0;
   return math.min(room, cap);
 }
 
-/// The compact window's bar: what the picture-in-picture window keeps at its
-/// width, in the order the chrome draws it — transport, sound, level, danmaku,
-/// frame copy, capture and audio mode. A control that does not fit is skipped;
-/// a later, narrower control may still fit.
+/// The compact window's bottom bar at a width.
 ///
-/// A running take carries its clock only where the whole offered bar fits with
-/// it; below that width it keeps the dot alone. The pin is reserved first where
-/// it fits, then sits at the bar's end.
-///
-/// The way back to the room is not on this bar: it leads the top-left pill
-/// with the streamer's name, and the close is the top-right's.
+/// The bar carries playback verbs only — exit PiP lives top-left, the room's
+/// audio mode and record toggle live in the top-right cluster, the frame copy
+/// floats at the right-middle edge (gated by [RoomPipBarPlan.screenshot], the
+/// backend's capability answer), and the window's pin owns the bar's
+/// bottom-right end, reserved before every other verb so it never loses its
+/// corner.
 final class RoomPipBarPlan {
   const RoomPipBarPlan({
     required this.play,
     required this.mute,
     required this.danmaku,
-    required this.record,
-    required this.audioOnly,
     required this.screenshot,
     required this.volumeSlider,
-    required this.recordingTimer,
   });
 
   /// Play and pause.
@@ -227,22 +222,12 @@ final class RoomPipBarPlan {
   /// The flying layer's switch.
   final bool danmaku;
 
-  /// The capture: its button, or the indicator while a take runs.
-  final bool record;
-
-  /// The audio mode.
-  final bool audioOnly;
-
-  /// A frame copy — only where the backend can capture one.
+  /// Whether the backend can capture a frame — the gate for the floating
+  /// frame copy at the right-middle edge. Never a bottom-bar budget answer.
   final bool screenshot;
 
   /// The level, beside the mute pill.
   final bool volumeSlider;
-
-  /// The take's clock beside the red dot. A window that cannot carry the
-  /// clock keeps the dot alone: that something is recording is the whole news
-  /// there.
-  final bool recordingTimer;
 }
 
 /// One control of the compact window's bar — the desktop's, the only platform
@@ -253,35 +238,14 @@ const double _control = 40;
 /// take's, like every other verb's.
 const double _pipSlider = 88;
 
-/// What the take's clock adds to the indicator's plain control box.
-const double _pipClock = 44;
-
-/// The indicator's dot alone, in its pill.
-const double _pipDot = 30;
-
-/// The width of a complete row, glass and gaps included.
-double _pipRowExtent(List<double> controls) {
-  var width = 0.0;
-  for (final control in controls) {
-    final pill = playerPipPillExtent(_control, extent: control);
-    width += width == 0 ? pill : playerPipGap + pill;
-  }
-  return width;
-}
-
 /// The compact window's bar [barWidth] wide — its own width, inside its
-/// padding. [canScreenshot] is the backend's answer: without it the frame copy
-/// is never offered, whatever the width. [recording] is a take in flight.
+/// padding. [canScreenshot] gates the floating frame copy, not this bar.
 /// [hasPin] is the desktop's compact window, the one host with a z-order of
 /// its own; the app's floating window sits above the page whatever.
-RoomPipBarPlan roomPipBarPlan({
-  required double barWidth,
-  required bool canScreenshot,
-  required bool recording,
-  required bool hasPin,
-}) {
-  // The verbs in the order the chrome draws them. The pin is reserved first
-  // where it fits; every later control is still tried after one that does not.
+RoomPipBarPlan roomPipBarPlan({required double barWidth, required bool canScreenshot, required bool hasPin}) {
+  // The pin is reserved first: bottom-right is its corner, whatever else the
+  // bar carries. Record and the audio mode live top-right and the frame copy
+  // floats right-middle, so only the playback verbs are budgeted here.
   var taken = 0.0;
   bool take(double content) {
     final pill = playerPipPillExtent(_control, extent: content);
@@ -292,35 +256,15 @@ RoomPipBarPlan roomPipBarPlan({
   }
 
   if (hasPin) take(_control);
-  final recordingTimer =
-      recording &&
-      barWidth >=
-          _pipRowExtent([
-            if (hasPin) _control,
-            _control,
-            _control,
-            _pipSlider,
-            _control,
-            if (canScreenshot) _control,
-            _control + _pipClock,
-            _control,
-          ]);
   final play = take(_control);
   final mute = take(_control);
   final volumeSlider = take(_pipSlider);
   final danmaku = take(_control);
-  final screenshot = canScreenshot && take(_control);
-  final running = recording && take(recordingTimer ? _control + _pipClock : _pipDot);
-  final armed = !recording && take(_control);
-  final audioOnly = take(_control);
   return RoomPipBarPlan(
     play: play,
     mute: mute,
     danmaku: danmaku,
-    record: running || armed,
-    audioOnly: audioOnly,
-    screenshot: screenshot,
+    screenshot: canScreenshot,
     volumeSlider: volumeSlider,
-    recordingTimer: recordingTimer,
   );
 }

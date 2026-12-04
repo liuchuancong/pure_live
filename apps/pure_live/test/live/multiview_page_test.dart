@@ -93,7 +93,12 @@ void main() {
     if (assign) await seeder.read(multiviewProvider.notifier).assign(0, followed);
   }
 
-  Future<void> showWall(WidgetTester tester, {Size size = const Size(1200, 800), bool assigned = false}) async {
+  Future<void> showWall(
+    WidgetTester tester, {
+    Size size = const Size(1200, 800),
+    bool assigned = false,
+    Brightness brightness = Brightness.dark,
+  }) async {
     await tester.binding.setSurfaceSize(size);
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final runtime = PlatformBootstrap.init(
@@ -115,8 +120,9 @@ void main() {
           if (assigned) multiviewPlaybackProvider.overrideWith(() => _TestMultiviewPlayback(room('douyu', '1'))),
         ],
         child: TranslationProvider(
-          child: const DsScope(
-            child: MaterialApp(home: Scaffold(body: MultiviewPage())),
+          child: DsTheme(
+            data: brightness == Brightness.dark ? DsThemeData.dark() : DsThemeData.light(),
+            child: const MaterialApp(home: Scaffold(body: MultiviewPage())),
           ),
         ),
       ),
@@ -176,7 +182,11 @@ void main() {
 
   testWidgets('an empty wall invites on every pane of the default arrangement', (tester) async {
     await showWall(tester);
-    expect(find.text(tOf(tester).multiview.addRoom), findsNWidgets(4));
+    final t = tOf(tester);
+    // On a wide empty visit the dock opens immediately targeting cell 1, while
+    // cells 2–4 invite adding rooms directly.
+    expect(find.text(t.multiview.panePicking), findsOneWidget);
+    expect(find.text(t.multiview.addRoom), findsNWidgets(3));
     // The cells name themselves for the picker's 「第 N 格」.
     expect(find.text('1'), findsOneWidget);
     expect(find.text('4'), findsOneWidget);
@@ -228,14 +238,21 @@ void main() {
   testWidgets('switching the arrangement redraws the wall', (tester) async {
     await showWall(tester);
     final t = tOf(tester);
-    await tester.tap(find.text('1×1'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('2×2'));
+    await settleMenu(tester);
+    await tester.tap(find.widgetWithText(DsMenuItem, t.multiview.layoutSingle));
+    await settleMenu(tester);
     final container = ProviderScope.containerOf(tester.element(find.byType(MultiviewPage)));
     expect(container.read(multiviewProvider).layout, MultiviewLayout.single);
-    expect(find.text(t.multiview.addRoom), findsOneWidget);
     expect(find.text('4'), findsNothing);
+    // Switch to 3×3 (9 panes) from the same layout thumbnail menu.
+    await tester.tap(find.text('1×1'));
+    await settleMenu(tester);
+    await tester.tap(find.widgetWithText(DsMenuItem, t.multiview.layoutNine));
+    await settleMenu(tester);
+    expect(container.read(multiviewProvider).layout, MultiviewLayout.nine);
+    expect(find.text('9'), findsOneWidget);
+    expect(tester.takeException(), isNull);
     await closeWall(tester);
   });
 
@@ -307,7 +324,13 @@ void main() {
     expect(menuItemHasFocus(tester, t.multiview.swapPane), isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
     await tester.pump();
+    expect(menuItemHasFocus(tester, t.multiview.replacePane), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
     expect(menuItemHasFocus(tester, t.multiview.openRoom), isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+    await tester.pump();
+    expect(menuItemHasFocus(tester, t.multiview.replacePane), isTrue);
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
     await tester.pump();
     expect(menuItemHasFocus(tester, t.multiview.swapPane), isTrue);
@@ -366,5 +389,68 @@ void main() {
     expect(playback.pauses, 1);
     expect(playback.selections, 0);
     await closeWall(tester);
+  });
+
+  testWidgets('continuous picking beyond 4 rooms auto-expands the wall to 6 panes', (tester) async {
+    final seeder = ProviderContainer();
+    addTearDown(seeder.dispose);
+    await seeder.read(followRepositoryProvider.future);
+    for (var i = 1; i <= 5; i++) {
+      await seeder.read(followsProvider.notifier).add(room('douyu', '$i'));
+    }
+    await seeder.read(multiviewRepositoryProvider.future);
+
+    await showWall(tester);
+    for (var i = 1; i <= 5; i++) {
+      await tester.tap(find.text('Room $i'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    final container = ProviderScope.containerOf(tester.element(find.byType(MultiviewPage)));
+    final wallState = container.read(multiviewProvider);
+    expect(wallState.layout, MultiviewLayout.six);
+    expect(wallState.slots.whereType<String>().length, 5);
+    expect(tester.takeException(), isNull);
+    await closeWall(tester);
+  });
+
+  testWidgets('one-tap fill live follows populates live rooms in a single click', (tester) async {
+    final seeder = ProviderContainer();
+    addTearDown(seeder.dispose);
+    await seeder.read(followRepositoryProvider.future);
+    for (var i = 1; i <= 3; i++) {
+      await seeder.read(followsProvider.notifier).add(
+        LiveRoom.normalized(
+          platform: 'douyu',
+          roomId: '$i',
+          content: RoomContent.of(title: 'Live $i'),
+          broadcast: RoomBroadcast.of(liveStatus: LiveStatus.live),
+        ),
+      );
+    }
+    await seeder.read(multiviewRepositoryProvider.future);
+
+    await showWall(tester);
+    final t = tOf(tester);
+    await tester.tap(find.text(t.multiview.pickerFillLiveFollows).first);
+    await settleMenu(tester);
+    final container = ProviderScope.containerOf(tester.element(find.byType(MultiviewPage)));
+    expect(container.read(multiviewProvider).slots.whereType<String>().length, 3);
+    expect(tester.takeException(), isNull);
+    await closeWall(tester);
+  });
+
+  testWidgets('light and dark themes render wide and 360px 9-pane walls without layout overflow', (tester) async {
+    await seedFollow(assign: true);
+    for (final brightness in [Brightness.light, Brightness.dark]) {
+      for (final size in [const Size(1280, 800), const Size(360, 800)]) {
+        await showWall(tester, size: size, assigned: true, brightness: brightness);
+        final container = ProviderScope.containerOf(tester.element(find.byType(MultiviewPage)));
+        await container.read(multiviewProvider.notifier).setLayout(MultiviewLayout.nine);
+        await settleMenu(tester);
+        expect(tester.takeException(), isNull);
+        await closeWall(tester);
+      }
+    }
   });
 }

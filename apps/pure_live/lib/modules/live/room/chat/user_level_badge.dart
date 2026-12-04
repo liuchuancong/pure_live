@@ -1,11 +1,12 @@
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 
-/// A user-level badge built from the library's own [DsBadge]: the tier's
-/// gradient is resolved to a solid fill, the tier glyph is one of [DsIcons],
-/// and the number is the badge's label. No hand-drawn badge surface.
+/// Compact user-level badge for live chat lines and user cards.
 ///
-/// Tiers follow Huya's ladder and keep going past it:
+/// Uses a clean borderless gradient pill with crisp icon and tabular digits so
+/// level tiers stay vivid and readable without a harsh outline.
+///
+/// Tiers follow Huya's ladder and continue past it:
 /// - 1–9 green leaf
 /// - 10–19 blue star
 /// - 20–29 red moon
@@ -17,40 +18,55 @@ import 'package:flutter/widgets.dart';
 /// - 100–199 diamond gem
 /// - 200+ mythic sparkles
 final class UserLevelBadge extends StatelessWidget {
-  const UserLevelBadge({required this.level, this.height = 20, super.key});
+  /// Creates a level badge for [level]. Values `<= 0` render nothing.
+  const UserLevelBadge({required this.level, this.height = 18, this.onVideo = false, super.key});
 
   /// The numeric level; values at or below zero render nothing.
   final int level;
 
-  /// The badge's height; the width follows the glyph and digits.
+  /// Badge height; width and glyph size scale proportionally from it.
   final double height;
+
+  /// Kept for call-site clarity; the vivid gradient reads clearly on every
+  /// surface (light, dark, and over video).
+  final bool onVideo;
 
   @override
   Widget build(BuildContext context) {
     if (level <= 0) return const SizedBox.shrink();
     final style = _styleOf(level);
-    final icon = height * 0.5;
+    final iconSize = (height * 0.56).clamp(9.0, 14.0);
+    final fontSize = (height * 0.56).clamp(9.5, 13.5);
     return Semantics(
       label: 'Lv.$level',
-      child: DsBadge(
-        dot: false,
-        icon: DsIcon(_iconOf(style.tier), size: icon, color: style.ink),
-        label: Text('$level'),
-        style: DsBadgeStyle(
-          height: height,
-          padding: EdgeInsets.symmetric(horizontal: height * 0.26, vertical: (height - icon) / 2),
-          background: style.background,
-          foreground: style.ink,
-          // The hairline was drawn for the dark panel the badge sits on in
-          // the room; a themed light panel loses it, so the ink flips with
-          // the brightness.
-          borderColor: DsTheme.of(context).brightness == Brightness.dark
-              ? const Color(0x38FFFFFF)
-              : const Color(0x38000000),
-          borderRadius: BorderRadius.circular(height * 0.30),
-          textStyle: TextStyle(fontSize: height * 0.46, fontWeight: FontWeight.w800, height: 1, letterSpacing: -0.2),
-          iconSize: icon,
-          gap: height * 0.14,
+      child: Container(
+        height: height,
+        padding: EdgeInsets.symmetric(horizontal: (height * 0.28).clamp(4.5, 7.0)),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [style.top, style.bottom],
+          ),
+          borderRadius: BorderRadius.circular(height * 0.28),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: (height * 0.14).clamp(2.0, 3.5),
+          children: [
+            DsIcon(_iconOf(style.tier), size: iconSize, color: style.ink),
+            Text(
+              '$level',
+              style: TextStyle(
+                fontSize: fontSize,
+                fontWeight: FontWeight.w800,
+                height: 1,
+                letterSpacing: -0.2,
+                color: style.ink,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -67,7 +83,6 @@ DsIconData _iconOf(_LevelTier tier) => switch (tier) {
   _LevelTier.mythic => DsIcons.sparkles,
 };
 
-/// The badge's tier and palette.
 enum _LevelTier { leaf, star, moon, bloom, gem, crown, amber, platinum, diamond, mythic }
 
 final class _LevelTierStyle {
@@ -77,11 +92,8 @@ final class _LevelTierStyle {
   final Color top;
   final Color bottom;
 
-  /// The glyph and number ink; the silver tier needs a dark one.
+  /// The glyph and number ink; the silver tier uses dark ink for contrast.
   final Color ink;
-
-  /// [DsBadge] takes a solid fill; the two gradient stops meet in the middle.
-  Color get background => Color.lerp(top, bottom, 0.45)!;
 }
 
 _LevelTierStyle _styleOf(int level) {

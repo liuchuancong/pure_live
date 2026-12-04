@@ -14,16 +14,9 @@ final class _RoomCoverBackdrop extends StatelessWidget {
   Widget build(BuildContext context) {
     final cover = room.content.coverUrl.trim();
     if (cover.isEmpty) return const SizedBox.shrink();
-    return RepaintBoundary(
-      child: ImageFiltered(
-        imageFilter: ImageFilter.blur(sigmaX: kLiveGlassCoverFrostSigma, sigmaY: kLiveGlassCoverFrostSigma),
-        child: Image(
-          image: cachedImage(cover, policy: ImageCachePolicies.liveRoomCover),
-          fit: BoxFit.cover,
-          errorBuilder: (context, error, stack) => const SizedBox.shrink(),
-        ),
-      ),
-    );
+    // Reuse the 24px decoded ambient backdrop (matching the reference) instead
+    // of decoding the full-res cover and running a live sigma-24 GPU blur pass.
+    return _AmbientBackdrop(art: cover);
   }
 }
 

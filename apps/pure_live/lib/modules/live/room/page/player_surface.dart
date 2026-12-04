@@ -1,6 +1,5 @@
-import 'dart:async' show StreamSubscription, Timer, unawaited;
+import 'dart:async' show Timer, unawaited;
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flame_barrage/flame_barrage.dart';
@@ -29,14 +28,12 @@ import 'package:pure_live/modules/live/room/controller/room_controller.dart';
 import 'package:pure_live/modules/live/room/page/audio_only_cover.dart' show AudioOnlyCover;
 import 'package:pure_live/modules/live/room/page/room_bar_plan.dart'
     show RoomBarCatalogues, RoomPipBarPlan, roomBarPlan, roomCapsulePlan, roomCompactNameMax, roomPipBarPlan;
-import 'package:pure_live/modules/live/room/page/room_details.dart' show shareRoom;
-import 'package:pure_live/modules/live/room/page/room_facts.dart' show RoomFacts;
 import 'package:pure_live/modules/live/room/page/room_follow.dart' show toggleRoomFollow;
 import 'package:pure_live/modules/live/room/page/room_screenshot.dart' show takeRoomScreenshot;
 import 'package:pure_live/modules/live/room/page/room_status.dart'
     show RoomPictureAction, RoomPictureDim, RoomPictureKind, pictureStateOf, roomSlowProvider;
 import 'package:pure_live/modules/live/room/panels/room_panel.dart' show showRoomDetails;
-import 'package:pure_live/modules/live/room/player/room_switcher.dart' show showRoomSwitcher;
+import 'package:pure_live/modules/live/room/player/room_switcher.dart' show openRoomSwitcher;
 import 'package:pure_live/shared/shared.dart';
 
 part 'player_surface_control_bar.dart';
@@ -211,6 +208,10 @@ final class PlayerSurface extends ConsumerStatefulWidget {
     this.onMore,
     this.controlsLock,
     this.showTopBar = true,
+    this.showTitleCaption = true,
+    this.showTopBack = false,
+    this.topTrailingExtra,
+    this.danmakuPadding = EdgeInsetsDirectional.zero,
     this.onCloseRoom,
     this.immersive = false,
     this.showCapsule,
@@ -226,6 +227,8 @@ final class PlayerSurface extends ConsumerStatefulWidget {
     this.ambient = false,
     this.flyingDanmaku = true,
     this.danmakuBelowPicture = false,
+    this.controlBarShade = true,
+    this.controlBarStartInset = 0,
     this.topInset = 0,
     this.liftsOverKeyboard = false,
     this.overlay,
@@ -311,6 +314,17 @@ final class PlayerSurface extends ConsumerStatefulWidget {
   /// then leaves the flying layer off so a message never appears in both places.
   final bool danmakuBelowPicture;
 
+  /// Whether the bottom bar paints its own deep shade. The portrait room
+  /// hangs the bar on a taller ramp of its own — the talk's and composer's
+  /// continuous shade — and turns this off, so the foot is one fade, not a
+  /// slab on a fade.
+  final bool controlBarShade;
+
+  /// How much of the picture's bottom-left edge a layout's own control —
+  /// the portrait room's chat door, parked at the bar's line — covers: the
+  /// bar's transport steps right of it instead of under it.
+  final double controlBarStartInset;
+
   /// Whether the capsule shapes carry the mode-exit chip (the redesign's
   /// `exit` verb). The immersive room's own layouts suppress it: there is no
   /// page layout under an always-on surface to return to, and a chip that
@@ -357,6 +371,24 @@ final class PlayerSurface extends ConsumerStatefulWidget {
   final PlayerControlsLock? controlsLock;
 
   final bool showTopBar;
+
+  /// Whether to paint the top-left floating room title caption when not using
+  /// the full identity capsule. Theater layouts move the title into the header
+  /// bar so the picture's top-left stays completely unobstructed.
+  final bool showTitleCaption;
+
+  /// Whether to paint a compact glass back pill at the top-left when controls
+  /// are awake (used by mobile compact landscape stages without a window bar).
+  final bool showTopBack;
+
+  /// Optional extra trailing control rendered beside the top-right tool cluster
+  /// (for example the collapsible chat drawer toggle in cinema landscape).
+  final Widget? topTrailingExtra;
+
+  /// Safe inset applied around the flying danmaku layer so scrolling messages
+  /// never collide with permanent top capsules, bottom overlays or open chat
+  /// drawers.
+  final EdgeInsetsDirectional danmakuPadding;
 
   /// The room left where the top strip's trailing verbs end: the docked chat
   /// column reserves the picture's right edge, and the strip, the statistics
@@ -448,8 +480,6 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
     return KeyEventResult.handled;
   }
 
-  StreamSubscription<PlayerTransportState>? _transportSub;
-
   /// The volume the viewer is dragging, and the bar that shows it; null
   /// when no drag or wheel is in flight.
   double? _volumeHud;
@@ -502,12 +532,6 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
     canRequestFocus: false,
     skipTraversal: true,
   );
-
-  /// The transport facts the bar reads (position, buffer, volume); the
-  /// handle's ValueStream updates faster than the room state's rebuilds.
-  PlayerTransportState? _transport;
-
-  PlayerHandle? _boundHandle;
 
   @override
   void initState() {
@@ -572,7 +596,6 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
     _controlsFocus
       ..removeListener(_onControlsFocus)
       ..dispose();
-    unawaited(_transportSub?.cancel() ?? Future<void>.value());
     super.dispose();
   }
 
@@ -583,15 +606,6 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
     }
     // The remote left the bars: let them settle away as before.
     _scheduleHide();
-  }
-
-  void _watchTransport(PlayerHandle? handle) {
-    if (identical(handle, _boundHandle)) return;
-    unawaited(_transportSub?.cancel() ?? Future<void>.value());
-    _boundHandle = handle;
-    _transportSub = handle?.playbackStream.listen((state) {
-      if (mounted) setState(() => _transport = state);
-    });
   }
 
   // -- The stream's catalogues ----------------------------------------------
@@ -773,7 +787,6 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
     // paint the moment they are decoded, instead of waiting for the commit —
     // which is itself that same player, so the mount never rebinds.
     final player = handle ?? room.player;
-    final transport = _transport;
     final picture = pictureStateOf(context.t, room, slow: ref.watch(roomSlowProvider));
     final style = ref.watch(danmakuStyleProvider);
     final danmakuFps = ref.watch(danmakuEffectiveFpsProvider);
@@ -798,7 +811,7 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
     final longPressInteraction = showDanmaku && ref.watch(danmakuLongPressInteractionProvider);
     final playing = room.playback.playing;
     // The capture that has to outlive the chrome (see the pill below).
-    final liveCapture = roomRecordingTaskOf(ref.watch(recordingTasksProvider).tasks, room.room);
+    final liveCapture = ref.watch(recordingTasksProvider.select((state) => roomRecordingTaskOf(state.tasks, roomInfo)));
     final recording = liveCapture?.state == RecordingTaskState.recording;
     // A paused or failed stream keeps the bar up; a playing one lets it go.
     //
@@ -833,7 +846,6 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
     // redesign's gcap capsule): the immersive modes, the portrait fullscreen
     // and the phone held sideways, whose room card has no column to sit in.
     final capsuleIdentity = !widget.tv && (widget.showCapsule ?? (widget.immersive || widget.portraitFullscreen));
-    _watchTransport(handle);
     ref.listen(roomProvider.select((state) => state.playback.playing), (previous, next) {
       if (next) {
         _scheduleHide();
@@ -904,7 +916,11 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                       child: MediaPlayerView(handle: player, fit: playback.fit.boxFit),
                     ),
                   if (barrage case final engine? when showDanmaku)
-                    Positioned.fill(
+                    PositionedDirectional(
+                      top: widget.danmakuPadding.top,
+                      bottom: widget.danmakuPadding.bottom,
+                      start: widget.danmakuPadding.start,
+                      end: widget.danmakuPadding.end,
                       child: IgnorePointer(
                         child: mini
                             ? LayoutBuilder(
@@ -940,15 +956,30 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                   // The compact window's bottom mode keeps the transport clear:
                   // recent messages sit above the chrome instead of flying over
                   // the picture, and never grow past a third of a short window.
+                  // One continuous shade runs behind the strip and the bar
+                  // below it, so the veil deepens toward the window's bottom
+                  // with no seam between the two layers.
                   if (mini && bottomDanmaku)
                     PositionedDirectional(
                       start: 0,
                       end: 0,
-                      bottom: 68,
-                      child: LayoutBuilder(
-                        builder: (context, constraints) => SizedBox(
-                          height: math.min(96, constraints.maxHeight * .32),
-                          child: const RoomDanmakuStrip(),
+                      bottom: 0,
+                      child: IgnorePointer(
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final stripHeight = math.min(84, constraints.maxHeight * .28).toDouble();
+                            return DecoratedBox(
+                              decoration: BoxDecoration(gradient: OnVideoColors.shade(edge: VerticalDirection.down)),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  SizedBox(height: stripHeight, child: const RoomDanmakuStrip(onVideo: true)),
+                                  const SizedBox(height: 64),
+                                ],
+                              ),
+                            );
+                          },
                         ),
                       ),
                     ),
@@ -1235,17 +1266,32 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                                   showBack: presentation != PresentationMode.windowFullscreen,
                                   dense: roomCapsulePlan(stageWidth: stageWidth).dense,
                                 )
-                              : const _RoomTitleCaption();
-                          // The identity yields: it keeps its own width while
-                          // there is room for it and is cut when there is not —
-                          // the one part of the band that gives.
+                              : widget.showTopBack
+                              ? PlayerGlassPill(
+                                  child: PlayerBarButton(
+                                    icon: DsIcons.chevronLeft,
+                                    label: context.t.common.back,
+                                    onPressed: widget.onLeave,
+                                  ),
+                                )
+                              : widget.showTitleCaption
+                              ? const _RoomTitleCaption()
+                              : const SizedBox.shrink();
+                          final leadingInset = capsuleIdentity || widget.showTopBack;
                           final leading = Padding(
                             padding: EdgeInsetsDirectional.only(
-                              start: capsuleIdentity ? DsSpace.s12 : 0,
-                              top: capsuleIdentity ? DsSpace.s12 : 0,
+                              start: leadingInset ? DsSpace.s12 : 0,
+                              top: leadingInset ? DsSpace.s12 : 0,
                             ),
                             child: Align(alignment: AlignmentDirectional.centerStart, child: identity),
                           );
+                          final trailingRow = widget.topTrailingExtra == null
+                              ? cluster
+                              : Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  spacing: DsSpace.s8,
+                                  children: [widget.topTrailingExtra!, cluster],
+                                );
                           return Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -1281,10 +1327,10 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                                             height: DsSpace.s8 * 4,
                                             ink: OnVideoColors.foreground,
                                           ),
-                                          cluster,
+                                          trailingRow,
                                         ],
                                       )
-                                    : cluster,
+                                    : trailingRow,
                               ),
                             ],
                           );
@@ -1377,7 +1423,6 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                           child: _ControlBar(
                             key: _barKey,
                             handle: handle,
-                            transport: transport,
                             onWake: _wake,
                             onDanmakuSettings: _toggleDanmakuSettings,
                             danmakuSettingsAnchor: _danmakuSettingsAnchor,
@@ -1395,6 +1440,8 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                             portraitFullscreen: widget.portraitFullscreen,
                             onPortraitFullscreen: widget.onPortraitFullscreen,
                             onFullscreen: widget.onFullscreen,
+                            shaded: widget.controlBarShade,
+                            startInset: widget.controlBarStartInset,
                           ),
                         ),
                       ),
@@ -1478,15 +1525,11 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                                 children: [
                                   Padding(
                                     padding: const EdgeInsets.fromLTRB(DsSpace.s12, 0, DsSpace.s12, DsSpace.s6),
-                                    child: _DanmakuSettingsControls(
+                                    child: PlayerDanmakuQuickControls(
                                       onWake: _wake,
                                       onAdvanced: () {
                                         _closeDanmakuSettings();
-                                        unawaited(
-                                          context.push(
-                                            SettingsSectionRoute(section: SettingsSection.danmaku.name).location,
-                                          ),
-                                        );
+                                        unawaited(showDanmakuAdvancedPanel(context));
                                       },
                                     ),
                                   ),

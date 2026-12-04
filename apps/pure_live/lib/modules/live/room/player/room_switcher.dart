@@ -10,14 +10,106 @@ import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/live/favorites/favorites.dart';
+import 'package:pure_live/modules/live/history/history.dart' show historyProvider;
+import 'package:pure_live/modules/live/room/page/room_layout_mode.dart' show RoomLayoutScope;
 import 'package:pure_live/modules/live/room/player/room_playlist.dart' show roomPlaylistProvider;
 import 'package:pure_live/modules/live/search/search_controller.dart';
 import 'package:pure_live/shared/shared.dart';
 
-/// The switcher's three sources: the followed rooms on air, the list this
-/// room was opened from (hot, an area, …), and a search across every enabled
-/// platform. The source group only appears when the room came from a list.
-enum RoomSwitchGroup { follows, source, search }
+/// The switcher's sources: the followed rooms on air, the list this room was
+/// opened from (hot, an area, …), the rooms this viewer watched earlier, and
+/// a search across every enabled platform. The source and history groups only
+/// appear when they have rooms to show.
+enum RoomSwitchGroup { follows, source, history, search }
+
+/// Whether the theater workspace's right column shows the switcher panel in
+/// the chat column's place. Session state on the room's own scale — the same
+/// semantics the chat fold carries, shared by every room window — and the
+/// workspace itself decides what the flag means: outside that layout the
+/// switch verb keeps the dialog.
+final roomSwitcherDockedProvider = NotifierProvider<RoomSwitcherDockedController, bool>(
+  RoomSwitcherDockedController.new,
+);
+
+final class RoomSwitcherDockedController extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  /// Docks the switcher panel into the chat column's place.
+  void show() => state = true;
+
+  /// Hands the column back to the chat.
+  void close() => state = false;
+
+  /// The switch verb where the layout docks: a second press closes.
+  void toggle() => state = !state;
+}
+
+/// The followed rooms' refresh ride: the header's button starts it, the
+/// progress line under the tabs reads it, and a dialog and a docked panel
+/// opened at once would drive the same run.
+typedef SwitcherRefreshState = ({bool refreshing, int done, int total});
+
+final switcherRefreshProvider = NotifierProvider<SwitcherRefreshController, SwitcherRefreshState>(
+  SwitcherRefreshController.new,
+);
+
+final class SwitcherRefreshController extends Notifier<SwitcherRefreshState> {
+  @override
+  SwitcherRefreshState build() => (refreshing: false, done: 0, total: 0);
+
+  void _start(int total) => state = (refreshing: true, done: 0, total: total);
+
+  void _progress(int done, int total) => state = (refreshing: true, done: done, total: total);
+
+  void _finish() => state = (refreshing: false, done: 0, total: 0);
+}
+
+/// Refreshes every followed room's live status with live progress. The
+/// header's refresh button runs it; a warning toast names how many rooms
+/// refused.
+Future<void> refreshSwitcherFollows(BuildContext context, WidgetRef ref) async {
+  if (ref.read(switcherRefreshProvider).refreshing) return;
+  final rooms = ref.read(followsProvider).rooms;
+  if (rooms.isEmpty) return;
+  final controller = ref.read(switcherRefreshProvider.notifier).._start(rooms.length);
+  var failed = 0;
+  try {
+    failed = await ref
+        .read(followsProvider.notifier)
+        .refreshRooms(rooms, quiet: true, bypassCooldown: true, onProgress: controller._progress);
+  } finally {
+    controller._finish();
+  }
+  if (!context.mounted) return;
+  if (failed > 0) {
+    showDsToast(context: context, title: context.t.favorites.refreshFailed(count: failed), status: DsStatus.warning);
+  }
+}
+
+/// Replaces the room page with the room the viewer picked: back does not
+/// return to the room the switcher was opened on. The dialog pops itself
+/// first; the docked panel stays open for the next hop.
+void switchToRoom(BuildContext context, WidgetRef ref, LiveRoom room) {
+  unawaited(
+    ref
+        .read(appRouterProvider)
+        .pushReplacement(RoomRoute(platform: room.ref.platform, roomId: room.ref.roomId).location, extra: room),
+  );
+}
+
+/// Opens the switcher where the viewer is: when the theater workspace's right
+/// column is on screen, it docks the panel in the chat column's place — a
+/// second press on the verb closes it — and every other layout (including
+/// desktop fullscreen) keeps the dialog. Every entrance routes through here,
+/// so the two forms can never drift apart.
+Future<void> openRoomSwitcher(BuildContext context, WidgetRef ref, {required LiveRoom current}) async {
+  if (RoomLayoutScope.maybeOf(context)?.canDockSwitcher ?? false) {
+    ref.read(roomSwitcherDockedProvider.notifier).toggle();
+    return;
+  }
+  await showRoomSwitcher(context, current: current);
+}
 
 /// The portrait fullscreen's swipe list: followed rooms on air, or the
 /// history when none is on. The current room stays in the list so its
@@ -38,28 +130,210 @@ List<LiveRoom> roomSwipeList({
   return onAir.isNotEmpty ? onAir : watched;
 }
 
-/// Opens the room switcher over [current]: the followed rooms on air, the
-/// source list the room was opened from, and a search across every enabled
-/// platform. A pick replaces the room page, so going back does not return to
-/// the old room.
+/// Opens the room switcher over [current] as a dialog: live followed rooms
+/// with one-tap refresh, the source list the room was opened from, the watch
+/// history, and an always-visible search bar that filters locally and
+/// searches across every enabled platform. A pick replaces the room page, so
+/// going back does not return to the old room.
 Future<void> showRoomSwitcher(BuildContext context, {required LiveRoom current}) => showAppDialog<void>(
   context: context,
   builder: (context) => _RoomSwitcherDialog(current: current),
 );
 
-final class _RoomSwitcherDialog extends ConsumerStatefulWidget {
+final class _RoomSwitcherDialog extends StatelessWidget {
   const _RoomSwitcherDialog({required this.current});
 
   final LiveRoom current;
 
   @override
-  ConsumerState<_RoomSwitcherDialog> createState() => _RoomSwitcherDialogState();
+  Widget build(BuildContext context) {
+    final screen = MediaQuery.sizeOf(context);
+    final dialogWidth = math.max(300, math.min(820, screen.width - 40)).toDouble();
+    final dialogHeight = math.max(320, math.min(560, screen.height - 110)).toDouble();
+    final compact = dialogWidth < 540;
+    return AppDialog(
+      title: RoomSwitcherHeader(
+        current: current,
+        compact: compact,
+        onClose: () => Navigator.of(context).pop(),
+      ),
+      description: SizedBox(
+        width: dialogWidth,
+        height: dialogHeight,
+        child: RoomSwitcherBody(
+          current: current,
+          onOpen: (context, ref, room) {
+            Navigator.of(context).pop();
+            switchToRoom(context, ref, room);
+          },
+        ),
+      ),
+      style: DsDialogStyle(width: dialogWidth + 40),
+    );
+  }
 }
 
-final class _RoomSwitcherDialogState extends ConsumerState<_RoomSwitcherDialog> {
+/// The switcher's heading row, the dialog's title slot and the docked
+/// panel's first row alike: the title with the on-air count, then the
+/// refresh, the grid/list toggle and the close.
+final class RoomSwitcherHeader extends ConsumerWidget {
+  const RoomSwitcherHeader({
+    required this.current,
+    required this.compact,
+    this.onClose,
+    super.key,
+  });
+
+  final LiveRoom current;
+
+  /// A narrow host draws the refresh as an icon verb.
+  final bool compact;
+
+  /// Close verb; absent where the host carries its own way out.
+  final VoidCallback? onClose;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t;
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    final follows = ref.watch(followsProvider).rooms;
+    final refresh = ref.watch(switcherRefreshProvider);
+    final layout = ref.watch(roomSwitcherLayoutProvider);
+    final onAir = [
+      for (final room in follows)
+        if (room.broadcast.isLiveNow && room.ref.identityKey != current.ref.identityKey) room,
+    ];
+
+    final refreshButton = compact
+        ? DsTooltip(
+            message: t.room.switchRefreshFollows,
+            child: DsButton.icon(
+              variant: DsButtonVariant.secondary,
+              size: DsSize.sm,
+              semanticLabel: t.room.switchRefreshFollows,
+              onPressed: refresh.refreshing || follows.isEmpty ? null : () => unawaited(refreshSwitcherFollows(context, ref)),
+              icon: refresh.refreshing
+                  ? const DsSpinner(style: DsSpinnerStyle(size: 14))
+                  : const DsIcon(DsIcons.refreshCw, size: 15),
+            ),
+          )
+        : DsButton(
+            variant: DsButtonVariant.secondary,
+            size: DsSize.sm,
+            leading: refresh.refreshing
+                ? const DsSpinner(style: DsSpinnerStyle(size: 14))
+                : const DsIcon(DsIcons.refreshCw, size: 15),
+            onPressed: refresh.refreshing || follows.isEmpty ? null : () => unawaited(refreshSwitcherFollows(context, ref)),
+            child: Text(
+              refresh.refreshing
+                  ? t.room.switchRefreshingFollows(done: refresh.done, total: refresh.total)
+                  : t.room.switchRefreshFollows,
+            ),
+          );
+
+    return Row(
+      spacing: DsSpace.s8,
+      children: [
+        Expanded(
+          child: Row(
+            spacing: DsSpace.s8,
+            children: [
+              Flexible(
+                child: Text(
+                  t.room.switchRoom,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: (compact ? theme.typography.heading : theme.typography.title).copyWith(color: colors.text),
+                ),
+              ),
+              if (onAir.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: colors.accent.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(DsRadii.pill),
+                    border: Border.all(color: colors.accent.withValues(alpha: 0.28)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: DsSpace.s4,
+                    children: [
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(color: colors.danger.fill, shape: BoxShape.circle),
+                      ),
+                      Text(
+                        '${onAir.length}',
+                        style: theme.typography.numeric(
+                          theme.typography.caption.copyWith(color: colors.accent, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+        refreshButton,
+        DsTooltip(
+          message: layout == RoomSwitcherLayout.grid ? t.room.switchShowList : t.room.switchShowGrid,
+          child: DsButton.icon(
+            variant: DsButtonVariant.secondary,
+            size: DsSize.sm,
+            semanticLabel: layout == RoomSwitcherLayout.grid ? t.room.switchShowList : t.room.switchShowGrid,
+            onPressed: () => unawaited(
+              ref
+                  .read(roomSwitcherLayoutProvider.notifier)
+                  .set(layout == RoomSwitcherLayout.grid ? RoomSwitcherLayout.list : RoomSwitcherLayout.grid),
+            ),
+            icon: DsIcon(layout == RoomSwitcherLayout.grid ? DsIcons.list : DsIcons.layoutGrid, size: 15),
+          ),
+        ),
+        if (onClose != null)
+          DsTooltip(
+            message: t.common.close,
+            child: DsButton.icon(
+              variant: DsButtonVariant.ghost,
+              size: DsSize.sm,
+              semanticLabel: t.common.close,
+              onPressed: onClose,
+              icon: const DsIcon(DsIcons.x, size: 16),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// The switcher's working area: the always-visible search bar, the source
+/// tabs, and the grid or list of rooms. The dialog and the docked panel host
+/// the same body; the pick verb is the host's.
+final class RoomSwitcherBody extends ConsumerStatefulWidget {
+  const RoomSwitcherBody({required this.current, required this.onOpen, this.compact = false, super.key});
+
+  final LiveRoom current;
+
+  /// The pick verb: what opening a room means on this host (the dialog pops
+  /// itself, the docked panel stays open so the viewer can hop rooms) before
+  /// the room route is replaced.
+  final void Function(BuildContext context, WidgetRef ref, LiveRoom room) onOpen;
+
+  /// True inside the 360px docked column: compacts the search button to an
+  /// icon and uses a tighter 2-column 16:9 card grid.
+  final bool compact;
+
+  @override
+  ConsumerState<RoomSwitcherBody> createState() => _RoomSwitcherBodyState();
+}
+
+final class _RoomSwitcherBodyState extends ConsumerState<RoomSwitcherBody> {
   RoomSwitchGroup? _group;
   late final TextEditingController _field = TextEditingController();
   final ScrollController _scroll = ScrollController();
+
+  String _query = '';
 
   @override
   void dispose() {
@@ -68,174 +342,291 @@ final class _RoomSwitcherDialogState extends ConsumerState<_RoomSwitcherDialog> 
     super.dispose();
   }
 
-  // The search runs across every enabled platform at once: a word typed here
-  // is a room to find, not a platform to browse.
-  void _runSearch(String word) {
+  /// Runs a full-platform live search across every enabled site and switches
+  /// to the search tab so results surface immediately.
+  void _runGlobalSearch(String word) {
     final query = word.trim();
     if (query.isEmpty) return;
+    if (_group != RoomSwitchGroup.search) {
+      setState(() => _group = RoomSwitchGroup.search);
+    }
     ref.read(searchSiteIdProvider.notifier).selected = kSearchAllPlatforms;
     unawaited(ref.read(searchProvider.notifier).search(query));
+  }
+
+  bool _matchesFilter(LiveRoom room, String needle, LiveSiteRegistry sites) {
+    if (needle.isEmpty) return true;
+    final title = room.content.title.toLowerCase();
+    final anchor = (room.anchor?.name ?? '').toLowerCase();
+    final area = (room.area?.areaName ?? '').toLowerCase();
+    final roomId = room.ref.roomId.toLowerCase();
+    final site = sites.getById(room.ref.platform);
+    final platform = (site == null ? room.ref.platform : localizedSiteName(site)).toLowerCase();
+    return title.contains(needle) ||
+        anchor.contains(needle) ||
+        area.contains(needle) ||
+        roomId.contains(needle) ||
+        platform.contains(needle);
   }
 
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    final theme = DsTheme.of(context);
-    final colors = DsTheme.colorsOf(context);
+    final sites = ref.watch(sitesProvider);
     final follows = ref.watch(followsProvider).rooms;
     final playlist = ref.watch(roomPlaylistProvider);
+    final history = ref.watch(historyProvider).records;
+    final refresh = ref.watch(switcherRefreshProvider);
     bool other(LiveRoom room) => room.ref.identityKey != widget.current.ref.identityKey;
-    final followsList = [
+    final followsOnAir = [
       for (final room in follows)
         if (room.broadcast.isLiveNow && other(room)) room,
     ];
-    final sourceList = [
+    final sourceRooms = [
       for (final room in playlist?.rooms ?? const <LiveRoom>[])
         if (other(room)) room,
     ];
-    final groups = [RoomSwitchGroup.follows, if (sourceList.isNotEmpty) RoomSwitchGroup.source, RoomSwitchGroup.search];
+    final historyRooms = [
+      for (final (room, _) in history)
+        if (other(room)) room,
+    ];
+    final groups = [
+      RoomSwitchGroup.follows,
+      if (sourceRooms.isNotEmpty) RoomSwitchGroup.source,
+      if (historyRooms.isNotEmpty) RoomSwitchGroup.history,
+      RoomSwitchGroup.search,
+    ];
     final group = _group != null && groups.contains(_group) ? _group! : groups.first;
     final layout = ref.watch(roomSwitcherLayoutProvider);
     final search = ref.watch(searchProvider);
-    final screen = MediaQuery.sizeOf(context);
-    final dialogWidth = math.max(280, math.min(720, screen.width - 32)).toDouble();
-    final dialogHeight = math.max(260, math.min(480, screen.height - 160)).toDouble();
-    final counts = {RoomSwitchGroup.follows: followsList.length, RoomSwitchGroup.source: sourceList.length};
+    final needle = _query.trim().toLowerCase();
+
+    final visibleFollows = [
+      for (final room in followsOnAir)
+        if (_matchesFilter(room, needle, sites)) room,
+    ];
+    final visibleSource = [
+      for (final room in sourceRooms)
+        if (_matchesFilter(room, needle, sites)) room,
+    ];
+    final visibleHistory = [
+      for (final room in historyRooms)
+        if (_matchesFilter(room, needle, sites)) room,
+    ];
+
+    final counts = {
+      RoomSwitchGroup.follows: followsOnAir.length,
+      RoomSwitchGroup.source: sourceRooms.length,
+      RoomSwitchGroup.history: historyRooms.length,
+    };
     String label(RoomSwitchGroup value) => switch (value) {
       RoomSwitchGroup.follows => t.room.switchOnAir,
       RoomSwitchGroup.source => t.room.switchSource,
-      RoomSwitchGroup.search => t.room.switchSearch,
+      RoomSwitchGroup.history => t.navigation.history,
+      RoomSwitchGroup.search => t.room.switchSearchAllPlatforms,
+    };
+    DsIconData iconOf(RoomSwitchGroup value) => switch (value) {
+      RoomSwitchGroup.follows => DsIcons.heart,
+      RoomSwitchGroup.source => DsIcons.listVideo,
+      RoomSwitchGroup.history => DsIcons.history,
+      RoomSwitchGroup.search => DsIcons.search,
     };
 
     final listRooms = switch (group) {
-      RoomSwitchGroup.follows => followsList,
-      RoomSwitchGroup.source => sourceList,
+      RoomSwitchGroup.follows => visibleFollows,
+      RoomSwitchGroup.source => visibleSource,
+      RoomSwitchGroup.history => visibleHistory,
       RoomSwitchGroup.search => const <LiveRoom>[],
     };
+
     Widget body() {
       if (group == RoomSwitchGroup.search) {
+        final hasAsked = search.query.trim().isNotEmpty || search.loading || search.rooms.isNotEmpty;
+        if (!hasAsked && search.error == null) {
+          return Center(
+            child: DsEmptyState(
+              icon: const DsIcon(DsIcons.search),
+              title: Text(t.room.switchSearchAllPlatforms),
+              description: Text(t.search.idleDescription),
+              actions: [
+                if (_query.trim().isNotEmpty)
+                  DsButton(
+                    onPressed: () => _runGlobalSearch(_query),
+                    child: Text(t.room.switchSearchEmptyAction(query: _query.trim())),
+                  ),
+              ],
+            ),
+          );
+        }
         return PagedCardGrid<LiveRoom>(
           scrollController: _scroll,
           items: search.rooms,
           hasMore: search.hasMore,
           isLoading: search.loading,
           onLoadMore: ref.read(searchProvider.notifier).loadMore,
-          layout: CardLayout.list,
+          layout: layout == RoomSwitcherLayout.grid ? CardLayout.grid : CardLayout.list,
           listMatchesGridWidth: true,
-          listMainAxisExtent: kRoomCardListDesignHeight,
-          listItemBuilder: (context, room) => _SwitcherRow(room: room, onPressed: () => _open(room)),
-          crossSpacing: DsSpace.s8,
-          mainSpacing: DsSpace.s8,
+          listMainAxisExtent: 86,
+          listItemBuilder: (context, room) => _SwitcherRow(room: room, onPressed: () => widget.onOpen(context, ref, room)),
+          crossSpacing: DsSpace.s12,
+          mainSpacing: DsSpace.s12,
           padding: const EdgeInsets.all(DsSpace.s4),
           error: search.error?.message,
           onRetry: () => unawaited(ref.read(searchProvider.notifier).retry()),
           emptyIcon: DsIcons.searchX,
           emptyTitle: t.search.noResultsTitle,
-          itemBuilder: (context, room) => _SwitcherCard(room: room, onPressed: () => _open(room)),
+          itemBuilder: (context, room) => _SwitcherCard(room: room, onPressed: () => widget.onOpen(context, ref, room)),
         );
       }
+
       if (listRooms.isEmpty) {
+        // Local filter found nothing: let the user jump straight into a global
+        // cross-platform search with the same keyword in one click.
+        if (needle.isNotEmpty) {
+          return Center(
+            child: DsEmptyState(
+              icon: const DsIcon(DsIcons.searchX),
+              title: Text(t.search.noResultsTitle),
+              actions: [
+                DsButton(
+                  leading: const DsIcon(DsIcons.search, size: 15),
+                  onPressed: () => _runGlobalSearch(_query),
+                  child: Text(t.room.switchSearchEmptyAction(query: _query.trim())),
+                ),
+              ],
+            ),
+          );
+        }
         return Center(
-          child: Text(t.room.switchEmpty, style: theme.typography.body.copyWith(color: colors.textMuted)),
+          child: DsEmptyState(
+            icon: DsIcon(switch (group) {
+              RoomSwitchGroup.follows => DsIcons.heart,
+              RoomSwitchGroup.source => DsIcons.tv,
+              _ => DsIcons.history,
+            }),
+            title: Text(t.room.switchEmpty),
+            actions: [
+              if (group == RoomSwitchGroup.follows && follows.isNotEmpty)
+                DsButton(
+                  leading: refresh.refreshing
+                      ? const DsSpinner(style: DsSpinnerStyle(size: 14))
+                      : const DsIcon(DsIcons.refreshCw, size: 15),
+                  onPressed: refresh.refreshing ? null : () => unawaited(refreshSwitcherFollows(context, ref)),
+                  child: Text(t.room.switchRefreshFollows),
+                ),
+              DsButton(
+                variant: DsButtonVariant.secondary,
+                leading: const DsIcon(DsIcons.search, size: 15),
+                onPressed: () => setState(() => _group = RoomSwitchGroup.search),
+                child: Text(t.favorites.searchLive),
+              ),
+            ],
+          ),
         );
       }
+
+      final gridExtent = widget.compact ? 156.0 : 196.0;
+      final gridSpacing = widget.compact ? DsSpace.s8 : DsSpace.s12;
       return layout == RoomSwitcherLayout.grid
           ? GridView.builder(
               padding: const EdgeInsets.all(DsSpace.s4),
               gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 224,
-                mainAxisExtent: math.max(164, AdaptiveLayoutScope.textScalerOf(context).scale(164)),
-                crossAxisSpacing: DsSpace.s8,
-                mainAxisSpacing: DsSpace.s8,
+                maxCrossAxisExtent: widget.compact ? 200 : 256,
+                mainAxisExtent: math.max(gridExtent, AdaptiveLayoutScope.textScalerOf(context).scale(gridExtent)),
+                crossAxisSpacing: gridSpacing,
+                mainAxisSpacing: gridSpacing,
               ),
               itemCount: listRooms.length,
               itemBuilder: (context, index) =>
-                  _SwitcherCard(room: listRooms[index], onPressed: () => _open(listRooms[index])),
+                  _SwitcherCard(room: listRooms[index], onPressed: () => widget.onOpen(context, ref, listRooms[index])),
             )
           : ListView.separated(
               padding: const EdgeInsets.all(DsSpace.s4),
               itemCount: listRooms.length,
-              separatorBuilder: (_, _) => DsLine(color: colors.border),
+              separatorBuilder: (_, _) => const SizedBox(height: DsSpace.s6),
               itemBuilder: (context, index) =>
-                  _SwitcherRow(room: listRooms[index], onPressed: () => _open(listRooms[index])),
+                  _SwitcherRow(room: listRooms[index], onPressed: () => widget.onOpen(context, ref, listRooms[index])),
             );
     }
 
-    return AppDialog(
-      title: Text(t.room.switchRoom),
-      description: SizedBox(
-        width: dialogWidth,
-        height: dialogHeight,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: DsSpace.s12,
+    final searchActive = group == RoomSwitchGroup.search || _query.trim().isNotEmpty;
+    final onSearchTap = _query.trim().isEmpty
+        ? () => setState(() => _group = RoomSwitchGroup.search)
+        : () => _runGlobalSearch(_query);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: widget.compact ? DsSpace.s8 : DsSpace.s12,
+      children: [
+        // Always-visible search bar: filters local lists live and triggers
+        // full-platform search on Enter or button tap.
+        Row(
+          spacing: DsSpace.s8,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: DsChoiceChips<RoomSwitchGroup>(
-                    value: group,
-                    semanticLabel: t.room.switchRoom,
-                    options: [
-                      for (final value in groups)
-                        DsChipOption(
-                          value: value,
-                          label: Text(counts.containsKey(value) ? '${label(value)} ${counts[value]}' : label(value)),
-                        ),
-                    ],
-                    onChanged: (value) => setState(() => _group = value),
-                  ),
-                ),
-                if (group != RoomSwitchGroup.search) ...[
-                  const SizedBox(width: DsSpace.s8),
-                  DsButton.icon(
-                    variant: DsButtonVariant.secondary,
-                    size: DsSize.sm,
-                    semanticLabel: layout == RoomSwitcherLayout.grid ? t.room.switchShowList : t.room.switchShowGrid,
-                    onPressed: () => unawaited(
-                      ref
-                          .read(roomSwitcherLayoutProvider.notifier)
-                          .set(layout == RoomSwitcherLayout.grid ? RoomSwitcherLayout.list : RoomSwitcherLayout.grid),
-                    ),
-                    icon: DsIcon(layout == RoomSwitcherLayout.grid ? DsIcons.list : DsIcons.layoutGrid, size: 16),
-                  ),
-                ],
-              ],
-            ),
-            if (group == RoomSwitchGroup.search)
-              DsSearchField(
+            Expanded(
+              child: DsSearchField(
                 controller: _field,
-                autofocus: true,
-                placeholder: t.common.searchHint,
-                onSubmitted: _runSearch,
+                placeholder: group == RoomSwitchGroup.search ? t.common.searchHint : t.room.switchFilterHint,
+                semanticLabel: t.room.switchSearchAllPlatforms,
+                onChanged: (value) => setState(() => _query = value),
+                onSubmitted: _runGlobalSearch,
               ),
-            Expanded(child: body()),
+            ),
+            if (widget.compact)
+              DsTooltip(
+                message: t.room.switchSearch,
+                child: DsButton.icon(
+                  variant: searchActive ? DsButtonVariant.primary : DsButtonVariant.secondary,
+                  semanticLabel: t.room.switchSearch,
+                  onPressed: onSearchTap,
+                  icon: const DsIcon(DsIcons.search, size: 15),
+                ),
+              )
+            else
+              DsButton(
+                variant: searchActive ? DsButtonVariant.primary : DsButtonVariant.secondary,
+                leading: const DsIcon(DsIcons.search, size: 15),
+                onPressed: onSearchTap,
+                child: Text(t.room.switchSearch),
+              ),
           ],
         ),
-      ),
-      style: DsDialogStyle(width: dialogWidth + 40),
-      actions: [
-        DsButton(
-          variant: DsButtonVariant.secondary,
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(t.common.close),
+        // Source switcher tabs + refresh progress indicator.
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: DsSpace.s6,
+          children: [
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: DsSegmentedControl<RoomSwitchGroup>(
+                value: group,
+                semanticLabel: t.room.switchRoom,
+                segments: [
+                  for (final value in groups)
+                    DsSegment(
+                      value: value,
+                      icon: DsIcon(iconOf(value), size: 14),
+                      label: Text(counts.containsKey(value) ? '${label(value)} ${counts[value]}' : label(value)),
+                    ),
+                ],
+                onChanged: (value) => setState(() => _group = value),
+              ),
+            ),
+            if (refresh.refreshing)
+              DsProgressBar(
+                value: refresh.total > 0 ? (refresh.done / refresh.total).clamp(0.0, 1.0) : null,
+                semanticLabel: t.room.switchRefreshFollows,
+              ),
+          ],
         ),
+        Expanded(child: body()),
       ],
-    );
-  }
-
-  void _open(LiveRoom room) {
-    final router = ref.read(appRouterProvider);
-    Navigator.of(context).pop();
-    unawaited(
-      router.pushReplacement(
-        RoomRoute(platform: room.ref.platform, roomId: room.ref.roomId).location,
-        extra: room,
-      ),
     );
   }
 }
 
+/// Grid room tile: 16:9 cover with frosted platform/live/audience/area badges,
+/// streamer avatar, room title and streamer name.
 final class _SwitcherCard extends ConsumerWidget {
   const _SwitcherCard({required this.room, required this.onPressed});
 
@@ -244,58 +635,142 @@ final class _SwitcherCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t;
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
     final site = ref.watch(sitesProvider).getById(room.ref.platform);
     final platform = site == null ? room.ref.platform : localizedSiteName(site);
     final cover = room.content.coverUrl.trim();
-    return DsCard(
+    final title = room.content.title.trim().isEmpty ? room.ref.roomId : room.content.title.trim();
+    final anchor = (room.anchor?.name ?? '').trim();
+    final avatar = (room.anchor?.avatarUrl ?? '').trim();
+    final area = (room.area?.areaName ?? '').trim();
+    final audience = room.audience.onlineViewers ?? room.audience.popularity ?? room.audience.totalViewers;
+    final live = room.broadcast.isLiveNow;
+
+    return DsPressable(
+      semanticLabel: '$title · ${anchor.isEmpty ? platform : anchor}',
       onPressed: onPressed,
-      style: DsCardStyle(padding: EdgeInsets.zero, borderRadius: BorderRadius.circular(theme.radii.card)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.vertical(top: Radius.circular(theme.radii.card)),
-              child: cover.isEmpty
-                  ? ColoredBox(color: colors.control)
-                  : LayoutBuilder(
-                      builder: (context, constraints) => DsImage(
-                        image: cachedImage(cover, policy: ImageCachePolicies.liveRoomCover),
-                        width: constraints.maxWidth,
-                        height: constraints.maxHeight,
+      builder: (context, states, _) {
+        final hot = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          decoration: BoxDecoration(
+            color: hot ? colors.control : colors.surface,
+            borderRadius: BorderRadius.circular(theme.radii.card),
+            border: Border.all(
+              color: hot ? colors.accent.withValues(alpha: 0.72) : colors.border,
+              width: hot ? 1.5 : 1,
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (cover.isEmpty)
+                      ColoredBox(
+                        color: colors.control,
+                        child: Center(child: DsIcon(DsIcons.tv, size: 24, color: colors.textSubtle)),
+                      )
+                    else
+                      LayoutBuilder(
+                        builder: (context, constraints) => DsImage(
+                          image: cachedImage(cover, policy: ImageCachePolicies.liveRoomCover),
+                          width: constraints.maxWidth,
+                          height: constraints.maxHeight,
+                        ),
+                      ),
+                    // Soft bottom scrim so overlay badges stay legible over bright covers.
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0x28000000), Color(0x00000000), Color(0x8A000000)],
+                          stops: [0.0, 0.45, 1.0],
+                        ),
                       ),
                     ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(DsSpace.s8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 2,
-              children: [
-                Text(
-                  room.content.title.trim().isEmpty ? room.ref.roomId : room.content.title.trim(),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.typography.small.copyWith(color: colors.text),
+                    // Top-left platform badge.
+                    PositionedDirectional(
+                      top: DsSpace.s6,
+                      start: DsSpace.s6,
+                      child: _CoverGlassBadge(text: platform),
+                    ),
+                    // Top-right live status or viewer count pill.
+                    if (live || audience != null)
+                      PositionedDirectional(
+                        top: DsSpace.s6,
+                        end: DsSpace.s6,
+                        child: _CoverGlassBadge(
+                          liveDot: live,
+                          icon: !live && audience != null ? DsIcons.eye : null,
+                          text: audience != null ? AudienceFormat.format(audience) : t.room.switchLive,
+                        ),
+                      ),
+                    // Bottom-left area tag.
+                    if (area.isNotEmpty)
+                      PositionedDirectional(
+                        bottom: DsSpace.s6,
+                        start: DsSpace.s6,
+                        end: DsSpace.s6,
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: _CoverGlassBadge(text: area),
+                        ),
+                      ),
+                  ],
                 ),
-                Text(
-                  room.broadcast.isLiveNow ? '$platform · ${context.t.room.switchLive}' : platform,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.typography.caption.copyWith(color: colors.textMuted),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s8, DsSpace.s12, DsSpace.s8),
+                child: Row(
+                  spacing: DsSpace.s8,
+                  children: [
+                    DsAvatar(
+                      initials: avatarInitials(anchor.isEmpty ? title : anchor),
+                      image: avatar.isEmpty ? null : cachedImage(avatar, policy: ImageCachePolicies.avatar),
+                      size: DsSize.sm,
+                      semanticLabel: anchor.isEmpty ? title : anchor,
+                    ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 2,
+                        children: [
+                          Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.typography.small.copyWith(color: colors.text, fontWeight: FontWeight.w600),
+                          ),
+                          Text(
+                            anchor.isEmpty ? platform : anchor,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.typography.caption.copyWith(color: colors.textMuted),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
 
+/// Horizontal room row: 16:9 thumbnail with live badge, title, streamer avatar
+/// and metadata, right-aligned viewer metric and hover chevron.
 final class _SwitcherRow extends ConsumerWidget {
   const _SwitcherRow({required this.room, required this.onPressed});
 
@@ -304,31 +779,160 @@ final class _SwitcherRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t;
+    final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
     final site = ref.watch(sitesProvider).getById(room.ref.platform);
     final platform = site == null ? room.ref.platform : localizedSiteName(site);
     final cover = room.content.coverUrl.trim();
-    return DsListRow(
+    final title = room.content.title.trim().isEmpty ? room.ref.roomId : room.content.title.trim();
+    final anchor = (room.anchor?.name ?? '').trim();
+    final avatar = (room.anchor?.avatarUrl ?? '').trim();
+    final area = (room.area?.areaName ?? '').trim();
+    final audience = room.audience.onlineViewers ?? room.audience.popularity ?? room.audience.totalViewers;
+    final live = room.broadcast.isLiveNow;
+    final meta = [if (anchor.isNotEmpty) anchor, platform, if (area.isNotEmpty) area].join(' · ');
+
+    return DsPressable(
+      semanticLabel: '$title · $meta',
       onPressed: onPressed,
-      leading: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: SizedBox(
-          width: 112,
-          height: 63,
-          child: cover.isEmpty
-              ? ColoredBox(color: colors.control)
-              : DsImage(image: cachedImage(cover, policy: ImageCachePolicies.liveRoomCover), width: 112, height: 63),
-        ),
+      builder: (context, states, _) {
+        final hot = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          padding: const EdgeInsets.all(DsSpace.s8),
+          decoration: BoxDecoration(
+            color: hot ? colors.control : colors.surface,
+            borderRadius: BorderRadius.circular(theme.radii.card),
+            border: Border.all(
+              color: hot ? colors.accent.withValues(alpha: 0.72) : colors.border,
+              width: hot ? 1.5 : 1,
+            ),
+          ),
+          child: Row(
+            spacing: DsSpace.s12,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: SizedBox(
+                  width: 120,
+                  height: 68,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (cover.isEmpty)
+                        ColoredBox(
+                          color: colors.control,
+                          child: Center(child: DsIcon(DsIcons.tv, size: 18, color: colors.textSubtle)),
+                        )
+                      else
+                        DsImage(
+                          image: cachedImage(cover, policy: ImageCachePolicies.liveRoomCover),
+                          width: 120,
+                          height: 68,
+                        ),
+                      if (live)
+                        PositionedDirectional(
+                          top: DsSpace.s4,
+                          start: DsSpace.s4,
+                          child: _CoverGlassBadge(liveDot: true, text: t.room.switchLive),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: DsSpace.s6,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.typography.bodyStrong.copyWith(color: colors.text),
+                    ),
+                    Row(
+                      spacing: DsSpace.s6,
+                      children: [
+                        DsAvatar(
+                          initials: avatarInitials(anchor.isEmpty ? title : anchor),
+                          image: avatar.isEmpty ? null : cachedImage(avatar, policy: ImageCachePolicies.avatar),
+                          size: DsSize.xs,
+                          semanticLabel: anchor.isEmpty ? title : anchor,
+                        ),
+                        Expanded(
+                          child: Text(
+                            meta,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.typography.caption.copyWith(color: colors.textMuted),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              if (audience != null)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: DsSpace.s3,
+                  children: [
+                    DsIcon(DsIcons.eye, size: 13, color: colors.textSubtle),
+                    Text(
+                      AudienceFormat.format(audience),
+                      style: theme.typography.numeric(theme.typography.caption.copyWith(color: colors.textMuted)),
+                    ),
+                  ],
+                ),
+              DsIcon(DsIcons.chevronRight, size: 16, color: hot ? colors.accent : colors.textSubtle),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+final class _CoverGlassBadge extends StatelessWidget {
+  const _CoverGlassBadge({required this.text, this.liveDot = false, this.icon});
+
+  final String text;
+  final bool liveDot;
+  final DsIconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = DsTheme.colorsOf(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: const Color(0xB810131A),
+        borderRadius: BorderRadius.circular(DsRadii.pill),
+        border: Border.all(color: const Color(0x28FFFFFF), width: 0.5),
       ),
-      title: Text(
-        room.content.title.trim().isEmpty ? room.ref.roomId : room.content.title.trim(),
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-      ),
-      description: Text(
-        room.broadcast.isLiveNow ? '$platform · ${context.t.room.switchLive}' : platform,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 4,
+        children: [
+          if (liveDot)
+            Container(
+              width: 6,
+              height: 6,
+              decoration: BoxDecoration(color: colors.danger.fill, shape: BoxShape.circle),
+            ),
+          if (icon != null) DsIcon(icon!, size: 11, color: const Color(0xD8FFFFFF)),
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w500, color: Color(0xF0FFFFFF), height: 1.2),
+            ),
+          ),
+        ],
       ),
     );
   }

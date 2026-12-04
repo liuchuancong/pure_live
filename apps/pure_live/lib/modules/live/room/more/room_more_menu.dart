@@ -12,10 +12,11 @@ import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/live/room/chat/room_record_tab.dart' show showRoomRecordManager;
 import 'package:pure_live/modules/live/room/controller/room_controller.dart';
 import 'package:pure_live/modules/live/room/page/room_details.dart' show copyRoomLink, openRoomExternally, shareRoom;
+import 'package:pure_live/modules/live/room/page/room_layout_mode.dart' show RoomLayoutScope;
 import 'package:pure_live/modules/live/room/page/room_screenshot.dart' show takeRoomScreenshot;
 import 'package:pure_live/modules/live/room/page/room_shortcuts.dart' show RoomShortcutBinding, showRoomShortcuts;
 import 'package:pure_live/modules/live/room/panels/room_panel.dart' show showRoomDetails, showRoomSleepTimer;
-import 'package:pure_live/modules/live/room/player/room_switcher.dart' show showRoomSwitcher;
+import 'package:pure_live/modules/live/room/player/room_switcher.dart' show roomSwitcherDockedProvider, showRoomSwitcher;
 import 'package:pure_live/modules/live/room/player/sleep_timer.dart' show sleepTimerProvider;
 import 'package:pure_live/shared/shared.dart';
 
@@ -42,7 +43,9 @@ Future<void> showRoomMore(
   VoidCallback? onOpenChat,
   bool? controlsLocked,
   VoidCallback? onToggleControlsLock,
+  bool captureAndLockOnSurface = false,
 }) {
+  final canDockSwitcher = RoomLayoutScope.maybeOf(context)?.canDockSwitcher ?? false;
   return showPlayerMoreContainer(
     context,
     content: (context, {required labeled}) => _RoomMoreContent(
@@ -52,6 +55,8 @@ Future<void> showRoomMore(
       onOpenChat: onOpenChat,
       controlsLocked: controlsLocked,
       onToggleControlsLock: onToggleControlsLock,
+      captureAndLockOnSurface: captureAndLockOnSurface,
+      canDockSwitcher: canDockSwitcher,
     ),
   );
 }
@@ -69,6 +74,8 @@ final class _RoomMoreContent extends ConsumerWidget {
     this.onOpenChat,
     this.controlsLocked,
     this.onToggleControlsLock,
+    this.captureAndLockOnSurface = false,
+    this.canDockSwitcher = false,
   });
 
   /// The page's live key bindings, for the help row's sheet.
@@ -87,6 +94,15 @@ final class _RoomMoreContent extends ConsumerWidget {
   final bool? controlsLocked;
 
   final VoidCallback? onToggleControlsLock;
+
+  /// Whether the capture and the controls lock already float on the picture's
+  /// own edge (the portrait room's right-middle verbs); the list then leaves
+  /// both rows out rather than offer the same verb twice.
+  final bool captureAndLockOnSurface;
+
+  /// Captured from the caller's [RoomLayoutScope] before the modal route opens:
+  /// the modal itself sits above the page's subtree.
+  final bool canDockSwitcher;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -150,7 +166,16 @@ final class _RoomMoreContent extends ConsumerWidget {
               color: PlayerMoreHues.switchOver,
               icon: DsIcons.arrowLeftRight,
               label: t.room.switchRoom,
-              onTap: detail == null ? null : () => unawaited(showRoomSwitcher(context, current: detail)),
+              onTap: detail == null
+                  ? null
+                  : () {
+                      if (canDockSwitcher) {
+                        Navigator.of(context).pop();
+                        ref.read(roomSwitcherDockedProvider.notifier).show();
+                        return;
+                      }
+                      unawaited(showRoomSwitcher(context, current: detail));
+                    },
             ),
             PlayerMoreTile(
               color: PlayerMoreHues.audio,
@@ -175,7 +200,7 @@ final class _RoomMoreContent extends ConsumerWidget {
         ),
         DsListSection(
           children: [
-            if (room.handle?.canCaptureScreenshot ?? false)
+            if (!captureAndLockOnSurface && (room.handle?.canCaptureScreenshot ?? false))
               DsListRow(
                 title: Text(t.player.screenshot),
                 leading: const DsIcon(DsIcons.camera),
@@ -184,7 +209,7 @@ final class _RoomMoreContent extends ConsumerWidget {
                   if (capture != null) unawaited(takeRoomScreenshot(context, ref, capture));
                 },
               ),
-            if (toggleLock != null)
+            if (!captureAndLockOnSurface && toggleLock != null)
               DsListRow(
                 title: Text(controlsLocked == true ? t.room.unlockControls : t.room.lockControls),
                 leading: DsIcon(controlsLocked == true ? DsIcons.unlock : DsIcons.lock),

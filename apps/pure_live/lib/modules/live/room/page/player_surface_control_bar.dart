@@ -12,7 +12,6 @@ part of 'player_surface.dart';
 final class _ControlBar extends ConsumerStatefulWidget {
   const _ControlBar({
     required this.handle,
-    required this.transport,
     required this.onWake,
     this.streamPickers,
     this.onDanmakuSettings,
@@ -23,13 +22,12 @@ final class _ControlBar extends ConsumerStatefulWidget {
     this.onPortraitFullscreen,
     this.onFullscreen,
     this.flyingDanmaku = true,
+    this.shaded = true,
+    this.startInset = 0,
     super.key,
   });
 
   final PlayerHandle handle;
-
-  /// The latest transport snapshot, null until the first event.
-  final PlayerTransportState? transport;
 
   /// Resets the bar's auto-hide timer after an interaction.
   final VoidCallback onWake;
@@ -72,6 +70,15 @@ final class _ControlBar extends ConsumerStatefulWidget {
   /// tunes them has nothing to tune and stays off the bar.
   final bool flyingDanmaku;
 
+  /// Whether the bar paints its own shade (see [PlayerControlBar.shaded]).
+  /// The portrait room hangs the bar on a taller ramp of its own and turns
+  /// this off.
+  final bool shaded;
+
+  /// The room's own control parked on the bar's line at its start (the
+  /// portrait chat door): the bar's transport steps this far right of it.
+  final double startInset;
+
   @override
   ConsumerState<_ControlBar> createState() => _ControlBarState();
 }
@@ -92,8 +99,9 @@ final class _ControlBarState extends ConsumerState<_ControlBar> {
     // fresh without its own stream.
     final tv = PlayerBarTier.tvOf(context);
     return PlayerControlBar(
+      shaded: widget.shaded,
       padding: EdgeInsets.fromLTRB(
-        tv ? DsSpace.s16 : DsSpace.s12,
+        (tv ? DsSpace.s16 : DsSpace.s12) + widget.startInset,
         tv ? DsSpace.s12 : DsSpace.s8,
         tv ? DsSpace.s16 : DsSpace.s12,
         tv ? DsSpace.s12 : DsSpace.s8,
@@ -404,139 +412,6 @@ final class _RestoreSwipeState extends State<_RestoreSwipe> {
             },
       onVerticalDragCancel: restore == null ? null : () => _upward = 0,
       child: widget.child,
-    );
-  }
-}
-
-/// The compact danmaku settings: display area, font size, opacity and speed.
-/// Everything else waits behind [onAdvanced].
-final class _DanmakuSettingsControls extends ConsumerWidget {
-  const _DanmakuSettingsControls({required this.onWake, required this.onAdvanced});
-
-  final VoidCallback onWake;
-  final VoidCallback onAdvanced;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = context.t;
-    final theme = DsTheme.of(context);
-    final colors = DsTheme.colorsOf(context);
-    final style = ref.watch(danmakuStyleProvider);
-    final controller = ref.read(danmakuStyleProvider.notifier);
-    final labelStyle = theme.typography.caption.copyWith(color: _onVideoMuted);
-    final valueStyle = theme.typography.caption.copyWith(color: _onVideo);
-    final sliderStyle = DsSliderStyle(
-      trackColor: OnVideoColors.inkHover,
-      fillColor: colors.accent,
-      thumbColor: colors.accent,
-      tickColor: OnVideoColors.inkMuted,
-      tickFilledColor: colors.accent,
-    );
-    Widget sliderRow({
-      required String label,
-      required String value,
-      required double current,
-      required double min,
-      required double max,
-      required ValueChanged<double> onChanged,
-      int? divisions,
-      String Function(double)? formatter,
-    }) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: DsSpace.s4,
-      children: [
-        Row(
-          spacing: DsSpace.s8,
-          children: [
-            Flexible(
-              child: Text(label, style: labelStyle, maxLines: 1, overflow: TextOverflow.ellipsis),
-            ),
-            Flexible(
-              child: Text(
-                value,
-                style: valueStyle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.end,
-              ),
-            ),
-          ],
-        ),
-        DsSlider(
-          value: current,
-          min: min,
-          max: max,
-          divisions: divisions,
-          semanticLabel: label,
-          semanticFormatter: formatter,
-          style: sliderStyle,
-          onChanged: (next) {
-            onWake();
-            onChanged(next);
-          },
-        ),
-      ],
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: DsSpace.s12,
-      children: [
-        sliderRow(
-          label: t.settings.styleArea,
-          value: '${(style.area * 100).round()}%',
-          current: style.area,
-          min: DanmakuStyleRange.areaMin,
-          max: DanmakuStyleRange.areaMax,
-          divisions: DanmakuStyleRange.areaDivisions,
-          onChanged: (value) => unawaited(controller.setArea(value)),
-        ),
-        sliderRow(
-          label: t.settings.styleFontSize,
-          value: '${style.fontSize.toStringAsFixed(0)} px',
-          current: style.fontSize,
-          min: DanmakuStyleRange.fontSizeMin,
-          max: DanmakuStyleRange.fontSizeMax,
-          onChanged: (value) => unawaited(controller.setFontSize(value)),
-        ),
-        sliderRow(
-          label: t.settings.styleOpacity,
-          value: '${(style.opacity * 100).round()}%',
-          current: style.opacity,
-          min: DanmakuStyleRange.opacityMin,
-          max: DanmakuStyleRange.opacityMax,
-          onChanged: (value) => unawaited(controller.setOpacity(value)),
-        ),
-        sliderRow(
-          label: t.settings.styleSpeed,
-          value: '${style.baseSpeed.round()} px/s',
-          current: style.baseSpeed,
-          min: DanmakuStyleRange.speedMin,
-          max: DanmakuStyleRange.speedMax,
-          onChanged: (value) => unawaited(controller.setBaseSpeed(value)),
-        ),
-        Container(height: 1, color: OnVideoColors.inkHover),
-        DsPressable(
-          semanticLabel: t.settings.styleAdvanced,
-          onPressed: onAdvanced,
-          builder: (context, states, _) => Container(
-            height: 36,
-            padding: const EdgeInsets.symmetric(horizontal: DsSpace.s4),
-            decoration: DsBoxDecoration(
-              color: states.contains(WidgetState.hovered) ? OnVideoColors.inkHover : null,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Row(
-              spacing: DsSpace.s8,
-              children: [
-                const DsIcon(DsIcons.settings2, size: 15, color: _onVideoMuted),
-                Text(t.settings.styleAdvanced, style: theme.typography.caption.copyWith(color: _onVideo)),
-                const Spacer(),
-                const DsIcon(DsIcons.chevronRight, size: 14, color: _onVideoMuted),
-              ],
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

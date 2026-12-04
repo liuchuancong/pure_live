@@ -23,6 +23,7 @@ final class MultiViewWindowHost implements WindowHost, WindowListenerCallbacks {
 
   final StreamController<WindowEvent> _events = StreamController<WindowEvent>.broadcast();
   bool _alive = true;
+  DateTime? _lastCloseRequest;
 
   MultiViewDesktop get _window => MultiViewDesktop.fromId(viewId);
 
@@ -100,6 +101,20 @@ final class MultiViewWindowHost implements WindowHost, WindowListenerCallbacks {
     // close until a listener decides, and the shell's decision is the thing
     // that actually closes (or hides) the window. Awaiting it here would leave
     // the quit path waiting on a close that only the quit path can complete.
+    //
+    // A second request while the first cascade is still being decided — a
+    // double press on the caption's ✕, a close racing the shell's own quit —
+    // runs the plugin's last close step twice, and its cascade future is
+    // already completed by then: an uncaught `Future already completed` that
+    // has been seen to take the whole process down. One request folds its
+    // repeats into itself; a real close decided seconds later (the tray's
+    // quit after 「最小化后继续运行」) still goes through.
+    final now = DateTime.now();
+    final last = _lastCloseRequest;
+    if (last != null && now.difference(last) < const Duration(milliseconds: 800)) {
+      return;
+    }
+    _lastCloseRequest = now;
     unawaited(_window.closeWindow());
   }
 

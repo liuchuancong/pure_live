@@ -170,13 +170,12 @@ final class CompactRoomChrome extends ConsumerWidget {
     final task = roomRecordingTaskOf(ref.watch(recordingTasksProvider).tasks, room.room);
     final recording = task?.state == RecordingTaskState.recording;
     // What fits is read off the bar's own width (roomPipBarPlan): the level
-    // sits beside mute and yields where its wider slider does not fit; later
-    // controls are still tried. A running take keeps the dot in the bar, or
-    // above the corner where even the dot cannot sit on the bar.
+    // sits beside mute and yields where its wider slider does not fit; the
+    // pin owns the bar's bottom-right end, reserved first. Record and the
+    // audio mode live in the top-right cluster, off this bar.
     final plan = roomPipBarPlan(
       barWidth: width - 2 * DsSpace.s12,
       canScreenshot: capture != null && capture.canCaptureScreenshot,
-      recording: recording,
       hasPin: onTogglePin != null,
     );
     return _CompactChrome(
@@ -191,7 +190,7 @@ final class CompactRoomChrome extends ConsumerWidget {
       exitLabel: exitLabel,
       // The dot alone wherever the bar has no room for the take — and
       // whenever the bar itself is away.
-      alert: recording && (!visible || !plan.record)
+      alert: recording && !visible
           ? (context, ref) => PlayerGlassPill(
               child: RecordingIndicator(
                 startedAt: task?.startedAt,
@@ -285,6 +284,42 @@ final class _CompactChrome extends ConsumerWidget {
       },
     );
 
+    final topControl = playerHasWindowHost ? math.min(control, 32).toDouble() : control;
+    final audioToggle = PlayerBarButton(
+      icon: audioOnly ? DsIcons.video : DsIcons.headphones,
+      label: audioOnly ? t.player.restoreVideo : t.player.audioOnlyMode,
+      selected: audioOnly,
+      size: topControl,
+      onPressed: () {
+        onWake();
+        unawaited(controller.setAudioOnly(value: !audioOnly));
+      },
+    );
+    // Record rides the top-right cluster: the toggle when idle, the take's
+    // clock (dot only on a tiny window) while writing. On an ultra-narrow
+    // window the record verb stands down so the cluster never overflows.
+    final recordControl = width < 200
+        ? null
+        : recording
+        ? RecordingIndicator(
+            startedAt: task?.startedAt,
+            showTimer: width >= 420,
+            label: t.room.stopRecording,
+            onStop: () {
+              onWake();
+              unawaited(toggleRoomRecording(context, ref));
+            },
+          )
+        : PlayerBarButton(
+            icon: DsIcons.disc,
+            label: t.room.record,
+            size: topControl,
+            onPressed: () {
+              onWake();
+              unawaited(toggleRoomRecording(context, ref));
+            },
+          );
+
     return PlayerPipChrome(
       width: width,
       control: control,
@@ -293,12 +328,25 @@ final class _CompactChrome extends ConsumerWidget {
       onClose: onClose,
       onWake: onWake,
       restoreLabel: exitLabel,
+      topTrailing: [?recordControl, audioToggle],
       identity: room.room == null
           ? null
           : _CompactIdentity(
-              nameMax: roomCompactNameMax(width: width, control: control),
+              nameMax: roomCompactNameMax(width: width, control: topControl, trailingControls: 3),
             ),
       leading: transport(),
+      // The frame copy floats at the right-middle edge, off the bottom bar.
+      sideVerb: plan.screenshot && capture != null
+          ? PlayerBarButton(
+              icon: DsIcons.camera,
+              label: t.player.screenshot,
+              onPressed: () {
+                onWake();
+                if (!capture.canCaptureScreenshot) return;
+                unawaited(takeRoomScreenshot(context, ref, capture));
+              },
+            )
+          : null,
       playPause: PlayerGlassPill(
         child: Padding(
           padding: const EdgeInsets.all(DsSpace.s8),
@@ -352,58 +400,6 @@ final class _CompactChrome extends ConsumerWidget {
               onPressed: () {
                 onWake();
                 unawaited(ref.read(playbackSettingsProvider.notifier).setMiniDanmakuVisible(value: !dmVisible));
-              },
-            ),
-          ),
-        // The backend's answer leads: it is what lets the press below
-        // treat the handle as the one it captured.
-        if (plan.screenshot && capture != null)
-          PlayerPipVerb(
-            child: PlayerBarButton(
-              icon: DsIcons.camera,
-              label: t.player.screenshot,
-              onPressed: () {
-                onWake();
-                if (!capture.canCaptureScreenshot) return;
-                unawaited(takeRoomScreenshot(context, ref, capture));
-              },
-            ),
-          ),
-        // The clock where the whole bar has room for it; the dot alone
-        // where the verbs beside it need the space more.
-        if (recording && plan.record)
-          PlayerPipVerb(
-            extent: plan.recordingTimer ? 84 : 30,
-            child: RecordingIndicator(
-              startedAt: task?.startedAt,
-              showTimer: plan.recordingTimer,
-              label: t.room.stopRecording,
-              onStop: () {
-                onWake();
-                unawaited(toggleRoomRecording(context, ref));
-              },
-            ),
-          )
-        else if (plan.record)
-          PlayerPipVerb(
-            child: PlayerBarButton(
-              icon: DsIcons.disc,
-              label: t.room.record,
-              onPressed: () {
-                onWake();
-                unawaited(toggleRoomRecording(context, ref));
-              },
-            ),
-          ),
-        if (plan.audioOnly)
-          PlayerPipVerb(
-            child: PlayerBarButton(
-              icon: audioOnly ? DsIcons.video : DsIcons.headphones,
-              label: audioOnly ? t.player.restoreVideo : t.player.audioOnlyMode,
-              selected: audioOnly,
-              onPressed: () {
-                onWake();
-                unawaited(controller.setAudioOnly(value: !audioOnly));
               },
             ),
           ),
@@ -474,7 +470,7 @@ RecordingTask? roomRecordingTaskOf(Iterable<RecordingTask> tasks, LiveRoom? deta
 }
 
 /// Starts or stops this room's capture and answers which happened.
-Future<void> toggleRoomRecording(BuildContext context, WidgetRef ref) async {
+Future<void> toggleRoomRecording(BuildContext context, WidgetRef ref, {String? qualityLabel}) async {
   final t = context.t;
   final recording =
       roomRecordingTaskOf(ref.read(recordingTasksProvider).tasks, ref.read(roomProvider).room)?.state ==
@@ -483,7 +479,7 @@ Future<void> toggleRoomRecording(BuildContext context, WidgetRef ref) async {
   // an uncaught error here would leave the viewer pressing a dead button.
   String? failure;
   try {
-    failure = await ref.read(roomProvider.notifier).toggleRecording();
+    failure = await ref.read(roomProvider.notifier).toggleRecording(qualityLabel: qualityLabel);
   } on Object catch (error) {
     appLog.forCategory('recorder').warning('recording toggle threw', fields: {'error': '$error'});
     failure = 'cannot start: $error';

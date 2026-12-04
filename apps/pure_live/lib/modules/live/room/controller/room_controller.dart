@@ -1120,6 +1120,31 @@ final class RoomController extends Notifier<RoomState> {
   String? _requestedPlatform;
   String? _requestedRoomId;
 
+  /// Identity token of the currently mounted `RoomPage` that owns this
+  /// controller. During a `pushReplacement` room switch, the incoming page
+  /// claims ownership in `initState` before the outgoing page disposes, so the
+  /// outgoing page's `dispose()` never tears down the incoming room.
+  Object? _pageOwner;
+
+  static String _roomKey(String platform, String roomId) => '${platform.trim().toLowerCase()}:${roomId.trim()}';
+
+  String? get _activeRoomKey {
+    final platform = _requestedPlatform;
+    final roomId = _requestedRoomId;
+    if (platform != null && roomId != null) return _roomKey(platform, roomId);
+    return state.room?.ref.identityKey;
+  }
+
+  /// Records [token] as the active `RoomPage` owning this controller and
+  /// returns it.
+  Object claimPage(Object token) {
+    _pageOwner = token;
+    return token;
+  }
+
+  /// Whether [token] still owns this controller (no newer `RoomPage` replaced it).
+  bool ownsPage(Object token) => _pageOwner == null || identical(_pageOwner, token);
+
   /// The audio the viewer set in this room: a replacement engine (a line
   /// switch, a recovery) must come back at the same mute and volume, not at
   /// the engine's defaults.
@@ -1579,15 +1604,32 @@ final class RoomController extends Notifier<RoomState> {
   /// notification in that phase. Only the writes move, because the stream must
   /// not be heard over the page that follows. The write re-checks the room —
   /// a room opened meanwhile owns the state and the chat now.
-  Future<void> closeFromPage() async {
-    final leavingKey = state.room?.identityKey;
+  Future<void> closeFromPage({String? expectedKey, Object? pageToken}) async {
+    if (pageToken != null && _pageOwner != null && !identical(_pageOwner, pageToken)) {
+      // A newer RoomPage has already claimed this controller (for example,
+      // during a pushReplacement room switch). Leave the active room alone.
+      return;
+    }
+    final currentKey = _activeRoomKey;
+    if (expectedKey != null && currentKey != null && currentKey != expectedKey) {
+      // Another room has already opened on this controller.
+      return;
+    }
+    final leavingKey = expectedKey ?? currentKey;
+    if (pageToken != null && identical(_pageOwner, pageToken)) {
+      _pageOwner = null;
+    }
+    _requestedPlatform = null;
+    _requestedRoomId = null;
     final releasing = _teardown();
     // The route unmounts while the tree is being torn down; the event queue
     // runs after that frame's finalize, where a provider write is legal.
     unawaited(
       Future<void>.delayed(Duration.zero, () {
         if (!ref.mounted) return;
-        if (state.room?.identityKey != leavingKey) return;
+        if (pageToken != null && _pageOwner != null && !identical(_pageOwner, pageToken)) return;
+        final nowKey = _activeRoomKey;
+        if (nowKey != null && nowKey != leavingKey) return;
         if (leavingKey != null) {
           ref.read(audioArbiterProvider.notifier).release(AudioOwner(AudioOwnerKind.live, leavingKey));
         }
@@ -1772,7 +1814,7 @@ final class RoomController extends Notifier<RoomState> {
 
   /// Starts or stops the room's recording; answers the engine's reason when
   /// the action failed, null on success.
-  Future<String?> toggleRecording() async {
+  Future<String?> toggleRecording({String? qualityLabel}) async {
     final id = recordingId;
     final room = state.room;
     if (id == null || room == null) return 'no room';
@@ -1781,19 +1823,35 @@ final class RoomController extends Notifier<RoomState> {
     final line = state.lines.isEmpty ? null : state.lines[state.lineIndex.clamp(0, state.lines.length - 1)];
     if (line == null) return 'the room has no line to record';
     final capability = _playbackCapabilityOf(room);
-    // The reference's default recording quality: ask for that stream when
-    // the platform offers it, otherwise keep the line the viewer is on.
-    final wanted = ref.read(recordingSettingsProvider).defaultQuality;
+    final recordSettings = ref.read(recordingSettingsProvider);
+    final existing = ref.read(recordingTasksProvider).tasks.where((item) => item.id == id).firstOrNull;
+    final explicit = qualityLabel?.trim() ?? '';
+    final savedQuality = existing?.quality.trim() ?? '';
+    final wanted = explicit.isNotEmpty
+        ? explicit
+        : savedQuality.isNotEmpty
+        ? savedQuality
+        : recordSettings.defaultQuality;
     LivePlayQuality? recordQuality;
     var recordLine = line;
-    if (wanted.isNotEmpty && wanted != state.quality?.label) {
+    if (wanted.isNotEmpty && state.qualities.isNotEmpty) {
+      final needle = wanted.toLowerCase();
       for (final quality in state.qualities) {
-        if (quality.label == wanted) {
+        if (quality.label.trim().toLowerCase() == needle) {
           recordQuality = quality;
           break;
         }
       }
-      if (recordQuality != null && capability != null) {
+      if (recordQuality == null) {
+        for (final quality in state.qualities) {
+          final label = quality.label.trim().toLowerCase();
+          if (label.contains(needle) || needle.contains(label)) {
+            recordQuality = quality;
+            break;
+          }
+        }
+      }
+      if (recordQuality != null && recordQuality.label != state.quality?.label && capability != null) {
         final answer = await capability.getLines(room: room, quality: recordQuality);
         answer.match(
           (error) => appLog
@@ -1808,19 +1866,26 @@ final class RoomController extends Notifier<RoomState> {
         );
       }
     }
+    final chosenQuality = recordQuality?.label ?? (explicit.isNotEmpty ? explicit : state.quality?.label ?? wanted);
     final task = RecordingTask(
       id: id,
       platform: room.ref.platform,
       roomId: room.ref.roomId,
       roomTitle: room.content.title,
-      quality: recordQuality?.label ?? state.quality?.label ?? '',
+      quality: chosenQuality,
+      anchorName: (room.anchor?.name ?? '').trim(),
+      anchorAvatarUrl: (room.anchor?.avatarUrl ?? '').trim(),
+      coverUrl: room.content.coverUrl.trim(),
+      checkSeconds: recordSettings.schedule.liveCheckSeconds,
+      checkBackoff: recordSettings.schedule.checkBackoffEnabled,
+      maxCheckSeconds: recordSettings.schedule.maxCheckSeconds,
       state: RecordingTaskState.stopped,
       startedAt: DateTime.now().toUtc(),
     );
     final danmaku = ref.read(sitesProvider).getById(room.ref.platform)?.capability<LiveDanmakuProvider>();
     // The engine re-mints the room's address itself when the take drops, so the
     // recording does not depend on this page still holding the room.
-    return await engine.start(task, recordLine, room: room, danmaku: danmaku);
+    return await engine.start(task, recordLine, room: room, danmaku: danmaku, allowCreate: true);
   }
 
   /// Follows or unfollows the room.

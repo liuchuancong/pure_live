@@ -329,7 +329,7 @@ final class _DetailsFollow extends ConsumerWidget {
       variant: followed ? DsButtonVariant.secondary : DsButtonVariant.primary,
       size: DsSize.sm,
       onPressed: () => unawaited(toggleRoomFollow(context, ref)),
-      leading: DsIcon(followed ? DsIcons.heart : DsIcons.heartCrack, size: 16),
+      leading: DsIcon(followed ? DsIcons.heart : DsIcons.heartPlus, size: 16),
       child: Text(followed ? t.room.unfollow : t.room.follow),
     );
   }

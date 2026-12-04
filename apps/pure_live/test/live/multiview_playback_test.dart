@@ -161,6 +161,20 @@ void main() {
     expect(container.read(multiviewPlaybackProvider).pendingRestore, isTrue); // a visit's ask, again
     expect(container.read(multiviewPlaybackProvider).panes, isEmpty);
   });
+
+  test('shell and pane providers follow a window-scoped multiviewPlaybackProvider override', () async {
+    final parent = ProviderContainer();
+    addTearDown(parent.dispose);
+    final child = ProviderContainer(
+      parent: parent,
+      overrides: [multiviewPlaybackProvider.overrideWith(_FakePlaybackController.new)],
+    );
+    addTearDown(child.dispose);
+
+    expect(child.read(multiviewPlaybackShellProvider).selected, 0);
+    expect(child.read(multiviewPanePlaybackProvider(0))?.stage, MultiviewPaneStage.playing);
+    expect(parent.read(multiviewPlaybackProvider).panes, isEmpty);
+  });
 }
 
 final class _FakePlaybackController extends MultiviewPlaybackController {

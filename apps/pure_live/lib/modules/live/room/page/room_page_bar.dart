@@ -6,17 +6,10 @@ final followsRoomProvider = Provider<List<LiveRoom>>((ref) {
   return ref.read(followsProvider).rooms;
 });
 
-/// The room page's app bar — the title bar, redesigned (the layout ledger's
-/// twenty-first round): the avatar with two lines beside it, the anchor's
-/// name over the platform and area; at the end the follow and — on a window
-/// wide enough for them — the reference's system group (share, the details
-/// door, the theme, the chat column's toggle) and, where the app draws its
-/// own caption, the window's three buttons. A compact bar keeps the follow
-/// and the window keys alone: the room's verbs live in the more container
-/// there, and the bar answers "who and where" and nothing more.
-/// On a desktop that draws its own caption the bar *is* the caption: the
-/// identity block sits inside the drag band, so the page never stacks two
-/// title bars.
+/// Unified theater header bar for desktop wide & tablet landscape rooms.
+/// Carries the room title, streamer/partition/facts identity, follow pill
+/// aligned to the stage/chat seam, room tools and (on own-chrome desktops)
+/// window caption controls in one 52px bar with a crisp 1px bottom hairline.
 PreferredSizeWidget _roomAppBar(
   BuildContext context, {
   required DsColors colors,
@@ -31,11 +24,11 @@ PreferredSizeWidget _roomAppBar(
   double lineHeight(TextStyle style) => scaler.scale(style.fontSize ?? 14) * (style.height ?? 1.4);
   final identityHeight = math
       .max(
-        56,
+        52,
         math.max(
-          scaler.scale(34),
+          scaler.scale(34) + DsSpace.s12,
           math.max(
-            lineHeight(typography.bodyStrong) + 1 + lineHeight(typography.caption),
+            lineHeight(typography.bodyStrong) + 1 + lineHeight(typography.caption) + DsSpace.s12,
             lineHeight(typography.labelStrong) + 2 * DsSpace.s8,
           ),
         ),
@@ -43,28 +36,15 @@ PreferredSizeWidget _roomAppBar(
       .toDouble();
   var height = WindowClassScope.toolbarHeightOf(context);
   if (height < identityHeight) height = identityHeight;
-  // The compact bar trims to follow plus the window keys (the reference's
-  // own compact topbar): share and the details live in the more container,
-  // the theme in the settings, and the column toggle folds itself away
-  // under the wide breakpoint.
   final compact = facts.area.size.width < kPlaybackCompactBreakpoint;
-  // The follow pill pins to the video area's right edge — the seam where the
-  // docked chat column starts. The actions the row lays after the pill (the
-  // verbs, then the window's own buttons) are measured here, and the spacer
-  // between the pill and the verbs carries the difference, so the pill's end
-  // lands on the seam. A verb added to the row is counted here too.
   final trailingAfterFollow =
-      (compact ? 0.0 : 4 * 36.0) + // share, details, theme, chat column
+      (compact ? 0.0 : 5 * 36.0) + // switch room, share, details, theme, chat column
       (ownChrome ? DsSpace.s4 + 1.0 + 3 * 36.0 : 0.0) + // inset, divider, min/max/close
       DsSpace.s4; // the row's own trailing inset
-  final followGap = math.max(0, chatColumnWidth - trailingAfterFollow);
+  final followGap = math.max(0, chatColumnWidth - trailingAfterFollow).toDouble();
   final leading = DsTooltip(
     message: t.common.back,
     side: DsSide.bottom,
-    // The toolbar hands the leading slot the bar's exact height, so the
-    // button stretches to it and its hover fill rides the full bar; the
-    // actions row's buttons stay loose and inset. Center loosens the slot —
-    // the same way the AppBar centers its own IconButton leadings.
     child: Center(
       child: ChromeIconButton(
         icon: DsIcons.arrowLeft,
@@ -81,11 +61,9 @@ PreferredSizeWidget _roomAppBar(
     elevation: 0,
     automaticallyImplyLeading: false,
     toolbarHeight: height,
-    leadingWidth: 36,
+    leadingWidth: 40,
     leading: leading,
     titleSpacing: DsSpace.s4,
-    // The identity block is the window's handle where the app draws its own
-    // caption: the drag band wraps it, never a second title bar.
     title: ownChrome
         ? const SizedBox(
             width: double.infinity,
@@ -94,8 +72,9 @@ PreferredSizeWidget _roomAppBar(
         : const RoomIdentityBar(),
     actions: [
       const _FollowPill(),
-      SizedBox(width: followGap.toDouble()),
+      SizedBox(width: followGap),
       if (!compact) ...[
+        const _SwitchRoomButton(),
         const _ShareButton(),
         DsTooltip(
           message: t.room.detailsHint,
@@ -118,11 +97,170 @@ PreferredSizeWidget _roomAppBar(
       ],
       const SizedBox(width: DsSpace.s4),
     ],
+    bottom: PreferredSize(
+      preferredSize: const Size.fromHeight(1),
+      child: ColoredBox(
+        color: colors.border,
+        child: const SizedBox(height: 1, width: double.infinity),
+      ),
+    ),
   );
 }
 
-/// The bar's share verb (the reference's sys group head): the same share
-/// sheet the more container's circle opens.
+/// Theme-adapted 38px window chrome strip for narrow desktop rooms in compact
+/// landscape stack: carries back, drag band (plus fallback room title when the
+/// info bar below is hidden for height), and window caption keys. Room tools
+/// float at the video stage's top-right corner instead.
+final class _CompactDarkChrome extends StatelessWidget {
+  const _CompactDarkChrome({
+    required this.onLeave,
+    required this.ownChrome,
+    this.showTitle = false,
+  });
+
+  final VoidCallback onLeave;
+  final bool ownChrome;
+  final bool showTitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final colors = DsTheme.colorsOf(context);
+    const height = kCompactDesktopChromeHeight;
+    final middle = showTitle ? const _CompactChromeTitle() : const SizedBox.expand();
+    return ColoredBox(
+      color: colors.surface,
+      child: SizedBox(
+        height: height,
+        child: Row(
+          children: [
+            ChromeIconButton(
+              semanticLabel: t.common.back,
+              tooltip: t.common.back,
+              icon: DsIcons.arrowLeft,
+              size: height,
+              onPressed: onLeave,
+            ),
+            Expanded(child: ownChrome ? WindowDragArea(child: middle) : middle),
+            if (ownChrome) const WindowCaptionControls(height: height),
+            const SizedBox(width: DsSpace.s4),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Fallback room title shown in the compact strip only when height pressure
+/// hides [_RoomInlineInfoBar], avoiding duplicate titles in normal height.
+final class _CompactChromeTitle extends ConsumerWidget {
+  const _CompactChromeTitle();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = DsTheme.colorsOf(context);
+    final detail = ref.watch(roomProvider.select((room) => room.room));
+    if (detail == null) return const SizedBox.expand();
+    final anchor = (detail.anchor?.name ?? '').trim();
+    final roomTitle = detail.content.title.trim();
+    final title = roomTitle.isEmpty ? anchor : roomTitle;
+    if (title.isEmpty) return const SizedBox.expand();
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(start: DsSpace.s8, end: DsSpace.s6),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(
+          title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: DsTheme.of(context).typography.caption.copyWith(color: colors.text, fontWeight: FontWeight.w600),
+        ),
+      ),
+    );
+  }
+}
+
+/// Computes the estimated height of [_RoomInlineInfoBar] for layout budgeting
+/// so large system text scales cleanly without clipping or overflow.
+double _inlineInfoBarHeight(BuildContext context) {
+  final typography = DsTheme.of(context).typography;
+  final scaler = AdaptiveLayoutScope.of(context).window.textScaler;
+  double lineHeight(TextStyle style) => scaler.scale(style.fontSize ?? 14) * (style.height ?? 1.45);
+  final content = math.max(scaler.scale(38), lineHeight(typography.bodyStrong) + 4 + lineHeight(typography.caption));
+  return math.max(66, content + DsSpace.s20 + 2).toDouble();
+}
+
+/// Theme-adapted streamer header bar placed above the ratio-fitted video stage
+/// in narrow desktop & phone/tablet portrait rooms. On mobile (without desktop
+/// chrome), it also carries the leading back action; room tools float at the
+/// video stage's top-right corner.
+final class _RoomInlineInfoBar extends StatelessWidget {
+  const _RoomInlineInfoBar({required this.width, this.onLeave});
+
+  final double width;
+  final VoidCallback? onLeave;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final colors = DsTheme.colorsOf(context);
+    final hasNav = onLeave != null;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border(bottom: BorderSide(color: colors.border)),
+      ),
+      child: Padding(
+        padding: EdgeInsetsDirectional.fromSTEB(
+          onLeave != null ? DsSpace.s4 : DsSpace.s12,
+          DsSpace.s6,
+          DsSpace.s12,
+          DsSpace.s8,
+        ),
+        child: Row(
+          spacing: DsSpace.s6,
+          children: [
+            if (onLeave != null)
+              ChromeIconButton(
+                icon: DsIcons.arrowLeft,
+                semanticLabel: t.common.back,
+                tooltip: t.common.back,
+                size: 36,
+                onPressed: onLeave,
+              ),
+            const Expanded(child: RoomIdentityBar()),
+            _FollowPill(iconOnly: width < (hasNav ? 380 : 340)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Top-right room switcher action: opens the room switcher directly without
+/// burying it inside the overflow menu.
+final class _SwitchRoomButton extends ConsumerWidget {
+  const _SwitchRoomButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t;
+    final detail = ref.watch(roomProvider.select((room) => room.room));
+    return DsTooltip(
+      message: t.room.switchRoom,
+      side: DsSide.bottom,
+      child: ChromeIconButton(
+        icon: DsIcons.arrowLeftRight,
+        semanticLabel: t.room.switchRoom,
+        tooltip: t.room.switchRoom,
+        size: 36,
+        onPressed: detail == null ? null : () => unawaited(openRoomSwitcher(context, ref, current: detail)),
+      ),
+    );
+  }
+}
+
+/// The bar's share verb.
 final class _ShareButton extends ConsumerWidget {
   const _ShareButton();
 
@@ -144,10 +282,11 @@ final class _ShareButton extends ConsumerWidget {
   }
 }
 
-/// The follow action in the app bar: a labelled pill on a wide window, the
-/// same pill on a phone (it gives way only if the header needs the room).
+/// The follow action in the theater header and inline streamer info bar.
 final class _FollowPill extends ConsumerWidget {
-  const _FollowPill();
+  const _FollowPill({this.iconOnly = false});
+
+  final bool iconOnly;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -161,29 +300,34 @@ final class _FollowPill extends ConsumerWidget {
         return follows.any((followed_) => followed_.ref.identityKey == key);
       }),
     );
+    if (iconOnly) {
+      return DsButton.icon(
+        variant: followed ? DsButtonVariant.secondary : DsButtonVariant.primary,
+        size: DsSize.sm,
+        semanticLabel: followed ? t.room.unfollow : t.room.follow,
+        onPressed: () => unawaited(toggleRoomFollow(context, ref)),
+        icon: DsIcon(followed ? DsIcons.heart : DsIcons.heartPlus, size: theme.sizes.iconSm),
+      );
+    }
     return Padding(
       padding: const EdgeInsetsDirectional.symmetric(vertical: DsSpace.s4),
       child: DsButton(
         variant: followed ? DsButtonVariant.secondary : DsButtonVariant.primary,
         size: DsSize.sm,
         onPressed: () => unawaited(toggleRoomFollow(context, ref)),
-        leading: DsIcon(followed ? DsIcons.heart : DsIcons.heartCrack, size: theme.sizes.iconSm),
+        leading: DsIcon(followed ? DsIcons.heart : DsIcons.heartPlus, size: theme.sizes.iconSm),
         child: Text(followed ? t.room.unfollow : t.room.follow),
       ),
     );
   }
 }
 
-/// Shows or folds the chat column from the room bar — the live sites' panel
-/// verb, beside share and more. Only the wide room has a column to fold.
+/// Shows or folds the chat column from the theater header.
 final class _ChatColumnToggle extends ConsumerWidget {
   const _ChatColumnToggle();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // The column exists wherever the wide layout does (840 and up), not only
-    // past the sidebar breakpoint: a viewer who folded the chat at 900 must
-    // still be able to unfold it at 900.
     if (AdaptiveLayoutScope.of(context).area.size.width < kPlaybackWideBreakpoint) return const SizedBox.shrink();
     final open = !ref.watch(chatCollapsedProvider);
     return ChromeIconButton(
@@ -192,6 +336,7 @@ final class _ChatColumnToggle extends ConsumerWidget {
       tooltip: open ? context.t.room.collapseChat : context.t.room.expandChat,
       size: 36,
       onPressed: () {
+        ref.read(roomSwitcherDockedProvider.notifier).close();
         if (open) {
           unawaited(ref.read(chatCollapsedProvider.notifier).set(value: true));
         } else {
@@ -203,14 +348,10 @@ final class _ChatColumnToggle extends ConsumerWidget {
 }
 
 /// The window fullscreen's own Windows caption: a dark drag band that moves the
-/// window and carries the way back, minimize / maximize / close, so the mode
-/// reads as a real window over the picture. It carries no title. Its ink stays on the video's own
-/// dark palette — the theme's text would vanish on the black stage.
+/// window and carries the way back, minimize / maximize / close.
 final class _WindowFullscreenCaption extends ConsumerWidget {
   const _WindowFullscreenCaption({required this.onBack});
 
-  /// Leaves the mode; the caption's back arrow walks the same way out the
-  /// Escape key and the bar's verbs do.
   final VoidCallback onBack;
 
   @override
@@ -231,10 +372,6 @@ final class _WindowFullscreenCaption extends ConsumerWidget {
                 ink: ink,
                 onPressed: onBack,
               ),
-              // No title here: the identity capsule under the strip already
-              // names the room — the anchor, the platform and the follow — and
-              // two lines that both say whose room this is read as two
-              // headers. The space between stays the window's handle.
               const Expanded(child: SizedBox.expand()),
               const WindowCaptionControls(height: 40, ink: ink),
               const SizedBox(width: DsSpace.s4),

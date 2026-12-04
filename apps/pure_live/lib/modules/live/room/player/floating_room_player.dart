@@ -236,7 +236,10 @@ final class _FloatingRoomPlayerViewState extends ConsumerState<FloatingRoomPlaye
 
   @override
   Widget build(BuildContext context) {
-    final room = ref.watch(roomProvider);
+    final (handle, roomRef, mediaAspectRatio, audioOnly) = ref.watch(
+      roomProvider.select((state) => (state.handle, state.room?.ref, state.mediaAspectRatio, state.audioOnly)),
+    );
+    final liveRoom = roomRef == null ? null : ref.read(roomProvider).room;
     ref.listen<PlayerHandle?>(roomProvider.select((state) => state.handle), (previous, next) {
       if (next == null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -247,14 +250,12 @@ final class _FloatingRoomPlayerViewState extends ConsumerState<FloatingRoomPlaye
         });
       }
     });
-    final handle = room.handle;
-    final liveRoom = room.room;
     if (handle == null || liveRoom == null) return const SizedBox.shrink();
 
     // In the Android window the viewport *is* the small window: the player
     // fills it rather than sitting in its usual corner of a page-sized screen.
     final inWindow = FloatingOverlay.active.value;
-    final detected = room.mediaAspectRatio > 0 ? room.mediaAspectRatio : handle.combinedSnapshot.geometry.aspectRatio;
+    final detected = mediaAspectRatio > 0 ? mediaAspectRatio : handle.combinedSnapshot.geometry.aspectRatio;
     final layout = PlaybackLayout.fromFacts(
       facts: AdaptiveLayoutScope.of(context),
       device: ref.watch(adaptiveDeviceProvider),
@@ -271,7 +272,7 @@ final class _FloatingRoomPlayerViewState extends ConsumerState<FloatingRoomPlaye
     final pipScale = ref.watch(pipDanmakuScaleProvider);
     final danmakuFamily = resolvedFontFamily(style.fontFamily);
     final barrage = ref.watch(barrageProvider);
-    final danmakuEnabled = playback.danmakuVisible && playback.miniDanmakuVisible && !room.audioOnly;
+    final danmakuEnabled = playback.danmakuVisible && playback.miniDanmakuVisible && !audioOnly;
     final danmaku = resolveRoomDanmakuVisibility(
       enabled: danmakuEnabled,
       compact: true,
@@ -320,7 +321,7 @@ final class _FloatingRoomPlayerViewState extends ConsumerState<FloatingRoomPlaye
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    if (room.audioOnly)
+                    if (audioOnly)
                       AudioOnlyCover(room: liveRoom)
                     else
                       MediaPlayerView(handle: handle, fit: playback.fit.boxFit),
@@ -349,8 +350,26 @@ final class _FloatingRoomPlayerViewState extends ConsumerState<FloatingRoomPlaye
                       PositionedDirectional(
                         start: 0,
                         end: 0,
-                        bottom: 68,
-                        child: SizedBox(height: math.min(96, height * .32), child: const RoomDanmakuStrip()),
+                        bottom: 0,
+                        child: IgnorePointer(
+                          // One continuous shade behind the strip and the bar
+                          // below it: the veil deepens toward the window's
+                          // bottom with no seam between the two layers.
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(gradient: OnVideoColors.shade(edge: VerticalDirection.down)),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                SizedBox(
+                                  height: math.min(84, height * .28),
+                                  child: const RoomDanmakuStrip(onVideo: true),
+                                ),
+                                const SizedBox(height: 64),
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
                     // The band that moves the window: the top 44 px, whether or
                     // not the chrome is showing over it.

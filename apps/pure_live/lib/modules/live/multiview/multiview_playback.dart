@@ -9,7 +9,7 @@ import 'package:media_core_live/media_core_live.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/modules/live/favorites/favorites.dart';
-import 'package:pure_live/modules/live/multiview/multiview_controller.dart' show MultiviewLayout, multiviewProvider;
+import 'package:pure_live/modules/live/multiview/multiview_controller.dart' show multiviewProvider;
 import 'package:pure_live/shared/player/player_teardown.dart' show silencePlayer;
 import 'package:pure_live/shared/rooms/auto_room_switch.dart';
 
@@ -97,7 +97,27 @@ final class MultiviewPlaybackShell {
 /// [multiviewProvider]; this controller only follows it.
 class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
   final List<_PaneSession> _sessions = [];
+  final Map<String, LiveRoom> _knownRooms = {};
   bool _active = false;
+  bool _autoLowQuality = true;
+
+  /// Whether non-focused panes step down quality on focus layouts and 5+ pane walls.
+  bool get autoLowQuality => _autoLowQuality;
+
+  /// Caches [room] metadata so picks from search, popular or links display
+  /// their title and cover immediately before `getRoom` resolves.
+  void rememberRoom(LiveRoom room) {
+    _knownRooms[room.ref.identityKey] = room;
+  }
+
+  /// Returns previously remembered metadata for [identity], if any.
+  LiveRoom? knownRoom(String? identity) => identity == null ? null : _knownRooms[identity];
+
+  /// Toggles automatic lower quality for non-focused panes on crowded walls.
+  void toggleAutoLowQuality() {
+    _autoLowQuality = !_autoLowQuality;
+    _publish();
+  }
 
   /// The panes' room reservations: one wall, so a pane's automatic switch
   /// never lands on a room another pane already holds.
@@ -220,8 +240,16 @@ class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
     _selected = slot;
     _applyFocus();
     _publish();
-    if (promote && previous != null && ref.read(multiviewProvider).layout == MultiviewLayout.focus) {
+    if (promote && previous != null && ref.read(multiviewProvider).layout.isFocus) {
       unawaited(_promoteSwap(previous, slot));
+    }
+  }
+
+  /// Reopens every active pane (or failed ones) on the wall.
+  Future<void> retryAll() async {
+    final slots = [for (final session in _sessions) session.slot];
+    for (final slot in slots) {
+      unawaited(retry(slot));
     }
   }
 
@@ -408,7 +436,7 @@ class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
     }
     _ensureSelection();
     for (final session in fresh) {
-      unawaited(_open(session, followed[session.identity]));
+      unawaited(_open(session, followed[session.identity] ?? _knownRooms[session.identity]));
     }
     _publish();
   }
@@ -420,6 +448,7 @@ class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
       final room = known ?? await _roomOf(session.identity);
       if (stale()) return;
       session.room = room;
+      _knownRooms[session.identity] = room;
       final site = ref.read(sitesProvider).getById(room.ref.platform);
       final capability = site?.capability<LivePlaybackProvider>();
       if (capability == null) {
@@ -434,8 +463,9 @@ class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
           );
       if (stale()) return;
       session.qualities = qualities;
-      final layout = ref.read(multiviewProvider).layout;
-      final small = layout == MultiviewLayout.focus && _selected != null && session.slot != _selected;
+      final wall = ref.read(multiviewProvider);
+      final crowded = _autoLowQuality && wall.slots.whereType<String>().length >= 5;
+      final small = (wall.layout.isFocus || crowded) && _selected != null && session.slot != _selected;
       final quality = _pickQuality(qualities, small: small);
       final lines = await _linesOf(session, quality);
       if (stale()) return;
@@ -692,13 +722,18 @@ class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
     }
   }
 
-  /// The engine options every pane keeps for its next line, engine fallback
-  /// or recovery: hardware decoding and the player proxy.
-  List<EngineOption> _storedEngineOptions() => playerStoredEngineOptions(
-    hardwareDecoding: ref.read(playbackSettingsProvider).hardwareDecoding,
-    tuning: ref.read(playerTuningProvider),
-    proxy: ref.read(playerProxyProvider),
-  );
+  /// Lightweight engine options for multi-pane walls: keeps each pane's memory
+  /// budget bounded (10–16 MiB) so 4–9 concurrent streams stay smooth.
+  List<EngineOption> _storedEngineOptions() {
+    final activePanes = ref.read(multiviewProvider).slots.whereType<String>().length;
+    return playerLightweightEngineOptions(
+      hardwareDecoding: ref.read(playbackSettingsProvider).hardwareDecoding,
+      tuning: ref.read(playerTuningProvider),
+      proxy: ref.read(playerProxyProvider),
+      maxBytes: activePanes >= 5 ? 10 * 1024 * 1024 : 16 * 1024 * 1024,
+      maxBackBytes: activePanes >= 5 ? 1 * 1024 * 1024 : 2 * 1024 * 1024,
+    );
+  }
 
   /// Pushes the stored options into every playing pane when the proxy or the
   /// hardware-decoding switch changes; the walls' next open uses the same
@@ -881,22 +916,27 @@ final class _PaneOpenFailure implements Exception {
 /// The wall's playback sessions.
 final multiviewPlaybackProvider = NotifierProvider<MultiviewPlaybackController, MultiviewPlaybackState>(
   MultiviewPlaybackController.new,
+  dependencies: [playerKernelProvider],
 );
 
 /// The wall's structural playback projection.
-final multiviewPlaybackShellProvider = Provider<MultiviewPlaybackShell>((ref) {
-  return ref.watch(
-    multiviewPlaybackProvider.select(
-      (playback) => MultiviewPlaybackShell(
-        selected: playback.selected,
-        allMuted: playback.allMuted,
-        rooms: {for (final pane in playback.panes.entries) pane.key: pane.value.room},
+final multiviewPlaybackShellProvider = Provider<MultiviewPlaybackShell>(
+  (ref) {
+    return ref.watch(
+      multiviewPlaybackProvider.select(
+        (playback) => MultiviewPlaybackShell(
+          selected: playback.selected,
+          allMuted: playback.allMuted,
+          rooms: {for (final pane in playback.panes.entries) pane.key: pane.value.room},
+        ),
       ),
-    ),
-  );
-});
+    );
+  },
+  dependencies: [multiviewPlaybackProvider],
+);
 
 /// One pane's complete playback, subscribed by that pane alone.
 final ProviderFamily<MultiviewPanePlayback?, int> multiviewPanePlaybackProvider = Provider.family(
   (ref, slot) => ref.watch(multiviewPlaybackProvider).panes[slot],
+  dependencies: [multiviewPlaybackProvider],
 );

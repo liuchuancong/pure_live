@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride;
 import 'package:flutter/material.dart';
@@ -36,22 +38,14 @@ int _figure(List<bool> verbs) {
 }
 
 /// What the compact window's bar carries, in the order the plan names it.
-int _pipBits(RoomPipBarPlan plan) =>
-    _figure([plan.play, plan.mute, plan.danmaku, plan.record, plan.audioOnly, plan.screenshot, plan.volumeSlider]);
+int _pipBits(RoomPipBarPlan plan) => _figure([plan.play, plan.mute, plan.volumeSlider, plan.danmaku]);
 
 /// The figure of a bar carrying exactly the verbs named.
-int _carrying({
-  bool play = false,
-  bool mute = false,
-  bool danmaku = false,
-  bool record = false,
-  bool audioOnly = false,
-  bool screenshot = false,
-  bool volumeSlider = false,
-}) => _figure([play, mute, danmaku, record, audioOnly, screenshot, volumeSlider]);
+int _carrying({bool play = false, bool mute = false, bool danmaku = false, bool volumeSlider = false}) =>
+    _figure([play, mute, volumeSlider, danmaku]);
 
 /// Every verb the compact window's bar can carry.
-const _everything = 127;
+const _everything = 15;
 
 Widget _button(String label) => PlayerBarButton(icon: DsIcons.play, label: label, onPressed: () {});
 
@@ -61,7 +55,7 @@ Widget _pipChrome(double width, RoomPipBarPlan plan) => TranslationProvider(
       alignment: Alignment.bottomCenter,
       child: SizedBox(
         width: width,
-        height: 120,
+        height: 160,
         child: PlayerPipChrome(
           width: width,
           control: _desktop,
@@ -70,6 +64,10 @@ Widget _pipChrome(double width, RoomPipBarPlan plan) => TranslationProvider(
           onRestore: () {},
           onClose: () {},
           onWake: () {},
+          // The room's top-right cluster: audio mode always, record from 200.
+          topTrailing: [if (width >= 200) _button('record'), _button('audioOnly')],
+          // The frame copy floats at the right-middle edge.
+          sideVerb: plan.screenshot ? _button('screenshot') : null,
           leading: _button('play'),
           onTogglePin: () {},
           verbs: [
@@ -80,9 +78,6 @@ Widget _pipChrome(double width, RoomPipBarPlan plan) => TranslationProvider(
                 child: SizedBox(width: 88, height: 40, child: Center(child: _button('volume'))),
               ),
             if (plan.danmaku) PlayerPipVerb(child: _button('danmaku')),
-            if (plan.screenshot) PlayerPipVerb(child: _button('screenshot')),
-            if (plan.record) PlayerPipVerb(child: _button('record')),
-            if (plan.audioOnly) PlayerPipVerb(child: _button('audioOnly')),
           ],
         ),
       ),
@@ -386,145 +381,113 @@ void main() {
 
   group('roomPipBarPlan — the compact window keeps what fits', () {
     test('the sizes the settings offer, and what each one carries', () {
-      // The bar is the window less its 12 px padding on either side.
-      RoomPipBarPlan at(double window) =>
-          roomPipBarPlan(barWidth: window - 24, canScreenshot: true, recording: false, hasPin: true);
+      // The bar is the window less its 12 px padding on either side. The pin
+      // is reserved first (bottom-right corner); audio mode and record live
+      // top-right, off this bar entirely.
+      RoomPipBarPlan at(double window) => roomPipBarPlan(barWidth: window - 24, canScreenshot: true, hasPin: true);
 
       expect(_pipBits(at(720)), _everything);
-      expect(
-        _pipBits(at(480)),
-        _carrying(play: true, mute: true, volumeSlider: true, danmaku: true, record: true, screenshot: true),
-      );
-      expect(_pipBits(at(360)), _carrying(play: true, mute: true, volumeSlider: true, danmaku: true));
+      expect(_pipBits(at(480)), _everything);
+      expect(_pipBits(at(360)), _everything);
       expect(_pipBits(at(280)), _carrying(play: true, mute: true, volumeSlider: true));
-      expect(_pipBits(at(200)), _carrying(play: true, mute: true));
+      // 176 px of bar: play, mute, then danmaku (only the wide level yields).
+      expect(_pipBits(at(200)), _carrying(play: true, mute: true, danmaku: true));
       expect(_pipBits(at(140)), _carrying(play: true));
     });
 
-    test('each verb arrives at the width its glass pill fits, and not one pixel before', () {
-      // Every control has 8 px of glass. Except the first, each also has a
-      // 4 px gap before it. The pin is the first offered pill on a desktop.
-      const arrives = <String, double>{
-        'play': 48 + 4 + 48,
-        'mute': 100 + 4 + 48,
-        'volumeSlider': 152 + 4 + 96,
-        'danmaku': 252 + 4 + 48,
-        'screenshot': 304 + 4 + 48,
-        'record': 356 + 4 + 48,
-        'audioOnly': 408 + 4 + 48,
-      };
+    test('each bottom verb arrives at the width it fits, and not one pixel before', () {
+      // Pin (40) reserved first, then play (44 with its gap), mute (44), the
+      // level (92) and danmaku (44). The frame copy is not budgeted here —
+      // it floats at the right-middle edge.
+      const arrives = <String, double>{'play': 84, 'mute': 128, 'volumeSlider': 220, 'danmaku': 264};
       final verbs = <String, bool Function(RoomPipBarPlan)>{
         'play': (plan) => plan.play,
         'mute': (plan) => plan.mute,
         'volumeSlider': (plan) => plan.volumeSlider,
         'danmaku': (plan) => plan.danmaku,
-        'record': (plan) => plan.record,
-        'audioOnly': (plan) => plan.audioOnly,
-        'screenshot': (plan) => plan.screenshot,
       };
       for (final name in arrives.keys) {
         final bar = arrives[name]!;
         expect(
-          verbs[name]!(roomPipBarPlan(barWidth: bar - 1, canScreenshot: true, recording: false, hasPin: true)),
+          verbs[name]!(roomPipBarPlan(barWidth: bar - 1, canScreenshot: true, hasPin: true)),
           isFalse,
           reason: name,
         );
-        expect(
-          verbs[name]!(roomPipBarPlan(barWidth: bar, canScreenshot: true, recording: false, hasPin: true)),
-          isTrue,
-          reason: name,
-        );
+        expect(verbs[name]!(roomPipBarPlan(barWidth: bar, canScreenshot: true, hasPin: true)), isTrue, reason: name);
       }
     });
 
-    test("without a pin — the app's floating window — its first pill has no leading gap", () {
-      RoomPipBarPlan pinned(double window) =>
-          roomPipBarPlan(barWidth: window - 24, canScreenshot: true, recording: false, hasPin: true);
-      RoomPipBarPlan loose(double window) =>
-          roomPipBarPlan(barWidth: window - 24, canScreenshot: true, recording: false, hasPin: false);
-      expect(_pipBits(loose(280)), _carrying(play: true, mute: true, volumeSlider: true, danmaku: true));
-      expect(_pipBits(pinned(280)), _carrying(play: true, mute: true, volumeSlider: true));
-      // A wider window never carries less on either host.
-      for (final window in [200.0, 280.0, 360.0, 480.0, 720.0]) {
-        expect(_pipBits(loose(window)) & _pipBits(pinned(window)), _pipBits(pinned(window)), reason: 'at $window');
+    test('the pin keeps its corner: the core transport survives the reservation', () {
+      for (final window in [140.0, 200.0, 280.0, 360.0, 480.0, 720.0]) {
+        final pinned = roomPipBarPlan(barWidth: window - 24, canScreenshot: true, hasPin: true);
+        final loose = roomPipBarPlan(barWidth: window - 24, canScreenshot: true, hasPin: false);
+        // Play survives the pin's reservation at every width.
+        expect(pinned.play, isTrue, reason: 'play survives the pin at $window');
+        // The pin costs one control: the loose bar's own play never regresses.
+        expect(pinned.play, loose.play, reason: 'at $window');
       }
-    });
-
-    test('a running take yields its dot to wider verbs and keeps it as a fallback', () {
-      // 256 px: the idle capture button does not fit either. The running bar
-      // keeps the three controls before it; none of the later verbs fits.
-      final idle = roomPipBarPlan(barWidth: 256, canScreenshot: true, recording: false, hasPin: true);
-      final running = roomPipBarPlan(barWidth: 256, canScreenshot: true, recording: true, hasPin: true);
-      expect(idle.record, isFalse);
-      expect(running.record, isFalse);
-      expect(running.play && running.mute && running.volumeSlider, isTrue);
-      expect(running.danmaku || running.screenshot || running.audioOnly, isFalse);
-      expect(running.recordingTimer, isFalse);
-
-      // 180 px: even the dot cannot join the first two controls.
-      final tighter = roomPipBarPlan(barWidth: 180, canScreenshot: true, recording: true, hasPin: true);
-      expect(tighter.record, isFalse);
-      expect(tighter.play && tighter.mute, isTrue);
-
-      // 194 px: the dot fits after them; 90 px: it is all that remains.
-      final dot = roomPipBarPlan(barWidth: 194, canScreenshot: true, recording: true, hasPin: true);
-      expect(dot.record, isTrue);
-      expect(dot.play && dot.mute, isTrue);
-      final least = roomPipBarPlan(barWidth: 90, canScreenshot: true, recording: true, hasPin: true);
-      expect(least.record, isTrue);
-      expect(least.play, isFalse);
-    });
-
-    test('the clock rides the dot from the width the whole offered bar fits with it', () {
-      expect(roomPipBarPlan(barWidth: 503, canScreenshot: true, recording: true, hasPin: true).recordingTimer, isFalse);
-      final whole = roomPipBarPlan(barWidth: 504, canScreenshot: true, recording: true, hasPin: true);
-      expect(whole.recordingTimer, isTrue);
-      expect(_pipBits(whole), _everything);
-      expect(
-        roomPipBarPlan(barWidth: 451, canScreenshot: false, recording: true, hasPin: true).recordingTimer,
-        isFalse,
-      );
-      expect(roomPipBarPlan(barWidth: 452, canScreenshot: false, recording: true, hasPin: true).recordingTimer, isTrue);
-      expect(
-        roomPipBarPlan(barWidth: 399, canScreenshot: false, recording: true, hasPin: false).recordingTimer,
-        isFalse,
-      );
-      expect(
-        roomPipBarPlan(barWidth: 400, canScreenshot: false, recording: true, hasPin: false).recordingTimer,
-        isTrue,
-      );
     });
 
     test('no frame copy without a backend that can capture one', () {
-      final plan = roomPipBarPlan(barWidth: 700, canScreenshot: false, recording: false, hasPin: true);
+      final plan = roomPipBarPlan(barWidth: 700, canScreenshot: false, hasPin: true);
       expect(plan.screenshot, isFalse);
       expect(plan.volumeSlider, isTrue);
     });
 
-    testWidgets('the plan and the real chrome keep the same verbs, in the same order', (tester) async {
+    testWidgets('exit top-left, audio/record top-right, screenshot right-middle, pin bottom-right', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.windows;
-      const verbNames = {'play', 'mute', 'volume', 'danmaku', 'screenshot', 'record', 'audioOnly'};
+      const bottomVerbNames = {'play', 'mute', 'volume', 'danmaku'};
       try {
         for (final width in [140.0, 200.0, 280.0, 360.0, 480.0, 720.0]) {
-          final plan = roomPipBarPlan(barWidth: width - 24, canScreenshot: true, recording: false, hasPin: true);
-          final expected = <String>[
+          final plan = roomPipBarPlan(barWidth: width - 24, canScreenshot: true, hasPin: true);
+          final expectedBottom = <String>[
             'play',
             if (plan.mute) 'mute',
             if (plan.volumeSlider) 'volume',
             if (plan.danmaku) 'danmaku',
-            if (plan.screenshot) 'screenshot',
-            if (plan.record) 'record',
-            if (plan.audioOnly) 'audioOnly',
           ];
           await tester.pumpWidget(_pipChrome(width, plan));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull, reason: 'at $width');
-          final actual = tester
-              .widgetList<PlayerBarButton>(find.byType(PlayerBarButton))
-              .map((button) => button.label)
-              .where(verbNames.contains)
-              .toList();
-          expect(actual, expected, reason: 'at $width');
+          final buttons = tester.widgetList<PlayerBarButton>(find.byType(PlayerBarButton)).toList();
+          final labels = buttons.map((button) => button.label).toList();
+          // Restore and audio mode exist at every width; record from 200 up.
+          expect(labels, contains('restore'), reason: 'at $width');
+          expect(labels, contains('audioOnly'), reason: 'at $width');
+          final restorePos = tester.getCenter(
+            find.byWidgetPredicate((w) => w is PlayerBarButton && w.label == 'restore'),
+          );
+          final audioPos = tester.getCenter(
+            find.byWidgetPredicate((w) => w is PlayerBarButton && w.label == 'audioOnly'),
+          );
+          final pinPos = tester.getCenter(
+            find.byWidgetPredicate((w) => w is PlayerBarButton && (w.icon == DsIcons.pin || w.icon == DsIcons.pinOff)),
+          );
+          final screenshotPos = tester.getCenter(
+            find.byWidgetPredicate((w) => w is PlayerBarButton && w.label == 'screenshot'),
+          );
+          // Restore sits left of the top-right cluster, on the same row.
+          expect(restorePos.dx, lessThan(audioPos.dx), reason: 'restore left of audio at $width');
+          expect(restorePos.dy, closeTo(audioPos.dy, 2), reason: 'top row shared at $width');
+          var rightmostTop = audioPos.dx;
+          if (width >= 200) {
+            expect(labels, contains('record'), reason: 'at $width');
+            final recordPos = tester.getCenter(
+              find.byWidgetPredicate((w) => w is PlayerBarButton && w.label == 'record'),
+            );
+            // Record rides the top-right cluster beside audio and close.
+            expect(recordPos.dy, closeTo(audioPos.dy, 2), reason: 'record on the top row at $width');
+            rightmostTop = math.max(rightmostTop, recordPos.dx);
+          }
+          // The frame copy floats at the right-middle edge: between the rows,
+          // hugging the right edge past every top-row verb.
+          expect(screenshotPos.dy, greaterThan(audioPos.dy + 10), reason: 'screenshot below the top row at $width');
+          expect(screenshotPos.dy, lessThan(pinPos.dy - 10), reason: 'screenshot above the pin at $width');
+          expect(screenshotPos.dx, greaterThan(rightmostTop), reason: 'screenshot rightmost at $width');
+          // The pin owns the bottom-right corner.
+          expect(pinPos.dy, greaterThan(audioPos.dy + 20), reason: 'pin below the top row at $width');
+          final actualBottom = labels.where(bottomVerbNames.contains).toList();
+          expect(actualBottom, expectedBottom, reason: 'at $width');
         }
       } finally {
         debugDefaultTargetPlatformOverride = null;

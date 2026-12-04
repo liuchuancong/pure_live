@@ -5,11 +5,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_sites/live_sites.dart' show LiveRoom, LiveRoomRefIdentity;
 import 'package:live_storage/live_storage.dart';
 
-/// The arrangements of the wall: one pane, two side by side, two by two,
-/// and the reference's focus layout (one large pane with a column of three
-/// small ones). Six and nine streams are not offered: they cost more than
-/// a wall is worth and the reference does not ship them either.
+/// Maximum number of concurrent panes supported on a multiview wall.
+const int kMultiviewMaxPanes = 9;
+
+/// The arrangements of the wall: adaptive auto grid plus explicit 1–9 pane
+/// layouts, including focus (1+3 / 1+5) and strip shapes.
 enum MultiviewLayout {
+  /// Automatically picks the tightest balanced grid for the active room count
+  /// (1→1×1, 2→1×2, 3→1+2, 4→2×2, 5–6→2×3, 7–9→3×3), up to 9 panes.
+  auto(kMultiviewMaxPanes),
+
   /// One pane.
   single(1),
 
@@ -23,6 +28,15 @@ enum MultiviewLayout {
   /// that leaves the large pane more room).
   focus(4),
 
+  /// Three columns by two rows (6 panes).
+  six(6),
+
+  /// One large pane and five small ones in a rail (6 panes).
+  focusSix(6),
+
+  /// Three by three (9 panes).
+  nine(9),
+
   /// Four equal panes in a row — or in a column, when the wall is taller
   /// than it is wide.
   strip(4);
@@ -31,7 +45,27 @@ enum MultiviewLayout {
 
   /// Panes the layout holds.
   final int panes;
+
+  /// Whether this arrangement promotes one large focused pane beside a rail.
+  bool get isFocus => this == MultiviewLayout.focus || this == MultiviewLayout.focusSix;
+
+  /// Whether this arrangement adapts its visible grid to the number of rooms.
+  bool get isAuto => this == MultiviewLayout.auto;
+
+  /// The next larger arrangement when adding a room onto a full wall, or null
+  /// when already at maximum capacity.
+  MultiviewLayout? get nextExpanded => switch (this) {
+    MultiviewLayout.single => MultiviewLayout.dual,
+    MultiviewLayout.dual => MultiviewLayout.quad,
+    MultiviewLayout.quad || MultiviewLayout.strip => MultiviewLayout.six,
+    MultiviewLayout.focus => MultiviewLayout.focusSix,
+    MultiviewLayout.six || MultiviewLayout.focusSix => MultiviewLayout.nine,
+    MultiviewLayout.nine || MultiviewLayout.auto => null,
+  };
 }
+
+/// Outcome of adding a room to the wall via [MultiviewController.addRoom].
+typedef MultiviewAddResult = ({int? slot, bool upgraded, bool alreadyOnWall});
 
 /// The layout a wall that never stored one starts with (the reference's
 /// default arrangement).
@@ -273,6 +307,102 @@ final class MultiviewController extends Notifier<MultiviewState> {
     slots[a] = slots[b];
     slots[b] = held;
     await _save(repository, layout: state.layout, slots: slots);
+  }
+
+  /// Adds [room] into the first empty slot, automatically upgrading the layout
+  /// up to [maxPanes] when the current grid is full. If the room is already on
+  /// the wall, returns its existing slot without duplicating it.
+  Future<MultiviewAddResult> addRoom(LiveRoom room, {int maxPanes = kMultiviewMaxPanes}) async {
+    final repository = _repository;
+    if (repository == null) return (slot: null, upgraded: false, alreadyOnWall: false);
+    final key = room.ref.identityKey;
+    final existing = state.slots.indexOf(key);
+    if (existing >= 0) return (slot: existing, upgraded: false, alreadyOnWall: true);
+
+    final limit = maxPanes.clamp(1, kMultiviewMaxPanes);
+    final activeCount = state.slots.where((entry) => entry != null).length;
+    if (activeCount >= limit) return (slot: null, upgraded: false, alreadyOnWall: false);
+
+    final empty = state.slots.indexOf(null);
+    if (empty >= 0 && empty < limit) {
+      final slots = [...state.slots];
+      slots[empty] = key;
+      await _save(repository, layout: state.layout, slots: slots);
+      return (slot: empty, upgraded: false, alreadyOnWall: false);
+    }
+
+    // Current fixed layout is full: step up to the next larger arrangement.
+    var nextLayout = state.layout.nextExpanded;
+    while (nextLayout != null && nextLayout.panes <= state.slots.length) {
+      nextLayout = nextLayout.nextExpanded;
+    }
+    if (nextLayout == null) return (slot: null, upgraded: false, alreadyOnWall: false);
+    final expanded = [
+      for (var index = 0; index < nextLayout.panes; index++)
+        if (index < state.slots.length) state.slots[index] else null,
+    ];
+    final target = expanded.indexOf(null);
+    if (target < 0 || target >= limit) return (slot: null, upgraded: false, alreadyOnWall: false);
+    expanded[target] = key;
+    await _save(repository, layout: nextLayout, slots: expanded);
+    return (slot: target, upgraded: true, alreadyOnWall: false);
+  }
+
+  /// Fills empty slots from [rooms] in one write, optionally upgrading the
+  /// layout when [autoExpand] is true. Returns how many new rooms were placed.
+  Future<int> addRooms(Iterable<LiveRoom> rooms, {bool autoExpand = false, int maxPanes = kMultiviewMaxPanes}) async {
+    final repository = _repository;
+    if (repository == null) return 0;
+    final limit = maxPanes.clamp(1, kMultiviewMaxPanes);
+    var layout = state.layout;
+    var slots = [...state.slots];
+    final existing = <String>{for (final key in slots) ?key};
+    var added = 0;
+    for (final room in rooms) {
+      final key = room.ref.identityKey;
+      if (existing.contains(key)) continue;
+      final activeCount = slots.where((entry) => entry != null).length;
+      if (activeCount >= limit) break;
+      var empty = slots.indexOf(null);
+      if (empty < 0 || empty >= limit) {
+        if (!autoExpand) break;
+        final next = layout.nextExpanded;
+        if (next == null) break;
+        layout = next;
+        slots = [
+          for (var index = 0; index < layout.panes; index++)
+            if (index < slots.length) slots[index] else null,
+        ];
+        empty = slots.indexOf(null);
+        if (empty < 0 || empty >= limit) break;
+      }
+      slots[empty] = key;
+      existing.add(key);
+      added++;
+    }
+    if (added == 0) return 0;
+    await _save(repository, layout: layout, slots: slots);
+    return added;
+  }
+
+  /// Removes the room identified by [identityKey] from whichever slot holds it.
+  Future<bool> removeRoomByKey(String identityKey) async {
+    final repository = _repository;
+    if (repository == null) return false;
+    final index = state.slots.indexOf(identityKey);
+    if (index < 0) return false;
+    final slots = [...state.slots];
+    slots[index] = null;
+    await _save(repository, layout: state.layout, slots: slots);
+    return true;
+  }
+
+  /// Empties every slot in the current layout in one write.
+  Future<void> clearAll() async {
+    final repository = _repository;
+    if (repository == null) return;
+    if (state.slots.every((entry) => entry == null)) return;
+    await _save(repository, layout: state.layout, slots: List<String?>.filled(state.layout.panes, null));
   }
 }
 

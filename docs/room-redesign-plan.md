@@ -1405,3 +1405,10 @@ Windows 窗口全屏入口（第十五轮改）：播放行「全屏｜窗口全
   - **LX 脚本错误契约**：`LxScriptRuntime._bridge` 捕获 HTTP 失败并返回既有 `{error}` 结果，finally 清理取消标记；脚本继续走 Lua 回调错误路径，不再让 Dart 异常越过 fjs 桥触发原生线程 panic。新构建实测 `yy.zddyr.top` DNS 失败时未再出现 `Dart throws exception` 或 fjs panic。
   - **本地播放验收**：本地音乐页显示真实下载目录、1 个文件和“善后”；点击该行后进度、暂停态与底部播放条均切换到“善后 / 马师傅”。Windows Debug 构建退出码 0，托盘播放与跨窗作用域测试 **9/9 All tests passed**，Slang 输出已重生成。
   - **文件与验证边界**：修改音乐发现/列表/播放页、共享音乐组件、导航与托盘生命周期、LX runtime、中英文 Slang 和两份台账；未新增依赖或持久化配置。App `dart analyze lib` 退出码 0、无 error/warning，但仍有 **25 条其他模块既有 Future info**，不记作零诊断。仅完成 Windows Debug 的窄窗与放大窗口检查；浅色/深色/自定义主题、大字体、TV、触控、读屏、其他平台、完整前进导航与更多 FLAC 样本仍未验收。启动/切歌取消噪声、seek 取消和 multiview 关闭链 `Future already completed` 仍待进一步定位；未提交或推送。
+
+- 2026-12-01：直播间沉浸边界拆分与桌面工作区重排 ⇒
+  - **按设备形态分流**：新增 `RoomSurfaceKind`（handheld / desktop / tv）。只有手机与平板进入全屏舞台；桌面窗口无论多窄都保留 AppBar、安全区和页面内边距，TV 维持焦点聊天列。
+  - **移动端层级**：竖屏顶部改为统一渐变上的返回、头像、主播名/房间标题双层身份与呈现工具；底部最近消息上限由 300 收到 220，减少聊天对画面的遮挡。横屏仍保留顶部房间条、画面、消息与唯一输入框。
+  - **桌面端工作区**：宽窗（≥840）为圆角舞台 + 右侧独立聊天面板，聊天可折叠；窄窗为舞台 + 底部停靠聊天面板。桌面播放器恢复自身标题/数据顶栏，但不再是全幅沉浸页面。
+  - **极矮窗口保护**：桌面窄窗先压缩聊天面板，剩余高度不足 140 时只保留舞台，避免 Column 纵向溢出。
+  - **文件与边界**：修改 `room_page.dart`、`room_page_layouts.dart`、`room_layout_guard_test.dart` 和两份设计台账；未改控制栏视觉与按钮顺序、直播菜单、设置导航、播放器内核或录制链路。`dart analyze lib test/live/room_layout_guard_test.dart` 为 **No issues found**；四个布局聚焦测试 **55/55 All tests passed**。Windows Debug 构建退出码 0；启动后窄桌面窗口已实际看到 AppBar 与底部停靠聊天，宽窗右侧聊天和移动端真机仍待后续视觉验收。按用户要求停止进一步构建与运行验证。

@@ -4,16 +4,17 @@ import 'dart:math' as math;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:live_sites/live_sites.dart' show LiveRoom;
-import 'package:pure_live/app/app.dart' show SettingsSectionRoute, sitesProvider;
+import 'package:pure_live/app/app.dart' show sitesProvider;
 import 'package:pure_live/features/settings/pages/wallpaper_download_manager.dart' show openDownloadedPath;
-import 'package:pure_live/features/settings/settings.dart' show SettingsSection, openSettingsSection;
+import 'package:pure_live/features/settings/settings.dart'
+    show SettingsSection, kPreferredResolutionChoices, openSettingsSectionStandalone;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/live/recorder/recorder.dart';
 import 'package:pure_live/modules/live/room/controller/room_controller.dart' show roomProvider;
 import 'package:pure_live/modules/live/room/page/player_surface.dart' show toggleRoomRecording;
 import 'package:pure_live/shared/player/recording_indicator.dart' show RecordingIndicator;
+import 'package:pure_live/shared/record/record_display.dart' show recorderWarningText;
 import 'package:pure_live/shared/shared.dart' show AppPanel, localizedSiteName, showAppPanel;
 import 'package:pure_live/shared/widgets/action_panel.dart' show showActionsPanel;
 import 'package:pure_live/shared/widgets/app_dialog.dart' show showAppConfirm;
@@ -50,6 +51,8 @@ enum _RoomPane { live, files }
 final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with SingleTickerProviderStateMixin {
   Timer? _tick;
   bool _ticking = false;
+  bool _toggling = false;
+  String? _pickedQuality;
   _RoomPane _pane = _RoomPane.live;
   // The live dot breathes: a fixed red circle reads as a label, a breathing
   // one reads as on air — every recorder's REC dot does this, and the eye
@@ -80,11 +83,30 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
     });
   }
 
-  /// Starts or stops this room's capture — the player bar's own verb.
-  void _toggle() => unawaited(toggleRoomRecording(context, ref));
+  /// Starts or stops this room's capture — guarded against rapid double-taps
+  /// while stream lookup or FFmpeg startup is in flight.
+  Future<void> _toggle() async {
+    if (_toggling) return;
+    setState(() => _toggling = true);
+    try {
+      await toggleRoomRecording(context, ref, qualityLabel: _pickedQuality);
+    } finally {
+      if (mounted) setState(() => _toggling = false);
+    }
+  }
+
+  /// Updates the room's chosen recording quality, persisting onto its
+  /// [RecordingTask] when one already exists.
+  Future<void> _setQuality(String quality, RecordingTask? task) async {
+    setState(() => _pickedQuality = quality);
+    if (task != null) {
+      await ref.read(recordingTasksProvider.notifier).add(task.copyWith(quality: quality));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final colors = DsTheme.colorsOf(context);
     final room = ref.watch(roomProvider.select((state) => state.room));
     final task = room == null
         ? null
@@ -94,16 +116,20 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
               .where((candidate) => candidate.id == '${room.ref.platform}:${room.ref.roomId}')
               .firstOrNull;
     final recording = task != null && task.state == RecordingTaskState.recording;
-    final waiting = task?.state == RecordingTaskState.waiting;
+    final armed = task?.enabled ?? false;
+    final takesCount = room == null
+        ? 0
+        : (ref.watch(recordingLibraryProvider).value ?? const <RecordingTake>[])
+              .where((take) => take.playable && take.platformId == room.ref.platform && take.roomId == room.ref.roomId)
+              .length;
     _syncTicker(running: recording);
 
     return Column(
       children: [
-        // The switch and the settings share the top row: both verbs stay
-        // reachable no matter how long either pane's content runs — a
-        // hundred files never push them below the fold again.
+        // The switch and settings icon share one compact pinned top row so
+        // narrow chat columns never squeeze the segment labels.
         Padding(
-          padding: const EdgeInsets.fromLTRB(DsSpace.s16, DsSpace.s12, DsSpace.s16, 0),
+          padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s12, DsSpace.s12, DsSpace.s8),
           child: Row(
             spacing: DsSpace.s8,
             children: [
@@ -113,7 +139,14 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
                   onChanged: (pane) => setState(() => _pane = pane),
                   segments: [
                     DsSegment(value: _RoomPane.live, label: Text(context.t.room.tabRecording)),
-                    DsSegment(value: _RoomPane.files, label: Text(context.t.room.recordFilesPane)),
+                    DsSegment(
+                      value: _RoomPane.files,
+                      label: Text(
+                        takesCount == 0
+                            ? context.t.room.recordFilesPane
+                            : '${context.t.room.recordFilesPane} $takesCount',
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -121,16 +154,17 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
             ],
           ),
         ),
+        DsLine(color: colors.border),
         Expanded(
           child: _pane == _RoomPane.live
               ? ListView(
-                  padding: const EdgeInsets.all(DsSpace.s16),
+                  padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s12, DsSpace.s12, DsSpace.s16),
                   children: [
                     // One card tells the whole capture: the transport above,
                     // the record-when-live switch as its foot — an orphan
                     // switch in its own card read as a second, unrelated
                     // thing.
-                    _statusCard(task: task, room: room, waiting: waiting, recording: recording),
+                    _statusCard(task: task, room: room, armed: armed),
                   ],
                 )
               : _filesPane(room: room),
@@ -140,18 +174,18 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
   }
 
   /// The recorder's settings page — quality, segments, schedule shape — as a
-  /// top-bar verb: the section's own page, not a walk through the library.
+  /// compact icon verb matching the shield panel's top row.
   Widget _settingsButton() {
     final t = context.t;
-    return DsButton(
-      variant: DsButtonVariant.ghost,
-      size: DsSize.sm,
-      onPressed: () {
-        openSettingsSection(ref, SettingsSection.recording);
-        unawaited(context.push(SettingsSectionRoute(section: SettingsSection.recording.name).location));
-      },
-      leading: const DsIcon(DsIcons.settings, size: 16),
-      child: Text(t.recorder.settingsOpen),
+    return DsTooltip(
+      message: t.recorder.settingsOpen,
+      child: DsButton.icon(
+        variant: DsButtonVariant.ghost,
+        size: DsSize.sm,
+        semanticLabel: t.recorder.settingsOpen,
+        onPressed: () => openSettingsSectionStandalone(context, ref, SettingsSection.recording),
+        icon: const DsIcon(DsIcons.settings, size: 16),
+      ),
     );
   }
 
@@ -162,12 +196,7 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
   /// record-when-live switch as the card's foot — the recorder-page pattern
   /// (OBS's own Start Recording block): the verb is a destination, not a
   /// chip at the end of a row.
-  Widget _statusCard({
-    required RecordingTask? task,
-    required LiveRoom? room,
-    required bool waiting,
-    required bool recording,
-  }) {
+  Widget _statusCard({required RecordingTask? task, required LiveRoom? room, required bool armed}) {
     final t = context.t;
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
@@ -175,17 +204,35 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
     // The take's segments are being joined into its file: neither recording
     // nor stopped, and the state words say so where the raw state cannot.
     final joining = task?.postProcessing ?? false;
+    final joinPercent = joining && task != null && task.postProcessingProgress >= 0
+        ? (task.postProcessingProgress.clamp(0.0, 1.0) * 100).round()
+        : null;
     final (word, tone) = task == null
         ? (t.recorder.stateIdle, DsStatus.neutral)
         : joining
-        ? (t.recorder.stateProcessing, DsStatus.info)
+        ? (
+            joinPercent == null ? t.recorder.stateProcessing : '${t.recorder.stateProcessing} $joinPercent%',
+            DsStatus.info,
+          )
         : switch (task.state) {
             RecordingTaskState.recording => (t.recorder.stateRecording, DsStatus.danger),
-            RecordingTaskState.waiting => (t.recorder.stateWaiting, DsStatus.neutral),
+            RecordingTaskState.waiting =>
+              armed ? (t.recorder.stateWaiting, DsStatus.warning) : (t.recorder.statePaused, DsStatus.neutral),
             RecordingTaskState.stopped => (t.recorder.stateStopped, DsStatus.success),
-            RecordingTaskState.failed => (t.recorder.stateFailed, DsStatus.warning),
+            RecordingTaskState.failed => (t.recorder.stateFailed, DsStatus.danger),
           };
     final elapsed = recording ? DateTime.now().difference(task.startedAt) : null;
+    final failureMessage = !recording && !joining && task?.state == RecordingTaskState.failed
+        ? (task!.errorText.trim().isNotEmpty ? task.errorText.trim() : t.recorder.failureStartFailed)
+        : null;
+    final warningMessage =
+        !recording &&
+            !joining &&
+            failureMessage == null &&
+            (task?.warning ?? '').isNotEmpty &&
+            task!.warning != kRecordingFileDeletedWarning
+        ? recorderWarningText(t, task.warning)
+        : null;
     // The take's own average rather than the stream's instantaneous rate: the
     // store keeps bytes and media time and no live bitrate, which is all a
     // recording can honestly answer with. Media time over the wall clock: a
@@ -253,9 +300,21 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
                     style: theme.typography.small.copyWith(color: colors.textMuted),
                   ),
               ],
-              if (task?.state == RecordingTaskState.waiting)
+              if (joining && task != null)
+                DsProgressBar(
+                  value: task.postProcessingProgress >= 0 ? task.postProcessingProgress.clamp(0.0, 1.0) : null,
+                  semanticLabel: t.recorder.stateProcessing,
+                  style: const DsProgressBarStyle(height: 6),
+                ),
+              if (failureMessage != null)
+                DsAlert(status: DsStatus.danger, title: Text(failureMessage))
+              else if (warningMessage != null)
+                DsAlert(status: DsStatus.warning, title: Text(warningMessage)),
+              if (armed && !recording && !joining)
                 Text(
-                  t.room.recordCheckEvery(seconds: ref.read(recordingSettingsProvider).schedule.liveCheckSeconds),
+                  t.room.recordCheckEvery(
+                    seconds: task?.checkSeconds ?? ref.read(recordingSettingsProvider).schedule.liveCheckSeconds,
+                  ),
                   style: theme.typography.small.copyWith(color: colors.textMuted),
                 ),
               if (tiles.isNotEmpty)
@@ -265,37 +324,48 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
                     children: [
                       Expanded(child: _factTile(row.first, theme, colors)),
                       if (row.length > 1) Expanded(child: _factTile(row.last, theme, colors)),
-                      // A trailing lone tile keeps its half width, so the
-                      // grid reads as a grid rather than stretching to fill.
                       if (row.length == 1) const Expanded(child: SizedBox()),
                     ],
                   ),
                 ],
+              // Inline recording quality picker: lists the live room's real
+              // qualities (or standard presets when offline).
+              if (room != null) _qualityPickerRow(task: task, disabled: recording || joining),
               const SizedBox(height: DsSpace.s4),
               SizedBox(
                 width: double.infinity,
                 child: DsButton(
                   variant: recording ? DsButtonVariant.danger : DsButtonVariant.primary,
                   size: DsSize.lg,
+                  loading: _toggling,
                   leading: DsIcon(recording ? DsIcons.squareStop : DsIcons.disc, size: 16),
-                  onPressed: joining ? null : _toggle,
-                  child: Text(recording ? t.room.stopRecording : t.room.recordStarted),
+                  onPressed: joining || _toggling ? null : () => unawaited(_toggle()),
+                  child: Text(recording ? t.room.stopRecording : t.room.startRecording),
                 ),
               ),
-              // The card's foot: record when live, with the cadence it will
-              // run at — armed or not, the description names what the switch
-              // does, so an off switch still advertises its own meaning. A
-              // running capture pins the switch: the take answers for itself.
+              // The card's foot: record when live, bound to `task.enabled` so
+              // the switch stays truthful across waiting, recording, and
+              // finished takes alike.
               if (room != null) ...[
                 Container(height: 1, color: colors.border),
                 DsSwitch(
-                  value: waiting,
-                  onChanged: recording ? null : (_) => unawaited(toggleRoomAutoRecord(context, ref, room, task)),
+                  value: ref.watch(recordingSettingsProvider.select((s) => s.recordDanmaku)),
+                  onChanged: (value) {
+                    ref.read(recordingSettingsProvider.notifier).recordDanmaku = value;
+                    ref.read(recorderEngineProvider).setChatRecording(enabled: value);
+                  },
+                  label: Text(t.recorder.recordChatTitle),
+                  description: Text(t.recorder.recordChatDescription),
+                ),
+                DsSwitch(
+                  value: armed,
+                  onChanged: (_) => unawaited(toggleRoomAutoRecord(context, ref, room, task)),
                   label: Text(t.room.autoRecordOn),
                   description: Text(
-                    waiting
+                    armed
                         ? t.room.autoRecordArmed(
-                            seconds: ref.watch(recordingSettingsProvider).schedule.liveCheckSeconds,
+                            seconds:
+                                task?.checkSeconds ?? ref.watch(recordingSettingsProvider).schedule.liveCheckSeconds,
                           )
                         : t.room.autoRecordHint,
                   ),
@@ -359,6 +429,52 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
     );
   }
 
+  /// Inline quality dropdown so viewers can pick the exact stream quality
+  /// before starting a live room recording (or for auto-record).
+  Widget _qualityPickerRow({required RecordingTask? task, required bool disabled}) {
+    final t = context.t;
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    final liveQualities = ref.watch(roomProvider.select((state) => state.qualities));
+    final defaultQuality = ref.watch(recordingSettingsProvider.select((s) => s.defaultQuality));
+    final choices = <String>[
+      for (final q in liveQualities)
+        if (q.label.trim().isNotEmpty) q.label.trim(),
+      if (liveQualities.isEmpty) ...kPreferredResolutionChoices,
+    ];
+    final seen = <String>{};
+    final uniqueChoices = <String>[
+      for (final label in choices)
+        if (seen.add(label)) label,
+    ];
+    final effective = (_pickedQuality ?? task?.quality ?? '').trim();
+    if (effective.isNotEmpty && seen.add(effective)) {
+      uniqueChoices.insert(0, effective);
+    }
+    final defaultLabel = '${t.recorder.qualityBest} ($defaultQuality)';
+    return Row(
+      spacing: DsSpace.s8,
+      children: [
+        Text(t.room.recordLabelQuality, style: theme.typography.small.copyWith(color: colors.textMuted)),
+        Expanded(
+          child: DsSelect<String>(
+            value: effective,
+            semanticLabel: t.room.recordLabelQuality,
+            options: [
+              DsSelectOption(value: '', label: defaultLabel),
+              for (final label in uniqueChoices) DsSelectOption(value: label, label: label),
+            ],
+            onChanged: disabled
+                ? null
+                : (value) {
+                    if (value != null) unawaited(_setQuality(value, task));
+                  },
+          ),
+        ),
+      ],
+    );
+  }
+
   /// Splits the facts into rows of two, order kept.
   Iterable<List<(String, String)>> _chunk(List<(String, String)> facts) sync* {
     for (var i = 0; i < facts.length; i += 2) {
@@ -389,24 +505,42 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (takes.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(DsSpace.s16, DsSpace.s12, DsSpace.s16, DsSpace.s8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    t.room.roomRecordTakes(count: takes.length),
-                    style: theme.typography.overline.copyWith(color: colors.textSubtle),
-                  ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s8, DsSpace.s8, DsSpace.s4),
+          child: Row(
+            spacing: DsSpace.s6,
+            children: [
+              Expanded(
+                child: Text(
+                  takes.isEmpty ? t.room.recordFilesPane : t.room.roomRecordTakes(count: takes.length),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.typography.caption.copyWith(color: colors.textMuted),
                 ),
+              ),
+              if (takes.isNotEmpty)
                 Text(
                   t.room.roomRecordTakesTotalSize(size: formatRecordingBytes(totalBytes)),
                   style: theme.typography.numeric(theme.typography.caption.copyWith(color: colors.textSubtle)),
                 ),
-              ],
-            ),
+              DsTooltip(
+                message: t.recorder.refresh,
+                child: DsButton.icon(
+                  variant: DsButtonVariant.ghost,
+                  size: DsSize.xs,
+                  semanticLabel: t.recorder.refresh,
+                  onPressed: takesAsync.isLoading
+                      ? null
+                      : () {
+                          ref.read(recordingCoversProvider.notifier).resetAttempts();
+                          unawaited(ref.read(recordingLibraryProvider.notifier).refresh());
+                        },
+                  icon: const DsIcon(DsIcons.refreshCw, size: 14),
+                ),
+              ),
+            ],
           ),
+        ),
         Expanded(
           child: takes.isEmpty
               ? takesAsync.isLoading
@@ -431,92 +565,101 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
                           title: Text(t.room.roomRecordTakesEmpty),
                         ),
                       )
-              : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(DsSpace.s16, DsSpace.s4, DsSpace.s16, DsSpace.s16),
+              : ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(DsSpace.s8, DsSpace.s4, DsSpace.s8, DsSpace.s16),
                   itemCount: takes.length,
-                  itemBuilder: (context, index) => Padding(
-                    key: ValueKey(takes[index].filePath ?? takes[index].folder),
-                    padding: const EdgeInsets.only(bottom: DsSpace.s8),
-                    child: _takeCard(takes[index], takes),
+                  separatorBuilder: (_, _) => Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8),
+                    child: DsLine(color: colors.border),
                   ),
+                  itemBuilder: (context, index) => _takeCard(takes[index], takes),
                 ),
         ),
       ],
     );
   }
 
-  /// One playlist row: the take's title, and under it the platform, the
-  /// weight and the moment, led by the take's own length in a badge — no
-  /// cover, because the length is what says "a video" faster than a number
-  /// of a row does. The tap opens the preview; a right press and a long
-  /// press open the same verbs the ellipsis does.
+  /// One compact file-manager row inside the live room's files tab.
   Widget _takeCard(RecordingTake take, List<RecordingTake> around) {
+    final t = context.t;
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
     final bytes = take.bytes > 0 ? formatRecordingBytes(take.bytes) : null;
-    final meta = [_platformName(take.platformId), ?bytes, formatRecordingMoment(take.takenAt)].join(' · ');
-    final length = take.duration == null ? null : formatRecordingDuration(take.duration!);
-    return DsCard(
-      onPressed: () =>
-          unawaited(playRecordingTake(context, ref, around: around, take: take, platformName: _platformName)),
-      style: DsCardStyle(padding: EdgeInsets.zero, borderRadius: BorderRadius.circular(theme.radii.card)),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onSecondaryTapUp: (_) => unawaited(_takeActions(take)),
-        onLongPress: () => unawaited(_takeActions(take)),
-        child: Padding(
-          padding: const EdgeInsets.all(DsSpace.s12),
-          child: Row(
-            spacing: DsSpace.s8,
-            children: [
-              // The length as the leading badge: what a shelf of takes is
-              // picked over, in the player's own `mm:ss` words. A take still
-              // being measured wears a quiet dash rather than a lie.
-              Container(
-                constraints: const BoxConstraints(minWidth: 48),
-                padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: DsSpace.s3),
-                alignment: Alignment.center,
-                decoration: DsBoxDecoration(
-                  color: colors.control,
-                  borderRadius: BorderRadius.circular(theme.radii.nested(theme.radii.card, DsSpace.s5)),
+    final duration = take.duration != null ? formatRecordingDuration(take.duration!) : null;
+    final ext = take.filePath == null || !take.filePath!.contains('.')
+        ? null
+        : take.filePath!.split('.').last.toUpperCase();
+    final meta = [?duration, ?bytes, ?ext, formatRecordingMoment(take.takenAt)].join(' · ');
+    return GestureDetector(
+      key: ValueKey(take.filePath ?? take.folder),
+      behavior: HitTestBehavior.opaque,
+      onSecondaryTapUp: (_) => unawaited(_takeActions(take)),
+      onLongPress: () => unawaited(_takeActions(take)),
+      child: DsPressable(
+        semanticLabel: take.roomTitle,
+        onPressed: () =>
+            unawaited(playRecordingTake(context, ref, around: around, take: take, platformName: _platformName)),
+        builder: (context, states, _) {
+          final hovered = states.contains(WidgetState.hovered);
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: DsSpace.s8),
+            decoration: BoxDecoration(color: hovered ? colors.hover : null, borderRadius: BorderRadius.circular(8)),
+            child: Row(
+              spacing: DsSpace.s8,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(5),
+                  child: RecorderTakeCover(take: take, width: 68, height: 38, showPlayOverlay: hovered),
                 ),
-                child: Text(
-                  length ?? '—',
-                  style: theme.typography.numeric(theme.typography.labelStrong.copyWith(color: colors.text)),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 2,
+                    children: [
+                      Text(
+                        take.roomTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.typography.small.copyWith(color: colors.text, fontWeight: FontWeight.w500),
+                      ),
+                      Text(
+                        meta,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.typography.numeric(
+                          theme.typography.caption.copyWith(color: colors.textMuted, fontSize: 11),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 2,
-                  children: [
-                    Text(
-                      take.roomTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.typography.labelStrong.copyWith(color: colors.text),
+                if (hovered) ...[
+                  DsTooltip(
+                    message: t.recorder.openFolder,
+                    child: _cardAction(
+                      icon: DsIcons.folderOpen,
+                      semanticLabel: t.recorder.openFolder,
+                      onTap: () => unawaited(openDownloadedPath(context, take.folder)),
                     ),
-                    Text(
-                      meta,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.typography.caption.copyWith(color: colors.textMuted),
+                  ),
+                  DsTooltip(
+                    message: t.recorder.delete,
+                    child: _cardAction(
+                      icon: DsIcons.trash2,
+                      semanticLabel: t.recorder.delete,
+                      onTap: () => unawaited(_deleteTake(take)),
                     ),
-                  ],
-                ),
-              ),
-              // The verbs live behind one quiet glyph — the row stays two
-              // lines, and the file manager and delete answer when asked
-              // (the reference's 稿件 menu, where 删除 is one row behind
-              // 更多, not a bare red stamp on every row).
-              _cardAction(
-                icon: DsIcons.ellipsis,
-                semanticLabel: context.t.common.more,
-                onTap: () => unawaited(_takeActions(take)),
-              ),
-            ],
-          ),
-        ),
+                  ),
+                ] else
+                  _cardAction(
+                    icon: DsIcons.ellipsis,
+                    semanticLabel: t.common.more,
+                    onTap: () => unawaited(_takeActions(take)),
+                  ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -613,17 +756,26 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
   }
 }
 
-/// Adds the room to the live check, or takes it out.
+/// Arms or disarms live-check auto-recording for [detail].
 ///
-/// A waiting task is what the monitor polls; turning the check on here matches
-/// the reference, where "Record when live" opens the live check as it adds the
-/// room.
+/// Enabling sets `enabled: true` (preserving any active session or saved
+/// schedule) and triggers an immediate live check. Disabling preserves rows
+/// that already have recorded files, a schedule, or an active capture, only
+/// removing bare waiting stubs with no history.
 Future<void> toggleRoomAutoRecord(BuildContext context, WidgetRef ref, LiveRoom detail, RecordingTask? task) async {
   final t = context.t;
   final tasks = ref.read(recordingTasksProvider.notifier);
-  if (task?.state == RecordingTaskState.recording) return;
-  if (task?.state == RecordingTaskState.waiting) {
-    await tasks.remove(task!.id);
+  if (task != null && task.enabled) {
+    final bareWaiting =
+        task.state == RecordingTaskState.waiting &&
+        !task.scheduleEnabled &&
+        (task.filePath ?? '').trim().isEmpty &&
+        task.bytes == 0;
+    if (bareWaiting) {
+      await tasks.remove(task.id);
+    } else {
+      await tasks.setEnabled(task.id, enabled: false);
+    }
     if (!context.mounted) return;
     showDsToast(context: context, title: t.room.autoRecordRemoved, status: DsStatus.success);
     return;
@@ -636,32 +788,48 @@ Future<void> toggleRoomAutoRecord(BuildContext context, WidgetRef ref, LiveRoom 
   if (!settings.schedule.pollingEnabled) {
     ref.read(recordingSettingsProvider.notifier).pollingEnabled = true;
   }
-  final now = DateTime.now().toUtc();
-  final waiting = task == null
-      ? RecordingTask(
-          id: '${detail.ref.platform}:${detail.ref.roomId}',
-          platform: detail.ref.platform,
-          roomId: detail.ref.roomId,
-          roomTitle: detail.content.title,
-          quality: settings.defaultQuality,
-          state: RecordingTaskState.waiting,
-          startedAt: now,
-        )
-      : task.copyWith(
-          roomTitle: detail.content.title,
-          quality: settings.defaultQuality,
-          state: RecordingTaskState.waiting,
-          startedAt: now,
-        );
-  await tasks.add(waiting);
-  // The task write arms the monitor, but the arm's first probe owes the poll
-  // interval: ask for the check now, so a room already on air starts
-  // recording while the toast is still on screen.
-  unawaited(ref.read(recordingLiveMonitorProvider).checkNow());
+  final anchorName = (detail.anchor?.name ?? '').trim();
+  final avatarUrl = (detail.anchor?.avatarUrl ?? '').trim();
+  final coverUrl = detail.content.coverUrl.trim();
+  if (task != null && task.state == RecordingTaskState.recording) {
+    await tasks.setEnabled(task.id, enabled: true);
+  } else {
+    final now = DateTime.now().toUtc();
+    final armed = task == null
+        ? RecordingTask(
+            id: '${detail.ref.platform}:${detail.ref.roomId}',
+            platform: detail.ref.platform,
+            roomId: detail.ref.roomId,
+            roomTitle: detail.content.title,
+            quality: settings.defaultQuality,
+            enabled: true,
+            anchorName: anchorName,
+            anchorAvatarUrl: avatarUrl,
+            coverUrl: coverUrl,
+            checkSeconds: settings.schedule.liveCheckSeconds,
+            checkBackoff: settings.schedule.checkBackoffEnabled,
+            maxCheckSeconds: settings.schedule.maxCheckSeconds,
+            state: RecordingTaskState.waiting,
+            startedAt: now,
+          )
+        : task.copyWith(
+            roomTitle: detail.content.title,
+            quality: task.quality.isEmpty ? settings.defaultQuality : task.quality,
+            enabled: true,
+            anchorName: anchorName.isEmpty ? task.anchorName : anchorName,
+            anchorAvatarUrl: avatarUrl.isEmpty ? task.anchorAvatarUrl : avatarUrl,
+            coverUrl: coverUrl.isEmpty ? task.coverUrl : coverUrl,
+            state: RecordingTaskState.waiting,
+          );
+    await tasks.add(armed);
+    // Ask for a check right away so a room already on air starts recording
+    // immediately rather than waiting out the first poll interval.
+    unawaited(ref.read(recordingLiveMonitorProvider).checkNow());
+  }
   if (!context.mounted) return;
   showDsToast(
     context: context,
-    title: t.room.autoRecordArmed(seconds: settings.schedule.liveCheckSeconds),
+    title: t.room.autoRecordArmed(seconds: task?.checkSeconds ?? settings.schedule.liveCheckSeconds),
     status: DsStatus.success,
   );
 }

@@ -25,13 +25,18 @@ final class RoomRefreshRateController extends Notifier<void> {
   void build() {
     ref.listen(roomProvider.select(_factsOf), (_, _) => _update());
     ref.listen(matchVideoFrameRateProvider, (_, _) => _update());
+    final displayRefreshRate = ref.read(displayRefreshRateProvider.notifier);
     ref.onDispose(() {
-      try {
-        unawaited(ref.read(displayRefreshRateProvider.notifier).setPlaybackFrameRate(null));
-      } on Object {
-        // The container is already gone (app shutdown); there is no display
-        // left to release.
-      }
+      unawaited(
+        Future.microtask(() {
+          try {
+            unawaited(displayRefreshRate.setPlaybackFrameRate(null));
+          } on Object {
+            // The container is already gone (app shutdown); there is no display
+            // left to release.
+          }
+        }),
+      );
     });
     _update();
   }

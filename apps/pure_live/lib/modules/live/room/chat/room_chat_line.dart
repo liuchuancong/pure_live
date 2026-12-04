@@ -15,6 +15,13 @@ bool _continuesSpeaker(LiveMessage above, LiveMessage message) {
   return true;
 }
 
+/// Whether [message] is the platforms' own share announcement ("xxx分享了直
+/// 播间，成功拉粉可获…"): the room's reward notice written as a chat line,
+/// with no sender of its own on Huya. Left bare it reads as one more
+/// conversation line from nobody, so the column marks it with its own badge.
+bool _isShareAnnouncement(LiveMessage message) =>
+    message.type == LiveMessageType.chat && message.text.contains('分享了直播间');
+
 /// One chat line: the sender and the text, the platform's own colour when
 /// it gave one. Its context menu copies the line, blocks the sender, or
 /// blocks a keyword to cut out of the line.
@@ -133,10 +140,10 @@ final class _ChatLine extends ConsumerWidget {
       LiveAnchorRole.platform => t.room.rolePlatform,
       _ => null,
     };
-    // One height for every tag on the line, tied to the viewer's own chat size:
-    // tags of three different heights are what made the column look broken.
-    final tagHeight = (fontPx * 1.55).clamp(20.0, 28.0);
-    final badgeStyle = theme.typography.caption.copyWith(fontSize: math.max(fontPx - 2, 10), height: 1);
+    // One compact height for every inline tag so badges sit flush with the
+    // line's text rhythm instead of stretching row heights.
+    final tagHeight = (fontPx * 1.2).clamp(16.0, 20.0);
+    final badgeStyle = theme.typography.caption.copyWith(fontSize: math.max(fontPx - 3.5, 9.5), height: 1);
     if (isSystem) {
       // A notice is not conversation: it sits in a quiet chip of its own, so
       // the flow of talk reads as talk and the room's own voice reads apart.
@@ -180,7 +187,26 @@ final class _ChatLine extends ConsumerWidget {
     final paid = gift != null || superChat != null;
     final priceText = superChat == null ? null : _superChatPrice(superChat);
     final showName = showNames && senderName.isNotEmpty && !repeats;
+    final shareAnnouncement = _isShareAnnouncement(message);
     final spans = <InlineSpan>[
+      // The share announcement leads with its own badge, the role chip's
+      // measure: it stands before the words — which carry no name of their
+      // own on the platforms that send these — and marks the notice out of
+      // the conversation it would otherwise read as.
+      if (shareAnnouncement)
+        WidgetSpan(
+          alignment: PlaceholderAlignment.middle,
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(end: DsSpace.s3),
+            child: _SenderTag(
+              text: t.room.share,
+              background: onVideo ? OnVideoColors.chipFill : colors.accent.withValues(alpha: 0.16),
+              foreground: onVideo ? OnVideoColors.foreground : colors.accent,
+              style: badgeStyle,
+              height: tagHeight,
+            ),
+          ),
+        ),
       if (priceText != null)
         WidgetSpan(
           alignment: PlaceholderAlignment.middle,
@@ -226,8 +252,8 @@ final class _ChatLine extends ConsumerWidget {
           WidgetSpan(
             alignment: PlaceholderAlignment.middle,
             child: Padding(
-              padding: const EdgeInsetsDirectional.only(end: DsSpace.s3),
-              child: UserLevelBadge(level: levelNumber, height: tagHeight),
+              padding: const EdgeInsetsDirectional.only(end: DsSpace.s4),
+              child: UserLevelBadge(level: levelNumber, height: tagHeight, onVideo: onVideo),
             ),
           ),
         WidgetSpan(

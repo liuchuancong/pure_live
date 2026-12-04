@@ -28,17 +28,41 @@ final class MultiViewFullscreenWindow implements FullscreenWindow {
 
   @override
   Future<void> setFullscreen({required bool value, Rect? restoreBounds}) async {
+    // The plugin's setFullScreen answers nothing (a void Dart call), and its
+    // exit posts an SC_RESTORE that Windows processes after the handler has
+    // returned. Leaving the captured bounds to race that queued restore is
+    // what bent the geometry: whichever landed last won, and the losing
+    // combination — a host window back at its old rect carrying a content
+    // view still sized to the monitor — is the mis-sized UI after leaving
+    // fullscreen. So: fire the plugin's transition, let its queued restore
+    // drain, then assert the captured bounds and verify them by reading back.
     _window.setFullScreen(value);
-    // The plugin puts back the frame it remembered itself, and the driver's
-    // captured bounds used to be dropped on its word. But the plugin's
-    // memory is not always the frame the driver captured: a window living on
-    // a negative-coordinate display came back displaced onto the primary
-    // one - landing on top of the room the viewer was watching. The
-    // captured bounds are the authority, so they are enforced after the
-    // plugin's own transition settles.
     if (!value && restoreBounds != null) {
-      await _window.setPosition(restoreBounds.topLeft);
-      await _window.setSize(restoreBounds.size);
+      await _enforceBoundsAfterExit(restoreBounds);
+    }
+  }
+
+  /// Drives the window back to [bounds] after the plugin's own restore has
+  /// settled, and keeps re-asserting until a read-back agrees.
+  ///
+  /// Every pass is two idempotent native moves plus one bounds read; the
+  /// loop only spins when the queued restore landed after the last write.
+  Future<void> _enforceBoundsAfterExit(Rect bounds) async {
+    for (var attempt = 0; attempt < 4; attempt++) {
+      // The SC_RESTORE the exit posted processes on the platform thread's
+      // next pumps; a short yield crosses it, a bare await would not.
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      await _window.setSize(bounds.size);
+      await _window.setPosition(bounds.topLeft);
+      final actual = _window.getBounds();
+      final settled =
+          (actual.left - bounds.left).abs() <= 2 &&
+          (actual.top - bounds.top).abs() <= 2 &&
+          (actual.width - bounds.width).abs() <= 2 &&
+          (actual.height - bounds.height).abs() <= 2;
+      if (settled) {
+        return;
+      }
     }
   }
 }
