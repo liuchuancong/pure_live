@@ -109,7 +109,7 @@ final class _HuyaDownloadsPageState extends ConsumerState<HuyaDownloadsPage> {
               child: DsEmptyState(
                 icon: const DsIcon(DsIcons.download),
                 title: Text(tasks.isEmpty ? t.settings.downloadQueueEmpty : t.settings.downloadFilterEmpty),
-                description: Text(tasks.isEmpty ? t.huya.downloadQueueEmptyDesc : t.settings.downloadFilterEmpty),
+                description: Text(tasks.isEmpty ? t.huya.downloadQueueEmptyDesc : t.settings.downloadFilterEmptyDesc),
                 actions: [
                   if (_statusGroup != DownloadStatusGroup.all || _query.isNotEmpty || inlineWord != null)
                     DsButton(

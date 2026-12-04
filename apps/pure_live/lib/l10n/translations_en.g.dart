@@ -3926,6 +3926,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get downloadManagerOpenFolder => 'Open folder';
 	@override String get downloadFilterAll => 'All';
 	@override String get downloadFilterEmpty => 'Nothing under this status';
+	@override String get downloadFilterEmptyDesc => 'Pick another filter, or add a download from a video page first.';
 	@override String get downloadKindFilter => 'Filter by kind';
 	@override String get downloadFilterLabel => 'Filter';
 	@override String get downloadFilterPlayable => 'Only files still on disk';
@@ -4830,6 +4831,7 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 	@override String get appLoginDone => 'App interface signed in';
 	@override String appLoggedIn({required Object uid}) => 'App interface signed in (UID ${uid})';
 	@override String get appLogout => 'Sign out of the app interface';
+	@override String get appLogoutConfirmDesc => 'Signing out clears the app interface credential stored on this device; scan to sign in again.';
 	@override String get playNow => 'Play now';
 	@override String get share => 'Share';
 	@override String get specDolby => 'Dolby Audio';
@@ -8977,6 +8979,7 @@ extension on TranslationsEn {
 			'settings.downloadManagerOpenFolder' => 'Open folder',
 			'settings.downloadFilterAll' => 'All',
 			'settings.downloadFilterEmpty' => 'Nothing under this status',
+			'settings.downloadFilterEmptyDesc' => 'Pick another filter, or add a download from a video page first.',
 			'settings.downloadKindFilter' => 'Filter by kind',
 			'settings.downloadFilterLabel' => 'Filter',
 			'settings.downloadFilterPlayable' => 'Only files still on disk',
@@ -9246,9 +9249,9 @@ extension on TranslationsEn {
 			'settings.hongguoCardVisibleContent' => 'Card visible content',
 			'settings.hongguoCardRank' => 'Board rank',
 			'settings.hongguoCardTags' => 'Source tags',
-			'settings.hongguoCardEpisodes' => 'Episode count',
 			_ => null,
 		} ?? switch (path) {
+			'settings.hongguoCardEpisodes' => 'Episode count',
 			'settings.hongguoCardToday' => '“Today” marker',
 			'settings.hongguoCardScore' => 'Score',
 			'settings.hongguoCardFavorite' => 'Favorite mark',
@@ -9760,9 +9763,9 @@ extension on TranslationsEn {
 			'vod.silentNotice' => 'This rendition has picture only; pick another quality for sound.',
 			'vod.opening' => 'Opening the video…',
 			'vod.openFailed' => 'The video could not be opened',
-			'vod.up' => 'Uploader',
 			_ => null,
 		} ?? switch (path) {
+			'vod.up' => 'Uploader',
 			'vod.uploaderVideos' => ({required Object count}) => '${count} videos',
 			'vod.openingSpeed' => 'Opening speed',
 			'vod.openingSpeedDesc' => 'Speed a video opens with; the in-player menu only changes this one.',
@@ -9849,6 +9852,7 @@ extension on TranslationsEn {
 			'vod.appLoginDone' => 'App interface signed in',
 			'vod.appLoggedIn' => ({required Object uid}) => 'App interface signed in (UID ${uid})',
 			'vod.appLogout' => 'Sign out of the app interface',
+			'vod.appLogoutConfirmDesc' => 'Signing out clears the app interface credential stored on this device; scan to sign in again.',
 			'vod.playNow' => 'Play now',
 			'vod.share' => 'Share',
 			'vod.specDolby' => 'Dolby Audio',

@@ -171,7 +171,19 @@ final class VodPlaybackPane extends ConsumerWidget {
               DsListRow(
                 leading: const DsIcon(DsIcons.logOut),
                 title: Text(t.vod.appLogout),
-                onPressed: () => unawaited(ref.read(vodAppSessionProvider.notifier).clear()),
+                onPressed: () => unawaited(() async {
+                  // The credential leaves with one tap, so it asks first —
+                  // the account pane's sign-out does the same.
+                  final confirmed = await showAppConfirm(
+                    context: context,
+                    title: t.vod.appLogout,
+                    description: t.vod.appLogoutConfirmDesc,
+                    confirmLabel: t.common.confirm,
+                    cancelLabel: t.common.cancel,
+                    destructive: true,
+                  );
+                  if (confirmed) await ref.read(vodAppSessionProvider.notifier).clear();
+                }()),
               ),
           ],
         ),

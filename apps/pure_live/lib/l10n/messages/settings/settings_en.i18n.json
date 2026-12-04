@@ -959,6 +959,7 @@
   "downloadManagerOpenFolder": "Open folder",
   "downloadFilterAll": "All",
   "downloadFilterEmpty": "Nothing under this status",
+  "downloadFilterEmptyDesc": "Pick another filter, or add a download from a video page first.",
   "downloadKindFilter": "Filter by kind",
   "downloadFilterLabel": "Filter",
   "downloadFilterPlayable": "Only files still on disk",

@@ -9,7 +9,7 @@ import 'package:pretty_qr_code/pretty_qr_code.dart';
 import 'package:pure_live/app/app.dart' show networkFactoryProvider;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/vod/controller/vod_app_login.dart';
-import 'package:pure_live/shared/widgets/app_dialog.dart';
+import 'package:pure_live/shared/shared.dart';
 
 /// Opens the TV sign-in dialog; the app interface's token is stored when the
 /// phone confirms the scan.
@@ -94,7 +94,20 @@ final class _VodAppLoginDialogState extends ConsumerState<_VodAppLoginDialog> {
       if (poll.state == 0 && poll.result != null) {
         _completing = true;
         _timer?.cancel();
-        await ref.read(vodAppSessionProvider.notifier).save(poll.result!, deviceId: _deviceId);
+        try {
+          await ref.read(vodAppSessionProvider.notifier).save(poll.result!, deviceId: _deviceId);
+        } on Object catch (error) {
+          // The scan landed but the session would not store: speak the
+          // failure and step back to the code — silence here strands the
+          // dialog on the scanned veil for good, the timer being cancelled
+          // above and the guard below never letting another poll through.
+          if (!mounted || attempt != _attempt) return;
+          setState(() {
+            _completing = false;
+            _failure = _login.failureText(error);
+          });
+          return;
+        }
         if (!mounted) return;
         showDsToast(context: context, title: context.t.vod.appLoginDone, status: DsStatus.success);
         Navigator.of(context).pop();
@@ -190,7 +203,9 @@ final class _VodAppLoginDialogState extends ConsumerState<_VodAppLoginDialog> {
                 Text(
                   t.vod.appLoginScanned,
                   textAlign: TextAlign.center,
-                  style: DsTheme.of(context).typography.caption.copyWith(color: colors.text),
+                  // The veil is always white — the code's field — so its ink
+                  // is fixed dark, the theme's never reaching this square.
+                  style: DsTheme.of(context).typography.caption.copyWith(color: InkOnColor.ink),
                 ),
               ],
             ),
@@ -200,15 +215,27 @@ final class _VodAppLoginDialogState extends ConsumerState<_VodAppLoginDialog> {
     }
     if (url == null) {
       return _expired
+          // The same fixed-ink word the veil says: this square is white in
+          // every theme, so the theme's ink would vanish on it in the dark.
           ? Center(
-              child: DsEmptyState(icon: const DsIcon(DsIcons.qrCode), title: Text(t.vod.appLoginExpired)),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: DsSpace.s8,
+                children: [
+                  const DsIcon(DsIcons.clock, size: 40, color: InkOnColor.inkMuted),
+                  Text(
+                    t.vod.appLoginExpired,
+                    textAlign: TextAlign.center,
+                    style: DsTheme.of(context).typography.caption.copyWith(color: InkOnColor.ink),
+                  ),
+                ],
+              ),
             )
           : const SizedBox(width: 28, height: 28, child: DsSpinner());
     }
     if (_expired) {
       // The code aged out but is still on the field: a veil says so, the
       // way the scanned veil does — the stale picture never invites a scan.
-      final colors = DsTheme.colorsOf(context);
       return Stack(
         fit: StackFit.expand,
         children: [
@@ -219,11 +246,11 @@ final class _VodAppLoginDialogState extends ConsumerState<_VodAppLoginDialog> {
               mainAxisSize: MainAxisSize.min,
               spacing: DsSpace.s8,
               children: [
-                DsIcon(DsIcons.clock, size: 40, color: colors.textMuted),
+                const DsIcon(DsIcons.clock, size: 40, color: InkOnColor.inkMuted),
                 Text(
                   t.vod.appLoginExpired,
                   textAlign: TextAlign.center,
-                  style: DsTheme.of(context).typography.caption.copyWith(color: colors.text),
+                  style: DsTheme.of(context).typography.caption.copyWith(color: InkOnColor.ink),
                 ),
               ],
             ),

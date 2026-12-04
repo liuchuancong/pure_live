@@ -11288,6 +11288,9 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '没有符合这个状态的记录'
 	String get downloadFilterEmpty => '没有符合这个状态的记录';
 
+	/// zh-CN: '换一个筛选，或先去视频页添加下载。'
+	String get downloadFilterEmptyDesc => '换一个筛选，或先去视频页添加下载。';
+
 	/// zh-CN: '按类型筛选'
 	String get downloadKindFilter => '按类型筛选';
 
@@ -13927,6 +13930,9 @@ class Translations$vod$zh_CN {
 
 	/// zh-CN: '退出 App 登录'
 	String get appLogout => '退出 App 登录';
+
+	/// zh-CN: '退出后将清除本机保存的 App 接口登录凭证，可重新扫码登录。'
+	String get appLogoutConfirmDesc => '退出后将清除本机保存的 App 接口登录凭证，可重新扫码登录。';
 
 	/// zh-CN: '立即播放'
 	String get playNow => '立即播放';
@@ -18596,6 +18602,7 @@ extension on Translations {
 			'settings.downloadManagerOpenFolder' => '打开文件夹',
 			'settings.downloadFilterAll' => '全部',
 			'settings.downloadFilterEmpty' => '没有符合这个状态的记录',
+			'settings.downloadFilterEmptyDesc' => '换一个筛选，或先去视频页添加下载。',
 			'settings.downloadKindFilter' => '按类型筛选',
 			'settings.downloadFilterLabel' => '筛选',
 			'settings.downloadFilterPlayable' => '只看还能打开的文件',
@@ -18865,9 +18872,9 @@ extension on Translations {
 			'settings.hongguoCardVisibleContent' => '卡片显示内容',
 			'settings.hongguoCardRank' => '榜单排名',
 			'settings.hongguoCardTags' => '来源标签',
-			'settings.hongguoCardEpisodes' => '集数',
 			_ => null,
 		} ?? switch (path) {
+			'settings.hongguoCardEpisodes' => '集数',
 			'settings.hongguoCardToday' => '今日标记',
 			'settings.hongguoCardScore' => '评分',
 			'settings.hongguoCardFavorite' => '收藏标记',
@@ -19379,9 +19386,9 @@ extension on Translations {
 			'vod.silentNotice' => '这个清晰度只有画面，没有声音；换一个清晰度试试。',
 			'vod.opening' => '正在打开视频…',
 			'vod.openFailed' => '视频打开失败',
-			'vod.up' => 'UP主',
 			_ => null,
 		} ?? switch (path) {
+			'vod.up' => 'UP主',
 			'vod.uploaderVideos' => ({required Object count}) => '${count} 个视频',
 			'vod.openingSpeed' => '默认倍速',
 			'vod.openingSpeedDesc' => '打开视频时的倍速；播放器菜单只改当前视频。',
@@ -19468,6 +19475,7 @@ extension on Translations {
 			'vod.appLoginDone' => 'App 接口已登录',
 			'vod.appLoggedIn' => ({required Object uid}) => '已登录 App 接口（UID ${uid}）',
 			'vod.appLogout' => '退出 App 登录',
+			'vod.appLogoutConfirmDesc' => '退出后将清除本机保存的 App 接口登录凭证，可重新扫码登录。',
 			'vod.playNow' => '立即播放',
 			'vod.share' => '分享',
 			'vod.specDolby' => '杜比音轨',

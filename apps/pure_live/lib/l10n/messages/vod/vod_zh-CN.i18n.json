@@ -205,6 +205,7 @@
   "appLoginDone": "App 接口已登录",
   "appLoggedIn": "已登录 App 接口（UID {uid}）",
   "appLogout": "退出 App 登录",
+  "appLogoutConfirmDesc": "退出后将清除本机保存的 App 接口登录凭证，可重新扫码登录。",
   "playNow": "立即播放",
   "share": "分享",
   "specDolby": "杜比音轨",

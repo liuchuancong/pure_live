@@ -959,6 +959,7 @@
   "downloadManagerOpenFolder": "打开文件夹",
   "downloadFilterAll": "全部",
   "downloadFilterEmpty": "没有符合这个状态的记录",
+  "downloadFilterEmptyDesc": "换一个筛选，或先去视频页添加下载。",
   "downloadKindFilter": "按类型筛选",
   "downloadFilterLabel": "筛选",
   "downloadFilterPlayable": "只看还能打开的文件",

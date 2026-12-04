@@ -123,20 +123,32 @@ final class _HuyaSearchPageState extends ConsumerState<HuyaSearchPage> {
                       spacing: DsSpace.s8,
                       children: [
                         Text(t.huya.suggestTitle, style: theme.typography.caption.copyWith(color: colors.textMuted)),
-                        Wrap(
-                          spacing: DsSpace.s8,
-                          runSpacing: DsSpace.s8,
-                          children: [
-                            for (final suggestion in words.take(8))
-                              DsChip(
-                                label: Text(suggestion),
-                                selected: false,
-                                onChanged: (on) {
-                                  _field.text = suggestion;
-                                  _run(suggestion);
-                                },
-                              ),
-                          ],
+                        // One suggestion, one chip, but a long word cannot
+                        // have the row: the history wall's leash, the chip's
+                        // label folding before it — the wrap's cells get no
+                        // bound of their own to answer with.
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final itemWidth = constraints.maxWidth.clamp(0.0, 320.0);
+                            return Wrap(
+                              spacing: DsSpace.s8,
+                              runSpacing: DsSpace.s8,
+                              children: [
+                                for (final suggestion in words.take(8))
+                                  ConstrainedBox(
+                                    constraints: BoxConstraints(maxWidth: itemWidth),
+                                    child: DsChip(
+                                      label: Text(suggestion, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                      selected: false,
+                                      onChanged: (on) {
+                                        _field.text = suggestion;
+                                        _run(suggestion);
+                                      },
+                                    ),
+                                  ),
+                              ],
+                            );
+                          },
                         ),
                       ],
                     ),

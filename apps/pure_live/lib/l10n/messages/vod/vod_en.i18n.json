@@ -205,6 +205,7 @@
   "appLoginDone": "App interface signed in",
   "appLoggedIn": "App interface signed in (UID {uid})",
   "appLogout": "Sign out of the app interface",
+  "appLogoutConfirmDesc": "Signing out clears the app interface credential stored on this device; scan to sign in again.",
   "playNow": "Play now",
   "share": "Share",
   "specDolby": "Dolby Audio",

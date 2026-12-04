@@ -29,6 +29,7 @@ import 'package:pure_live/features/account/account.dart' show showBilibiliWebLog
 import 'package:pure_live/features/account/bilibili_web_cookies.dart' show bilibiliWebLoginAvailable;
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_layout_scope.dart';
 import 'package:pure_live/modules/live/room/page/chat_splitter.dart' show ChatSplitter;
 import 'package:pure_live/modules/live/room/player/sleep_timer.dart' show SleepTimerController, sleepTimerProvider;
 import 'package:pure_live/modules/vod/controller/vod_app_login.dart' show vodAppClientProvider;
@@ -2540,7 +2541,9 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     final info = _info(context, detail, t, showParts: parts == null || !wide);
     if (!wide) {
       if (compact) {
-        const gutter = EdgeInsets.symmetric(horizontal: DsSpace.s12);
+        // The gutter is the shell's own inset, the season page's measure —
+        // the window's raw width would count a sidebar this page not own.
+        final gutter = EdgeInsets.symmetric(horizontal: PageLayoutScope.insetOf(context));
         return SingleChildScrollView(
           padding: const EdgeInsets.only(bottom: DsSpace.s24),
           child: Column(
@@ -2554,7 +2557,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
           ),
         );
       }
-      final inset = LiveWindow.pageInset(pageSize.width);
+      final inset = PageLayoutScope.insetOf(context);
       return SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s24),
         child: Column(
@@ -2713,7 +2716,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                     backgroundColor: colors.overlay,
                   )
                 else
-                  const ColoredBox(color: Color(0xFF000000)),
+                  const ColoredBox(color: OnVideoColors.ground),
                 // The part's danmaku, on a clock the player's binding keeps
                 // equal to the picture's; hidden while the layer is switched
                 // off or no track loaded yet.
@@ -3365,7 +3368,10 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
               spacing: DsSpace.s8,
               children: [
                 backPill,
-                if (!compactActions) caption,
+                // The caption yields before the verbs do: between the strip's
+                // breakpoint and the pill's own leash the three rigid pills
+                // would overrun the row, so the title is the one that bends.
+                if (!compactActions) Flexible(child: caption),
                 const Spacer(),
                 if (_playableHandle != null) actionsPill,
               ],
@@ -5296,11 +5302,10 @@ final class _VideoSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final facts = AdaptiveLayoutScope.of(context);
-    final windowSize = facts.window.size;
-    final playbackLayout = PlaybackLayout.resolve(width: windowSize.width, height: windowSize.height);
-    final compact = playbackLayout.windowClass == PlaybackWindowClass.compact;
-    final gutter = compact ? DsSpace.s12 : LiveWindow.pageInset(windowSize.width);
+    // The same inset the loaded page stands on, so the skeleton and the
+    // page never shift under the viewer — one measure for both, not the
+    // window's raw width.
+    final gutter = PageLayoutScope.insetOf(context);
     return SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

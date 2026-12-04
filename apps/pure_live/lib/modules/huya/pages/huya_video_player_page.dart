@@ -368,10 +368,12 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
         // belonged to a living page, so it is retired right here — the log
         // line names it, because "exited and still playing" traces either
         // through this branch or through dispose's own silence.
-        appLog.forCategory('player').info(
-          'huya replay left while its open was loading; the unclaimed handle is retired',
-          fields: {'video': widget.id},
-        );
+        appLog
+            .forCategory('player')
+            .info(
+              'huya replay left while its open was loading; the unclaimed handle is retired',
+              fields: {'video': widget.id},
+            );
         unawaited(silencePlayer(handle));
         unawaited(kernel.release(handle.id));
         return;
@@ -480,14 +482,12 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     final handle = _handle;
     final controller = _controller;
     final kernel = _kernel;
-    appLog.forCategory('player').info(
-      'huya replay leaves',
-      fields: {
-        'video': widget.id,
-        'heldHandle': handle != null,
-        'opening': controller?.busy ?? false,
-      },
-    );
+    appLog
+        .forCategory('player')
+        .info(
+          'huya replay leaves',
+          fields: {'video': widget.id, 'heldHandle': handle != null, 'opening': controller?.busy ?? false},
+        );
     // 返回时悬浮播放，the video pages' share of the live room's rule: a
     // playing replay leaves into the in-app mini window instead of dying,
     // and this page's engine is torn down right behind the handoff.
@@ -1109,10 +1109,16 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
       // The sideways window takes the stage alone: the picture fills it, the
       // strip's verbs stay over it, and the back pill leads out of the page —
       // the header and the information column stepped out with the chrome.
+      // The top inset still holds off: the notch would otherwise sit on the
+      // pills the strip hangs at the picture's top edge, the video page's
+      // own body SafeArea being the shape this one answers to.
       return _withTrayPlayback(
         PlayerBarTier(
           tv: tv,
-          child: Scaffold(backgroundColor: colors.canvas, body: _surface(context, detail.value, immersive: false)),
+          child: Scaffold(
+            backgroundColor: colors.canvas,
+            body: SafeArea(bottom: false, child: _surface(context, detail.value, immersive: false)),
+          ),
         ),
       );
     }
@@ -1360,7 +1366,15 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
                 fit: StackFit.expand,
                 children: [
                   const ColoredBox(color: OnVideoColors.ground),
-                  if (handle != null) MediaPlayerView(key: _playerKey, handle: handle),
+                  if (handle != null)
+                    // The picture fills the box the settings' 画面比例 names —
+                    // the same stored choice every other player of the app
+                    // reads; a default here would silently answer it.
+                    MediaPlayerView(
+                      key: _playerKey,
+                      handle: handle,
+                      fit: ref.watch(playbackSettingsProvider).fit.boxFit,
+                    ),
                   Positioned.fill(
                     child: VodPictureGestures(
                       enabled: ready && !_locked,
@@ -1496,6 +1510,23 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
                         onEnter: (_) => _hideTimer?.cancel(),
                         onExit: (_) => _scheduleHide(),
                         child: _bar(context),
+                      ),
+                    )
+                  // The bar away, the picture keeps one line at its bottom
+                  // edge: how far the video played, and the strip that brings
+                  // the bar back under the pointer — the video page's own
+                  // idle line, the replay being a video, not a live stream.
+                  // Locked, the line stands down too, the unlock pill being
+                  // the whole chrome; the small window draws none.
+                  else if (!smallWindow && playing && handle != null && !_locked)
+                    PositionedDirectional(
+                      bottom: 0,
+                      start: 0,
+                      end: 0,
+                      child: PlayerIdleProgress(
+                        position: _transport?.position,
+                        duration: _transport?.duration,
+                        onWake: _wake,
                       ),
                     ),
                   // The bar's pickers hang their cards over the picture: a
@@ -1717,8 +1748,10 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
           style: DsTheme.of(context).typography.small.copyWith(color: OnVideoColors.foreground),
         );
         trailing = PlayerBarButton(
+          // The verb the pressed pill does — the queue's own failed row
+          // names it the same way; the past tense is the stats sheet's word.
           icon: DsIcons.rotateCcw,
-          label: t.common.downloadRetried,
+          label: t.common.retry,
           onPressed: () => unawaited(ref.read(huyaDownloadsProvider.notifier).resume(widget.id)),
         );
       case HuyaDownloadPhase.done:
@@ -2558,7 +2591,7 @@ final class _Failure extends StatelessWidget {
       child: DsEmptyState(
         icon: const DsIcon(DsIcons.film),
         title: Text(t.huya.errorTitle),
-        description: Text(error?.toString() ?? t.huya.noResultsDescription),
+        description: Text(error?.toString() ?? t.room.replayFailed),
         actions: [DsButton(variant: DsButtonVariant.secondary, onPressed: onRetry, child: Text(t.common.retry))],
       ),
     );

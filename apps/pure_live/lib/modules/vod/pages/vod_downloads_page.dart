@@ -489,7 +489,7 @@ final class _VodDownloadsPageState extends ConsumerState<VodDownloadsPage> {
     final directory = ref.watch(appPathsProvider).videos.path;
     final inlineWord = ref.watch(inlineFilterProvider(NavigationItem.vodDownloads));
     final fingerprint =
-        '\$directory|\$_recheck|${[for (final task in tasks) '${task.id}:${task.phase.index}:${task.filePath}'].join(',')}';
+        '$directory|$_recheck|${[for (final task in tasks) '${task.id}:${task.phase.index}:${task.filePath}'].join(',')}';
     if (fingerprint != _missingFingerprint) {
       _missingFingerprint = fingerprint;
       _missingCache = {for (final task in tasks) task.id: _vodFileMissing(task)};
