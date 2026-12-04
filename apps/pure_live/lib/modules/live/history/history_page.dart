@@ -689,7 +689,7 @@ final class _Header extends ConsumerWidget {
             label: t.navigation.settings,
             onPressed: busy ? null : onEditLimit,
           ),
-          const LayoutChoiceButton(),
+          layoutHeadVerb(context, ref),
           HeadVerb(
             icon: DsIcons.trash2,
             label: t.history.clear,

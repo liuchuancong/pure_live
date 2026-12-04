@@ -20,17 +20,24 @@ final class FavoritesPlatformChoice extends ConsumerWidget {
     final t = context.t;
     final tabs = followPlatformTabs(rooms, ref.read(sitesDisplayProvider.notifier).visibleIds());
     final current = tabs.contains(view.platform) ? view.platform : kAllPlatforms;
-    return PlatformChoiceButton(
-      platforms: [kAllPlatforms, ...tabs],
-      current: current,
-      nameOf: (id) {
-        if (id == kAllPlatforms) return t.favorites.statusAll;
-        final site = ref.read(sitesProvider).getById(id);
-        return site == null ? id : localizedSiteName(site);
-      },
-      onChanged: onChanged,
-      onManagePlatforms: () => openSettingsSectionStandalone(context, ref, SettingsSection.sitesDisplay),
-      countOf: (id) => followCount(rooms, platform: id == kAllPlatforms ? null : id, group: view.group),
+    return HeadVerb(
+      icon: DsIcons.antenna,
+      label: t.common.switchPlatform,
+      onPressed: () => unawaited(
+        showPlatformPickerPanel(
+          context,
+          platforms: [kAllPlatforms, ...tabs],
+          current: current,
+          nameOf: (id) {
+            if (id == kAllPlatforms) return t.favorites.statusAll;
+            final site = ref.read(sitesProvider).getById(id);
+            return site == null ? id : localizedSiteName(site);
+          },
+          onChanged: onChanged,
+          onManagePlatforms: () => openSettingsSectionStandalone(context, ref, SettingsSection.sitesDisplay),
+          countOf: (id) => followCount(rooms, platform: id == kAllPlatforms ? null : id, group: view.group),
+        ),
+      ),
     );
   }
 }

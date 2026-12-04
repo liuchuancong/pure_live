@@ -179,7 +179,7 @@ final class _PopularPageState extends ConsumerState<PopularPage> with WidgetsBin
       icon: const DsIcon(DsIcons.refreshCw, size: 16),
     );
     final narrowActions = narrow
-        ? <Widget>[refresh, const LayoutChoiceButton(), const PopularPlatformChoice()]
+        ? <Widget>[refresh, layoutHeadVerb(context, ref), const PopularPlatformChoice()]
         : const <Widget>[];
     final tabs = PlatformTabRow(
       platforms: ids,
@@ -522,7 +522,7 @@ final class _InlineSearchFeedState extends ConsumerState<_InlineSearchFeed> {
         if (narrow)
           const PageHeadActionsScope(
             owner: NavigationItem.hot,
-            actions: [LayoutChoiceButton()],
+            actions: [layoutHeadVerb(context, ref)],
             child: SizedBox.shrink(),
           ),
         Padding(

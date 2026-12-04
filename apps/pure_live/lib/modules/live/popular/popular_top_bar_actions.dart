@@ -18,15 +18,22 @@ final class PopularPlatformChoice extends ConsumerWidget {
       ..watch(sitesOrderProvider);
     final ids = ref.watch(popularCatalogProvider.notifier).platformIds();
     final names = {for (final site in ref.watch(sitesProvider).all) site.manifest.id: localizedSiteName(site)};
-    return PlatformChoiceButton(
-      platforms: ids,
-      current: platform,
-      nameOf: (id) => names[id] ?? id,
-      onChanged: (id) {
-        ref.read(popularSiteProvider.notifier).selected = id;
-        unawaited(ref.read(popularCatalogProvider.notifier).open(id));
-      },
-      onManagePlatforms: () => openSettingsSectionStandalone(context, ref, SettingsSection.sitesDisplay),
+    return HeadVerb(
+      icon: DsIcons.antenna,
+      label: context.t.common.switchPlatform,
+      onPressed: () => unawaited(
+        showPlatformPickerPanel(
+          context,
+          platforms: ids,
+          current: platform,
+          nameOf: (id) => names[id] ?? id,
+          onChanged: (id) {
+            ref.read(popularSiteProvider.notifier).selected = id;
+            unawaited(ref.read(popularCatalogProvider.notifier).open(id));
+          },
+          onManagePlatforms: () => openSettingsSectionStandalone(context, ref, SettingsSection.sitesDisplay),
+        ),
+      ),
     );
   }
 }

@@ -7,7 +7,7 @@ import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_head_actions.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart';
 import 'package:pure_live/shared/shared.dart'
-    show CardLayout, ChromeIconButton, LayoutChoiceButton, LayoutToggle, NavigationItem;
+    show CardLayout, ChromeIconButton, LayoutToggle, NavigationItem;
 
 /// The content tabs a feed page wears in [VodFeedToolbar]: the toolbar's row
 /// is at least 44 tall, the bar starts at the page's own inset, and the
@@ -100,7 +100,7 @@ final class VodFeedToolbar extends ConsumerWidget {
             onPressed: () => unawaited(onRefresh!()),
             icon: const DsIcon(DsIcons.refreshCw, size: 16),
           );
-    final layoutAction = layouts.isEmpty ? null : const LayoutChoiceButton();
+    final layoutAction = layouts.isEmpty ? null : layoutHeadVerb(context, ref);
     final narrowActions = <Widget>[
       for (final action in actions)
         DsButton(

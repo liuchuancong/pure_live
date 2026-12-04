@@ -279,7 +279,7 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
                 return PageHeadActionsScope(
                   owner: NavigationItem.search,
                   actions: [
-                    const LayoutChoiceButton(),
+                    layoutHeadVerb(context, ref),
                     if (platforms.isNotEmpty)
                       HeadVerb(
                         icon: DsIcons.antenna,

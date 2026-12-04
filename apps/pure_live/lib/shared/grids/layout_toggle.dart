@@ -42,26 +42,17 @@ final class LayoutToggle extends ConsumerWidget {
   }
 }
 
-/// The compact head's layout verb: a square icon button wearing the current
-/// shape, a tap flipping grid and list — the same preference the wide
-/// toolbar's segmented control sets, sized for a head that budgets verbs by
-/// the square.
-final class LayoutChoiceButton extends ConsumerWidget {
-  /// The layout choice verb.
-  const LayoutChoiceButton({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = context.t;
-    final layout = ref.watch(browseLayoutProvider);
-    return HeadVerb(
-      icon: layout == CardLayout.grid ? DsIcons.layoutGrid : DsIcons.layoutList,
-      label: t.common.layout,
-      onPressed: () => unawaited(
-        ref
-            .read(browseLayoutProvider.notifier)
-            .set(layout == CardLayout.grid ? CardLayout.list : CardLayout.grid),
-      ),
-    );
-  }
+/// The layout verb as data, for pages that hand verbs up to the shell: the
+/// square wears the current shape, a tap flips grid and list.
+HeadVerb layoutHeadVerb(BuildContext context, WidgetRef ref) {
+  final layout = ref.watch(browseLayoutProvider);
+  return HeadVerb(
+    icon: layout == CardLayout.grid ? DsIcons.layoutGrid : DsIcons.layoutList,
+    label: context.t.common.layout,
+    onPressed: () => unawaited(
+      ref
+          .read(browseLayoutProvider.notifier)
+          .set(layout == CardLayout.grid ? CardLayout.list : CardLayout.grid),
+    ),
+  );
 }

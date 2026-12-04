@@ -348,7 +348,7 @@ final class _FavoritesPageState extends ConsumerState<FavoritesPage> with Widget
     final narrowActions = narrow
         ? <Widget>[
             _RefreshButton(refreshing: _refreshing, onRefresh: _runRefresh),
-            const LayoutChoiceButton(),
+            layoutHeadVerb(context, ref),
             FavoritesPlatformChoice(rooms: follows.rooms, view: view, onChanged: _selectPlatform),
           ]
         : const <Widget>[];

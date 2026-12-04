@@ -179,49 +179,6 @@ final class PlatformTabRow extends ConsumerWidget {
   }
 }
 
-/// The compact head's platform verb, kept separate from the shell's More so
-/// choosing a site opens one platform wall rather than two nested panels.
-final class PlatformChoiceButton extends ConsumerWidget {
-  /// The platform choice button.
-  const PlatformChoiceButton({
-    required this.platforms,
-    required this.current,
-    required this.nameOf,
-    required this.onChanged,
-    this.onManagePlatforms,
-    this.countOf,
-    super.key,
-  });
-
-  final List<String> platforms;
-  final String current;
-  final String Function(String id) nameOf;
-  final ValueChanged<String> onChanged;
-  final VoidCallback? onManagePlatforms;
-  final int? Function(String id)? countOf;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final sites = ref.watch(sitesProvider);
-    return HeadVerb(
-      icon: DsIcons.antenna,
-      label: context.t.common.switchPlatform,
-      onPressed: () => unawaited(
-        showPlatformPickerPanel(
-          context,
-          platforms: platforms,
-          current: current,
-          nameOf: nameOf,
-          iconOf: (id) => id == kAllPlatforms ? null : localizedSiteIcon(sites.getById(id), size: 32),
-          onChanged: onChanged,
-          onManagePlatforms: onManagePlatforms,
-          countOf: countOf,
-        ),
-      ),
-    );
-  }
-}
-
 /// Opens the platform wall: every platform the page offers as a square tile,
 /// the platform's own logo over its name, and the shown one marked with a
 /// check badge rather than only a tint (the reference's platform wall).
