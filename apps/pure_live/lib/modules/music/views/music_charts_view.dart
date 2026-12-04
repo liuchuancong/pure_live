@@ -135,7 +135,9 @@ final class MusicChartsView extends ConsumerWidget {
         );
         if (confirmed != true || !context.mounted) return;
         final tracks = (await ref.read(musicCatalogItemsProvider(catalog).future)).items;
-        final count = await ref.read(musicPlaylistsProvider.notifier).replaceTracks(existing.id, tracks);
+        // The captured controller, not a fresh read: the await above may outlive
+        // this page, and a disposed WidgetRef cannot be asked again.
+        final count = await controller.replaceTracks(existing.id, tracks);
         if (!context.mounted) return;
         showDsToast(
           context: context,

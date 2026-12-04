@@ -427,6 +427,7 @@ final class _Hero extends ConsumerWidget {
                     ),
                     DsSwitch(
                       value: eq.enabled,
+                      semanticLabel: t.music.eqEnabled,
                       onChanged: (value) =>
                           unawaited(ref.read(musicEqProvider.notifier).update(eq.copyWith(enabled: value))),
                     ),
@@ -941,7 +942,11 @@ final class _LoudnessBar extends StatelessWidget {
       children: [
         SizedBox(
           width: 16,
-          child: Text(label, style: theme.typography.caption.copyWith(color: theme.colors.textMuted)),
+          // One letter, but a scaled-up font pushes even that past the slot.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(label, style: theme.typography.caption.copyWith(color: theme.colors.textMuted)),
+          ),
         ),
         Expanded(
           child: ClipRRect(
@@ -1006,6 +1011,7 @@ final class _EqNodeRow extends ConsumerWidget {
             children: [
               DsSwitch(
                 value: node.enabled,
+                semanticLabel: t.music.eqNodeEnabled,
                 onChanged: (value) => unawaited(controller.updateNode(node.id, enabled: value)),
               ),
               Expanded(

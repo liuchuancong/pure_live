@@ -552,6 +552,7 @@
   "eqNodesAdd": "Add node",
   "eqNodeFrequency": "Frequency",
   "eqNodeQ": "Q",
+  "eqNodeEnabled": "Enable node",
   "eqNodeGain": "Gain",
   "eqCompareTitle": "A/B compare",
   "eqCompare": "Hold to hear the original",

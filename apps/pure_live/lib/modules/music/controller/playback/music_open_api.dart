@@ -3,12 +3,13 @@ import 'dart:convert' show jsonEncode;
 import 'dart:io' show ContentType, HttpRequest, HttpResponse, HttpServer, InternetAddress;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 
 import 'package:pure_live/modules/music/controller/library/music_library.dart'
     show MusicFavouritesController, musicFavouritesProvider, musicTrackKey;
 import 'package:pure_live/modules/music/controller/playback/music_playback.dart';
+import 'package:pure_live/modules/music/controller/settings/music_settings_store.dart'
+    show readMusicPrefBool, readMusicPrefInt, writeMusicPrefBool, writeMusicPrefInt;
 
 /// The preference the open-API switch is kept under.
 const String kMusicOpenApiEnabledKey = 'music.openapi.enabled';
@@ -193,7 +194,13 @@ final class MusicOpenApi {
 
   Future<void> _serve(HttpRequest request) async {
     if (request.uri.path == '/subscribe-player-status') {
-      await _serveSubscription(request);
+      try {
+        await _serveSubscription(request);
+      } on Object {
+        // A status read that fails must not leave the SSE response hanging
+        // forever; the client sees the connection drop and reconnects.
+        unawaited(request.response.close());
+      }
       return;
     }
     _ApiAnswer answer;
@@ -432,6 +439,11 @@ final class MusicOpenApi {
       return null;
     }
     if (key != _lyricKey) return null;
+    // The loader reads the engine's *current* track; if the engine moved on
+    // while this fetch was in flight, the answer belongs to the new song and
+    // must not be cached under the old one.
+    final current = _readState().track;
+    if (current == null || musicTrackKey(current) != musicTrackKey(track)) return null;
     _lyric = document;
     return document;
   }
@@ -441,26 +453,26 @@ final class MusicOpenApi {
 /// settings. Changing it restarts the endpoint.
 final class MusicOpenApiGate extends Notifier<bool> {
   @override
-  bool build() => StoragePrefs.getBool(kMusicOpenApiEnabledKey) ?? false;
+  bool build() => readMusicPrefBool(kMusicOpenApiEnabledKey) ?? false;
 
   /// Turns the endpoint on or off.
   Future<void> set({required bool enabled}) async {
     state = enabled;
-    await StoragePrefs.setBool(kMusicOpenApiEnabledKey, enabled);
+    await writeMusicPrefBool(kMusicOpenApiEnabledKey, value: enabled);
   }
 }
 
 /// The open API's port, persisted; a change restarts the endpoint.
 final class MusicOpenApiPort extends Notifier<int> {
   @override
-  int build() => StoragePrefs.getInt(kMusicOpenApiPortKey) ?? kMusicOpenApiDefaultPort;
+  int build() => readMusicPrefInt(kMusicOpenApiPortKey) ?? kMusicOpenApiDefaultPort;
 
   /// Sets the listening port; a value outside the unprivileged range keeps
   /// the previous one.
   Future<void> set(int port) async {
     if (port < 1 || port > 65535) return;
     state = port;
-    await StoragePrefs.setInt(kMusicOpenApiPortKey, port);
+    await writeMusicPrefInt(kMusicOpenApiPortKey, port);
   }
 }
 
@@ -468,12 +480,12 @@ final class MusicOpenApiPort extends Notifier<int> {
 /// rebinds the endpoint through the running gate.
 final class MusicOpenApiLan extends Notifier<bool> {
   @override
-  bool build() => StoragePrefs.getBool(kMusicOpenApiLanKey) ?? false;
+  bool build() => readMusicPrefBool(kMusicOpenApiLanKey) ?? false;
 
   /// Turns LAN access on or off.
   Future<void> set({required bool lan}) async {
     state = lan;
-    await StoragePrefs.setBool(kMusicOpenApiLanKey, lan);
+    await writeMusicPrefBool(kMusicOpenApiLanKey, value: lan);
   }
 }
 

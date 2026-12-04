@@ -152,6 +152,9 @@ final class BilibiliMusicSource extends audio.MusicSource {
   );
 
   VodAudioStream _selectStream(List<VodAudioStream> streams, audio.MusicQuality? asked) {
+    // A video the platform answered with no audio at all must fail with a
+    // readable line — a bare streams.first reads "No element" on the row.
+    if (streams.isEmpty) throw StateError('this video carries no audio stream');
     if (asked == null || asked.isAuto) return streams.first;
     final exact = streams.where((stream) => '${stream.id}' == asked.id || _qualityOf(stream).id == asked.id);
     if (exact.isNotEmpty) return exact.first;

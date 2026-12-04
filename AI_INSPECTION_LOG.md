@@ -2,9 +2,78 @@
 
 > 每 20 分钟一轮、按 A–G 队列循环：A music · B live(popular/favorites/history/areas/search) ·
 > C live(multiview/recorder/room)+iptv · D vod+huya · E hongguo+bilimusic ·
-> F layouts/settings/公共组件 · G 复检收口。只保留最近有效记录：第三循环 A–G 七轮全文在案，
-> 第二循环 A–G 均已压缩为文末摘要表；第一循环 A–G 均已压缩为摘要表
+> F layouts/settings/公共组件 · G 复检收口。只保留最近有效记录：第四循环自本轮起在案，
+> 第三循环 A–G 七轮全文在案，第二循环 A–G 均已压缩为文末摘要表；第一循环 A–G 均已压缩为摘要表
 > （明细见各自 commit 与 DEVIATIONS.md）。
+
+## 轮次 A（第四循环）：music 控制器层深查 + UI 第四遍 — 2026-12-05
+
+提交：本条所在 commit（30 文件：25 dart + 2 i18n json + 3 生成 g.dart + DEVIATIONS.md + 本记录）；
+`dart analyze apps/pure_live/lib`：**No issues found!**（零残留）；新 i18n 1 键（`music.eqNodeEnabled`，
+zh/en 同步）后 `dart run slang` 成功（0.47s）；`dart format` music 目录 90 文件 1 changed。
+审查方式：4 个并行只读代理（playback/settings/lyric 控制器 9 文件 4.2k 行；sync+playlists/tag_writer
+7 文件 3.7k 行——**controller 子目录首次系统审计**，前三轮只查过顶层 4 文件；views+pages 14 文件 5.7k 行；
+widgets+顶层+browse 21 文件 5k 行）+ 主会话自查 library/sources 层未分配文件与全部报告逐项核实。
+
+### 修复（24 项，无 P0/P1；P2×6）
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| music_hotkeys.dart:178 | **P2** 单字符标点键（`-`/`=`/`[` 等）未映射时静默回退 `LogicalKeyboardKey.space`：绑定 `mod+alt+-` 实际注册成 Ctrl+Alt+Space、两个标点组合坍缩同一 activator 后者静默覆盖 → `_logicalKey` 改 nullable、`activator` 改 nullable、bindings 以 null-aware 元素跳过不可表达键（OS 侧走 LX 名串不受影响） |
+| music_hotkeys.dart:438 | **P2** `musicHotkeyBindings` 在页面 build 内 `ref.read` 组装绑定表 → 改键后应用内加速器走旧绑定直到无关重建 → 改 `ref.watch` |
+| music_playback.dart:1531/1581 | **P2 否决并记录**：代理提议把 `_dislikedSkips++`/`_erroredSkips++` 移到 `repeated` 判定后——经引擎源码核实（playAt 在 resolve 前同步发布新 index，过渡窗口仅 1-2 tick；单曲全不喜欢的队列靠 repeated tick 计数触发停机边界），该修法会让单曲死循环失去停机条件 → **维持现状**，不改 |
+| music_sync.dart:189-194 | **P2** flush 的 try 只有 finally：`_readLists()`/`await _readDislikes()` 可抛（dislikeRules 未保存 StateError、dispose 后 ref.read），unawaited 调用即未处理 zone 异常 → 补 `on Object` + appLog warning（脏标记保留、下次调度重试） |
+| music_tag_writer.dart:41 | **P2** 「删除封面」在无文本标签文件上静默无效：no-op 判据用合并结果全 null 而非请求变更集为空 → 判据改为 `tags.*` 四字段全 null 且 `tags.picture == null` 才早退（空 picture 列表=删除请求） |
+| music_widgets.dart:389 | **P2** 歌曲行 `ref.watch(musicDislikesProvider.notifier).contains(track)` watch 的是 notifier 实例永不重建，⋮ 菜单「不喜欢」标签停留旧值 → 改 watch state（Set<String>）+ `musicTrackKey(track)` |
+| music_hotkeys.dart:132 | P3 应用内加速器把 `mod` 永远绑成 Ctrl 而 `display` 在 macOS 标为 Command → `activator` 按平台分支：apple 用 `meta:`、其余用 `control:`（显示=实际=OS 注册） |
+| music_hotkeys.dart:196-253 | P3 `MusicHotkeyConfig.read` 只捕 FormatException（store 异常穿透 boot）、`write` 无包裹（assign 全走 unawaited）→ read 改 `on Object`、write 包 try 吞并注释口径 |
+| music_hotkeys.dart:319-324 | P3 `_bindGlobal` 在 `isSupported()` await 期间 dispose 后仍挂监听并写过期快照 → await 后补 `ref.mounted` 守卫并改读最新 state |
+| music_hotkeys.dart:383 | P3 `runMusicHotkeyAction` 11 个动词裸 await 且全部 unawaited 触发（OS 热键/媒体键）→ 整体 try/on Object + appLog |
+| music_playback.dart:676 | P3 引擎换绑时 `_sessionCommands` 被覆盖不取消旧订阅 → 重绑前 cancel |
+| music_playback.dart:1145/1164/1311/1333 | P3 公共动词 await 后无守卫用 ref（setRate/removeAt/toggleDesktopLyric/setDesktopLyricVisible×2）→ 补 `ref.mounted` 守卫（bool 返回值保真） |
+| music_playback.dart:1562 | P3 引擎错误 warning 日志在去重判定之前、错误态停留时每 tick 重复 → key/repeated 前置，日志只发新位置访问一次（计数语义未动） |
+| music_playback.dart:1614 | P3 注释「restored paused」与 ：1690 autoplay/interrupted 无条件 `controller.play()` 矛盾（代码正确）→ 修正注释 |
+| music_playback_settings.dart:329 | P3 音量 state 存 clamp 值、写盘写原始值（越界值下次 boot 读回）→ 写 clamp 后值 |
+| music_open_api.dart:444-471 | P3 Gate/Port/Lan 三 provider 裸调 StoragePrefs（模块统一模式外）→ 改 `readMusicPrefBool/getInt`+`writeMusicPref*` 容错读写 |
+| music_open_api.dart:195 | P3 SSE 订阅分支在 `_serve` try 外，`_playerStatus()` 抛即响应永不关 → 包 try + close |
+| music_open_api.dart:430 | P3 歌词加载用引擎当前曲目、缓存键用快照：await 期间切歌则新歌词缓存进旧键 → 缓存前比对 `_readState().track` 一致才落缓存 |
+| music_sync.dart:533 | P3 `_host` 按首个冒号切分：`[::1]:9527` 解析出 `'['` → 方括号剥离 + `_port` 改 lastIndexOf |
+| music_sync_server.dart:932 | P3 build 的 `microtask(sync)` 无 disposed 守卫（对照 retry Timer 有 cancel）→ microtask 内判 `ref.mounted` |
+| music_sync_server.dart:759 | P3 `_syncDislike` 未知模式静默 return 仍置 `dislikeReady=true`（未收敛客户端进广播名单）→ default 分支改 throw 走 failed 路径 |
+| music_playlists.dart:538/600 | P3 导出路径硬编码 `'/'` 插值 → `p.join`；`:606` CSV 转义只在含逗号时加引号（含 `"`/换行字段行错位）→ 三字符任一即包裹 |
+| views 层 4 项 | P2 广场详情 `_import` 无 in-flight 守卫（双击建两个关联歌单）→ 按 info.id 的 `_importInFlight` 集合；P2 charts `_collect` await 后重触 `ref.read`、songlists `_updateOnline` 同型 → 改用预捕获 controller/notifier；P3 duplicates「移除全部重复」无破坏性确认（选区批量删有）→ 复用 `showAppConfirm` 三键（>1 首才确认） |
+| widgets/pages 6 项 | P3 歌词预览 `_ticker` 暂停时仍每帧空转（ticker 强制帧管线）→ `_togglePlaying` stop/start 且 restart 归零 `_lastTick`（否则 delta 恒负永久吞帧）；P3 歌词面板外层 `ref.read(duration)` 门：duration 0→有值不触发外层重建、进度条整曲消失 → 去门（内层 Consumer 自隐藏）；P3 歌曲行时长 Text 固定槽无缩放 → FittedBox+maxLines；P3 换源弹窗播放钮/窄条 ⋮ 钮/MusicToolAction 紧凑态 3 处 DsTooltip 补齐；P3 eq_center M/S 标签宽 16 无 FittedBox、_Hero 与 _EqNodeRow 两 DsSwitch 无 semanticLabel（新键 `eqNodeEnabled`） |
+| music_source_bilibili.dart:155 | P3 空音频流 `streams.first` 抛裸 `Bad state: No element`（经 resolveWithToggle 拼进下载行错误串）→ 空表抛可读 `StateError('this video carries no audio stream')` |
+
+### 核实后否决/不改的代理发现（附理由）
+
+- `_dislikedSkips`/`_erroredSkips` 每 tick 计数（上表第 3 行，引擎行为核实后维持现状）。
+- 公共动词统一 `_safeEngine` 包裹：改变错误传播语义（部分调用方 await 依赖异常），无运行时验证，不动。
+- music_sync `copyWith` null 清除、key 认证无回退、RSA keygen 主 isolate、messages 死链、server 半开连接/回声、
+  md5 跨端序列化、tag_writer 原地覆盖无临时文件、open API 无鉴权 —— 数据一致性/凭证流/网络调优/协议口径，
+  **全部记入 DEVIATIONS.md（6 条）**，不自动修改。
+- `music_player_page.dart:735` `' 100ms'` 等字面量菜单项：技术单位符号，非翻译文案，不改。
+
+### 检查过、无需改动
+
+library 层 8 文件全读（downloads 预留集/requestKey 去重/持久化防抖齐全、local 代次+指纹去重、dislikes 串行写+
+规则双向同步、comments 代次守卫、library 序列化写队列、download_settings 钳制、online_playlists 能力门控、
+swaps LRU）；sources 层 4 小文件 + bilibili 源 + kg/kw/mg/tx/wy 风险模式扫描（`as int` 强转 0 命中、
+first/last 均有守卫、hotSearches 有 isEmpty 分支）；music_settings_store/ui_settings 干净；eq_center 对比键/
+订阅释放/9 fx id 覆盖复核；queue_panel/spectrum/stage_panels/tag_edit/actions/browse_widgets/browse_links/
+quality_pill/detail_hero/eq_quick_sheet/lyric_quick_settings/music_page/music.dart 新类别复扫干净；
+browse/ 4 控制器（search 代次+停滞停翻页、swaps 解析失败回空、catalog 末次错误上抛）干净。
+
+### 命令结果
+
+- `dart run slang`：成功（0.47s，新键 music.eqNodeEnabled）
+- `dart format`（music 目录 90 文件）：1 changed
+- `dart analyze apps/pure_live/lib`：**No issues found!**
+
+未做运行时视觉验证，等用户构建后实测。快捷键标点键修复、 dislikes 菜单刷新、歌词进度条出现时机、
+广场导入防双击、duplicates 确认为可见变化，实测时优先核对。
+
+---
 
 ## 轮次 G（第三循环）：复检收口 — 2026-12-05
 

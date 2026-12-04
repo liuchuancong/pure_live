@@ -756,7 +756,11 @@ final class MusicSyncServer {
           merged = remoteText;
           updateRemote = false;
         default:
-          return;
+          // An unknown mode must fail the sync, not quietly succeed: the
+          // caller marks dislikeReady on return, and a client whose dislike
+          // rules never converged would then sit in the overwrite broadcast
+          // list as if they had.
+          throw StateError('unknown dislike sync mode');
       }
       if (updateLocal) {
         await _storeDislikeRules(merged);
@@ -928,8 +932,14 @@ final musicSyncServerProvider = Provider<MusicSyncServer>((ref) {
 
   // Deferred out of the build: start/stop emit their first status
   // synchronously, and Riverpod forbids modifying the status provider while
-  // this provider is still initializing.
-  unawaited(Future<void>.microtask(sync));
+  // this provider is still initializing. A provider dropped in the same
+  // turn never starts — sync() reads through a ref that is already gone.
+  unawaited(
+    Future<void>.microtask(() async {
+      if (!ref.mounted) return;
+      await sync();
+    }),
+  );
   // The one deferred retry: cancelled on rebuild so a disposed ref never
   // runs it (a gate/port flip within the two seconds rebuilds this provider).
   final retry = Timer(const Duration(seconds: 2), () => unawaited(sync()));

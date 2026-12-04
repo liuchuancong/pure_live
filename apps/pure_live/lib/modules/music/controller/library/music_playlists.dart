@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:media_core_audio/media_core_audio.dart' as audio;
+import 'package:path/path.dart' as p;
 
 import 'package:pure_live/modules/music/controller/library/music_library.dart'
     show
@@ -535,7 +536,9 @@ final class MusicPlaylistsController extends Notifier<List<MusicPlaylist>> {
   /// login. The reference's 导出歌单.
   Future<String> exportToDirectory(MusicPlaylist playlist, String directory) async {
     final safe = audio.MusicDownloadRequest.sanitizeFileName(playlist.name);
-    final file = File('$directory/${safe.isEmpty ? playlist.id : safe}.json');
+    // Joined, not interpolated: a hand-typed Windows directory carrying `\`
+    // or a trailing slash must not depend on which separator it arrived with.
+    final file = File(p.join(directory, '${safe.isEmpty ? playlist.id : safe}.json'));
 
     await file.writeAsString(
       jsonEncode({
@@ -597,15 +600,19 @@ final class MusicPlaylistsController extends Notifier<List<MusicPlaylist>> {
       final safe = audio.MusicDownloadRequest.sanitizeFileName(playlist.name);
       final name = safe.isEmpty ? playlist.id : safe;
       final rows = [for (final track in playlist.tracks) rowOf(track)].join('\n');
-      await File('$directory/lx_list_$name.$extension').writeAsString('\uFEFF${header ?? ''}$rows', flush: true);
+      await File(p.join(directory, 'lx_list_$name.$extension'))
+          .writeAsString('\uFEFF${header ?? ''}$rows', flush: true);
     }
   }
 
-  /// [value] with CSV quoting applied — a quote doubles, a comma wraps the
-  /// field in quotes.
+  /// [value] with CSV quoting applied — a quote doubles, and any field
+  /// carrying a comma, a quote or a newline wraps in quotes: a bare quote
+  /// or an embedded line break outside quotes desyncs every following
+  /// column of the row.
   static String _csvEscape(String value) {
     final escaped = value.replaceAll('"', '""');
-    return escaped.contains(',') ? '"$escaped"' : escaped;
+    final needsQuotes = escaped.contains(',') || escaped.contains('"') || escaped.contains('\n');
+    return needsQuotes ? '"$escaped"' : escaped;
   }
 
   /// Imports a file written by [exportToDirectory]; null when it cannot be

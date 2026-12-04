@@ -132,11 +132,13 @@ final class MusicDesktopLyricsSettingsController extends Notifier<MusicDesktopLy
   MusicDesktopLyricsSettings build() => MusicDesktopLyricsSettings(
     desktopLyrics: readMusicPrefBool(_desktopLyricsKey) ?? false,
     desktopLyricLocked: readMusicPrefBool(_desktopLyricLockedKey) ?? false,
-    desktopLyricFontSize: readMusicPrefDouble(_desktopLyricFontSizeKey) ?? 40,
-    desktopLyricOpacity: readMusicPrefDouble(_desktopLyricOpacityKey) ?? 1,
+    // Read with the same bounds the setters enforce: a hand-edited store
+    // must not smuggle an out-of-range style into the overlay.
+    desktopLyricFontSize: (readMusicPrefDouble(_desktopLyricFontSizeKey) ?? 40).clamp(18.0, 72.0),
+    desktopLyricOpacity: (readMusicPrefDouble(_desktopLyricOpacityKey) ?? 1).clamp(0.2, 1.0),
     desktopLyricTextColor: readMusicPrefInt(_desktopLyricTextColorKey) ?? 0xFFFFFFFF,
     desktopLyricStrokeColor: readMusicPrefInt(_desktopLyricStrokeColorKey) ?? 0xFF000000,
-    desktopLyricStrokeWidth: readMusicPrefDouble(_desktopLyricStrokeWidthKey) ?? 1,
+    desktopLyricStrokeWidth: (readMusicPrefDouble(_desktopLyricStrokeWidthKey) ?? 1).clamp(0.0, 6.0),
     desktopLyricLineGap: (readMusicPrefInt(_desktopLyricLineGapKey) ?? 15).clamp(0, 25),
     desktopLyricBoldLine: readMusicPrefBool(_desktopLyricBoldLineKey) ?? true,
     desktopLyricBoldExtended: readMusicPrefBool(_desktopLyricBoldExtendedKey) ?? true,

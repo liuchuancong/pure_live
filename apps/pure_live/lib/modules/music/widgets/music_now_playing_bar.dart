@@ -659,12 +659,15 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
           onPressed: () => unawaited(favouriteController.toggle(track)),
         ),
       ],
-      builder: (context, menu, _) => DsButton.icon(
-        variant: DsButtonVariant.ghost,
-        size: DsSize.sm,
-        semanticLabel: t.common.more,
-        onPressed: menu.toggle,
-        icon: const DsIcon(DsIcons.ellipsisVertical),
+      builder: (context, menu, _) => DsTooltip(
+        message: t.common.more,
+        child: DsButton.icon(
+          variant: DsButtonVariant.ghost,
+          size: DsSize.sm,
+          semanticLabel: t.common.more,
+          onPressed: menu.toggle,
+          icon: const DsIcon(DsIcons.ellipsisVertical),
+        ),
       ),
     );
 

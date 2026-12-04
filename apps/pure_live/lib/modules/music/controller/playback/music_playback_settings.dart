@@ -323,10 +323,13 @@ final class MusicPlaybackSettingsController extends Notifier<MusicPlaybackSettin
     await writeMusicPrefBool(_showHotSearchesKey, value: value);
   }
 
-  /// Keeps the playback volume across runs.
+  /// Keeps the playback volume across runs. The persisted value is the
+  /// clamped one — a raw write would let an out-of-range caller smuggle a
+  /// volume back in on the next boot's read.
   Future<void> setVolume(double value) async {
-    state = state.copyWith(volume: value.clamp(0.0, 1.0));
-    await writeMusicPrefDouble(_volumeKey, value);
+    final clamped = value.clamp(0.0, 1.0);
+    state = state.copyWith(volume: clamped);
+    await writeMusicPrefDouble(_volumeKey, clamped);
   }
 
   /// Keeps the playback speed across runs.

@@ -530,11 +530,23 @@ final class MusicSyncClient {
     if (!_messages.isClosed) _messages.add(message);
   }
 
-  String _host(MusicSyncAddress address) =>
-      address.hostPath.contains(':') ? address.hostPath.substring(0, address.hostPath.indexOf(':')) : address.hostPath;
+  /// The address's host: a bracketed IPv6 literal reads what is inside the
+  /// brackets — splitting on the first colon would hand `[::1]:9527`'s `'['`
+  /// to the socket.
+  String _host(MusicSyncAddress address) {
+    final path = address.hostPath;
+    if (path.startsWith('[')) {
+      final close = path.indexOf(']');
+      if (close > 0) return path.substring(1, close);
+    }
+    final colon = path.indexOf(':');
+    return colon < 0 ? path : path.substring(0, colon);
+  }
 
   int _port(MusicSyncAddress address) {
-    final colon = address.hostPath.indexOf(':');
+    // The last colon: an unbracketed IPv6 host is not a form the address
+    // field produces, and the port is whatever follows the final colon.
+    final colon = address.hostPath.lastIndexOf(':');
     if (colon < 0) return address.httpScheme == 'https' ? 443 : 80;
     return int.tryParse(address.hostPath.substring(colon + 1)) ?? (address.httpScheme == 'https' ? 443 : 80);
   }

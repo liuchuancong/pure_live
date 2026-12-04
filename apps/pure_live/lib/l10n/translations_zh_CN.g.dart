@@ -5873,6 +5873,9 @@ class Translations$music$zh_CN {
 	/// zh-CN: 'Q 值'
 	String get eqNodeQ => 'Q 值';
 
+	/// zh-CN: '启用节点'
+	String get eqNodeEnabled => '启用节点';
+
 	/// zh-CN: '增益'
 	String get eqNodeGain => '增益';
 
@@ -16924,11 +16927,12 @@ extension on Translations {
 			'music.eqNodesAdd' => '添加节点',
 			'music.eqNodeFrequency' => '频率',
 			'music.eqNodeQ' => 'Q 值',
+			'music.eqNodeEnabled' => '启用节点',
 			'music.eqNodeGain' => '增益',
 			'music.eqCompareTitle' => 'A/B 对比',
-			'music.eqCompare' => '按住试听原始声音',
 			_ => null,
 		} ?? switch (path) {
+			'music.eqCompare' => '按住试听原始声音',
 			'music.eqCompareHeld' => '正在播放原始声音——松开恢复',
 			'music.eqRemoveNode' => '移除该均衡节点',
 			'music.eqRemovePreset' => '移除该预设',
@@ -17440,9 +17444,9 @@ extension on Translations {
 			'recorder.roomCheckTitle' => '启用开播检测',
 			'recorder.roomCheckDesc' => '开启后按设定的间隔检查这个直播间，开播时自动开始录制。',
 			'recorder.checkEvery' => ({required Object seconds}) => '每 ${seconds} 秒',
-			'recorder.statProfile' => '画面规格',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.statProfile' => '画面规格',
 			'recorder.statSaved' => '已保存文件',
 			'recorder.statSavedEmpty' => '还没有',
 			'recorder.saveLocation' => '保存位置',
@@ -17954,9 +17958,9 @@ extension on Translations {
 			'settings.liveAlert' => '开播提醒',
 			'settings.liveAlertDesc' => '关注开播时发系统通知。',
 			'settings.liveAlertTags' => '提醒标签',
-			'settings.liveAlertTagsDesc' => '只提醒带所选标签的关注。',
 			_ => null,
 		} ?? switch (path) {
+			'settings.liveAlertTagsDesc' => '只提醒带所选标签的关注。',
 			'settings.liveAlertTagsAll' => '全部关注',
 			'settings.liveAlertTagsNone' => '还没有标签；提醒将覆盖全部关注。',
 			'settings.liveAlertTagCount' => ({required Object selected}) => '已选 ${selected} 个',
@@ -18468,9 +18472,9 @@ extension on Translations {
 			'settings.hwdecCodecsH264HevcVp9Av1' => 'H264 + HEVC + VP9 + AV1',
 			'settings.audioExclusive' => '音频独占',
 			'settings.audioExclusiveDesc' => '独占声卡输出，其他应用无法出声。',
-			'settings.forceDestroy' => '播放器强制销毁',
 			_ => null,
 		} ?? switch (path) {
+			'settings.forceDestroy' => '播放器强制销毁',
 			'settings.forceDestroyDesc' => '离开房间即销毁播放器；关闭则保留下次复用。',
 			'settings.mpvAdvanced' => 'mpv 高级设置',
 			'settings.mpvReset' => '恢复播放内核默认设置',
@@ -18982,9 +18986,9 @@ extension on Translations {
 			'settings.pauseOnPipCloseDesc' => '关小窗即暂停，回应用继续。',
 			'settings.chatGiftsAboveTier' => '只显示贵重礼物',
 			'settings.superChatIncludesMembership' => '会员进醒目留言',
-			'settings.floatWindowSize' => '小窗大小',
 			_ => null,
 		} ?? switch (path) {
+			'settings.floatWindowSize' => '小窗大小',
 			'settings.floatWindowSizeDesc' => '悬浮窗基础大小；拖动缩放按横竖屏分别记住。',
 			'settings.floatWindowSmall' => '小',
 			'settings.floatWindowMedium' => '中',
@@ -19496,9 +19500,9 @@ extension on Translations {
 			'vod.followFailed' => '关注失败',
 			'vod.seasonFollow' => '追番',
 			'vod.seasonFollowOn' => '追番成功',
-			'vod.seasonFollowOff' => '已取消追番',
 			_ => null,
 		} ?? switch (path) {
+			'vod.seasonFollowOff' => '已取消追番',
 			'vod.seasonFollowFailed' => '追番操作失败',
 			'vod.description' => '简介',
 			'vod.noDescription' => '这个视频没有简介。',

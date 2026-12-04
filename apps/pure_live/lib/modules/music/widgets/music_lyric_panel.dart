@@ -157,7 +157,11 @@ final class MusicLyricsPanelState extends ConsumerState<MusicLyricsPanel> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s8,
       children: [
-        if (settings.lyricProgress && ref.read(musicPlayerProvider).duration > Duration.zero)
+        // No duration gate here: the outer build does not watch the player
+        // state, so a bar built before the metadata arrived would stay gone
+        // for the whole song. The inner Consumer hides itself while the
+        // duration is still zero.
+        if (settings.lyricProgress)
           Consumer(
             builder: (context, ref, _) {
               final (position, duration) = ref.watch(

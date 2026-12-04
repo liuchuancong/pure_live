@@ -149,6 +149,9 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
       showDsToast(context: context, title: t.music.onlineUpdateFailed, status: DsStatus.warning);
       return;
     }
+    // Captured before the fetch: the await below may outlive this page, and a
+    // disposed WidgetRef cannot be asked again.
+    final playlists = ref.read(musicPlaylistsProvider.notifier);
     try {
       // The reference's syncSourceList: a board link re-routes to the
       // leaderboard fetcher, everything else to the plaza's detail — which
@@ -165,7 +168,7 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
         (false, final plazaDetail?) => plazaDetail.playlistDetail(sourceListId).then((entry) => entry.$2),
         (false, null) => throw StateError('${plaza.id} has no online playlists'),
       };
-      final count = await ref.read(musicPlaylistsProvider.notifier).replaceTracks(playlist.id, tracks);
+      final count = await playlists.replaceTracks(playlist.id, tracks);
       if (!mounted) return;
       showDsToast(
         context: context,
@@ -1086,6 +1089,19 @@ final class _DuplicateTracksDialogState extends ConsumerState<_DuplicateTracksDi
   Future<void> _remove(List<audio.MusicTrack> tracks) async {
     final count = tracks.length;
     if (count == 0) return;
+    // 「移除全部重复」一步删掉几十行，与选区批量移除同一个量级——同一句确认。
+    if (tracks.length > 1) {
+      final t = context.t;
+      final confirmed = await showAppConfirm(
+        context: context,
+        title: t.music.selectionRemoveConfirmTitle(count: tracks.length),
+        description: t.music.selectionRemoveConfirmDesc,
+        confirmLabel: t.music.selectionRemove,
+        cancelLabel: t.common.cancel,
+        destructive: true,
+      );
+      if (!confirmed || !mounted) return;
+    }
     await ref.read(musicPlaylistsProvider.notifier).removeTracks(widget.playlistId, tracks);
     if (!mounted) return;
     showDsToast(

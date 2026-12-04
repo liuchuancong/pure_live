@@ -47,7 +47,7 @@ final class _MusicLyricPreviewState extends ConsumerState<MusicLyricPreview> wit
   void _onTick(Duration elapsed) {
     final delta = elapsed - _lastTick;
     _lastTick = elapsed;
-    if (!_playing || delta <= Duration.zero) return;
+    if (delta <= Duration.zero) return;
     final disableAnim = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     if (disableAnim) return;
     var next = _position + delta;
@@ -56,6 +56,22 @@ final class _MusicLyricPreviewState extends ConsumerState<MusicLyricPreview> wit
     }
     _position = next;
     _controller.setPosition(next);
+  }
+
+  /// Pauses the ticker, not just the advance: a running ticker keeps the
+  /// frame pipeline alive at refresh rate even while nothing moves. The
+  /// last-tick stamp resets with the restart — a fresh ticker reports a
+  /// fresh elapsed, and a stale stamp would swallow every delta after it.
+  void _togglePlaying() {
+    setState(() {
+      _playing = !_playing;
+      if (_playing) {
+        _lastTick = Duration.zero;
+        _ticker.start();
+      } else {
+        _ticker.stop();
+      }
+    });
   }
 
   @override
@@ -170,7 +186,7 @@ final class _MusicLyricPreviewState extends ConsumerState<MusicLyricPreview> wit
                 variant: DsButtonVariant.ghost,
                 size: DsSize.sm,
                 semanticLabel: _playing ? t.player.pause : t.player.play,
-                onPressed: () => setState(() => _playing = !_playing),
+                onPressed: _togglePlaying,
                 icon: DsIcon(_playing ? DsIcons.pause : DsIcons.play, size: 14),
               ),
             ),

@@ -92,12 +92,17 @@ final class MusicToolAction extends StatelessWidget {
     if (!available) return const SizedBox.shrink();
     final largeText = AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
     if (PageLayoutScope.isCompact(context) || largeText) {
-      return DsButton.icon(
-        variant: DsButtonVariant.secondary,
-        size: DsSize.sm,
-        semanticLabel: label,
-        onPressed: onPressed,
-        icon: DsIcon(icon, size: 16),
+      // The compact glyph drops the label the wide state shows, so the hover
+      // tooltip carries the same words.
+      return DsTooltip(
+        message: label,
+        child: DsButton.icon(
+          variant: DsButtonVariant.secondary,
+          size: DsSize.sm,
+          semanticLabel: label,
+          onPressed: onPressed,
+          icon: DsIcon(icon, size: 16),
+        ),
       );
     }
     return DsButton(

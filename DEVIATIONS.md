@@ -3,6 +3,55 @@
 > 规则：涉及金额、权限、数据一致性、数据迁移、业务规则变更的问题只记录、不自动修改；
 > 或经判断属刻意设计、改动收益低于风险的事项，留待人工决策。
 
+## 2026-12-05 轮次 A（第四循环：music 控制器层深查）
+
+1. **music_tag_writer 写盘安全与标签保真（数据一致性敏感区）**
+   - 位置：`apps/pure_live/lib/modules/music/controller/library/music_tag_writer.dart:128,244`
+     （`_writeMp3`/`_writeFlac` 整文件读出重组后 `writeAsBytes` 原地覆盖，无临时文件+rename、无备份）
+     与 `:104-119,227-228`（重建 tag 整块替换：mp3 丢弃 TIT2/TPE1/TALB/USLT/APIC 之外的帧，flac Vorbis
+     仅留四字段且改写 vendor——注释已声明 by design）。
+   - 现象：写一半 crash/断电即音频文件损坏；编辑标签会丢 genre/track/TXXX 等既有帧。
+   - 未自动修改的原因：临时文件+原子替换改变写盘路径行为，帧保留需解析/重组任意 ID3 帧，均属数据层
+     重构且无运行时验证手段；另 Windows 文件被播放器占用时的写失败口径（上报 or 重试）待产品决策。
+
+2. **music_sync MD5 基线序列化与 lx-music 桌面端不一致**
+   - 位置：`apps/pure_live/lib/modules/music/controller/sync/music_sync_data.dart:151`（`musicSyncMd5Of`
+     用 Dart `jsonEncode`：键序=插入序、中文不转义；真实 lx-music 桌面端是 JS `JSON.stringify`）。
+   - 现象：与本模块客户端互同步无碍；与真实 lx-music 桌面端对接时 md5 比对可能永不匹配，每次连接
+     重复 merge（幂等收敛，无损坏，只多一次写）。
+   - 未自动修改的原因：改序列化口径需对齐 JS 的键序/转义规则并回归三端，属协议兼容性决策。
+
+3. **music_sync_server 网络健壮性两处**
+   - 位置：`apps/pure_live/lib/modules/music/controller/sync/music_sync_server.dart:108-114`
+     （pinger 单向发 `'ping'`、客户端不回 pong、服务端不校验 → 半开连接滞留 `_sockets`；
+     `:720-723` `_broadcastListOverwrite` 逐个 `await socket.push`（call 超时 120s）→ 一个死连接
+     阻塞整条远端写队列）；`:937-939`（`ref.listen(musicRecentProvider…)` 在服务器自身
+     `_applyListData` 换 state 时也触发 → 向含发起者的全部客户端回声同一份数据，客户端重复写盘，
+     幂等收敛）。
+   - 未自动修改的原因：idle 超时时长、单 push 超时缩幅、回放排除发起者的会话标识均属网络行为
+     调优，需双端联调实测后定参。
+
+4. **sync 失败文案硬编码中文直达 UI（未走 Slang）**
+   - 位置：`music_sync.dart:610`（`throw Exception('同步连接已断开')`，经 `state.message = error.toString()`
+     直达面板）、client 侧「认证失败/不是 lx-music 同步服务/同步调用超时/未连接到同步服务」、
+     server 侧「端口被占用或不可用」等约 7 处。
+   - 未自动修改的原因：正确修法是把领域错误改为枚举/键再在面板层走 Slang（同 vod `downloadFailureText`
+     先例），涉及 3 个文件的错误类型与面板映射重构，本轮未动。
+
+5. **music_sync 行为口径三处 + 死链一条**
+   - `music_sync.dart:85-94`（copyWith 的 `message:`/`note:` 传 null 即清除 → 无关 copyWith 顺手清提示；
+     改显式清除哨兵是状态语义变更）、`:163`（存档 key 认证失败无 code 认证回退，服务器吊销设备后
+     只能手动 forgetKey；改回退是凭证流变更）、`music_sync_codec.dart:69-73`（RSA-2048 keygen 在主
+     isolate 同步执行，低端机首次 code 认证可卡 UI；`Isolate.run` 需实测收益）、
+     `music_sync_client.dart:181`（`_messages` 广播流无订阅方，「已获得服务器授权」提示永不显示；
+     接线或拆除都是可见行为变更）。
+
+6. **music open API 无鉴权/配对令牌**
+   - 位置：`apps/pure_live/lib/modules/music/controller/playback/music_open_api.dart`（`CORS: *`、
+     无 token；LAN 模式下局域网任意设备可完全驱动播放器并读取播放数据）。
+   - 未自动修改的原因：加配对机制是协议/业务规则变更（lx-music 参考实现有配对），涉及开关语义与
+     兼容性，待产品决策。
+
 ## 2026-12-05 轮次 F（第三循环：layouts / settings / 公共组件）
 
 1. **`danmaku.superChatIncludesMembership` 整条链路死置（无 UI 开关 + 零消费 + 配套移除方法是死代码）**

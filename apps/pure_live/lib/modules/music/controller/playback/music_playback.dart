@@ -671,8 +671,12 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
     final engine = adapter.player;
     if (engine == null) return;
     // Kept and cancelled with the container: bounded per engine instance,
-    // but a subscription nobody holds is not one this controller owns.
+    // but a subscription nobody holds is not one this controller owns. An
+    // engine swap lands here with the old one still subscribed — cancel it
+    // before the field is overwritten, or the old adapter's commands keep a
+    // listener to the end of its life.
     final generation = _generation;
+    unawaited(_sessionCommands?.cancel() ?? Future<void>.value());
     _sessionCommands = engine.stream.mediaSessionCommands.listen((command) {
       if (!_isCurrent(generation)) return;
       if (command is MediaSessionCommandNext) {
@@ -1143,6 +1147,9 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
     _rateIntent++;
     _desiredRate = rate;
     await _audio.setRate(rate);
+    // The engine call above can outlive the controller (hotkeys and the
+    // open API fire these unawaited); a disposed Ref cannot be asked again.
+    if (!ref.mounted) return;
     await ref.read(musicPlaybackSettingsProvider.notifier).setPlaybackRate(rate);
   }
 
@@ -1162,6 +1169,7 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
   /// Drops the queue entry at [index].
   Future<void> removeAt(int index) async {
     await _audio.removeAt(index);
+    if (!ref.mounted) return;
     await _saveQueue();
   }
 
@@ -1309,6 +1317,9 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
     final desktop = _desktopController();
     try {
       final visible = await desktop.toggle();
+      // The native toggle above can outlive the controller; the choice then
+      // just stays unremembered for this run.
+      if (!ref.mounted) return visible;
       await ref.read(musicDesktopLyricsSettingsProvider.notifier).setDesktopLyrics(visible: visible);
       return visible;
     } on Object {
@@ -1331,6 +1342,7 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
     try {
       if (visible) {
         final shown = await desktop.show();
+        if (!ref.mounted) return shown;
         await ref.read(musicDesktopLyricsSettingsProvider.notifier).setDesktopLyrics(visible: shown);
         return shown;
       }
@@ -1338,6 +1350,7 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
     } on Object {
       // A host without the overlay plugin.
     }
+    if (!ref.mounted) return false;
     await ref.read(musicDesktopLyricsSettingsProvider.notifier).setDesktopLyrics(visible: false);
     return false;
   }
@@ -1557,17 +1570,22 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
       return;
     }
 
+    final key = musicTrackKey(track);
+    final repeated = _erroredSkipKey == key && _erroredSkipIndex == next.index;
+
     // The engine's own error is the only record of what died; say it here,
-    // once per track, before the skip logic moves the queue along.
-    appLog
-        .forCategory('music.playback')
-        .warning('the engine errored on a track', fields: {'track': track.title, 'error': '${next.error}'});
+    // once per position visit, before the skip logic moves the queue along.
+    // An error state lingers across ticks, and a log outside this guard
+    // would repeat it every tick.
+    if (!repeated) {
+      appLog
+          .forCategory('music.playback')
+          .warning('the engine errored on a track', fields: {'track': track.title, 'error': '${next.error}'});
+    }
 
     if (!ref.read(musicPlaybackSettingsProvider).skipOnError) {
       return;
     }
-
-    final key = musicTrackKey(track);
 
     // A disliked song is already being skipped by its own rule; advancing
     // twice would lose the song after it.
@@ -1575,7 +1593,6 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
       return;
     }
 
-    final repeated = _erroredSkipKey == key && _erroredSkipIndex == next.index;
     _erroredSkipKey = key;
     _erroredSkipIndex = next.index;
     _erroredSkips++;
@@ -1611,7 +1628,8 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
   }
 
   /// Reopens the last queue when the viewer asked the module to continue;
-  /// restored paused, because opening a page is not pressing play.
+  /// a session the viewer left mid-song resumes playing, an autoplay setting
+  /// keeps its promise, and otherwise the queue waits for a press of play.
   /// Restores the viewer's volume and speed before any queue loads — the
   /// reference persists both across runs (`volume.ts`, `playbackRate.ts`).
   Future<void> _restorePlaybackPrefs(int buildGeneration) async {

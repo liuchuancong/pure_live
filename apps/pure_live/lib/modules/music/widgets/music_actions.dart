@@ -344,12 +344,15 @@ final class _ToggleSourceDialogState extends ConsumerState<_ToggleSourceDialog> 
                         ),
                         selected: _picked?.id == candidate.id && _picked?.sourceId == candidate.sourceId,
                         onPressed: () => setState(() => _picked = candidate),
-                        trailing: DsButton.icon(
-                          variant: DsButtonVariant.secondary,
-                          size: DsSize.sm,
-                          semanticLabel: t.player.play,
-                          onPressed: () => unawaited(ref.read(musicPlayerProvider.notifier).play(candidate)),
-                          icon: const DsIcon(DsIcons.play, size: 16),
+                        trailing: DsTooltip(
+                          message: t.player.play,
+                          child: DsButton.icon(
+                            variant: DsButtonVariant.secondary,
+                            size: DsSize.sm,
+                            semanticLabel: t.player.play,
+                            onPressed: () => unawaited(ref.read(musicPlayerProvider.notifier).play(candidate)),
+                            icon: const DsIcon(DsIcons.play, size: 16),
+                          ),
                         ),
                       );
                     },

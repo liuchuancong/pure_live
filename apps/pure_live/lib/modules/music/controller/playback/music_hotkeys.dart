@@ -1,13 +1,14 @@
 import 'dart:async' show StreamSubscription, unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
 
-import 'package:flutter/foundation.dart' show immutable;
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, immutable;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart' show SingleActivator, VoidCallback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:media_core_audio/media_core_audio.dart'
     show AudioPlaybackState, GlobalHotkeyEvent, MethodChannelGlobalHotkeysTransport, MusicTrack;
+import 'package:pure_live/app/logging/app_log.dart' show appLog;
 import 'package:pure_live/modules/music/controller/library/music_dislikes.dart'
     show MusicDislikesController, musicDislikesProvider;
 import 'package:pure_live/modules/music/controller/library/music_library.dart'
@@ -126,15 +127,29 @@ final class MusicHotkeyCombo {
     _ => modifier,
   };
 
-  /// The in-app accelerator for this combo; `mod` reads as control.
-  SingleActivator get activator => SingleActivator(
-    _logicalKey,
-    control: modifiers.contains('mod') || modifiers.contains('ctrl'),
-    alt: modifiers.contains('alt'),
-    shift: modifiers.contains('shift'),
-  );
+  /// The in-app accelerator for this combo; null when the key has no
+  /// Flutter-side identity — the captured set is wider than what an
+  /// in-app accelerator can express, and a combo the platform cannot
+  /// represent must not quietly become some other key.
+  ///
+  /// `mod` reads as Cmd on macOS and Ctrl elsewhere — what [modifierName]
+  /// shows is what the accelerator listens for, both in-app and at the OS.
+  SingleActivator? get activator {
+    final key = _logicalKey;
+    if (key == null) return null;
+    final apple = defaultTargetPlatform == TargetPlatform.macOS || defaultTargetPlatform == TargetPlatform.iOS;
+    return SingleActivator(
+      key,
+      control: apple ? modifiers.contains('ctrl') : modifiers.contains('mod') || modifiers.contains('ctrl'),
+      meta: apple && modifiers.contains('mod'),
+      alt: modifiers.contains('alt'),
+      shift: modifiers.contains('shift'),
+    );
+  }
 
-  LogicalKeyboardKey get _logicalKey {
+  /// The Flutter-side key, or null when [key] names something this table
+  /// cannot map — every punctuation mark the capture can store, for one.
+  LogicalKeyboardKey? get _logicalKey {
     const named = {
       'arrowleft': LogicalKeyboardKey.arrowLeft,
       'arrowright': LogicalKeyboardKey.arrowRight,
@@ -175,7 +190,10 @@ final class MusicHotkeyCombo {
         return LogicalKeyboardKey(LogicalKeyboardKey.f1.keyId + number - 1);
       }
     }
-    return LogicalKeyboardKey.space;
+    // No space fallback: an unmapped key that pretended to be space would
+    // both misbind the combo and collapse distinct punctuation keys onto
+    // one activator, the later assignment silently winning the table.
+    return null;
   }
 
   @override
@@ -217,8 +235,10 @@ final class MusicHotkeyConfig {
           }
         }
       }
-    } on FormatException {
+    } on Object {
       // Keep the defaults; a damaged store is not worth a boot failure.
+      // jsonDecode throws FormatException, but a closed store can throw
+      // anything, and this read runs on boot.
     }
     return MusicHotkeyConfig(enabled: enabled, globalEnabled: globalEnabled, assignments: assignments);
   }
@@ -243,13 +263,18 @@ final class MusicHotkeyConfig {
     MusicHotkeyAction.volumeDown: MusicHotkeyCombo(modifiers: {'mod', 'alt'}, key: 'arrowdown'),
   };
 
-  static Future<void> write(MusicHotkeyConfig config) {
+  static Future<void> write(MusicHotkeyConfig config) async {
     final json = {
       'enabled': config.enabled,
       'globalEnabled': config.globalEnabled,
       'assignments': {for (final entry in config.assignments.entries) entry.key.storageName: entry.value.serialize()},
     };
-    return StoragePrefs.setString(_kMusicHotkeysKey, jsonEncode(json));
+    try {
+      await StoragePrefs.setString(_kMusicHotkeysKey, jsonEncode(json));
+    } on Object {
+      // A preference; a closed store loses it. The assign callers ride
+      // unawaited, so a thrown write would be an unhandled zone error.
+    }
   }
 
   MusicHotkeyConfig withAssignment(MusicHotkeyAction action, MusicHotkeyCombo? combo) {
@@ -319,9 +344,15 @@ final class MusicHotkeysController extends Notifier<MusicHotkeyConfig> {
   Future<void> _bindGlobal(MusicHotkeyConfig config) async {
     final transport = _global ??= MethodChannelGlobalHotkeysTransport();
     _globalSupported = await transport.isSupported();
-    if (!_globalSupported) return;
+    // The await above can outlive this controller: a dispose in flight has
+    // already torn the transport down, and listening on it now would write
+    // into a disposed notifier.
+    if (!ref.mounted || !_globalSupported) return;
     _globalEvents ??= transport.events.listen((event) => unawaited(_dispatchGlobal(event)));
-    await _applyGlobal(config);
+    // The table as it stands now, not the snapshot bind was handed: an
+    // assign that landed during the support probe must not be overwritten
+    // by the stale one.
+    await _applyGlobal(ref.read(musicHotkeysProvider));
   }
 
   Future<void> _dispatchGlobal(GlobalHotkeyEvent event) => runMusicHotkeyAction(
@@ -385,36 +416,44 @@ Future<void> runMusicHotkeyAction(MusicHotkeyTargets targets, String actionName)
   if (action == null) return;
   final player = targets.player;
   final state = targets.state;
-  switch (action) {
-    case MusicHotkeyAction.togglePlay:
-      await player.toggle();
-    case MusicHotkeyAction.next:
-      await player.next();
-    case MusicHotkeyAction.prev:
-      await player.previous();
-    case MusicHotkeyAction.seekBackward:
-      await player.seek(state.position - const Duration(seconds: 5));
-    case MusicHotkeyAction.seekForward:
-      await player.seek(state.position + const Duration(seconds: 5));
-    case MusicHotkeyAction.volumeUp:
-      await player.setVolume((state.volume + 0.05).clamp(0.0, 1.0));
-    case MusicHotkeyAction.volumeDown:
-      await player.setVolume((state.volume - 0.05).clamp(0.0, 1.0));
-    case MusicHotkeyAction.volumeMute:
-      await player.setMuted(muted: !state.muted);
-    case MusicHotkeyAction.musicLove:
-      final track = state.track;
-      if (track != null && !targets.isFavourite(track)) {
-        await targets.favourites.toggle(track);
-      }
-    case MusicHotkeyAction.musicUnlove:
-      final track = state.track;
-      if (track != null && targets.isFavourite(track)) {
-        await targets.favourites.toggle(track);
-      }
-    case MusicHotkeyAction.musicDislike:
-      final track = state.track;
-      if (track != null) await targets.dislikes.toggle(track);
+  // Every fire here arrives unawaited — a key pressed while the engine
+  // swaps must not become an unhandled zone error.
+  try {
+    switch (action) {
+      case MusicHotkeyAction.togglePlay:
+        await player.toggle();
+      case MusicHotkeyAction.next:
+        await player.next();
+      case MusicHotkeyAction.prev:
+        await player.previous();
+      case MusicHotkeyAction.seekBackward:
+        await player.seek(state.position - const Duration(seconds: 5));
+      case MusicHotkeyAction.seekForward:
+        await player.seek(state.position + const Duration(seconds: 5));
+      case MusicHotkeyAction.volumeUp:
+        await player.setVolume((state.volume + 0.05).clamp(0.0, 1.0));
+      case MusicHotkeyAction.volumeDown:
+        await player.setVolume((state.volume - 0.05).clamp(0.0, 1.0));
+      case MusicHotkeyAction.volumeMute:
+        await player.setMuted(muted: !state.muted);
+      case MusicHotkeyAction.musicLove:
+        final track = state.track;
+        if (track != null && !targets.isFavourite(track)) {
+          await targets.favourites.toggle(track);
+        }
+      case MusicHotkeyAction.musicUnlove:
+        final track = state.track;
+        if (track != null && targets.isFavourite(track)) {
+          await targets.favourites.toggle(track);
+        }
+      case MusicHotkeyAction.musicDislike:
+        final track = state.track;
+        if (track != null) await targets.dislikes.toggle(track);
+    }
+  } on Object catch (error) {
+    appLog
+        .forCategory('music.hotkeys')
+        .warning('hotkey action failed', fields: {'action': actionName, 'error': '$error'});
   }
 }
 
@@ -435,10 +474,15 @@ Future<void> dispatchMusicHotkey(WidgetRef ref, MusicHotkeyAction action) => run
 /// hotkeys work today; `local` is exactly what the reference splits from
 /// its global (OS) registrations.
 Map<SingleActivator, VoidCallback> musicHotkeyBindings(WidgetRef ref) {
-  final config = ref.read(musicHotkeysProvider);
+  // Watched, not read: the table is built inside the page's build, and a
+  // re-assigned combo must reach the accelerators without waiting for some
+  // unrelated rebuild.
+  final config = ref.watch(musicHotkeysProvider);
   if (!config.enabled) return const {};
+  // A combo the platform cannot represent contributes no in-app entry —
+  // the null-aware key skips it without a placeholder binding.
   return {
     for (final entry in config.assignments.entries)
-      entry.value.activator: () => unawaited(dispatchMusicHotkey(ref, entry.key)),
+      ?entry.value.activator: () => unawaited(dispatchMusicHotkey(ref, entry.key)),
   };
 }

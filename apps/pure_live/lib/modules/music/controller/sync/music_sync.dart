@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_net/live_net.dart' show ClientProfile;
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:media_core_audio/media_core_audio.dart' as audio;
+import 'package:pure_live/app/logging/app_log.dart' show appLog;
 import 'package:pure_live/app/providers/network/network_providers.dart' show networkFactoryProvider;
 import 'package:pure_live/modules/music/controller/library/music_dislikes.dart' show musicDislikesProvider;
 import 'package:pure_live/modules/music/controller/library/music_library.dart'
@@ -213,6 +214,12 @@ final class MusicSyncMutationCoordinator {
           if (dislikeRevision == _dislikeRevision) _dislikesDirty = false;
         }
       } while (_flushAgain && _suppressDepth == 0);
+    } on Object catch (error) {
+      // The snapshots read the live providers; a controller disposed
+      // mid-flush or an unsaved rules snapshot throws here. The dirty flags
+      // stay set, the next schedule retries, and every caller of flush
+      // rides unawaited — an escaped throw would be an unhandled zone error.
+      appLog.forCategory('music.sync').warning('flush failed', fields: {'error': '$error'});
     } finally {
       _flushing = false;
     }

@@ -588,6 +588,11 @@ final class _MusicPlazaFilterPanelState extends State<MusicPlazaFilterPanel> {
   }
 }
 
+/// The online lists whose import is already running, keyed by list id: the
+/// detail header's import action rides unawaited, and a second tap before
+/// the first resolve lands must not create two linked copies of one list.
+final _importInFlight = <String>{};
+
 /// One online playlist opened to its tracks: import it into the viewer's
 /// own lists (LX's behaviour — the online list lands as a local one), or
 /// play straight from here.
@@ -599,6 +604,10 @@ final class MusicOnlinePlaylistDetail extends ConsumerWidget {
 
   Future<void> _import(BuildContext context, WidgetRef ref, List<audio.MusicTrack> tracks) async {
     final t = context.t;
+    // The header action rides unawaited; a second tap while the first fetch
+    // (or its confirm dialog) is still out must not create two linked
+    // copies of the same online list.
+    if (!_importInFlight.add(info.id)) return;
     // A refetch that the source refuses, or a write that the store declines,
     // lands here instead of vanishing into an unawaited error — the charts
     // view's collect says why its import failed, and so does this one.
@@ -656,6 +665,8 @@ final class MusicOnlinePlaylistDetail extends ConsumerWidget {
           status: DsStatus.danger,
         );
       }
+    } finally {
+      _importInFlight.remove(info.id);
     }
   }
 

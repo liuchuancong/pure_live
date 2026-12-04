@@ -552,6 +552,7 @@
   "eqNodesAdd": "添加节点",
   "eqNodeFrequency": "频率",
   "eqNodeQ": "Q 值",
+  "eqNodeEnabled": "启用节点",
   "eqNodeGain": "增益",
   "eqCompareTitle": "A/B 对比",
   "eqCompare": "按住试听原始声音",

@@ -10,6 +10,7 @@ import 'package:media_core_audio/media_core_audio.dart' as audio;
 
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/music/controller/library/music_dislikes.dart' show musicDislikesProvider;
+import 'package:pure_live/modules/music/controller/library/music_library.dart' show musicTrackKey;
 import 'package:pure_live/modules/music/controller/library/music_local.dart' show musicLocalCoverProvider;
 import 'package:pure_live/modules/music/controller/music_source.dart' show musicSourceListProvider;
 import 'package:pure_live/modules/music/controller/playback/music_playback.dart' show musicPlayerProvider;
@@ -386,7 +387,9 @@ final class MusicSongRow extends ConsumerWidget {
     final colors = DsTheme.colorsOf(context);
     final theme = DsTheme.of(context);
     final artist = subtitle ?? track.artist;
-    final disliked = ref.watch(musicDislikesProvider.notifier).contains(track);
+    // The state is the persisted key set; the controller's own contains()
+    // is a method on the notifier, which a watch can never rebuild on.
+    final disliked = ref.watch(musicDislikesProvider).contains(musicTrackKey(track));
     final duration = _durationText(track.duration);
     // The leading numeral's ink: a ranked list medals its top three — red,
     // orange, accent, all at the heaviest weight — the same grammar the
@@ -517,11 +520,19 @@ final class MusicSongRow extends ConsumerWidget {
                           AnimatedOpacity(
                             duration: const Duration(milliseconds: 150),
                             opacity: reveal ? 0 : 1,
-                            child: Text(
-                              duration,
-                              textAlign: TextAlign.end,
-                              style: theme.typography.numeric(
-                                theme.typography.caption.copyWith(color: colors.textMuted),
+                            // The slot is narrow and shared with the reveal
+                            // buttons; a long duration under a scaled-up font
+                            // folds instead of wrapping out of the row.
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: Text(
+                                duration,
+                                maxLines: 1,
+                                textAlign: TextAlign.end,
+                                style: theme.typography.numeric(
+                                  theme.typography.caption.copyWith(color: colors.textMuted),
+                                ),
                               ),
                             ),
                           ),

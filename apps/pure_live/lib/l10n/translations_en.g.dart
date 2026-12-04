@@ -2073,6 +2073,7 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get eqNodesAdd => 'Add node';
 	@override String get eqNodeFrequency => 'Frequency';
 	@override String get eqNodeQ => 'Q';
+	@override String get eqNodeEnabled => 'Enable node';
 	@override String get eqNodeGain => 'Gain';
 	@override String get eqCompareTitle => 'A/B compare';
 	@override String get eqCompare => 'Hold to hear the original';
@@ -7227,11 +7228,12 @@ extension on TranslationsEn {
 			'music.eqNodesAdd' => 'Add node',
 			'music.eqNodeFrequency' => 'Frequency',
 			'music.eqNodeQ' => 'Q',
+			'music.eqNodeEnabled' => 'Enable node',
 			'music.eqNodeGain' => 'Gain',
 			'music.eqCompareTitle' => 'A/B compare',
-			'music.eqCompare' => 'Hold to hear the original',
 			_ => null,
 		} ?? switch (path) {
+			'music.eqCompare' => 'Hold to hear the original',
 			'music.eqCompareHeld' => 'Playing the original — release to restore',
 			'music.eqRemoveNode' => 'Remove this equalizer node',
 			'music.eqRemovePreset' => 'Remove this preset',
@@ -7743,9 +7745,9 @@ extension on TranslationsEn {
 			'recorder.roomCheckTitle' => 'Watch for a live start',
 			'recorder.roomCheckDesc' => 'Checks this room at its interval and starts recording when it goes live.',
 			'recorder.checkEvery' => ({required Object seconds}) => 'Every ${seconds}s',
-			'recorder.statProfile' => 'Profile',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.statProfile' => 'Profile',
 			'recorder.statSaved' => 'Saved file',
 			'recorder.statSavedEmpty' => 'None yet',
 			'recorder.saveLocation' => 'Saved to',
@@ -8257,9 +8259,9 @@ extension on TranslationsEn {
 			'settings.liveAlert' => 'Live alerts',
 			'settings.liveAlertDesc' => 'Notifies when a followed room goes live.',
 			'settings.liveAlertTags' => 'Alert tags',
-			'settings.liveAlertTagsDesc' => 'Only follows with the chosen tags.',
 			_ => null,
 		} ?? switch (path) {
+			'settings.liveAlertTagsDesc' => 'Only follows with the chosen tags.',
 			'settings.liveAlertTagsAll' => 'All follows',
 			'settings.liveAlertTagsNone' => 'No tags yet; alerts cover every follow.',
 			'settings.liveAlertTagCount' => ({required Object selected}) => '${selected} selected',
@@ -8771,9 +8773,9 @@ extension on TranslationsEn {
 			'settings.hwdecCodecsH264HevcVp9Av1' => 'H264 + HEVC + VP9 + AV1',
 			'settings.audioExclusive' => 'Audio exclusive',
 			'settings.audioExclusiveDesc' => 'Takes the audio device; other apps fall silent.',
-			'settings.forceDestroy' => 'Force Stop Player',
 			_ => null,
 		} ?? switch (path) {
+			'settings.forceDestroy' => 'Force Stop Player',
 			'settings.forceDestroyDesc' => 'Destroys the player on leaving; off keeps it for the next room.',
 			'settings.mpvAdvanced' => 'mpv advanced',
 			'settings.mpvReset' => 'Restore the player defaults',
@@ -9285,9 +9287,9 @@ extension on TranslationsEn {
 			'settings.pauseOnPipCloseDesc' => 'Closing the mini window pauses; returning resumes.',
 			'settings.chatGiftsAboveTier' => 'Valuable gifts only',
 			'settings.superChatIncludesMembership' => 'Memberships as cards',
-			'settings.floatWindowSize' => 'Floating window size',
 			_ => null,
 		} ?? switch (path) {
+			'settings.floatWindowSize' => 'Floating window size',
 			'settings.floatWindowSizeDesc' => 'Base window size; drag-resizing is remembered per orientation.',
 			'settings.floatWindowSmall' => 'Small',
 			'settings.floatWindowMedium' => 'Medium',
@@ -9799,9 +9801,9 @@ extension on TranslationsEn {
 			'vod.followFailed' => 'Follow failed',
 			'vod.seasonFollow' => 'Follow',
 			'vod.seasonFollowOn' => 'Now following',
-			'vod.seasonFollowOff' => 'Follow removed',
 			_ => null,
 		} ?? switch (path) {
+			'vod.seasonFollowOff' => 'Follow removed',
 			'vod.seasonFollowFailed' => 'Follow action failed',
 			'vod.description' => 'Description',
 			'vod.noDescription' => 'This video has no description.',

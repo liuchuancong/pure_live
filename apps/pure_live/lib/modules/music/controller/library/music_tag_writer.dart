@@ -38,7 +38,11 @@ Future<void> writeAudioTags(String path, MusicTagWrite tags) async {
   final album = _merged(tags.album, current.album);
   final lyric = _merged(tags.lyric, current.lyric);
   final picture = tags.picture == null ? current.picture?.bytes : (tags.picture!.isEmpty ? null : tags.picture);
-  if (title == null && artist == null && album == null && lyric == null && picture == null) return;
+  // The no-op test looks at what was *asked*, not what the merge produced:
+  // removing the cover on a file without text tags merges to all-null, and
+  // an early return here would silently keep the cover the viewer deleted.
+  final noTextChange = tags.title == null && tags.artist == null && tags.album == null && tags.lyric == null;
+  if (noTextChange && tags.picture == null) return;
 
   switch (_extensionOf(path)) {
     case 'mp3':

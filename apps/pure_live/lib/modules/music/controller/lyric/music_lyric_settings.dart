@@ -193,7 +193,9 @@ final class MusicLyricsSettingsController extends Notifier<MusicLyricsSettings> 
     lyricZoomActive: readMusicPrefBool(_lyricZoomActiveKey) ?? false,
     lyricProgress: readMusicPrefBool(_lyricProgressKey) ?? false,
     lyricDragSeek: readMusicPrefBool(_lyricDragSeekKey) ?? false,
-    lyricOffsetMs: readMusicPrefInt(_lyricOffsetKey) ?? 0,
+    // The setter's bounds apply on read too: a hand-edited store must not
+    // hand the engine a wild offset.
+    lyricOffsetMs: (readMusicPrefInt(_lyricOffsetKey) ?? 0).clamp(-60000, 60000),
     lyricStyle: _readLyricStyle(),
     lyricBlur: readMusicPrefBool(_lyricBlurKey) ?? false,
   );
