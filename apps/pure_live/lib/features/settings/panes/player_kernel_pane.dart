@@ -280,6 +280,9 @@ Future<void> _applyOneClickPreset(
   required DsIconData icon,
 }) async {
   final t = context.t;
+  // Captured before the dialog, as in [_resetMpvSettings]: the pane can be
+  // swapped out while the confirmation is open.
+  final tuning = ref.read(playerTuningProvider.notifier);
   final confirmed = await showAppConfirm(
     context: context,
     title: t.settings.playerOneClickConfirmTitle,
@@ -288,7 +291,7 @@ Future<void> _applyOneClickPreset(
     cancelLabel: t.common.cancel,
   );
   if (!confirmed) return;
-  await ref.read(playerTuningProvider.notifier).applyPreset(preset);
+  await tuning.applyPreset(preset);
   if (context.mounted) {
     showDsToast(
       context: context,
@@ -428,6 +431,10 @@ final class _PlayerAdvancedSection extends ConsumerWidget {
 
 Future<void> _resetMpvSettings(BuildContext context, WidgetRef ref) async {
   final t = context.t;
+  // The notifiers are captured before the dialog: a pane swapped out while it
+  // is open leaves no live ref to read through afterwards.
+  final tuning = ref.read(playerTuningProvider.notifier);
+  final playback = ref.read(playbackSettingsProvider.notifier);
   final confirmed = await showAppConfirm(
     context: context,
     title: t.settings.mpvReset,
@@ -437,8 +444,8 @@ Future<void> _resetMpvSettings(BuildContext context, WidgetRef ref) async {
     destructive: true,
   );
   if (!confirmed) return;
-  await ref.read(playerTuningProvider.notifier).resetKernelDefaults();
-  await ref.read(playbackSettingsProvider.notifier).setHardwareDecoding(value: true);
+  await tuning.resetKernelDefaults();
+  await playback.setHardwareDecoding(value: true);
   if (context.mounted) {
     showDsToast(context: context, title: t.settings.mpvResetDone);
   }

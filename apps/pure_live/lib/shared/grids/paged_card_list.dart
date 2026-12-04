@@ -74,6 +74,8 @@ final class _PagedCardListState<T> extends State<PagedCardList<T>> {
   /// at its head whatever controller the list ends up on.
   final ScrollController _ownScroll = ScrollController();
 
+  bool _turningPage = false;
+
   @override
   void dispose() {
     _ownScroll.dispose();
@@ -94,13 +96,18 @@ final class _PagedCardListState<T> extends State<PagedCardList<T>> {
   /// Moves the wide pager to [next]; the page past the hand asks the source
   /// for one more block first and only moves when that block arrived.
   Future<void> _goToPage(int next) async {
-    if (next < 1 || next == _page || widget.isLoading) return;
+    if (_turningPage || next < 1 || next == _page || widget.isLoading) return;
     if (next > _lastInHand) {
       final load = widget.onLoadMore;
       if (load == null || !widget.hasMore || next > _lastInHand + 1) return;
-      final before = widget.items.length;
-      await load();
-      if (!mounted || widget.items.length <= before) return;
+      setState(() => _turningPage = true);
+      try {
+        final before = widget.items.length;
+        await load();
+        if (!mounted || widget.items.length <= before) return;
+      } finally {
+        if (mounted) setState(() => _turningPage = false);
+      }
     }
     if (!mounted) return;
     setState(() => _asked = next);
@@ -130,7 +137,7 @@ final class _PagedCardListState<T> extends State<PagedCardList<T>> {
               child: DsPagination(
                 page: _page,
                 pageCount: widget.hasMore ? math.max(_page + 1, _lastInHand) : _lastInHand,
-                onChanged: (next) => unawaited(_goToPage(next)),
+                onChanged: widget.isLoading || _turningPage ? null : (next) => unawaited(_goToPage(next)),
               ),
             ),
           ),

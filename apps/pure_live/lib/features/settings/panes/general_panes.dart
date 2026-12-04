@@ -351,6 +351,11 @@ String _intervalLabel(int minutes) {
   return '$minutes min';
 }
 
+/// The platform's package info, asked once: the version never changes within
+/// a run, and a rebuild (the update check's own) re-asking the channel would
+/// only flash the placeholder back.
+final Future<PackageInfo> _packageInfo = PackageInfo.fromPlatform();
+
 /// The about pane: the app's name and version, the update check, the
 /// release history, the project home, and the open-source licences (the
 /// reference's about view, without an in-app installer: a release opens its
@@ -382,7 +387,7 @@ final class AboutPane extends ConsumerWidget {
           header: Text(t.settings.aboutGroupVersion),
           children: [
             FutureBuilder<PackageInfo>(
-              future: PackageInfo.fromPlatform(),
+              future: _packageInfo,
               builder: (context, snapshot) {
                 final info = snapshot.data;
                 return DsListRow(
@@ -406,7 +411,9 @@ final class AboutPane extends ConsumerWidget {
                   : DsButton(
                       variant: DsButtonVariant.secondary,
                       size: DsSize.sm,
-                      onPressed: check.checking ? null : () => unawaited(ref.read(versionCheckProvider.notifier).check()),
+                      onPressed: check.checking
+                          ? null
+                          : () => unawaited(ref.read(versionCheckProvider.notifier).check()),
                       child: Text(t.settings.checkNow),
                     ),
             ),

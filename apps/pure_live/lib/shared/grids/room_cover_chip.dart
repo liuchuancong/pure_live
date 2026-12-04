@@ -33,16 +33,18 @@ final class RoomCoverChip extends StatelessWidget {
   /// glyph and caption-size words.
   final bool compact;
 
-  /// Limits the words to this many lines when set.
+  /// Limits the words to this many lines; one line by default — a cover
+  /// badge wraps nowhere, the words ellipsize instead.
   final int? maxLines;
 
   @override
   Widget build(BuildContext context) {
     final theme = DsTheme.of(context);
+    final lines = maxLines ?? 1;
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: maxWidth),
       child: DsBadge(
-        label: Text(text, maxLines: maxLines, overflow: maxLines == null ? null : TextOverflow.ellipsis),
+        label: Text(text, maxLines: lines, overflow: TextOverflow.ellipsis),
         dot: false,
         icon: icon == null ? null : DsIcon(icon!),
         style: DsBadgeStyle(

@@ -26,6 +26,9 @@ final class DanmakuHoldController extends Notifier<bool> {
       // A preference; a closed store loses it.
     }
   }
+
+  /// The default holds the flying message under the finger.
+  Future<void> reset() => set(value: true);
 }
 
 /// The hold-to-freeze switch.

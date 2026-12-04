@@ -8489,9 +8489,6 @@ class Translations$settings$zh_CN {
 
 	// Translations
 
-	/// zh-CN: '设置'
-	String get title => '设置';
-
 	/// zh-CN: '浏览与窗口'
 	String get navGeneral => '浏览与窗口';
 
@@ -8593,12 +8590,6 @@ class Translations$settings$zh_CN {
 
 	/// zh-CN: '关于'
 	String get groupAbout => '关于';
-
-	/// zh-CN: 'IPTV'
-	String get groupIptv => 'IPTV';
-
-	/// zh-CN: 'Bilibili 视频'
-	String get groupVod => 'Bilibili 视频';
 
 	/// zh-CN: '浏览、窗口与启动设置。'
 	String get generalDescription => '浏览、窗口与启动设置。';
@@ -9070,6 +9061,9 @@ class Translations$settings$zh_CN {
 
 	/// zh-CN: '代理服务器端口。'
 	String get proxyPortDesc => '代理服务器端口。';
+
+	/// zh-CN: '端口需在 1 – 65535 之间。'
+	String get proxyPortInvalid => '端口需在 1 – 65535 之间。';
 
 	/// zh-CN: '用户名'
 	String get proxyUsername => '用户名';
@@ -9704,9 +9698,6 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '正在录制'
 	String get trayRecording => '正在录制';
 
-	/// zh-CN: '正在下载'
-	String get trayDownloading => '正在下载';
-
 	/// zh-CN: '停止录制并退出？'
 	String get trayQuitRecordingTitle => '停止录制并退出？';
 
@@ -9899,12 +9890,6 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '清除缓存'
 	String get cacheClear => '清除缓存';
 
-	/// zh-CN: '删除所有已缓存的封面、头像与站点图标。'
-	String get cacheClearDesc => '删除所有已缓存的封面、头像与站点图标。';
-
-	/// zh-CN: '缓存已清除'
-	String get cacheCleared => '缓存已清除';
-
 	/// zh-CN: '最大缓存容量'
 	String get cacheLimit => '最大缓存容量';
 
@@ -10028,14 +10013,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '没有匹配的平台'
 	String get preferPlatformFilterEmpty => '没有匹配的平台';
 
-	/// zh-CN: '播放'
-	String get groupPlayback => '播放';
-
 	/// zh-CN: '应用'
 	String get groupApp => '应用';
-
-	/// zh-CN: '直播'
-	String get groupLive => '直播';
 
 	/// zh-CN: '导航栏'
 	String get navNavigation => '导航栏';
@@ -10069,9 +10048,6 @@ class Translations$settings$zh_CN {
 
 	/// zh-CN: '没有匹配的设置'
 	String get searchNoResults => '没有匹配的设置';
-
-	/// zh-CN: '搜索结果'
-	String get searchResults => '搜索结果';
 
 	/// zh-CN: '卡片布局'
 	String get browseLayoutGroup => '卡片布局';
@@ -10114,9 +10090,6 @@ class Translations$settings$zh_CN {
 
 	/// zh-CN: '默认倍速、播完动作与详情显示。'
 	String get vodPlaybackDescription => '默认倍速、播完动作与详情显示。';
-
-	/// zh-CN: '音乐'
-	String get groupMusic => '音乐';
 
 	/// zh-CN: '音乐'
 	String get navMusic => '音乐';
@@ -11657,9 +11630,6 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '具体设置'
 	String get searchRows => '具体设置';
 
-	/// zh-CN: '匹配：{items: String}'
-	String searchRowMatches({required String items}) => '匹配：${items}';
-
 	/// zh-CN: '观众数显示'
 	String get audienceMetric => '观众数显示';
 
@@ -12125,9 +12095,6 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '会员进醒目留言'
 	String get superChatIncludesMembership => '会员进醒目留言';
 
-	/// zh-CN: '显示礼物'
-	String get danmakuShowGifts => '显示礼物';
-
 	/// zh-CN: '小窗大小'
 	String get floatWindowSize => '小窗大小';
 
@@ -12364,9 +12331,6 @@ class Translations$settings$zh_CN {
 
 	/// zh-CN: '回到数据目录下的 logs；已保存的日志留在原处。'
 	String get logDirectoryResetDesc => '回到数据目录下的 logs；已保存的日志留在原处。';
-
-	/// zh-CN: '当前就是默认目录。'
-	String get logDirectoryDefaultInUse => '当前就是默认目录。';
 
 	/// zh-CN: '复制路径'
 	String get logCopyPath => '复制路径';
@@ -17812,7 +17776,6 @@ extension on Translations {
 			'search.anchorUnsupported' => ({required String site}) => '${site} 不支持主播搜索，请切换到“直播间”。',
 			'search.anchorPlatforms' => ({required String sites}) => '主播搜索支持：${sites}。',
 			'search.webSearchUnavailableDesc' => '链接无效或站点还没有网页版，稍后再试。',
-			'settings.title' => '设置',
 			'settings.navGeneral' => '浏览与窗口',
 			'settings.navPersonalization' => '个性化',
 			'settings.navLive' => '直播',
@@ -17847,8 +17810,6 @@ extension on Translations {
 			'settings.navFloatingWindow' => '小窗与画中画',
 			'settings.groupData' => '数据',
 			'settings.groupAbout' => '关于',
-			'settings.groupIptv' => 'IPTV',
-			'settings.groupVod' => 'Bilibili 视频',
 			'settings.generalDescription' => '浏览、窗口与启动设置。',
 			'settings.appearanceDescription' => '主题、字体与配色。',
 			'settings.personalizationDescription' => '主题、外观、背景与导航。',
@@ -17991,11 +17952,11 @@ extension on Translations {
 			'settings.autoRoomSwitch' => '当前房间不可看时自动换到下一个关注',
 			'settings.autoRoomSwitchDesc' => '下播或播不了时，换下一个在播关注。',
 			'settings.liveAlert' => '开播提醒',
-			_ => null,
-		} ?? switch (path) {
 			'settings.liveAlertDesc' => '关注开播时发系统通知。',
 			'settings.liveAlertTags' => '提醒标签',
 			'settings.liveAlertTagsDesc' => '只提醒带所选标签的关注。',
+			_ => null,
+		} ?? switch (path) {
 			'settings.liveAlertTagsAll' => '全部关注',
 			'settings.liveAlertTagsNone' => '还没有标签；提醒将覆盖全部关注。',
 			'settings.liveAlertTagCount' => ({required Object selected}) => '已选 ${selected} 个',
@@ -18008,6 +17969,7 @@ extension on Translations {
 			'settings.proxyHostDesc' => '代理服务器地址。',
 			'settings.proxyPort' => '端口',
 			'settings.proxyPortDesc' => '代理服务器端口。',
+			'settings.proxyPortInvalid' => '端口需在 1 – 65535 之间。',
 			'settings.proxyUsername' => '用户名',
 			'settings.proxyUsernameDesc' => '代理需要认证时填写。',
 			'settings.proxyPassword' => '密码',
@@ -18219,7 +18181,6 @@ extension on Translations {
 			'settings.trayClosePlayer' => '关闭播放器',
 			'settings.trayOpenChat' => '打开聊天',
 			'settings.trayRecording' => '正在录制',
-			'settings.trayDownloading' => '正在下载',
 			'settings.trayQuitRecordingTitle' => '停止录制并退出？',
 			'settings.trayQuitRecordingBody' => ({required int count}) => '退出前将停止并保存 ${count} 个录制任务。',
 			'settings.trayQuitRecordingConfirm' => '停止并退出',
@@ -18284,8 +18245,6 @@ extension on Translations {
 			'settings.cacheSize' => '当前缓存大小',
 			'settings.cacheRefresh' => '刷新',
 			'settings.cacheClear' => '清除缓存',
-			'settings.cacheClearDesc' => '删除所有已缓存的封面、头像与站点图标。',
-			'settings.cacheCleared' => '缓存已清除',
 			'settings.cacheLimit' => '最大缓存容量',
 			'settings.cacheLimitDesc' => '达到上限时按优先级和最近使用时间清理。',
 			'settings.cacheFileCount' => '缓存文件数',
@@ -18327,9 +18286,7 @@ extension on Translations {
 			'settings.preferPlatformDesc' => '热门与分区的优先平台。',
 			'settings.preferPlatformFilterHint' => '搜索平台',
 			'settings.preferPlatformFilterEmpty' => '没有匹配的平台',
-			'settings.groupPlayback' => '播放',
 			'settings.groupApp' => '应用',
-			'settings.groupLive' => '直播',
 			'settings.navNavigation' => '导航栏',
 			'settings.navRefresh' => '自动刷新',
 			'settings.navProxy' => '网络代理',
@@ -18341,7 +18298,6 @@ extension on Translations {
 			'settings.proxyDescription' => '应用级网络代理，所有站点请求都走它。',
 			'settings.searchSettings' => '搜索设置',
 			'settings.searchNoResults' => '没有匹配的设置',
-			'settings.searchResults' => '搜索结果',
 			'settings.browseLayoutGroup' => '卡片布局',
 			'settings.browseColumns' => '每行卡片数',
 			'settings.browseColumnsHint' => '设了具体列数时，更宽的窗口会自动加列，卡片不会跟着变宽。',
@@ -18356,7 +18312,6 @@ extension on Translations {
 			'settings.navVodInterface' => '界面设置',
 			'settings.vodInterfaceDescription' => '视频页显示哪些内容：详情区的开关。',
 			'settings.vodPlaybackDescription' => '默认倍速、播完动作与详情显示。',
-			'settings.groupMusic' => '音乐',
 			'settings.navMusic' => '音乐',
 			'settings.musicSettingsDescription' => '播放、音效、歌词、音源与下载。',
 			'settings.navBiliMusic' => 'B站音乐',
@@ -18505,8 +18460,6 @@ extension on Translations {
 			'settings.deinterlaceAuto' => '自动',
 			'settings.deinterlaceOff' => '关闭',
 			'settings.deinterlaceOn' => '开启（隔行源才需要）',
-			_ => null,
-		} ?? switch (path) {
 			'settings.hwdecCodecs' => '硬解编码范围',
 			'settings.hwdecCodecsDesc' => '某编码黑屏或花屏时，将它移出列表。',
 			'settings.hwdecCodecsAll' => '全部编码格式',
@@ -18516,6 +18469,8 @@ extension on Translations {
 			'settings.audioExclusive' => '音频独占',
 			'settings.audioExclusiveDesc' => '独占声卡输出，其他应用无法出声。',
 			'settings.forceDestroy' => '播放器强制销毁',
+			_ => null,
+		} ?? switch (path) {
 			'settings.forceDestroyDesc' => '离开房间即销毁播放器；关闭则保留下次复用。',
 			'settings.mpvAdvanced' => 'mpv 高级设置',
 			'settings.mpvReset' => '恢复播放内核默认设置',
@@ -18872,7 +18827,6 @@ extension on Translations {
 			'settings.audiencePageDescription' => '卡片人数口径、真实在线优先与平台开关。',
 			'settings.searchSections' => '分区',
 			'settings.searchRows' => '具体设置',
-			'settings.searchRowMatches' => ({required String items}) => '匹配：${items}',
 			'settings.audienceMetric' => '观众数显示',
 			'settings.audienceMetricDesc' => '热门、关注等卡片优先展示的观众指标。',
 			'settings.audienceAutomatic' => '跟随平台',
@@ -19019,8 +18973,6 @@ extension on Translations {
 			'settings.youtubeAllChatDesc' => '开启请求全部聊天，关闭仅默认。',
 			'settings.preferH264' => '虎牙优先 H.264',
 			'settings.preferH264Desc' => '多种编码时优先 H.264，兼容性更好。',
-			_ => null,
-		} ?? switch (path) {
 			'settings.clipboardRoomTitle' => '打开剪贴板中的直播间？',
 			'settings.clipboardRoomDesc' => ({required Object platform, required Object roomId}) => '检测到 ${platform} 直播间 ${roomId}，打开？',
 			'settings.clipboardRoomOpen' => '打开直播间',
@@ -19030,8 +18982,9 @@ extension on Translations {
 			'settings.pauseOnPipCloseDesc' => '关小窗即暂停，回应用继续。',
 			'settings.chatGiftsAboveTier' => '只显示贵重礼物',
 			'settings.superChatIncludesMembership' => '会员进醒目留言',
-			'settings.danmakuShowGifts' => '显示礼物',
 			'settings.floatWindowSize' => '小窗大小',
+			_ => null,
+		} ?? switch (path) {
 			'settings.floatWindowSizeDesc' => '悬浮窗基础大小；拖动缩放按横竖屏分别记住。',
 			'settings.floatWindowSmall' => '小',
 			'settings.floatWindowMedium' => '中',
@@ -19110,7 +19063,6 @@ extension on Translations {
 			'settings.logDirectory' => '日志目录',
 			'settings.logDirectoryResetTitle' => '恢复默认目录',
 			'settings.logDirectoryResetDesc' => '回到数据目录下的 logs；已保存的日志留在原处。',
-			'settings.logDirectoryDefaultInUse' => '当前就是默认目录。',
 			'settings.logCopyPath' => '复制路径',
 			'settings.logOpenFailed' => '无法打开目录',
 			'settings.storageFolders' => '存储位置',
@@ -19533,8 +19485,6 @@ extension on Translations {
 			'vod.views' => '播放',
 			'vod.score' => '评分',
 			'vod.danmaku' => '弹幕',
-			_ => null,
-		} ?? switch (path) {
 			'vod.likes' => '点赞',
 			'vod.coins' => '投币',
 			'vod.favorites' => '收藏',
@@ -19547,6 +19497,8 @@ extension on Translations {
 			'vod.seasonFollow' => '追番',
 			'vod.seasonFollowOn' => '追番成功',
 			'vod.seasonFollowOff' => '已取消追番',
+			_ => null,
+		} ?? switch (path) {
 			'vod.seasonFollowFailed' => '追番操作失败',
 			'vod.description' => '简介',
 			'vod.noDescription' => '这个视频没有简介。',

@@ -1,6 +1,7 @@
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 
+import 'package:pure_live/l10n/translations.dart' show BuildContextTranslationsExtension;
 import 'package:pure_live/shared/widgets/app_dialog_host.dart' show appDialogHost;
 
 /// The room a dialog's words keep even when they are one line: below it a
@@ -103,7 +104,7 @@ Future<bool> showAppConfirm({
   bool destructive = false,
   bool useRootNavigator = true,
 }) {
-  final l10n = DsLocalizations.of(context);
+  final t = context.t;
   return showAppDialog<bool>(
     context: context,
     useRootNavigator: useRootNavigator,
@@ -116,12 +117,12 @@ Future<bool> showAppConfirm({
           variant: DsButtonVariant.secondary,
           autofocus: true,
           onPressed: () => Navigator.of(context).pop(false),
-          child: Text(cancelLabel ?? l10n.cancel),
+          child: Text(cancelLabel ?? t.common.cancel),
         ),
         DsButton(
           variant: destructive ? DsButtonVariant.danger : DsButtonVariant.primary,
           onPressed: () => Navigator.of(context).pop(true),
-          child: Text(confirmLabel ?? l10n.confirm),
+          child: Text(confirmLabel ?? t.common.confirm),
         ),
       ],
     ),

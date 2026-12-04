@@ -3,6 +3,28 @@
 > 规则：涉及金额、权限、数据一致性、数据迁移、业务规则变更的问题只记录、不自动修改；
 > 或经判断属刻意设计、改动收益低于风险的事项，留待人工决策。
 
+## 2026-12-05 轮次 F（第三循环：layouts / settings / 公共组件）
+
+1. **`danmaku.superChatIncludesMembership` 整条链路死置（无 UI 开关 + 零消费 + 配套移除方法是死代码）**
+   - 位置：`apps/pure_live/lib/features/settings/danmaku/super_chat_settings.dart:11-34`（provider 可持久化、
+     已进 `settings_refresh.dart:86` 的 kSettingsProviders、已进 `backup_settings.dart:241` 备份清单、
+     l10n 键 `settings.superChatIncludesMembership`（「会员进醒目留言」）已备）、
+     `lib/modules/live/room/chat/room_super_chats.dart:51-57`（`removeMembershipCards()` 全仓零调用，
+     是等开关接线的死方法）。
+   - 现象：设置无任何 UI 行渲染、无任何读取方；与 DEVIATIONS 已录的 `danmaku.chatPanelWidth`、
+     bilimusic `downloadWriteLyric` 同类（设置承诺与行为不符）。
+   - 未自动修改的原因：接线（danmaku 面板加开关行 + room_controller 按 off 调 removeMembershipCards）
+     是可见行为变更；整体拆除则涉及已持久化存储键与备份 schema 行，与 chatPanelWidth 同口径待产品决策。
+
+2. **设置域两处 build 路径上的同步磁盘 IO**
+   - 位置：`apps/pure_live/lib/features/settings/pages/wallpaper_download_manager.dart:1182`（`_posterOf`
+     每次 build 对可见行同步 `existsSync()`，传输中任务的进度 tick 高频 rebuild 时重复 stat）+
+     `lib/features/settings/panes/background_panes.dart:1323-1329`（`_sizeOf` 每次 build 对导入文件
+     `lengthSync()`，单文件量级更小）。
+   - 现象：与已修复的 bilimusic「每 tick N 次同步 stat」同型，但规模限于可见行/单文件，卡顿风险有限。
+   - 未自动修改的原因：修法需按路径指纹跨 build 缓存并处理失效时机（任务移除、外部改文件），属数据层
+     行为重构，无运行时验证手段；照 bilimusic 先例留待实测确认卡顿程度后决定。
+
 ## 2026-12-04 轮次 E（第二循环：hongguo / bilimusic）
 
 1. **红果失败任务重新下载会遗留旧 `.part` 且从零重下**

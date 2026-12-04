@@ -342,7 +342,7 @@ final class _DanmakuStyleSettingsState extends ConsumerState<DanmakuStyleSetting
   }
 
   /// Restores every knob the flying layer owns, whichever category shows
-  /// it. One press turns nine knobs back at once, so it asks first — the
+  /// it. One press turns eleven knobs back at once, so it asks first — the
   /// module's other reset verbs all do.
   Future<void> _resetAll() async {
     final t = context.t;
@@ -362,7 +362,9 @@ final class _DanmakuStyleSettingsState extends ConsumerState<DanmakuStyleSetting
     unawaited(ref.read(danmakuFixedDurationProvider.notifier).reset());
     unawaited(ref.read(danmakuTapInteractionProvider.notifier).reset());
     unawaited(ref.read(danmakuLongPressInteractionProvider.notifier).reset());
+    unawaited(ref.read(danmakuHoldProvider.notifier).reset());
     unawaited(ref.read(pipDanmakuScaleProvider.notifier).reset());
+    unawaited(ref.read(playbackSettingsProvider.notifier).setMiniDanmakuVisible(value: true));
     unawaited(ref.read(playbackSettingsProvider.notifier).setDanmakuDisplayMode(DanmakuDisplayMode.bottom));
   }
 
@@ -427,7 +429,7 @@ final class _DanmakuStyleSettingsState extends ConsumerState<DanmakuStyleSetting
             max: DanmakuStyleRange.letterSpacingMax,
             onChanged: (value) => unawaited(controller.setLetterSpacing(value)),
             semanticLabel: t.settings.styleLetterSpacing,
-            semanticFormatter: (value) => '${style.letterSpacing.toStringAsFixed(1)} px',
+            semanticFormatter: (value) => '${value.toStringAsFixed(1)} px',
           ),
         ),
         SettingsConfigRow(

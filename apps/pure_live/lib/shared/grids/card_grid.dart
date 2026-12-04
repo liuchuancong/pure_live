@@ -1175,7 +1175,7 @@ final class _MessagePane extends StatelessWidget {
 
 /// The single-column sibling of [CardGrid]: full-width list cards that page
 /// in exactly like the grid, so every feed pages the same way.
-final class CardList<T> extends StatelessWidget {
+final class CardList<T> extends StatefulWidget {
   /// A list over [items].
   const CardList({
     required this.items,
@@ -1229,10 +1229,19 @@ final class CardList<T> extends StatelessWidget {
   final ScrollController? scrollController;
 
   @override
+  State<CardList<T>> createState() => _CardListState<T>();
+}
+
+final class _CardListState<T> extends State<CardList<T>> {
+  /// The next page's request is already out: the scroll fires per frame near
+  /// the end, and the parent's `isLoading` lags one frame behind the ask.
+  bool _asking = false;
+
+  @override
   Widget build(BuildContext context) {
-    final gutter = feedGutter(context, custom: padding);
-    if (items.isEmpty && isLoading) {
-      final skeleton = skeletonBuilder ?? (context) => const DsSkeleton(width: double.infinity, height: 64);
+    final gutter = feedGutter(context, custom: widget.padding);
+    if (widget.items.isEmpty && widget.isLoading) {
+      final skeleton = widget.skeletonBuilder ?? (context) => const DsSkeleton(width: double.infinity, height: 64);
       return LayoutBuilder(
         builder: (context, constraints) {
           final resolved = gutter.resolve(Directionality.of(context));
@@ -1241,48 +1250,49 @@ final class CardList<T> extends StatelessWidget {
             paddingVertical: resolved.vertical,
             columns: 1,
             tileExtent: 64,
-            spacing: gap,
-            minimum: skeletonCount,
+            spacing: widget.gap,
+            minimum: widget.skeletonCount,
           );
           return ListView.builder(
             padding: gutter,
             itemCount: itemCount,
             itemBuilder: (context, index) => Padding(
-              padding: EdgeInsets.only(bottom: gap),
+              padding: EdgeInsets.only(bottom: widget.gap),
               child: skeleton(context),
             ),
           );
         },
       );
     }
-    final loadingRow = isLoading && hasMore;
-    final refresh = onRefresh;
+    final loadingRow = widget.isLoading && widget.hasMore;
+    final refresh = widget.onRefresh;
     final list = NotificationListener<ScrollNotification>(
       onNotification: _endReached,
       child: ListView.separated(
-        controller: scrollController,
+        controller: widget.scrollController,
         padding: gutter,
         // With the gesture on, a short list still scrolls far enough to
         // pull (the grid's rule).
         physics: refresh == null ? null : const AlwaysScrollableScrollPhysics(),
-        itemCount: items.length + (loadingRow ? 1 : 0),
-        separatorBuilder: (context, index) => SizedBox(height: gap),
+        itemCount: widget.items.length + (loadingRow ? 1 : 0),
+        separatorBuilder: (context, index) => SizedBox(height: widget.gap),
         itemBuilder: (context, index) {
-          if (index >= items.length) {
+          if (index >= widget.items.length) {
             // The next row's placeholder: the same skeleton the first load
             // gets, so a pending page never reads as an empty row.
-            final skeleton = skeletonBuilder ?? (context) => const DsSkeleton(width: double.infinity, height: 64);
+            final skeleton =
+                widget.skeletonBuilder ?? (context) => const DsSkeleton(width: double.infinity, height: 64);
             return DsShimmer(child: skeleton(context));
           }
-          final builder = itemBuilder;
-          return builder == null ? const SizedBox.shrink() : builder(context, items[index]);
+          final builder = widget.itemBuilder;
+          return builder == null ? const SizedBox.shrink() : builder(context, widget.items[index]);
         },
       ),
     );
     final content = refresh == null
         ? list
         : CustomRefreshIndicator(onRefresh: refresh, builder: buildDsRefreshIndicator, child: list);
-    if (!isLoading || items.isEmpty) return content;
+    if (!widget.isLoading || widget.items.isEmpty) return content;
     return Stack(
       children: [
         Positioned.fill(child: content),
@@ -1293,10 +1303,15 @@ final class CardList<T> extends StatelessWidget {
 
   /// Asks for the next page once the viewer nears the end.
   bool _endReached(ScrollNotification notification) {
-    final onLoadMore = this.onLoadMore;
-    if (onLoadMore == null || !hasMore || isLoading) return false;
+    final onLoadMore = widget.onLoadMore;
+    if (_asking || onLoadMore == null || !widget.hasMore || widget.isLoading) return false;
     if (notification.metrics.pixels < notification.metrics.maxScrollExtent - 600) return false;
-    unawaited(onLoadMore());
+    _asking = true;
+    unawaited(
+      onLoadMore().whenComplete(() {
+        if (mounted) setState(() => _asking = false);
+      }),
+    );
     return false;
   }
 }

@@ -34,6 +34,9 @@ final class NetworkPane extends ConsumerStatefulWidget {
 final class NetworkPaneState extends ConsumerState<NetworkPane> {
   NetworkTab _tab = NetworkTab.app;
 
+  /// The port row's own complaint; null keeps the neutral description.
+  String? _portError;
+
   @override
   Widget build(BuildContext context) {
     final t = context.t;
@@ -73,7 +76,6 @@ final class NetworkPaneState extends ConsumerState<NetworkPane> {
       ],
     );
   }
-
 
   /// The app proxy: the mode, the endpoint it types, and the system reading
   /// under it. The segment labels the group, so the section carries no header.
@@ -132,7 +134,9 @@ final class NetworkPaneState extends ConsumerState<NetworkPane> {
             SettingsConfigRow(
               leading: const DsIcon(DsIcons.hash),
               title: t.settings.proxyPort,
-              description: t.settings.proxyPortDesc,
+              // An out-of-range entry answers on the row instead of silently
+              // storing the default behind a field still showing the typing.
+              description: _portError ?? t.settings.proxyPortDesc,
               controlWidth: 220,
               control: DsTextField(
                 initialValue: '${proxy.port}',
@@ -141,7 +145,13 @@ final class NetworkPaneState extends ConsumerState<NetworkPane> {
                 keyboardType: TextInputType.number,
                 onChanged: (value) {
                   final port = int.tryParse(value.trim());
-                  if (port != null) unawaited(controller.setPort(port));
+                  if (port == null) return;
+                  if (port < 1 || port > 65535) {
+                    setState(() => _portError = t.settings.proxyPortInvalid);
+                    return;
+                  }
+                  if (_portError != null) setState(() => _portError = null);
+                  unawaited(controller.setPort(port));
                 },
                 semanticLabel: t.settings.proxyPort,
               ),

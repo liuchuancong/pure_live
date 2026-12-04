@@ -2,10 +2,54 @@
 
 > 每 20 分钟一轮、按 A–G 队列循环：A music · B live(popular/favorites/history/areas/search) ·
 > C live(multiview/recorder/room)+iptv · D vod+huya · E hongguo+bilimusic ·
-> F layouts/settings/公共组件 · G 复检收口。只保留最近有效记录：第三循环 A–E 五轮全文在案，
+> F layouts/settings/公共组件 · G 复检收口。只保留最近有效记录：第三循环 A–F 六轮全文在案，
 > 第二循环 F/G 两轮全文在案、A–E 压缩为文末摘要表；第一循环 A–G 均已压缩为摘要表
 > （明细见各自 commit 与 DEVIATIONS.md）。
 
+## 轮次 F（第三循环）：layouts / settings / 公共组件 三审 — 2026-12-05
+
+提交：本条所在 commit（19 文件，+202/−166：12 dart 修复 + 3 slang 生成物 + 2 i18n json + DEVIATIONS.md + 本记录）；`dart analyze lib`：**No issues found!**（零残留）；新 i18n 1 键 `proxyPortInvalid`（zh/en 同步）+ 删除 13 个 settings 孤儿键后 `dart run slang` 成功（0.33s）；`dart format`（本轮 12 个 dart 文件）3 changed（全部为本轮新增代码块）。
+审查方式：2 个并行只读代理逐文件审（settings 全 63 文件约 22.1k 行；layouts 19 文件 + shared widgets/layout/navigation/paging/focus/grids 53 文件约 10.8k 行）+ 主会话独立 grep 横扫（原生弹窗绕行、钉死字号、硬编码色、孤儿 i18n 键全路径+别名感知扫描）与逐项核实。第三遍巡检，实际修复 13 项（1×P2、12×P3）+ 2 项录入 DEVIATIONS + 1 项范围外顺带：
+
+**主会话横扫（i18n 卫生）**
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| settings i18n（zh/en 各 13 键） | 孤儿键零消费：`title`、`groupIptv/groupVod/groupPlayback/groupLive/groupMusic`（仅 `groupLanguage` 在用）、`trayDownloading`（托盘接线已从 bootstrap 移除）、`searchRowMatches`/`searchResults`（搜索改版遗留，huya 同名键在用不相干）、`danmakuShowGifts`（被 `danmakuChatGiftLines`+`chatShowGiftsProvider` 取代）、`logDirectoryDefaultInUse`、`cacheClearDesc`/`cacheCleared`（该域已改用 `cacheClearPartial/cacheClearDone`，在用的是 recorder/music 域同名键）→ 两 locale 删除 26 行，重建 slang；已核实均不在 settings 搜索索引与备份清单中 |
+
+**P2（1）**
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| danmaku_panes.dart:430 | 弹幕字距滑杆 `semanticFormatter` 读闭包外的 `style.letterSpacing`（拖动时读屏永远播报拖动前旧值；同文件其余 17 处滑杆全部用回调参数 `value`）→ 改 `value.toStringAsFixed(1)` |
+
+**P3（12）**
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| danmaku_panes.dart `_resetAll` | 「恢复默认」漏同组开关：交互组三开关只重置两个（`danmakuHoldProvider` 连 `reset()` 都没有）、`miniDanmakuVisible` 不在清单，与「Restores every knob the flying layer owns」承诺不符 → hold controller 补 `reset() => set(value: true)`（对齐 danmaku_fixed 同款写法）并接入；`setMiniDanmakuVisible(value: true)` 接入；注释 nine→eleven |
+| danmaku_hold_provider.dart | 见上——补 `reset()` |
+| module_playback_settings.dart:71-82 | `setControlsAutoHideSeconds/setVolume` 直接 await StoragePrefs 写盘，是本目录唯一没包 try/catch 的控制器（store 关闭时异常从 unawaited 逃逸）→ 对齐目录统一口径 `on Object { // A preference; a closed store loses it. }` |
+| player_kernel_pane.dart `_resetMpvSettings`/`_applyOneClickPreset` | 顶层函数 confirm await 后走 `ref.read(...)`（宽窗布局下 pane 被就地换段后 ref 已失效）→ notifier 在 await 前捕获，await 后不经 ref |
+| room_card_pane.dart `_confirmReset` | ConsumerState 内 confirm 后直接 `ref.read` 且无 mounted → 预捕获 controller + `if (!(confirmed ?? false) || !mounted) return;`（对齐 danmaku/sites/data_cache 同款惯例） |
+| network_pane.dart 端口行 | 端口键入 0/99999 被 `normalizeAppProxyPort` 静默落默认 7897，uncontrolled 字段不回显、界面值与存储真值长期分叉 → 行内错误态：`_portError` 字段 + 越界时 description 换新键 `proxyPortInvalid`、不写盘；合法时清错误再写（部分输入/清空不误报） |
+| general_panes.dart AboutPane | `FutureBuilder(future: PackageInfo.fromPlatform())` 写在 build 里，页内任意 setState 重走 platform channel 并闪回 `…` → 模块级 lazy final `_packageInfo` 问一次 |
+| shared/widgets/app_dialog.dart:106 | `showAppConfirm` 默认 取消/确认 文案取自 kit `DsLocalizations` 而非 Slang（同目录 choice_dialog 用 `t.common.*`，同层不一致；约 30 处调用方未显式传 label 的落 kit 文案）→ 默认改 `t.common.cancel/confirm`，导入 translations 扩展 |
+| shared/grids/paged_card_list.dart | 翻页缺 in-flight 守卫与 `PagedCardGrid._turningPage` 不对称：同帧二次触发在父级 isLoading 反映前连发两次 load，`DsPagination.onChanged` 加载中不禁用 → 照抄 grid 的 `_turningPage`（setState+try/finally）+ pager 置 null（该组件当前零调用方，属对齐性修复） |
+| shared/grids/card_grid.dart `CardList` | `_endReached` 缺一次一发防抖（`CardGrid._askForMore` 有 `_asking` 且注释自述必要性；通知流每帧触发，父级 isLoading 滞后一帧）→ CardList 由 StatelessWidget 转 StatefulWidget（机械转换，字段全数保留，公开 API 不变），补同款 `_asking` + `whenComplete` 复位 |
+| shared/grids/room_cover_chip.dart | 文档承诺「the words ellipsize inside maxWidth」但 `maxLines` 默认 null → 超宽文本在 200px 内换行成多行胶囊；调用方 6 文件全部是短角标（徽章/时长/分区/热度）→ 默认 `maxLines ?? 1` + ellipsis（角标语义本就单行，成熟 App 角标不折行），文档改如实 |
+| shared/widgets（范围外顺带）bilimusic_downloads_view.dart:264 | 下载行 ETA 裸拼 `?eta`（形如 `1h 30m`），music/hongguo 同款 caption 都包 `t.settings.downloadEta`（「剩余 {time}」）→ 三端统一包 `downloadEta(time:)`，无需新键 |
+
+**录入 DEVIATIONS（2，不自动修改）**
+
+1. `danmaku.superChatIncludesMembership` 整条链路死置：provider 可持久化+已进 kSettingsProviders+备份行+l10n 键「会员进醒目留言」都备好，但全仓无 UI 开关行、零读取方，唯一存在理由 `room_super_chats.dart` 的 `removeMembershipCards()` 本身零调用——与已录 chatPanelWidth/downloadWriteLyric 同类（接线或拆除均涉可见行为/备份 schema，待产品决策）。
+2. 设置域两处 build 路径同步磁盘 IO：wallpaper_download_manager `_posterOf` 每行每 build `existsSync()`（传输 tick 高频 rebuild）与 background_panes `_sizeOf` 每次 build `lengthSync()`（单文件）——与已修的 bilimusic 每 tick stat 同型但规模限于可见行，缓存+失效时机属数据层重构，留待实测。
+
+**误报排除（代理下沉核对，均不改）**：app_layout `homeMenu.first` 空表（nav_visibility 三层兜底永不为空）；card_grid 除零（aspectRatio 全常量+骨架 `>0` 守卫）；download_details 固定高 360 超高（desen_ui panel Flexible+0.9 屏高钳制）；DownloadTaskCard fraction 未 clamp（kit progress 内部 clamp+NaN 防护）；AppDialog 内容超高（kit dialog Flexible+SingleChildScrollView+viewInsets）；PagedCardGrid 除零（pageSize 常量+kit pagination clamp）；底部安全区口径（shell viewPaddingOf+feedGutter 吃注入值+kit bottom_nav 自带 padding.bottom，链路复核闭合）；app_layout `kModulePages[landing]!`（module_navigation 覆盖全部模块）；生命周期总查 72 文件全部成对释放（app_shell/tv_page_shell/tv_focus_restorer/scroll_edge_controls 以 owner Element 为证人/room_live_preview+cover_preview_player epoch 全链路等）。
+
+**命令结果**：`dart run slang` 成功（0.33s）；`dart format`（12 个本轮 dart 文件）3 changed；`dart analyze lib` **No issues found!**
+
+未做运行时视觉验证，等用户构建后实测。可见变化优先核对：弹幕字距滑杆读屏播报、弹幕「恢复默认」现在带回按住冻结/mini 弹幕开关、代理端口越界行内报错、设置关于页版本行不再闪占位、RoomCoverChip 默认单行省略（hongguo 分类/直播分区等长角标从折行变省略号）。
 
 ## 轮次 E（第三循环）：hongguo / bilimusic 三审 — 2026-12-05
 

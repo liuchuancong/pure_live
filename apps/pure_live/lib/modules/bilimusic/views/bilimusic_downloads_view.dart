@@ -262,7 +262,9 @@ final class _BiliMusicDownloadsViewState extends ConsumerState<BiliMusicDownload
                 _ => [
                   if (!task.phase.isTerminal && task.progress != null) '${(task.progress! * 100).round()}%',
                   if (task.phase == BiliDownloadPhase.running && task.speed > 0) '${formatDownloadBytes(task.speed)}/s',
-                  ?eta,
+                  // The same "剩余 {time}" sentence music and hongguo caption
+                  // the ETA with, not the bare duration.
+                  if (eta != null) t.settings.downloadEta(time: eta),
                 ].join(' · '),
               };
 

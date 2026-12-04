@@ -71,14 +71,22 @@ final class ModulePlaybackSettingsController extends Notifier<ModulePlaybackSett
   Future<void> setControlsAutoHideSeconds(int value) async {
     final clamped = value.clamp(kControlsAutoHideSecondsMin, kControlsAutoHideSecondsMax);
     state = (controlsAutoHideSeconds: clamped, volume: state.volume);
-    await StoragePrefs.setInt(_autoHideKey, clamped);
+    try {
+      await StoragePrefs.setInt(_autoHideKey, clamped);
+    } on Object {
+      // A preference; a closed store loses it.
+    }
   }
 
   /// The volume a new handle starts on, stored for the current platform.
   Future<void> setVolume(double value) async {
     final clamped = value.clamp(0.0, 1.0);
     state = (controlsAutoHideSeconds: state.controlsAutoHideSeconds, volume: clamped);
-    await StoragePrefs.setDouble(_volumeKey, clamped);
+    try {
+      await StoragePrefs.setDouble(_volumeKey, clamped);
+    } on Object {
+      // A preference; a closed store loses it.
+    }
   }
 }
 

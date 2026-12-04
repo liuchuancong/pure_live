@@ -2993,7 +2993,6 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	final TranslationsEn _root; // ignore: unused_field
 
 	// Translations
-	@override String get title => 'Settings';
 	@override String get navGeneral => 'Browsing & window';
 	@override String get navPersonalization => 'Personalization';
 	@override String get navLive => 'Live';
@@ -3028,8 +3027,6 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get navFloatingWindow => 'Floating window & PiP';
 	@override String get groupData => 'Data';
 	@override String get groupAbout => 'About';
-	@override String get groupIptv => 'IPTV';
-	@override String get groupVod => 'Bilibili video';
 	@override String get generalDescription => 'Browsing, window and startup pages.';
 	@override String get appearanceDescription => 'Theme, typography and colours.';
 	@override String get personalizationDescription => 'Theme, appearance, background and navigation.';
@@ -3187,6 +3184,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get proxyHostDesc => 'The proxy server\'s address.';
 	@override String get proxyPort => 'Port';
 	@override String get proxyPortDesc => 'The port the proxy listens on.';
+	@override String get proxyPortInvalid => 'The port must be between 1 and 65535.';
 	@override String get proxyUsername => 'Username';
 	@override String get proxyUsernameDesc => 'Fill in when the proxy asks for credentials.';
 	@override String get proxyPassword => 'Password';
@@ -3398,7 +3396,6 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get trayClosePlayer => 'Close player';
 	@override String get trayOpenChat => 'Open chat';
 	@override String get trayRecording => 'Recording';
-	@override String get trayDownloading => 'Downloading';
 	@override String get trayQuitRecordingTitle => 'Stop recordings and quit?';
 	@override String trayQuitRecordingBody({required int count}) => '${count} recording(s) will stop and save before the app exits.';
 	@override String get trayQuitRecordingConfirm => 'Stop and quit';
@@ -3463,8 +3460,6 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get cacheSize => 'Current cache size';
 	@override String get cacheRefresh => 'Refresh';
 	@override String get cacheClear => 'Clear cache';
-	@override String get cacheClearDesc => 'Deletes every cached cover, avatar and site icon.';
-	@override String get cacheCleared => 'Cache cleared';
 	@override String get cacheLimit => 'Maximum cache size';
 	@override String get cacheLimitDesc => 'Past the cap, lower-priority and least-recently-used images go first.';
 	@override String get cacheFileCount => 'Cached files';
@@ -3506,9 +3501,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get preferPlatformDesc => 'The platform popular and areas open on.';
 	@override String get preferPlatformFilterHint => 'Search platforms';
 	@override String get preferPlatformFilterEmpty => 'No platforms match';
-	@override String get groupPlayback => 'Playback';
 	@override String get groupApp => 'App';
-	@override String get groupLive => 'Live';
 	@override String get navNavigation => 'Navigation bar';
 	@override String get navRefresh => 'Auto refresh';
 	@override String get navProxy => 'Network proxy';
@@ -3520,7 +3513,6 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get proxyDescription => 'The app-wide proxy every site request goes through.';
 	@override String get searchSettings => 'Search settings';
 	@override String get searchNoResults => 'No matching settings';
-	@override String get searchResults => 'Search results';
 	@override String get browseLayoutGroup => 'Card layout';
 	@override String get browseColumns => 'Cards per row';
 	@override String get browseColumnsHint => 'A pinned count asks for density: wider windows add columns instead of widening the cards.';
@@ -3535,7 +3527,6 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get navVodInterface => 'Interface';
 	@override String get vodInterfaceDescription => 'What the video page shows: the details block switch.';
 	@override String get vodPlaybackDescription => 'The opening rate, next action and details.';
-	@override String get groupMusic => 'Music';
 	@override String get navMusic => 'Music';
 	@override String get musicSettingsDescription => 'Playback, sound, lyrics, sources and downloads.';
 	@override String get navBiliMusic => 'BiliMusic';
@@ -4049,7 +4040,6 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get audiencePageDescription => 'The card figure, the concurrent-viewer preference and its platforms.';
 	@override String get searchSections => 'Sections';
 	@override String get searchRows => 'Settings';
-	@override String searchRowMatches({required String items}) => 'Matches: ${items}';
 	@override String get audienceMetric => 'Audience figure';
 	@override String get audienceMetricDesc => 'The figure cards lead with on popular and followed rooms.';
 	@override String get audienceAutomatic => 'Platform default';
@@ -4205,7 +4195,6 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get pauseOnPipCloseDesc => 'Closing the mini window pauses; returning resumes.';
 	@override String get chatGiftsAboveTier => 'Valuable gifts only';
 	@override String get superChatIncludesMembership => 'Memberships as cards';
-	@override String get danmakuShowGifts => 'Show gifts';
 	@override String get floatWindowSize => 'Floating window size';
 	@override String get floatWindowSizeDesc => 'Base window size; drag-resizing is remembered per orientation.';
 	@override String get floatWindowSmall => 'Small';
@@ -4285,7 +4274,6 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get logDirectory => 'Log folder';
 	@override String get logDirectoryResetTitle => 'Use the default folder';
 	@override String get logDirectoryResetDesc => 'Back to logs under the data folder; files already written stay where they are.';
-	@override String get logDirectoryDefaultInUse => 'The default folder is already in use.';
 	@override String get logCopyPath => 'Copy path';
 	@override String get logOpenFailed => 'Could not open the folder';
 	@override String get storageFolders => 'Storage locations';
@@ -8091,7 +8079,6 @@ extension on TranslationsEn {
 			'search.anchorUnsupported' => ({required String site}) => '${site} cannot search streamers; switch to “Rooms”.',
 			'search.anchorPlatforms' => ({required String sites}) => 'Anchor search covers: ${sites}.',
 			'search.webSearchUnavailableDesc' => 'The link is dead or the site has no web version yet.',
-			'settings.title' => 'Settings',
 			'settings.navGeneral' => 'Browsing & window',
 			'settings.navPersonalization' => 'Personalization',
 			'settings.navLive' => 'Live',
@@ -8126,8 +8113,6 @@ extension on TranslationsEn {
 			'settings.navFloatingWindow' => 'Floating window & PiP',
 			'settings.groupData' => 'Data',
 			'settings.groupAbout' => 'About',
-			'settings.groupIptv' => 'IPTV',
-			'settings.groupVod' => 'Bilibili video',
 			'settings.generalDescription' => 'Browsing, window and startup pages.',
 			'settings.appearanceDescription' => 'Theme, typography and colours.',
 			'settings.personalizationDescription' => 'Theme, appearance, background and navigation.',
@@ -8270,11 +8255,11 @@ extension on TranslationsEn {
 			'settings.autoRoomSwitch' => 'Move to the next follow when a room turns unwatchable',
 			'settings.autoRoomSwitchDesc' => 'When a room ends, the next follow takes over.',
 			'settings.liveAlert' => 'Live alerts',
-			_ => null,
-		} ?? switch (path) {
 			'settings.liveAlertDesc' => 'Notifies when a followed room goes live.',
 			'settings.liveAlertTags' => 'Alert tags',
 			'settings.liveAlertTagsDesc' => 'Only follows with the chosen tags.',
+			_ => null,
+		} ?? switch (path) {
 			'settings.liveAlertTagsAll' => 'All follows',
 			'settings.liveAlertTagsNone' => 'No tags yet; alerts cover every follow.',
 			'settings.liveAlertTagCount' => ({required Object selected}) => '${selected} selected',
@@ -8287,6 +8272,7 @@ extension on TranslationsEn {
 			'settings.proxyHostDesc' => 'The proxy server\'s address.',
 			'settings.proxyPort' => 'Port',
 			'settings.proxyPortDesc' => 'The port the proxy listens on.',
+			'settings.proxyPortInvalid' => 'The port must be between 1 and 65535.',
 			'settings.proxyUsername' => 'Username',
 			'settings.proxyUsernameDesc' => 'Fill in when the proxy asks for credentials.',
 			'settings.proxyPassword' => 'Password',
@@ -8498,7 +8484,6 @@ extension on TranslationsEn {
 			'settings.trayClosePlayer' => 'Close player',
 			'settings.trayOpenChat' => 'Open chat',
 			'settings.trayRecording' => 'Recording',
-			'settings.trayDownloading' => 'Downloading',
 			'settings.trayQuitRecordingTitle' => 'Stop recordings and quit?',
 			'settings.trayQuitRecordingBody' => ({required int count}) => '${count} recording(s) will stop and save before the app exits.',
 			'settings.trayQuitRecordingConfirm' => 'Stop and quit',
@@ -8563,8 +8548,6 @@ extension on TranslationsEn {
 			'settings.cacheSize' => 'Current cache size',
 			'settings.cacheRefresh' => 'Refresh',
 			'settings.cacheClear' => 'Clear cache',
-			'settings.cacheClearDesc' => 'Deletes every cached cover, avatar and site icon.',
-			'settings.cacheCleared' => 'Cache cleared',
 			'settings.cacheLimit' => 'Maximum cache size',
 			'settings.cacheLimitDesc' => 'Past the cap, lower-priority and least-recently-used images go first.',
 			'settings.cacheFileCount' => 'Cached files',
@@ -8606,9 +8589,7 @@ extension on TranslationsEn {
 			'settings.preferPlatformDesc' => 'The platform popular and areas open on.',
 			'settings.preferPlatformFilterHint' => 'Search platforms',
 			'settings.preferPlatformFilterEmpty' => 'No platforms match',
-			'settings.groupPlayback' => 'Playback',
 			'settings.groupApp' => 'App',
-			'settings.groupLive' => 'Live',
 			'settings.navNavigation' => 'Navigation bar',
 			'settings.navRefresh' => 'Auto refresh',
 			'settings.navProxy' => 'Network proxy',
@@ -8620,7 +8601,6 @@ extension on TranslationsEn {
 			'settings.proxyDescription' => 'The app-wide proxy every site request goes through.',
 			'settings.searchSettings' => 'Search settings',
 			'settings.searchNoResults' => 'No matching settings',
-			'settings.searchResults' => 'Search results',
 			'settings.browseLayoutGroup' => 'Card layout',
 			'settings.browseColumns' => 'Cards per row',
 			'settings.browseColumnsHint' => 'A pinned count asks for density: wider windows add columns instead of widening the cards.',
@@ -8635,7 +8615,6 @@ extension on TranslationsEn {
 			'settings.navVodInterface' => 'Interface',
 			'settings.vodInterfaceDescription' => 'What the video page shows: the details block switch.',
 			'settings.vodPlaybackDescription' => 'The opening rate, next action and details.',
-			'settings.groupMusic' => 'Music',
 			'settings.navMusic' => 'Music',
 			'settings.musicSettingsDescription' => 'Playback, sound, lyrics, sources and downloads.',
 			'settings.navBiliMusic' => 'BiliMusic',
@@ -8784,8 +8763,6 @@ extension on TranslationsEn {
 			'settings.deinterlaceAuto' => 'Auto',
 			'settings.deinterlaceOff' => 'Off',
 			'settings.deinterlaceOn' => 'On (interlaced sources only)',
-			_ => null,
-		} ?? switch (path) {
 			'settings.hwdecCodecs' => 'Hardware codecs',
 			'settings.hwdecCodecsDesc' => 'Drop a codec here when it glitches.',
 			'settings.hwdecCodecsAll' => 'All codecs',
@@ -8795,6 +8772,8 @@ extension on TranslationsEn {
 			'settings.audioExclusive' => 'Audio exclusive',
 			'settings.audioExclusiveDesc' => 'Takes the audio device; other apps fall silent.',
 			'settings.forceDestroy' => 'Force Stop Player',
+			_ => null,
+		} ?? switch (path) {
 			'settings.forceDestroyDesc' => 'Destroys the player on leaving; off keeps it for the next room.',
 			'settings.mpvAdvanced' => 'mpv advanced',
 			'settings.mpvReset' => 'Restore the player defaults',
@@ -9151,7 +9130,6 @@ extension on TranslationsEn {
 			'settings.audiencePageDescription' => 'The card figure, the concurrent-viewer preference and its platforms.',
 			'settings.searchSections' => 'Sections',
 			'settings.searchRows' => 'Settings',
-			'settings.searchRowMatches' => ({required String items}) => 'Matches: ${items}',
 			'settings.audienceMetric' => 'Audience figure',
 			'settings.audienceMetricDesc' => 'The figure cards lead with on popular and followed rooms.',
 			'settings.audienceAutomatic' => 'Platform default',
@@ -9298,8 +9276,6 @@ extension on TranslationsEn {
 			'settings.youtubeAllChatDesc' => 'On asks for every message; off stays Top chat.',
 			'settings.preferH264' => 'Huya: prefer H.264',
 			'settings.preferH264Desc' => 'Picks H.264 when the platform offers several.',
-			_ => null,
-		} ?? switch (path) {
 			'settings.clipboardRoomTitle' => 'Open the room from the clipboard?',
 			'settings.clipboardRoomDesc' => ({required Object platform, required Object roomId}) => 'Found a ${platform} room ${roomId}. Open it?',
 			'settings.clipboardRoomOpen' => 'Open room',
@@ -9309,8 +9285,9 @@ extension on TranslationsEn {
 			'settings.pauseOnPipCloseDesc' => 'Closing the mini window pauses; returning resumes.',
 			'settings.chatGiftsAboveTier' => 'Valuable gifts only',
 			'settings.superChatIncludesMembership' => 'Memberships as cards',
-			'settings.danmakuShowGifts' => 'Show gifts',
 			'settings.floatWindowSize' => 'Floating window size',
+			_ => null,
+		} ?? switch (path) {
 			'settings.floatWindowSizeDesc' => 'Base window size; drag-resizing is remembered per orientation.',
 			'settings.floatWindowSmall' => 'Small',
 			'settings.floatWindowMedium' => 'Medium',
@@ -9389,7 +9366,6 @@ extension on TranslationsEn {
 			'settings.logDirectory' => 'Log folder',
 			'settings.logDirectoryResetTitle' => 'Use the default folder',
 			'settings.logDirectoryResetDesc' => 'Back to logs under the data folder; files already written stay where they are.',
-			'settings.logDirectoryDefaultInUse' => 'The default folder is already in use.',
 			'settings.logCopyPath' => 'Copy path',
 			'settings.logOpenFailed' => 'Could not open the folder',
 			'settings.storageFolders' => 'Storage locations',
@@ -9812,8 +9788,6 @@ extension on TranslationsEn {
 			'vod.views' => 'Views',
 			'vod.score' => 'Rating',
 			'vod.danmaku' => 'Danmaku',
-			_ => null,
-		} ?? switch (path) {
 			'vod.likes' => 'Likes',
 			'vod.coins' => 'Coins',
 			'vod.favorites' => 'Favourites',
@@ -9826,6 +9800,8 @@ extension on TranslationsEn {
 			'vod.seasonFollow' => 'Follow',
 			'vod.seasonFollowOn' => 'Now following',
 			'vod.seasonFollowOff' => 'Follow removed',
+			_ => null,
+		} ?? switch (path) {
 			'vod.seasonFollowFailed' => 'Follow action failed',
 			'vod.description' => 'Description',
 			'vod.noDescription' => 'This video has no description.',

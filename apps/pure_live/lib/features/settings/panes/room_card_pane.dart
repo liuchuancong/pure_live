@@ -188,6 +188,7 @@ final class _RoomCardPreviewPageState extends ConsumerState<RoomCardPreviewPage>
   /// Asks before every switch goes back to the designed default, then does it.
   Future<void> _confirmReset(BuildContext context) async {
     final t = context.t;
+    final controller = ref.read(roomCardSettingsProvider.notifier);
     final confirmed = await showAppDialog<bool>(
       context: context,
       builder: (context) => AppDialog(
@@ -208,7 +209,8 @@ final class _RoomCardPreviewPageState extends ConsumerState<RoomCardPreviewPage>
         ],
       ),
     );
-    if (confirmed ?? false) await ref.read(roomCardSettingsProvider.notifier).reset();
+    if (!(confirmed ?? false) || !mounted) return;
+    await controller.reset();
   }
 }
 
