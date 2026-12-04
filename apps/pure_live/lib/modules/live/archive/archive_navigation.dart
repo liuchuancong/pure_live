@@ -56,20 +56,31 @@ final class ArchivePlayerRequest {
 /// route's push and no page imports another's page. Back may close the
 /// catalog while the live decoder is still stopping — never decide whether
 /// to resume until the owning retirement callback has settled.
-Future<bool> openArchives(
+///
+/// The answer names two facts: `walked` whether the catalog opened at
+/// all, and `parked` whether the walk actually parked the room's decoder
+/// by calling [beforePlay] — a room the viewer had personally paused was
+/// never parked, and only a parked one plays again after the walk.
+Future<({bool walked, bool parked})> openArchives(
   BuildContext context, {
   required Future<Object?> Function(ArchiveArguments arguments) push,
   LiveRoom? room,
   Future<void> Function()? beforePlay,
 }) async {
   var entering = Future<void>.value();
+  var parked = false;
   var retirement = Future<void>.value();
   Object? retirementError;
   try {
     await push(
       ArchiveArguments(
         room: room,
-        beforePlay: beforePlay == null ? null : () => entering = Future<void>.sync(beforePlay),
+        beforePlay: beforePlay == null
+            ? null
+            : () {
+                parked = true;
+                return entering = Future<void>.sync(beforePlay);
+              },
         onRetire: (future) {
           retirement = future.then<void>(
             (_) {},
@@ -83,13 +94,13 @@ Future<bool> openArchives(
     await entering;
     await retirement;
     if (retirementError != null) throw StateError('Archive native retirement failed');
-    return true;
+    return (walked: true, parked: parked);
   } on Object {
     await entering.catchError((Object _) {});
     await retirement.catchError((Object _) {});
     if (context.mounted) {
       showDsToast(context: context, title: context.t.room.replayOpenFailed, status: DsStatus.danger);
     }
-    return false;
+    return (walked: false, parked: parked);
   }
 }

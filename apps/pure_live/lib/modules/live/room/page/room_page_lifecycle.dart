@@ -38,6 +38,17 @@ extension _RoomPageLifecycle on _RoomPageState {
     // this answers to and calls in whenever any of them changes.
     final room = ref.read(roomProvider);
     final connecting = room.room != null && !room.pictureReady && room.handle == null && !room.playback.playing;
+    // A same-page switch inherits the previous room's armed clock: its beat
+    // says nothing about how long this room has been trying, and firing it
+    // would mark the fresh room slow while it is still young.
+    final roomRef = room.room == null ? null : (room.room!.ref.platform, room.room!.ref.roomId);
+    if (roomRef != _slowRoomRef) {
+      _slowRoomRef = roomRef;
+      if (connecting && _slowTimer != null) {
+        _slowTimer?.cancel();
+        _slowTimer = null;
+      }
+    }
     if (connecting && _slowTimer == null) {
       // The flag is window-global and the previous room's page can die with
       // it up (its timer fired, then the viewer left before any reset) — a

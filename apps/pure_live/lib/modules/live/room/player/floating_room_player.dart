@@ -240,10 +240,13 @@ final class _FloatingRoomPlayerViewState extends ConsumerState<FloatingRoomPlaye
 
   @override
   Widget build(BuildContext context) {
-    final (handle, roomRef, mediaAspectRatio, audioOnly) = ref.watch(
-      roomProvider.select((state) => (state.handle, state.room?.ref, state.mediaAspectRatio, state.audioOnly)),
+    // The room object, not just its ref: a slow-refresh merge keeps the ref
+    // while rewriting the metadata, and an audio-only window's cover and
+    // title would otherwise hold the entry-time snapshot for good (the
+    // chrome's identity watches the room itself and does move).
+    final (handle, liveRoom, mediaAspectRatio, audioOnly) = ref.watch(
+      roomProvider.select((state) => (state.handle, state.room, state.mediaAspectRatio, state.audioOnly)),
     );
-    final liveRoom = roomRef == null ? null : ref.read(roomProvider).room;
     ref.listen<PlayerHandle?>(roomProvider.select((state) => state.handle), (previous, next) {
       if (next == null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {

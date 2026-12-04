@@ -62,16 +62,17 @@ part 'player_surface_top_bar.dart';
 /// again after the walk to resume what it parked.
 Future<void> _openReplays(BuildContext context, WidgetRef ref, LiveRoom room) async {
   final controller = ref.read(roomProvider.notifier);
-  final walked = await openArchives(
+  final walk = await openArchives(
     context,
     room: room,
     push: (arguments) => context.push<Object?>(RouteNames.archive, extra: arguments),
     beforePlay: controller.pause,
   );
-  if (!walked || !context.mounted) return;
-  // A decoder parked by the walk plays again; a room the viewer had
-  // personally paused keeps their choice.
-  if (pictureStateOf(context.t, ref.read(roomProvider)).kind == RoomPictureKind.paused) {
+  if (!walk.walked || !context.mounted) return;
+  // Only a decoder the walk itself parked plays again — the pause flag
+  // cannot tell a personal pause from the walk's own, and the walk's
+  // `parked` word is what the comment always claimed.
+  if (walk.parked && pictureStateOf(context.t, ref.read(roomProvider)).kind == RoomPictureKind.paused) {
     await controller.togglePlayPause();
   }
 }
@@ -1002,8 +1003,9 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                       onPointerSignal: (event) {
                         // The lock and the open catalogue both own the wheel:
                         // scrolling over a quality card must not turn the
-                        // volume under it.
-                        if (_locked || _panelOpen) return;
+                        // volume under it — nor over the danmaku settings,
+                        // whose sliders would slide with it.
+                        if (_locked || _panelOpen || _danmakuSettingsOpen) return;
                         if (event is PointerScrollEvent && event.scrollDelta.dy != 0) {
                           _wheelVolume(event.scrollDelta.dy);
                         }
@@ -1020,7 +1022,12 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                         onSecondaryTapUp: (_) {
                           _releaseDanmaku();
                           if (_locked || mini) return;
+                          // The right press dismisses the overlays the same
+                          // single click would — a settings panel left up
+                          // would ride onto the fullscreen presentation with
+                          // its barrier still eating clicks.
                           _hidePicker();
+                          _closeDanmakuSettings();
                           final committed = ref.read(roomProvider).handle?.id;
                           if (committed == null) return;
                           unawaited(ref.read(roomPresentationProvider.notifier).toggleWindowFullscreen(committed));
@@ -1359,8 +1366,11 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                     ),
                   // The TV keeps the full strip: the ten-foot room owns the
                   // whole screen, so the identity, the follow and the verbs all
-                  // belong on it, on one reachable row.
-                  if (widget.showTopBar && showBar && !mini && widget.tv)
+                  // belong on it, on one reachable row. A locked picture keeps
+                  // the strip like the pointer paths do — the more pill is the
+                  // only way back to the unlock, and a strip that hid would
+                  // leave the remote in a room it cannot un-blind.
+                  if (widget.showTopBar && (showBar || _locked) && !mini && widget.tv)
                     PositionedDirectional(
                       top: 0,
                       start: 0,

@@ -59,7 +59,6 @@ import 'package:pure_live/shared/shared.dart';
 export 'room_layout_mode.dart';
 
 part 'room_page_bar.dart';
-part 'room_page_compact.dart';
 part 'room_page_hero.dart';
 part 'room_page_lifecycle.dart';
 part 'room_page_layouts.dart';
@@ -102,6 +101,10 @@ final class RoomPage extends ConsumerStatefulWidget {
 
 final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingObserver, RouteAware {
   Timer? _slowTimer;
+
+  /// The room the slow clock above was armed for: a same-page switch leaves
+  /// the previous room's timer standing, and the new room starts honest.
+  (String, String)? _slowRoomRef;
 
   /// The presentation controller and player in hand, kept so the page's
   /// disposal can leave a fullscreen or a small window even when the viewer
@@ -756,27 +759,38 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
       chatColumn: (tv || layoutMode == RoomLayoutMode.theaterWorkspace) && wideWindow,
       canCaptureScreenshot: handle?.canCaptureScreenshot ?? false,
     );
-    VoidCallback shortcutAction(RoomShortcutAction action) => switch (action) {
-      RoomShortcutAction.playPause => () => unawaited(ref.read(roomProvider.notifier).togglePlayPause()),
-      RoomShortcutAction.fullscreen => _toggleFullscreenVerb,
-      RoomShortcutAction.systemFullscreen => _enterSystemFullscreen,
-      RoomShortcutAction.leave => leave,
-      RoomShortcutAction.volumeUp => () => nudgeVolume(volumeStep),
-      RoomShortcutAction.volumeDown => () => nudgeVolume(-volumeStep),
-      RoomShortcutAction.mute => () => unawaited(
-        ref.read(roomProvider.notifier).setMuted(value: !ref.read(roomProvider).muted),
-      ),
-      RoomShortcutAction.chatColumn => toggleChatColumn,
-      // A frame of the stream, for when it misbehaves.
-      RoomShortcutAction.screenshot => () {
-        final handle = ref.read(roomProvider).handle;
-        if (handle == null || !handle.canCaptureScreenshot) return;
-        unawaited(takeRoomScreenshot(context, ref, handle));
-      },
-      RoomShortcutAction.stats => () => ref.read(playerStatsVisibleProvider.notifier).toggle(),
-      RoomShortcutAction.retry => () => unawaited(ref.read(roomProvider.notifier).retry()),
-      RoomShortcutAction.help => () => unawaited(showRoomShortcuts(context, shortcuts)),
-    };
+    VoidCallback shortcutAction(RoomShortcutAction action) {
+      // The lock mutes the keyboard the way the surface mutes the wheel, the
+      // drag and the tap: a viewer who locked the picture reached across
+      // neither. Only leaving the room and the shortcuts' own help stay
+      // live — read at dispatch time, so a lock flipped after this map was
+      // built still holds.
+      if (_controlsLock.value && action != RoomShortcutAction.leave && action != RoomShortcutAction.help) {
+        return () {};
+      }
+      return switch (action) {
+        RoomShortcutAction.playPause => () => unawaited(ref.read(roomProvider.notifier).togglePlayPause()),
+        RoomShortcutAction.fullscreen => _toggleFullscreenVerb,
+        RoomShortcutAction.systemFullscreen => _enterSystemFullscreen,
+        RoomShortcutAction.leave => leave,
+        RoomShortcutAction.volumeUp => () => nudgeVolume(volumeStep),
+        RoomShortcutAction.volumeDown => () => nudgeVolume(-volumeStep),
+        RoomShortcutAction.mute => () => unawaited(
+          ref.read(roomProvider.notifier).setMuted(value: !ref.read(roomProvider).muted),
+        ),
+        RoomShortcutAction.chatColumn => toggleChatColumn,
+        // A frame of the stream, for when it misbehaves.
+        RoomShortcutAction.screenshot => () {
+          final handle = ref.read(roomProvider).handle;
+          if (handle == null || !handle.canCaptureScreenshot) return;
+          unawaited(takeRoomScreenshot(context, ref, handle));
+        },
+        RoomShortcutAction.stats => () => ref.read(playerStatsVisibleProvider.notifier).toggle(),
+        RoomShortcutAction.retry => () => unawaited(ref.read(roomProvider.notifier).retry()),
+        RoomShortcutAction.help => () => unawaited(showRoomShortcuts(context, shortcuts)),
+      };
+    }
+
     final keys = <ShortcutActivator, VoidCallback>{
       for (final binding in shortcuts)
         for (final activator in binding.keys)

@@ -1492,6 +1492,7 @@ class _Translations$multiview$en extends Translations$multiview$zh_CN {
 	@override String get pickerFillLiveFollows => 'Fill live follows';
 	@override String pickerFillAdded({required int count}) => 'Added ${count} live rooms';
 	@override String get pickerNoLiveFollows => 'No live followed rooms available';
+	@override String get pickerFillAllOnWall => 'Every live follow is already on the wall';
 	@override String get pickerRefreshFollows => 'Refresh follows';
 	@override String get pickerSearchAll => 'Search all';
 	@override String get pickerSearchPrompt => 'Search streamer/title, or paste link / site:id';
@@ -6660,6 +6661,7 @@ extension on TranslationsEn {
 			'multiview.pickerFillLiveFollows' => 'Fill live follows',
 			'multiview.pickerFillAdded' => ({required int count}) => 'Added ${count} live rooms',
 			'multiview.pickerNoLiveFollows' => 'No live followed rooms available',
+			'multiview.pickerFillAllOnWall' => 'Every live follow is already on the wall',
 			'multiview.pickerRefreshFollows' => 'Refresh follows',
 			'multiview.pickerSearchAll' => 'Search all',
 			'multiview.pickerSearchPrompt' => 'Search streamer/title, or paste link / site:id',
@@ -6722,9 +6724,9 @@ extension on TranslationsEn {
 			'music.spectrumStyleBars' => 'Bars',
 			'music.spectrumStyleCircle' => 'Ring',
 			'music.spectrumStyleWave' => 'Wave',
-			'music.uiReset' => 'Reset display',
 			_ => null,
 		} ?? switch (path) {
+			'music.uiReset' => 'Reset display',
 			'music.uiResetDesc' => 'Show every interface element turned off above again',
 			'music.searchTypeGroup' => 'Search type',
 			'music.searchTypeSongs' => 'Songs',
@@ -7236,9 +7238,9 @@ extension on TranslationsEn {
 			'music.eqAnalysis' => 'Loudness probe',
 			'music.eqMeterNote' => 'Loudness level meter (M = 400 ms momentary, S = 3 s short-term), not an FFT spectrum — mpv exposes no raw spectrum.',
 			'music.eqNodesTitle' => 'Parametric EQ',
-			'music.eqNodesAdd' => 'Add node',
 			_ => null,
 		} ?? switch (path) {
+			'music.eqNodesAdd' => 'Add node',
 			'music.eqNodeFrequency' => 'Frequency',
 			'music.eqNodeQ' => 'Q',
 			'music.eqNodeEnabled' => 'Enable node',
@@ -7750,9 +7752,9 @@ extension on TranslationsEn {
 			'recorder.statePaused' => 'Paused',
 			'recorder.lastRecordingAt' => ({required Object time}) => 'Last recorded ${time}',
 			'recorder.segmentsCount' => ({required Object count}) => '${count} parts',
-			'recorder.listView' => 'List view',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.listView' => 'List view',
 			'recorder.gridView' => 'Grid view',
 			'recorder.segmentProgress' => ({required Object count, required Object minutes}) => 'Part ${count} · every ${minutes} min',
 			'recorder.roomSettings' => 'Room settings',
@@ -8264,9 +8266,9 @@ extension on TranslationsEn {
 			'settings.languageSimplifiedChinese' => 'Simplified Chinese',
 			'settings.languageEnglish' => 'English',
 			'settings.refreshGroup' => 'Refresh',
-			'settings.followsAutoRefresh' => 'Refresh follows automatically',
 			_ => null,
 		} ?? switch (path) {
+			'settings.followsAutoRefresh' => 'Refresh follows automatically',
 			'settings.followsAutoRefreshDesc' => 'Refreshes the follow list on an interval while the page is open.',
 			'settings.autoRoomSwitch' => 'Move to the next follow when a room turns unwatchable',
 			'settings.autoRoomSwitchDesc' => 'When a room ends, the next follow takes over.',
@@ -8778,9 +8780,9 @@ extension on TranslationsEn {
 			'settings.deinterlaceOff' => 'Off',
 			'settings.deinterlaceOn' => 'On (interlaced sources only)',
 			'settings.hwdecCodecs' => 'Hardware codecs',
-			'settings.hwdecCodecsDesc' => 'Drop a codec here when it glitches.',
 			_ => null,
 		} ?? switch (path) {
+			'settings.hwdecCodecsDesc' => 'Drop a codec here when it glitches.',
 			'settings.hwdecCodecsAll' => 'All codecs',
 			'settings.hwdecCodecsH264Hevc' => 'H264 + HEVC',
 			'settings.hwdecCodecsH264HevcVp9' => 'H264 + HEVC + VP9',
@@ -9292,9 +9294,9 @@ extension on TranslationsEn {
 			'settings.preferH264Desc' => 'Picks H.264 when the platform offers several.',
 			'settings.clipboardRoomTitle' => 'Open the room from the clipboard?',
 			'settings.clipboardRoomDesc' => ({required Object platform, required Object roomId}) => 'Found a ${platform} room ${roomId}. Open it?',
-			'settings.clipboardRoomOpen' => 'Open room',
 			_ => null,
 		} ?? switch (path) {
+			'settings.clipboardRoomOpen' => 'Open room',
 			'settings.backgroundAudioOnly' => 'Audio only in background',
 			'settings.backgroundAudioOnlyDesc' => 'Background keeps the sound only; picture returns on resume.',
 			'settings.pauseOnPipClose' => 'Pause when picture-in-picture closes',
@@ -9806,9 +9808,9 @@ extension on TranslationsEn {
 			'vod.coins' => 'Coins',
 			'vod.favorites' => 'Favourites',
 			'vod.likeNow' => 'Like',
-			'vod.liked' => 'Liked',
 			_ => null,
 		} ?? switch (path) {
+			'vod.liked' => 'Liked',
 			'vod.likeFailed' => 'Like failed',
 			'vod.followUp' => 'Follow',
 			'vod.followedUp' => 'Following',

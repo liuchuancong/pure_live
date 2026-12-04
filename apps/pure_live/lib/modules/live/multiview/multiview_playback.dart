@@ -217,8 +217,14 @@ class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
       }
     });
     ref.onDispose(_releaseAll);
+    // A rebuild (a dependency the kernel or the presentation chain rewrote)
+    // disposes the sessions and publishes the blank state below — while the
+    // page on top is still active. The page's own `setActive` would early
+    // -return on the unchanged flag, so the wall has to wake itself: one
+    // deferred sync re-opens the panes it just lost.
+    if (_active) Timer.run(_sync);
     return (
-      active: false,
+      active: _active,
       allMuted: false,
       selected: null,
       panes: const <int, MultiviewPanePlayback>{},
@@ -507,11 +513,25 @@ class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
     final epoch = ++session.epoch;
     bool stale() => session.disposed || epoch != session.epoch;
     try {
-      final room = known ?? await _roomOf(session.identity);
+      // A remembered room usually saves the resolve — but the direct-add path
+      // remembers a placeholder (site and id, no anchor), and pinning it
+      // would keep the pane's title and the media session nameless for the
+      // whole session. One without an anchor resolves like an unknown room;
+      // a lookup that fails still plays on the placeholder's word.
+      var room = known;
+      if (room == null || (room.anchor?.name.trim().isEmpty ?? true)) {
+        try {
+          final resolved = await _roomOf(session.identity);
+          if (!stale()) room = resolved;
+        } on _PaneOpenFailure {
+          if (room == null) rethrow;
+        }
+      }
       if (stale()) return;
-      session.room = room;
-      _knownRooms[session.identity] = room;
-      final site = ref.read(sitesProvider).getById(room.ref.platform);
+      final paneRoom = room!;
+      session.room = paneRoom;
+      _knownRooms[session.identity] = paneRoom;
+      final site = ref.read(sitesProvider).getById(paneRoom.ref.platform);
       final capability = site?.capability<LivePlaybackProvider>();
       if (capability == null) {
         _fail(session, 'the site has no playback capability');
@@ -519,7 +539,7 @@ class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
       }
       session.capability = capability;
       final qualities = await capability
-          .getQualities(room: room)
+          .getQualities(room: paneRoom)
           .then(
             (answer) => answer.fold((error) => throw _PaneOpenFailure(error.message, error), (qualities) => qualities),
           );
@@ -549,11 +569,11 @@ class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
         LiveSourceRequest(
           sources: roomSourcesOf(
             lines,
-            title: room.content.title,
-            artist: room.anchor?.name,
-            artUri: room.content.coverUrl,
+            title: paneRoom.content.title,
+            artist: paneRoom.anchor?.name,
+            artUri: paneRoom.content.coverUrl,
           ),
-          title: room.content.title,
+          title: paneRoom.content.title,
           allowEngineFallback: true,
           engineOptions: _storedEngineOptions(),
         ),

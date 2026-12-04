@@ -626,7 +626,16 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
         .addRooms(live, autoExpand: !hasEmpty || wall.layout.isAuto, maxPanes: _deviceMaxPanes);
     if (!mounted) return;
     if (added == 0) {
-      showDsToast(context: context, title: context.t.multiview.pickerNoLiveFollows);
+      // Zero is two different facts from "nothing live": a wall already at
+      // its panes' limit still has candidates worth naming, and a wall that
+      // holds every live follow already did what the fill meant.
+      final onWall = wall.slots.whereType<String>().toSet();
+      final fresh = live.any((room) => !onWall.contains(room.ref.identityKey));
+      showDsToast(
+        context: context,
+        title: fresh ? context.t.multiview.wallFull : context.t.multiview.pickerFillAllOnWall,
+        status: fresh ? DsStatus.warning : DsStatus.info,
+      );
       return;
     }
     showDsToast(

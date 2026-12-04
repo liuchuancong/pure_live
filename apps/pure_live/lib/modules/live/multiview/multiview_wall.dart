@@ -597,7 +597,7 @@ final class _PaneTile extends ConsumerWidget {
                             gradient: LinearGradient(
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
-                              colors: [Color(0x99000000), Color(0x00000000)],
+                              colors: [OnVideoColors.paneGlass, OnVideoColors.clear],
                             ),
                           ),
                         ),
@@ -929,7 +929,7 @@ final class _PaneTile extends ConsumerWidget {
         MediaPlayerView(handle: handle, fit: fit.boxFit),
         if (playback.paused)
           const ColoredBox(
-            color: Color(0x66000000),
+            color: OnVideoColors.dimLight,
             child: Center(child: DsIcon(DsIcons.pause, size: 28, color: OnVideoColors.foreground)),
           ),
       ],
@@ -1113,31 +1113,35 @@ final class _PaneMoreMenu extends StatelessWidget {
         DsMenuItem(leading: const DsIcon(DsIcons.replace), label: Text(t.multiview.replacePane), onPressed: onReplace),
         DsMenuItem(leading: const DsIcon(DsIcons.externalLink), label: Text(t.multiview.openRoom), onPressed: onOpen),
       ],
-      builder: (context, controller, _) => DsPressable(
-        semanticLabel: label,
-        onPressed: controller.toggle,
-        builder: (context, states, _) {
-          final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
-          return DsFocusRing(
-            focused: states.contains(WidgetState.focused),
-            borderRadius: BorderRadius.circular(7),
-            child: Container(
-              width: 26,
-              height: 26,
-              decoration: DsBoxDecoration(
-                color: lit ? OnVideoColors.inkHover : null,
-                borderRadius: BorderRadius.circular(7),
-              ),
-              child: Center(
-                child: DsIcon(
-                  DsIcons.ellipsis,
-                  size: 14,
-                  color: lit ? OnVideoColors.foreground : OnVideoColors.inkMuted,
+      builder: (context, controller, _) => DsTooltip(
+        message: label,
+        excludeFromSemantics: true,
+        child: DsPressable(
+          semanticLabel: label,
+          onPressed: controller.toggle,
+          builder: (context, states, _) {
+            final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+            return DsFocusRing(
+              focused: states.contains(WidgetState.focused),
+              borderRadius: BorderRadius.circular(7),
+              child: Container(
+                width: 26,
+                height: 26,
+                decoration: DsBoxDecoration(
+                  color: lit ? OnVideoColors.inkHover : null,
+                  borderRadius: BorderRadius.circular(7),
+                ),
+                child: Center(
+                  child: DsIcon(
+                    DsIcons.ellipsis,
+                    size: 14,
+                    color: lit ? OnVideoColors.foreground : OnVideoColors.inkMuted,
+                  ),
                 ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }

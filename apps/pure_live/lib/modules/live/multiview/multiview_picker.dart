@@ -613,6 +613,29 @@ final class _MultiviewPickerBodyState extends ConsumerState<_MultiviewPickerBody
       );
     }
     if (search.rooms.isEmpty) {
+      // An empty answer with an error in hand is a failure, not a no-match:
+      // the first search where every platform refused would otherwise read
+      // as "nothing found" with no way back — the room switcher's search
+      // says the error and offers the retry.
+      final error = search.error;
+      if (error != null) {
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.all(DsSpace.s16),
+            child: DsEmptyState(
+              icon: const DsIcon(DsIcons.cloudOff),
+              title: Text(t.common.loadFailed),
+              description: Text(error.message),
+              actions: [
+                DsButton(
+                  onPressed: () => unawaited(ref.read(searchProvider.notifier).retry()),
+                  child: Text(t.common.retry),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(DsSpace.s16),
@@ -794,7 +817,7 @@ final class _PickerRoomCard extends StatelessWidget {
                           color: colors.control,
                           child: Center(child: DsIcon(DsIcons.tv, size: 16, color: colors.textSubtle)),
                         ),
-                      if (!isLive) const ColoredBox(color: Color(0x66000000)),
+                      if (!isLive) const ColoredBox(color: OnVideoColors.dimLight),
                       PositionedDirectional(
                         top: 4,
                         start: 4,

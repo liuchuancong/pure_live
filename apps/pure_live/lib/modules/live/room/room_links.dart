@@ -86,14 +86,16 @@ Future<void> openAnchorVideos(BuildContext context, WidgetRef ref, LiveRoom room
 /// paused it.
 Future<void> _openReplayCatalog(BuildContext context, WidgetRef ref, LiveRoom room) async {
   final controller = ref.read(roomProvider.notifier);
-  final walked = await openArchives(
+  final walk = await openArchives(
     context,
     room: room,
     push: (arguments) => context.push<Object?>(RouteNames.archive, extra: arguments),
     beforePlay: controller.pause,
   );
-  if (!walked || !context.mounted) return;
-  if (pictureStateOf(context.t, ref.read(roomProvider)).kind == RoomPictureKind.paused) {
+  if (!walk.walked || !context.mounted) return;
+  // Only a decoder the walk itself parked plays again; a room the viewer
+  // had personally paused keeps their choice.
+  if (walk.parked && pictureStateOf(context.t, ref.read(roomProvider)).kind == RoomPictureKind.paused) {
     await controller.togglePlayPause();
   }
 }

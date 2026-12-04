@@ -58,6 +58,7 @@
   "pickerFillLiveFollows": "一键填满开播关注",
   "pickerFillAdded": "已填入 {count: int} 个开播直播间",
   "pickerNoLiveFollows": "当前没有可填入的开播关注",
+  "pickerFillAllOnWall": "开播关注都已在墙上",
   "pickerRefreshFollows": "刷新关注",
   "pickerSearchAll": "搜全平台",
   "pickerSearchPrompt": "搜主播/标题，或粘贴链接 / 平台:房间号",

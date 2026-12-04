@@ -76,7 +76,10 @@ extension _PlayerSurfacePictureGestures on _PlayerSurfaceState {
         isLocal: item.id?.startsWith('local-') ?? false,
       );
     } finally {
-      ref.read(barrageProvider)?.resumeAllPaused();
+      // The room can be gone by the time the sheet closes (a switch under an
+      // open panel disposes this surface); a disposed element's `ref`
+      // throws, and the paused items die with the room's pipeline anyway.
+      if (mounted) ref.read(barrageProvider)?.resumeAllPaused();
     }
   }
 

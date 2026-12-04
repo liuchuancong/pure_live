@@ -4148,6 +4148,9 @@ class Translations$multiview$zh_CN {
 	/// zh-CN: '当前没有可填入的开播关注'
 	String get pickerNoLiveFollows => '当前没有可填入的开播关注';
 
+	/// zh-CN: '开播关注都已在墙上'
+	String get pickerFillAllOnWall => '开播关注都已在墙上';
+
 	/// zh-CN: '刷新关注'
 	String get pickerRefreshFollows => '刷新关注';
 
@@ -16371,6 +16374,7 @@ extension on Translations {
 			'multiview.pickerFillLiveFollows' => '一键填满开播关注',
 			'multiview.pickerFillAdded' => ({required int count}) => '已填入 ${count} 个开播直播间',
 			'multiview.pickerNoLiveFollows' => '当前没有可填入的开播关注',
+			'multiview.pickerFillAllOnWall' => '开播关注都已在墙上',
 			'multiview.pickerRefreshFollows' => '刷新关注',
 			'multiview.pickerSearchAll' => '搜全平台',
 			'multiview.pickerSearchPrompt' => '搜主播/标题，或粘贴链接 / 平台:房间号',
@@ -16433,9 +16437,9 @@ extension on Translations {
 			'music.spectrumStyleBars' => '柱状',
 			'music.spectrumStyleCircle' => '圆形',
 			'music.spectrumStyleWave' => '波形',
-			'music.uiReset' => '恢复默认显示',
 			_ => null,
 		} ?? switch (path) {
+			'music.uiReset' => '恢复默认显示',
 			'music.uiResetDesc' => '重新显示上面关闭的全部界面元素',
 			'music.searchTypeGroup' => '搜索类型',
 			'music.searchTypeSongs' => '歌曲',
@@ -16947,9 +16951,9 @@ extension on Translations {
 			'music.eqAnalysis' => '响度探针',
 			'music.eqMeterNote' => '响度表（M=400ms 瞬时，S=3s 短期），不是 FFT 频谱——mpv 不提供原始频谱。',
 			'music.eqNodesTitle' => '参数均衡器',
-			'music.eqNodesAdd' => '添加节点',
 			_ => null,
 		} ?? switch (path) {
+			'music.eqNodesAdd' => '添加节点',
 			'music.eqNodeFrequency' => '频率',
 			'music.eqNodeQ' => 'Q 值',
 			'music.eqNodeEnabled' => '启用节点',
@@ -17461,9 +17465,9 @@ extension on Translations {
 			'recorder.statePaused' => '已暂停',
 			'recorder.lastRecordingAt' => ({required Object time}) => '上次录制于 ${time}',
 			'recorder.segmentsCount' => ({required Object count}) => '${count} 段',
-			'recorder.listView' => '列表视图',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.listView' => '列表视图',
 			'recorder.gridView' => '网格视图',
 			'recorder.segmentProgress' => ({required Object count, required Object minutes}) => '第 ${count} 段 · 每 ${minutes} 分钟一段',
 			'recorder.roomSettings' => '房间设置',
@@ -17975,9 +17979,9 @@ extension on Translations {
 			'settings.languageSimplifiedChinese' => '简体中文',
 			'settings.languageEnglish' => 'English',
 			'settings.refreshGroup' => '刷新',
-			'settings.followsAutoRefresh' => '关注自动刷新',
 			_ => null,
 		} ?? switch (path) {
+			'settings.followsAutoRefresh' => '关注自动刷新',
 			'settings.followsAutoRefreshDesc' => '停留在关注页时按间隔刷新关注列表。',
 			'settings.autoRoomSwitch' => '当前房间不可看时自动换到下一个关注',
 			'settings.autoRoomSwitchDesc' => '下播或播不了时，换下一个在播关注。',
@@ -18489,9 +18493,9 @@ extension on Translations {
 			'settings.deinterlaceOff' => '关闭',
 			'settings.deinterlaceOn' => '开启（隔行源才需要）',
 			'settings.hwdecCodecs' => '硬解编码范围',
-			'settings.hwdecCodecsDesc' => '某编码黑屏或花屏时，将它移出列表。',
 			_ => null,
 		} ?? switch (path) {
+			'settings.hwdecCodecsDesc' => '某编码黑屏或花屏时，将它移出列表。',
 			'settings.hwdecCodecsAll' => '全部编码格式',
 			'settings.hwdecCodecsH264Hevc' => 'H264 + HEVC',
 			'settings.hwdecCodecsH264HevcVp9' => 'H264 + HEVC + VP9',
@@ -19003,9 +19007,9 @@ extension on Translations {
 			'settings.preferH264Desc' => '多种编码时优先 H.264，兼容性更好。',
 			'settings.clipboardRoomTitle' => '打开剪贴板中的直播间？',
 			'settings.clipboardRoomDesc' => ({required Object platform, required Object roomId}) => '检测到 ${platform} 直播间 ${roomId}，打开？',
-			'settings.clipboardRoomOpen' => '打开直播间',
 			_ => null,
 		} ?? switch (path) {
+			'settings.clipboardRoomOpen' => '打开直播间',
 			'settings.backgroundAudioOnly' => '后台仅音频',
 			'settings.backgroundAudioOnlyDesc' => '后台只保留声音，回前台恢复画面。',
 			'settings.pauseOnPipClose' => '关闭画中画时暂停',
@@ -19517,9 +19521,9 @@ extension on Translations {
 			'vod.coins' => '投币',
 			'vod.favorites' => '收藏',
 			'vod.likeNow' => '点赞',
-			'vod.liked' => '已点赞',
 			_ => null,
 		} ?? switch (path) {
+			'vod.liked' => '已点赞',
 			'vod.likeFailed' => '点赞失败',
 			'vod.followUp' => '关注',
 			'vod.followedUp' => '已关注',

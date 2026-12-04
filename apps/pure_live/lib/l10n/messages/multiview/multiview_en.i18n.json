@@ -58,6 +58,7 @@
   "pickerFillLiveFollows": "Fill live follows",
   "pickerFillAdded": "Added {count: int} live rooms",
   "pickerNoLiveFollows": "No live followed rooms available",
+  "pickerFillAllOnWall": "Every live follow is already on the wall",
   "pickerRefreshFollows": "Refresh follows",
   "pickerSearchAll": "Search all",
   "pickerSearchPrompt": "Search streamer/title, or paste link / site:id",

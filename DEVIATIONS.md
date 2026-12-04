@@ -3,6 +3,26 @@
 > 规则：涉及金额、权限、数据一致性、数据迁移、业务规则变更的问题只记录、不自动修改；
 > 或经判断属刻意设计、改动收益低于风险的事项，留待人工决策。
 
+## 2026-12-05 轮次 C（第四循环：multiview / room 播放器表面）
+
+1. **悬浮小窗与多画面墙不互斥，同房间可双引擎并行**
+   - 位置：`apps/pure_live/lib/modules/live/multiview/multiview_page.dart`（`_syncVisibility`→`setActive(true)`、
+     `_openSlot` 尾部 `setActive(TickerMode)` 均不检查 `FloatingRoomPlayer.isShowing`）；
+     房间页对照面：`lib/modules/live/room/page/room_page.dart` initState `FloatingRoomPlayer.hide()`。
+   - 现象：从房间 A 开出悬浮窗后切到多画面墙并把 A 加上墙，格子引擎与浮窗引擎并行播放同一房间，
+     audible 格未静音即双声。触发窗口窄（需同房间、跨 tab 操作）。
+   - 未自动修改的原因：两条修法都是可见行为变更——进墙时收起浮窗（对齐房间页语义，但用户可能
+     想让浮窗继续播）或命中格跳过开流/强制静音（墙行为复杂化，浮窗关闭后的解封时机待定）。
+     属交互产品决策，待人工定夺。
+
+2. **room 页面级快捷键在锁定态的白名单口径**
+   - 位置：`apps/pure_live/lib/modules/live/room/page/room_page.dart` `shortcutAction`（本轮已改：
+     锁定仅放行 leave/help，其余空实现）。
+   - 现象：stats（只读浮层）与 screenshot（无副作用读帧）在锁定态也被一并禁用，比「锁只管
+     音量/播放/画面调整」的字面契约更严。
+   - 未自动修改的原因：白名单放宽是交互口径选择（成熟播放器锁定态一般全禁，仅留解锁路径），
+     现行从严口径与空间面（locked 时只有锁钮/顶栏可交互）一致，维持现状待实测后定夺。
+
 ## 2026-12-05 轮次 B（第四循环：live 五子模块）
 
 1. **follow_tags 标签列表无跨窗口镜像（与 follows 的 watch 镜像策略不对称）**

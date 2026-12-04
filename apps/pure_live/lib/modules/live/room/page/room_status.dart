@@ -163,10 +163,12 @@ RoomPictureState pictureStateOf(Translations t, RoomState state, {bool slow = fa
       ? const <RoomPictureAction>[RoomPictureAction.switchLine]
       : const <RoomPictureAction>[];
   if (playback.playback == PlayerPlaybackState.error) {
+    // No reason line: this branch is only reachable with the error field
+    // clear (the failure above wins), and the engine's own verdict never
+    // made it into the room's state.
     return _of(
       RoomPictureKind.playbackFailed,
       t.room.playbackFailed,
-      reason: state.error,
       actions: [RoomPictureAction.retry, ...lines],
       dim: RoomPictureDim.heavy,
     );

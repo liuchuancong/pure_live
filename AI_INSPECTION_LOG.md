@@ -6,6 +6,71 @@
 > 第三循环 A–G 七轮全文在案，第二循环 A–G 均已压缩为文末摘要表；第一循环 A–G 均已压缩为摘要表
 > （明细见各自 commit 与 DEVIATIONS.md）。
 
+## 轮次 C（第四循环）补记：multiview / room 页面与播放器表面 / archive / 浮窗 — 2026-12-05
+
+提交：本条所在 commit（16 文件：12 dart 改 + 2 dart 删 + 2 multiview i18n json + 3 生成 g.dart + DEVIATIONS.md + 本记录）。
+本轮为同轮双进程交叉后的后半切片：上条「续作收口」commit（56894b557）由并行巡检进程把本审查已完成的
+iptv/recorder/room 控制器层修复复核入库；本条入库其余半场（multiview 全部、room 页面层、TV chrome、
+archive 走廊、浮窗）。上条所称「检查过但无需改动：multiview 全目录…room UI 层」与事实相反——那是交叉
+时点的口径差，multiview/room UI 层的实际新问题全部在本条，以上条+本条合并为本轮全貌。
+审查方式：4 个并行只读代理逐文件通读 iptv 13.1k / recorder 11.6k / multiview+room 播放器表面 10.8k /
+room 页面聊天控制器 11.5k，共约 47k 行 + 主会话逐项核实全部报告并实施修复。
+新 i18n 1 键（`multiview.pickerFillAllOnWall`），zh/en 同步后 `dart run slang` 成功；`dart format` 本切片 3 changed；
+`dart analyze lib`：**No issues found!**
+
+### 修复（16 项；P2×3、P3×13）
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| room_page.dart `shortcutAction` | **P2** 页面级快捷键完全绕过画面锁：锁的契约明说「reaches across the keyboard 不应改音量/暂停」，但 Space/↑↓/M/S/I/R/F 锁定后照常生效 → 分发处白名单（仅 leave/help 放行），运行时读锁值，无需键位表随锁重建 |
+| player_surface.dart TV 顶栏 | **P2** TV 锁定后整条 `_PlayerTopBar` 消失且 TV 无页面级 header，遥控器只剩 Back 离房（死胡同，非 TV 档 `(showBar \|\| _locked)` 语义已存在）→ 同条件放宽，锁定时保留顶栏（more pill → 解锁行可达） |
+| multiview_picker.dart `_searchTab` | **P2** 搜索页把失败吞成「没有匹配」：首搜全平台失败时 rooms 空且带 error，落 `pickerNoMatch` 空态无重试（姊妹实现 room_switcher 走 PagedCardGrid error+retry）→ 补 error 分支（loadFailed+错误句+retry→`searchProvider.notifier.retry()`），空结果无错仍走原空态 |
+| multiview_playback.dart `_open` | **P3** 直加房间（粘贴链接/`site:id`）的占位 `LiveRoom.normalized` 被 `rememberRoom` 固化，`known ?? _roomOf` 命中后整会话不解析：墙格标题/媒体会话恒为「站点 · id」→ 无 anchor 的 remembered 补一次 `_roomOf`；解析失败保留占位照常起播（不回归） |
+| multiview_page.dart `_fillLiveFollows` | **P3** `added == 0` 一律弹「当前没有可填入的开播关注」，墙满与全在墙上两种事实文案皆错 → 区分：仍有候选→`wallFull`，全在墙上→新键 `pickerFillAllOnWall`（info） |
+| multiview_playback.dart `build` | **P3** notifier 重建（依赖链改写）清空 sessions 且发布 `active:false`，但 `_active` 仍 true：页面 `setActive(true)` 早退，墙格 `pane==null` 永久 opening 无重试 → build 末尾 `if (_active) Timer.run(_sync)` 自愈重入，返回值改 `active: _active` |
+| player_surface.dart `onPointerSignal` | **P3** 滚轮音量门禁漏弹幕设置面板（注释自己写明 quality card 同款理由），滚轮在滑杆面板下改音量弹 HUD → 门禁补 `\|\| _danmakuSettingsOpen` |
+| player_surface.dart `onSecondaryTapUp` | **P3** 右键只 `_hidePicker()` 不关弹幕设置面板：面板 barrier 随 windowFullscreen 带入新呈现、anchor 卸载后 barrier 仍吃点击 → 并列 `_closeDanmakuSettings()` |
+| player_surface.dart `_openReplays` + room_links.dart `_openReplayCatalog` | **P3** 恢复启发式与自身注释矛盾：只判 paused，观影者进 Replay 前手动暂停也被强行恢复 → `openArchives` 改返回 `({walked, parked})`（beforePlay 实调才算 parked），两处调用仅 parked 时恢复 |
+| floating_room_player.dart build select | **P3** select 按 `state.room?.ref`：慢刷新合并出新 LiveRoom 同 ref 不重建，纯音频浮窗封面/标题停留旧值（chrome 内 `_CompactIdentity` watch 整房间会动，行为不一致）→ select 携 `state.room` 整对象 |
+| multiview_wall.dart `paneGlass` 渐变/暂停遮罩 + multiview_picker.dart 未直播遮罩 | **P3** 三处裸 Color 与既有 token 数值完全相同（0x99000000=paneGlass、0x66000000=dimLight×2、0x00000000=clear）→ 换 `OnVideoColors` 零视觉变化；拖拽阴影 0x40000000 与直达缩略描边 0xAA000000 无对应档位，按阴影/描边豁免档保留 |
+| multiview_wall.dart `_PaneMoreMenu` | **P3** 格面省略号钮唯一缺 DsTooltip 的 hover 图标钮（兄弟 `_PaneIslandButton` 均有）→ 补 `DsTooltip(message: label, excludeFromSemantics: true)` 对齐 |
+| room_page_lifecycle.dart `_watchSlow` | **P3** honest-reset 只认 `connecting && _slowTimer == null`：同页换房（`_switchRoomByStep`）连接中但旧 timer 非 null，两头分支都不走，旧房计时到点把新房标 slow → 记 `_slowRoomRef` 身份，换房连接中先作废旧 timer 再走原 honest-reset |
+| player_surface_gestures.dart `_showDanmakuActions` | **P3** finally `resumeAllPaused` 无 mounted 守卫：面板开着页面被销毁（换房 pushReplacement）即 "Cannot use ref after the widget was disposed" → 补 `if (mounted)`（房间管道随控制器销毁，暂停项随之消亡，无泄漏） |
+| room_status.dart `pictureStateOf` | **P3** 引擎 error 分支 `reason: state.error` 死值（分支仅在 error==null 可达），playbackFailed 卡永无 reason 行 → 删死实参留注释 |
+| room/page 死代码两文件 | **P3** `room_facts.dart`（`RoomFacts`/`_RoomWatchedClock`，语义错位：statWatched「已播」配 watchStartedAt）与 `room_page_compact.dart`（`referenceRoomLandscapeBudget`/`RoomLandscapeBudget`，part 文件零引用）全仓 grep 无引用 → 删除并摘除 part 声明；`room.statWatched` 键仍被 room_details `_RoomFactsList` 使用非孤儿 |
+
+### 核实后不改的代理发现（附理由）
+
+- `refreshRoom` 成功点无条件 `clearError`（代理建议 `manual && handle==null` 才清）：经核 `refresh` 是第三循环
+  明确设计的「error 驻留到成功点才清」六成功点之一，且 qualities/lines 失败可发生在播放中（画面仍播）——
+  若 background 刷新不清，播放中失败卡将永驻（playing 事件只在恢复瞬间清一次）；收紧会造回归，维持设计。
+  仅采纳其 (b)：补 `_openEpoch`+房间身份双凭据（已随上条 commit 入库）。
+- multiview 浮窗双引擎、锁定快捷键白名单口径两项记入 DEVIATIONS.md（行为/产品决策）。
+- 拖拽阴影/直达缩略描边两处裸色无 token 档位，按既有阴影豁免口径保留。
+
+### 检查过、无需改动
+
+multiview_toolbar（640/880/980/1120 四档逐档核算无 overflow）、multiview_controller（`_save` 同步 `_refresh`、
+assign 去重移动、扩档边界）、multiview_search_handoff、wall 其余（island 宽度预算/focus 轨/DragTarget/`_streamNoteOf`）、
+player_surface 其余（`_scheduleHide` 门禁链、`_onScopeKey` 防抖、REC/统计刘海 inset、PopScope 面板剥离）、
+player_surface_pickers/pip/control_bar/top_bar/stage、room_switcher（refresh 守卫+高度地板）、
+floating_room_player 其余（show/hide generation 闭环、resize 边界）、player_teardown、auto_room_switch、room_opener、
+recorder 引擎其余（start claim/CA/maxTasks、stop `_settling` 互斥、cache trim 防误删）、recorder 卡片/库 pane 布局、
+iptv 三档 zapper/导入链/EPG/提醒、room_chat_* 全部（feed/composer/tabs/memory/super_chats/gift/level_badge 豁免档）、
+room_open_timing、room_details/room_bar_plan/room_shortcuts。公共交互组件顺带核查：`openArchives` 两个调用点同改、
+`showRoomMessageActions`/`showAppPanel`/`showAppConfirm` 路径合规、DsTooltip/DsPressable 语义标签齐。
+
+### 命令结果
+
+- `dart run slang`：成功（新键 `multiview.pickerFillAllOnWall`，3 个生成 g.dart 更新）
+- `dart format`（本切片 12 dart + l10n）：3 changed（wall/picker/page 行长与 tooltip 包裹归一）
+- `dart analyze lib`：**No issues found!**
+
+未做运行时视觉验证，等用户构建后实测。锁定快捷键白名单、TV 锁定保留顶栏、picker 搜索错误态、
+直加房间标题解析、换房 slow 计时重置为可见行为变化，实测时优先核对。
+
+---
+
 ## 轮次 C（第四循环）：multiview/recorder/room+iptv — 2026-12-05
 
 提交：本条所在 commit（18 文件：13 dart + 2 iptv i18n json + 3 生成 g.dart + 本记录）；
