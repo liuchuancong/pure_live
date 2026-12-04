@@ -137,3 +137,15 @@
    - 现象：组件完整（拖拽把手 + 底部面板，glass card 形态），但当前无任何页面接线；
      其把手 grip 未居中的潜伏缺陷已就地修复。
    - 未自动修改的原因：接线（哪个宿主该用它）或删除属产品/架构决策，不属 UI 微修范围。
+
+## 2026-12-05 轮次 D（第三循环：vod / huya）
+
+1. **vod 剧集浮层面板全量构建全部行，数百话剧集打开即卡**
+   - 位置：`apps/pure_live/lib/modules/vod/pages/vod_season_page.dart:3001-3011`（配合 2980-3016）。
+   - 现象：剧集浮层把 `_seasonDetail?.episodes` 每一话都建成 `PlayerPanelOption` 交给
+     `PlayerOverlayPanel`（Column + SingleChildScrollView，不溢出但同步构建全部行）；
+     500+ 话的 B 站长剧打开面板产生可感 jank。同页 `_EpisodesSection` 架上已按 20 个/组分页
+     （`kVodEpisodeGroup`）。
+   - 未自动修改的原因：全量构建是 `Scrollable.ensureVisible(_currentEpisodeKey)`（:916-926）
+     定位当前集的前提，改懒加载/分组定位会改变面板行为，属布局架构取舍，无运行时验证手段，
+     待实测确认卡顿程度后人工决定是否复用架上的分组方案。
