@@ -55,7 +55,12 @@ void main() {
       returnsNormally,
     );
 
-    await Future<void>.microtask(() {});
+    // The guard releases from its own microtask, and the release's write lands
+    // a microtask after that call, so the table empties a boundary or two past
+    // the switch — walk boundaries until it settles rather than counting them.
+    for (var i = 0; i < 10 && container.read(audioArbiterProvider).isNotEmpty; i++) {
+      await Future<void>.microtask(() {});
+    }
     expect(container.read(audioArbiterProvider), isEmpty);
   });
 
