@@ -36,9 +36,13 @@ final class FloatingRoomPlayer {
 
   /// Whether the root overlay exists right now, so a leaving room can decide
   /// to hand off instead of stopping when the host is already tearing down.
+  ///
+  /// The key's context is the navigator's own element and the overlay is its
+  /// child — an ancestor lookup from there finds nothing, which is why [show]
+  /// reaches the overlay through the navigator's state instead.
   static bool get canShow {
-    final context = rootNavigatorKey.currentContext;
-    return context != null && Overlay.maybeOf(context, rootOverlay: true) != null;
+    final navigator = rootNavigatorKey.currentState;
+    return navigator != null && navigator.mounted && navigator.overlay != null;
   }
 
   /// Inserts the window above every route once the current frame is done;
