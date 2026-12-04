@@ -18,6 +18,10 @@
 3. **bilimusic 下载列表每帧对 done 任务同步 stat**
    - 位置：`apps/pure_live/lib/modules/bilimusic/views/bilimusic_downloads_view.dart:132-135`（每次 build 对每个 done 任务 `downloadFilePresent`）。下载 tick 250ms，N 个完成任务 = 每 tick N 次同步磁盘 stat；大库可能卡帧。
    - 未自动修改的原因：需跨 build 缓存（按 done 集合变化重算）或接控制器 recheck 结果，属数据层重构，无运行时验证手段。
+   - **✅ 已于轮次 G（第二循环）修复**：缺失表改按 done 集合指纹跨 build 缓存（`_missingFingerprint`/
+     `_missingCache`，红果下载页 `_strandedFingerprint` 同款口径）；原只触发 rebuild 的「重新检查」
+     按钮（`_recheck++`）同步接为缓存失效条件，按钮从此真实重查磁盘。行为取舍：done 集合不变期间
+     外部删文件不再每 tick 被发现，需按「重新检查」或等队列变动——与红果既定口径一致。
 
 4. **bilimusic 在线播放占用的 done 文件重下会在 Windows 上 rename 失败**
    - 位置：`apps/pure_live/lib/modules/bilimusic/controller/bilimusic_downloads.dart:424-427`（`_delete` 静默吞 FileSystemException → `scratch.rename(target.path)` 因目标存在抛错，任务报 failed 而字节已完整）。

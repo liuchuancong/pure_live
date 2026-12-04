@@ -74,6 +74,15 @@ final class _BiliMusicDownloadsViewState extends ConsumerState<BiliMusicDownload
   bool _playableOnly = false;
   int _recheck = 0;
 
+  /// The missing flags last asked of the disk, and the queue fingerprint they
+  /// answer to: the disk is asked again only when a done row's file name or
+  /// the folder moved, or when the viewer presses 重新检查 — a running
+  /// download rebuilds this view on every tick, and each build must not walk
+  /// the done list checking the disk.
+  Map<String, bool> _missingCache = const {};
+  String _missingFingerprint = '';
+  int _missingRecheck = -1;
+
   double get _inset => PageLayoutScope.insetOf(context);
 
   Future<void> _removeTask(BiliDownloadTask task, {required bool deleteFile}) async {
@@ -128,11 +137,20 @@ final class _BiliMusicDownloadsViewState extends ConsumerState<BiliMusicDownload
     final controller = ref.read(biliMusicDownloadsProvider.notifier);
     final baseDir = '${ref.watch(appPathsProvider).music.path}${Platform.pathSeparator}bilimusic';
 
-    final _ = _recheck;
-    final missing = <String, bool>{
-      for (final task in tasks)
-        task.id: task.phase == BiliDownloadPhase.done && !downloadFilePresent(task.filePath(baseDir)),
-    };
+    // Read after the queue so a fresh download lands here too — but only when
+    // that queue's done rows actually moved, not per tick; 重新检查 forces it.
+    final fingerprint =
+        '$baseDir|${[for (final task in tasks)
+          if (task.phase == BiliDownloadPhase.done) '${task.id}:${task.filePath(baseDir)}'].join(',')}';
+    if (fingerprint != _missingFingerprint || _recheck != _missingRecheck) {
+      _missingFingerprint = fingerprint;
+      _missingRecheck = _recheck;
+      _missingCache = {
+        for (final task in tasks)
+          task.id: task.phase == BiliDownloadPhase.done && !downloadFilePresent(task.filePath(baseDir)),
+      };
+    }
+    final missing = _missingCache;
 
     final needle = _query.trim().toLowerCase();
     final shown = [
