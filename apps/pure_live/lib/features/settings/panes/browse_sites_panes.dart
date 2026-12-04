@@ -245,8 +245,12 @@ final class SitesPane extends ConsumerWidget {
               detail: Text(twitchLanguagesSummary(t, ref.watch(twitchLanguagesProvider))),
               showChevron: true,
               onPressed: () async {
+                // The pane can be swapped out while the dialog is open: the
+                // notifier and the initial value are captured before the
+                // await, per pickPreferred's own rule.
+                final controller = ref.read(twitchLanguagesProvider.notifier);
                 final result = await showTwitchLanguagesDialog(context, initial: ref.read(twitchLanguagesProvider));
-                if (result != null) await ref.read(twitchLanguagesProvider.notifier).set(result);
+                if (result != null) await controller.set(result);
               },
             ),
           ],

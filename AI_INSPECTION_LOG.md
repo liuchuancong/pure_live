@@ -884,3 +884,29 @@ settings pages+surface 约 7.5k 行；settings panes/danmaku/playback/browse/gen
 - `dart format`：30 个改动 dart 文件 0 changed（编辑即按格式写入）
 - `dart analyze lib`：**No issues found!**（零残留）
 - 未做运行时视觉验证，等用户构建后实测。优先核对：随机壁纸「下一张」连续步进、悬停预览移开不再泄漏中继、TV iptv 搜索框编辑退出后焦点回落、下载中任务行菜单无双分隔线、各滑杆读屏播 px/s/%、窗口缩放后色板/库面板不空白。
+
+## 轮次 F（第四循环）补记：settings / 共享组件增量三修 — 2026-12-05
+
+上条 F 主 commit（830771401）入库期间，另一执行器以 3 个只读代理复核其代理清单外与清单内文件
+（layouts 14 文件、settings 51 文件、shared/widgets 22 文件），发现 3 项（P2 ×2、P3 ×1），均已修复：
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| browse_sites_panes Twitch 语言行 | **P2** `await showTwitchLanguagesDialog` 后经 widget ref 直读 notifier 与 state：pane 被换出/卸载时 Riverpod 3 对 disposed ref 无条件抛错（同文件 `pickPreferred` 已是 notifier await 前捕获先例，此行是同文件唯一漏网；player_kernel_pane 注释明示该契约）→ notifier 与初值均在 await 前捕获 |
+| github_mirror_pane `_addMirror` | **P2** `await showAppDialog` 后 `ref.read(...notifier).addMirror(...)` 先于 mounted 判执行（防护在下一行才做，顺序颠倒，弹窗期间 section 卸载即抛）→ notifier await 前捕获（data_cache_panes `context.mounted` 门禁同口径） |
+| download_workspace 头部宽分支 | **P3** `if (!compact) overflow` 无条件渲染菜单锚点，队列空闲时它是 `onPressed: null` 的置灰死按钮——违反本文件 33-36 行自身契约「A verb the queue cannot answer for right now is left out rather than greyed」（窄分支已按 `live.isNotEmpty` 遵守，同一组件两分支两套交互）→ 宽分支同款 `live.isNotEmpty` 门 |
+
+**检查过、无需改动**：layouts 14 文件（page_head_actions 溢出契约/title_bar 窄窗分档/app_layout 空菜单兜底在
+nav_visibility_providers/tv_grow_on_focus·tv_page_shell dispose 链/tv_dialog 解锁定时器 cancel 语义/
+page_inline_search controller dispose）；settings 其余 51 文件（六 dialogs 滚动约束在位/config_preview copy 后
+context.mounted/data_cache 每处 await 后 mounted 门/auto_shutdown·refresh_rate·window_size_row·settings_order_list
+守卫链/danmaku_panes reset mounted 门+11 项全覆盖/clipboard_rooms ProviderContainer 捕获规避/纯 Dart provider 无
+UI 面）；shared/widgets 其余 21 文件（ModulePageHead/PageHeader/SectionHeader Expanded+ellipsis 溢出契约/
+DsDialog·DsPanel 滚动约束经 pub 缓存源码核实/cover_preview_dwell·player epoch 与 dispose 链/pull_to_refresh/
+skeletons/inline_filter_bar 走 insetOf）。
+
+**命令结果**：
+- `dart run slang`：未执行（本轮无 i18n 变更）
+- `dart format`：3 个改动 dart 文件 0 changed
+- `dart analyze lib`：**No issues found!**
+- 未做运行时视觉验证，等用户构建后实测。

@@ -176,7 +176,9 @@ final class DownloadQueueHeader extends StatelessWidget {
                     icon: const DsIcon(DsIcons.settings),
                     semanticLabel: settingsLabel!,
                   ),
-                if (!compact) overflow,
+                // Same rule the head declares and the narrow branch keeps: an
+                // idle queue has no verb to answer, so the anchor stays out.
+                if (!compact && live.isNotEmpty) overflow,
               ],
             ),
             if (compact && (live.isNotEmpty || hasSettings))

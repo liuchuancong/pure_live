@@ -176,6 +176,9 @@ final class _GithubMirrorSectionState extends ConsumerState<GithubMirrorSection>
   Future<void> _addMirror() async {
     final t = context.t;
     final field = TextEditingController();
+    // The section can be unmounted while the dialog is up: the notifier is
+    // captured before the await, like data_cache_panes' mounted gate.
+    final mirrors = ref.read(githubMirrorProvider.notifier);
     final value = await showAppDialog<String>(
       context: context,
       builder: (dialogContext) => AppDialog(
@@ -206,7 +209,7 @@ final class _GithubMirrorSectionState extends ConsumerState<GithubMirrorSection>
     );
     field.dispose();
     if (value == null || value.trim().isEmpty) return;
-    final added = ref.read(githubMirrorProvider.notifier).addMirror(value);
+    final added = mirrors.addMirror(value);
     if (!added && mounted) {
       showDsToast(context: context, title: t.settings.githubMirrorAddInvalid, status: DsStatus.danger);
     }
