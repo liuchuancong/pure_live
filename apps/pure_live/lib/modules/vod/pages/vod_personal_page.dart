@@ -233,6 +233,9 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
       showDsToast(context: context, title: context.t.vod.saveFailed, status: DsStatus.danger);
       return;
     }
+    // The batch walk can outlast the page (history drops its rows one by
+    // one); the mode's leave is a setState on a living State or nothing.
+    if (!mounted) return;
     _leaveManaging();
   }
 
@@ -509,10 +512,18 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
       if (_tab == VodPersonalTab.history && history.isNotEmpty && !_managing)
         VodFeedAction(icon: DsIcons.trash2, label: t.vod.clearHistory, onPressed: () => unawaited(_clearHistory())),
     ];
+    // The count is an answer, not a placeholder: a tab whose first read is
+    // still out says nothing for a beat rather than "共 0 部" jumping to its
+    // number (the uploader page's own first-frame rule).
+    final firstLoad = switch (_tab) {
+      VodPersonalTab.toView => (watchLater?.isLoading ?? false) && toView.isEmpty,
+      VodPersonalTab.following => followingLoading && followingSeasons.isEmpty,
+      _ => false,
+    };
     final summary = <String>[
       if (seasonFilter) _scopeLabel(t),
       ?name,
-      if (loggedIn || !_tab.needsLogin) t.vod.personalCount(count: count),
+      if ((loggedIn || !_tab.needsLogin) && !firstLoad) t.vod.personalCount(count: count),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

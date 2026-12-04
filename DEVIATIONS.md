@@ -255,3 +255,26 @@
    - 未自动修改的原因：全量构建是 `Scrollable.ensureVisible(_currentEpisodeKey)`（:916-926）
      定位当前集的前提，改懒加载/分组定位会改变面板行为，属布局架构取舍，无运行时验证手段，
      待实测确认卡顿程度后人工决定是否复用架上的分组方案。
+
+## 2026-12-05 轮次 D（第四循环：vod / huya）
+
+1. **VodSeekBar 与共享 `_SeekKeyboard` 双重 Semantics/Focus 外壳**
+   - 位置：`apps/pure_live/lib/modules/vod/widgets/vod_player_chrome.dart:278-299` 配合
+     `lib/shared/widgets/player_seek_layer.dart:288-376`。
+   - 现象：四个 vod 调用点经 `PlayerSeekLayer.replay` 时，`_SeekKeyboard` 在 VodSeekBar 自带的
+     `Semantics+Focus+onKeyEvent+焦点环` 外再包一层同款外壳；外层 `excludeSemantics: true` 使
+     VodSeekBar 更丰富的语义（已播/总长 value、increased/decreasedValue）到不了读屏器，页面传入
+     的 `semanticLabel` 成死参数；键盘处理与焦点环绘制各两份。行为可用（内层节点拿焦点、事件内层
+     handled），属冗余而非故障。已就地统一焦点环圆角为 `DsRadii.pill`，消除两壳视觉分叉。
+   - 未自动修改的原因：根治需给 VodSeekBar 加「宿主已供外壳」开关或改 `_SeekKeyboard` 对
+     seekBar 不再包壳，涉共享组件契约变更，无运行时验证手段，待实测键盘 seek 与读屏后人工决定。
+
+2. **vod 收藏控制器不订阅 store watch，跨窗口不同步**
+   - 位置：`apps/pure_live/lib/modules/vod/controller/vod_library.dart:119-130`
+     （`VodFavouritesController.build()`）。
+   - 现象：同文件 `VodHistoryController`/`VodSeasonProgressController` 均订阅
+     `StoragePrefs.watch()`（含防抖重读与 tombstone 屏蔽），收藏只在 build 同步读一次；桌面多窗口
+     下另一窗口的收藏增删在本窗口永不反映，需重启。
+   - 未自动修改的原因：多窗口收藏同步语义属产品决策——收藏是用户策展状态，watch 重读会与
+     本窗口乐观更新在途写竞争（需先补 tombstone/合并语义才能安全接入）；待人工决定是否对齐
+     history 的订阅模型。

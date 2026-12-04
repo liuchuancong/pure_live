@@ -123,7 +123,10 @@ VodDashVideo? vodDashVideoOf(VodPlayInfo info, {required int maxQuality}) {
         : video.codecId == 13 || codec.startsWith('av01')
         ? 1
         : 0;
-    return codecRank * 100000000 + video.quality * 10000 + ((video.bandwidth ?? 0) ~/ 1000);
+    // Each digit group owns its field: the kbps tail is clamped under the
+    // quality step (10 000), which the codec head dwarfs — a future tier's
+    // raw bitrate can then never silently outrank a better picture.
+    return codecRank * 100000000 + video.quality * 10000 + ((video.bandwidth ?? 0) ~/ 1000).clamp(0, 9999);
   }
 
   pool.sort((a, b) => rank(b).compareTo(rank(a)));

@@ -114,6 +114,9 @@ final class _VodRegionsPageState extends ConsumerState<VodRegionsPage> {
 
   void _select(VodRegionChannel channel) {
     if (channel == _channel) return;
+    // A word typed for one channel does not quietly filter the next —
+    // the feed tabs' own habit when the selection changes.
+    ref.read(inlineFilterProvider(NavigationItem.vodRegions).notifier).clear();
     setState(() => _channel = channel);
     _ensureFeed(_key);
   }
@@ -137,6 +140,7 @@ final class _VodRegionsPageState extends ConsumerState<VodRegionsPage> {
           child: VodFeedToolbar(
             owner: NavigationItem.vodRegions,
             tabs: DsTabs<VodRegionChannel>(
+              semanticLabel: t.vod.regions,
               value: _channel,
               onChanged: _select,
               style: kVodFeedTabsStyle,

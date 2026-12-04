@@ -119,7 +119,10 @@ final class _HuyaMaterialPageState extends ConsumerState<HuyaMaterialPage> {
               ),
             ),
           ),
-          if (searching)
+          // The count line reads as an answer, so it waits for one: a word
+          // mid-flight has an emptied shelf behind it, and "found 0" there
+          // says the index came back empty before it did.
+          if (searching && !state.loading)
             Padding(
               padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
               child: Text(

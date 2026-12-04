@@ -219,7 +219,9 @@ final class _HomeTab extends ConsumerWidget {
       );
     }
     if (uploader == null) {
-      return const Center(child: DsSpinner());
+      // The waiting face is the module's skeleton, the panes' siblings' way
+      // — a bare spinner left the first paint reading as a hang.
+      return const Center(child: SkeletonRows(rows: 6, trailing: false));
     }
     final recommended = state.recommended;
     final videos = state.videos;
@@ -298,7 +300,18 @@ final class _HomeTab extends ConsumerWidget {
         if (videos.isEmpty && state.loading)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: DsSpace.s24),
-            child: Center(child: DsSpinner()),
+            child: Center(child: SkeletonRows(rows: 4, trailing: false)),
+          )
+        else if (videos.isEmpty && state.error != null)
+          // A wall whose read failed is not an uploader who never posted:
+          // the videos tab's own word and retry, kept in the scroll so the
+          // profile above stays on stage.
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: DsSpace.s24),
+            child: SizedBox(
+              height: 220,
+              child: HuyaLoadPanes(loading: false, error: vodFailureText(state.error), onRetry: onRetry),
+            ),
           )
         else if (videos.isEmpty)
           Padding(

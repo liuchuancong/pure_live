@@ -71,21 +71,39 @@ final class HuyaMaterialController extends Notifier<HuyaMaterialState> {
   @override
   HuyaMaterialState build() => const HuyaMaterialState();
 
-  /// Loads the stands and the landing page when the page arrives without them.
+  /// Loads the stands and the landing page when the page arrives without
+  /// them. A shelf the page already holds does not end the visit: a strip
+  /// whose first read failed stays empty for the session otherwise, and no
+  /// path on the page asks the stands again (the rank page's own rule — a
+  /// failure is not a settled empty answer).
   Future<void> open() async {
-    if (state.loading || state.videos.isNotEmpty) return;
-    await _stands();
-    if (state.channelId.isEmpty && state.word.isEmpty) await _shelf();
+    if (state.loading) return;
+    if (state.videos.isEmpty) {
+      await _stands();
+      if (state.channelId.isEmpty && state.word.isEmpty) await _shelf();
+      return;
+    }
+    if (state.channels.isEmpty) await _stands();
   }
 
   /// Reads the stands once; a failure there never takes the page down — the
-  /// landing page and the search still answer.
+  /// landing page and the search still answer. The write carries the shelf's
+  /// own flags through: a search typed while the strip was still in flight
+  /// has a load running, and a rebuild that drops its `loading` leaves the
+  /// page reading settled while the answer is still out.
   Future<void> _stands() async {
     if (state.channels.isNotEmpty) return;
     try {
       final channels = await ref.read(huyaMaterialApiProvider).channels();
       if (!ref.mounted) return;
-      state = HuyaMaterialState(channels: channels, channelId: state.channelId, word: state.word, videos: state.videos);
+      state = HuyaMaterialState(
+        channels: channels,
+        channelId: state.channelId,
+        word: state.word,
+        videos: state.videos,
+        loading: state.loading,
+        error: state.error,
+      );
     } on Object {
       // The strip simply stays empty; the page keeps its shelf.
     }
@@ -116,6 +134,7 @@ final class HuyaMaterialController extends Notifier<HuyaMaterialState> {
   Future<void> retry() => _shelf();
 
   Future<void> _shelf() async {
+    if (state.loading) return;
     final word = state.word;
     final channelId = state.channelId;
     state = state.withShelf(videos: const <HuyaVideo>[], loading: true);

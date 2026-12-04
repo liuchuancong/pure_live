@@ -106,13 +106,17 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
       );
     });
     // The deep link's word outranks the last visit's: the field reads it and
-    // the search answers it, the take-handoff path's own two steps.
+    // the search answers it, the take-handoff path's own two steps. The ask
+    // waits out the first frame like every sibling page's opening read —
+    // a provider state written mid-build dirties the tree behind it.
     if (widget.initialWord case final word? when word.isNotEmpty) {
       _search.value = TextEditingValue(
         text: word,
         selection: TextSelection.collapsed(offset: word.length),
       );
-      _run();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _run();
+      });
     }
   }
 
@@ -310,6 +314,7 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
               children: [
                 Expanded(
                   child: DsTabs<VodSearchKind>(
+                    semanticLabel: t.vod.search,
                     value: _kind,
                     onChanged: _selectKind,
                     style: kVodFeedTabsStyle,
@@ -319,7 +324,11 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
                     ],
                   ),
                 ),
-                if (searched && filterable && !narrow) ...[
+                // The caption rides the entry, not the query: conditions
+                // set before the first word would otherwise apply with no
+                // word anywhere saying so (the entry's confirm would read
+                // as a button that does nothing).
+                if (filterable && !narrow) ...[
                   const SizedBox(width: DsSpace.s8),
                   Flexible(
                     child: Text(

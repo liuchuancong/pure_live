@@ -40,12 +40,15 @@ final class VodAppLoginController extends Notifier<VodAppSession?> {
   /// Forgets the sign-in.
   Future<void> clear() async {
     state = null;
-    try {
-      await StoragePrefs.remove(_accessKeyPref);
-      await StoragePrefs.remove(_deviceIdPref);
-      await StoragePrefs.remove(_midPref);
-    } on Object {
-      // A closed store keeps the rows; the session is gone anyway.
+    // Every key gets its own ask: one refusal must not skip the rest, or the
+    // session `build` reassembles from the survivors comes back from the
+    // dead at the next start — logged out here, signed in again there.
+    for (final key in [_accessKeyPref, _deviceIdPref, _midPref]) {
+      try {
+        await StoragePrefs.remove(key);
+      } on Object {
+        // A closed store keeps the rows; the session is gone anyway.
+      }
     }
   }
 }

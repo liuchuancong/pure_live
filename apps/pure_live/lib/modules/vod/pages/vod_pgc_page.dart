@@ -77,6 +77,9 @@ final class _VodPgcPageState extends ConsumerState<VodPgcPage> {
 
   void _select(int type) {
     if (type == _type) return;
+    // A word typed for one catalogue does not quietly filter the next —
+    // the feed tabs' own habit when the selection changes.
+    ref.read(inlineFilterProvider(NavigationItem.vodPgc).notifier).clear();
     setState(() => _type = type);
     _ensure(type);
   }
@@ -104,6 +107,7 @@ final class _VodPgcPageState extends ConsumerState<VodPgcPage> {
           child: VodFeedToolbar(
             owner: NavigationItem.vodPgc,
             tabs: DsTabs<int>(
+              semanticLabel: t.vod.pgcTitle,
               value: _type,
               onChanged: _select,
               style: kVodFeedTabsStyle,

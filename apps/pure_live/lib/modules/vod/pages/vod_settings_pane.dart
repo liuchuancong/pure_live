@@ -123,6 +123,7 @@ final class VodPlaybackPane extends ConsumerWidget {
               title: t.vod.skipHeadTailSwitch,
               description: t.vod.skipHeadTailSwitchDesc,
               control: DsSwitch(
+                semanticLabel: t.vod.skipHeadTailSwitch,
                 value: settings.skipHeadTail,
                 onChanged: (value) => unawaited(controller.setSkipHeadTail(value: value)),
               ),
@@ -143,6 +144,7 @@ final class VodPlaybackPane extends ConsumerWidget {
               title: t.vod.seekPreview,
               description: t.vod.seekPreviewDesc,
               control: DsSwitch(
+                semanticLabel: t.vod.seekPreview,
                 value: settings.seekPreview,
                 onChanged: (value) => unawaited(controller.setSeekPreview(value: value)),
               ),
@@ -182,6 +184,9 @@ final class VodPlaybackPane extends ConsumerWidget {
                     cancelLabel: t.common.cancel,
                     destructive: true,
                   );
+                  // The pane can be gone while the ask was up; the read
+                  // belongs to a living tree.
+                  if (!context.mounted) return;
                   if (confirmed) await ref.read(vodAppSessionProvider.notifier).clear();
                 }()),
               ),
@@ -203,6 +208,7 @@ final class VodPlaybackPane extends ConsumerWidget {
                   cancelLabel: t.common.cancel,
                   destructive: true,
                 );
+                if (!context.mounted) return;
                 if (confirmed) await controller.reset();
               }()),
             ),
@@ -237,6 +243,7 @@ final class VodInterfacePane extends ConsumerWidget {
               title: t.vod.showDetails,
               description: t.vod.showDetailsDesc,
               control: DsSwitch(
+                semanticLabel: t.vod.showDetails,
                 value: settings.showDetails,
                 onChanged: (value) => unawaited(controller.setShowDetails(value: value)),
               ),

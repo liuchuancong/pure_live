@@ -331,16 +331,26 @@ final class VodPlaybackSettingsController extends Notifier<VodPlaybackSettings> 
     }
   }
 
-  /// Back to the reference's defaults.
+  /// Back to the reference's defaults. One memory write and one store write:
+  /// seven sequential setter calls each restamp the whole state and can die
+  /// partway — the pane would say "reset" over a half-old store that the
+  /// next start reads back as a mix.
   Future<void> reset() async {
-    state = VodPlaybackSettings.standard;
-    await setSpeed(VodSpeedChoice.normal);
-    await setFinish(VodFinishAction.nextPart);
-    await setShowDetails(value: true);
-    await setApiType(VodApiType.web);
-    await setSkipHeadTail(value: true);
-    await setLongPressSpeed(VodSpeedChoice.triple);
-    await setSeekPreview(value: true);
+    const standard = VodPlaybackSettings.standard;
+    state = standard;
+    try {
+      await StoragePrefs.setPrefs(<String, Object>{
+        kVodSpeedPrefsKey: standard.speed.value,
+        kVodFinishPrefsKey: standard.finish.name,
+        kVodShowDetailsPrefsKey: standard.showDetails,
+        kVodApiTypePrefsKey: standard.apiType.name,
+        kVodSkipHeadTailPrefsKey: standard.skipHeadTail,
+        kVodLongPressSpeedPrefsKey: standard.longPressSpeed.value,
+        kVodSeekPreviewPrefsKey: standard.seekPreview,
+      });
+    } on Object {
+      // A preference; a closed store loses it.
+    }
   }
 }
 

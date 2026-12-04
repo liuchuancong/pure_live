@@ -93,12 +93,17 @@ final class VodFeedToolbar extends ConsumerWidget {
     final narrow = PageLayoutScope.isNarrow(context);
     final refresh = onRefresh == null
         ? null
-        : DsButton.icon(
-            variant: DsButtonVariant.secondary,
-            size: DsSize.sm,
-            semanticLabel: t.vod.refresh,
-            onPressed: () => unawaited(onRefresh!()),
-            icon: const DsIcon(DsIcons.refreshCw, size: 16),
+        : // The icon lands in the shell's head on a narrow window, where the
+          // wide state's ChromeIconButton hover word is not there for it.
+          DsTooltip(
+            message: t.vod.refresh,
+            child: DsButton.icon(
+              variant: DsButtonVariant.secondary,
+              size: DsSize.sm,
+              semanticLabel: t.vod.refresh,
+              onPressed: () => unawaited(onRefresh!()),
+              icon: const DsIcon(DsIcons.refreshCw, size: 16),
+            ),
           );
     final layoutAction = layouts.isEmpty ? null : layoutHeadVerb(context, ref);
     final narrowActions = <Widget>[

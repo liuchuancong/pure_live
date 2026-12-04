@@ -93,7 +93,12 @@ final class VodSavedVideo {
       coverUrl: json['coverUrl'] is String ? json['coverUrl'] as String : null,
       uploader: json['uploader'] is String ? json['uploader'] as String : null,
       durationSeconds: (json['durationSeconds'] as num?)?.toDouble(),
-      updatedAt: updatedAt == null ? DateTime.now() : DateTime.fromMillisecondsSinceEpoch(updatedAt),
+      // A stamp the record lost reads as the epoch, not as now: the list
+      // sorts latest-first, and `now` would parade a corrupt entry at the
+      // head as though it were watched this moment.
+      updatedAt: updatedAt == null
+          ? DateTime.fromMillisecondsSinceEpoch(0)
+          : DateTime.fromMillisecondsSinceEpoch(updatedAt),
     );
   }
 
@@ -473,7 +478,9 @@ final class VodHistoryController extends Notifier<List<VodHistoryEntry>> {
           coverUrl: json['cover'] is String ? json['cover'] as String : null,
           uploader: json['uploader'] is String ? json['uploader'] as String : null,
           durationSeconds: duration,
-          updatedAt: updatedAt == null ? DateTime.now() : DateTime.fromMillisecondsSinceEpoch(updatedAt),
+          updatedAt: updatedAt == null
+              ? DateTime.fromMillisecondsSinceEpoch(0)
+              : DateTime.fromMillisecondsSinceEpoch(updatedAt),
         ),
         positionSeconds: seconds,
         completed: json['completed'] == true,
@@ -590,6 +597,10 @@ final class VodSeasonProgressController extends Notifier<List<VodSeasonProgress>
   /// after a burst of checkpoints instead of one per broadcast.
   Timer? _reload;
 
+  /// Removals just made, so a checkpoint still in flight from the playing
+  /// page does not put the series back — the history's own mute window.
+  final Map<String, DateTime> _tombstones = {};
+
   @override
   List<VodSeasonProgress> build() {
     _subscription = StoragePrefs.watch().listen((keys) {
@@ -617,6 +628,14 @@ final class VodSeasonProgressController extends Notifier<List<VodSeasonProgress>
     double? positionSeconds,
     bool completed = false,
   }) async {
+    // A removal just made mutes this write: the viewer took the series out,
+    // and a checkpoint that left before the removal does not put it back
+    // (the season page keeps ticking while the ask is still up).
+    final tombstone = _tombstones[seasonId];
+    if (tombstone != null) {
+      if (DateTime.now().difference(tombstone) < const Duration(minutes: 1)) return;
+      _tombstones.remove(seasonId);
+    }
     final key = '$kVodSeasonProgressPrefix$seasonId';
     final written = VodSeasonProgress(
       seasonId: seasonId,
@@ -662,6 +681,7 @@ final class VodSeasonProgressController extends Notifier<List<VodSeasonProgress>
 
   /// Drops one series' checkpoint.
   Future<void> remove(String seasonId) async {
+    _tombstones[seasonId] = DateTime.now();
     try {
       await StoragePrefs.remove('$kVodSeasonProgressPrefix$seasonId');
     } on Object {
@@ -701,7 +721,9 @@ final class VodSeasonProgressController extends Notifier<List<VodSeasonProgress>
         positionSeconds: (json['positionSeconds'] as num?)?.toDouble(),
         total: json['total'] is num ? (json['total'] as num).toInt() : null,
         finished: json['completed'] == true,
-        updatedAt: updatedAt == null ? DateTime.now() : DateTime.fromMillisecondsSinceEpoch(updatedAt),
+        updatedAt: updatedAt == null
+            ? DateTime.fromMillisecondsSinceEpoch(0)
+            : DateTime.fromMillisecondsSinceEpoch(updatedAt),
       );
     } on Object {
       return null;

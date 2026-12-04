@@ -294,7 +294,9 @@ final class _VodSeekBarState extends State<VodSeekBar> {
           foregroundDecoration: _focused
               ? BoxDecoration(
                   border: Border.all(color: OnVideoColors.foreground, width: 2),
-                  borderRadius: BorderRadius.circular(4),
+                  // The host's own keyboard shell draws its ring as a pill;
+                  // whichever shell holds the focus, the ring reads as one.
+                  borderRadius: BorderRadius.circular(DsRadii.pill),
                 )
               : null,
           child: LayoutBuilder(

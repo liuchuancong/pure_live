@@ -774,7 +774,11 @@ final class _VodSeasonCardState extends ConsumerState<VodSeasonCard> with CoverP
                         alignment: AlignmentDirectional.centerStart,
                         child: showsScore
                             ? DsBadge(
-                                label: Text(rating),
+                                // The station's own figure is short today;
+                                // the poster's edge stays the wall whatever
+                                // a source hands back (the state chip's own
+                                // ellipsis).
+                                label: Text(rating, maxLines: 1, overflow: TextOverflow.ellipsis),
                                 dot: false,
                                 style: DsBadgeStyle(
                                   height: 18,
@@ -1317,7 +1321,7 @@ final class VodStatPill extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: DsSpace.s4,
           children: [
-            DsIcon(icon, size: 16, color: tone),
+            DsIcon(icon, size: theme.sizes.iconSm, color: tone),
             Flexible(
               child: Text(
                 value,
