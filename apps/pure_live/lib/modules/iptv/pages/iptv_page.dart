@@ -320,13 +320,13 @@ final class _ChannelsViewState extends ConsumerState<_ChannelsView> {
         final inset = PageLayoutScope.insetOf(context);
         final panel = IptvTablePanel(
           fill: true,
-          toolbar: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: DsSpace.s6,
-            children: [
-              _ChannelsToolbar(channels: channels, search: widget.search, searchFocus: widget.searchFocus),
-              if (hasGroups) IptvGroupEntry(filter: filter, onSelect: _selectGroup),
-            ],
+          toolbar: _ChannelsToolbar(
+            channels: channels,
+            search: widget.search,
+            searchFocus: widget.searchFocus,
+            // The compact panel's groups chip rides the search's line; the
+            // three-pane's side column stacks its own below the search.
+            groupsEntry: hasGroups ? IptvGroupEntry(filter: filter, onSelect: _selectGroup) : null,
           ),
           child: _ChannelsList(
             channels: channels,
@@ -392,13 +392,23 @@ final class _ChannelsViewState extends ConsumerState<_ChannelsView> {
 /// The playlist picker and the sync verbs live in the page's top-left source
 /// row; this line is the list's own two controls and nothing else.
 final class _ChannelsToolbar extends ConsumerWidget {
-  const _ChannelsToolbar({required this.channels, required this.search, required this.searchFocus});
+  const _ChannelsToolbar({
+    required this.channels,
+    required this.search,
+    required this.searchFocus,
+    this.groupsEntry,
+  });
 
   final IptvChannelsState channels;
   final TextEditingController search;
 
   /// The search field's focus stop, owned by the page (its Ctrl+F names it).
   final FocusNode searchFocus;
+
+  /// The groups chip, when the library holds groups: it trails the search
+  /// instead of hanging alone under it. The pane's own 268px column keeps
+  /// its vertical stack and passes none.
+  final Widget? groupsEntry;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -452,7 +462,16 @@ final class _ChannelsToolbar extends ConsumerWidget {
               scope,
               orderButton,
               const Spacer(),
-              SizedBox(width: 200, child: field),
+              if (groupsEntry == null)
+                SizedBox(width: 200, child: field)
+              else ...[
+                Expanded(
+                  // The search takes the room left over; the groups chip
+                  // keeps the line's end.
+                  child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 200), child: field),
+                ),
+                groupsEntry!,
+              ],
             ],
           );
         }
@@ -460,8 +479,20 @@ final class _ChannelsToolbar extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: DsSpace.s8,
           children: [
-            Wrap(spacing: DsSpace.s8, runSpacing: DsSpace.s8, children: [scope, orderButton]),
-            field,
+            // The scope carries the line's start, the order its end — one
+            // look answers "what am I listing, and in what order".
+            Wrap(
+              spacing: DsSpace.s8,
+              runSpacing: DsSpace.s8,
+              alignment: WrapAlignment.spaceBetween,
+              children: [scope, orderButton],
+            ),
+            // The search and the groups chip share the second line: two
+            // filters of the same list, not two stray rows.
+            if (groupsEntry != null)
+              Row(spacing: DsSpace.s8, children: [Expanded(child: field), groupsEntry!])
+            else
+              field,
           ],
         );
       },
