@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/shared/shared.dart' show NavigationItem, showActionsPanel;
+import 'package:pure_live/shared/shared.dart' show NavigationItem;
 import 'package:pure_live/shared/widgets/app_panel.dart' show AppPanel, showAppPanel;
 
 /// One page instance's narrow-mode verbs, registered under a lifecycle key.
@@ -173,7 +173,7 @@ final class PageHeadActionsOverflow extends StatelessWidget {
             semanticLabel: t.common.more,
             onPressed: () => unawaited(
               showAppPanel<void>(
-                context,
+                context: context,
                 builder: (_) => AppPanel(
                   // No words in the header — the rows name themselves, and the
                   // close button is the only chrome — the way the reference's
