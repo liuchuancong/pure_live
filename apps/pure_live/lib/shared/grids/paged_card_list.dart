@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/shared/grids/card_grid.dart';
 
 /// The paged grid's single-column sibling over [CardList]: the same rule
@@ -108,6 +109,10 @@ final class _PagedCardListState<T> extends State<PagedCardList<T>> {
 
   @override
   Widget build(BuildContext context) {
+    // The grid's rule: wide pages, narrow appends.
+    if (PageLayoutScope.isNarrow(context)) {
+      return _list(items: widget.items, hasMore: widget.hasMore, onLoadMore: widget.onLoadMore);
+    }
     final start = (_page - 1) * widget.pageSize;
     final end = math.min(widget.items.length, start + widget.pageSize);
     final shown = start >= widget.items.length ? const <Never>[] : widget.items.sublist(start, end);

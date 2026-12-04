@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/shared/grids/card_grid.dart';
 
 /// The feed's scroll logic in one place, the popular page's rule: one display
@@ -203,6 +204,18 @@ final class _PagedCardGridState<T> extends State<PagedCardGrid<T>> {
 
   @override
   Widget build(BuildContext context) {
+    // The width decides how the feed advances. A wide window turns pages
+    // under the kit's pagination; a narrow one scrolls an appending feed —
+    // a thumb never learned to aim a pager, and the page edges only break
+    // the scroll. The rule lives here, so every feed that pages inherits it.
+    if (PageLayoutScope.isNarrow(context)) {
+      return _grid(
+        items: widget.items,
+        hasMore: widget.hasMore,
+        onLoadMore: () => widget.onLoadMore(),
+        pages: false,
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

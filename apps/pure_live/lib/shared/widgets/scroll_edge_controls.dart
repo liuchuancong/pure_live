@@ -56,6 +56,10 @@ final class _ScrollEdgeControlsState extends State<ScrollEdgeControls> {
   /// end reads as sitting at it.
   static const double _epsilon = 1;
 
+  /// The scroll distance, as a share of one screen, under which the pair
+  /// stays away: a page that overflows half a viewport is not a feed.
+  static double _scrollableFloor(double viewport) => viewport * 0.75;
+
   /// The scroll the pair drives, kept with the element that owns it.
   ///
   /// A [ScrollPosition] cannot be asked whether it is still alive, and a
@@ -164,7 +168,11 @@ final class _ScrollEdgeControlsState extends State<ScrollEdgeControls> {
     _pixels = position.pixels;
     _min = position.minScrollExtent;
     _max = position.maxScrollExtent;
-    _publish(scrollable: _max - _min > _epsilon, atTop: _pixels <= _min + _epsilon, atEnd: _pixels >= _max - _epsilon);
+    // "Scrollable" means worth jumping: a page whose overflow is a fraction
+    // of one screen is scrolled with a flick, and the pair would only stand
+    // over the content.
+    final scrollable = _max - _min > _scrollableFloor(position.viewportDimension);
+    _publish(scrollable: scrollable, atTop: _pixels <= _min + _epsilon, atEnd: _pixels >= _max - _epsilon);
   }
 
   void _publish({required bool scrollable, bool? atTop, bool? atEnd}) {
