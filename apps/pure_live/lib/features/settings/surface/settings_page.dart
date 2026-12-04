@@ -81,8 +81,74 @@ final class SettingsPage extends ConsumerWidget {
     if (stacked) return const _SettingsSearchScaffold(menu: true, body: _SettingsMenuList());
     final section = ref.watch(settingsSectionProvider);
     final open = ref.watch(settingsSectionOpenProvider);
+    final inset = PageLayoutScope.insetOf(context);
     return _SettingsSearchScaffold(
-      body: open ? SettingsSectionPane(key: ValueKey(section), section: section) : const _CategoryPage(),
+      body: open
+          // The pane under its own head — the category card's anatomy (icon
+          // chip, name, one line) — because a pane that opens bare starts
+          // with rows and no word over them saying where the viewer is.
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s4),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: kSettingsContentMaxWidth),
+                      child: _SectionPaneHead(section: section),
+                    ),
+                  ),
+                ),
+                Expanded(child: SettingsSectionPane(key: ValueKey(section), section: section)),
+              ],
+            )
+          : const _CategoryPage(),
+    );
+  }
+}
+
+/// The head a section's pane wears on the desktop surface: the section's icon
+/// on a tinted chip, its name, its one line. The pushed routes get theirs from
+/// the page header; this is the same identity for the pane that replaces the
+/// category page in place.
+final class _SectionPaneHead extends StatelessWidget {
+  const _SectionPaneHead({required this.section});
+
+  final SettingsSection section;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    return Row(
+      spacing: DsSpace.s12,
+      children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: colors.accentTint,
+            borderRadius: BorderRadius.circular(theme.radii.control(10)),
+          ),
+          child: Center(child: DsIcon(section.icon, size: 20, color: colors.accentText)),
+        ),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 2,
+            children: [
+              Text(section.label(t), style: theme.typography.title.copyWith(color: colors.text)),
+              Text(
+                section.description(t),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.typography.caption.copyWith(color: colors.textMuted),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -98,7 +164,23 @@ final class _CategoryPage extends ConsumerWidget {
     final group = groups.where((group) => group.labelKey == key).firstOrNull ?? groups.first;
     final sole = settingsSolePageOf(group);
     if (sole != null) {
-      return SettingsSectionPane(key: ValueKey(sole), section: sole);
+      // One section in the group still opens under its name — the same head
+      // the opened pane wears, the group's card list merely skipped.
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(PageLayoutScope.insetOf(context), DsSpace.s12, PageLayoutScope.insetOf(context), DsSpace.s4),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: kSettingsContentMaxWidth),
+                child: _SectionPaneHead(section: sole),
+              ),
+            ),
+          ),
+          Expanded(child: SettingsSectionPane(key: ValueKey(sole), section: sole)),
+        ],
+      );
     }
     return SettingsCategoryPane(
       key: ValueKey(group.labelKey),

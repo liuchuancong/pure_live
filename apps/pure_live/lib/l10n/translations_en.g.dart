@@ -4446,6 +4446,10 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get downloadResumeAll => 'Resume all';
 	@override String get downloadQueuedNotice => 'Added to the download queue';
 	@override String get downloadRetryAllFailed => 'Retry failed';
+	@override String get backgroundGroup => 'Background playback';
+	@override String get refreshIntervalDesc => 'The follows page refreshes itself on this interval while on screen.';
+	@override String get thumbnailRefreshIntervalDesc => 'Offline covers are re-polled on this interval, so a stream lights up as it goes live.';
+	@override String get phoneColumnsDesc => 'Cards per screen on a phone; below two minimum widths only one fits.';
 }
 
 // Path: shield
@@ -9497,6 +9501,10 @@ extension on TranslationsEn {
 			'settings.downloadResumeAll' => 'Resume all',
 			'settings.downloadQueuedNotice' => 'Added to the download queue',
 			'settings.downloadRetryAllFailed' => 'Retry failed',
+			'settings.backgroundGroup' => 'Background playback',
+			'settings.refreshIntervalDesc' => 'The follows page refreshes itself on this interval while on screen.',
+			'settings.thumbnailRefreshIntervalDesc' => 'Offline covers are re-polled on this interval, so a stream lights up as it goes live.',
+			'settings.phoneColumnsDesc' => 'Cards per screen on a phone; below two minimum widths only one fits.',
 			'shield.title' => 'Danmaku shield',
 			'shield.description' => 'Keep live-room danmaku out by keyword, user or near-duplicate text; the rules live on this device.',
 			'shield.masterTitle' => 'Master switch',
@@ -9755,12 +9763,12 @@ extension on TranslationsEn {
 			'vod.longPressSpeedDesc' => 'The rate a held picture runs at, back to the part\'s own when it lets go.',
 			'vod.seekPreview' => 'Seek preview',
 			'vod.seekPreviewDesc' => 'A paused pointer on the line shows that frame and its time.',
+			_ => null,
+		} ?? switch (path) {
 			'vod.silentNotice' => 'This rendition has picture only; pick another quality for sound.',
 			'vod.opening' => 'Opening the video…',
 			'vod.openFailed' => 'The video could not be opened',
 			'vod.up' => 'Uploader',
-			_ => null,
-		} ?? switch (path) {
 			'vod.uploaderVideos' => ({required Object count}) => '${count} videos',
 			'vod.openingSpeed' => 'Opening speed',
 			'vod.openingSpeedDesc' => 'Speed a video opens with; the in-player menu only changes this one.',

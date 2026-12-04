@@ -91,6 +91,7 @@ final class BrowsingPane extends ConsumerWidget {
             SettingsChoiceRow<int>(
               leading: const DsIcon(DsIcons.smartphone),
               title: t.settings.phoneColumns,
+              description: t.settings.phoneColumnsDesc,
               value: settings.phoneColumns,
               options: [
                 for (final columns in kBrowsePhoneColumnChoices) DsSelectOption(value: columns, label: '$columns'),
@@ -116,6 +117,7 @@ final class BrowsingPane extends ConsumerWidget {
         // Which audience number a card leads with, and how it ranks: card
         // data, so it reads with the rest of the browsing surface.
         DsListSection(
+          header: Text(SettingsSection.audience.label(t)),
           children: [
             SettingsChildEntry(
               child: SettingsSection.audience,

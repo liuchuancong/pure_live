@@ -1499,5 +1499,9 @@
   "downloadPauseAll": "全部暂停",
   "downloadResumeAll": "全部继续",
   "downloadQueuedNotice": "已加入下载队列",
-  "downloadRetryAllFailed": "重试全部失败"
+  "downloadRetryAllFailed": "重试全部失败",
+  "backgroundGroup": "后台播放",
+  "refreshIntervalDesc": "关注页在前台时，按这个间隔自动刷新一次。",
+  "thumbnailRefreshIntervalDesc": "关闭状态的封面按这个间隔轮询，开播即点亮。",
+  "phoneColumnsDesc": "窄屏一屏放几张卡片；放不下两张最小宽度时只能是一张。"
 }

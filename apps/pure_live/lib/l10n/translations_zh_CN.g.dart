@@ -12847,6 +12847,18 @@ class Translations$settings$zh_CN {
 
 	/// zh-CN: '重试全部失败'
 	String get downloadRetryAllFailed => '重试全部失败';
+
+	/// zh-CN: '后台播放'
+	String get backgroundGroup => '后台播放';
+
+	/// zh-CN: '关注页在前台时，按这个间隔自动刷新一次。'
+	String get refreshIntervalDesc => '关注页在前台时，按这个间隔自动刷新一次。';
+
+	/// zh-CN: '关闭状态的封面按这个间隔轮询，开播即点亮。'
+	String get thumbnailRefreshIntervalDesc => '关闭状态的封面按这个间隔轮询，开播即点亮。';
+
+	/// zh-CN: '窄屏一屏放几张卡片；放不下两张最小宽度时只能是一张。'
+	String get phoneColumnsDesc => '窄屏一屏放几张卡片；放不下两张最小宽度时只能是一张。';
 }
 
 // Path: shield
@@ -19112,6 +19124,10 @@ extension on Translations {
 			'settings.downloadResumeAll' => '全部继续',
 			'settings.downloadQueuedNotice' => '已加入下载队列',
 			'settings.downloadRetryAllFailed' => '重试全部失败',
+			'settings.backgroundGroup' => '后台播放',
+			'settings.refreshIntervalDesc' => '关注页在前台时，按这个间隔自动刷新一次。',
+			'settings.thumbnailRefreshIntervalDesc' => '关闭状态的封面按这个间隔轮询，开播即点亮。',
+			'settings.phoneColumnsDesc' => '窄屏一屏放几张卡片；放不下两张最小宽度时只能是一张。',
 			'shield.title' => '弹幕屏蔽',
 			'shield.description' => '按关键词、用户与相似度过滤直播间弹幕，规则保存在本机。',
 			'shield.masterTitle' => '总开关',
@@ -19370,12 +19386,12 @@ extension on Translations {
 			'vod.longPressSpeedDesc' => '按住画面时用的倍速，松手回到原来的速度。',
 			'vod.seekPreview' => '进度条预览',
 			'vod.seekPreviewDesc' => '指针停在进度条上时，显示那一帧的画面和它的时间。',
+			_ => null,
+		} ?? switch (path) {
 			'vod.silentNotice' => '这个清晰度只有画面，没有声音；换一个清晰度试试。',
 			'vod.opening' => '正在打开视频…',
 			'vod.openFailed' => '视频打开失败',
 			'vod.up' => 'UP主',
-			_ => null,
-		} ?? switch (path) {
 			'vod.uploaderVideos' => ({required Object count}) => '${count} 个视频',
 			'vod.openingSpeed' => '默认倍速',
 			'vod.openingSpeedDesc' => '打开视频时的倍速；播放器菜单只改当前视频。',

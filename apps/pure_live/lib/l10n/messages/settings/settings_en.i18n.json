@@ -1499,5 +1499,9 @@
   "downloadPauseAll": "Pause all",
   "downloadResumeAll": "Resume all",
   "downloadQueuedNotice": "Added to the download queue",
-  "downloadRetryAllFailed": "Retry failed"
+  "downloadRetryAllFailed": "Retry failed",
+  "backgroundGroup": "Background playback",
+  "refreshIntervalDesc": "The follows page refreshes itself on this interval while on screen.",
+  "thumbnailRefreshIntervalDesc": "Offline covers are re-polled on this interval, so a stream lights up as it goes live.",
+  "phoneColumnsDesc": "Cards per screen on a phone; below two minimum widths only one fits."
 }

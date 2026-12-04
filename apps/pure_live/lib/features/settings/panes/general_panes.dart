@@ -45,6 +45,7 @@ final class StartupPane extends ConsumerWidget {
       spacing: DsSpace.s16,
       children: [
         DsListSection(
+          header: Text(t.settings.navStartup),
           children: [
             if (primary && startup.supported)
               SettingsConfigRow(
@@ -134,6 +135,7 @@ final class RefreshPane extends ConsumerWidget {
       spacing: DsSpace.s16,
       children: [
         DsListSection(
+          header: Text(t.settings.refreshGroup),
           children: [
             SettingsConfigRow(
               leading: const DsIcon(DsIcons.heart),
@@ -158,6 +160,7 @@ final class RefreshPane extends ConsumerWidget {
               SettingsChoiceRow<int>(
                 leading: const DsIcon(DsIcons.timer),
                 title: t.settings.refreshInterval,
+                description: t.settings.refreshIntervalDesc,
                 value: autoRefresh.minutes,
                 options: [
                   for (final minutes in intervals) DsSelectOption(value: minutes, label: _intervalLabel(minutes)),
@@ -203,6 +206,7 @@ final class RefreshPane extends ConsumerWidget {
               SettingsChoiceRow<int>(
                 leading: const DsIcon(DsIcons.timer),
                 title: t.settings.thumbnailRefreshInterval,
+                description: t.settings.thumbnailRefreshIntervalDesc,
                 value: thumbnails.minutes,
                 options: [
                   for (final minutes in thumbnailIntervals)

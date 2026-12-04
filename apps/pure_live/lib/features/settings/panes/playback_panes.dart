@@ -192,7 +192,7 @@ final class QualityAudioPane extends ConsumerWidget {
             header: Text(t.settings.navQuality),
             children: [
               SettingsChoiceRow<String>(
-                leading: const DsIcon(DsIcons.gauge),
+                leading: const DsIcon(DsIcons.hd),
                 title: t.settings.preferredQuality,
                 description: t.settings.preferredQualityDesc,
                 value: stored,
@@ -238,90 +238,6 @@ final class QualityAudioPane extends ConsumerWidget {
                 onChanged: (value) => unawaited(controller.setGlobalMute(value: value)),
               ),
             ),
-            if (ref.watch(platformRuntimeProvider).environment.runtime.kind == PlatformKind.android) ...[
-              SettingsConfigRow(
-                leading: const DsIcon(DsIcons.music),
-                title: t.settings.backgroundPlay,
-                description: t.settings.backgroundPlayDesc,
-                control: DsSwitch(
-                  value: settings.backgroundPlay,
-                  onChanged: (value) => unawaited(controller.setBackgroundPlay(value: value)),
-                ),
-              ),
-              // The phone's own switches behind background play: what this
-              // build restricts and where to change it (Android only — the
-              // whole block is).
-              DsListRow(
-                leading: const DsIcon(DsIcons.batteryCharging),
-                title: Text(t.settings.navBackgroundGuide),
-                description: Text(t.settings.backgroundGuideDescription),
-                onPressed: () => openSettingsChild(context, ref, SettingsSection.backgroundGuide),
-                showChevron: true,
-              ),
-              // The room's own background habits: the danmaku that stops when
-              // the app does, the audio-only continuation, the PiP close that
-              // pauses, and the ASMR timer. No other module reads them.
-              if (roomOnly) ...[
-                SettingsConfigRow(
-                  leading: const DsIcon(DsIcons.captions),
-                  title: t.settings.backgroundPauseDanmaku,
-                  description: t.settings.backgroundPauseDanmakuDesc,
-                  control: DsSwitch(
-                    value: settings.backgroundPauseDanmaku,
-                    onChanged: (value) => unawaited(controller.setBackgroundPauseDanmaku(value: value)),
-                  ),
-                ),
-                SettingsConfigRow(
-                  leading: const DsIcon(DsIcons.headphones),
-                  title: t.settings.backgroundAudioOnly,
-                  description: t.settings.backgroundAudioOnlyDesc,
-                  control: DsSwitch(
-                    value: settings.backgroundAudioOnly,
-                    onChanged: (value) => unawaited(controller.setBackgroundAudioOnly(value: value)),
-                  ),
-                ),
-                SettingsConfigRow(
-                  leading: const DsIcon(DsIcons.pictureInPicture),
-                  title: t.settings.pauseOnPipClose,
-                  description: t.settings.pauseOnPipCloseDesc,
-                  control: DsSwitch(
-                    value: settings.pauseOnPipClose,
-                    onChanged: (value) => unawaited(controller.setPauseOnPipClose(value: value)),
-                  ),
-                ),
-                SettingsConfigRow(
-                  leading: const DsIcon(DsIcons.moon),
-                  title: t.settings.asmrSleepMode,
-                  description: t.settings.asmrSleepModeDesc,
-                  control: DsSwitch(
-                    value: settings.asmrSleepMode,
-                    onChanged: (value) => unawaited(controller.setAsmrSleepMode(value: value)),
-                  ),
-                ),
-                if (settings.asmrSleepMode)
-                  DsListRow(
-                    leading: const DsIcon(DsIcons.timer),
-                    title: Text(t.settings.asmrSleepTimer),
-                    description: Text(t.settings.asmrSleepTimerDesc),
-                    trailing: Text(asmrSleepDurationLabel(settings.asmrSleepMinutes)),
-                    onPressed: () => unawaited(showAsmrSleepMinutesDialog(context, ref)),
-                  ),
-              ],
-            ],
-            // The iOS system picture-in-picture window can also be closed by
-            // the viewer, so the same choice is offered there; the Android
-            // block above keeps the switch next to its background playback
-            // row.
-            if (roomOnly && ref.watch(platformRuntimeProvider).environment.runtime.kind == PlatformKind.ios)
-              SettingsConfigRow(
-                leading: const DsIcon(DsIcons.pictureInPicture),
-                title: t.settings.pauseOnPipClose,
-                description: t.settings.pauseOnPipCloseDesc,
-                control: DsSwitch(
-                  value: settings.pauseOnPipClose,
-                  onChanged: (value) => unawaited(controller.setPauseOnPipClose(value: value)),
-                ),
-              ),
             SettingsConfigRow(
               leading: const DsIcon(DsIcons.volume),
               title: t.settings.defaultVolume,
@@ -357,6 +273,99 @@ final class QualityAudioPane extends ConsumerWidget {
             ),
           ],
         ),
+        // The background block is its own group, not rows inside the sound
+        // list: it answers a different question - what playback does when the
+        // app leaves the screen - and only a phone (or, for the PiP-close
+        // habit, an iOS room) has one. A desktop window shows no empty card.
+        if (ref.watch(platformRuntimeProvider).environment.runtime.kind == PlatformKind.android ||
+            (roomOnly && ref.watch(platformRuntimeProvider).environment.runtime.kind == PlatformKind.ios))
+          DsListSection(
+            header: Text(t.settings.backgroundGroup),
+            children: [
+              if (ref.watch(platformRuntimeProvider).environment.runtime.kind == PlatformKind.android) ...[
+                SettingsConfigRow(
+                  leading: const DsIcon(DsIcons.music),
+                  title: t.settings.backgroundPlay,
+                  description: t.settings.backgroundPlayDesc,
+                  control: DsSwitch(
+                    value: settings.backgroundPlay,
+                    onChanged: (value) => unawaited(controller.setBackgroundPlay(value: value)),
+                  ),
+                ),
+                // The phone's own switches behind background play: what this
+                // build restricts and where to change it.
+                DsListRow(
+                  leading: const DsIcon(DsIcons.batteryCharging),
+                  title: Text(t.settings.navBackgroundGuide),
+                  description: Text(t.settings.backgroundGuideDescription),
+                  onPressed: () => openSettingsChild(context, ref, SettingsSection.backgroundGuide),
+                  showChevron: true,
+                ),
+                // The room's own background habits: the danmaku that stops
+                // when the app does, the audio-only continuation, the PiP
+                // close that pauses, and the ASMR timer. No other module
+                // reads them.
+                if (roomOnly) ...[
+                  SettingsConfigRow(
+                    leading: const DsIcon(DsIcons.captions),
+                    title: t.settings.backgroundPauseDanmaku,
+                    description: t.settings.backgroundPauseDanmakuDesc,
+                    control: DsSwitch(
+                      value: settings.backgroundPauseDanmaku,
+                      onChanged: (value) => unawaited(controller.setBackgroundPauseDanmaku(value: value)),
+                    ),
+                  ),
+                  SettingsConfigRow(
+                    leading: const DsIcon(DsIcons.headphones),
+                    title: t.settings.backgroundAudioOnly,
+                    description: t.settings.backgroundAudioOnlyDesc,
+                    control: DsSwitch(
+                      value: settings.backgroundAudioOnly,
+                      onChanged: (value) => unawaited(controller.setBackgroundAudioOnly(value: value)),
+                    ),
+                  ),
+                  SettingsConfigRow(
+                    leading: const DsIcon(DsIcons.pictureInPicture),
+                    title: t.settings.pauseOnPipClose,
+                    description: t.settings.pauseOnPipCloseDesc,
+                    control: DsSwitch(
+                      value: settings.pauseOnPipClose,
+                      onChanged: (value) => unawaited(controller.setPauseOnPipClose(value: value)),
+                    ),
+                  ),
+                  SettingsConfigRow(
+                    leading: const DsIcon(DsIcons.moon),
+                    title: t.settings.asmrSleepMode,
+                    description: t.settings.asmrSleepModeDesc,
+                    control: DsSwitch(
+                      value: settings.asmrSleepMode,
+                      onChanged: (value) => unawaited(controller.setAsmrSleepMode(value: value)),
+                    ),
+                  ),
+                  if (settings.asmrSleepMode)
+                    DsListRow(
+                      leading: const DsIcon(DsIcons.timer),
+                      title: Text(t.settings.asmrSleepTimer),
+                      description: Text(t.settings.asmrSleepTimerDesc),
+                      trailing: Text(asmrSleepDurationLabel(settings.asmrSleepMinutes)),
+                      onPressed: () => unawaited(showAsmrSleepMinutesDialog(context, ref)),
+                    ),
+                ],
+              ],
+              // The iOS system picture-in-picture window can also be closed
+              // by the viewer, so the same choice lives in the group here.
+              if (roomOnly && ref.watch(platformRuntimeProvider).environment.runtime.kind == PlatformKind.ios)
+                SettingsConfigRow(
+                  leading: const DsIcon(DsIcons.pictureInPicture),
+                  title: t.settings.pauseOnPipClose,
+                  description: t.settings.pauseOnPipCloseDesc,
+                  control: DsSwitch(
+                    value: settings.pauseOnPipClose,
+                    onChanged: (value) => unawaited(controller.setPauseOnPipClose(value: value)),
+                  ),
+                ),
+            ],
+          ),
       ],
     );
   }
