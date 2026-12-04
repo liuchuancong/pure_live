@@ -183,7 +183,18 @@ final class BackgroundOverviewPane extends ConsumerWidget {
               leading: const DsIcon(DsIcons.eraser),
               title: Text(t.settings.backgroundClear),
               description: Text(t.settings.backgroundClearDescription),
-              onPressed: settings.kind == BackgroundKind.none ? null : controller.clear,
+              onPressed: settings.kind == BackgroundKind.none
+                  ? null
+                  : () async {
+                      final confirmed = await showAppConfirm(
+                        context: context,
+                        title: t.settings.backgroundClear,
+                        description: t.settings.backgroundClearDescription,
+                        destructive: true,
+                      );
+                      if (!confirmed || !context.mounted) return;
+                      controller.clear();
+                    },
             ),
           ],
         ),

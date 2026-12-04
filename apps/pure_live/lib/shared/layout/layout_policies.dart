@@ -79,7 +79,9 @@ final class ShellLayoutFacts {
     final navigationMode = window.width < kBottomBarBreakpoint.breakpoint && !tv && !tablet
         ? ShellNavigationMode.bottomBar
         : ShellNavigationMode.sideRail;
-    final sidebarWidth = math.min(requestedSidebarWidth, window.width - sidebarContentFloor);
+    // Clamped at 0 like PageLayoutFacts.contentWidth: an ultra-narrow window
+    // would otherwise hand DsSidebar a negative width.
+    final sidebarWidth = math.max(0, math.min(requestedSidebarWidth, window.width - sidebarContentFloor)).toDouble();
     final railWidth = sidebarExpanded ? sidebarWidth : collapsedRailWidth;
     final headWidth = window.width - (navigationMode == ShellNavigationMode.bottomBar ? 0 : railWidth);
     return ShellLayoutFacts(

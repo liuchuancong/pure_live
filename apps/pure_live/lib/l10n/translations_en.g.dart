@@ -3244,6 +3244,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get danmakuStyleGroup => 'Danmaku style';
 	@override String get danmakuDisplayDescription => 'Who the chat list shows, what it keeps and how it is set.';
 	@override String get danmakuPreviewHint => 'The real engine drawing a sample with these settings.';
+	@override String get danmakuPreviewSample => 'Live sample';
 	@override String get danmakuPreview => 'Danmaku style';
 	@override String get danmakuSampleLine1 => 'Alert: highlight incoming';
 	@override String get danmakuSampleLine2 => 'This shot looks amazing';
@@ -4296,6 +4297,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get storageFolderPick => 'Choose folder';
 	@override String get storageFolderReset => 'Use default';
 	@override String get storageFoldersResetAll => 'Reset all folders';
+	@override String get storageFoldersResetAllDescription => 'Discards every custom folder location and restores the default storage paths.';
 	@override String get resetGroup => 'Reset';
 	@override String get roomCardGroup => 'Room card style';
 	@override String get hongguoDownloadTitle => 'Downloads';
@@ -8326,6 +8328,7 @@ extension on TranslationsEn {
 			'settings.danmakuStyleGroup' => 'Danmaku style',
 			'settings.danmakuDisplayDescription' => 'Who the chat list shows, what it keeps and how it is set.',
 			'settings.danmakuPreviewHint' => 'The real engine drawing a sample with these settings.',
+			'settings.danmakuPreviewSample' => 'Live sample',
 			'settings.danmakuPreview' => 'Danmaku style',
 			'settings.danmakuSampleLine1' => 'Alert: highlight incoming',
 			'settings.danmakuSampleLine2' => 'This shot looks amazing',
@@ -8765,9 +8768,9 @@ extension on TranslationsEn {
 			'settings.mpvAdvanced' => 'mpv advanced',
 			'settings.mpvReset' => 'Restore the player defaults',
 			'settings.mpvResetConfirm' => 'These go back to their defaults:\n• Hardware decoding: on\n• Compatibility mode, RTX VSR: off\n• Force Stop Player: on\n• Custom drivers: off; the three drivers: default\nThe preferred quality in Video stays.',
-			'settings.mpvResetDone' => 'Defaults restored',
 			_ => null,
 		} ?? switch (path) {
+			'settings.mpvResetDone' => 'Defaults restored',
 			'settings.mpvDocs' => 'Open the mpv manual',
 			'settings.mpvDocsDesc' => 'Full descriptions for every property.',
 			'settings.playerGuide' => 'Player guide',
@@ -9279,9 +9282,9 @@ extension on TranslationsEn {
 			'settings.floatWindowSize' => 'Floating window size',
 			'settings.floatWindowSizeDesc' => 'Base window size; drag-resizing is remembered per orientation.',
 			'settings.floatWindowSmall' => 'Small',
-			'settings.floatWindowMedium' => 'Medium',
 			_ => null,
 		} ?? switch (path) {
+			'settings.floatWindowMedium' => 'Medium',
 			'settings.floatWindowLarge' => 'Large',
 			'settings.backgroundPauseDanmaku' => 'Pause the danmaku connection in background',
 			'settings.backgroundPauseDanmakuDesc' => 'Disconnects danmaku in the background, reconnects on return.',
@@ -9382,6 +9385,7 @@ extension on TranslationsEn {
 			'settings.storageFolderPick' => 'Choose folder',
 			'settings.storageFolderReset' => 'Use default',
 			'settings.storageFoldersResetAll' => 'Reset all folders',
+			'settings.storageFoldersResetAllDescription' => 'Discards every custom folder location and restores the default storage paths.',
 			'settings.resetGroup' => 'Reset',
 			'settings.roomCardGroup' => 'Room card style',
 			'settings.hongguoDownloadTitle' => 'Downloads',
@@ -9792,10 +9796,10 @@ extension on TranslationsEn {
 			'vod.seasonFollowOn' => 'Now following',
 			'vod.seasonFollowOff' => 'Follow removed',
 			'vod.seasonFollowFailed' => 'Follow action failed',
-			'vod.description' => 'Description',
-			'vod.noDescription' => 'This video has no description.',
 			_ => null,
 		} ?? switch (path) {
+			'vod.description' => 'Description',
+			'vod.noDescription' => 'This video has no description.',
 			'vod.nextPart' => 'Next part',
 			'vod.previousPart' => 'Previous part',
 			'vod.resumedAt' => ({required Object time}) => 'Resumed at ${time}',

@@ -734,7 +734,7 @@ final class _AppShellState extends ConsumerState<AppShell> {
                                           key: ValueKey((widget.module, widget.menuValue)),
                                           hint: pageSearch.hint,
                                           focusNode: _searchFocus,
-                                          shortcut: theme.platform == TargetPlatform.macOS ? '⌘K' : 'Ctrl K',
+                                          shortcut: theme.platform == TargetPlatform.macOS ? '⌘K' : 'Ctrl+K',
                                           onSubmitted: (word) {
                                             _clearInlineSearches();
                                             pageSearch.take(word);

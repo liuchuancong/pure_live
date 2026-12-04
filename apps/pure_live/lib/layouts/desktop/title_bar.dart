@@ -115,7 +115,7 @@ final class WindowTitleBar extends ConsumerWidget {
                   icon: DsIcons.appWindow,
                   semanticLabel: t.common.newWindow,
                   tooltip: t.common.newWindow,
-                  shortcut: mac ? '⌘N' : 'Ctrl N',
+                  shortcut: mac ? '⌘N' : 'Ctrl+N',
                   size: kTitleBarHeight,
                   onPressed: () => unawaited(openAppWindow(context)),
                 ),
@@ -237,9 +237,10 @@ final class _SidebarToggleButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = DsTheme.colorsOf(context);
     final t = context.t;
+    final mac = DsTheme.of(context).platform == TargetPlatform.macOS;
     return DsTooltip(
       message: t.common.toggleSidebar,
-      shortcut: 'Ctrl+B',
+      shortcut: mac ? '⌘B' : 'Ctrl+B',
       side: DsSide.bottom,
       child: SizedBox(
         width: kTitleBarHeight,

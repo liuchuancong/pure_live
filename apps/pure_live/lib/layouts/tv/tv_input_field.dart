@@ -142,6 +142,7 @@ final class _TvInputFieldState extends ConsumerState<TvInputField> {
         minLines: widget.minLines,
         maxLines: widget.maxLines,
         semanticLabel: widget.semanticLabel,
+        focusNode: widget.focusNode,
       );
     }
     final colors = DsTheme.colorsOf(context);

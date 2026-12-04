@@ -146,6 +146,18 @@ final class _StorageFoldersSectionState extends ConsumerState<StorageFoldersSect
   }
 
   Future<void> _resetAll(BuildContext context, WidgetRef ref) async {
+    final t = context.t;
+    // One click drops every custom location at once, so it asks first —
+    // matching the per-folder reset's tone for the batch case.
+    final confirmed = await showAppConfirm(
+      context: context,
+      title: t.settings.storageFoldersResetAll,
+      description: t.settings.storageFoldersResetAllDescription,
+      confirmLabel: t.common.confirm,
+      cancelLabel: t.common.cancel,
+      destructive: true,
+    );
+    if (!confirmed || !context.mounted) return;
     // The cache override only lands on the next start, so dropping one says
     // so instead of promising an instant move.
     final restart = ref.read(storageFolderOverridesProvider).containsKey(StorageFolder.cache);

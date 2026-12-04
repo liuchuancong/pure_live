@@ -1140,7 +1140,9 @@ final class _DanmakuPreviewPageState extends ConsumerState<DanmakuPreviewPage> {
                 SettingsPreviewCircleButton(icon: DsIcons.rotateCcw, semanticLabel: t.common.retry, onPressed: _replay),
                 const SizedBox(width: DsSpace.s8),
                 Text(
-                  t.settings.backgroundPreviewMedia,
+                  // A live-sample caption, not the "preview" action label the
+                  // wallpaper pages use for their buttons.
+                  t.settings.danmakuPreviewSample,
                   style: theme.typography.small.copyWith(color: const Color(0xCCFFFFFF)),
                 ),
                 const Spacer(),

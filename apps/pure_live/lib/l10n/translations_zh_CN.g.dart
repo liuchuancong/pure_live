@@ -9242,6 +9242,9 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '真实引擎按当前设置绘制的样例。'
 	String get danmakuPreviewHint => '真实引擎按当前设置绘制的样例。';
 
+	/// zh-CN: '实时样例'
+	String get danmakuPreviewSample => '实时样例';
+
 	/// zh-CN: '弹幕样式'
 	String get danmakuPreview => '弹幕样式';
 
@@ -12397,6 +12400,9 @@ class Translations$settings$zh_CN {
 
 	/// zh-CN: '全部恢复默认'
 	String get storageFoldersResetAll => '全部恢复默认';
+
+	/// zh-CN: '将丢弃全部文件夹的自定义位置，恢复为默认存储路径。'
+	String get storageFoldersResetAllDescription => '将丢弃全部文件夹的自定义位置，恢复为默认存储路径。';
 
 	/// zh-CN: '重置'
 	String get resetGroup => '重置';
@@ -18011,6 +18017,7 @@ extension on Translations {
 			'settings.danmakuStyleGroup' => '弹幕样式',
 			'settings.danmakuDisplayDescription' => '聊天列表显示谁、显示什么、怎么排。',
 			'settings.danmakuPreviewHint' => '真实引擎按当前设置绘制的样例。',
+			'settings.danmakuPreviewSample' => '实时样例',
 			'settings.danmakuPreview' => '弹幕样式',
 			'settings.danmakuSampleLine1' => '前方高能预警',
 			'settings.danmakuSampleLine2' => '这画面也太好看了吧',
@@ -18450,9 +18457,9 @@ extension on Translations {
 			'settings.mpvAdvanced' => 'mpv 高级设置',
 			'settings.mpvReset' => '恢复播放内核默认设置',
 			'settings.mpvResetConfirm' => '下面这些恢复默认值：\n• 开启硬解码：开\n• 兼容模式、RTX VSR：关\n• 播放器强制销毁：开\n• 自定义驱动与硬件加速：关；三个驱动：默认\n视频设置里的首选清晰度不变。',
-			'settings.mpvResetDone' => '已恢复默认设置',
 			_ => null,
 		} ?? switch (path) {
+			'settings.mpvResetDone' => '已恢复默认设置',
 			'settings.mpvDocs' => '打开 mpv 官方文档',
 			'settings.mpvDocsDesc' => '每个属性的完整说明。',
 			'settings.playerGuide' => '播放器指南',
@@ -18964,9 +18971,9 @@ extension on Translations {
 			'settings.floatWindowSize' => '小窗大小',
 			'settings.floatWindowSizeDesc' => '悬浮窗基础大小；拖动缩放按横竖屏分别记住。',
 			'settings.floatWindowSmall' => '小',
-			'settings.floatWindowMedium' => '中',
 			_ => null,
 		} ?? switch (path) {
+			'settings.floatWindowMedium' => '中',
 			'settings.floatWindowLarge' => '大',
 			'settings.backgroundPauseDanmaku' => '后台暂停弹幕连接',
 			'settings.backgroundPauseDanmakuDesc' => '进后台断开弹幕连接，回来重连。',
@@ -19067,6 +19074,7 @@ extension on Translations {
 			'settings.storageFolderPick' => '选择目录',
 			'settings.storageFolderReset' => '恢复默认',
 			'settings.storageFoldersResetAll' => '全部恢复默认',
+			'settings.storageFoldersResetAllDescription' => '将丢弃全部文件夹的自定义位置，恢复为默认存储路径。',
 			'settings.resetGroup' => '重置',
 			'settings.roomCardGroup' => '房间卡片样式',
 			'settings.hongguoDownloadTitle' => '视频下载',
@@ -19477,10 +19485,10 @@ extension on Translations {
 			'vod.seasonFollowOn' => '追番成功',
 			'vod.seasonFollowOff' => '已取消追番',
 			'vod.seasonFollowFailed' => '追番操作失败',
-			'vod.description' => '简介',
-			'vod.noDescription' => '这个视频没有简介。',
 			_ => null,
 		} ?? switch (path) {
+			'vod.description' => '简介',
+			'vod.noDescription' => '这个视频没有简介。',
 			'vod.nextPart' => '下一P',
 			'vod.previousPart' => '上一P',
 			'vod.resumedAt' => ({required Object time}) => '已为你续播到 ${time}',
