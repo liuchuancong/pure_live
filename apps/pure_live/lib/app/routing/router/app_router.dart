@@ -16,6 +16,7 @@ import 'package:pure_live/app/windows/chrome/window_chrome.dart' show WindowChro
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/layouts.dart';
+import 'package:pure_live/modules/bilimusic/bilimusic.dart' show BiliMusicPlayerPage, BiliMusicPlaylistPage;
 import 'package:pure_live/modules/hongguo/hongguo.dart'
     show HongguoPage, HongguoPlayerPage, HongguoSeriesPage, HongguoView;
 import 'package:pure_live/modules/huya/huya.dart' show HuyaSearchPage, HuyaUploaderPage, HuyaVideoPlayerPage;
@@ -273,6 +274,15 @@ final class SettingsSectionRoute extends GoRouteData with $SettingsSectionRoute 
   }
 }
 
+/// Whether the next section screen is the destination itself — pushed from
+/// outside the settings surface (a room's shield gear, a recorder's settings
+/// door, a module page's settings row). Where the surface keeps its sections
+/// on the pane, a pushed section retires itself into that pane; a caller
+/// outside the surface is not looking at the pane, so its page must stand.
+/// The screen consumes the flag as it arrives, so it never leaks onto an
+/// ordinary in-surface push.
+bool settingsSectionStandsAlone = false;
+
 /// The pushed section's screen: the pane alone under a page header whose
 /// back leads to its category. Popping it clears the pane state, so the
 /// shell's breadcrumb and back arrow sit at the surface again.
@@ -358,6 +368,12 @@ final class _SettingsSubpageState extends ConsumerState<_SettingsSubpage> {
 
   bool _leavingForPane = false;
 
+  /// Whether the arrival mark was read, and what it said. The mark lives
+  /// with the page after that: the transition's dependency churn must not
+  /// turn a stand-alone arrival into a later retirement.
+  bool _standAloneConsumed = false;
+  bool _standsAlone = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -366,7 +382,15 @@ final class _SettingsSubpageState extends ConsumerState<_SettingsSubpage> {
       formFactor: ref.read(platformRuntimeProvider).environment.runtime.formFactor,
       desktopProfile: ref.read(deviceProfileProvider).isDesktop,
     );
-    if (stacked || _leavingForPane || ModalRoute.of(context)?.isCurrent != true) return;
+    // An outside caller's section page is the destination, not a submenu
+    // step: read the stand-alone mark once, at arrival, before the pane's
+    // own rule can retire a page nobody is looking at the pane behind.
+    if (!_standAloneConsumed) {
+      _standAloneConsumed = true;
+      _standsAlone = settingsSectionStandsAlone;
+      settingsSectionStandsAlone = false;
+    }
+    if (stacked || _standsAlone || _leavingForPane || ModalRoute.of(context)?.isCurrent != true) return;
     _leavingForPane = true;
     // Widening the window changes navigation from a pushed stack to the
     // desktop pane; leave the route without closing the pane's selection.
@@ -651,6 +675,19 @@ GoRouter buildAppRouter({
       GoRoute(
         path: RouteNames.musicPlayer,
         builder: (context, state) => const _PlayerWindowChrome(drawsOwnChrome: true, child: MusicPlayerPage()),
+      ),
+      GoRoute(
+        path: RouteNames.biliMusicPlayer,
+        builder: (context, state) => const _PlayerWindowChrome(drawsOwnChrome: true, child: BiliMusicPlayerPage()),
+      ),
+      GoRoute(
+        path: RouteNames.biliMusicPlaylist,
+        builder: (context, state) => WindowChromeFrame(
+          child: ScrollEdgeControls(
+            pageIdentity: 'biliMusicPlaylist/${state.pathParameters['id']}',
+            child: BiliMusicPlaylistPage(id: state.pathParameters['id']!),
+          ),
+        ),
       ),
       // A creator's replay catalog, opened by an offline room: the room's
       // ownership callbacks ride in as the extra and never serialize.

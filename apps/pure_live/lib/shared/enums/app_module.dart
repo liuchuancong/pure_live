@@ -11,20 +11,23 @@ enum AppModule {
   live(DsIcons.tv, Color(0xFF0B84F3)),
 
   /// IPTV: channels, the guide and the channel library.
-  iptv(DsIcons.antenna, Color(0xFF7C5CFC)),
+  iptv(DsIcons.tvMinimalPlay, Color(0xFF7C5CFC)),
 
   /// Video on demand (bilibili and friends).
-  vod(DsIcons.film, Color(0xFFFB7299)),
+  vod(DsIcons.clapperboardPlay, Color(0xFFFB7299)),
 
   /// The Huya video site, its own module beside the Bilibili station.
-  huya(DsIcons.play, Color(0xFFFF9600)),
+  huya(DsIcons.videoSparkle, Color(0xFFFF9600)),
 
   /// The music module.
-  music(DsIcons.music, Color(0xFFFF9F2E)),
+  music(DsIcons.discMusic, Color(0xFFFF9F2E)),
+
+  /// The Bilibili music library module, coexisting beside lx-music.
+  biliMusic(DsIcons.headphones, Color(0xFF00A1D6)),
 
   /// The hongguo station (短剧 · 漫剧 · AI短剧), served by its companion
   /// service.
-  hongguo(DsIcons.drama, Color(0xFFED4054));
+  hongguo(DsIcons.clapperboardHeart, Color(0xFFED4054));
 
   AppModule(this.icon, this.tile);
 
@@ -41,6 +44,7 @@ enum AppModule {
     AppModule.vod => t.common.moduleVod,
     AppModule.huya => t.common.moduleHuya,
     AppModule.music => t.common.moduleMusic,
+    AppModule.biliMusic => t.common.moduleBiliMusic,
     AppModule.hongguo => t.common.moduleHongguo,
   };
 }

@@ -1,0 +1,1284 @@
+import 'dart:async' show StreamSubscription, Timer, unawaited;
+import 'dart:convert' show jsonDecode, jsonEncode;
+import 'dart:math' show Random;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:live_net/live_net.dart' show ClientProfile;
+import 'package:live_storage/live_storage.dart' show StoragePrefs;
+import 'package:live_vod/live_vod.dart'
+    show
+        BilibiliVodClient,
+        LyricLookup,
+        LyricQuery,
+        VodDashAudio,
+        VodFailure,
+        VodLyric,
+        VodPlayInfo,
+        VodSubtitleLine,
+        VodSubtitleTrack;
+import 'package:media_core/media_core.dart'
+    show
+        PlayerAdapterCompleted,
+        PlayerAdapterEvent,
+        PlayerConfig,
+        PlayerHandle,
+        PlayerHandlePlayback,
+        PlayerId,
+        PlayerSource,
+        PlayerTransportState,
+        SourceFormat,
+        SourceHeaders,
+        SourceId,
+        SourceProtocol,
+        SourceType;
+import 'package:media_core_mpv_audio/media_core_mpv_audio.dart' show MpvAudioPlayerAdapter, kMpvAudioBackendId;
+
+import 'package:pure_live/app/app.dart'
+    show AudioOwner, AudioOwnerKind, audioArbiterProvider, networkFactoryProvider, playerKernelProvider;
+import 'package:pure_live/modules/bilimusic/controller/bilimusic_downloads.dart' show biliMusicDownloadsProvider;
+import 'package:pure_live/modules/bilimusic/controller/bilimusic_eq.dart' show biliMusicEqProvider;
+import 'package:pure_live/modules/bilimusic/controller/bilimusic_library.dart' show biliMusicLibraryProvider;
+import 'package:pure_live/modules/bilimusic/controller/bilimusic_models.dart';
+import 'package:pure_live/modules/bilimusic/controller/bilimusic_settings.dart'
+    show BiliAudioQuality, BiliAudioQualityPick, BiliLyricSource, BiliSubtitlePreference, biliMusicSettingsProvider;
+import 'package:pure_live/modules/music/controller/playback/eq/music_eq_config.dart';
+import 'package:pure_live/modules/music/controller/playback/eq/music_eq_engine_effects.dart';
+import 'package:pure_live/modules/vod/controller/vod_controller.dart' show vodClientProvider;
+
+/// One lyric line the player page highlights: when it starts, when it leaves
+/// and the words.
+typedef BiliLyricLine = VodSubtitleLine;
+
+/// How far a resume may sit from a take's end before a fresh play starts
+/// over rather than resuming a song that was already done.
+const Duration _kResumeTail = Duration(seconds: 8);
+
+const String _kPlayModeKey = 'bilimusic.playMode.v1';
+
+/// The stored queue: the songs, where the walk stood, and how far the song
+/// had run — the state a restart resumes silently.
+const String _kQueueKey = 'bilimusic.queue.v1';
+
+/// Playback progression mode matching BiliMusic-Desktop's PlaybackModeButton.
+enum BiliPlayMode {
+  sequential,
+  repeatAll,
+  repeatOne,
+  shuffle;
+
+  BiliPlayMode get next => switch (this) {
+    BiliPlayMode.sequential => BiliPlayMode.repeatAll,
+    BiliPlayMode.repeatAll => BiliPlayMode.repeatOne,
+    BiliPlayMode.repeatOne => BiliPlayMode.shuffle,
+    BiliPlayMode.shuffle => BiliPlayMode.sequential,
+  };
+
+  static BiliPlayMode fromName(String? raw) {
+    for (final mode in values) {
+      if (mode.name == raw) return mode;
+    }
+    return BiliPlayMode.repeatAll;
+  }
+}
+
+/// One-shot handoff from the shell's inline search bar into BiliMusicPage.
+final class BiliMusicSearchHandoffController extends Notifier<String?> {
+  @override
+  String? build() => null;
+
+  void hand(String word) {
+    final clean = word.trim();
+    if (clean.isEmpty) return;
+    state = clean;
+  }
+
+  void clear() => state = null;
+}
+
+final biliMusicSearchHandoffProvider = NotifierProvider<BiliMusicSearchHandoffController, String?>(
+  BiliMusicSearchHandoffController.new,
+);
+
+/// The player's visible state: the song, its queue, the transport's own
+/// figures, the tier it asked for against the tier it got, and the lyric
+/// sheet the page scrolls — with the sheet's own source, so a LRCLIB fall-
+/// back says it is one.
+final class BiliMusicPlayback {
+  const BiliMusicPlayback({
+    this.song,
+    this.queue = const [],
+    this.index = -1,
+    this.mode = BiliPlayMode.repeatAll,
+    this.playing = false,
+    this.loading = false,
+    this.error,
+    this.position = Duration.zero,
+    this.duration = Duration.zero,
+    this.volume = 1,
+    this.muted = false,
+    this.rate = 1,
+    this.preservesPitch = true,
+    this.quality = BiliAudioQuality.auto,
+    this.servedQuality,
+    this.offline = false,
+    this.lyrics = const [],
+    this.lyricName = '',
+    this.lyricSource = BiliLyricSource.none,
+    this.sleepRemaining,
+    this.pauseAfterCurrent = false,
+  });
+
+  final BiliSong? song;
+
+  /// The queue the current song was played from; auto-next walks it.
+  final List<BiliSong> queue;
+
+  /// The current song's place in [queue]; -1 when nothing plays.
+  final int index;
+
+  /// Queue progression mode (sequential, repeatAll, repeatOne, shuffle).
+  final BiliPlayMode mode;
+
+  final bool playing;
+  final bool loading;
+
+  /// What the last open failed with; null is silence, not success.
+  final String? error;
+
+  final Duration position;
+  final Duration duration;
+  final double volume;
+  final bool muted;
+
+  /// The speed the transport runs at, 0.5–2.0.
+  final double rate;
+
+  /// Whether a changed speed keeps the pitch (mpv's audio-pitch-correction).
+  final bool preservesPitch;
+
+  /// The tier the module asks for — the preference, not the promise.
+  final BiliAudioQuality quality;
+
+  /// The tier the answer actually served; null until one opens.
+  final BiliAudioQuality? servedQuality;
+
+  /// Whether the song on air plays from a downloaded file.
+  final bool offline;
+
+  /// The lyric sheet, in time order; empty when no sheet was found.
+  final List<BiliLyricLine> lyrics;
+
+  /// The sheet's own name (`AI字幕`, or the lookup's song title).
+  final String lyricName;
+
+  /// Where the sheet came from, so the page can say so.
+  final BiliLyricSource lyricSource;
+
+  /// What remains of the armed sleep timer; null when none is armed.
+  final Duration? sleepRemaining;
+
+  /// Whether the transport stops after the song on air ends.
+  final bool pauseAfterCurrent;
+
+  /// The line [position] is inside, or -1.
+  int lyricIndexAt(Duration position) {
+    for (var i = 0; i < lyrics.length; i++) {
+      if (position >= lyrics[i].start && position < lyrics[i].end) return i;
+    }
+    return -1;
+  }
+
+  /// The currently singing subtitle line, or null when silent / no sheet.
+  String? get activeLyricText {
+    final i = lyricIndexAt(position);
+    if (i < 0) return null;
+    final text = lyrics[i].text.trim();
+    return text.isEmpty ? null : text;
+  }
+
+  /// Whether stepping forward has a target in the current [mode].
+  bool get canStepNext {
+    if (queue.isEmpty || index < 0) return false;
+    if (mode == BiliPlayMode.repeatOne) return true;
+    if (queue.length > 1 && mode != BiliPlayMode.sequential) return true;
+    return index + 1 < queue.length;
+  }
+
+  /// Whether stepping backward has a target in the current [mode].
+  bool get canStepPrevious {
+    if (queue.isEmpty || index < 0) return false;
+    if (mode == BiliPlayMode.repeatOne) return true;
+    if (queue.length > 1 && mode != BiliPlayMode.sequential) return true;
+    return index > 0;
+  }
+
+  /// The song after the current one, or null at the queue's tail.
+  BiliSong? get nextSong {
+    if (queue.isEmpty || index < 0) return null;
+    if (index + 1 < queue.length) return queue[index + 1];
+    if (mode == BiliPlayMode.repeatAll || mode == BiliPlayMode.shuffle) return queue.first;
+    return null;
+  }
+
+  /// The song before the current one, or null at the queue's head.
+  BiliSong? get previousSong {
+    if (queue.isEmpty || index < 0) return null;
+    if (index > 0) return queue[index - 1];
+    if (mode == BiliPlayMode.repeatAll || mode == BiliPlayMode.shuffle) return queue.last;
+    return null;
+  }
+
+  BiliMusicPlayback copyWith({
+    BiliSong? song,
+    List<BiliSong>? queue,
+    int? index,
+    BiliPlayMode? mode,
+    bool? playing,
+    bool? loading,
+    String? error,
+    Duration? position,
+    Duration? duration,
+    double? volume,
+    bool? muted,
+    double? rate,
+    bool? preservesPitch,
+    BiliAudioQuality? quality,
+    BiliAudioQuality? servedQuality,
+    bool? offline,
+    List<BiliLyricLine>? lyrics,
+    String? lyricName,
+    BiliLyricSource? lyricSource,
+    Duration? sleepRemaining,
+    bool? pauseAfterCurrent,
+    bool clearSong = false,
+    bool clearError = false,
+    bool clearServed = false,
+    bool clearSleep = false,
+  }) => BiliMusicPlayback(
+    song: clearSong ? null : song ?? this.song,
+    queue: queue ?? this.queue,
+    index: index ?? this.index,
+    mode: mode ?? this.mode,
+    playing: playing ?? this.playing,
+    loading: loading ?? this.loading,
+    error: clearError ? null : error ?? this.error,
+    position: position ?? this.position,
+    duration: duration ?? this.duration,
+    volume: volume ?? this.volume,
+    muted: muted ?? this.muted,
+    rate: rate ?? this.rate,
+    preservesPitch: preservesPitch ?? this.preservesPitch,
+    quality: quality ?? this.quality,
+    servedQuality: clearServed ? null : servedQuality ?? this.servedQuality,
+    offline: offline ?? this.offline,
+    lyrics: lyrics ?? this.lyrics,
+    lyricName: lyricName ?? this.lyricName,
+    lyricSource: lyricSource ?? this.lyricSource,
+    sleepRemaining: clearSleep ? null : sleepRemaining ?? this.sleepRemaining,
+    pauseAfterCurrent: pauseAfterCurrent ?? this.pauseAfterCurrent,
+  );
+}
+
+/// Drives the BiliMusic engine: one kernel handle over an audio stream, a
+/// queue that walks itself without repeating in shuffle, the sound-effect
+/// chain (this module's own, or the Music module's when 跟随 is on), the
+/// quality ladder the settings name, the speed and its pitch rule, the
+/// sleep timer, and the lyric sheet — the archive's subtitles, LRCLIB
+/// behind them — plus the offline rule: a downloaded file plays before the
+/// network is asked.
+final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
+  PlayerHandle? _handle;
+  PlayerId? _playerId;
+  StreamSubscription<PlayerTransportState>? _transport;
+  StreamSubscription<PlayerAdapterEvent>? _events;
+  AudioOwner? _soundOwner;
+  int _generation = 0;
+  final Random _random = Random();
+
+  /// Where the next open starts — a recent-list play carries its own resume
+  /// point; a fresh play carries zero.
+  Duration _resumeAt = Duration.zero;
+
+  // -- Shuffle: a permutation the walk advances, not dice per step ----------
+  /// The queue positions in the order shuffle plays them; empty unless the
+  /// mode is shuffle.
+  List<int> _shuffle = const <int>[];
+
+  /// Where the walk stands inside [_shuffle]; -1 while it does not apply.
+  int _shufflePos = -1;
+
+  // -- Preferences an open that raced the first state left behind -----------
+  bool _eqPending = true;
+  Timer? _eqDebounce;
+  bool _pitchCorrectionPending = false;
+  bool _ratePending = false;
+
+  // -- Sleep timer ----------------------------------------------------------
+  Timer? _sleepTicker;
+  DateTime? _sleepEndsAt;
+
+  // -- Queue persistence ----------------------------------------------------
+  Timer? _queueSave;
+
+  @override
+  BiliMusicPlayback build() {
+    final arbiter = ref.read(audioArbiterProvider.notifier);
+    final kernel = ref.read(playerKernelProvider);
+    ref.onDispose(() {
+      unawaited(
+        _teardown(
+          releaseSound: (owner) => unawaited(
+            Future.microtask(() {
+              try {
+                arbiter.release(owner);
+              } on Object {
+                // Container already closed.
+              }
+            }),
+          ),
+          releasePlayer: kernel.release,
+        ),
+      );
+    });
+    final settings = ref.read(biliMusicSettingsProvider);
+    // Watch both EQ sources; apply whichever the 跟随 setting currently picks.
+    ref
+      ..listen<MusicEqConfig>(biliMusicEqProvider, (_, eq) {
+        if (!ref.read(biliMusicSettingsProvider).followMusicEq) _applyEq(eq);
+      })
+      ..listen<MusicEqConfig>(musicEqProvider, (_, eq) {
+        if (ref.read(biliMusicSettingsProvider).followMusicEq) _applyEq(eq);
+      })
+      ..listen<bool>(
+        biliMusicSettingsProvider.select((value) => value.followMusicEq),
+        (_, _) => _applyEq(_eqInForce()),
+      )
+      ..listen<BiliAudioQuality>(
+        biliMusicSettingsProvider.select((value) => value.audioQuality),
+        (_, quality) {
+          if (state.quality != quality) state = state.copyWith(quality: quality);
+        },
+      );
+    final savedMode = BiliPlayMode.fromName(StoragePrefs.getString(_kPlayModeKey));
+    if (settings.queueRestore) {
+      final restored = _restoredQueue(savedMode);
+      if (restored != null) {
+        if (savedMode == BiliPlayMode.shuffle) _initShuffleFor(restored.queue.length, restored.index);
+        return restored;
+      }
+    }
+    return BiliMusicPlayback(mode: savedMode, quality: settings.audioQuality);
+  }
+
+  /// The queue the last run left, read back silently — the song named, its
+  /// place kept, nothing sounding. The shuffle walk is rebuilt, not stored:
+  /// a restart reshuffles the same queue.
+  BiliMusicPlayback? _restoredQueue(BiliPlayMode mode) {
+    try {
+      final raw = StoragePrefs.getString(_kQueueKey);
+      if (raw == null || raw.isEmpty) return null;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return null;
+      final json = Map<String, Object?>.from(decoded);
+      final songs = [
+        for (final entry in (json['songs'] as List? ?? const []))
+          if (entry is Map) BiliSong.fromJson(Map<String, Object?>.from(entry)),
+      ];
+      if (songs.isEmpty) return null;
+      final index = (json['index'] as int? ?? 0).clamp(0, songs.length - 1);
+      final positionMs = (json['positionMs'] as int? ?? 0).clamp(0, 1 << 30);
+      return BiliMusicPlayback(
+        song: songs[index],
+        queue: songs,
+        index: index,
+        mode: mode,
+        quality: ref.read(biliMusicSettingsProvider).audioQuality,
+        position: Duration(milliseconds: positionMs),
+        duration: Duration(milliseconds: songs[index].durationMs),
+      );
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Persists the queue debounced — every mutation lands one write, not one
+  /// per row.
+  void _persistQueueSoon() {
+    _queueSave?.cancel();
+    _queueSave = Timer(const Duration(milliseconds: 500), () {
+      _queueSave = null;
+      unawaited(_persistQueue());
+    });
+  }
+
+  Future<void> _persistQueue() async {
+    try {
+      final playback = state;
+      if (playback.queue.isEmpty) {
+        await StoragePrefs.setString(_kQueueKey, '');
+        return;
+      }
+      await StoragePrefs.setString(
+        _kQueueKey,
+        jsonEncode(<String, Object?>{
+          'songs': [for (final song in playback.queue) song.toJson()],
+          'index': playback.index,
+          'positionMs': playback.position.inMilliseconds,
+          'mode': playback.mode.name,
+        }),
+      );
+    } on Object {
+      // A closed store loses the write, not the session's state.
+    }
+  }
+
+  /// The queue positions in play order: list order, or the shuffle the walk
+  /// follows, so a queue view's 已播放/接下来播放 split reads the truth in
+  /// both modes.
+  List<int> get playOrder {
+    final playback = state;
+    if (playback.mode != BiliPlayMode.shuffle || _shuffle.isEmpty || _shuffle.length != playback.queue.length) {
+      return List<int>.generate(playback.queue.length, (index) => index);
+    }
+    return List<int>.unmodifiable(_shuffle);
+  }
+
+  /// Sets the playback progression mode directly. Entering shuffle rebuilds
+  /// the permutation with the song on air at its head — so a mode step never
+  /// immediately replays the current song.
+  void setMode(BiliPlayMode mode) {
+    if (state.mode == mode) return;
+    state = state.copyWith(mode: mode);
+    _syncShuffle();
+    unawaited(StoragePrefs.setString(_kPlayModeKey, mode.name));
+    _persistQueueSoon();
+  }
+
+  /// Cycles through sequential → repeatAll → repeatOne → shuffle.
+  void cycleMode() => setMode(state.mode.next);
+
+  void _initShuffleFor(int length, int currentIndex) {
+    if (length <= 0) {
+      _shuffle = const <int>[];
+      _shufflePos = -1;
+      return;
+    }
+    final order = List<int>.generate(length, (index) => index);
+    if (currentIndex >= 0 && currentIndex < length) {
+      final rest = [...order]
+        ..removeAt(currentIndex)
+        ..shuffle(_random);
+      _shuffle = [currentIndex, ...rest];
+      _shufflePos = 0;
+    } else {
+      order.shuffle(_random);
+      _shuffle = order;
+      _shufflePos = -1;
+    }
+  }
+
+  void _syncShuffle() {
+    final playback = state;
+    if (playback.mode != BiliPlayMode.shuffle || playback.queue.isEmpty) {
+      _shuffle = const <int>[];
+      _shufflePos = -1;
+      return;
+    }
+    _initShuffleFor(playback.queue.length, playback.index);
+  }
+
+  /// Plays [song], optionally inside [queue] at [index]. A replay of the
+  /// song already open on the engine just toggles the transport unless
+  /// [forceReload] is true — a restored queue's song has no engine yet, so
+  /// its first tap opens instead of pausing.
+  Future<void> play(BiliSong song, {List<BiliSong>? queue, int? index, bool forceReload = false}) async {
+    final current = state.song;
+    if (!forceReload &&
+        _handle != null &&
+        current != null &&
+        current.key == song.key &&
+        !state.loading &&
+        state.error == null) {
+      await toggle();
+      return;
+    }
+    final playQueue = queue ?? (state.queue.any((entry) => entry.key == song.key) ? state.queue : <BiliSong>[song]);
+    final playIndex = index ?? playQueue.indexWhere((entry) => entry.key == song.key);
+    final resolvedIndex = playIndex < 0 ? 0 : playIndex;
+    _generation++;
+    final generation = _generation;
+    state = BiliMusicPlayback(
+      song: song,
+      queue: playQueue,
+      index: resolvedIndex,
+      mode: state.mode,
+      loading: true,
+      volume: state.volume,
+      muted: state.muted,
+      rate: state.rate,
+      preservesPitch: state.preservesPitch,
+      quality: state.quality,
+      sleepRemaining: state.sleepRemaining,
+      pauseAfterCurrent: state.pauseAfterCurrent,
+    );
+    if (state.mode == BiliPlayMode.shuffle) _syncShuffle();
+    _persistQueueSoon();
+    await _open(song, generation);
+  }
+
+  /// Plays a whole list from its head — a playlist's or a search page's
+  /// 播放全部.
+  Future<void> playAll(List<BiliSong> songs) async {
+    if (songs.isEmpty) return;
+    await play(songs.first, queue: songs, index: 0, forceReload: true);
+  }
+
+  /// Plays the queue entry at [index] — a queue row's tap.
+  Future<void> playAt(int index) async {
+    if (index < 0 || index >= state.queue.length) return;
+    await play(state.queue[index], queue: state.queue, index: index, forceReload: true);
+  }
+
+  /// Puts [songs] right after the song on air — 下一首播放. When the queue is
+  /// empty, plays the first and queues the rest. In shuffle the songs are
+  /// spliced right after the walk's cursor, so the promise holds in every
+  /// mode: the next step lands on them first.
+  Future<void> playNext(List<BiliSong> songs) async {
+    if (songs.isEmpty) return;
+    if (state.queue.isEmpty) {
+      await playAll(songs);
+      return;
+    }
+    final existingKeys = {for (final entry in state.queue) entry.key};
+    final fresh = [
+      for (final song in songs)
+        if (existingKeys.add(song.key)) song,
+    ];
+    if (fresh.isEmpty) return;
+    final at = (state.index + 1).clamp(0, state.queue.length);
+    final queue = [...state.queue]..insertAll(at, fresh);
+    if (state.mode == BiliPlayMode.shuffle && _shuffle.isNotEmpty) {
+      final spliced = [
+        for (final position in _shuffle)
+          if (position >= at) position + fresh.length else position,
+      ];
+      final insertPos = (_shufflePos + 1).clamp(0, spliced.length);
+      spliced.insertAll(insertPos, [for (var i = 0; i < fresh.length; i++) at + i]);
+      _shuffle = spliced;
+    }
+    state = state.copyWith(queue: queue);
+    _persistQueueSoon();
+  }
+
+  /// Moves an existing queue entry at [index] to sit right after the playing
+  /// track — the queue row's own 下一首播放 verb.
+  Future<void> playNextFromQueue(int index) async {
+    final playing = state.index;
+    if (playing < 0 || index < 0 || index >= state.queue.length || index == playing) return;
+    final target = (index < playing ? playing : playing + 1).clamp(0, state.queue.length - 1);
+    await move(index, target);
+  }
+
+  /// Adds [songs] to the queue's tail.
+  Future<void> enqueue(List<BiliSong> songs) async {
+    if (songs.isEmpty) return;
+    final existingKeys = {for (final entry in state.queue) entry.key};
+    final fresh = [
+      for (final song in songs)
+        if (existingKeys.add(song.key)) song,
+    ];
+    if (fresh.isEmpty) return;
+    final oldLen = state.queue.length;
+    if (state.mode == BiliPlayMode.shuffle && _shuffle.length == oldLen && oldLen > 0) {
+      final added = [for (var i = 0; i < fresh.length; i++) oldLen + i]..shuffle(_random);
+      _shuffle = [..._shuffle, ...added];
+    }
+    state = state.copyWith(queue: [...state.queue, ...fresh]);
+    _persistQueueSoon();
+  }
+
+  /// Takes the queue entry at [index] out. The song on air keeps playing;
+  /// above the cursor the positions shift and at the tail the cursor steps
+  /// back — the engine's own removeAt rule.
+  Future<void> removeAt(int index) async {
+    final queue = state.queue;
+    if (index < 0 || index >= queue.length) return;
+    final removingCurrent = index == state.index;
+    final nextQueue = [...queue]..removeAt(index);
+    if (nextQueue.isEmpty) {
+      await clearQueue();
+      return;
+    }
+    if (removingCurrent) {
+      final nextIndex = index >= nextQueue.length ? nextQueue.length - 1 : index;
+      state = state.copyWith(queue: nextQueue, index: nextIndex, song: nextQueue[nextIndex]);
+      _syncShuffle();
+      _persistQueueSoon();
+      return;
+    }
+    state = state.copyWith(queue: nextQueue, index: index < state.index ? state.index - 1 : state.index);
+    _adjustShuffleForRemove(index);
+    _persistQueueSoon();
+  }
+
+  /// Removes every entry in [indices] in one pass, highest first so the
+  /// positions below stay valid while the walk runs.
+  Future<void> removeIndices(Iterable<int> indices) async {
+    final ordered = indices.where((i) => i >= 0 && i < state.queue.length).toSet().toList()
+      ..sort((a, b) => b.compareTo(a));
+    if (ordered.isEmpty) return;
+    for (final i in ordered) {
+      await removeAt(i);
+    }
+  }
+
+  void _adjustShuffleForRemove(int index) {
+    if (_shuffle.isEmpty) return;
+    final spliced = <int>[];
+    for (final position in _shuffle) {
+      if (position == index) continue;
+      spliced.add(position > index ? position - 1 : position);
+    }
+    _shuffle = spliced;
+    _shufflePos = spliced.indexOf(state.index);
+  }
+
+  /// Moves a queue entry; the song on air keeps playing wherever it lands.
+  Future<void> move(int from, int to) async {
+    final queue = state.queue;
+    if (from < 0 || to < 0 || from >= queue.length || to >= queue.length || from == to) return;
+    final playingKey = state.song?.key;
+    final next = [...queue];
+    final song = next.removeAt(from);
+    next.insert(to, song);
+    state = state.copyWith(
+      queue: next,
+      index: playingKey == null ? -1 : next.indexWhere((entry) => entry.key == playingKey),
+    );
+    _syncShuffle();
+    _persistQueueSoon();
+  }
+
+  /// Empties the queue and stops.
+  Future<void> clearQueue() async {
+    _generation++;
+    await _handle?.pause();
+    _releaseSound();
+    _shuffle = const <int>[];
+    _shufflePos = -1;
+    state = state.copyWith(
+      queue: const [],
+      index: -1,
+      clearSong: true,
+      playing: false,
+      loading: false,
+      position: Duration.zero,
+      duration: Duration.zero,
+      clearError: true,
+      clearServed: true,
+      offline: false,
+      lyrics: const [],
+      lyricName: '',
+      lyricSource: BiliLyricSource.none,
+    );
+    unawaited(_persistQueue());
+  }
+
+  /// Shelves the queue as a named playlist in the module's own library;
+  /// answers how many songs joined, or -1 when the shelf refused the name.
+  Future<int> saveQueueAsPlaylist(String name) async {
+    final clean = name.trim();
+    if (clean.isEmpty || state.queue.isEmpty) return -1;
+    final library = ref.read(biliMusicLibraryProvider.notifier);
+    final id = library.createPlaylist(clean);
+    if (id == null) return -1;
+    return library.addSongs(id, state.queue);
+  }
+
+  /// Walks to the queue's next song respecting [BiliMusicPlayback.mode]. In
+  /// shuffle the walk follows the permutation — a queue some hundreds long
+  /// plays without a repeat until it is spent, then reshuffles with the
+  /// current song held out of the first draw.
+  Future<void> next() async {
+    final queue = state.queue;
+    if (queue.isEmpty || state.index < 0) return;
+    if (state.mode == BiliPlayMode.shuffle && queue.length > 1) {
+      if (_shuffle.isEmpty || _shuffle.length != queue.length) _syncShuffle();
+      if (_shufflePos + 1 < _shuffle.length) {
+        _shufflePos++;
+        await playAt(_shuffle[_shufflePos]);
+        return;
+      }
+      final rest = [for (var i = 0; i < queue.length; i++) if (i != state.index) i]..shuffle(_random);
+      _shuffle = [state.index, ...rest];
+      _shufflePos = 1;
+      await playAt(_shuffle[_shufflePos]);
+      return;
+    }
+    final targetIndex = state.index + 1 < queue.length
+        ? state.index + 1
+        : state.mode == BiliPlayMode.repeatAll
+        ? 0
+        : -1;
+    if (targetIndex < 0) {
+      state = state.copyWith(playing: false, position: state.duration);
+      return;
+    }
+    await play(queue[targetIndex], queue: queue, index: targetIndex, forceReload: true);
+  }
+
+  /// Walks to the queue's previous song. In shuffle the walk steps back
+  /// through the permutation — real history backtracking, not a new roll.
+  Future<void> previous() async {
+    final queue = state.queue;
+    if (queue.isEmpty || state.index < 0) return;
+    if (state.mode == BiliPlayMode.shuffle && queue.length > 1) {
+      if (_shuffle.isEmpty || _shuffle.length != queue.length) _syncShuffle();
+      if (_shufflePos > 0) {
+        _shufflePos--;
+        await playAt(_shuffle[_shufflePos]);
+        return;
+      }
+      await playAt(_shuffle.last);
+      return;
+    }
+    final targetIndex = state.index > 0
+        ? state.index - 1
+        : state.mode == BiliPlayMode.repeatAll
+        ? queue.length - 1
+        : 0;
+    await play(queue[targetIndex], queue: queue, index: targetIndex, forceReload: true);
+  }
+
+  /// Plays the song a recent row names from its own resume point, inside the
+  /// recent list as the queue so auto-next walks the history.
+  Future<void> playResumed(BiliSong song, {required int positionMs, required List<BiliSong> queue, int? index}) {
+    final settings = ref.read(biliMusicSettingsProvider);
+    final tail = Duration(milliseconds: song.durationMs <= 0 ? 0 : song.durationMs);
+    _resumeAt = !settings.resumePlayback || positionMs >= tail.inMilliseconds - _kResumeTail.inMilliseconds
+        ? Duration.zero
+        : Duration(milliseconds: positionMs);
+    return play(song, queue: queue, index: index, forceReload: true);
+  }
+
+  /// Toggles the transport. A restored queue's song has no engine behind it
+  /// yet — its first tap opens at the remembered position instead.
+  Future<void> toggle() async {
+    final song = state.song;
+    if (song == null || state.loading) return;
+    final handle = _handle;
+    if (handle == null) {
+      _resumeAt = state.position;
+      await play(song, queue: state.queue, index: state.index, forceReload: true);
+      return;
+    }
+    if (state.playing) {
+      await handle.pause();
+    } else {
+      await handle.play();
+    }
+  }
+
+  /// Moves the transport to [at].
+  Future<void> seek(Duration at) async {
+    final clamped = state.duration > Duration.zero
+        ? (at < Duration.zero
+              ? Duration.zero
+              : at > state.duration
+              ? state.duration
+              : at)
+        : (at < Duration.zero ? Duration.zero : at);
+    state = state.copyWith(position: clamped);
+    await _handle?.seek(clamped);
+    _persistQueueSoon();
+  }
+
+  /// Sets the loudness; the open carries it in its config.
+  Future<void> setVolume(double volume) async {
+    final clamped = volume.clamp(0.0, 1.0);
+    state = state.copyWith(volume: clamped, muted: clamped <= 0 && state.muted);
+    await _handle?.setVolume(state.muted ? 0 : clamped);
+  }
+
+  /// Mutes or unmutes without forgetting the slider's place.
+  Future<void> setMuted({required bool muted}) async {
+    state = state.copyWith(muted: muted);
+    await _handle?.setVolume(muted ? 0 : state.volume);
+  }
+
+  /// Sets the speed; the handle applies it on the live instance, and the
+  /// pitch rule rides along. A choice made before the first open waits for
+  /// the handle like the rest.
+  Future<void> setRate(double rate) async {
+    final clamped = rate.clamp(0.5, 2.0);
+    state = state.copyWith(rate: clamped);
+    final handle = _handle;
+    if (handle == null) {
+      _ratePending = true;
+      return;
+    }
+    unawaited(handle.setRate(clamped).catchError((Object _) {}));
+  }
+
+  /// Sets whether a changed speed keeps the pitch — mpv's
+  /// audio-pitch-correction: on, a changed speed stretches time and keeps
+  /// the pitch; off, it behaves like a tape deck.
+  Future<void> setPreservesPitch({required bool value}) async {
+    state = state.copyWith(preservesPitch: value);
+    final engine = _engineAdapter?.player;
+    if (engine == null) {
+      _pitchCorrectionPending = true;
+      return;
+    }
+    unawaited(engine.setPitchCorrection(value).catchError((Object _) {}));
+  }
+
+  /// Asks the play endpoint for [quality] from the next open on — the song
+  /// on air is not re-opened; the pill names requested against served
+  /// rather than pretending.
+  Future<void> setQuality(BiliAudioQuality quality) async {
+    state = state.copyWith(quality: quality);
+    ref.read(biliMusicSettingsProvider.notifier).setAudioQuality(quality);
+  }
+
+  /// Starts, replaces or clears the sleep timer.
+  void setSleepTimer(Duration? duration) {
+    _sleepTicker?.cancel();
+    _sleepTicker = null;
+    _sleepEndsAt = null;
+    if (duration == null) {
+      state = state.copyWith(clearSleep: true, pauseAfterCurrent: false);
+      return;
+    }
+    _sleepEndsAt = DateTime.now().add(duration);
+    state = state.copyWith(sleepRemaining: duration, pauseAfterCurrent: false);
+    _sleepTicker = Timer.periodic(const Duration(seconds: 1), (_) => _tickSleep());
+  }
+
+  /// Pauses when the current song ends — one-shot, and replaces a timed
+  /// sleep timer.
+  void setPauseAfterCurrentTrack({required bool enabled}) {
+    _sleepTicker?.cancel();
+    _sleepTicker = null;
+    _sleepEndsAt = null;
+    state = state.copyWith(clearSleep: true, pauseAfterCurrent: enabled);
+  }
+
+  void _tickSleep() {
+    final endsAt = _sleepEndsAt;
+    if (endsAt == null) return;
+    final remaining = endsAt.difference(DateTime.now());
+    if (remaining <= Duration.zero) {
+      _sleepTicker?.cancel();
+      _sleepTicker = null;
+      _sleepEndsAt = null;
+      unawaited(_handle?.pause());
+      state = state.copyWith(playing: false, clearSleep: true);
+      return;
+    }
+    state = state.copyWith(sleepRemaining: remaining);
+  }
+
+  /// Leaves the engine quiet without tearing the queue down.
+  Future<void> hush() async {
+    _generation++;
+    await _handle?.pause();
+    _releaseSound();
+  }
+
+  /// The mpv_audio engine behind the current handle, when there is one —
+  /// the effect chain and the pitch rule are the engine's own.
+  MpvAudioPlayerAdapter? get _engineAdapter {
+    final adapter = _handle?.adapter;
+    return adapter is MpvAudioPlayerAdapter ? adapter : null;
+  }
+
+  /// Sends the sound-effect chain to the engine — the module's own stored
+  /// configuration, or the Music module's under 跟随. The chain applies on
+  /// the live instance; a song never restarts to take it.
+  void _applyEq(MusicEqConfig eq) {
+    final engine = _engineAdapter?.player;
+    if (engine == null) {
+      _eqPending = true;
+      return;
+    }
+    // A drag arrives as a burst of states; only the settled one reaches the
+    // engine, so the filter chain is not rebuilt per pixel.
+    _eqDebounce?.cancel();
+    _eqDebounce = Timer(const Duration(milliseconds: 250), () {
+      final live = _engineAdapter?.player;
+      if (live == null) return;
+      unawaited(
+        live
+            .setAudioEffects(musicEqAudioEffects(eq))
+            .then<void>((_) async {
+              // The preamp rides the engine's native gain, zeroed when the
+              // chain is off — a bypass must lift the lift too.
+              await live.setVolumeGain(eq.enabled ? eq.preampDb : 0);
+            })
+            .catchError((Object _) {}),
+      );
+      // The pitch node is the engine's first-class control, not a filter.
+      unawaited(live.setPitch(musicEqPitchRate(eq)).catchError((Object _) {}));
+    });
+  }
+
+  /// Opens [song]: a downloaded file first (the offline rule — no traffic,
+  /// no expiring address), then the DASH audio track at the settings' tier
+  /// (the muxed answer when DASH served nothing), and the lyrics behind.
+  Future<void> _open(BiliSong song, int generation) async {
+    final settings = ref.read(biliMusicSettingsProvider);
+    if (settings.offlineFirst) {
+      try {
+        final local = await ref.read(biliMusicDownloadsProvider.notifier).localPathFor(song);
+        if (local != null && generation == _generation) {
+          await _openUri(
+            song: song,
+            uri: Uri.file(local),
+            headers: const {},
+            generation: generation,
+            served: local.toLowerCase().endsWith('.flac') ? BiliAudioQuality.flac : BiliAudioQuality.auto,
+            offline: true,
+          );
+          return;
+        }
+      } on Object {
+        // The disk said no; the network is next.
+      }
+    }
+    if (generation != _generation) return;
+    final client = ref.read(vodClientProvider);
+    final VodPlayInfo info;
+    try {
+      info = await client.playPart(bvid: song.bvid, cid: song.cid);
+    } on Object catch (error) {
+      if (generation != _generation) return;
+      state = state.copyWith(loading: false, playing: false, error: _messageOf(error));
+      return;
+    }
+    if (generation != _generation) return;
+    final picked = settings.preferDashAudio ? settings.audioQuality.pickFrom(info) : null;
+    final url = picked?.url ?? info.url;
+    if (url.isEmpty) {
+      state = state.copyWith(
+        loading: false,
+        error: _messageOf(const VodFailure('the source named no audio track for this part')),
+      );
+      return;
+    }
+    await _openUri(
+      song: song,
+      uri: Uri.parse(url),
+      headers: info.headers,
+      generation: generation,
+      served: picked == null ? BiliAudioQuality.auto : _servedTierOf(picked),
+      offline: false,
+    );
+  }
+
+  /// Names the tier the answer served: the picked track's own audio id read
+  /// back through the ladder — the honesty rule the quality pill reads.
+  BiliAudioQuality _servedTierOf(VodDashAudio picked) {
+    for (final tier in BiliAudioQuality.values) {
+      if (tier.dashId != null && tier.dashId == picked.id) return tier;
+    }
+    return BiliAudioQuality.auto;
+  }
+
+  Future<void> _openUri({
+    required BiliSong song,
+    required Uri uri,
+    required Map<String, String> headers,
+    required int generation,
+    required BiliAudioQuality served,
+    required bool offline,
+  }) async {
+    if (uri.scheme.isEmpty) {
+      state = state.copyWith(loading: false, error: _messageOf(const VodFailure('the source named no audio')));
+      return;
+    }
+    final kernel = ref.read(playerKernelProvider);
+    final existing = _handle;
+    final PlayerHandle handle;
+    try {
+      handle =
+          existing ??
+          await kernel.create(
+            config: PlayerConfig(name: 'bilimusic', volume: state.muted ? 0 : state.volume),
+            preferredBackend: kMpvAudioBackendId,
+          );
+    } on Object catch (error) {
+      if (generation != _generation) return;
+      state = state.copyWith(loading: false, error: _messageOf(error));
+      return;
+    }
+    if (generation != _generation) {
+      if (existing == null) unawaited(kernel.release(handle.id));
+      return;
+    }
+    _playerId = handle.id;
+    _handle = handle;
+    _bind(handle);
+    _holdSound();
+    final resume = _resumeAt;
+    _resumeAt = Duration.zero;
+    try {
+      await handle.open(
+        PlayerSource.of(
+          id: SourceId('bilimusic:${song.bvid}:${song.cid}:${DateTime.now().microsecondsSinceEpoch}'),
+          uri: uri,
+          type: uri.scheme == 'file' ? SourceType.file : SourceType.remote,
+          protocol: SourceProtocol.fromScheme(uri.scheme),
+          format: SourceFormat.fromUri(uri),
+          headers: headers.isEmpty ? null : SourceHeaders(headers),
+          title: song.displayTitle,
+        ),
+        autoPlay: true,
+      );
+      if (generation != _generation) return;
+      state = state.copyWith(loading: false, clearError: true, servedQuality: served, offline: offline);
+      if (resume > Duration.zero) {
+        await handle.seek(resume);
+        state = state.copyWith(position: resume);
+      }
+      ref.read(biliMusicLibraryProvider.notifier).recordPlay(song, positionMs: resume.inMilliseconds);
+    } on Object catch (error) {
+      if (generation != _generation) return;
+      state = state.copyWith(loading: false, error: _messageOf(error));
+      return;
+    }
+    // The pending preferences an open that raced the first state left
+    // behind — the chain, the speed and the pitch rule ride now that an
+    // engine exists.
+    if (_eqPending) {
+      _eqPending = false;
+      _applyEq(_eqInForce());
+    }
+    if (_ratePending || state.rate != 1) {
+      _ratePending = false;
+      unawaited(handle.setRate(state.rate).catchError((Object _) {}));
+    }
+    if (_pitchCorrectionPending || !state.preservesPitch) {
+      _pitchCorrectionPending = false;
+      final engine = _engineAdapter?.player;
+      if (engine != null) {
+        unawaited(engine.setPitchCorrection(state.preservesPitch).catchError((Object _) {}));
+      }
+    }
+    unawaited(_loadLyrics(ref.read(vodClientProvider), song, generation));
+  }
+
+  /// The configuration the chain should speak: the module's own, or the
+  /// Music module's under 跟随.
+  MusicEqConfig _eqInForce() =>
+      ref.read(biliMusicSettingsProvider).followMusicEq ? ref.read(musicEqProvider) : ref.read(biliMusicEqProvider);
+
+  /// Reads the part's lyric sheet: the archive's subtitle tracks first, a
+  /// Chinese one per the preference; then LRCLIB when the fallback is on
+  /// and the archive kept no words. The sheet's source is named, so the
+  /// page can say where the words came from.
+  Future<void> _loadLyrics(BilibiliVodClient client, BiliSong song, int generation) async {
+    final settings = ref.read(biliMusicSettingsProvider);
+    if (!settings.autoLoadLyrics) {
+      if (generation == _generation) {
+        state = state.copyWith(lyrics: const [], lyricName: '', lyricSource: BiliLyricSource.none);
+      }
+      return;
+    }
+    try {
+      final extra = await client.playerExtra(bvid: song.bvid, cid: song.cid);
+      if (generation != _generation) return;
+      final tracks = extra.subtitles;
+      if (tracks.isNotEmpty) {
+        final track = _pickTrack(tracks, settings.subtitlePreference);
+        final lines = await client.subtitleLines(track.url);
+        if (generation != _generation) return;
+        state = state.copyWith(lyrics: lines, lyricName: track.languageName, lyricSource: BiliLyricSource.bilibili);
+        return;
+      }
+    } on Object {
+      // The archive said nothing usable; the lookup is next.
+    }
+    if (!settings.lyricFallback) {
+      if (generation == _generation) {
+        state = state.copyWith(lyrics: const [], lyricName: '', lyricSource: BiliLyricSource.none);
+      }
+      return;
+    }
+    try {
+      final lookup = LyricLookup(ref.read(networkFactoryProvider).create(profile: ClientProfile.api));
+      final query = LyricQuery.fromVideoTitle(song.title, uploader: song.up.isEmpty ? null : song.up);
+      final lyric = await lookup.search(
+        query,
+        duration: song.durationMs > 0 ? Duration(milliseconds: song.durationMs) : null,
+      );
+      if (generation != _generation) return;
+      final lines = parseBiliLrc(lyric);
+      state = lines.isEmpty
+          ? state.copyWith(lyrics: const [], lyricName: '', lyricSource: BiliLyricSource.none)
+          : state.copyWith(lyrics: lines, lyricName: query.title, lyricSource: BiliLyricSource.lrclib);
+    } on Object {
+      if (generation == _generation) {
+        state = state.copyWith(lyrics: const [], lyricName: '', lyricSource: BiliLyricSource.none);
+      }
+    }
+  }
+
+  VodSubtitleTrack _pickTrack(List<VodSubtitleTrack> tracks, BiliSubtitlePreference pref) {
+    switch (pref) {
+      case BiliSubtitlePreference.humanZhFirst:
+        for (final track in tracks) {
+          if (!track.auto && track.language.startsWith('zh')) return track;
+        }
+        for (final track in tracks) {
+          if (track.language.startsWith('zh')) return track;
+        }
+        return tracks.first;
+      case BiliSubtitlePreference.autoZhFirst:
+        for (final track in tracks) {
+          if (track.auto && track.language.startsWith('zh')) return track;
+        }
+        for (final track in tracks) {
+          if (track.language.startsWith('zh')) return track;
+        }
+        return tracks.first;
+      case BiliSubtitlePreference.firstAvailable:
+        return tracks.first;
+    }
+  }
+
+  void _bind(PlayerHandle handle) {
+    unawaited(_transport?.cancel() ?? Future<void>.value());
+    unawaited(_events?.cancel() ?? Future<void>.value());
+    _transport = handle.playbackStream.listen((transport) {
+      if (!identical(_handle, handle)) return;
+      final playing = transport.isPlaying;
+      final position = transport.position;
+      final duration = transport.duration;
+      if (playing == state.playing && position == state.position && duration == state.duration && !state.loading) {
+        return;
+      }
+      state = state.copyWith(
+        playing: playing,
+        loading: !playing && state.loading,
+        position: position,
+        duration: duration > Duration.zero ? duration : state.duration,
+      );
+    });
+    _events = handle.adapterEvents.listen((event) {
+      if (!identical(_handle, handle)) return;
+      if (event is! PlayerAdapterCompleted) return;
+      final song = state.song;
+      if (state.pauseAfterCurrent) {
+        setPauseAfterCurrentTrack(enabled: false);
+        state = state.copyWith(playing: false, position: state.duration);
+        return;
+      }
+      if (song != null) {
+        ref.read(biliMusicLibraryProvider.notifier).recordPlay(song, positionMs: state.duration.inMilliseconds);
+      }
+      if (state.mode == BiliPlayMode.repeatOne && song != null) {
+        unawaited(() async {
+          await seek(Duration.zero);
+          await _handle?.play();
+        }());
+        return;
+      }
+      if (state.canStepNext) {
+        unawaited(next());
+      } else {
+        state = state.copyWith(playing: false, position: state.duration);
+      }
+    });
+  }
+
+  void _holdSound() {
+    final arbiter = ref.read(audioArbiterProvider.notifier);
+    final previous = _soundOwner;
+    final song = state.song;
+    final owner = song == null ? null : AudioOwner(AudioOwnerKind.music, 'bilimusic:${song.key}');
+    if (previous != null && previous != owner) arbiter.release(previous);
+    _soundOwner = owner;
+    if (owner != null) {
+      unawaited(arbiter.claim(owner, () => Future<void>.value(_handle?.pause())));
+    }
+  }
+
+  void _releaseSound() {
+    final previous = _soundOwner;
+    _soundOwner = null;
+    if (previous != null) ref.read(audioArbiterProvider.notifier).release(previous);
+  }
+
+  Future<void> _teardown({
+    required void Function(AudioOwner owner) releaseSound,
+    required Future<void> Function(PlayerId id) releasePlayer,
+  }) async {
+    _generation++;
+    _sleepTicker?.cancel();
+    _eqDebounce?.cancel();
+    _queueSave?.cancel();
+    unawaited(_transport?.cancel() ?? Future<void>.value());
+    unawaited(_events?.cancel() ?? Future<void>.value());
+    _transport = null;
+    _events = null;
+    final previous = _soundOwner;
+    _soundOwner = null;
+    if (previous != null) releaseSound(previous);
+    final handle = _handle;
+    final id = _playerId;
+    _handle = null;
+    _playerId = null;
+    if (handle != null) unawaited(handle.pause());
+    if (id != null) {
+      try {
+        await releasePlayer(id);
+      } on Object {
+        // The kernel may already be gone with the window.
+      }
+    }
+  }
+
+  String _messageOf(Object error) => error is VodFailure ? error.message : '$error';
+}
+
+/// The BiliMusic engine's provider.
+final biliMusicPlaybackProvider = NotifierProvider<BiliMusicPlaybackController, BiliMusicPlayback>(
+  BiliMusicPlaybackController.new,
+  dependencies: [playerKernelProvider],
+);
+
+/// Parses an LRC text into timed lines — the LRCLIB sheet's shape. A plain
+/// (untimed) text comes back as one zero-length line the page shows still.
+List<VodSubtitleLine> parseBiliLrc(VodLyric? lyric) {
+  final text = lyric?.lyric.trim() ?? '';
+  if (text.isEmpty) return const [];
+  final stamp = RegExp(r'\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]');
+  final lines = <(Duration, String)>[];
+  for (final raw in text.split('\n')) {
+    final matches = stamp.allMatches(raw);
+    if (matches.isEmpty) continue;
+    final words = raw.replaceAll(stamp, '').trim();
+    if (words.isEmpty) continue;
+    for (final match in matches) {
+      final minutes = int.parse(match.group(1)!);
+      final seconds = int.parse(match.group(2)!);
+      final fractionRaw = match.group(3) ?? '0';
+      final fraction = int.parse(fractionRaw.padRight(3, '0').substring(0, 3));
+      lines.add((Duration(minutes: minutes, seconds: seconds, milliseconds: fraction), words));
+    }
+  }
+  if (lines.isEmpty) {
+    // An untimed sheet still reads: one line, the whole text.
+    return [VodSubtitleLine(start: Duration.zero, end: Duration.zero, text: text)];
+  }
+  lines.sort((a, b) => a.$1.compareTo(b.$1));
+  return [
+    for (var i = 0; i < lines.length; i++)
+      VodSubtitleLine(
+        start: lines[i].$1,
+        end: i + 1 < lines.length ? lines[i + 1].$1 : lines[i].$1 + const Duration(seconds: 6),
+        text: lines[i].$2,
+      ),
+  ];
+}

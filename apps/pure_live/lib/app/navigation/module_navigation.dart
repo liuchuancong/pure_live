@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart' show Widget;
 
 import 'package:pure_live/features/settings/settings.dart';
+import 'package:pure_live/modules/bilimusic/bilimusic.dart';
 import 'package:pure_live/modules/hongguo/hongguo.dart';
 import 'package:pure_live/modules/huya/huya.dart';
 import 'package:pure_live/modules/iptv/iptv.dart';
@@ -249,16 +250,35 @@ const Map<AppModule, ModuleNavigation> kModuleNavigation = {
         labelKey: 'groupMusic',
         sections: [
           SettingsSection.music,
-          SettingsSection.musicInterface,
+          SettingsSection.musicEq,
           SettingsSection.musicLyric,
           SettingsSection.musicSources,
+          SettingsSection.musicInterface,
           SettingsSection.musicDownload,
-          SettingsSection.musicSync,
           SettingsSection.musicHotkeys,
-          SettingsSection.musicEq,
+          SettingsSection.musicSync,
           SettingsSection.musicStorage,
         ],
       ),
+      _systemGroup,
+      _aboutGroup,
+    ],
+  ),
+  AppModule.biliMusic: ModuleNavigation(
+    menu: [
+      // The browse pages, one content form each: discovery, the charts
+      // board and the radio — then the viewer's own shelves.
+      [NavigationItem.biliMusicHome, NavigationItem.biliMusicCharts, NavigationItem.biliMusicRadio],
+      [NavigationItem.biliMusicSonglists, NavigationItem.biliMusicRecent, NavigationItem.biliMusicDownloads],
+      // The music station's local view rides at the shelves' end: it plays
+      // through this window's own music player, the same one the bar binds.
+      [NavigationItem.biliMusicLocal],
+      [NavigationItem.logs],
+    ],
+    landing: NavigationItem.biliMusicHome,
+    settingsGroups: [
+      _sharedAppearanceGroup,
+      (labelKey: 'groupBiliMusic', sections: [SettingsSection.biliMusic]),
       _systemGroup,
       _aboutGroup,
     ],
@@ -324,6 +344,13 @@ final Map<NavigationItem, Widget Function()> kModulePages = {
   NavigationItem.musicLibrary: () => const MusicPage(view: MusicView.mine),
   NavigationItem.musicLocal: () => const MusicPage(view: MusicView.local),
   NavigationItem.musicDownloads: () => const MusicPage(view: MusicView.downloads),
+  NavigationItem.biliMusicHome: BiliMusicPage.new,
+  NavigationItem.biliMusicCharts: () => const BiliMusicPage(view: BiliMusicView.charts),
+  NavigationItem.biliMusicRadio: () => const BiliMusicPage(view: BiliMusicView.radio),
+  NavigationItem.biliMusicSonglists: () => const BiliMusicPage(view: BiliMusicView.songlists),
+  NavigationItem.biliMusicRecent: () => const BiliMusicPage(view: BiliMusicView.recent),
+  NavigationItem.biliMusicDownloads: () => const BiliMusicPage(view: BiliMusicView.downloads),
+  NavigationItem.biliMusicLocal: () => const BiliMusicPage(view: BiliMusicView.local),
   NavigationItem.hongguoHome: HongguoPage.new,
   NavigationItem.hongguoDownloads: HongguoDownloadsPage.new,
   NavigationItem.hongguoFind: () => const HongguoPage(view: HongguoView.find),

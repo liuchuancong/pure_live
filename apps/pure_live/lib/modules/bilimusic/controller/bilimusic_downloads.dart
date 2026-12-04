@@ -1,0 +1,520 @@
+import 'dart:async' show Completer, Timer, unawaited;
+import 'dart:convert' show jsonDecode, jsonEncode;
+import 'dart:io'
+    show Directory, File, FileMode, FileSystemException, HttpClient, HttpException, IOSink, Platform;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:live_storage/live_storage.dart' show StoragePrefs;
+import 'package:live_vod/live_vod.dart' show VodFailure, VodPlayInfo;
+
+import 'package:pure_live/app/logging/app_log.dart' show appLog;
+import 'package:pure_live/app/providers/boot/storage_providers.dart' show appPathsProvider;
+import 'package:pure_live/modules/bilimusic/controller/bilimusic_models.dart';
+import 'package:pure_live/modules/bilimusic/controller/bilimusic_settings.dart';
+import 'package:pure_live/modules/vod/controller/vod_controller.dart' show vodClientProvider;
+
+/// The preference the BiliMusic download queue is kept under.
+const String kBiliMusicDownloadsKey = 'bilimusic.downloads.v1';
+
+/// Where a BiliMusic download stands.
+enum BiliDownloadPhase {
+  /// Waiting its turn.
+  queued,
+
+  /// Bytes moving.
+  running,
+
+  /// Held by the viewer.
+  paused,
+
+  /// The transfer gave up and may be tried again.
+  failed,
+
+  /// Stopped by the viewer; only the record remains to remove.
+  cancelled,
+
+  /// The audio file landed and plays.
+  done;
+
+  bool get isTerminal => this == BiliDownloadPhase.failed || this == BiliDownloadPhase.cancelled || this == BiliDownloadPhase.done;
+}
+
+/// One BiliMusic download task: the song it names, the tier it asked for,
+/// and where its transfer stands. The shape the download page's rows read.
+final class BiliDownloadTask {
+  const BiliDownloadTask({
+    required this.id,
+    required this.song,
+    required this.quality,
+    required this.phase,
+    this.received = 0,
+    this.total = 0,
+    this.speed = 0,
+    this.error,
+  });
+
+  BiliDownloadTask.fromJson(Map<String, Object?> json)
+    : this(
+        id: json['id'] as String? ?? '',
+        song: BiliSong.fromJson(Map<String, Object?>.from(json['song'] as Map? ?? const {})),
+        quality: BiliAudioQuality.fromName(json['quality'] as String?),
+        phase: switch (json['phase'] as String?) {
+          'running' => BiliDownloadPhase.running,
+          'paused' => BiliDownloadPhase.paused,
+          'failed' => BiliDownloadPhase.failed,
+          'cancelled' => BiliDownloadPhase.cancelled,
+          'done' => BiliDownloadPhase.done,
+          _ => BiliDownloadPhase.queued,
+        },
+        received: json['received'] as int? ?? 0,
+        total: json['total'] as int? ?? 0,
+      );
+
+  /// A stable id: the song's own key plus the tier, so re-asking at another
+  /// tier is a new task rather than a duplicate.
+  final String id;
+
+  final BiliSong song;
+
+  /// The tier the task asks the CDN for.
+  final BiliAudioQuality quality;
+
+  final BiliDownloadPhase phase;
+
+  final int received;
+
+  final int total;
+
+  /// Bytes per second, smoothed over the last windows; 0 when unknown.
+  final int speed;
+
+  /// What the last attempt failed with; null while it moves or waits.
+  final String? error;
+
+  /// Where the finished file lives — the module's own folder, one file per
+  /// song, named after the song's identity so a re-download replaces it.
+  String filePath(String baseDir) => '$baseDir/${_safeName(song)}.${quality == BiliAudioQuality.flac ? 'flac' : 'm4a'}';
+
+  double? get progress => total > 0 ? (received / total).clamp(0.0, 1.0) : null;
+
+  BiliDownloadTask copyWith({
+    BiliDownloadPhase? phase,
+    int? received,
+    int? total,
+    int? speed,
+    String? error,
+    bool clearError = false,
+  }) => BiliDownloadTask(
+    id: id,
+    song: song,
+    quality: quality,
+    phase: phase ?? this.phase,
+    received: received ?? this.received,
+    total: total ?? this.total,
+    speed: speed ?? this.speed,
+    error: clearError ? null : error ?? this.error,
+  );
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'song': song.toJson(),
+    'quality': quality.name,
+    'phase': phase.name,
+    'received': received,
+    'total': total,
+    if (error != null) 'error': error,
+  };
+
+  /// A file name from the song: the uploader and the title, stripped to the
+  /// characters a Windows path accepts, with the part tag kept.
+  static String _safeName(BiliSong song) {
+    final base = song.up.trim().isEmpty ? song.title : '${song.up} - ${song.title}';
+    final raw = song.partCount > 1 ? '$base P${song.partIndex}' : base;
+    final cleaned = raw
+        .replaceAll(RegExp(r'[\\/:*?"<>|]'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    // Windows paths cap at 260; a name over ~120 leaves room for the folder.
+    final capped = cleaned.length > 120 ? cleaned.substring(0, 120).trim() : cleaned;
+    return capped.isEmpty ? song.bvid : capped;
+  }
+}
+
+/// The module's download queue: the transfers, their folder and their
+/// persistence, modelled on the vod module's proven streamer — a fresh
+/// address per attempt, the part file carried on with a range request, and
+/// the row kept in step every quarter second.
+///
+/// Audio's shape keeps this simpler than video's: one essence per task, no
+/// merge, no post-processing — the finished file plays as it is.
+final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>> {
+  final Map<String, HttpClient> _clients = {};
+  final Map<String, Completer<void>> _cancellations = {};
+  final Map<String, Future<void>> _workers = {};
+  Timer? _persistTimer;
+
+  /// The folder the audio files land in, created on demand.
+  String get _baseDir => '${ref.read(appPathsProvider).music.path}${Platform.pathSeparator}bilimusic';
+
+  @override
+  List<BiliDownloadTask> build() {
+    ref.onDispose(() {
+      _persistTimer?.cancel();
+      unawaited(_persist());
+      _cancellations.keys.toList().forEach(_cancel);
+      for (final client in _clients.values) {
+        client.close(force: true);
+      }
+      _clients.clear();
+    });
+    return _readTasks();
+  }
+
+  /// The task [id] names, or null.
+  BiliDownloadTask? taskOf(String id) {
+    for (final task in state) {
+      if (task.id == id) return task;
+    }
+    return null;
+  }
+
+  /// The finished file [song] plays from, when one is on the disk — any
+  /// tier's file counts: an offline play prefers what exists over what was
+  /// asked for. Null when nothing landed.
+  Future<String?> localPathFor(BiliSong song) async {
+    final dir = Directory(_baseDir);
+    if (!dir.existsSync()) return null;
+    final stem = BiliDownloadTask._safeName(song);
+    for (final suffix in const ['flac', 'm4a']) {
+      final file = File('${dir.path}${Platform.pathSeparator}$stem.$suffix');
+      try {
+        if (file.existsSync() && file.lengthSync() > 0) return file.path;
+      } on Object {
+        // An unaskable path counts as absent.
+      }
+    }
+    return null;
+  }
+
+  /// Queues [song] at the settings' download tier; false when the song is
+  /// already queued at that tier.
+  bool enqueue(BiliSong song, {BiliAudioQuality? quality}) {
+    final tier = quality ?? ref.read(biliMusicSettingsProvider).downloadQuality;
+    final id = '${song.key}:${tier.name}';
+    if (state.any((task) => task.id == id && !task.phase.isTerminal)) return false;
+    state = [
+      BiliDownloadTask(id: id, song: song, quality: tier, phase: BiliDownloadPhase.queued),
+      ...state,
+    ];
+    _pump();
+    _persistSoon();
+    return true;
+  }
+
+  /// Queues every song in [songs] that is not queued yet; answers how many
+  /// joined.
+  int enqueueAll(List<BiliSong> songs, {BiliAudioQuality? quality}) {
+    var joined = 0;
+    for (final song in songs) {
+      if (enqueue(song, quality: quality)) joined++;
+    }
+    return joined;
+  }
+
+  Future<void> pause(String id) => _setPhase(id, BiliDownloadPhase.paused);
+
+  Future<void> resume(String id) async {
+    await _setPhase(id, BiliDownloadPhase.queued);
+    _pump();
+  }
+
+  Future<void> retry(String id) async {
+    final task = taskOf(id);
+    if (task == null) return;
+    _replace(
+      task.copyWith(phase: BiliDownloadPhase.queued, clearError: true),
+    );
+    _pump();
+    _persistSoon();
+  }
+
+  /// Fetches every failed task again.
+  Future<void> retryFailed() async {
+    for (final task in state.where((task) => task.phase == BiliDownloadPhase.failed).toList()) {
+      await retry(task.id);
+    }
+  }
+
+  Future<void> pauseAll() async {
+    for (final task in state.where((task) => task.phase == BiliDownloadPhase.running).toList()) {
+      await pause(task.id);
+    }
+  }
+
+  Future<void> resumeAll() async {
+    for (final task in state.where((task) => task.phase == BiliDownloadPhase.paused).toList()) {
+      await resume(task.id);
+    }
+  }
+
+  /// Stops a moving transfer where it stands.
+  void cancel(String id) {
+    _cancel(id);
+    final task = taskOf(id);
+    if (task != null && !task.phase.isTerminal) {
+      _replace(task.copyWith(phase: BiliDownloadPhase.cancelled));
+    }
+    _persistSoon();
+  }
+
+  /// Takes the record out, deleting the file when [deleteFile] says so.
+  Future<void> remove(String id, {bool deleteFile = false}) async {
+    if (deleteFile) {
+      final task = taskOf(id);
+      if (task != null) {
+        final file = File(task.filePath(_baseDir));
+        final scratch = File('${file.path}.part');
+        for (final target in [file, scratch]) {
+          try {
+            if (target.existsSync()) await target.delete();
+          } on Object {
+            // A file another hand already took is gone all the same.
+          }
+        }
+      }
+    }
+    _cancel(id);
+    state = [for (final task in state) if (task.id != id) task];
+    _persistSoon();
+  }
+
+  /// Forgets every finished record, keeping the files.
+  Future<void> clearFinished() async {
+    state = [for (final task in state) if (task.phase != BiliDownloadPhase.done) task];
+    _persistSoon();
+  }
+
+  /// Asks the disk again which finished files are still where their rows say
+  /// — the answer lands as a cancelled row with the missing-file error for
+  /// anything whose bytes wandered off.
+  Future<void> recheck() async {
+    final next = <BiliDownloadTask>[];
+    for (final task in state) {
+      if (task.phase != BiliDownloadPhase.done) {
+        next.add(task);
+        continue;
+      }
+      final file = File(task.filePath(_baseDir));
+      final present = file.existsSync() && file.lengthSync() > 0;
+      next.add(present ? task : task.copyWith(phase: BiliDownloadPhase.cancelled, error: 'file missing'));
+    }
+    state = next;
+    _persistSoon();
+  }
+
+  Future<void> _setPhase(String id, BiliDownloadPhase phase) async {
+    final task = taskOf(id);
+    if (task == null) return;
+    if (phase == BiliDownloadPhase.paused) _cancel(id);
+    _replace(task.copyWith(phase: phase));
+    _persistSoon();
+  }
+
+  void _cancel(String id) {
+    _cancellations[id]?.complete();
+    _cancellations.remove(id);
+    _clients.remove(id)?.close(force: true);
+    unawaited(_workers.remove(id));
+  }
+
+  /// Fills the free lanes with queued tasks, oldest first.
+  void _pump() {
+    if (!ref.mounted) return;
+    final lanes = ref.read(biliMusicSettingsProvider).downloadConcurrent;
+    final running = state.where((task) => task.phase == BiliDownloadPhase.running).length;
+    var free = lanes - running;
+    for (final task in state) {
+      if (free <= 0) break;
+      if (task.phase != BiliDownloadPhase.queued || _workers.containsKey(task.id)) continue;
+      free--;
+      final worker = _run(task.id);
+      _workers[task.id] = worker;
+      unawaited(
+        worker.catchError((Object _) {}).whenComplete(() {
+          if (identical(_workers[task.id], worker)) unawaited(_workers.remove(task.id));
+          _pump();
+        }),
+      );
+    }
+  }
+
+  /// Runs one task to an end: a fresh address per attempt, the part file
+  /// carried on with a range request, the row kept in step every quarter
+  /// second. The write mirrors the vod module's streamer, speech and all —
+  /// the transfer's failure modes are the CDN's, not audio's.
+  Future<void> _run(String id) async {
+    final found = taskOf(id);
+    if (found == null || found.phase != BiliDownloadPhase.queued) return;
+    final cancellation = Completer<void>();
+    _cancellations[id] = cancellation;
+    var task = found.copyWith(phase: BiliDownloadPhase.running, clearError: true);
+    _replace(task);
+
+    HttpClient? client;
+    IOSink? sink;
+    try {
+      final info = await _resolve(found);
+      task = task.copyWith(clearError: true);
+      final file = File(found.filePath(_baseDir));
+      await Directory(file.parent.path).create(recursive: true);
+      final scratch = File('${file.path}.part');
+      final written = scratch.existsSync() ? scratch.lengthSync() : 0;
+      if (_isStopped(id, cancellation)) return;
+      client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
+      _clients[id] = client;
+      final request = await client.getUrl(Uri.parse(info.url));
+      for (final entry in info.headers.entries) {
+        request.headers.set(entry.key, entry.value);
+      }
+      if (written > 0) request.headers.set('range', 'bytes=$written-');
+      final response = await request.close();
+      var resume = false;
+      if (written > 0 && response.statusCode == 206) {
+        resume = true;
+      } else if (written > 0 && response.statusCode == 200) {
+        await _delete(scratch);
+      } else if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw HttpException('HTTP ${response.statusCode}');
+      }
+      final received = resume ? written : 0;
+      final total = resume ? written + response.contentLength : response.contentLength;
+      task = task.copyWith(received: received, total: total);
+      _replace(task);
+
+      sink = scratch.openWrite(mode: resume ? FileMode.append : FileMode.write);
+      unawaited(sink.done.catchError((Object _) {}));
+      var windowBytes = 0;
+      var windowStarted = DateTime.now();
+      var speed = 0;
+      var lastTick = DateTime.now().millisecondsSinceEpoch;
+      await for (final chunk in response) {
+        if (_isStopped(id, cancellation)) return;
+        sink.add(chunk);
+        task = task.copyWith(received: task.received + chunk.length);
+        windowBytes += chunk.length;
+        final now = DateTime.now().millisecondsSinceEpoch;
+        if (now - lastTick < 250) continue;
+        lastTick = now;
+        final elapsed = DateTime.now().difference(windowStarted).inMilliseconds;
+        if (elapsed > 0) {
+          final instant = windowBytes * 1000 ~/ elapsed;
+          speed = speed == 0 ? instant : (speed * 2 + instant) ~/ 3;
+        }
+        windowBytes = 0;
+        windowStarted = DateTime.now();
+        _replace(task.copyWith(speed: speed));
+      }
+      await sink.flush();
+      await sink.close();
+      sink = null;
+      if (_isStopped(id, cancellation)) return;
+      if (task.total > 0 && task.received < task.total) {
+        throw HttpException('transfer ended at ${task.received} of ${task.total} bytes');
+      }
+      final target = File(found.filePath(_baseDir));
+      await _delete(target);
+      if (_isStopped(id, cancellation)) return;
+      await scratch.rename(target.path);
+      _replace(task.copyWith(phase: BiliDownloadPhase.done, speed: 0));
+      _persistSoon();
+    } on Object catch (error) {
+      if (_isStopped(id, cancellation)) return;
+      final message = error is VodFailure ? error.message : '$error';
+      appLog.forCategory('bilimusic.download').warning('download failed', fields: {'id': id, 'error': message});
+      _replace(task.copyWith(phase: BiliDownloadPhase.failed, speed: 0, error: message));
+      _persistSoon();
+    } finally {
+      unawaited(sink?.close().catchError((Object _) {}));
+      _cancellations.remove(id);
+      _clients.remove(id)?.close(force: true);
+      unawaited(_workers.remove(id));
+    }
+  }
+
+  /// Resolves the task's audio address: the DASH ladder at the task's tier,
+  /// falling back down the ladder when the session lacks the tier it asked
+  /// for — the shared picker, so the player and the downloads agree.
+  Future<VodPlayInfo> _resolve(BiliDownloadTask task) async {
+    final client = ref.read(vodClientProvider);
+    final info = await client.playPart(bvid: task.song.bvid, cid: task.song.cid);
+    final audio = task.quality.pickFrom(info);
+    if (audio == null) {
+      throw const VodFailure('the source named no audio track for this part');
+    }
+    return VodPlayInfo(
+      url: audio.url,
+      headers: info.headers,
+      format: task.quality == BiliAudioQuality.flac ? 'flac' : 'm4s',
+    );
+  }
+
+  bool _isStopped(String id, Completer<void> cancellation) =>
+      !identical(_cancellations[id], cancellation) || cancellation.isCompleted;
+
+  void _replace(BiliDownloadTask next) {
+    if (!ref.mounted) return;
+    state = [for (final task in state) if (task.id == next.id) next else task];
+  }
+
+  void _persistSoon() {
+    _persistTimer?.cancel();
+    _persistTimer = Timer(const Duration(milliseconds: 500), () => unawaited(_persist()));
+  }
+
+  Future<void> _persist() async {
+    try {
+      await StoragePrefs.setString(kBiliMusicDownloadsKey, jsonEncode([for (final task in state) task.toJson()]));
+    } on Object {
+      // A preference; a closed store loses it.
+    }
+  }
+
+  List<BiliDownloadTask> _readTasks() {
+    try {
+      final raw = StoragePrefs.getString(kBiliMusicDownloadsKey);
+      if (raw == null || raw.isEmpty) return const [];
+      final json = jsonDecode(raw);
+      if (json is! List) return const [];
+      // A restart puts the moving work back in the waiting line: the part
+      // files are still there, and the retry's fresh address carries on.
+      return [
+        for (final entry in json)
+          if (entry is Map)
+            () {
+              final task = BiliDownloadTask.fromJson(Map<String, Object?>.from(entry));
+              return task.copyWith(
+                phase: task.phase == BiliDownloadPhase.running ? BiliDownloadPhase.queued : task.phase,
+                speed: 0,
+              );
+            }(),
+      ];
+    } on Object {
+      return const [];
+    }
+  }
+}
+
+/// The BiliMusic download queue's provider.
+final biliMusicDownloadsProvider = NotifierProvider<BiliMusicDownloadsController, List<BiliDownloadTask>>(
+  BiliMusicDownloadsController.new,
+);
+
+/// Deletes [file], answering whether it went.
+Future<bool> _delete(File file) async {
+  try {
+    if (file.existsSync()) await file.delete();
+    return true;
+  } on FileSystemException {
+    return false;
+  }
+}

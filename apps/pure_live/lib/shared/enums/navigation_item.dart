@@ -11,7 +11,7 @@ enum NavigationItem {
   live(DsIcons.tv),
 
   /// The channels branch.
-  channels(DsIcons.layoutGrid),
+  channels(DsIcons.tvMinimalPlay),
 
   /// The history branch.
   history(DsIcons.history),
@@ -46,13 +46,13 @@ enum NavigationItem {
   settings(DsIcons.settings),
 
   /// The VOD module's own entry: the station's home (推荐/热门/动态).
-  vod(DsIcons.film),
+  vod(DsIcons.home),
 
   /// The video station's cinema, the reference's 影视 rail entry.
-  vodPgc(DsIcons.clapperboard),
+  vodPgc(DsIcons.clapperboardPlay),
 
   /// The video station's region browse, the reference's 分区 rail entry.
-  vodRegions(DsIcons.layoutList),
+  vodRegions(DsIcons.grid2x2),
 
   /// The video station's search, the reference's 搜索 rail entry.
   vodSearch(DsIcons.search),
@@ -69,10 +69,10 @@ enum NavigationItem {
   huyaHome(DsIcons.home),
 
   /// The Huya station's channel directory.
-  huyaChannels(DsIcons.layoutList),
+  huyaChannels(DsIcons.grid2x2),
 
   /// The Huya station's material library (its own web surface).
-  huyaMaterial(DsIcons.folderOpen),
+  huyaMaterial(DsIcons.folderVideo),
 
   /// The Huya station's ranking boards.
   huyaRank(DsIcons.trophy),
@@ -84,7 +84,7 @@ enum NavigationItem {
   huyaSearch(DsIcons.search),
 
   /// The IPTV module's subscription-source manager.
-  iptvSources(DsIcons.server),
+  iptvSources(DsIcons.rss),
 
   /// The IPTV module's watch history, the reference's 最近观看.
   iptvRecent(DsIcons.history),
@@ -96,22 +96,45 @@ enum NavigationItem {
   musicSonglist(DsIcons.listMusic),
 
   /// The music module's charts, the reference's 排行榜.
-  musicToplist(DsIcons.chartColumn),
+  musicToplist(DsIcons.trophy),
 
   /// The music module's own lists, the reference's 我的列表.
-  musicLibrary(DsIcons.heart),
+  musicLibrary(DsIcons.libraryBig),
 
   /// The device's own music files, the reference's 本地音乐.
-  musicLocal(DsIcons.folderOpen),
+  musicLocal(DsIcons.folderMusic),
 
   /// The music module's download queue, the reference's 下载管理.
   musicDownloads(DsIcons.download),
+
+  /// The BiliMusic module's discovery & search view.
+  biliMusicHome(DsIcons.compass),
+
+  /// The BiliMusic module's charts board.
+  biliMusicCharts(DsIcons.trophy),
+
+  /// The BiliMusic module's related-radio page.
+  biliMusicRadio(DsIcons.radio),
+
+  /// The BiliMusic module's playlists & Bilibili collections view.
+  biliMusicSonglists(DsIcons.listMusic),
+
+  /// The BiliMusic module's recent plays view.
+  biliMusicRecent(DsIcons.history),
+
+  /// The BiliMusic module's offline download queue.
+  biliMusicDownloads(DsIcons.download),
+
+  /// The BiliMusic module's device-local music — the music station's local
+  /// view hosted in this window (the player is per-window, so the same page
+  /// works here).
+  biliMusicLocal(DsIcons.folderOpen),
 
   /// The hongguo station's home feed (首页).
   hongguoHome(DsIcons.home),
 
   /// The hongguo station's find-drama shelves (找剧).
-  hongguoFind(DsIcons.clapperboard),
+  hongguoFind(DsIcons.compass),
 
   /// The hongguo station's rank boards (排行榜).
   hongguoRank(DsIcons.trophy),
@@ -174,6 +197,13 @@ enum NavigationItem {
     NavigationItem.musicLibrary => t.navigation.musicLibrary,
     NavigationItem.musicLocal => t.navigation.musicLocal,
     NavigationItem.musicDownloads => t.navigation.musicDownloads,
+    NavigationItem.biliMusicHome => t.bilimusic.navSearch,
+    NavigationItem.biliMusicCharts => t.bilimusic.navCharts,
+    NavigationItem.biliMusicRadio => t.bilimusic.navRadio,
+    NavigationItem.biliMusicSonglists => t.bilimusic.navSonglists,
+    NavigationItem.biliMusicRecent => t.bilimusic.navRecent,
+    NavigationItem.biliMusicDownloads => t.bilimusic.navDownloads,
+    NavigationItem.biliMusicLocal => t.bilimusic.navLocal,
     NavigationItem.hongguoHome => t.hongguo.navHome,
     NavigationItem.hongguoFind => t.hongguo.navFind,
     NavigationItem.hongguoRank => t.hongguo.navRank,

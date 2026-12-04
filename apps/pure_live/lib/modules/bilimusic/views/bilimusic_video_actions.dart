@@ -1,0 +1,245 @@
+import 'dart:async' show unawaited;
+
+import 'package:desen_ui/desen_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
+import 'package:live_vod/live_vod.dart' show VodVideo;
+
+import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/modules/bilimusic/controller/bilimusic_downloads.dart';
+import 'package:pure_live/modules/bilimusic/controller/bilimusic_library.dart';
+import 'package:pure_live/modules/bilimusic/controller/bilimusic_models.dart';
+import 'package:pure_live/modules/bilimusic/controller/bilimusic_playback.dart';
+import 'package:pure_live/modules/bilimusic/views/bilimusic_actions.dart';
+import 'package:pure_live/modules/bilimusic/views/bilimusic_song_row.dart';
+import 'package:pure_live/modules/vod/controller/vod_controller.dart' show vodClientProvider;
+import 'package:pure_live/shared/shared.dart'
+    show MusicCoverCard, MusicCoverCardMenu, MusicRowPill, MusicRowPillTone, RoomCoverChip, kMusicCoverCardVideoInfoExtent;
+
+/// The video verbs and the two video surfaces — the cover card and the song
+/// row — that the BiliMusic browse views (discover, charts, radio) all
+/// speak through. One body of code, so a wall of videos behaves the same
+/// whichever page laid it out.
+
+/// The quick `BiliSong` a listing row of a video becomes when it rides a
+/// queue; the real songs come from `biliExpandVideoToSongs` on play.
+BiliSong biliQuickSongOf(VodVideo video) => BiliSong(
+  bvid: video.bvid ?? video.id,
+  cid: 0,
+  title: video.title,
+  up: video.uploader ?? '',
+  cover: video.coverUrl ?? '',
+  durationMs: video.duration?.inMilliseconds ?? 0,
+);
+
+/// Plays [video], expanding its multi-part body first; a single-part video
+/// in a [contextList] plays with its neighbours as the queue.
+Future<void> biliPlayVideo(
+  BuildContext context,
+  WidgetRef ref,
+  VodVideo video, {
+  List<VodVideo>? contextList,
+}) async {
+  final client = ref.read(vodClientProvider);
+  final songs = await biliExpandVideoToSongs(client, video);
+  if (songs.isEmpty) return;
+  if (songs.length > 1 || contextList == null || contextList.length <= 1) {
+    await ref.read(biliMusicPlaybackProvider.notifier).play(songs.first, queue: songs, index: 0, forceReload: true);
+    return;
+  }
+  final queue = [
+    for (final item in contextList)
+      if ((item.bvid ?? item.id) == (video.bvid ?? video.id)) songs.first else biliQuickSongOf(item),
+  ];
+  final idx = queue.indexWhere((s) => s.bvid == songs.first.bvid);
+  await ref
+      .read(biliMusicPlaybackProvider.notifier)
+      .play(songs.first, queue: queue, index: idx < 0 ? 0 : idx, forceReload: true);
+}
+
+/// Plays [videos] as one queue, starting at its head.
+Future<void> biliPlayAllVideos(BuildContext context, WidgetRef ref, List<VodVideo> videos) async {
+  if (videos.isEmpty) return;
+  await biliPlayVideo(context, ref, videos.first, contextList: videos);
+}
+
+/// Puts [video] right after the song on air.
+Future<void> biliPlayNextVideo(BuildContext context, WidgetRef ref, VodVideo video) async {
+  final client = ref.read(vodClientProvider);
+  final songs = await biliExpandVideoToSongs(client, video);
+  if (songs.isEmpty) return;
+  await ref.read(biliMusicPlaybackProvider.notifier).playNext(songs);
+  if (context.mounted) showDsToast(context: context, title: context.t.bilimusic.queuedNext);
+}
+
+/// Appends [video] to the queue's tail.
+Future<void> biliEnqueueVideo(BuildContext context, WidgetRef ref, VodVideo video) async {
+  final client = ref.read(vodClientProvider);
+  final songs = await biliExpandVideoToSongs(client, video);
+  if (songs.isEmpty) return;
+  await ref.read(biliMusicPlaybackProvider.notifier).enqueue(songs);
+  if (context.mounted) showDsToast(context: context, title: context.t.bilimusic.queuedTail);
+}
+
+/// Queues [video] for download, with the result toast.
+Future<void> biliDownloadVideo(BuildContext context, WidgetRef ref, VodVideo video) async {
+  final client = ref.read(vodClientProvider);
+  final songs = await biliExpandVideoToSongs(client, video);
+  if (!context.mounted || songs.isEmpty) return;
+  biliDownloadSongsWithToast(context, ref, songs);
+}
+
+/// Adds [video]'s songs to one of the viewer's playlists.
+Future<void> biliAddVideoToPlaylist(BuildContext context, WidgetRef ref, VodVideo video) async {
+  final client = ref.read(vodClientProvider);
+  final songs = await biliExpandVideoToSongs(client, video);
+  if (!context.mounted || songs.isEmpty) return;
+  await biliShowAddToPlaylistDialog(context, ref, songs);
+}
+
+/// Collects [video]: one song toggles the favourite mark, a multi-part body
+/// joins it whole.
+Future<void> biliFavoriteVideo(BuildContext context, WidgetRef ref, VodVideo video) async {
+  final client = ref.read(vodClientProvider);
+  final songs = await biliExpandVideoToSongs(client, video);
+  if (!context.mounted || songs.isEmpty) return;
+  final library = ref.read(biliMusicLibraryProvider.notifier);
+  final t = context.t;
+  if (songs.length == 1) {
+    final added = library.toggleFavorite(songs.first);
+    showDsToast(context: context, title: added ? t.bilimusic.collected : t.bilimusic.favorited);
+  } else {
+    final added = library.addSongs(BiliMusicLibrary.kFavoritePlaylistId, songs);
+    showDsToast(context: context, title: t.bilimusic.addedParts(count: added));
+  }
+}
+
+/// One video as the shared cover card: the card and its hover disc play,
+/// the ⋮ carries the queue verbs. [badge] replaces the offline chip in the
+/// cover's corner — the charts page stands its medal numbers there.
+Widget biliVideoCard(
+  BuildContext context,
+  WidgetRef ref,
+  Translations t,
+  VodVideo video, {
+  required bool playing,
+  required bool offline,
+  required List<VodVideo> contextList,
+  Widget? badge,
+}) {
+  void play() => unawaited(biliPlayVideo(context, ref, video, contextList: contextList));
+  final uploader = (video.uploader ?? '').trim().isEmpty ? 'Bilibili' : video.uploader!.trim();
+  return MusicCoverCard(
+    title: video.title,
+    imageUrl: video.coverUrl ?? '',
+    aspectRatio: 16 / 9,
+    infoExtent: kMusicCoverCardVideoInfoExtent,
+    metadata: uploader,
+    playing: playing,
+    cachePolicy: ImageCachePolicies.videoCover,
+    onOpen: play,
+    onPlay: play,
+    badge: badge ?? (offline ? RoomCoverChip(text: t.bilimusic.downloadedBadge) : null),
+    chips: [
+      if (video.duration != null && video.duration! > Duration.zero)
+        RoomCoverChip(text: biliFormatClock(video.duration!.inMilliseconds), compact: true),
+    ],
+    menuBuilder: (context) => MusicCoverCardMenu(
+      semanticLabel: t.common.more,
+      items: [
+        DsMenuItem(
+          leading: const DsIcon(DsIcons.listStart),
+          label: Text(t.bilimusic.playNext),
+          onPressed: () => unawaited(biliPlayNextVideo(context, ref, video)),
+        ),
+        DsMenuItem(
+          leading: const DsIcon(DsIcons.listEnd),
+          label: Text(t.bilimusic.enqueue),
+          onPressed: () => unawaited(biliEnqueueVideo(context, ref, video)),
+        ),
+        DsMenuItem(
+          leading: const DsIcon(DsIcons.heart),
+          label: Text(t.bilimusic.collect),
+          onPressed: () => unawaited(biliFavoriteVideo(context, ref, video)),
+        ),
+        DsMenuItem(
+          leading: const DsIcon(DsIcons.listPlus),
+          label: Text(t.bilimusic.addToPlaylist),
+          onPressed: () => unawaited(biliAddVideoToPlaylist(context, ref, video)),
+        ),
+        DsMenuItem(
+          leading: const DsIcon(DsIcons.download),
+          label: Text(t.bilimusic.download),
+          onPressed: () => unawaited(biliDownloadVideo(context, ref, video)),
+        ),
+      ],
+    ),
+  );
+}
+
+/// One video as the shared song row: index, 16:9 art, queue verbs.
+Widget biliVideoRow(
+  BuildContext context,
+  WidgetRef ref,
+  Translations t,
+  VodVideo video, {
+  required int index,
+  required BiliMusicPlayback playback,
+  required BiliMusicLibrary library,
+  required Set<String> doneBvids,
+  required List<VodVideo> contextList,
+  bool rankAccent = false,
+}) {
+  final colors = DsTheme.colorsOf(context);
+  final song = biliQuickSongOf(video);
+  final isFav = library.favorite.songs.any((s) => s.bvid == song.bvid);
+  final isOffline = doneBvids.contains(song.bvid);
+  return BiliSongRow(
+    song: song,
+    playing: playback.song?.bvid == song.bvid,
+    offline: isOffline,
+    leadingIndex: index,
+    rankAccent: rankAccent,
+    onPlay: () => unawaited(biliPlayVideo(context, ref, video, contextList: contextList)),
+    trailing: [
+      DsButton.icon(
+        variant: DsButtonVariant.ghost,
+        size: DsSize.sm,
+        semanticLabel: t.bilimusic.playNext,
+        icon: const DsIcon(DsIcons.listStart, size: 15),
+        onPressed: () => unawaited(biliPlayNextVideo(context, ref, video)),
+      ),
+      DsButton.icon(
+        variant: DsButtonVariant.ghost,
+        size: DsSize.sm,
+        semanticLabel: t.bilimusic.collect,
+        icon: DsIcon(DsIcons.heart, size: 15, color: isFav ? colors.danger.fill : null),
+        onPressed: () => unawaited(biliFavoriteVideo(context, ref, video)),
+      ),
+      DsButton.icon(
+        variant: DsButtonVariant.ghost,
+        size: DsSize.sm,
+        semanticLabel: t.bilimusic.addToPlaylist,
+        icon: const DsIcon(DsIcons.listPlus, size: 15),
+        onPressed: () => unawaited(biliAddVideoToPlaylist(context, ref, video)),
+      ),
+      DsButton.icon(
+        variant: DsButtonVariant.ghost,
+        size: DsSize.sm,
+        semanticLabel: t.bilimusic.download,
+        icon: DsIcon(DsIcons.download, size: 15, color: isOffline ? colors.success.fill : null),
+        onPressed: () => unawaited(biliDownloadVideo(context, ref, video)),
+      ),
+    ],
+  );
+}
+
+/// Whether a video's download is complete, read off the download queue.
+bool biliVideoOffline(Iterable<BiliDownloadTask> downloads, VodVideo video) {
+  final bvid = video.bvid ?? video.id;
+  return downloads.any((task) => task.phase == BiliDownloadPhase.done && task.song.bvid == bvid);
+}
+
+/// The row pill that names a rank, when a podium badge is not wanted.
+Widget biliRankPill(int rank) => MusicRowPill('$rank', tone: MusicRowPillTone.accent);

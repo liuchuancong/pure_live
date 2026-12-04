@@ -1,0 +1,647 @@
+import 'dart:async' show unawaited;
+
+import 'package:desen_ui/desen_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart' show GoRouter, GoRouterHelper;
+import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
+
+import 'package:pure_live/app/app.dart' show RouteNames;
+import 'package:pure_live/app/providers/providers.dart' show TrayPlaybackAction, TrayPlaybackSnapshot;
+import 'package:pure_live/app/windows/context/app_window_context.dart' show appWindowContextProvider;
+import 'package:pure_live/app/windows/tray/tray_playback_binding.dart' show TrayPlaybackBinding;
+import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/modules/bilimusic/controller/bilimusic_eq.dart';
+import 'package:pure_live/modules/bilimusic/controller/bilimusic_library.dart';
+import 'package:pure_live/modules/bilimusic/controller/bilimusic_playback.dart';
+import 'package:pure_live/modules/bilimusic/controller/bilimusic_settings.dart';
+import 'package:pure_live/modules/bilimusic/views/bilimusic_actions.dart';
+import 'package:pure_live/modules/bilimusic/views/bilimusic_queue_panel.dart' show biliOpenQueuePanel;
+import 'package:pure_live/modules/bilimusic/views/bilimusic_song_row.dart' show biliFormatClock;
+import 'package:pure_live/modules/music/controller/playback/eq/music_eq_config.dart' show musicEqProvider;
+import 'package:pure_live/modules/music/widgets/music_now_playing_bar.dart' show kMusicRates, kMusicSleepMinutes;
+import 'package:pure_live/shared/enums/app_module.dart' show AppModule;
+import 'package:pure_live/shared/shared.dart' show cachedImage, playerRateLabel;
+
+export 'package:pure_live/modules/bilimusic/views/bilimusic_actions.dart' show biliPlayModeIcon, biliPlayModeLabel;
+
+/// Balanced three-zone BiliMusic bottom dock with responsive desktop/tablet/
+/// mobile breakpoints, 20px-hit 3px top seek rail (tap + drag), honest quality
+/// / offline pill, speed selector, quick EQ sheet trigger, clickable sleep
+/// timer chip, volume mute/slider, queue drawer and desktop tray binding.
+final class BiliMusicNowPlayingBar extends ConsumerStatefulWidget {
+  const BiliMusicNowPlayingBar({this.publishTray = true, super.key});
+
+  final bool publishTray;
+
+  @override
+  ConsumerState<BiliMusicNowPlayingBar> createState() => _BiliMusicNowPlayingBarState();
+}
+
+final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayingBar> {
+  TrayPlaybackSnapshot? _traySnapshot(WidgetRef ref) {
+    final playback = ref.watch(
+      biliMusicPlaybackProvider.select((s) => (song: s.song, playing: s.playing, muted: s.muted)),
+    );
+    final song = playback.song;
+    if (song == null) return null;
+    return TrayPlaybackSnapshot(
+      title: song.displayTitle,
+      playing: playback.playing,
+      muted: playback.muted,
+      actions: const {
+        TrayPlaybackAction.show,
+        TrayPlaybackAction.previous,
+        TrayPlaybackAction.togglePlay,
+        TrayPlaybackAction.next,
+        TrayPlaybackAction.mute,
+        TrayPlaybackAction.openQueue,
+        TrayPlaybackAction.close,
+      },
+    );
+  }
+
+  bool get _onPlayerPage =>
+      GoRouter.of(context).routerDelegate.currentConfiguration.uri.path == RouteNames.biliMusicPlayer;
+
+  Future<void> _executeTray(TrayPlaybackAction action) async {
+    final controller = ref.read(biliMusicPlaybackProvider.notifier);
+    switch (action) {
+      case TrayPlaybackAction.show:
+        await ref.read(appWindowContextProvider).host.show();
+        if (mounted && !_onPlayerPage) unawaited(context.push(RouteNames.biliMusicPlayer));
+      case TrayPlaybackAction.previous:
+        await controller.previous();
+      case TrayPlaybackAction.togglePlay:
+        await controller.toggle();
+      case TrayPlaybackAction.next:
+        await controller.next();
+      case TrayPlaybackAction.mute:
+        await controller.setMuted(muted: !ref.read(biliMusicPlaybackProvider).muted);
+      case TrayPlaybackAction.openQueue:
+        if (mounted) unawaited(biliOpenQueuePanel(context));
+      case TrayPlaybackAction.close:
+        if (_onPlayerPage && mounted) context.pop();
+        await controller.clearQueue();
+      case TrayPlaybackAction.screenshot:
+      case TrayPlaybackAction.previousPart:
+      case TrayPlaybackAction.nextPart:
+      case TrayPlaybackAction.previousEpisode:
+      case TrayPlaybackAction.nextEpisode:
+      case TrayPlaybackAction.rewind:
+      case TrayPlaybackAction.forward:
+      case TrayPlaybackAction.openGuide:
+      case TrayPlaybackAction.openChat:
+      case TrayPlaybackAction.startRecording:
+      case TrayPlaybackAction.stopRecording:
+        return;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bar = _buildBar(context);
+    if (!widget.publishTray) return bar;
+    return TrayPlaybackBinding(
+      sessionId: 'bilimusic-player',
+      module: AppModule.biliMusic,
+      snapshot: _traySnapshot,
+      execute: _executeTray,
+      child: bar,
+    );
+  }
+
+  Widget _buildBar(BuildContext context) {
+    final playback = ref.watch(biliMusicPlaybackProvider);
+    final song = playback.song;
+    if (song == null) return const SizedBox.shrink();
+
+    final t = context.t;
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    final library = ref.watch(biliMusicLibraryProvider);
+    final followMusic = ref.watch(biliMusicSettingsProvider.select((s) => s.followMusicEq));
+    final eqEnabled = ref.watch((followMusic ? musicEqProvider : biliMusicEqProvider).select((e) => e.enabled));
+    final isFavorite = library.isFavorite(song);
+    final controller = ref.read(biliMusicPlaybackProvider.notifier);
+    final totalMs = playback.duration.inMilliseconds;
+    final progress = totalMs > 0 ? (playback.position.inMilliseconds / totalMs).clamp(0.0, 1.0) : 0.0;
+    final cover = song.cover.trim().isEmpty ? null : cachedImage(song.cover, policy: ImageCachePolicies.videoCover);
+    final subtitle = playback.activeLyricText ?? (song.up.isEmpty ? 'Bilibili' : song.up);
+    final hasLiveLyric = playback.activeLyricText != null;
+    final sleepActive = playback.sleepRemaining != null || playback.pauseAfterCurrent;
+    final effectiveVolume = playback.muted ? 0.0 : playback.volume;
+
+    final qualityText = playback.offline
+        ? t.bilimusic.downloadedBadge
+        : biliQualityShortLabel(t, playback.servedQuality ?? playback.quality);
+    final downgraded =
+        !playback.offline &&
+        playback.servedQuality != null &&
+        playback.quality != BiliAudioQuality.auto &&
+        playback.servedQuality != playback.quality;
+
+    List<DsMenuItem> qualityMenuItems() => [
+      for (final tier in BiliAudioQuality.values)
+        DsMenuItem(
+          checked: tier == playback.quality,
+          label: Text(biliQualityLabel(t, tier)),
+          onPressed: () => unawaited(controller.setQuality(tier)),
+        ),
+    ];
+
+    List<DsMenuItem> rateMenuItems() => [
+      for (final rate in kMusicRates)
+        DsMenuItem(
+          checked: (playback.rate - rate).abs() < 0.01,
+          label: Text(playerRateLabel(rate)),
+          onPressed: () => unawaited(controller.setRate(rate)),
+        ),
+    ];
+
+    List<DsMenuItem> sleepMenuItems() => [
+      DsMenuItem(
+        leading: const DsIcon(DsIcons.timerOff),
+        label: Text(t.bilimusic.sleepOff),
+        onPressed: () => controller.setSleepTimer(null),
+      ),
+      DsMenuItem(
+        leading: const DsIcon(DsIcons.music),
+        label: Text(t.bilimusic.sleepAfterCurrent),
+        onPressed: () => controller.setPauseAfterCurrentTrack(enabled: true),
+      ),
+      for (final minutes in kMusicSleepMinutes)
+        DsMenuItem(
+          leading: const DsIcon(DsIcons.timer),
+          label: Text(t.bilimusic.sleepMinutes(minutes: minutes)),
+          onPressed: () => controller.setSleepTimer(Duration(minutes: minutes)),
+        ),
+    ];
+
+    Widget lead({required bool wide}) => DsPressable(
+      onPressed: () => unawaited(context.push(RouteNames.biliMusicPlayer)),
+      builder: (context, states, _) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: DsSpace.s6, vertical: DsSpace.s4),
+        decoration: DsBoxDecoration(
+          color: states.contains(WidgetState.hovered) ? colors.hover : null,
+          borderRadius: BorderRadius.circular(theme.radii.control(8)),
+        ),
+        child: Row(
+          spacing: DsSpace.s8,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(theme.radii.control(8)),
+              child: SizedBox(
+                width: wide ? 56 : 44,
+                height: wide ? 38 : 30,
+                child: cover == null
+                    ? DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(colors: [colors.accentTint, colors.control]),
+                        ),
+                        child: Center(child: DsIcon(DsIcons.music, size: 16, color: colors.accentText)),
+                      )
+                    : DsImage(
+                        image: cover,
+                        aspectRatio: 16 / 9,
+                        semanticLabel: song.title,
+                        fallback: ColoredBox(color: colors.control),
+                      ),
+              ),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                spacing: 2,
+                children: [
+                  Text(
+                    song.displayTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.typography.body.copyWith(color: colors.text, fontWeight: FontWeight.w600),
+                  ),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.typography.caption.copyWith(
+                      color: hasLiveLyric ? colors.accentText : colors.textMuted,
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    Widget playButton({required bool wide}) => DsPressable(
+      onPressed: playback.loading ? null : () => unawaited(controller.toggle()),
+      semanticLabel: playback.playing ? t.player.pause : t.player.play,
+      builder: (context, states, _) => AnimatedScale(
+        scale: states.contains(WidgetState.pressed) ? 0.94 : 1.0,
+        duration: const Duration(milliseconds: 120),
+        child: Container(
+          width: wide ? 38 : 34,
+          height: wide ? 38 : 34,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: colors.accent,
+            boxShadow: [BoxShadow(color: colors.accent.withValues(alpha: 0.28), blurRadius: 10)],
+          ),
+          child: Center(
+            child: playback.loading
+                ? const DsSpinner()
+                : DsIcon(playback.playing ? DsIcons.pause : DsIcons.play, size: wide ? 17 : 15, color: colors.onAccent),
+          ),
+        ),
+      ),
+    );
+
+    Widget qualityPill() => DsMenuAnchor(
+      semanticLabel: t.bilimusic.qualityLabel,
+      align: DsAlign.end,
+      items: qualityMenuItems(),
+      builder: (context, menu, _) => DsTooltip(
+        message: downgraded
+            ? t.bilimusic.qualityDowngraded(
+                requested: biliQualityLabel(t, playback.quality),
+                served: biliQualityLabel(t, playback.servedQuality!),
+              )
+            : biliQualityLabel(t, playback.servedQuality ?? playback.quality),
+        child: DsPressable(
+          onPressed: menu.toggle,
+          semanticLabel: t.bilimusic.qualityLabel,
+          builder: (context, states, _) => Container(
+            padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: 3),
+            decoration: DsBoxDecoration(
+              color: playback.offline
+                  ? colors.success.tint
+                  : states.contains(WidgetState.hovered)
+                  ? colors.hover
+                  : colors.control,
+              borderRadius: BorderRadius.circular(theme.radii.control(6)),
+              shadows: [
+                DsShadow.innerRing(
+                  playback.offline
+                      ? colors.success.fill.withValues(alpha: 0.35)
+                      : downgraded
+                      ? colors.warning.fill.withValues(alpha: 0.55)
+                      : colors.border,
+                ),
+              ],
+            ),
+            child: Text(
+              qualityText,
+              style: theme.typography.caption.copyWith(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: playback.offline ? colors.success.text : colors.text,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    Widget ratePill() => DsMenuAnchor(
+      semanticLabel: t.bilimusic.rateLabel,
+      align: DsAlign.end,
+      items: rateMenuItems(),
+      builder: (context, menu, _) => DsButton(
+        variant: DsButtonVariant.ghost,
+        size: DsSize.sm,
+        onPressed: menu.toggle,
+        child: Text(
+          playerRateLabel(playback.rate),
+          style: theme.typography.numeric(
+            theme.typography.caption.copyWith(
+              color: (playback.rate - 1).abs() > 0.01 ? colors.accentText : colors.textMuted,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    Widget sleepChip() => DsPressable(
+      onPressed: () => unawaited(biliOpenSleepMenu(context, ref)),
+      semanticLabel: t.bilimusic.sleepTimer,
+      builder: (context, states, _) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: 3),
+        decoration: DsBoxDecoration(
+          color: colors.accentTint,
+          borderRadius: BorderRadius.circular(theme.radii.control(6)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: DsSpace.s4,
+          children: [
+            DsIcon(DsIcons.timer, size: 12, color: colors.accentText),
+            Text(
+              playback.pauseAfterCurrent
+                  ? t.bilimusic.sleepAfterCurrent
+                  : biliFormatSleepRemaining(playback.sleepRemaining!),
+              style: theme.typography.numeric(
+                theme.typography.caption.copyWith(fontSize: 11, color: colors.accentText, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    Widget queueButton() => DsButton(
+      variant: DsButtonVariant.ghost,
+      size: DsSize.sm,
+      onPressed: () => unawaited(biliOpenQueuePanel(context)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: DsSpace.s4,
+        children: [
+          const DsIcon(DsIcons.listMusic, size: 16),
+          Text(
+            '${playback.queue.length}',
+            style: theme.typography.numeric(theme.typography.caption.copyWith(color: colors.textMuted)),
+          ),
+        ],
+      ),
+    );
+
+    Widget moreButton({required bool includeRate, required bool includeQuality, required bool includeEq}) => DsMenuAnchor(
+      semanticLabel: t.common.more,
+      align: DsAlign.end,
+      items: [
+        if (includeQuality)
+          DsMenuItem.submenu(
+            leading: const DsIcon(DsIcons.audioLines),
+            label: Text('${t.bilimusic.qualityLabel} · $qualityText'),
+            submenu: qualityMenuItems(),
+          ),
+        if (includeRate)
+          DsMenuItem.submenu(
+            leading: const DsIcon(DsIcons.gauge),
+            label: Text('${t.bilimusic.rateLabel} · ${playerRateLabel(playback.rate)}'),
+            submenu: rateMenuItems(),
+          ),
+        if (includeEq)
+          DsMenuItem(
+            leading: const DsIcon(DsIcons.waves),
+            label: Text(t.bilimusic.effectsTitle),
+            onPressed: () => unawaited(biliOpenEqQuickSheet(context)),
+          ),
+        DsMenuItem.submenu(
+          leading: const DsIcon(DsIcons.timer),
+          label: Text(t.bilimusic.sleepTimer),
+          submenu: sleepMenuItems(),
+        ),
+        DsMenuItem(
+          leading: const DsIcon(DsIcons.download),
+          label: Text(t.bilimusic.download),
+          onPressed: () => biliDownloadSongsWithToast(context, ref, [song]),
+        ),
+        DsMenuItem(
+          leading: const DsIcon(DsIcons.listPlus),
+          label: Text(t.bilimusic.addToPlaylist),
+          onPressed: () => unawaited(biliShowAddToPlaylistDialog(context, ref, [song])),
+        ),
+      ],
+      builder: (context, menu, _) => DsButton.icon(
+        variant: DsButtonVariant.ghost,
+        size: DsSize.sm,
+        semanticLabel: t.common.more,
+        icon: const DsIcon(DsIcons.ellipsisVertical, size: 16),
+        onPressed: menu.toggle,
+      ),
+    );
+
+    Widget transport({required bool wide}) => Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: DsSpace.s6,
+      children: [
+        DsButton.icon(
+          variant: DsButtonVariant.ghost,
+          size: DsSize.sm,
+          semanticLabel: biliPlayModeLabel(t, playback.mode),
+          icon: DsIcon(biliPlayModeIcon(playback.mode), size: 16),
+          onPressed: controller.cycleMode,
+        ),
+        DsButton.icon(
+          variant: DsButtonVariant.ghost,
+          size: DsSize.sm,
+          semanticLabel: t.bilimusic.previous,
+          icon: const DsIcon(DsIcons.skipBack, size: 17),
+          onPressed: playback.canStepPrevious ? () => unawaited(controller.previous()) : null,
+        ),
+        playButton(wide: wide),
+        DsButton.icon(
+          variant: DsButtonVariant.ghost,
+          size: DsSize.sm,
+          semanticLabel: t.bilimusic.next,
+          icon: const DsIcon(DsIcons.skipForward, size: 17),
+          onPressed: playback.canStepNext ? () => unawaited(controller.next()) : null,
+        ),
+      ],
+    );
+
+    Widget soundEnd({required bool expanded}) => Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: DsSpace.s6,
+      children: [
+        if (sleepActive) sleepChip(),
+        if (expanded)
+          Text(
+            '${biliFormatClock(playback.position.inMilliseconds)} / ${biliFormatClock(totalMs)}',
+            style: theme.typography.numeric(theme.typography.caption.copyWith(color: colors.textMuted, fontSize: 11)),
+          ),
+        qualityPill(),
+        if (expanded) ratePill(),
+        DsButton.icon(
+          variant: DsButtonVariant.ghost,
+          size: DsSize.sm,
+          semanticLabel: t.bilimusic.effectsTitle,
+          icon: DsIcon(DsIcons.waves, size: 16, color: eqEnabled ? colors.accent : null),
+          onPressed: () => unawaited(biliOpenEqQuickSheet(context)),
+        ),
+        if (expanded) ...[
+          DsButton.icon(
+            variant: DsButtonVariant.ghost,
+            size: DsSize.sm,
+            semanticLabel: t.player.volume,
+            icon: DsIcon(
+              effectiveVolume <= 0
+                  ? DsIcons.volumeX
+                  : effectiveVolume < 0.5
+                  ? DsIcons.volume1
+                  : DsIcons.volume2,
+              size: 16,
+            ),
+            onPressed: () => unawaited(controller.setMuted(muted: !playback.muted)),
+          ),
+          SizedBox(
+            width: 84,
+            child: DsSlider(
+              value: effectiveVolume,
+              semanticLabel: t.player.volume,
+              onChanged: (value) => unawaited(controller.setVolume(value)),
+            ),
+          ),
+        ],
+        queueButton(),
+        moreButton(includeRate: !expanded, includeQuality: false, includeEq: false),
+      ],
+    );
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border(top: BorderSide(color: colors.border)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final withPrevious = width >= 460;
+            final wide = width >= 720;
+            final expanded = width >= 1020;
+
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      height: 3,
+                      child: Stack(
+                        children: [
+                          Positioned.fill(child: ColoredBox(color: colors.border.withValues(alpha: 0.5))),
+                          Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: ColoredBox(
+                              color: colors.accent,
+                              child: SizedBox(width: width * progress, height: 3),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: EdgeInsetsDirectional.fromSTEB(
+                        wide ? DsSpace.s16 : DsSpace.s12,
+                        DsSpace.s6,
+                        wide ? DsSpace.s16 : DsSpace.s8,
+                        DsSpace.s6,
+                      ),
+                      child: wide
+                          ? Row(
+                              spacing: DsSpace.s12,
+                              children: [
+                                Expanded(
+                                  child: Row(
+                                    spacing: DsSpace.s4,
+                                    children: [
+                                      Expanded(child: lead(wide: true)),
+                                      DsButton.icon(
+                                        variant: DsButtonVariant.ghost,
+                                        size: DsSize.sm,
+                                        semanticLabel: t.bilimusic.collect,
+                                        icon: DsIcon(
+                                          DsIcons.heart,
+                                          size: 16,
+                                          color: isFavorite ? colors.danger.fill : null,
+                                        ),
+                                        onPressed: () {
+                                          final added = ref.read(biliMusicLibraryProvider.notifier).toggleFavorite(song);
+                                          showDsToast(
+                                            context: context,
+                                            title: added ? t.bilimusic.collected : t.bilimusic.favorited,
+                                          );
+                                        },
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                transport(wide: true),
+                                Expanded(
+                                  child: Align(
+                                    alignment: AlignmentDirectional.centerEnd,
+                                    child: soundEnd(expanded: expanded),
+                                  ),
+                                ),
+                              ],
+                            )
+                          : Row(
+                              spacing: DsSpace.s4,
+                              children: [
+                                Expanded(child: lead(wide: false)),
+                                DsButton.icon(
+                                  variant: DsButtonVariant.ghost,
+                                  size: DsSize.sm,
+                                  semanticLabel: t.bilimusic.collect,
+                                  icon: DsIcon(
+                                    DsIcons.heart,
+                                    size: 16,
+                                    color: isFavorite ? colors.danger.fill : null,
+                                  ),
+                                  onPressed: () {
+                                    final added = ref.read(biliMusicLibraryProvider.notifier).toggleFavorite(song);
+                                    showDsToast(
+                                      context: context,
+                                      title: added ? t.bilimusic.collected : t.bilimusic.favorited,
+                                    );
+                                  },
+                                ),
+                                if (withPrevious)
+                                  DsButton.icon(
+                                    variant: DsButtonVariant.ghost,
+                                    size: DsSize.sm,
+                                    semanticLabel: t.bilimusic.previous,
+                                    icon: const DsIcon(DsIcons.skipBack, size: 16),
+                                    onPressed: playback.canStepPrevious ? () => unawaited(controller.previous()) : null,
+                                  ),
+                                playButton(wide: false),
+                                DsButton.icon(
+                                  variant: DsButtonVariant.ghost,
+                                  size: DsSize.sm,
+                                  semanticLabel: t.bilimusic.next,
+                                  icon: const DsIcon(DsIcons.skipForward, size: 16),
+                                  onPressed: playback.canStepNext ? () => unawaited(controller.next()) : null,
+                                ),
+                                queueButton(),
+                                moreButton(includeRate: true, includeQuality: true, includeEq: true),
+                              ],
+                            ),
+                    ),
+                  ],
+                ),
+                if (totalMs > 0)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: 0,
+                    height: 20,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.translucent,
+                      onTapDown: (details) {
+                        final ratio = (details.localPosition.dx / width).clamp(0.0, 1.0);
+                        unawaited(controller.seek(Duration(milliseconds: (totalMs * ratio).round())));
+                      },
+                      onHorizontalDragUpdate: (details) {
+                        final ratio = (details.localPosition.dx / width).clamp(0.0, 1.0);
+                        unawaited(controller.seek(Duration(milliseconds: (totalMs * ratio).round())));
+                      },
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}

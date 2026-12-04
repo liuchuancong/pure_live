@@ -101,6 +101,15 @@ abstract final class RouteNames {
   /// (the reference's PlayDetail).
   static const String musicPlayer = '/music/player';
 
+  /// The BiliMusic module's player, pushed above the shell.
+  static const String biliMusicPlayer = '/bilimusic/player';
+
+  /// One BiliMusic playlist page, pushed above the shell.
+  static const String biliMusicPlaylist = '/bilimusic/playlist/:id';
+
+  /// The location of one BiliMusic playlist's page.
+  static String biliMusicPlaylistFor(String id) => '/bilimusic/playlist/${Uri.encodeComponent(id)}';
+
   /// The sound-effect centre, pushed above the shell: the mini bar opens it
   /// without leaving the page the viewer was browsing.
   static const String musicEffects = '/music/effects';

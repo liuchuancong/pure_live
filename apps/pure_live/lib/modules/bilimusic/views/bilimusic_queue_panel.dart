@@ -1,0 +1,324 @@
+import 'dart:async' show unawaited;
+
+import 'package:desen_ui/desen_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
+
+import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/modules/bilimusic/controller/bilimusic_downloads.dart';
+import 'package:pure_live/modules/bilimusic/controller/bilimusic_library.dart';
+import 'package:pure_live/modules/bilimusic/controller/bilimusic_models.dart';
+import 'package:pure_live/modules/bilimusic/controller/bilimusic_playback.dart';
+import 'package:pure_live/modules/bilimusic/views/bilimusic_actions.dart';
+import 'package:pure_live/modules/bilimusic/views/bilimusic_song_row.dart';
+import 'package:pure_live/shared/shared.dart' show MusicNowCard, cachedImage;
+import 'package:pure_live/shared/widgets/app_dialog.dart';
+import 'package:pure_live/shared/widgets/app_panel.dart';
+
+/// Opens the upgraded BiliMusic play queue panel.
+Future<void> biliOpenQueuePanel(BuildContext context) {
+  final t = context.t;
+  return showAppPanel<void>(
+    context: context,
+    builder: (context) => AppPanel(
+      title: Text(t.bilimusic.queue),
+      scrollable: false,
+      child: const BiliMusicQueuePanel(inSheet: true),
+    ),
+  );
+}
+
+/// Upgraded BiliMusic play queue panel: live search filter, locate playing
+/// track, save queue as local playlist, batch clear played / clear all,
+/// drag-to-reorder in linear unfiltered view, and per-row play-next,
+/// download, favorite and remove verbs.
+final class BiliMusicQueuePanel extends ConsumerStatefulWidget {
+  const BiliMusicQueuePanel({this.inSheet = false, super.key});
+
+  final bool inSheet;
+
+  @override
+  ConsumerState<BiliMusicQueuePanel> createState() => _BiliMusicQueuePanelState();
+}
+
+final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel> {
+  final TextEditingController _filter = TextEditingController();
+  final ScrollController _scroll = ScrollController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _filter.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _revealPlaying(int positionInList) {
+    if (!_scroll.hasClients || positionInList < 0) return;
+    final target = (positionInList * 60.0 - 90.0).clamp(0.0, _scroll.position.maxScrollExtent);
+    _scroll.animateTo(target, duration: const Duration(milliseconds: 240), curve: Curves.easeOutCubic);
+  }
+
+  Future<void> _confirmClearAll(BuildContext context, BiliMusicPlaybackController controller) async {
+    final t = context.t;
+    final confirmed = await showAppConfirm(
+      context: context,
+      title: t.bilimusic.queueClearConfirmTitle,
+      description: t.bilimusic.queueClearConfirmBody,
+      confirmLabel: t.bilimusic.queueClearAll,
+      cancelLabel: t.common.cancel,
+      destructive: true,
+    );
+    if (!confirmed) return;
+    await controller.clearQueue();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    final playback = ref.watch(biliMusicPlaybackProvider);
+    final controller = ref.read(biliMusicPlaybackProvider.notifier);
+    final library = ref.watch(biliMusicLibraryProvider);
+    final downloads = ref.watch(biliMusicDownloadsProvider);
+    final doneKeys = {
+      for (final task in downloads)
+        if (task.phase == BiliDownloadPhase.done) task.song.key,
+    };
+
+    final queue = playback.queue;
+    if (queue.isEmpty) {
+      return SizedBox(
+        height: widget.inSheet ? 280 : null,
+        child: Center(
+          child: DsEmptyState(
+            icon: const DsIcon(DsIcons.listMusic),
+            title: Text(t.bilimusic.queueEmpty),
+          ),
+        ),
+      );
+    }
+
+    final order = controller.playOrder;
+    final currentOrderPos = order.indexOf(playback.index);
+    final needle = _query.trim().toLowerCase();
+    final filtering = needle.isNotEmpty;
+
+    bool matches(BiliSong song) {
+      if (!filtering) return true;
+      return song.displayTitle.toLowerCase().contains(needle) ||
+          song.up.toLowerCase().contains(needle) ||
+          song.bvid.toLowerCase().contains(needle);
+    }
+
+    final visibleOrder = [
+      for (final queueIndex in order)
+        if (queueIndex >= 0 && queueIndex < queue.length && matches(queue[queueIndex])) queueIndex,
+    ];
+    final playedIndices = currentOrderPos > 0 ? order.sublist(0, currentOrderPos) : const <int>[];
+
+    Widget rowFor(int queueIndex, {required int displayNumber, required bool showPlayNext}) {
+      final song = queue[queueIndex];
+      final isCurrent = queueIndex == playback.index;
+      final isFav = library.isFavorite(song);
+      final isOffline = doneKeys.contains(song.key);
+      return BiliSongRow(
+        key: ValueKey('bili-queue-${song.key}-$queueIndex'),
+        song: song,
+        playing: isCurrent,
+        offline: isOffline,
+        leadingIndex: displayNumber,
+        onPlay: () => unawaited(controller.playAt(queueIndex)),
+        trailing: [
+          if (showPlayNext && !isCurrent)
+            DsButton.icon(
+              variant: DsButtonVariant.ghost,
+              size: DsSize.sm,
+              semanticLabel: t.bilimusic.playNext,
+              icon: const DsIcon(DsIcons.listStart, size: 15),
+              onPressed: () {
+                unawaited(controller.playNextFromQueue(queueIndex));
+                showDsToast(context: context, title: t.bilimusic.queuedNext);
+              },
+            ),
+          DsButton.icon(
+            variant: DsButtonVariant.ghost,
+            size: DsSize.sm,
+            semanticLabel: t.bilimusic.collect,
+            icon: DsIcon(DsIcons.heart, size: 15, color: isFav ? colors.danger.fill : null),
+            onPressed: () {
+              final added = ref.read(biliMusicLibraryProvider.notifier).toggleFavorite(song);
+              showDsToast(context: context, title: added ? t.bilimusic.collected : t.bilimusic.favorited);
+            },
+          ),
+          DsButton.icon(
+            variant: DsButtonVariant.ghost,
+            size: DsSize.sm,
+            semanticLabel: t.bilimusic.download,
+            icon: DsIcon(DsIcons.download, size: 15, color: isOffline ? colors.success.fill : null),
+            onPressed: () => biliDownloadSongsWithToast(context, ref, [song]),
+          ),
+          DsButton.icon(
+            variant: DsButtonVariant.ghost,
+            size: DsSize.sm,
+            semanticLabel: t.common.delete,
+            icon: const DsIcon(DsIcons.x, size: 15),
+            onPressed: () => unawaited(controller.removeAt(queueIndex)),
+          ),
+        ],
+      );
+    }
+
+    final toolbar = Row(
+      spacing: DsSpace.s6,
+      children: [
+        DsButton(
+          variant: DsButtonVariant.ghost,
+          size: DsSize.sm,
+          onPressed: controller.cycleMode,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: DsSpace.s6,
+            children: [
+              DsIcon(biliPlayModeIcon(playback.mode), size: 15),
+              Text(biliPlayModeLabel(t, playback.mode)),
+            ],
+          ),
+        ),
+        Text(
+          filtering
+              ? t.bilimusic.queueFilteredOf(shown: visibleOrder.length, total: queue.length)
+              : t.bilimusic.songCount(count: queue.length),
+          style: theme.typography.caption.copyWith(color: colors.textMuted),
+        ),
+        const Spacer(),
+        if (!filtering && currentOrderPos >= 0)
+          DsButton.icon(
+            variant: DsButtonVariant.ghost,
+            size: DsSize.sm,
+            semanticLabel: t.bilimusic.queueLocate,
+            icon: const DsIcon(DsIcons.locateFixed, size: 16),
+            onPressed: () => _revealPlaying(currentOrderPos),
+          ),
+        DsButton.icon(
+          variant: DsButtonVariant.ghost,
+          size: DsSize.sm,
+          semanticLabel: t.bilimusic.saveQueueAsPlaylist,
+          icon: const DsIcon(DsIcons.bookPlus, size: 16),
+          onPressed: () => unawaited(biliSaveQueueAsPlaylistDialog(context, ref)),
+        ),
+        DsMenuAnchor(
+          semanticLabel: t.common.more,
+          align: DsAlign.end,
+          items: [
+            if (playedIndices.isNotEmpty)
+              DsMenuItem(
+                leading: const DsIcon(DsIcons.broom),
+                label: Text(t.bilimusic.queueClearPlayed),
+                onPressed: () => unawaited(controller.removeIndices(playedIndices)),
+              ),
+            DsMenuItem(
+              leading: const DsIcon(DsIcons.trash2),
+              label: Text(t.bilimusic.queueClearAll),
+              destructive: true,
+              onPressed: () => unawaited(_confirmClearAll(context, controller)),
+            ),
+          ],
+          builder: (context, menu, _) => DsButton.icon(
+            variant: DsButtonVariant.ghost,
+            size: DsSize.sm,
+            semanticLabel: t.common.more,
+            icon: const DsIcon(DsIcons.ellipsisVertical, size: 16),
+            onPressed: menu.toggle,
+          ),
+        ),
+      ],
+    );
+
+    final canReorder = !filtering && playback.mode != BiliPlayMode.shuffle && queue.length <= 120;
+
+    Widget listBody;
+    if (visibleOrder.isEmpty) {
+      listBody = Center(
+        child: DsEmptyState(
+          icon: const DsIcon(DsIcons.search),
+          title: Text(t.bilimusic.queueFilteredEmpty),
+        ),
+      );
+    } else if (canReorder) {
+      listBody = SingleChildScrollView(
+        controller: _scroll,
+        child: DsReorderableList(
+          itemCount: visibleOrder.length,
+          onReorder: (oldIndex, newIndex) {
+            final target = newIndex > oldIndex ? newIndex - 1 : newIndex;
+            unawaited(controller.move(visibleOrder[oldIndex], visibleOrder[target]));
+          },
+          itemBuilder: (context, i) {
+            final queueIndex = visibleOrder[i];
+            return KeyedSubtree(
+              key: ValueKey('bili-reorder-${queue[queueIndex].key}-$queueIndex'),
+              child: rowFor(queueIndex, displayNumber: i + 1, showPlayNext: i > currentOrderPos),
+            );
+          },
+        ),
+      );
+    } else {
+      listBody = ListView.builder(
+        controller: _scroll,
+        itemCount: visibleOrder.length,
+        itemBuilder: (context, i) {
+          final queueIndex = visibleOrder[i];
+          return rowFor(queueIndex, displayNumber: i + 1, showPlayNext: true);
+        },
+      );
+    }
+
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: DsSpace.s8,
+      children: [
+        toolbar,
+        // The playing head: what is on air right now, with its own progress
+        // line — the sheet's anchor above the search and the list.
+        if (playback.song case final nowPlaying?) _playingHead(t, colors, nowPlaying, playback),
+        DsSearchField(
+          controller: _filter,
+          placeholder: t.bilimusic.queueSearchHint,
+          semanticLabel: t.bilimusic.queueSearchHint,
+          onChanged: (value) => setState(() => _query = value),
+        ),
+        Expanded(child: listBody),
+      ],
+    );
+
+    if (widget.inSheet) {
+      return SizedBox(height: 500, child: content);
+    }
+    return content;
+  }
+
+  /// The on-air card: the playing song's art, name and progress, in the
+  /// shared now-card voice the Recent page's resume strip wears.
+  Widget _playingHead(Translations t, DsColors colors, BiliSong song, BiliMusicPlayback playback) {
+    final cover = song.cover.trim().isEmpty
+        ? null
+        : DsImage(
+            image: cachedImage(song.cover, policy: ImageCachePolicies.videoCover),
+            width: 48,
+            height: 48,
+            semanticLabel: song.title,
+            fallback: ColoredBox(color: colors.control),
+          );
+    final totalMs = playback.duration.inMilliseconds;
+    final positionMs = playback.position.inMilliseconds;
+    return MusicNowCard(
+      title: song.displayTitle,
+      subtitle: song.up.isEmpty ? 'Bilibili' : song.up,
+      cover: cover,
+      progress: totalMs > 0 ? (positionMs / totalMs).clamp(0.0, 1.0) : null,
+    );
+  }
+}

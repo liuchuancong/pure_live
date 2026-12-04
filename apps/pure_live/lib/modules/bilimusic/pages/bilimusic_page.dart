@@ -1,0 +1,306 @@
+import 'dart:async' show unawaited;
+
+import 'package:desen_ui/desen_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart' show GoRouterHelper;
+import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
+
+import 'package:pure_live/app/app.dart' show RouteNames;
+import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
+import 'package:pure_live/modules/bilimusic/controller/bilimusic_downloads.dart';
+import 'package:pure_live/modules/bilimusic/controller/bilimusic_library.dart';
+import 'package:pure_live/modules/bilimusic/controller/bilimusic_models.dart' show BiliRecord, BiliSong;
+import 'package:pure_live/modules/bilimusic/controller/bilimusic_playback.dart';
+import 'package:pure_live/modules/bilimusic/views/bilimusic_actions.dart';
+import 'package:pure_live/modules/bilimusic/views/bilimusic_charts_view.dart';
+import 'package:pure_live/modules/bilimusic/views/bilimusic_discover_view.dart';
+import 'package:pure_live/modules/bilimusic/views/bilimusic_downloads_view.dart';
+import 'package:pure_live/modules/bilimusic/views/bilimusic_radio_view.dart';
+import 'package:pure_live/modules/bilimusic/views/bilimusic_song_row.dart';
+import 'package:pure_live/modules/bilimusic/views/bilimusic_songlists_view.dart';
+import 'package:pure_live/modules/music/controller/playback/music_playback.dart' show musicPlayerProvider;
+import 'package:pure_live/modules/music/views/music_local_view.dart';
+import 'package:pure_live/modules/music/widgets/music_now_playing_bar.dart';
+import 'package:pure_live/shared/shared.dart' show MusicNowCard, cachedImage;
+import 'package:pure_live/shared/widgets/app_dialog.dart';
+import 'package:pure_live/shared/widgets/module_page_head.dart';
+
+/// The module page's own views — the rail's entries look up this page with
+/// a different starting tab, the music module's own pattern. [local] hosts
+/// the music station's device-local view: the player is injected per window,
+/// so the same page runs here with this window's own engine.
+enum BiliMusicView { search, charts, radio, songlists, recent, downloads, local }
+
+/// The BiliMusic hub: Discovery & filtered search, local + Bilibili playlists,
+/// recent plays with resume, and the offline audio download center.
+final class BiliMusicPage extends ConsumerStatefulWidget {
+  const BiliMusicPage({this.view = BiliMusicView.search, this.initialSearch = '', super.key});
+
+  final BiliMusicView view;
+  final String initialSearch;
+
+  @override
+  ConsumerState<BiliMusicPage> createState() => _BiliMusicPageState();
+}
+
+final class _BiliMusicPageState extends ConsumerState<BiliMusicPage> {
+  late BiliMusicView _view = widget.view;
+
+  @override
+  void didUpdateWidget(covariant BiliMusicPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.view != widget.view) {
+      _view = widget.view;
+    }
+  }
+
+  Future<void> _clearRecent() async {
+    final t = context.t;
+    final confirmed = await showAppConfirm(
+      context: context,
+      title: t.bilimusic.recentClearTitle,
+      description: t.bilimusic.recentClearDesc,
+      confirmLabel: t.common.delete,
+      cancelLabel: t.common.cancel,
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
+    ref.read(biliMusicLibraryProvider.notifier).clearRecords();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final inset = PageLayoutScope.insetOf(context);
+    ref.listen<String?>(biliMusicSearchHandoffProvider, (_, next) {
+      if (next == null || next.isEmpty) return;
+      if (_view != BiliMusicView.search) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) setState(() => _view = BiliMusicView.search);
+        });
+      }
+    });
+    final narrow = PageLayoutScope.isNarrow(context);
+    final library = ref.watch(biliMusicLibraryProvider);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (narrow || (_view != BiliMusicView.search && _view != BiliMusicView.downloads && _view != BiliMusicView.local))
+          Padding(
+            padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s4),
+            child: ModulePageHead(
+              title: switch (_view) {
+                BiliMusicView.search => t.bilimusic.title,
+                BiliMusicView.charts => t.bilimusic.navCharts,
+                BiliMusicView.radio => t.bilimusic.navRadio,
+                BiliMusicView.songlists => t.bilimusic.navSonglists,
+                BiliMusicView.recent => t.bilimusic.navRecent,
+                BiliMusicView.downloads => t.bilimusic.downloadsTitle,
+                BiliMusicView.local => t.bilimusic.navLocal,
+              },
+              description: narrow ? null : t.bilimusic.description,
+              actions: [
+                if (_view == BiliMusicView.recent && library.records.isNotEmpty)
+                  DsButton(
+                    variant: DsButtonVariant.dangerSoft,
+                    size: DsSize.sm,
+                    leading: const DsIcon(DsIcons.trash2, size: 14),
+                    onPressed: () => unawaited(_clearRecent()),
+                    child: Text(t.bilimusic.recentClear),
+                  ),
+              ],
+            ),
+          ),
+        if (narrow)
+          Padding(
+            padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
+            child: DsTabs<BiliMusicView>(
+              value: _view,
+              onChanged: (view) => setState(() => _view = view),
+              semanticLabel: t.bilimusic.title,
+              tabs: [
+                DsTab(value: BiliMusicView.search, label: Text(t.bilimusic.navSearch)),
+                DsTab(value: BiliMusicView.charts, label: Text(t.bilimusic.navCharts)),
+                DsTab(value: BiliMusicView.radio, label: Text(t.bilimusic.navRadio)),
+                DsTab(value: BiliMusicView.songlists, label: Text(t.bilimusic.navSonglists)),
+                DsTab(value: BiliMusicView.recent, label: Text(t.bilimusic.navRecent)),
+                DsTab(value: BiliMusicView.downloads, label: Text(t.bilimusic.navDownloads)),
+                DsTab(value: BiliMusicView.local, label: Text(t.bilimusic.navLocal)),
+              ],
+            ),
+          ),
+        Expanded(
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 200),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            child: KeyedSubtree(
+              key: ValueKey(_view),
+              child: switch (_view) {
+                BiliMusicView.search => BiliMusicDiscoverView(initialSearch: widget.initialSearch),
+                BiliMusicView.charts => const BiliMusicChartsView(),
+                BiliMusicView.radio => const BiliMusicRadioView(),
+                BiliMusicView.songlists => const BiliMusicSonglistsView(),
+                BiliMusicView.recent => _recentPane(t, inset),
+                BiliMusicView.downloads => const BiliMusicDownloadsView(),
+                // The music station's own local page over this window's
+                // player. The shell already mounts the module's own bar under
+                // every page, so the music bar joins only while a device
+                // track is on air — two idle bars would just be seam lines.
+                BiliMusicView.local => Consumer(
+                  builder: (context, ref, _) {
+                    final onAir = ref.watch(musicPlayerProvider.select((state) => state.track != null));
+                    return Column(
+                      children: [
+                        const Expanded(child: MusicLocalView()),
+                        if (onAir) const MusicNowPlayingBar(),
+                      ],
+                    );
+                  },
+                ),
+              },
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _recentPane(Translations t, double inset) {
+    final library = ref.watch(biliMusicLibraryProvider);
+    final playback = ref.watch(biliMusicPlaybackProvider);
+    final downloads = ref.watch(biliMusicDownloadsProvider);
+    final doneKeys = {
+      for (final task in downloads)
+        if (task.phase == BiliDownloadPhase.done) task.song.key,
+    };
+    final colors = DsTheme.colorsOf(context);
+    final records = library.records;
+    if (records.isEmpty) {
+      return Center(
+        child: DsEmptyState(
+          icon: const DsIcon(DsIcons.history),
+          title: Text(t.bilimusic.recentEmpty),
+          description: Text(t.bilimusic.recentEmptyDescription),
+        ),
+      );
+    }
+    final queue = [for (final record in records) record.song];
+    return ListView.builder(
+      padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24),
+      itemCount: records.length + 2,
+      itemBuilder: (context, i) {
+        // The resume strip leads: the song the listener last played, how
+        // far they got, and one tap to continue — the page's hero moment
+        // above its table.
+        if (i == 0) return _resumeCard(t, records.first, queue);
+        if (i == 1) {
+          return const Padding(
+            padding: EdgeInsets.only(top: DsSpace.s4, bottom: DsSpace.s4),
+            child: BiliSongTableHeader(trailingWidth: 140),
+          );
+        }
+        final index = i - 2;
+        final record = records[index];
+        final song = record.song;
+        final isFav = library.isFavorite(song);
+        final isOffline = doneKeys.contains(song.key);
+        return BiliSongRow(
+          song: song,
+          playing: playback.song?.key == song.key,
+          offline: isOffline,
+          leadingIndex: index + 1,
+          resumePositionMs: record.positionMs,
+          onPlay: () {
+            unawaited(
+              ref
+                  .read(biliMusicPlaybackProvider.notifier)
+                  .playResumed(song, positionMs: record.positionMs, queue: queue, index: index),
+            );
+            unawaited(context.push(RouteNames.biliMusicPlayer));
+          },
+          trailing: [
+            DsButton.icon(
+              variant: DsButtonVariant.ghost,
+              size: DsSize.sm,
+              semanticLabel: t.bilimusic.playNext,
+              icon: const DsIcon(DsIcons.listStart, size: 15),
+              onPressed: () {
+                unawaited(ref.read(biliMusicPlaybackProvider.notifier).playNext([song]));
+                showDsToast(context: context, title: t.bilimusic.queuedNext);
+              },
+            ),
+            DsButton.icon(
+              variant: DsButtonVariant.ghost,
+              size: DsSize.sm,
+              semanticLabel: t.bilimusic.collect,
+              icon: DsIcon(DsIcons.heart, size: 15, color: isFav ? colors.danger.fill : null),
+              onPressed: () {
+                final added = ref.read(biliMusicLibraryProvider.notifier).toggleFavorite(song);
+                showDsToast(context: context, title: added ? t.bilimusic.collected : t.bilimusic.favorited);
+              },
+            ),
+            DsButton.icon(
+              variant: DsButtonVariant.ghost,
+              size: DsSize.sm,
+              semanticLabel: t.bilimusic.addToPlaylist,
+              icon: const DsIcon(DsIcons.listPlus, size: 15),
+              onPressed: () => unawaited(biliShowAddToPlaylistDialog(context, ref, [song])),
+            ),
+            DsButton.icon(
+              variant: DsButtonVariant.ghost,
+              size: DsSize.sm,
+              semanticLabel: t.bilimusic.download,
+              icon: DsIcon(DsIcons.download, size: 15, color: isOffline ? colors.success.fill : null),
+              onPressed: () => biliDownloadSongsWithToast(context, ref, [song]),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// The page's hero: the last song played, the position it stopped at, and
+  /// the continue verb. The shared now-card keeps it in the same voice the
+  /// queue panel's playing header uses.
+  Widget _resumeCard(Translations t, BiliRecord record, List<BiliSong> queue) {
+    final song = record.song;
+    final colors = DsTheme.colorsOf(context);
+    final hasResume = record.positionMs > 3000;
+    final durationMs = song.durationMs;
+    final cover = song.cover.trim().isEmpty
+        ? null
+        : DsImage(
+            image: cachedImage(song.cover, policy: ImageCachePolicies.videoCover),
+            width: 48,
+            height: 48,
+            semanticLabel: song.title,
+            fallback: ColoredBox(color: colors.control),
+          );
+    void play() {
+      unawaited(
+        ref
+            .read(biliMusicPlaybackProvider.notifier)
+            .playResumed(song, positionMs: record.positionMs, queue: queue, index: 0),
+      );
+      unawaited(context.push(RouteNames.biliMusicPlayer));
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: DsSpace.s12),
+      child: MusicNowCard(
+        title: song.displayTitle,
+        subtitle: hasResume
+            ? t.bilimusic.resumeFrom(time: biliFormatClock(record.positionMs))
+            : (song.up.isEmpty ? 'Bilibili' : song.up),
+        cover: cover,
+        progress: hasResume && durationMs > 0 ? record.positionMs / durationMs : null,
+        onTap: play,
+        semanticLabel: t.bilimusic.settingsResumePlayback,
+      ),
+    );
+  }
+}

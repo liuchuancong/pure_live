@@ -1,0 +1,246 @@
+import 'dart:async' show unawaited;
+
+import 'package:desen_ui/desen_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:live_vod/live_vod.dart' show BilibiliVodClient, VodVideo;
+
+import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
+import 'package:pure_live/modules/bilimusic/controller/bilimusic_downloads.dart';
+import 'package:pure_live/modules/bilimusic/controller/bilimusic_library.dart';
+import 'package:pure_live/modules/bilimusic/controller/bilimusic_models.dart' show BiliMusicLibrary;
+import 'package:pure_live/modules/bilimusic/controller/bilimusic_playback.dart';
+import 'package:pure_live/modules/bilimusic/views/bilimusic_song_row.dart';
+import 'package:pure_live/modules/bilimusic/views/bilimusic_video_actions.dart';
+import 'package:pure_live/modules/vod/controller/vod_controller.dart' show vodClientProvider;
+import 'package:pure_live/shared/shared.dart' show MusicSectionHead;
+
+const int _kBiliMusicRankingRid = 3;
+
+/// The BiliMusic charts page: the music region's ranking board, a page of
+/// its own so browsing never has to share the screen with it. The top three
+/// stand on a podium of cover cards with their medal numbers; the rest of
+/// the board reads as the one table.
+final class BiliMusicChartsView extends ConsumerStatefulWidget {
+  const BiliMusicChartsView({super.key});
+
+  @override
+  ConsumerState<BiliMusicChartsView> createState() => _BiliMusicChartsViewState();
+}
+
+final class _BiliMusicChartsViewState extends ConsumerState<BiliMusicChartsView> {
+  List<VodVideo> _list = const [];
+  bool _loading = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _list.isEmpty && !_loading) unawaited(_load());
+    });
+  }
+
+  BilibiliVodClient get _client => ref.read(vodClientProvider);
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final list = await _client.ranking(rid: _kBiliMusicRankingRid);
+      if (!mounted) return;
+      setState(() {
+        _list = list.take(20).toList();
+        _loading = false;
+      });
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = '$error';
+        _loading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final inset = PageLayoutScope.insetOf(context);
+    final playback = ref.watch(biliMusicPlaybackProvider);
+    final library = ref.watch(biliMusicLibraryProvider);
+    final downloads = ref.watch(biliMusicDownloadsProvider);
+    final doneBvids = {
+      for (final task in downloads)
+        if (task.phase == BiliDownloadPhase.done) task.song.bvid,
+    };
+
+    return ListView(
+      padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24),
+      children: [
+        MusicSectionHead(
+          title: t.bilimusic.chartsHeading,
+          hint: t.bilimusic.chartsHint,
+          trailing: [
+            if (_list.isNotEmpty)
+              DsButton(
+                variant: DsButtonVariant.primary,
+                size: DsSize.sm,
+                leading: const DsIcon(DsIcons.play, size: 14),
+                onPressed: () => unawaited(biliPlayAllVideos(context, ref, _list)),
+                child: Text(t.bilimusic.playAll),
+              ),
+            DsButton(
+              variant: DsButtonVariant.ghost,
+              size: DsSize.sm,
+              leading: const DsIcon(DsIcons.refresh, size: 14),
+              onPressed: _loading ? null : () => unawaited(_load()),
+              child: Text(t.common.refresh),
+            ),
+          ],
+        ),
+        const SizedBox(height: DsSpace.s12),
+        if (_loading && _list.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: DsSpace.s32),
+            child: Center(child: DsSpinner()),
+          )
+        else if (_error != null && _list.isEmpty)
+          DsEmptyState(
+            icon: const DsIcon(DsIcons.trophy),
+            title: Text(t.bilimusic.searchFailed),
+            description: Text(_error!),
+            actions: [
+              DsButton(
+                variant: DsButtonVariant.secondary,
+                size: DsSize.sm,
+                onPressed: () => unawaited(_load()),
+                child: Text(t.common.retry),
+              ),
+            ],
+          )
+        else ...[
+          _podium(context, t, playback, downloads),
+          const SizedBox(height: DsSpace.s16),
+          _boardBody(context, t, playback, library, doneBvids),
+        ],
+      ],
+    );
+  }
+
+  /// The top three on their podium: three 16:9 cover cards, the medal
+  /// number standing on the cover's corner. Wide windows lay them side by
+  /// side; a narrow one stacks them full width.
+  Widget _podium(
+    BuildContext context,
+    Translations t,
+    BiliMusicPlayback playback,
+    Iterable<BiliDownloadTask> downloads,
+  ) {
+    final podium = _list.take(3).toList();
+    if (podium.isEmpty) return const SizedBox.shrink();
+    final colors = DsTheme.colorsOf(context);
+    Widget card(int place) {
+      final video = podium[place - 1];
+      return biliVideoCard(
+        context,
+        ref,
+        t,
+        video,
+        playing: playback.song?.bvid == (video.bvid ?? video.id),
+        offline: biliVideoOffline(downloads, video),
+        contextList: podium,
+        badge: _medalDisc(colors, place),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 700) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: DsSpace.s12,
+            children: [card(1), card(2), card(3)],
+          );
+        }
+        const spacing = DsSpace.s12;
+        final width = (constraints.maxWidth - spacing * 2) / 3;
+        return Row(
+          spacing: spacing,
+          children: [
+            SizedBox(width: width, child: card(1)),
+            SizedBox(width: width, child: card(2)),
+            SizedBox(width: width, child: card(3)),
+          ],
+        );
+      },
+    );
+  }
+
+  /// The board's own body: places four and on as the one table.
+  Widget _boardBody(
+    BuildContext context,
+    Translations t,
+    BiliMusicPlayback playback,
+    BiliMusicLibrary library,
+    Set<String> doneBvids,
+  ) {
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    final rest = _list.length > 3 ? _list.sublist(3) : const <VodVideo>[];
+    if (rest.isEmpty) return const SizedBox.shrink();
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: DsSpace.s4),
+      decoration: DsBoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(theme.radii.card),
+        shadows: [DsShadow.innerRing(colors.border)],
+      ),
+      child: Column(
+        children: [
+          const BiliSongTableHeader(trailingWidth: 140),
+          for (var i = 0; i < rest.length; i++)
+            biliVideoRow(
+              context,
+              ref,
+              t,
+              rest[i],
+              index: i + 4,
+              playback: playback,
+              library: library,
+              doneBvids: doneBvids,
+              contextList: _list,
+              rankAccent: true,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The medal a podium place wears: a filled disc in the place's own color
+/// — red, orange, accent — with the rank in white over the cover.
+Widget _medalDisc(DsColors colors, int place) {
+  final discColor = switch (place) {
+    1 => colors.danger.fill,
+    2 => colors.warning.fill,
+    _ => colors.accent,
+  };
+  return Container(
+    width: 28,
+    height: 28,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: discColor,
+      border: Border.all(color: const Color(0xFFFFFFFF).withValues(alpha: 0.85), width: 1.5),
+    ),
+    child: Center(
+      child: Text(
+        '$place',
+        style: const TextStyle(color: Color(0xFFFFFFFF), fontSize: 13, fontWeight: FontWeight.w800, height: 1),
+      ),
+    ),
+  );
+}

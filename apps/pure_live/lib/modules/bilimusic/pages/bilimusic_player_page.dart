@@ -1,0 +1,856 @@
+import 'dart:async' show unawaited;
+import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
+
+import 'package:desen_ui/desen_ui.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter/widgets.dart';
+import 'package:flutter_lyric/flutter_lyric.dart' as fl;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart' show GoRouterHelper;
+import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
+import 'package:live_vod/live_vod.dart' show VodVideo;
+
+import 'package:pure_live/app/background/glass/live_glass.dart' show kLiveGlassHeroFrostSigma;
+import 'package:pure_live/app/providers/boot/environment_providers.dart' show adaptiveDeviceProvider;
+import 'package:pure_live/app/windows/chrome/window_chrome.dart'
+    show WindowCaptionControls, WindowChromeState, WindowDragArea;
+import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/modules/bilimusic/controller/bilimusic_eq.dart';
+import 'package:pure_live/modules/bilimusic/controller/bilimusic_library.dart';
+import 'package:pure_live/modules/bilimusic/controller/bilimusic_models.dart';
+import 'package:pure_live/modules/bilimusic/controller/bilimusic_playback.dart';
+import 'package:pure_live/modules/bilimusic/controller/bilimusic_settings.dart';
+import 'package:pure_live/modules/bilimusic/views/bilimusic_actions.dart';
+import 'package:pure_live/modules/bilimusic/views/bilimusic_queue_panel.dart' show biliOpenQueuePanel;
+import 'package:pure_live/modules/bilimusic/views/bilimusic_song_row.dart' show biliFormatClock;
+import 'package:pure_live/modules/music/controller/lyric/music_lyric_settings.dart'
+    show MusicLyricAlignment, musicLyricsSettingsProvider;
+import 'package:pure_live/modules/music/controller/playback/eq/music_eq_config.dart' show musicEqProvider;
+import 'package:pure_live/modules/music/widgets/music_now_playing_bar.dart' show kMusicRates;
+import 'package:pure_live/modules/vod/controller/vod_controller.dart' show vodClientProvider;
+import 'package:pure_live/shared/lyric/pure_lyric_adapter.dart';
+import 'package:pure_live/shared/player/on_video_colors.dart';
+import 'package:pure_live/shared/player/player_bar_tier.dart' show PlayerBarButton;
+import 'package:pure_live/shared/player/player_overlay.dart' show PlayerGlassPill;
+import 'package:pure_live/shared/shared.dart' show cachedImage, playerRateLabel;
+import 'package:pure_live/shared/widgets/music_stage_artwork.dart';
+
+enum _BiliStageTab { lyrics, related }
+
+/// Immersive BiliMusic player stage: blurred ambient cover backdrop, breathing
+/// vinyl/cover artwork, synced subtitle & LRCLIB lyrics with source badge,
+/// inline related-tracks radio switcher, quality/EQ/sleep/download controls,
+/// and a balanced glass transport console.
+final class BiliMusicPlayerPage extends ConsumerStatefulWidget {
+  const BiliMusicPlayerPage({super.key});
+
+  @override
+  ConsumerState<BiliMusicPlayerPage> createState() => _BiliMusicPlayerPageState();
+}
+
+final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage> {
+  final fl.LyricController _lyricController = fl.LyricController();
+  late final BiliMusicLibraryController _library;
+  List<BiliLyricLine>? _loadedLyrics;
+  String? _lastSongKey;
+  bool _vinyl = true;
+  _BiliStageTab _tab = _BiliStageTab.lyrics;
+
+  String _relatedBvid = '';
+  List<VodVideo> _related = const [];
+  bool _relatedLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _library = ref.read(biliMusicLibraryProvider.notifier);
+  }
+
+  @override
+  void dispose() {
+    _lyricController.dispose();
+    super.dispose();
+  }
+
+  void _checkpoint(BiliMusicPlayback playback) {
+    final song = playback.song;
+    if (song != null && playback.position > Duration.zero) {
+      _library.recordPlay(song, positionMs: playback.position.inMilliseconds);
+    }
+  }
+
+  void _syncLyrics(List<BiliLyricLine> lines, Duration position) {
+    if (!identical(lines, _loadedLyrics)) {
+      _loadedLyrics = lines;
+      if (lines.isEmpty) {
+        _lyricController.clear();
+      } else {
+        _lyricController
+          ..loadDocument(biliLyricsToFlutterDocument(lines))
+          ..setPosition(position);
+      }
+      return;
+    }
+    if (lines.isNotEmpty) {
+      _lyricController.setPosition(position);
+    }
+  }
+
+  Future<void> _ensureRelated(String bvid) async {
+    if (bvid.isEmpty || bvid == _relatedBvid || _relatedLoading) return;
+    setState(() {
+      _relatedBvid = bvid;
+      _relatedLoading = true;
+      _related = const [];
+    });
+    try {
+      final list = await ref.read(vodClientProvider).related(bvid);
+      if (!mounted || _relatedBvid != bvid) return;
+      setState(() {
+        _related = list;
+        _relatedLoading = false;
+      });
+    } on Object {
+      if (!mounted || _relatedBvid != bvid) return;
+      setState(() => _relatedLoading = false);
+    }
+  }
+
+  Future<void> _playRelated(VodVideo video) async {
+    final songs = await biliExpandVideoToSongs(ref.read(vodClientProvider), video);
+    if (songs.isEmpty) return;
+    await ref.read(biliMusicPlaybackProvider.notifier).play(songs.first, queue: songs, index: 0, forceReload: true);
+  }
+
+  Future<void> _playNextRelated(VodVideo video) async {
+    final songs = await biliExpandVideoToSongs(ref.read(vodClientProvider), video);
+    if (songs.isEmpty) return;
+    await ref.read(biliMusicPlaybackProvider.notifier).playNext(songs);
+    if (mounted) showDsToast(context: context, title: context.t.bilimusic.queuedNext);
+  }
+
+  String _clock(Duration value) {
+    final total = value.inSeconds;
+    final hours = total ~/ 3600;
+    final minutes = (total % 3600) ~/ 60;
+    final seconds = total % 60;
+    String two(int n) => n.toString().padLeft(2, '0');
+    return hours > 0 ? '$hours:${two(minutes)}:${two(seconds)}' : '${two(minutes)}:${two(seconds)}';
+  }
+
+  void _leave() {
+    _checkpoint(ref.read(biliMusicPlaybackProvider));
+    if (mounted) context.pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final playback = ref.watch(biliMusicPlaybackProvider);
+    final library = ref.watch(biliMusicLibraryProvider);
+    final followMusic = ref.watch(biliMusicSettingsProvider.select((s) => s.followMusicEq));
+    final eqEnabled = ref.watch((followMusic ? musicEqProvider : biliMusicEqProvider).select((e) => e.enabled));
+    final song = playback.song;
+    if (song?.key != _lastSongKey) {
+      _lastSongKey = song?.key;
+      _loadedLyrics = null;
+      _lyricController.clear();
+      if (_tab == _BiliStageTab.related && song != null && song.bvid != _relatedBvid) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) unawaited(_ensureRelated(song.bvid));
+        });
+      }
+    }
+    final colors = DsTheme.colorsOf(context);
+    final cover = song != null && song.cover.trim().isNotEmpty
+        ? cachedImage(song.cover, policy: ImageCachePolicies.videoCover)
+        : null;
+
+    return CallbackShortcuts(
+      bindings: <SingleActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.space): () =>
+            unawaited(ref.read(biliMusicPlaybackProvider.notifier).toggle()),
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () => unawaited(
+          ref.read(biliMusicPlaybackProvider.notifier).seek(playback.position - const Duration(seconds: 5)),
+        ),
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () => unawaited(
+          ref.read(biliMusicPlaybackProvider.notifier).seek(playback.position + const Duration(seconds: 5)),
+        ),
+        const SingleActivator(LogicalKeyboardKey.escape): _leave,
+      },
+      child: Focus(
+        autofocus: true,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            const ColoredBox(color: OnVideoColors.ground),
+            Positioned.fill(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 520),
+                switchInCurve: Curves.easeOut,
+                switchOutCurve: Curves.easeIn,
+                child: cover == null
+                    ? const SizedBox.expand(key: ValueKey('bili-backdrop-none'))
+                    : ClipRect(
+                        key: ValueKey(song?.cover ?? ''),
+                        child: RepaintBoundary(
+                          child: ImageFiltered(
+                            imageFilter: ImageFilter.blur(
+                              sigmaX: kLiveGlassHeroFrostSigma * 1.25,
+                              sigmaY: kLiveGlassHeroFrostSigma * 1.25,
+                            ),
+                            child: Transform.scale(
+                              scale: 1.5,
+                              child: Image(image: cover, fit: BoxFit.cover),
+                            ),
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: AlignmentDirectional.topCenter,
+                    end: AlignmentDirectional.bottomCenter,
+                    colors: [
+                      OnVideoColors.ground.withValues(alpha: 0.68),
+                      OnVideoColors.ground.withValues(alpha: 0.54),
+                      OnVideoColors.ground.withValues(alpha: 0.88),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            SafeArea(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _topBar(t, playback, library, song, eqEnabled: eqEnabled),
+                  Expanded(
+                    child: song == null
+                        ? Center(
+                            child: Text(
+                              playback.error ?? t.bilimusic.nothingPlaying,
+                              style: DsTheme.of(context).typography.body.copyWith(color: OnVideoColors.inkMuted),
+                            ),
+                          )
+                        : LayoutBuilder(
+                            builder: (context, constraints) {
+                              final wide = constraints.maxWidth >= 760 && constraints.maxHeight >= 400;
+                              final coverSize = wide
+                                  ? math.min<double>(310, math.max<double>(180, constraints.maxHeight * 0.54))
+                                  : math.min<double>(
+                                      200,
+                                      math.min<double>(
+                                        constraints.maxWidth * 0.54,
+                                        math.max<double>(104, constraints.maxHeight * 0.28),
+                                      ),
+                                    );
+                              final coverWidget = _cover(song, cover, size: coverSize, playing: playback.playing);
+                              final stagePanel = Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                spacing: DsSpace.s12,
+                                children: [
+                                  _stageTabBar(t, song),
+                                  Expanded(
+                                    child: _tab == _BiliStageTab.lyrics
+                                        ? _lyricSheet(t, playback, wide)
+                                        : _relatedSheet(t),
+                                  ),
+                                ],
+                              );
+                              final transport = _transport(t, playback, wide: wide);
+                              final facts = _facts(t, playback, colors);
+                              return Center(
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(maxWidth: 1120),
+                                  child: Padding(
+                                    padding: EdgeInsets.fromLTRB(
+                                      wide ? DsSpace.s32 : DsSpace.s16,
+                                      wide ? DsSpace.s12 : DsSpace.s8,
+                                      wide ? DsSpace.s32 : DsSpace.s16,
+                                      wide ? DsSpace.s24 : DsSpace.s12,
+                                    ),
+                                    child: wide
+                                        ? Column(
+                                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                                            spacing: DsSpace.s16,
+                                            children: [
+                                              Expanded(
+                                                child: Row(
+                                                  spacing: DsSpace.s32,
+                                                  children: [
+                                                    Column(
+                                                      mainAxisAlignment: MainAxisAlignment.center,
+                                                      spacing: DsSpace.s16,
+                                                      children: [
+                                                        coverWidget,
+                                                        SizedBox(width: coverSize, child: _titles(song, wide: false)),
+                                                      ],
+                                                    ),
+                                                    Expanded(child: stagePanel),
+                                                  ],
+                                                ),
+                                              ),
+                                              facts,
+                                              transport,
+                                            ],
+                                          )
+                                        : Column(
+                                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                                            spacing: DsSpace.s8,
+                                            children: [
+                                              Center(child: coverWidget),
+                                              _titles(song, wide: false),
+                                              Expanded(child: stagePanel),
+                                              facts,
+                                              transport,
+                                            ],
+                                          ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _stageTabBar(Translations t, BiliSong song) {
+    final theme = DsTheme.of(context);
+    Widget tabPill(_BiliStageTab tab, String label) {
+      final active = _tab == tab;
+      return DsPressable(
+        onPressed: () {
+          setState(() => _tab = tab);
+          if (tab == _BiliStageTab.related) unawaited(_ensureRelated(song.bvid));
+        },
+        builder: (context, states, _) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: 5),
+          decoration: BoxDecoration(
+            color: active
+                ? OnVideoColors.foreground.withValues(alpha: 0.16)
+                : states.contains(WidgetState.hovered)
+                ? OnVideoColors.foreground.withValues(alpha: 0.08)
+                : null,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Text(
+            label,
+            style: theme.typography.caption.copyWith(
+              color: active ? OnVideoColors.foreground : OnVideoColors.inkMuted,
+              fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: PlayerGlassPill(
+        child: Padding(
+          padding: const EdgeInsets.all(3),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: DsSpace.s4,
+            children: [
+              tabPill(_BiliStageTab.lyrics, t.bilimusic.stageLyrics),
+              tabPill(_BiliStageTab.related, t.bilimusic.stageRelated),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _topBar(
+    Translations t,
+    BiliMusicPlayback playback,
+    BiliMusicLibrary library,
+    BiliSong? song, {
+    required bool eqEnabled,
+  }) {
+    final theme = DsTheme.of(context);
+    final controller = ref.read(biliMusicPlaybackProvider.notifier);
+    final isFavorite = song != null && library.isFavorite(song);
+    final drawsCaption = WindowChromeState.drawsCaptionControls;
+    final sleepActive = playback.sleepRemaining != null || playback.pauseAfterCurrent;
+    final lyricSourceLabel = switch (playback.lyricSource) {
+      BiliLyricSource.bilibili => t.bilimusic.lyricSourceBili,
+      BiliLyricSource.lrclib => t.bilimusic.lyricSourceLrclib,
+      BiliLyricSource.none => '',
+    };
+    final qualityBadge = playback.offline
+        ? t.bilimusic.downloadedBadge
+        : biliQualityShortLabel(t, playback.servedQuality ?? playback.quality);
+
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s8, DsSpace.s12, 0),
+      child: Row(
+        spacing: DsSpace.s8,
+        children: [
+          PlayerGlassPill(
+            child: PlayerBarButton(icon: DsIcons.chevronDown, label: t.common.back, onPressed: _leave),
+          ),
+          if (song != null)
+            DsMenuAnchor(
+              semanticLabel: t.bilimusic.qualityLabel,
+              items: [
+                for (final tier in BiliAudioQuality.values)
+                  DsMenuItem(
+                    checked: tier == playback.quality,
+                    label: Text(biliQualityLabel(t, tier)),
+                    onPressed: () => unawaited(controller.setQuality(tier)),
+                  ),
+              ],
+              builder: (context, menu, _) => PlayerGlassPill(
+                child: DsPressable(
+                  onPressed: menu.toggle,
+                  semanticLabel: t.bilimusic.qualityLabel,
+                  builder: (context, _, _) => Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s6),
+                    child: Text(
+                      qualityBadge,
+                      style: theme.typography.caption.copyWith(
+                        color: OnVideoColors.foreground,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          if (lyricSourceLabel.isNotEmpty)
+            PlayerGlassPill(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: DsSpace.s4,
+                  children: [
+                    const DsIcon(DsIcons.captions, size: 13, color: OnVideoColors.inkMuted),
+                    Text(
+                      playback.lyricName.isEmpty ? lyricSourceLabel : '$lyricSourceLabel · ${playback.lyricName}',
+                      style: theme.typography.caption.copyWith(color: OnVideoColors.inkMuted),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          if (drawsCaption) const Expanded(child: WindowDragArea(child: SizedBox(height: 36))) else const Spacer(),
+          if (song != null)
+            PlayerGlassPill(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  PlayerBarButton(
+                    icon: DsIcons.waves,
+                    label: t.bilimusic.effectsTitle,
+                    selected: eqEnabled,
+                    onPressed: () => unawaited(biliOpenEqQuickSheet(context)),
+                  ),
+                  PlayerBarButton(
+                    icon: DsIcons.timer,
+                    label: t.bilimusic.sleepTimer,
+                    selected: sleepActive,
+                    onPressed: () => unawaited(biliOpenSleepMenu(context, ref)),
+                  ),
+                  PlayerBarButton(
+                    icon: DsIcons.download,
+                    label: t.bilimusic.download,
+                    onPressed: () => biliDownloadSongsWithToast(context, ref, [song]),
+                  ),
+                  PlayerBarButton(
+                    icon: DsIcons.listPlus,
+                    label: t.bilimusic.addToPlaylist,
+                    onPressed: () => unawaited(biliShowAddToPlaylistDialog(context, ref, [song])),
+                  ),
+                  PlayerBarButton(
+                    icon: DsIcons.listMusic,
+                    label: t.bilimusic.queue,
+                    onPressed: playback.queue.isEmpty ? null : () => unawaited(biliOpenQueuePanel(context)),
+                  ),
+                  PlayerBarButton(
+                    icon: DsIcons.heart,
+                    label: t.bilimusic.collect,
+                    selected: isFavorite,
+                    onPressed: () => ref.read(biliMusicLibraryProvider.notifier).toggleFavorite(song),
+                  ),
+                ],
+              ),
+            ),
+          if (drawsCaption) const WindowCaptionControls(height: 36, ink: OnVideoColors.foreground),
+        ],
+      ),
+    );
+  }
+
+  Widget _cover(BiliSong song, ImageProvider? cover, {required double size, required bool playing}) {
+    return MusicStageArtwork(
+      size: size,
+      playing: playing,
+      semanticLabel: song.title,
+      image: cover,
+      vinyl: _vinyl,
+      onToggleStyle: () => setState(() => _vinyl = !_vinyl),
+    );
+  }
+
+  Widget _titles(BiliSong song, {required bool wide}) {
+    final theme = DsTheme.of(context);
+    return Column(
+      crossAxisAlignment: wide ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+      spacing: DsSpace.s4,
+      children: [
+        Text(
+          song.displayTitle,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          textAlign: wide ? TextAlign.start : TextAlign.center,
+          style: theme.typography.heading.copyWith(color: OnVideoColors.foreground),
+        ),
+        Text(
+          song.up.isEmpty ? 'Bilibili' : song.up,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.typography.caption.copyWith(color: OnVideoColors.inkMuted),
+        ),
+      ],
+    );
+  }
+
+  Widget _lyricSheet(Translations t, BiliMusicPlayback playback, bool wide) {
+    final lines = playback.lyrics;
+    _syncLyrics(lines, playback.position);
+    if (lines.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: DsSpace.s24),
+          child: Text(
+            playback.lyricName.isNotEmpty ? t.bilimusic.lyricsEmpty : t.bilimusic.lyricsNone,
+            textAlign: TextAlign.center,
+            style: DsTheme.of(context).typography.body.copyWith(color: OnVideoColors.inkSubtle),
+          ),
+        ),
+      );
+    }
+    final isTv = ref.watch(adaptiveDeviceProvider.select((device) => device.isTv));
+    final lyricSettings = ref
+        .watch(musicLyricsSettingsProvider)
+        .copyWith(lyricAlignment: wide ? MusicLyricAlignment.left : MusicLyricAlignment.center);
+    final preset = buildPureLyricPreset(
+      context: context,
+      settings: lyricSettings,
+      onDarkStage: true,
+      disableBlur: isTv,
+      selectionForegroundBuilder: (context, details) => buildPureLyricSelectionOverlay(
+        context,
+        details,
+        playLabel: t.music.lyricScrubPlay,
+        onDarkStage: true,
+      ),
+    );
+    return RepaintBoundary(
+      child: fl.LyricView(
+        controller: _lyricController,
+        preset: preset,
+        onLineTap: (details) {
+          final target = details.seekPosition.isNegative ? Duration.zero : details.seekPosition;
+          unawaited(ref.read(biliMusicPlaybackProvider.notifier).seek(target));
+          _lyricController.setPosition(target);
+          unawaited(_lyricController.resumeFollow());
+        },
+      ),
+    );
+  }
+
+  Widget _relatedSheet(Translations t) {
+    final theme = DsTheme.of(context);
+    if (_relatedLoading) {
+      return const Center(child: DsSpinner());
+    }
+    if (_related.isEmpty) {
+      return Center(
+        child: Text(
+          t.bilimusic.noRelated,
+          style: theme.typography.body.copyWith(color: OnVideoColors.inkSubtle),
+        ),
+      );
+    }
+    return ListView.separated(
+      itemCount: _related.length,
+      separatorBuilder: (_, _) => const SizedBox(height: DsSpace.s6),
+      itemBuilder: (context, index) {
+        final video = _related[index];
+        final cover = (video.coverUrl ?? '').trim().isEmpty
+            ? null
+            : cachedImage(video.coverUrl!, policy: ImageCachePolicies.videoCover);
+        return DsPressable(
+          onPressed: () => unawaited(_playRelated(video)),
+          builder: (context, states, _) => Container(
+            padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s8),
+            decoration: BoxDecoration(
+              color: states.contains(WidgetState.hovered)
+                  ? OnVideoColors.foreground.withValues(alpha: 0.12)
+                  : OnVideoColors.foreground.withValues(alpha: 0.05),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              spacing: DsSpace.s12,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: SizedBox(
+                    width: 64,
+                    height: 40,
+                    child: cover == null
+                        ? const ColoredBox(color: OnVideoColors.track)
+                        : DsImage(
+                            image: cover,
+                            aspectRatio: 16 / 9,
+                            semanticLabel: video.title,
+                            fallback: const ColoredBox(color: OnVideoColors.track),
+                          ),
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 2,
+                    children: [
+                      Text(
+                        video.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.typography.body.copyWith(color: OnVideoColors.foreground),
+                      ),
+                      Text(
+                        [
+                          if ((video.uploader ?? '').isNotEmpty) video.uploader!,
+                          if (video.duration != null && video.duration! > Duration.zero)
+                            biliFormatClock(video.duration!.inMilliseconds),
+                        ].join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.typography.caption.copyWith(color: OnVideoColors.inkMuted),
+                      ),
+                    ],
+                  ),
+                ),
+                PlayerBarButton(
+                  icon: DsIcons.listStart,
+                  label: t.bilimusic.playNext,
+                  onPressed: () => unawaited(_playNextRelated(video)),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _facts(Translations t, BiliMusicPlayback playback, DsColors colors) {
+    final theme = DsTheme.of(context);
+    final total = playback.duration;
+    final position = total == Duration.zero
+        ? playback.position
+        : playback.position < Duration.zero
+        ? Duration.zero
+        : playback.position > total
+        ? total
+        : playback.position;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: DsSpace.s6,
+      children: [
+        if (playback.error != null)
+          Row(
+            spacing: DsSpace.s8,
+            children: [
+              Expanded(
+                child: Text(
+                  '${t.bilimusic.errorTitle} · ${playback.error}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.typography.caption.copyWith(color: colors.danger.fill),
+                ),
+              ),
+              if (playback.song case final current?)
+                DsButton(
+                  variant: DsButtonVariant.secondary,
+                  size: DsSize.sm,
+                  onPressed: () => unawaited(
+                    ref
+                        .read(biliMusicPlaybackProvider.notifier)
+                        .play(current, queue: playback.queue, index: playback.index, forceReload: true),
+                  ),
+                  child: Text(t.common.retry),
+                ),
+            ],
+          ),
+        if (playback.loading)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            spacing: DsSpace.s8,
+            children: [
+              const DsSpinner(),
+              Text(t.bilimusic.opening, style: theme.typography.caption.copyWith(color: OnVideoColors.inkSubtle)),
+            ],
+          ),
+        Row(
+          spacing: DsSpace.s12,
+          children: [
+            Text(
+              _clock(position),
+              style: theme.typography.numeric(theme.typography.caption.copyWith(color: OnVideoColors.inkMuted)),
+            ),
+            Expanded(
+              child: DsSlider(
+                value: total == Duration.zero ? 0 : (position.inMilliseconds / total.inMilliseconds).clamp(0.0, 1.0),
+                semanticLabel: t.player.progress,
+                style: const DsSliderStyle(
+                  height: 24,
+                  trackHeight: 4,
+                  trackColor: OnVideoColors.track,
+                  fillColor: OnVideoColors.foreground,
+                  thumbColor: OnVideoColors.foreground,
+                  thumbSize: 12,
+                ),
+                onChanged: total == Duration.zero
+                    ? null
+                    : (value) => unawaited(ref.read(biliMusicPlaybackProvider.notifier).seek(total * value)),
+              ),
+            ),
+            Text(
+              _clock(total),
+              style: theme.typography.numeric(theme.typography.caption.copyWith(color: OnVideoColors.inkMuted)),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _transport(Translations t, BiliMusicPlayback playback, {required bool wide}) {
+    final theme = DsTheme.of(context);
+    final controller = ref.read(biliMusicPlaybackProvider.notifier);
+    final effectiveVolume = playback.muted ? 0.0 : playback.volume;
+    final playDisc = DsPressable(
+      onPressed: playback.loading ? null : () => unawaited(controller.toggle()),
+      semanticLabel: playback.playing ? t.player.pause : t.player.play,
+      builder: (context, states, _) => AnimatedScale(
+        scale: states.contains(WidgetState.pressed)
+            ? 0.94
+            : states.contains(WidgetState.hovered)
+            ? 1.06
+            : 1.0,
+        duration: const Duration(milliseconds: 140),
+        child: Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: OnVideoColors.foreground,
+            boxShadow: [BoxShadow(color: OnVideoColors.ground.withValues(alpha: 0.40), blurRadius: 16)],
+          ),
+          child: Center(
+            child: playback.loading
+                ? const DsSpinner()
+                : DsIcon(playback.playing ? DsIcons.pause : DsIcons.play, size: 20, color: OnVideoColors.ground),
+          ),
+        ),
+      ),
+    );
+
+    final mainControls = PlayerGlassPill(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: DsSpace.s4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: DsSpace.s6,
+          children: [
+            PlayerBarButton(
+              icon: biliPlayModeIcon(playback.mode),
+              label: biliPlayModeLabel(t, playback.mode),
+              onPressed: controller.cycleMode,
+            ),
+            PlayerBarButton(
+              icon: DsIcons.skipBack,
+              label: t.bilimusic.previous,
+              onPressed: playback.canStepPrevious ? () => unawaited(controller.previous()) : null,
+            ),
+            playDisc,
+            PlayerBarButton(
+              icon: DsIcons.skipForward,
+              label: t.bilimusic.next,
+              onPressed: playback.canStepNext ? () => unawaited(controller.next()) : null,
+            ),
+            DsMenuAnchor(
+              semanticLabel: t.bilimusic.rateLabel,
+              items: [
+                for (final rate in kMusicRates)
+                  DsMenuItem(
+                    checked: (playback.rate - rate).abs() < 0.01,
+                    label: Text(playerRateLabel(rate)),
+                    onPressed: () => unawaited(controller.setRate(rate)),
+                  ),
+              ],
+              builder: (context, menu, _) => DsPressable(
+                onPressed: menu.toggle,
+                semanticLabel: t.bilimusic.rateLabel,
+                builder: (context, _, _) => Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: DsSpace.s6, vertical: DsSpace.s4),
+                  child: Text(
+                    playerRateLabel(playback.rate),
+                    style: theme.typography.numeric(
+                      theme.typography.caption.copyWith(color: OnVideoColors.foreground, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            PlayerBarButton(
+              icon: effectiveVolume <= 0
+                  ? DsIcons.volumeX
+                  : effectiveVolume < 0.5
+                  ? DsIcons.volume1
+                  : DsIcons.volume2,
+              label: playback.muted ? t.player.unmute : t.player.mute,
+              onPressed: () => unawaited(controller.setMuted(muted: !playback.muted)),
+            ),
+            if (wide)
+              SizedBox(
+                width: 96,
+                child: DsSlider(
+                  value: effectiveVolume,
+                  semanticLabel: t.player.volume,
+                  style: const DsSliderStyle(
+                    height: 24,
+                    trackHeight: 3,
+                    trackColor: OnVideoColors.track,
+                    fillColor: OnVideoColors.foreground,
+                    thumbColor: OnVideoColors.foreground,
+                    thumbSize: 10,
+                  ),
+                  onChanged: (value) => unawaited(controller.setVolume(value)),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+
+    return Center(child: mainControls);
+  }
+}
