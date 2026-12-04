@@ -85,6 +85,16 @@ RoomWalk/`_fill` 失败写回（以旧目录为底，正确）、room_card 布�
 - `dart format`（live 目录 46 文件）：6 changed，其中 2 文件为既有格式漂移已还原
 - `dart analyze lib`：**No issues found!**
 
+### 补记（并行恢复轮收口，独立 commit）
+
+主提交后复检其改动集发现并收口 4 处：area_rooms_page.dart:296 与 popular_page.dart:470 两处
+`_failureText` 辅助函数插进了相邻类的文档注释中间（类注释被劈成两半、误挂到函数上）→
+各注释归位到所属声明；search_scope.dart、web_search_page.dart 既有格式漂移按任务规程
+`dart format` 归一（web 页为 SafeArea 整块缩进错位）；另通读主分片未覆盖的
+history_page.dart（932 行）、history_limit_dialog、web_search_page、areas_top_bar_actions、
+favorites_view/favorite_rules、search_scope——窄档 HeadVerb、底部 SafeArea、破坏性确认、
+验证错误行内报错均在位，无需改动；`dart analyze lib` No issues found!。
+
 未做运行时视觉验证，等用户构建后实测。通知文案（`{name}` 进开播通知）、收藏页刷新失败 toast、
 内嵌搜索世代守卫、areas 跨分区世代守卫为可见行为变化，实测时优先核对。
 

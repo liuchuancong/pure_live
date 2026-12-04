@@ -157,7 +157,9 @@ final class _SearchScopePanelState extends State<_SearchScopePanel> {
       return DsListSection(
         header: Row(
           children: [
-            Expanded(child: Text(title, style: theme.typography.bodyStrong.copyWith(color: accent))),
+            Expanded(
+              child: Text(title, style: theme.typography.bodyStrong.copyWith(color: accent)),
+            ),
             Text(
               '${members.where((site) => !_excluded.contains(site.manifest.id)).length}/${members.length}',
               style: muted,

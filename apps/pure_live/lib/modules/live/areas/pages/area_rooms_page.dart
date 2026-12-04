@@ -293,8 +293,6 @@ final class _AreaRoomsPageState extends ConsumerState<AreaRoomsPage> {
   }
 }
 
-/// The heart beside the rooms page's title: filled when the area is
-/// followed, hollow when not; pressing toggles it.
 /// The rooms feed's failure words. This app's own verdicts — the open
 /// path's capability refusal — read as sentences; the platform's answers
 /// stay as they came, like the multiview pane's rule.

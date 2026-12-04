@@ -466,10 +466,6 @@ final class _PlatformFeedState extends ConsumerState<_PlatformFeed> {
   }
 }
 
-/// The popular page's inline search results: the search controller runs
-/// over the browsed platform (rooms), the results as the feed's own card
-/// grid, the search bar above naming the word and the platform with the
-/// way back.
 /// The feed's failure words. This app's own verdicts — the open path's
 /// capability refusal — read as sentences; the platform's answers stay as
 /// they came, like the multiview pane's rule.
@@ -479,6 +475,10 @@ String? _feedFailureText(Translations t, LiveSiteError? error) {
   return error.message;
 }
 
+/// The popular page's inline search results: the search controller runs
+/// over the browsed platform (rooms), the results as the feed's own card
+/// grid, the search bar above naming the word and the platform with the
+/// way back.
 final class _InlineSearchFeed extends ConsumerStatefulWidget {
   const _InlineSearchFeed({required this.platform, required this.query});
 

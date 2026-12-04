@@ -200,102 +200,102 @@ final class _WebSearchPageState extends ConsumerState<WebSearchPage> {
       child: ColoredBox(
         color: colors.surface,
         child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(DsSpace.s8, DsSpace.s8, DsSpace.s16, DsSpace.s8),
-              child: Row(
-                spacing: DsSpace.s8,
-                children: [
-                  _WebIcon(
-                    icon: DsIcons.chevronLeft,
-                    label: t.common.back,
-                    onPressed: request == null ? null : () => unawaited(_back()),
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 2,
-                      children: [
-                        Text(
-                          request?.title ?? t.search.webSearchTitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.typography.title.copyWith(color: colors.text),
-                        ),
-                        if (subtitle.isNotEmpty)
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(DsSpace.s8, DsSpace.s8, DsSpace.s16, DsSpace.s8),
+                child: Row(
+                  spacing: DsSpace.s8,
+                  children: [
+                    _WebIcon(
+                      icon: DsIcons.chevronLeft,
+                      label: t.common.back,
+                      onPressed: request == null ? null : () => unawaited(_back()),
+                    ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 2,
+                        children: [
                           Text(
-                            subtitle,
+                            request?.title ?? t.search.webSearchTitle,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: theme.typography.caption.copyWith(color: colors.textMuted),
+                            style: theme.typography.title.copyWith(color: colors.text),
                           ),
+                          if (subtitle.isNotEmpty)
+                            Text(
+                              subtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.typography.caption.copyWith(color: colors.textMuted),
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (_controller != null)
+                      _WebIcon(icon: DsIcons.refreshCw, label: t.common.retry, onPressed: () => unawaited(_reload())),
+                    if (request != null)
+                      _WebIcon(
+                        icon: DsIcons.externalLink,
+                        label: t.search.webSearchOpenExternal,
+                        onPressed: () => unawaited(_openExternal()),
+                      ),
+                    _WebIcon(icon: DsIcons.x, label: t.common.close, onPressed: () => context.pop()),
+                  ],
+                ),
+              ),
+              if (found != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(DsSpace.s20, 0, DsSpace.s20, DsSpace.s8),
+                  child: DsAlert(
+                    title: Text(t.search.linkDetected),
+                    description: Text('$foundName · ${found.roomId}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                    action: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: DsSpace.s4,
+                      children: [
+                        DsButton(
+                          variant: DsButtonVariant.secondary,
+                          size: DsSize.sm,
+                          onPressed: () => unawaited(_openRecognizedRoom(found)),
+                          child: Text(t.search.linkOpen),
+                        ),
+                        DsButton.icon(
+                          variant: DsButtonVariant.ghost,
+                          size: DsSize.sm,
+                          semanticLabel: t.common.close,
+                          onPressed: _dismissRoomLink,
+                          icon: const DsIcon(DsIcons.x, size: 16),
+                        ),
                       ],
                     ),
                   ),
-                  if (_controller != null)
-                    _WebIcon(icon: DsIcons.refreshCw, label: t.common.retry, onPressed: () => unawaited(_reload())),
-                  if (request != null)
-                    _WebIcon(
-                      icon: DsIcons.externalLink,
-                      label: t.search.webSearchOpenExternal,
-                      onPressed: () => unawaited(_openExternal()),
+                ),
+              if (_loading) DsProgressBar(value: _progress / 100, semanticLabel: t.search.webSearchTitle),
+              Expanded(
+                child: switch (request) {
+                  null => Center(
+                    child: DsEmptyState(
+                      icon: const DsIcon(DsIcons.globe),
+                      title: Text(t.search.webSearchUnavailable),
+                      description: Text(t.search.webSearchUnavailableDesc),
                     ),
-                  _WebIcon(icon: DsIcons.x, label: t.common.close, onPressed: () => context.pop()),
-                ],
-              ),
-            ),
-            if (found != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(DsSpace.s20, 0, DsSpace.s20, DsSpace.s8),
-                child: DsAlert(
-                  title: Text(t.search.linkDetected),
-                  description: Text('$foundName · ${found.roomId}', maxLines: 1, overflow: TextOverflow.ellipsis),
-                  action: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: DsSpace.s4,
+                  ),
+                  _ when !_supported => _unsupported(context, t),
+                  _ => Stack(
+                    fit: StackFit.expand,
                     children: [
-                      DsButton(
-                        variant: DsButtonVariant.secondary,
-                        size: DsSize.sm,
-                        onPressed: () => unawaited(_openRecognizedRoom(found)),
-                        child: Text(t.search.linkOpen),
-                      ),
-                      DsButton.icon(
-                        variant: DsButtonVariant.ghost,
-                        size: DsSize.sm,
-                        semanticLabel: t.common.close,
-                        onPressed: _dismissRoomLink,
-                        icon: const DsIcon(DsIcons.x, size: 16),
-                      ),
+                      WebViewWidget(controller: _controller!),
+                      if (_error != null) _failure(context, t),
                     ],
                   ),
-                ),
+                },
               ),
-            if (_loading) DsProgressBar(value: _progress / 100, semanticLabel: t.search.webSearchTitle),
-            Expanded(
-              child: switch (request) {
-                null => Center(
-                  child: DsEmptyState(
-                    icon: const DsIcon(DsIcons.globe),
-                    title: Text(t.search.webSearchUnavailable),
-                    description: Text(t.search.webSearchUnavailableDesc),
-                  ),
-                ),
-                _ when !_supported => _unsupported(context, t),
-                _ => Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    WebViewWidget(controller: _controller!),
-                    if (_error != null) _failure(context, t),
-                  ],
-                ),
-              },
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
