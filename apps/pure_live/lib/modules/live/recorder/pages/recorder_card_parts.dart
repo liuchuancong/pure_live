@@ -206,7 +206,6 @@ final class RecorderTakeCoverState extends ConsumerState<RecorderTakeCover> {
                   style: theme.typography.numeric(
                     theme.typography.caption.copyWith(
                       color: OnVideoColors.foreground,
-                      fontSize: 11,
                       fontWeight: FontWeight.w600,
                       height: 1.1,
                     ),

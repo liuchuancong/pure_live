@@ -178,6 +178,7 @@ final class _IptvImportPageState extends ConsumerState<IptvImportPage> {
       );
       if (file == null || !mounted) return;
       final bytes = await file.readAsBytes();
+      if (!mounted) return;
       final picked = (bytes: bytes, name: file.name, path: file.path ?? file.name);
       _lastFile = picked;
       final flow = ref.read(iptvImportFlowProvider.notifier);

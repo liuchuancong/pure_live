@@ -466,7 +466,11 @@ final class _RecorderLibraryPaneState extends ConsumerState<RecorderLibraryPane>
                         crossAxisCount: columns,
                         mainAxisSpacing: DsSpace.s12,
                         crossAxisSpacing: DsSpace.s12,
-                        mainAxisExtent: ((contentWidth - (columns - 1) * DsSpace.s12) / columns) * 9 / 16 + 86,
+                        // The 86px footer carries two text lines: it scales
+                        // with the font so large sizes don't clip the card.
+                        mainAxisExtent:
+                            ((contentWidth - (columns - 1) * DsSpace.s12) / columns) * 9 / 16 +
+                            MediaQuery.textScalerOf(context).scale(86),
                       ),
                       delegate: SliverChildBuilderDelegate((context, index) {
                         final take = entry.value[index];
@@ -1416,7 +1420,9 @@ final class _FileManagerRowState extends ConsumerState<_FileManagerRow> {
         semanticLabel: name,
         onPressed: take.playable ? widget.onPlay : null,
         builder: (context, states, _) => Container(
-          height: 54,
+          // minHeight, not a fixed height: the two text lines grow with the
+          // user's font scale and the row must grow with them.
+          constraints: const BoxConstraints(minHeight: 54),
           padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12),
           color: widget.selected
               ? colors.accent.withValues(alpha: 0.10)
@@ -1460,7 +1466,7 @@ final class _FileManagerRowState extends ConsumerState<_FileManagerRow> {
                               subtitle,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: theme.typography.caption.copyWith(color: colors.textMuted, fontSize: 11),
+                              style: theme.typography.caption.copyWith(color: colors.textMuted),
                             ),
                         ],
                       ),
@@ -1499,9 +1505,7 @@ final class _FileManagerRowState extends ConsumerState<_FileManagerRow> {
                           formatLabel,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: theme.typography.numeric(
-                            theme.typography.caption.copyWith(color: colors.textMuted, fontSize: 11),
-                          ),
+                          style: theme.typography.numeric(theme.typography.caption.copyWith(color: colors.textMuted)),
                         ),
                       ),
                     ),
@@ -1657,9 +1661,7 @@ final class _TakeRow extends StatelessWidget {
                       meta,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.typography.numeric(
-                        theme.typography.caption.copyWith(color: colors.textMuted, fontSize: 11),
-                      ),
+                      style: theme.typography.numeric(theme.typography.caption.copyWith(color: colors.textMuted)),
                     ),
                   ],
                 ),
@@ -1706,26 +1708,29 @@ final class _TakeRowMenu extends StatelessWidget {
     return DsMenuAnchor(
       semanticLabel: t.common.more,
       align: DsAlign.end,
-      builder: (context, controller, _) => DsPressable(
-        semanticLabel: t.common.more,
-        onPressed: controller.toggle,
-        builder: (context, states, _) {
-          final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
-          return Padding(
-            padding: const EdgeInsets.all(DsSpace.s4),
-            child: DsIcon(
-              DsIcons.ellipsisVertical,
-              size: theme.sizes.iconSm,
-              color: lit ? colors.text : colors.textSubtle,
-            ),
-          );
-        },
+      builder: (context, controller, _) => DsTooltip(
+        message: t.common.more,
+        child: DsPressable(
+          semanticLabel: t.common.more,
+          onPressed: controller.toggle,
+          builder: (context, states, _) {
+            final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+            return Padding(
+              padding: const EdgeInsets.all(DsSpace.s4),
+              child: DsIcon(
+                DsIcons.ellipsisVertical,
+                size: theme.sizes.iconSm,
+                color: lit ? colors.text : colors.textSubtle,
+              ),
+            );
+          },
+        ),
       ),
       items: [
         if (onPlay != null)
           DsMenuItem(leading: const DsIcon(DsIcons.play), label: Text(t.recorder.playRecording), onPressed: onPlay),
         if (onSelect != null)
-          DsMenuItem(leading: const DsIcon(DsIcons.check), label: Text(t.recorder.selectAll), onPressed: onSelect),
+          DsMenuItem(leading: const DsIcon(DsIcons.check), label: Text(t.recorder.selectRow), onPressed: onSelect),
         if (onOpenRoom != null)
           DsMenuItem(leading: const DsIcon(DsIcons.externalLink), label: Text(openRoomLabel), onPressed: onOpenRoom),
         DsMenuItem(

@@ -13,6 +13,7 @@
   "sortSize": "Size",
   "sortDuration": "Duration",
   "selectAll": "Select all",
+  "selectRow": "Select this row",
   "groupSummary": "{count} files · {size}",
   "emptyDescription": "Pick “Record when live” in a room’s menu, or add a room below; it stays here and records whenever it goes live.",
   "qualityBest": "Best quality",

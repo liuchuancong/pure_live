@@ -771,18 +771,6 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(roomStreamPickerAskProvider, (_, _) {
-      final picked = ref.read(roomStreamPickerAskProvider.notifier).last;
-      if (picked == null) return;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        _togglePicker(switch (picked) {
-          RoomStreamPicker.quality => _Picker.quality,
-          RoomStreamPicker.line => _Picker.line,
-          RoomStreamPicker.fit => _Picker.fit,
-        });
-      });
-    });
     // The surface watches the room's state itself: the page skeleton above
     // selects only the fields its layout answers to, so the playback tick
     // reaches the picture through this watch, not through the page's build.
@@ -1240,9 +1228,11 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                   if (ref.watch(playerStatsVisibleProvider) && handle != null)
                     PositionedDirectional(
                       // Under the notch like the top band: desktop's topInset is
-                      // zero, immersive phones pass the safe area's top.
+                      // zero, immersive phones pass the safe area's top. The end
+                      // dodges a docked chat column the same way the control bar
+                      // does — the overlay sits above that layer here.
                       top: widget.topInset + DsSpace.s8,
-                      end: DsSpace.s12,
+                      end: widget.controlBarEndInset > 0 ? widget.controlBarEndInset + DsSpace.s12 : DsSpace.s12,
                       child: PlayerStatsOverlay(handle: handle),
                     ),
                   // The top band: the room's identity on the left and the tool

@@ -67,19 +67,13 @@ final class _MultiviewToolbar extends ConsumerWidget {
       }
     }
 
-    final layoutPicker = _LayoutPickerButton(
-      current: wall.layout,
-      onSelect: onSelectLayout,
-    );
+    final layoutPicker = _LayoutPickerButton(current: wall.layout, onSelect: onSelectLayout);
 
-    final compactLayoutPicker = _LayoutPickerButton(
-      current: wall.layout,
-      compact: true,
-      onSelect: onSelectLayout,
-    );
+    final compactLayoutPicker = _LayoutPickerButton(current: wall.layout, compact: true, onSelect: onSelectLayout);
 
     final countBadge = Container(
-      height: 26,
+      // minHeight, not a height: the count grows with the user's font scale.
+      constraints: const BoxConstraints(minHeight: 26),
       padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8),
       decoration: BoxDecoration(
         color: hasPanes ? colors.accentTint : colors.control,
@@ -163,11 +157,8 @@ final class _MultiviewToolbar extends ConsumerWidget {
           ),
         ],
       ],
-      builder: (context, controller, _) => _ToolbarButton(
-        icon: DsIcons.ellipsis,
-        semanticLabel: t.common.more,
-        onPressed: controller.toggle,
-      ),
+      builder: (context, controller, _) =>
+          _ToolbarButton(icon: DsIcons.ellipsis, semanticLabel: t.common.more, onPressed: controller.toggle),
     );
 
     final addButton = DsButton(
@@ -238,11 +229,8 @@ final class _MultiviewToolbar extends ConsumerWidget {
                 ),
               ],
             ],
-            builder: (context, controller, _) => _ToolbarButton(
-              icon: DsIcons.ellipsis,
-              semanticLabel: t.common.more,
-              onPressed: controller.toggle,
-            ),
+            builder: (context, controller, _) =>
+                _ToolbarButton(icon: DsIcons.ellipsis, semanticLabel: t.common.more, onPressed: controller.toggle),
           );
 
           final tight = width < 360;
@@ -400,7 +388,9 @@ final class _LayoutThumbnail extends StatelessWidget {
     return SizedBox(
       width: 20,
       height: 14,
-      child: CustomPaint(painter: _LayoutThumbPainter(layout: layout, color: fg)),
+      child: CustomPaint(
+        painter: _LayoutThumbPainter(layout: layout, color: fg),
+      ),
     );
   }
 }
@@ -653,11 +643,7 @@ final class _ImmersiveWallBar extends StatelessWidget {
             active: wallMuted,
             onPressed: onToggleMute,
           ),
-          _PaneIslandButton(
-            icon: DsIcons.plus,
-            semanticLabel: t.multiview.addRoom,
-            onPressed: onTogglePicker,
-          ),
+          _PaneIslandButton(icon: DsIcons.plus, semanticLabel: t.multiview.addRoom, onPressed: onTogglePicker),
           _PaneIslandButton(
             icon: DsIcons.minimize2,
             semanticLabel: t.multiview.immersiveExit,

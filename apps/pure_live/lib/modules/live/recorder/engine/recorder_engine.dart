@@ -164,12 +164,18 @@ final class _LiveRecording {
   Timer? leaseTimer;
 
   /// The source URL the lease prefetch is minting for; an answer for any
-  /// other source is dropped.
+  /// other source is dropped. Rearmed rounds overwrite it with the minted
+  /// URL, so it anchors the *next* mint — not the stream waiting below.
   String? leasedFromUrl;
 
   /// The stream minted ahead of the lease's end, waiting for the re-open
   /// that needs it.
   RecordableStream? prefetched;
+
+  /// The URL [prefetched] was minted for; the re-open consumes the mint
+  /// only when it re-opens exactly this address. Kept apart from
+  /// [leasedFromUrl], which the next round already rewrote.
+  String? prefetchedForUrl;
 
   Future<void> quiet() async {
     _quieted = true;
@@ -845,7 +851,13 @@ final class RecorderEngine {
         lineOffset: session.lineOffset,
       ).timeout(_kTakeRefreshTimeout);
       if (!owns()) return;
-      session.prefetched = stream;
+      // Anchor the mint to the address it replaces: the re-open of that
+      // address is the one allowed to consume it. [leasedFromUrl] cannot
+      // play this role — arming the next round rewrites it to the minted
+      // URL, which no backend ever replays.
+      session
+        ..prefetched = stream
+        ..prefetchedForUrl = sourceUrl;
       // The minted line carries its own lease: the one after this mints on
       // its clock.
       _armLeasePrefetch(session, sourceUrl: stream.line.url, line: stream.line);
@@ -1950,10 +1962,15 @@ final class RecorderEngine {
     // this exact source counts, and only while the lease says it is still
     // good.
     final prefetched = session.prefetched;
-    if (prefetched != null && session.leasedFromUrl == source.value) {
+    // A mint answers the re-open of the address it was minted for — not
+    // [leasedFromUrl], which arming the next round already rewrote to the
+    // minted URL, making that comparison always false.
+    if (prefetched != null && session.prefetchedForUrl == source.value) {
       final lease = prefetched.line.lease;
       final fresh = lease == null || lease.expiresAt == null || lease.expiresAt!.isAfter(DateTime.now());
-      session.prefetched = null;
+      session
+        ..prefetched = null
+        ..prefetchedForUrl = null;
       if (fresh) {
         session.leasedFromUrl = prefetched.line.url;
         return (url: prefetched.line.url, headers: _sourceHeaders(prefetched.line));

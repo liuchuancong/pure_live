@@ -1176,6 +1176,7 @@ class _Translations$iptv$en extends Translations$iptv$zh_CN {
 	@override String channelCount({required int count}) => '${count} channels';
 	@override String get delete => 'Delete';
 	@override String deleted({required String name}) => 'Deleted “${name}”';
+	@override String get deleteFailed => 'Delete failed. Please try again.';
 	@override String get guideName => 'Guide name';
 	@override String get importAddressInvalid => 'Enter a valid subscription address';
 	@override String get importAddressRequired => 'Enter the subscription address first';
@@ -2376,6 +2377,7 @@ class _Translations$recorder$en extends Translations$recorder$zh_CN {
 	@override String get sortSize => 'Size';
 	@override String get sortDuration => 'Duration';
 	@override String get selectAll => 'Select all';
+	@override String get selectRow => 'Select this row';
 	@override String groupSummary({required Object count, required Object size}) => '${count} files · ${size}';
 	@override String get emptyDescription => 'Pick “Record when live” in a room’s menu, or add a room below; it stays here and records whenever it goes live.';
 	@override String get qualityBest => 'Best quality';
@@ -6328,6 +6330,7 @@ extension on TranslationsEn {
 			'iptv.channelCount' => ({required int count}) => '${count} channels',
 			'iptv.delete' => 'Delete',
 			'iptv.deleted' => ({required String name}) => 'Deleted “${name}”',
+			'iptv.deleteFailed' => 'Delete failed. Please try again.',
 			'iptv.guideName' => 'Guide name',
 			'iptv.importAddressInvalid' => 'Enter a valid subscription address',
 			'iptv.importAddressRequired' => 'Enter the subscription address first',
@@ -6697,9 +6700,9 @@ extension on TranslationsEn {
 			'music.sourceAliasMg' => 'MG Music',
 			'music.playlistHotTags' => 'Hot',
 			'music.plazaFilterTitle' => 'Filter playlists',
-			'music.plazaFilterSorts' => 'Sort',
 			_ => null,
 		} ?? switch (path) {
+			'music.plazaFilterSorts' => 'Sort',
 			'music.plazaFilterGroups' => 'Category',
 			'music.plazaFilterTags' => 'Tag',
 			'music.plazaFilterDone' => 'Done',
@@ -7211,9 +7214,9 @@ extension on TranslationsEn {
 			'music.onlineLoadFailed' => 'Could not load the playlist',
 			'music.onlineImport' => 'Import',
 			'music.onlineImported' => ({required Object count, required Object name}) => 'Imported ${count} songs into “${name}”',
-			'music.syncHost' => 'Sync server',
 			_ => null,
 		} ?? switch (path) {
+			'music.syncHost' => 'Sync server',
 			'music.syncHostHint' => 'lx-music sync server address, e.g. http://192.168.1.10:23332',
 			'music.syncEdit' => 'Edit',
 			'music.syncHistory' => 'History address',
@@ -7469,6 +7472,7 @@ extension on TranslationsEn {
 			'recorder.sortSize' => 'Size',
 			'recorder.sortDuration' => 'Duration',
 			'recorder.selectAll' => 'Select all',
+			'recorder.selectRow' => 'Select this row',
 			'recorder.groupSummary' => ({required Object count, required Object size}) => '${count} files · ${size}',
 			'recorder.emptyDescription' => 'Pick “Record when live” in a room’s menu, or add a room below; it stays here and records whenever it goes live.',
 			'recorder.qualityBest' => 'Best quality',
@@ -7724,10 +7728,10 @@ extension on TranslationsEn {
 			'recorder.failureNoLine' => 'There is no line to record',
 			'recorder.failureStoreClosed' => 'The recordings library is not ready yet; try again',
 			'recorder.failureTooMany' => 'The concurrent recordings have reached their limit',
-			'recorder.failureCustomCa' => 'Recording cannot run under the custom certificate',
-			'recorder.failureNotRecording' => 'Nothing is being recorded here',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.failureCustomCa' => 'Recording cannot run under the custom certificate',
+			'recorder.failureNotRecording' => 'Nothing is being recorded here',
 			'recorder.failureStartFailed' => 'The recording failed to start',
 			'recorder.failureStopFailed' => 'The recording failed to stop',
 			'recorder.failureGeneric' => 'The recording action failed',
@@ -8238,10 +8242,10 @@ extension on TranslationsEn {
 			'settings.proxyUsername' => 'Username',
 			'settings.proxyUsernameDesc' => 'Fill in when the proxy asks for credentials.',
 			'settings.proxyPassword' => 'Password',
-			'settings.proxyPasswordDesc' => 'Kept in the system keychain, never exported with a backup.',
-			'settings.proxyPasswordSaved' => 'Saved',
 			_ => null,
 		} ?? switch (path) {
+			'settings.proxyPasswordDesc' => 'Kept in the system keychain, never exported with a backup.',
+			'settings.proxyPasswordSaved' => 'Saved',
 			'settings.proxyPasswordNone' => 'Not set',
 			'settings.proxyPasswordReplace' => 'Type a new password to replace it',
 			'settings.proxyPasswordClear' => 'Clear the saved password',
@@ -8752,10 +8756,10 @@ extension on TranslationsEn {
 			'settings.playerGuide' => 'Player guide',
 			'settings.playerGuideDesc' => 'Presets, tuning and common issues.',
 			'settings.playerGuideManualTitle' => 'Player manual: mpv official docs',
-			'settings.playerGuideManualHint' => 'Start with the symptom table; the basics chapter explains each setting.',
-			'settings.playerGuideChapterConcepts' => 'Core concepts',
 			_ => null,
 		} ?? switch (path) {
+			'settings.playerGuideManualHint' => 'Start with the symptom table; the basics chapter explains each setting.',
+			'settings.playerGuideChapterConcepts' => 'Core concepts',
 			'settings.playerGuideChapterPresets' => 'One-click presets',
 			'settings.playerGuideChapterPictureSync' => 'Picture & sync',
 			'settings.playerGuideChapterQuality' => 'Quality enhancement',
@@ -9266,10 +9270,10 @@ extension on TranslationsEn {
 			'settings.backgroundPauseDanmakuDesc' => 'Disconnects danmaku in the background, reconnects on return.',
 			'settings.douyuForceRenew' => 'Renew the Douyu login every 5 minutes',
 			'settings.douyuForceRenewDesc' => 'Refreshes the Douyu cookie periodically.',
-			'settings.tvMenuExpanded' => 'Always expand the TV sidebar',
-			'settings.tvMenuExpandedDesc' => 'Sidebar shows names; off uses an icon rail.',
 			_ => null,
 		} ?? switch (path) {
+			'settings.tvMenuExpanded' => 'Always expand the TV sidebar',
+			'settings.tvMenuExpandedDesc' => 'Sidebar shows names; off uses an icon rail.',
 			'settings.backgroundPreviewSettingsTitle' => 'Playback settings',
 			'settings.backgroundMoreImages' => 'More images',
 			'settings.backgroundMoreVideos' => 'More videos',
@@ -9780,10 +9784,10 @@ extension on TranslationsEn {
 			'vod.headRemaining' => ({required Object time}) => 'Opening left: ${time}',
 			'vod.skipHead' => 'Skip opening',
 			'vod.inTail' => 'In the ending',
-			'vod.skipTail' => 'Skip ending',
-			'vod.skipHeadTail' => 'Opening and ending',
 			_ => null,
 		} ?? switch (path) {
+			'vod.skipTail' => 'Skip ending',
+			'vod.skipHeadTail' => 'Opening and ending',
 			'vod.autoSkipHeadTail' => 'Skip them',
 			'vod.setHeadHere' => 'Mark the opening here',
 			'vod.setTailHere' => 'Mark the ending here',

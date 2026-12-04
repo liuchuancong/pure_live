@@ -3218,6 +3218,9 @@ class Translations$iptv$zh_CN {
 	/// zh-CN: '已删除“{name: String}”'
 	String deleted({required String name}) => '已删除“${name}”';
 
+	/// zh-CN: '删除失败，请重试'
+	String get deleteFailed => '删除失败，请重试';
+
 	/// zh-CN: '节目单名称'
 	String get guideName => '节目单名称';
 
@@ -6691,6 +6694,9 @@ class Translations$recorder$zh_CN {
 
 	/// zh-CN: '全选'
 	String get selectAll => '全选';
+
+	/// zh-CN: '选中本行'
+	String get selectRow => '选中本行';
 
 	/// zh-CN: '{count} 个文件 · {size}'
 	String groupSummary({required Object count, required Object size}) => '${count} 个文件 · ${size}';
@@ -15989,6 +15995,7 @@ extension on Translations {
 			'iptv.channelCount' => ({required int count}) => '${count} 个频道',
 			'iptv.delete' => '删除',
 			'iptv.deleted' => ({required String name}) => '已删除“${name}”',
+			'iptv.deleteFailed' => '删除失败，请重试',
 			'iptv.guideName' => '节目单名称',
 			'iptv.importAddressInvalid' => '请输入有效的订阅地址',
 			'iptv.importAddressRequired' => '请先输入订阅地址',
@@ -16358,9 +16365,9 @@ extension on Translations {
 			'music.sourceAliasMg' => '小蜜音乐',
 			'music.playlistHotTags' => '热门',
 			'music.plazaFilterTitle' => '筛选歌单',
-			'music.plazaFilterSorts' => '排序',
 			_ => null,
 		} ?? switch (path) {
+			'music.plazaFilterSorts' => '排序',
 			'music.plazaFilterGroups' => '分类',
 			'music.plazaFilterTags' => '标签',
 			'music.plazaFilterDone' => '完成',
@@ -16872,9 +16879,9 @@ extension on Translations {
 			'music.onlineLoadFailed' => '歌单加载失败',
 			'music.onlineImport' => '导入歌单',
 			'music.onlineImported' => ({required Object count, required Object name}) => '已导入 ${count} 首到「${name}」',
-			'music.syncHost' => '同步服务端',
 			_ => null,
 		} ?? switch (path) {
+			'music.syncHost' => '同步服务端',
 			'music.syncHostHint' => 'lx-music 同步服务地址，例如 http://192.168.1.10:23332',
 			'music.syncEdit' => '修改',
 			'music.syncHistory' => '历史地址',
@@ -17130,6 +17137,7 @@ extension on Translations {
 			'recorder.sortSize' => '文件大小',
 			'recorder.sortDuration' => '文件时长',
 			'recorder.selectAll' => '全选',
+			'recorder.selectRow' => '选中本行',
 			'recorder.groupSummary' => ({required Object count, required Object size}) => '${count} 个文件 · ${size}',
 			'recorder.emptyDescription' => '在直播间的菜单里选「开播自动录」，或点下面的按钮添加一个直播间；它会一直留在这里，开播就录。',
 			'recorder.qualityBest' => '最佳画质',
@@ -17385,10 +17393,10 @@ extension on Translations {
 			'recorder.failureNoLine' => '没有可以录制的线路',
 			'recorder.failureStoreClosed' => '录制库还没有就绪，稍后再试',
 			'recorder.failureTooMany' => '同时录制的任务已达上限',
-			'recorder.failureCustomCa' => '自定义证书下无法录制',
-			'recorder.failureNotRecording' => '这个房间没有正在进行的录制',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.failureCustomCa' => '自定义证书下无法录制',
+			'recorder.failureNotRecording' => '这个房间没有正在进行的录制',
 			'recorder.failureStartFailed' => '录制启动失败',
 			'recorder.failureStopFailed' => '录制停止失败',
 			'recorder.failureGeneric' => '录制操作失败',
@@ -17899,10 +17907,10 @@ extension on Translations {
 			'settings.proxyUsername' => '用户名',
 			'settings.proxyUsernameDesc' => '代理需要认证时填写。',
 			'settings.proxyPassword' => '密码',
-			'settings.proxyPasswordDesc' => '存在系统钥匙串，不随备份导出。',
-			'settings.proxyPasswordSaved' => '已保存',
 			_ => null,
 		} ?? switch (path) {
+			'settings.proxyPasswordDesc' => '存在系统钥匙串，不随备份导出。',
+			'settings.proxyPasswordSaved' => '已保存',
 			'settings.proxyPasswordNone' => '未设置',
 			'settings.proxyPasswordReplace' => '输入新密码以替换',
 			'settings.proxyPasswordClear' => '清除已保存的密码',
@@ -18413,10 +18421,10 @@ extension on Translations {
 			'settings.playerGuide' => '播放器指南',
 			'settings.playerGuideDesc' => '预设、调参与常见问题的说明。',
 			'settings.playerGuideManualTitle' => '播放手册：mpv 官方文档',
-			'settings.playerGuideManualHint' => '遇到问题先看「症状对照」；设置含义查「基础概念」。',
-			'settings.playerGuideChapterConcepts' => '基础概念',
 			_ => null,
 		} ?? switch (path) {
+			'settings.playerGuideManualHint' => '遇到问题先看「症状对照」；设置含义查「基础概念」。',
+			'settings.playerGuideChapterConcepts' => '基础概念',
 			'settings.playerGuideChapterPresets' => '一键播放方案',
 			'settings.playerGuideChapterPictureSync' => '画面与同步',
 			'settings.playerGuideChapterQuality' => '画质增强',
@@ -18927,10 +18935,10 @@ extension on Translations {
 			'settings.backgroundPauseDanmakuDesc' => '进后台断开弹幕连接，回来重连。',
 			'settings.douyuForceRenew' => '斗鱼每 5 分钟自动续期',
 			'settings.douyuForceRenewDesc' => '定期续期 Cookie，减少掉登录。',
-			'settings.tvMenuExpanded' => 'TV 侧栏始终展开',
-			'settings.tvMenuExpandedDesc' => '侧栏常显名称；关闭后用图标轨。',
 			_ => null,
 		} ?? switch (path) {
+			'settings.tvMenuExpanded' => 'TV 侧栏始终展开',
+			'settings.tvMenuExpandedDesc' => '侧栏常显名称；关闭后用图标轨。',
 			'settings.backgroundPreviewSettingsTitle' => '播放设置',
 			'settings.backgroundMoreImages' => '更多图片',
 			'settings.backgroundMoreVideos' => '更多视频',
@@ -19441,10 +19449,10 @@ extension on Translations {
 			'vod.headRemaining' => ({required Object time}) => '片头还剩 ${time}',
 			'vod.skipHead' => '跳过片头',
 			'vod.inTail' => '已进入片尾',
-			'vod.skipTail' => '跳过片尾',
-			'vod.skipHeadTail' => '片头片尾',
 			_ => null,
 		} ?? switch (path) {
+			'vod.skipTail' => '跳过片尾',
+			'vod.skipHeadTail' => '片头片尾',
 			'vod.autoSkipHeadTail' => '自动跳过',
 			'vod.setHeadHere' => '把这里设为片头点',
 			'vod.setTailHere' => '把这里设为片尾点',

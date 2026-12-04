@@ -494,6 +494,9 @@ final class _IptvSourcesPageState extends ConsumerState<IptvSourcesPage> {
         context: context,
         title: t.iptv.deleted(name: source.name),
       );
+    } else if (mounted) {
+      // A silent false read as success-by-nothing-happened; say it failed.
+      showDsToast(context: context, title: t.iptv.deleteFailed, status: DsStatus.danger);
     }
   }
 }

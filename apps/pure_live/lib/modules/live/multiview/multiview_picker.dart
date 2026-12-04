@@ -406,7 +406,9 @@ final class _MultiviewPickerBodyState extends ConsumerState<_MultiviewPickerBody
                 semanticLabel: t.multiview.pickerLiveOnly,
                 onPressed: () => setState(() => _liveOnly = !_liveOnly),
                 builder: (context, states, _) => Container(
-                  height: 26,
+                  // minHeight, not a height: the label grows with the user's
+                  // font scale.
+                  constraints: const BoxConstraints(minHeight: 26),
                   padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8),
                   decoration: BoxDecoration(
                     color: _liveOnly ? colors.accentTint : colors.control,
@@ -518,7 +520,9 @@ final class _MultiviewPickerBodyState extends ConsumerState<_MultiviewPickerBody
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SizedBox(
-          height: 30,
+          // The chip rail rides the font scale: a pinned 30px clips the
+          // labels at large sizes.
+          height: MediaQuery.textScalerOf(context).scale(30),
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12),
@@ -900,8 +904,5 @@ final class _PickerRoomCard extends StatelessWidget {
     );
   }
 
-  static String _formatViewers(int count) {
-    if (count >= 10000) return '${(count / 10000).toStringAsFixed(1)}w';
-    return '$count';
-  }
+  static String _formatViewers(int count) => AudienceFormat.format(count);
 }

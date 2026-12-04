@@ -3,6 +3,27 @@
 > 规则：涉及金额、权限、数据一致性、数据迁移、业务规则变更的问题只记录、不自动修改；
 > 或经判断属刻意设计、改动收益低于风险的事项，留待人工决策。
 
+## 2026-12-04 轮次 C（第二循环：multiview / recorder / room / iptv）
+
+1. **multiview 墙格底色常量与 OnVideoColors.ground 并存且取值不同**
+   - 位置：`apps/pure_live/lib/modules/live/multiview/multiview_wall.dart:510`
+     （格底 `Color(0xFF0A0C10)`，带蓝调的近黑）与 `lib/shared/player/on_video_colors.dart:11`
+     （`ground = Color(0xFF000000)`，注释明示同为“画面后的舞台底”）。
+   - 现象：同类用途两套取值；改用语义常量会把墙格底从带蓝调换成纯黑，属可见像素变化。
+   - 未自动修改的原因：与本文件「multiview 玻璃色」既有条目同一口径——色温差可能是刻意调校，
+     离线无法验证观感，待构建实测后人工决定统一方向。
+
+2. **聊天列宽偏好整条链路死置（provider + 存储键 + 备份行 + 文案键）**
+   - 位置：`lib/features/settings/danmaku/chat_display_settings.dart:70-116`
+     （`chatPanelWidthProvider`/`ChatPanelWidthController`/常量与存储键 `danmaku.chatPanelWidth`）、
+     `lib/features/backup/document/backup_settings.dart:243`（备份清单仍显式携带该键）、
+     `lib/l10n` 的 `settings.chatPanelWidth`（栏宽/Panel width，无 UI 消费）。
+   - 现象：全仓零消费——`room_page_layouts.dart` 的 `_theaterChatWidth` 恒用固定 360，
+     用户没有任何途径调列宽；备份导出/导入仍在搬运一个无人读取的值。
+   - 未自动修改的原因：接线（让 `_theaterChatWidth` 读偏好或接 ChatSplitter）是可见布局行为
+     变更；删除则涉及备份 schema（用户已导出的备份文件含该键）与迁移口径，两条路都该由
+     产品决策，不属 UI 微修。
+
 ## 2026-12-04 轮次 F（layouts / settings / 公共组件）
 
 1. **壁纸三处失败态形态不一**

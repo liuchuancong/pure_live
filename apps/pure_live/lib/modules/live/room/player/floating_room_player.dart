@@ -254,6 +254,12 @@ final class _FloatingRoomPlayerViewState extends ConsumerState<FloatingRoomPlaye
         });
       }
     });
+    // A pause from outside this window (tray, media keys, background gating)
+    // must rebuild: the chrome's own visibility rule reads `playing`, and the
+    // watch above does not carry it.
+    ref.listen<bool>(roomProvider.select((state) => state.playback.playing), (previous, next) {
+      if (previous != next && mounted) setState(() {});
+    });
     if (handle == null || liveRoom == null) return const SizedBox.shrink();
 
     // In the Android window the viewport *is* the small window: the player

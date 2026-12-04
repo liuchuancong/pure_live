@@ -27,7 +27,7 @@ final recorderSearchHandoffProvider = NotifierProvider<RecorderSearchHandoffCont
 
 /// The centre's page on screen: the tasks being managed, or the files they
 /// produced.
-enum RecorderCenterTab { tasks, files, check }
+enum RecorderCenterTab { tasks, files }
 
 /// The centre's own page, published for the shell's toolbar.
 final NotifierProviderFamily<RecorderCenterTabController, RecorderCenterTab, String> recorderCenterTabProvider =

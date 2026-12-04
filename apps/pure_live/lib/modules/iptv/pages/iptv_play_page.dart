@@ -1931,8 +1931,11 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
                         ),
                       // The compact window is a settings-governed verb: off, the
                       // panel carries no tile at all.
-                      if (_miniWindowReady &&
-                          ref.watch(playbackSettingsProvider.select((settings) => settings.floatWindow)))
+                      // Read, not watch: this runs inside the more-panel's
+                      // content closure, where a watch would pile up a
+                      // listenable subscription per open without rebuilding
+                      // anything.
+                      if (_miniWindowReady && ref.read(playbackSettingsProvider).floatWindow)
                         PlayerMoreTile(
                           color: PlayerMoreHues.switchOver,
                           icon: DsIcons.appWindow,
@@ -2622,10 +2625,11 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
                                                         SizedBox(
                                                           width: width,
                                                           child: DsSlider(
-                                                            value: ((handle?.volume ?? _volume) * 100).clamp(
-                                                              0.0,
-                                                              100.0,
-                                                            ),
+                                                            // Same muted contract as the
+                                                            // compact-bar slider above:
+                                                            // silence reads as an empty track.
+                                                            value: (muted ? 0.0 : (handle?.volume ?? _volume) * 100)
+                                                                .clamp(0.0, 100.0),
                                                             max: 100,
                                                             style: const DsSliderStyle(
                                                               height: 24,
@@ -3266,7 +3270,10 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
         }
 
         if (stackedMobile) {
-          final picture = (constraints.maxWidth * 9 / 16).clamp(180.0, constraints.maxHeight * 0.48);
+          // num.clamp throws when the lower bound overtakes the upper one
+          // (short viewports), so the ceiling must never drop below 180.
+          final ceiling = math.max<double>(180, constraints.maxHeight * 0.48);
+          final picture = (constraints.maxWidth * 9 / 16).clamp(180.0, ceiling);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

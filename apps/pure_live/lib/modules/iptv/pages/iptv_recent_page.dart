@@ -98,7 +98,7 @@ final class _IptvRecentPageState extends ConsumerState<IptvRecentPage> {
       cancelLabel: t.common.cancel,
       destructive: true,
     );
-    if (!confirmed) return;
+    if (!confirmed || !context.mounted) return;
     await ref.read(iptvRecentProvider.notifier).remove(channel.id);
   }
 

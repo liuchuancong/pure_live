@@ -55,6 +55,7 @@
   "channelCount": "{count: int} 个频道",
   "delete": "删除",
   "deleted": "已删除“{name: String}”",
+  "deleteFailed": "删除失败，请重试",
   "guideName": "节目单名称",
   "importAddressInvalid": "请输入有效的订阅地址",
   "importAddressRequired": "请先输入订阅地址",

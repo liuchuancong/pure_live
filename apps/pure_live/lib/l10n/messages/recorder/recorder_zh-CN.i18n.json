@@ -13,6 +13,7 @@
   "sortSize": "文件大小",
   "sortDuration": "文件时长",
   "selectAll": "全选",
+  "selectRow": "选中本行",
   "groupSummary": "{count} 个文件 · {size}",
   "emptyDescription": "在直播间的菜单里选「开播自动录」，或点下面的按钮添加一个直播间；它会一直留在这里，开播就录。",
   "qualityBest": "最佳画质",

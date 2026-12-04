@@ -94,14 +94,22 @@ final class _RoomChatComposerState extends ConsumerState<RoomChatComposer> {
             onPressed: _toggleEmotes,
             icon: const DsIcon(DsIcons.smile, size: 16),
           );
-    final sendButton = widget.immersive
-        ? PlayerBarButton(
-            icon: DsIcons.send,
-            label: t.room.send,
-            size: DsTheme.sizesOf(context).minTapTarget,
-            onPressed: () => unawaited(_send(_field.text)),
-          )
-        : DsButton(onPressed: () => unawaited(_send(_field.text)), child: Text(t.room.send));
+    // The send key answers the field: blank text leaves it disabled instead
+    // of taking a tap that silently does nothing.
+    final sendButton = ValueListenableBuilder<TextEditingValue>(
+      valueListenable: _field,
+      builder: (context, value, _) {
+        final sendable = value.text.trim().isNotEmpty;
+        return widget.immersive
+            ? PlayerBarButton(
+                icon: DsIcons.send,
+                label: t.room.send,
+                size: DsTheme.sizesOf(context).minTapTarget,
+                onPressed: sendable ? () => unawaited(_send(value.text)) : null,
+              )
+            : DsButton(onPressed: sendable ? () => unawaited(_send(value.text)) : null, child: Text(t.room.send));
+      },
+    );
     final row = Row(
       spacing: DsSpace.s8,
       children: [

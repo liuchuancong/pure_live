@@ -6,6 +6,105 @@
 > 轮次 A 起，其记录全文在案；第一循环各轮已压缩为文末摘要表（明细见各自 commit 与 DEVIATIONS.md）。
 
 
+## 轮次 C（第二循环）：multiview/recorder/room/iptv 复检 — 2026-12-04
+
+**审查范围**：`lib/modules/live/multiview/`、`lib/modules/live/recorder/`、`lib/modules/live/room/`、
+`lib/modules/iptv/` 全部 31+30+70+31 个文件约 49k 行；controller/engine/data 层只查 await 守卫与
+逻辑 bug。第一循环 C 轮（9a83aadca）19 项修复抽查全部在位；DEVIATIONS 既有裁决（multiview 玻璃
+色常量、room_bottom_panel 死代码）未动。审查方式：3 个并行只读代理逐文件审 + 主会话逐项复核
+（clamp 断言语义、matches 调用点、lease 全链路、DsTime hour<24 断言等均对源码核实）。
+
+### 修复（31 项，提交见本轮 commit）
+
+**iptv（9 项）**
+
+| 文件 | 修复 |
+|---|---|
+| iptv_play_page.dart:3269 | **P1** stackedMobile 画高 `(w*9/16).clamp(180, h*0.48)`：视口高 <375px 时下界越过上界，num.clamp 抛 ArgumentError 直接红屏（桌面小窗/分屏）→ 上界 `math.max<double>(180, h*0.48)` 兜底 |
+| iptv_play_page.dart:1935 | **P3** more 面板 content 闭包内 `ref.watch(select)`：每次打开面板叠一条订阅且无重建收益 → `ref.read` |
+| iptv_play_page.dart:2626 | **P3** 主控制条音量滑杆静音后仍显满格（小窗滑杆 :2148 已按 `_effectivelyMuted` 归零）→ 同一口径 `muted ? 0.0 : …` |
+| iptv_import_page.dart:183 | **P3** `readAsBytes` await 后无 mounted 即 `ref.read` → 补守卫（同函数先例） |
+| iptv_recent_page.dart:101 | **P3** 单条删除确认后无 `context.mounted`（兄弟 `_clear` 有）→ 对齐 |
+| iptv_sources_page.dart:492 | **P3** 删除源失败（deleted=false）静默无反馈 → 补 danger toast；新键 `iptv.deleteFailed` |
+| iptv_channel_board.dart:118/162 | **P3** 两处 `fontSize: 11` 钉死 → 继承 caption（轮次 B 口径） |
+| iptv_channel_board.dart:242-455 | **P2** `IptvChannelBoard` + state 约 214 行全仓零引用死代码（play_page 只用同文件 CompactBar）→ 删除；孤儿 import 三枚清掉（live_cache/adaptive_layout_scope/shared），`showIptvGuide` 收窄 |
+
+**recorder（17 项）**
+
+| 文件 | 修复 |
+|---|---|
+| recorder_page.dart:78 | **P1 逻辑 bug** `_RecorderFilter.matches` 漏 `this == all`：默认「全部」只匹配 fileDeleted 行，任务页默认视图近乎恒空、计数恒错、「查看全部」按钮成空操作（自 56d89d79a 即如此）→ 前置 `this == all ||`，fileDeleted 仍只归全部（原设计保留） |
+| recorder_page.dart:_deleteTask | **P3** `engine.stop` 失败返回值被忽略仍继续 remove：停止失败时行消失而捕获进程还在写盘 → 失败则 danger toast（复用 `recorderFailureText`）并中止删除 |
+| recorder_page.dart:_taskCards | **P3** 无 orElse 的 `firstWhere` 极端时序抛 StateError 红屏 → `firstOrNull` + 缺行返回空（同文件 :270 先例） |
+| recorder_page.dart:1753/1795/1854 | **P3** 三处 `fontSize: 11` 钉死 → 继承 caption |
+| recorder_page.dart:1868 | **P3** 紧凑卡第二行 qualityButton 无弹性，长画质名溢出 → `Flexible`（同排 watch 开关同款） |
+| recorder_page.dart:1376 | **P3** `recordingElapsed` 全仓零调用死函数 → 删除（连同 doc） |
+| recorder_page.dart:2164/2166 | **P3** 两条被搬空函数遗留的孤儿 doc 注释 → 删除 |
+| recorder_library_pane.dart:1419 | **P3** `_FileManagerRow` 固定 `height: 54` 大字号溢出 → `minHeight` 约束 |
+| recorder_library_pane.dart:469 | **P2** 网格卡 extent 的 footer 86px 定高，大字号裁切 → `+ textScaler.scale(86)` |
+| recorder_library_pane.dart:1463/1503/1661 | **P3** 三处 `fontSize: 11` 钉死 → 继承 caption |
+| recorder_library_pane.dart:1710 | **P3** 行尾 ⋮ 菜单无 tooltip（同宿主播放/文件夹按钮都有）→ `DsTooltip(t.common.more)` |
+| recorder_library_pane.dart:1730 | **P3** 行菜单「选中本行」误用 `selectAll` 文案 → 新键 `recorder.selectRow`（选中本行/Select this row） |
+| recorder_card_parts.dart:209 | **P3** 封面时长角标 `fontSize: 11` 钉死 → 继承 caption |
+| recorder_search_handoff.dart:30 | **P3** `RecorderCenterTab.check` 枚举值零引用 → 删除 |
+| recording_library.dart:402-564 | **P3** `RecordingBrowseLevel`/`RecordingEntry`/`recordingEntriesFor`/`takesUnder` 约 163 行全仓零引用死段 → 删除（`recordingTakeOfDay` 有真实调用方，保留） |
+| recorder_engine.dart:854/1963 | **P2** 租约预取永不命中：`_armLeasePrefetch` 把 `leasedFromUrl` 覆写成新地址，`_refreshTake` 拿它对比仍是旧地址的 `source.value` 恒假——预取的流从不被无缝换址消费，回退完整 resolve（与两处注释声明的意图矛盾）→ 新字段 `prefetchedForUrl` 单独锚定「预取为哪个地址而铸」，消费守卫改用它；两处注释同步 |
+| recording_settings.dart | 复核：`build()` 不回读 pollingEnabled/autoStartOnBoot 系源码注释明示的刻意设计（页面已无开关，恒为默认 true），不改 |
+
+**multiview（3 项）**
+
+| 文件 | 修复 |
+|---|---|
+| multiview_toolbar.dart:82 | **P3** countBadge 固定 `height: 26` 大字号溢出 → minHeight |
+| multiview_picker.dart:409 | **P3** 「仅看直播」chip 固定 `height: 26` → minHeight |
+| multiview_picker.dart:520/903 | **P3** 平台 chip 轨道固定 `height: 30` 大字号裁切 → `textScaler.scale(30)`；`_formatViewers` 本地拼 `'w'` 孤例 → 复用共享 `AudienceFormat.format`（popular/room_switcher/huya 同口径） |
+
+**room（5 项）**
+
+| 文件 | 修复 |
+|---|---|
+| player_surface.dart:1240 | **P2** 播放统计浮层不避让停靠聊天列（TV theatre / cinemaLandscape 抽屉打开时面板压在聊天文字上且拦截该角指针）→ end 并接 `controlBarEndInset`（与控制条同一让位规则） |
+| player_surface.dart:774 + player_surface_pickers.dart:150-171 | **P3** `roomStreamPickerAskProvider`/controller/enum/`ref.listen` 整套「窄条 more 菜单回请弹层」机制全仓零调用（`.ask(` 无任何调用方）→ 删除 |
+| floating_room_player.dart:247 | **P2** build 不 watch `playback.playing`，而 `_chromeVisible` 依赖它：tray/媒体键外部暂停不触发重建，小窗 chrome 保持隐藏 → 补 `ref.listen(select playing)` |
+| room_record_tab.dart:654 | **P3** 非 hover 态 ⋯ 按钮无 tooltip（同排删除按钮有）→ `DsTooltip` |
+| room_chat_composer.dart:97 | **P3** 两种形态发送键空文本也可点、按下静默早退 → `ValueListenableBuilder(_field)` 依 trim 非空禁用 |
+
+### 检查过、有意不改（要点）
+
+- iptv：zapper 三档列宽/行高缩放、page 定时器守卫、panels syncAll 守卫、guide_panel docked 底距、
+  两个 import pane 状态机、reminders/sources 等 12 个 controller 全部无 context-after-await；
+  硬编码色仅剩 6 处透明占位。
+- room：`PlayerTopTools.onWake` 缺省仅剩 portrait 静态顶栏一个调用方，该栏挂在页面自身 Stack、
+  不在 surface 自动隐藏机制内，缺省无害；room_details 两个 1s Timer 各自 dispose 正确、合并属
+  重构非微修；硬编码色仅剩 tier 徽章渐变与封面 scrim（豁免档）。
+- recorder：`_timeOf` 把存储的 1440（24:00）显示成 23:59 是 `DsTime` 的 `hour < 24` 断言下的
+  唯一合法表示，保存值不受影响；`formatRecordingBitrate` 归属调整无行为收益，不动。
+- multiview：墙底色 `0xFF0A0C10` 与 `OnVideoColors.ground`（纯黑）值不同，与既有玻璃色裁决同一
+  口径——刻意调校、离线无法验证观感，记入 DEVIATIONS。
+
+### 新增 DEVIATIONS（2 条）
+
+multiview 墙底色常量与 OnVideoColors.ground 并存；聊天列宽死偏好链（provider/存储键/备份行/
+Slang 键全链路零消费，接线是可见布局变更、删除涉备份 schema——记录待人工决策）。
+
+### i18n
+
+新增 2 键（zh/en 同步）：`iptv.deleteFailed`、`recorder.selectRow`；`dart run slang` 重新生成
+translations*.g.dart。
+
+### 命令结果
+
+- `dart run slang`：成功（0.31s）
+- `dart format`（18 个本轮文件）：1 changed（toolbar minHeight 收敛），补修 3 个 analyze 问题后 0 changed
+- `dart analyze lib`：**No issues found!**（本轮引入的 3 个问题——clamp num 类型、两处 cascade——当场清零）
+
+### 说明
+
+未做运行时视觉验证，等用户构建后实测。recorder 默认过滤器视图（P1）、iptv 小窗音量滑杆、
+统计浮层避让、租约预取消费四处属行为变化，实测时优先核对。
+
+---
+
 ## 轮次 B（第二循环）：live 五子模块复检 — 2026-12-04
 
 **审查范围**：`lib/modules/live/` popular/favorites/history/areas/search 五子模块 UI 层约 11.4k 行

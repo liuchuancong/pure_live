@@ -147,29 +147,6 @@ final class _StreamPickerRow extends ConsumerWidget {
   }
 }
 
-/// A catalogue a narrow page's More menu can ask the picture surface to open.
-enum RoomStreamPicker { quality, line, fit }
-
-/// The ask raised by the room's More menu when quality or line moves there on
-/// a narrow strip.
-final roomStreamPickerAskProvider = NotifierProvider<_RoomStreamPickerAskController, int>(
-  _RoomStreamPickerAskController.new,
-);
-
-final class _RoomStreamPickerAskController extends Notifier<int> {
-  RoomStreamPicker? _last;
-
-  @override
-  int build() => 0;
-
-  RoomStreamPicker? get last => _last;
-
-  void ask(RoomStreamPicker picker) {
-    _last = picker;
-    state++;
-  }
-}
-
 /// The catalogues the control bar offers: the stream's quality and the line
 /// behind it. The picture's fit is the page's menu row, not a catalogue.
 enum _Picker { quality, line, fit }

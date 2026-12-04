@@ -74,15 +74,19 @@ enum _RecorderFilter {
   List<_RecorderFilter> forScope(RecordingPageScope scope) =>
       scope == RecordingPageScope.live ? [all, recording, waiting, paused, failed] : [all, recording, saved, failed];
 
-  /// Whether [task] belongs under this filter.
-  bool matches(RecorderTaskStructure task) => switch (task.display) {
-    RecordingDisplayState.recording || RecordingDisplayState.joining => this == recording,
-    RecordingDisplayState.waiting => this == waiting,
-    RecordingDisplayState.paused => this == paused,
-    RecordingDisplayState.failed => this == failed,
-    RecordingDisplayState.saved => this == saved,
-    RecordingDisplayState.fileDeleted => this == all,
-  };
+  /// Whether [task] belongs under this filter. `all` takes everything;
+  /// a deleted file's row still answers only to `all`, so it never
+  /// resurfaces under a status the page can't act on.
+  bool matches(RecorderTaskStructure task) =>
+      this == all ||
+      switch (task.display) {
+        RecordingDisplayState.recording || RecordingDisplayState.joining => this == recording,
+        RecordingDisplayState.waiting => this == waiting,
+        RecordingDisplayState.paused => this == paused,
+        RecordingDisplayState.failed => this == failed,
+        RecordingDisplayState.saved => this == saved,
+        RecordingDisplayState.fileDeleted => false,
+      };
 
   /// The section's icon.
   DsIconData get icon => switch (this) {
@@ -763,7 +767,11 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
     required bool tableMode,
     required bool showPlatform,
   }) {
-    final task = ref.read(recordingTasksProvider).tasks.firstWhere((item) => item.id == structure.id);
+    // firstOrNull, not a bare firstWhere: the structure list is derived one
+    // frame ahead of the task table it maps over, and a task removed in
+    // between must drop its row, not throw.
+    final task = ref.read(recordingTasksProvider).tasks.where((item) => item.id == structure.id).firstOrNull;
+    if (task == null) return const [];
     final live = !task.isIptv;
     return [
       _TaskCard(
@@ -881,7 +889,17 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
   /// still filling.
   Future<void> _deleteTask(RecordingTask task) async {
     final engine = ref.read(recorderEngineProvider);
-    if (engine.isRecording(task.id)) await engine.stop(task.id);
+    if (engine.isRecording(task.id)) {
+      final failure = await engine.stop(task.id);
+      if (failure != null) {
+        // The writer is still on the air: removing the row now would
+        // strand a capture no surface can stop, so say why and keep it.
+        if (mounted) {
+          showDsToast(context: context, title: recorderFailureText(context.t, failure), status: DsStatus.danger);
+        }
+        return;
+      }
+    }
     if (engine.isPostProcessing(task.id)) {
       if (mounted) showDsToast(context: context, title: context.t.recorder.stateProcessing, status: DsStatus.info);
       return;
@@ -1366,15 +1384,6 @@ String savingNote({required RecordingTask task, required String size, required S
   return container.isEmpty ? size : '$size · $container';
 }
 
-/// The length a row can speak for: media time once the engine reports it,
-/// and the wall clock since the start while the take is still writing — a
-/// running session's size and rate have to read before the first report.
-Duration recordingElapsed(RecordingTask task) {
-  final recorded = Duration(milliseconds: task.durationMs);
-  if (!task.isRunning || recorded > Duration.zero) return recorded;
-  return DateTime.now().difference(task.startedAt);
-}
-
 /// The list's order: a room being recorded first, then a room being finished,
 /// then the ones waiting for their next live stream, then a failed last take,
 /// and the paused rooms last. Ties keep the newest session on top.
@@ -1741,7 +1750,7 @@ final class _TaskCard extends ConsumerWidget {
                                         subtitleLine.isNotEmpty ? subtitleLine : task.roomId,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: theme.typography.caption.copyWith(color: colors.textMuted, fontSize: 11),
+                                        style: theme.typography.caption.copyWith(color: colors.textMuted),
                                       ),
                                     ),
                                   ],
@@ -1788,7 +1797,7 @@ final class _TaskCard extends ConsumerWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: theme.typography.numeric(
-                                theme.typography.caption.copyWith(color: colors.textSubtle, fontSize: 11),
+                                theme.typography.caption.copyWith(color: colors.textSubtle),
                               ),
                             ),
                         ],
@@ -1847,7 +1856,7 @@ final class _TaskCard extends ConsumerWidget {
                                   subtitleLine.isNotEmpty ? subtitleLine : task.roomId,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: theme.typography.caption.copyWith(color: colors.textMuted, fontSize: 11),
+                                  style: theme.typography.caption.copyWith(color: colors.textMuted),
                                 ),
                               ),
                             ],
@@ -1861,7 +1870,9 @@ final class _TaskCard extends ConsumerWidget {
                 Row(
                   spacing: DsSpace.s8,
                   children: [
-                    if (live) qualityButton(),
+                    // Same give as the switch below: the quality pill's own
+                    // inner Flexible only bites once this row bounds it.
+                    if (live) Flexible(child: qualityButton()),
                     // The watch switch's words yield before the row overflows:
                     // on a phone width the long locales cannot all stand.
                     if (live)
@@ -2156,10 +2167,6 @@ String _scheduleDayLabel(Translations t, int day) => switch (day) {
   6 => t.recorder.scheduleDaySat,
   _ => t.recorder.scheduleDaySun,
 };
-
-/// A capture length as a player shows it: minutes and seconds, hours only
-
-/// A local moment for a task list row: the clock on today's entries, a
 
 /// One labelled slider of the recorder settings: the row every settings
 /// bar uses — the knob and its description on the left, the current value

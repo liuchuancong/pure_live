@@ -55,6 +55,7 @@
   "channelCount": "{count: int} channels",
   "delete": "Delete",
   "deleted": "Deleted “{name: String}”",
+  "deleteFailed": "Delete failed. Please try again.",
   "guideName": "Guide name",
   "importAddressInvalid": "Enter a valid subscription address",
   "importAddressRequired": "Enter the subscription address first",

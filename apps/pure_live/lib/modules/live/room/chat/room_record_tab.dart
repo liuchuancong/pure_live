@@ -626,9 +626,7 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
                         meta,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.typography.numeric(
-                          theme.typography.caption.copyWith(color: colors.textMuted, fontSize: 11),
-                        ),
+                        style: theme.typography.numeric(theme.typography.caption.copyWith(color: colors.textMuted)),
                       ),
                     ],
                   ),
@@ -651,10 +649,13 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
                     ),
                   ),
                 ] else
-                  _cardAction(
-                    icon: DsIcons.ellipsis,
-                    semanticLabel: t.common.more,
-                    onTap: () => unawaited(_takeActions(take)),
+                  DsTooltip(
+                    message: t.common.more,
+                    child: _cardAction(
+                      icon: DsIcons.ellipsis,
+                      semanticLabel: t.common.more,
+                      onTap: () => unawaited(_takeActions(take)),
+                    ),
                   ),
               ],
             ),
