@@ -11387,11 +11387,11 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '播放中离开应用时把画面留在系统小窗；需要悬浮窗权限。'
 	String get autoPipDesc => '播放中离开应用时把画面留在系统小窗；需要悬浮窗权限。';
 
-	/// zh-CN: '返回时悬浮播放'
-	String get floatPlay => '返回时悬浮播放';
+	/// zh-CN: '直播间小窗播放'
+	String get floatPlay => '直播间小窗播放';
 
-	/// zh-CN: '离开房间时把画面留在可拖动的小窗。'
-	String get floatPlayDesc => '离开房间时把画面留在可拖动的小窗。';
+	/// zh-CN: '离开直播间时，把正在播放的画面接续到应用内小窗。'
+	String get floatPlayDesc => '离开直播间时，把正在播放的画面接续到应用内小窗。';
 
 	/// zh-CN: '视频页小窗播放'
 	String get videoFloatWindow => '视频页小窗播放';
@@ -18635,8 +18635,8 @@ extension on Translations {
 			'settings.sitesKeepOne' => '至少保留一个平台',
 			'settings.autoPip' => '离开应用时自动小窗',
 			'settings.autoPipDesc' => '播放中离开应用时把画面留在系统小窗；需要悬浮窗权限。',
-			'settings.floatPlay' => '返回时悬浮播放',
-			'settings.floatPlayDesc' => '离开房间时把画面留在可拖动的小窗。',
+			'settings.floatPlay' => '直播间小窗播放',
+			'settings.floatPlayDesc' => '离开直播间时，把正在播放的画面接续到应用内小窗。',
 			'settings.videoFloatWindow' => '视频页小窗播放',
 			'settings.videoFloatWindowDesc' => '视频播放页右上角显示「小窗」按钮；退出播放页时接续到应用内小窗。',
 			'settings.windowsPipAlwaysOnTop' => '小窗始终置顶',

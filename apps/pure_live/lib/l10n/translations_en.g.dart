@@ -3959,8 +3959,8 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get sitesKeepOne => 'Keep at least one platform visible';
 	@override String get autoPip => 'Small window on app leave';
 	@override String get autoPipDesc => 'Keep a playing room in a small window over the other apps when you leave; needs the "display over other apps" permission.';
-	@override String get floatPlay => 'Floating player on exit';
-	@override String get floatPlayDesc => 'Keeps the picture in a draggable mini window when you leave.';
+	@override String get floatPlay => 'Live room mini-window';
+	@override String get floatPlayDesc => 'Leaving a live room hands the playing picture to the in-app mini window.';
 	@override String get videoFloatWindow => 'Mini window on video pages';
 	@override String get videoFloatWindowDesc => 'Shows the mini-window button on video pages; leaving hands the picture to it.';
 	@override String get windowsPipAlwaysOnTop => 'Keep the small window on top';
@@ -9012,8 +9012,8 @@ extension on TranslationsEn {
 			'settings.sitesKeepOne' => 'Keep at least one platform visible',
 			'settings.autoPip' => 'Small window on app leave',
 			'settings.autoPipDesc' => 'Keep a playing room in a small window over the other apps when you leave; needs the "display over other apps" permission.',
-			'settings.floatPlay' => 'Floating player on exit',
-			'settings.floatPlayDesc' => 'Keeps the picture in a draggable mini window when you leave.',
+			'settings.floatPlay' => 'Live room mini-window',
+			'settings.floatPlayDesc' => 'Leaving a live room hands the playing picture to the in-app mini window.',
 			'settings.videoFloatWindow' => 'Mini window on video pages',
 			'settings.videoFloatWindowDesc' => 'Shows the mini-window button on video pages; leaving hands the picture to it.',
 			'settings.windowsPipAlwaysOnTop' => 'Keep the small window on top',
