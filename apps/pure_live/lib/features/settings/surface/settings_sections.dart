@@ -48,7 +48,7 @@ enum SettingsSection {
   shield(DsIcons.shield),
   recording(DsIcons.disc),
   // 播放 group.
-  quality(DsIcons.gauge),
+  quality(DsIcons.hd),
   picture(DsIcons.rectangleHorizontal),
   floatingWindow(DsIcons.pictureInPicture2),
   audience(DsIcons.eye),

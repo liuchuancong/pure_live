@@ -53,7 +53,7 @@ final class RoomCardMenu extends ConsumerWidget {
       child: DsContextMenuRegion(
         semanticLabel: t.common.more,
         items: [
-          DsMenuItem(leading: const DsIcon(DsIcons.play), label: Text(t.room.openRoom), onPressed: onOpen),
+          DsMenuItem(leading: const DsIcon(DsIcons.tv), label: Text(t.room.openRoom), onPressed: onOpen),
           DsMenuItem(
             leading: const DsIcon(DsIcons.share),
             label: Text(t.room.share),

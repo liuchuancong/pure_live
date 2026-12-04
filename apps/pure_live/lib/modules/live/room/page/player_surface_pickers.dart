@@ -48,7 +48,7 @@ final class _StreamPickerRow extends ConsumerWidget {
           _button(
             context,
             picker: _Picker.quality,
-            icon: DsIcons.gauge,
+            icon: DsIcons.hd,
             label: quality.displayLabel,
             semanticLabel: t.room.quality,
           ),

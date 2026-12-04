@@ -102,7 +102,7 @@ final class _MultiviewToolbar extends ConsumerWidget {
           if (ecoActive)
             DsTooltip(
               message: t.multiview.autoLowQualityHint,
-              child: DsIcon(DsIcons.gauge, size: 12, color: colors.accentText),
+              child: DsIcon(DsIcons.hd, size: 12, color: colors.accentText),
             ),
         ],
       ),
@@ -110,7 +110,7 @@ final class _MultiviewToolbar extends ConsumerWidget {
 
     final muteButton = hasPanes
         ? _ToolbarButton(
-            iconAsset: wallMuted ? 'assets/icons/volume-muted.svg' : 'assets/icons/volume.svg',
+            icon: wallMuted ? DsIcons.volumeX : DsIcons.volume2,
             semanticLabel: wallMuted ? t.multiview.unmuteAll : t.multiview.muteAll,
             active: wallMuted,
             onPressed: toggleMute,
@@ -119,7 +119,7 @@ final class _MultiviewToolbar extends ConsumerWidget {
 
     final pauseButton = hasPlaying
         ? _ToolbarButton(
-            iconAsset: anyPlaying ? 'assets/icons/pause.svg' : 'assets/icons/play.svg',
+            icon: anyPlaying ? DsIcons.pause : DsIcons.play,
             semanticLabel: anyPlaying ? t.multiview.pauseAll : t.multiview.resumeAll,
             active: !anyPlaying,
             onPressed: () => unawaited(controls.togglePauseAll()),
@@ -148,7 +148,7 @@ final class _MultiviewToolbar extends ConsumerWidget {
           ),
         ],
         DsMenuItem(
-          leading: const DsIcon(DsIcons.gauge),
+          leading: const DsIcon(DsIcons.hd),
           label: Text(t.multiview.autoLowQuality),
           checked: controls.autoLowQuality,
           onPressed: controls.toggleAutoLowQuality,
@@ -223,7 +223,7 @@ final class _MultiviewToolbar extends ConsumerWidget {
                   onPressed: onRetryAll,
                 ),
               DsMenuItem(
-                leading: const DsIcon(DsIcons.gauge),
+                leading: const DsIcon(DsIcons.hd),
                 label: Text(t.multiview.autoLowQuality),
                 checked: controls.autoLowQuality,
                 onPressed: controls.toggleAutoLowQuality,
@@ -545,7 +545,7 @@ final class _InlineFocusBar extends ConsumerWidget {
 
     final line = pane.lines.isEmpty ? null : pane.lines[pane.lineIndex.clamp(0, pane.lines.length - 1)];
     final quality = _StreamChip(
-      icon: DsIcons.gauge,
+      icon: DsIcons.hd,
       label: pane.quality?.displayLabel ?? t.multiview.paneQuality,
       semanticLabel: t.multiview.paneQuality,
       enabled: !pane.switching && pane.qualities.isNotEmpty,
@@ -835,7 +835,7 @@ final class _PaneControls extends StatelessWidget {
       onPressed: onPause,
     );
     final quality = _StreamChip(
-      icon: DsIcons.gauge,
+      icon: DsIcons.hd,
       label: pane.quality?.displayLabel ?? t.multiview.paneQuality,
       semanticLabel: t.multiview.paneQuality,
       enabled: !pane.switching && pane.qualities.isNotEmpty,

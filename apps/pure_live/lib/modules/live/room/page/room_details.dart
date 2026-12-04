@@ -401,7 +401,7 @@ final class _RoomFactsListState extends ConsumerState<_RoomFactsList> {
                 if ((room.area?.areaName ?? '').trim().isNotEmpty)
                   DsListRow(
                     title: Text(t.room.areaEntry),
-                    leading: const DsIcon(DsIcons.compass),
+                    leading: const DsIcon(DsIcons.grid2x2),
                     detail: Text(room.area!.areaName),
                     onPressed: () => unawaited(openRoomArea(context, ref, room)),
                   ),

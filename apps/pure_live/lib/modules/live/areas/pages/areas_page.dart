@@ -202,7 +202,7 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
       variant: DsButtonVariant.secondary,
       size: DsSize.sm,
       semanticLabel: view == AreasView.platform ? t.areas.viewPlatform : t.areas.viewFollowed,
-      leading: const DsIcon(DsIcons.layoutGrid, size: 16),
+      leading: DsIcon(view == AreasView.platform ? DsIcons.antenna : DsIcons.heart, size: 16),
       onPressed: () async {
         final picked = await showChoiceDialog<AreasView>(
           context: context,
@@ -550,7 +550,7 @@ final class _PlatformAreasState extends ConsumerState<_PlatformAreas> {
               // is explained in the bar over them.
               onRefresh: () => controller.refresh(widget.platform),
               refreshError: state.error?.message,
-              emptyIcon: searching ? DsIcons.searchX : DsIcons.layoutGrid,
+              emptyIcon: searching ? DsIcons.searchX : DsIcons.grid2x2,
               emptyTitle: searching ? context.t.areas.searchEmpty : context.t.areas.noAreas,
               itemBuilder: cardBuilder,
             ),
@@ -712,7 +712,7 @@ List<Widget> _areaMenuItems(
 }) {
   final t = context.t;
   return [
-    DsMenuItem(leading: const DsIcon(DsIcons.layoutGrid), label: Text(t.areas.open), onPressed: onOpen),
+    DsMenuItem(leading: const DsIcon(DsIcons.grid2x2), label: Text(t.areas.open), onPressed: onOpen),
     DsMenuItem(
       leading: DsIcon(followed ? DsIcons.heartMinus : DsIcons.heartPlus),
       label: Text(followed ? t.areas.unfollow : t.areas.follow),

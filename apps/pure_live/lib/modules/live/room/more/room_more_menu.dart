@@ -305,7 +305,7 @@ final class _RoomMoreContent extends ConsumerWidget {
               ),
             DsListRow(
               title: Text(t.room.quality),
-              leading: const DsIcon(DsIcons.monitorPlay),
+              leading: const DsIcon(DsIcons.hd),
               detail: room.quality == null ? null : Text(room.quality!.displayLabel),
               showChevron: true,
               onPressed: room.qualities.isEmpty

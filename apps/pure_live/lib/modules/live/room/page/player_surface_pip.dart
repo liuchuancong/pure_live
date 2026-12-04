@@ -274,7 +274,7 @@ final class _CompactChrome extends ConsumerWidget {
     // Play and pause: the bar's first control on a desktop's window, the
     // middle of the picture on a phone's.
     Widget transport({double? size, double? glyph}) => PlayerBarButton(
-      iconAsset: playing ? 'assets/icons/pause.svg' : 'assets/icons/play.svg',
+      icon: playing ? DsIcons.pause : DsIcons.play,
       label: playing ? t.player.pause : t.player.play,
       size: size,
       iconSize: glyph,

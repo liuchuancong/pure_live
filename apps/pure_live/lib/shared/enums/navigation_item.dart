@@ -26,7 +26,7 @@ enum NavigationItem {
   hot(DsIcons.flame),
 
   /// The zones branch.
-  zones(DsIcons.squareStack),
+  zones(DsIcons.grid2x2),
 
   /// The search branch.
   search(DsIcons.search),
@@ -40,7 +40,7 @@ enum NavigationItem {
   logs(DsIcons.terminal),
 
   /// The recording branch.
-  record(DsIcons.disc3),
+  record(DsIcons.disc),
 
   /// The settings branch.
   settings(DsIcons.settings),

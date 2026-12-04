@@ -145,7 +145,7 @@ final class _PopularPageState extends ConsumerState<PopularPage> with WidgetsBin
     if (ids.isEmpty) {
       return Center(
         child: DsEmptyState(
-          icon: const DsIcon(DsIcons.tv),
+          icon: const DsIcon(DsIcons.flame),
           title: Text(t.common.empty),
           actions: [
             DsButton(

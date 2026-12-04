@@ -686,7 +686,7 @@ final class _Header extends ConsumerWidget {
             variant: DsButtonVariant.secondary,
             size: DsSize.sm,
             semanticLabel: t.navigation.settings,
-            leading: const DsIcon(DsIcons.settings, size: 16),
+            leading: const DsIcon(DsIcons.slidersHorizontal, size: 16),
             onPressed: busy ? null : onEditLimit,
             child: Text(t.navigation.settings),
           ),
@@ -723,7 +723,7 @@ final class _Header extends ConsumerWidget {
                   DsButton(
                     variant: DsButtonVariant.secondary,
                     size: DsSize.sm,
-                    leading: const DsIcon(DsIcons.settings, size: 16),
+                    leading: const DsIcon(DsIcons.slidersHorizontal, size: 16),
                     onPressed: busy ? null : onEditLimit,
                     child: Text(t.navigation.settings),
                   ),

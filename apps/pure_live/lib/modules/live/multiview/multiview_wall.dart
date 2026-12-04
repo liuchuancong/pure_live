@@ -640,7 +640,7 @@ final class _PaneTile extends ConsumerWidget {
                   ),
                   if (wholeSetFits) ...[
                     _PaneIslandButton(
-                      iconAsset: pane?.paused ?? false ? 'assets/icons/play.svg' : 'assets/icons/pause.svg',
+                      icon: pane?.paused ?? false ? DsIcons.play : DsIcons.pause,
                       semanticLabel: pane?.paused ?? false ? t.multiview.playPane : t.multiview.pausePane,
                       onPressed: onPause,
                     ),
