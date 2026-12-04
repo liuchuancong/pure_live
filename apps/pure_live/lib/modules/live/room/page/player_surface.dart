@@ -84,6 +84,24 @@ const Color _onVideoMuted = OnVideoColors.inkMuted;
 const Color _onVideoSubtle = OnVideoColors.inkSubtle;
 const Color _onVideoHover = OnVideoColors.inkHover;
 
+/// The mark a not-playing picture state wears in its glass disk: the
+/// failure's alert, the offline room's antenna, the ban's slash, the
+/// restricted room's lock — one glanceable answer to "why is there no
+/// stream here". Busy states spin instead, and the paused picture keeps
+/// its bar's play button.
+DsIconData? _pictureMarkOf(RoomPictureKind kind) => switch (kind) {
+  RoomPictureKind.detailFailed ||
+  RoomPictureKind.playbackFailed ||
+  RoomPictureKind.notFound => DsIcons.circleAlert,
+  RoomPictureKind.unplayable => DsIcons.lock,
+  RoomPictureKind.offline => DsIcons.antenna,
+  RoomPictureKind.banned => DsIcons.ban,
+  RoomPictureKind.carousel => DsIcons.images,
+  RoomPictureKind.replayEnded => DsIcons.rotateCcw,
+  RoomPictureKind.slow => DsIcons.clock,
+  _ => null,
+};
+
 /// The stage around and behind the video: always black, in every theme —
 /// a missing frame reads as a dark screen, never as a flash of the theme's
 /// surface while the window changes size.
@@ -1165,7 +1183,19 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                             mainAxisSize: MainAxisSize.min,
                             spacing: DsSpace.s12,
                             children: [
-                              if (picture.busy) const DsSpinner(style: DsSpinnerStyle(size: 20, color: _onVideoSubtle)),
+                              if (picture.busy)
+                                const DsSpinner(style: DsSpinnerStyle(size: 20, color: _onVideoSubtle))
+                              else if (_pictureMarkOf(picture.kind) case final mark?)
+                                Container(
+                                  width: 64,
+                                  height: 64,
+                                  alignment: Alignment.center,
+                                  decoration: DsBoxDecoration(
+                                    color: OnVideoColors.inkSubtle.withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: DsIcon(mark, size: 28, color: _onVideoMuted),
+                                ),
                               Text(
                                 picture.title,
                                 textAlign: TextAlign.center,
