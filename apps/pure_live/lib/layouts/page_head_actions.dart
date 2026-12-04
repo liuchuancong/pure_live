@@ -7,7 +7,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/shared/shared.dart' show NavigationItem;
-import 'package:pure_live/shared/widgets/app_panel.dart' show AppPanel, showAppPanel;
+import 'package:pure_live/shared/widgets/app_panel.dart'
+    show AppPanel, kAppPanelContentFloor, showAppPanel;
 
 /// One page instance's narrow-mode verbs, registered under a lifecycle key.
 typedef PageHeadActions = ({NavigationItem owner, List<Widget> actions, bool active, int revision});
@@ -181,7 +182,7 @@ final class PageHeadActionsOverflow extends StatelessWidget {
                   title: const SizedBox.shrink(),
                   semanticLabel: t.common.more,
                   showClose: true,
-                  minChildHeight: 0,
+                  minChildHeight: kAppPanelContentFloor,
                   child: DsListSection(
                     children: [
                       for (final action in overflow)

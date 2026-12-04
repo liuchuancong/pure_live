@@ -219,10 +219,12 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
       ),
     );
     final narrow = PageLayoutScope.isNarrow(context) || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
+    // The head's direct verb is the refresh on every list page, so the
+    // heads read the same; the view flip menus with the rest.
     final narrowActions = narrow
         ? <Widget>[
-            viewChoice,
             if (inPlatformView) refreshButton,
+            viewChoice,
             layoutChoice,
             if (inPlatformView && ids.isNotEmpty)
               HeadVerb(

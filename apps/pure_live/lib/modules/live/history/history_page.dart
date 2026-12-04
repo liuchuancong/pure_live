@@ -675,14 +675,14 @@ final class _Header extends ConsumerWidget {
         );
         final narrowActions = <Widget>[
           HeadVerb(
-            icon: DsIcons.filter,
-            label: t.history.filter,
-            onPressed: total == 0 && !filtering ? null : onOpenFilter,
-          ),
-          HeadVerb(
             icon: DsIcons.refreshCw,
             label: t.history.refresh,
             onPressed: busy || total == 0 ? null : onRefresh,
+          ),
+          HeadVerb(
+            icon: DsIcons.filter,
+            label: t.history.filter,
+            onPressed: total == 0 && !filtering ? null : onOpenFilter,
           ),
           HeadVerb(
             icon: DsIcons.slidersHorizontal,
