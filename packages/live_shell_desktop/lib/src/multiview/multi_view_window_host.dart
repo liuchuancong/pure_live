@@ -21,6 +21,17 @@ final class MultiViewWindowHost implements WindowHost, WindowListenerCallbacks {
   @override
   final WindowRole role;
 
+  /// The app's last word before a secondary window's destruction.
+  ///
+  /// The close cascade parks on [onWindowClose]; a secondary answers `true`
+  /// and the view goes away — with or without its widget tree ever unmounting,
+  /// which is why a page's own dispose is not a guarantee. Whatever the app
+  /// assigns here runs first, inside that parked window: silencing the
+  /// window's players here is what keeps a closed room window from singing
+  /// on. A throw or a stall is the hook's own problem — the host caps the
+  /// wait and destroys anyway.
+  Future<void> Function()? beforeDestructiveClose;
+
   final StreamController<WindowEvent> _events = StreamController<WindowEvent>.broadcast();
   bool _alive = true;
   DateTime? _lastCloseRequest;
@@ -170,7 +181,21 @@ final class MultiViewWindowHost implements WindowHost, WindowListenerCallbacks {
   FutureOr<bool> onWindowClose() {
     if (!role.ownsAppState) {
       // A secondary window has no shell to answer for it: letting the plugin's
-      // cascade finish destroys this one window and nothing else.
+      // cascade finish destroys this one window and nothing else. The app's
+      // hook runs inside the parked cascade — its players must be quiet
+      // before the view goes, whatever its widget tree does afterwards.
+      final stop = beforeDestructiveClose;
+      if (stop != null) {
+        return () async {
+          try {
+            await stop().timeout(const Duration(milliseconds: 900));
+          } on Object {
+            // A stalled stop cannot hold the window hostage; the destroy
+            // proceeds and the quit path ends whatever is left.
+          }
+          return true;
+        }();
+      }
       return true;
     }
     _emit(WindowEvent.closeRequested);
