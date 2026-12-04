@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_head_actions.dart' show HeadVerb;
 import 'package:pure_live/shared/grids/card_grid.dart' show CardLayout;
 
 /// The card/list switch on the feed pages: two icon segments, the current
@@ -46,25 +47,20 @@ final class LayoutToggle extends ConsumerWidget {
 /// toolbar's segmented control sets, sized for a head that budgets verbs by
 /// the square.
 final class LayoutChoiceButton extends ConsumerWidget {
-  /// The layout choice button.
+  /// The layout choice verb.
   const LayoutChoiceButton({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
     final layout = ref.watch(browseLayoutProvider);
-    return DsTooltip(
-      message: t.common.layout,
-      child: DsButton.icon(
-        variant: DsButtonVariant.secondary,
-        size: DsSize.sm,
-        semanticLabel: t.common.layout,
-        onPressed: () => unawaited(
-          ref
-              .read(browseLayoutProvider.notifier)
-              .set(layout == CardLayout.grid ? CardLayout.list : CardLayout.grid),
-        ),
-        icon: DsIcon(layout == CardLayout.grid ? DsIcons.layoutGrid : DsIcons.layoutList, size: 16),
+    return HeadVerb(
+      icon: layout == CardLayout.grid ? DsIcons.layoutGrid : DsIcons.layoutList,
+      label: t.common.layout,
+      onPressed: () => unawaited(
+        ref
+            .read(browseLayoutProvider.notifier)
+            .set(layout == CardLayout.grid ? CardLayout.list : CardLayout.grid),
       ),
     );
   }

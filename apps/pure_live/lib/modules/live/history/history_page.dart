@@ -674,30 +674,26 @@ final class _Header extends ConsumerWidget {
           child: Text(t.history.filter),
         );
         final narrowActions = <Widget>[
-          filter,
-          DsButton.icon(
-            variant: DsButtonVariant.secondary,
-            size: DsSize.sm,
-            semanticLabel: t.history.refresh,
-            onPressed: busy || total == 0 ? null : onRefresh,
-            icon: const DsIcon(DsIcons.refreshCw, size: 16),
+          HeadVerb(
+            icon: DsIcons.filter,
+            label: t.history.filter,
+            onPressed: total == 0 && !filtering ? null : onOpenFilter,
           ),
-          DsButton(
-            variant: DsButtonVariant.secondary,
-            size: DsSize.sm,
-            semanticLabel: t.navigation.settings,
-            leading: const DsIcon(DsIcons.slidersHorizontal, size: 16),
+          HeadVerb(
+            icon: DsIcons.refreshCw,
+            label: t.history.refresh,
+            onPressed: busy || total == 0 ? null : onRefresh,
+          ),
+          HeadVerb(
+            icon: DsIcons.slidersHorizontal,
+            label: t.navigation.settings,
             onPressed: busy ? null : onEditLimit,
-            child: Text(t.navigation.settings),
           ),
           const LayoutChoiceButton(),
-          DsButton(
-            variant: DsButtonVariant.dangerSoft,
-            size: DsSize.sm,
-            semanticLabel: t.history.clear,
-            leading: const DsIcon(DsIcons.trash2, size: 16),
+          HeadVerb(
+            icon: DsIcons.trash2,
+            label: t.history.clear,
             onPressed: busy || !canClear ? null : onClear,
-            child: Text(t.history.clear),
           ),
         ];
         // A stacked toolbar hands the filter and the rest to the shell's head

@@ -203,29 +203,19 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
     // verbs by the square, so the choice dialog's two options live on one
     // button.
     final other = view == AreasView.platform ? t.areas.viewFollowed : t.areas.viewPlatform;
-    final viewChoice = DsTooltip(
-      message: other,
-      child: DsButton.icon(
-        variant: DsButtonVariant.secondary,
-        size: DsSize.sm,
-        semanticLabel: other,
-        onPressed: () => ref.read(areasViewProvider.notifier).selected =
-            view == AreasView.platform ? AreasView.followed : AreasView.platform,
-        icon: DsIcon(view == AreasView.platform ? DsIcons.antenna : DsIcons.heart, size: 16),
-      ),
+    final viewChoice = HeadVerb(
+      icon: view == AreasView.platform ? DsIcons.antenna : DsIcons.heart,
+      label: other,
+      onPressed: () => ref.read(areasViewProvider.notifier).selected =
+          view == AreasView.platform ? AreasView.followed : AreasView.platform,
     );
-    final layoutChoice = DsTooltip(
-      message: t.common.layout,
-      child: DsButton.icon(
-        variant: DsButtonVariant.secondary,
-        size: DsSize.sm,
-        semanticLabel: t.common.layout,
-        onPressed: () => unawaited(
-          ref
-              .read(areaLayoutProvider.notifier)
-              .set(tileLayout == AreaCardLayout.tile ? AreaCardLayout.row : AreaCardLayout.tile),
-        ),
-        icon: DsIcon(tileLayout == AreaCardLayout.tile ? DsIcons.layoutGrid : DsIcons.layoutList, size: 16),
+    final layoutChoice = HeadVerb(
+      icon: tileLayout == AreaCardLayout.tile ? DsIcons.layoutGrid : DsIcons.layoutList,
+      label: t.common.layout,
+      onPressed: () => unawaited(
+        ref
+            .read(areaLayoutProvider.notifier)
+            .set(tileLayout == AreaCardLayout.tile ? AreaCardLayout.row : AreaCardLayout.tile),
       ),
     );
     final narrow = PageLayoutScope.isNarrow(context) || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;

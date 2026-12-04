@@ -426,7 +426,6 @@ final class _AppShellState extends ConsumerState<AppShell> {
   Widget build(BuildContext context) {
     final t = context.t;
     final size = MediaQuery.sizeOf(context);
-    final width = size.width;
     final device = ref.watch(adaptiveDeviceProvider);
     final shellLayout = ShellLayoutFacts.resolve(
       window: size,
@@ -459,17 +458,15 @@ final class _AppShellState extends ConsumerState<AppShell> {
         : const <Widget>[];
     final logsGear = widget.module == AppModule.live && widget.selected == NavigationItem.logs;
     final themeToggle = !WindowChromeState.drawsStrip;
-    final compactGlobalReserve =
-        (pageSearch != null ? 48.0 : 0.0) + (logsGear ? 44.0 : 0.0) + (themeToggle ? 48.0 : 0.0);
-    // The verbs are 48px squares now, so three fit where one text button
-    // did — and the labelled 更多 panel only returns for a page that really
-    // outgrows the head.
-    final maxDirectVerbs = narrow ? ((width - 56 - compactGlobalReserve - 24) / 48).floor().clamp(0, 4) : 2;
+    // The head shows its first verb as a square and folds the rest into the
+    // ⋮ menu — four squares in a row read as clutter, and the menu's rows
+    // carry the words the squares cannot.
+    final maxDirectVerbs = narrow ? 1 : 2;
     final directVerbCount = math.min(maxDirectVerbs, verbs.length);
     final hasOverflow = verbs.length > directVerbCount;
     final reserve =
         directVerbCount * 48.0 +
-        (hasOverflow ? 96.0 : 0.0) +
+        (hasOverflow ? 48.0 : 0.0) +
         (widget.selected == NavigationItem.logs ? 44.0 : 0.0) +
         (WindowChromeState.drawsStrip ? 0.0 : 48.0);
     final searchFieldWidth = math.min(_kToolbarSearchWidth, headWidth - 32 - 180 - reserve);

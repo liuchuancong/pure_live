@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_head_actions.dart' show HeadVerb;
 import 'package:pure_live/shared/grids/layout_toggle.dart' show LayoutToggle;
 import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
 import 'package:pure_live/shared/platforms/platform_display.dart' show localizedSiteIcon;
@@ -202,25 +203,20 @@ final class PlatformChoiceButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final sites = ref.watch(sitesProvider);
-    return DsTooltip(
-      message: context.t.common.switchPlatform,
-      child: DsButton.icon(
-        variant: DsButtonVariant.secondary,
-        size: DsSize.sm,
-        semanticLabel: context.t.common.switchPlatform,
-        onPressed: () => unawaited(
-          showPlatformPickerPanel(
-            context,
-            platforms: platforms,
-            current: current,
-            nameOf: nameOf,
-            iconOf: (id) => id == kAllPlatforms ? null : localizedSiteIcon(sites.getById(id), size: 32),
-            onChanged: onChanged,
-            onManagePlatforms: onManagePlatforms,
-            countOf: countOf,
-          ),
+    return HeadVerb(
+      icon: DsIcons.antenna,
+      label: context.t.common.switchPlatform,
+      onPressed: () => unawaited(
+        showPlatformPickerPanel(
+          context,
+          platforms: platforms,
+          current: current,
+          nameOf: nameOf,
+          iconOf: (id) => id == kAllPlatforms ? null : localizedSiteIcon(sites.getById(id), size: 32),
+          onChanged: onChanged,
+          onManagePlatforms: onManagePlatforms,
+          countOf: countOf,
         ),
-        icon: const DsIcon(DsIcons.antenna, size: 16),
       ),
     );
   }

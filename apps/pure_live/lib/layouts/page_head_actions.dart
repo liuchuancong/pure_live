@@ -110,9 +110,41 @@ final class _PageHeadActionsScopeState extends State<PageHeadActionsScope> {
   Widget build(BuildContext context) => widget.child;
 }
 
-/// The shell's two direct verbs and one labelled overflow panel.
+/// One narrow-head verb. The head wears it as a square; the menu shows it as
+/// a row of its words. Pages hand these up instead of button widgets, so one
+/// verb renders right in either place.
+final class HeadVerb extends StatelessWidget {
+  const HeadVerb({required this.icon, required this.label, this.onPressed, super.key});
+
+  /// The verb's mark, in the head and on its menu row.
+  final DsIconData icon;
+
+  /// The verb's words: the square's tooltip and the menu row's title.
+  final String label;
+
+  /// What pressing it does.
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return DsTooltip(
+      message: label,
+      child: DsButton.icon(
+        variant: DsButtonVariant.secondary,
+        size: DsSize.sm,
+        semanticLabel: label,
+        onPressed: onPressed,
+        icon: DsIcon(icon, size: 16),
+      ),
+    );
+  }
+}
+
+/// The head's one direct verb and the rest in a menu: the ⋮ opens a panel
+/// whose rows are the verbs' icons and words — a menu, not a sheet of
+/// stretched buttons.
 final class PageHeadActionsOverflow extends StatelessWidget {
-  const PageHeadActionsOverflow({required this.actions, this.maxDirect = 2, super.key});
+  const PageHeadActionsOverflow({required this.actions, this.maxDirect = 1, super.key});
 
   final List<Widget> actions;
   final int maxDirect;
@@ -134,19 +166,37 @@ final class PageHeadActionsOverflow extends StatelessWidget {
             ),
           ),
         if (overflow.isNotEmpty)
-          DsButton(
+          DsButton.icon(
             variant: DsButtonVariant.secondary,
             size: DsSize.sm,
             semanticLabel: t.common.more,
-            leading: const DsIcon(DsIcons.chevronDown, size: 14),
-            child: Text(t.common.more),
             onPressed: () => unawaited(
               showActionsPanel(
                 context,
                 title: t.common.more,
-                children: [for (final action in overflow) _OverflowAction(child: action)],
+                children: [
+                  DsListSection(
+                    children: [
+                      for (final action in overflow)
+                        if (action is HeadVerb)
+                          DsListRow(
+                            leading: DsIcon(action.icon),
+                            title: Text(action.label),
+                            onPressed: action.onPressed == null
+                                ? null
+                                : () {
+                                    Navigator.of(context).pop();
+                                    action.onPressed!();
+                                  },
+                          )
+                        else
+                          _OverflowAction(child: action),
+                    ],
+                  ),
+                ],
               ),
             ),
+            icon: const DsIcon(DsIcons.moreVert, size: 16),
           ),
       ],
     );

@@ -281,12 +281,9 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
                   actions: [
                     const LayoutChoiceButton(),
                     if (platforms.isNotEmpty)
-                      DsButton(
-                        variant: DsButtonVariant.secondary,
-                        size: DsSize.sm,
-                        semanticLabel: context.t.common.switchPlatform,
-                        leading: const DsIcon(DsIcons.antenna, size: 16),
-                        child: Text(context.t.common.switchPlatform),
+                      HeadVerb(
+                        icon: DsIcons.antenna,
+                        label: context.t.common.switchPlatform,
                         onPressed: () => unawaited(
                           showPlatformPickerPanel(
                             context,
