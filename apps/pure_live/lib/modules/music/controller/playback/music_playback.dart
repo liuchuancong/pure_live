@@ -1445,6 +1445,13 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
 
     if (positionMs <= 0) return;
 
+    // While the open is in flight the engine still belongs to the previous
+    // song: its ticks are the old position, and writing them here would
+    // poison the new song's saved progress. The engine window guard keeps
+    // most of these out; this one keeps the rest (a buffering flicker
+    // re-arms `loading`) from writing either way.
+    if (next.loading) return;
+
     if (durationMs > 0 && positionMs >= durationMs - _resumeTailMs) {
       // Played through: there is nothing to resume next time.
       if (_positions.containsKey(key)) {
