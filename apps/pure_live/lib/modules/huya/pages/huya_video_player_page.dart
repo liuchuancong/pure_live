@@ -1231,7 +1231,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     );
     if (!wide) {
       return SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(inset, DsSpace.s8, inset, DsSpace.s24),
+        padding: EdgeInsets.fromLTRB(inset, DsSpace.s8, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: DsSpace.s16,
@@ -1275,7 +1275,12 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
           ),
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s16, DsSpace.s12, DsSpace.s16, DsSpace.s24),
+              padding: EdgeInsetsDirectional.fromSTEB(
+                DsSpace.s16,
+                DsSpace.s12,
+                DsSpace.s16,
+                DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
+              ),
               child: rail,
             ),
           ),
@@ -1287,7 +1292,12 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
         fit: StackFit.expand,
         children: [
           SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(DsSpace.s24, DsSpace.s4, DsSpace.s24, DsSpace.s24),
+            padding: EdgeInsets.fromLTRB(
+              DsSpace.s24,
+              DsSpace.s4,
+              DsSpace.s24,
+              DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: DsSpace.s16,

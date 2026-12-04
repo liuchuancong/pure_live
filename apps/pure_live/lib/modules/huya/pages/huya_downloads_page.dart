@@ -138,7 +138,11 @@ final class _HuyaDownloadsPageState extends ConsumerState<HuyaDownloadsPage> {
           )
         : Expanded(
             child: ListView(
-              padding: EdgeInsets.only(left: _inset, right: _inset, bottom: DsSpace.s16),
+              padding: EdgeInsets.only(
+                left: _inset,
+                right: _inset,
+                bottom: DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
+              ),
               children: [
                 DsListSection(
                   children: [

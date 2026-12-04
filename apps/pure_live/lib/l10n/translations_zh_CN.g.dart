@@ -13688,6 +13688,9 @@ class Translations$vod$zh_CN {
 	/// zh-CN: '清除标记'
 	String get clearSkipPoints => '清除标记';
 
+	/// zh-CN: '清除后需重新标记，确定清掉这部分的片头片尾点吗？'
+	String get clearSkipPointsConfirmDesc => '清除后需重新标记，确定清掉这部分的片头片尾点吗？';
+
 	/// zh-CN: '字幕'
 	String get subtitles => '字幕';
 
@@ -13880,6 +13883,9 @@ class Translations$vod$zh_CN {
 	/// zh-CN: '从历史中移除'
 	String get historyRemove => '从历史中移除';
 
+	/// zh-CN: '删除后不可恢复，确定从观看记录中删除这条记录吗？'
+	String get historyRemoveConfirmDesc => '删除后不可恢复，确定从观看记录中删除这条记录吗？';
+
 	/// zh-CN: '今天'
 	String get today => '今天';
 
@@ -13906,6 +13912,9 @@ class Translations$vod$zh_CN {
 
 	/// zh-CN: '取消收藏'
 	String get favouriteRemove => '取消收藏';
+
+	/// zh-CN: '移除后不可恢复，确定不再收藏这个视频吗？'
+	String get favouriteRemoveConfirmDesc => '移除后不可恢复，确定不再收藏这个视频吗？';
 
 	/// zh-CN: '收藏'
 	String get saveVideo => '收藏';
@@ -19457,6 +19466,7 @@ extension on Translations {
 			'vod.setHeadHere' => '把这里设为片头点',
 			'vod.setTailHere' => '把这里设为片尾点',
 			'vod.clearSkipPoints' => '清除标记',
+			'vod.clearSkipPointsConfirmDesc' => '清除后需重新标记，确定清掉这部分的片头片尾点吗？',
 			'vod.subtitles' => '字幕',
 			'vod.subtitleOff' => '关闭字幕',
 			'vod.subtitleAuto' => '自动生成',
@@ -19521,6 +19531,7 @@ extension on Translations {
 			'vod.historyCompleted' => '已看完',
 			'vod.historyProgress' => ({required Object position, required Object total}) => '${position} / ${total}',
 			'vod.historyRemove' => '从历史中移除',
+			'vod.historyRemoveConfirmDesc' => '删除后不可恢复，确定从观看记录中删除这条记录吗？',
 			'vod.today' => '今天',
 			'vod.yesterday' => '昨天',
 			'vod.earlier' => '更早',
@@ -19530,6 +19541,7 @@ extension on Translations {
 			'vod.favouritesEmptyTitle' => '还没有收藏的视频',
 			'vod.favouritesEmptyDescription' => '在视频页点收藏，视频会出现在这里。',
 			'vod.favouriteRemove' => '取消收藏',
+			'vod.favouriteRemoveConfirmDesc' => '移除后不可恢复，确定不再收藏这个视频吗？',
 			'vod.saveVideo' => '收藏',
 			'vod.savedVideo' => '已收藏',
 			'vod.saveAdded' => '已加入收藏',

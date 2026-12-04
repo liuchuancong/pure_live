@@ -209,7 +209,10 @@ DownloadDetails huyaDetailsOf(BuildContext context, WidgetRef ref, HuyaDownloadI
       HuyaDownloadPhase.done => missing ? t.common.previewFileMissing : t.settings.downloadStatusDone,
     },
     savePath: task.filePath,
-    error: huyaDownloadError(t, task.error),
+    // Only a task that failed has an error to say: the fallback caption is
+    // the failed row's words, and handing it to a healthy task would draw
+    // the sheet's failure alert over a queue that did nothing wrong.
+    error: task.error == null ? '' : huyaDownloadError(t, task.error),
     fileMissing: missing,
     onRemove: () => unawaited(_removeRecord(context, ref, task.videoId)),
   );

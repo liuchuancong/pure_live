@@ -155,7 +155,21 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
     icon: const DsIcon(DsIcons.trash2, size: 16),
   );
 
+  /// Drops one archive after its confirmation — the same gate the batch
+  /// delete and the live history's row-end removal ask, the action being
+  /// one row does not make the loss gentler.
   Future<void> _remove(Future<void> Function() onRemove) async {
+    final t = context.t;
+    final favourites = _tab == VodPersonalTab.favourites;
+    final confirmed = await showAppConfirm(
+      context: context,
+      title: favourites ? t.vod.favouriteRemove : t.vod.historyRemove,
+      description: favourites ? t.vod.favouriteRemoveConfirmDesc : t.vod.historyRemoveConfirmDesc,
+      confirmLabel: favourites ? t.vod.favouriteRemove : t.common.delete,
+      cancelLabel: t.common.cancel,
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
     try {
       await onRemove();
     } on Object {
@@ -258,7 +272,7 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
         final roomy =
             constraints.maxWidth >= LiveWindow.compact && AdaptiveLayoutScope.textScalerOf(context).scale(14) <= 21;
         return Container(
-          padding: EdgeInsets.fromLTRB(inset, DsSpace.s8, inset, DsSpace.s8),
+          padding: EdgeInsets.fromLTRB(inset, DsSpace.s8, inset, DsSpace.s8 + MediaQuery.paddingOf(context).bottom),
           decoration: BoxDecoration(
             color: colors.surface,
             border: Border(top: BorderSide(color: colors.border)),
@@ -295,7 +309,12 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
       destructive: true,
     );
     if (!confirmed || !mounted) return;
-    await ref.read(vodHistoryProvider.notifier).clear();
+    try {
+      await ref.read(vodHistoryProvider.notifier).clear();
+    } on Object {
+      if (!mounted) return;
+      showDsToast(context: context, title: context.t.vod.saveFailed, status: DsStatus.danger);
+    }
   }
 
   /// Whether the head's reload has something to re-ask: the platform's two
@@ -382,7 +401,7 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
             ),
           ),
         ],
-        const SliverToBoxAdapter(child: SizedBox(height: DsSpace.s20)),
+        SliverToBoxAdapter(child: SizedBox(height: DsSpace.s20 + MediaQuery.paddingOf(context).bottom)),
       ],
     );
   }
@@ -808,7 +827,7 @@ final class _RemoteVideoList extends StatelessWidget {
       );
     }
     final list = ListView.builder(
-      padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24),
+      padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
       itemCount: videos.length,
       itemBuilder: (context, index) {
         final video = videos[index];
@@ -857,7 +876,12 @@ final class _RemoteVideoList extends StatelessWidget {
                 ),
               ),
               SliverPadding(
-                padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24),
+                padding: EdgeInsets.fromLTRB(
+                  inset,
+                  DsSpace.s4,
+                  inset,
+                  DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
+                ),
                 sliver: SliverList.builder(
                   itemCount: videos.length,
                   itemBuilder: (context, index) {

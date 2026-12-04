@@ -2217,7 +2217,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     );
     if (episodes.isEmpty || localLayout.containerClass != PlaybackWindowClass.wide) {
       return SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s24),
+        padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1100),
@@ -2239,7 +2239,12 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
           child: Stack(
             children: [
               SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(DsSpace.s24, DsSpace.s12, DsSpace.s24, DsSpace.s24),
+                padding: EdgeInsets.fromLTRB(
+                  DsSpace.s24,
+                  DsSpace.s12,
+                  DsSpace.s24,
+                  DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
+                ),
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 1100),
@@ -2286,7 +2291,12 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
                 ),
                 Expanded(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(DsSpace.s12, 0, DsSpace.s12, DsSpace.s24),
+                    padding: EdgeInsets.fromLTRB(
+                      DsSpace.s12,
+                      0,
+                      DsSpace.s12,
+                      DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
+                    ),
                     child: shelf(),
                   ),
                 ),
@@ -3971,7 +3981,7 @@ final class _SeasonSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     final inset = PageLayoutScope.insetOf(context);
     return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s24),
+      padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1100),

@@ -641,7 +641,7 @@ final class _VodDownloadsPageState extends ConsumerState<VodDownloadsPage> {
   /// The queue as the row cards: one block per archive, its head carrying the
   /// verbs for the parts it holds.
   Widget _cards(List<VodDownloadItem> shown, Map<String, bool> missing) => ListView(
-    padding: EdgeInsets.only(left: _inset, right: _inset, bottom: DsSpace.s16),
+    padding: EdgeInsets.only(left: _inset, right: _inset, bottom: DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
     children: _vodQueueBlocks(
       shown,
       rowOf: (task, {required inBlock}) =>

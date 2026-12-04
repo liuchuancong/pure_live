@@ -1702,6 +1702,16 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   }
 
   Future<void> _clearSkipPoints() async {
+    final t = context.t;
+    final confirmed = await showAppConfirm(
+      context: context,
+      title: t.vod.clearSkipPoints,
+      description: t.vod.clearSkipPointsConfirmDesc,
+      confirmLabel: t.vod.clearSkipPoints,
+      cancelLabel: t.common.cancel,
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
     setState(() {
       _headSeconds = null;
       _tailSeconds = null;
@@ -2545,7 +2555,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         // the window's raw width would count a sidebar this page not own.
         final gutter = EdgeInsets.symmetric(horizontal: PageLayoutScope.insetOf(context));
         return SingleChildScrollView(
-          padding: const EdgeInsets.only(bottom: DsSpace.s24),
+          padding: EdgeInsets.only(bottom: DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: DsSpace.s20,
@@ -2559,7 +2569,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       }
       final inset = PageLayoutScope.insetOf(context);
       return SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s24),
+        padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: DsSpace.s20,
@@ -2576,7 +2586,12 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
           child: Stack(
             children: [
               SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(DsSpace.s24, DsSpace.s12, DsSpace.s24, DsSpace.s24),
+                padding: EdgeInsets.fromLTRB(
+                  DsSpace.s24,
+                  DsSpace.s12,
+                  DsSpace.s24,
+                  DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: DsSpace.s16,
@@ -2622,7 +2637,12 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                 ),
                 Expanded(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(DsSpace.s12, 0, DsSpace.s12, DsSpace.s24),
+                    padding: EdgeInsets.fromLTRB(
+                      DsSpace.s12,
+                      0,
+                      DsSpace.s12,
+                      DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
+                    ),
                     child: rail,
                   ),
                 ),

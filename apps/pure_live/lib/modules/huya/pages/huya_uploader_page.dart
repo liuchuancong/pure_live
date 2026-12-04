@@ -208,7 +208,7 @@ final class _HomeTab extends ConsumerWidget {
     );
     return ListView(
       controller: scrollController,
-      padding: EdgeInsets.fromLTRB(inset, DsSpace.s8, inset, DsSpace.s24),
+      padding: EdgeInsets.fromLTRB(inset, DsSpace.s8, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
       children: [
         if (recommended.isNotEmpty) ...[
           head(t.huya.hotRecommend),

@@ -231,6 +231,10 @@ final class _VodAppLoginDialogState extends ConsumerState<_VodAppLoginDialog> {
                 ],
               ),
             )
+          : _failure != null
+          // The code never arrived: a spinner here would promise a fetch that
+          // already failed — the words and the way back sit under the square.
+          ? const Center(child: DsIcon(DsIcons.cloudOff, size: 40, color: InkOnColor.inkMuted))
           : const SizedBox(width: 28, height: 28, child: DsSpinner());
     }
     if (_expired) {

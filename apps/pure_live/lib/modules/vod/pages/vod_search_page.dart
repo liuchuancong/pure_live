@@ -627,7 +627,7 @@ final class _SearchIdleHistory extends ConsumerWidget {
       child: Text(t.vod.searchHistoryClear, maxLines: 1, overflow: TextOverflow.ellipsis),
     );
     return ListView(
-      padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s12),
+      padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
       children: [
         // The wall reads as one column on a wide window — the clear verb
         // stays beside the words it clears, not at the window's far edge.

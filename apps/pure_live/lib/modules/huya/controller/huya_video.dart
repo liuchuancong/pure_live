@@ -841,7 +841,7 @@ final class HuyaReplayController extends Notifier<HuyaReplayState> {
   /// that stands is not asked for twice.
   Future<void> open(String uid) async {
     if (state.uid == uid && (state.loading || (state.loaded && state.error == null))) return;
-    state = HuyaReplayState(uid: uid, loading: true);
+    state = HuyaReplayState(uid: uid);
     await _load(uid, 1);
   }
 
@@ -852,6 +852,18 @@ final class HuyaReplayController extends Notifier<HuyaReplayState> {
   }
 
   Future<void> _load(String uid, int page) async {
+    // The flag goes up before the first await, so the loadMore guard and
+    // the grid's footer spinner both see the page in flight — a run without
+    // it let a scroll spill its request again while the first was walking.
+    if (state.loading) return;
+    state = HuyaReplayState(
+      uid: uid,
+      videos: state.videos,
+      page: state.page,
+      hasMore: state.hasMore,
+      loaded: state.loaded,
+      loading: true,
+    );
     try {
       final answer = await ref.read(huyaArchiveApiProvider).list(uid, page: page);
       if (!ref.mounted || state.uid != uid) return;

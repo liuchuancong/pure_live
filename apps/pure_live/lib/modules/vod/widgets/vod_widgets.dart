@@ -561,7 +561,7 @@ final class _CoverChip extends StatelessWidget {
       text: label,
       maxWidth: 120,
       style: theme.typography.numeric(
-        theme.typography.caption.copyWith(fontSize: 10, color: OnVideoColors.foreground, fontWeight: FontWeight.w600),
+        theme.typography.caption.copyWith(color: OnVideoColors.foreground, fontWeight: FontWeight.w600),
       ),
     );
   }
@@ -584,7 +584,7 @@ final class _VodDurationBadge extends StatelessWidget {
       compact: true,
       text: vodDurationText(duration),
       style: theme.typography.numeric(
-        theme.typography.caption.copyWith(fontSize: 10, color: OnVideoColors.foreground, fontWeight: FontWeight.w600),
+        theme.typography.caption.copyWith(color: OnVideoColors.foreground, fontWeight: FontWeight.w600),
       ),
     );
   }
@@ -783,7 +783,7 @@ final class _VodSeasonCardState extends ConsumerState<VodSeasonCard> with CoverP
                                   foreground: colors.onAccent,
                                   borderRadius: BorderRadius.circular(theme.radii.control(18)),
                                   textStyle: theme.typography.numeric(
-                                    theme.typography.caption.copyWith(fontSize: 10, fontWeight: FontWeight.w700),
+                                    theme.typography.caption.copyWith(fontWeight: FontWeight.w700),
                                   ),
                                 ),
                               )

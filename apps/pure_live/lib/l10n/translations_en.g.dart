@@ -4750,6 +4750,7 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 	@override String get setHeadHere => 'Mark the opening here';
 	@override String get setTailHere => 'Mark the ending here';
 	@override String get clearSkipPoints => 'Clear the marks';
+	@override String get clearSkipPointsConfirmDesc => 'They must be set again — clear this part\'s opening and ending points?';
 	@override String get subtitles => 'Subtitles';
 	@override String get subtitleOff => 'Subtitles off';
 	@override String get subtitleAuto => 'Generated';
@@ -4814,6 +4815,7 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 	@override String get historyCompleted => 'Finished';
 	@override String historyProgress({required Object position, required Object total}) => '${position} / ${total}';
 	@override String get historyRemove => 'Remove from history';
+	@override String get historyRemoveConfirmDesc => 'Removed for good — delete the record from this device\'s watch history?';
 	@override String get today => 'Today';
 	@override String get yesterday => 'Yesterday';
 	@override String get earlier => 'Earlier';
@@ -4823,6 +4825,7 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 	@override String get favouritesEmptyTitle => 'No favourites yet';
 	@override String get favouritesEmptyDescription => 'Tap the heart on a video and it appears here.';
 	@override String get favouriteRemove => 'Remove from favourites';
+	@override String get favouriteRemoveConfirmDesc => 'Removed for good — take this video out of your saved list?';
 	@override String get saveVideo => 'Favourite';
 	@override String get savedVideo => 'Favourited';
 	@override String get saveAdded => 'Added to favourites';
@@ -9792,6 +9795,7 @@ extension on TranslationsEn {
 			'vod.setHeadHere' => 'Mark the opening here',
 			'vod.setTailHere' => 'Mark the ending here',
 			'vod.clearSkipPoints' => 'Clear the marks',
+			'vod.clearSkipPointsConfirmDesc' => 'They must be set again — clear this part\'s opening and ending points?',
 			'vod.subtitles' => 'Subtitles',
 			'vod.subtitleOff' => 'Subtitles off',
 			'vod.subtitleAuto' => 'Generated',
@@ -9856,6 +9860,7 @@ extension on TranslationsEn {
 			'vod.historyCompleted' => 'Finished',
 			'vod.historyProgress' => ({required Object position, required Object total}) => '${position} / ${total}',
 			'vod.historyRemove' => 'Remove from history',
+			'vod.historyRemoveConfirmDesc' => 'Removed for good — delete the record from this device\'s watch history?',
 			'vod.today' => 'Today',
 			'vod.yesterday' => 'Yesterday',
 			'vod.earlier' => 'Earlier',
@@ -9865,6 +9870,7 @@ extension on TranslationsEn {
 			'vod.favouritesEmptyTitle' => 'No favourites yet',
 			'vod.favouritesEmptyDescription' => 'Tap the heart on a video and it appears here.',
 			'vod.favouriteRemove' => 'Remove from favourites',
+			'vod.favouriteRemoveConfirmDesc' => 'Removed for good — take this video out of your saved list?',
 			'vod.saveVideo' => 'Favourite',
 			'vod.savedVideo' => 'Favourited',
 			'vod.saveAdded' => 'Added to favourites',

@@ -235,7 +235,7 @@ final class _VodFeedView extends ConsumerWidget {
       onRefresh: () => controller.refresh(feedKey),
       refreshError: state.error?.message,
       emptyIcon: DsIcons.film,
-      emptyTitle: t.common.empty,
+      emptyTitle: filter != null ? t.common.empty : t.vod.noResultsTitle,
       emptyDescription: t.vod.noResultsDescription,
       itemBuilder: (context, video) => VodVideoCard(
         video: video,
