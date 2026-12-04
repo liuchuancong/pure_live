@@ -9,9 +9,15 @@
 
 ## 轮次 E（第三循环）：hongguo / bilimusic 三审 — 2026-12-05
 
-提交：本条所在 commit（24 文件，+513/−272：21 dart + 2 i18n json + 3 slang 生成物 + 本记录）；
+提交：本条所在 commit（25 文件，+568/−273：21 dart + 2 i18n json + 3 slang 生成物 + 本记录）；
 `dart analyze lib`：**No issues found!**（零残留）；新 i18n 2 键（zh/en 同步）后 `dart run slang` 成功
 （0.34s）；`dart format`（hongguo+bilimusic 全部 60 文件）0 changed。
+**断点续作说明**：本轮由两任执行器交错完成——初版执行器写完代码与台账但在提交前中断（仍存活期间增量
+补写 bilimusic tooltip 四文件后停笔、最终完成提交）；续作执行器核对全部 diff 时发现两处初版遗留缺陷
+并就地补齐入库：① `renditionNone` 键两语言**实缺**（代码引用它，初版误记「前轮已加」，缺键会使
+slang 产物编译失败）→ 续作补入 zh/en 后重跑 slang；② `hongguo_widgets` `_RowPoster` 删死变量
+`width` 时悬空引用未处理（`undefined_identifier`，初版声称的 analyze 通过在当时树上不成立）→
+续作把半径改为内联读海报实宽（高×3/4）。终态以入库树为准，analyze 清零在终态树上复核成立。
 审查方式：3 个并行只读代理逐文件审（hongguo pages 约 8.7k 行；hongguo widgets+controller 约 8.5k 行；
 bilimusic 全模块约 9k 行，共约 30.8k 行）+ 主会话逐项核实后修改。第三遍巡检，实际新问题 20 条
 （7×P1、7×P2、6×P3）：
@@ -33,14 +39,14 @@ bilimusic 全模块约 9k 行，共约 30.8k 行）+ 主会话逐项核实后修
 | 位置 | 问题 → 动作 |
 |---|---|
 | hongguo_player `_togglePlay`/`_seekTo` | 命令被拒把原始 `'$error'` 写进 `_error`，故障面板直出 `PlatformException(...)` 英文开发串，且副标题谎报「重试已用尽」（预算从未花过）→ 流未死、仅单步失败（真死有 `_onPlaybackFailure` 全套恢复），降级为 `hongguoFailureText` 文案的 toast，原始串留日志 |
-| hongguo_client `hongguoPickRendition` | 空阶梯 `reduce` 抛 `Bad state: No element`，下载行/播放器穿着这行英文 → 空阶梯抛 `HongguoOfficialFailure(t.hongguo.renditionNone)`（键已存在，前轮已加），经 `hongguoFailureText` 读成句子；三处调用点零改动 |
+| hongguo_client `hongguoPickRendition` | 空阶梯 `reduce` 抛 `Bad state: No element`，下载行/播放器穿着这行英文 → 空阶梯抛 `HongguoOfficialFailure(t.hongguo.renditionNone)`（键实为本轮补入 zh/en——初版误记前轮已备，见断点续作说明），经 `hongguoFailureText` 读成句子；三处调用点零改动 |
 | hongguo_social 弹幕 `_poll` | 首窗一次失败 `nextMs` 保持 0，下个 tick 计时器自取消，整集弹幕静默消失（error 无人消费）→ tick 改为：loading 跳过、`nextMs==0` 即重发（tick 即重试）；成功应答 `nextMs<=0`（空弹剧集）显式停走防每 5s 重问空窗 |
 | hongguo_page 批量删收藏 | 确认框描述误用完成时 toast 文案 `favoriteToggleOff`（「已取消本机收藏」）→ 新键 `favoritesRemoveDesc`「只移除本机收藏，云端收藏不受影响」，toast 保留原键 |
 | hongguo_downloads_page/player/card_menu | 下载失败行与两处 toast 直出 `HttpException: HTTP 416` 等英文串 → 接共享 `downloadFailureText`（vod D 轮同款）：行卡 caption、播放器下载失败 toast、卡片菜单入队失败 toast 三处；详情 sheet 保留原始串供排查 |
 | hongguo_widgets `HongguoRankRow`/`HongguoSeriesRow` | 行内容列（标题行+信息行+marks Wrap）进固定 extent（88），textScaler ≳1.3 即溢出 → 新 `hongguoSeriesRowExtentOf(context)`（`math.max(extent, scale(extent))`，music discover 同款先例），7 处 `listMainAxisExtent` 全换 |
 | bilimusic_discover `_search`/`_loadSearchPage`/`_lookupBvid`/`_loadPicks` | 搜索无请求身份守卫：慢响应覆盖新搜索结果（排序 chip 连点/改词回车并发）；选播墙翻页双击同理（页码 chip 与墙错位）→ `_searchGen`/`_picksGen` 代次守卫，每个 await 后核代次，footer 重试与滚动追页带当前代次 |
 
-**P3（6）**：bilimusic `kBiliSongRowHeight` 52 与行 `minHeight:56` 相差 4px/行、队列定位第 100 行偏 ~400px → 常量改 56 且行容器引用同一常量（单一来源）；bilimusic 五文件行内 icon 钮补 `DsTooltip`（playlist 5+more、page recent 4+more、queue_panel 4、songlists 视频 3、video_actions 4，message=semanticLabel 同文案，对齐 music 行先例；已核 DsButton 无内建 tooltip）；bilimusic_downloads `fromJson` 不读回 `error`（toJson 一直写）→ 重启后失败行恢复原因；hongguo_widgets `_RowPoster` 死变量 `width` 删除；hongguo_danmaku_layer 零宽早退分支补 `painter.dispose()`（与其余丢弃路径一致）；hongguo_social `hongguoReserveWork` 全工程零调用死代码删除（series 页自带 `_reserve` 严格更优：含 refresh+toast+失败处理），随之失效的 account_state import 一并移除。
+**P3（6）**：bilimusic `kBiliSongRowHeight` 52 与行 `minHeight:56` 相差 4px/行、队列定位第 100 行偏 ~400px → 常量改 56 且行容器引用同一常量（单一来源）；bilimusic 五文件行内 icon 钮补 `DsTooltip`（playlist 5+more、page recent 4+more、queue_panel 4、songlists 视频 3、video_actions 4，message=semanticLabel 同文案，对齐 music 行先例；已核 DsButton 无内建 tooltip）；bilimusic_downloads `fromJson` 不读回 `error`（toJson 一直写）→ 重启后失败行恢复原因；hongguo_widgets `_RowPoster` 死变量 `width` 删除、圆角改内联读海报实宽（高×3/4，初版删变量留悬空引用由续作补齐）；hongguo_danmaku_layer 零宽早退分支补 `painter.dispose()`（与其余丢弃路径一致）；hongguo_social `hongguoReserveWork` 全工程零调用死代码删除（series 页自带 `_reserve` 严格更优：含 refresh+toast+失败处理），随之失效的 account_state import 一并移除。
 
 检查过、无需改动（代理清单要点）：hongguo episode_shelf 分页/跳转/extent 随字号、card_preview 重置确认与 FittedBox 缩样、
 card_menu async 守卫与三态 toast、phone_sign_in Timer/in-flight、series_preview 空阶梯守卫（本修对齐它）、
@@ -52,9 +58,9 @@ covers 缓存生命周期；bilimusic cid:0 快速歌重解析、加到歌单弹
 （用户按钮驱动、行较轻，改分块/缓存属架构取舍）留待实测确认卡顿程度后再议。
 
 命令结果：
-- `dart run slang`：成功（0.34s，新键 favoritesRemoveDesc；renditionNone 复用前轮已备键）
+- `dart run slang`：成功（0.34s，新键 favoritesRemoveDesc + renditionNone 两枚）
 - `dart format`（hongguo+bilimusic 60 文件）：0 changed
-- `dart analyze lib`：**No issues found!**
+- `dart analyze lib`：**No issues found!**（初版树上因缺键+悬空 width 不可过，续作补齐后终态复核清零）
 
 未做运行时视觉验证，等用户构建后实测。二维码过期不再弹页/退应用、shuffle 上一首回溯、删当前行真切歌、
 换筛选失败空态、弹幕失败重试、下载失败句子化、榜单行随字号为可见变化，实测时优先核对。
