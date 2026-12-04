@@ -9,7 +9,7 @@
 
 ## 轮次 C（第三循环）：multiview / recorder / room / iptv 三审 — 2026-12-05
 
-提交：d1d209055（37 文件，+471/−167，其中 6 文件为 format 对旧入库格式的纯规范化）；
+提交：c36dcdd20（37 文件，+471/−167，其中 6 文件为 format 对旧入库格式的纯规范化）；
 `dart analyze lib`：**No issues found!**（本轮引入的 1 error + 5 lint 当场清零：build 初始记录补
 autoLowQuality/Map 显式类型、模式变量补 final、math.min 整型字面量）；新 i18n 7 键（zh/en 同步）
 后 `dart run slang` 成功；`dart format` 本轮模块 0 changed（第二次运行）。
