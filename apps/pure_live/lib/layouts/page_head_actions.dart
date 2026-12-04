@@ -191,7 +191,10 @@ final class PageHeadActionsOverflow extends StatelessWidget {
                             onPressed: action.onPressed == null
                                 ? null
                                 : () {
-                                    Navigator.of(context).pop();
+                                    // The panel rides the root navigator; the
+                                    // page-side context sits in a shell branch,
+                                    // whose stack has nothing to pop.
+                                    Navigator.of(context, rootNavigator: true).pop();
                                     action.onPressed!();
                                   },
                           )
@@ -219,7 +222,7 @@ final class _OverflowAction extends StatelessWidget {
   void _dismiss(BuildContext context) {
     if (!_enabled) return;
     final route = ModalRoute.of(context);
-    final navigator = Navigator.of(context);
+    final navigator = Navigator.of(context, rootNavigator: true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (route?.isActive != true) return;
       if (route!.isCurrent) {
