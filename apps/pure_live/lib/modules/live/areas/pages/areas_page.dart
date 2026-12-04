@@ -214,7 +214,10 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
     // button.
     final other = view == AreasView.platform ? t.areas.viewFollowed : t.areas.viewPlatform;
     final viewChoice = HeadVerb(
-      icon: view == AreasView.platform ? DsIcons.antenna : DsIcons.heart,
+      // The mark names the destination beside the words that name it too:
+      // off the platform view the row leads to the follow shelf's heart, and
+      // off the shelf back to the platform's antenna.
+      icon: view == AreasView.platform ? DsIcons.heart : DsIcons.antenna,
       label: other,
       onPressed: () => ref.read(areasViewProvider.notifier).selected =
           view == AreasView.platform ? AreasView.followed : AreasView.platform,
