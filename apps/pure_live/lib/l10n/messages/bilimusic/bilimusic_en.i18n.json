@@ -186,5 +186,6 @@
   "downloadsSearchHint": "Search downloaded or queued tracks…",
   "stageLyrics": "Lyrics",
   "stageQueue": "Queue",
-  "stageRelated": "Related"
+  "stageRelated": "Related",
+  "playlistGoneDesc": "It may have been deleted or made private."
 }

@@ -64,5 +64,6 @@
   "logsLevelLabel": "Level",
   "logsSave": "Save to file",
   "logsSaved": "Log saved",
-  "logsSaveFailed": "Could not save the log"
+  "logsSaveFailed": "Could not save the log",
+  "nodeNoSitesDesc": "Add the platforms to probe in the sites settings first."
 }

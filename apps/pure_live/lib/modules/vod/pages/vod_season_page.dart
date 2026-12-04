@@ -2193,7 +2193,12 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
             onSetFollow: (follow) => unawaited(_setSeasonFollow(follow)),
           ),
           const DsDivider(),
-          if (episodes.isEmpty) DsEmptyState(icon: const DsIcon(DsIcons.listVideo), title: Text(t.common.empty)),
+          if (episodes.isEmpty)
+            DsEmptyState(
+              icon: const DsIcon(DsIcons.listVideo),
+              title: Text(t.vod.episodesEmptyTitle),
+              description: Text(t.vod.episodesEmptyDesc),
+            ),
         ],
       );
     }

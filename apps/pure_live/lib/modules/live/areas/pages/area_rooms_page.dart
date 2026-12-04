@@ -196,7 +196,11 @@ final class _AreaRoomsPageState extends ConsumerState<AreaRoomsPage> {
       // a failure to say, not a wait.
       body = _opened
           ? Center(
-              child: DsEmptyState(icon: const DsIcon(DsIcons.cloudOff), title: Text(context.t.common.loadFailed)),
+              child: DsEmptyState(
+                icon: const DsIcon(DsIcons.cloudOff),
+                title: Text(context.t.common.loadFailed),
+                description: Text(context.t.areas.openFailedDesc),
+              ),
             )
           : const SkeletonGrid();
     } else if (!wide) {

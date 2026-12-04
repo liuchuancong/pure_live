@@ -1476,5 +1476,6 @@
   "aboutGroupProject": "项目",
   "checkNow": "检查",
   "hongguoPagesGroup": "页面",
-  "vodAccountGroup": "账号"
+  "vodAccountGroup": "账号",
+  "searchNoResultsDesc": "换个词试试，搜索覆盖名称和分组。"
 }

@@ -86,5 +86,6 @@
   "scopeSummary": "Searches {count: String} platforms at once; what each finds differs — tap to review.",
   "scopeSummaryExcluded": "Searches {count: String} of {total: String} platforms ({excluded: String} excluded) — tap to review or change.",
   "anchorUnsupported": "{site: String} cannot search streamers; switch to “Rooms”.",
-  "anchorPlatforms": "Anchor search covers: {sites: String}."
+  "anchorPlatforms": "Anchor search covers: {sites: String}.",
+  "webSearchUnavailableDesc": "The link is dead or the site has no web version yet."
 }

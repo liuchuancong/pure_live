@@ -773,7 +773,12 @@ final class _WebDavFileManagerState extends ConsumerState<WebDavFileManager> {
                           if (entry.isDirectory) entry,
                       ];
                       if (rows.isEmpty) {
-                        return Center(child: Text(t.backup.webdavEmpty));
+                        return Center(
+                          child: DsEmptyState(
+                            icon: const DsIcon(DsIcons.folder),
+                            title: Text(t.backup.webdavNoFolders),
+                          ),
+                        );
                       }
                       return ListView(
                         children: [

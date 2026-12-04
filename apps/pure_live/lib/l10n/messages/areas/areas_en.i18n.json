@@ -20,5 +20,6 @@
   "roomsEmptyDescription": "Try another area, or come back later.",
   "backToBrowse": "Back to browsing",
   "areaCount": "{count: int} categories",
-  "hiddenUnplayable": "{count: int} streams that cannot play here are hidden (paid, password, app only…)"
+  "hiddenUnplayable": "{count: int} streams that cannot play here are hidden (paid, password, app only…)",
+  "openFailedDesc": "The area never arrived — go back and open it again."
 }

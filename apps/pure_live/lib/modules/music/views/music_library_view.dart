@@ -673,7 +673,11 @@ final class _SonglistResultsState extends ConsumerState<_SonglistResults> {
     final t = context.t;
     if (musicCapabilityOf<SonglistSearch>(ref.watch(musicSourceProvider)) == null) {
       return Center(
-        child: DsEmptyState(icon: const DsIcon(DsIcons.listMusic), title: Text(t.music.songlistSearchUnsupported)),
+        child: DsEmptyState(
+          icon: const DsIcon(DsIcons.listMusic),
+          title: Text(t.music.songlistSearchUnsupported),
+          description: Text(t.music.songlistSearchUnsupportedDesc),
+        ),
       );
     }
     if (widget.query.isEmpty) {

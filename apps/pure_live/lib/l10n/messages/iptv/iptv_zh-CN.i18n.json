@@ -282,5 +282,8 @@
   "reminderMissed": "已错过「{title}」的预约（应用关闭期间）",
   "reminderMissedMany": "{count: int} 个预约在应用关闭期间已错过",
   "reminderAlreadyStarted": "节目已开播，不能预约",
-  "reminderCapReached": "预约已满，请先清理已播过的预约"
+  "reminderCapReached": "预约已满，请先清理已播过的预约",
+  "noChannelMatchDesc": "换个关键词，或清除筛选再试。",
+  "channelsEmptyTitle": "还没有频道",
+  "channelsEmptyDesc": "导入一个频道源，频道就会出现在这里。"
 }

@@ -274,7 +274,11 @@ final class _HomeTab extends ConsumerWidget {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: DsSpace.s24),
             child: Center(
-              child: DsEmptyState(icon: const DsIcon(DsIcons.film), title: Text(t.common.empty)),
+              child: DsEmptyState(
+                icon: const DsIcon(DsIcons.film),
+                title: Text(t.huya.uploaderEmptyTitle),
+                description: Text(t.huya.uploaderEmptyDesc),
+              ),
             ),
           ),
       ],

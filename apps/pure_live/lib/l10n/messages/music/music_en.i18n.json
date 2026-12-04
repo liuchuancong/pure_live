@@ -75,7 +75,7 @@
   "repositionHint": "Type the position to move them to",
   "selectionMoveTo": "Move to",
   "moveDoneCount": "Moved {count} tracks to \"{name}\".",
-  "songlistSearchUnsupported": "This source cannot search songlists yet.",
+  "songlistSearchUnsupported": "No songlist search here",
   "defaultSource": "Default source",
   "defaultSourceDesc": "The source a song is asked from; lx-music resolves play URLs through the imported custom-source scripts.",
   "quality": "Playback quality",
@@ -702,5 +702,8 @@
   "queueFilteredOf": "{shown: int} of {total: int}",
   "clearRecentConfirmTitle": "Clear recent plays?",
   "clearRecentConfirmBody": "Every play record will be removed. This cannot be undone.",
-  "playlistExists": "A playlist with that name already exists"
+  "playlistExists": "A playlist with that name already exists",
+  "songlistSearchUnsupportedDesc": "The current source has no songlist search — try another source.",
+  "onlineEmptyDesc": "Try another tag, or check back later.",
+  "listSearchEmptyDesc": "Try another word, or clear the box to see the whole playlist."
 }

@@ -49,5 +49,9 @@
   "materialSearchHint": "Search clips",
   "materialHot": "Picks",
   "materialEmpty": "No clips here right now.",
-  "material": "Material"
+  "material": "Material",
+  "homeEmptyDesc": "Refresh, or browse another category.",
+  "searchHistoryEmptyDesc": "Past searches stay here for a quick retry.",
+  "uploaderEmptyTitle": "No videos yet",
+  "uploaderEmptyDesc": "Their videos will show up here."
 }

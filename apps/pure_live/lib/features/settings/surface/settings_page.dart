@@ -322,7 +322,11 @@ final class _SectionSearchResults extends StatelessWidget {
     final t = context.t;
     if (sections.isEmpty && hits.isEmpty) {
       return Center(
-        child: DsEmptyState(icon: const DsIcon(DsIcons.searchX), title: Text(t.settings.searchNoResults)),
+        child: DsEmptyState(
+          icon: const DsIcon(DsIcons.searchX),
+          title: Text(t.settings.searchNoResults),
+          description: Text(t.settings.searchNoResultsDesc),
+        ),
       );
     }
     final inset = PageLayoutScope.insetOf(context);

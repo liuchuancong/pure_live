@@ -379,6 +379,7 @@ final class MusicOnlinePlaylistBrowseState extends ConsumerState<MusicOnlinePlay
                 child: DsEmptyState(
                   icon: DsIcon(MusicView.songlists.icon),
                   title: Text(pageError != null ? t.music.onlineLoadFailed : t.music.onlineEmpty),
+                  description: pageError != null ? Text('$pageError') : Text(t.music.onlineEmptyDesc),
                   actions: [
                     if (pageError != null)
                       DsButton(
@@ -666,7 +667,11 @@ final class MusicOnlinePlaylistDetail extends ConsumerWidget {
               final (info, tracks) = entry;
               if (tracks.isEmpty) {
                 return Center(
-                  child: DsEmptyState(icon: DsIcon(MusicView.songlists.icon), title: Text(t.music.onlineEmpty)),
+                  child: DsEmptyState(
+                    icon: DsIcon(MusicView.songlists.icon),
+                    title: Text(t.music.onlineEmpty),
+                    description: Text(t.music.onlineEmptyDesc),
+                  ),
                 );
               }
               final first = tracks.firstOrNull;

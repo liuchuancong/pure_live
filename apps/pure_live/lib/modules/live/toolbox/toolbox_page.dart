@@ -423,7 +423,11 @@ final class PlatformNodesPane extends ConsumerWidget {
     final sites = probeSites(ref.watch(sitesProvider).all);
     if (sites.isEmpty) {
       return Center(
-        child: DsEmptyState(icon: const DsIcon(DsIcons.cloudOff), title: Text(t.toolbox.nodeNoSites)),
+        child: DsEmptyState(
+          icon: const DsIcon(DsIcons.cloudOff),
+          title: Text(t.toolbox.nodeNoSites),
+          description: Text(t.toolbox.nodeNoSitesDesc),
+        ),
       );
     }
     final probe = ref.watch(platformProbeProvider);

@@ -1407,6 +1407,7 @@ final class _HistoryViewState extends ConsumerState<_HistoryView> {
               loading: cloud.loading,
               error: cloud.error,
               emptyText: t.hongguo.historyAccountEmpty,
+              onRetry: () => ref.invalidate(hongguoAccountHistoryProvider),
             ),
             _ => LayoutBuilder(
               builder: (context, constraints) {
@@ -2290,12 +2291,14 @@ final class _SearchViewState extends ConsumerState<_SearchView> {
 /// the platform's words under each name, its clock beside them, and an empty
 /// pane that says which half never answered.
 final class _SeriesList extends StatelessWidget {
-  const _SeriesList({required this.rows, required this.loading, required this.error, this.emptyText});
+  const _SeriesList({required this.rows, required this.loading, required this.error, this.emptyText, this.onRetry});
 
   final List<HongguoSeries> rows;
   final bool loading;
   final String? error;
   final String? emptyText;
+
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -2306,6 +2309,7 @@ final class _SeriesList extends StatelessWidget {
           icon: const DsIcon(DsIcons.cloudOff),
           title: Text(t.hongguo.loadFailed),
           description: Text(error!),
+          actions: [if (onRetry != null) DsButton(onPressed: onRetry, child: Text(t.common.retry))],
         ),
       );
     }

@@ -216,5 +216,7 @@
   "continueWatching": "Continue watching",
   "seasonEpisodeProgress": "Episode {index: int} of {total: int}",
   "searchHistory": "Search history",
-  "searchHistoryClear": "Clear search history"
+  "searchHistoryClear": "Clear search history",
+  "episodesEmptyTitle": "No episodes yet",
+  "episodesEmptyDesc": "They show up here once they're online."
 }

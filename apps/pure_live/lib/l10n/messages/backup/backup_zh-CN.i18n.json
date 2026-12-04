@@ -323,5 +323,6 @@
     "errSignedOut": "请先登录",
     "errCancelled": "已取消",
     "errUnknown": "操作失败（{code: String}）"
-  }
+  },
+  "webdavNoFolders": "这里没有子文件夹"
 }

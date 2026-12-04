@@ -48,7 +48,11 @@ final class BiliMusicPlaylistPage extends ConsumerWidget {
           PageHeader(title: t.bilimusic.title),
           Expanded(
             child: Center(
-              child: DsEmptyState(icon: const DsIcon(DsIcons.listMusic), title: Text(t.bilimusic.playlistGone)),
+              child: DsEmptyState(
+                icon: const DsIcon(DsIcons.listMusic),
+                title: Text(t.bilimusic.playlistGone),
+                description: Text(t.bilimusic.playlistGoneDesc),
+              ),
             ),
           ),
         ],

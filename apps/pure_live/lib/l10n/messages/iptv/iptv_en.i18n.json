@@ -282,5 +282,8 @@
   "reminderMissed": "Missed “{title}” while the app was closed",
   "reminderMissedMany": "{count: int} reminders were missed while the app was closed",
   "reminderAlreadyStarted": "The programme has already started",
-  "reminderCapReached": "The reminder list is full — clear the passed ones first"
+  "reminderCapReached": "The reminder list is full — clear the passed ones first",
+  "noChannelMatchDesc": "Try another word, or clear the filter.",
+  "channelsEmptyTitle": "No channels yet",
+  "channelsEmptyDesc": "Import a channel source and channels show up here."
 }

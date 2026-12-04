@@ -1476,5 +1476,6 @@
   "aboutGroupProject": "Project",
   "checkNow": "Check",
   "hongguoPagesGroup": "Pages",
-  "vodAccountGroup": "Account"
+  "vodAccountGroup": "Account",
+  "searchNoResultsDesc": "Try another word — search covers names and groups."
 }

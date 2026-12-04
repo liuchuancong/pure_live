@@ -194,7 +194,11 @@ final class _HuyaSearchIdle extends ConsumerWidget {
     final history = ref.watch(huyaSearchHistoryProvider);
     if (history.isEmpty) {
       return Center(
-        child: DsEmptyState(icon: const DsIcon(DsIcons.search), title: Text(t.huya.searchHistoryEmpty)),
+        child: DsEmptyState(
+          icon: const DsIcon(DsIcons.search),
+          title: Text(t.huya.searchHistoryEmpty),
+          description: Text(t.huya.searchHistoryEmptyDesc),
+        ),
       );
     }
     final theme = DsTheme.of(context);

@@ -86,5 +86,6 @@
   "scopeSummary": "同时搜索 {count: String} 个平台，各平台能搜到的范围不同，点此查看。",
   "scopeSummaryExcluded": "同时搜索 {count: String} 个平台（共 {total: String} 个，已排除 {excluded: String} 个），点此查看或修改。",
   "anchorUnsupported": "{site: String} 不支持主播搜索，请切换到“直播间”。",
-  "anchorPlatforms": "主播搜索支持：{sites: String}。"
+  "anchorPlatforms": "主播搜索支持：{sites: String}。",
+  "webSearchUnavailableDesc": "链接无效或站点还没有网页版，稍后再试。"
 }

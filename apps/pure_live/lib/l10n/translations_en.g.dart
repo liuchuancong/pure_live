@@ -211,6 +211,7 @@ class _Translations$areas$en extends Translations$areas$zh_CN {
 	@override String get backToBrowse => 'Back to browsing';
 	@override String areaCount({required int count}) => '${count} categories';
 	@override String hiddenUnplayable({required int count}) => '${count} streams that cannot play here are hidden (paid, password, app only…)';
+	@override String get openFailedDesc => 'The area never arrived — go back and open it again.';
 }
 
 // Path: backup
@@ -395,6 +396,7 @@ class _Translations$backup$en extends Translations$backup$zh_CN {
 	@override late final _Translations$backup$preview$en preview = _Translations$backup$preview$en._(_root);
 	@override late final _Translations$backup$webdavHelp$en webdavHelp = _Translations$backup$webdavHelp$en._(_root);
 	@override late final _Translations$backup$cloud$en cloud = _Translations$backup$cloud$en._(_root);
+	@override String get webdavNoFolders => 'No subfolders here';
 }
 
 // Path: bilimusic
@@ -592,6 +594,7 @@ class _Translations$bilimusic$en extends Translations$bilimusic$zh_CN {
 	@override String get stageLyrics => 'Lyrics';
 	@override String get stageQueue => 'Queue';
 	@override String get stageRelated => 'Related';
+	@override String get playlistGoneDesc => 'It may have been deleted or made private.';
 }
 
 // Path: common
@@ -1102,6 +1105,10 @@ class _Translations$huya$en extends Translations$huya$zh_CN {
 	@override String get materialHot => 'Picks';
 	@override String get materialEmpty => 'No clips here right now.';
 	@override String get material => 'Material';
+	@override String get homeEmptyDesc => 'Refresh, or browse another category.';
+	@override String get searchHistoryEmptyDesc => 'Past searches stay here for a quick retry.';
+	@override String get uploaderEmptyTitle => 'No videos yet';
+	@override String get uploaderEmptyDesc => 'Their videos will show up here.';
 }
 
 // Path: iptv
@@ -1395,6 +1402,9 @@ class _Translations$iptv$en extends Translations$iptv$zh_CN {
 	@override String reminderMissedMany({required int count}) => '${count} reminders were missed while the app was closed';
 	@override String get reminderAlreadyStarted => 'The programme has already started';
 	@override String get reminderCapReached => 'The reminder list is full — clear the passed ones first';
+	@override String get noChannelMatchDesc => 'Try another word, or clear the filter.';
+	@override String get channelsEmptyTitle => 'No channels yet';
+	@override String get channelsEmptyDesc => 'Import a channel source and channels show up here.';
 }
 
 // Path: multiview
@@ -1570,7 +1580,7 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get repositionHint => 'Type the position to move them to';
 	@override String get selectionMoveTo => 'Move to';
 	@override String moveDoneCount({required Object count, required Object name}) => 'Moved ${count} tracks to "${name}".';
-	@override String get songlistSearchUnsupported => 'This source cannot search songlists yet.';
+	@override String get songlistSearchUnsupported => 'No songlist search here';
 	@override String get defaultSource => 'Default source';
 	@override String get defaultSourceDesc => 'The source a song is asked from; lx-music resolves play URLs through the imported custom-source scripts.';
 	@override String get quality => 'Playback quality';
@@ -2198,6 +2208,9 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get clearRecentConfirmTitle => 'Clear recent plays?';
 	@override String get clearRecentConfirmBody => 'Every play record will be removed. This cannot be undone.';
 	@override String get playlistExists => 'A playlist with that name already exists';
+	@override String get songlistSearchUnsupportedDesc => 'The current source has no songlist search — try another source.';
+	@override String get onlineEmptyDesc => 'Try another tag, or check back later.';
+	@override String get listSearchEmptyDesc => 'Try another word, or clear the box to see the whole playlist.';
 }
 
 // Path: navigation
@@ -2327,6 +2340,7 @@ class _Translations$popular$en extends Translations$popular$zh_CN {
 	@override String inlineAt({required Object query, required Object platform}) => 'Searching “${query}” on ${platform}';
 	@override String get backToBrowse => 'Back to browsing';
 	@override String hiddenUnplayable({required int count}) => '${count} streams that cannot play here are hidden (paid, locked, app only…)';
+	@override String get emptyDescription => 'No live platforms are enabled yet — add one first.';
 }
 
 // Path: recorder
@@ -2936,6 +2950,7 @@ class _Translations$search$en extends Translations$search$zh_CN {
 	@override String scopeSummaryExcluded({required String count, required String total, required String excluded}) => 'Searches ${count} of ${total} platforms (${excluded} excluded) — tap to review or change.';
 	@override String anchorUnsupported({required String site}) => '${site} cannot search streamers; switch to “Rooms”.';
 	@override String anchorPlatforms({required String sites}) => 'Anchor search covers: ${sites}.';
+	@override String get webSearchUnavailableDesc => 'The link is dead or the site has no web version yet.';
 }
 
 // Path: settings
@@ -4423,6 +4438,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get checkNow => 'Check';
 	@override String get hongguoPagesGroup => 'Pages';
 	@override String get vodAccountGroup => 'Account';
+	@override String get searchNoResultsDesc => 'Try another word — search covers names and groups.';
 }
 
 // Path: shield
@@ -4592,6 +4608,7 @@ class _Translations$toolbox$en extends Translations$toolbox$zh_CN {
 	@override String get logsSave => 'Save to file';
 	@override String get logsSaved => 'Log saved';
 	@override String get logsSaveFailed => 'Could not save the log';
+	@override String get nodeNoSitesDesc => 'Add the platforms to probe in the sites settings first.';
 }
 
 // Path: vod
@@ -4819,6 +4836,8 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 	@override String seasonEpisodeProgress({required int index, required int total}) => 'Episode ${index} of ${total}';
 	@override String get searchHistory => 'Search history';
 	@override String get searchHistoryClear => 'Clear search history';
+	@override String get episodesEmptyTitle => 'No episodes yet';
+	@override String get episodesEmptyDesc => 'They show up here once they\'re online.';
 }
 
 // Path: wallpaper
@@ -5241,6 +5260,7 @@ extension on TranslationsEn {
 			'areas.backToBrowse' => 'Back to browsing',
 			'areas.areaCount' => ({required int count}) => '${count} categories',
 			'areas.hiddenUnplayable' => ({required int count}) => '${count} streams that cannot play here are hidden (paid, password, app only…)',
+			'areas.openFailedDesc' => 'The area never arrived — go back and open it again.',
 			'backup.title' => 'Backup & restore',
 			'backup.localSection' => 'Local backup',
 			'backup.folderSection' => 'Backup location',
@@ -5560,6 +5580,7 @@ extension on TranslationsEn {
 			'backup.cloud.errSignedOut' => 'Sign in first',
 			'backup.cloud.errCancelled' => 'Cancelled',
 			'backup.cloud.errUnknown' => ({required String code}) => 'The action failed (${code})',
+			'backup.webdavNoFolders' => 'No subfolders here',
 			'bilimusic.title' => 'BiliMusic',
 			'bilimusic.description' => 'Discover and search Bilibili music videos with audio-first playback, charts, Bilibili favorite folders, multi-part expansion, subtitle/LRCLIB lyrics, EQ and offline downloads.',
 			'bilimusic.navSearch' => 'Discover',
@@ -5622,10 +5643,10 @@ extension on TranslationsEn {
 			'bilimusic.modeRepeatOne' => 'Repeat one',
 			'bilimusic.modeShuffle' => 'Shuffle',
 			'bilimusic.settingsPlaybackSection' => 'Playback & audio',
-			'bilimusic.settingsDefaultPlayMode' => 'Playback mode',
-			'bilimusic.settingsDefaultPlayModeDesc' => 'Controls how the queue advances after a track ends, synced with the player bar.',
 			_ => null,
 		} ?? switch (path) {
+			'bilimusic.settingsDefaultPlayMode' => 'Playback mode',
+			'bilimusic.settingsDefaultPlayModeDesc' => 'Controls how the queue advances after a track ends, synced with the player bar.',
 			'bilimusic.settingsPreferDashAudio' => 'Prefer DASH audio stream',
 			'bilimusic.settingsPreferDashAudioDesc' => 'Request standalone audio tracks to save bandwidth; falls back to muxed stream when off.',
 			'bilimusic.settingsAudioQuality' => 'Streaming audio quality',
@@ -5750,6 +5771,7 @@ extension on TranslationsEn {
 			'bilimusic.stageLyrics' => 'Lyrics',
 			'bilimusic.stageQueue' => 'Queue',
 			'bilimusic.stageRelated' => 'Related',
+			'bilimusic.playlistGoneDesc' => 'It may have been deleted or made private.',
 			'common.appTitle' => 'Pure Live',
 			'common.empty' => 'Nothing here yet',
 			'common.loading' => 'Loading',
@@ -6135,11 +6157,11 @@ extension on TranslationsEn {
 			'hongguo.favoriteTotalAdded' => ({required Object total, required Object added}) => '${total} episodes (+${added})',
 			'hongguo.favoriteTotalPending' => 'Episode count pending',
 			'hongguo.favoriteWatchedTo' => ({required Object index}) => 'Watched to episode ${index}',
+			_ => null,
+		} ?? switch (path) {
 			'hongguo.favoriteBadge' => ({required Object count}) => '${count} with new episodes',
 			'hongguo.reviews' => 'Series reviews',
 			'hongguo.reviewsEpisode' => 'This episode',
-			_ => null,
-		} ?? switch (path) {
 			'hongguo.reviewsSeries' => 'Whole series',
 			'hongguo.reviewsEmpty' => 'No reviews yet',
 			'hongguo.rating' => ({required Object score}) => 'Rated ${score}',
@@ -6217,6 +6239,10 @@ extension on TranslationsEn {
 			'huya.materialHot' => 'Picks',
 			'huya.materialEmpty' => 'No clips here right now.',
 			'huya.material' => 'Material',
+			'huya.homeEmptyDesc' => 'Refresh, or browse another category.',
+			'huya.searchHistoryEmptyDesc' => 'Past searches stay here for a quick retry.',
+			'huya.uploaderEmptyTitle' => 'No videos yet',
+			'huya.uploaderEmptyDesc' => 'Their videos will show up here.',
 			'iptv.tabAll' => 'All',
 			'iptv.live' => 'Live',
 			'iptv.sourceLabel' => 'Source',
@@ -6501,6 +6527,9 @@ extension on TranslationsEn {
 			'iptv.reminderMissedMany' => ({required int count}) => '${count} reminders were missed while the app was closed',
 			'iptv.reminderAlreadyStarted' => 'The programme has already started',
 			'iptv.reminderCapReached' => 'The reminder list is full — clear the passed ones first',
+			'iptv.noChannelMatchDesc' => 'Try another word, or clear the filter.',
+			'iptv.channelsEmptyTitle' => 'No channels yet',
+			'iptv.channelsEmptyDesc' => 'Import a channel source and channels show up here.',
 			'multiview.layoutLabel' => 'Layout',
 			'multiview.pickRoom' => 'Pick a room',
 			'multiview.openRoom' => 'Open room',
@@ -6642,6 +6671,8 @@ extension on TranslationsEn {
 			'music.plazaFilterDone' => 'Done',
 			'music.sortRecommend' => 'Recommended',
 			'music.sortHot' => 'Hot',
+			_ => null,
+		} ?? switch (path) {
 			'music.sortNew' => 'New',
 			'music.sortHotCollect' => 'Most collected',
 			'music.sortRise' => 'Rising',
@@ -6652,15 +6683,13 @@ extension on TranslationsEn {
 			'music.duplicateListTip' => ({required Object name}) => 'You collected "${name}" before. Pull the latest and overwrite its tracks?',
 			'music.onlineUpdatedToast' => ({required Object name, required Object count}) => 'Updated "${name}": ${count} tracks.',
 			'music.onlineUpdateFailed' => 'The update failed; try again later.',
-			_ => null,
-		} ?? switch (path) {
 			'music.boardCollect' => 'Collect board',
 			'music.selectionReposition' => 'Reposition',
 			'music.repositionTitle' => ({required Object count}) => 'Move the ${count} selected songs to position:',
 			'music.repositionHint' => 'Type the position to move them to',
 			'music.selectionMoveTo' => 'Move to',
 			'music.moveDoneCount' => ({required Object count, required Object name}) => 'Moved ${count} tracks to "${name}".',
-			'music.songlistSearchUnsupported' => 'This source cannot search songlists yet.',
+			'music.songlistSearchUnsupported' => 'No songlist search here',
 			'music.defaultSource' => 'Default source',
 			'music.defaultSourceDesc' => 'The source a song is asked from; lx-music resolves play URLs through the imported custom-source scripts.',
 			'music.quality' => 'Playback quality',
@@ -7156,6 +7185,8 @@ extension on TranslationsEn {
 			'music.syncMode' => 'Sync mode',
 			'music.syncConnect' => 'Connect',
 			'music.syncDisconnect' => 'Disconnect',
+			_ => null,
+		} ?? switch (path) {
 			'music.syncRemoveDevice' => 'Remove this device',
 			'music.syncRemoveHost' => 'Remove this saved address',
 			'music.syncStatusConnected' => 'Connected',
@@ -7166,8 +7197,6 @@ extension on TranslationsEn {
 			'music.syncForgetCleared' => 'Server authorization cleared',
 			'music.syncInvalidAddress' => 'Invalid server address',
 			'music.syncForgetKey' => 'Forget authorization',
-			_ => null,
-		} ?? switch (path) {
 			'music.syncForgetKeyDesc' => 'Drop the stored key and re-auth with the code next time.',
 			'music.syncNote' => 'Lists sync with a lx-music desktop server: recent, favourites and your playlists. The server merges using the chosen mode.',
 			'music.syncServer' => 'Server Mode',
@@ -7290,6 +7319,9 @@ extension on TranslationsEn {
 			'music.clearRecentConfirmTitle' => 'Clear recent plays?',
 			'music.clearRecentConfirmBody' => 'Every play record will be removed. This cannot be undone.',
 			'music.playlistExists' => 'A playlist with that name already exists',
+			'music.songlistSearchUnsupportedDesc' => 'The current source has no songlist search — try another source.',
+			'music.onlineEmptyDesc' => 'Try another tag, or check back later.',
+			'music.listSearchEmptyDesc' => 'Try another word, or clear the box to see the whole playlist.',
 			'navigation.home' => 'Home',
 			'navigation.live' => 'Live',
 			'navigation.channels' => 'Channels',
@@ -7383,6 +7415,7 @@ extension on TranslationsEn {
 			'popular.inlineAt' => ({required Object query, required Object platform}) => 'Searching “${query}” on ${platform}',
 			'popular.backToBrowse' => 'Back to browsing',
 			'popular.hiddenUnplayable' => ({required int count}) => '${count} streams that cannot play here are hidden (paid, locked, app only…)',
+			'popular.emptyDescription' => 'No live platforms are enabled yet — add one first.',
 			'recorder.clearFinished' => 'Clear finished',
 			'recorder.emptyTitle' => 'No rooms are being watched yet',
 			'recorder.iptvEmptyTitle' => 'No channel recordings yet',
@@ -7666,6 +7699,8 @@ extension on TranslationsEn {
 			'room.unfollowConfirm' => ({required Object name}) => 'Unfollow ${name}\'s room?',
 			'room.reloadRoom' => 'Reopen the room',
 			'room.quality' => 'Quality',
+			_ => null,
+		} ?? switch (path) {
 			'room.chatColumnWidth' => 'Chat column width',
 			'room.noChat' => 'No chat yet',
 			'room.chatConnecting' => 'Connecting to chat…',
@@ -7680,8 +7715,6 @@ extension on TranslationsEn {
 			'room.emotes' => 'Emotes',
 			'room.emotesEmpty' => 'No emoticons seen in this room yet',
 			'room.fullscreenOn' => 'Enter fullscreen',
-			_ => null,
-		} ?? switch (path) {
 			'room.fullscreenOff' => 'Leave fullscreen',
 			'room.fullscreenFailed' => 'Could not enter fullscreen',
 			'room.lockControls' => 'Lock the controls',
@@ -7967,6 +8000,7 @@ extension on TranslationsEn {
 			'search.scopeSummaryExcluded' => ({required String count, required String total, required String excluded}) => 'Searches ${count} of ${total} platforms (${excluded} excluded) — tap to review or change.',
 			'search.anchorUnsupported' => ({required String site}) => '${site} cannot search streamers; switch to “Rooms”.',
 			'search.anchorPlatforms' => ({required String sites}) => 'Anchor search covers: ${sites}.',
+			'search.webSearchUnavailableDesc' => 'The link is dead or the site has no web version yet.',
 			'settings.title' => 'Settings',
 			'settings.navGeneral' => 'Browsing & window',
 			'settings.navPersonalization' => 'Personalization',
@@ -8179,6 +8213,8 @@ extension on TranslationsEn {
 			'settings.proxySystemProbing' => 'Checking the system proxy…',
 			'settings.proxySystemResolved' => ({required Object host}) => 'System proxy: ${host}',
 			'settings.proxySystemNone' => 'No system proxy found; requests go direct.',
+			_ => null,
+		} ?? switch (path) {
 			'settings.proxySystemNotExpressible' => 'The system proxy is a PAC script or a non-HTTP proxy, which cannot be applied automatically; set a manual proxy instead.',
 			'settings.proxySystemUnsupported' => 'This platform exposes no readable system proxy; set a manual proxy instead.',
 			'settings.proxySystemFailed' => 'The system proxy check failed; requests go direct.',
@@ -8194,8 +8230,6 @@ extension on TranslationsEn {
 			'settings.githubMirrorCustomDomain' => 'Custom mirror domain',
 			'settings.githubMirrorCustomDesc' => 'Starts with https:// and prefixes the original address.',
 			'settings.githubMirrorList' => 'Mirror addresses',
-			_ => null,
-		} ?? switch (path) {
 			'settings.githubMirrorRefresh' => 'Fetch from the remote list',
 			'settings.githubMirrorRefreshing' => 'Fetching the remote mirrors…',
 			'settings.githubMirrorNever' => 'The remote list has not been fetched yet.',
@@ -8693,6 +8727,8 @@ extension on TranslationsEn {
 			'settings.playerGuideEntryPresetDefaultBody' => 'Clears custom output and decoder picks and leaves the choice to mpv. The first choice on most devices.',
 			'settings.playerGuideEntryPresetAndroidCompatTitle' => 'Android hardware-decode compat',
 			'settings.playerGuideEntryPresetAndroidCompatBody' => 'mediacodec_embed surface + forced mediacodec decode, for glitch/green-screen/AV-desync devices. Android only.',
+			_ => null,
+		} ?? switch (path) {
 			'settings.playerGuideEntryPresetRtxSrTitle' => 'NVIDIA RTX video upscaling',
 			'settings.playerGuideEntryPresetRtxSrBody' => 'd3d11va decode plus the RTX Video Super Resolution filter for low-res sources; locks the decoder to d3d11va. Windows only.',
 			'settings.playerGuideEntryPresetLowEndTitle' => 'Low-end smooth',
@@ -8708,8 +8744,6 @@ extension on TranslationsEn {
 			'settings.playerGuideEntryScaleTitle' => '--scale',
 			'settings.playerGuideEntryScaleBody' => 'Upscaling kernel. lanczos is the balanced pick; ewa_lanczossharp the sharpest; ewa_lanczos4sharpest is designed for interpolation; bilinear/nearest are fastest but soft or blocky. Mobile only offers lanczos and bilinear.',
 			'settings.playerGuideEntryDeinterlaceTitle' => '--deinterlace',
-			_ => null,
-		} ?? switch (path) {
 			'settings.playerGuideEntryDeinterlaceBody' => 'Deinterlacing. Modern streams are progressive — leave on auto; only legacy TV/capture sources need yes.',
 			'settings.playerGuideEntryDanmakuLoadTitle' => 'Cutting danmaku load',
 			'settings.playerGuideEntryDanmakuLoadBody' => 'In Settings → Danmaku style, lower the font size, speed or opacity, or hide the flying layer, to cut load on weak devices.',
@@ -9207,6 +9241,8 @@ extension on TranslationsEn {
 			'settings.hongguoCardHot' => 'Cover heat',
 			'settings.hongguoCardCategory' => 'Cover category',
 			'settings.hongguoCardMeta' => 'Listing line',
+			_ => null,
+		} ?? switch (path) {
 			'settings.hongguoCardSettingsTitle' => 'Series cards',
 			'settings.hongguoCardPreview' => 'Card preview',
 			'settings.hongguoCardPreviewHint' => 'Changes show up in this card at once.',
@@ -9222,8 +9258,6 @@ extension on TranslationsEn {
 			'settings.hongguoQuality1080' => '1080P',
 			'settings.hongguoQuality720' => '720P',
 			'settings.hongguoQuality540' => '540P',
-			_ => null,
-		} ?? switch (path) {
 			'settings.hongguoQuality480' => '480P',
 			'settings.hongguoQuality360' => '360P',
 			'settings.hongguoDeviceReset' => 'Reset device identity',
@@ -9451,6 +9485,7 @@ extension on TranslationsEn {
 			'settings.checkNow' => 'Check',
 			'settings.hongguoPagesGroup' => 'Pages',
 			'settings.vodAccountGroup' => 'Account',
+			'settings.searchNoResultsDesc' => 'Try another word — search covers names and groups.',
 			'shield.title' => 'Danmaku shield',
 			'shield.description' => 'Keep live-room danmaku out by keyword, user or near-duplicate text; the rules live on this device.',
 			'shield.masterTitle' => 'Master switch',
@@ -9593,6 +9628,7 @@ extension on TranslationsEn {
 			'toolbox.logsSave' => 'Save to file',
 			'toolbox.logsSaved' => 'Log saved',
 			'toolbox.logsSaveFailed' => 'Could not save the log',
+			'toolbox.nodeNoSitesDesc' => 'Add the platforms to probe in the sites settings first.',
 			'vod.searchHint' => 'Search Bilibili videos',
 			'vod.idleTitle' => 'Search for videos',
 			'vod.idleDescription' => 'Type a keyword to search Bilibili videos.',
@@ -9719,6 +9755,8 @@ extension on TranslationsEn {
 			'vod.finishAction' => 'When a part ends',
 			'vod.finishActionDesc' => 'What happens after the last frame of a part.',
 			'vod.finishPause' => 'Stay on the last frame',
+			_ => null,
+		} ?? switch (path) {
 			'vod.finishNextPart' => 'Play the next part',
 			'vod.finishExit' => 'Leave the player',
 			'vod.finishRelated' => 'Play the first related video',
@@ -9736,8 +9774,6 @@ extension on TranslationsEn {
 			'vod.cardPreviewState' => 'Updated to episode 12',
 			'vod.playbackReset' => 'Restore default playback',
 			'vod.playbackResetDesc' => 'Normal speed, the next part when one ends, details shown.',
-			_ => null,
-		} ?? switch (path) {
 			'vod.personalTitle' => 'My videos',
 			'vod.personalToView' => 'Watch later',
 			'vod.personalHistory' => 'History',
@@ -9813,6 +9849,8 @@ extension on TranslationsEn {
 			'vod.seasonEpisodeProgress' => ({required int index, required int total}) => 'Episode ${index} of ${total}',
 			'vod.searchHistory' => 'Search history',
 			'vod.searchHistoryClear' => 'Clear search history',
+			'vod.episodesEmptyTitle' => 'No episodes yet',
+			'vod.episodesEmptyDesc' => 'They show up here once they\'re online.',
 			'wallpaper.title' => 'Random pictures',
 			'wallpaper.description' => 'Fetch a picture from a public random source by group; preview before applying.',
 			'wallpaper.sourceCount' => ({required Object count}) => '${count} sources',

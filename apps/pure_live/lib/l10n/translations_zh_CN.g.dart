@@ -471,6 +471,9 @@ class Translations$areas$zh_CN {
 
 	/// zh-CN: '已隐藏 {count: int} 个不能播放的直播（付费、加密、仅限 App 等）'
 	String hiddenUnplayable({required int count}) => '已隐藏 ${count} 个不能播放的直播（付费、加密、仅限 App 等）';
+
+	/// zh-CN: '分区信息没有送达，返回后重新进入试试。'
+	String get openFailedDesc => '分区信息没有送达，返回后重新进入试试。';
 }
 
 // Path: backup
@@ -1000,6 +1003,9 @@ class Translations$backup$zh_CN {
 	late final Translations$backup$preview$zh_CN preview = Translations$backup$preview$zh_CN.internal(_root);
 	late final Translations$backup$webdavHelp$zh_CN webdavHelp = Translations$backup$webdavHelp$zh_CN.internal(_root);
 	late final Translations$backup$cloud$zh_CN cloud = Translations$backup$cloud$zh_CN.internal(_root);
+
+	/// zh-CN: '这里没有子文件夹'
+	String get webdavNoFolders => '这里没有子文件夹';
 }
 
 // Path: bilimusic
@@ -1573,6 +1579,9 @@ class Translations$bilimusic$zh_CN {
 
 	/// zh-CN: '相关推荐'
 	String get stageRelated => '相关推荐';
+
+	/// zh-CN: '它可能已被删除或设为私密，稍后再来看看。'
+	String get playlistGoneDesc => '它可能已被删除或设为私密，稍后再来看看。';
 }
 
 // Path: common
@@ -3013,6 +3022,18 @@ class Translations$huya$zh_CN {
 
 	/// zh-CN: '素材库'
 	String get material => '素材库';
+
+	/// zh-CN: '刷新一下，或换个分类逛逛。'
+	String get homeEmptyDesc => '刷新一下，或换个分类逛逛。';
+
+	/// zh-CN: '搜过的词会留在这里，方便再次查找。'
+	String get searchHistoryEmptyDesc => '搜过的词会留在这里，方便再次查找。';
+
+	/// zh-CN: '还没有投稿视频'
+	String get uploaderEmptyTitle => '还没有投稿视频';
+
+	/// zh-CN: 'TA 的视频会出现在这里。'
+	String get uploaderEmptyDesc => 'TA 的视频会出现在这里。';
 }
 
 // Path: iptv
@@ -3874,6 +3895,15 @@ class Translations$iptv$zh_CN {
 
 	/// zh-CN: '预约已满，请先清理已播过的预约'
 	String get reminderCapReached => '预约已满，请先清理已播过的预约';
+
+	/// zh-CN: '换个关键词，或清除筛选再试。'
+	String get noChannelMatchDesc => '换个关键词，或清除筛选再试。';
+
+	/// zh-CN: '还没有频道'
+	String get channelsEmptyTitle => '还没有频道';
+
+	/// zh-CN: '导入一个频道源，频道就会出现在这里。'
+	String get channelsEmptyDesc => '导入一个频道源，频道就会出现在这里。';
 }
 
 // Path: multiview
@@ -4364,8 +4394,8 @@ class Translations$music$zh_CN {
 	/// zh-CN: '已移动 {count} 首到「{name}」。'
 	String moveDoneCount({required Object count, required Object name}) => '已移动 ${count} 首到「${name}」。';
 
-	/// zh-CN: '当前音源暂不支持歌单搜索。'
-	String get songlistSearchUnsupported => '当前音源暂不支持歌单搜索。';
+	/// zh-CN: '暂不支持歌单搜索'
+	String get songlistSearchUnsupported => '暂不支持歌单搜索';
 
 	/// zh-CN: '默认音源'
 	String get defaultSource => '默认音源';
@@ -6247,6 +6277,15 @@ class Translations$music$zh_CN {
 
 	/// zh-CN: '同名歌单已存在'
 	String get playlistExists => '同名歌单已存在';
+
+	/// zh-CN: '当前的音源没有歌单搜索，换一个音源试试。'
+	String get songlistSearchUnsupportedDesc => '当前的音源没有歌单搜索，换一个音源试试。';
+
+	/// zh-CN: '换一个分类，或稍后再来看看。'
+	String get onlineEmptyDesc => '换一个分类，或稍后再来看看。';
+
+	/// zh-CN: '换个词，或清空搜索框回到整份歌单。'
+	String get listSearchEmptyDesc => '换个词，或清空搜索框回到整份歌单。';
 }
 
 // Path: navigation
@@ -6562,6 +6601,9 @@ class Translations$popular$zh_CN {
 
 	/// zh-CN: '已隐藏 {count: int} 个暂时不能播放的直播（付费、加锁、仅限 App 等）'
 	String hiddenUnplayable({required int count}) => '已隐藏 ${count} 个暂时不能播放的直播（付费、加锁、仅限 App 等）';
+
+	/// zh-CN: '还没有启用的直播平台，先去添加一个。'
+	String get emptyDescription => '还没有启用的直播平台，先去添加一个。';
 }
 
 // Path: recorder
@@ -8335,6 +8377,9 @@ class Translations$search$zh_CN {
 
 	/// zh-CN: '主播搜索支持：{sites: String}。'
 	String anchorPlatforms({required String sites}) => '主播搜索支持：${sites}。';
+
+	/// zh-CN: '链接无效或站点还没有网页版，稍后再试。'
+	String get webSearchUnavailableDesc => '链接无效或站点还没有网页版，稍后再试。';
 }
 
 // Path: settings
@@ -12778,6 +12823,9 @@ class Translations$settings$zh_CN {
 
 	/// zh-CN: '账号'
 	String get vodAccountGroup => '账号';
+
+	/// zh-CN: '换个词试试，搜索覆盖名称和分组。'
+	String get searchNoResultsDesc => '换个词试试，搜索覆盖名称和分组。';
 }
 
 // Path: shield
@@ -13231,6 +13279,9 @@ class Translations$toolbox$zh_CN {
 
 	/// zh-CN: '日志保存失败'
 	String get logsSaveFailed => '日志保存失败';
+
+	/// zh-CN: '先在站点设置里添加要检测的平台。'
+	String get nodeNoSitesDesc => '先在站点设置里添加要检测的平台。';
 }
 
 // Path: vod
@@ -13894,6 +13945,12 @@ class Translations$vod$zh_CN {
 
 	/// zh-CN: '清除搜索历史'
 	String get searchHistoryClear => '清除搜索历史';
+
+	/// zh-CN: '还没有剧集'
+	String get episodesEmptyTitle => '还没有剧集';
+
+	/// zh-CN: '上线后会出现在这里。'
+	String get episodesEmptyDesc => '上线后会出现在这里。';
 }
 
 // Path: wallpaper
@@ -14810,6 +14867,7 @@ extension on Translations {
 			'areas.backToBrowse' => '返回浏览',
 			'areas.areaCount' => ({required int count}) => '${count} 个分区',
 			'areas.hiddenUnplayable' => ({required int count}) => '已隐藏 ${count} 个不能播放的直播（付费、加密、仅限 App 等）',
+			'areas.openFailedDesc' => '分区信息没有送达，返回后重新进入试试。',
 			'backup.title' => '备份与恢复',
 			'backup.localSection' => '本地备份',
 			'backup.folderSection' => '备份位置',
@@ -15129,6 +15187,7 @@ extension on Translations {
 			'backup.cloud.errSignedOut' => '请先登录',
 			'backup.cloud.errCancelled' => '已取消',
 			'backup.cloud.errUnknown' => ({required String code}) => '操作失败（${code}）',
+			'backup.webdavNoFolders' => '这里没有子文件夹',
 			'bilimusic.title' => 'B站音乐',
 			'bilimusic.description' => '发现与搜索 Bilibili 音乐视频并按音频优先播放，支持推荐榜单、B 站收藏夹同步、分 P 展开、字幕与 LRCLIB 歌词、音效与离线下载。',
 			'bilimusic.navSearch' => '发现',
@@ -15191,10 +15250,10 @@ extension on Translations {
 			'bilimusic.modeRepeatOne' => '单曲循环',
 			'bilimusic.modeShuffle' => '随机播放',
 			'bilimusic.settingsPlaybackSection' => '播放与音频',
-			'bilimusic.settingsDefaultPlayMode' => '播放模式',
-			'bilimusic.settingsDefaultPlayModeDesc' => '控制队列播放完当前曲目后的切歌方式，与播放栏保持同步。',
 			_ => null,
 		} ?? switch (path) {
+			'bilimusic.settingsDefaultPlayMode' => '播放模式',
+			'bilimusic.settingsDefaultPlayModeDesc' => '控制队列播放完当前曲目后的切歌方式，与播放栏保持同步。',
 			'bilimusic.settingsPreferDashAudio' => '优先 DASH 音频流',
 			'bilimusic.settingsPreferDashAudioDesc' => '优先请求独立音频轨以节省流量；关闭时回退到合流地址。',
 			'bilimusic.settingsAudioQuality' => '在线播放音质',
@@ -15319,6 +15378,7 @@ extension on Translations {
 			'bilimusic.stageLyrics' => '歌词',
 			'bilimusic.stageQueue' => '队列',
 			'bilimusic.stageRelated' => '相关推荐',
+			'bilimusic.playlistGoneDesc' => '它可能已被删除或设为私密，稍后再来看看。',
 			'common.appTitle' => 'Pure Live',
 			'common.empty' => '这里还没有内容',
 			'common.loading' => '加载中',
@@ -15704,11 +15764,11 @@ extension on Translations {
 			'hongguo.favoriteTotalAdded' => ({required Object total, required Object added}) => '共 ${total} 集（+${added}）',
 			'hongguo.favoriteTotalPending' => '总集数待更新',
 			'hongguo.favoriteWatchedTo' => ({required Object index}) => '看到第 ${index} 集',
+			_ => null,
+		} ?? switch (path) {
 			'hongguo.favoriteBadge' => ({required Object count}) => '${count} 部有新集',
 			'hongguo.reviews' => '剧评',
 			'hongguo.reviewsEpisode' => '本集评论',
-			_ => null,
-		} ?? switch (path) {
 			'hongguo.reviewsSeries' => '整剧剧评',
 			'hongguo.reviewsEmpty' => '还没有剧评',
 			'hongguo.rating' => ({required Object score}) => '评分 ${score}',
@@ -15786,6 +15846,10 @@ extension on Translations {
 			'huya.materialHot' => '精选',
 			'huya.materialEmpty' => '这里暂时没有素材。',
 			'huya.material' => '素材库',
+			'huya.homeEmptyDesc' => '刷新一下，或换个分类逛逛。',
+			'huya.searchHistoryEmptyDesc' => '搜过的词会留在这里，方便再次查找。',
+			'huya.uploaderEmptyTitle' => '还没有投稿视频',
+			'huya.uploaderEmptyDesc' => 'TA 的视频会出现在这里。',
 			'iptv.tabAll' => '全部',
 			'iptv.live' => '直播',
 			'iptv.sourceLabel' => '来源',
@@ -16070,6 +16134,9 @@ extension on Translations {
 			'iptv.reminderMissedMany' => ({required int count}) => '${count} 个预约在应用关闭期间已错过',
 			'iptv.reminderAlreadyStarted' => '节目已开播，不能预约',
 			'iptv.reminderCapReached' => '预约已满，请先清理已播过的预约',
+			'iptv.noChannelMatchDesc' => '换个关键词，或清除筛选再试。',
+			'iptv.channelsEmptyTitle' => '还没有频道',
+			'iptv.channelsEmptyDesc' => '导入一个频道源，频道就会出现在这里。',
 			'multiview.layoutLabel' => '布局',
 			'multiview.pickRoom' => '选择房间',
 			'multiview.openRoom' => '进入直播间',
@@ -16211,6 +16278,8 @@ extension on Translations {
 			'music.plazaFilterDone' => '完成',
 			'music.sortRecommend' => '推荐',
 			'music.sortHot' => '最热',
+			_ => null,
+		} ?? switch (path) {
 			'music.sortNew' => '最新',
 			'music.sortHotCollect' => '热藏',
 			'music.sortRise' => '飙升',
@@ -16221,15 +16290,13 @@ extension on Translations {
 			'music.duplicateListTip' => ({required Object name}) => '你之前已收藏过「${name}」，是否拉取最新并覆盖里面的歌曲？',
 			'music.onlineUpdatedToast' => ({required Object name, required Object count}) => '已更新「${name}」：${count} 首。',
 			'music.onlineUpdateFailed' => '更新失败，请稍后再试。',
-			_ => null,
-		} ?? switch (path) {
 			'music.boardCollect' => '收藏榜单',
 			'music.selectionReposition' => '调整位置',
 			'music.repositionTitle' => ({required Object count}) => '将已选的 ${count} 首歌曲的位置调整到：',
 			'music.repositionHint' => '请输入要调整到第几个位置',
 			'music.selectionMoveTo' => '移动到',
 			'music.moveDoneCount' => ({required Object count, required Object name}) => '已移动 ${count} 首到「${name}」。',
-			'music.songlistSearchUnsupported' => '当前音源暂不支持歌单搜索。',
+			'music.songlistSearchUnsupported' => '暂不支持歌单搜索',
 			'music.defaultSource' => '默认音源',
 			'music.defaultSourceDesc' => '歌曲从哪个音源获取；自定义源脚本负责解析播放地址。',
 			'music.quality' => '播放品质',
@@ -16725,6 +16792,8 @@ extension on Translations {
 			'music.syncMode' => '同步模式',
 			'music.syncConnect' => '连接',
 			'music.syncDisconnect' => '断开',
+			_ => null,
+		} ?? switch (path) {
 			'music.syncRemoveDevice' => '移除该设备',
 			'music.syncRemoveHost' => '移除该历史地址',
 			'music.syncStatusConnected' => '已连接',
@@ -16735,8 +16804,6 @@ extension on Translations {
 			'music.syncForgetCleared' => '已清除服务器授权',
 			'music.syncInvalidAddress' => '服务器地址不合法',
 			'music.syncForgetKey' => '清除授权',
-			_ => null,
-		} ?? switch (path) {
 			'music.syncForgetKeyDesc' => '删除已保存的密钥，下次连接用连接码重新授权。',
 			'music.syncNote' => '与 lx-music 桌面端同步：试听、收藏与自建歌单，服务端按所选模式合并。',
 			'music.syncServer' => '服务端模式',
@@ -16859,6 +16926,9 @@ extension on Translations {
 			'music.clearRecentConfirmTitle' => '清空最近播放？',
 			'music.clearRecentConfirmBody' => '全部播放记录将被移除，此操作无法撤销。',
 			'music.playlistExists' => '同名歌单已存在',
+			'music.songlistSearchUnsupportedDesc' => '当前的音源没有歌单搜索，换一个音源试试。',
+			'music.onlineEmptyDesc' => '换一个分类，或稍后再来看看。',
+			'music.listSearchEmptyDesc' => '换个词，或清空搜索框回到整份歌单。',
 			'navigation.home' => '首页',
 			'navigation.live' => '直播',
 			'navigation.channels' => '频道',
@@ -16952,6 +17022,7 @@ extension on Translations {
 			'popular.inlineAt' => ({required Object platform, required Object query}) => '在 ${platform} 中搜索“${query}”',
 			'popular.backToBrowse' => '返回浏览',
 			'popular.hiddenUnplayable' => ({required int count}) => '已隐藏 ${count} 个暂时不能播放的直播（付费、加锁、仅限 App 等）',
+			'popular.emptyDescription' => '还没有启用的直播平台，先去添加一个。',
 			'recorder.clearFinished' => '清空已完成',
 			'recorder.emptyTitle' => '还没有监控的直播间',
 			'recorder.iptvEmptyTitle' => '还没有频道录制',
@@ -17235,6 +17306,8 @@ extension on Translations {
 			'room.unfollowConfirm' => ({required Object name}) => '不再关注 ${name} 的直播间？',
 			'room.reloadRoom' => '重新打开房间',
 			'room.quality' => '画质',
+			_ => null,
+		} ?? switch (path) {
 			'room.chatColumnWidth' => '聊天列宽度',
 			'room.noChat' => '还没有弹幕',
 			'room.chatConnecting' => '正在连接聊天…',
@@ -17249,8 +17322,6 @@ extension on Translations {
 			'room.emotes' => '表情',
 			'room.emotesEmpty' => '这个房间还没出现过表情',
 			'room.fullscreenOn' => '进入全屏',
-			_ => null,
-		} ?? switch (path) {
 			'room.fullscreenOff' => '退出全屏',
 			'room.fullscreenFailed' => '无法进入全屏',
 			'room.lockControls' => '锁定控件',
@@ -17536,6 +17607,7 @@ extension on Translations {
 			'search.scopeSummaryExcluded' => ({required String count, required String total, required String excluded}) => '同时搜索 ${count} 个平台（共 ${total} 个，已排除 ${excluded} 个），点此查看或修改。',
 			'search.anchorUnsupported' => ({required String site}) => '${site} 不支持主播搜索，请切换到“直播间”。',
 			'search.anchorPlatforms' => ({required String sites}) => '主播搜索支持：${sites}。',
+			'search.webSearchUnavailableDesc' => '链接无效或站点还没有网页版，稍后再试。',
 			'settings.title' => '设置',
 			'settings.navGeneral' => '浏览与窗口',
 			'settings.navPersonalization' => '个性化',
@@ -17748,6 +17820,8 @@ extension on Translations {
 			'settings.proxySystemProbing' => '正在检测系统代理…',
 			'settings.proxySystemResolved' => ({required Object host}) => '系统代理：${host}',
 			'settings.proxySystemNone' => '未检测到系统代理，当前直连。',
+			_ => null,
+		} ?? switch (path) {
 			'settings.proxySystemNotExpressible' => '系统代理是 PAC 脚本或非 HTTP 代理，无法自动套用；请改用手动代理。',
 			'settings.proxySystemUnsupported' => '当前平台没有可读的系统代理设置；请改用手动代理。',
 			'settings.proxySystemFailed' => '系统代理检测失败，当前直连。',
@@ -17763,8 +17837,6 @@ extension on Translations {
 			'settings.githubMirrorCustomDomain' => '自定义加速域名',
 			'settings.githubMirrorCustomDesc' => '以 https:// 开头，拼在原始地址前。',
 			'settings.githubMirrorList' => '镜像地址',
-			_ => null,
-		} ?? switch (path) {
 			'settings.githubMirrorRefresh' => '从远程更新',
 			'settings.githubMirrorRefreshing' => '正在获取远程镜像…',
 			'settings.githubMirrorNever' => '尚未获取远程镜像。',
@@ -18262,6 +18334,8 @@ extension on Translations {
 			'settings.playerGuideEntryPresetDefaultBody' => '清除自定义输出与解码器选择，交给 mpv 自动决定。大多数设备和网络的首选。',
 			'settings.playerGuideEntryPresetAndroidCompatTitle' => 'Android 硬解兼容',
 			'settings.playerGuideEntryPresetAndroidCompatBody' => '改用 mediacodec_embed 直通表面并强制 mediacodec 硬解，花屏、绿屏或音画不同步时使用。仅 Android 显示。',
+			_ => null,
+		} ?? switch (path) {
 			'settings.playerGuideEntryPresetRtxSrTitle' => 'NVIDIA RTX 视频超分',
 			'settings.playerGuideEntryPresetRtxSrBody' => '使用 d3d11va 硬解并叠加 RTX Video Super Resolution 滤镜，把低清源放大观看；会锁定解码器为 d3d11va。仅 Windows 显示。',
 			'settings.playerGuideEntryPresetLowEndTitle' => '低配流畅',
@@ -18277,8 +18351,6 @@ extension on Translations {
 			'settings.playerGuideEntryScaleTitle' => '--scale',
 			'settings.playerGuideEntryScaleBody' => '画面放大算法。lanczos 均衡推荐；ewa_lanczossharp 最锐利；ewa_lanczos4sharpest 专为插帧设计；bilinear/nearest 最快但糊或块状。移动端只提供 lanczos 与 bilinear。',
 			'settings.playerGuideEntryDeinterlaceTitle' => '--deinterlace',
-			_ => null,
-		} ?? switch (path) {
 			'settings.playerGuideEntryDeinterlaceBody' => '反交错处理。直播源基本都是逐行的，保持自动即可；只有老电视信号或采集卡源才需要开启。',
 			'settings.playerGuideEntryDanmakuLoadTitle' => '弹幕较多时减轻负担',
 			'settings.playerGuideEntryDanmakuLoadBody' => '在设置 → 弹幕样式里调低字号、速度或不透明度，或关闭画面飞行弹幕，可显著减轻低配设备的负担。',
@@ -18776,6 +18848,8 @@ extension on Translations {
 			'settings.hongguoCardHot' => '封面热度',
 			'settings.hongguoCardCategory' => '封面分类',
 			'settings.hongguoCardMeta' => '信息行',
+			_ => null,
+		} ?? switch (path) {
 			'settings.hongguoCardSettingsTitle' => '剧集卡片',
 			'settings.hongguoCardPreview' => '卡片预览',
 			'settings.hongguoCardPreviewHint' => '改动会立即反映在这张卡片上。',
@@ -18791,8 +18865,6 @@ extension on Translations {
 			'settings.hongguoQuality1080' => '1080P',
 			'settings.hongguoQuality720' => '720P',
 			'settings.hongguoQuality540' => '540P',
-			_ => null,
-		} ?? switch (path) {
 			'settings.hongguoQuality480' => '480P',
 			'settings.hongguoQuality360' => '360P',
 			'settings.hongguoDeviceReset' => '重置设备身份',
@@ -19020,6 +19092,7 @@ extension on Translations {
 			'settings.checkNow' => '检查',
 			'settings.hongguoPagesGroup' => '页面',
 			'settings.vodAccountGroup' => '账号',
+			'settings.searchNoResultsDesc' => '换个词试试，搜索覆盖名称和分组。',
 			'shield.title' => '弹幕屏蔽',
 			'shield.description' => '按关键词、用户与相似度过滤直播间弹幕，规则保存在本机。',
 			'shield.masterTitle' => '总开关',
@@ -19162,6 +19235,7 @@ extension on Translations {
 			'toolbox.logsSave' => '保存到本地',
 			'toolbox.logsSaved' => '日志已保存',
 			'toolbox.logsSaveFailed' => '日志保存失败',
+			'toolbox.nodeNoSitesDesc' => '先在站点设置里添加要检测的平台。',
 			'vod.searchHint' => '搜索 Bilibili 视频',
 			'vod.idleTitle' => '搜索点播视频',
 			'vod.idleDescription' => '输入关键词搜索 Bilibili 的视频。',
@@ -19288,6 +19362,8 @@ extension on Translations {
 			'vod.finishAction' => '播放结束动作',
 			'vod.finishActionDesc' => '一集播完之后做什么。',
 			'vod.finishPause' => '停在最后一帧',
+			_ => null,
+		} ?? switch (path) {
 			'vod.finishNextPart' => '播放下一分P',
 			'vod.finishExit' => '退出播放',
 			'vod.finishRelated' => '播放相关推荐',
@@ -19305,8 +19381,6 @@ extension on Translations {
 			'vod.cardPreviewState' => '更新至第 12 话',
 			'vod.playbackReset' => '恢复默认播放行为',
 			'vod.playbackResetDesc' => '默认倍速、播完下一分P、显示详情。',
-			_ => null,
-		} ?? switch (path) {
 			'vod.personalTitle' => '我的视频',
 			'vod.personalToView' => '稍后再看',
 			'vod.personalHistory' => '历史',
@@ -19382,6 +19456,8 @@ extension on Translations {
 			'vod.seasonEpisodeProgress' => ({required int index, required int total}) => '第 ${index} 集，共 ${total} 集',
 			'vod.searchHistory' => '搜索历史',
 			'vod.searchHistoryClear' => '清除搜索历史',
+			'vod.episodesEmptyTitle' => '还没有剧集',
+			'vod.episodesEmptyDesc' => '上线后会出现在这里。',
 			'wallpaper.title' => '随机图源',
 			'wallpaper.description' => '按分组从公开随机接口取图，预览后再应用。',
 			'wallpaper.sourceCount' => ({required Object count}) => '${count} 个来源',

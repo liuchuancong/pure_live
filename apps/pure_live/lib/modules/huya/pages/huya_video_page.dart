@@ -338,7 +338,11 @@ final class _ChannelsView extends ConsumerWidget {
           Expanded(
             child: state.groupsLoaded && !state.groupsLoading && state.error == null
                 ? Center(
-                    child: DsEmptyState(icon: const DsIcon(DsIcons.clapperboardPlay), title: Text(t.huya.homeEmpty)),
+                    child: DsEmptyState(
+                      icon: const DsIcon(DsIcons.clapperboardPlay),
+                      title: Text(t.huya.homeEmpty),
+                      description: Text(t.huya.homeEmptyDesc),
+                    ),
                   )
                 : HuyaLoadPanes(
                     loading: state.groupsLoading || !state.groupsLoaded,

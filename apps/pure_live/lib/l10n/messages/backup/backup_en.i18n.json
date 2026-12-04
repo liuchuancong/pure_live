@@ -323,5 +323,6 @@
     "errSignedOut": "Sign in first",
     "errCancelled": "Cancelled",
     "errUnknown": "The action failed ({code: String})"
-  }
+  },
+  "webdavNoFolders": "No subfolders here"
 }

@@ -146,6 +146,7 @@ final class _PopularPageState extends ConsumerState<PopularPage> with WidgetsBin
         child: DsEmptyState(
           icon: const DsIcon(DsIcons.flame),
           title: Text(t.common.empty),
+          description: Text(t.popular.emptyDescription),
           actions: [
             DsButton(
               variant: DsButtonVariant.secondary,

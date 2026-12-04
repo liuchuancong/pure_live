@@ -64,5 +64,6 @@
   "logsLevelLabel": "级别",
   "logsSave": "保存到本地",
   "logsSaved": "日志已保存",
-  "logsSaveFailed": "日志保存失败"
+  "logsSaveFailed": "日志保存失败",
+  "nodeNoSitesDesc": "先在站点设置里添加要检测的平台。"
 }

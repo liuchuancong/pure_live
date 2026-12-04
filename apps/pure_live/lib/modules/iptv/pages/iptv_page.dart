@@ -598,7 +598,11 @@ Widget _channelsEmptyView(BuildContext context, IptvChannelsState channels) {
   final t = context.t;
   if (channels.query.isNotEmpty) {
     return Center(
-      child: DsEmptyState(icon: const DsIcon(DsIcons.searchX), title: Text(t.iptv.noChannelMatch)),
+      child: DsEmptyState(
+        icon: const DsIcon(DsIcons.searchX),
+        title: Text(t.iptv.noChannelMatch),
+        description: Text(t.iptv.noChannelMatchDesc),
+      ),
     );
   }
   if (channels.scope == IptvChannelScope.favourites) {
@@ -611,7 +615,11 @@ Widget _channelsEmptyView(BuildContext context, IptvChannelsState channels) {
     );
   }
   return Center(
-    child: DsEmptyState(icon: const DsIcon(DsIcons.tv), title: Text(t.common.empty)),
+    child: DsEmptyState(
+      icon: const DsIcon(DsIcons.tv),
+      title: Text(t.iptv.channelsEmptyTitle),
+      description: Text(t.iptv.channelsEmptyDesc),
+    ),
   );
 }
 

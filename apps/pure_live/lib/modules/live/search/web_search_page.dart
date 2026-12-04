@@ -277,7 +277,11 @@ final class _WebSearchPageState extends ConsumerState<WebSearchPage> {
             Expanded(
               child: switch (request) {
                 null => Center(
-                  child: DsEmptyState(icon: const DsIcon(DsIcons.globe), title: Text(t.search.webSearchUnavailable)),
+                  child: DsEmptyState(
+                    icon: const DsIcon(DsIcons.globe),
+                    title: Text(t.search.webSearchUnavailable),
+                    description: Text(t.search.webSearchUnavailableDesc),
+                  ),
                 ),
                 _ when !_supported => _unsupported(context, t),
                 _ => Stack(

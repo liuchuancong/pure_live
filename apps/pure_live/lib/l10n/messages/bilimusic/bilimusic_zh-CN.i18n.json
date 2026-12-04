@@ -186,5 +186,6 @@
   "downloadsSearchHint": "搜索已下载或排队曲目…",
   "stageLyrics": "歌词",
   "stageQueue": "队列",
-  "stageRelated": "相关推荐"
+  "stageRelated": "相关推荐",
+  "playlistGoneDesc": "它可能已被删除或设为私密，稍后再来看看。"
 }

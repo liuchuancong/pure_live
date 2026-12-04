@@ -971,7 +971,11 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
                 }
                 if (hits != null && hits.isEmpty) {
                   return Center(
-                    child: DsEmptyState(icon: const DsIcon(DsIcons.searchX), title: Text(t.music.listSearchEmpty)),
+                    child: DsEmptyState(
+                      icon: const DsIcon(DsIcons.searchX),
+                      title: Text(t.music.listSearchEmpty),
+                      description: Text(t.music.listSearchEmptyDesc),
+                    ),
                   );
                 }
                 return ListView.builder(
