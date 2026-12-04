@@ -183,7 +183,11 @@ final class RecordChatWriter {
           if (full) await _rewrite(handle, format, DanmakuFormat.json.encode(_entries));
       }
     }
-    _flushed = _entries.length;
+    // Advance by the snapshot's length, not by the list's current length:
+    // entries `add()`ed while the awaits above ran were never written to
+    // the append formats, and marking them flushed would drop them for
+    // good (the periodic full rewrites only cover ass/json).
+    _flushed += fresh.length;
     if (full) _lastFullWrite = now;
   }
 

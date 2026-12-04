@@ -957,7 +957,10 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
       'busy' => t.recorder.retryJoinBusy,
       'gone' => t.recorder.retryJoinGone,
       'nothing' => t.recorder.retryJoinNothing,
-      _ => t.recorder.retryJoinFailed(error: failure),
+      // The engine's own sentences (a closed store, a capture verb's
+      // refusal) have words here; an unknown one falls to the generic
+      // failure line rather than a raw dump.
+      _ => recorderFailureText(t, failure),
     };
     showDsToast(context: context, title: message, status: DsStatus.warning);
   }
@@ -1122,7 +1125,9 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
             ? t.recorder.startNowCaFailed
             : failure == 'recording-busy'
             ? t.recorder.startNowBusyOther
-            : t.recorder.startNowFailed(error: failure),
+            // The engine's own verbs have words; an unknown one falls to
+            // the generic failure line rather than a raw code.
+            : recorderFailureText(t, failure),
         status: failure == null ? DsStatus.success : DsStatus.danger,
       );
     } on NoRecordableStream catch (error) {
@@ -1136,11 +1141,9 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
       if (mounted) showDsToast(context: context, title: t.recorder.startNowTimeout, status: DsStatus.warning);
     } on Object catch (error) {
       if (mounted) {
-        showDsToast(
-          context: context,
-          title: t.recorder.startNowFailed(error: error.toString()),
-          status: DsStatus.danger,
-        );
+        // A thrown failure's toString carries Exception prefixes and
+        // internals; the mapped vocabulary keeps the toast readable.
+        showDsToast(context: context, title: recorderFailureText(t, '$error'), status: DsStatus.danger);
       }
     }
   }
@@ -1379,7 +1382,11 @@ final class _TaskDetailsPanel extends ConsumerWidget {
 /// drive no longer holds it — the take was moved or deleted under the
 /// sheet, and OpenFile would only guess.
 Future<void> openSavedLocation(BuildContext context, String saved) async {
-  final folder = p.dirname(saved);
+  // The stored path is the take's folder, or the one file the post-recording
+  // steps wrote inside it — always `<name>.mp4` (the task's own folder
+  // reading tests the extension for the same reason). With "auto merge" off
+  // the path names the folder itself, and dirname would open its parent.
+  final folder = saved.toLowerCase().endsWith('.mp4') ? p.dirname(saved) : saved;
   if (Directory(folder).existsSync()) {
     await openDownloadedPath(context, folder, failedTitle: context.t.recorder.openFolderFailed);
     return;
@@ -3088,17 +3095,29 @@ final class _RecordingCacheSectionState extends ConsumerState<_RecordingCacheSec
       _merging = (done: 0, total: stranded.length, name: '');
       _mergeCancelRequested = false;
     });
-    final result = await ref
-        .read(recorderEngineProvider)
-        .moveStrandedTakes(
-          onProgress: (done, total, name) {
-            if (mounted) setState(() => _merging = (done: done, total: total, name: name));
-          },
-          cancelled: () => _mergeCancelRequested,
-        )
-        .whenComplete(() {
-          if (mounted) setState(() => _merging = null);
-        });
+    final ({int moved, int failed}) result;
+    try {
+      result = await ref
+          .read(recorderEngineProvider)
+          .moveStrandedTakes(
+            onProgress: (done, total, name) {
+              if (mounted) setState(() => _merging = (done: done, total: total, name: name));
+            },
+            cancelled: () => _mergeCancelRequested,
+          )
+          .whenComplete(() {
+            if (mounted) setState(() => _merging = null);
+          });
+    } on Object {
+      // A store write mid-move throwing leaves takes half moved; the strip
+      // must still come down and the viewer must hear that it failed — the
+      // call is fired unawaited, so a rethrow would only reach the zone.
+      if (mounted) {
+        setState(() => _merging = null);
+        showDsToast(context: context, title: t.recorder.cacheFailed, status: DsStatus.danger);
+      }
+      return;
+    }
     if (!mounted) return;
     await _measure();
     if (!mounted) return;

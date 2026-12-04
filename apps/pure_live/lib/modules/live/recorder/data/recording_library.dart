@@ -147,7 +147,11 @@ final class RecordingLibraryController extends AsyncNotifier<List<RecordingTake>
     // The tree is re-read when a task settles — see [recordingSettledSignal] —
     // so a take that just finished arrives without the viewer pressing refresh,
     // and a capture ticking its bytes every second does not re-scan the disk.
-    ref.watch(recordingSettledSignalProvider);
+    // The recordings folder is watched too: moving the save location in the
+    // settings must walk the new tree, not keep listing the old one.
+    ref
+      ..watch(recordingSettledSignalProvider)
+      ..watch(appPathsProvider);
     return _scan();
   }
 

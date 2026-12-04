@@ -175,7 +175,13 @@ final class IptvSourcesController extends Notifier<IptvSourcesState> {
     final library = _library();
     final current = library?.playlistById(playlist.id);
     if (library == null || current == null || current.autoUpdate == value) return;
-    await library.updatePlaylist(current.rebuild((b) => b..autoUpdate = value));
+    try {
+      await library.updatePlaylist(current.rebuild((b) => b..autoUpdate = value));
+    } on Object catch (error, stack) {
+      appLog
+          .forCategory('iptv.playlist')
+          .error('auto-update toggle threw', fields: {'name': playlist.name}, error: error, stackTrace: stack);
+    }
   }
 
   /// Turns scheduled updates on or off for every network playlist.
@@ -184,7 +190,13 @@ final class IptvSourcesController extends Notifier<IptvSourcesState> {
     if (library == null) return;
     for (final source in library.playlists) {
       if (!iptvPlaylistIsRemote(source) || source.autoUpdate == value) continue;
-      await library.updatePlaylist(source.rebuild((b) => b..autoUpdate = value));
+      try {
+        await library.updatePlaylist(source.rebuild((b) => b..autoUpdate = value));
+      } on Object catch (error, stack) {
+        appLog
+            .forCategory('iptv.playlist')
+            .error('auto-update toggle threw', fields: {'name': source.name}, error: error, stackTrace: stack);
+      }
     }
   }
 

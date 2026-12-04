@@ -780,11 +780,15 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
           await playback.play(request, preferredBackend: ref.read(playerKernelBackendProvider).id);
           return;
         } on Object catch (retryFailure) {
-          if (isCurrent()) setState(() => _error = '$retryFailure');
+          if (isCurrent()) {
+            appLog.forCategory('player').warning('iptv open retry threw', fields: {'error': '$retryFailure'});
+            setState(() => _error = context.t.iptv.playerOpenFailedDetail);
+          }
           return;
         }
       }
-      setState(() => _error = '$failure');
+      appLog.forCategory('player').warning('iptv open threw', fields: {'error': '$failure'});
+      setState(() => _error = context.t.iptv.playerOpenFailedDetail);
     }
   }
 
@@ -925,9 +929,14 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
   /// fails for real here; the countdown strip says which attempt waits.
   void _onPlaybackFailure(PlayerFailure failure) {
     if (!mounted || _disposed) return;
-    final message = failure.message ?? failure.code.name;
+    // The kernel's failure is a diagnostics record, not a sentence — its
+    // message names sources, engines and addresses in a log's vocabulary.
+    // The card says the localized line; the raw record goes to the log.
+    appLog
+        .forCategory('player')
+        .warning('iptv playback failed', fields: {'code': failure.code.name, 'message': failure.message});
     if (!_hadPlayed || _reconnectAttempts >= _kReconnectMaxAttempts) {
-      setState(() => _error = message);
+      setState(() => _error = context.t.iptv.playerOpenFailedDetail);
       return;
     }
     _scheduleLiveReconnect();

@@ -270,7 +270,14 @@ final class IptvChannelsController extends Notifier<IptvChannelsState> {
   Future<void> toggleFavorite(String channelId) async {
     final library = _library();
     if (library == null) return;
-    await library.toggleFavorite(channelId);
+    try {
+      await library.toggleFavorite(channelId);
+    } on Object {
+      // A store write failing is rare; the heart stays as it was rather
+      // than throwing through the gesture — the page callers fire this
+      // unawaited, and the zapper and player hearts catch the same way.
+      return;
+    }
   }
 
   /// Reads the programme slots again at the current moment, so "what is on
@@ -325,14 +332,11 @@ final class IptvChannelsController extends Notifier<IptvChannelsState> {
     final selected = current.selectedGroup != null && groups.contains(current.selectedGroup)
         ? current.selectedGroup
         : null;
-    // The library's own size, whatever the filter: an empty favourites
-    // list and an empty library are different facts, and the page words
-    // them differently.
-    final everyChannel = [
-      for (final channel in library.zapSequence().channels)
-        if (mine(channel)) channel,
-    ];
-    final libraryCount = favouritesOnly ? everyChannel.length : walk.length;
+    // The library's own size, nothing narrowed away: an empty favourites
+    // list, a source narrowed to zero rows and a truly empty library are
+    // different facts, and the page words them differently — only a
+    // library with no channels at all earns the start view.
+    final libraryCount = library.zapSequence().channels.length;
     final channels = [
       for (final channel in library.zapSequence(group: selected, favouritesOnly: favouritesOnly).channels)
         if (mine(channel) && _matches(channel, current.query)) channel,

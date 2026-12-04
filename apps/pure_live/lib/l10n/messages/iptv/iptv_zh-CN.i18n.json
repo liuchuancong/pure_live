@@ -104,6 +104,7 @@
   "playerIdleTitle": "选择一个频道开始观看",
   "playerIdleHint": "点左侧列表里的任意频道，画面就在这里播放。",
   "playerOpenFailed": "频道播放失败",
+  "playerOpenFailedDetail": "无法播放这条线路，可稍后重试或换一条线路。",
   "reconnectAttempt": "连接中断，正在重连（{attempt}/{total}）…",
   "guideTitle": "节目单",
   "viewRecordings": "查看录像",

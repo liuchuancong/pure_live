@@ -1238,6 +1238,7 @@ class _Translations$iptv$en extends Translations$iptv$zh_CN {
 	@override String get playerIdleTitle => 'Pick a channel to start watching';
 	@override String get playerIdleHint => 'Tap a channel in the list — the picture plays right here.';
 	@override String get playerOpenFailed => 'The channel failed to play';
+	@override String get playerOpenFailedDetail => 'This line could not be played. Retry later or switch to another line.';
 	@override String reconnectAttempt({required Object attempt, required Object total}) => 'Connection lost — reconnecting (${attempt}/${total})…';
 	@override String get guideTitle => 'Guide';
 	@override String get viewRecordings => 'View recordings';
@@ -6414,6 +6415,7 @@ extension on TranslationsEn {
 			'iptv.playerIdleTitle' => 'Pick a channel to start watching',
 			'iptv.playerIdleHint' => 'Tap a channel in the list — the picture plays right here.',
 			'iptv.playerOpenFailed' => 'The channel failed to play',
+			'iptv.playerOpenFailedDetail' => 'This line could not be played. Retry later or switch to another line.',
 			'iptv.reconnectAttempt' => ({required Object attempt, required Object total}) => 'Connection lost — reconnecting (${attempt}/${total})…',
 			'iptv.guideTitle' => 'Guide',
 			'iptv.viewRecordings' => 'View recordings',
@@ -6721,9 +6723,9 @@ extension on TranslationsEn {
 			'music.spectrumStyleCircle' => 'Ring',
 			'music.spectrumStyleWave' => 'Wave',
 			'music.uiReset' => 'Reset display',
-			'music.uiResetDesc' => 'Show every interface element turned off above again',
 			_ => null,
 		} ?? switch (path) {
+			'music.uiResetDesc' => 'Show every interface element turned off above again',
 			'music.searchTypeGroup' => 'Search type',
 			'music.searchTypeSongs' => 'Songs',
 			'music.searchTypeSonglists' => 'Songlists',
@@ -7235,9 +7237,9 @@ extension on TranslationsEn {
 			'music.eqMeterNote' => 'Loudness level meter (M = 400 ms momentary, S = 3 s short-term), not an FFT spectrum — mpv exposes no raw spectrum.',
 			'music.eqNodesTitle' => 'Parametric EQ',
 			'music.eqNodesAdd' => 'Add node',
-			'music.eqNodeFrequency' => 'Frequency',
 			_ => null,
 		} ?? switch (path) {
+			'music.eqNodeFrequency' => 'Frequency',
 			'music.eqNodeQ' => 'Q',
 			'music.eqNodeEnabled' => 'Enable node',
 			'music.eqNodeGain' => 'Gain',
@@ -7749,9 +7751,9 @@ extension on TranslationsEn {
 			'recorder.lastRecordingAt' => ({required Object time}) => 'Last recorded ${time}',
 			'recorder.segmentsCount' => ({required Object count}) => '${count} parts',
 			'recorder.listView' => 'List view',
-			'recorder.gridView' => 'Grid view',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.gridView' => 'Grid view',
 			'recorder.segmentProgress' => ({required Object count, required Object minutes}) => 'Part ${count} · every ${minutes} min',
 			'recorder.roomSettings' => 'Room settings',
 			'recorder.roomCheckTitle' => 'Watch for a live start',
@@ -8263,9 +8265,9 @@ extension on TranslationsEn {
 			'settings.languageEnglish' => 'English',
 			'settings.refreshGroup' => 'Refresh',
 			'settings.followsAutoRefresh' => 'Refresh follows automatically',
-			'settings.followsAutoRefreshDesc' => 'Refreshes the follow list on an interval while the page is open.',
 			_ => null,
 		} ?? switch (path) {
+			'settings.followsAutoRefreshDesc' => 'Refreshes the follow list on an interval while the page is open.',
 			'settings.autoRoomSwitch' => 'Move to the next follow when a room turns unwatchable',
 			'settings.autoRoomSwitchDesc' => 'When a room ends, the next follow takes over.',
 			'settings.liveAlert' => 'Live alerts',
@@ -8777,9 +8779,9 @@ extension on TranslationsEn {
 			'settings.deinterlaceOn' => 'On (interlaced sources only)',
 			'settings.hwdecCodecs' => 'Hardware codecs',
 			'settings.hwdecCodecsDesc' => 'Drop a codec here when it glitches.',
-			'settings.hwdecCodecsAll' => 'All codecs',
 			_ => null,
 		} ?? switch (path) {
+			'settings.hwdecCodecsAll' => 'All codecs',
 			'settings.hwdecCodecsH264Hevc' => 'H264 + HEVC',
 			'settings.hwdecCodecsH264HevcVp9' => 'H264 + HEVC + VP9',
 			'settings.hwdecCodecsH264HevcVp9Av1' => 'H264 + HEVC + VP9 + AV1',
@@ -9291,9 +9293,9 @@ extension on TranslationsEn {
 			'settings.clipboardRoomTitle' => 'Open the room from the clipboard?',
 			'settings.clipboardRoomDesc' => ({required Object platform, required Object roomId}) => 'Found a ${platform} room ${roomId}. Open it?',
 			'settings.clipboardRoomOpen' => 'Open room',
-			'settings.backgroundAudioOnly' => 'Audio only in background',
 			_ => null,
 		} ?? switch (path) {
+			'settings.backgroundAudioOnly' => 'Audio only in background',
 			'settings.backgroundAudioOnlyDesc' => 'Background keeps the sound only; picture returns on resume.',
 			'settings.pauseOnPipClose' => 'Pause when picture-in-picture closes',
 			'settings.pauseOnPipCloseDesc' => 'Closing the mini window pauses; returning resumes.',
@@ -9805,9 +9807,9 @@ extension on TranslationsEn {
 			'vod.favorites' => 'Favourites',
 			'vod.likeNow' => 'Like',
 			'vod.liked' => 'Liked',
-			'vod.likeFailed' => 'Like failed',
 			_ => null,
 		} ?? switch (path) {
+			'vod.likeFailed' => 'Like failed',
 			'vod.followUp' => 'Follow',
 			'vod.followedUp' => 'Following',
 			'vod.followFailed' => 'Follow failed',

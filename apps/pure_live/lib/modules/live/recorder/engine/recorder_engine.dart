@@ -1,6 +1,7 @@
 import 'dart:async' show StreamController, StreamSubscription, Timer, unawaited;
 import 'dart:convert' show utf8;
 import 'dart:io' show Directory, File, FileSystemEntity, FileSystemException, RandomAccessFile;
+import 'dart:math' show min;
 
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -176,6 +177,11 @@ final class _LiveRecording {
   /// only when it re-opens exactly this address. Kept apart from
   /// [leasedFromUrl], which the next round already rewrote.
   String? prefetchedForUrl;
+
+  /// Consecutive lease-mint failures, backing the retry timer off — a
+  /// platform answering nothing would otherwise take a full resolve round
+  /// trip every lead interval for the whole recording.
+  int leaseFailures = 0;
 
   Future<void> quiet() async {
     _quieted = true;
@@ -825,7 +831,9 @@ final class RecorderEngine {
     session.leaseTimer?.cancel();
     session.leaseTimer = null;
     if (lease == null) return;
-    session.leasedFromUrl = sourceUrl;
+    session
+      ..leasedFromUrl = sourceUrl
+      ..leaseFailures = 0;
     final wait = lease.refreshAt.difference(DateTime.now()) - _kLeasePrefetchLead;
     session.leaseTimer = Timer(
       wait.isNegative ? Duration.zero : wait,
@@ -863,8 +871,11 @@ final class RecorderEngine {
       _armLeasePrefetch(session, sourceUrl: stream.line.url, line: stream.line);
     } on Object {
       // Nothing minted: the re-open's own refresh still answers, a round
-      // trip later. Try again on the lead interval's clock.
-      session.leaseTimer = Timer(_kLeasePrefetchLead, () => unawaited(_prefetchLease(session, sourceUrl)));
+      // trip later. Try again on a stretching clock — a platform answering
+      // nothing must not take a full resolve every lead interval.
+      session.leaseFailures += 1;
+      final wait = _kLeasePrefetchLead * (1 << min(session.leaseFailures - 1, 6));
+      session.leaseTimer = Timer(wait, () => unawaited(_prefetchLease(session, sourceUrl)));
     }
   }
 
@@ -1461,7 +1472,15 @@ final class RecorderEngine {
       _finalizeCancelled.remove(target.taskId);
       _finalizing.remove(p.normalize(target.root));
       try {
-        await repository?.finishPostProcessing(target.taskId, expectedStartedAt: target.startedAt, warning: warning);
+        // The finish record failing must not skip the manager's teardown
+        // or the cache trim below — a close that never ran leaks the
+        // FFmpeg session this take just finished with.
+        try {
+          await repository?.finishPostProcessing(target.taskId, expectedStartedAt: target.startedAt, warning: warning);
+        } on Object {
+          // The row stays marked post-processing; the monitor's repair
+          // passes and the task guards pick it up from there.
+        }
         await target.close();
       } finally {
         await release();

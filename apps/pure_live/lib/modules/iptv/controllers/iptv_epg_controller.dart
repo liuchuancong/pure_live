@@ -254,7 +254,13 @@ final class IptvEpgController extends Notifier<IptvEpgState> {
     final library = _library();
     final current = library?.guideSource(source.id);
     if (library == null || current == null || current.autoUpdate == value) return;
-    await library.updateGuideSource(current.rebuild((b) => b..autoUpdate = value));
+    try {
+      await library.updateGuideSource(current.rebuild((b) => b..autoUpdate = value));
+    } on Object catch (error, stack) {
+      appLog
+          .forCategory('iptv.epg')
+          .error('auto-update toggle threw', fields: {'source': source.name}, error: error, stackTrace: stack);
+    }
   }
 
   /// Turns automatic refresh on or off for every network guide — the
@@ -265,7 +271,13 @@ final class IptvEpgController extends Notifier<IptvEpgState> {
     if (library == null) return;
     for (final source in library.guideSources) {
       if (!source.isRemote || source.autoUpdate == value) continue;
-      await library.updateGuideSource(source.rebuild((b) => b..autoUpdate = value));
+      try {
+        await library.updateGuideSource(source.rebuild((b) => b..autoUpdate = value));
+      } on Object catch (error, stack) {
+        appLog
+            .forCategory('iptv.epg')
+            .error('auto-update toggle threw', fields: {'source': source.name}, error: error, stackTrace: stack);
+      }
     }
   }
 

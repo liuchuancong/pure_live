@@ -2,9 +2,52 @@
 
 > 每 20 分钟一轮、按 A–G 队列循环：A music · B live(popular/favorites/history/areas/search) ·
 > C live(multiview/recorder/room)+iptv · D vod+huya · E hongguo+bilimusic ·
-> F layouts/settings/公共组件 · G 复检收口。只保留最近有效记录：第四循环 A–B 在案，
+> F layouts/settings/公共组件 · G 复检收口。只保留最近有效记录：第四循环 A–C 在案，
 > 第三循环 A–G 七轮全文在案，第二循环 A–G 均已压缩为文末摘要表；第一循环 A–G 均已压缩为摘要表
 > （明细见各自 commit 与 DEVIATIONS.md）。
+
+## 轮次 C（第四循环）：multiview/recorder/room+iptv — 2026-12-05
+
+提交：本条所在 commit（18 文件：13 dart + 2 iptv i18n json + 3 生成 g.dart + 本记录）；
+本轮为续作收口：上一进程在审查+修复完成后于提交前中断，工作树遗留全部改动，本进程逐项复核引用符号
+（`recorderFailureText`/`isPostProcessing`/`_chatRetry`/`_openEpoch`/`cacheFailed`/`appPathsProvider` 均
+已在库中）与边界（iptv_play_page `context.t` 前有 `isCurrent()` 守卫、chat_writer `fresh` 快照在 await 前取样、
+room 弹幕输者退场只清自己仍持有的字段）后跑通三件套。新增 i18n 1 键（`iptv.playerOpenFailedDetail`），
+zh/en 同步后 `dart run slang` 成功；`dart format` 13 dart 文件 3 changed；
+`dart analyze lib`：**No issues found!**（首轮 1 个本轮引入 cascade_invocations 提示，按
+areas/favorites/popular 既有 `ref..watch()` 级联惯例收口当场清零）。
+
+### 修复（续作入库 16 项；P1×3、P2×4、P3×9）
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| recorder/engine/recording_chat_writer.dart:189 | **P1** `_flushed = _entries.length` 按列表当前长度推进：await 写盘期间 `add()` 进来的条目未写入追加格式（xml/srt/txt）却被标记已刷，弹幕永久丢失 → `_flushed += fresh.length` 按 await 前快照推进 |
+| live/room/controller/room_controller.dart:1470 | **P1** `_refreshNow` 无代次/身份凭据：切换房间落在在途刷新后，旧房 `mergedWith(fresh)` 合进新房 state → 记取 `_openEpoch`+`state.room?.ref == room.ref` 双凭据 |
+| room_controller.dart:2506 | **P1** 弹幕开连接输者统一 `_closeDanmaku()`：把字段已被新房/房间拆解接管并 dispose 过的旧 pipeline/session 再关一遍，切断新房在用聊天、状态列谎报已连 → 只清 `identical` 仍持有的字段并仅在全归自己时 dispose |
+| recorder/pages/recorder_page.dart:1385 | **P1** `openSavedLocation` 对录像路径无条件 `p.dirname`：auto-merge 关闭时存的是目录本身，dirname 打开其父目录 → `.mp4` 后缀才取 dirname，否则目录即目标 |
+| recorder/engine/recorder_engine.dart:1472 | **P2** `finishPostProcessing` 抛错跳过 `target.close()` 与缓存 trim，泄漏刚收尾的 FFmpeg 会话 → finish 独立 try/catch，teardown 照走 |
+| recorder/engine/recorder_engine.dart:871 | **P2** 租约预取失败按 `_kLeasePrefetchLead` 固定节奏重试：平台无响应则整场录像每拍一次全量 resolve → 连败指数退避（封顶 64×） |
+| recorder/engine/recording_monitor.dart:447 | **P2** 轮询开关关死 force tick：手动刷新被开关否决 → 仅定时扫场让路，force tick 继续 |
+| recorder/data/recording_settings.dart:330 | **P2** `pollingEnabled`/`autoStartOnBoot` 只写不读，重启被构造默认静默翻回 → 读回（setter 与备份恢复仍写入） |
+| iptv/controllers/iptv_controller.dart:332 | **P2** 收藏空态与「源过滤到零行」混为一谈，源缩到零行时误给起始页 → `libraryCount` 改库全量，仅真空库出起始视图 |
+| live/room/controller/room_controller.dart:2334 | **P2** 手动重试刚连上，排程中的自动重连定时器随后触发把好会话拆掉重连 → `_openDanmaku` 进场先取消 `_chatRetry` |
+| iptv/pages/iptv_play_page.dart:780/792/925 | **P2** 播放失败卡直接展示内核诊断串（源/引擎/地址词汇），`'$failure'` 洗进 UI → 卡片走新键 `playerOpenFailedDetail` 本地化句子，原始记录入 appLog |
+| iptv/pages/iptv_recent_page.dart:336 | **P3** 「昨天」用 24h 减法：DST 变更日零点落出日界，整桶漏分 → 归一化日历日 `DateTime(y, m, d-1)` |
+| iptv/controllers/iptv_controller.dart:270 | **P3** `toggleFavorite` 存储写失败穿越手势抛出 → 吞掉保持心形原状（页面调用方 unawaited，zapper/播放页心形同法捕获） |
+| iptv/controllers/iptv_epg_controller.dart:254/269、iptv_sources_controller.dart:175/188 | **P3** 节目单/播放表 auto-update 开关写库失败穿越手势 → try/catch + appLog |
+| recorder/pages/recorder_library_pane.dart:804 | **P3** 批量删除时单行 store 写失败中断整批删除 → 逐行 try/catch，余行继续、末尾 rescan 照跑 |
+| recorder/pages/recorder_page.dart:957/1125/1141 | **P3** `retryJoin`/`startNow` 未知失败码把引擎原句/`Exception:` 前缀直接上 toast → 收口 `recorderFailureText` 词汇表 |
+| recorder/pages/recorder_page.dart:3095 | **P3** `_mergeStranded` 调 `moveStrandedTakes` 无 try/catch：store 写一半抛错后 `_merging` 条永不落、调用方 unawaited 只进 zone → 捕获落条 + `cacheFailed` toast |
+| recorder/data/recording_library.dart:153 | **P3** 库订阅未 watch `appPathsProvider`：设置里改保存目录后仍扫旧树 → 补 watch（级联惯例）；修复过程中引入的 cascade_invocations 提示同步收口 |
+
+检查过但无需改动：multiview 全目录（第三循环已 28 项深修，本轮 diff 内无新问题）、
+iptv 其余页面/控制器、room UI 层、recorder 引擎其余文件。
+
+命令结果：
+- dart format：13 文件 3 changed（epg/sources 控制器与 play_page 行长归一）+ recording_library 收口后再格式化
+- dart run slang：成功（新键 `iptv.playerOpenFailedDetail`，3 个生成 g.dart 更新）
+- dart analyze lib：No issues found!
+未做运行时视觉验证，等用户构建后实测。
 
 ## 轮次 B（第四循环）：live 五子模块第四遍 — 2026-12-05
 

@@ -1418,6 +1418,11 @@ final class RoomController extends Notifier<RoomState> {
 
   /// Moves playback to the line at [index] without re-reading the plan.
   Future<void> selectLine(int index) async {
+    // The pick is the newest word on the plan: a sweep still resolving — a
+    // quality switch, a lease renewal — must not land its `play` afterwards
+    // and start over at line zero, nor write the engine's reset source
+    // index over the line just chosen.
+    _playbackPlanEpoch++;
     state = _with(lineIndex: index);
     // A line switch over no committed handle — the picker's way out of a
     // failed open — stages a fresh sweep, whose staged player carries the
@@ -1467,8 +1472,11 @@ final class RoomController extends Notifier<RoomState> {
       if (manual && state.handle == null) await open(platform: platform, roomId: roomId);
       return;
     }
+    final epoch = _openEpoch;
     final answer = await capability.getRoomForRefresh(roomId: roomId);
-    if (!ref.mounted) return;
+    // The room this refresh was asked for: a switch landing mid-flight must
+    // not merge the old room into the new room's state.
+    if (!ref.mounted || epoch != _openEpoch || state.room?.ref != room.ref) return;
     answer.match((error) {
       appLog
           .forCategory('room')
@@ -2325,6 +2333,12 @@ final class RoomController extends Notifier<RoomState> {
   }
 
   Future<void> _openDanmaku(LiveDanmakuProvider provider, LiveRoom room) async {
+    // This open is the newest word on the chat: an automatic retry still
+    // waiting its beat must not fire underneath a manual retry (or a login
+    // reopen) that just connected — it would tear the working session down
+    // and reconnect for nothing.
+    _chatRetry?.cancel();
+    _chatRetry = null;
     final epoch = _danmakuEpoch;
     _danmakuOpeningEpoch = epoch;
     _setChat(RoomChatStatus.connecting);
@@ -2489,9 +2503,23 @@ final class RoomController extends Notifier<RoomState> {
     _pipeline = pipeline;
     await pipeline.start(platform: room.ref.platform, roomId: room.ref.roomId);
     if (!_danmakuCurrent(epoch, room)) {
-      // This install lost: what it already opened (pipeline and session)
-      // leaves together, the room's own teardown of them.
-      await _closeDanmaku();
+      // This install lost. What it opened leaves only while the room still
+      // holds it: whoever took the fields — a newer install or the room's
+      // own teardown — has already retired and disposed these very objects,
+      // and closing the fields here would cut the newer install's working
+      // chat down and leave the column saying connected over a dead socket.
+      final ours = identical(_pipeline, pipeline) && identical(_danmaku, session);
+      if (identical(_pipeline, pipeline)) _pipeline = null;
+      if (identical(_danmaku, session)) _danmaku = null;
+      if (ours) {
+        await pipeline.dispose();
+        try {
+          await session.disconnect();
+        } on Object {
+          // A connection that is already gone needs no goodbye.
+        }
+        await session.dispose();
+      }
       return;
     }
     _chat = session.events.listen(_onSiteMessage, onDone: () => _onChatClosed(from: session));

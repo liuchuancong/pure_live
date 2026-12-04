@@ -330,13 +330,17 @@ final class RecordingSettingsController extends Notifier<RecordingSettings> {
         kRecordingCacheLimitMinMb,
         kRecordingCacheLimitMaxMb,
       ),
-      // The check and the launch pass are on by design (the constructor's
+      // The check and the launch pass are on by default (the constructor's
       // defaults): each room owns its cadence, and the page no longer offers a
-      // switch that would strand every room.
+      // switch that would strand every room. The two flags still read back —
+      // their setters and the backup restore keep writing them, and a key
+      // only written never read would silently flip back on every start.
       schedule: RecordingScheduleSettings(
         liveCheckSeconds: (_storedInt('recorder.liveCheckSeconds') ?? 30).clamp(10, 300),
         checkBackoffEnabled: _storedBool('recorder.checkBackoffEnabled') ?? false,
         maxCheckSeconds: (_storedInt('recorder.maxCheckSeconds') ?? 300).clamp(60, 3600),
+        pollingEnabled: _storedBool('recorder.pollingEnabled') ?? true,
+        autoStartOnBoot: _storedBool('recorder.autoStartOnBoot') ?? true,
       ),
       network: RecordingNetworkSettings(
         readTimeoutSeconds: (_storedInt('recorder.rwTimeout') ?? 15).clamp(5, 120),

@@ -3404,6 +3404,9 @@ class Translations$iptv$zh_CN {
 	/// zh-CN: '频道播放失败'
 	String get playerOpenFailed => '频道播放失败';
 
+	/// zh-CN: '无法播放这条线路，可稍后重试或换一条线路。'
+	String get playerOpenFailedDetail => '无法播放这条线路，可稍后重试或换一条线路。';
+
 	/// zh-CN: '连接中断，正在重连（{attempt}/{total}）…'
 	String reconnectAttempt({required Object attempt, required Object total}) => '连接中断，正在重连（${attempt}/${total}）…';
 
@@ -16123,6 +16126,7 @@ extension on Translations {
 			'iptv.playerIdleTitle' => '选择一个频道开始观看',
 			'iptv.playerIdleHint' => '点左侧列表里的任意频道，画面就在这里播放。',
 			'iptv.playerOpenFailed' => '频道播放失败',
+			'iptv.playerOpenFailedDetail' => '无法播放这条线路，可稍后重试或换一条线路。',
 			'iptv.reconnectAttempt' => ({required Object attempt, required Object total}) => '连接中断，正在重连（${attempt}/${total}）…',
 			'iptv.guideTitle' => '节目单',
 			'iptv.viewRecordings' => '查看录像',
@@ -16430,9 +16434,9 @@ extension on Translations {
 			'music.spectrumStyleCircle' => '圆形',
 			'music.spectrumStyleWave' => '波形',
 			'music.uiReset' => '恢复默认显示',
-			'music.uiResetDesc' => '重新显示上面关闭的全部界面元素',
 			_ => null,
 		} ?? switch (path) {
+			'music.uiResetDesc' => '重新显示上面关闭的全部界面元素',
 			'music.searchTypeGroup' => '搜索类型',
 			'music.searchTypeSongs' => '歌曲',
 			'music.searchTypeSonglists' => '歌单',
@@ -16944,9 +16948,9 @@ extension on Translations {
 			'music.eqMeterNote' => '响度表（M=400ms 瞬时，S=3s 短期），不是 FFT 频谱——mpv 不提供原始频谱。',
 			'music.eqNodesTitle' => '参数均衡器',
 			'music.eqNodesAdd' => '添加节点',
-			'music.eqNodeFrequency' => '频率',
 			_ => null,
 		} ?? switch (path) {
+			'music.eqNodeFrequency' => '频率',
 			'music.eqNodeQ' => 'Q 值',
 			'music.eqNodeEnabled' => '启用节点',
 			'music.eqNodeGain' => '增益',
@@ -17458,9 +17462,9 @@ extension on Translations {
 			'recorder.lastRecordingAt' => ({required Object time}) => '上次录制于 ${time}',
 			'recorder.segmentsCount' => ({required Object count}) => '${count} 段',
 			'recorder.listView' => '列表视图',
-			'recorder.gridView' => '网格视图',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.gridView' => '网格视图',
 			'recorder.segmentProgress' => ({required Object count, required Object minutes}) => '第 ${count} 段 · 每 ${minutes} 分钟一段',
 			'recorder.roomSettings' => '房间设置',
 			'recorder.roomCheckTitle' => '启用开播检测',
@@ -17972,9 +17976,9 @@ extension on Translations {
 			'settings.languageEnglish' => 'English',
 			'settings.refreshGroup' => '刷新',
 			'settings.followsAutoRefresh' => '关注自动刷新',
-			'settings.followsAutoRefreshDesc' => '停留在关注页时按间隔刷新关注列表。',
 			_ => null,
 		} ?? switch (path) {
+			'settings.followsAutoRefreshDesc' => '停留在关注页时按间隔刷新关注列表。',
 			'settings.autoRoomSwitch' => '当前房间不可看时自动换到下一个关注',
 			'settings.autoRoomSwitchDesc' => '下播或播不了时，换下一个在播关注。',
 			'settings.liveAlert' => '开播提醒',
@@ -18486,9 +18490,9 @@ extension on Translations {
 			'settings.deinterlaceOn' => '开启（隔行源才需要）',
 			'settings.hwdecCodecs' => '硬解编码范围',
 			'settings.hwdecCodecsDesc' => '某编码黑屏或花屏时，将它移出列表。',
-			'settings.hwdecCodecsAll' => '全部编码格式',
 			_ => null,
 		} ?? switch (path) {
+			'settings.hwdecCodecsAll' => '全部编码格式',
 			'settings.hwdecCodecsH264Hevc' => 'H264 + HEVC',
 			'settings.hwdecCodecsH264HevcVp9' => 'H264 + HEVC + VP9',
 			'settings.hwdecCodecsH264HevcVp9Av1' => 'H264 + HEVC + VP9 + AV1',
@@ -19000,9 +19004,9 @@ extension on Translations {
 			'settings.clipboardRoomTitle' => '打开剪贴板中的直播间？',
 			'settings.clipboardRoomDesc' => ({required Object platform, required Object roomId}) => '检测到 ${platform} 直播间 ${roomId}，打开？',
 			'settings.clipboardRoomOpen' => '打开直播间',
-			'settings.backgroundAudioOnly' => '后台仅音频',
 			_ => null,
 		} ?? switch (path) {
+			'settings.backgroundAudioOnly' => '后台仅音频',
 			'settings.backgroundAudioOnlyDesc' => '后台只保留声音，回前台恢复画面。',
 			'settings.pauseOnPipClose' => '关闭画中画时暂停',
 			'settings.pauseOnPipCloseDesc' => '关小窗即暂停，回应用继续。',
@@ -19514,9 +19518,9 @@ extension on Translations {
 			'vod.favorites' => '收藏',
 			'vod.likeNow' => '点赞',
 			'vod.liked' => '已点赞',
-			'vod.likeFailed' => '点赞失败',
 			_ => null,
 		} ?? switch (path) {
+			'vod.likeFailed' => '点赞失败',
 			'vod.followUp' => '关注',
 			'vod.followedUp' => '已关注',
 			'vod.followFailed' => '关注失败',

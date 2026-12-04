@@ -336,7 +336,9 @@ final class _IptvRecentPageState extends ConsumerState<IptvRecentPage> {
     DateTime now,
   ) {
     final today = iptvStartOfDay(now);
-    final yesterday = today.subtract(const Duration(days: 1));
+    // Normalized calendar math, not a 24h subtraction: on DST shift days a
+    // subtracted midnight lands off the day boundary and nothing matches.
+    final yesterday = DateTime(today.year, today.month, today.day - 1);
     final buckets = <(String, List<_Watched>)>[(t.iptv.today, []), (t.iptv.yesterday, []), (t.iptv.recentEarlier, [])];
     for (final row in rows) {
       final day = iptvStartOfDay(row.entry.watchedAt);

@@ -104,6 +104,7 @@
   "playerIdleTitle": "Pick a channel to start watching",
   "playerIdleHint": "Tap a channel in the list — the picture plays right here.",
   "playerOpenFailed": "The channel failed to play",
+  "playerOpenFailedDetail": "This line could not be played. Retry later or switch to another line.",
   "reconnectAttempt": "Connection lost — reconnecting ({attempt}/{total})…",
   "guideTitle": "Guide",
   "viewRecordings": "View recordings",

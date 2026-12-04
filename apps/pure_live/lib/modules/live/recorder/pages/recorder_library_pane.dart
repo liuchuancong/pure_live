@@ -804,19 +804,25 @@ final class _RecorderLibraryPaneState extends ConsumerState<RecorderLibraryPane>
       final current = ref.read(recordingTasksProvider).tasks.where((task) => task.id == original.id).firstOrNull;
       if (current == null || !current.startedAt.isAtSameMomentAs(original.startedAt)) continue;
       if (!taskOwnsFile(current, file)) continue;
-      if (current.state == RecordingTaskState.stopped) {
-        await store.setStopped(
-          current.id,
-          expectedStartedAt: current.startedAt,
-          filePath: current.takeDirectory,
-          bytes: 0,
-          warning: kRecordingFileDeletedWarning,
-        );
-      } else {
-        // A waiting or failed row keeps its own state — only the gone
-        // file's record clears, or the card reads 文件已删除 over a
-        // subscription that is about to start.
-        await store.add(current.copyWith(filePath: current.takeDirectory, bytes: 0));
+      try {
+        if (current.state == RecordingTaskState.stopped) {
+          await store.setStopped(
+            current.id,
+            expectedStartedAt: current.startedAt,
+            filePath: current.takeDirectory,
+            bytes: 0,
+            warning: kRecordingFileDeletedWarning,
+          );
+        } else {
+          // A waiting or failed row keeps its own state — only the gone
+          // file's record clears, or the card reads 文件已删除 over a
+          // subscription that is about to start.
+          await store.add(current.copyWith(filePath: current.takeDirectory, bytes: 0));
+        }
+      } on Object {
+        // One row's record failing to follow its deleted folder must not
+        // strand the batch: the remaining takes still go, and the single
+        // rescan below still runs.
       }
     }
     // Each take's tree scan is a full walk of the library root, so the batch

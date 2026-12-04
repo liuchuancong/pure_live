@@ -147,6 +147,11 @@ final class RecordingLiveMonitor {
       final repository = await _ref.read(recordingRepositoryProvider.future);
       for (final task in repository.list()) {
         if (!task.postProcessing) continue;
+        // This process's own finalize counts as live, whatever the probe
+        // says: the lock is per-process on POSIX, so a probe from here
+        // cannot see the hold a retry this boot just started — only the
+        // engine's registry knows it.
+        if (_ref.read(recorderEngineProvider).isPostProcessing(task.id)) continue;
         // The take's own folder, read from the row: whether the path it names
         // is a file or the directory, and whether anything is there at all.
         final take = task.takeDirectory;
@@ -439,7 +444,9 @@ final class RecordingLiveMonitor {
           if (current.state != RecordingTaskState.stopped && current.state != RecordingTaskState.failed) continue;
           await notifier.add(current.copyWith(state: RecordingTaskState.waiting));
         }
-        if (!_ref.read(recordingSettingsProvider).schedule.pollingEnabled) return;
+        // A force tick (a manual refresh) starts the room it answered for
+        // even with polling off — only the scheduled sweep bows out early.
+        if (!_ref.read(recordingSettingsProvider).schedule.pollingEnabled && !force) return;
         _failures.remove(task.id);
         final site = _ref.read(sitesProvider).getById(task.platform);
         if (site == null) continue;
