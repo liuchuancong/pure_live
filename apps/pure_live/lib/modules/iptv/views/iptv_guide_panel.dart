@@ -75,6 +75,7 @@ final class IptvGuidePanel extends ConsumerStatefulWidget {
     required this.catchup,
     required this.onCatchup,
     required this.onBackToLive,
+    this.docked = false,
     super.key,
   });
 
@@ -82,6 +83,10 @@ final class IptvGuidePanel extends ConsumerStatefulWidget {
   final EpgProgramme? catchup;
   final Future<void> Function(EpgProgramme programme) onCatchup;
   final Future<void> Function() onBackToLive;
+
+  /// True when docked beside the video in a fixed-height sidebar rather than
+  /// presented in a modal sheet: scrolls its own list and never pops a route.
+  final bool docked;
 
   @override
   ConsumerState<IptvGuidePanel> createState() => _IptvGuidePanelState();
@@ -117,35 +122,77 @@ final class _IptvGuidePanelState extends ConsumerState<IptvGuidePanel> {
     final nextDay = DateTime(_day.year, _day.month, _day.day + 1);
     final schedule =
         library?.schedule(widget.channel, from: _day, span: nextDay.difference(_day)) ?? const <EpgProgramme>[];
+    final Widget scheduleBody;
+    if (library != null && library.guideKeyFor(widget.channel) == null) {
+      scheduleBody = Center(
+        child: DsEmptyState(icon: const DsIcon(DsIcons.calendarDays), title: Text(t.iptv.noGuide)),
+      );
+    } else if (schedule.isEmpty) {
+      scheduleBody = Center(
+        child: DsEmptyState(icon: const DsIcon(DsIcons.calendarDays), title: Text(t.iptv.guideEmpty)),
+      );
+    } else if (widget.docked) {
+      scheduleBody = ListView.builder(
+        padding: const EdgeInsets.only(bottom: DsSpace.s12),
+        itemCount: schedule.length,
+        itemBuilder: (context, index) => IptvGuideRow(
+          channel: widget.channel,
+          programme: schedule[index],
+          now: now,
+          catchup: widget.catchup,
+          onCatchup: _play,
+        ),
+      );
+    } else {
+      scheduleBody = DsListSection(
+        children: [
+          for (final programme in schedule)
+            IptvGuideRow(
+              channel: widget.channel,
+              programme: programme,
+              now: now,
+              catchup: widget.catchup,
+              onCatchup: _play,
+            ),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s12,
       children: [
-        Row(
-          spacing: DsSpace.s4,
-          children: [
-            DsButton.icon(
-              variant: DsButtonVariant.ghost,
-              size: DsSize.sm,
-              semanticLabel: t.iptv.previousDay,
-              onPressed: () => setState(() => _day = DateTime(_day.year, _day.month, _day.day - 1)),
-              icon: const DsIcon(DsIcons.chevronLeft),
-            ),
-            Expanded(
-              child: Text(
-                iptvDayLabel(t, _day, now),
-                textAlign: TextAlign.center,
-                style: theme.typography.bodyStrong.copyWith(color: colors.text),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: DsSpace.s4, vertical: DsSpace.s3),
+          decoration: DsBoxDecoration(
+            color: colors.control,
+            borderRadius: BorderRadius.circular(theme.radii.control(10)),
+          ),
+          child: Row(
+            spacing: DsSpace.s4,
+            children: [
+              DsButton.icon(
+                variant: DsButtonVariant.ghost,
+                size: DsSize.sm,
+                semanticLabel: t.iptv.previousDay,
+                onPressed: () => setState(() => _day = DateTime(_day.year, _day.month, _day.day - 1)),
+                icon: const DsIcon(DsIcons.chevronLeft, size: 16),
               ),
-            ),
-            DsButton.icon(
-              variant: DsButtonVariant.ghost,
-              size: DsSize.sm,
-              semanticLabel: t.iptv.nextDay,
-              onPressed: () => setState(() => _day = nextDay),
-              icon: const DsIcon(DsIcons.chevronRight),
-            ),
-          ],
+              Expanded(
+                child: Text(
+                  iptvDayLabel(t, _day, now),
+                  textAlign: TextAlign.center,
+                  style: theme.typography.bodyStrong.copyWith(color: colors.text),
+                ),
+              ),
+              DsButton.icon(
+                variant: DsButtonVariant.ghost,
+                size: DsSize.sm,
+                semanticLabel: t.iptv.nextDay,
+                onPressed: () => setState(() => _day = nextDay),
+                icon: const DsIcon(DsIcons.chevronRight, size: 16),
+              ),
+            ],
+          ),
         ),
         if (widget.catchup != null)
           DsButton(
@@ -154,38 +201,18 @@ final class _IptvGuidePanelState extends ConsumerState<IptvGuidePanel> {
             onPressed: () => unawaited(_backToLive()),
             child: Text(t.iptv.backToLive),
           ),
-        if (library != null && library.guideKeyFor(widget.channel) == null)
-          Center(
-            child: DsEmptyState(icon: const DsIcon(DsIcons.list), title: Text(t.iptv.noGuide)),
-          )
-        else if (schedule.isEmpty)
-          Center(
-            child: DsEmptyState(icon: const DsIcon(DsIcons.list), title: Text(t.iptv.guideEmpty)),
-          )
-        else
-          DsListSection(
-            children: [
-              for (final programme in schedule)
-                IptvGuideRow(
-                  channel: widget.channel,
-                  programme: programme,
-                  now: now,
-                  catchup: widget.catchup,
-                  onCatchup: _play,
-                ),
-            ],
-          ),
+        if (widget.docked) Expanded(child: scheduleBody) else scheduleBody,
       ],
     );
   }
 
   Future<void> _play(EpgProgramme programme) async {
-    Navigator.of(context).pop();
+    if (!widget.docked) Navigator.of(context).pop();
     await widget.onCatchup(programme);
   }
 
   Future<void> _backToLive() async {
-    Navigator.of(context).pop();
+    if (!widget.docked) Navigator.of(context).pop();
     await widget.onBackToLive();
   }
 }
@@ -339,10 +366,15 @@ final class IptvGuideRow extends ConsumerWidget {
         final narrow =
             constraints.maxWidth < LiveWindow.sheet || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
         final clock = IptvProgrammeTimes(start: programme.start, stop: programme.stop, live: live);
-        return Container(
-          margin: const EdgeInsets.fromLTRB(DsSpace.s6, DsSpace.s3, DsSpace.s6, DsSpace.s3),
-          padding: const EdgeInsets.symmetric(horizontal: DsSpace.s6, vertical: DsSpace.s8),
-          decoration: BoxDecoration(color: marked ? colors.accentTint : null, borderRadius: BorderRadius.circular(8)),
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          margin: const EdgeInsets.fromLTRB(DsSpace.s4, DsSpace.s3, DsSpace.s4, DsSpace.s3),
+          padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: DsSpace.s8),
+          decoration: DsBoxDecoration(
+            color: marked ? colors.accentTint : null,
+            borderRadius: BorderRadius.circular(10),
+            shadows: marked ? [DsShadow.innerRing(colors.accent.withValues(alpha: 0.35))] : const [],
+          ),
           child: narrow
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,

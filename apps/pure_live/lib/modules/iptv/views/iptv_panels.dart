@@ -70,7 +70,7 @@ final class IptvPlaylistMenu extends StatelessWidget {
         DsMenuItem(checked: activeId == null, label: Text(t.iptv.sourceAll), onPressed: () => onSelect(null)),
         for (final source in playlists)
           DsMenuItem(
-            leading: const DsIcon(DsIcons.server, size: 16),
+            leading: const DsIcon(DsIcons.rss, size: 16),
             checked: source.id == activeId,
             label: Text(source.name),
             onPressed: () => onSelect(source.id),
@@ -83,7 +83,7 @@ final class IptvPlaylistMenu extends StatelessWidget {
         size: DsSize.sm,
         semanticLabel: t.iptv.sourceLabel,
         loading: loading,
-        leading: showLeadingIcon ? const DsIcon(DsIcons.server, size: 14) : null,
+        leading: showLeadingIcon ? const DsIcon(DsIcons.rss, size: 14) : null,
         trailing: showLeadingIcon ? null : const DsIcon(DsIcons.chevronDown, size: 14),
         onPressed: controller.toggle,
         child: ConstrainedBox(
@@ -285,6 +285,7 @@ final class IptvIconAction extends StatelessWidget {
     this.destructive = false,
     this.busy = false,
     this.color,
+    this.filled = false,
     super.key,
   });
 
@@ -306,6 +307,9 @@ final class IptvIconAction extends StatelessWidget {
   /// A tone of its own (a favourited heart's accent); null follows the
   /// muted/danger rule.
   final Color? color;
+
+  /// Draws the glyph solid (a favourited heart).
+  final bool filled;
 
   @override
   Widget build(BuildContext context) {
@@ -335,6 +339,7 @@ final class IptvIconAction extends StatelessWidget {
                     color: !enabled
                         ? colors.textSubtle
                         : color ?? (destructive ? colors.danger.fill : colors.textMuted),
+                    fill: filled ? true : null,
                   ),
           );
         },
@@ -490,24 +495,36 @@ final class IptvChannelTile extends StatelessWidget {
             onPressed: onOpenGuide,
           ),
         DsMenuItem(
-          leading: const DsIcon(DsIcons.heart, size: 16),
+          leading: DsIcon(
+            channel.favorite ? DsIcons.heart : DsIcons.heartPlus,
+            size: 16,
+            fill: channel.favorite ? true : null,
+            color: channel.favorite ? colors.danger.signal : null,
+          ),
           label: Text(channel.favorite ? t.iptv.unfavouriteAction : t.iptv.favouriteAction),
           onPressed: onToggleFavourite,
         ),
       ],
       child: Padding(
         padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s4, vertical: DsSpace.s3),
-        child: Container(
-          decoration: BoxDecoration(color: selected ? colors.accentTint : null, borderRadius: BorderRadius.circular(10)),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOutCubic,
+          decoration: DsBoxDecoration(
+            color: selected ? colors.accentTint : null,
+            borderRadius: BorderRadius.circular(10),
+            shadows: selected ? [DsShadow.innerRing(colors.accent.withValues(alpha: 0.28))] : const [],
+          ),
           child: DsListRow(
             semanticLabel: channel.entry.name,
             leading: Row(
               mainAxisSize: MainAxisSize.min,
               spacing: DsSpace.s6,
               children: [
-                Container(
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
                   width: 3,
-                  height: 30,
+                  height: selected ? 28 : 14,
                   decoration: BoxDecoration(
                     color: selected ? colors.accent : const Color(0x00000000),
                     borderRadius: BorderRadius.circular(2),
@@ -526,23 +543,46 @@ final class IptvChannelTile extends StatelessWidget {
               ),
             ),
             description: onAir
-                ? Row(
-                    spacing: DsSpace.s6,
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
+                    spacing: 4,
                     children: [
-                      Container(
-                        width: 5,
-                        height: 5,
-                        decoration: BoxDecoration(color: colors.accent, shape: BoxShape.circle),
+                      Row(
+                        spacing: DsSpace.s6,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 5,
+                            height: 5,
+                            decoration: BoxDecoration(color: colors.accent, shape: BoxShape.circle),
+                          ),
+                          Flexible(
+                            child: Text(
+                              current.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.typography.caption.copyWith(color: colors.textMuted),
+                            ),
+                          ),
+                        ],
                       ),
-                      Flexible(
-                        child: Text(
-                          current.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.typography.caption.copyWith(color: colors.textMuted),
+                      if (slot?.progress case final progress?)
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(2),
+                          child: SizedBox(
+                            height: 2,
+                            child: Stack(
+                              children: [
+                                Positioned.fill(child: ColoredBox(color: colors.border.withValues(alpha: 0.45))),
+                                FractionallySizedBox(
+                                  widthFactor: progress.clamp(0.0, 1.0),
+                                  child: ColoredBox(color: colors.accent),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                      ),
                     ],
                   )
                 : groupLine == null
@@ -559,10 +599,13 @@ final class IptvChannelTile extends StatelessWidget {
               children: [
                 if (selected) const IptvOnAirEqualizer(),
                 IptvIconAction(
-                  icon: DsIcons.heart,
+                  // The live room card's heart pair: heart-plus invites the
+                  // first favouriting, the heart solid and red holds it.
+                  icon: channel.favorite ? DsIcons.heart : DsIcons.heartPlus,
                   label: channel.favorite ? t.iptv.unfavouriteAction : t.iptv.favouriteAction,
                   onPressed: onToggleFavourite,
-                  color: channel.favorite ? colors.accent : null,
+                  color: channel.favorite ? colors.danger.signal : null,
+                  filled: channel.favorite,
                 ),
               ],
             ),

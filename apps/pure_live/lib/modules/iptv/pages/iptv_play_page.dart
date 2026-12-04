@@ -27,8 +27,9 @@ import 'package:pure_live/modules/iptv/controllers/iptv_recent.dart' show iptvRe
 import 'package:pure_live/modules/iptv/controllers/iptv_reminders.dart' show IptvReminder, iptvRemindersProvider;
 import 'package:pure_live/modules/iptv/controllers/iptv_user_agent.dart'
     show iptvHeadersWithUserAgent, iptvUserAgentProvider;
-import 'package:pure_live/modules/iptv/views/iptv_channel_board.dart' show IptvChannelBoard;
-import 'package:pure_live/modules/iptv/views/iptv_guide_panel.dart' show catchupUrlOf, iptvClockLabel, showIptvGuide;
+import 'package:pure_live/modules/iptv/views/iptv_channel_board.dart' show IptvCompactChannelBar;
+import 'package:pure_live/modules/iptv/views/iptv_guide_panel.dart'
+    show IptvGuidePanel, catchupUrlOf, iptvClockLabel, showIptvGuide;
 import 'package:pure_live/modules/iptv/views/iptv_zapper.dart' show IptvZapper;
 import 'package:pure_live/modules/live/recorder/recorder.dart';
 import 'package:pure_live/modules/live/room/player/sleep_timer.dart' show SleepTimerController, sleepTimerProvider;
@@ -249,6 +250,11 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
   /// Whether the channel panel (groups, channels, guide) covers the picture.
   bool _zapperOpen = false;
 
+  /// User override for the docked right-side EPG sidebar on desktop/tablet.
+  /// Null uses the smart default (open on wide standalone, collapsed when
+  /// embedded beside the channel browser).
+  bool? _guideSidebarOpen;
+
   /// Whether the picture is locked against adjustment (the reference's
   /// LockButton): locked, the bars and the capsule are gone and the picture
   /// answers nothing but its own unlock — the room's rule, on the channel
@@ -283,6 +289,9 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
   /// a stream that played — a channel that never opened has a dead address,
   /// and retrying it five times only delays the error.
   bool _hadPlayed = false;
+
+  /// Watchdog for live IPTV streams stuck buffering on a half-open TCP socket.
+  Timer? _stallTimer;
 
   /// Whether the "channel missing" error on screen came from a deep link
   /// that outran the library's load (the library's first value retries the
@@ -554,6 +563,7 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
     _volumeHudTimer?.cancel();
     _reconnectTimer?.cancel();
     _reconnectStableTimer?.cancel();
+    _stallTimer?.cancel();
     _seekTicker?.cancel();
     _cursorTimer?.cancel();
     _pageFocus.dispose();
@@ -683,7 +693,7 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
         PlayerSource.of(
           id: SourceId('$idPrefix:$index'),
           uri: Uri.parse(url),
-          type: SourceType.live,
+          type: replay == null ? SourceType.live : SourceType.remote,
           protocol: SourceProtocol.fromScheme(Uri.parse(url).scheme),
           format: SourceFormat.fromUri(Uri.parse(url)),
           headers: headers,
@@ -791,7 +801,22 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
       if (channel != null) _pauseOpeningRoute(channel, _playRequestEpoch);
     }
     if (!state.playing && (_cursorHidden || !_barVisible)) _revealPointer();
-    if (state.paused) _cancelReconnect();
+    if (state.paused) {
+      _cancelReconnect();
+      _cancelStallWatchdog();
+    } else if (_catchup == null && _hadPlayed && !_routeCovered) {
+      // Many IPTV HLS/TS/FLV relays drop TCP cleanly or end a sliding window,
+      // surfacing as `completed` (EOF) rather than a fatal error. Revive live
+      // streams automatically instead of freezing permanently.
+      if (state.completed) {
+        _cancelStallWatchdog();
+        _scheduleLiveReconnect(immediate: true);
+      } else if (state.buffering) {
+        _armStallWatchdog();
+      } else if (state.playing) {
+        _cancelStallWatchdog();
+      }
+    }
     _syncSeekTicker();
   }
 
@@ -835,6 +860,41 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
   void _cancelReconnect() {
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
+    _cancelStallWatchdog();
+  }
+
+  void _cancelStallWatchdog() {
+    _stallTimer?.cancel();
+    _stallTimer = null;
+  }
+
+  void _armStallWatchdog() {
+    if (_stallTimer != null || _catchup != null || !_hadPlayed) return;
+    _stallTimer = Timer(const Duration(seconds: 18), () {
+      _stallTimer = null;
+      if (!mounted || _disposed || _catchup != null || !_playbackState.buffering) return;
+      _scheduleLiveReconnect(immediate: true);
+    });
+  }
+
+  void _scheduleLiveReconnect({bool immediate = false}) {
+    if (!mounted || _disposed || !_hadPlayed || _reconnectAttempts >= _kReconnectMaxAttempts) return;
+    _reconnectAttempts += 1;
+    final attempt = _reconnectAttempts;
+    const steps = [1, 2, 4, 8, 15, 30, 30, 30];
+    final delay = immediate
+        ? const Duration(milliseconds: 600)
+        : Duration(seconds: steps[(attempt - 1).clamp(0, steps.length - 1)]);
+    _reconnectTimer?.cancel();
+    _reconnectTimer = Timer(delay, () {
+      _reconnectTimer = null;
+      if (!mounted || _disposed) return;
+      setState(() {});
+      if (!immediate && (_playbackState.playing || _playbackState.buffering || _playbackState.opening)) return;
+      if (_playbackState.playing) return;
+      unawaited(_playback?.retry() ?? Future<void>.value());
+    });
+    setState(() => _error = null);
   }
 
   /// The controller's own ladder has run out — its sweep, its bounded retry
@@ -851,23 +911,7 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
       setState(() => _error = message);
       return;
     }
-    _reconnectAttempts += 1;
-    final attempt = _reconnectAttempts;
-    const steps = [1, 2, 4, 8, 15, 30, 30, 30];
-    final delay = Duration(seconds: steps[(attempt - 1).clamp(0, steps.length - 1)]);
-    _reconnectTimer?.cancel();
-    _reconnectTimer = Timer(delay, () {
-      _reconnectTimer = null;
-      if (!mounted || _disposed) return;
-      setState(() {});
-      // The engine may have beaten the timer to a recovery; a stream that
-      // is on its way again must not be torn down to repeat the attempt.
-      if (_playbackState.playing || _playbackState.buffering || _playbackState.opening) return;
-      unawaited(_playback?.retry() ?? Future<void>.value());
-    });
-    // The countdown strip replaces the card while an attempt waits; the
-    // next failure, if it comes, re-enters here and counts again.
-    setState(() => _error = null);
+    _scheduleLiveReconnect();
   }
 
   /// The pointer-idle rule: a rest takes the cursor and the control bar
@@ -1270,7 +1314,7 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
       state: RecordingTaskState.stopped,
       startedAt: DateTime.now().toUtc(),
     );
-    return await engine.start(task, line);
+    return await engine.start(task, line, allowCreate: true);
   }
 
   /// The record verb's whole flow: flips the capture and answers with a
@@ -1751,7 +1795,7 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
       ...verbs,
       if (tv && headerNarrow && channel != null)
         headerVerb(
-          DsIcons.heart,
+          _favouriteNow ? DsIcons.heart : DsIcons.heartPlus,
           _favouriteNow ? t.iptv.unfavouriteAction : t.iptv.favouriteAction,
           () => unawaited(_toggleFavourite(channel)),
           selected: _favouriteNow,
@@ -2918,8 +2962,10 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
                                         if (channel != null && !headerNarrow)
                                           PlayerBarButton(
                                             label: _favouriteNow ? t.iptv.unfavouriteAction : t.iptv.favouriteAction,
-                                            icon: DsIcons.heart,
+                                            icon: _favouriteNow ? DsIcons.heart : DsIcons.heartPlus,
                                             selected: _favouriteNow,
+                                            selectedColor: OnVideoColors.signal,
+                                            selectedFill: _favouriteNow,
                                             onPressed: () => unawaited(_toggleFavourite(channel)),
                                           ),
                                         if (channel != null && canStep && !headerNarrow) ...[
@@ -3111,42 +3157,182 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
     );
   }
 
-  /// The picture over what the channel is showing. A page that keeps its own
-  /// layout — not the compact window, not a fullscreen, not the TV, whose band
-  /// and bar are the remote's whole walk — sets the channel's board under the
-  /// picture: the card, the programme on air, the day's guide. The picture
-  /// keeps its 16:9 and the board takes what is left of the height, scrolling
-  /// under a window too short for both.
+  /// Cinema-first IPTV layout: on desktop/tablet (`>= 680px`), the video fills
+  /// the full viewport height above a sleek single-row channel bar, with the
+  /// EPG schedule docked in a collapsible right-hand sidebar beside the video
+  /// instead of dumped underneath it. On narrow mobile portrait, keeps a crisp
+  /// 16:9 stage + channel bar + scrollable day guide.
   Widget _withBoard(Widget stage) {
     final channel = _channel;
-    if (channel == null) return stage;
     final tv = ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv;
-    if (tv || _presentationMode != PresentationMode.normal) return stage;
+    final bare = channel == null || tv || _presentationMode != PresentationMode.normal;
     final duration = _handle?.duration ?? Duration.zero;
     final position = _handle?.position ?? Duration.zero;
     final catchupProgress = _catchup != null && duration > Duration.zero
         ? (position.inMilliseconds / duration.inMilliseconds).clamp(0.0, 1.0)
         : null;
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    final t = context.t;
+
+    // Keep `stage` inside this single LayoutBuilder + Row + Column across
+    // normal <-> fullscreen transitions so MediaPlayerView never crosses a
+    // LayoutBuilder boundary or restarts playback.
     return LayoutBuilder(
       builder: (context, constraints) {
-        final picture = (constraints.maxWidth * 9 / 16).clamp(160.0, constraints.maxHeight * 0.62);
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(height: picture, child: stage),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(DsSpace.s16),
-                child: IptvChannelBoard(
-                  channel: channel,
-                  lineCount: _urls.length,
-                  catchup: _catchup,
-                  catchupProgress: catchupProgress,
-                  onCatchup: _playCatchup,
-                  onBackToLive: _open,
-                  onToggleFavourite: () => unawaited(_toggleFavourite(channel)),
+        final canDockSidebar = !bare && constraints.maxWidth >= 720;
+        final stackedMobile = !bare && !widget.embedded && constraints.maxWidth < 680;
+        final sidebarOpen = canDockSidebar && (_guideSidebarOpen ?? (!widget.embedded && constraints.maxWidth >= 1040));
+
+        void toggleGuide() {
+          if (channel == null) return;
+          if (canDockSidebar) {
+            setState(() => _guideSidebarOpen = !sidebarOpen);
+          } else {
+            unawaited(
+              showIptvGuide(context, channel: channel, catchup: _catchup, onCatchup: _playCatchup, onBackToLive: _open),
+            );
+          }
+        }
+
+        if (stackedMobile) {
+          final picture = (constraints.maxWidth * 9 / 16).clamp(180.0, constraints.maxHeight * 0.48);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(height: picture, child: stage),
+              IptvCompactChannelBar(
+                channel: channel,
+                lineCount: _urls.length,
+                catchup: _catchup,
+                catchupProgress: catchupProgress,
+                onBackToLive: _open,
+                onToggleFavourite: () => unawaited(_toggleFavourite(channel)),
+                guideOpen: false,
+                onToggleGuide: toggleGuide,
+              ),
+              Expanded(
+                child: ColoredBox(
+                  color: colors.canvas,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s12, DsSpace.s12, 0),
+                    child: IptvGuidePanel(
+                      channel: channel,
+                      catchup: _catchup,
+                      onCatchup: _playCatchup,
+                      onBackToLive: _open,
+                      docked: true,
+                    ),
+                  ),
                 ),
               ),
+            ],
+          );
+        }
+
+        final rounded = !bare && widget.embedded;
+        final videoPane = ClipRRect(
+          borderRadius: rounded ? BorderRadius.circular(theme.radii.card) : BorderRadius.zero,
+          child: DecoratedBox(
+            decoration: rounded
+                ? DsBoxDecoration(
+                    color: colors.surface,
+                    borderRadius: BorderRadius.circular(theme.radii.card),
+                    shadows: [DsShadow.innerRing(colors.border)],
+                  )
+                : BoxDecoration(color: bare ? const Color(0xFF000000) : colors.canvas),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: stage),
+                if (!bare)
+                  IptvCompactChannelBar(
+                    channel: channel,
+                    lineCount: _urls.length,
+                    catchup: _catchup,
+                    catchupProgress: catchupProgress,
+                    onBackToLive: _open,
+                    onToggleFavourite: () => unawaited(_toggleFavourite(channel)),
+                    guideOpen: sidebarOpen,
+                    roundedBottom: widget.embedded,
+                    onToggleGuide: toggleGuide,
+                  ),
+              ],
+            ),
+          ),
+        );
+
+        final sidebarWidth = constraints.maxWidth >= 1200 ? 340.0 : 304.0;
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: videoPane),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 240),
+              curve: Curves.easeOutCubic,
+              alignment: AlignmentDirectional.centerStart,
+              child: sidebarOpen
+                  ? Padding(
+                      padding: EdgeInsetsDirectional.only(start: widget.embedded ? DsSpace.s12 : 0),
+                      child: SizedBox(
+                        width: sidebarWidth,
+                        child: DecoratedBox(
+                          decoration: widget.embedded
+                              ? DsBoxDecoration(
+                                  color: colors.surface,
+                                  borderRadius: BorderRadius.circular(theme.radii.card),
+                                  shadows: [DsShadow.innerRing(colors.border)],
+                                )
+                              : BoxDecoration(
+                                  color: colors.surface,
+                                  border: Border(left: BorderSide(color: colors.border)),
+                                ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(DsSpace.s16, DsSpace.s12, DsSpace.s8, DsSpace.s8),
+                                child: Row(
+                                  spacing: DsSpace.s8,
+                                  children: [
+                                    DsIcon(DsIcons.calendarDays, size: 17, color: colors.accent),
+                                    Expanded(
+                                      child: Text(
+                                        t.iptv.guideTitle,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.typography.bodyStrong.copyWith(color: colors.text),
+                                      ),
+                                    ),
+                                    DsButton.icon(
+                                      variant: DsButtonVariant.ghost,
+                                      size: DsSize.sm,
+                                      semanticLabel: t.common.close,
+                                      onPressed: () => setState(() => _guideSidebarOpen = false),
+                                      icon: const DsIcon(DsIcons.x, size: 16),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              DsLine(color: colors.border),
+                              Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s12, DsSpace.s12, 0),
+                                  child: IptvGuidePanel(
+                                    channel: channel,
+                                    catchup: _catchup,
+                                    onCatchup: _playCatchup,
+                                    onBackToLive: _open,
+                                    docked: true,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
             ),
           ],
         );
@@ -3359,8 +3545,13 @@ final class _IptvCapsule extends StatelessWidget {
                   if (onToggleFavourite != null)
                     PlayerBarButton(
                       label: favourite ? t.iptv.unfavouriteAction : t.iptv.favouriteAction,
-                      icon: DsIcons.heart,
+                      // The live room's follow pair: a plain heart-plus when
+                      // the channel is not the viewer's, the heart solid and
+                      // red once it is — a state the ink alone never said.
+                      icon: favourite ? DsIcons.heart : DsIcons.heartPlus,
                       selected: favourite,
+                      selectedColor: OnVideoColors.signal,
+                      selectedFill: favourite,
                       onPressed: onToggleFavourite,
                     ),
                 ],

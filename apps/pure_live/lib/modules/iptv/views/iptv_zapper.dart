@@ -331,8 +331,10 @@ final class _IptvZapperState extends ConsumerState<IptvZapper> {
                                   selected: index == channelIndex,
                                   trailing: PlayerBarButton(
                                     label: entry.favorite ? t.iptv.unfavouriteAction : t.iptv.favouriteAction,
-                                    icon: DsIcons.heart,
+                                    icon: entry.favorite ? DsIcons.heart : DsIcons.heartPlus,
                                     selected: entry.favorite,
+                                    selectedColor: OnVideoColors.signal,
+                                    selectedFill: entry.favorite,
                                     onPressed: () => unawaited(_toggleFavourite(entry)),
                                   ),
                                   onPressed: () => _chooseChannel(index),

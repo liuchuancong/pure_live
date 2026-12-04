@@ -24,7 +24,7 @@ typedef IptvGroupFilter = ({List<String> groups, Map<String, int> groupCounts, i
 /// it keeps its own minimums (200 + 200 flexed over the fixed 120/72/64), and
 /// 960 is where that page is allowed to pay for both panes; the guide page,
 /// which also carries a picker pane of its own, waits for a wider window.
-const double kIptvGroupRailWidth = 200;
+const double kIptvGroupRailWidth = 168;
 
 /// The minimum height of a group row at the default text size.
 const double kIptvGroupRowExtent = 48;
@@ -136,7 +136,7 @@ final class IptvGroupEntry extends StatelessWidget {
         child: DsButton(
           variant: DsButtonVariant.secondary,
           size: DsSize.sm,
-          leading: const DsIcon(DsIcons.folder, size: 14),
+          leading: const DsIcon(DsIcons.layers, size: 14),
           semanticLabel: t.iptv.groupsLabel,
           onPressed: () => unawaited(
             showAppPanel<void>(

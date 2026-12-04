@@ -272,7 +272,13 @@ final class _ChannelsViewState extends ConsumerState<_ChannelsView> {
     final id = selection.channelId;
     final channel = id == null ? null : ref.watch(iptvLibraryProvider).value?.channelById(id);
     if (channel == null) {
-      return _PlayerIdle(broken: id != null);
+      final firstChannel = widget.channels.channels.firstOrNull;
+      return _PlayerIdle(
+        broken: id != null,
+        onQuickPlay: firstChannel == null
+            ? null
+            : () => ref.read(iptvChannelSelectionProvider.notifier).select(firstChannel.id, play: true),
+      );
     }
     return IptvPlayPage(
       key: _playerKey,
@@ -287,11 +293,9 @@ final class _ChannelsViewState extends ConsumerState<_ChannelsView> {
   @override
   Widget build(BuildContext context) {
     final presentation = ref.watch(roomPresentationProvider);
-    if (presentation == PresentationMode.fullscreen || presentation == PresentationMode.windowFullscreen) {
-      return _embeddedPane();
-    }
+    final fullscreen = presentation == PresentationMode.fullscreen || presentation == PresentationMode.windowFullscreen;
     final channels = widget.channels;
-    if (!channels.ready) {
+    if (!channels.ready && !fullscreen) {
       // The waiting face keeps the page's own gutter — a fixed 16 left the
       // skeleton proud of the loaded rows beside it on a wide window.
       return Padding(
@@ -299,7 +303,7 @@ final class _ChannelsViewState extends ConsumerState<_ChannelsView> {
         child: const SkeletonRows(),
       );
     }
-    if (channels.libraryCount == 0) {
+    if (channels.libraryCount == 0 && !fullscreen) {
       return const _StartView();
     }
     _fillViewport();
@@ -308,10 +312,11 @@ final class _ChannelsViewState extends ConsumerState<_ChannelsView> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        // A single group has nothing to choose, and the library's own
-        // display order is what the column walks.
+        // Keep the embedded video dominant: fold groups into the channel pane
+        // until the workspace has enough width for groups + channels + a wide
+        // cinema stage side by side.
         final hasGroups = channels.groups.length > 1;
-        final rail = hasGroups && LiveWindow.isExpanded(width);
+        final rail = hasGroups && width >= 1080;
         final inset = PageLayoutScope.insetOf(context);
         final panel = IptvTablePanel(
           fill: true,
@@ -331,47 +336,45 @@ final class _ChannelsViewState extends ConsumerState<_ChannelsView> {
             onOpenGuide: _showGuide,
           ),
         );
+        // Keep the embedded IptvPlayPage inside the exact same LayoutBuilder +
+        // Row slot across normal <-> fullscreen transitions so Flutter never
+        // disposes/re-creates IptvPlayPage or restarts the stream.
+        final showEmbedded = fullscreen || !LiveWindow.isCompact(width);
         return Padding(
-          padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s16),
-          // The page's whole chrome is the top-left source row — the
-          // playlist and the guide the list reads, with the import and sync
-          // verbs folded into their menus.
+          padding: fullscreen ? EdgeInsets.zero : EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: DsSpace.s8,
+            spacing: fullscreen ? 0 : DsSpace.s8,
             children: [
-              const Align(alignment: AlignmentDirectional.centerStart, child: _IptvSourcePickers()),
+              if (!fullscreen) const Align(alignment: AlignmentDirectional.centerStart, child: _IptvSourcePickers()),
               Expanded(
-                // From the medium window up the module is the three-pane — the
-                // groups move into the list pane's head where the column has no
-                // room, and the player rides beside the list on every one of
-                // them.
-                child: !LiveWindow.isCompact(width)
+                child: showEmbedded
                     ? Row(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: DsSpace.s12,
+                        spacing: fullscreen ? 0 : DsSpace.s12,
                         children: [
-                          if (rail) IptvGroupsColumn(filter: filter, onSelect: _selectGroup),
-                          SizedBox(
-                            width: LiveWindow.isExpanded(width) ? 340.0 : 300.0,
-                            child: _ChannelListPane(
-                              channels: channels,
-                              slots: channels.slots,
-                              search: widget.search,
-                              searchFocus: widget.searchFocus,
-                              scrollController: _scroll,
-                              listFocus: _channelListFocus,
-                              selected: onAir,
-                              showGroupEntry: hasGroups && !rail,
-                              filter: filter,
-                              onSelectGroup: _selectGroup,
-                              onOpenGuide: _showGuide,
-                              onSelect: (channel) =>
-                                  ref.read(iptvChannelSelectionProvider.notifier).select(channel.id, play: true),
-                              onToggleFavourite: (channel) =>
-                                  unawaited(ref.read(iptvChannelsProvider.notifier).toggleFavorite(channel.id)),
+                          if (!fullscreen && rail) IptvGroupsColumn(filter: filter, onSelect: _selectGroup),
+                          if (!fullscreen)
+                            SizedBox(
+                              width: width >= 1160 ? 300.0 : 268.0,
+                              child: _ChannelListPane(
+                                channels: channels,
+                                slots: channels.slots,
+                                search: widget.search,
+                                searchFocus: widget.searchFocus,
+                                scrollController: _scroll,
+                                listFocus: _channelListFocus,
+                                selected: onAir,
+                                showGroupEntry: hasGroups && !rail,
+                                filter: filter,
+                                onSelectGroup: _selectGroup,
+                                onOpenGuide: _showGuide,
+                                onSelect: (channel) =>
+                                    ref.read(iptvChannelSelectionProvider.notifier).select(channel.id, play: true),
+                                onToggleFavourite: (channel) =>
+                                    unawaited(ref.read(iptvChannelsProvider.notifier).toggleFavorite(channel.id)),
+                              ),
                             ),
-                          ),
                           Expanded(child: _embeddedPane()),
                         ],
                       )
@@ -437,7 +440,12 @@ final class _ChannelsToolbar extends ConsumerWidget {
     );
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (!LiveWindow.stacksToolbar(constraints.maxWidth)) {
+        // Large accessibility text makes the three intrinsic segments exceed
+        // the row even where the width fits: the vod personal and hongguo
+        // download toolbars stack on the same guard.
+        final stacked =
+            LiveWindow.stacksToolbar(constraints.maxWidth) || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
+        if (!stacked) {
           return Row(
             spacing: DsSpace.s12,
             children: [
@@ -683,7 +691,7 @@ final class _StartView extends StatelessWidget {
     final t = context.t;
     return Center(
       child: DsEmptyState(
-        icon: const DsIcon(DsIcons.antenna),
+        icon: const DsIcon(DsIcons.tvMinimalPlay),
         title: Text(t.iptv.emptyStartTitle),
         description: Text(t.iptv.emptyStartDescription),
         actions: [
@@ -695,7 +703,7 @@ final class _StartView extends StatelessWidget {
           DsButton(
             variant: DsButtonVariant.secondary,
             onPressed: () => unawaited(runIptvGuideImport(context)),
-            leading: const DsIcon(DsIcons.calendarClock, size: 16),
+            leading: const DsIcon(DsIcons.calendarDays, size: 16),
             child: Text(t.iptv.importGuide),
           ),
         ],
@@ -791,28 +799,69 @@ final class _ChannelListPane extends ConsumerWidget {
   }
 }
 
-/// The third column before anything plays: a quiet door, not an error.
+/// The third column before anything plays: a refined studio stage card with
+/// subtle ambient tint and a direct quick-play action.
 final class _PlayerIdle extends StatelessWidget {
-  const _PlayerIdle({required this.broken});
+  const _PlayerIdle({required this.broken, this.onQuickPlay});
 
-  /// The selection names a channel the library no longer holds — the words
-  /// say the list is the way back, not that the module is broken.
   final bool broken;
+  final VoidCallback? onQuickPlay;
 
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    return ColoredBox(
-      color: DsTheme.of(context).colors.overlay,
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(theme.radii.card),
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: [colors.accentTint.withValues(alpha: 0.42), colors.surface],
+        ),
+        border: Border.all(color: colors.border),
+      ),
       child: Center(
-        child: DsEmptyState(
-          icon: const DsIcon(DsIcons.antenna),
-          title: Text(
-            // The selection named a channel the library dropped: that is
-            // said outright, not with the never-picked words.
-            broken ? t.iptv.playerChannelMissing : t.iptv.playerIdleTitle,
+        child: Padding(
+          padding: const EdgeInsets.all(DsSpace.s24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 360),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: DsSpace.s12,
+              children: [
+                Container(
+                  width: 68,
+                  height: 68,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: colors.accentTint,
+                    border: Border.all(color: colors.accent.withValues(alpha: 0.25)),
+                  ),
+                  child: Center(child: DsIcon(DsIcons.tvMinimalPlay, size: 30, color: colors.accentText)),
+                ),
+                Text(
+                  broken ? t.iptv.playerChannelMissing : t.iptv.playerIdleTitle,
+                  textAlign: TextAlign.center,
+                  style: theme.typography.title.copyWith(color: colors.text),
+                ),
+                Text(
+                  t.iptv.playerIdleHint,
+                  textAlign: TextAlign.center,
+                  style: theme.typography.body.copyWith(color: colors.textMuted),
+                ),
+                if (onQuickPlay != null) ...[
+                  const SizedBox(height: DsSpace.s4),
+                  DsButton(
+                    leading: const DsIcon(DsIcons.play, size: 15),
+                    onPressed: onQuickPlay,
+                    child: Text(t.player.play),
+                  ),
+                ],
+              ],
+            ),
           ),
-          description: Text(t.iptv.playerIdleHint),
         ),
       ),
     );

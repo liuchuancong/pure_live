@@ -17,8 +17,7 @@ import 'package:pure_live/modules/iptv/controllers/iptv_recent.dart';
 import 'package:pure_live/modules/iptv/views/iptv_group_rail.dart';
 import 'package:pure_live/modules/iptv/views/iptv_guide_panel.dart' show iptvStartOfDay;
 import 'package:pure_live/modules/iptv/views/iptv_panels.dart' show IptvChannelLogo, IptvNowCell, IptvOnAirEqualizer;
-import 'package:pure_live/shared/shared.dart'
-    show ModulePageHead, NavigationItem, SectionHeader, SkeletonRows;
+import 'package:pure_live/shared/shared.dart' show ModulePageHead, NavigationItem, SectionHeader, SkeletonRows;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 /// One watched channel and the record that says when.
@@ -159,11 +158,7 @@ final class _IptvRecentPageState extends ConsumerState<IptvRecentPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (narrow)
-          PageHeadActionsScope(
-            owner: NavigationItem.iptvRecent,
-            actions: actions,
-            child: const SizedBox.shrink(),
-          ),
+          PageHeadActionsScope(owner: NavigationItem.iptvRecent, actions: actions, child: const SizedBox.shrink()),
         // The page keeps its verbs on a wide head; a narrow head publishes
         // them to the shell, in the same group-then-clear order.
         Padding(
