@@ -153,39 +153,113 @@ final class _SectionPaneHead extends StatelessWidget {
   }
 }
 
-/// The centre page's category selection: the module's groups by key.
+/// The centre page's category: the group's sections inline, one under the
+/// other, each under its own name - the settings themselves are the page, not
+/// a set of cards that lead elsewhere. A search hit or a child entry still
+/// opens its own pane above the stack.
 final class _CategoryPage extends ConsumerWidget {
   const _CategoryPage();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t;
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    final inset = PageLayoutScope.insetOf(context);
     final groups = navigationOf(ref.watch(selectedModuleProvider)).settingsGroups;
     final key = ref.watch(settingsCategoryProvider);
     final group = groups.where((group) => group.labelKey == key).firstOrNull ?? groups.first;
-    final sole = settingsSolePageOf(group);
-    if (sole != null) {
-      // One section in the group still opens under its name — the same head
-      // the opened pane wears, the group's card list merely skipped.
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(inset, DsSpace.s16, inset, DsSpace.s24),
+      child: _SettingsColumn(
+        spacing: DsSpace.s24,
         children: [
-          Padding(
-            padding: EdgeInsets.fromLTRB(PageLayoutScope.insetOf(context), DsSpace.s12, PageLayoutScope.insetOf(context), DsSpace.s4),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: kSettingsContentMaxWidth),
-                child: _SectionPaneHead(section: sole),
+          Row(
+            spacing: DsSpace.s12,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: colors.accentTint,
+                  borderRadius: BorderRadius.circular(theme.radii.control(10)),
+                ),
+                child: Center(child: DsIcon(settingsGroupIcon(group.labelKey), size: 20, color: colors.accentText)),
               ),
-            ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [
+                    Text(
+                      settingsGroupLabel(t, group.labelKey),
+                      style: theme.typography.title.copyWith(color: colors.text),
+                    ),
+                    Text(
+                      settingsGroupDescription(t, group.labelKey),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.typography.caption.copyWith(color: colors.textMuted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          Expanded(child: SettingsSectionPane(key: ValueKey(sole), section: sole)),
+          for (final section in group.sections) ...[
+            _InlineSectionHead(section: section),
+            settingsPaneBody(section),
+          ],
         ],
-      );
-    }
-    return SettingsCategoryPane(
-      key: ValueKey(group.labelKey),
-      group: group,
-      onOpen: (section) => openSettingsSection(ref, section),
+      ),
+    );
+  }
+}
+
+/// One inline section's name over its rows: the pane head's compact print -
+/// a smaller chip and a body-weight name - since the group's own head sits
+/// right above the first of these.
+final class _InlineSectionHead extends StatelessWidget {
+  const _InlineSectionHead({required this.section});
+
+  final SettingsSection section;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    return Row(
+      spacing: DsSpace.s8,
+      children: [
+        Container(
+          width: 28,
+          height: 28,
+          decoration: BoxDecoration(
+            color: colors.accentTint,
+            borderRadius: BorderRadius.circular(theme.radii.control(8)),
+          ),
+          child: Center(child: DsIcon(section.icon, size: 15, color: colors.accentText)),
+        ),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 1,
+            children: [
+              Text(
+                section.label(t),
+                style: theme.typography.body.copyWith(color: colors.text, fontWeight: FontWeight.w600),
+              ),
+              Text(
+                section.description(t),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.typography.caption.copyWith(color: colors.textMuted),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -579,6 +653,98 @@ final class _SettingsMenuList extends ConsumerWidget {
   }
 }
 
+/// A section's controls, bare: the pane's body without the scroll and
+/// padding the pane surface adds. The opened pane and the category page's
+/// inline stack render the same table through this one switch.
+Widget settingsPaneBody(SettingsSection section) {
+  return switch (section) {
+    SettingsSection.theme || SettingsSection.personalization || SettingsSection.appearance => const ThemePane(),
+    SettingsSection.typography => const ThemePane(),
+    SettingsSection.fontApp => const FontManagerPage(),
+    SettingsSection.background => const BackgroundOverviewPane(),
+    SettingsSection.backgroundImages => const BackgroundLibraryPane(video: false),
+    SettingsSection.backgroundRandom => const BackgroundRandomPane(),
+    SettingsSection.backgroundVideos => const BackgroundLibraryPane(video: true),
+    SettingsSection.backgroundColors => const BackgroundColorsPane(),
+    SettingsSection.backgroundDevice => const BackgroundDevicePane(),
+    SettingsSection.backgroundDownloads => const WallpaperDownloadsPane(),
+    SettingsSection.nav => const NavPane(),
+    SettingsSection.navHomeMenu => const NavHomeMenuPane(),
+    SettingsSection.navToolOrder => const NavToolOrderPane(),
+    SettingsSection.browsing || SettingsSection.general => const BrowsingPane(),
+    // The card's page is the sample itself: the browsing entry opens it.
+    SettingsSection.roomCard => const BrowsingPane(),
+    SettingsSection.sites || SettingsSection.live || SettingsSection.sources => const SitesPane(),
+    SettingsSection.sitesDisplay => const SitesDisplayPane(),
+    SettingsSection.nodes => const PlatformNodesPane(),
+    SettingsSection.accounts => const AccountPane(),
+    SettingsSection.refresh => const RefreshPane(),
+    SettingsSection.followTags => const FollowTagsPane(),
+    SettingsSection.danmaku || SettingsSection.miniDanmaku => const DanmakuPane(),
+    SettingsSection.fontDanmaku => const FontManagerPage(danmaku: true),
+    // The merged page's categories keep their own deep links: a stored link
+    // or a search hit opens the page on the matching segment.
+    SettingsSection.danmakuDisplay => const DanmakuPane(),
+    SettingsSection.shield => const DanmakuPane(initialTab: DanmakuTab.shield),
+    SettingsSection.recording => const RecordingPane(),
+    SettingsSection.quality ||
+    SettingsSection.playback ||
+    SettingsSection.video ||
+    SettingsSection.audio => const QualityAudioPane(),
+    SettingsSection.picture => const PicturePane(),
+    SettingsSection.floatingWindow => const FloatingWindowPane(),
+    SettingsSection.audience => const AudienceSettingsPane(),
+    SettingsSection.kernel => const PlayerKernelPane(),
+    SettingsSection.kernelAdvanced => const PlayerKernelAdvancedPane(),
+    SettingsSection.playerGuide => const PlayerGuidePage(),
+    SettingsSection.backgroundGuide => const BackgroundGuidePane(),
+    SettingsSection.lanRemote => const LanRemotePane(),
+    SettingsSection.startup || SettingsSection.system => const StartupPane(),
+    SettingsSection.window => const WindowPane(),
+    SettingsSection.network => const NetworkPane(),
+    SettingsSection.dataCache || SettingsSection.data || SettingsSection.cache => const DataCachePane(),
+    SettingsSection.storageFolders => const StorageFoldersSection(),
+    SettingsSection.logs => const LogSettingsSection(),
+    SettingsSection.backup => const BackupPane(),
+    SettingsSection.localBackup => const LocalBackupPane(),
+    SettingsSection.lanSync => const LanSyncPane(),
+    SettingsSection.webdavSync => const WebDavFileManager(),
+    SettingsSection.webdavAutoBackup => const WebDavAutoBackupPane(),
+    SettingsSection.webdavHelp => const WebDavHelpPage(),
+    SettingsSection.cloudBackup => const CloudBackupPane(),
+    SettingsSection.cloudAdmin => const CloudAdminPane(),
+    SettingsSection.about => const AboutPane(),
+    SettingsSection.iptv => const IptvSettingsPane(),
+    SettingsSection.iptvBrowse => const IptvBrowsePane(),
+    SettingsSection.iptvGroups => const IptvGroupsPane(),
+    SettingsSection.vod => const VodSettingsPane(),
+    SettingsSection.vodPlayback => const VodPlaybackPane(),
+    SettingsSection.vodDownload => const VodDownloadsPane(),
+    SettingsSection.vodInterface => const VodInterfacePane(),
+    SettingsSection.music => const MusicSettingsPane(),
+    SettingsSection.musicInterface => const MusicSettingsPane(initialSection: SettingsSection.musicInterface),
+    SettingsSection.musicStorage => const MusicSettingsPane(initialSection: SettingsSection.musicStorage),
+    SettingsSection.hongguo => const HongguoSettingsPane(),
+    SettingsSection.hongguoInterface => const HongguoInterfacePane(),
+    SettingsSection.hongguoDownload => const HongguoDownloadsPane(),
+    SettingsSection.huyaDownload => const HuyaDownloadsPane(),
+    SettingsSection.hongguoDanmaku => const HongguoDanmakuPane(),
+    SettingsSection.hongguoDevice => const HongguoDevicePane(),
+    SettingsSection.musicSources => const MusicSourcesPane(),
+    SettingsSection.musicDownload => const MusicDownloadPane(),
+    SettingsSection.musicLyric => const MusicLyricPane(),
+    // The desktop window is a segment of that page now; a search hit or a
+    // stored deep link still opens it on the right half.
+    SettingsSection.musicDesktopLyric => const MusicLyricPane(initialSection: SettingsSection.musicDesktopLyric),
+    SettingsSection.musicHotkeys => const MusicHotkeysPane(),
+    SettingsSection.musicSync => const MusicSyncPane(),
+    // The equaliser is a segment of the module's own page now; a search hit
+    // or a stored deep link still opens that page on the right half.
+    SettingsSection.musicEq => const MusicSettingsPane(initialSection: SettingsSection.musicEq),
+    SettingsSection.biliMusic => const BiliMusicSettingsPane(),
+  };
+}
+
 /// One section's content pane: the section's own controls. Desktop shows it
 /// as the page below its category; the mobile route shows it alone under the
 /// section's name.
@@ -591,92 +757,7 @@ final class SettingsSectionPane extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final body = switch (section) {
-      SettingsSection.theme || SettingsSection.personalization || SettingsSection.appearance => const ThemePane(),
-      SettingsSection.typography => const ThemePane(),
-      SettingsSection.fontApp => const FontManagerPage(),
-      SettingsSection.background => const BackgroundOverviewPane(),
-      SettingsSection.backgroundImages => const BackgroundLibraryPane(video: false),
-      SettingsSection.backgroundRandom => const BackgroundRandomPane(),
-      SettingsSection.backgroundVideos => const BackgroundLibraryPane(video: true),
-      SettingsSection.backgroundColors => const BackgroundColorsPane(),
-      SettingsSection.backgroundDevice => const BackgroundDevicePane(),
-      SettingsSection.backgroundDownloads => const WallpaperDownloadsPane(),
-      SettingsSection.nav => const NavPane(),
-      SettingsSection.navHomeMenu => const NavHomeMenuPane(),
-      SettingsSection.navToolOrder => const NavToolOrderPane(),
-      SettingsSection.browsing || SettingsSection.general => const BrowsingPane(),
-      // The card's page is the sample itself: the browsing entry opens it.
-      SettingsSection.roomCard => const BrowsingPane(),
-      SettingsSection.sites || SettingsSection.live || SettingsSection.sources => const SitesPane(),
-      SettingsSection.sitesDisplay => const SitesDisplayPane(),
-      SettingsSection.nodes => const PlatformNodesPane(),
-      SettingsSection.accounts => const AccountPane(),
-      SettingsSection.refresh => const RefreshPane(),
-      SettingsSection.followTags => const FollowTagsPane(),
-      SettingsSection.danmaku || SettingsSection.miniDanmaku => const DanmakuPane(),
-      SettingsSection.fontDanmaku => const FontManagerPage(danmaku: true),
-      // The merged page's categories keep their own deep links: a stored link
-      // or a search hit opens the page on the matching segment.
-      SettingsSection.danmakuDisplay => const DanmakuPane(),
-      SettingsSection.shield => const DanmakuPane(initialTab: DanmakuTab.shield),
-      SettingsSection.recording => const RecordingPane(),
-      SettingsSection.quality ||
-      SettingsSection.playback ||
-      SettingsSection.video ||
-      SettingsSection.audio => const QualityAudioPane(),
-      SettingsSection.picture => const PicturePane(),
-      SettingsSection.floatingWindow => const FloatingWindowPane(),
-      SettingsSection.audience => const AudienceSettingsPane(),
-      SettingsSection.kernel => const PlayerKernelPane(),
-      SettingsSection.kernelAdvanced => const PlayerKernelAdvancedPane(),
-      SettingsSection.playerGuide => const PlayerGuidePage(),
-      SettingsSection.backgroundGuide => const BackgroundGuidePane(),
-      SettingsSection.lanRemote => const LanRemotePane(),
-      SettingsSection.startup || SettingsSection.system => const StartupPane(),
-      SettingsSection.window => const WindowPane(),
-      SettingsSection.network => const NetworkPane(),
-      SettingsSection.dataCache || SettingsSection.data || SettingsSection.cache => const DataCachePane(),
-      SettingsSection.storageFolders => const StorageFoldersSection(),
-      SettingsSection.logs => const LogSettingsSection(),
-      SettingsSection.backup => const BackupPane(),
-      SettingsSection.localBackup => const LocalBackupPane(),
-      SettingsSection.lanSync => const LanSyncPane(),
-      SettingsSection.webdavSync => const WebDavFileManager(),
-      SettingsSection.webdavAutoBackup => const WebDavAutoBackupPane(),
-      SettingsSection.webdavHelp => const WebDavHelpPage(),
-      SettingsSection.cloudBackup => const CloudBackupPane(),
-      SettingsSection.cloudAdmin => const CloudAdminPane(),
-      SettingsSection.about => const AboutPane(),
-      SettingsSection.iptv => const IptvSettingsPane(),
-      SettingsSection.iptvBrowse => const IptvBrowsePane(),
-      SettingsSection.iptvGroups => const IptvGroupsPane(),
-      SettingsSection.vod => const VodSettingsPane(),
-      SettingsSection.vodPlayback => const VodPlaybackPane(),
-      SettingsSection.vodDownload => const VodDownloadsPane(),
-      SettingsSection.vodInterface => const VodInterfacePane(),
-      SettingsSection.music => const MusicSettingsPane(),
-      SettingsSection.musicInterface => const MusicSettingsPane(initialSection: SettingsSection.musicInterface),
-      SettingsSection.musicStorage => const MusicSettingsPane(initialSection: SettingsSection.musicStorage),
-      SettingsSection.hongguo => const HongguoSettingsPane(),
-      SettingsSection.hongguoInterface => const HongguoInterfacePane(),
-      SettingsSection.hongguoDownload => const HongguoDownloadsPane(),
-      SettingsSection.huyaDownload => const HuyaDownloadsPane(),
-      SettingsSection.hongguoDanmaku => const HongguoDanmakuPane(),
-      SettingsSection.hongguoDevice => const HongguoDevicePane(),
-      SettingsSection.musicSources => const MusicSourcesPane(),
-      SettingsSection.musicDownload => const MusicDownloadPane(),
-      SettingsSection.musicLyric => const MusicLyricPane(),
-      // The desktop window is a segment of that page now; a search hit or a
-      // stored deep link still opens it on the right half.
-      SettingsSection.musicDesktopLyric => const MusicLyricPane(initialSection: SettingsSection.musicDesktopLyric),
-      SettingsSection.musicHotkeys => const MusicHotkeysPane(),
-      SettingsSection.musicSync => const MusicSyncPane(),
-      // The equaliser is a segment of the module's own page now; a search hit
-      // or a stored deep link still opens that page on the right half.
-      SettingsSection.musicEq => const MusicSettingsPane(initialSection: SettingsSection.musicEq),
-      SettingsSection.biliMusic => const BiliMusicSettingsPane(),
-    };
+    final body = settingsPaneBody(section);
     final inset = PageLayoutScope.insetOf(context);
     final padding = EdgeInsets.fromLTRB(inset, DsSpace.s20, inset, DsSpace.s24);
     // Some pages own their height instead of scrolling the whole pane with
