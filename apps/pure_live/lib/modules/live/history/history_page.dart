@@ -479,6 +479,11 @@ final class _HistoryPageState extends ConsumerState<HistoryPage> {
           status: DsStatus.danger,
         );
       }
+    } on Object {
+      // The asks above count their own failures; a write that throws (the
+      // store's bulk update) says so here, like _runChange does.
+      if (!mounted) return;
+      showDsToast(context: context, title: context.t.history.changeFailed, status: DsStatus.danger);
     } finally {
       if (mounted) {
         setState(() {

@@ -627,7 +627,13 @@ final class _InlineSearchFeedState extends ConsumerState<_InlineSearchFeed> {
         if (_page == next && _scroll.hasClients) _scroll.jumpTo(0);
       },
       error: search.error?.message,
-      onRetry: () => ref.read(searchProvider.notifier).retry(),
+      // The retry restarts the search at page 1, so the feed's cursor must
+      // follow: left on a page the fresh results never reach, the grid
+      // would slice page 1's rooms into an empty "no results" page.
+      onRetry: () {
+        if (_page != 1) setState(() => _page = 1);
+        unawaited(ref.read(searchProvider.notifier).retry());
+      },
       emptyIcon: DsIcons.searchX,
       emptyTitle: t.search.noResultsTitle,
       itemBuilder: cardFor,
@@ -678,6 +684,9 @@ final class _InlineSearchFeedState extends ConsumerState<_InlineSearchFeed> {
     await ref.read(searchProvider.notifier).ensureResultsFor(page: page, pageSize: pageSize);
     if (!mounted) return;
     final search = ref.read(searchProvider);
+    // A page that failed leaves the cursor where it was: the error card
+    // owns the grid, and the retry above restarts the walk at page 1.
+    if (search.error != null) return;
     final last = roomLastPage(search.rooms.length, pageSize);
     final shown = search.hasMore ? page : math.min(page, last);
     if (shown != _page) setState(() => _page = shown);

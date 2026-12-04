@@ -418,7 +418,15 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
         if (_showHistory(search))
           Padding(
             padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
-            child: _SearchHistory(onPicked: _onSuggestionPicked, onCleared: () => unawaited(_clearHistory())),
+            // Twenty saved words cannot sit unbounded above the results: the
+            // section scrolls inside a cap instead of squeezing the page's
+            // rest out of a short window.
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.45),
+              child: SingleChildScrollView(
+                child: _SearchHistory(onPicked: _onSuggestionPicked, onCleared: () => unawaited(_clearHistory())),
+              ),
+            ),
           ),
         // The narrow page keeps the target switch beside the results: its
         // head row is the scope tabs alone, the areas head's own answer.
@@ -666,10 +674,15 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
       ),
     );
     if (choice == 'download') {
-      await launchUrl(
+      final opened = await launchUrl(
         Uri.parse('https://developer.microsoft.com/microsoft-edge/webview2/'),
         mode: LaunchMode.externalApplication,
       );
+      // The web search page's own open says when the system browser did not
+      // take the address; this branch stays just as honest.
+      if (!opened && mounted) {
+        showDsToast(context: context, title: context.t.search.webSearchExternalFailed, status: DsStatus.danger);
+      }
       return false;
     }
     return choice == 'browser';

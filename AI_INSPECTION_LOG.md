@@ -2,9 +2,52 @@
 
 > 每 20 分钟一轮、按 A–G 队列循环：A music · B live(popular/favorites/history/areas/search) ·
 > C live(multiview/recorder/room)+iptv · D vod+huya · E hongguo+bilimusic ·
-> F layouts/settings/公共组件 · G 复检收口。只保留最近有效记录：第二循环 F/G 两轮全文在案，
-> A–E 压缩为文末摘要表；第一循环 A–G 均已压缩为摘要表（明细见各自 commit 与 DEVIATIONS.md）。
+> F layouts/settings/公共组件 · G 复检收口。只保留最近有效记录：第三循环 A/B 两轮全文在案，
+> 第二循环 F/G 两轮全文在案、A–E 压缩为文末摘要表；第一循环 A–G 均已压缩为摘要表
+> （明细见各自 commit 与 DEVIATIONS.md）。
 
+
+## 轮次 B（第三循环）：live 五子模块复检（popular / favorites / history / areas / search） — 2026-12-05
+
+提交：本条所在 commit（6 文件，+约 70/−约 12）；`dart analyze lib`：**No issues found!**（零残留）；
+本轮 i18n 零新增（6 处修复全部复用既有键：history.changeFailed、search.webSearchExternalFailed），`dart run slang` 未执行；
+`dart format` 6 个本轮 dart 文件 0 changed。
+审查方式：2 个并行只读代理逐文件审（popular+history+areas 16 文件约 4.4k 行；favorites+search 24 文件约 6.6k 行，
+另交叉核验 CardGrid/PagedCardGrid 底距、RoomWalk 分页辅助、CoverPreviewDwell、openStore 实例缓存、custom_refresh_indicator
+异常路径、desen_ui DsListSection/DsPanel 源码）+ 主会话逐项核实后修改。第三遍巡检，实际新问题 6 条（2×P2、4×P3）：
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| history_page.dart:466 | **P2** _refreshAll 的 try/finally 无 on Object 捕获：refreshRooms 收尾的 updateAll（store.putAll）抛错即未捕获异步异常，头部刷新钮与下拉刷新两条链路零反馈（failed>0 toast 覆盖不到此路）→ 补 `on Object` + danger toast，复用 `history.changeFailed`，与同文件 _runChange 先例一致 |
+| popular_page.dart:677 | **P2** 内嵌搜索桌面翻页失败页号前移成幻影页：ensureResultsFor 失败后 hasMore 仍真，`shown==page` 照前移 _page；重试走 controller.retry()=_load(page:1,replace) 后网格按旧页号切片为空→假「无结果」空态 → _showPage 增 `search.error != null` 早退不前移游标 + onRetry 先 `setState(_page=1)` 与 retry 的 page-1 语义对齐（浏览 feed 的 _askedPage 复位是正确先例，仅内嵌搜索漏了） |
+| search_page.dart:418 | **P2** 搜索历史区块无界渲染在 Expanded 结果区之前：上限 20 条 × ~56dp 行 + 头部簇可超手机竖屏高，非 flex 溢出黄条、结果区被压没 → 包 `ConstrainedBox(maxHeight: 屏高×0.45) + SingleChildScrollView`（music charts/player 等既有 45% 折叠惯例），全部历史仍可达不砍功能 |
+| popular_controller.dart:390 | P3 `selected` setter `unawaited(StoragePrefs.setString)` 无兜底，存储层抛错成 unhandled zone error → 抽 `_persist` static helper 包 try/on Object（同文件 _readStored 读侧与 AreaLayoutController.set 均有同款先例） |
+| areas_controller.dart:141 | P3 同款（`browse.areas.site` 写侧）→ 同修 |
+| search_page.dart:668 | P3 无 WebView2 对话框「下载」分支 launchUrl 返回值丢弃：系统浏览器打不开时对话框静默关闭零反馈（同文件 web_search_page._openExternal 已有失败 toast，不对称）→ 捕获返回值 + `!opened && mounted` 时 danger toast，复用 `search.webSearchExternalFailed` |
+| follow_repository.dart:197 | P3 stripTag 循环逐房间 `await add` 间有真实异步间隙，写入的是快照：循环进行中另一 surface 取关的房间会被整体写回 store（取关被静默撤销）→ 写入前 `repository.contains(identityKey)` 复查，已删则 continue |
+
+检查过、无需改动（代理全量清单要点）：popular（_refresh/_fill 失败复位 loading、fillRoomFeed 失败不滞留、loadPage/resize 越界钳制、
+平台 fallback post-frame+mounted；room_card 角标全走 OnVideoColors+theme typography、chip 有 0.55/0.45/0.3 宽度上限；
+room_card_menu context.mounted 双守卫、未关注先确认）、history（limit 对话框 controller 释放+_saving 双守卫、删除/清空确认
+描述区分全量/筛选、窄屏 _revealed 防setState风暴、底距 s24+padding.bottom、history_repository clear 精确比对防误删他窗记录、
+invalidate 后 watch 同实例不失联）、areas（目录缓存三路复位、深链失败态、_scrolls 逐平台释放、pager whenComplete 复位、
+透明色豁免）、favorites（refreshRooms worker 池异常全捕获、_refreshing finally 必达、双 Timer dispose 取消、
+follow_tag_picker _busy 串行在位、DsPanel 自管安全区、alerts 轮询去重/唤醒门/串行写文件/通知跳转 identityKey 含冒号安全）、
+search（controller 五重竞态守卫、loadMore 重入守卫、scope 面板「全不选」拒绝闭环、web_search_page 代际防旧覆盖新、
+PopScope 返回链合理）。全范围 grep：fontSize 钉死零命中、Color 硬编码仅 1 处透明色豁免、中文硬编码零命中。
+
+公共交互组件本轮核查：范围内弹窗全部经 showAppDialog→AppDialog（history_limit_dialog、follow_tags 编辑器、
+search link 面板均合规）；无绕开 desen_ui 的原生 showDialog/Dialog/ModalBottomSheet。
+
+### 命令结果
+
+- `dart run slang`：未执行（本轮无 i18n 改动）
+- `dart format`（6 个本轮 dart 文件）：0 changed
+- `dart analyze lib`：**No issues found!**
+
+未做运行时视觉验证，等用户构建后实测。搜索历史区块 45% 封顶滚动、内嵌搜索失败后重试落回第 1 页为可见行为变化，实测时优先核对。
+
+---
 
 ## 轮次 A（第三循环）：music 模块复检 — 2026-12-05
 

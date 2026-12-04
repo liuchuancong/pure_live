@@ -389,7 +389,16 @@ final class PopularSiteController extends Notifier<String> {
   /// Moves the shown platform, writing the choice through.
   set selected(String id) {
     state = id;
-    unawaited(StoragePrefs.setString('browse.popular.site', id));
+    unawaited(_persist(id));
+  }
+
+  /// Writes the choice through; a preference, a closed store loses it.
+  static Future<void> _persist(String id) async {
+    try {
+      await StoragePrefs.setString('browse.popular.site', id);
+    } on Object {
+      // The page still shows the choice; only the memory of it is lost.
+    }
   }
 }
 

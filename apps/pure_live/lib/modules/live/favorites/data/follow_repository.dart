@@ -196,6 +196,9 @@ class FollowsController extends Notifier<FollowsState> {
     if (repository == null) return;
     for (final room in state.rooms) {
       if (!room.local.tagIds.contains(tagId)) continue;
+      // The walk writes its snapshot between awaits: a room unfollowed
+      // while it ran must stay gone, not ride back on a stale copy.
+      if (!repository.contains(room.ref.identityKey)) continue;
       final updated = room.rebuild(
         (b) => b
           ..local.tagIds.replace([
