@@ -217,7 +217,7 @@ final class _HomeTab extends ConsumerWidget {
               final content = constraints.hasBoundedWidth ? constraints.maxWidth : 0.0;
               if (content <= 0) return const SizedBox.shrink();
               final width = math.min(kBrowseCardMaxWidth, math.max(kBrowseCardMinWidth, content * 0.42));
-              final height = ratioCardTileHeight(context, width, aspectRatio: 16 / 9, infoExtent: kVodCardInfoExtent);
+              final height = coverCardTileHeight(context, width, coverAspect: 16 / 9, infoExtent: kVodCardInfoExtent);
               return SizedBox(
                 height: height,
                 child: ListView.separated(
@@ -250,7 +250,7 @@ final class _HomeTab extends ConsumerWidget {
             final width =
                 huyaVideoCardExtent(content, browse) ??
                 browseSettingsExtentForWidth(content, browse, crossSpacing: spacing) - .01;
-            final height = ratioCardTileHeight(context, width, aspectRatio: 16 / 9, infoExtent: kVodCardInfoExtent);
+            final height = coverCardTileHeight(context, width, coverAspect: 16 / 9, infoExtent: kVodCardInfoExtent);
             return Wrap(
               spacing: spacing,
               runSpacing: spacing,

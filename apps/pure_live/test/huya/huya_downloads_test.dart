@@ -243,6 +243,27 @@ void main() {
     expect(container.read(huyaDownloadsProvider).single.videoId, 'second');
     expect(container.read(huyaDownloadsProvider).single.phase, HuyaDownloadPhase.running);
   });
+
+  test('a stored task whose file name carried a URL query string is repaired on load', () async {
+    final dirtyPath = p.join(_appPaths.videos.path, '王多多S13解说高能时刻TOP5！.mp4?bitrate=502&client=109&');
+    final dirty = HuyaDownloadItem(
+      videoId: '938645084',
+      title: '王多多S13解说高能时刻TOP5！',
+      qualityId: '350',
+      fileName: '王多多S13解说高能时刻TOP5！.mp4?bitrate=502&client=109&',
+      filePath: dirtyPath,
+      phase: HuyaDownloadPhase.paused,
+      stamp: 2000,
+      received: 123,
+    );
+    final container = await _container([dirty]);
+    final restored = container.read(huyaDownloadsProvider).single;
+
+    expect(restored.fileName, '王多多S13解说高能时刻TOP5！.mp4');
+    expect(restored.filePath, isNot(contains('?')));
+    expect(restored.filePath, endsWith('.mp4'));
+    expect(restored.received, 0);
+  });
 }
 
 const _hls = HuyaVideoQuality(

@@ -1,6 +1,6 @@
 import 'dart:async' show Completer, Timer, unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
-import 'dart:io' show Directory, File, FileMode, FileSystemException, HttpClient, HttpException, IOSink;
+import 'dart:io' show Directory, File, FileMode, FileSystemException, HttpClient, HttpException, RandomAccessFile;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
@@ -140,13 +140,21 @@ final class HuyaDownloadItem {
   /// The answered fraction, when the response named its length.
   double? get progress => total > 0 ? (received / total).clamp(0.0, 1.0) : null;
 
-  HuyaDownloadItem copyWith({int? received, int? total, int? speed, HuyaDownloadPhase? phase, String? error}) {
+  HuyaDownloadItem copyWith({
+    String? fileName,
+    String? filePath,
+    int? received,
+    int? total,
+    int? speed,
+    HuyaDownloadPhase? phase,
+    String? error,
+  }) {
     return HuyaDownloadItem(
       videoId: videoId,
       title: title,
       qualityId: qualityId,
-      fileName: fileName,
-      filePath: filePath,
+      fileName: fileName ?? this.fileName,
+      filePath: filePath ?? this.filePath,
       phase: phase ?? this.phase,
       stamp: stamp,
       cover: cover,
@@ -201,10 +209,26 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
     _deleteFiles.clear();
     _dropping.clear();
     // A run the previous session left mid-flight keeps its bytes, paused.
+    // Also repair any legacy persisted rows whose file name carried a URL
+    // query string (e.g. `.mp4?bitrate=...`), which Windows rejects with
+    // errno 123 when opening the `.part` file.
+    var repaired = false;
+    final reservedPaths = <String>{};
     for (var index = 0; index < _items.length; index++) {
-      if (_items[index].phase == HuyaDownloadPhase.running) {
-        _items[index] = _items[index].copyWith(phase: HuyaDownloadPhase.paused, speed: 0);
+      var current = _items[index];
+      if (current.phase == HuyaDownloadPhase.running) {
+        current = current.copyWith(phase: HuyaDownloadPhase.paused, speed: 0);
       }
+      final fixed = _repairIllegalFileName(current, reservedPaths);
+      if (fixed != null) {
+        current = fixed;
+        repaired = true;
+      }
+      _items[index] = current;
+      reservedPaths.add(current.filePath);
+    }
+    if (repaired) {
+      unawaited(_persist());
     }
     ref.onDispose(() {
       _persistTimer?.cancel();
@@ -240,7 +264,13 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
       final detail = await ref.read(huyaVideoDetailResolverProvider)(videoId);
       final quality = _qualityOf(detail.qualities, qualityId);
       final format = quality.format.toLowerCase();
-      final extension = p.extension(Uri.tryParse(quality.url)?.path ?? quality.url).replaceFirst('.', '').toLowerCase();
+      // A CDN address can carry characters `Uri` refuses (an unescaped title
+      // in the path). When parsing fails, the raw address — query string and
+      // all — must never become file-name material: strip the query and
+      // fragment from the string itself before reading an extension off it.
+      final parsedUrl = Uri.tryParse(quality.url);
+      final urlPath = parsedUrl?.path ?? quality.url.split('?').first.split('#').first;
+      final extension = p.extension(urlPath).replaceFirst('.', '').toLowerCase();
       if (_isHls(quality)) {
         return (outcome: HuyaDownloadEnqueue.unsupported, error: null);
       }
@@ -457,7 +487,7 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
     _replace(item);
 
     HttpClient? client;
-    IOSink? sink;
+    RandomAccessFile? file;
     var received = item.received;
     var stopped = false;
     try {
@@ -500,11 +530,10 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
       item = item.copyWith(received: received, total: total);
       _replace(item);
 
-      sink = scratch.openWrite(mode: resume ? FileMode.append : FileMode.write);
-      // The sink's own future reports a failed write; observing it keeps the
-      // failure here (the flush and close below surface it again) instead of
-      // as an unattributed uncaught error in the zone.
-      unawaited(sink.done.catchError((Object _) {}));
+      // Opening through RandomAccessFile directly surfaces any OS path error
+      // inside this try/catch instead of leaking out of File.openWrite's
+      // internal stream consumer as an uncaught async error.
+      file = await scratch.open(mode: resume ? FileMode.append : FileMode.write);
       var windowBytes = 0;
       var windowStarted = DateTime.now();
       var speed = 0;
@@ -514,7 +543,7 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
           stopped = true;
           break;
         }
-        sink.add(chunk);
+        await file.writeFrom(chunk);
         received += chunk.length;
         windowBytes += chunk.length;
         final now = DateTime.now().millisecondsSinceEpoch;
@@ -530,9 +559,9 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
         item = item.copyWith(received: received, speed: speed);
         _replace(item);
       }
-      await sink.flush();
-      await sink.close();
-      sink = null;
+      await file.flush();
+      await file.close();
+      file = null;
       if (_stops.containsKey(videoId)) throw const _HuyaStopped();
       if (stopped) return;
       // A stream that ends early with a polite close is not a finished
@@ -555,9 +584,9 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
     } finally {
       if (identical(_cancellations[videoId], cancellation)) _cancellations.remove(videoId);
       client?.close(force: true);
-      if (sink != null) {
+      if (file != null) {
         try {
-          await sink.close();
+          await file.close();
         } on Object {
           // The socket is gone; the bytes written are already on disk.
         }
@@ -604,6 +633,31 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
     } on Object {
       // A preference; a closed store loses it.
     }
+  }
+
+  static final RegExp _illegalNameChars = RegExp(r'[\\/:*?"<>|\r\n\t]');
+
+  HuyaDownloadItem? _repairIllegalFileName(HuyaDownloadItem item, Set<String> reservedPaths) {
+    final baseName = p.basename(item.filePath);
+    if (baseName.isNotEmpty && !_illegalNameChars.hasMatch(baseName) && !_illegalNameChars.hasMatch(item.fileName)) {
+      return null;
+    }
+    final stripped = baseName.split('?').first.split('#').first;
+    final rawExt = p.extension(stripped).replaceFirst('.', '');
+    final cleanName = vodDownloadFileName(
+      title: item.title.trim().isEmpty ? item.videoId : item.title,
+      part: '',
+      extension: rawExt.isEmpty ? 'mp4' : rawExt,
+    );
+    final dirPath = p.dirname(item.filePath);
+    final dir = dirPath.isEmpty || dirPath == '.' ? ref.read(appPathsProvider).videos : Directory(dirPath);
+    final target = freeDownloadFile(dir, cleanName, reservedPaths: reservedPaths);
+    return item.copyWith(
+      fileName: p.basename(target.path),
+      filePath: target.path,
+      received: item.phase == HuyaDownloadPhase.done ? item.received : 0,
+      speed: 0,
+    );
   }
 
   static List<HuyaDownloadItem> _readTasks() {

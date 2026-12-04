@@ -201,10 +201,11 @@ final class _HomeViewState extends ConsumerState<_HomeView> {
         DsButton(
           variant: DsButtonVariant.secondary,
           size: DsSize.sm,
+          loading: batch.loading,
           onPressed: batch.loading
               ? null
               : () => unawaited(batchController.exchange(channelId: shelf.channelId, setId: shelf.setId)),
-          leading: const DsIcon(DsIcons.refreshCw, size: 16),
+          leading: const DsIcon(DsIcons.shuffle, size: 15),
           child: Text(t.huya.exchange),
         ),
       refresh,
@@ -337,7 +338,7 @@ final class _ChannelsView extends ConsumerWidget {
           Expanded(
             child: state.groupsLoaded && !state.groupsLoading && state.error == null
                 ? Center(
-                    child: DsEmptyState(icon: const DsIcon(DsIcons.antenna), title: Text(t.huya.homeEmpty)),
+                    child: DsEmptyState(icon: const DsIcon(DsIcons.clapperboardPlay), title: Text(t.huya.homeEmpty)),
                   )
                 : HuyaLoadPanes(
                     loading: state.groupsLoading || !state.groupsLoaded,
@@ -371,21 +372,31 @@ final class _ChannelsView extends ConsumerWidget {
       ],
       onChanged: (order) => unawaited(controller.selectOrder(order)),
     );
-    final channelStrip = SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: DsSpace.s8,
-        children: [
-          for (final channel in group.channels)
-            DsChip(
-              label: Text(channel.name),
-              selected: channel.id == state.channelId && (channel.id != 'all' || state.setId == group.setId),
-              onChanged: (on) {
-                if (on) unawaited(controller.selectChannel(group, channel));
-              },
-            ),
-        ],
+    final channelStrip = ShaderMask(
+      shaderCallback: (bounds) => const LinearGradient(
+        begin: AlignmentDirectional.centerStart,
+        end: AlignmentDirectional.centerEnd,
+        colors: [Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0x00FFFFFF)],
+        stops: [0.0, 0.92, 1.0],
+      ).createShader(bounds),
+      blendMode: BlendMode.dstIn,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsetsDirectional.only(end: DsSpace.s20),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: DsSpace.s8,
+          children: [
+            for (final channel in group.channels)
+              DsChip(
+                label: Text(channel.name),
+                selected: channel.id == state.channelId && (channel.id != 'all' || state.setId == group.setId),
+                onChanged: (on) {
+                  if (on) unawaited(controller.selectChannel(group, channel));
+                },
+              ),
+          ],
+        ),
       ),
     );
     // One toolbar line while the window pays for it — the channels narrowing

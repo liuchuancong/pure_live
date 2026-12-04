@@ -67,6 +67,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
   final GlobalKey _speedAnchor = GlobalKey();
   final GlobalKey _listAnchor = GlobalKey();
   final GlobalKey _barAnchor = GlobalKey();
+  final GlobalKey _playerKey = GlobalKey();
 
   /// The bar panel standing now (quality, speed, list); a tap anywhere else
   /// puts it away.
@@ -1079,17 +1080,16 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     );
   }
 
-  Widget _page(BuildContext context, HuyaVideoDetail? detail) => LayoutBuilder(
-    builder: (context, constraints) {
-      final layout = PlaybackLayout.fromFacts(
-        facts: AdaptiveLayoutScope.of(context),
-        device: ref.watch(adaptiveDeviceProvider),
-        containerSize: constraints.biggest,
-        mediaAspectRatio: _aspectRatio,
-      );
-      return _pageAtWidth(context, detail, constraints.maxWidth, layout);
-    },
-  );
+  Widget _page(BuildContext context, HuyaVideoDetail? detail) {
+    final size = MediaQuery.sizeOf(context);
+    final layout = PlaybackLayout.fromFacts(
+      facts: AdaptiveLayoutScope.of(context),
+      device: ref.watch(adaptiveDeviceProvider),
+      containerSize: size,
+      mediaAspectRatio: _aspectRatio,
+    );
+    return _pageAtWidth(context, detail, size.width, layout);
+  }
 
   Widget _pageAtWidth(BuildContext context, HuyaVideoDetail? detail, double width, PlaybackLayout layout) {
     final t = context.t;
@@ -1248,7 +1248,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
                 fit: StackFit.expand,
                 children: [
                   const ColoredBox(color: OnVideoColors.ground),
-                  if (handle != null) MediaPlayerView(handle: handle),
+                  if (handle != null) MediaPlayerView(key: _playerKey, handle: handle),
                   Positioned.fill(
                     child: VodPictureGestures(
                       enabled: ready && !_locked,
@@ -1305,22 +1305,34 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
                       end: 0,
                       child: _strip(context, detail, immersive: immersive),
                     ),
-                  // The picture's right edge keeps the lock alone, the room's
-                  // own place: the frame's copy moved into the strip's cluster
-                  // with the rest of the picture's verbs. Locked, the unlock
-                  // pill is the only thing drawn, whatever the page does next;
-                  // the download lives in the more container now. The small
-                  // window has no column, but keeps the lock's way out.
+                  // The picture's right edge is the room column's shape: the
+                  // frame's copy floats at the middle of the edge, the lock
+                  // under it — the live room's own capture-and-lock cluster.
+                  // Locked, the unlock pill is the only thing drawn, whatever
+                  // the page does next; the download lives in the more
+                  // container now. The small window has no column, but keeps
+                  // the lock's way out.
                   if (_locked || ownChrome)
                     PositionedDirectional(
-                      end: DsSpace.s12,
+                      end: DsSpace.s8,
                       top: 0,
                       bottom: 0,
                       child: Center(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
-                          spacing: DsSpace.s8,
+                          spacing: DsSpace.s4,
                           children: [
+                            if (!_locked && (_handle?.canCaptureScreenshot ?? false))
+                              PlayerGlassPill(
+                                child: PlayerBarButton(
+                                  icon: DsIcons.camera,
+                                  label: context.t.player.screenshot,
+                                  onPressed: () {
+                                    _wake();
+                                    unawaited(_screenshot());
+                                  },
+                                ),
+                              ),
                             PlayerGlassPill(
                               child: PlayerBarButton(
                                 icon: _locked ? DsIcons.unlock : DsIcons.lock,
@@ -1633,19 +1645,11 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     final presentation = ref.watch(roomPresentationProvider);
     final pipAvailable = _handle != null && ref.read(roomPresentationProvider.notifier).pipAvailable;
     // The cluster holds every verb that acts on the picture, in one order on
-    // every video page: the frame's copy first, then where the picture goes —
-    // the cast, the small window, the app's own corner — and the more door
-    // last, all in one glass pill. The lock keeps the picture's right edge.
+    // every video page: where the picture goes — the cast, the small window,
+    // the app's own corner — and the more door last, all in one glass pill.
+    // The frame's copy keeps the picture's right edge with the lock, the
+    // room's own place.
     final actions = <Widget>[
-      if (_handle?.canCaptureScreenshot ?? false)
-        PlayerBarButton(
-          icon: DsIcons.camera,
-          label: t.player.screenshot,
-          onPressed: () {
-            _wake();
-            unawaited(_screenshot());
-          },
-        ),
       // The rendition playing now, sent to a TV on the local network.
       if (_controller?.castTarget != null)
         PlayerBarButton(
