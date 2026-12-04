@@ -464,7 +464,7 @@ final class _AppShellState extends ConsumerState<AppShell> {
     // The verbs are 48px squares now, so three fit where one text button
     // did — and the labelled 更多 panel only returns for a page that really
     // outgrows the head.
-    final maxDirectVerbs = narrow ? ((width - 56 - compactGlobalReserve - 24) / 48).floor().clamp(0, 3) : 2;
+    final maxDirectVerbs = narrow ? ((width - 56 - compactGlobalReserve - 24) / 48).floor().clamp(0, 4) : 2;
     final directVerbCount = math.min(maxDirectVerbs, verbs.length);
     final hasOverflow = verbs.length > directVerbCount;
     final reserve =

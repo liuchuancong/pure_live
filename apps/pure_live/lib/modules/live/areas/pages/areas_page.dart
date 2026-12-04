@@ -198,43 +198,35 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
       onPressed: loadingCatalog ? null : refreshCatalog,
       icon: const DsIcon(DsIcons.refreshCw, size: 16),
     );
-    final viewChoice = DsButton(
-      variant: DsButtonVariant.secondary,
-      size: DsSize.sm,
-      semanticLabel: view == AreasView.platform ? t.areas.viewPlatform : t.areas.viewFollowed,
-      leading: DsIcon(view == AreasView.platform ? DsIcons.antenna : DsIcons.heart, size: 16),
-      onPressed: () async {
-        final picked = await showChoiceDialog<AreasView>(
-          context: context,
-          title: view == AreasView.platform ? t.areas.viewPlatform : t.areas.viewFollowed,
-          value: view,
-          options: [
-            DsSelectOption(value: AreasView.platform, label: t.areas.viewPlatform),
-            DsSelectOption(value: AreasView.followed, label: t.areas.viewFollowed),
-          ],
-        );
-        if (picked != null && context.mounted) ref.read(areasViewProvider.notifier).selected = picked;
-      },
-      child: Text(view == AreasView.platform ? t.areas.viewPlatform : t.areas.viewFollowed),
+    // The view verb: a square wearing the current view (antenna = platform,
+    // heart = followed), a tap flipping to the other one — the head budgets
+    // verbs by the square, so the choice dialog's two options live on one
+    // button.
+    final other = view == AreasView.platform ? t.areas.viewFollowed : t.areas.viewPlatform;
+    final viewChoice = DsTooltip(
+      message: other,
+      child: DsButton.icon(
+        variant: DsButtonVariant.secondary,
+        size: DsSize.sm,
+        semanticLabel: other,
+        onPressed: () => ref.read(areasViewProvider.notifier).selected =
+            view == AreasView.platform ? AreasView.followed : AreasView.platform,
+        icon: DsIcon(view == AreasView.platform ? DsIcons.antenna : DsIcons.heart, size: 16),
+      ),
     );
-    final layoutChoice = DsButton(
-      variant: DsButtonVariant.secondary,
-      size: DsSize.sm,
-      semanticLabel: t.common.layout,
-      leading: const DsIcon(DsIcons.layoutGrid, size: 16),
-      onPressed: () async {
-        final picked = await showChoiceDialog<AreaCardLayout>(
-          context: context,
-          title: t.common.layout,
-          value: tileLayout,
-          options: [
-            DsSelectOption(value: AreaCardLayout.tile, label: t.areas.iconTop),
-            DsSelectOption(value: AreaCardLayout.row, label: t.areas.iconLeft),
-          ],
-        );
-        if (picked != null && context.mounted) await ref.read(areaLayoutProvider.notifier).set(picked);
-      },
-      child: Text(tileLayout == AreaCardLayout.tile ? t.areas.iconTop : t.areas.iconLeft),
+    final layoutChoice = DsTooltip(
+      message: t.common.layout,
+      child: DsButton.icon(
+        variant: DsButtonVariant.secondary,
+        size: DsSize.sm,
+        semanticLabel: t.common.layout,
+        onPressed: () => unawaited(
+          ref
+              .read(areaLayoutProvider.notifier)
+              .set(tileLayout == AreaCardLayout.tile ? AreaCardLayout.row : AreaCardLayout.tile),
+        ),
+        icon: DsIcon(tileLayout == AreaCardLayout.tile ? DsIcons.layoutGrid : DsIcons.layoutList, size: 16),
+      ),
     );
     final narrow = PageLayoutScope.isNarrow(context) || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
     final narrowActions = narrow
