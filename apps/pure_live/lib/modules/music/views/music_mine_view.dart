@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 
 import 'package:pure_live/l10n/translations.dart';
@@ -14,8 +13,9 @@ import 'package:pure_live/modules/music/controller/library/music_library.dart'
 import 'package:pure_live/modules/music/controller/playback/music_playback.dart' show musicPlayerProvider;
 import 'package:pure_live/modules/music/music_page.dart' show MusicView;
 import 'package:pure_live/modules/music/widgets/music_actions.dart';
+import 'package:pure_live/modules/music/widgets/music_detail_hero.dart' show MusicDetailHero;
 import 'package:pure_live/modules/music/widgets/music_widgets.dart';
-import 'package:pure_live/shared/shared.dart' show CoverFallback, cachedImage;
+import 'package:pure_live/shared/shared.dart' show MusicSectionHead;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 /// 我的列表: the songs this module collected and played, each section playing
@@ -81,17 +81,10 @@ final class MusicMineView extends ConsumerWidget {
         SliverPadding(
           padding: EdgeInsetsDirectional.fromSTEB(inset, 0, inset, DsSpace.s8),
           sliver: SliverToBoxAdapter(
-            child: Row(
-              spacing: DsSpace.s8,
-              children: [
-                Expanded(
-                  child: Text(
-                    '$title · ${t.music.songsCount(count: songs.length)}',
-                    style: theme.typography.heading.copyWith(color: colors.text),
-                  ),
-                ),
-                ?trailing,
-              ],
+            child: MusicSectionHead(
+              title: title,
+              hint: t.music.songsCount(count: songs.length),
+              trailing: [?trailing],
             ),
           ),
         ),
@@ -165,82 +158,35 @@ final class MusicMineView extends ConsumerWidget {
       ),
     ];
     Widget favouritesHeader() {
-      final first = favourites.first;
+      final first = favourites.where((track) => track.coverUri != null).firstOrNull ?? favourites.first;
       final total = favourites.fold(Duration.zero, (sum, track) => sum + (track.duration ?? Duration.zero));
-      // The head keeps the page's gutter and the module's top measure, the
-      // same head the boards and the playlist details draw: the cover at 72,
-      // the list named over its facts, the verbs beside the text.
-      return Padding(
-        padding: EdgeInsetsDirectional.fromSTEB(inset, DsSpace.s4, inset, 0),
-        child: Row(
-          spacing: DsSpace.s16,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(theme.radii.card),
-              child: SizedBox(
-                width: 72,
-                height: 72,
-                child: first.coverUri == null
-                    ? CoverFallback(title: first.title)
-                    : DsImage(
-                        image: cachedImage(first.coverUri.toString(), policy: ImageCachePolicies.albumCover),
-                        aspectRatio: 1,
-                        semanticLabel: t.music.mineFavourites,
-                        fallback: CoverFallback(title: first.title),
-                      ),
-              ),
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: DsSpace.s4,
-                children: [
-                  Text(
-                    t.music.mineFavourites,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.typography.heading.copyWith(color: colors.text),
-                  ),
-                  Text(
-                    total > Duration.zero
-                        ? '${t.music.songsCount(count: favourites.length)} · ${musicDurationText(total)}'
-                        : t.music.songsCount(count: favourites.length),
-                    style: theme.typography.caption.copyWith(color: colors.textMuted),
-                  ),
-                  Wrap(
-                    spacing: DsSpace.s8,
-                    runSpacing: DsSpace.s8,
-                    children: [
-                      DsButton(
-                        variant: DsButtonVariant.primary,
-                        size: DsSize.sm,
-                        leading: const DsIcon(DsIcons.play, size: 16),
-                        onPressed: () => unawaited(playerController.playAll(favourites)),
-                        child: Text(t.music.playAll),
-                      ),
-                      DsButton(
-                        variant: DsButtonVariant.secondary,
-                        size: DsSize.sm,
-                        leading: const DsIcon(DsIcons.shuffle, size: 16),
-                        onPressed: () => unawaited(playerController.playAll([...favourites]..shuffle(math.Random()))),
-                        child: Text(t.music.modeRandom),
-                      ),
-                      // The whole-shelf wipe rides beside the other header
-                      // verbs: with the caption row off, the section's own
-                      // tool line never rendered it.
-                      DsButton(
-                        variant: DsButtonVariant.secondary,
-                        size: DsSize.sm,
-                        onPressed: () => unawaited(clearFavourites()),
-                        child: Text(t.music.favouritesClear),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+      // Uses the same record-led MusicDetailHero as charts, albums and
+      // playlists so every collection page shares one cohesive visual standard.
+      return MusicDetailHero(
+        coverUri: first.coverUri,
+        fallbackTitle: t.music.mineFavourites,
+        title: t.music.mineFavourites,
+        facts: [
+          t.music.songsCount(count: favourites.length),
+          if (total > Duration.zero) musicDurationText(total),
+        ],
+        onPlayAll: () => unawaited(playerController.playAll(favourites)),
+        playSemanticLabel: t.music.playAll,
+        actions: [
+          DsButton(
+            variant: DsButtonVariant.secondary,
+            size: DsSize.sm,
+            leading: const DsIcon(DsIcons.shuffle, size: 16),
+            onPressed: () => unawaited(playerController.playAll([...favourites]..shuffle(math.Random()))),
+            child: Text(t.music.modeRandom),
+          ),
+          DsButton(
+            variant: DsButtonVariant.secondary,
+            size: DsSize.sm,
+            onPressed: () => unawaited(clearFavourites()),
+            child: Text(t.music.favouritesClear),
+          ),
+        ],
       );
     }
 

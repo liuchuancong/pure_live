@@ -136,7 +136,7 @@ final class MusicDesktopLyricsSettingsController extends Notifier<MusicDesktopLy
     desktopLyricOpacity: readMusicPrefDouble(_desktopLyricOpacityKey) ?? 1,
     desktopLyricTextColor: readMusicPrefInt(_desktopLyricTextColorKey) ?? 0xFFFFFFFF,
     desktopLyricStrokeColor: readMusicPrefInt(_desktopLyricStrokeColorKey) ?? 0xFF000000,
-    desktopLyricStrokeWidth: readMusicPrefDouble(_desktopLyricStrokeWidthKey) ?? 2,
+    desktopLyricStrokeWidth: readMusicPrefDouble(_desktopLyricStrokeWidthKey) ?? 1,
     desktopLyricLineGap: (readMusicPrefInt(_desktopLyricLineGapKey) ?? 15).clamp(0, 25),
     desktopLyricBoldLine: readMusicPrefBool(_desktopLyricBoldLineKey) ?? true,
     desktopLyricBoldExtended: readMusicPrefBool(_desktopLyricBoldExtendedKey) ?? true,

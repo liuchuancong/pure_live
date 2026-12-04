@@ -60,8 +60,11 @@ final class MusicChartsView extends ConsumerWidget {
         final selected = boards.firstWhere((board) => board.id == catalogId, orElse: () => boards.first);
         // The head reads the board's songs from the same fetch the list under
         // it uses: the family provider is keyed on the board, so asking twice
-        // is still one ask.
-        final songs = ref.watch(musicCatalogItemsProvider(selected)).value ?? const <audio.MusicTrack>[];
+        // is still one ask. The fetch also knows the board better than the
+        // tabs do — a source that answers with its own cover and blurb hands
+        // back the enriched board, and the head wears that.
+        final page = ref.watch(musicCatalogItemsProvider(selected)).value;
+        final songs = page?.items ?? const <audio.MusicTrack>[];
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -74,7 +77,11 @@ final class MusicChartsView extends ConsumerWidget {
                 tabs: [for (final board in boards) DsTab(value: board.id, label: Text(board.name))],
               ),
             ),
-            MusicChartBoardHead(catalog: selected, songs: songs, onCollect: () => _collect(context, ref, selected)),
+            MusicChartBoardHead(
+              catalog: page?.catalog ?? selected,
+              songs: songs,
+              onCollect: () => _collect(context, ref, selected),
+            ),
             Expanded(child: MusicChartItems(catalog: selected)),
           ],
         );
@@ -114,7 +121,7 @@ final class MusicChartsView extends ConsumerWidget {
           ),
         );
         if (confirmed != true || !context.mounted) return;
-        final tracks = await ref.read(musicCatalogItemsProvider(catalog).future);
+        final tracks = (await ref.read(musicCatalogItemsProvider(catalog).future)).items;
         final count = await ref.read(musicPlaylistsProvider.notifier).replaceTracks(existing.id, tracks);
         if (!context.mounted) return;
         showDsToast(
@@ -124,7 +131,7 @@ final class MusicChartsView extends ConsumerWidget {
         );
         return;
       }
-      final tracks = await ref.read(musicCatalogItemsProvider(catalog).future);
+      final tracks = (await ref.read(musicCatalogItemsProvider(catalog).future)).items;
       final playlist = await controller.create(catalog.name);
       if (playlist == null || !context.mounted) return;
       await controller.linkSource(playlist.id, source: sourceId, sourceListId: sourceListId);
@@ -148,8 +155,9 @@ final class MusicChartsView extends ConsumerWidget {
 }
 
 /// The board's own head, the layer the reference puts over a chart's rows
-/// before the first numbered song: the cover its lead track carries, the
-/// board named over how many it holds and how long they run, the source's own
+/// before the first numbered song: the cover the fetch names for the board —
+/// the source's own when it gives one, its lead track's otherwise — the board
+/// named over how many it holds and how long they run, the source's own
 /// description when it gives one, and the verbs that act on the whole board
 /// rather than on one row.
 ///
@@ -210,11 +218,14 @@ final class _HeadBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
     final player = ref.read(musicPlayerProvider.notifier);
-    // A board names no cover of its own, so the head wears its lead track's
-    // art — the way the playlist detail page wears its first song's.
+    // A board names no cover of its own when the tabs list it, so the head
+    // wears what the fetch learned — the board's own picture when the source
+    // gave one, otherwise its first track's art. The first track *with* a
+    // picture, not the first track: a lead row that lists no art must not
+    // grey the whole head out over it.
     final total = songs.fold<Duration>(Duration.zero, (sum, song) => sum + (song.duration ?? Duration.zero));
     return MusicDetailHero(
-      coverUri: songs.firstOrNull?.coverUri,
+      coverUri: catalog.coverUri ?? songs.where((song) => song.coverUri != null).firstOrNull?.coverUri,
       fallbackTitle: catalog.name,
       title: catalog.name,
       facts: [
@@ -278,39 +289,42 @@ final class MusicChartItems extends ConsumerWidget {
           ],
         ),
       ),
-      data: (songs) => songs.isEmpty
-          ? Center(
-              child: DsEmptyState(
-                icon: DsIcon(MusicView.toplists.icon),
-                title: Text(t.music.chartsEmptyTitle),
-                description: Text(t.music.chartsEmptyDescription),
-              ),
-            )
-          : ListView.builder(
-              padding: EdgeInsets.symmetric(horizontal: PageLayoutScope.insetOf(context)),
-              itemCount: songs.length + 1,
-              itemBuilder: (context, offset) {
-                if (offset == 0) return const MusicSongTableHeader();
-                final index = offset - 1;
-                final song = songs[index];
-                // The board is a ranking, not a plain list: the # column
-                // prints the place, and the three first wear the accent —
-                // the reference's 排名列进 # 列,前三名高亮.
-                return MusicSongRow(
-                  track: song,
-                  number: index + 1,
-                  ranked: true,
-                  playing: playingKey == musicTrackKey(song),
-                  favourite: favourites.contains(song),
-                  onPlay: () => unawaited(playerController.playAll(songs, index: index)),
-                  onFavourite: () => unawaited(favouriteController.toggle(song)),
-                  onPlayNext: () => unawaited(playerController.playNext(song)),
-                  onAddToPlaylist: () => unawaited(showAddToPlaylistDialog(context, ref, song)),
-                  onDownload: () => unawaited(downloadTrackWithToast(context, ref, song, listName: catalog.name)),
-                  onToggleSource: () => unawaited(showToggleSourceDialog(context, ref, song)),
-                );
-              },
-            ),
+      data: (page) {
+        final songs = page.items;
+        return songs.isEmpty
+            ? Center(
+                child: DsEmptyState(
+                  icon: DsIcon(MusicView.toplists.icon),
+                  title: Text(t.music.chartsEmptyTitle),
+                  description: Text(t.music.chartsEmptyDescription),
+                ),
+              )
+            : ListView.builder(
+                padding: EdgeInsets.symmetric(horizontal: PageLayoutScope.insetOf(context)),
+                itemCount: songs.length + 1,
+                itemBuilder: (context, offset) {
+                  if (offset == 0) return const MusicSongTableHeader();
+                  final index = offset - 1;
+                  final song = songs[index];
+                  // The board is a ranking, not a plain list: the # column
+                  // prints the place, and the three first wear the accent —
+                  // the reference's 排名列进 # 列,前三名高亮.
+                  return MusicSongRow(
+                    track: song,
+                    number: index + 1,
+                    ranked: true,
+                    playing: playingKey == musicTrackKey(song),
+                    favourite: favourites.contains(song),
+                    onPlay: () => unawaited(playerController.playAll(songs, index: index)),
+                    onFavourite: () => unawaited(favouriteController.toggle(song)),
+                    onPlayNext: () => unawaited(playerController.playNext(song)),
+                    onAddToPlaylist: () => unawaited(showAddToPlaylistDialog(context, ref, song)),
+                    onDownload: () => unawaited(downloadTrackWithToast(context, ref, song, listName: catalog.name)),
+                    onToggleSource: () => unawaited(showToggleSourceDialog(context, ref, song)),
+                  );
+                },
+              );
+      },
     );
   }
 }

@@ -9,11 +9,15 @@ import 'package:media_core_audio/media_core_audio.dart' as audio;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/music/controller/library/music_comments.dart'
     show MusicComment, musicCommentsProvider;
-import 'package:pure_live/modules/music/controller/library/music_library.dart' show musicRecentProvider, musicTrackKey;
+import 'package:pure_live/modules/music/controller/library/music_library.dart'
+    show musicFavouritesProvider, musicRecentProvider, musicTrackKey;
 import 'package:pure_live/modules/music/controller/playback/music_playback.dart' show musicPlayerProvider;
+import 'package:pure_live/modules/music/widgets/music_actions.dart'
+    show downloadTrackWithToast, showAddToPlaylistDialog;
 import 'package:pure_live/modules/music/widgets/music_queue_panel.dart' show MusicQueuePanel;
 import 'package:pure_live/modules/music/widgets/music_widgets.dart';
 import 'package:pure_live/shared/shared.dart' show avatarInitials, cachedImage;
+import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 /// A tab of the bar's sheet.
 enum MusicPanelTab {
@@ -35,8 +39,9 @@ enum MusicPanelTab {
 }
 
 /// The bar's sheet: the queue, the current song's comments and the recent
-/// list behind one row of tabs. The words themselves live on the player's
-/// stage, so they are not a tab of this panel.
+/// list behind one row of tabs. The tabs are the sheet's own heading — the
+/// host's title names the whole panel, not whichever tab it opened on, so a
+/// tab switch never leaves a header stuck on the tab the sheet raised.
 ///
 /// The panels live on one card of the panel's own — the tabs are the card's
 /// head, flush with its edges, and the tab bodies sit on the card's fill
@@ -115,7 +120,11 @@ final class _CommentsTab extends ConsumerWidget {
 }
 
 /// The songs played lately, alone in the panel — the reference stage's
-/// 最近播放 tab, each row stepping back into its own play.
+/// 最近播放 tab, each row stepping back into its own play. The rows are the
+/// module's song rows, not bare list rows: a history entry carries the same
+/// verbs a queue row does — play next, favourite, the playlist, the
+/// download — because a song worth hearing again is worth those verbs
+/// wherever it is listed. 清空 asks first; the history cannot be rebuilt.
 final class _RecentPanel extends ConsumerWidget {
   const _RecentPanel();
 
@@ -127,6 +136,8 @@ final class _RecentPanel extends ConsumerWidget {
     final recent = ref.watch(musicRecentProvider);
     final recentController = ref.read(musicRecentProvider.notifier);
     final player = ref.read(musicPlayerProvider.notifier);
+    final favourites = ref.watch(musicFavouritesProvider);
+    final favouriteController = ref.read(musicFavouritesProvider.notifier);
     final playingKey = ref.watch(
       musicPlayerProvider.select((state) => (state.track == null ? null : musicTrackKey(state.track!))),
     );
@@ -156,7 +167,7 @@ final class _RecentPanel extends ConsumerWidget {
                         variant: DsButtonVariant.ghost,
                         size: DsSize.sm,
                         semanticLabel: t.music.clearRecent,
-                        onPressed: () => unawaited(recentController.clear()),
+                        onPressed: () => unawaited(_confirmClear(context, recentController.clear)),
                         icon: const DsIcon(DsIcons.trash2, size: 16),
                       ),
                     ],
@@ -168,36 +179,15 @@ final class _RecentPanel extends ConsumerWidget {
                       DsListSection(
                         children: [
                           for (final (index, song) in recent.indexed)
-                            DsListRow(
-                              leading: MusicArtwork(track: song),
-                              title: Text(
-                                song.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.typography.body.copyWith(
-                                  color: musicTrackKey(song) == playingKey ? colors.accent : colors.text,
-                                  fontWeight: musicTrackKey(song) == playingKey ? FontWeight.w600 : null,
-                                ),
-                              ),
-                              description: song.artist.isEmpty
-                                  ? null
-                                  : Text(song.artist, maxLines: 1, overflow: TextOverflow.ellipsis),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                spacing: DsSpace.s4,
-                                children: [
-                                  if (musicTrackKey(song) == playingKey)
-                                    DsIcon(DsIcons.audioLines, size: 14, color: colors.accent),
-                                  if (song.duration case final length?)
-                                    Text(
-                                      musicDurationText(length),
-                                      style: theme.typography.numeric(
-                                        theme.typography.caption.copyWith(color: colors.textSubtle),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                              onPressed: () => unawaited(player.playAll(recent, index: index)),
+                            MusicSongRow(
+                              track: song,
+                              playing: musicTrackKey(song) == playingKey,
+                              favourite: favourites.contains(song),
+                              onPlay: () => unawaited(player.playAll(recent, index: index)),
+                              onFavourite: () => unawaited(favouriteController.toggle(song)),
+                              onPlayNext: () => unawaited(player.playNext(song)),
+                              onAddToPlaylist: () => unawaited(showAddToPlaylistDialog(context, ref, song)),
+                              onDownload: () => unawaited(downloadTrackWithToast(context, ref, song)),
                             ),
                         ],
                       ),
@@ -207,6 +197,20 @@ final class _RecentPanel extends ConsumerWidget {
               ],
             ),
     );
+  }
+
+  Future<void> _confirmClear(BuildContext context, Future<void> Function() clear) async {
+    final t = context.t;
+    final confirmed = await showAppConfirm(
+      context: context,
+      title: t.music.clearRecentConfirmTitle,
+      description: t.music.clearRecentConfirmBody,
+      confirmLabel: t.music.clearRecent,
+      cancelLabel: t.common.cancel,
+      destructive: true,
+    );
+    if (!confirmed || !context.mounted) return;
+    await clear();
   }
 }
 

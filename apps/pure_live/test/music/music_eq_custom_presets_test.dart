@@ -1,9 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:live_storage/live_storage.dart';
+import 'package:media_core_mpv_audio/media_core_mpv_audio.dart' show Ebur128Effect, EqualizerEffect;
 
 import 'package:pure_live/modules/music/controller/playback/eq/music_eq_config.dart';
 import 'package:pure_live/modules/music/controller/playback/eq/music_eq_custom_presets.dart';
+import 'package:pure_live/modules/music/controller/playback/eq/music_eq_engine_effects.dart';
 
 void main() {
   setUpAll(() async {
@@ -74,5 +76,36 @@ void main() {
       }),
       isNull,
     );
+  });
+
+  test('save preserves parametric nodes and engine effects emit Ebur128 probe and vocal dip', () async {
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+
+    final eq = container.read(musicEqProvider.notifier);
+    await eq.update(
+      container.read(musicEqProvider).copyWith(
+        enabled: true,
+        analysis: true,
+        nodes: const [MusicEqNode(id: 'n1', enabled: true, frequency: 520, q: 1.8, gainDb: -3)],
+        effects: const {'vocal': MusicFxNode(enabled: true, amount: 0.8)},
+      ),
+    );
+
+    final custom = container.read(musicCustomPresetsProvider.notifier);
+    final saved = await custom.save('含参量节点');
+    expect(saved.nodes, hasLength(1));
+    expect(saved.nodes.first.frequency, 520);
+
+    await eq.reset();
+    await eq.applyCustomPreset(saved);
+    expect(container.read(musicEqProvider).nodes, hasLength(1));
+    expect(container.read(musicEqProvider).nodes.first.gainDb, -3);
+
+    final effects = musicEqAudioEffects(container.read(musicEqProvider).copyWith(analysis: true));
+    expect(effects.whereType<Ebur128Effect>(), isNotEmpty);
+    final vocal300 = effects.whereType<EqualizerEffect>().where((e) => e.frequency == 300).toList();
+    expect(vocal300, isNotEmpty);
+    expect(vocal300.first.gain, lessThan(0));
   });
 }

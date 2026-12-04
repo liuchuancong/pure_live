@@ -1,5 +1,9 @@
+import 'dart:async' show unawaited;
+
 import 'package:desen_ui/desen_ui.dart';
+import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/widgets.dart';
+import 'package:flutter_lyric/flutter_lyric.dart' as fl;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 
@@ -7,89 +11,204 @@ import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/music/controller/lyric/music_desktop_lyric_settings.dart'
     show musicDesktopLyricsSettingsProvider;
 import 'package:pure_live/modules/music/controller/lyric/music_lyric_settings.dart'
-    show MusicLyricAlignment, musicLyricsSettingsProvider;
+    show MusicLyricsSettings, musicLyricsSettingsProvider;
 import 'package:pure_live/modules/music/controller/sources/chinese_s2t.dart' show traditionalize;
+import 'package:pure_live/shared/lyric/pure_lyric_adapter.dart';
 
-/// The lyric settings' own sample: three fixed lines drawn with the pane's
-/// current choices — their size, their alignment, the active line's zoom and
-/// the secondary line's presence and order — so a change is seen here rather
-/// than only in the player. A sample, not a song: the lines are the module's
-/// dummy text, the same way the danmaku page shows its own sample.
-final class MusicLyricPreview extends ConsumerWidget {
+/// Live interactive sample for the lyric settings pane, rendered with the same
+/// `flutter_lyric` 4.x Canvas engine used on the player stage so preset style,
+/// font scale, alignment, active zoom, depth blur, word-by-word sweep, and
+/// translation/romanization toggles preview faithfully in place.
+final class MusicLyricPreview extends ConsumerStatefulWidget {
   /// The sample card.
   const MusicLyricPreview({super.key});
 
-  /// The sample's lines; the middle one is the line "on air".
-  static const List<String> _sample = ['夜色漫过窗台', '我把耳机戴好', '让这一首歌把世界放慢'];
+  @override
+  ConsumerState<MusicLyricPreview> createState() => _MusicLyricPreviewState();
+}
 
-  /// The secondary texts the two switches turn on; the swap flips their order.
-  static const String _translation = 'The night spills over the windowsill';
-  static const String _romanization = 'yè sè màn guò chuāng tái';
+final class _MusicLyricPreviewState extends ConsumerState<MusicLyricPreview> with SingleTickerProviderStateMixin {
+  static const Duration _loopDuration = Duration(milliseconds: 12000);
+  static const Duration _initialPosition = Duration(milliseconds: 5600);
+
+  final fl.LyricController _controller = fl.LyricController(initialPosition: _initialPosition);
+  late final Ticker _ticker;
+  Duration _position = _initialPosition;
+  Duration _lastTick = Duration.zero;
+  bool _playing = true;
+  Object? _docSignature;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void initState() {
+    super.initState();
+    _ticker = createTicker(_onTick)..start();
+  }
+
+  void _onTick(Duration elapsed) {
+    final delta = elapsed - _lastTick;
+    _lastTick = elapsed;
+    if (!_playing || delta <= Duration.zero) return;
+    final disableAnim = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (disableAnim) return;
+    var next = _position + delta;
+    if (next >= _loopDuration) {
+      next = Duration(milliseconds: next.inMilliseconds % _loopDuration.inMilliseconds);
+    }
+    _position = next;
+    _controller.setPosition(next);
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  static audio.LyricDocument _sampleDocument({required bool traditional}) {
+    String text(String value) => traditional ? traditionalize(value) : value;
+    List<audio.LyricWord> wordLine(Duration start, String line, int stepMs) {
+      final chars = line.characters.toList();
+      return [
+        for (var i = 0; i < chars.length; i++)
+          audio.LyricWord(
+            start: start + Duration(milliseconds: i * stepMs),
+            duration: Duration(milliseconds: stepMs),
+            text: chars[i],
+          ),
+      ];
+    }
+
+    final line0 = text('夜色漫过窗台');
+    final line1 = text('我把耳机戴好');
+    final line2 = text('让这一首歌把世界放慢');
+    final line3 = text('听见风穿过安静的夜');
+
+    return audio.LyricDocument(
+      lines: [
+        audio.LyricLine(
+          start: const Duration(milliseconds: 600),
+          end: const Duration(milliseconds: 3600),
+          text: line0,
+          translation: 'The night spills over the windowsill',
+          romanization: 'yè sè màn guò chuāng tái',
+          words: wordLine(const Duration(milliseconds: 600), line0, 420),
+        ),
+        audio.LyricLine(
+          start: const Duration(milliseconds: 3800),
+          end: const Duration(milliseconds: 7000),
+          text: line1,
+          translation: 'I put my headphones on',
+          romanization: 'wǒ bǎ ěr jī dài hǎo',
+          words: wordLine(const Duration(milliseconds: 3800), line1, 460),
+        ),
+        audio.LyricLine(
+          start: const Duration(milliseconds: 7200),
+          end: const Duration(milliseconds: 9800),
+          text: line2,
+          translation: 'Let this song slow down the world',
+          romanization: 'ràng zhè yī shǒu gē bǎ shì jiè fàng màn',
+          words: wordLine(const Duration(milliseconds: 7200), line2, 240),
+        ),
+        audio.LyricLine(
+          start: const Duration(milliseconds: 10000),
+          end: const Duration(milliseconds: 11800),
+          text: line3,
+          translation: 'Hearing the breeze drift through the quiet night',
+          romanization: 'tīng jiàn fēng chuān guò ān jìng de yè',
+          words: wordLine(const Duration(milliseconds: 10000), line3, 190),
+        ),
+      ],
+    );
+  }
+
+  void _syncSample(MusicLyricsSettings settings) {
+    final sig = (
+      settings.traditionalizeLyric,
+      settings.showTranslation,
+      settings.showRomanization,
+      settings.swapLyricSecondary,
+      settings.playWordLyrics,
+    );
+    if (sig == _docSignature) return;
+    _docSignature = sig;
+    final doc = toFlutterLyricDocument(
+      _sampleDocument(traditional: settings.traditionalizeLyric),
+      settings: settings,
+    );
+    _controller
+      ..loadDocument(doc)
+      ..setPosition(_position);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final t = context.t;
     final theme = DsTheme.of(context);
     final colors = theme.colors;
     final settings = ref.watch(musicLyricsSettingsProvider);
-    final scale = settings.lyricFontScale / 100;
-    const active = 1;
-    final (alignment, cross, textAlign) = switch (settings.lyricAlignment) {
-      MusicLyricAlignment.left => (Alignment.centerLeft, CrossAxisAlignment.start, TextAlign.left),
-      MusicLyricAlignment.center => (Alignment.center, CrossAxisAlignment.center, TextAlign.center),
-      MusicLyricAlignment.right => (Alignment.centerRight, CrossAxisAlignment.end, TextAlign.right),
-    };
-    // What a line carries under it, in the viewer's order; traditionalizing
-    // rewrites the sample exactly as it would a fetched lyric.
-    final secondary = [if (settings.showTranslation) _translation, if (settings.showRomanization) _romanization];
-    final ordered = settings.swapLyricSecondary ? secondary.reversed.toList() : secondary;
-    final bodySize = theme.typography.body.fontSize ?? 14;
-    final captionSize = theme.typography.caption.fontSize ?? 12;
+    _syncSample(settings);
+
+    final preset = buildPureLyricPreset(
+      context: context,
+      settings: settings,
+      onDarkStage: false,
+      compact: true,
+      selectionForegroundBuilder: (context, details) => buildPureLyricSelectionOverlay(
+        context,
+        details,
+        playLabel: t.music.lyricScrubPlay,
+        onDarkStage: false,
+      ),
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s8,
       children: [
-        Text(t.music.lyricPreviewHint, style: theme.typography.caption.copyWith(color: colors.textSubtle)),
+        Row(
+          children: [
+            Expanded(
+              child: Text(t.music.lyricPreviewHint, style: theme.typography.caption.copyWith(color: colors.textSubtle)),
+            ),
+            DsButton.icon(
+              variant: DsButtonVariant.ghost,
+              size: DsSize.sm,
+              semanticLabel: _playing ? t.player.pause : t.player.play,
+              onPressed: () => setState(() => _playing = !_playing),
+              icon: DsIcon(_playing ? DsIcons.pause : DsIcons.play, size: 14),
+            ),
+          ],
+        ),
         DsSurface(
           decoration: DsBoxDecoration(color: colors.control, borderRadius: BorderRadius.circular(theme.radii.card)),
-          padding: const EdgeInsets.symmetric(horizontal: DsSpace.s20, vertical: DsSpace.s16),
+          padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: DsSpace.s8,
             children: [
-              if (settings.lyricProgress) DsProgressBar(value: 0.42, semanticLabel: t.music.lyricProgress),
-              for (final (index, line) in _sample.indexed)
-                Align(
-                  alignment: alignment,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: cross,
-                    children: [
-                      Text(
-                        settings.traditionalizeLyric ? traditionalize(line) : line,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: textAlign,
-                        style: theme.typography.body.copyWith(
-                          fontSize: bodySize * scale * (settings.lyricZoomActive && index == active ? 1.1 : 1),
-                          color: index == active ? colors.text : colors.textMuted,
-                          fontWeight: index == active ? FontWeight.w600 : null,
-                        ),
-                      ),
-                      if (ordered.isNotEmpty)
-                        Text(
-                          ordered.join(' · '),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: textAlign,
-                          style: theme.typography.caption.copyWith(
-                            fontSize: captionSize * scale,
-                            color: colors.textSubtle,
-                          ),
-                        ),
-                    ],
+              if (settings.lyricProgress)
+                ValueListenableBuilder<fl.LyricPlaybackState>(
+                  valueListenable: _controller,
+                  builder: (context, state, _) => DsProgressBar(
+                    value: (state.position.inMilliseconds / _loopDuration.inMilliseconds).clamp(0.0, 1.0),
+                    semanticLabel: t.music.lyricProgress,
                   ),
                 ),
+              SizedBox(
+                height: 184,
+                child: RepaintBoundary(
+                  child: fl.LyricView(
+                    controller: _controller,
+                    preset: preset,
+                    onLineTap: (details) {
+                      _position = details.seekPosition;
+                      _controller.setPosition(_position);
+                      unawaited(_controller.resumeFollow());
+                    },
+                  ),
+                ),
+              ),
             ],
           ),
         ),
@@ -98,27 +217,49 @@ final class MusicLyricPreview extends ConsumerWidget {
   }
 }
 
-/// The desktop overlay's own sample: the floating window lives in a window of
-/// its own, so the page draws the line it would show — the chosen colour,
-/// stroke, size, gap, alignment and the vertical switch — on the dark wash the
-/// overlay uses.
-final class MusicDesktopLyricPreview extends ConsumerWidget {
+/// The desktop overlay's own sample: mirrors the native floating lyric window —
+/// frosted glass hover pill, karaoke two-tone sweep, optional outer stroke,
+/// harmonious secondary line, compact progress bar, and a quick light/dark
+/// desktop wallpaper toggle so legibility can be checked on both backgrounds.
+final class MusicDesktopLyricPreview extends ConsumerStatefulWidget {
   /// The sample card.
   const MusicDesktopLyricPreview({super.key});
 
-  /// The line the overlay would be showing, and the one beside it.
+  @override
+  ConsumerState<MusicDesktopLyricPreview> createState() => _MusicDesktopLyricPreviewState();
+}
+
+final class _MusicDesktopLyricPreviewState extends ConsumerState<MusicDesktopLyricPreview> {
   static const String _line = '夜色漫过窗台';
   static const String _beside = '我把耳机戴好';
 
+  bool _lightWallpaper = false;
+
+  static bool _isChromatic(Color color) {
+    final r = (color.r * 255).round();
+    final g = (color.g * 255).round();
+    final b = (color.b * 255).round();
+    final max = r > g ? (r > b ? r : b) : (g > b ? g : b);
+    final min = r < g ? (r < b ? r : b) : (g < b ? g : b);
+    return max - min > 24;
+  }
+
+  static Color _harmonizedSecondary(Color primary, double alpha) {
+    final blended = Color.lerp(const Color(0xFFFFFFFF), primary, 0.25) ?? const Color(0xFFFFFFFF);
+    return blended.withValues(alpha: alpha);
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final t = context.t;
     final theme = DsTheme.of(context);
+    final colors = theme.colors;
     final settings = ref.watch(musicDesktopLyricsSettingsProvider);
     final size = settings.desktopLyricFontSize;
     final textColor = Color(settings.desktopLyricTextColor);
     final strokeColor = Color(settings.desktopLyricStrokeColor);
     final stroke = settings.desktopLyricStrokeWidth;
+    final chromatic = _isChromatic(textColor);
     final alignment = switch (settings.desktopLyricAlignment) {
       audio.DesktopLyricAlignment.left => Alignment.centerLeft,
       audio.DesktopLyricAlignment.center => Alignment.center,
@@ -129,91 +270,315 @@ final class MusicDesktopLyricPreview extends ConsumerWidget {
       audio.DesktopLyricAlignment.center => TextAlign.center,
       audio.DesktopLyricAlignment.right => TextAlign.right,
     };
-    // The overlay's stroke is a painted outline behind the fill; the sample
-    // draws it the same way, and skips it when the width is zero.
-    Widget line(String text, {required double fontSize, Color? color, FontWeight? weight}) {
-      final style = theme.typography.body.copyWith(fontSize: fontSize, color: color ?? textColor, fontWeight: weight);
-      final fill = Text(text, textAlign: textAlign, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
-      if (stroke <= 0) return fill;
+    final crossAxis = switch (settings.desktopLyricAlignment) {
+      audio.DesktopLyricAlignment.left => CrossAxisAlignment.start,
+      audio.DesktopLyricAlignment.center => CrossAxisAlignment.center,
+      audio.DesktopLyricAlignment.right => CrossAxisAlignment.end,
+    };
+
+    const shadows = [
+      Shadow(color: Color(0x55000000), offset: Offset(0, 1.5), blurRadius: 4),
+      Shadow(color: Color(0x30000000), offset: Offset(0, 3), blurRadius: 8),
+    ];
+
+    Widget styledText(
+      String text, {
+      required double fontSize,
+      required Color color,
+      FontWeight? weight,
+      bool karaoke = false,
+    }) {
+      final baseStyle = theme.typography.body.copyWith(
+        fontSize: fontSize,
+        color: color,
+        fontWeight: weight,
+        height: 1.24,
+        shadows: shadows,
+      );
+      Widget fill = Text(text, textAlign: textAlign, maxLines: 1, overflow: TextOverflow.ellipsis, style: baseStyle);
+      if (karaoke) {
+        final unsung = chromatic ? const Color(0xB8FFFFFF) : color.withValues(alpha: 0.56);
+        fill = ShaderMask(
+          blendMode: BlendMode.srcIn,
+          shaderCallback: (bounds) => LinearGradient(
+            colors: [color, color, unsung, unsung],
+            stops: const [0.0, 0.56, 0.62, 1.0],
+          ).createShader(bounds),
+          child: Text(
+            text,
+            textAlign: textAlign,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: baseStyle.copyWith(color: const Color(0xFFFFFFFF)),
+          ),
+        );
+      }
+      if (stroke <= 0.01) {
+        if (!karaoke) return fill;
+        return Stack(
+          alignment: alignment,
+          children: [
+            Text(
+              text,
+              textAlign: textAlign,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: baseStyle.copyWith(color: const Color(0x01000000)),
+            ),
+            fill,
+          ],
+        );
+      }
+      final strokeStyle = TextStyle(
+        fontFamily: baseStyle.fontFamily,
+        fontFamilyFallback: baseStyle.fontFamilyFallback,
+        fontSize: fontSize,
+        fontWeight: weight,
+        height: 1.24,
+        shadows: shadows,
+        foreground: Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = stroke * 2
+          ..strokeJoin = StrokeJoin.round
+          ..color = strokeColor,
+      );
       return Stack(
+        alignment: alignment,
         children: [
           Text(
             text,
             textAlign: textAlign,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: style.copyWith(
-              fontWeight: weight,
-              foreground: Paint()
-                ..style = PaintingStyle.stroke
-                ..strokeWidth = stroke
-                ..strokeJoin = StrokeJoin.round
-                ..color = strokeColor,
-            ),
+            style: strokeStyle,
           ),
           fill,
         ],
       );
     }
 
-    final current = line(_line, fontSize: size, weight: settings.desktopLyricBoldLine ? FontWeight.w700 : null);
-    final beside = line(
-      _beside,
-      fontSize: size * 0.7,
-      color: textColor.withValues(alpha: 0.8),
-      weight: settings.desktopLyricBoldExtended ? FontWeight.w700 : null,
+    final current = styledText(
+      _line,
+      fontSize: size,
+      color: textColor,
+      weight: settings.desktopLyricBoldLine ? FontWeight.w700 : FontWeight.w500,
+      karaoke: true,
     );
-    final lines = settings.desktopLyricVertical
-        ? [
-            // The overlay stacks characters when it is vertical; the sample
-            // stacks the same way so the shape is honest.
-            Wrap(
-              direction: Axis.vertical,
-              spacing: 2,
-              alignment: WrapAlignment.center,
-              children: [
-                for (final char in _line.split(''))
-                  Text(
-                    char,
-                    style: theme.typography.body.copyWith(
-                      fontSize: size,
-                      color: textColor,
-                      fontWeight: settings.desktopLyricBoldLine ? FontWeight.w700 : null,
+    final beside = styledText(
+      _beside,
+      fontSize: size * 0.46,
+      color: _harmonizedSecondary(textColor, 0.86),
+      weight: settings.desktopLyricBoldExtended ? FontWeight.w600 : FontWeight.w400,
+    );
+
+    final lyricStage = settings.desktopLyricVertical
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: settings.desktopLyricLineGap.toDouble().clamp(6, 25),
+            children: [
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final char in _beside.split(''))
+                    styledText(
+                      char,
+                      fontSize: (size * 0.44).clamp(11, 22),
+                      color: _harmonizedSecondary(textColor, 0.86),
+                      weight: settings.desktopLyricBoldExtended ? FontWeight.w600 : FontWeight.w400,
                     ),
-                  ),
-              ],
-            ),
-          ]
-        : [current, SizedBox(height: settings.desktopLyricLineGap.toDouble()), beside];
+                ],
+              ),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final char in _line.split(''))
+                    styledText(
+                      char,
+                      fontSize: (size * 0.58).clamp(14, 28),
+                      color: textColor,
+                      weight: settings.desktopLyricBoldLine ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                ],
+              ),
+            ],
+          )
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: crossAxis,
+            children: [
+              current,
+              SizedBox(height: settings.desktopLyricLineGap.toDouble()),
+              beside,
+            ],
+          );
+
+    final backdropGradient = _lightWallpaper
+        ? const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFDCE6F4), Color(0xFFEDF1F7), Color(0xFFE3DDF0)],
+          )
+        : const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF101522), Color(0xFF161D2F), Color(0xFF1D1830)],
+          );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s8,
       children: [
-        Text(t.music.desktopLyricPreviewHint, style: theme.typography.caption.copyWith(color: theme.colors.textSubtle)),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                t.music.desktopLyricPreviewHint,
+                style: theme.typography.caption.copyWith(color: colors.textSubtle),
+              ),
+            ),
+            DsButton.icon(
+              variant: DsButtonVariant.ghost,
+              size: DsSize.sm,
+              semanticLabel: _lightWallpaper ? t.settings.themeModeDark : t.settings.themeModeLight,
+              icon: DsIcon(_lightWallpaper ? DsIcons.moon : DsIcons.sun, size: 15),
+              onPressed: () => setState(() => _lightWallpaper = !_lightWallpaper),
+            ),
+          ],
+        ),
         ClipRRect(
           borderRadius: BorderRadius.circular(theme.radii.card),
-          child: Container(
-            height: 168,
-            padding: const EdgeInsets.all(DsSpace.s16),
-            color: const Color(0xCC121417),
-            child: Opacity(
-              opacity: settings.desktopLyricOpacity,
-              child: Align(
-                alignment: alignment,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: backdropGradient,
+              border: Border.all(color: colors.border),
+              borderRadius: BorderRadius.circular(theme.radii.card),
+            ),
+            child: SizedBox(
+              height: 212,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(DsSpace.s16, DsSpace.s12, DsSpace.s16, DsSpace.s12),
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: switch (settings.desktopLyricAlignment) {
-                    audio.DesktopLyricAlignment.left => CrossAxisAlignment.start,
-                    audio.DesktopLyricAlignment.center => CrossAxisAlignment.center,
-                    audio.DesktopLyricAlignment.right => CrossAxisAlignment.end,
-                  },
-                  children: lines,
+                  children: [
+                    // Miniature mirror of the floating control capsule.
+                    _DesktopLyricPreviewPill(accent: chromatic ? textColor : null, locked: settings.desktopLyricLocked),
+                    const SizedBox(height: DsSpace.s12),
+                    Expanded(
+                      child: Opacity(
+                        opacity: settings.desktopLyricOpacity,
+                        child: Align(
+                          alignment: alignment,
+                          child: FittedBox(fit: BoxFit.scaleDown, alignment: alignment, child: lyricStage),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: DsSpace.s8),
+                    // Compact hover progress bar mirror.
+                    _DesktopLyricPreviewProgress(color: textColor),
+                  ],
                 ),
               ),
             ),
           ),
         ),
       ],
+    );
+  }
+}
+
+final class _DesktopLyricPreviewPill extends StatelessWidget {
+  const _DesktopLyricPreviewPill({required this.accent, required this.locked});
+
+  final Color? accent;
+  final bool locked;
+
+  @override
+  Widget build(BuildContext context) {
+    final playFill = (accent ?? const Color(0xFFFFFFFF)).withValues(alpha: accent != null ? 0.24 : 0.16);
+    final playEdge = (accent ?? const Color(0xFFFFFFFF)).withValues(alpha: accent != null ? 0.44 : 0.26);
+    const iconColor = Color(0xDEEEF2F9);
+    const divider = SizedBox(width: 1, height: 14, child: ColoredBox(color: Color(0x28FFFFFF)));
+
+    return Container(
+      height: 36,
+      padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xE01C202A), Color(0xEC10131A)],
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0x2EFFFFFF)),
+        boxShadow: const [BoxShadow(color: Color(0x38000000), blurRadius: 10, offset: Offset(0, 3))],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: DsSpace.s6,
+        children: [
+          const Text('夜色漫过窗台', style: TextStyle(fontSize: 11.5, color: Color(0xD4E8ECF6))),
+          const SizedBox(width: DsSpace.s4),
+          divider,
+          const SizedBox(width: DsSpace.s4),
+          const DsIcon(DsIcons.skipBack, size: 13, color: iconColor),
+          Container(
+            width: 24,
+            height: 24,
+            decoration: BoxDecoration(
+              color: playFill,
+              shape: BoxShape.circle,
+              border: Border.all(color: playEdge),
+            ),
+            child: const Center(child: DsIcon(DsIcons.pause, size: 12, color: Color(0xFFFFFFFF))),
+          ),
+          const DsIcon(DsIcons.skipForward, size: 13, color: iconColor),
+          const SizedBox(width: DsSpace.s4),
+          divider,
+          const SizedBox(width: DsSpace.s4),
+          DsIcon(DsIcons.lock, size: 13, color: locked ? const Color(0xFF93C5FD) : iconColor),
+          const DsIcon(DsIcons.x, size: 13, color: Color(0xCCE2E8F4)),
+        ],
+      ),
+    );
+  }
+}
+
+final class _DesktopLyricPreviewProgress extends StatelessWidget {
+  const _DesktopLyricPreviewProgress({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    const labelStyle = TextStyle(fontSize: 10, color: Color(0xB8E2E8F4), fontFeatures: [FontFeature.tabularFigures()]);
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 320),
+      child: Row(
+        spacing: DsSpace.s8,
+        children: [
+          const Text('01:28', style: labelStyle),
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(2),
+              child: SizedBox(
+                height: 3,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    const ColoredBox(color: Color(0x38FFFFFF)),
+                    FractionallySizedBox(
+                      alignment: Alignment.centerLeft,
+                      widthFactor: 0.42,
+                      child: ColoredBox(color: color.withValues(alpha: 0.9)),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const Text('03:45', style: labelStyle),
+        ],
+      ),
     );
   }
 }

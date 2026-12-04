@@ -4,14 +4,12 @@ import 'dart:io' show File;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart' show GoRouterHelper;
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 
 import 'package:pure_live/app/providers/boot/storage_providers.dart' show appPathsProvider;
-import 'package:pure_live/app/routing/router/app_router.dart' show SettingsSectionRoute;
 import 'package:pure_live/features/settings/pages/wallpaper_download_manager.dart'
     show confirmClearFinished, downloadStampOf, openDownloadedPath;
-import 'package:pure_live/features/settings/settings.dart' show SettingsSection, openSettingsSection;
+import 'package:pure_live/features/settings/settings.dart' show SettingsSection, openSettingsSectionStandalone;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/music/controller/library/music_downloads.dart';
@@ -22,7 +20,6 @@ import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
 import 'package:pure_live/shared/shared.dart'
     show
         DownloadDetails,
-        DownloadDetailsPane,
         DownloadQueueAction,
         DownloadQueueHeader,
         DownloadRowActions,
@@ -107,10 +104,6 @@ class MusicDownloadsViewState extends ConsumerState<MusicDownloadsView> {
   /// Whether a row must still name a file the disk holds.
   bool _playableOnly = false;
 
-  /// The row the wide window's facts column speaks about; null lets the first
-  /// visible row speak.
-  String? _factsId;
-
   /// Asks the disk again. The queue is a live store rather than a folder read,
   /// so the one thing a refresh can add here is the stat behind 文件不在了:
   /// every finished row is asked once more whether its bytes are where the row
@@ -182,6 +175,7 @@ class MusicDownloadsViewState extends ConsumerState<MusicDownloadsView> {
     final working = tasks.where((task) => !task.isTerminal).toList();
     final pending = working.length;
     final playableCount = tasks.where(_playableTask).length;
+    final failedCount = tasks.where((task) => task.status == audio.MusicDownloadStatus.failed).length;
     // What the queue has already put on disk, the summary's second half: a task
     // still running contributes nothing yet.
     final finishedBytes = tasks
@@ -189,7 +183,6 @@ class MusicDownloadsViewState extends ConsumerState<MusicDownloadsView> {
         .fold<int>(0, (sum, task) => sum + (task.bytesTotal > 0 ? task.bytesTotal : task.bytesReceived));
     // What it is pulling right now, its third half: the lanes' own total.
     final speed = working.fold<int>(0, (sum, task) => sum + task.bytesPerSecond);
-    final factsTask = shown.where((task) => task.id == _factsId).firstOrNull ?? (shown.isEmpty ? null : shown.first);
     final filterActive = _statusGroup != DownloadStatusGroup.all || _playableOnly || _query.isNotEmpty;
     final counts = <DownloadStatusGroup, int>{
       for (final group in DownloadStatusGroup.values)
@@ -205,9 +198,6 @@ class MusicDownloadsViewState extends ConsumerState<MusicDownloadsView> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        // The facts column rides beside the queue where the rows keep their
-        // reading after 340 pixels are taken from them.
-        final withFacts = width >= LiveWindow.downloadWorkspace;
         final stackedFilters =
             width - 2 * _inset < LiveWindow.toolbar || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
         final statusTabs = DownloadStatusTabs<DownloadStatusGroup>(
@@ -237,10 +227,7 @@ class MusicDownloadsViewState extends ConsumerState<MusicDownloadsView> {
                   if (speed > 0) t.common.downloadSpeed(speed: '${formatDownloadBytes(speed)}/s'),
                 ].join(' · '),
                 settingsLabel: t.settings.downloadSettings,
-                onSettings: () {
-                  openSettingsSection(ref, SettingsSection.musicDownload);
-                  unawaited(context.push(SettingsSectionRoute(section: SettingsSection.musicDownload.name).location));
-                },
+                onSettings: () => openSettingsSectionStandalone(context, ref, SettingsSection.musicDownload),
                 searchHint: t.settings.downloadSearchPlaceholder,
                 query: _query,
                 onQuery: (value) => setState(() => _query = value),
@@ -261,6 +248,12 @@ class MusicDownloadsViewState extends ConsumerState<MusicDownloadsView> {
                       label: t.settings.downloadResumeAll,
                       icon: DsIcons.play,
                       onPressed: () => unawaited(controller.resumeAll()),
+                    ),
+                  if (failedCount > 0)
+                    DownloadQueueAction(
+                      label: t.settings.downloadRetryAllFailed,
+                      icon: DsIcons.refresh,
+                      onPressed: () => unawaited(controller.retryFailed()),
                     ),
                   if (playableCount > 0)
                     DownloadQueueAction(
@@ -301,37 +294,17 @@ class MusicDownloadsViewState extends ConsumerState<MusicDownloadsView> {
                       ],
                     ),
             ),
-            Expanded(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: DsSpace.s16,
-                children: [
-                  Expanded(child: queue),
-                  if (withFacts)
-                    SizedBox(
-                      width: LiveWindow.downloadDetails,
-                      child: DownloadDetailsPane(
-                        details: factsTask == null
-                            ? null
-                            : _detailsOf(
-                                context,
-                                factsTask,
-                                t,
-                                onRemove: () => unawaited(_removeRecord(context, ref, factsTask.id)),
-                              ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
+            Expanded(child: queue),
           ],
         );
       },
     );
   }
 
-  /// The queue as the row cards: one section of songs, each with its artwork,
-  /// its state and its own verbs.
+  /// The queue as the row cards: one section of songs, each with its cover,
+  /// its state and its own verbs. Every row carries its facts on its own two
+  /// lines — the old side facts column only repeated them while taking a
+  /// third of the row's width.
   Widget _cards(List<audio.MusicDownloadTask> shown, Map<String, bool> missing) => ListView.builder(
     padding: EdgeInsets.only(left: _inset, right: _inset, bottom: DsSpace.s16),
     itemCount: shown.length,
@@ -446,6 +419,11 @@ Widget _musicTaskCard(
     key: ValueKey(task.id),
     title: title,
     phase: phase,
+    // The cover the request named — before the file lands and after — so a
+    // finished song reads like the queue row it came from.
+    leading: (task.request.coverUrl ?? '').isEmpty
+        ? null
+        : MusicArtwork(track: _previewTrack(task, local: false), size: DsSize.md),
     badgeLabel: !missing && status == audio.MusicDownloadStatus.skipped ? t.music.downloadStatusSkipped : null,
     caption: caption,
     fraction: progress,

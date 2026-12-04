@@ -187,12 +187,13 @@ final musicCatalogsProvider = FutureProvider<List<audio.MusicCatalog>>(
   (ref) => ref.watch(musicSourceProvider).catalogs(),
 );
 
-/// One board's songs; a board is one answer and has no pages.
-final FutureProviderFamily<List<audio.MusicTrack>, audio.MusicCatalog> musicCatalogItemsProvider =
-    FutureProvider.family<List<audio.MusicTrack>, audio.MusicCatalog>((ref, catalog) async {
-      final answer = await ref.watch(musicSourceProvider).catalogItems(catalog);
-      return answer.items;
-    });
+/// One board's songs; a board is one answer and has no pages. The whole
+/// answer is kept — a source that describes its own board (cover, blurb)
+/// hands that back on the page, and the board's head reads it.
+final FutureProviderFamily<audio.MusicSourcePage<audio.MusicTrack>, audio.MusicCatalog> musicCatalogItemsProvider =
+    FutureProvider.family<audio.MusicSourcePage<audio.MusicTrack>, audio.MusicCatalog>(
+      (ref, catalog) => ref.watch(musicSourceProvider).catalogItems(catalog),
+    );
 
 /// The source's top searches, shown while the query box is empty.
 ///

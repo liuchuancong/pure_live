@@ -1,4 +1,5 @@
 import 'dart:convert' show jsonDecode, jsonEncode;
+import 'dart:math' show min;
 
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,9 +23,11 @@ const String kMusicCustomPresetPrefix = 'custom:';
 }
 
 /// One preset the viewer saved themselves: a name and the curve — the ten
-/// bands, the preamp, the enhancement effects — they were hearing when they
-/// named it. Same contract as a built-in, plus the effects a built-in
-/// doesn't carry.
+/// bands, the preamp, the enhancement effects and the parametric nodes —
+/// they were hearing when they named it. Same contract as a built-in, plus
+/// the effects a built-in doesn't carry. The nodes ride too: a curve tuned
+/// through a parametric notch must restore it, or applying the preset leaves
+/// the old nodes live under a curve that says otherwise.
 @immutable
 final class MusicCustomEqPreset {
   /// Creates a preset.
@@ -34,6 +37,7 @@ final class MusicCustomEqPreset {
     required this.gains,
     required this.preampDb,
     this.effects = const <String, MusicFxNode>{},
+    this.nodes = const <MusicEqNode>[],
   });
 
   /// Reads a stored preset; null when the entry is damaged.
@@ -59,12 +63,21 @@ final class MusicCustomEqPreset {
         if (node != null && known) effects['${entry.key}'] = node;
       }
     }
+    final rawNodes = json['nodes'];
+    final nodes = <MusicEqNode>[];
+    if (rawNodes is List) {
+      for (final raw in rawNodes) {
+        final node = MusicEqNode.fromJson(raw);
+        if (node != null) nodes.add(node);
+      }
+    }
     return MusicCustomEqPreset(
       id: id,
       name: name,
       gains: parsed,
       preampDb: ((json['preamp'] as num?)?.toDouble() ?? 0).clamp(kMusicEqMinPreamp, kMusicEqMaxPreamp),
       effects: effects,
+      nodes: nodes.sublist(0, min(nodes.length, kMusicEqMaxNodes)),
     );
   }
 
@@ -83,6 +96,9 @@ final class MusicCustomEqPreset {
   /// The enhancement effects that rode the curve.
   final Map<String, MusicFxNode> effects;
 
+  /// The parametric nodes that rode the curve, in chain order.
+  final List<MusicEqNode> nodes;
+
   /// The stored shape.
   Map<String, Object?> toJson() => <String, Object?>{
     'id': id,
@@ -91,6 +107,7 @@ final class MusicCustomEqPreset {
     'preamp': preampDb,
     if (effects.isNotEmpty)
       'effects': <String, Object?>{for (final entry in effects.entries) entry.key: entry.value.toJson()},
+    if (nodes.isNotEmpty) 'nodes': <Object?>[for (final node in nodes) node.toJson()],
   };
 }
 
@@ -118,6 +135,7 @@ final class MusicCustomPresetController extends Notifier<List<MusicCustomEqPrese
       gains: List<double>.of(eq.gains),
       preampDb: eq.preampDb,
       effects: Map.of(eq.effects),
+      nodes: List.of(eq.nodes),
     );
     await _write([preset, ...state]);
     return preset;

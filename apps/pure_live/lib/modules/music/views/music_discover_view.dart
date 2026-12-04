@@ -9,18 +9,23 @@ import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/music/controller/browse/music_search.dart'
     show musicCatalogItemsProvider, musicCatalogsProvider, musicHotSearchesProvider;
-import 'package:pure_live/modules/music/controller/library/music_library.dart' show musicRecentProvider;
+import 'package:pure_live/modules/music/controller/library/music_downloads.dart' show musicDownloadsProvider;
+import 'package:pure_live/modules/music/controller/library/music_library.dart'
+    show musicFavouritesProvider, musicRecentProvider;
+import 'package:pure_live/modules/music/controller/library/music_local.dart' show musicLocalProvider;
 import 'package:pure_live/modules/music/controller/library/music_online_playlists.dart'
     show musicOnlinePlaylistsProvider;
+import 'package:pure_live/modules/music/controller/library/music_playlists.dart' show musicPlaylistsProvider;
 import 'package:pure_live/modules/music/controller/playback/music_playback.dart' show musicPlayerProvider;
 import 'package:pure_live/modules/music/controller/sources/online_playlist_models.dart' show MusicPlaylistInfo;
 import 'package:pure_live/modules/music/music_page.dart' show MusicView;
 import 'package:pure_live/modules/music/views/music_playlist_card.dart' show MusicPlaylistCard;
 import 'package:pure_live/modules/music/widgets/music_browse_widgets.dart' show MusicBrowseLoading, MusicToolAction;
 import 'package:pure_live/modules/music/widgets/music_widgets.dart' show MusicArtwork;
+import 'package:pure_live/shared/shared.dart' show MusicSectionHead;
 
-/// The music landing page: a compact search, real source shelves and direct
-/// doors into the listener's own library.
+/// The music landing page: a cohesive search hero, refined library doors with
+/// live counts, curated playlist shelf, ranked chart previews and recent listens.
 final class MusicDiscoverView extends ConsumerStatefulWidget {
   const MusicDiscoverView({required this.onNavigate, required this.onSearch, required this.onOpenPlaylist, super.key});
 
@@ -51,188 +56,239 @@ final class _MusicDiscoverViewState extends ConsumerState<MusicDiscoverView> {
     final t = context.t;
     final inset = PageLayoutScope.insetOf(context);
     final tags = ref.watch(musicHotSearchesProvider).value ?? const <String>[];
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final wide = constraints.maxWidth >= 960;
-        return CustomScrollView(
-          key: const PageStorageKey('music-discovery'),
-          slivers: [
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(inset, DsSpace.s8, inset, DsSpace.s24),
-              sliver: SliverToBoxAdapter(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1040),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const _DiscoverHeading(),
-                        const SizedBox(height: DsSpace.s24),
-                        Center(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 680),
-                            child: DsSearchField(
-                              controller: _search,
-                              placeholder: t.music.searchHint,
-                              onSubmitted: _submit,
-                            ),
-                          ),
+    final recent = ref.watch(musicRecentProvider);
+    return CustomScrollView(
+      key: const PageStorageKey('music-discovery'),
+      slivers: [
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(inset, DsSpace.s8, inset, DsSpace.s24),
+          sliver: SliverToBoxAdapter(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1120),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _DiscoverHero(controller: _search, tags: tags, onSubmit: _submit),
+                    const SizedBox(height: DsSpace.s20),
+                    _DiscoverDoors(onNavigate: widget.onNavigate),
+                    const SizedBox(height: DsSpace.s28),
+                    MusicSectionHead(
+                      title: t.music.discoverPlaylists,
+                      hint: t.music.discoverPlaylistsSubtitle,
+                      trailing: [
+                        MusicToolAction(
+                          label: t.common.more,
+                          icon: DsIcons.chevronRight,
+                          available: true,
+                          onPressed: () => widget.onNavigate(MusicView.songlists),
                         ),
-                        if (tags.isNotEmpty) ...[
-                          const SizedBox(height: DsSpace.s12),
-                          Wrap(
-                            alignment: WrapAlignment.center,
-                            spacing: DsSpace.s8,
-                            runSpacing: DsSpace.s8,
-                            children: [
-                              for (final word in tags.take(8))
-                                DsButton(
-                                  variant: DsButtonVariant.ghost,
-                                  size: DsSize.sm,
-                                  onPressed: () => _submit(word),
-                                  child: Text(word),
-                                ),
-                            ],
-                          ),
-                        ],
-                        const SizedBox(height: DsSpace.s32),
-                        _DiscoverDoors(onNavigate: widget.onNavigate),
-                        const SizedBox(height: DsSpace.s32),
-                        _SectionHead(
-                          title: t.music.discoverPlaylists,
-                          subtitle: t.music.discoverPlaylistsSubtitle,
-                          action: MusicToolAction(
-                            label: t.common.more,
-                            icon: DsIcons.chevronRight,
-                            available: true,
-                            onPressed: () => widget.onNavigate(MusicView.songlists),
-                          ),
-                        ),
-                        const SizedBox(height: DsSpace.s12),
-                        _DiscoverPlaylists(onOpen: widget.onOpenPlaylist),
-                        const SizedBox(height: DsSpace.s32),
-                        _SectionHead(
-                          title: t.music.discoverCharts,
-                          subtitle: t.music.discoverChartsSubtitle,
-                          action: MusicToolAction(
-                            label: t.common.more,
-                            icon: DsIcons.chevronRight,
-                            available: true,
-                            onPressed: () => widget.onNavigate(MusicView.toplists),
-                          ),
-                        ),
-                        const SizedBox(height: DsSpace.s12),
-                        const _DiscoverCharts(),
-                        if (wide) ...[
-                          const SizedBox(height: DsSpace.s32),
-                          _SectionHead(
-                            title: t.music.discoverContinue,
-                            subtitle: t.music.discoverContinueSubtitle,
-                            action: MusicToolAction(
-                              label: t.common.more,
-                              icon: DsIcons.chevronRight,
-                              available: true,
-                              onPressed: () => widget.onNavigate(MusicView.mine),
-                            ),
-                          ),
-                          const SizedBox(height: DsSpace.s12),
-                          const _DiscoverRecent(),
-                        ],
                       ],
                     ),
-                  ),
+                    const SizedBox(height: DsSpace.s12),
+                    _DiscoverPlaylists(onOpen: widget.onOpenPlaylist),
+                    const SizedBox(height: DsSpace.s28),
+                    MusicSectionHead(
+                      title: t.music.discoverCharts,
+                      hint: t.music.discoverChartsSubtitle,
+                      trailing: [
+                        MusicToolAction(
+                          label: t.common.more,
+                          icon: DsIcons.chevronRight,
+                          available: true,
+                          onPressed: () => widget.onNavigate(MusicView.toplists),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: DsSpace.s12),
+                    const _DiscoverCharts(),
+                    if (recent.isNotEmpty) ...[
+                      const SizedBox(height: DsSpace.s28),
+                      MusicSectionHead(
+                        title: t.music.discoverContinue,
+                        hint: t.music.discoverContinueSubtitle,
+                        trailing: [
+                          MusicToolAction(
+                            label: t.common.more,
+                            icon: DsIcons.chevronRight,
+                            available: true,
+                            onPressed: () => widget.onNavigate(MusicView.mine),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: DsSpace.s12),
+                      _DiscoverRecent(songs: recent.take(6).toList()),
+                    ],
+                  ],
                 ),
               ),
             ),
-          ],
-        );
-      },
+          ),
+        ),
+      ],
     );
   }
 }
 
-final class _DiscoverHeading extends StatelessWidget {
-  const _DiscoverHeading();
+/// Cohesive top hero: gentle accent wash over the surface card, unified
+/// left-aligned typography, embedded search bar, and pill hot-search tags.
+final class _DiscoverHero extends StatelessWidget {
+  const _DiscoverHero({required this.controller, required this.tags, required this.onSubmit});
+
+  final TextEditingController controller;
+  final List<String> tags;
+  final ValueChanged<String> onSubmit;
 
   @override
   Widget build(BuildContext context) {
     final t = context.t;
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(t.music.discoverTitle, style: theme.typography.display.copyWith(color: colors.text)),
-        const SizedBox(height: DsSpace.s8),
-        Text(t.music.discoverSubtitle, style: theme.typography.body.copyWith(color: colors.textMuted)),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 560;
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(theme.radii.card),
+            gradient: LinearGradient(
+              begin: AlignmentDirectional.topStart,
+              end: AlignmentDirectional.bottomEnd,
+              colors: [colors.accentTint.withValues(alpha: 0.72), colors.surface],
+            ),
+            border: Border.all(color: colors.border),
+          ),
+          child: Padding(
+            padding: EdgeInsets.all(compact ? DsSpace.s16 : DsSpace.s24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: DsSpace.s12,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: DsSpace.s4,
+                  children: [
+                    Text(
+                      t.music.discoverTitle,
+                      style: (compact ? theme.typography.heading : theme.typography.display).copyWith(
+                        color: colors.text,
+                      ),
+                    ),
+                    Text(t.music.discoverSubtitle, style: theme.typography.body.copyWith(color: colors.textMuted)),
+                  ],
+                ),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 620),
+                  child: DsSearchField(controller: controller, placeholder: t.music.searchHint, onSubmitted: onSubmit),
+                ),
+                if (tags.isNotEmpty)
+                  Wrap(
+                    spacing: DsSpace.s6,
+                    runSpacing: DsSpace.s6,
+                    children: [
+                      for (final word in tags.take(8))
+                        DsChip(label: Text(word), selected: false, onChanged: (_) => onSubmit(word)),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
 
-final class _DiscoverDoors extends StatelessWidget {
+final class _DiscoverDoors extends ConsumerWidget {
   const _DiscoverDoors({required this.onNavigate});
 
   final ValueChanged<MusicView> onNavigate;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
+    final colors = DsTheme.colorsOf(context);
+    final favCount = ref.watch(musicFavouritesProvider.select((list) => list.length));
+    final localCount = ref.watch(musicLocalProvider.select((state) => state.tracks.length));
+    final dlCount = ref.watch(musicDownloadsProvider.select((list) => list.length));
+    final listCount = ref.watch(musicPlaylistsProvider.select((list) => list.length));
+
+    final entries = <({String label, String? badge, DsIconData icon, Color tint, Color iconColor, MusicView target})>[
+      (
+        label: t.music.discoverFavourites,
+        badge: favCount > 0 ? t.music.songsCount(count: favCount) : null,
+        icon: DsIcons.heart,
+        tint: colors.danger.tint,
+        iconColor: colors.danger.text,
+        target: MusicView.mine,
+      ),
+      (
+        label: t.music.discoverSonglists,
+        badge: listCount > 0 ? t.music.playlistsCount(count: listCount) : null,
+        icon: DsIcons.listMusic,
+        tint: colors.accentTint,
+        iconColor: colors.accentText,
+        target: MusicView.songlists,
+      ),
+      (
+        label: t.music.discoverCharts,
+        badge: null,
+        icon: DsIcons.chartColumn,
+        tint: colors.warning.tint,
+        iconColor: colors.warning.text,
+        target: MusicView.toplists,
+      ),
+      (
+        label: t.music.discoverLocal,
+        badge: localCount > 0 ? t.music.songsCount(count: localCount) : null,
+        icon: DsIcons.folderOpen,
+        tint: colors.info.tint,
+        iconColor: colors.info.text,
+        target: MusicView.local,
+      ),
+      (
+        label: t.music.discoverDownloads,
+        badge: dlCount > 0 ? '$dlCount' : null,
+        icon: DsIcons.download,
+        tint: colors.success.tint,
+        iconColor: colors.success.text,
+        target: MusicView.downloads,
+      ),
+      (
+        label: t.music.search,
+        badge: null,
+        icon: DsIcons.search,
+        tint: colors.control,
+        iconColor: colors.text,
+        target: MusicView.library,
+      ),
+    ];
+
     return LayoutBuilder(
       builder: (context, constraints) {
-        final columns = constraints.maxWidth >= 720
+        final columns = constraints.maxWidth >= 900
             ? 6
-            : constraints.maxWidth >= 440
+            : constraints.maxWidth >= 560
             ? 3
             : 2;
-        const labels = [
-          'discoverFavourites',
-          'discoverLocal',
-          'discoverDownloads',
-          'discoverSonglists',
-          'discoverCharts',
-          'discoverSearch',
-        ];
-        const icons = [
-          DsIcons.heart,
-          DsIcons.folderOpen,
-          DsIcons.download,
-          DsIcons.listMusic,
-          DsIcons.chartColumn,
-          DsIcons.search,
-        ];
-        final targets = [
-          MusicView.mine,
-          MusicView.local,
-          MusicView.downloads,
-          MusicView.songlists,
-          MusicView.toplists,
-          MusicView.library,
-        ];
         return GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          itemCount: 6,
+          itemCount: entries.length,
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: columns,
             mainAxisSpacing: DsSpace.s12,
             crossAxisSpacing: DsSpace.s12,
-            mainAxisExtent: 92,
+            mainAxisExtent: 74,
           ),
           itemBuilder: (context, index) {
-            final label = switch (labels[index]) {
-              'discoverFavourites' => t.music.discoverFavourites,
-              'discoverLocal' => t.music.discoverLocal,
-              'discoverDownloads' => t.music.discoverDownloads,
-              'discoverSonglists' => t.music.discoverSonglists,
-              'discoverCharts' => t.music.discoverCharts,
-              _ => t.music.search,
-            };
+            final item = entries[index];
             return _DoorCard(
-              label: label,
-              icon: icons[index],
-              index: index,
-              onPressed: () => onNavigate(targets[index]),
+              label: item.label,
+              badge: item.badge,
+              icon: item.icon,
+              tint: item.tint,
+              iconColor: item.iconColor,
+              onPressed: () => onNavigate(item.target),
             );
           },
         );
@@ -241,76 +297,77 @@ final class _DiscoverDoors extends StatelessWidget {
   }
 }
 
+/// Restrained surface card with a soft semantic icon tile — replaces the old
+/// solid-rainbow blocks with calm, legible desktop/mobile navigation tiles.
 final class _DoorCard extends StatelessWidget {
-  const _DoorCard({required this.label, required this.icon, required this.index, required this.onPressed});
+  const _DoorCard({
+    required this.label,
+    required this.icon,
+    required this.tint,
+    required this.iconColor,
+    required this.onPressed,
+    this.badge,
+  });
 
   final String label;
+  final String? badge;
   final DsIconData icon;
-  final int index;
+  final Color tint;
+  final Color iconColor;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
     final colors = DsTheme.colorsOf(context);
     final theme = DsTheme.of(context);
-    final accents = [
-      (colors.accent, colors.onAccent),
-      (colors.info.fill, colors.info.onFill),
-      (colors.success.fill, colors.success.onFill),
-      (colors.warning.fill, colors.warning.onFill),
-      (colors.danger.fill, colors.danger.onFill),
-      (colors.channelStrong, colors.text),
-    ];
-    final (accent, ink) = accents[index];
-    return DsCard(
+    return DsPressable(
       onPressed: onPressed,
-      style: DsCardStyle(
-        background: accent,
-        padding: const EdgeInsets.all(DsSpace.s16),
-        borderRadius: BorderRadius.circular(theme.radii.card),
-      ),
-      child: Row(
-        children: [
-          DsIcon(icon, color: ink, size: 26),
-          const SizedBox(width: DsSpace.s12),
-          Expanded(
-            child: Text(
-              label,
-              maxLines: 2,
-              style: theme.typography.body.copyWith(color: ink, fontWeight: FontWeight.w600),
-            ),
+      semanticLabel: label,
+      builder: (context, states, _) {
+        final hovered = states.contains(WidgetState.hovered);
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s8),
+          decoration: DsBoxDecoration(
+            color: hovered ? colors.hover : colors.surface,
+            borderRadius: BorderRadius.circular(theme.radii.card),
+            shadows: [DsShadow.innerRing(hovered ? colors.accent.withValues(alpha: 0.35) : colors.border)],
           ),
-        ],
-      ),
-    );
-  }
-}
-
-final class _SectionHead extends StatelessWidget {
-  const _SectionHead({required this.title, required this.subtitle, required this.action});
-
-  final String title;
-  final String subtitle;
-  final Widget action;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = DsTheme.of(context);
-    final colors = DsTheme.colorsOf(context);
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
+            spacing: DsSpace.s12,
             children: [
-              Text(title, style: theme.typography.title.copyWith(color: colors.text)),
-              const SizedBox(height: DsSpace.s4),
-              Text(subtitle, style: theme.typography.caption.copyWith(color: colors.textMuted)),
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(color: tint, borderRadius: BorderRadius.circular(theme.radii.control(10))),
+                child: Center(child: DsIcon(icon, color: iconColor, size: 19)),
+              ),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.typography.body.copyWith(color: colors.text, fontWeight: FontWeight.w600),
+                    ),
+                    if (badge != null)
+                      Text(
+                        badge!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.typography.caption.copyWith(color: colors.textMuted, fontSize: 11),
+                      ),
+                  ],
+                ),
+              ),
             ],
           ),
-        ),
-        action,
-      ],
+        );
+      },
     );
   }
 }
@@ -326,9 +383,16 @@ final class _ShelfFailure extends StatelessWidget {
     return DsCard(
       style: const DsCardStyle(padding: EdgeInsets.all(DsSpace.s16)),
       child: Row(
+        spacing: DsSpace.s12,
         children: [
+          const DsIcon(DsIcons.cloudOff, size: 18),
           Expanded(child: Text(t.common.refreshFailed)),
-          DsButton(variant: DsButtonVariant.secondary, onPressed: onRetry, child: Text(t.common.retry)),
+          DsButton(
+            variant: DsButtonVariant.secondary,
+            size: DsSize.sm,
+            onPressed: onRetry,
+            child: Text(t.common.retry),
+          ),
         ],
       ),
     );
@@ -356,13 +420,13 @@ final class _DiscoverPlaylists extends ConsumerWidget {
           );
         }
         return SizedBox(
-          height: 248,
+          height: 256,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: page.items.length,
             separatorBuilder: (_, _) => const SizedBox(width: DsSpace.s12),
             itemBuilder: (context, index) => SizedBox(
-              width: 156,
+              width: 164,
               child: MusicPlaylistCard.online(info: page.items[index], onOpen: () => onOpen(page.items[index])),
             ),
           ),
@@ -378,8 +442,10 @@ final class _DiscoverCharts extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final catalogs = ref.watch(musicCatalogsProvider);
+    // Keep the placeholder close to the settled shelf height (one card row of
+    // compact ranked previews) so the page does not jump when data lands.
     return catalogs.when(
-      loading: () => const SizedBox(height: 140, child: MusicBrowseLoading()),
+      loading: () => const SizedBox(height: 260, child: MusicBrowseLoading()),
       error: (error, _) => _ShelfFailure(onRetry: () => ref.invalidate(musicCatalogsProvider)),
       data: (boards) {
         if (boards.isEmpty) {
@@ -391,23 +457,21 @@ final class _DiscoverCharts extends ConsumerWidget {
         final previews = boards.take(4).toList();
         return LayoutBuilder(
           builder: (context, constraints) {
-            final columns = constraints.maxWidth >= 900 ? 2 : 1;
+            final columns = constraints.maxWidth >= 820 ? 2 : 1;
             return ListView.separated(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: (previews.length / columns).ceil(),
-              separatorBuilder: (_, _) => const SizedBox(height: DsSpace.s16),
+              separatorBuilder: (_, _) => const SizedBox(height: DsSpace.s12),
               itemBuilder: (context, index) => Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: DsSpace.s12,
                 children: [
                   for (var column = 0; column < columns; column++)
                     if (index * columns + column < previews.length)
-                      Expanded(
-                        child: Padding(
-                          padding: EdgeInsets.only(right: column == columns - 1 ? 0 : DsSpace.s16),
-                          child: _ChartShelf(catalog: previews[index * columns + column]),
-                        ),
-                      ),
+                      Expanded(child: _ChartShelf(catalog: previews[index * columns + column]))
+                    else
+                      const Expanded(child: SizedBox.shrink()),
                 ],
               ),
             );
@@ -425,49 +489,141 @@ final class _ChartShelf extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t;
     final answer = ref.watch(musicCatalogItemsProvider(catalog));
     return answer.when(
-      loading: () => const SizedBox(height: 280, child: MusicBrowseLoading()),
+      loading: () => const SizedBox(height: 260, child: MusicBrowseLoading()),
       error: (error, _) => _ShelfFailure(onRetry: () => ref.invalidate(musicCatalogItemsProvider(catalog))),
-      data: (songs) {
+      data: (page) {
+        final songs = page.items;
         if (songs.isEmpty) {
           return DsCard(
             style: const DsCardStyle(padding: EdgeInsets.all(DsSpace.s16)),
-            child: Text(context.t.common.empty),
+            child: Text(t.common.empty),
           );
         }
         final player = ref.read(musicPlayerProvider.notifier);
         final theme = DsTheme.of(context);
         final colors = DsTheme.colorsOf(context);
-        return DsCard(
-          style: DsCardStyle(background: colors.surface, padding: const EdgeInsets.all(DsSpace.s16)),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(catalog.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.typography.title),
-              const SizedBox(height: DsSpace.s8),
-              for (var index = 0; index < songs.length && index < 4; index++)
-                DsListRow(
-                  style: const DsListRowStyle(height: 56, padding: EdgeInsets.zero, textGap: 0),
-                  leading: MusicArtwork(track: songs[index], size: DsSize.md),
-                  title: Text(
-                    songs[index].title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.typography.body.copyWith(color: colors.text),
+        return DecoratedBox(
+          decoration: DsBoxDecoration(
+            color: colors.surface,
+            borderRadius: BorderRadius.circular(theme.radii.card),
+            shadows: [DsShadow.innerRing(colors.border)],
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(DsSpace.s16, DsSpace.s12, DsSpace.s8, DsSpace.s8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: DsSpace.s8),
+                  child: Row(
+                    spacing: DsSpace.s8,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          catalog.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.typography.title.copyWith(color: colors.text),
+                        ),
+                      ),
+                      DsButton.icon(
+                        variant: DsButtonVariant.secondary,
+                        size: DsSize.sm,
+                        semanticLabel: t.music.playAll,
+                        icon: DsIcon(DsIcons.play, size: 15, color: colors.accentText),
+                        onPressed: () => unawaited(player.playAll(songs)),
+                      ),
+                    ],
                   ),
-                  description: Text(
-                    songs[index].artist,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.typography.small.copyWith(color: colors.textMuted),
-                  ),
-                  detail: Text(
-                    '${index + 1}',
-                    style: theme.typography.numeric(theme.typography.caption.copyWith(color: colors.textSubtle)),
-                  ),
-                  onPressed: () => unawaited(player.playAll(songs, index: index)),
                 ),
+                const SizedBox(height: DsSpace.s4),
+                for (var index = 0; index < songs.length && index < 6; index++)
+                  _RankedPreviewRow(
+                    rank: index + 1,
+                    track: songs[index],
+                    onPlay: () => unawaited(player.playAll(songs, index: index)),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Compact QQ音乐/网易云-style ranked preview: oversized colored rank numeral
+/// plus a single-line title · artist entry, play affordance revealed on hover.
+/// Artwork is intentionally omitted so six entries fit a discover-page card.
+final class _RankedPreviewRow extends StatelessWidget {
+  const _RankedPreviewRow({required this.rank, required this.track, required this.onPlay});
+
+  final int rank;
+  final audio.MusicTrack track;
+  final VoidCallback onPlay;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    final rankColor = switch (rank) {
+      1 => colors.warning.text,
+      2 => colors.text,
+      3 => colors.accentText,
+      _ => colors.textSubtle,
+    };
+    return DsPressable(
+      onPressed: onPlay,
+      builder: (context, states, _) {
+        final rowHovered = states.contains(WidgetState.hovered);
+        return Container(
+          height: 34,
+          padding: const EdgeInsetsDirectional.only(start: DsSpace.s6, end: DsSpace.s8),
+          decoration: DsBoxDecoration(
+            color: rowHovered ? colors.hover : null,
+            borderRadius: BorderRadius.circular(theme.radii.control(8)),
+          ),
+          child: Row(
+            spacing: DsSpace.s8,
+            children: [
+              SizedBox(
+                width: 26,
+                child: Text(
+                  '$rank',
+                  textAlign: TextAlign.center,
+                  style: theme.typography.numeric(
+                    theme.typography.body.copyWith(
+                      color: rankColor,
+                      fontSize: rank <= 3 ? 17 : 13,
+                      fontWeight: rank <= 3 ? FontWeight.w800 : FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(text: track.title),
+                      TextSpan(
+                        text: '  ${track.artist}',
+                        style: TextStyle(color: colors.textMuted, fontWeight: FontWeight.w400, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.typography.body.copyWith(color: colors.text, fontWeight: FontWeight.w500),
+                ),
+              ),
+              AnimatedOpacity(
+                duration: const Duration(milliseconds: 120),
+                opacity: rowHovered ? 1 : 0,
+                child: DsIcon(DsIcons.play, size: 14, color: colors.accentText),
+              ),
             ],
           ),
         );
@@ -477,40 +633,90 @@ final class _ChartShelf extends ConsumerWidget {
 }
 
 final class _DiscoverRecent extends ConsumerWidget {
-  const _DiscoverRecent();
+  const _DiscoverRecent({required this.songs});
+
+  final List<audio.MusicTrack> songs;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final recent = ref.watch(musicRecentProvider);
-    final songs = recent.take(6).toList();
-    if (songs.isEmpty) return const SizedBox.shrink();
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
-    return DsCard(
-      style: const DsCardStyle(padding: EdgeInsets.all(DsSpace.s16)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var index = 0; index < songs.length; index++)
-            DsListRow(
-              style: const DsListRowStyle(height: 56, padding: EdgeInsets.zero, textGap: 0),
-              leading: MusicArtwork(track: songs[index], size: DsSize.md),
-              title: Text(
-                songs[index].title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.typography.body.copyWith(color: colors.text),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = constraints.maxWidth >= 720 ? 2 : 1;
+        return DecoratedBox(
+          decoration: DsBoxDecoration(
+            color: colors.surface,
+            borderRadius: BorderRadius.circular(theme.radii.card),
+            shadows: [DsShadow.innerRing(colors.border)],
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(DsSpace.s12),
+            child: GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: songs.length,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: columns,
+                crossAxisSpacing: DsSpace.s8,
+                mainAxisSpacing: DsSpace.s4,
+                mainAxisExtent: 56,
               ),
-              description: Text(
-                songs[index].artist,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.typography.small.copyWith(color: colors.textMuted),
-              ),
-              onPressed: () => unawaited(ref.read(musicPlayerProvider.notifier).playAll(songs, index: index)),
+              itemBuilder: (context, index) {
+                final track = songs[index];
+                return DsPressable(
+                  onPressed: () => unawaited(ref.read(musicPlayerProvider.notifier).playAll(songs, index: index)),
+                  builder: (context, states, _) {
+                    final hovered = states.contains(WidgetState.hovered);
+                    return Container(
+                      padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: DsSpace.s6),
+                      decoration: DsBoxDecoration(
+                        color: hovered ? colors.hover : null,
+                        borderRadius: BorderRadius.circular(theme.radii.control(8)),
+                      ),
+                      child: Row(
+                        spacing: DsSpace.s12,
+                        children: [
+                          MusicArtwork(track: track, size: DsSize.md),
+                          Expanded(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              spacing: 2,
+                              children: [
+                                Text(
+                                  track.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.typography.body.copyWith(
+                                    color: colors.text,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                Text(
+                                  track.artist,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.typography.caption.copyWith(color: colors.textMuted, fontSize: 11),
+                                ),
+                              ],
+                            ),
+                          ),
+                          AnimatedOpacity(
+                            duration: const Duration(milliseconds: 120),
+                            opacity: hovered ? 1 : 0,
+                            child: DsIcon(DsIcons.play, size: 14, color: colors.accentText),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                );
+              },
             ),
-        ],
-      ),
+          ),
+        );
+      },
     );
   }
 }

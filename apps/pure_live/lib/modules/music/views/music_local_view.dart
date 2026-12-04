@@ -20,7 +20,7 @@ import 'package:pure_live/modules/music/widgets/music_browse_widgets.dart' show 
 import 'package:pure_live/modules/music/widgets/music_tag_edit.dart';
 import 'package:pure_live/modules/music/widgets/music_widgets.dart';
 import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
-import 'package:pure_live/shared/shared.dart' show NavigationItem, SkeletonRows;
+import 'package:pure_live/shared/shared.dart' show MusicHeroBanner, MusicShelf, NavigationItem, SkeletonRows;
 
 /// 本地音乐: the folders the viewer added, the files they hold, and the way
 /// to add or drop a folder.
@@ -181,27 +181,18 @@ final class MusicLocalViewState extends ConsumerState<MusicLocalView> {
       children: [
         if (headActions)
           PageHeadActionsScope(owner: NavigationItem.musicLocal, actions: actions, child: const SizedBox.shrink()),
-        // The hint and the folder verbs share the module's 44px tool line: a
-        // free-height caption row read as a second, shorter measure under
-        // every sibling page's first row.
-        ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s4),
-            child: Row(
-              spacing: DsSpace.s8,
-              children: [
-                Expanded(
-                  child: Text(
-                    state.tracks.isEmpty ? t.music.localHint : t.music.localFiles(count: state.tracks.length),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.typography.caption.copyWith(color: colors.textMuted),
-                  ),
-                ),
-                if (!headActions) ...actions,
-              ],
-            ),
+        // The banner is the page's front door: its name, the library's own
+        // facts, and the folder verbs as the opening move — the same welcome
+        // the discover page wears. A narrow window hands the verbs to the
+        // shell's head and keeps the banner's words alone.
+        Padding(
+          padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s8),
+          child: MusicHeroBanner(
+            title: t.music.discoverLocal,
+            description: state.tracks.isEmpty ? t.music.localHint : t.music.localFiles(count: state.tracks.length),
+            child: headActions
+                ? null
+                : Wrap(spacing: DsSpace.s8, runSpacing: DsSpace.s8, children: actions),
           ),
         ),
         if (_selecting)
@@ -251,36 +242,73 @@ final class MusicLocalViewState extends ConsumerState<MusicLocalView> {
               ],
             ),
           ),
+        // The folder shelf: one horizontal rail of folder cards — name,
+        // path, and the remove verb — riding the shared shelf so it scrolls
+        // with fading edges like every other music rail.
         if (added.isNotEmpty || state.downloadRoot.trim().isNotEmpty)
           Padding(
-            padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
-            child: DsListSection(
-              header: Text(t.music.localFolders),
-              children: [
-                // The folder the app writes downloads into is read whether or
-                // not anyone added it, so it gets no remove verb: dropping it
-                // would hide every song the viewer already downloaded, and the
-                // way to leave it out is to move the download folder in
-                // settings, which moves this root with it.
-                if (state.downloadRoot.trim().isNotEmpty)
-                  DsListRow(
-                    leading: const DsIcon(DsIcons.folder),
-                    title: Text(state.downloadRoot, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    description: Text(t.music.downloadDirectory, maxLines: 1, overflow: TextOverflow.ellipsis),
+            padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s12),
+            child: MusicShelf(
+              height: 68,
+              itemWidth: 176,
+              itemCount: (state.downloadRoot.trim().isNotEmpty ? 1 : 0) + added.length,
+              itemBuilder: (context, index) {
+                final downloadFirst = state.downloadRoot.trim().isNotEmpty;
+                final isDownloadRoot = downloadFirst && index == 0;
+                final root = isDownloadRoot ? state.downloadRoot : added[index - (downloadFirst ? 1 : 0)];
+                final name = p.basename(root.trim().isEmpty ? root : root);
+                return Container(
+                  padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s8),
+                  decoration: DsBoxDecoration(
+                    color: colors.surface,
+                    borderRadius: BorderRadius.circular(theme.radii.card),
+                    shadows: [DsShadow.innerRing(colors.border)],
                   ),
-                for (final root in added)
-                  DsListRow(
-                    leading: const DsIcon(DsIcons.folder),
-                    title: Text(root, maxLines: 1, overflow: TextOverflow.ellipsis),
-                    trailing: DsButton.icon(
-                      variant: DsButtonVariant.secondary,
-                      size: DsSize.sm,
-                      semanticLabel: t.music.localRemoveFolder,
-                      onPressed: () => unawaited(controller.removeRoot(root)),
-                      icon: const DsIcon(DsIcons.x, size: 16),
-                    ),
+                  child: Row(
+                    spacing: DsSpace.s12,
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: colors.accentTint,
+                          borderRadius: BorderRadius.circular(theme.radii.control(8)),
+                        ),
+                        child: Center(child: DsIcon(DsIcons.folder, size: 17, color: colors.accentText)),
+                      ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          spacing: 1,
+                          children: [
+                            Text(
+                              isDownloadRoot ? t.music.downloadDirectory : (name.isEmpty ? root : name),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.typography.label.copyWith(color: colors.text, fontWeight: FontWeight.w600),
+                            ),
+                            Text(
+                              root,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.typography.caption.copyWith(color: colors.textMuted),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (!isDownloadRoot)
+                        DsButton.icon(
+                          variant: DsButtonVariant.ghost,
+                          size: DsSize.xs,
+                          semanticLabel: t.music.localRemoveFolder,
+                          onPressed: () => unawaited(controller.removeRoot(root)),
+                          icon: const DsIcon(DsIcons.x, size: 14),
+                        ),
+                    ],
                   ),
-              ],
+                );
+              },
             ),
           ),
         Expanded(
@@ -323,7 +351,7 @@ final class MusicLocalViewState extends ConsumerState<MusicLocalView> {
                         child: Align(
                           alignment: AlignmentDirectional.centerStart,
                           child: DsButton(
-                            variant: DsButtonVariant.secondary,
+                            variant: DsButtonVariant.primary,
                             size: DsSize.sm,
                             leading: const DsIcon(DsIcons.play, size: 16),
                             onPressed: () => unawaited(player.playAll(state.tracks)),

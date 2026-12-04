@@ -148,7 +148,10 @@ final class MusicEqCenterPage extends ConsumerWidget {
           ),
 
           // The bands: the response curve and the ten handles, plus the
-          // preamp that rides before them.
+          // preamp that rides before them — and the two verbs a tuning
+          // session needs where the tuning happens: shelve the curve as a
+          // preset, or fall back to flat. Neither used to live on this page;
+          // both were a trip to another surface while the song kept playing.
           _Card(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -181,6 +184,29 @@ final class MusicEqCenterPage extends ConsumerWidget {
                           controller.setPreamp(kMusicEqMinPreamp + value * (kMusicEqMaxPreamp - kMusicEqMinPreamp)),
                         )
                       : null,
+                ),
+                Row(
+                  spacing: DsSpace.s8,
+                  children: [
+                    Expanded(
+                      child: DsButton(
+                        variant: DsButtonVariant.secondary,
+                        size: DsSize.sm,
+                        leading: const DsIcon(DsIcons.star, size: 15),
+                        onPressed: eq.enabled ? () => unawaited(_saveCurrent(context, ref)) : null,
+                        child: Text(t.music.eqSavePreset),
+                      ),
+                    ),
+                    Expanded(
+                      child: DsButton(
+                        variant: DsButtonVariant.secondary,
+                        size: DsSize.sm,
+                        leading: const DsIcon(DsIcons.rotateCcw, size: 15),
+                        onPressed: () => unawaited(controller.reset()),
+                        child: Text(t.music.eqReset),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),

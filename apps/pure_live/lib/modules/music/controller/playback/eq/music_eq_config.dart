@@ -371,12 +371,15 @@ final class MusicEqController extends Notifier<MusicEqConfig> {
 
   /// Applies the viewer's own preset: the curve and the effects it saved
   /// with, remembered under the `custom:` id so the picker can highlight it.
+  /// The parametric nodes ride too — a preset that loses them would leave
+  /// the previous curve's nodes live under a curve that doesn't know them.
   Future<void> applyCustomPreset(MusicCustomEqPreset preset) async {
     await update(
       state.copyWith(
         gains: List<double>.of(preset.gains),
         preampDb: preset.preampDb,
         effects: Map.of(preset.effects),
+        nodes: List.of(preset.nodes),
         presetId: '$kMusicCustomPresetPrefix${preset.id}',
       ),
     );
@@ -430,9 +433,11 @@ final class MusicEqController extends Notifier<MusicEqConfig> {
   }
 }
 
-extension on MusicEqPreset {
-  MusicEqConfig get enabledFlat =>
-      MusicEqConfig(enabled: true, preampDb: 0, gains: List<double>.of(gains), presetId: id);
+/// A preset as the configuration it describes: the preset's curve, enabled,
+/// with the preset remembered — the shape a fresh install and a reset both
+/// start from.
+extension MusicEqPresetConfig on MusicEqPreset {
+  MusicEqConfig get enabledFlat => MusicEqConfig(enabled: true, preampDb: 0, gains: List<double>.of(gains), presetId: id);
 }
 
 /// The sound-effect configuration the module edits.

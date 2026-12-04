@@ -236,6 +236,16 @@ final class MusicDownloadsController extends Notifier<List<audio.MusicDownloadTa
 
   Future<void> retry(String id) => _run(() => _queue.retry(id));
 
+  /// Fetches every failed task again, one after another — the header's
+  /// 「重试全部失败」. A task the engine re-refuses stays failed with its
+  /// own reason; nothing here decides which failures deserve a second try.
+  Future<void> retryFailed() async {
+    final failed = [for (final task in _queue.tasks) if (task.status == audio.MusicDownloadStatus.failed) task.id];
+    for (final id in failed) {
+      await _run(() => _queue.retry(id));
+    }
+  }
+
   Future<void> cancel(String id) => _run(() => _queue.cancel(id));
 
   Future<void> pauseAll() => _run(_queue.pauseAll);

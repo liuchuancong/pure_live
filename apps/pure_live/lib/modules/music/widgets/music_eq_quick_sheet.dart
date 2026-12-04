@@ -1,0 +1,209 @@
+import 'dart:async' show unawaited;
+
+import 'package:desen_ui/desen_ui.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart' show GoRouterHelper;
+
+import 'package:pure_live/app/app.dart' show RouteNames;
+import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/modules/music/controller/playback/eq/music_eq_config.dart';
+import 'package:pure_live/modules/music/controller/playback/eq/music_eq_custom_presets.dart';
+import 'package:pure_live/modules/music/controller/playback/music_playback.dart' show musicPlayerProvider;
+import 'package:pure_live/modules/music/controller/playback/music_playback_settings.dart'
+    show musicPlaybackSettingsProvider;
+import 'package:pure_live/modules/music/pages/music_settings_pane.dart' show MusicEqPane;
+import 'package:pure_live/modules/music/widgets/music_now_playing_bar.dart' show kMusicRates;
+import 'package:pure_live/shared/shared.dart' show playerRateLabel;
+
+/// The sound effects' quick panel: the two things a listener tweaks while a
+/// song plays — the master bypass and the presets — plus the low/presence
+/// pair and the speed, all without leaving the page under it.
+///
+/// The bar's waveform button raises this instead of pushing the whole effect
+/// centre: tuning a chain lives on its own page, but "a little less bass,
+/// then back to 平直" is a five-second errand and a pushed page buries the
+/// page the viewer was reading. The full centre stays one link away at the
+/// panel's foot.
+final class MusicEqQuickSheet extends ConsumerWidget {
+  /// The quick panel.
+  const MusicEqQuickSheet({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.t;
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    final eq = ref.watch(musicEqProvider);
+    final controller = ref.read(musicEqProvider.notifier);
+    final custom = ref.watch(musicCustomPresetsProvider);
+    final applyFailed = ref.watch(musicEqApplyFailedProvider);
+    final rate = ref.watch(musicPlayerProvider.select((state) => state.rate));
+    final playback = ref.watch(musicPlaybackSettingsProvider);
+
+    Widget presetChip(String label, {required bool selected, VoidCallback? onPressed, DsIconData icon = DsIcons.waves}) =>
+      DsChip(
+        label: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: DsSpace.s4,
+          children: [DsIcon(icon, size: 13, color: selected ? colors.accentText : colors.textMuted), Text(label)],
+        ),
+        selected: selected,
+        onChanged: eq.enabled && onPressed != null ? (_) => onPressed() : null,
+      );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: DsSpace.s12,
+      children: [
+        // The master bypass first: everything below is dead when it is off,
+        // and the honesty rule says so the moment the engine refused.
+        DsListSection(
+          children: [
+            DsListRow(
+              leading: const DsIcon(DsIcons.audioLines),
+              title: Text(t.music.eqEnabled),
+              description: applyFailed ? Text(t.music.eqApplyFailed) : Text(t.music.eqEnabledDesc),
+              trailing: DsSwitch(
+                value: eq.enabled,
+                onChanged: (value) => unawaited(controller.update(eq.copyWith(enabled: value))),
+              ),
+            ),
+          ],
+        ),
+        if (applyFailed)
+          Text(t.music.eqApplyFailed, style: theme.typography.caption.copyWith(color: colors.danger.fill)),
+
+        // The presets as one wrapping row of chips: the curve a listener
+        // wants is usually a named one, not a hand-tuned board.
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: DsSpace.s8,
+          children: [
+            Text(t.music.eqCenterRecommended, style: theme.typography.label.copyWith(color: colors.textMuted)),
+            Wrap(
+              spacing: DsSpace.s6,
+              runSpacing: DsSpace.s6,
+              children: [
+                for (final preset in kMusicEqPresets)
+                  presetChip(
+                    MusicEqPane.presetLabel(t, preset),
+                    selected: eq.presetId == preset.id,
+                    onPressed: () => unawaited(controller.applyPreset(preset)),
+                  ),
+                for (final mine in custom)
+                  presetChip(
+                    mine.name,
+                    icon: DsIcons.star,
+                    selected: eq.presetId == '$kMusicCustomPresetPrefix${mine.id}',
+                    onPressed: () => unawaited(controller.applyCustomPreset(mine)),
+                  ),
+              ],
+            ),
+          ],
+        ),
+
+        // The two strengths the ear reaches for mid-song, with their figures.
+        // The master bypass dims them along with everything else.
+        DsListSection(
+          children: [
+            _quickSliderRow(
+              context,
+              icon: DsIcons.volume1,
+              title: t.music.eqFxBass,
+              value: eq.effectOf('bass').amount,
+              readout: '+${(eq.effectOf('bass').amount * 8).toStringAsFixed(1)} dB',
+              live: eq.enabled && eq.effectOn('bass'),
+              onChanged: (value) => unawaited(controller.setEffect('bass', enabled: true, amount: value)),
+            ),
+            _quickSliderRow(
+              context,
+              icon: DsIcons.mic,
+              title: t.music.eqFxVocal,
+              value: eq.effectOf('vocal').amount,
+              readout: '+${(eq.effectOf('vocal').amount * 4).toStringAsFixed(1)} dB',
+              live: eq.enabled && eq.effectOn('vocal'),
+              onChanged: (value) => unawaited(controller.setEffect('vocal', enabled: true, amount: value)),
+            ),
+          ],
+        ),
+
+        // The speed, the playback preference — in the same menu steps the
+        // bar's pill offers, so the two never disagree.
+        DsListSection(
+          children: [
+            DsListRow(
+              leading: const DsIcon(DsIcons.gauge),
+              title: Text(t.music.playbackRate),
+              trailing: DsSelect<double>(
+                value: rate,
+                semanticLabel: t.music.playbackRate,
+                options: [
+                  for (final step in kMusicRates) DsSelectOption(value: step, label: playerRateLabel(step)),
+                ],
+                onChanged: (value) {
+                  if (value != null) unawaited(ref.read(musicPlayerProvider.notifier).setRate(value));
+                },
+              ),
+            ),
+            DsListRow(
+              leading: const DsIcon(DsIcons.music),
+              title: Text(t.music.preservesPitch),
+              trailing: DsSwitch(
+                value: playback.preservesPitch,
+                onChanged: (value) =>
+                    unawaited(ref.read(musicPlaybackSettingsProvider.notifier).setPreservesPitch(value: value)),
+              ),
+            ),
+          ],
+        ),
+
+        // The whole room, one link away.
+        DsButton(
+          variant: DsButtonVariant.secondary,
+          leading: const DsIcon(DsIcons.slidersVertical, size: 16),
+          onPressed: () {
+            Navigator.of(context).pop();
+            unawaited(context.push(RouteNames.musicEffects));
+          },
+          child: Text(t.music.eqCenter),
+        ),
+      ],
+    );
+  }
+
+  Widget _quickSliderRow(
+    BuildContext context, {
+    required DsIconData icon,
+    required String title,
+    required double value,
+    required String readout,
+    required bool live,
+    required ValueChanged<double> onChanged,
+  }) {
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
+    return DsListRow(
+      leading: DsIcon(icon, color: live ? colors.accent : colors.textMuted),
+      title: Text(title),
+      description: Row(
+        spacing: DsSpace.s8,
+        children: [
+          Expanded(
+            child: DsSlider(value: value, semanticLabel: title, onChanged: live ? onChanged : null),
+          ),
+          SizedBox(
+            width: 68,
+            child: Text(
+              readout,
+              textAlign: TextAlign.end,
+              style: theme.typography.numeric(
+                theme.typography.caption.copyWith(color: live ? colors.text : colors.textSubtle),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

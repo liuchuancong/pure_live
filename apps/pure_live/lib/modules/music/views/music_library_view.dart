@@ -24,7 +24,7 @@ import 'package:pure_live/modules/music/views/music_playlist_card.dart' show Mus
 import 'package:pure_live/modules/music/widgets/music_actions.dart';
 import 'package:pure_live/modules/music/widgets/music_widgets.dart';
 import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
-import 'package:pure_live/shared/shared.dart' show LiveWindow, SkeletonRows, showAppConfirm;
+import 'package:pure_live/shared/shared.dart' show LiveWindow, MusicSectionHead, SkeletonRows, showAppConfirm;
 
 /// The library: a search, its history and the songs it answers, each row
 /// playing the answer from that song on. Another view can hand it a word to
@@ -347,7 +347,7 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
                 if (hot.isNotEmpty) ...[
                   Padding(
                     padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s8),
-                    child: Text(t.music.searchHot, style: theme.typography.caption.copyWith(color: colors.textMuted)),
+                    child: MusicSectionHead(title: t.music.searchHot),
                   ),
                   Padding(
                     padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
@@ -369,15 +369,10 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
                 ],
                 if (history.isNotEmpty) ...[
                   Padding(
-                    padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, DsSpace.s12, DsSpace.s4),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            t.music.searchHistory,
-                            style: theme.typography.caption.copyWith(color: colors.textMuted),
-                          ),
-                        ),
+                    padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s4),
+                    child: MusicSectionHead(
+                      title: t.music.searchHistory,
+                      trailing: [
                         DsButton(
                           variant: DsButtonVariant.secondary,
                           size: DsSize.sm,

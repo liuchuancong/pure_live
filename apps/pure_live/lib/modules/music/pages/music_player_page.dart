@@ -39,6 +39,7 @@ import 'package:pure_live/shared/layout/layout.dart' show AdaptiveLayoutScope;
 import 'package:pure_live/shared/player/playback_layout.dart' show PlaybackLayout;
 import 'package:pure_live/shared/shared.dart' show LiveWindow, cachedImage;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
+import 'package:pure_live/shared/widgets/music_stage_artwork.dart';
 
 /// The sleep timer's minute steps.
 const List<int> _musicSleepMinutes = [15, 30, 45, 60, 90];
@@ -107,6 +108,17 @@ final class _MusicPlayerPageState extends ConsumerState<MusicPlayerPage> {
     final page = CallbackShortcuts(
       bindings: <SingleActivator, VoidCallback>{
         const SingleActivator(LogicalKeyboardKey.space): () => unawaited(controller.toggle()),
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () {
+          final current = ref.read(musicPlayerProvider).position;
+          final target = current - const Duration(seconds: 5);
+          unawaited(controller.seek(target.isNegative ? Duration.zero : target));
+        },
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () {
+          final state = ref.read(musicPlayerProvider);
+          final target = state.position + const Duration(seconds: 5);
+          final clamped = state.duration > Duration.zero && target > state.duration ? state.duration : target;
+          unawaited(controller.seek(clamped));
+        },
         const SingleActivator(LogicalKeyboardKey.escape): _leave,
       },
       child: Focus(
@@ -115,35 +127,45 @@ final class _MusicPlayerPageState extends ConsumerState<MusicPlayerPage> {
           fit: StackFit.expand,
           children: [
             ColoredBox(color: colors.canvas),
-            // The song's own cover, blown up and blurred into a backdrop, so
-            // the page takes its colour from what is playing; the scrim keeps
-            // every word on it readable.
-            if (track?.coverUri case final cover?)
-              if (ui.shows(MusicUiElement.blurredBackdrop))
-                Positioned.fill(
-                  child: ClipRect(
-                    child: ImageFiltered(
-                      imageFilter: ImageFilter.blur(sigmaX: kLiveGlassHeroFrostSigma, sigmaY: kLiveGlassHeroFrostSigma),
-                      child: Transform.scale(
-                        scale: 1.5,
-                        child: Image(
-                          image: cachedImage(cover.toString(), policy: ImageCachePolicies.albumCover),
-                          fit: BoxFit.cover,
+            if (ui.shows(MusicUiElement.blurredBackdrop))
+              Positioned.fill(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 520),
+                  switchInCurve: Curves.easeOut,
+                  switchOutCurve: Curves.easeIn,
+                  child: track?.coverUri == null
+                      ? const SizedBox.expand(key: ValueKey('backdrop-none'))
+                      : ClipRect(
+                          key: ValueKey(track!.coverUri.toString()),
+                          child: RepaintBoundary(
+                            child: ImageFiltered(
+                              imageFilter: ImageFilter.blur(
+                                sigmaX: kLiveGlassHeroFrostSigma * 1.25,
+                                sigmaY: kLiveGlassHeroFrostSigma * 1.25,
+                              ),
+                              child: Transform.scale(
+                                scale: 1.5,
+                                child: Image(
+                                  image: cachedImage(track.coverUri.toString(), policy: ImageCachePolicies.albumCover),
+                                  fit: BoxFit.cover,
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                  ),
                 ),
+              ),
             Positioned.fill(
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: AlignmentDirectional.topCenter,
                     end: AlignmentDirectional.bottomCenter,
-                    // The backdrop leads and the scrim only keeps the
-                    // words readable — the old wall hid the cover's own
-                    // colour behind a near-opaque sheet.
-                    colors: [colors.canvas.withValues(alpha: 0.70), colors.canvas.withValues(alpha: 0.42)],
+                    colors: [
+                      colors.canvas.withValues(alpha: 0.72),
+                      colors.canvas.withValues(alpha: 0.44),
+                      colors.canvas.withValues(alpha: 0.76),
+                    ],
                   ),
                 ),
               ),
@@ -167,7 +189,7 @@ final class _MusicPlayerPageState extends ConsumerState<MusicPlayerPage> {
                             child: _Stage(showSpectrum: ui.shows(MusicUiElement.spectrum)),
                           ),
                   ),
-                  if (track != null) const MusicNowPlayingBar(publishTray: false),
+                  if (track != null) const MusicNowPlayingBar(publishTray: false, onStage: true),
                 ],
               ),
             ),
@@ -214,28 +236,45 @@ final class _MusicPlayerPageState extends ConsumerState<MusicPlayerPage> {
               ),
             ],
           );
+          Widget glassPill(Widget child) => DecoratedBox(
+            decoration: BoxDecoration(
+              color: colors.surface.withValues(alpha: 0.52),
+              borderRadius: BorderRadius.circular(DsRadii.pill),
+              border: Border.all(color: colors.border.withValues(alpha: 0.35)),
+            ),
+            child: child,
+          );
           Widget primary({required bool withMode}) => Row(
             spacing: DsSpace.s8,
             children: [
-              DsButton.icon(
-                variant: DsButtonVariant.ghost,
-                size: DsSize.sm,
-                semanticLabel: t.common.close,
-                onPressed: _leave,
-                icon: const DsIcon(DsIcons.chevronDown),
+              glassPill(
+                DsButton.icon(
+                  variant: DsButtonVariant.ghost,
+                  size: DsSize.sm,
+                  semanticLabel: t.common.close,
+                  onPressed: _leave,
+                  icon: const DsIcon(DsIcons.chevronDown),
+                ),
               ),
               if (drawsCaptionControls)
                 const Expanded(child: WindowDragArea(child: SizedBox(height: 40)))
               else
                 const Spacer(),
               if (withMode) modeSwitch(),
-              const _PlayerMenu(),
-              DsButton.icon(
-                variant: DsButtonVariant.ghost,
-                size: DsSize.sm,
-                semanticLabel: fullscreen ? t.player.fullscreenOff : t.player.fullscreen,
-                onPressed: () => unawaited(_presentation.toggleBareFullscreen()),
-                icon: DsIcon(fullscreen ? DsIcons.minimize : DsIcons.fullscreen),
+              glassPill(
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const _PlayerMenu(),
+                    DsButton.icon(
+                      variant: DsButtonVariant.ghost,
+                      size: DsSize.sm,
+                      semanticLabel: fullscreen ? t.player.fullscreenOff : t.player.fullscreen,
+                      onPressed: () => unawaited(_presentation.toggleBareFullscreen()),
+                      icon: DsIcon(fullscreen ? DsIcons.minimize : DsIcons.fullscreen),
+                    ),
+                  ],
+                ),
               ),
               if (drawsCaptionControls) ...[
                 WindowCaptionControls(height: 40, ink: colors.text),
@@ -273,22 +312,20 @@ final class _Stage extends ConsumerStatefulWidget {
 }
 
 final class _StageState extends ConsumerState<_Stage> {
+  /// Toggles between spinning vinyl turntable and floating rounded cover art.
+  bool _vinyl = true;
+
   /// The stage's shape this run, read the way the page's line reads it.
   MusicPlayerMode _stageMode() => ref.watch(musicStageOverrideProvider) ?? ref.watch(musicPlayerModeProvider);
 
   @override
   Widget build(BuildContext context) {
-    final colors = DsTheme.colorsOf(context);
-    final theme = DsTheme.of(context);
-    // The stage rides the track alone: the tick and the catalogue belong to
-    // the bar below. The track stays nullable: clearing the queue fires this
-    // selector before the page above can rebuild.
     final track = ref.watch(musicPlayerProvider.select((state) => state.track));
+    final playing = ref.watch(musicPlayerProvider.select((state) => state.playing));
     if (track == null) return const SizedBox.shrink();
+    final mode = _stageMode();
     return LayoutBuilder(
       builder: (context, constraints) {
-        // The cover breathes with the stage instead of snapping: three stops
-        // the animated container glides between.
         final size =
             (constraints.maxHeight >= 620
                     ? 340
@@ -296,85 +333,98 @@ final class _StageState extends ConsumerState<_Stage> {
                     ? 280
                     : 216)
                 .toDouble();
-        if (_stageMode() == MusicPlayerMode.lyrics) {
-          // The words get the stage's whole height: a lyric column boxed at
-          // the cover's square wasted the room the mode exists to use.
+        final coverImage = track.coverUri == null
+            ? null
+            : cachedImage(track.coverUri.toString(), policy: ImageCachePolicies.albumCover);
+
+        Widget buildContent() {
+          if (mode == MusicPlayerMode.lyrics) {
+            return Padding(
+              key: const ValueKey('stage-lyrics'),
+              padding: const EdgeInsets.only(top: DsSpace.s8),
+              child: Column(
+                children: [
+                  const Expanded(child: MusicLyricsPanel(transparent: true)),
+                  if (widget.showSpectrum)
+                    const Padding(
+                      padding: EdgeInsets.only(top: DsSpace.s12, bottom: DsSpace.s16),
+                      child: MusicSpectrum(),
+                    ),
+                ],
+              ),
+            );
+          }
+          final wordsWidth = math.min<double>(540, constraints.maxWidth - size - DsSpace.s40);
+          final sideBySide = constraints.maxHeight >= 400 && wordsWidth >= 320;
+          final cover = sideBySide
+              ? size
+              : math.min(constraints.maxWidth * 0.62, math.min(size, constraints.maxHeight * 0.40));
+          final artwork = MusicStageArtwork(
+            size: cover,
+            playing: playing,
+            semanticLabel: track.title,
+            image: coverImage,
+            vinyl: _vinyl,
+            onToggleStyle: () => setState(() => _vinyl = !_vinyl),
+          );
+          if (sideBySide) {
+            return Center(
+              key: const ValueKey('stage-cover-wide'),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: DsSpace.s40,
+                children: [
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: DsSpace.s16,
+                    children: [
+                      artwork,
+                      if (widget.showSpectrum) SizedBox(width: cover * 0.85, child: const MusicSpectrum()),
+                    ],
+                  ),
+                  Flexible(
+                    child: SizedBox(
+                      width: wordsWidth,
+                      height: math.min(constraints.maxHeight * 0.88, 600),
+                      child: _SongWords(track: track, centered: false),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }
           return Padding(
-            padding: const EdgeInsets.only(top: DsSpace.s8),
+            key: const ValueKey('stage-cover-compact'),
+            padding: const EdgeInsets.only(top: DsSpace.s12),
             child: Column(
               children: [
-                const Expanded(child: MusicLyricsPanel(transparent: true)),
-                if (widget.showSpectrum)
-                  const Padding(
-                    padding: EdgeInsets.only(top: DsSpace.s12, bottom: DsSpace.s16),
-                    child: MusicSpectrum(),
-                  ),
-              ],
-            ),
-          );
-        }
-        // The cover keeps its measured size; the words take what remains, up
-        // to their comfortable maximum. Below a readable minimum they stack
-        // instead of squeezing the lyrics or overflowing the stage.
-        final wordsWidth = math.min<double>(520, constraints.maxWidth - size - DsSpace.s32);
-        final sideBySide = constraints.maxHeight >= 400 && wordsWidth >= 320;
-        final cover = sideBySide
-            ? size
-            : math.min(constraints.maxWidth * 0.62, math.min(size, constraints.maxHeight * 0.4));
-        final artwork = AnimatedContainer(
-          duration: const Duration(milliseconds: 320),
-          curve: Curves.easeOutCubic,
-          width: cover,
-          height: cover,
-          child: DecoratedBox(
-            decoration: DsBoxDecoration(
-              borderRadius: BorderRadius.circular(theme.radii.overlay),
-              shadows: [DsShadow(color: colors.overlay, blur: DsSpace.s40, offset: const Offset(0, DsSpace.s16))],
-            ),
-            child: _Artwork(track: track, size: cover),
-          ),
-        );
-        if (sideBySide) {
-          return Center(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: DsSpace.s32,
-              children: [
-                artwork,
                 Flexible(
-                  child: SizedBox(
-                    width: wordsWidth,
-                    height: math.min(constraints.maxHeight, 600),
-                    child: _SongWords(track: track, centered: false),
-                  ),
-                ),
-              ],
-            ),
-          );
-        }
-        return Padding(
-          padding: const EdgeInsets.only(top: DsSpace.s12),
-          child: Column(
-            children: [
-              Flexible(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: constraints.maxHeight * 0.58),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        artwork,
-                        const SizedBox(height: DsSpace.s12),
-                        _SongHead(track: track, centered: true),
-                      ],
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxHeight: constraints.maxHeight * 0.58),
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          artwork,
+                          const SizedBox(height: DsSpace.s12),
+                          _SongHead(track: track, centered: true),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(height: DsSpace.s4),
-              Expanded(child: MusicLyricsPanel(transparent: true, key: ValueKey(musicTrackKey(track)))),
-            ],
-          ),
+                const SizedBox(height: DsSpace.s4),
+                Expanded(child: MusicLyricsPanel(transparent: true, key: ValueKey(musicTrackKey(track)))),
+              ],
+            ),
+          );
+        }
+
+        return AnimatedSwitcher(
+          duration: const Duration(milliseconds: 280),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          child: buildContent(),
         );
       },
     );
@@ -476,42 +526,6 @@ final class _SongHead extends ConsumerWidget {
           ],
         ),
       ],
-    );
-  }
-}
-
-/// The song's cover at listening size, or the module's mark on a plain tile
-/// when the platform gave none.
-final class _Artwork extends StatelessWidget {
-  const _Artwork({required this.track, required this.size});
-
-  final audio.MusicTrack track;
-
-  /// The square's side; the wide layout affords a larger stage.
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = DsTheme.colorsOf(context);
-    final theme = DsTheme.of(context);
-    final cover = track.coverUri;
-    final radius = BorderRadius.circular(theme.radii.overlay);
-    if (cover == null) {
-      return Container(
-        width: size,
-        height: size,
-        decoration: DsBoxDecoration(color: colors.control, borderRadius: radius),
-        child: Center(child: DsIcon(DsIcons.music, size: 64, color: colors.textSubtle)),
-      );
-    }
-    return ClipRRect(
-      borderRadius: radius,
-      child: DsImage(
-        image: cachedImage(cover.toString(), policy: ImageCachePolicies.albumCover),
-        width: size,
-        height: size,
-        semanticLabel: track.title,
-      ),
     );
   }
 }

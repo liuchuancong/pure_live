@@ -37,10 +37,11 @@ double musicPlaylistInfoHeight(BuildContext context) {
 /// module's mark, not its title: the block underneath is where the name lives,
 /// and a card is not the place to say it twice.
 final class MusicPlaylistCard extends StatelessWidget {
-  /// A card for the viewer's own list.
+  /// A card for the viewer's own list — borrows the first track's cover art
+  /// instead of leaving every personal playlist as a blank placeholder tile.
   MusicPlaylistCard.own({required MusicPlaylist playlist, this.onOpen, this.menuBuilder, super.key})
     : title = playlist.name,
-      coverUrl = null,
+      coverUrl = playlist.tracks.where((track) => track.coverUri != null).firstOrNull?.coverUri?.toString(),
       creator = '',
       plays = 0,
       trackCount = playlist.tracks.length;
@@ -86,9 +87,15 @@ final class MusicPlaylistCard extends StatelessWidget {
     // fill. Its name is written under the cover, in two lines; the cover is not
     // a second place to write it, and a chip along the foot would print over
     // whatever the tile put there.
-    final fallback = ColoredBox(
-      color: colors.control,
-      child: Center(child: DsIcon(DsIcons.music, size: 28, color: colors.textMuted)),
+    final fallback = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: AlignmentDirectional.topStart,
+          end: AlignmentDirectional.bottomEnd,
+          colors: [colors.accentTint, colors.control],
+        ),
+      ),
+      child: Center(child: DsIcon(DsIcons.music, size: 32, color: colors.accentText)),
     );
     final metadata = [
       if (creator.isNotEmpty) creator,

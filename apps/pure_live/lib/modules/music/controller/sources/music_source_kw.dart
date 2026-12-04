@@ -933,7 +933,21 @@ final class KwMusicSource extends LxPlatformSource
     });
     final json = jsonDecode(await getText(uri)) as Map<String, Object?>;
     final raw = json['musiclist'];
+    // The board describes itself at the top level — its cover (`v9_pic2`) and
+    // a line about what it collects — while the rows never carry a picture of
+    // their own, so the head wears this instead of greying out over a lead
+    // song that lists no art.
+    final boardCover = '${json['v9_pic2'] ?? ''}'.trim();
+    final boardInfo = '${json['info'] ?? ''}'.trim();
     return audio.MusicSourcePage(
+      catalog: boardCover.isEmpty
+          ? null
+          : audio.MusicCatalog(
+              id: catalog.id,
+              name: catalog.name,
+              description: boardInfo.isEmpty ? null : boardInfo,
+              coverUri: Uri.tryParse(boardCover.replaceFirst('http://', 'https://')),
+            ),
       items: raw is List
           ? [
               for (final entry in raw)

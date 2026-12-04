@@ -54,8 +54,10 @@ void main() {
     expect(standard.uri, Uri.parse('https://cdn/132.m4s'));
     expect(standard.quality?.id, '132k');
     expect(standard.format, SourceFormat.mp4);
-    expect(standard.headers['referer'], 'https://www.bilibili.com');
-    expect(standard.headers['cookie'], 'SESSDATA=test');
+    expect(standard.headers['referer'], 'https://www.bilibili.com/');
+    // The CDN never sees the session cookie: media requests authenticate by
+    // the signed URL alone, and the cookie is the account's own credential.
+    expect(standard.headers['cookie'], isNull);
 
     final high = await source.resolveTrackSource(track, quality: audio.MusicQuality.k320);
     expect(high.uri, Uri.parse('https://cdn/192.m4s'));

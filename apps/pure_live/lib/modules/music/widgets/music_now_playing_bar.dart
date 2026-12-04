@@ -1,8 +1,10 @@
 import 'dart:async' show unawaited;
+import 'dart:ui' show ImageFilter;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart' show GoRouter, GoRouterHelper;
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/app/windows/tray/tray_playback_binding.dart' show TrayPlaybackBinding;
@@ -10,8 +12,9 @@ import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/music/controller/library/music_library.dart';
 import 'package:pure_live/modules/music/controller/playback/music_playback.dart';
 import 'package:pure_live/modules/music/controller/playback/music_playback_settings.dart'
-    show musicPlaybackSettingsProvider;
+    show MusicQuality, musicPlaybackSettingsProvider;
 import 'package:pure_live/modules/music/widgets/music_actions.dart' show listenPlaybackErrors;
+import 'package:pure_live/modules/music/widgets/music_eq_quick_sheet.dart';
 import 'package:pure_live/modules/music/widgets/music_lyric_quick_settings.dart';
 import 'package:pure_live/modules/music/widgets/music_quality_pill.dart';
 import 'package:pure_live/modules/music/widgets/music_stage_panels.dart' show MusicPanelTab, MusicStagePanels;
@@ -22,6 +25,9 @@ import 'package:pure_live/shared/widgets/app_panel.dart';
 
 /// The speeds the bar's pill offers, the module's own list.
 const List<double> kMusicRates = [0.5, 0.75, 1, 1.25, 1.5, 2];
+
+/// The sleep timer's preset spans, the same list the player menu offers.
+const List<int> kMusicSleepMinutes = [15, 30, 45, 60, 90];
 
 /// A window-scoped, one-shot request to open the existing queue sheet.
 /// The bar clears the request after consuming it.
@@ -44,8 +50,10 @@ final musicQueueOpenRequestProvider = NotifierProvider<MusicQueueOpenRequestCont
 /// first, so the window width says nothing about how much room the bar has.
 const double _regularBarWidth = 720;
 
-/// From here the bar draws every control of its own: the speed, the volume
-/// slider, the effect centre and the output picker.
+/// From here the bar draws every control of its own inline: the speed, the
+/// volume slider, the output picker and the lyric settings — below it they
+/// ride the overflow menu and the quick sheet, so no width leaves a control
+/// unreachable.
 const double _expandedBarWidth = 1020;
 
 /// Below this the bar keeps play and next only: the previous button is the
@@ -53,21 +61,23 @@ const double _expandedBarWidth = 1020;
 const double _previousButtonWidth = 460;
 
 /// The bar under every music page while something plays — three groups that
-/// keep their places: the song and its verbs at one end, the transport in the
-/// window's exact middle, the sound's own controls at the other (the quality,
-/// the speed, the lyric settings, the effect centre and the queue), and the
-/// seek as the bar's own bottom line with its clocks at the two ends.
+/// keep their places: the song and its verbs at one end, the bare transport
+/// in the window's exact middle, and the sound's own controls at the other.
+/// The seek is the bar's own bottom line with its clocks at the two ends.
 ///
-/// The shell mounts it once for the module, so it stays put while the viewer
-/// moves between search, the lists, the local library, downloads and the
-/// effects page; the player page sets it under its stage, so the module has
-/// one transport, not two. A phone's bar keeps the song, the transport and the
-/// queue, and puts the rest behind 更多.
+/// Every width reaches every control: wide windows draw the sound controls
+/// inline, a tablet's bar folds the speed, the volume and the output into
+/// the overflow menu beside the quick-effect sheet, and a phone keeps the
+/// song, the transport, the queue and one menu that carries the rest.
 final class MusicNowPlayingBar extends ConsumerStatefulWidget {
   /// The bar.
-  const MusicNowPlayingBar({super.key, this.publishTray = true});
+  const MusicNowPlayingBar({super.key, this.publishTray = true, this.onStage = false});
 
   final bool publishTray;
+
+  /// Whether the bar sits over the blurred-cover player stage, where a soft
+  /// frosted surface lets the cover's ambient tint bleed through cleanly.
+  final bool onStage;
 
   @override
   ConsumerState<MusicNowPlayingBar> createState() => MusicNowPlayingBarState();
@@ -83,15 +93,16 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
   }
 
   /// The bar's one sheet: the queue, the song's comments and the recent list
-  /// behind one row of tabs, opened on [tab]. The sheet is the surface, so the
-  /// panels come without a card of their own.
+  /// behind one row of tabs, opened on [tab]. The sheet's title is the
+  /// panel's own — the tabs inside name the view, so a tab switch never
+  /// leaves a header stuck on the tab the sheet opened with.
   void _openPanels(BuildContext context, MusicPanelTab tab) {
     final t = context.t;
     unawaited(
       showAppPanel<void>(
         context: context,
         builder: (context) => AppPanel(
-          title: Text(tab.label(t)),
+          title: Text(t.music.stagePanels),
           scrollable: false,
           child: SizedBox(
             height: (MediaQuery.sizeOf(context).height * 0.6).clamp(320.0, 560.0),
@@ -109,6 +120,73 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
       showAppPanel<void>(
         context: context,
         builder: (context) => AppPanel(title: Text(t.music.lyricDisplay), child: const MusicLyricQuickSettings()),
+      ),
+    );
+  }
+
+  /// The quick effects panel: the bypass, the presets, the two strengths and
+  /// the speed — the full centre stays a link at its foot.
+  void _openEqQuickSheet(BuildContext context) {
+    final t = context.t;
+    unawaited(
+      showAppPanel<void>(
+        context: context,
+        builder: (context) => AppPanel(title: Text(t.music.eqQuickTitle), child: const SingleChildScrollView(child: MusicEqQuickSheet())),
+      ),
+    );
+  }
+
+  /// The sleep timer's own menu — reachable from the chip that says it is
+  /// armed, not only from the player's overflow list.
+  void _openSleepMenu(BuildContext context) {
+    final t = context.t;
+    final controller = ref.read(musicPlayerProvider.notifier);
+    final (remaining, afterCurrent) = (
+      ref.read(musicPlayerProvider).sleepTimerRemaining,
+      ref.read(musicPlayerProvider).pauseAfterCurrentTrack,
+    );
+    unawaited(
+      showAppPanel<void>(
+        context: context,
+        builder: (context) => AppPanel(
+          title: Text(t.music.sleepTimer),
+          child: DsListSection(
+            children: [
+              DsListRow(
+                leading: const DsIcon(DsIcons.timerOff),
+                title: Text(t.music.sleepOff),
+                trailing: remaining == null && !afterCurrent ? const DsIcon(DsIcons.check) : null,
+                onPressed: () {
+                  controller
+                    ..setSleepTimer(null)
+                    ..setPauseAfterCurrentTrack(enabled: false);
+                  Navigator.of(context).pop();
+                },
+              ),
+              for (final minutes in kMusicSleepMinutes)
+                DsListRow(
+                  leading: const DsIcon(DsIcons.timer),
+                  title: Text(t.music.sleepMinutes(count: minutes)),
+                  trailing: !afterCurrent && remaining != null && remaining.inMinutes == minutes
+                      ? const DsIcon(DsIcons.check)
+                      : null,
+                  onPressed: () {
+                    controller.setSleepTimer(Duration(minutes: minutes));
+                    Navigator.of(context).pop();
+                  },
+                ),
+              DsListRow(
+                leading: const DsIcon(DsIcons.music),
+                title: Text(t.music.sleepAfterCurrent),
+                trailing: afterCurrent ? const DsIcon(DsIcons.check) : null,
+                onPressed: () {
+                  controller.setPauseAfterCurrentTrack(enabled: !afterCurrent);
+                  Navigator.of(context).pop();
+                },
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -208,6 +286,8 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
           muted: state.muted,
           rate: state.rate,
           queueLength: state.queueLength,
+          sleepRemaining: state.sleepTimerRemaining,
+          pauseAfterCurrent: state.pauseAfterCurrentTrack,
         ),
       ),
     );
@@ -223,6 +303,8 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
     // offers no choice, the same rule the settings row follows.
     final devices = ref.watch(musicAudioDevicesProvider).value ?? const [];
     final loved = favourites.contains(track);
+    final playback = ref.watch(musicPlaybackSettingsProvider);
+
     Widget favouriteButton() => DsButton.icon(
       variant: DsButtonVariant.ghost,
       size: DsSize.sm,
@@ -238,14 +320,14 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
       onPressed: () => _openPanels(context, MusicPanelTab.comments),
       icon: const DsIcon(DsIcons.messageCircle),
     );
-    // The effect centre as its own screen: the bar opens it above the shell,
-    // so the page the viewer browsed keeps its place behind it.
+    // The quick effects sheet first, the full centre one link deeper —
+    // tuning "a little less bass" is a five-second errand, not a page push.
     Widget effectsButton() => DsButton.icon(
       variant: DsButtonVariant.ghost,
       size: DsSize.sm,
       semanticLabel: t.music.eqCenter,
-      onPressed: () => unawaited(context.push(RouteNames.musicEffects)),
-      icon: const DsIcon(DsIcons.audioLines),
+      onPressed: () => _openEqQuickSheet(context),
+      icon: const DsIcon(DsIcons.audioWaveform),
     );
     // Only a real choice is offered; the entry is absent where the engine
     // reports one output or none.
@@ -284,9 +366,11 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
       onPressed: () => _openLyricSettings(context),
       icon: const DsIcon(DsIcons.captions),
     );
+    // The sleep timer as the chip it shows as while armed — the chip is the
+    // button, so reading the countdown and changing it are one press apart.
+    Widget sleepChip() => _SleepChip(onTap: () => _openSleepMenu(context));
     // The speed as the quality's twin pill: the module's steps, and whether
     // the pitch follows a step up or down.
-    final playback = ref.watch(musicPlaybackSettingsProvider);
     Widget ratePill() => DsMenuAnchor(
       semanticLabel: t.music.playbackRate,
       align: DsAlign.end,
@@ -315,63 +399,107 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
         child: Text(playerRateLabel(state.rate), style: theme.typography.caption),
       ),
     );
+    // The quality menu's items, shared by the pill on wide bars and the
+    // overflow's submenu on narrow ones — one list, so both surfaces offer
+    // the same steps with the same marks.
+    List<Widget> qualityMenuItems() => [
+      for (final quality in MusicQuality.values)
+        DsMenuItem(
+          label: Text(quality.label(t)),
+          checked: playback.quality == quality,
+          onPressed: () => unawaited(ref.read(musicPlaybackSettingsProvider.notifier).setQuality(quality)),
+        ),
+    ];
+    // The sleep submenu's items, shared by the overflow menu — the same
+    // spans, the same marks the chip's own sheet draws.
+    List<Widget> sleepMenuItems() => [
+      DsMenuItem(
+        label: Text(t.music.sleepOff),
+        checked: state.sleepRemaining == null && !state.pauseAfterCurrent,
+        onPressed: () {
+          controller
+            ..setSleepTimer(null)
+            ..setPauseAfterCurrentTrack(enabled: false);
+        },
+      ),
+      for (final minutes in kMusicSleepMinutes)
+        DsMenuItem(
+          label: Text(t.music.sleepMinutes(count: minutes)),
+          onPressed: () => controller.setSleepTimer(Duration(minutes: minutes)),
+        ),
+      DsMenuItem(
+        label: Text(t.music.sleepAfterCurrent),
+        checked: state.pauseAfterCurrent,
+        onPressed: () => controller.setPauseAfterCurrentTrack(enabled: !state.pauseAfterCurrent),
+      ),
+    ];
 
-    // The song: its cover, its name and credit on one line, and under them the
-    // verbs that are the song's own. One pressable over the cover and the
-    // line opens the player page; a phone's bar keeps the line alone.
+    // The song: cover, name and credit, and the song's own verbs beside them
+    // — one line, the way the mainstream players read: the bar keeps its
+    // height for the transport instead of stacking a second verb row under
+    // the words. One pressable over the cover and the line opens the player
+    // page; the verbs sit outside it so a stray press never toggles a
+    // favourite on the way to the stage. A phone's bar keeps the line alone.
     final credits = musicTrackCredits(track) ?? t.music.nowPlaying;
     final artist = track.artist.isNotEmpty ? track.artist : credits;
-    Widget lead({required bool compact}) => DsPressable(
-      semanticLabel: t.music.openPlayer,
-      onPressed: () => unawaited(context.push(RouteNames.musicPlayer)),
-      builder: (context, states, _) {
-        final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.pressed);
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: DsSpace.s6),
-          decoration: BoxDecoration(
-            color: lit ? colors.hover : null,
-            borderRadius: BorderRadius.circular(theme.radii.card),
-          ),
-          child: Row(
-            spacing: DsSpace.s12,
-            children: [
-              MusicArtwork(track: track, size: DsSize.md),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: DsSpace.s3,
+    Widget lead({required bool compact}) => Row(
+      spacing: DsSpace.s4,
+      children: [
+        Expanded(
+          child: DsPressable(
+            semanticLabel: t.music.openPlayer,
+            onPressed: () => unawaited(context.push(RouteNames.musicPlayer)),
+            builder: (context, states, _) {
+              final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.pressed);
+              return Container(
+                padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: DsSpace.s6),
+                decoration: BoxDecoration(
+                  color: lit ? colors.hover : null,
+                  borderRadius: BorderRadius.circular(theme.radii.card),
+                ),
+                child: Row(
+                  spacing: DsSpace.s12,
                   children: [
-                    Text(
-                      track.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.typography.body.copyWith(fontWeight: FontWeight.w600, color: colors.text),
-                    ),
-                    Text(
-                      artist,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.typography.caption.copyWith(color: colors.textMuted),
-                    ),
-                    if (!compact)
-                      SizedBox(
-                        height: 28,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [favouriteButton(), if (!track.isLocal) commentsButton(), const _SleepChip()],
-                        ),
+                    MusicArtwork(track: track, size: DsSize.md),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: DsSpace.s3,
+                        children: [
+                          Text(
+                            track.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.typography.body.copyWith(fontWeight: FontWeight.w600, color: colors.text),
+                          ),
+                          Text(
+                            artist,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.typography.caption.copyWith(color: colors.textMuted),
+                          ),
+                        ],
                       ),
+                    ),
                   ],
                 ),
-              ),
-            ],
+              );
+            },
           ),
-        );
-      },
+        ),
+        // The song's own verbs, right of its name: a heart and, where the
+        // platform carries them, the comments. The sleep chip stays a sound
+        // control at the bar's far end.
+        if (!compact) ...[favouriteButton(), if (!track.isLocal) commentsButton()],
+      ],
     );
 
-    Widget transport({required bool regular, required bool expanded, required bool withPrevious}) => Row(
+    // The bare transport: the mode and the movement verbs, nothing else.
+    // Volume and the output picker live at the sound end of the bar, where a
+    // reader looks for them — inside the middle group they shoved the play
+    // pill off-centre.
+    Widget transport({required bool regular, required bool withPrevious}) => Row(
       mainAxisSize: MainAxisSize.min,
       spacing: DsSpace.s8,
       children: [
@@ -401,38 +529,66 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
           onPressed: () => unawaited(controller.next()),
           icon: const DsIcon(DsIcons.skipForward),
         ),
-        if (regular) ...[
-          DsButton.icon(
-            variant: DsButtonVariant.ghost,
-            size: DsSize.sm,
-            semanticLabel: state.muted ? t.player.unmute : t.player.mute,
-            onPressed: () => unawaited(controller.setMuted(muted: !state.muted)),
-            icon: DsIcon(state.muted ? DsIcons.volumeOff : DsIcons.volume),
-          ),
-          if (expanded)
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 96),
-              child: SizedBox(
-                width: 96,
-                child: DsSlider(
-                  value: state.muted ? 0 : state.volume,
-                  semanticLabel: t.player.volume,
-                  onChanged: (value) => unawaited(controller.setVolume(value)),
-                ),
-              ),
-            ),
-          if (expanded && devices.length > 1) outputButton(),
-        ],
       ],
     );
 
-    // A phone keeps the bar to the song, the clock-free strip, the tier and
-    // the transport; the verbs the wide bar draws as its own controls move
-    // behind one menu rather than falling off the strip.
-    Widget moreButton() => DsMenuAnchor(
+    // A narrow bar folds the verbs the wide bar draws inline behind one menu
+    // — the speed, the quality, the sleep timer, the output — so nothing a
+    // wide window can do goes unreachable on a tablet split or a phone.
+    Widget moreButton({
+      required bool rateShown,
+      required bool qualityShown,
+      required bool sleepShown,
+      required bool outputShown,
+    }) => DsMenuAnchor(
       semanticLabel: t.common.more,
       align: DsAlign.end,
       items: [
+        if (qualityShown)
+          DsMenuItem.submenu(
+            leading: const DsIcon(DsIcons.audioWaveform),
+            label: Text(t.music.quality),
+            submenu: qualityMenuItems(),
+          ),
+        if (rateShown)
+          DsMenuItem.submenu(
+            leading: const DsIcon(DsIcons.gauge),
+            label: Text(
+              '${t.music.playbackRate} · ${playerRateLabel(state.rate)}',
+            ),
+            submenu: [
+              for (final rate in kMusicRates)
+                DsMenuItem(
+                  label: Text(playerRateLabel(rate)),
+                  checked: (state.rate - rate).abs() < 0.001,
+                  onPressed: () => unawaited(controller.setRate(rate)),
+                ),
+              const DsMenuDivider(),
+              DsMenuItem(
+                label: Text(t.music.preservesPitch),
+                checked: playback.preservesPitch,
+                checkRole: DsMenuCheckRole.checkbox,
+                onPressed: () => unawaited(
+                  ref.read(musicPlaybackSettingsProvider.notifier).setPreservesPitch(value: !playback.preservesPitch),
+                ),
+              ),
+            ],
+          ),
+        DsMenuItem(
+          leading: const DsIcon(DsIcons.audioWaveform),
+          label: Text(t.music.eqQuickTitle),
+          onPressed: () => _openEqQuickSheet(context),
+        ),
+        DsMenuItem(
+          leading: const DsIcon(DsIcons.slidersVertical),
+          label: Text(t.music.eqCenter),
+          onPressed: () => unawaited(context.push(RouteNames.musicEffects)),
+        ),
+        DsMenuItem(
+          leading: const DsIcon(DsIcons.captions),
+          label: Text(t.music.lyricDisplay),
+          onPressed: () => _openLyricSettings(context),
+        ),
         DsMenuItem(
           leading: const DsIcon(DsIcons.listMusic),
           label: Text(t.music.queueTitle),
@@ -445,24 +601,44 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
             onPressed: () => _openPanels(context, MusicPanelTab.comments),
           ),
         DsMenuItem(
-          leading: const DsIcon(DsIcons.captions),
-          label: Text(t.music.lyricDisplay),
-          onPressed: () => _openLyricSettings(context),
-        ),
-        DsMenuItem(
-          leading: const DsIcon(DsIcons.audioLines),
-          label: Text(t.music.eqCenter),
-          onPressed: () => unawaited(context.push(RouteNames.musicEffects)),
+          leading: DsIcon(musicPlayModeIcon(state.mode)),
+          label: Text(musicPlayModeLabel(t, state.mode)),
+          onPressed: controller.cycleMode,
         ),
         DsMenuItem(
           leading: const DsIcon(DsIcons.volume),
           label: Text(state.muted ? t.player.unmute : t.player.mute),
           onPressed: () => unawaited(controller.setMuted(muted: !state.muted)),
         ),
+        if (outputShown)
+          DsMenuItem.submenu(
+            leading: const DsIcon(DsIcons.speaker),
+            label: Text(t.music.audioOutput),
+            submenu: [
+              for (final device in devices)
+                DsMenuItem(
+                  label: Text(device.description.isEmpty ? device.name : device.description),
+                  checked: device.selected,
+                  onPressed: () => unawaited(_selectAudioDevice(device.name)),
+                ),
+            ],
+          ),
+        if (sleepShown)
+          DsMenuItem.submenu(
+            leading: const DsIcon(DsIcons.timer),
+            label: Text(
+              state.pauseAfterCurrent
+                  ? '${t.music.sleepTimer} · ${t.music.sleepAfterCurrent}'
+                  : state.sleepRemaining == null
+                  ? t.music.sleepTimer
+                  : '${t.music.sleepTimer} · ${t.music.sleepRemaining(value: musicDurationText(state.sleepRemaining!))}',
+            ),
+            submenu: sleepMenuItems(),
+          ),
         DsMenuItem(
-          leading: DsIcon(musicPlayModeIcon(state.mode)),
-          label: Text(musicPlayModeLabel(t, state.mode)),
-          onPressed: controller.cycleMode,
+          leading: const DsIcon(DsIcons.heart),
+          label: Text(loved ? t.music.unfavourite : t.music.favourite),
+          onPressed: () => unawaited(favouriteController.toggle(track)),
         ),
       ],
       builder: (context, menu, _) => DsButton.icon(
@@ -474,12 +650,54 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
       ),
     );
 
-    return DecoratedBox(
+    // The sound end: quality, speed, the quick effects sheet, the lyric
+    // settings, volume and the output — as many as the width carries, the
+    // rest behind the overflow. A fixed row, never a Wrap: a right group
+    // that grows a second row mid-drag reads as the bar breaking.
+    Widget soundEnd({required bool expanded}) {
+      final children = <Widget>[
+        const MusicQualityPill(),
+        if (expanded) ratePill(),
+        effectsButton(),
+        if (expanded) lyricsButton(),
+        if (expanded) ...[
+          DsButton.icon(
+            variant: DsButtonVariant.ghost,
+            size: DsSize.sm,
+            semanticLabel: state.muted ? t.player.unmute : t.player.mute,
+            onPressed: () => unawaited(controller.setMuted(muted: !state.muted)),
+            icon: DsIcon(state.muted ? DsIcons.volumeOff : DsIcons.volume),
+          ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 96),
+            child: SizedBox(
+              width: 96,
+              child: DsSlider(
+                value: state.muted ? 0 : state.volume,
+                semanticLabel: t.player.volume,
+                onChanged: (value) => unawaited(controller.setVolume(value)),
+              ),
+            ),
+          ),
+          if (devices.length > 1) outputButton(),
+        ],
+        // The sleep timer keeps a standing seat at the sound end: its old
+        // home under the song's name went with the name's second row.
+        if (expanded) sleepChip(),
+        queueButton(),
+        if (!expanded)
+          moreButton(rateShown: !expanded, qualityShown: false, sleepShown: true, outputShown: devices.length > 1),
+      ];
+      return Row(mainAxisSize: MainAxisSize.min, spacing: DsSpace.s8, children: children);
+    }
+
+    final dock = DecoratedBox(
       // The bar is the module's bottom strip, docked flush like every other
-      // player dock in the app: the theme's surface, one hairline above it.
+      // player dock in the app: translucent frosted glass when sitting over
+      // the player stage's blurred cover, opaque surface under list pages.
       decoration: BoxDecoration(
-        color: colors.surface,
-        border: Border(top: BorderSide(color: colors.border)),
+        color: widget.onStage ? colors.surface.withValues(alpha: 0.70) : colors.surface,
+        border: Border(top: BorderSide(color: widget.onStage ? colors.border.withValues(alpha: 0.35) : colors.border)),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -492,33 +710,26 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
           // the window's middle whatever the song's name or the tools take.
           // The seek is the bar's own bottom line; a phone keeps the hairline
           // along the top edge instead, the system's gesture area being below.
+          final stageLeft = Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: DsSpace.s6,
+            children: [favouriteButton(), if (!track.isLocal) commentsButton(), sleepChip()],
+          );
           final row = regular
               ? Padding(
                   padding: const EdgeInsets.symmetric(horizontal: DsSpace.s16),
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 76),
+                    constraints: BoxConstraints(minHeight: widget.onStage ? 64 : 76),
                     child: Row(
                       spacing: DsSpace.s16,
                       children: [
-                        Expanded(child: lead(compact: false)),
-                        transport(regular: true, expanded: expanded, withPrevious: withPrevious),
                         Expanded(
-                          child: Align(
-                            alignment: AlignmentDirectional.centerEnd,
-                            child: Wrap(
-                              alignment: WrapAlignment.end,
-                              spacing: DsSpace.s8,
-                              runSpacing: DsSpace.s8,
-                              children: [
-                                const MusicQualityPill(),
-                                if (expanded) ratePill(),
-                                lyricsButton(),
-                                if (expanded) effectsButton(),
-                                queueButton(),
-                              ],
-                            ),
-                          ),
+                          child: widget.onStage
+                              ? Align(alignment: AlignmentDirectional.centerStart, child: stageLeft)
+                              : lead(compact: false),
                         ),
+                        transport(regular: true, withPrevious: withPrevious),
+                        Expanded(child: Align(alignment: AlignmentDirectional.centerEnd, child: soundEnd(expanded: expanded))),
                       ],
                     ),
                   ),
@@ -530,9 +741,17 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
                     child: Row(
                       spacing: DsSpace.s8,
                       children: [
-                        Expanded(child: lead(compact: true)),
-                        transport(regular: false, expanded: false, withPrevious: withPrevious),
-                        moreButton(),
+                        // On the player stage the cover and the name are
+                        // already the stage's own; the bar keeps the verbs
+                        // instead of drawing the song twice.
+                        Expanded(
+                          child: widget.onStage
+                              ? Align(alignment: AlignmentDirectional.centerStart, child: stageLeft)
+                              : lead(compact: true),
+                        ),
+                        transport(regular: false, withPrevious: withPrevious),
+                        queueButton(),
+                        moreButton(rateShown: true, qualityShown: true, sleepShown: true, outputShown: devices.length > 1),
                       ],
                     ),
                   ),
@@ -541,15 +760,25 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // The hairline: tap anywhere on it to seek without opening the
-              // player page. The position tick's own strip, isolated below so
-              // a tick redraws these three pixels, not the bar around them.
               if (!regular) const _BarProgress(),
+              if (regular && widget.onStage)
+                const Padding(
+                  padding: EdgeInsets.only(top: DsSpace.s6),
+                  child: _BarSeek(),
+                ),
               row,
-              if (regular) const _BarSeek(),
+              if (regular && !widget.onStage) const _BarSeek(),
             ],
           );
         },
+      ),
+    );
+    if (!widget.onStage) return dock;
+    final frost = LiveGlassLevel.subtle.blurSigma;
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: frost, sigmaY: frost),
+        child: dock,
       ),
     );
   }
@@ -571,26 +800,49 @@ final class _PlayPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.t;
     final colors = DsTheme.colorsOf(context);
-    final height = compact ? 40.0 : 44.0;
+    // A true circle, the transport button every mainstream player draws: the
+    // old pill's stadium shape read as a squashed box, and its stroke pause
+    // glyph read as two stray rings. The app's own play/pause marks — the
+    // ones the small window wears — are drawn for exactly this button.
+    final side = compact ? 44.0 : 48.0;
     final label = playing ? t.player.pause : t.player.play;
     return DsTooltip(
       message: label,
       child: DsPressable(
         semanticLabel: label,
         onPressed: onPressed,
-        builder: (context, states, _) => DecoratedBox(
-          decoration: DsBoxDecoration(
-            color: states.contains(WidgetState.pressed)
-                ? colors.accentPress
-                : states.contains(WidgetState.hovered)
-                ? colors.accentHover
-                : colors.accent,
-            borderRadius: BorderRadius.circular(height / 2),
-          ),
-          child: SizedBox(
-            width: compact ? 44 : 56,
-            height: height,
-            child: Center(child: DsIcon(playing ? DsIcons.pause : DsIcons.play, size: 22, color: colors.onAccent)),
+        builder: (context, states, _) => AnimatedScale(
+          scale: states.contains(WidgetState.pressed) ? 0.93 : 1.0,
+          duration: const Duration(milliseconds: 120),
+          curve: Curves.easeOutCubic,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: states.contains(WidgetState.pressed)
+                  ? colors.accentPress
+                  : states.contains(WidgetState.hovered)
+                  ? colors.accentHover
+                  : colors.accent,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: colors.accent.withValues(alpha: states.contains(WidgetState.hovered) ? 0.36 : 0.22),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: SizedBox(
+              width: side,
+              height: side,
+              child: Center(
+                child: SvgPicture.asset(
+                  playing ? 'assets/icons/pause.svg' : 'assets/icons/play.svg',
+                  width: 20,
+                  height: 20,
+                  colorFilter: ColorFilter.mode(colors.onAccent, BlendMode.srcIn),
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -598,11 +850,17 @@ final class _PlayPill extends StatelessWidget {
   }
 }
 
-/// The sleep timer, said once: while it is armed the remaining time sits under
-/// the song's name — the bar is the one strip alive under every music page.
-/// Armed to stop after the song, it names that instead of counting.
+/// The sleep timer, said once and pressed once: while it is armed the
+/// remaining time sits under the song's name — the bar is the one strip
+/// alive under every music page — and pressing it opens the same menu the
+/// overflow carries. Armed to stop after the song, it names that instead of
+/// counting.
 final class _SleepChip extends ConsumerWidget {
-  const _SleepChip();
+  const _SleepChip({this.onTap});
+
+  /// Opens the timer's menu; null keeps the chip display-only (the bar's
+  /// caller always hands a verb, the player page's own lead included).
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -618,7 +876,7 @@ final class _SleepChip extends ConsumerWidget {
         ? null
         : t.music.sleepRemaining(value: musicDurationText(remaining));
     if (label == null) return const SizedBox.shrink();
-    return DecoratedBox(
+    final chip = DecoratedBox(
       decoration: DsBoxDecoration(color: colors.control, borderRadius: BorderRadius.circular(theme.radii.control(20))),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: DsSpace.s6, vertical: DsSpace.s3),
@@ -630,6 +888,18 @@ final class _SleepChip extends ConsumerWidget {
             Text(label, maxLines: 1, style: theme.typography.caption.copyWith(color: colors.textMuted)),
           ],
         ),
+      ),
+    );
+    if (onTap == null) return chip;
+    return DsPressable(
+      onPressed: onTap,
+      semanticLabel: '${t.music.sleepTimer} · $label',
+      builder: (context, states, _) => DecoratedBox(
+        decoration: DsBoxDecoration(
+          color: states.contains(WidgetState.hovered) ? colors.hover : null,
+          borderRadius: BorderRadius.circular(theme.radii.control(20)),
+        ),
+        child: chip,
       ),
     );
   }
@@ -704,7 +974,10 @@ final class _BarSeekState extends ConsumerState<_BarSeek> {
 }
 
 /// The hairline of a phone's bar: the position tick's own strip, isolated so
-/// a tick redraws these three pixels, not the bar around them.
+/// a tick redraws these three pixels, not the bar around them. The strip
+/// carries its own gesture layer — tap to jump, drag to scrub — twenty
+/// pixels tall, so the seek is reachable without the dead band a full tap
+/// target used to stack above the song.
 final class _BarProgress extends ConsumerWidget {
   const _BarProgress();
 
@@ -719,38 +992,42 @@ final class _BarProgress extends ConsumerWidget {
     final total = state.duration.inMilliseconds;
     final shownPosition = state.position.inMilliseconds.clamp(0, total < 0 ? 0 : total);
     final progress = total <= 0 ? 0.0 : shownPosition / total;
-    return LayoutBuilder(
-      builder: (context, constraints) => Semantics(
-        // The hairline is the mini bar's only seek: a reader walks it as an
-        // adjustable, a nudge a second either way.
-        label: t.player.progress,
-        onIncrease: total <= 0
-            ? null
-            : () => unawaited(controller.seek(Duration(milliseconds: (progress * total).round() + 1000))),
-        onDecrease: total <= 0
-            ? null
-            : () => unawaited(controller.seek(Duration(milliseconds: (progress * total).round() - 1000))),
-        child: GestureDetector(
+    void seekTo(double share) => unawaited(
+      controller.seek(Duration(milliseconds: (share.clamp(0.0, 1.0) * total).round())),
+    );
+    return Semantics(
+      // The hairline is the mini bar's only seek: a reader walks it as an
+      // adjustable, a nudge a second either way.
+      label: t.player.progress,
+      onIncrease: total <= 0
+          ? null
+          : () => unawaited(controller.seek(Duration(milliseconds: (progress * total).round() + 1000))),
+      onDecrease: total <= 0
+          ? null
+          : () => unawaited(controller.seek(Duration(milliseconds: (progress * total).round() - 1000))),
+      child: LayoutBuilder(
+        builder: (context, constraints) => GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTapDown: total <= 0
+          onTapDown: total <= 0 ? null : (details) => seekTo(details.localPosition.dx / constraints.maxWidth),
+          onHorizontalDragUpdate: total <= 0
               ? null
-              : (details) => unawaited(
-                  controller.seek(
-                    Duration(milliseconds: (details.localPosition.dx / constraints.maxWidth * total).round()),
-                  ),
-                ),
+              : (details) => seekTo(details.localPosition.dx / constraints.maxWidth),
           child: SizedBox(
-            height: DsTheme.sizesOf(context).minTapTarget,
-            child: Center(
+            height: 20,
+            child: Align(
+              alignment: AlignmentDirectional.bottomCenter,
               child: SizedBox(
                 height: 3,
                 child: Stack(
                   children: [
-                    Container(color: colors.surface),
+                    // The track's own ink, one step off the surface: the old
+                    // strip painted its unfilled share in the dock's exact
+                    // fill, and an invisible track read as a floating line.
+                    ColoredBox(color: colors.border),
                     FractionallySizedBox(
                       widthFactor: progress,
-                      alignment: Alignment.centerLeft,
-                      child: Container(color: colors.accent),
+                      alignment: AlignmentDirectional.centerStart,
+                      child: ColoredBox(color: colors.accent),
                     ),
                   ],
                 ),

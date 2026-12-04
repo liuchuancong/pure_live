@@ -4,8 +4,7 @@ import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
-import 'package:pure_live/shared/shared.dart'
-    show CoverFallback, DetailHeroBackdrop, HeroPlayDisc, cachedImage;
+import 'package:pure_live/shared/shared.dart' show CoverFallback, DetailHeroBackdrop, HeroPlayDisc, cachedImage;
 
 /// The module's one detail head — playlist, album, artist and chart alike —
 /// drawn once instead of four near-copies: the cover blown up and blurred
@@ -100,16 +99,18 @@ final class MusicDetailHero extends StatelessWidget {
               return Row(
                 spacing: DsSpace.s20,
                 children: [
-                  if (!roundCover)
-                    DecoratedBox(
-                      decoration: DsBoxDecoration(
-                        borderRadius: BorderRadius.circular(16),
-                        shadows: [
-                          DsShadow(color: colors.overlay, blur: DsSpace.s24, offset: const Offset(0, DsSpace.s8)),
-                        ],
-                      ),
-                      child: cover,
+                  DecoratedBox(
+                    // The square tile carries the card shadow its block reads
+                    // with; the artist's round avatar keeps a flat edge so a
+                    // shadow never reads as a crescent behind a circle.
+                    decoration: DsBoxDecoration(
+                      borderRadius: BorderRadius.circular(roundCover ? 999 : 16),
+                      shadows: roundCover
+                          ? const []
+                          : [DsShadow(color: colors.overlay, blur: DsSpace.s24, offset: const Offset(0, DsSpace.s8))],
                     ),
+                    child: cover,
+                  ),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

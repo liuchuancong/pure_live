@@ -56,6 +56,7 @@ dependencies:
   flutter_svg: ^2.3.0 # SVG 图片渲染
   lucide_icons_flutter: ^4.0.1 # Lucide 图标库
   flame_barrage: ^0.0.11 # 飞行弹幕渲染（media_core_danmaku 的火焰宿主）
+  flutter_lyric: ^4.1.0 # 高性能 Canvas 歌词渲染（逐字高亮/景深模糊/预设动效）
   palette_generator_plus: ^1.0.0 # 背景取色（文字明暗决策）
   pretty_qr_code: ^3.6.0 # 生成二维码
   dpad: ^3.3.0 # TV D-pad 遍历引擎（区域+光束遍历/焦点记忆/焦点效果），仅 TV 构建启用

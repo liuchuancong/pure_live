@@ -1,4 +1,5 @@
 import 'dart:async' show unawaited;
+import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
@@ -16,7 +17,7 @@ import 'package:pure_live/modules/music/controller/playback/music_playback_setti
     show MusicQuality, musicPlaybackSettingsProvider, musicQualityByScriptName, musicSourceDisplayName;
 import 'package:pure_live/modules/music/widgets/music_browse_links.dart'
     show musicTrackArtistId, openMusicAlbum, openMusicArtist;
-import 'package:pure_live/shared/shared.dart' show avatarInitials, cachedImage;
+import 'package:pure_live/shared/shared.dart' show MusicRowPill, MusicRowPillTone, avatarInitials, cachedImage;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 /// The content tabs the module's pages wear: 44 tall, starting flush with
@@ -53,15 +54,21 @@ String musicQualitiesText(Translations t, audio.MusicTrack track) =>
 /// spelling of a song's credits.
 ///
 /// Empty pieces drop out and a song with neither yields null, so a row shows
-/// its own fallback rather than a dangling separator. The bar under every music
-/// page and the list rows both read this, so the same song cannot be credited
-/// one way in the bar and another way in the list above it.
+/// its own fallback rather than a dangling separator. A song whose album is
+/// its own title — the single that named its record — drops that piece too:
+/// the album name is then the title the line already sits under, and reading
+/// it twice reads as a glitch. The bar under every music page and the list
+/// rows both read this, so the same song cannot be credited one way in the
+/// bar and another way in the list above it.
 ///
 /// The library's search results deliberately do not: that row spends its second
 /// piece on the source the song came from, which is the one fact that differs
 /// between two hits on the same title.
 String? musicTrackCredits(audio.MusicTrack track) {
-  final parts = [if (track.artist.isNotEmpty) track.artist, if (track.album.isNotEmpty) track.album];
+  final parts = [
+    if (track.artist.isNotEmpty) track.artist,
+    if (track.album.isNotEmpty && track.album != track.title) track.album,
+  ];
   return parts.isEmpty ? null : parts.join(' · ');
 }
 
@@ -90,7 +97,64 @@ final class MusicArtwork extends ConsumerWidget {
           : cachedImage(track.coverUri.toString(), policy: ImageCachePolicies.albumCover),
       size: size,
       toneIndex: DsAvatar.toneFor(track.id),
-      semanticLabel: track.title,
+    );
+  }
+}
+
+/// The on-air tally: three bars dancing in the accent ink — the module's mark
+/// for the row whose song is playing, where the old rows read a static glyph.
+/// The bars are fixed pixels measured off the pulse, never fractions of the
+/// incoming constraints, so a narrow leading column cannot pinch them into an
+/// unbounded factor.
+final class MusicOnAirEqualizer extends StatefulWidget {
+  /// A tally for the song on air.
+  const MusicOnAirEqualizer({this.size = 16, this.color, super.key});
+
+  /// The dance box's edge.
+  final double size;
+
+  /// The bars' ink; the theme's accent by default.
+  final Color? color;
+
+  @override
+  State<MusicOnAirEqualizer> createState() => _MusicOnAirEqualizerState();
+}
+
+final class _MusicOnAirEqualizerState extends State<MusicOnAirEqualizer> with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))
+    ..repeat();
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final color = widget.color ?? DsTheme.colorsOf(context).accent;
+    final bar = widget.size / 5.0;
+    return AnimatedBuilder(
+      animation: _pulse,
+      builder: (context, _) {
+        final t = _pulse.value;
+        return SizedBox(
+          width: widget.size,
+          height: widget.size,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              for (final phase in const [0, 0.25, 0.5])
+                Container(
+                  width: bar,
+                  height: math.max(2, widget.size * (0.35 + 0.6 * (0.5 + 0.5 * math.sin((t + phase) * math.pi * 2)))),
+                  decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(1)),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -123,6 +187,7 @@ final class MusicSongRow extends ConsumerWidget {
     this.selecting = false,
     this.selected = false,
     this.onSelected,
+    this.trailingHandle,
     super.key,
   });
 
@@ -190,6 +255,12 @@ final class MusicSongRow extends ConsumerWidget {
 
   /// Picks or unpicks the row; tapping the row does the same while selecting.
   final VoidCallback? onSelected;
+
+  /// The list's drag grip, drawn as the hover actions' first control. Only a
+  /// row inside a reorderable list carries one; the resting row hides it
+  /// with the rest of the actions, and Alt+arrow keeps reordering for the
+  /// keyboard.
+  final Widget? trailingHandle;
 
   /// Puts the song's display name on the clipboard.
   Future<void> _copyName(BuildContext context) async {
@@ -317,18 +388,20 @@ final class MusicSongRow extends ConsumerWidget {
     final artist = subtitle ?? track.artist;
     final disliked = ref.watch(musicDislikesProvider.notifier).contains(track);
     final duration = _durationText(track.duration);
-    // The leading numeral's ink: a ranked list grades it like the board's
-    // column — the accent is the first place's alone and carries the
-    // heaviest weight, the second and third step down through the primary
-    // and muted inks, and every place after keeps the subtle ink any number
+    // The leading numeral's ink: a ranked list medals its top three — red,
+    // orange, accent, all at the heaviest weight — the same grammar the
+    // BiliMusic rows read, so a chart learned in either module reads the
+    // same in the other. Every place after keeps the subtle ink any number
     // is read in. The song on air keeps its bars over any of it.
     TextStyle indexStyle() => switch (ranked ? number : null) {
       1 => theme.typography.numeric(
-        theme.typography.caption.copyWith(color: colors.accentText, fontWeight: FontWeight.w700),
+        theme.typography.caption.copyWith(color: colors.danger.fill, fontWeight: FontWeight.w800),
       ),
-      2 => theme.typography.numeric(theme.typography.caption.copyWith(color: colors.text, fontWeight: FontWeight.w600)),
+      2 => theme.typography.numeric(
+        theme.typography.caption.copyWith(color: colors.warning.fill, fontWeight: FontWeight.w800),
+      ),
       3 => theme.typography.numeric(
-        theme.typography.caption.copyWith(color: colors.textMuted, fontWeight: FontWeight.w600),
+        theme.typography.caption.copyWith(color: colors.accent, fontWeight: FontWeight.w800),
       ),
       _ => theme.typography.numeric(theme.typography.caption.copyWith(color: colors.textSubtle)),
     };
@@ -339,142 +412,166 @@ final class MusicSongRow extends ConsumerWidget {
         return LayoutBuilder(
           builder: (context, constraints) {
             // The table's full set of columns needs the room for them; a
-            // narrow list keeps the title and the two verbs.
+            // narrow list keeps the title, the length and the verbs.
             final wide = constraints.maxWidth >= 620;
+            // The row's columns, closed over the builder's own locals.
+            Widget rowColumns() => Row(
+              spacing: DsSpace.s12,
+              children: [
+                SizedBox(
+                  width: _kSongIndexWidth,
+                  child: Center(
+                    child: playing
+                        ? const MusicOnAirEqualizer()
+                        : Text('${number ?? ''}', textAlign: TextAlign.center, style: indexStyle()),
+                  ),
+                ),
+                MusicArtwork(track: track, size: DsSize.md),
+                Expanded(
+                  flex: 5,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    spacing: 2,
+                    children: [
+                      // The title line carries the title alone: the pills the
+                      // old row shared this line with stole the pixels the
+                      // name needs in a narrow panel.
+                      Text(
+                        track.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.typography.body.copyWith(
+                          color: unavailableReason != null
+                              ? colors.textSubtle
+                              : playing
+                              ? colors.accent
+                              : colors.text,
+                          fontWeight: playing ? FontWeight.w600 : null,
+                        ),
+                      ),
+                      // The artist's line carries the marks: the platform's
+                      // quality tier and the unplayable warning ride beside
+                      // the name instead of beside the title.
+                      Row(
+                        spacing: DsSpace.s4,
+                        children: [
+                          if (artist.isNotEmpty)
+                            Flexible(
+                              child: Text(
+                                artist,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.typography.caption.copyWith(color: colors.textSubtle),
+                              ),
+                            ),
+                          if (unavailableReason case final reason?)
+                            MusicRowPill(reason, tone: MusicRowPillTone.warning),
+                          // The song's own tier, the reference's mark beside a
+                          // title: what the platform listed for this song,
+                          // not what the player was asked to fetch.
+                          if (musicQualityBadgeOf(t, track) case final badge?)
+                            MusicRowPill(badge, tone: MusicRowPillTone.accent),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                if (wide)
+                  Expanded(
+                    flex: 3,
+                    child: Text(
+                      track.album.isEmpty ? t.music.songAlbumUnknown : track.album,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.typography.caption.copyWith(
+                        color: track.album.isEmpty ? colors.textSubtle : colors.textMuted,
+                      ),
+                    ),
+                  ),
+                // The row's trailing slot is one constant measure, wide enough
+                // for its verbs — nothing in the row is squeezed to make room,
+                // and the header's words sit over their column at rest as well
+                // as on hover. At rest the slot shows the song's length; on
+                // hover or keyboard focus the verbs cross-fade over it, and
+                // the drag grip, when the list owns one, leads the group.
+                SizedBox(
+                  width: trailingHandle == null ? _kSongActionsWidth : _kSongHandleActionsWidth,
+                  child: Builder(
+                    builder: (context) {
+                      final reveal = selecting || hovered || states.contains(WidgetState.focused);
+                      if (selecting) {
+                        return Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: DsCheckbox(value: selected, onChanged: (_) => onSelected?.call()),
+                        );
+                      }
+                      return Stack(
+                        alignment: AlignmentDirectional.centerEnd,
+                        children: [
+                          AnimatedOpacity(
+                            duration: const Duration(milliseconds: 150),
+                            opacity: reveal ? 0 : 1,
+                            child: Text(
+                              duration,
+                              textAlign: TextAlign.end,
+                              style: theme.typography.numeric(
+                                theme.typography.caption.copyWith(color: colors.textMuted),
+                              ),
+                            ),
+                          ),
+                          IgnorePointer(
+                            ignoring: !reveal,
+                            child: AnimatedOpacity(
+                              duration: const Duration(milliseconds: 150),
+                              opacity: reveal ? 1 : 0,
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                spacing: DsSpace.s4,
+                                children: [
+                                  ?trailingHandle,
+                                  DsButton.icon(
+                                    variant: DsButtonVariant.ghost,
+                                    size: DsSize.sm,
+                                    semanticLabel: favourite ? t.music.unfavourite : t.music.favourite,
+                                    onPressed: onFavourite,
+                                    icon: DsIcon(
+                                      DsIcons.heart,
+                                      size: 16,
+                                      color: favourite ? colors.accent : colors.textMuted,
+                                    ),
+                                  ),
+                                  if (onRemove case final remove?)
+                                    DsButton.icon(
+                                      variant: DsButtonVariant.ghost,
+                                      size: DsSize.sm,
+                                      semanticLabel: t.music.removeSong,
+                                      onPressed: remove,
+                                      icon: const DsIcon(DsIcons.x, size: 16),
+                                    ),
+                                  _menu(context, ref, t, colors, theme, disliked),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ],
+            );
+            // The song on air keeps the row's own colours: its mark is the
+            // dancing tally and the accent title, not a wash over the whole
+            // row the hover cannot speak through.
             return Container(
               constraints: const BoxConstraints(minHeight: _kSongRowHeight),
               padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s12),
               decoration: DsBoxDecoration(
-                color: playing
-                    ? colors.accentTint
-                    : hovered
-                    ? colors.hover
-                    : null,
+                color: hovered ? colors.hover : null,
                 borderRadius: BorderRadius.circular(theme.radii.card),
               ),
-              child: Row(
-                spacing: DsSpace.s12,
-                children: [
-                  SizedBox(
-                    width: _kSongIndexWidth,
-                    child: playing
-                        ? DsIcon(DsIcons.audioLines, size: 16, color: colors.accent)
-                        : Text('${number ?? ''}', textAlign: TextAlign.center, style: indexStyle()),
-                  ),
-                  MusicArtwork(track: track, size: DsSize.md),
-                  Expanded(
-                    flex: 5,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      spacing: 2,
-                      children: [
-                        Row(
-                          spacing: DsSpace.s4,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                track.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.typography.body.copyWith(
-                                  color: unavailableReason != null
-                                      ? colors.textSubtle
-                                      : playing
-                                      ? colors.accent
-                                      : colors.text,
-                                  fontWeight: playing ? FontWeight.w600 : null,
-                                ),
-                              ),
-                            ),
-                            if (unavailableReason case final reason?)
-                              Flexible(
-                                child: DsBadge(
-                                  dot: false,
-                                  style: DsBadgeStyle(textStyle: theme.typography.overline),
-                                  label: Text(reason, maxLines: 1, overflow: TextOverflow.ellipsis),
-                                ),
-                              ),
-                            // The song's own tier, the reference's mark beside
-                            // a title: what the platform listed for this song,
-                            // not what the player was asked to fetch.
-                            if (musicQualityBadgeOf(t, track) case final badge?)
-                              Flexible(
-                                child: DsBadge(
-                                  dot: false,
-                                  style: DsBadgeStyle(textStyle: theme.typography.overline),
-                                  label: Text(badge, maxLines: 1, overflow: TextOverflow.ellipsis),
-                                ),
-                              ),
-                          ],
-                        ),
-                        if (artist.isNotEmpty)
-                          Text(
-                            artist,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.typography.caption.copyWith(color: colors.textSubtle),
-                          ),
-                      ],
-                    ),
-                  ),
-                  if (wide)
-                    Expanded(
-                      flex: 3,
-                      child: Text(
-                        track.album.isEmpty ? t.music.songAlbumUnknown : track.album,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.typography.caption.copyWith(
-                          color: track.album.isEmpty ? colors.textSubtle : colors.textMuted,
-                        ),
-                      ),
-                    ),
-                  if (wide)
-                    SizedBox(
-                      width: _kSongDurationWidth,
-                      child: Text(
-                        duration,
-                        textAlign: TextAlign.end,
-                        style: theme.typography.numeric(theme.typography.caption.copyWith(color: colors.textMuted)),
-                      ),
-                    ),
-                  SizedBox(
-                    width: _kSongActionsWidth,
-                    child: selecting
-                        ? Align(
-                            alignment: AlignmentDirectional.centerEnd,
-                            child: DsCheckbox(value: selected, onChanged: (_) => onSelected?.call()),
-                          )
-                        : Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            spacing: DsSpace.s4,
-                            children: [
-                              DsButton.icon(
-                                variant: DsButtonVariant.ghost,
-                                size: DsSize.sm,
-                                semanticLabel: favourite ? t.music.unfavourite : t.music.favourite,
-                                onPressed: onFavourite,
-                                icon: DsIcon(
-                                  DsIcons.heart,
-                                  size: 16,
-                                  color: favourite ? colors.accent : colors.textMuted,
-                                ),
-                              ),
-                              if (onRemove case final remove?)
-                                DsButton.icon(
-                                  variant: DsButtonVariant.ghost,
-                                  size: DsSize.sm,
-                                  semanticLabel: t.music.removeSong,
-                                  onPressed: remove,
-                                  icon: const DsIcon(DsIcons.x, size: 16),
-                                ),
-                              _menu(context, ref, t, colors, theme, disliked),
-                            ],
-                          ),
-                  ),
-                ],
-              ),
+              child: rowColumns(),
             );
           },
         );
@@ -537,17 +634,22 @@ final class MusicSongRow extends ConsumerWidget {
   }
 }
 
-/// The song table's column widths: the leading number, the duration and the
-/// trailing verbs, shared by [MusicSongRow] and [MusicSongTableHeader] so the
-/// header's words sit over their columns.
+/// The song table's column widths: the leading number and the trailing slot
+/// that holds the length at rest and the verbs on hover, shared by
+/// [MusicSongRow] and [MusicSongTableHeader] so the header's words sit over
+/// their columns at rest as well as on hover.
 const double _kSongIndexWidth = 24;
-const double _kSongDurationWidth = 52;
 const double _kSongActionsWidth = 108;
+
+/// The hover actions' width when the row also carries the list's drag grip:
+/// four 32 px controls and their gaps.
+const double _kSongHandleActionsWidth = 140;
 const double _kSongArtWidth = 40;
 const double _kSongRowHeight = 56;
 
 /// The words over one song table: # · 标题 · (专辑 ·) 时长, the same column
-/// widths the rows use, so a long list reads as the reference's table.
+/// widths the rows use — the duration's word rides the same trailing slot the
+/// rows keep for their verbs — so a long list reads as the reference's table.
 final class MusicSongTableHeader extends StatelessWidget {
   /// The header row.
   const MusicSongTableHeader({super.key});
@@ -575,12 +677,10 @@ final class MusicSongTableHeader extends StatelessWidget {
                 const SizedBox(width: _kSongArtWidth),
                 Expanded(flex: 5, child: Text(t.music.songTableTitle, style: style)),
                 if (wide) Expanded(flex: 3, child: Text(t.music.songTableAlbum, style: style)),
-                if (wide)
-                  SizedBox(
-                    width: _kSongDurationWidth,
-                    child: Text(t.music.songTableDuration, textAlign: TextAlign.end, style: style),
-                  ),
-                const SizedBox(width: _kSongActionsWidth),
+                SizedBox(
+                  width: _kSongActionsWidth,
+                  child: Text(t.music.songTableDuration, textAlign: TextAlign.end, style: style),
+                ),
               ],
             ),
           ),

@@ -8,6 +8,7 @@ import 'package:media_core_mpv_audio/media_core_mpv_audio.dart'
         AudioEffect,
         BassEffect,
         BassWidthType,
+        Ebur128Effect,
         EqualizerEffect,
         EqualizerWidthType,
         HaasEffect,
@@ -36,10 +37,23 @@ import 'package:pure_live/modules/music/controller/playback/eq/music_eq_config.d
 ///   honest pre-amplifier — `setVolumeGain` carries it.
 /// - pitch: the engine's own `setPitch` is the first-class control; the
 ///   asetrate/atempo graph is what it does internally, better.
+///
+/// The loudness probe (`config.analysis`) rides here too, as the engine's
+/// [Ebur128Effect] with its metadata channel on: it changes no sound, it
+/// measures the mix so `loudnessStream` has something to report. Without it
+/// in the chain the meter's stream stays silent, which is why the switch
+/// lives with the chain it feeds.
 List<AudioEffect> musicEqAudioEffects(MusicEqConfig config) {
   if (!config.enabled) return const <AudioEffect>[];
 
   final effects = <AudioEffect>[];
+
+  // The analysis probe measures what the finished chain produces, so it is
+  // the last stage: everything the viewer hears is what it reads.
+  if (config.analysis) {
+    effects.add(const Ebur128Effect(enabled: true, metadata: true));
+  }
+
 
   // The enhancement effects, in the chain order the DSP layer documents:
   // loudness settles the level first, tonal shapes next, the stereo-field
@@ -53,9 +67,11 @@ List<AudioEffect> musicEqAudioEffects(MusicEqConfig config) {
   }
   if (config.effectOn('vocal')) {
     final amount = config.effectOf('vocal').amount;
-    // The classic presence shape: lift the 3 kHz ridge, pull the 300 Hz mud.
+    // The classic presence shape: lift the 3 kHz ridge, pull the 300 Hz mud —
+    // both scaled by the slider, the same weights the predicted curve uses,
+    // so what the graph draws is what the ears hear.
     effects
-      ..add(const EqualizerEffect(frequency: 300, gain: -2.5, width: 1, widthType: EqualizerWidthType.q))
+      ..add(EqualizerEffect(frequency: 300, gain: -amount * 2.5, width: 1, widthType: EqualizerWidthType.q))
       ..add(EqualizerEffect(frequency: 3000, gain: amount * 4, width: 1.4, widthType: EqualizerWidthType.q));
   }
   if (config.effectOn('width')) {

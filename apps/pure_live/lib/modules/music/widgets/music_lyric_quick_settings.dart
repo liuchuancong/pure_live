@@ -93,6 +93,20 @@ final class MusicLyricQuickSettings extends ConsumerWidget {
           ),
         ),
         row(
+          const DsIcon(DsIcons.sparkles),
+          t.music.lyricStyle,
+          DsSelect<MusicLyricStyle>(
+            value: lyrics.lyricStyle,
+            semanticLabel: t.music.lyricStyle,
+            options: [
+              for (final style in MusicLyricStyle.values) DsSelectOption(value: style, label: style.label(t)),
+            ],
+            onChanged: (value) {
+              if (value != null) unawaited(controller.setLyricStyle(value));
+            },
+          ),
+        ),
+        row(
           const DsIcon(DsIcons.alignLeft),
           t.music.lyricAlignment,
           DsSegmentedControl<MusicLyricAlignment>(

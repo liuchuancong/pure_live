@@ -185,7 +185,7 @@ final musicModulePlayerGuardProvider = Provider<void>((ref) {
     if (previous == next) return;
     ref.invalidate(musicPlayerProvider);
   });
-}, dependencies: [selectedModuleProvider]);
+}, dependencies: [selectedModuleProvider, musicPlayerProvider]);
 
 /// The player commands driven by the module's open API.
 abstract interface class MusicOpenApiPlayer {
@@ -502,11 +502,14 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
       if (next.track != null &&
           pendingSeekKey != null &&
           pendingSeekKey == musicTrackKey(next.track!) &&
+          !next.loading &&
+          next.playing &&
           next.duration > Duration.zero) {
         _pendingSeekKey = null;
+        _restoredProgressKey = pendingSeekKey;
         final position = _pendingSeekPosition;
         _pendingSeekPosition = Duration.zero;
-        unawaited(_audio.seek(position));
+        unawaited(_safeSeek(position));
       }
       _publishEngineSession(next);
       // Android 13+ hides the media notification without this permission; ask
@@ -516,38 +519,49 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
         unawaited(audio.AudioPermissionService().request(audio.AudioPermission.notifications));
       }
     });
+    final arbiter = ref.read(audioArbiterProvider.notifier);
+    final switchResume = _module == AppModule.music ? ref.read(musicSwitchResumeProvider) : null;
+    final playbackSettings = ref.read(musicPlaybackSettingsProvider.notifier);
     ref.onDispose(() {
       cacheBox.disarm();
       // Disposal stops the engine without relying on a final state event.
-      _releaseSound();
+      // Riverpod 3 forbids mutating another provider synchronously inside onDispose.
+      unawaited(
+        Future.microtask(() {
+          try {
+            arbiter.release(_soundOwner);
+          } on Object {
+            // Container already closed.
+          }
+        }),
+      );
       unawaited(_sessionCommands?.cancel() ?? Future<void>.value());
       _sessionCommands = null;
       // Leave the interruption for the controller the module builds on its
-      // way back. A container that is already closing cannot answer the
-      // read; the shutdown path loses nothing by keeping the store's own
-      // position instead.
-      try {
-        if (_module == AppModule.music) {
-          final resume = ref.read(musicSwitchResumeProvider);
-          final interrupted = _audio.state;
-          resume
-            ..playing = interrupted.playing
-            ..position = interrupted.position;
-        }
-      } on Object {
-        // The process is going away.
+      // way back.
+      if (switchResume != null) {
+        final interrupted = _audio.state;
+        switchResume
+          ..playing = interrupted.playing
+          ..position = interrupted.position;
       }
       _eqDebounce?.cancel();
       // A drag that ended inside the write window still lands.
       final pendingVolume = _volumeSave;
       _volumeSave = null;
       pendingVolume?.cancel();
-      unawaited(
-        ref
-            .read(musicPlaybackSettingsProvider.notifier)
-            .setVolume(_desiredVolume.clamp(0.0, 1.0))
-            .catchError((Object _) {}),
-      );
+      if (pendingVolume != null) {
+        final volume = _desiredVolume.clamp(0.0, 1.0);
+        unawaited(
+          Future.microtask(() {
+            try {
+              unawaited(playbackSettings.setVolume(volume).catchError((Object _) {}));
+            } on Object {
+              // Container already closed.
+            }
+          }),
+        );
+      }
       _flushProgress();
       unawaited(_states?.cancel() ?? Future<void>.value());
       unawaited(_desktopVisibleChanges?.cancel() ?? Future<void>.value());
@@ -1151,6 +1165,30 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
     await _saveQueue();
   }
 
+  /// Drops several queue entries — the queue view's batch cleanups (已播放,
+  /// 已失效). Removal runs tail first, so each index stays true against the
+  /// list the caller read; the cursor follows the engine's own rule and the
+  /// song on air keeps playing through the batch.
+  Future<void> removeIndices(Iterable<int> indices) async {
+    final ordered = indices.where((index) => index >= 0).toList()..sort((a, b) => b.compareTo(a));
+    if (ordered.isEmpty) return;
+    for (final index in ordered) {
+      await _audio.removeAt(index);
+    }
+    if (ref.mounted) ref.read(musicQueueRevisionProvider.notifier).bump();
+    await _saveQueue();
+  }
+
+  /// Promotes the queue entry at [index] to just after the song on air —
+  /// the queue row's 下一首播放. The engine's move rebuilds the shuffle with
+  /// the playing song at its head, so the promotion holds in random mode too,
+  /// where dragging is not offered.
+  Future<void> playNextFromQueue(int index) async {
+    final playing = _audio.queue.index;
+    if (playing < 0 || index == playing) return;
+    await moveInQueue(index, playing + 1);
+  }
+
   /// Moves a queue entry; the playing song keeps playing wherever it lands.
   Future<void> moveInQueue(int from, int to) async {
     await _audio.moveInQueue(from, to);
@@ -1395,13 +1433,13 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
     final durationMs = next.duration.inMilliseconds;
     final positionMs = next.position.inMilliseconds;
 
-    // Wait for a real duration: it is what tells a saved position from a
-    // stale one that now points past the end.
-    if (key != _restoredProgressKey && next.playing && durationMs > 0) {
+    // Wait for a real duration and an open source: it is what tells a saved
+    // position from a stale one that now points past the end.
+    if (key != _restoredProgressKey && !next.loading && next.playing && durationMs > 0) {
       _restoredProgressKey = key;
       final saved = _positions[key];
       if (saved != null && saved >= _minResumeMs && saved <= durationMs - _resumeTailMs) {
-        unawaited(_audio.seek(Duration(milliseconds: saved)));
+        unawaited(_safeSeek(Duration(milliseconds: saved)));
       }
     }
 
@@ -1487,13 +1525,13 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
 
     if (next.queueLength > 0 && _dislikedSkips > next.queueLength) {
       _dislikedSkips = 0;
-      unawaited(_audio.stop());
+      unawaited(_safeEngine(_audio.stop));
 
       return;
     }
 
     if (repeated) return;
-    unawaited(_audio.next());
+    unawaited(_safeEngine(_audio.next));
   }
 
   /// Moves past a song the engine could not play, when the viewer asked for
@@ -1537,13 +1575,13 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
 
     if (next.queueLength > 0 && _erroredSkips > next.queueLength) {
       _erroredSkips = 0;
-      unawaited(_audio.stop());
+      unawaited(_safeEngine(_audio.stop));
 
       return;
     }
 
     if (repeated) return;
-    unawaited(_audio.next());
+    unawaited(_safeEngine(_audio.next));
   }
 
   /// Remembers a song the engine could not play, and forgets the mark once the
@@ -1583,49 +1621,72 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
     if (settings.playbackRate != 1) await controller.setRate(settings.playbackRate);
   }
 
+  Future<void> _safeSeek(Duration position) async {
+    try {
+      await _audio.seek(position);
+    } on Object {
+      // A track switch, cancel or not-yet-open source supersedes a queued seek.
+    }
+  }
+
+  Future<void> _safeEngine(Future<void> Function() action) async {
+    try {
+      await action();
+    } on Object {
+      // A superseded or disposed engine operation should not escape to the root zone.
+    }
+  }
+
   Future<void> _restore(int buildGeneration) async {
-    final controller = _audio;
-    final resume = ref.read(musicSwitchResumeProvider);
-    final interrupted = resume.playing;
-    final position = resume.position;
-    resume
-      ..playing = false
-      ..position = Duration.zero;
-    final settings = ref.read(musicPlaybackSettingsProvider);
-    // A module switch resumes the song that was sounding, as the sandbox rule
-    // promises; a cold open follows 打开时继续播放, which restores the last
-    // song at its saved position and keeps playing.
-    if (!interrupted && !settings.autoplay) return;
-    final snapshot = ref.read(musicQueueStoreProvider).read();
-    if (snapshot == null || !_isCurrent(buildGeneration)) return;
-    final epoch = _queueEpoch;
-    final restoreIndex = snapshot.index >= 0 && snapshot.index < snapshot.tracks.length ? snapshot.index : 0;
-    await controller.setQueue(snapshot.tracks, startIndex: restoreIndex, autoPlay: false);
-    // The viewer picked something while the snapshot was loading: theirs
-    // stands, the restore's remaining steps would only talk over it.
-    if (epoch != _queueEpoch || !_isCurrent(buildGeneration)) return;
-    // The mode is the viewer's own pick, not a default: sequential is
-    // what a fresh queue already is, so only the rest needs the word.
-    if (snapshot.mode != audio.PlayMode.list) _audio.setPlayMode(snapshot.mode);
-    // Persist the legal selection and mode (and the current identity for old
-    // snapshots), never a cursor whose item was removed from the new queue.
-    await _saveQueue();
-    if (epoch != _queueEpoch || !_isCurrent(buildGeneration)) return;
-    var seekTo = interrupted ? position : Duration.zero;
-    if (!interrupted && settings.rememberProgress) {
-      final saved = _positions[musicTrackKey(snapshot.tracks[restoreIndex])];
-      if (saved != null && saved >= _minResumeMs) {
-        seekTo = Duration(milliseconds: saved);
+    try {
+      final controller = _audio;
+      final resume = ref.read(musicSwitchResumeProvider);
+      final interrupted = resume.playing;
+      final position = resume.position;
+      resume
+        ..playing = false
+        ..position = Duration.zero;
+      final settings = ref.read(musicPlaybackSettingsProvider);
+      // A module switch resumes the song that was sounding, as the sandbox rule
+      // promises; a cold open follows 打开时继续播放, which restores the last
+      // song at its saved position and keeps playing.
+      if (!interrupted && !settings.autoplay) return;
+      final snapshot = ref.read(musicQueueStoreProvider).read();
+      if (snapshot == null || !_isCurrent(buildGeneration)) return;
+      final epoch = _queueEpoch;
+      final restoreIndex = snapshot.index >= 0 && snapshot.index < snapshot.tracks.length ? snapshot.index : 0;
+      await controller.setQueue(snapshot.tracks, startIndex: restoreIndex, autoPlay: false);
+      // The viewer picked something while the snapshot was loading: theirs
+      // stands, the restore's remaining steps would only talk over it.
+      if (epoch != _queueEpoch || !_isCurrent(buildGeneration)) return;
+      // The mode is the viewer's own pick, not a default: sequential is
+      // what a fresh queue already is, so only the rest needs the word.
+      if (snapshot.mode != audio.PlayMode.list) _audio.setPlayMode(snapshot.mode);
+      // Persist the legal selection and mode (and the current identity for old
+      // snapshots), never a cursor whose item was removed from the new queue.
+      await _saveQueue();
+      if (epoch != _queueEpoch || !_isCurrent(buildGeneration)) return;
+      final trackKey = musicTrackKey(snapshot.tracks[restoreIndex]);
+      var seekTo = interrupted ? position : Duration.zero;
+      if (!interrupted && settings.rememberProgress) {
+        final saved = _positions[trackKey];
+        if (saved != null && saved >= _minResumeMs) {
+          seekTo = Duration(milliseconds: saved);
+        }
       }
+      if (seekTo > Duration.zero) {
+        _pendingSeekKey = trackKey;
+        _pendingSeekPosition = seekTo;
+        _restoredProgressKey = trackKey;
+      }
+      if (epoch != _queueEpoch || !_isCurrent(buildGeneration)) return;
+      await controller.play();
+      if (epoch != _queueEpoch || !_isCurrent(buildGeneration)) return;
+      _holdSound();
+    } on Object {
+      // A superseded track open, cancel or cold-start failure during restore
+      // is already reflected on the engine state stream.
     }
-    if (seekTo > Duration.zero) {
-      _pendingSeekKey = musicTrackKey(snapshot.tracks[restoreIndex]);
-      _pendingSeekPosition = seekTo;
-      await controller.seek(seekTo);
-    }
-    if (epoch != _queueEpoch || !_isCurrent(buildGeneration)) return;
-    await controller.play();
-    _holdSound();
   }
 }
 

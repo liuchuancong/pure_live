@@ -24,6 +24,33 @@ enum MusicLyricAlignment {
   };
 }
 
+/// Visual preset style for the Canvas lyric renderer (`flutter_lyric` 4.x).
+enum MusicLyricStyle {
+  /// Apple Music inspired fluid typography with word pop, float, and depth blur.
+  appleMusic,
+
+  /// Centered aurora gradient sweep with orbital line transitions.
+  aurora,
+
+  /// Staggered cascade line motion with crisp highlight sweep.
+  cascade,
+
+  /// Clean, lightweight classic scrolling with subtle rise transition.
+  moss,
+
+  /// Focused single-line cinema subtitle dissolve.
+  cinema;
+
+  /// Localized label for menus and settings.
+  String label(Translations t) => switch (this) {
+    MusicLyricStyle.appleMusic => t.music.lyricStyleAppleMusic,
+    MusicLyricStyle.aurora => t.music.lyricStyleAurora,
+    MusicLyricStyle.cascade => t.music.lyricStyleCascade,
+    MusicLyricStyle.moss => t.music.lyricStyleMoss,
+    MusicLyricStyle.cinema => t.music.lyricStyleCinema,
+  };
+}
+
 /// The lyric-panel half of the music module's preferences: what plays beside
 /// a line, how the panel is laid out and how far the viewer may drive it.
 /// The desktop overlay's own look lives in the desktop-lyric group.
@@ -42,10 +69,12 @@ final class MusicLyricsSettings {
     required this.lyricProgress,
     required this.lyricDragSeek,
     required this.lyricOffsetMs,
+    this.lyricStyle = MusicLyricStyle.appleMusic,
+    this.lyricBlur = true,
   });
 
-  /// The reference's defaults: both secondary tracks shown, plain line-synced
-  /// lyrics, a 140% panel scale and no viewer delay.
+  /// The reference's defaults: both secondary tracks shown, word-by-word
+  /// lyrics, Apple Music style with depth blur, 140% scale and no viewer delay.
   static const MusicLyricsSettings standard = MusicLyricsSettings(
     showTranslation: true,
     showRomanization: true,
@@ -97,6 +126,12 @@ final class MusicLyricsSettings {
   /// The viewer's lyric delay in milliseconds; positive delays the highlight.
   final int lyricOffsetMs;
 
+  /// Visual rendering preset for `flutter_lyric`.
+  final MusicLyricStyle lyricStyle;
+
+  /// Whether non-active lines soften with distance blur when supported.
+  final bool lyricBlur;
+
   /// A copy with selected fields replaced.
   MusicLyricsSettings copyWith({
     bool? showTranslation,
@@ -110,6 +145,8 @@ final class MusicLyricsSettings {
     bool? lyricProgress,
     bool? lyricDragSeek,
     int? lyricOffsetMs,
+    MusicLyricStyle? lyricStyle,
+    bool? lyricBlur,
   }) => MusicLyricsSettings(
     showTranslation: showTranslation ?? this.showTranslation,
     showRomanization: showRomanization ?? this.showRomanization,
@@ -122,6 +159,8 @@ final class MusicLyricsSettings {
     lyricProgress: lyricProgress ?? this.lyricProgress,
     lyricDragSeek: lyricDragSeek ?? this.lyricDragSeek,
     lyricOffsetMs: lyricOffsetMs ?? this.lyricOffsetMs,
+    lyricStyle: lyricStyle ?? this.lyricStyle,
+    lyricBlur: lyricBlur ?? this.lyricBlur,
   );
 }
 
@@ -136,6 +175,8 @@ const String _lyricZoomActiveKey = 'music.lyric.zoomActive';
 const String _lyricProgressKey = 'music.lyric.progress';
 const String _lyricDragSeekKey = 'music.lyric.dragSeek';
 const String _lyricOffsetKey = 'music.lyric.offsetMs';
+const String _lyricStyleKey = 'music.lyric.style';
+const String _lyricBlurKey = 'music.lyric.blur';
 
 /// Owns the music module's lyric-panel preferences.
 final class MusicLyricsSettingsController extends Notifier<MusicLyricsSettings> {
@@ -152,6 +193,8 @@ final class MusicLyricsSettingsController extends Notifier<MusicLyricsSettings> 
     lyricProgress: readMusicPrefBool(_lyricProgressKey) ?? false,
     lyricDragSeek: readMusicPrefBool(_lyricDragSeekKey) ?? false,
     lyricOffsetMs: readMusicPrefInt(_lyricOffsetKey) ?? 0,
+    lyricStyle: _readLyricStyle(),
+    lyricBlur: readMusicPrefBool(_lyricBlurKey) ?? true,
   );
 
   static MusicLyricAlignment _readLyricAlignment() {
@@ -160,6 +203,14 @@ final class MusicLyricsSettingsController extends Notifier<MusicLyricsSettings> 
       if (alignment.name == name) return alignment;
     }
     return MusicLyricAlignment.center;
+  }
+
+  static MusicLyricStyle _readLyricStyle() {
+    final name = readMusicPref(_lyricStyleKey);
+    for (final style in MusicLyricStyle.values) {
+      if (style.name == name) return style;
+    }
+    return MusicLyricStyle.appleMusic;
   }
 
   /// Shows a lyric's translation.
@@ -229,6 +280,18 @@ final class MusicLyricsSettingsController extends Notifier<MusicLyricsSettings> 
     final clamped = value.clamp(-60000, 60000);
     state = state.copyWith(lyricOffsetMs: clamped);
     await writeMusicPrefInt(_lyricOffsetKey, clamped);
+  }
+
+  /// Sets the visual rendering style for `flutter_lyric`.
+  Future<void> setLyricStyle(MusicLyricStyle value) async {
+    state = state.copyWith(lyricStyle: value);
+    await writeMusicPref(_lyricStyleKey, value.name);
+  }
+
+  /// Toggles distance depth blur for non-active lyric lines.
+  Future<void> setLyricBlur({required bool value}) async {
+    state = state.copyWith(lyricBlur: value);
+    await writeMusicPrefBool(_lyricBlurKey, value: value);
   }
 }
 

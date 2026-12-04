@@ -13,6 +13,7 @@ import 'package:pure_live/app/providers/boot/storage_providers.dart'
 import 'package:pure_live/app/providers/network/github_mirror_provider.dart' show githubMirrorProvider;
 import 'package:pure_live/app/providers/settings/storage_folder_provider.dart' show StorageFolder;
 import 'package:pure_live/app/routing/navigation/route_names.dart' show RouteNames;
+import 'package:pure_live/features/settings/dialogs/danmaku_color_dialog.dart' show showDanmakuColorDialog;
 import 'package:pure_live/features/settings/surface/settings_sections.dart' show SettingsSection, settingsChildrenOf;
 import 'package:pure_live/features/settings/surface/settings_widgets.dart';
 import 'package:pure_live/l10n/translations.dart';
@@ -26,11 +27,13 @@ import 'package:pure_live/modules/music/controller/lyric/music_desktop_lyric_set
     show musicDesktopLyricsSettingsProvider;
 import 'package:pure_live/modules/music/controller/lyric/music_lyric_overrides.dart' show musicLyricOverridesProvider;
 import 'package:pure_live/modules/music/controller/lyric/music_lyric_settings.dart'
-    show MusicLyricAlignment, musicLyricsSettingsProvider;
+    show MusicLyricAlignment, MusicLyricStyle, musicLyricsSettingsProvider;
 import 'package:pure_live/modules/music/controller/music_source.dart' show kLxMusicSourceId, musicSourceListProvider;
 import 'package:pure_live/modules/music/controller/music_sources.dart';
 import 'package:pure_live/modules/music/controller/playback/eq/music_eq_config.dart'
     show MusicEqConfig, MusicEqController, MusicEqPreset, kMusicEqPresets, musicEqApplyFailedProvider, musicEqProvider;
+import 'package:pure_live/modules/music/controller/playback/eq/music_eq_custom_presets.dart'
+    show kMusicCustomPresetPrefix, musicCustomPresetsProvider;
 import 'package:pure_live/modules/music/controller/playback/eq/music_eq_dsp.dart' show kMusicFxCosts;
 import 'package:pure_live/modules/music/controller/playback/music_hotkeys.dart'
     show MusicHotkeyAction, MusicHotkeyCombo, musicHotkeysProvider;
@@ -1201,6 +1204,25 @@ final class _MusicLyricPaneState extends ConsumerState<MusicLyricPane> {
         DsListSection(
           header: Text(t.music.lyricDisplay),
           children: [
+            SettingsChoiceRow<MusicLyricStyle>(
+              leading: const DsIcon(DsIcons.sparkles),
+              title: t.music.lyricStyle,
+              description: t.music.lyricStyleDesc,
+              value: settings.lyricStyle,
+              options: [
+                for (final style in MusicLyricStyle.values) DsSelectOption(value: style, label: style.label(t)),
+              ],
+              onChanged: (value) => unawaited(controller.setLyricStyle(value)),
+            ),
+            SettingsConfigRow(
+              leading: const DsIcon(DsIcons.eye),
+              title: t.music.lyricBlur,
+              description: t.music.lyricBlurDesc,
+              control: DsSwitch(
+                value: settings.lyricBlur,
+                onChanged: (value) => unawaited(controller.setLyricBlur(value: value)),
+              ),
+            ),
             SettingsChoiceRow<int>(
               leading: const DsIcon(DsIcons.fontSize),
               title: t.music.lyricFontScale,
@@ -1268,19 +1290,14 @@ final class _MusicLyricPaneState extends ConsumerState<MusicLyricPane> {
 }
 
 /// The lyric page's desktop half: show/lock the native overlay and its type —
-/// the reference's 桌面歌词 settings. It is a segment of one page rather than a
-/// page of its own, because the two halves are the same question asked of two
-/// windows.
+/// direct sliders, one-tap colour swatches (plus custom colour dialog), and
+/// segmented controls paired with a live preview of the floating overlay.
 final class _DesktopLyricSection extends ConsumerWidget {
   /// The desktop half of the lyric page.
   const _DesktopLyricSection();
 
-  static const List<double> _sizes = [24, 32, 40, 48, 56, 64];
-  static const List<double> _opacities = [1, 0.9, 0.8, 0.7, 0.6, 0.5];
-  static const List<double> _strokeWidths = [0, 1, 2, 3, 4];
-  static const List<int> _lineGaps = [0, 5, 10, 15, 20, 25];
   static const List<int> _colors = [0xFFFFFFFF, 0xFFFFE066, 0xFF67E8F9, 0xFFF9A8D4, 0xFF86EFAC, 0xFFFDBA74];
-  static const List<int> _strokeColors = [0xFF000000, 0xFFFFFFFF, 0xFF9CA3AF];
+  static const List<int> _strokeColors = [0xFF000000, 0xFF1E293B, 0xFFFFFFFF, 0xFF9CA3AF];
 
   String _alignmentLabel(Translations t, audio.DesktopLyricAlignment alignment) => switch (alignment) {
     audio.DesktopLyricAlignment.left => t.music.desktopLyricAlignLeft,
@@ -1295,6 +1312,7 @@ final class _DesktopLyricSection extends ConsumerWidget {
     0xFFF9A8D4 => t.music.desktopLyricColorPink,
     0xFF86EFAC => t.music.desktopLyricColorGreen,
     0xFF000000 => t.music.desktopLyricColorBlack,
+    0xFF1E293B => t.music.desktopLyricColorGray,
     0xFF9CA3AF => t.music.desktopLyricColorGray,
     _ => t.music.desktopLyricColorOrange,
   };
@@ -1308,19 +1326,27 @@ final class _DesktopLyricSection extends ConsumerWidget {
     }
   }
 
+  Future<void> _pickCustomColor(BuildContext context, int current, Future<void> Function(int) onPicked) async {
+    final picked = await showDanmakuColorDialog(context, initial: current);
+    if (picked != null) {
+      await onPicked(picked);
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
-    final colors = DsTheme.colorsOf(context);
     final settings = ref.watch(musicDesktopLyricsSettingsProvider);
     final controller = ref.read(musicDesktopLyricsSettingsProvider.notifier);
-    final player = ref.read(musicPlayerProvider.notifier);
+    final fontSize = settings.desktopLyricFontSize.clamp(20.0, 64.0);
+    final opacity = settings.desktopLyricOpacity.clamp(0.3, 1.0);
+    final strokeWidth = settings.desktopLyricStrokeWidth.clamp(0.0, 4.0);
+    final lineGap = settings.desktopLyricLineGap.clamp(0, 25);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s16,
       children: [
-        // What the floating window will look like: it lives in its own
-        // window, so the page shows the sample.
         const MusicDesktopLyricPreview(),
         DsListSection(
           header: Text(t.music.desktopLyricShow),
@@ -1340,7 +1366,7 @@ final class _DesktopLyricSection extends ConsumerWidget {
               description: t.music.desktopLyricLockDesc,
               control: DsSwitch(
                 value: settings.desktopLyricLocked,
-                onChanged: (value) => unawaited(player.setDesktopLyricLocked(locked: value)),
+                onChanged: (value) => unawaited(ref.read(musicPlayerProvider.notifier).setDesktopLyricLocked(locked: value)),
               ),
             ),
           ],
@@ -1348,101 +1374,126 @@ final class _DesktopLyricSection extends ConsumerWidget {
         DsListSection(
           header: Text(t.music.desktopLyricStyleSection),
           children: [
-            SettingsChoiceRow<double>(
-              leading: const DsIcon(DsIcons.type),
-              title: t.music.desktopLyricFontSize,
-              description: t.music.desktopLyricFontSizeDesc,
-              value: settings.desktopLyricFontSize,
-              options: [for (final size in _sizes) DsSelectOption(value: size, label: '${size.round()}')],
-              onChanged: (value) => unawaited(controller.setDesktopLyricFontSize(value)),
-            ),
-            SettingsChoiceRow<double>(
-              leading: const DsIcon(DsIcons.droplet),
-              title: t.music.desktopLyricOpacity,
-              description: t.music.desktopLyricOpacityDesc,
-              value: settings.desktopLyricOpacity,
-              options: [
-                for (final value in _opacities) DsSelectOption(value: value, label: '${(value * 100).round()}%'),
-              ],
-              onChanged: (value) => unawaited(controller.setDesktopLyricOpacity(value)),
-            ),
-            SettingsChoiceRow<int>(
+            SettingsConfigRow(
               leading: const DsIcon(DsIcons.palette),
               title: t.music.desktopLyricTextColor,
               description: t.music.desktopLyricTextColorDesc,
-              value: settings.desktopLyricTextColor,
-              options: [
-                for (final color in _colors)
-                  DsSelectOption(
-                    value: color,
-                    label: _colorLabel(t, color),
-                    leading: Container(
-                      width: 14,
-                      height: 14,
-                      decoration: BoxDecoration(
-                        color: Color(color),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: colors.border),
-                      ),
-                    ),
-                  ),
-              ],
-              onChanged: (value) => unawaited(controller.setDesktopLyricTextColor(value)),
+              controlWidth: 260,
+              control: _DesktopColorSwatchStrip(
+                presets: _colors,
+                value: settings.desktopLyricTextColor,
+                labelOf: (color) => _colorLabel(t, color),
+                customLabel: t.settings.themeColorCustom,
+                onSelect: (value) => unawaited(controller.setDesktopLyricTextColor(value)),
+                onCustom: () => unawaited(
+                  _pickCustomColor(context, settings.desktopLyricTextColor, controller.setDesktopLyricTextColor),
+                ),
+              ),
             ),
-            SettingsChoiceRow<double>(
+            SettingsConfigRow(
+              leading: const DsIcon(DsIcons.type),
+              title: t.music.desktopLyricFontSize,
+              description: t.music.desktopLyricFontSizeDesc,
+              detail: Text('${fontSize.round()} px'),
+              controlWidth: 220,
+              control: DsSlider(
+                value: fontSize,
+                min: 20,
+                max: 64,
+                divisions: 22,
+                semanticLabel: t.music.desktopLyricFontSize,
+                semanticFormatter: (value) => '${value.round()} px',
+                onChanged: (value) => unawaited(controller.setDesktopLyricFontSize(value.roundToDouble())),
+              ),
+            ),
+            SettingsConfigRow(
+              leading: const DsIcon(DsIcons.droplet),
+              title: t.music.desktopLyricOpacity,
+              description: t.music.desktopLyricOpacityDesc,
+              detail: Text('${(opacity * 100).round()}%'),
+              controlWidth: 220,
+              control: DsSlider(
+                value: opacity,
+                min: 0.3,
+                divisions: 14,
+                semanticLabel: t.music.desktopLyricOpacity,
+                semanticFormatter: (value) => '${(value * 100).round()}%',
+                onChanged: (value) => unawaited(controller.setDesktopLyricOpacity((value * 20).round() / 20)),
+              ),
+            ),
+            SettingsConfigRow(
               leading: const DsIcon(DsIcons.contrast),
               title: t.music.desktopLyricStrokeWidth,
               description: t.music.desktopLyricStrokeWidthDesc,
-              value: settings.desktopLyricStrokeWidth,
-              options: [
-                for (final width in _strokeWidths)
-                  DsSelectOption(value: width, label: width == 0 ? t.music.desktopLyricStrokeNone : '${width.round()}'),
-              ],
-              onChanged: (value) => unawaited(controller.setDesktopLyricStrokeWidth(value)),
+              detail: Text(strokeWidth <= 0 ? t.music.desktopLyricStrokeNone : '${strokeWidth.toStringAsFixed(1)} px'),
+              controlWidth: 220,
+              control: DsSlider(
+                value: strokeWidth,
+                max: 4,
+                divisions: 8,
+                semanticLabel: t.music.desktopLyricStrokeWidth,
+                semanticFormatter: (value) =>
+                    value <= 0 ? t.music.desktopLyricStrokeNone : '${value.toStringAsFixed(1)} px',
+                onChanged: (value) => unawaited(controller.setDesktopLyricStrokeWidth((value * 2).round() / 2)),
+              ),
             ),
-            SettingsChoiceRow<int>(
-              leading: const DsIcon(DsIcons.palette),
-              title: t.music.desktopLyricStrokeColor,
-              description: t.music.desktopLyricStrokeColorDesc,
-              value: settings.desktopLyricStrokeColor,
-              options: [
-                for (final color in _strokeColors)
-                  DsSelectOption(
-                    value: color,
-                    label: _colorLabel(t, color),
-                    leading: Container(
-                      width: 14,
-                      height: 14,
-                      decoration: BoxDecoration(
-                        color: Color(color),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: colors.border),
-                      ),
-                    ),
+            Opacity(
+              opacity: strokeWidth <= 0 ? 0.52 : 1.0,
+              child: SettingsConfigRow(
+                leading: const DsIcon(DsIcons.palette),
+                title: t.music.desktopLyricStrokeColor,
+                description: t.music.desktopLyricStrokeColorDesc,
+                controlWidth: 220,
+                control: _DesktopColorSwatchStrip(
+                  presets: _strokeColors,
+                  value: settings.desktopLyricStrokeColor,
+                  labelOf: (color) => _colorLabel(t, color),
+                  customLabel: t.settings.themeColorCustom,
+                  onSelect: (value) => unawaited(controller.setDesktopLyricStrokeColor(value)),
+                  onCustom: () => unawaited(
+                    _pickCustomColor(context, settings.desktopLyricStrokeColor, controller.setDesktopLyricStrokeColor),
                   ),
-              ],
-              onChanged: (value) => unawaited(controller.setDesktopLyricStrokeColor(value)),
+                ),
+              ),
             ),
-            SettingsChoiceRow<int>(
+            SettingsConfigRow(
               leading: const DsIcon(DsIcons.arrowUpDown),
               title: t.music.desktopLyricLineGap,
               description: t.music.desktopLyricLineGapDesc,
-              value: settings.desktopLyricLineGap,
-              options: [for (final gap in _lineGaps) DsSelectOption(value: gap, label: '$gap')],
-              onChanged: (value) => unawaited(controller.setDesktopLyricLineGap(value)),
+              detail: Text('$lineGap px'),
+              controlWidth: 220,
+              control: DsSlider(
+                value: lineGap.toDouble(),
+                max: 25,
+                divisions: 25,
+                semanticLabel: t.music.desktopLyricLineGap,
+                semanticFormatter: (value) => '${value.round()} px',
+                onChanged: (value) => unawaited(controller.setDesktopLyricLineGap(value.round())),
+              ),
             ),
-            SettingsConfigRow(
+            SettingsSegmentedRow<bool>(
               leading: const DsIcon(DsIcons.alignVerticalJustifyCenter),
               title: t.music.desktopLyricDirection,
               description: t.music.desktopLyricDirectionDesc,
-              control: DsSegmentedControl<bool>(
-                segments: [
-                  DsSegment(value: false, label: Text(t.music.desktopLyricDirectionHorizontal)),
-                  DsSegment(value: true, label: Text(t.music.desktopLyricDirectionVertical)),
-                ],
-                value: settings.desktopLyricVertical,
-                onChanged: (vertical) => unawaited(controller.setDesktopLyricVertical(value: vertical)),
-              ),
+              value: settings.desktopLyricVertical,
+              controlWidth: 200,
+              options: [
+                (value: false, label: t.music.desktopLyricDirectionHorizontal),
+                (value: true, label: t.music.desktopLyricDirectionVertical),
+              ],
+              onChanged: (vertical) => unawaited(controller.setDesktopLyricVertical(value: vertical)),
+            ),
+            SettingsSegmentedRow<audio.DesktopLyricAlignment>(
+              leading: const DsIcon(DsIcons.alignLeft),
+              title: t.music.desktopLyricAlignment,
+              description: t.music.desktopLyricAlignmentDesc,
+              value: settings.desktopLyricAlignment,
+              controlWidth: 220,
+              options: [
+                for (final alignment in audio.DesktopLyricAlignment.values)
+                  (value: alignment, label: _alignmentLabel(t, alignment)),
+              ],
+              onChanged: (value) => unawaited(controller.setDesktopLyricAlignment(value)),
             ),
             SettingsConfigRow(
               leading: const DsIcon(DsIcons.bold),
@@ -1462,22 +1513,116 @@ final class _DesktopLyricSection extends ConsumerWidget {
                 onChanged: (value) => unawaited(controller.setDesktopLyricBoldExtended(value: value)),
               ),
             ),
-            SettingsChoiceRow<audio.DesktopLyricAlignment>(
-              leading: const DsIcon(DsIcons.alignLeft),
-              title: t.music.desktopLyricAlignment,
-              description: t.music.desktopLyricAlignmentDesc,
-              value: settings.desktopLyricAlignment,
-              options: [
-                for (final alignment in audio.DesktopLyricAlignment.values)
-                  DsSelectOption(value: alignment, label: _alignmentLabel(t, alignment)),
-              ],
-              onChanged: (value) => unawaited(controller.setDesktopLyricAlignment(value)),
-            ),
           ],
         ),
       ],
     );
   }
+}
+
+/// Inline row of circular colour swatches plus a custom-colour picker button.
+final class _DesktopColorSwatchStrip extends StatelessWidget {
+  const _DesktopColorSwatchStrip({
+    required this.presets,
+    required this.value,
+    required this.labelOf,
+    required this.customLabel,
+    required this.onSelect,
+    required this.onCustom,
+  });
+
+  final List<int> presets;
+  final int value;
+  final String Function(int color) labelOf;
+  final String customLabel;
+  final ValueChanged<int> onSelect;
+  final VoidCallback onCustom;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = DsTheme.colorsOf(context);
+    final isCustom = !presets.contains(value);
+
+    Widget dot({
+      required Color fill,
+      required bool selected,
+      required String semanticLabel,
+      required VoidCallback onPressed,
+      DsIconData? glyph,
+    }) {
+      final light = fill.computeLuminance() > 0.55;
+      final iconColor = light ? const Color(0xFF111827) : const Color(0xFFFFFFFF);
+      return DsPressable(
+        semanticLabel: semanticLabel,
+        selected: selected,
+        onPressed: onPressed,
+        builder: (context, states, _) {
+          final hovered = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+          return AnimatedContainer(
+            duration: const Duration(milliseconds: 140),
+            width: 28,
+            height: 28,
+            padding: const EdgeInsets.all(2),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: selected
+                    ? colors.accent
+                    : hovered
+                    ? colors.textSubtle
+                    : colors.border,
+                width: selected ? 2 : 1,
+              ),
+            ),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: fill,
+                shape: BoxShape.circle,
+                border: Border.all(color: colors.border.withValues(alpha: 0.45), width: 0.5),
+              ),
+              child: glyph != null
+                  ? Center(child: DsIcon(glyph, size: 12, color: iconColor))
+                  : selected
+                  ? Center(child: DsIcon(DsIcons.check, size: 12, color: iconColor))
+                  : null,
+            ),
+          );
+        },
+      );
+    }
+
+    return Wrap(
+      alignment: WrapAlignment.end,
+      spacing: DsSpace.s6,
+      runSpacing: DsSpace.s6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        for (final preset in presets)
+          dot(
+            fill: Color(preset),
+            selected: value == preset,
+            semanticLabel: labelOf(preset),
+            onPressed: () => onSelect(preset),
+          ),
+        dot(
+          fill: isCustom ? Color(value) : colors.control,
+          selected: isCustom,
+          semanticLabel: customLabel,
+          glyph: DsIcons.palette,
+          onPressed: onCustom,
+        ),
+      ],
+    );
+  }
+}
+
+/// The preset id the dropdown reads as the configuration in force: a
+/// built-in's own id, a saved preset's `custom:<id>`, `custom` for a
+/// hand-tuned curve, `flat` for all-zero bands.
+String _presetValueOf(MusicEqConfig eq) {
+  final presetId = eq.presetId;
+  if (presetId != null) return presetId;
+  return eq.isFlat ? 'flat' : 'custom';
 }
 
 /// The sound-effect page: the master bypass, the built-in presets, the
@@ -1519,15 +1664,23 @@ final class MusicEqPane extends ConsumerWidget {
               leading: const DsIcon(DsIcons.waves),
               title: t.music.eqPreset,
               description: t.music.eqPresetDesc,
-              value: eq.presetId ?? (eq.isFlat ? 'flat' : 'custom'),
+              value: _presetValueOf(eq),
               options: [
                 for (final preset in kMusicEqPresets) DsSelectOption(value: preset.id, label: presetLabel(t, preset)),
                 DsSelectOption(value: 'custom', label: t.music.eqPresetCustom),
+                for (final mine in ref.watch(musicCustomPresetsProvider))
+                  DsSelectOption(value: '$kMusicCustomPresetPrefix${mine.id}', label: mine.name),
               ],
               onChanged: (id) {
                 for (final preset in kMusicEqPresets) {
                   if (preset.id == id) {
                     unawaited(controller.applyPreset(preset));
+                    return;
+                  }
+                }
+                for (final mine in ref.read(musicCustomPresetsProvider)) {
+                  if ('$kMusicCustomPresetPrefix${mine.id}' == id) {
+                    unawaited(controller.applyCustomPreset(mine));
                     return;
                   }
                 }
@@ -1619,15 +1772,38 @@ final class _PreampField extends ConsumerWidget {
   }
 }
 
-/// One enhancement effect's row: its switch, its strength slider (shown
-/// while on), and the declared cost — the spec's honesty rule, in words the
-/// listener reads before enabling, not after.
+/// One enhancement effect's row: its switch, its strength slider with the
+/// exact figure it stands at, and the declared cost — the spec's honesty
+/// rule, in words the listener reads before enabling, not after.
+///
+/// Two effects carry no amount: 响度均衡 and 环境声场 ride fixed filter
+/// parameters in the engine, so their rows draw the switch alone — a slider
+/// that changed nothing would be the one dishonest control on the page.
+/// With the master bypass off the whole row dims: nothing is applied, so
+/// nothing looks adjustable.
 final class MusicFxRow extends ConsumerWidget {
   const MusicFxRow({required this.id, required this.eq, required this.controller, super.key});
 
   final String id;
   final MusicEqConfig eq;
   final MusicEqController controller;
+
+  /// The effects whose engine chain ignores the node's amount: the switch
+  /// is the whole control.
+  static const Set<String> _kFixedAmount = <String>{'loudness', 'surround'};
+
+  /// The strength slider's readout, in the units the engine spells: a share
+  /// of the effect's own scale, one decimal.
+  static String _amountLabel(String id, double amount) => switch (id) {
+    'pitch' => '${(0.5 + amount).toStringAsFixed(2)}x',
+    'bass' => '+${(amount * 8).toStringAsFixed(1)} dB',
+    'vocal' => '+${(amount * 4).toStringAsFixed(1)} dB',
+    'width' => '${(1 + amount * 1.5).toStringAsFixed(2)}x',
+    'dynamics' => '${(2 + amount * 2).toStringAsFixed(1)}:1',
+    'reverb' => '${(amount * 100).round()}%',
+    'panner' => (amount * 3).toStringAsFixed(1),
+    _ => '${(amount * 100).round()}%',
+  };
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1636,6 +1812,8 @@ final class MusicFxRow extends ConsumerWidget {
     final theme = DsTheme.of(context);
     final node = eq.effectOf(id);
     final on = eq.effectOn(id);
+    final live = eq.enabled && node.enabled;
+    final hasAmount = !_kFixedAmount.contains(id);
 
     final title = switch (id) {
       'loudness' => t.music.eqFxLoudness,
@@ -1660,44 +1838,86 @@ final class MusicFxRow extends ConsumerWidget {
       _ => t.music.eqFxDynamicsDesc,
     };
 
-    return DsListRow(
-      leading: const DsIcon(DsIcons.audioLines),
-      title: Text(title),
-      description: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    Widget? amountControl;
+    if (on && hasAmount) {
+      amountControl = Row(
+        spacing: DsSpace.s8,
+        children: [
+          Expanded(
+            child: DsSlider(
+              value: node.amount,
+              semanticLabel: title,
+              onChanged: live ? (value) => unawaited(controller.setEffect(id, amount: value)) : null,
+            ),
+          ),
+          SizedBox(
+            width: 72,
+            child: Text(
+              _amountLabel(id, node.amount),
+              textAlign: TextAlign.end,
+              style: theme.typography.numeric(
+                theme.typography.caption.copyWith(color: live ? colors.text : colors.textSubtle),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+    if (on && id == 'panner') {
+      amountControl = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: DsSpace.s4,
         children: [
-          Text(description),
-          if (on)
-            SizedBox(
-              width: 200,
-              child: DsSlider(
-                value: node.amount,
-                semanticLabel: title,
-                onChanged: (value) => unawaited(controller.setEffect(id, amount: value)),
+          amountControl!,
+          Text(t.music.eqFxPannerSpeed, style: theme.typography.caption.copyWith(color: colors.textMuted)),
+          Row(
+            spacing: DsSpace.s8,
+            children: [
+              Expanded(
+                child: DsSlider(
+                  value: node.detail,
+                  semanticLabel: t.music.eqFxPannerSpeed,
+                  onChanged: live ? (value) => unawaited(controller.setEffect(id, detail: value)) : null,
+                ),
               ),
-            ),
-          if (on && id == 'panner')
-            Text(t.music.eqFxPannerSpeed, style: theme.typography.caption.copyWith(color: colors.textMuted)),
-          if (on && id == 'panner')
-            SizedBox(
-              width: 200,
-              child: DsSlider(
-                value: node.detail,
-                semanticLabel: t.music.eqFxPannerSpeed,
-                onChanged: (value) => unawaited(controller.setEffect(id, detail: value)),
+              SizedBox(
+                width: 72,
+                child: Text(
+                  t.music.eqFxPannerSpeedValue(value: (1 + node.detail * 49).round()),
+                  textAlign: TextAlign.end,
+                  style: theme.typography.numeric(
+                    theme.typography.caption.copyWith(color: live ? colors.text : colors.textSubtle),
+                  ),
+                ),
               ),
-            ),
-          if (on && kMusicFxCosts[id] != null)
-            Text(
-              '${t.music.eqFxCostPrefix}${costText(t, kMusicFxCosts[id]!)}',
-              style: theme.typography.caption.copyWith(color: colors.textMuted),
-            ),
+            ],
+          ),
         ],
-      ),
-      trailing: DsSwitch(
-        value: node.enabled,
-        onChanged: (value) => unawaited(controller.setEffect(id, enabled: value)),
+      );
+    }
+
+    return Opacity(
+      opacity: eq.enabled ? 1 : 0.45,
+      child: DsListRow(
+        leading: const DsIcon(DsIcons.audioLines),
+        title: Text(title),
+        description: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: DsSpace.s4,
+          children: [
+            Text(description),
+            ?amountControl,
+            if (on && kMusicFxCosts[id] != null)
+              Text(
+                '${t.music.eqFxCostPrefix}${MusicFxRow.costText(t, kMusicFxCosts[id]!)}',
+                style: theme.typography.caption.copyWith(color: colors.textMuted),
+              ),
+          ],
+        ),
+        trailing: DsSwitch(
+          value: node.enabled,
+          onChanged: (value) => unawaited(controller.setEffect(id, enabled: value)),
+        ),
       ),
     );
   }
