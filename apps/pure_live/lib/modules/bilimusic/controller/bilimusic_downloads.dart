@@ -68,6 +68,9 @@ final class BiliDownloadTask {
         },
         received: json['received'] as int? ?? 0,
         total: json['total'] as int? ?? 0,
+        // The verdict a failed row carries survives the restart too — the
+        // toJson side has always written it.
+        error: json['error'] as String?,
       );
 
   /// A stable id: the song's own key plus the tier, so re-asking at another

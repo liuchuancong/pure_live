@@ -24,6 +24,7 @@ import 'package:pure_live/modules/hongguo/controller/hongguo_covers.dart' show h
 import 'package:pure_live/modules/hongguo/controller/hongguo_downloads.dart';
 import 'package:pure_live/modules/hongguo/controller/hongguo_settings.dart' show HongguoQualityChoice;
 import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
+import 'package:pure_live/shared/network/failure_text.dart' show downloadFailureText;
 import 'package:pure_live/shared/shared.dart'
     show
         DownloadDetails,
@@ -855,10 +856,12 @@ DownloadDetails _detailsOf(
   // that did not already ask.
   final missing = missingKnown ?? _hongguoFileMissing(task);
   // A failed row says what went wrong and, when the queue still owes it an
-  // automatic retry, how long the wait is.
-  final failedBase = (task.error ?? '').trim().isEmpty
+  // automatic retry, how long the wait is. The stored verdict reads as a
+  // sentence where its shape has one; the details pane keeps the raw line.
+  final failedReason = downloadFailureText(task.error);
+  final failedBase = failedReason.isEmpty
       ? t.settings.downloadStatusFailed
-      : '${t.settings.downloadStatusFailed} · ${task.error!.trim()}';
+      : '${t.settings.downloadStatusFailed} · $failedReason';
   final retryWait = retryPending && retryLimit > 0
       ? ' · ${t.common.downloadRetryPending(delay: retryDelay, left: (retryLimit - task.attempts).clamp(0, 1 << 20))}'
       : '';

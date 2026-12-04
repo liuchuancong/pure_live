@@ -894,41 +894,50 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
                       leadingIndex: idx + 1,
                       onPlay: () => unawaited(_playRemoteVideo(video)),
                       trailing: [
-                        DsButton.icon(
-                          variant: DsButtonVariant.ghost,
-                          size: DsSize.sm,
-                          semanticLabel: t.bilimusic.playNext,
-                          icon: const DsIcon(DsIcons.listStart, size: 15),
-                          onPressed: () => unawaited(() async {
-                            final songs = await biliExpandVideoToSongs(_client, video);
-                            if (!context.mounted || songs.isEmpty) return;
-                            await ref.read(biliMusicPlaybackProvider.notifier).playNext(songs);
-                            if (context.mounted) showDsToast(context: context, title: t.bilimusic.queuedNext);
-                          }()),
+                        DsTooltip(
+                          message: t.bilimusic.playNext,
+                          child: DsButton.icon(
+                            variant: DsButtonVariant.ghost,
+                            size: DsSize.sm,
+                            semanticLabel: t.bilimusic.playNext,
+                            icon: const DsIcon(DsIcons.listStart, size: 15),
+                            onPressed: () => unawaited(() async {
+                              final songs = await biliExpandVideoToSongs(_client, video);
+                              if (!context.mounted || songs.isEmpty) return;
+                              await ref.read(biliMusicPlaybackProvider.notifier).playNext(songs);
+                              if (context.mounted) showDsToast(context: context, title: t.bilimusic.queuedNext);
+                            }()),
+                          ),
                         ),
-                        DsButton.icon(
-                          variant: DsButtonVariant.ghost,
-                          size: DsSize.sm,
-                          semanticLabel: t.bilimusic.addToPlaylist,
-                          icon: const DsIcon(DsIcons.listPlus, size: 15),
-                          onPressed: () => unawaited(() async {
-                            final songs = await biliExpandVideoToSongs(_client, video);
-                            if (context.mounted && songs.isNotEmpty) {
-                              await biliShowAddToPlaylistDialog(context, ref, songs);
-                            }
-                          }()),
+                        DsTooltip(
+                          message: t.bilimusic.addToPlaylist,
+                          child: DsButton.icon(
+                            variant: DsButtonVariant.ghost,
+                            size: DsSize.sm,
+                            semanticLabel: t.bilimusic.addToPlaylist,
+                            icon: const DsIcon(DsIcons.listPlus, size: 15),
+                            onPressed: () => unawaited(() async {
+                              final songs = await biliExpandVideoToSongs(_client, video);
+                              if (context.mounted && songs.isNotEmpty) {
+                                await biliShowAddToPlaylistDialog(context, ref, songs);
+                              }
+                            }()),
+                          ),
                         ),
-                        DsButton.icon(
-                          variant: DsButtonVariant.ghost,
-                          size: DsSize.sm,
-                          semanticLabel: t.bilimusic.download,
-                          icon: DsIcon(DsIcons.download, size: 15, color: offline ? colors.success.fill : null),
-                          onPressed: () => unawaited(() async {
-                            final songs = await biliExpandVideoToSongs(_client, video);
-                            if (context.mounted && songs.isNotEmpty) {
-                              biliDownloadSongsWithToast(context, ref, songs);
-                            }
-                          }()),
+                        DsTooltip(
+                          message: t.bilimusic.download,
+                          child: DsButton.icon(
+                            variant: DsButtonVariant.ghost,
+                            size: DsSize.sm,
+                            semanticLabel: t.bilimusic.download,
+                            icon: DsIcon(DsIcons.download, size: 15, color: offline ? colors.success.fill : null),
+                            onPressed: () => unawaited(() async {
+                              final songs = await biliExpandVideoToSongs(_client, video);
+                              if (context.mounted && songs.isNotEmpty) {
+                                biliDownloadSongsWithToast(context, ref, songs);
+                              }
+                            }()),
+                          ),
                         ),
                       ],
                     );

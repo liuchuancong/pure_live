@@ -129,39 +129,51 @@ final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel>
         onPlay: () => unawaited(controller.playAt(queueIndex)),
         trailing: [
           if (showPlayNext && !isCurrent)
-            DsButton.icon(
+            DsTooltip(
+              message: t.bilimusic.playNext,
+              child: DsButton.icon(
+                variant: DsButtonVariant.ghost,
+                size: DsSize.sm,
+                semanticLabel: t.bilimusic.playNext,
+                icon: const DsIcon(DsIcons.listStart, size: 15),
+                onPressed: () {
+                  unawaited(controller.playNextFromQueue(queueIndex));
+                  showDsToast(context: context, title: t.bilimusic.queuedNext);
+                },
+              ),
+            ),
+          DsTooltip(
+            message: t.bilimusic.collect,
+            child: DsButton.icon(
               variant: DsButtonVariant.ghost,
               size: DsSize.sm,
-              semanticLabel: t.bilimusic.playNext,
-              icon: const DsIcon(DsIcons.listStart, size: 15),
+              semanticLabel: t.bilimusic.collect,
+              icon: DsIcon(DsIcons.heart, size: 15, color: isFav ? colors.danger.fill : null),
               onPressed: () {
-                unawaited(controller.playNextFromQueue(queueIndex));
-                showDsToast(context: context, title: t.bilimusic.queuedNext);
+                final added = ref.read(biliMusicLibraryProvider.notifier).toggleFavorite(song);
+                showDsToast(context: context, title: added ? t.bilimusic.collected : t.bilimusic.favorited);
               },
             ),
-          DsButton.icon(
-            variant: DsButtonVariant.ghost,
-            size: DsSize.sm,
-            semanticLabel: t.bilimusic.collect,
-            icon: DsIcon(DsIcons.heart, size: 15, color: isFav ? colors.danger.fill : null),
-            onPressed: () {
-              final added = ref.read(biliMusicLibraryProvider.notifier).toggleFavorite(song);
-              showDsToast(context: context, title: added ? t.bilimusic.collected : t.bilimusic.favorited);
-            },
           ),
-          DsButton.icon(
-            variant: DsButtonVariant.ghost,
-            size: DsSize.sm,
-            semanticLabel: t.bilimusic.download,
-            icon: DsIcon(DsIcons.download, size: 15, color: isOffline ? colors.success.fill : null),
-            onPressed: () => biliDownloadSongsWithToast(context, ref, [song]),
+          DsTooltip(
+            message: t.bilimusic.download,
+            child: DsButton.icon(
+              variant: DsButtonVariant.ghost,
+              size: DsSize.sm,
+              semanticLabel: t.bilimusic.download,
+              icon: DsIcon(DsIcons.download, size: 15, color: isOffline ? colors.success.fill : null),
+              onPressed: () => biliDownloadSongsWithToast(context, ref, [song]),
+            ),
           ),
-          DsButton.icon(
-            variant: DsButtonVariant.ghost,
-            size: DsSize.sm,
-            semanticLabel: t.common.delete,
-            icon: const DsIcon(DsIcons.x, size: 15),
-            onPressed: () => unawaited(controller.removeAt(queueIndex)),
+          DsTooltip(
+            message: t.common.delete,
+            child: DsButton.icon(
+              variant: DsButtonVariant.ghost,
+              size: DsSize.sm,
+              semanticLabel: t.common.delete,
+              icon: const DsIcon(DsIcons.x, size: 15),
+              onPressed: () => unawaited(controller.removeAt(queueIndex)),
+            ),
           ),
         ],
       );

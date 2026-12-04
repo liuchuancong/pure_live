@@ -183,7 +183,12 @@ final class _HongguoDanmakuLayerState extends State<HongguoDanmakuLayer> with Si
         textDirection: TextDirection.ltr,
         maxLines: 1,
       )..layout();
-      if (painter.width <= 0) continue;
+      if (painter.width <= 0) {
+        // Zero-width glyphs lay nothing out; the paragraph goes the same way
+        // every other rejected flight does — nothing keeps it but a finalizer.
+        painter.dispose();
+        continue;
+      }
       // A wider word flies faster on this layer's fixed travel time, so a
       // lane that only looked at spawn times lets the fast one catch the
       // slow one it follows and the two overlap for seconds. The lane

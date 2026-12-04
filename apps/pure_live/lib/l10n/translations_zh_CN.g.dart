@@ -2513,6 +2513,9 @@ class Translations$hongguo$zh_CN {
 	/// zh-CN: '已取消本机收藏'
 	String get favoriteToggleOff => '已取消本机收藏';
 
+	/// zh-CN: '只移除本机收藏，云端收藏不受影响'
+	String get favoritesRemoveDesc => '只移除本机收藏，云端收藏不受影响';
+
 	/// zh-CN: '已加入账户收藏'
 	String get cloudFavoriteOn => '已加入账户收藏';
 
@@ -2524,6 +2527,9 @@ class Translations$hongguo$zh_CN {
 
 	/// zh-CN: '暂无相关剧集'
 	String get relatedNone => '暂无相关剧集';
+
+	/// zh-CN: '没有可用的播放画质档位'
+	String get renditionNone => '没有可用的播放画质档位';
 
 	/// zh-CN: '已上线 · 看剧集'
 	String get relatedLive => '已上线 · 看剧集';
@@ -15842,10 +15848,12 @@ extension on Translations {
 			'hongguo.likesReadonly' => '点赞数来自红果，本机暂不支持点赞',
 			'hongguo.favoriteToggleOn' => '已加入本机收藏',
 			'hongguo.favoriteToggleOff' => '已取消本机收藏',
+			'hongguo.favoritesRemoveDesc' => '只移除本机收藏，云端收藏不受影响',
 			'hongguo.cloudFavoriteOn' => '已加入账户收藏',
 			'hongguo.cloudFavoriteOff' => '已取消账户收藏',
 			'hongguo.related' => '相关作品',
 			'hongguo.relatedNone' => '暂无相关剧集',
+			'hongguo.renditionNone' => '没有可用的播放画质档位',
 			'hongguo.relatedLive' => '已上线 · 看剧集',
 			'hongguo.relatedReserve' => '预约',
 			'hongguo.reserved' => '已预约',
@@ -15927,10 +15935,10 @@ extension on Translations {
 			'hongguo.decoderLessonsResetDesc' => ({required Object count}) => '将清除已记住的 ${count} 条解码失败记录，选流恢复按平台声明',
 			'hongguo.decoderResetDone' => ({required Object count}) => '已清除 ${count} 条设备解码记录',
 			'hongguo.favoriteCheck' => '检查更新',
-			'hongguo.favoriteChecking' => ({required Object done, required Object total}) => '检查更新 ${done}/${total}…',
-			'hongguo.favoriteChecked' => ({required Object done, required Object total}) => '已检查 ${done}/${total} 部 · 检查完成',
 			_ => null,
 		} ?? switch (path) {
+			'hongguo.favoriteChecking' => ({required Object done, required Object total}) => '检查更新 ${done}/${total}…',
+			'hongguo.favoriteChecked' => ({required Object done, required Object total}) => '已检查 ${done}/${total} 部 · 检查完成',
 			'hongguo.favoriteCheckedSome' => ({required Object done, required Object total, required Object failures}) => '已检查 ${done}/${total} 部 · ${failures} 部失败，稍后可重试',
 			'hongguo.favoriteRecentCheck' => '最近一小时已检查，可手动刷新',
 			'hongguo.favoriteNoFavorites' => '收藏后可检查新集',
@@ -16441,10 +16449,10 @@ extension on Translations {
 			'music.searchTypeSongs' => '歌曲',
 			'music.searchTypeSonglists' => '歌单',
 			'music.searchSourceAll' => '全部音源',
-			'music.sourceNameType' => '音源名显示',
-			'music.sourceNameTypeDesc' => '列表里的平台叫什么：别名是参考应用的化名，原名是平台自己的名字。',
 			_ => null,
 		} ?? switch (path) {
+			'music.sourceNameType' => '音源名显示',
+			'music.sourceNameTypeDesc' => '列表里的平台叫什么：别名是参考应用的化名，原名是平台自己的名字。',
 			'music.sourceNameTypeAlias' => '别名',
 			'music.sourceNameTypeReal' => '原名',
 			'music.sourceAliasAll' => '聚合大会',
@@ -16955,10 +16963,10 @@ extension on Translations {
 			'music.eqNodeGain' => '增益',
 			'music.eqCompareTitle' => 'A/B 对比',
 			'music.eqCompare' => '按住试听原始声音',
-			'music.eqCompareHeld' => '正在播放原始声音——松开恢复',
-			'music.eqRemoveNode' => '移除该均衡节点',
 			_ => null,
 		} ?? switch (path) {
+			'music.eqCompareHeld' => '正在播放原始声音——松开恢复',
+			'music.eqRemoveNode' => '移除该均衡节点',
 			'music.eqRemovePreset' => '移除该预设',
 			'music.eqRemovePresetConfirm' => ({required Object name}) => '「${name}」将从我的预设中移除，此操作无法撤销。',
 			'music.eqResetConfirm' => '所有频段与预放增益将归零，未保存为预设的手调曲线会丢失。',
@@ -17469,10 +17477,10 @@ extension on Translations {
 			'recorder.roomCheckDesc' => '开启后按设定的间隔检查这个直播间，开播时自动开始录制。',
 			'recorder.checkEvery' => ({required Object seconds}) => '每 ${seconds} 秒',
 			'recorder.statProfile' => '画面规格',
-			'recorder.statSaved' => '已保存文件',
-			'recorder.statSavedEmpty' => '还没有',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.statSaved' => '已保存文件',
+			'recorder.statSavedEmpty' => '还没有',
 			'recorder.saveLocation' => '保存位置',
 			'recorder.roomArea' => '分区',
 			'recorder.statCodec' => '编码',
@@ -17983,10 +17991,10 @@ extension on Translations {
 			'settings.autoRoomSwitch' => '当前房间不可看时自动换到下一个关注',
 			'settings.autoRoomSwitchDesc' => '下播或播不了时，换下一个在播关注。',
 			'settings.liveAlert' => '开播提醒',
-			'settings.liveAlertDesc' => '关注开播时发系统通知。',
-			'settings.liveAlertTags' => '提醒标签',
 			_ => null,
 		} ?? switch (path) {
+			'settings.liveAlertDesc' => '关注开播时发系统通知。',
+			'settings.liveAlertTags' => '提醒标签',
 			'settings.liveAlertTagsDesc' => '只提醒带所选标签的关注。',
 			'settings.liveAlertTagsAll' => '全部关注',
 			'settings.liveAlertTagsNone' => '还没有标签；提醒将覆盖全部关注。',
@@ -18497,10 +18505,10 @@ extension on Translations {
 			'settings.deinterlaceAuto' => '自动',
 			'settings.deinterlaceOff' => '关闭',
 			'settings.deinterlaceOn' => '开启（隔行源才需要）',
-			'settings.hwdecCodecs' => '硬解编码范围',
-			'settings.hwdecCodecsDesc' => '某编码黑屏或花屏时，将它移出列表。',
 			_ => null,
 		} ?? switch (path) {
+			'settings.hwdecCodecs' => '硬解编码范围',
+			'settings.hwdecCodecsDesc' => '某编码黑屏或花屏时，将它移出列表。',
 			'settings.hwdecCodecsAll' => '全部编码格式',
 			'settings.hwdecCodecsH264Hevc' => 'H264 + HEVC',
 			'settings.hwdecCodecsH264HevcVp9' => 'H264 + HEVC + VP9',
@@ -19011,10 +19019,10 @@ extension on Translations {
 			'settings.youtubeAllChatDesc' => '开启请求全部聊天，关闭仅默认。',
 			'settings.preferH264' => '虎牙优先 H.264',
 			'settings.preferH264Desc' => '多种编码时优先 H.264，兼容性更好。',
-			'settings.clipboardRoomTitle' => '打开剪贴板中的直播间？',
-			'settings.clipboardRoomDesc' => ({required Object platform, required Object roomId}) => '检测到 ${platform} 直播间 ${roomId}，打开？',
 			_ => null,
 		} ?? switch (path) {
+			'settings.clipboardRoomTitle' => '打开剪贴板中的直播间？',
+			'settings.clipboardRoomDesc' => ({required Object platform, required Object roomId}) => '检测到 ${platform} 直播间 ${roomId}，打开？',
 			'settings.clipboardRoomOpen' => '打开直播间',
 			'settings.backgroundAudioOnly' => '后台仅音频',
 			'settings.backgroundAudioOnlyDesc' => '后台只保留声音，回前台恢复画面。',
@@ -19525,10 +19533,10 @@ extension on Translations {
 			'vod.views' => '播放',
 			'vod.score' => '评分',
 			'vod.danmaku' => '弹幕',
-			'vod.likes' => '点赞',
-			'vod.coins' => '投币',
 			_ => null,
 		} ?? switch (path) {
+			'vod.likes' => '点赞',
+			'vod.coins' => '投币',
 			'vod.favorites' => '收藏',
 			'vod.likeNow' => '点赞',
 			'vod.liked' => '已点赞',

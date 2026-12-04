@@ -340,67 +340,87 @@ final class BiliMusicPlaylistPage extends ConsumerWidget {
                                                     .removeSong(playlist.id, index),
                                               ),
                                             ],
-                                            builder: (context, menu, _) => DsButton.icon(
-                                              variant: DsButtonVariant.ghost,
-                                              size: DsSize.sm,
-                                              semanticLabel: t.common.more,
-                                              onPressed: menu.toggle,
-                                              icon: const DsIcon(DsIcons.ellipsisVertical, size: 16),
+                                            builder: (context, menu, _) => DsTooltip(
+                                              message: t.common.more,
+                                              child: DsButton.icon(
+                                                variant: DsButtonVariant.ghost,
+                                                size: DsSize.sm,
+                                                semanticLabel: t.common.more,
+                                                onPressed: menu.toggle,
+                                                icon: const DsIcon(DsIcons.ellipsisVertical, size: 16),
+                                              ),
                                             ),
                                           ),
                                         ]
                                       : [
-                                          DsButton.icon(
-                                            variant: DsButtonVariant.ghost,
-                                            size: DsSize.sm,
-                                            semanticLabel: t.bilimusic.playNext,
-                                            icon: const DsIcon(DsIcons.listStart, size: 15),
-                                            onPressed: () {
-                                              unawaited(ref.read(biliMusicPlaybackProvider.notifier).playNext([song]));
-                                              showDsToast(context: context, title: t.bilimusic.queuedNext);
-                                            },
-                                          ),
-                                          DsButton.icon(
-                                            variant: DsButtonVariant.ghost,
-                                            size: DsSize.sm,
-                                            semanticLabel: t.bilimusic.download,
-                                            icon: DsIcon(
-                                              DsIcons.download,
-                                              size: 15,
-                                              color: doneKeys.contains(song.key) ? colors.success.fill : null,
+                                          DsTooltip(
+                                            message: t.bilimusic.playNext,
+                                            child: DsButton.icon(
+                                              variant: DsButtonVariant.ghost,
+                                              size: DsSize.sm,
+                                              semanticLabel: t.bilimusic.playNext,
+                                              icon: const DsIcon(DsIcons.listStart, size: 15),
+                                              onPressed: () {
+                                                unawaited(
+                                                  ref.read(biliMusicPlaybackProvider.notifier).playNext([song]),
+                                                );
+                                                showDsToast(context: context, title: t.bilimusic.queuedNext);
+                                              },
                                             ),
-                                            onPressed: () => biliDownloadSongsWithToast(context, ref, [song]),
                                           ),
-                                          DsButton.icon(
-                                            variant: DsButtonVariant.ghost,
-                                            size: DsSize.sm,
-                                            semanticLabel: t.bilimusic.moveUp,
-                                            icon: const DsIcon(DsIcons.chevronUp, size: 15),
-                                            onPressed: index == 0
-                                                ? null
-                                                : () => ref
-                                                      .read(biliMusicLibraryProvider.notifier)
-                                                      .moveSongUp(playlist.id, index),
+                                          DsTooltip(
+                                            message: t.bilimusic.download,
+                                            child: DsButton.icon(
+                                              variant: DsButtonVariant.ghost,
+                                              size: DsSize.sm,
+                                              semanticLabel: t.bilimusic.download,
+                                              icon: DsIcon(
+                                                DsIcons.download,
+                                                size: 15,
+                                                color: doneKeys.contains(song.key) ? colors.success.fill : null,
+                                              ),
+                                              onPressed: () => biliDownloadSongsWithToast(context, ref, [song]),
+                                            ),
                                           ),
-                                          DsButton.icon(
-                                            variant: DsButtonVariant.ghost,
-                                            size: DsSize.sm,
-                                            semanticLabel: t.bilimusic.moveDown,
-                                            icon: const DsIcon(DsIcons.chevronDown, size: 15),
-                                            onPressed: index == playlist.songs.length - 1
-                                                ? null
-                                                : () => ref
-                                                      .read(biliMusicLibraryProvider.notifier)
-                                                      .moveSongDown(playlist.id, index),
+                                          DsTooltip(
+                                            message: t.bilimusic.moveUp,
+                                            child: DsButton.icon(
+                                              variant: DsButtonVariant.ghost,
+                                              size: DsSize.sm,
+                                              semanticLabel: t.bilimusic.moveUp,
+                                              icon: const DsIcon(DsIcons.chevronUp, size: 15),
+                                              onPressed: index == 0
+                                                  ? null
+                                                  : () => ref
+                                                        .read(biliMusicLibraryProvider.notifier)
+                                                        .moveSongUp(playlist.id, index),
+                                            ),
                                           ),
-                                          DsButton.icon(
-                                            variant: DsButtonVariant.ghost,
-                                            size: DsSize.sm,
-                                            semanticLabel: t.bilimusic.removeSong,
-                                            icon: const DsIcon(DsIcons.x, size: 15),
-                                            onPressed: () => ref
-                                                .read(biliMusicLibraryProvider.notifier)
-                                                .removeSong(playlist.id, index),
+                                          DsTooltip(
+                                            message: t.bilimusic.moveDown,
+                                            child: DsButton.icon(
+                                              variant: DsButtonVariant.ghost,
+                                              size: DsSize.sm,
+                                              semanticLabel: t.bilimusic.moveDown,
+                                              icon: const DsIcon(DsIcons.chevronDown, size: 15),
+                                              onPressed: index == playlist.songs.length - 1
+                                                  ? null
+                                                  : () => ref
+                                                        .read(biliMusicLibraryProvider.notifier)
+                                                        .moveSongDown(playlist.id, index),
+                                            ),
+                                          ),
+                                          DsTooltip(
+                                            message: t.bilimusic.removeSong,
+                                            child: DsButton.icon(
+                                              variant: DsButtonVariant.ghost,
+                                              size: DsSize.sm,
+                                              semanticLabel: t.bilimusic.removeSong,
+                                              icon: const DsIcon(DsIcons.x, size: 15),
+                                              onPressed: () => ref
+                                                  .read(biliMusicLibraryProvider.notifier)
+                                                  .removeSong(playlist.id, index),
+                                            ),
                                           ),
                                         ],
                                 ),

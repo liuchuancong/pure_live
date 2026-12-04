@@ -12,10 +12,12 @@ const double _kBiliCoverWidth = 64;
 const double _kBiliCoverHeight = 40;
 const double _kBiliDurationWidth = 56;
 
-/// The queue row's own height: the cover plus its s6 gutters. The queue
-/// panel's locate jump measures the scroll by it, so the two never drift
-/// apart when one is tuned.
-const double kBiliSongRowHeight = _kBiliCoverHeight + DsSpace.s6 * 2;
+/// The queue row's own height: the container's floor — the two-line name
+/// column asks two pixels more than the cover plus its s6 gutters, and the
+/// floor is what stands. The queue panel's locate jump measures the scroll
+/// by it, and the row's own constraints read the same constant, so the two
+/// never drift apart when one is tuned.
+const double kBiliSongRowHeight = 56;
 
 /// Formats milliseconds into `mm:ss` or `h:mm:ss`.
 String biliFormatClock(int milliseconds) {
@@ -122,7 +124,7 @@ final class BiliSongRow extends StatelessWidget {
           builder: (context, constraints) {
             final wide = constraints.maxWidth >= 620;
             return Container(
-              constraints: const BoxConstraints(minHeight: 56),
+              constraints: const BoxConstraints(minHeight: kBiliSongRowHeight),
               padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s6),
               decoration: DsBoxDecoration(
                 color: playing

@@ -3,6 +3,7 @@ import 'dart:async' show unawaited;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pure_live/app/routing/navigation/route_observer.dart' show routeObserverProvider;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/hongguo/controller/hongguo_social.dart'
     show hongguoCommentsProvider, hongguoPublicReviewsProvider;
@@ -32,10 +33,43 @@ final class HongguoCommentPanel extends ConsumerStatefulWidget {
   ConsumerState<HongguoCommentPanel> createState() => _HongguoCommentPanelState();
 }
 
-final class _HongguoCommentPanelState extends ConsumerState<HongguoCommentPanel> {
+final class _HongguoCommentPanelState extends ConsumerState<HongguoCommentPanel> with RouteAware {
   /// Whether the list shows this episode's comments; the other tab is the
   /// series' own reviews, read off the website.
   bool _episodeTab = true;
+
+  ModalRoute<void>? _route;
+  RouteObserver<ModalRoute<void>>? _routeObserver;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route is! ModalRoute<void> || identical(route, _route)) return;
+    if (_route != null) _routeObserver?.unsubscribe(this);
+    _route = route;
+    _routeObserver = ref.read(routeObserverProvider);
+    _routeObserver!.subscribe(this, route);
+  }
+
+  @override
+  void didPopNext() {
+    // The player dock also feeds these two shared providers, and it moves
+    // them with every episode it plays. Uncovered again, this host asks its
+    // own pair back — `open` keeps a same-pair answer without re-asking, so
+    // the panel never wears another episode's list.
+    final series = widget.seriesId;
+    final episode = widget.episodeVid;
+    if (episode.isEmpty) return;
+    unawaited(ref.read(hongguoCommentsProvider.notifier).open(series, episode));
+    unawaited(ref.read(hongguoPublicReviewsProvider.notifier).open(series, episode));
+  }
+
+  @override
+  void dispose() {
+    if (_route != null) _routeObserver?.unsubscribe(this);
+    super.dispose();
+  }
 
   /// The reference's 到底自动续读: the next page is asked as the viewer nears
   /// the bottom of a scrollable BELOW this listener. The usual dock — the
@@ -46,7 +80,10 @@ final class _HongguoCommentPanelState extends ConsumerState<HongguoCommentPanel>
     if (metrics.axis != Axis.vertical || !_episodeTab) return false;
     if (metrics.maxScrollExtent - metrics.pixels > 120) return false;
     final state = ref.read(hongguoCommentsProvider);
-    if (state.loading || !state.hasMore) return false;
+    // A failed page keeps its way forward but only the footer button (or the
+    // failure row's retry) re-asks — scroll ticks alone must not hammer a
+    // failing endpoint.
+    if (state.loading || !state.hasMore || state.error != null) return false;
     unawaited(ref.read(hongguoCommentsProvider.notifier).loadMore());
     return false;
   }
@@ -143,7 +180,10 @@ final class _CommentsListState extends ConsumerState<_CommentsList> {
       spacing: DsSpace.s8,
       children: [
         if (state.loading && items.isEmpty) const Center(child: DsSpinner()),
-        if (state.error != null && items.isEmpty)
+        // The failure names itself above whatever the list holds — with the
+        // rows standing (a page that failed mid-walk) the retry here and the
+        // footer button are the way forward.
+        if (state.error != null)
           Row(
             spacing: DsSpace.s8,
             children: [
@@ -287,7 +327,9 @@ final class _ReviewsListState extends ConsumerState<_ReviewsList> {
       spacing: DsSpace.s8,
       children: [
         if (state.loading && data == null) const Center(child: DsSpinner()),
-        if (state.error != null && data == null)
+        // A failed re-read keeps the rows it already holds; the failure
+        // still names itself above them, with the retry beside it.
+        if (state.error != null)
           Row(
             spacing: DsSpace.s8,
             children: [

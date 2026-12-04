@@ -265,7 +265,7 @@ final class _HomeViewState extends ConsumerState<_HomeView> {
                 mainSpacing: browse.mainSpacing,
                 aspectRatio: kHongguoSeriesTileAspect,
                 infoExtent: kHongguoSeriesCardInfoExtent,
-                listMainAxisExtent: kHongguoSeriesRowExtent,
+                listMainAxisExtent: hongguoSeriesRowExtentOf(context),
                 itemBuilder: (context, series) => HongguoCardMenu(
                   series: series,
                   onOpen: () => _open(context, series),
@@ -469,7 +469,7 @@ final class _FindViewState extends ConsumerState<_FindView> {
                 mainSpacing: browse.mainSpacing,
                 aspectRatio: kHongguoSeriesTileAspect,
                 infoExtent: kHongguoSeriesCardInfoExtent,
-                listMainAxisExtent: kHongguoSeriesRowExtent,
+                listMainAxisExtent: hongguoSeriesRowExtentOf(context),
                 itemBuilder: (context, series) => HongguoCardMenu(
                   series: series,
                   onOpen: () => _open(context, series),
@@ -733,7 +733,7 @@ final class _RankViewState extends ConsumerState<_RankView> {
                 mainSpacing: browse.mainSpacing,
                 aspectRatio: kHongguoSeriesTileAspect,
                 infoExtent: kHongguoSeriesCardInfoExtent,
-                listMainAxisExtent: kHongguoSeriesRowExtent,
+                listMainAxisExtent: hongguoSeriesRowExtentOf(context),
                 itemBuilder: (context, series) => HongguoCardMenu(
                   series: series,
                   onOpen: () => _open(context, series),
@@ -884,7 +884,7 @@ final class _FavoritesViewState extends ConsumerState<_FavoritesView> {
     final confirmed = await showAppConfirm(
       context: context,
       title: t.common.deleteSelected(count: _selected.length),
-      description: t.hongguo.favoriteToggleOff,
+      description: t.hongguo.favoritesRemoveDesc,
       confirmLabel: t.common.delete,
       cancelLabel: t.common.cancel,
       destructive: true,
@@ -1101,7 +1101,7 @@ final class _FavoritesViewState extends ConsumerState<_FavoritesView> {
                         mainSpacing: browse.mainSpacing,
                         aspectRatio: kHongguoSeriesTileAspect,
                         infoExtent: kHongguoSeriesCardInfoExtent,
-                        listMainAxisExtent: kHongguoSeriesRowExtent,
+                        listMainAxisExtent: hongguoSeriesRowExtentOf(context),
                         itemBuilder: (context, series) => HongguoCardMenu(
                           series: series,
                           onOpen: _managing && local ? null : () => _open(context, series),
@@ -1451,7 +1451,7 @@ final class _HistoryViewState extends ConsumerState<_HistoryView> {
                   mainSpacing: browse.mainSpacing,
                   aspectRatio: kHongguoSeriesTileAspect,
                   infoExtent: kHongguoSeriesCardInfoExtent,
-                  listMainAxisExtent: kHongguoSeriesRowExtent,
+                  listMainAxisExtent: hongguoSeriesRowExtentOf(context),
                   itemBuilder: (context, row) {
                     final series = _rowSeries(row);
                     return HongguoCardMenu(
@@ -1732,7 +1732,7 @@ final class _ReservationsViewState extends ConsumerState<_ReservationsView> {
                       mainSpacing: browse.mainSpacing,
                       aspectRatio: kHongguoSeriesTileAspect,
                       infoExtent: kHongguoSeriesCardInfoExtent,
-                      listMainAxisExtent: kHongguoSeriesRowExtent,
+                      listMainAxisExtent: hongguoSeriesRowExtentOf(context),
                       // The listing's own semantics: a title the station has
                       // not published yet — whose id is the reservation's —
                       // is a card that says itself and opens nowhere.
@@ -2281,7 +2281,7 @@ final class _SearchViewState extends ConsumerState<_SearchView> {
                 mainSpacing: browse.mainSpacing,
                 aspectRatio: kHongguoSeriesTileAspect,
                 infoExtent: kHongguoSeriesCardInfoExtent,
-                listMainAxisExtent: kHongguoSeriesRowExtent,
+                listMainAxisExtent: hongguoSeriesRowExtentOf(context),
                 itemBuilder: (context, series) => HongguoCardMenu(
                   series: series,
                   onOpen: () => _open(context, series),
@@ -2381,7 +2381,8 @@ final class _SeriesList extends StatelessWidget {
 }
 
 /// The sign-in gate an account tab shows when no login is held; its action
-/// opens the QR flow in a dialog.
+/// expands the QR card in place, and a confirmed sign-in swaps the gate for
+/// the shelf as the host rebuilds on its own account state.
 final class _SignInGate extends ConsumerStatefulWidget {
   const _SignInGate({required this.message});
 
@@ -2449,13 +2450,22 @@ final class _QrLoginCardState extends ConsumerState<_QrLoginCard> {
       if (ref.read(hongguoLoginSessionProvider).qr == null) {
         unawaited(ref.read(hongguoLoginSessionProvider.notifier).load());
       }
-      _poll = Timer.periodic(const Duration(seconds: 2), (timer) async {
-        final done = await ref.read(hongguoLoginSessionProvider.notifier).poll();
-        if (done && mounted) {
-          timer.cancel();
-          Navigator.of(context, rootNavigator: true).maybePop();
-        }
-      });
+      _startPolling();
+    });
+  }
+
+  /// Settling the poll — a confirmed sign-in or the code failing out — only
+  /// stops the loop: `poll()` answers stop for both, so popping here would
+  /// leave the page (or the app, the gate is inline, not a dialog) on a mere
+  /// expired code. The card stays and names the failure; a fresh code from
+  /// the refresh button brings the loop back.
+  void _startPolling() {
+    _poll ??= Timer.periodic(const Duration(seconds: 2), (timer) async {
+      final done = await ref.read(hongguoLoginSessionProvider.notifier).poll();
+      if (done && mounted) {
+        timer.cancel();
+        _poll = null;
+      }
     });
   }
 
@@ -2494,7 +2504,12 @@ final class _QrLoginCardState extends ConsumerState<_QrLoginCard> {
           Text(session.error!, style: theme.typography.caption.copyWith(color: colors.danger.text)),
         DsButton(
           variant: DsButtonVariant.secondary,
-          onPressed: () => unawaited(ref.read(hongguoLoginSessionProvider.notifier).load()),
+          onPressed: () {
+            unawaited(ref.read(hongguoLoginSessionProvider.notifier).load());
+            // A fresh code also needs its poll loop back: the last one
+            // stopped when the old code settled, failed or was left behind.
+            _startPolling();
+          },
           child: Text(context.t.hongguo.accountQrRefresh),
         ),
       ],

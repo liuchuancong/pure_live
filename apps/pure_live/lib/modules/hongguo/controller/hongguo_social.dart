@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_net/live_net.dart' show ClientProfile;
 
 import 'package:pure_live/app/app.dart' show networkFactoryProvider;
-import 'package:pure_live/modules/hongguo/controller/hongguo_account_state.dart';
 import 'package:pure_live/modules/hongguo/controller/hongguo_client.dart' show hongguoFailureText;
 import 'package:pure_live/modules/hongguo/official/hongguo_comments.dart' show HongguoComment, HongguoCommentClient;
 import 'package:pure_live/modules/hongguo/official/hongguo_public_reviews.dart'
@@ -107,11 +106,17 @@ final class HongguoCommentsController extends Notifier<HongguoCommentsState> {
       );
     } on Object catch (error) {
       if (run != _generation) return;
+      // A page that fails with the list already standing keeps its way
+      // forward: the cursor and the next-page button stay, and the panel
+      // names the failure beside the rows — one shake must not end the
+      // walk. A first read that fails has nothing to keep, so the panel's
+      // own error-and-retry block is the way out.
+      final more = state.cursor.isNotEmpty && state.items.isNotEmpty;
       state = (
         items: state.items,
         total: state.total,
         cursor: state.cursor,
-        hasMore: false,
+        hasMore: more,
         loading: false,
         error: hongguoFailureText(error),
       );
@@ -155,6 +160,11 @@ final class HongguoDanmakuController extends Notifier<HongguoDanmakuState> {
   String _key = '';
   Timer? _poll;
 
+  /// The chain in charge: a keyed swap while a window is in flight would
+  /// let the old episode's answer and cursor land on the new one — the
+  /// current run is the only one allowed to write.
+  int _generation = 0;
+
   @override
   HongguoDanmakuState build() => const HongguoDanmakuState();
 
@@ -168,16 +178,21 @@ final class HongguoDanmakuController extends Notifier<HongguoDanmakuState> {
     if (key == _key && _poll != null) return;
     stop();
     _key = key;
+    final run = ++_generation;
     if (durationMs <= 0) return;
-    unawaited(_fetch(seriesId, episodeVid, durationMs));
+    unawaited(_fetch(seriesId, episodeVid, durationMs, run));
     _poll = Timer.periodic(const Duration(seconds: 5), (timer) {
-      if (_key.isEmpty || state.nextMs <= 0 || state.nextMs >= durationMs) {
+      if (_key.isEmpty || state.nextMs >= durationMs) {
         timer.cancel();
         return;
       }
+      // A first window that failed leaves the chain at zero: the tick
+      // itself is its retry — a running ask skips its turn, and the chain
+      // complete above ends the walk.
+      if (state.loading) return;
       // Fetch the next window when playback is within a minute of it.
       if (positionMs() >= state.nextMs - 60000) {
-        unawaited(_fetch(seriesId, episodeVid, durationMs));
+        unawaited(_fetch(seriesId, episodeVid, durationMs, run));
       }
     });
   }
@@ -187,18 +202,24 @@ final class HongguoDanmakuController extends Notifier<HongguoDanmakuState> {
     _poll?.cancel();
     _poll = null;
     _key = '';
+    _generation++;
     state = const HongguoDanmakuState();
   }
 
-  Future<void> _fetch(String seriesId, String episodeVid, int durationMs) async {
+  Future<void> _fetch(String seriesId, String episodeVid, int durationMs, int run) async {
     if (state.loading) return;
     final start = state.nextMs;
     state = HongguoDanmakuState(items: state.items, nextMs: start, loading: true);
     try {
       final window = await ref.read(hongguoCommentClientProvider).danmaku(seriesId, episodeVid, start, durationMs);
+      if (run != _generation) return;
       final merged = [...state.items, ...window.items]..sort((a, b) => a.$1.compareTo(b.$1));
       state = HongguoDanmakuState(items: merged, nextMs: window.nextMs);
+      // The server ends the chain here — no more windows: the walk stops
+      // instead of re-asking the same empty window every tick.
+      if (window.nextMs <= 0) _poll?.cancel();
     } on Object catch (error) {
+      if (run != _generation) return;
       state = HongguoDanmakuState(items: state.items, nextMs: start, error: hongguoFailureText(error));
     }
   }
@@ -306,11 +327,3 @@ final class HongguoRelatedController extends Notifier<HongguoRelatedState> {
 final hongguoRelatedProvider = NotifierProvider<HongguoRelatedController, HongguoRelatedState>(
   HongguoRelatedController.new,
 );
-
-/// Books [work] on the signed-in account; the reservations shelf re-reads.
-Future<void> hongguoReserveWork(Ref ref, HongguoRelatedWork work) async {
-  final credentials = ref.read(hongguoAccountProvider).credentials;
-  if (credentials == null) return;
-  await ref.read(hongguoRelatedClientProvider).reserve(credentials, work);
-  await ref.read(hongguoReservationsProvider.notifier).refresh();
-}

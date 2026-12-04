@@ -528,7 +528,20 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
       sleepRemaining: state.sleepRemaining,
       pauseAfterCurrent: state.pauseAfterCurrent,
     );
-    if (state.mode == BiliPlayMode.shuffle) _syncShuffle();
+    if (state.mode == BiliPlayMode.shuffle) {
+      // A step of the walk — next/previous landed here — rides the standing
+      // permutation: its cursor just moved to this song, and rebuilding the
+      // order would throw the history behind it away (previous would roll a
+      // fresh tail instead of backtracking, and no-repeats would unravel).
+      // A queue the standing order cannot name — a fresh one, a length
+      // change it missed — is what reshuffles.
+      if (_shuffle.length == playQueue.length && resolvedIndex >= 0 && resolvedIndex < _shuffle.length) {
+        final at = _shuffle.indexOf(resolvedIndex);
+        _shufflePos = at < 0 ? 0 : at;
+      } else {
+        _syncShuffle();
+      }
+    }
     _persistQueueSoon();
     await _open(song, generation, resumeAt: resumeAt);
   }
@@ -618,9 +631,15 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
     }
     if (removingCurrent) {
       final nextIndex = index >= nextQueue.length ? nextQueue.length - 1 : index;
+      // The row on air left the queue with its deletion: the walk advances
+      // to whatever took its place — the shared audio controller's own
+      // removeAt rule, what a delete on the current row expects — instead
+      // of renaming the state while the old audio keeps running (its end
+      // would then report a song that never played, and the next step would
+      // skip it unheard).
       state = state.copyWith(queue: nextQueue, index: nextIndex, song: nextQueue[nextIndex]);
-      _syncShuffle();
       _persistQueueSoon();
+      await playAt(nextIndex);
       return;
     }
     state = state.copyWith(queue: nextQueue, index: index < state.index ? state.index - 1 : state.index);

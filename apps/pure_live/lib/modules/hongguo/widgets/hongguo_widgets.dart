@@ -57,6 +57,15 @@ double hongguoSeriesTileHeight(double width, {double? infoExtent}) {
 /// rather than by being told, so one change moves every list of titles.
 const double kHongguoSeriesRowExtent = kRoomCardListDesignHeight;
 
+/// The list row's height at the viewer's text scale: the design measure
+/// grows with the words the row carries — the title, the listing line, the
+/// board marks — so a scaled-up reading never wraps past the row. Hosts that
+/// hand a fixed extent to their grid ask this instead.
+double hongguoSeriesRowExtentOf(BuildContext context) {
+  final scaled = MediaQuery.textScalerOf(context).scale(kHongguoSeriesRowExtent);
+  return math.max(kHongguoSeriesRowExtent, scaled);
+}
+
 /// The poster a list row leads with: as tall as that measure keeps once the
 /// row's own s8 band is off, so an intrinsic row is exactly the tile a grid
 /// gives it, and the two layouts of one feed cannot disagree by a few pixels.
@@ -580,14 +589,15 @@ final class _RowPoster extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = DsTheme.of(context);
-    const width = kHongguoSeriesRowPosterHeight * 3 / 4;
     final fallback = CoverFallback(title: series.title, padding: const EdgeInsets.all(DsSpace.s4));
     return SizedBox(
       height: kHongguoSeriesRowPosterHeight,
       child: AspectRatio(
         aspectRatio: 3 / 4,
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(theme.radii.control(width)),
+          // The radius reads the poster's width — height at the 3:4 face —
+          // the same measure the AspectRatio below renders.
+          borderRadius: BorderRadius.circular(theme.radii.control(kHongguoSeriesRowPosterHeight * 3 / 4)),
           child: poster == null && series.cover.isEmpty
               ? fallback
               : DsImage(

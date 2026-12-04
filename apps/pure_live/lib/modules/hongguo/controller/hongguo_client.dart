@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_net/live_net.dart' show ClientProfile;
 
 import 'package:pure_live/app/app.dart' show networkFactoryProvider;
+import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/hongguo/controller/hongguo_decoder.dart' show hongguoDecoderKey;
 import 'package:pure_live/modules/hongguo/official/hongguo_device.dart' show HongguoDeviceException;
 import 'package:pure_live/modules/hongguo/official/hongguo_official.dart'
@@ -71,6 +72,13 @@ HongguoRendition hongguoPickRendition(
     return unbounded.first;
   }
   final rest = usable(ladder);
+  if (rest.isEmpty) {
+    // An empty ladder is a real input — the preview's own pick guards it the
+    // same way — and `reduce` would die as `Bad state: No element`, a line a
+    // download row or the player would wear. The typed failure reads as a
+    // sentence through hongguoFailureText instead.
+    throw HongguoOfficialFailure(t.hongguo.renditionNone);
+  }
   return rest.reduce((a, b) => score(a) <= score(b) ? a : b);
 }
 

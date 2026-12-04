@@ -45,11 +45,20 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
   String? _searchError;
   int _searchPage = 1;
 
+  /// The search ask in charge: a newer word (or chip step) invalidates the
+  /// older ask, whose late answer must not repaint the list with stale
+  /// results over a newer one. A bvid lookup rides the same counter.
+  int _searchGen = 0;
+
   // -- Picks state --
   int _feedPage = 1;
   List<VodVideo> _picks = const [];
   bool _picksLoading = false;
   String? _picksError;
+
+  /// The picks ask in charge: two page taps racing would let the older
+  /// answer land last and desync the page chip from the wall.
+  int _picksGen = 0;
 
   @override
   void initState() {
@@ -92,20 +101,21 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
   BilibiliVodClient get _client => ref.read(vodClientProvider);
 
   Future<void> _loadPicks({required int page}) async {
+    final gen = ++_picksGen;
     setState(() {
       _picksLoading = true;
       _picksError = null;
     });
     try {
       final result = await _client.regionFeed(tid: _kBiliMusicRegionTid, page: page, requestCount: 12);
-      if (!mounted) return;
+      if (!mounted || gen != _picksGen) return;
       setState(() {
         _feedPage = page;
         _picks = result.videos;
         _picksLoading = false;
       });
     } on Object catch (error) {
-      if (!mounted) return;
+      if (!mounted || gen != _picksGen) return;
       setState(() {
         _picksError = '$error';
         _picksLoading = false;
@@ -137,6 +147,7 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
       await _lookupBvid(bvidMatch.group(1)!, raw: clean);
       return;
     }
+    final gen = ++_searchGen;
     setState(() {
       _committed = clean;
       _searching = true;
@@ -144,10 +155,11 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
       _searchPage = 1;
       _hits.clear();
     });
-    await _loadSearchPage(1, fresh: true);
+    await _loadSearchPage(1, fresh: true, gen: gen);
   }
 
   Future<void> _lookupBvid(String bvid, {required String raw}) async {
+    final gen = ++_searchGen;
     setState(() {
       _committed = raw;
       _searching = true;
@@ -158,7 +170,7 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
     });
     try {
       final detail = await _client.detail(bvid);
-      if (!mounted) return;
+      if (!mounted || gen != _searchGen) return;
       setState(() {
         _hits
           ..clear()
@@ -183,13 +195,15 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
     }
   }
 
-  Future<void> _loadSearchPage(int page, {required bool fresh}) async {
+  Future<void> _loadSearchPage(int page, {required bool fresh, required int gen}) async {
     // The append is its own wait: the flag turns the footer into a spinner
     // and closes the door on a second ask.
     if (!_searching) setState(() => _searching = true);
     try {
       final answer = await _client.search(_committed, page: page, order: _order, duration: _duration);
-      if (!mounted) return;
+      // A newer ask took over while this one ran: its answer is not this
+      // list's anymore.
+      if (!mounted || gen != _searchGen) return;
       setState(() {
         _searchPage = page;
         if (fresh) {
@@ -204,7 +218,7 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
         _searching = false;
       });
     } on Object catch (error) {
-      if (!mounted) return;
+      if (!mounted || gen != _searchGen) return;
       setState(() {
         _searchError = '$error';
         _searching = false;
@@ -223,7 +237,7 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
     if (!_hasMore || _searching || hitIndex < _hits.length - 4) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_hasMore || _searching) return;
-      unawaited(_loadSearchPage(_searchPage + 1, fresh: false));
+      unawaited(_loadSearchPage(_searchPage + 1, fresh: false, gen: _searchGen));
     });
   }
 
@@ -537,7 +551,7 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
                                 size: DsSize.sm,
                                 onPressed: _searching
                                     ? null
-                                    : () => unawaited(_loadSearchPage(_searchPage + 1, fresh: false)),
+                                    : () => unawaited(_loadSearchPage(_searchPage + 1, fresh: false, gen: _searchGen)),
                                 child: _searching
                                     ? const DsSpinner()
                                     : Text(failed ? t.common.retry : t.bilimusic.loadMore),

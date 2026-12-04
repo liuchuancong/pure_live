@@ -17,6 +17,7 @@ import 'package:pure_live/modules/hongguo/controller/hongguo_models.dart' show H
 import 'package:pure_live/modules/hongguo/official/hongguo_official.dart' show kHongguoSite;
 import 'package:pure_live/modules/hongguo/widgets/hongguo_widgets.dart'
     show hongguoResumeSeconds, hongguoSeriesListingLine;
+import 'package:pure_live/shared/network/failure_text.dart' show downloadFailureText;
 
 /// Whether a listing's row opens at all: the reservation shelf carries titles
 /// the station has not published yet, whose id is the reservation's own.
@@ -195,10 +196,13 @@ final class HongguoCardMenu extends ConsumerWidget {
       case HongguoDownloadEnqueue.duplicate:
         showDsToast(context: context, title: t.hongguo.downloadDuplicate);
       case HongguoDownloadEnqueue.failed:
+        // The verdict reads as a sentence where its shape has one; the raw
+        // line stays on the row's details.
+        final reason = downloadFailureText(result.error);
         showDsToast(
           context: context,
           title: t.settings.downloadStatusFailed,
-          description: result.error,
+          description: reason.isEmpty ? null : reason,
           status: DsStatus.danger,
         );
     }

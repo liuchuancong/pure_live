@@ -117,11 +117,17 @@ final class HongguoBrowseController extends Notifier<Map<String, HongguoBrowseFe
     } on Object catch (error) {
       appLog.forCategory('hongguo.feed').warning('feed request failed', fields: {'error': '$error'});
       if (generation != _generations[genre.name]) return;
+      // A first read — or a filter change, which resets to one — that fails
+      // must not wear the previous list under the new selection's name: the
+      // empty state with its retry is the honest shape and the only way
+      // back in. A next page that fails keeps the rows, the cursor and the
+      // pager's way forward.
+      final keep = cursor != null && current.items.isNotEmpty;
       _write(genre, (
-        items: current.items,
-        cursor: null,
+        items: keep ? current.items : const [],
+        cursor: keep ? cursor : null,
         loading: false,
-        hasMore: false,
+        hasMore: keep,
         error: hongguoFailureText(error),
         selection: selection,
         groups: current.groups,
@@ -203,11 +209,14 @@ final class HongguoLatestController extends Notifier<Map<String, HongguoLatestFe
     } on Object catch (error) {
       appLog.forCategory('hongguo.feed').warning('feed request failed', fields: {'error': '$error'});
       if (generation != _generations[genre.name]) return;
+      // Same shape as the browse shelf: a first read that fails shows its
+      // own empty-and-retry, a next page that fails keeps its way forward.
+      final keep = cursor != null && current.items.isNotEmpty;
       _write(genre, (
-        items: current.items,
-        cursor: null,
+        items: keep ? current.items : const [],
+        cursor: keep ? cursor : null,
         loading: false,
-        hasMore: false,
+        hasMore: keep,
         error: hongguoFailureText(error),
       ));
     }

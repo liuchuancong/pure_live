@@ -62,6 +62,7 @@ import 'package:pure_live/modules/hongguo/widgets/hongguo_episode_shelf.dart'
 import 'package:pure_live/modules/hongguo/widgets/hongguo_widgets.dart' show hongguoDurationText;
 import 'package:pure_live/modules/live/room/page/chat_splitter.dart' show ChatSplitter;
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart' show VodFoldedText, VodRailDoor;
+import 'package:pure_live/shared/network/failure_text.dart' show downloadFailureText;
 import 'package:pure_live/shared/player/player_danmaku_list_panel.dart';
 import 'package:pure_live/shared/shared.dart';
 
@@ -1115,7 +1116,10 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
       playing ? await handle.pause() : await handle.play();
     } on Object catch (error) {
       appLog.forCategory('hongguo.play').warning('playback step failed', fields: {'error': '$error'});
-      if (mounted) setState(() => _error = '$error');
+      // A refused step leaves the stream itself standing — real playback
+      // deaths land in _onPlaybackFailure with the recovery panel. The step
+      // only names its failure; the raw engine string stays in the log.
+      if (mounted) showDsToast(context: context, title: hongguoFailureText(error));
     }
   }
 
@@ -1138,7 +1142,10 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
       await handle.seek(Duration(milliseconds: (seconds * 1000).round()));
     } on Object catch (error) {
       appLog.forCategory('hongguo.play').warning('playback step failed', fields: {'error': '$error'});
-      if (mounted) setState(() => _error = '$error');
+      // Same as the play/pause refusal: the stream stands, the step alone
+      // failed — a toast, not the recovery panel with a spent-budget line
+      // the budget never earned.
+      if (mounted) showDsToast(context: context, title: hongguoFailureText(error));
     }
   }
 
@@ -1710,11 +1717,14 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
             status: DsStatus.success,
           );
         } else if (item.phase == HongguoDownloadPhase.failed) {
-          // The reason belongs on the toast; the row keeps it too.
+          // The reason belongs on the toast; the row keeps it too. The
+          // stored verdict reads as a sentence where its shape has one —
+          // the raw engine line stays in the row's details for a report.
+          final reason = downloadFailureText(item.error);
           showDsToast(
             context: context,
             title: t.settings.downloadStatusFailed,
-            description: item.error,
+            description: reason.isEmpty ? null : reason,
             status: DsStatus.danger,
           );
         }

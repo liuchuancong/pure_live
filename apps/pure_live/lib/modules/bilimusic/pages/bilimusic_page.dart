@@ -268,49 +268,64 @@ final class _BiliMusicPageState extends ConsumerState<BiliMusicPage> {
                           onPressed: () => biliDownloadSongsWithToast(context, ref, [song]),
                         ),
                       ],
-                      builder: (context, menu, _) => DsButton.icon(
-                        variant: DsButtonVariant.ghost,
-                        size: DsSize.sm,
-                        semanticLabel: t.common.more,
-                        onPressed: menu.toggle,
-                        icon: const DsIcon(DsIcons.ellipsisVertical, size: 16),
+                      builder: (context, menu, _) => DsTooltip(
+                        message: t.common.more,
+                        child: DsButton.icon(
+                          variant: DsButtonVariant.ghost,
+                          size: DsSize.sm,
+                          semanticLabel: t.common.more,
+                          onPressed: menu.toggle,
+                          icon: const DsIcon(DsIcons.ellipsisVertical, size: 16),
+                        ),
                       ),
                     ),
                   ]
                 : [
-                    DsButton.icon(
-                      variant: DsButtonVariant.ghost,
-                      size: DsSize.sm,
-                      semanticLabel: t.bilimusic.playNext,
-                      icon: const DsIcon(DsIcons.listStart, size: 15),
-                      onPressed: () {
-                        unawaited(ref.read(biliMusicPlaybackProvider.notifier).playNext([song]));
-                        showDsToast(context: context, title: t.bilimusic.queuedNext);
-                      },
+                    DsTooltip(
+                      message: t.bilimusic.playNext,
+                      child: DsButton.icon(
+                        variant: DsButtonVariant.ghost,
+                        size: DsSize.sm,
+                        semanticLabel: t.bilimusic.playNext,
+                        icon: const DsIcon(DsIcons.listStart, size: 15),
+                        onPressed: () {
+                          unawaited(ref.read(biliMusicPlaybackProvider.notifier).playNext([song]));
+                          showDsToast(context: context, title: t.bilimusic.queuedNext);
+                        },
+                      ),
                     ),
-                    DsButton.icon(
-                      variant: DsButtonVariant.ghost,
-                      size: DsSize.sm,
-                      semanticLabel: t.bilimusic.collect,
-                      icon: DsIcon(DsIcons.heart, size: 15, color: isFav ? colors.danger.fill : null),
-                      onPressed: () {
-                        final added = ref.read(biliMusicLibraryProvider.notifier).toggleFavorite(song);
-                        showDsToast(context: context, title: added ? t.bilimusic.collected : t.bilimusic.favorited);
-                      },
+                    DsTooltip(
+                      message: t.bilimusic.collect,
+                      child: DsButton.icon(
+                        variant: DsButtonVariant.ghost,
+                        size: DsSize.sm,
+                        semanticLabel: t.bilimusic.collect,
+                        icon: DsIcon(DsIcons.heart, size: 15, color: isFav ? colors.danger.fill : null),
+                        onPressed: () {
+                          final added = ref.read(biliMusicLibraryProvider.notifier).toggleFavorite(song);
+                          showDsToast(context: context, title: added ? t.bilimusic.collected : t.bilimusic.favorited);
+                        },
+                      ),
                     ),
-                    DsButton.icon(
-                      variant: DsButtonVariant.ghost,
-                      size: DsSize.sm,
-                      semanticLabel: t.bilimusic.addToPlaylist,
-                      icon: const DsIcon(DsIcons.listPlus, size: 15),
-                      onPressed: () => unawaited(biliShowAddToPlaylistDialog(context, ref, [song])),
+                    DsTooltip(
+                      message: t.bilimusic.addToPlaylist,
+                      child: DsButton.icon(
+                        variant: DsButtonVariant.ghost,
+                        size: DsSize.sm,
+                        semanticLabel: t.bilimusic.addToPlaylist,
+                        icon: const DsIcon(DsIcons.listPlus, size: 15),
+                        onPressed: () => unawaited(biliShowAddToPlaylistDialog(context, ref, [song])),
+                      ),
                     ),
-                    DsButton.icon(
-                      variant: DsButtonVariant.ghost,
-                      size: DsSize.sm,
-                      semanticLabel: t.bilimusic.download,
-                      icon: DsIcon(DsIcons.download, size: 15, color: isOffline ? colors.success.fill : null),
-                      onPressed: () => biliDownloadSongsWithToast(context, ref, [song]),
+                    DsTooltip(
+                      message: t.bilimusic.download,
+                      child: DsButton.icon(
+                        variant: DsButtonVariant.ghost,
+                        size: DsSize.sm,
+                        semanticLabel: t.bilimusic.download,
+                        icon: DsIcon(DsIcons.download, size: 15, color: isOffline ? colors.success.fill : null),
+                        onPressed: () => biliDownloadSongsWithToast(context, ref, [song]),
+                      ),
                     ),
                   ];
             return BiliSongRow(

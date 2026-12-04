@@ -929,10 +929,12 @@ class _Translations$hongguo$en extends Translations$hongguo$zh_CN {
 	@override String get likesReadonly => 'The like count comes from Hongguo; liking is not supported here';
 	@override String get favoriteToggleOn => 'Added to favorites';
 	@override String get favoriteToggleOff => 'Removed from favorites';
+	@override String get favoritesRemoveDesc => 'Drops the device\'s favorites only; the cloud shelf stays';
 	@override String get cloudFavoriteOn => 'Added to account favorites';
 	@override String get cloudFavoriteOff => 'Removed from account favorites';
 	@override String get related => 'Related';
 	@override String get relatedNone => 'No related works';
+	@override String get renditionNone => 'No usable playback quality tier was returned';
 	@override String get relatedLive => 'Live · open';
 	@override String get relatedReserve => 'Reserve';
 	@override String get reserved => 'Reserved';
@@ -6125,10 +6127,12 @@ extension on TranslationsEn {
 			'hongguo.likesReadonly' => 'The like count comes from Hongguo; liking is not supported here',
 			'hongguo.favoriteToggleOn' => 'Added to favorites',
 			'hongguo.favoriteToggleOff' => 'Removed from favorites',
+			'hongguo.favoritesRemoveDesc' => 'Drops the device\'s favorites only; the cloud shelf stays',
 			'hongguo.cloudFavoriteOn' => 'Added to account favorites',
 			'hongguo.cloudFavoriteOff' => 'Removed from account favorites',
 			'hongguo.related' => 'Related',
 			'hongguo.relatedNone' => 'No related works',
+			'hongguo.renditionNone' => 'No usable playback quality tier was returned',
 			'hongguo.relatedLive' => 'Live · open',
 			'hongguo.relatedReserve' => 'Reserve',
 			'hongguo.reserved' => 'Reserved',
@@ -6210,10 +6214,10 @@ extension on TranslationsEn {
 			'hongguo.decoderLessonsResetDesc' => ({required Object count}) => 'Drops the ${count} decode failures remembered; the ladder follows the platform\'s claims again',
 			'hongguo.decoderResetDone' => ({required Object count}) => 'Cleared ${count} decoder notes',
 			'hongguo.favoriteCheck' => 'Check for updates',
-			'hongguo.favoriteChecking' => ({required Object done, required Object total}) => 'Checking ${done}/${total}…',
-			'hongguo.favoriteChecked' => ({required Object done, required Object total}) => 'Checked ${done}/${total} · done',
 			_ => null,
 		} ?? switch (path) {
+			'hongguo.favoriteChecking' => ({required Object done, required Object total}) => 'Checking ${done}/${total}…',
+			'hongguo.favoriteChecked' => ({required Object done, required Object total}) => 'Checked ${done}/${total} · done',
 			'hongguo.favoriteCheckedSome' => ({required Object done, required Object total, required Object failures}) => 'Checked ${done}/${total} · ${failures} failed, retry later',
 			'hongguo.favoriteRecentCheck' => 'Checked within the hour — refresh to check again',
 			'hongguo.favoriteNoFavorites' => 'Favorite a series to check for new episodes',
@@ -6724,10 +6728,10 @@ extension on TranslationsEn {
 			'music.searchTypeSongs' => 'Songs',
 			'music.searchTypeSonglists' => 'Songlists',
 			'music.searchSourceAll' => 'All sources',
-			'music.sourceNameType' => 'Source names',
-			'music.sourceNameTypeDesc' => 'How the platforms are worded in the lists: aliases are the reference\'s stage names, real names are the platforms\' own.',
 			_ => null,
 		} ?? switch (path) {
+			'music.sourceNameType' => 'Source names',
+			'music.sourceNameTypeDesc' => 'How the platforms are worded in the lists: aliases are the reference\'s stage names, real names are the platforms\' own.',
 			'music.sourceNameTypeAlias' => 'Aliases',
 			'music.sourceNameTypeReal' => 'Real names',
 			'music.sourceAliasAll' => 'Aggregated',
@@ -7238,10 +7242,10 @@ extension on TranslationsEn {
 			'music.eqNodeGain' => 'Gain',
 			'music.eqCompareTitle' => 'A/B compare',
 			'music.eqCompare' => 'Hold to hear the original',
-			'music.eqCompareHeld' => 'Playing the original — release to restore',
-			'music.eqRemoveNode' => 'Remove this equalizer node',
 			_ => null,
 		} ?? switch (path) {
+			'music.eqCompareHeld' => 'Playing the original — release to restore',
+			'music.eqRemoveNode' => 'Remove this equalizer node',
 			'music.eqRemovePreset' => 'Remove this preset',
 			'music.eqRemovePresetConfirm' => ({required Object name}) => '"${name}" will be removed from my presets. This cannot be undone.',
 			'music.eqResetConfirm' => 'Every band and the preamp go back to zero; a hand-tuned curve not saved as a preset is lost.',
@@ -7752,10 +7756,10 @@ extension on TranslationsEn {
 			'recorder.roomCheckDesc' => 'Checks this room at its interval and starts recording when it goes live.',
 			'recorder.checkEvery' => ({required Object seconds}) => 'Every ${seconds}s',
 			'recorder.statProfile' => 'Profile',
-			'recorder.statSaved' => 'Saved file',
-			'recorder.statSavedEmpty' => 'None yet',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.statSaved' => 'Saved file',
+			'recorder.statSavedEmpty' => 'None yet',
 			'recorder.saveLocation' => 'Saved to',
 			'recorder.roomArea' => 'Area',
 			'recorder.statCodec' => 'Codec',
@@ -8266,10 +8270,10 @@ extension on TranslationsEn {
 			'settings.autoRoomSwitch' => 'Move to the next follow when a room turns unwatchable',
 			'settings.autoRoomSwitchDesc' => 'When a room ends, the next follow takes over.',
 			'settings.liveAlert' => 'Live alerts',
-			'settings.liveAlertDesc' => 'Notifies when a followed room goes live.',
-			'settings.liveAlertTags' => 'Alert tags',
 			_ => null,
 		} ?? switch (path) {
+			'settings.liveAlertDesc' => 'Notifies when a followed room goes live.',
+			'settings.liveAlertTags' => 'Alert tags',
 			'settings.liveAlertTagsDesc' => 'Only follows with the chosen tags.',
 			'settings.liveAlertTagsAll' => 'All follows',
 			'settings.liveAlertTagsNone' => 'No tags yet; alerts cover every follow.',
@@ -8780,10 +8784,10 @@ extension on TranslationsEn {
 			'settings.deinterlaceAuto' => 'Auto',
 			'settings.deinterlaceOff' => 'Off',
 			'settings.deinterlaceOn' => 'On (interlaced sources only)',
-			'settings.hwdecCodecs' => 'Hardware codecs',
-			'settings.hwdecCodecsDesc' => 'Drop a codec here when it glitches.',
 			_ => null,
 		} ?? switch (path) {
+			'settings.hwdecCodecs' => 'Hardware codecs',
+			'settings.hwdecCodecsDesc' => 'Drop a codec here when it glitches.',
 			'settings.hwdecCodecsAll' => 'All codecs',
 			'settings.hwdecCodecsH264Hevc' => 'H264 + HEVC',
 			'settings.hwdecCodecsH264HevcVp9' => 'H264 + HEVC + VP9',
@@ -9294,10 +9298,10 @@ extension on TranslationsEn {
 			'settings.youtubeAllChatDesc' => 'On asks for every message; off stays Top chat.',
 			'settings.preferH264' => 'Huya: prefer H.264',
 			'settings.preferH264Desc' => 'Picks H.264 when the platform offers several.',
-			'settings.clipboardRoomTitle' => 'Open the room from the clipboard?',
-			'settings.clipboardRoomDesc' => ({required Object platform, required Object roomId}) => 'Found a ${platform} room ${roomId}. Open it?',
 			_ => null,
 		} ?? switch (path) {
+			'settings.clipboardRoomTitle' => 'Open the room from the clipboard?',
+			'settings.clipboardRoomDesc' => ({required Object platform, required Object roomId}) => 'Found a ${platform} room ${roomId}. Open it?',
 			'settings.clipboardRoomOpen' => 'Open room',
 			'settings.backgroundAudioOnly' => 'Audio only in background',
 			'settings.backgroundAudioOnlyDesc' => 'Background keeps the sound only; picture returns on resume.',
@@ -9808,10 +9812,10 @@ extension on TranslationsEn {
 			'vod.views' => 'Views',
 			'vod.score' => 'Rating',
 			'vod.danmaku' => 'Danmaku',
-			'vod.likes' => 'Likes',
-			'vod.coins' => 'Coins',
 			_ => null,
 		} ?? switch (path) {
+			'vod.likes' => 'Likes',
+			'vod.coins' => 'Coins',
 			'vod.favorites' => 'Favourites',
 			'vod.likeNow' => 'Like',
 			'vod.liked' => 'Liked',

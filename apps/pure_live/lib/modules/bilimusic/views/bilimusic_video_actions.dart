@@ -203,33 +203,45 @@ Widget biliVideoRow(
     rankAccent: rankAccent,
     onPlay: () => unawaited(biliPlayVideo(context, ref, video, contextList: contextList)),
     trailing: [
-      DsButton.icon(
-        variant: DsButtonVariant.ghost,
-        size: DsSize.sm,
-        semanticLabel: t.bilimusic.playNext,
-        icon: const DsIcon(DsIcons.listStart, size: 15),
-        onPressed: () => unawaited(biliPlayNextVideo(context, ref, video)),
+      DsTooltip(
+        message: t.bilimusic.playNext,
+        child: DsButton.icon(
+          variant: DsButtonVariant.ghost,
+          size: DsSize.sm,
+          semanticLabel: t.bilimusic.playNext,
+          icon: const DsIcon(DsIcons.listStart, size: 15),
+          onPressed: () => unawaited(biliPlayNextVideo(context, ref, video)),
+        ),
       ),
-      DsButton.icon(
-        variant: DsButtonVariant.ghost,
-        size: DsSize.sm,
-        semanticLabel: t.bilimusic.collect,
-        icon: DsIcon(DsIcons.heart, size: 15, color: isFav ? colors.danger.fill : null),
-        onPressed: () => unawaited(biliFavoriteVideo(context, ref, video)),
+      DsTooltip(
+        message: t.bilimusic.collect,
+        child: DsButton.icon(
+          variant: DsButtonVariant.ghost,
+          size: DsSize.sm,
+          semanticLabel: t.bilimusic.collect,
+          icon: DsIcon(DsIcons.heart, size: 15, color: isFav ? colors.danger.fill : null),
+          onPressed: () => unawaited(biliFavoriteVideo(context, ref, video)),
+        ),
       ),
-      DsButton.icon(
-        variant: DsButtonVariant.ghost,
-        size: DsSize.sm,
-        semanticLabel: t.bilimusic.addToPlaylist,
-        icon: const DsIcon(DsIcons.listPlus, size: 15),
-        onPressed: () => unawaited(biliAddVideoToPlaylist(context, ref, video)),
+      DsTooltip(
+        message: t.bilimusic.addToPlaylist,
+        child: DsButton.icon(
+          variant: DsButtonVariant.ghost,
+          size: DsSize.sm,
+          semanticLabel: t.bilimusic.addToPlaylist,
+          icon: const DsIcon(DsIcons.listPlus, size: 15),
+          onPressed: () => unawaited(biliAddVideoToPlaylist(context, ref, video)),
+        ),
       ),
-      DsButton.icon(
-        variant: DsButtonVariant.ghost,
-        size: DsSize.sm,
-        semanticLabel: t.bilimusic.download,
-        icon: DsIcon(DsIcons.download, size: 15, color: isOffline ? colors.success.fill : null),
-        onPressed: () => unawaited(biliDownloadVideo(context, ref, video)),
+      DsTooltip(
+        message: t.bilimusic.download,
+        child: DsButton.icon(
+          variant: DsButtonVariant.ghost,
+          size: DsSize.sm,
+          semanticLabel: t.bilimusic.download,
+          icon: DsIcon(DsIcons.download, size: 15, color: isOffline ? colors.success.fill : null),
+          onPressed: () => unawaited(biliDownloadVideo(context, ref, video)),
+        ),
       ),
     ],
   );
