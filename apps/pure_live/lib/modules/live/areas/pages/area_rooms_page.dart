@@ -1,4 +1,5 @@
 import 'dart:async' show unawaited;
+import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/material.dart';
@@ -114,7 +115,12 @@ final class _AreaRoomsPageState extends ConsumerState<AreaRoomsPage> {
         Expanded(child: content),
         if (open.hidden > 0 && !showUnplayable)
           Padding(
-            padding: EdgeInsets.fromLTRB(inset, DsSpace.s8, inset, wide ? DsSpace.s4 : DsSpace.s20),
+            padding: EdgeInsets.fromLTRB(
+              inset,
+              DsSpace.s8,
+              inset,
+              math.max(wide ? DsSpace.s4 : DsSpace.s20, MediaQuery.paddingOf(context).bottom),
+            ),
             child: Row(
               spacing: DsSpace.s8,
               children: [

@@ -293,7 +293,7 @@ final class _ScrollEdgeControlsState extends State<ScrollEdgeControls> {
             if (_scrollable && widget.showControls)
               Positioned(
                 key: const ValueKey('scrollEdgeButtons'),
-                right: _inset,
+                right: _inset + MediaQuery.paddingOf(context).right,
                 bottom: _inset + MediaQuery.paddingOf(context).bottom,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,

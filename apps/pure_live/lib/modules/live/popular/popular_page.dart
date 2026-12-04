@@ -376,7 +376,12 @@ final class _PlatformFeedState extends ConsumerState<_PlatformFeed> {
     // turns the setting over so they show.
     final hiddenNote = state.hidden > 0 && !ref.watch(showUnplayableProvider)
         ? Padding(
-            padding: EdgeInsets.fromLTRB(inset, DsSpace.s8, inset, wide ? DsSpace.s4 : DsSpace.s20),
+            padding: EdgeInsets.fromLTRB(
+              inset,
+              DsSpace.s8,
+              inset,
+              math.max(wide ? DsSpace.s4 : DsSpace.s20, MediaQuery.paddingOf(context).bottom),
+            ),
             child: Row(
               spacing: DsSpace.s8,
               children: [
@@ -425,7 +430,12 @@ final class _PlatformFeedState extends ConsumerState<_PlatformFeed> {
         // A single page with nothing behind it has nothing to turn.
         if (pages > 1)
           Padding(
-            padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s12),
+            padding: EdgeInsets.fromLTRB(
+              inset,
+              DsSpace.s12,
+              inset,
+              math.max(DsSpace.s12, MediaQuery.paddingOf(context).bottom),
+            ),
             child: Center(
               child: DsPagination(
                 page: shownPage,
@@ -632,7 +642,12 @@ final class _InlineSearchFeedState extends ConsumerState<_InlineSearchFeed> {
         // A single page with nothing behind it has nothing to turn.
         if (pages > 1)
           Padding(
-            padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s12),
+            padding: EdgeInsets.fromLTRB(
+              inset,
+              DsSpace.s12,
+              inset,
+              math.max(DsSpace.s12, MediaQuery.paddingOf(context).bottom),
+            ),
             child: Center(
               child: DsPagination(
                 page: shown,

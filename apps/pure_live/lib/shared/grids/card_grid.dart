@@ -32,7 +32,10 @@ EdgeInsets feedGutter(
 }) {
   if (custom != null) return custom.resolve(Directionality.of(context));
   final inset = PageLayoutScope.insetOf(context);
-  return EdgeInsets.fromLTRB(inset, top, inset, bottom);
+  // The glass tab shell floats its nav bar over the page and names the
+  // covered strip in MediaQuery; the fallback keeps that strip clear too,
+  // so the wall's last row scrolls out from behind the capsule.
+  return EdgeInsets.fromLTRB(inset, top, inset, bottom + MediaQuery.paddingOf(context).bottom);
 }
 
 /// Fixed tiles keep their designed minimum, but grow with the viewer's text

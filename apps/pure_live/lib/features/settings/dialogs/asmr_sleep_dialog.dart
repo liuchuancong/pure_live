@@ -57,10 +57,13 @@ final class _AsmrSleepDialogState extends ConsumerState<_AsmrSleepDialog> {
       _applying = true;
     });
     // A running sleep session takes the new duration immediately; a future
-    // room reads the persisted value on open.
+    // room reads the persisted value on open. The notifiers are taken
+    // before the await: the dialog can close while the write is in flight,
+    // and a dead State's ref cannot be read afterwards.
+    final timerNotifier = ref.read(sleepTimerProvider.notifier);
     final timerActive = ref.read(sleepTimerProvider).endsAt != null;
     await ref.read(playbackSettingsProvider.notifier).setAsmrSleepMinutes(minutes);
-    if (timerActive) ref.read(sleepTimerProvider.notifier).start(minutes);
+    if (timerActive) timerNotifier.start(minutes);
     if (!mounted) return;
     Navigator.of(context).pop();
   }

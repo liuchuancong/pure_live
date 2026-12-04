@@ -3233,6 +3233,14 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get danmakuDisplayDescription => 'Who the chat list shows, what it keeps and how it is set.';
 	@override String get danmakuPreviewHint => 'The real engine drawing a sample with these settings.';
 	@override String get danmakuPreview => 'Danmaku style';
+	@override String get danmakuSampleLine1 => 'Alert: highlight incoming';
+	@override String get danmakuSampleLine2 => 'This shot looks amazing';
+	@override String get danmakuSampleLine3 => 'The streamer\'s voice is so soothing~';
+	@override String get danmakuSampleLine4 => '233333 what a moment';
+	@override String get danmakuSampleLine5 => 'The gift effects are dazzling!';
+	@override String get danmakuSampleLine6 => 'Bump this up so the ones after me can see it, this line runs long';
+	@override String get danmakuSamplePinnedTop => 'This is a pinned top danmaku';
+	@override String get danmakuSamplePinnedBottom => 'This is a pinned bottom danmaku';
 	@override String get danmakuSectionText => 'Text';
 	@override String get danmakuSectionEffects => 'Effects';
 	@override String get danmakuSectionLayout => 'Layout';
@@ -3318,6 +3326,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get pipDanmakuScaleAuto => 'Auto scale';
 	@override String get pipDanmakuScale => 'Manual scale';
 	@override String get styleReset => 'Reset to defaults';
+	@override String get styleResetDesc => 'Restores every danmaku style adjustment — text, effects, layout, performance, pinned lanes and PiP scale — to the defaults.';
 	@override String get preset => 'Preset';
 	@override String get windowGroup => 'Window';
 	@override String get roomWindow => 'Open rooms in their own windows';
@@ -3827,6 +3836,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get backgroundPreviewKind => 'Pictures and videos';
 	@override String get backgroundPreviewPrevious => 'Previous image';
 	@override String get backgroundPreviewNext => 'Next image';
+	@override String get backgroundPreviewShuffle => 'Fetch another one';
 	@override String get backgroundPreviewTitle => 'Wallpaper preview';
 	@override String get backgroundChange => 'Change background';
 	@override String get backgroundImage => 'Image';
@@ -3839,6 +3849,8 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get backgroundInvalidUrl => 'The address must be an http(s) link';
 	@override String get backgroundDropUnsupported => 'That file type is not supported';
 	@override String get backgroundImportFailed => 'Import failed';
+	@override String get backgroundRemoveTitle => 'Remove the imported file?';
+	@override String get backgroundRemoveDesc => 'The file\'s copy inside the app is deleted and the background falls back to the theme. The original file you picked is untouched.';
 	@override String get backgroundBusy => 'Copying the file…';
 	@override String get backgroundDisplay => 'Display';
 	@override String get backgroundFit => 'Fit';
@@ -8286,6 +8298,14 @@ extension on TranslationsEn {
 			'settings.danmakuDisplayDescription' => 'Who the chat list shows, what it keeps and how it is set.',
 			'settings.danmakuPreviewHint' => 'The real engine drawing a sample with these settings.',
 			'settings.danmakuPreview' => 'Danmaku style',
+			'settings.danmakuSampleLine1' => 'Alert: highlight incoming',
+			'settings.danmakuSampleLine2' => 'This shot looks amazing',
+			'settings.danmakuSampleLine3' => 'The streamer\'s voice is so soothing~',
+			'settings.danmakuSampleLine4' => '233333 what a moment',
+			'settings.danmakuSampleLine5' => 'The gift effects are dazzling!',
+			'settings.danmakuSampleLine6' => 'Bump this up so the ones after me can see it, this line runs long',
+			'settings.danmakuSamplePinnedTop' => 'This is a pinned top danmaku',
+			'settings.danmakuSamplePinnedBottom' => 'This is a pinned bottom danmaku',
 			'settings.danmakuSectionText' => 'Text',
 			'settings.danmakuSectionEffects' => 'Effects',
 			'settings.danmakuSectionLayout' => 'Layout',
@@ -8371,6 +8391,7 @@ extension on TranslationsEn {
 			'settings.pipDanmakuScaleAuto' => 'Auto scale',
 			'settings.pipDanmakuScale' => 'Manual scale',
 			'settings.styleReset' => 'Reset to defaults',
+			'settings.styleResetDesc' => 'Restores every danmaku style adjustment — text, effects, layout, performance, pinned lanes and PiP scale — to the defaults.',
 			'settings.preset' => 'Preset',
 			'settings.windowGroup' => 'Window',
 			'settings.roomWindow' => 'Open rooms in their own windows',
@@ -8728,6 +8749,8 @@ extension on TranslationsEn {
 			'settings.playerGuideChapterQuality' => 'Quality enhancement',
 			'settings.playerGuideChapterAudio' => 'Audio',
 			'settings.playerGuideChapterSymptoms' => 'Symptom table',
+			_ => null,
+		} ?? switch (path) {
 			'settings.playerGuideBadgeHwdec' => 'hwdec',
 			'settings.playerGuideBadgeVo' => 'vo',
 			'settings.playerGuideBadgeAo' => 'ao',
@@ -8737,8 +8760,6 @@ extension on TranslationsEn {
 			'settings.playerGuideEntryHardwareSwitchBody' => 'Let the GPU decode video instead of the CPU. Lower usage and heat when on; software decoding is the most compatible fallback and can be faster on old devices.',
 			'settings.playerGuideEntryHwdecTitle' => '--hwdec',
 			'settings.playerGuideEntryHwdecBody' => 'Which hardware decode path to use. auto tries everything (may glitch on some SoCs); auto-safe only whitelisted paths (recommended); -copy variants decode back into memory, needed by some filters and screenshots.',
-			_ => null,
-		} ?? switch (path) {
 			'settings.playerGuideEntryVoTitle' => '--vo',
 			'settings.playerGuideEntryVoBody' => 'Where mpv draws the picture. libmpv renders into the Flutter texture (embedded, default); gpu/gpu-next/direct3d open a standalone mpv window (outside the app); null renders nothing.',
 			'settings.playerGuideEntryAoTitle' => '--ao',
@@ -8882,6 +8903,7 @@ extension on TranslationsEn {
 			'settings.backgroundPreviewKind' => 'Pictures and videos',
 			'settings.backgroundPreviewPrevious' => 'Previous image',
 			'settings.backgroundPreviewNext' => 'Next image',
+			'settings.backgroundPreviewShuffle' => 'Fetch another one',
 			'settings.backgroundPreviewTitle' => 'Wallpaper preview',
 			'settings.backgroundChange' => 'Change background',
 			'settings.backgroundImage' => 'Image',
@@ -8894,6 +8916,8 @@ extension on TranslationsEn {
 			'settings.backgroundInvalidUrl' => 'The address must be an http(s) link',
 			'settings.backgroundDropUnsupported' => 'That file type is not supported',
 			'settings.backgroundImportFailed' => 'Import failed',
+			'settings.backgroundRemoveTitle' => 'Remove the imported file?',
+			'settings.backgroundRemoveDesc' => 'The file\'s copy inside the app is deleted and the background falls back to the theme. The original file you picked is untouched.',
 			'settings.backgroundBusy' => 'Copying the file…',
 			'settings.backgroundDisplay' => 'Display',
 			'settings.backgroundFit' => 'Fit',
@@ -9239,6 +9263,8 @@ extension on TranslationsEn {
 			'settings.backgroundMoreVideos' => 'More videos',
 			'settings.backgroundAutoPlay' => 'Autoplay',
 			'settings.backgroundPlayInterval' => 'Play interval',
+			_ => null,
+		} ?? switch (path) {
 			'settings.backgroundIntervalSeconds' => ({required Object count}) => '${count}s',
 			'settings.navHongguo' => 'Hongguo drama',
 			'settings.navHongguoInterface' => 'Cards & interface',
@@ -9251,8 +9277,6 @@ extension on TranslationsEn {
 			'settings.hongguoQuality' => 'Default quality',
 			'settings.hongguoQualityDesc' => 'The rendition an episode opens with.',
 			'settings.hongguoCardVisibleContent' => 'Card visible content',
-			_ => null,
-		} ?? switch (path) {
 			'settings.hongguoCardRank' => 'Board rank',
 			'settings.hongguoCardTags' => 'Source tags',
 			'settings.hongguoCardEpisodes' => 'Episode count',
@@ -9753,6 +9777,8 @@ extension on TranslationsEn {
 			'vod.setTailHere' => 'Mark the ending here',
 			'vod.clearSkipPoints' => 'Clear the marks',
 			'vod.subtitles' => 'Subtitles',
+			_ => null,
+		} ?? switch (path) {
 			'vod.subtitleOff' => 'Subtitles off',
 			'vod.subtitleAuto' => 'Generated',
 			'vod.subtitleNone' => 'This archive has no subtitle track.',
@@ -9765,8 +9791,6 @@ extension on TranslationsEn {
 			'vod.seekPreview' => 'Seek preview',
 			'vod.seekPreviewDesc' => 'A paused pointer on the line shows that frame and its time.',
 			'vod.silentNotice' => 'This rendition has picture only; pick another quality for sound.',
-			_ => null,
-		} ?? switch (path) {
 			'vod.opening' => 'Opening the video…',
 			'vod.openFailed' => 'The video could not be opened',
 			'vod.up' => 'Uploader',

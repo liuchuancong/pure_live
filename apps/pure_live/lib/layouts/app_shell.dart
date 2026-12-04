@@ -386,11 +386,7 @@ final class _AppShellState extends ConsumerState<AppShell> {
             end: 0,
             child: DsCount(
               count,
-              style: const DsCountStyle(
-                minSize: 15,
-                padding: EdgeInsets.symmetric(horizontal: DsSpace.s4),
-                textStyle: TextStyle(fontSize: 10, fontWeight: FontWeight.w600),
-              ),
+              style: const DsCountStyle(minSize: 15, padding: EdgeInsets.symmetric(horizontal: DsSpace.s4)),
             ),
           ),
         ],
@@ -589,7 +585,7 @@ final class _AppShellState extends ConsumerState<AppShell> {
         drawer: _drawer(context, t, tabs, rail, wallpaper),
         body: withPageLayout(
           WindowClassScope(
-            child: glass && atTab
+            child: glass && atTab && !widget.fullscreenContent
                 ? MediaQuery(
                     data: MediaQuery.of(context).copyWith(
                       padding: MediaQuery.paddingOf(context)

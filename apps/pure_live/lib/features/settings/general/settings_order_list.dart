@@ -119,13 +119,33 @@ class _SettingsOrderListState<T> extends State<SettingsOrderList<T>> {
     setState(() => _draft = [...draft]..removeAt(index));
   }
 
-  void _cancel() => setState(() => _draft = null);
+  void _fold() => setState(() => _draft = null);
+
+  /// The corner's cancel. A clean draft folds quietly; a changed one asks
+  /// the same question the back gesture asks — minus the pop.
+  Future<void> _cancel() async {
+    if (!_dirty) {
+      _fold();
+      return;
+    }
+    final t = context.t;
+    final discard = await showAppConfirm(
+      context: context,
+      title: t.settings.discardOrderTitle,
+      description: t.settings.discardOrderBody,
+      confirmLabel: t.settings.discardOrderAction,
+      cancelLabel: t.settings.keepEditingOrder,
+      destructive: true,
+    );
+    if (!discard || !mounted) return;
+    _fold();
+  }
 
   void _save() {
     final draft = _draft;
     if (draft == null) return;
     widget.onSave(draft);
-    _cancel();
+    _fold();
   }
 
   @override

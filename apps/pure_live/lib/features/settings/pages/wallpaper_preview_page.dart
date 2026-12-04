@@ -1332,7 +1332,7 @@ final class _WallpaperPreviewPageState extends ConsumerState<WallpaperPreviewPag
               icon: DsIcons.refreshCw,
               size: 28,
               onSurface: true,
-              semanticLabel: t.settings.backgroundPreviewNext,
+              semanticLabel: t.settings.backgroundPreviewShuffle,
               onPressed: _loading ? null : () => unawaited(_fetch()),
             );
             final controls = Row(

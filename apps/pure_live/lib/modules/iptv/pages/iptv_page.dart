@@ -118,7 +118,13 @@ final class _IptvPageState extends ConsumerState<IptvPage> {
     final libraryAsync = ref.watch(iptvLibraryProvider);
     final library = libraryAsync.value;
     if (libraryAsync.isLoading && library == null) {
-      return const SkeletonRows();
+      // The waiting face keeps the page's own gutter, as the channel
+      // skeleton below does — a fixed 16 sat inside the loaded rows' inset
+      // on a wide window.
+      return Padding(
+        padding: EdgeInsets.symmetric(horizontal: PageLayoutScope.insetOf(context), vertical: DsSpace.s16),
+        child: const SkeletonRows(),
+      );
     }
     if (libraryAsync.hasError && library == null) {
       return Center(
@@ -392,12 +398,7 @@ final class _ChannelsViewState extends ConsumerState<_ChannelsView> {
 /// The playlist picker and the sync verbs live in the page's top-left source
 /// row; this line is the list's own two controls and nothing else.
 final class _ChannelsToolbar extends ConsumerWidget {
-  const _ChannelsToolbar({
-    required this.channels,
-    required this.search,
-    required this.searchFocus,
-    this.groupsEntry,
-  });
+  const _ChannelsToolbar({required this.channels, required this.search, required this.searchFocus, this.groupsEntry});
 
   final IptvChannelsState channels;
   final TextEditingController search;
@@ -490,7 +491,13 @@ final class _ChannelsToolbar extends ConsumerWidget {
             // The search and the groups chip share the second line: two
             // filters of the same list, not two stray rows.
             if (groupsEntry != null)
-              Row(spacing: DsSpace.s8, children: [Expanded(child: field), groupsEntry!])
+              Row(
+                spacing: DsSpace.s8,
+                children: [
+                  Expanded(child: field),
+                  groupsEntry!,
+                ],
+              )
             else
               field,
           ],

@@ -34,6 +34,7 @@ import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/live/shield/shield.dart' show ShieldPane;
 import 'package:pure_live/shared/danmaku/danmaku.dart' show DanmakuSaveFormatsSection;
 import 'package:pure_live/shared/player/barrage_config.dart' show playerBarrageConfig;
+import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 /// The danmaku settings' categories: the flying layer's own controls, the
 /// chat list beside the picture, the face it draws in, and the shield.
@@ -340,8 +341,20 @@ final class _DanmakuStyleSettingsState extends ConsumerState<DanmakuStyleSetting
     );
   }
 
-  /// Restores every knob the flying layer owns, whichever category shows it.
-  void _resetAll() {
+  /// Restores every knob the flying layer owns, whichever category shows
+  /// it. One press turns nine knobs back at once, so it asks first — the
+  /// module's other reset verbs all do.
+  Future<void> _resetAll() async {
+    final t = context.t;
+    final confirmed = await showAppConfirm(
+      context: context,
+      title: t.settings.styleReset,
+      description: t.settings.styleResetDesc,
+      confirmLabel: t.common.confirm,
+      cancelLabel: t.common.cancel,
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
     unawaited(ref.read(danmakuStyleProvider.notifier).reset());
     unawaited(ref.read(danmakuFrameRateProvider.notifier).reset());
     unawaited(ref.read(danmakuFixedTopProvider.notifier).reset());
@@ -1017,19 +1030,20 @@ final class _DanmakuPreviewPageState extends ConsumerState<DanmakuPreviewPage> {
 
   /// The sample lines, cycled forever — what a room actually sends, so the
   /// long line shows the wrap and the coloured ones show what colour does.
-  static const List<_PreviewLine> _lines = [
-    _PreviewLine('前方高能预警', color: 0xFFFF4455),
-    _PreviewLine('这画面也太好看了吧'),
-    _PreviewLine('主播的声音很治愈啊～', color: 0xFF6BE58A),
-    _PreviewLine('233333 名场面来了'),
-    _PreviewLine('礼物特效好炫！', color: 0xFFFFD700),
-    _PreviewLine('顶上去给后来的人看看，这条比较长一点', color: 0xFF7FD4FF),
+  /// Global [t] reads the live locale: this runs in a timer, not a build.
+  List<_PreviewLine> get _lines => [
+    _PreviewLine(t.settings.danmakuSampleLine1, color: 0xFFFF4455),
+    _PreviewLine(t.settings.danmakuSampleLine2),
+    _PreviewLine(t.settings.danmakuSampleLine3, color: 0xFF6BE58A),
+    _PreviewLine(t.settings.danmakuSampleLine4),
+    _PreviewLine(t.settings.danmakuSampleLine5, color: 0xFFFFD700),
+    _PreviewLine(t.settings.danmakuSampleLine6, color: 0xFF7FD4FF),
   ];
 
   /// The two pinned lanes' sample lines.
-  static const List<(DanmakuPlacement, String)> _pinned = [
-    (DanmakuPlacement.top, '这是一条置顶弹幕'),
-    (DanmakuPlacement.bottom, '这是一条置底弹幕'),
+  List<(DanmakuPlacement, String)> get _pinned => [
+    (DanmakuPlacement.top, t.settings.danmakuSamplePinnedTop),
+    (DanmakuPlacement.bottom, t.settings.danmakuSamplePinnedBottom),
   ];
 
   @override

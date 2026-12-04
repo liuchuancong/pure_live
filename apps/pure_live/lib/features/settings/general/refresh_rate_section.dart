@@ -67,7 +67,10 @@ final class RefreshRateSection extends ConsumerWidget {
             leading: const DsIcon(DsIcons.gauge),
             title: t.settings.refreshRateMode,
             description: t.settings.refreshRateModeDesc,
-            value: modes.contains(state.mode) ? state.mode : modes.first,
+            // The real value in force: a mode the panel no longer offers
+            // selects nothing rather than dressing the first option up as
+            // the live one.
+            value: state.mode,
             options: [for (final mode in modes) (value: mode, label: _modeLabel(t, mode))],
             onChanged: (mode) => unawaited(_select(context, ref, mode)),
           )

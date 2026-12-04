@@ -4,6 +4,67 @@
 > C live(multiview/recorder/room)+iptv · D vod+huya · E hongguo+bilimusic ·
 > F layouts/settings/公共组件 · G 复检收口。只保留最近有效记录。
 
+## 轮次 F：layouts + settings + 公共弹窗/面板/空态/骨架 — 2026-12-04
+
+**审查范围**：`lib/layouts/` 19 文件（3.9k 行）、`lib/features/settings/` 全部 40 文件（19.8k 行）、
+`lib/shared/widgets/` 公共件（app_dialog/app_panel/skeletons/scroll_edge_controls 等骨架面板类）。
+公共组件复查：`showAppDialog`/`AppDialog`/`showAppPanel` 长内容滚动依赖 kit `DsDialog` 内部
+`Flexible+SingleChildScrollView`（已对 desen_ui-0.3.3 源码核实成立）；`PageLayoutScope` 健康。
+审查方式：3 个并行只读代理逐文件审 + 主会话逐项复核后修改。
+
+### 修复（18 项）
+
+| 文件 | 修复 |
+|---|---|
+| shared/grids/card_grid.dart | **DEVIATIONS E-3 扫尾**：`feedGutter` 默认分支底距固定 s24 → 并接 `MediaQuery.paddingOf(context).bottom`。一处修覆盖全部默认 gutter 网格页（popular×2/favorites×2/search×5/areas/area_rooms/hongguo 宽度计算不受影响——外部调用仅用 `.horizontal`），玻璃 tab 模式下最后一行可从悬浮胶囊后滚出 |
+| live/history/history_page.dart:118 | 骨架网格自定义 padding 底距 s24 → +MediaQuery bottom（同上口径） |
+| live/history/history_page.dart:336 | 分页行在 Expanded feed 下方 Column 固定底，玻璃模式被悬浮栏压住 → 底距 `math.max(s12, MediaQuery.bottom)` |
+| live/popular/popular_page.dart:379,428,635 | hiddenNote 行 + 两处分页行同宿主同修法 → `math.max` |
+| live/areas/pages/area_rooms_page.dart:117 | hiddenNote 行同修法（补 `dart:math` 导入） |
+| music/views/music_discover_view.dart:64 | 发现 tab 滚动底距 s24 → +MediaQuery bottom |
+| music/views/music_songlists_view.dart:659 | 歌单 tab 网格底距 s24 → +MediaQuery bottom |
+| layouts/app_shell.dart:387 | rail/底栏徽标 `DsCountStyle.textStyle` 钉死 fontSize:10（低于最小档 11）→ 删覆盖，用 kit 默认 11/w600 |
+| layouts/app_shell.dart:592 | 玻璃模式底栏避让 padding 注入条件 `glass && atTab` 漏 `!fullscreenContent`（extendBody/底栏都排除了全屏，唯独注入没排除，全屏页被多让 80px）→ 三处条件对齐 |
+| shared/widgets/skeletons.dart | ① SkeletonGrid 默认 padding 固定 16 → null 时解析 `PageLayoutScope.insetOf`（宽窗 16 vs 内容 20，骨架→内容切换整墙横跳 4px；iptv_page:298 同类先例注释在案）② SkeletonRows 第二根条固定 `width:140` 在 Expanded 内窄宿主溢出 → `ConstrainedBox(maxWidth:140)` |
+| modules/iptv/pages/iptv_page.dart:121 | 库加载骨架裸 `SkeletonRows()` 无页 gutter，与同文件 :298 已修的那处左右不对齐 → 同款 insetOf 包裹 |
+| shared/widgets/scroll_edge_controls.dart:296 | 回顶/回底悬浮钮 bottom 已避让、right 固定 20 → right 并接 `paddingOf.right`（横屏挖孔机型） |
+| settings/surface/settings_page.dart | ① 设置根页菜单列表/搜索结果列表底距固定 s24（settings 非 tab，shell 无底栏不 SafeArea，手势条压末行）→ +MediaQuery bottom ×2 ② **P2** 分类列表页 `_CategoryPage`/`SettingsCategoryPane` 直出 DsListSection 无滚动容器，横屏手机/大字号必溢出 → 包 `SingleChildScrollView`（底距一并并接） |
+| settings/panes/danmaku_panes.dart:344 | **P2** 「恢复默认」一键重置 9 个 provider 无确认（同批 sites/player_kernel/playback/room_card 重置全部有确认）→ `showAppConfirm(destructive: true)`，新键 `styleResetDesc` |
+| settings/panes/danmaku_panes.dart:1020 | 预览样例 8 句硬编码中文（room_card_pane 先例：预览样例走 Slang）→ 全部改走 Slang 键 `danmakuSampleLine1..6/PinnedTop/PinnedBottom`（const → getter，读全局 t 供 timer 用） |
+| settings/panes/background_panes.dart:1129 | **P2** 导入的壁纸/视频「删除」真删应用内副本文件却无确认（对照下载管理器删记录都确认）→ `showAppConfirm(destructive: true)`，新键 `backgroundRemoveTitle/Desc` |
+| settings/pages/wallpaper_preview_page.dart:1335 | 随机图「换一张」semanticLabel 误用 `backgroundPreviewNext`（读屏两个"下一张"无法区分）→ 新键 `backgroundPreviewShuffle` |
+| settings/pages/font_manager_page.dart:913 | 预览占位 `fontSize:10` 钉死 → 继承 caption |
+| settings/dialogs/twitch_languages_dialog.dart:32 | 语言摘要 `join('、')` 英文环境出中文顿号 → 照搬 audience pane 的 locale 分支 |
+| settings/general/settings_order_list.dart:122 | 排序草稿「取消」直接丢弃 dirty 草稿，与返回手势的确认双标 → dirty 时走同一 `showAppConfirm`（保存路径 `_fold` 静默不问） |
+| settings/dialogs/asmr_sleep_dialog.dart:62 | await 之后、mounted 检查之前 `ref.read`（对话框关闭窗口期抛 disposed）→ notifier 在 await 前取出 |
+| settings/general/refresh_rate_section.dart:70 | 实际模式不在可选集合时谎报第一档为当前值 → 传真实 `state.mode`（SegmentedRow 契约：未命中即全不选中） |
+
+### i18n
+
+新增 12 键（zh/en 同步）：`settings.styleResetDesc`、`settings.backgroundPreviewShuffle`、
+`settings.backgroundRemoveTitle/Desc`、`settings.danmakuSampleLine1..6`、
+`settings.danmakuSamplePinnedTop/PinnedBottom`；`dart run slang` 重新生成 translations*.g.dart。
+
+### 检查过、无需改动（要点）
+
+- layouts 全系：app_layout（空菜单回退已核实）、title_bar（窄窗先撤 trail 防溢出）、sidebar_resizer（clamp 防护）、page_head_actions（Flexible+横滚到位）、tv/*（dialog 防连环、exit_confirm cancel=secondary 符合基线）、liquid_glass（白 rim 黑影为玻璃覆盖层豁免）、page_inline_search、location_breadcrumb、tv_input_field/tv_focusable/tv_grow_on_focus。
+- 公共件：app_dialog（floor 是 minHeight 不阻断 kit 滚动；showAppConfirm cancel=secondary）、app_panel（scrollable 默认 true）、app_dialog_host、choice_dialog、module_page_head、page_header（SafeArea(top) 契约）、page_surface、section_header、inline_filter_bar（insetOf 正例）、action_panel、chrome_icon_button、pull_to_refresh、refresh_progress_bar、guide_chapter、cover_fallback。
+- settings：settings_search（纯检索语料）、settings_sections/navigation（纯注册表/路由）、settings_widgets（惯例源头自身达标）、settings_preview（硬编码色全在豁免档；窄窗 PopScope 先收面板）、browse/ 5 文件与 danmaku/ 7 文件（纯 provider 无 UI）、tv_preferences、window_size_row（弹窗宽度钳制齐全）、auto_shutdown_section（toggle 豁免）、data_cache_panes（清缓存确认齐全）、playback/player_kernel/sites_display/room_card/theme/general/audience/browse_sites panes（重置确认、Slang、分档全部达标）、color_picker/theme_color/danmaku_color/config_preview/live_alert_tags/prefer_platform dialogs（色板豁免/滚动钳制/空态齐全）、background_guide(_pane)/player_guide（文档页）、wallpaper_download_manager（inset/SafeArea/确认/空态全达标）、wallpaper_video_player（底栏在 SafeArea 内）、font_manager（删除有确认）。
+- 三条存疑不改记 DEVIATIONS：壁纸失败态三处形态不一、GitHub 镜像行删除无确认（可经恢复内置找回）、清除已存代理密码无确认。
+
+### 命令结果
+
+- `dart run slang`：成功（0.312s）
+- `dart format`（24 个本轮相关文件）：6 changed；areas_page.dart 为既有格式漂移与本轮无关，已 `git checkout` 还原出提交
+- `dart analyze lib`：**No issues found!**
+
+### 说明
+
+未做运行时视觉验证，等用户构建后实测。feedGutter 并接的底距在桌面玻璃模式同样生效
+（barOverlap=80px，悬浮胶囊本就压住内容）；分页行 max() 取设计间距与系统 inset 的较大者。
+
+---
+
 ## 轮次 E：hongguo（红果短剧）+ bilimusic（B站音乐） — 2026-12-04
 
 **审查范围**：`lib/modules/hongguo/` pages 5 + widgets 8 文件、`lib/modules/bilimusic/` pages 4 +

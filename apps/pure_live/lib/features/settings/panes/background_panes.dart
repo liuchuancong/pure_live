@@ -1070,7 +1070,6 @@ final class _BackgroundDevicePaneState extends ConsumerState<BackgroundDevicePan
   Widget build(BuildContext context) {
     final t = context.t;
     final settings = ref.watch(backgroundSettingsProvider);
-    final controller = ref.read(backgroundSettingsProvider.notifier);
     final muted = DsTheme.of(context).typography.caption.copyWith(color: DsTheme.colorsOf(context).textMuted);
     final video = _kind == BackgroundMediaKind.video;
     return Column(
@@ -1126,12 +1125,29 @@ final class _BackgroundDevicePaneState extends ConsumerState<BackgroundDevicePan
           onDraggingChanged: (value) => setState(() => video ? _videoDragging = value : _imageDragging = value),
           onBrowse: _upload,
           onSubmit: () => _previewTyped(video: video),
-          onRemove: () => controller.removeFile(image: !video),
+          onRemove: () => unawaited(_removeImported(image: !video)),
           onPreview: (path) => _preview(_itemOf(path, video: video)),
           onDrop: _drop,
         ),
       ],
     );
+  }
+
+  /// Removing an imported file deletes the app's own copy for real and the
+  /// background falls back to the theme — the viewer's original file stays,
+  /// but the copy and the tuning around it don't, so it asks first.
+  Future<void> _removeImported({required bool image}) async {
+    final t = context.t;
+    final confirmed = await showAppConfirm(
+      context: context,
+      title: t.settings.backgroundRemoveTitle,
+      description: t.settings.backgroundRemoveDesc,
+      confirmLabel: t.common.delete,
+      cancelLabel: t.common.cancel,
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
+    ref.read(backgroundSettingsProvider.notifier).removeFile(image: image);
   }
 
   /// One media source: the whole card is the drop zone (drag anywhere on it),

@@ -115,7 +115,7 @@ final class _HistoryPageState extends ConsumerState<HistoryPage> {
         crossSpacing: settings.crossSpacing,
         mainSpacing: settings.mainSpacing,
         isLoading: true,
-        padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24),
+        padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
         itemBuilder: (_, _) => const SizedBox.shrink(),
       );
     }
@@ -333,7 +333,12 @@ final class _HistoryPageState extends ConsumerState<HistoryPage> {
         // One page of records has no page to turn.
         if (lastPage > 1)
           Padding(
-            padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s12),
+            padding: EdgeInsets.fromLTRB(
+              inset,
+              DsSpace.s12,
+              inset,
+              math.max(DsSpace.s12, MediaQuery.paddingOf(context).bottom),
+            ),
             child: Center(
               child: DsPagination(
                 page: page,
@@ -676,27 +681,15 @@ final class _Header extends ConsumerWidget {
           child: Text(t.history.filter),
         );
         final narrowActions = <Widget>[
-          HeadVerb(
-            icon: DsIcons.refreshCw,
-            label: t.history.refresh,
-            onPressed: busy || total == 0 ? null : onRefresh,
-          ),
+          HeadVerb(icon: DsIcons.refreshCw, label: t.history.refresh, onPressed: busy || total == 0 ? null : onRefresh),
           HeadVerb(
             icon: DsIcons.filter,
             label: t.history.filter,
             onPressed: total == 0 && !filtering ? null : onOpenFilter,
           ),
-          HeadVerb(
-            icon: DsIcons.slidersHorizontal,
-            label: t.navigation.settings,
-            onPressed: busy ? null : onEditLimit,
-          ),
+          HeadVerb(icon: DsIcons.slidersHorizontal, label: t.navigation.settings, onPressed: busy ? null : onEditLimit),
           layoutHeadVerb(context, ref),
-          HeadVerb(
-            icon: DsIcons.trash2,
-            label: t.history.clear,
-            onPressed: busy || !canClear ? null : onClear,
-          ),
+          HeadVerb(icon: DsIcons.trash2, label: t.history.clear, onPressed: busy || !canClear ? null : onClear),
         ];
         // A stacked toolbar hands the filter and the rest to the shell's head
         // line; this row keeps the count alone.

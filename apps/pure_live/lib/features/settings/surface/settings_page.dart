@@ -82,9 +82,7 @@ final class SettingsPage extends ConsumerWidget {
       // The opened pane carries no title head of its own: the shell's
       // breadcrumb already names the page, and the pane's group headers
       // organize its rows.
-      body: open
-          ? SettingsSectionPane(key: ValueKey(section), section: section)
-          : const _CategoryPage(),
+      body: open ? SettingsSectionPane(key: ValueKey(section), section: section) : const _CategoryPage(),
     );
   }
 }
@@ -117,18 +115,22 @@ final class _CategoryPage extends ConsumerWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: kSettingsContentMaxWidth),
         child: Padding(
-          padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s24),
-          child: DsListSection(
-            children: [
-              for (final section in group.sections)
-                DsListRow(
-                  leading: DsIcon(section.icon),
-                  title: Text(section.label(t)),
-                  description: Text(section.description(t)),
-                  showChevron: true,
-                  onPressed: () => openSettingsSection(ref, section),
-                ),
-            ],
+          padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
+          // The list scrolls: a big group on a short viewport (a landscape
+          // phone, grown type) keeps every row reachable instead of tearing.
+          child: SingleChildScrollView(
+            child: DsListSection(
+              children: [
+                for (final section in group.sections)
+                  DsListRow(
+                    leading: DsIcon(section.icon),
+                    title: Text(section.label(t)),
+                    description: Text(section.description(t)),
+                    showChevron: true,
+                    onPressed: () => openSettingsSection(ref, section),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -259,18 +261,22 @@ final class SettingsCategoryPane extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: kSettingsContentMaxWidth),
         child: Padding(
-          padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s24),
-          child: DsListSection(
-            children: [
-              for (final section in group.sections)
-                DsListRow(
-                  leading: DsIcon(section.icon),
-                  title: Text(section.label(t)),
-                  description: Text(section.description(t)),
-                  showChevron: true,
-                  onPressed: () => onOpen(section),
-                ),
-            ],
+          padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
+          // Scrolls for the same reason the shell's category page does: a
+          // short viewport keeps every row reachable instead of tearing.
+          child: SingleChildScrollView(
+            child: DsListSection(
+              children: [
+                for (final section in group.sections)
+                  DsListRow(
+                    leading: DsIcon(section.icon),
+                    title: Text(section.label(t)),
+                    description: Text(section.description(t)),
+                    showChevron: true,
+                    onPressed: () => onOpen(section),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -331,7 +337,7 @@ final class _SectionSearchResults extends StatelessWidget {
     }
     final inset = PageLayoutScope.insetOf(context);
     return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(inset, DsSpace.s16, inset, DsSpace.s24),
+      padding: EdgeInsets.fromLTRB(inset, DsSpace.s16, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
       child: _SettingsColumn(
         spacing: DsSpace.s16,
         children: [
@@ -383,7 +389,7 @@ final class _SettingsMenuList extends ConsumerWidget {
         PageLayoutScope.insetOf(context),
         DsSpace.s12,
         PageLayoutScope.insetOf(context),
-        DsSpace.s24,
+        DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
       ),
       child: _SettingsColumn(
         children: [

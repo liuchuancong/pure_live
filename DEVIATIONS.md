@@ -3,6 +3,27 @@
 > 规则：涉及金额、权限、数据一致性、数据迁移、业务规则变更的问题只记录、不自动修改；
 > 或经判断属刻意设计、改动收益低于风险的事项，留待人工决策。
 
+## 2026-12-04 轮次 F（layouts / settings / 公共组件）
+
+1. **壁纸三处失败态形态不一**
+   - 位置：`wallpaper_preview_page.dart:1750+` 手拼 `_FailureView`（重试键 `t.wallpaper.retry`）、
+     `background_panes.dart:807` `DsEmptyState`+`t.common.retry`、`wallpaper_video_player.dart:396+`
+     仅 icon+retry 无标题。
+   - 未自动修改的原因：媒体舞台上的失败态刻意轻量化可辩护；统一到 DsEmptyState 会改变浮层观感，
+     无运行时验证手段，方向（统一组件 vs 保留轻量）待人工决策。
+
+2. **GitHub 镜像行删除无确认**
+   - 位置：`features/settings/panes/github_mirror_pane.dart:114-126`
+   - 现象：内置镜像删后可经「恢复内置」一键找回，自定义镜像重输 URL 即恢复，破坏面小；成熟工具
+     对列表项删除通常不二次确认；但同范围「删除字体」有确认，口径可再斟酌。
+   - 未自动修改的原因：属交互口径取舍（可逆性充分），从严加确认反而与行业惯例不一致。
+
+3. **「清除已保存代理密码」无确认**
+   - 位置：`features/settings/panes/network_pane.dart:183-190`
+   - 现象：密码清空不可恢复，行本身已标 destructive 样式并带描述；主流浏览器/系统代理设置对该类
+     单字段清除一般也不确认。
+   - 未自动修改的原因：涉及凭证数据（数据一致性敏感区），按规则记录待人工决策。
+
 ## 2026-12-04 轮次 E（hongguo / bilimusic）
 
 1. **红果设置「重置设备」无确认弹窗**
@@ -21,9 +42,10 @@
 
 3. **玻璃模式 tab 页滚动列表固定底边距（跨模块）**
    - 位置：shell（`app_shell.dart:593-599`）在玻璃模式给 tab 页注入 `padding.bottom = safeBottom +
-     barOverlap`，但多数列表仍写死 `DsSpace.s24` 底边距。本轮已修 hongguo/bilimusic 两模块全部
-     列表；live（history 等）与 music 部分列表仍是固定值。
-   - 未自动修改的原因：跨 A/B 两轮已审过的模块，超出本轮范围；留待 F/G 轮统一扫尾。
+     barOverlap`，但多数列表仍写死 `DsSpace.s24` 底边距。E 轮已修 hongguo/bilimusic 两模块全部
+     列表；live（history 等）与 music 部分列表留待 F/G 轮统一扫尾。
+   - **✅ 已于轮次 F 修复**：`feedGutter` 默认分支统一并接 MediaQuery bottom（card_grid.dart），
+     history/popular/area_rooms 固定底行与 music 两列表单独补齐；本条关闭。
 
 4. **红果下载页 build 期间同步扫盘**
    - 位置：`apps/pure_live/lib/modules/hongguo/pages/hongguo_downloads_page.dart:239-242`

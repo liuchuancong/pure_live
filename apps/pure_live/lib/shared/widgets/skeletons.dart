@@ -1,5 +1,6 @@
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
+import 'package:pure_live/layouts/page_layout_scope.dart';
 
 /// The loading shapes the data pages settle into: the grid of cover blocks a
 /// wall of cards becomes, and the rows of face-and-words a list becomes —
@@ -10,7 +11,7 @@ final class SkeletonGrid extends StatelessWidget {
   const SkeletonGrid({
     this.tiles = 12,
     this.childAspectRatio = 16 / 13,
-    this.padding = const EdgeInsets.all(DsSpace.s16),
+    this.padding,
     this.crossAxisSpacing = DsSpace.s12,
     this.mainAxisSpacing = DsSpace.s12,
     super.key,
@@ -22,14 +23,18 @@ final class SkeletonGrid extends StatelessWidget {
   /// The block's tile shape, the room card's own.
   final double childAspectRatio;
 
-  final EdgeInsetsGeometry padding;
+  /// Null keeps the page gutter the loaded grid will use, so the wall
+  /// doesn't jump sideways when the skeleton hands over — a fixed 16 sat
+  /// inside [PageLayoutScope.insetOf]'s 20 on a wide window.
+  final EdgeInsetsGeometry? padding;
   final double crossAxisSpacing;
   final double mainAxisSpacing;
 
   @override
   Widget build(BuildContext context) {
+    final effective = padding ?? EdgeInsets.all(PageLayoutScope.insetOf(context));
     return GridView.builder(
-      padding: padding,
+      padding: effective,
       physics: const NeverScrollableScrollPhysics(),
       gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: 240,
@@ -69,13 +74,18 @@ final class SkeletonRows extends StatelessWidget {
               spacing: DsSpace.s12,
               children: [
                 DsSkeleton.circle(size: leading),
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     spacing: DsSpace.s8,
                     children: [
-                      DsSkeleton(width: double.infinity, height: 14),
-                      DsSkeleton(width: 140, height: 12),
+                      const DsSkeleton(width: double.infinity, height: 14),
+                      // The short bar cedes to a narrower host instead of
+                      // tearing the row's column.
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 140),
+                        child: const DsSkeleton(width: double.infinity, height: 12),
+                      ),
                     ],
                   ),
                 ),

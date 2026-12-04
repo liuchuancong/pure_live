@@ -9209,6 +9209,30 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '弹幕样式'
 	String get danmakuPreview => '弹幕样式';
 
+	/// zh-CN: '前方高能预警'
+	String get danmakuSampleLine1 => '前方高能预警';
+
+	/// zh-CN: '这画面也太好看了吧'
+	String get danmakuSampleLine2 => '这画面也太好看了吧';
+
+	/// zh-CN: '主播的声音很治愈啊～'
+	String get danmakuSampleLine3 => '主播的声音很治愈啊～';
+
+	/// zh-CN: '233333 名场面来了'
+	String get danmakuSampleLine4 => '233333 名场面来了';
+
+	/// zh-CN: '礼物特效好炫！'
+	String get danmakuSampleLine5 => '礼物特效好炫！';
+
+	/// zh-CN: '顶上去给后来的人看看，这条比较长一点'
+	String get danmakuSampleLine6 => '顶上去给后来的人看看，这条比较长一点';
+
+	/// zh-CN: '这是一条置顶弹幕'
+	String get danmakuSamplePinnedTop => '这是一条置顶弹幕';
+
+	/// zh-CN: '这是一条置底弹幕'
+	String get danmakuSamplePinnedBottom => '这是一条置底弹幕';
+
 	/// zh-CN: '文字'
 	String get danmakuSectionText => '文字';
 
@@ -9463,6 +9487,9 @@ class Translations$settings$zh_CN {
 
 	/// zh-CN: '恢复默认'
 	String get styleReset => '恢复默认';
+
+	/// zh-CN: '将弹幕样式的全部调整（文字、效果、布局、性能、置顶置底与画中画缩放）恢复为默认值。'
+	String get styleResetDesc => '将弹幕样式的全部调整（文字、效果、布局、性能、置顶置底与画中画缩放）恢复为默认值。';
 
 	/// zh-CN: '预设'
 	String get preset => '预设';
@@ -10991,6 +11018,9 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '下一张'
 	String get backgroundPreviewNext => '下一张';
 
+	/// zh-CN: '换一张'
+	String get backgroundPreviewShuffle => '换一张';
+
 	/// zh-CN: '壁纸预览'
 	String get backgroundPreviewTitle => '壁纸预览';
 
@@ -11023,6 +11053,12 @@ class Translations$settings$zh_CN {
 
 	/// zh-CN: '导入失败'
 	String get backgroundImportFailed => '导入失败';
+
+	/// zh-CN: '删除导入的文件？'
+	String get backgroundRemoveTitle => '删除导入的文件？';
+
+	/// zh-CN: '将从应用中删除该文件的副本，背景回落到主题底色；你选择的原始文件不受影响。'
+	String get backgroundRemoveDesc => '将从应用中删除该文件的副本，背景回落到主题底色；你选择的原始文件不受影响。';
 
 	/// zh-CN: '拖入的文件类型不支持'
 	String get backgroundDropUnsupported => '拖入的文件类型不支持';
@@ -17913,6 +17949,14 @@ extension on Translations {
 			'settings.danmakuDisplayDescription' => '聊天列表显示谁、显示什么、怎么排。',
 			'settings.danmakuPreviewHint' => '真实引擎按当前设置绘制的样例。',
 			'settings.danmakuPreview' => '弹幕样式',
+			'settings.danmakuSampleLine1' => '前方高能预警',
+			'settings.danmakuSampleLine2' => '这画面也太好看了吧',
+			'settings.danmakuSampleLine3' => '主播的声音很治愈啊～',
+			'settings.danmakuSampleLine4' => '233333 名场面来了',
+			'settings.danmakuSampleLine5' => '礼物特效好炫！',
+			'settings.danmakuSampleLine6' => '顶上去给后来的人看看，这条比较长一点',
+			'settings.danmakuSamplePinnedTop' => '这是一条置顶弹幕',
+			'settings.danmakuSamplePinnedBottom' => '这是一条置底弹幕',
 			'settings.danmakuSectionText' => '文字',
 			'settings.danmakuSectionEffects' => '效果',
 			'settings.danmakuSectionLayout' => '布局',
@@ -17998,6 +18042,7 @@ extension on Translations {
 			'settings.pipDanmakuScaleAuto' => '自动比例',
 			'settings.pipDanmakuScale' => '手动比例',
 			'settings.styleReset' => '恢复默认',
+			'settings.styleResetDesc' => '将弹幕样式的全部调整（文字、效果、布局、性能、置顶置底与画中画缩放）恢复为默认值。',
 			'settings.preset' => '预设',
 			'settings.windowGroup' => '窗口',
 			'settings.roomWindow' => '直播间在独立窗口打开',
@@ -18355,6 +18400,8 @@ extension on Translations {
 			'settings.playerGuideChapterQuality' => '画质增强',
 			'settings.playerGuideChapterAudio' => '声音',
 			'settings.playerGuideChapterSymptoms' => '症状对照',
+			_ => null,
+		} ?? switch (path) {
 			'settings.playerGuideBadgeHwdec' => 'hwdec',
 			'settings.playerGuideBadgeVo' => 'vo',
 			'settings.playerGuideBadgeAo' => 'ao',
@@ -18364,8 +18411,6 @@ extension on Translations {
 			'settings.playerGuideEntryHardwareSwitchBody' => '让显卡代替 CPU 解码视频。开启后 CPU 占用低、发热小；关闭则走软解，兼容性最好，老机器反而可能更流畅。',
 			'settings.playerGuideEntryHwdecTitle' => '--hwdec',
 			'settings.playerGuideEntryHwdecBody' => '具体用哪种硬解路径。auto 全部尝试（个别机型可能花屏）；auto-safe 只用白名单内的安全路径（推荐）；带 -copy 的变体把解码结果拷回内存，滤镜和截图需要它。',
-			_ => null,
-		} ?? switch (path) {
 			'settings.playerGuideEntryVoTitle' => '--vo',
 			'settings.playerGuideEntryVoBody' => 'mpv 把画面画到哪里。libmpv 画进 Flutter 纹理（内嵌播放器，默认）；gpu/gpu-next/direct3d 会打开独立的 mpv 原生窗口（不在应用画面内）；null 不渲染画面。',
 			'settings.playerGuideEntryAoTitle' => '--ao',
@@ -18509,6 +18554,7 @@ extension on Translations {
 			'settings.backgroundPreviewKind' => '图片与视频',
 			'settings.backgroundPreviewPrevious' => '上一张',
 			'settings.backgroundPreviewNext' => '下一张',
+			'settings.backgroundPreviewShuffle' => '换一张',
 			'settings.backgroundPreviewTitle' => '壁纸预览',
 			'settings.backgroundChange' => '更换背景',
 			'settings.backgroundImage' => '图片',
@@ -18520,6 +18566,8 @@ extension on Translations {
 			'settings.backgroundApply' => '应用',
 			'settings.backgroundInvalidUrl' => '地址需要是 http(s) 链接',
 			'settings.backgroundImportFailed' => '导入失败',
+			'settings.backgroundRemoveTitle' => '删除导入的文件？',
+			'settings.backgroundRemoveDesc' => '将从应用中删除该文件的副本，背景回落到主题底色；你选择的原始文件不受影响。',
 			'settings.backgroundDropUnsupported' => '拖入的文件类型不支持',
 			'settings.backgroundBusy' => '正在复制文件…',
 			'settings.backgroundDisplay' => '显示',
@@ -18866,6 +18914,8 @@ extension on Translations {
 			'settings.backgroundMoreVideos' => '更多视频',
 			'settings.backgroundAutoPlay' => '自动播放',
 			'settings.backgroundPlayInterval' => '播放间隔',
+			_ => null,
+		} ?? switch (path) {
 			'settings.backgroundIntervalSeconds' => ({required Object count}) => '${count} 秒',
 			'settings.navHongguo' => '红果短剧',
 			'settings.navHongguoInterface' => '卡片与界面',
@@ -18878,8 +18928,6 @@ extension on Translations {
 			'settings.hongguoQuality' => '默认清晰度',
 			'settings.hongguoQualityDesc' => '打开剧集时优先的清晰度。',
 			'settings.hongguoCardVisibleContent' => '卡片显示内容',
-			_ => null,
-		} ?? switch (path) {
 			'settings.hongguoCardRank' => '榜单排名',
 			'settings.hongguoCardTags' => '来源标签',
 			'settings.hongguoCardEpisodes' => '集数',
@@ -19380,6 +19428,8 @@ extension on Translations {
 			'vod.setTailHere' => '把这里设为片尾点',
 			'vod.clearSkipPoints' => '清除标记',
 			'vod.subtitles' => '字幕',
+			_ => null,
+		} ?? switch (path) {
 			'vod.subtitleOff' => '关闭字幕',
 			'vod.subtitleAuto' => '自动生成',
 			'vod.subtitleNone' => '这个视频没有字幕轨。',
@@ -19392,8 +19442,6 @@ extension on Translations {
 			'vod.seekPreview' => '进度条预览',
 			'vod.seekPreviewDesc' => '指针停在进度条上时，显示那一帧的画面和它的时间。',
 			'vod.silentNotice' => '这个清晰度只有画面，没有声音；换一个清晰度试试。',
-			_ => null,
-		} ?? switch (path) {
 			'vod.opening' => '正在打开视频…',
 			'vod.openFailed' => '视频打开失败',
 			'vod.up' => 'UP主',

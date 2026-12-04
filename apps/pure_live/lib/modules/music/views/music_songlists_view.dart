@@ -656,7 +656,7 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
         Expanded(
           child: MusicPlaylistGrid<MusicPlaylist>(
             items: playlists,
-            padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24),
+            padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
             itemBuilder: (context, playlist) => MusicPlaylistCard.own(
               playlist: playlist,
               onOpen: () => setState(() {

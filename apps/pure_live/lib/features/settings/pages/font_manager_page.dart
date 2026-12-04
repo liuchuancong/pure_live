@@ -910,7 +910,7 @@ final class _FontManagerPageState extends ConsumerState<FontManagerPage> {
             Text(
               t.settings.fontManagerPreviewPending,
               maxLines: 1,
-              style: theme.typography.caption.copyWith(fontSize: 10, color: colors.textSubtle),
+              style: theme.typography.caption.copyWith(color: colors.textSubtle),
             ),
         ],
       ),

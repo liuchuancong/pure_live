@@ -61,7 +61,7 @@ final class _MusicDiscoverViewState extends ConsumerState<MusicDiscoverView> {
       key: const PageStorageKey('music-discovery'),
       slivers: [
         SliverPadding(
-          padding: EdgeInsets.fromLTRB(inset, DsSpace.s8, inset, DsSpace.s24),
+          padding: EdgeInsets.fromLTRB(inset, DsSpace.s8, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
           sliver: SliverToBoxAdapter(
             child: Center(
               child: ConstrainedBox(

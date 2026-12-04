@@ -27,9 +27,12 @@ String twitchLanguageLabel(Translations t, String code) => switch (code) {
   _ => code,
 };
 
-/// A one-line summary of the current filter for the row.
-String twitchLanguagesSummary(Translations t, List<String> codes) =>
-    codes.isEmpty ? t.settings.twitchAllLanguages : [for (final code in codes) twitchLanguageLabel(t, code)].join('、');
+/// A one-line summary of the current filter for the row. The joiner follows
+/// the locale — the audience pane's own summary uses the same branch.
+String twitchLanguagesSummary(Translations t, List<String> codes) => codes.isEmpty
+    ? t.settings.twitchAllLanguages
+    : [for (final code in codes) twitchLanguageLabel(t, code)]
+          .join(LocaleSettings.currentLocale.languageCode == 'zh' ? '、' : ', ');
 
 /// Opens the language picker; answers the chosen codes, or null when the
 /// viewer cancelled.
