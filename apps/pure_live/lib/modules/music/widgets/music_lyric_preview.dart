@@ -448,7 +448,16 @@ final class _MusicDesktopLyricPreviewState extends ConsumerState<MusicDesktopLyr
                 child: Column(
                   children: [
                     // Miniature mirror of the floating control capsule.
-                    _DesktopLyricPreviewPill(accent: chromatic ? textColor : null, locked: settings.desktopLyricLocked),
+                    // The stage below bends, so does the capsule: a very
+                    // narrow pane would otherwise clip the fixed-intrinsic
+                    // row instead of shrinking it.
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: _DesktopLyricPreviewPill(
+                        accent: chromatic ? textColor : null,
+                        locked: settings.desktopLyricLocked,
+                      ),
+                    ),
                     const SizedBox(height: DsSpace.s12),
                     Expanded(
                       child: Opacity(
@@ -537,7 +546,7 @@ final class _DesktopLyricPreviewProgress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const labelStyle = TextStyle(fontSize: 10, color: Color(0xB8E2E8F4), fontFeatures: [FontFeature.tabularFigures()]);
+    const labelStyle = TextStyle(fontSize: 11, color: Color(0xB8E2E8F4), fontFeatures: [FontFeature.tabularFigures()]);
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 320),
       child: Row(

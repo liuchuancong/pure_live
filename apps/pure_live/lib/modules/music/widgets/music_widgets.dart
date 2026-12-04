@@ -729,7 +729,10 @@ DsIconData musicPlayModeIcon(audio.PlayMode mode) => switch (mode) {
 
 /// A path's last segment, for a device file or a download's output.
 String musicFileNameOf(String path) {
-  final separator = path.lastIndexOf(RegExp(r'[\/]'));
+  // The class matches both separators: on Windows the local paths and the
+  // download outputs carry `\`, and a `/`-only class leaves the whole path
+  // standing in for the file's name.
+  final separator = path.lastIndexOf(RegExp(r'[\\/]'));
   return separator < 0 ? path : path.substring(separator + 1);
 }
 

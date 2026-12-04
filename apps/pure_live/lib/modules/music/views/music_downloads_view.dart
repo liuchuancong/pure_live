@@ -306,7 +306,7 @@ class MusicDownloadsViewState extends ConsumerState<MusicDownloadsView> {
   /// lines — the old side facts column only repeated them while taking a
   /// third of the row's width.
   Widget _cards(List<audio.MusicDownloadTask> shown, Map<String, bool> missing) => ListView.builder(
-    padding: EdgeInsets.only(left: _inset, right: _inset, bottom: DsSpace.s16),
+    padding: EdgeInsets.only(left: _inset, right: _inset, bottom: DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
     itemCount: shown.length,
     itemBuilder: (context, index) {
       final task = shown[index];

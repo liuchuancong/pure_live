@@ -342,7 +342,7 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
               ),
             )
           : ListView(
-              padding: const EdgeInsets.only(bottom: DsSpace.s16),
+              padding: EdgeInsets.only(bottom: DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
               children: [
                 if (hot.isNotEmpty) ...[
                   Padding(
@@ -442,7 +442,11 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
               resultsHead(),
               Expanded(
                 child: ListView.builder(
-                  padding: const EdgeInsets.only(bottom: DsSpace.s16),
+                  // The table shares the head's page gutter (the bare rows'
+                  // own s12 sits inside it) and keeps a bottom the glass
+                  // bar can clear — the module's two fixed tab pages set
+                  // the form.
+                  padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
                   itemCount: state.songs.length + 1 + (state.hasMore || state.error != null ? 1 : 0),
                   itemBuilder: (context, index) {
                     if (index == 0) return const MusicSongTableHeader();
@@ -474,7 +478,9 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
                   resultsHead(),
                   Expanded(
                     child: ListView.builder(
-                      padding: const EdgeInsets.only(bottom: DsSpace.s16),
+                      // Same gutter-and-bottom form as the narrow results
+                      // table — the paged wide one keeps the head's edge.
+                      padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
                       itemCount: math.min(_pageSize, state.songs.length - start) + 1,
                       itemBuilder: (context, index) =>
                           index == 0 ? const MusicSongTableHeader() : songAt(start + index - 1),
@@ -623,7 +629,7 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
     if (tips.isEmpty) return const SizedBox.shrink();
     final inset = PageLayoutScope.insetOf(context);
     return ListView(
-      padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s16),
+      padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
       children: [
         DsListSection(
           children: [
@@ -709,7 +715,9 @@ final class _SonglistResultsState extends ConsumerState<_SonglistResults> {
         child: DsEmptyState(
           icon: const DsIcon(DsIcons.searchX),
           title: Text(error != null ? t.music.onlineLoadFailed : t.music.noResultsTitle),
-          description: Text(t.music.noResultsDescription),
+          // A failure names its error like the module's other failure states;
+          // only a true empty answer says "no results".
+          description: error != null ? Text('${error.error}') : Text(t.music.noResultsDescription),
           actions: [
             if (error != null)
               DsButton(

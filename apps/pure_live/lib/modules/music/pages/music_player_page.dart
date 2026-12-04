@@ -560,6 +560,9 @@ final class _PlayerMenuState extends ConsumerState<_PlayerMenu> {
     final t = context.t;
     try {
       final document = await ref.read(musicPlayerProvider.notifier).loadLyric(force: true);
+      // The load can outlive the page: reading ref past a disposed element
+      // throws, so take the exit before touching the providers again.
+      if (!mounted) return;
       if (document.isEmpty) {
         if (mounted) {
           showDsToast(context: context, title: t.music.lyricsEmpty, status: DsStatus.warning);

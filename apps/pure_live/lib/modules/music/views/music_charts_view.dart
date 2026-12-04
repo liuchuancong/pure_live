@@ -300,7 +300,12 @@ final class MusicChartItems extends ConsumerWidget {
                 ),
               )
             : ListView.builder(
-                padding: EdgeInsets.symmetric(horizontal: PageLayoutScope.insetOf(context)),
+                padding: EdgeInsets.fromLTRB(
+                  PageLayoutScope.insetOf(context),
+                  0,
+                  PageLayoutScope.insetOf(context),
+                  DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
+                ),
                 itemCount: songs.length + 1,
                 itemBuilder: (context, offset) {
                   if (offset == 0) return const MusicSongTableHeader();

@@ -213,6 +213,9 @@ final class _EditTagsDialogState extends ConsumerState<_EditTagsDialog> {
     final t = context.t;
     try {
       final found = await _findOnline();
+      // The lookup is a network round-trip; past a closed dialog the element
+      // is gone and ref would throw before the guarded tail ever runs.
+      if (!mounted) return;
       final cover = found?.$1.coverUri;
       if (cover == null) throw StateError('no cover');
       final http = ref.read(networkFactoryProvider).create(profile: ClientProfile.media);

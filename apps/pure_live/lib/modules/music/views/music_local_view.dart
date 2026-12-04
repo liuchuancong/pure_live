@@ -83,7 +83,7 @@ final class MusicLocalViewState extends ConsumerState<MusicLocalView> {
     });
   }
 
-  /// The reference's 全选/反选 toggle: with everything picked, the tap clears.
+  /// The reference's 全选 toggle: with everything picked, the tap clears.
   void _toggleSelectAll(List<audio.MusicTrack> tracks) {
     setState(() {
       if (_selected.length == tracks.length) {
@@ -219,7 +219,7 @@ final class MusicLocalViewState extends ConsumerState<MusicLocalView> {
                   variant: DsButtonVariant.secondary,
                   size: DsSize.sm,
                   onPressed: () => _toggleSelectAll(state.tracks),
-                  child: Text(_selected.length == state.tracks.length ? t.music.selectionInvert : t.music.selectionAll),
+                  child: Text(_selected.length == state.tracks.length ? t.music.selectionClear : t.music.selectionAll),
                 ),
                 DsButton(
                   variant: DsButtonVariant.secondary,
@@ -254,7 +254,7 @@ final class MusicLocalViewState extends ConsumerState<MusicLocalView> {
                 final downloadFirst = state.downloadRoot.trim().isNotEmpty;
                 final isDownloadRoot = downloadFirst && index == 0;
                 final root = isDownloadRoot ? state.downloadRoot : added[index - (downloadFirst ? 1 : 0)];
-                final name = p.basename(root.trim().isEmpty ? root : root);
+                final name = p.basename(root);
                 return Container(
                   padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s8),
                   decoration: DsBoxDecoration(
@@ -337,7 +337,9 @@ final class MusicLocalViewState extends ConsumerState<MusicLocalView> {
                   ),
                 )
               : ListView.builder(
-                  padding: const EdgeInsets.only(bottom: DsSpace.s16),
+                  // The table shares the page gutter its Play All verb rides,
+                  // and keeps a bottom the gesture bar can clear.
+                  padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
                   itemCount: state.tracks.length + 2,
                   // The Play All verb, then the table's header, then the rows
                   // — built on demand like the songlists' table, so a library
@@ -345,7 +347,7 @@ final class MusicLocalViewState extends ConsumerState<MusicLocalView> {
                   itemBuilder: (context, offset) {
                     if (offset == 0) {
                       return Padding(
-                        padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
+                        padding: const EdgeInsets.only(bottom: DsSpace.s8),
                         child: Align(
                           alignment: AlignmentDirectional.centerStart,
                           child: DsButton(

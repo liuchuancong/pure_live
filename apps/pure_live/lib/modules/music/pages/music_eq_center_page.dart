@@ -1108,6 +1108,9 @@ final class _CompareButtonState extends ConsumerState<_CompareButton> {
 
   @override
   void dispose() {
+    // Held 时页面被关（路由弹出、快捷键离开）：手势不会再有 up/cancel，
+    // 放着不管 EQ 链会一直被旁路。销毁前把链交回去。
+    if (_held) widget.player.setCompareBypass(bypass: false);
     _focus.removeListener(_onFocusChange);
     _focus.dispose();
     super.dispose();

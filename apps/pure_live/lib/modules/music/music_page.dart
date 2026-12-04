@@ -134,8 +134,9 @@ final class _MusicPageState extends ConsumerState<MusicPage> {
   /// walks the same road): the view switch lands on the search, which takes
   /// the word as its initial query.
   void _takeHandoff() {
+    if (!mounted) return;
     final word = ref.read(musicSearchHandoffProvider.notifier).take();
-    if (word == null || word.isEmpty || !mounted) return;
+    if (word == null || word.isEmpty) return;
     setState(() {
       _pendingSearch = word;
       _view = MusicView.library;

@@ -308,29 +308,40 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
     final loved = favourites.contains(track);
     final playback = ref.watch(musicPlaybackSettingsProvider);
 
-    Widget favouriteButton() => DsButton.icon(
-      variant: DsButtonVariant.ghost,
-      size: DsSize.sm,
-      semanticLabel: loved ? t.music.unfavourite : t.music.favourite,
-      onPressed: () => unawaited(favouriteController.toggle(track)),
-      icon: DsIcon(DsIcons.heart, color: loved ? colors.accent : null),
+    Widget favouriteButton() => DsTooltip(
+      // A bare glyph reads as noise until a hover names it — the queue
+      // panel's tool row's rule; the tooltip speaks the label's words.
+      message: loved ? t.music.unfavourite : t.music.favourite,
+      child: DsButton.icon(
+        variant: DsButtonVariant.ghost,
+        size: DsSize.sm,
+        semanticLabel: loved ? t.music.unfavourite : t.music.favourite,
+        onPressed: () => unawaited(favouriteController.toggle(track)),
+        icon: DsIcon(DsIcons.heart, color: loved ? colors.accent : null),
+      ),
     );
     // The song's comments, where its platform has them.
-    Widget commentsButton() => DsButton.icon(
-      variant: DsButtonVariant.ghost,
-      size: DsSize.sm,
-      semanticLabel: t.music.comments,
-      onPressed: () => _openPanels(context, MusicPanelTab.comments),
-      icon: const DsIcon(DsIcons.messageCircle),
+    Widget commentsButton() => DsTooltip(
+      message: t.music.comments,
+      child: DsButton.icon(
+        variant: DsButtonVariant.ghost,
+        size: DsSize.sm,
+        semanticLabel: t.music.comments,
+        onPressed: () => _openPanels(context, MusicPanelTab.comments),
+        icon: const DsIcon(DsIcons.messageCircle),
+      ),
     );
     // The quick effects sheet first, the full centre one link deeper —
     // tuning "a little less bass" is a five-second errand, not a page push.
-    Widget effectsButton() => DsButton.icon(
-      variant: DsButtonVariant.ghost,
-      size: DsSize.sm,
-      semanticLabel: t.music.eqCenter,
-      onPressed: () => _openEqQuickSheet(context),
-      icon: const DsIcon(DsIcons.audioWaveform),
+    Widget effectsButton() => DsTooltip(
+      message: t.music.eqCenter,
+      child: DsButton.icon(
+        variant: DsButtonVariant.ghost,
+        size: DsSize.sm,
+        semanticLabel: t.music.eqCenter,
+        onPressed: () => _openEqQuickSheet(context),
+        icon: const DsIcon(DsIcons.audioWaveform),
+      ),
     );
     // Only a real choice is offered; the entry is absent where the engine
     // reports one output or none.
@@ -344,12 +355,15 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
             onPressed: () => unawaited(_selectAudioDevice(device.name)),
           ),
       ],
-      builder: (context, menu, _) => DsButton.icon(
-        variant: DsButtonVariant.ghost,
-        size: DsSize.sm,
-        semanticLabel: t.music.audioOutput,
-        onPressed: menu.toggle,
-        icon: const DsIcon(DsIcons.speaker),
+      builder: (context, menu, _) => DsTooltip(
+        message: t.music.audioOutput,
+        child: DsButton.icon(
+          variant: DsButtonVariant.ghost,
+          size: DsSize.sm,
+          semanticLabel: t.music.audioOutput,
+          onPressed: menu.toggle,
+          icon: const DsIcon(DsIcons.speaker),
+        ),
       ),
     );
     // The queue's door, with its length: the sheet also carries the comments
@@ -362,12 +376,15 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
       leading: const DsIcon(DsIcons.listMusic),
       child: Text('${state.queueLength}', style: theme.typography.caption),
     );
-    Widget lyricsButton() => DsButton.icon(
-      variant: DsButtonVariant.ghost,
-      size: DsSize.sm,
-      semanticLabel: t.music.lyricDisplay,
-      onPressed: () => _openLyricSettings(context),
-      icon: const DsIcon(DsIcons.captions),
+    Widget lyricsButton() => DsTooltip(
+      message: t.music.lyricDisplay,
+      child: DsButton.icon(
+        variant: DsButtonVariant.ghost,
+        size: DsSize.sm,
+        semanticLabel: t.music.lyricDisplay,
+        onPressed: () => _openLyricSettings(context),
+        icon: const DsIcon(DsIcons.captions),
+      ),
     );
     // The sleep timer as the chip it shows as while armed — the chip is the
     // button, so reading the countdown and changing it are one press apart.
@@ -662,12 +679,15 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
         effectsButton(),
         if (expanded) lyricsButton(),
         if (expanded) ...[
-          DsButton.icon(
-            variant: DsButtonVariant.ghost,
-            size: DsSize.sm,
-            semanticLabel: state.muted ? t.player.unmute : t.player.mute,
-            onPressed: () => unawaited(controller.setMuted(muted: !state.muted)),
-            icon: DsIcon(state.muted ? DsIcons.volumeOff : DsIcons.volume),
+          DsTooltip(
+            message: state.muted ? t.player.unmute : t.player.mute,
+            child: DsButton.icon(
+              variant: DsButtonVariant.ghost,
+              size: DsSize.sm,
+              semanticLabel: state.muted ? t.player.unmute : t.player.mute,
+              onPressed: () => unawaited(controller.setMuted(muted: !state.muted)),
+              icon: DsIcon(state.muted ? DsIcons.volumeOff : DsIcons.volume),
+            ),
           ),
           // The slider yields before the row does: at the expanded bar's
           // floor a rigid 96 px seat plus the sleep chip's standing seat
@@ -687,7 +707,9 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
         ],
         // The sleep timer keeps a standing seat at the sound end: its old
         // home under the song's name went with the name's second row.
-        if (expanded) sleepChip(),
+        // The chip bends here too — the left group's rule — or an armed
+        // timer at the expanded bar's floor pushes the row past its edge.
+        if (expanded) Flexible(child: sleepChip()),
         queueButton(),
         if (!expanded)
           moreButton(rateShown: !expanded, qualityShown: false, sleepShown: true, outputShown: devices.length > 1),

@@ -1,4 +1,5 @@
 import 'dart:async' show unawaited;
+import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
@@ -19,9 +20,10 @@ import 'package:pure_live/modules/music/controller/library/music_playlists.dart'
 import 'package:pure_live/modules/music/controller/playback/music_playback.dart' show musicPlayerProvider;
 import 'package:pure_live/modules/music/controller/sources/online_playlist_models.dart' show MusicPlaylistInfo;
 import 'package:pure_live/modules/music/music_page.dart' show MusicView;
-import 'package:pure_live/modules/music/views/music_playlist_card.dart' show MusicPlaylistCard;
+import 'package:pure_live/modules/music/views/music_playlist_card.dart' show MusicPlaylistCard, musicPlaylistInfoHeight;
 import 'package:pure_live/modules/music/widgets/music_browse_widgets.dart' show MusicBrowseLoading, MusicToolAction;
 import 'package:pure_live/modules/music/widgets/music_widgets.dart' show MusicArtwork;
+import 'package:pure_live/shared/layout/adaptive_layout_scope.dart' show AdaptiveLayoutScope;
 import 'package:pure_live/shared/shared.dart' show MusicSectionHead;
 
 /// The music landing page: a cohesive search hero, refined library doors with
@@ -407,8 +409,13 @@ final class _DiscoverPlaylists extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final answer = ref.watch(musicOnlinePlaylistsProvider((tag: '', order: 'recommend', page: 1)));
+    // The shelf's height is the card's own measure — cover (the 164 px lane's
+    // square) plus the info block as the text scaler grows it — not a fixed
+    // guess: a fixed height clips every card once the system text grows past
+    // it. The placeholder keeps the same height so the page does not jump.
+    final shelfHeight = 164.0 + musicPlaylistInfoHeight(context);
     return answer.when(
-      loading: () => const SizedBox(height: 248, child: MusicBrowseLoading()),
+      loading: () => SizedBox(height: shelfHeight, child: const MusicBrowseLoading()),
       error: (error, _) => _ShelfFailure(
         onRetry: () => ref.invalidate(musicOnlinePlaylistsProvider((tag: '', order: 'recommend', page: 1))),
       ),
@@ -420,7 +427,7 @@ final class _DiscoverPlaylists extends ConsumerWidget {
           );
         }
         return SizedBox(
-          height: 256,
+          height: shelfHeight,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: page.items.length,
@@ -451,7 +458,7 @@ final class _DiscoverCharts extends ConsumerWidget {
         if (boards.isEmpty) {
           return DsCard(
             style: const DsCardStyle(padding: EdgeInsets.all(DsSpace.s16)),
-            child: Text(context.t.common.empty),
+            child: Text(context.t.music.discoverChartsEmpty),
           );
         }
         final previews = boards.take(4).toList();
@@ -499,7 +506,7 @@ final class _ChartShelf extends ConsumerWidget {
         if (songs.isEmpty) {
           return DsCard(
             style: const DsCardStyle(padding: EdgeInsets.all(DsSpace.s16)),
-            child: Text(t.common.empty),
+            child: Text(t.music.discoverChartsEmpty),
           );
         }
         final player = ref.read(musicPlayerProvider.notifier);
@@ -660,7 +667,10 @@ final class _DiscoverRecent extends ConsumerWidget {
                 crossAxisCount: columns,
                 crossAxisSpacing: DsSpace.s8,
                 mainAxisSpacing: DsSpace.s4,
-                mainAxisExtent: 56,
+                // The tile's designed height, grown with the system text —
+                // the page's other surfaces already scale, a fixed 56 px
+                // cell clips the two lines once the scaler doubles.
+                mainAxisExtent: math.max(56, AdaptiveLayoutScope.textScalerOf(context).scale(56)),
               ),
               itemBuilder: (context, index) {
                 final track = songs[index];

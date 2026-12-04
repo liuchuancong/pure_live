@@ -1520,6 +1520,7 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get discoverPlaylists => 'Handpicked listening';
 	@override String get discoverPlaylistsSubtitle => 'Popular playlists from the current source, ready to open.';
 	@override String get discoverPlaylistsEmpty => 'No featured playlists are available from the current source.';
+	@override String get discoverChartsEmpty => 'No charted songs are available from the current source.';
 	@override String get discoverChartsSubtitle => 'See what everyone is listening to.';
 	@override String get discoverContinue => 'Pick up where you left off';
 	@override String get discoverContinueSubtitle => 'Return to the songs you played recently.';
@@ -1778,9 +1779,11 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get selectionAll => 'Select all';
 	@override String get selectionSingle => 'Single';
 	@override String get selectionRange => 'Range';
-	@override String get selectionInvert => 'Select none';
+	@override String get selectionClear => 'Select none';
 	@override String get selectionDownload => 'Download';
 	@override String get selectionRemove => 'Remove';
+	@override String get selectionRemoveConfirmDesc => 'The selected songs leave this playlist; the playlist itself stays.';
+	@override String selectionRemoveConfirmTitle({required Object count}) => 'Remove ${count} songs?';
 	@override String selectionRemoveDone({required Object count}) => 'Removed ${count} songs';
 	@override String get downloadFilterEmpty => 'Nothing in this filter yet';
 	@override String get downloadFilterEmptyDesc => 'Pick another filter, or download from a song row’s menu first.';
@@ -1921,6 +1924,7 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get desktopLyricStrokeNone => 'None';
 	@override String get desktopLyricColorBlack => 'Black';
 	@override String get desktopLyricColorGray => 'Gray';
+	@override String get desktopLyricColorSlate => 'Dark gray';
 	@override String get desktopLyricAlignment => 'Alignment';
 	@override String get desktopLyricAlignmentDesc => 'How the line is anchored in the window.';
 	@override String get desktopLyricAlignLeft => 'Left';
@@ -6649,6 +6653,7 @@ extension on TranslationsEn {
 			'music.discoverPlaylists' => 'Handpicked listening',
 			'music.discoverPlaylistsSubtitle' => 'Popular playlists from the current source, ready to open.',
 			'music.discoverPlaylistsEmpty' => 'No featured playlists are available from the current source.',
+			'music.discoverChartsEmpty' => 'No charted songs are available from the current source.',
 			'music.discoverChartsSubtitle' => 'See what everyone is listening to.',
 			'music.discoverContinue' => 'Pick up where you left off',
 			'music.discoverContinueSubtitle' => 'Return to the songs you played recently.',
@@ -6692,9 +6697,9 @@ extension on TranslationsEn {
 			'music.playlistHotTags' => 'Hot',
 			'music.plazaFilterTitle' => 'Filter playlists',
 			'music.plazaFilterSorts' => 'Sort',
-			'music.plazaFilterGroups' => 'Category',
 			_ => null,
 		} ?? switch (path) {
+			'music.plazaFilterGroups' => 'Category',
 			'music.plazaFilterTags' => 'Tag',
 			'music.plazaFilterDone' => 'Done',
 			'music.sortRecommend' => 'Recommended',
@@ -6909,9 +6914,11 @@ extension on TranslationsEn {
 			'music.selectionAll' => 'Select all',
 			'music.selectionSingle' => 'Single',
 			'music.selectionRange' => 'Range',
-			'music.selectionInvert' => 'Select none',
+			'music.selectionClear' => 'Select none',
 			'music.selectionDownload' => 'Download',
 			'music.selectionRemove' => 'Remove',
+			'music.selectionRemoveConfirmDesc' => 'The selected songs leave this playlist; the playlist itself stays.',
+			'music.selectionRemoveConfirmTitle' => ({required Object count}) => 'Remove ${count} songs?',
 			'music.selectionRemoveDone' => ({required Object count}) => 'Removed ${count} songs',
 			'music.downloadFilterEmpty' => 'Nothing in this filter yet',
 			'music.downloadFilterEmptyDesc' => 'Pick another filter, or download from a song row’s menu first.',
@@ -7052,6 +7059,7 @@ extension on TranslationsEn {
 			'music.desktopLyricStrokeNone' => 'None',
 			'music.desktopLyricColorBlack' => 'Black',
 			'music.desktopLyricColorGray' => 'Gray',
+			'music.desktopLyricColorSlate' => 'Dark gray',
 			'music.desktopLyricAlignment' => 'Alignment',
 			'music.desktopLyricAlignmentDesc' => 'How the line is anchored in the window.',
 			'music.desktopLyricAlignLeft' => 'Left',
@@ -7203,12 +7211,12 @@ extension on TranslationsEn {
 			'music.onlineImport' => 'Import',
 			'music.onlineImported' => ({required Object count, required Object name}) => 'Imported ${count} songs into “${name}”',
 			'music.syncHost' => 'Sync server',
+			_ => null,
+		} ?? switch (path) {
 			'music.syncHostHint' => 'lx-music sync server address, e.g. http://192.168.1.10:23332',
 			'music.syncEdit' => 'Edit',
 			'music.syncHistory' => 'History address',
 			'music.syncHistoryTitle' => 'Connection history',
-			_ => null,
-		} ?? switch (path) {
 			'music.syncHistoryEmpty' => 'Nothing here',
 			'music.syncHistoryDesc' => 'Addresses used before; tap one to use it.',
 			'music.syncChoose' => 'Choose',
@@ -7717,12 +7725,12 @@ extension on TranslationsEn {
 			'recorder.failureTooMany' => 'The concurrent recordings have reached their limit',
 			'recorder.failureCustomCa' => 'Recording cannot run under the custom certificate',
 			'recorder.failureNotRecording' => 'Nothing is being recorded here',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.failureStartFailed' => 'The recording failed to start',
 			'recorder.failureStopFailed' => 'The recording failed to stop',
 			'recorder.failureGeneric' => 'The recording action failed',
 			'recorder.warningSizeCap' => 'The take reached its size cap and stopped; the segments are kept',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.stateIdle' => 'Not recording',
 			'room.opening' => 'Opening the room',
 			'room.follow' => 'Follow',
@@ -8231,12 +8239,12 @@ extension on TranslationsEn {
 			'settings.proxyPasswordDesc' => 'Kept in the system keychain, never exported with a backup.',
 			'settings.proxyPasswordSaved' => 'Saved',
 			'settings.proxyPasswordNone' => 'Not set',
+			_ => null,
+		} ?? switch (path) {
 			'settings.proxyPasswordReplace' => 'Type a new password to replace it',
 			'settings.proxyPasswordClear' => 'Clear the saved password',
 			'settings.proxyPasswordClearDesc' => 'After clearing, requests go unauthenticated.',
 			'settings.proxyModeOff' => 'No proxy',
-			_ => null,
-		} ?? switch (path) {
 			'settings.proxyModeOffDesc' => 'The vod, guide and backup requests all go direct.',
 			'settings.proxyModeSystem' => 'Follow the system proxy',
 			'settings.proxyModeSystemDesc' => 'Follows the system\'s own HTTP proxy.',
@@ -8745,12 +8753,12 @@ extension on TranslationsEn {
 			'settings.playerGuideManualHint' => 'Start with the symptom table; the basics chapter explains each setting.',
 			'settings.playerGuideChapterConcepts' => 'Core concepts',
 			'settings.playerGuideChapterPresets' => 'One-click presets',
+			_ => null,
+		} ?? switch (path) {
 			'settings.playerGuideChapterPictureSync' => 'Picture & sync',
 			'settings.playerGuideChapterQuality' => 'Quality enhancement',
 			'settings.playerGuideChapterAudio' => 'Audio',
 			'settings.playerGuideChapterSymptoms' => 'Symptom table',
-			_ => null,
-		} ?? switch (path) {
 			'settings.playerGuideBadgeHwdec' => 'hwdec',
 			'settings.playerGuideBadgeVo' => 'vo',
 			'settings.playerGuideBadgeAo' => 'ao',
@@ -9259,12 +9267,12 @@ extension on TranslationsEn {
 			'settings.tvMenuExpanded' => 'Always expand the TV sidebar',
 			'settings.tvMenuExpandedDesc' => 'Sidebar shows names; off uses an icon rail.',
 			'settings.backgroundPreviewSettingsTitle' => 'Playback settings',
+			_ => null,
+		} ?? switch (path) {
 			'settings.backgroundMoreImages' => 'More images',
 			'settings.backgroundMoreVideos' => 'More videos',
 			'settings.backgroundAutoPlay' => 'Autoplay',
 			'settings.backgroundPlayInterval' => 'Play interval',
-			_ => null,
-		} ?? switch (path) {
 			'settings.backgroundIntervalSeconds' => ({required Object count}) => '${count}s',
 			'settings.navHongguo' => 'Hongguo drama',
 			'settings.navHongguoInterface' => 'Cards & interface',
@@ -9773,12 +9781,12 @@ extension on TranslationsEn {
 			'vod.skipTail' => 'Skip ending',
 			'vod.skipHeadTail' => 'Opening and ending',
 			'vod.autoSkipHeadTail' => 'Skip them',
+			_ => null,
+		} ?? switch (path) {
 			'vod.setHeadHere' => 'Mark the opening here',
 			'vod.setTailHere' => 'Mark the ending here',
 			'vod.clearSkipPoints' => 'Clear the marks',
 			'vod.subtitles' => 'Subtitles',
-			_ => null,
-		} ?? switch (path) {
 			'vod.subtitleOff' => 'Subtitles off',
 			'vod.subtitleAuto' => 'Generated',
 			'vod.subtitleNone' => 'This archive has no subtitle track.',

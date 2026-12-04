@@ -711,7 +711,12 @@ final class MusicOnlinePlaylistDetail extends ConsumerWidget {
                     ),
                     Expanded(
                       child: ListView.builder(
-                        padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s16),
+                        padding: EdgeInsets.fromLTRB(
+                          inset,
+                          0,
+                          inset,
+                          DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
+                        ),
                         itemCount: tracks.length + 1,
                         itemBuilder: (context, offset) {
                           if (offset == 0) return const MusicSongTableHeader();

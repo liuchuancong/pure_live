@@ -108,9 +108,12 @@ final class _EqBoardState extends ConsumerState<_EqBoard> {
                         gain: widget.eq.gains[band],
                         size: size,
                         colors: colors,
-                        // The band's own name for a reader: the axis
-                        // label the editor draws.
-                        semanticLabel: '${MusicEqEditor.bandLabel(kMusicEqFrequencies[band])} Hz',
+                        // The band's own name for a reader: the axis label
+                        // the editor draws, in the node editor's kHz/Hz form
+                        // — "16k Hz" mixes the two spellings for an ear.
+                        semanticLabel: kMusicEqFrequencies[band] >= 1000
+                            ? '${(kMusicEqFrequencies[band] / 1000).toStringAsFixed(0)} kHz'
+                            : '${kMusicEqFrequencies[band].round()} Hz',
                         enabled: widget.eq.enabled,
                         dragging: _dragBand == band,
                         onDragState: (active) => setState(() => _dragBand = active ? band : null),

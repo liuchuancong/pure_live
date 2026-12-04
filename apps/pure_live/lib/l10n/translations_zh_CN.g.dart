@@ -4214,6 +4214,9 @@ class Translations$music$zh_CN {
 	/// zh-CN: '当前音源暂无精选歌单。'
 	String get discoverPlaylistsEmpty => '当前音源暂无精选歌单。';
 
+	/// zh-CN: '当前音源暂无上榜歌曲。'
+	String get discoverChartsEmpty => '当前音源暂无上榜歌曲。';
+
 	/// zh-CN: '一眼掌握正在流行的声音。'
 	String get discoverChartsSubtitle => '一眼掌握正在流行的声音。';
 
@@ -4988,14 +4991,20 @@ class Translations$music$zh_CN {
 	/// zh-CN: '区间'
 	String get selectionRange => '区间';
 
-	/// zh-CN: '反选'
-	String get selectionInvert => '反选';
+	/// zh-CN: '取消全选'
+	String get selectionClear => '取消全选';
 
 	/// zh-CN: '下载'
 	String get selectionDownload => '下载';
 
 	/// zh-CN: '移除'
 	String get selectionRemove => '移除';
+
+	/// zh-CN: '所选歌曲将从该歌单移除，歌单本身保留。'
+	String get selectionRemoveConfirmDesc => '所选歌曲将从该歌单移除，歌单本身保留。';
+
+	/// zh-CN: '移除 {count} 首歌曲？'
+	String selectionRemoveConfirmTitle({required Object count}) => '移除 ${count} 首歌曲？';
 
 	/// zh-CN: '已移除 {count} 首'
 	String selectionRemoveDone({required Object count}) => '已移除 ${count} 首';
@@ -5416,6 +5425,9 @@ class Translations$music$zh_CN {
 
 	/// zh-CN: '灰色'
 	String get desktopLyricColorGray => '灰色';
+
+	/// zh-CN: '深灰'
+	String get desktopLyricColorSlate => '深灰';
 
 	/// zh-CN: '对齐方式'
 	String get desktopLyricAlignment => '对齐方式';
@@ -16300,6 +16312,7 @@ extension on Translations {
 			'music.discoverPlaylists' => '精选好歌',
 			'music.discoverPlaylistsSubtitle' => '当前音源的热门歌单，点开即可查看完整歌曲。',
 			'music.discoverPlaylistsEmpty' => '当前音源暂无精选歌单。',
+			'music.discoverChartsEmpty' => '当前音源暂无上榜歌曲。',
 			'music.discoverChartsSubtitle' => '一眼掌握正在流行的声音。',
 			'music.discoverContinue' => '继续聆听',
 			'music.discoverContinueSubtitle' => '回到你最近听过的歌。',
@@ -16343,9 +16356,9 @@ extension on Translations {
 			'music.playlistHotTags' => '热门',
 			'music.plazaFilterTitle' => '筛选歌单',
 			'music.plazaFilterSorts' => '排序',
-			'music.plazaFilterGroups' => '分类',
 			_ => null,
 		} ?? switch (path) {
+			'music.plazaFilterGroups' => '分类',
 			'music.plazaFilterTags' => '标签',
 			'music.plazaFilterDone' => '完成',
 			'music.sortRecommend' => '推荐',
@@ -16560,9 +16573,11 @@ extension on Translations {
 			'music.selectionAll' => '全选',
 			'music.selectionSingle' => '单选',
 			'music.selectionRange' => '区间',
-			'music.selectionInvert' => '反选',
+			'music.selectionClear' => '取消全选',
 			'music.selectionDownload' => '下载',
 			'music.selectionRemove' => '移除',
+			'music.selectionRemoveConfirmDesc' => '所选歌曲将从该歌单移除，歌单本身保留。',
+			'music.selectionRemoveConfirmTitle' => ({required Object count}) => '移除 ${count} 首歌曲？',
 			'music.selectionRemoveDone' => ({required Object count}) => '已移除 ${count} 首',
 			'music.downloadFilterEmpty' => '这一类还没有任务',
 			'music.downloadFilterEmptyDesc' => '换一个筛选，或先在歌曲行的「更多」里下载。',
@@ -16703,6 +16718,7 @@ extension on Translations {
 			'music.desktopLyricStrokeNone' => '无',
 			'music.desktopLyricColorBlack' => '黑色',
 			'music.desktopLyricColorGray' => '灰色',
+			'music.desktopLyricColorSlate' => '深灰',
 			'music.desktopLyricAlignment' => '对齐方式',
 			'music.desktopLyricAlignmentDesc' => '歌词在窗口内的水平对齐。',
 			'music.desktopLyricAlignLeft' => '左对齐',
@@ -16854,12 +16870,12 @@ extension on Translations {
 			'music.onlineImport' => '导入歌单',
 			'music.onlineImported' => ({required Object count, required Object name}) => '已导入 ${count} 首到「${name}」',
 			'music.syncHost' => '同步服务端',
+			_ => null,
+		} ?? switch (path) {
 			'music.syncHostHint' => 'lx-music 同步服务地址，例如 http://192.168.1.10:23332',
 			'music.syncEdit' => '修改',
 			'music.syncHistory' => '历史地址',
 			'music.syncHistoryTitle' => '连接历史',
-			_ => null,
-		} ?? switch (path) {
 			'music.syncHistoryEmpty' => '这里啥也没有😮',
 			'music.syncHistoryDesc' => '连接过的服务器地址，点击选用。',
 			'music.syncChoose' => '选择',
@@ -17368,12 +17384,12 @@ extension on Translations {
 			'recorder.failureTooMany' => '同时录制的任务已达上限',
 			'recorder.failureCustomCa' => '自定义证书下无法录制',
 			'recorder.failureNotRecording' => '这个房间没有正在进行的录制',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.failureStartFailed' => '录制启动失败',
 			'recorder.failureStopFailed' => '录制停止失败',
 			'recorder.failureGeneric' => '录制操作失败',
 			'recorder.warningSizeCap' => '到达单个文件大小上限，这段录制已停止；分段已保留',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.stateIdle' => '未在录制',
 			'room.opening' => '正在打开房间',
 			'room.follow' => '关注',
@@ -17882,12 +17898,12 @@ extension on Translations {
 			'settings.proxyPasswordDesc' => '存在系统钥匙串，不随备份导出。',
 			'settings.proxyPasswordSaved' => '已保存',
 			'settings.proxyPasswordNone' => '未设置',
+			_ => null,
+		} ?? switch (path) {
 			'settings.proxyPasswordReplace' => '输入新密码以替换',
 			'settings.proxyPasswordClear' => '清除已保存的密码',
 			'settings.proxyPasswordClearDesc' => '清除后按无认证方式访问。',
 			'settings.proxyModeOff' => '不使用代理',
-			_ => null,
-		} ?? switch (path) {
 			'settings.proxyModeOffDesc' => '点播、节目单与备份的请求都直连。',
 			'settings.proxyModeSystem' => '跟随系统代理',
 			'settings.proxyModeSystemDesc' => '跟随系统配置的 HTTP 代理。',
@@ -18396,12 +18412,12 @@ extension on Translations {
 			'settings.playerGuideManualHint' => '遇到问题先看「症状对照」；设置含义查「基础概念」。',
 			'settings.playerGuideChapterConcepts' => '基础概念',
 			'settings.playerGuideChapterPresets' => '一键播放方案',
+			_ => null,
+		} ?? switch (path) {
 			'settings.playerGuideChapterPictureSync' => '画面与同步',
 			'settings.playerGuideChapterQuality' => '画质增强',
 			'settings.playerGuideChapterAudio' => '声音',
 			'settings.playerGuideChapterSymptoms' => '症状对照',
-			_ => null,
-		} ?? switch (path) {
 			'settings.playerGuideBadgeHwdec' => 'hwdec',
 			'settings.playerGuideBadgeVo' => 'vo',
 			'settings.playerGuideBadgeAo' => 'ao',
@@ -18910,12 +18926,12 @@ extension on Translations {
 			'settings.tvMenuExpanded' => 'TV 侧栏始终展开',
 			'settings.tvMenuExpandedDesc' => '侧栏常显名称；关闭后用图标轨。',
 			'settings.backgroundPreviewSettingsTitle' => '播放设置',
+			_ => null,
+		} ?? switch (path) {
 			'settings.backgroundMoreImages' => '更多图片',
 			'settings.backgroundMoreVideos' => '更多视频',
 			'settings.backgroundAutoPlay' => '自动播放',
 			'settings.backgroundPlayInterval' => '播放间隔',
-			_ => null,
-		} ?? switch (path) {
 			'settings.backgroundIntervalSeconds' => ({required Object count}) => '${count} 秒',
 			'settings.navHongguo' => '红果短剧',
 			'settings.navHongguoInterface' => '卡片与界面',
@@ -19424,12 +19440,12 @@ extension on Translations {
 			'vod.skipTail' => '跳过片尾',
 			'vod.skipHeadTail' => '片头片尾',
 			'vod.autoSkipHeadTail' => '自动跳过',
+			_ => null,
+		} ?? switch (path) {
 			'vod.setHeadHere' => '把这里设为片头点',
 			'vod.setTailHere' => '把这里设为片尾点',
 			'vod.clearSkipPoints' => '清除标记',
 			'vod.subtitles' => '字幕',
-			_ => null,
-		} ?? switch (path) {
 			'vod.subtitleOff' => '关闭字幕',
 			'vod.subtitleAuto' => '自动生成',
 			'vod.subtitleNone' => '这个视频没有字幕轨。',

@@ -31,7 +31,15 @@ import 'package:pure_live/modules/music/controller/lyric/music_lyric_settings.da
 import 'package:pure_live/modules/music/controller/music_source.dart' show kLxMusicSourceId, musicSourceListProvider;
 import 'package:pure_live/modules/music/controller/music_sources.dart';
 import 'package:pure_live/modules/music/controller/playback/eq/music_eq_config.dart'
-    show MusicEqConfig, MusicEqController, MusicEqPreset, kMusicEqPresets, musicEqApplyFailedProvider, musicEqProvider;
+    show
+        MusicEqConfig,
+        MusicEqController,
+        MusicEqPreset,
+        kMusicEqMaxPreamp,
+        kMusicEqMinPreamp,
+        kMusicEqPresets,
+        musicEqApplyFailedProvider,
+        musicEqProvider;
 import 'package:pure_live/modules/music/controller/playback/eq/music_eq_custom_presets.dart'
     show kMusicCustomPresetPrefix, musicCustomPresetsProvider;
 import 'package:pure_live/modules/music/controller/playback/eq/music_eq_dsp.dart' show kMusicFxCosts;
@@ -1355,7 +1363,7 @@ final class _DesktopLyricSection extends ConsumerWidget {
     0xFFF9A8D4 => t.music.desktopLyricColorPink,
     0xFF86EFAC => t.music.desktopLyricColorGreen,
     0xFF000000 => t.music.desktopLyricColorBlack,
-    0xFF1E293B => t.music.desktopLyricColorGray,
+    0xFF1E293B => t.music.desktopLyricColorSlate,
     0xFF9CA3AF => t.music.desktopLyricColorGray,
     _ => t.music.desktopLyricColorOrange,
   };
@@ -1729,7 +1737,9 @@ final class MusicEqPane extends ConsumerWidget {
               value: _presetValueOf(eq),
               options: [
                 for (final preset in kMusicEqPresets) DsSelectOption(value: preset.id, label: presetLabel(t, preset)),
-                DsSelectOption(value: 'custom', label: t.music.eqPresetCustom),
+                // 「自定义」是手工调出的状态而非可选目标：只在当前值确为自定义时
+                // 作为回显项出现，选它才有意义，否则是一个点了没反应的死选项。
+                if (_presetValueOf(eq) == 'custom') DsSelectOption(value: 'custom', label: t.music.eqPresetCustom),
                 for (final mine in ref.watch(musicCustomPresetsProvider))
                   DsSelectOption(value: '$kMusicCustomPresetPrefix${mine.id}', label: mine.name),
               ],
@@ -1746,7 +1756,6 @@ final class MusicEqPane extends ConsumerWidget {
                     return;
                   }
                 }
-                if (id == 'flat') unawaited(controller.reset());
               },
             ),
             SettingsConfigRow(
@@ -1832,21 +1841,19 @@ final class _PreampField extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
-    return SizedBox(
-      width: 220,
-      child: Row(
-        spacing: DsSpace.s8,
-        children: [
-          Expanded(
-            child: DsSlider(
-              value: (eq.preampDb - -12) / 18,
-              semanticLabel: t.music.eqPreamp,
-              onChanged: eq.enabled ? (value) => unawaited(controller.setPreamp(-12 + value * 18)) : null,
-            ),
+    const span = kMusicEqMaxPreamp - kMusicEqMinPreamp;
+    return Row(
+      spacing: DsSpace.s8,
+      children: [
+        Expanded(
+          child: DsSlider(
+            value: (eq.preampDb - kMusicEqMinPreamp) / span,
+            semanticLabel: t.music.eqPreamp,
+            onChanged: eq.enabled ? (value) => unawaited(controller.setPreamp(kMusicEqMinPreamp + value * span)) : null,
           ),
-          Text('${eq.preampDb >= 0 ? '+' : ''}${eq.preampDb.toStringAsFixed(1)} dB'),
-        ],
-      ),
+        ),
+        Text('${eq.preampDb >= 0 ? '+' : ''}${eq.preampDb.toStringAsFixed(1)} dB'),
+      ],
     );
   }
 }

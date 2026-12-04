@@ -227,7 +227,9 @@ final class MusicMineView extends ConsumerWidget {
               child: Text(t.music.clearRecent),
             ),
           ),
-        const SliverToBoxAdapter(child: SizedBox(height: DsSpace.s16)),
+        // The closing spacer clears the glass bar and the gesture bar, the
+        // module's tab pages' form.
+        SliverToBoxAdapter(child: SizedBox(height: DsSpace.s24 + MediaQuery.paddingOf(context).bottom)),
       ],
     );
   }

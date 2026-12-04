@@ -463,7 +463,7 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
     });
   }
 
-  /// The reference's 全选/反选 toggle: with everything picked, the tap clears.
+  /// The reference's 全选 toggle: with everything picked, the tap clears.
   void _toggleSelectAll(MusicPlaylist playlist) {
     setState(() {
       if (_selected.length == playlist.tracks.length) {
@@ -514,7 +514,18 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
   Future<void> _removeSelected(MusicPlaylist playlist) async {
     final tracks = List<audio.MusicTrack>.of(_selected);
     if (tracks.isEmpty) return;
+    // Asks before the batch goes: one tap moving tens of rows out sits beside
+    // the clear and delete that both ask, and the act is as hard to undo.
     final t = context.t;
+    final confirmed = await showAppConfirm(
+      context: context,
+      title: t.music.selectionRemoveConfirmTitle(count: tracks.length),
+      description: t.music.selectionRemoveConfirmDesc,
+      confirmLabel: t.music.selectionRemove,
+      cancelLabel: t.common.cancel,
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
     await ref.read(musicPlaylistsProvider.notifier).removeTracks(playlist.id, tracks);
     if (!mounted) return;
     showDsToast(
@@ -904,7 +915,7 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
                               onPressed: () => _toggleSelectAll(playlist),
                               child: Text(
                                 _selected.length == playlist.tracks.length
-                                    ? t.music.selectionInvert
+                                    ? t.music.selectionClear
                                     : t.music.selectionAll,
                               ),
                             ),
@@ -979,7 +990,9 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
                   );
                 }
                 return ListView.builder(
-                  padding: const EdgeInsets.only(bottom: DsSpace.s16),
+                  // The detail's table shares the page gutter its header
+                  // rides, and keeps a bottom the gesture bar can clear.
+                  padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
                   itemCount: (hits?.length ?? playlist.tracks.length) + 1,
                   itemBuilder: (context, offset) {
                     if (offset == 0) return const MusicSongTableHeader();
