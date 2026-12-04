@@ -6,6 +6,61 @@
 > 轮次 A 起，其记录全文在案；第一循环各轮已压缩为文末摘要表（明细见各自 commit 与 DEVIATIONS.md）。
 
 
+## 轮次 D（第二循环）：vod + huya 复检 — 2026-12-04
+
+提交：da6c5548d（19 文件，+139/−28）；`dart analyze lib`：No issues found!；新 i18n 5 键（zh/en 同步）后 `dart run slang` 成功。
+
+**vod（11 项）**
+
+| 文件 | 修复 |
+|---|---|
+| vod_personal_page.dart:_remove | **P2** 历史/收藏行尾单删直接执行无确认（批量删、live 历史单删均有确认）→ `showAppConfirm(destructive: true)`，标题用既有 `historyRemove`/`favouriteRemove`，描述走新键 `historyRemoveConfirmDesc`/`favouriteRemoveConfirmDesc`，收藏确认键沿用「取消收藏」 |
+| vod_personal_page.dart:_clearHistory | **P3** 确认后 `clear()` 裸跑无失败反馈 → 对齐 `_removeSelected` 的 try/catch + `saveFailed` danger toast |
+| vod_personal_page.dart:385/827/890/261 | **P2** 推入页四处固定底距（历史列表 s20、稍后再看两列表 s24、批量管理栏 s8）→ `+ MediaQuery.paddingOf(context).bottom`（手势条压末行/按钮；该页非底部 tab，shell 不注入） |
+| vod_downloads_page.dart:644 | **P2** 队列卡列表底 `s16` 固定 → `s24 + MediaQuery bottom`（同为推入页） |
+| vod_season_page.dart:2220/2243/2291/3975 | **P2** 详情路由 `SafeArea(bottom:false)` 下四处滚动容器固定 `s24`（窄屏 stage+集数墙、宽屏 stage 列、集数侧栏、加载骨架）→ 全部 `+ MediaQuery bottom` |
+| vod_video_page.dart:2548/2564/2581/2627 | **P2** 播放页 `SafeArea(bottom:false)` 下四处固定 `s24`（手机竖屏主路径、中档、宽屏 stage、rail）→ 全部 `+ MediaQuery bottom`（手势条压「加载更多」） |
+| vod_video_page.dart:_clearSkipPoints | **P3** 「清除标记」（当前分P片头片尾点，持久化用户数据）直接执行 → `showAppConfirm(destructive: true)`，新键 `clearSkipPointsConfirmDesc` |
+| vod_search_page.dart:630 | **P3** 搜索历史 idle 墙底 `s12` → `s24 + MediaQuery bottom`（与 feedGutter 口径一致；tab 页玻璃模式 shell 已注入、非玻璃 Scaffold 已移除，均不会双计） |
+| vod_widgets.dart:564/587/786 | **P3** 封面角标（播放/弹幕数、时长胶囊、评分徽章）`fontSize: 10` 钉死 → 继承 caption（轮次 C recorder_card_parts:209 同口径） |
+| vod_app_login_dialog.dart:_qrState | **P3** 取码失败（`_failure != null` 且无 url）时 QR 方块仍显无限 spinner，误导为仍在请求 → 失败显 `cloudOff` 固定墨色图标（下方已有失败文案与重试键） |
+| vod_page.dart:238 | **P3** 推荐/热门 feed 空态无条件「换个关键词再试试」（无筛选时文不对题）→ 标题 `filter != null ? common.empty : vod.noResultsTitle`，描述维持 noResultsDescription |
+
+**huya（10 项）**
+
+| 文件 | 修复 |
+|---|---|
+| huya_downloads_pane.dart:212 | **P1 逻辑 bug** `huyaDetailsOf` 把 `huyaDownloadError`（error 为 null 时兜底返回「下载失败」）无条件传入详情页 `error`，`DownloadDetailsBody` 只要非空就画红色失败告警——排队/下载/暂停/完成所有健康任务打开详情都是假失败 → `task.error == null ? '' : huyaDownloadError(...)`（与 vod_downloads_page:951、hongguo 同款；行内 caption 仍只在 failed 用兜底文案，语义不变） |
+| huya_video.dart:_load | **P2 逻辑 bug** `HuyaReplayController._load` 全程不置 `loading: true`：loadMore 守卫 `state.loading` 永不生效（滚动可并发重复请求）、uploader 页回放 tab 翻页无加载指示 → 入口先置位（同文件 uploader/rank 控制器同款），`open()` 去掉先置 true（避免被入口守卫吞掉），状态保留 videos/page/hasMore/loaded |
+| huya_video_player_page.dart:1234/1278/1290 | **P2** 播放页 `SafeArea(bottom:false)` 下三处固定 `s24`（窄屏滚动、宽屏 rail、stage）→ `+ MediaQuery bottom` |
+| huya_downloads_page.dart:141 | **P2** 队列列表底 `s16` 固定 → `s24 + MediaQuery bottom`（rail 入口推入页，shell SafeArea 只包侧栏） |
+| huya_search_page.dart:219 | **P3** 搜索历史 idle 墙底 `s12` → `s24 + MediaQuery bottom`（与 vod_search 同款） |
+| huya_uploader_page.dart:211 | **P3** UP 主主页 tab 列表底 `s24` 固定 → `+ MediaQuery bottom` |
+
+### i18n
+
+vod 命名空间新增 5 键（zh/en 同步）：`historyRemoveConfirmDesc`、`favouriteRemoveConfirmDesc`、`clearSkipPointsConfirmDesc`；`dart run slang` 成功（0.32s），translations*.g.dart 重新生成。
+
+### 检查过、无需改动（要点）
+
+- vod 控制器层（library/downloads/social/controller/playback_settings/card_settings/pgc/app_login）：墓碑防复活、串行化队列、generation/revision 竞态防护、文件名非法字符过滤均严密；`vod_library`/`vod_download`/`vod_media_source`/`vod_preview`/`vod_card_settings` 全文通过。
+- vod_season 页开集 generation/await 守卫、countdown Timer、`_drainEpisodeOpens` 队列；搜索提交路径；`PagedCardGrid` 翻页双防抖；`PlayerOverlayPanel` 集数面板自带滚动——均正确。
+- vod_video 页全部 await 后守卫（代际竞态、`_routePause`、`_fallbackDashAudio` 一致性）、`VodFoldedText` TextPainter dispose、弹窗滚动约束、顶栏 Flexible——均正确；悬浮窗 onClose 捕获 notifier 避免 dispose 后用 ref。
+- 破坏性操作其余路径均有确认：下载移除/删文件/清空完成、清空搜索历史、退出登录/重置播放设置（上轮）、卡片预览重置；huya 清空已完成/删除记录/删除文件/清空搜索历史均走 showAppConfirm。
+- huya 控制器（downloads 状态机、video_playback generation+seekSerial、video_page 越界防护、material 竞态守卫）通过；`huya_video_page.dart:383` 白色为 `BlendMode.dstIn` alpha 渐隐遮罩（豁免）。
+- vod_widgets.dart:391/727 hover 阴影字面量 `Color(0x28000000)`：DEVIATIONS 已有跨模块既有裁决（hongguo/vod/season 两派并存），本轮不动。
+- 空态/骨架/错误重试：huya `HuyaLoadPanes`、`HuyaVideoGrid` 接线齐备；网格页走 feedGutter 自带底距。
+
+### 有意不改（沿用既有裁决）
+
+- vod_pgc_page 空态 title `common.empty` + 分类专属 desc 配对自洽，不为对齐而对齐。
+- vod_search 历史墙窄容器居中布局保留（桌面建议面形态）。
+
+### 说明
+
+未做运行时视觉验证，等用户构建后实测。手势条底距（14 处）与 huya 详情页假告警为可见行为变化，实测时优先核对。
+
+
 ## 轮次 C（第二循环）：multiview/recorder/room/iptv 复检 — 2026-12-04
 
 **审查范围**：`lib/modules/live/multiview/`、`lib/modules/live/recorder/`、`lib/modules/live/room/`、
