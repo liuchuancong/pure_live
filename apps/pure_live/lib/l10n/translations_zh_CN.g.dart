@@ -8630,8 +8630,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '启动时自动检查更新'
 	String get autoCheckUpdate => '启动时自动检查更新';
 
-	/// zh-CN: '每次启动静默检查一次，结果显示在「关于」。'
-	String get autoCheckUpdateDesc => '每次启动静默检查一次，结果显示在「关于」。';
+	/// zh-CN: '启动时静默检查一次。'
+	String get autoCheckUpdateDesc => '启动时静默检查一次。';
 
 	/// zh-CN: '窗口尺寸'
 	String get windowSize => '窗口尺寸';
@@ -8675,8 +8675,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '配置预览'
 	String get configPreview => '配置预览';
 
-	/// zh-CN: '备份包含的设置项，JSON 只读。'
-	String get configPreviewDesc => '备份包含的设置项，JSON 只读。';
+	/// zh-CN: '当前配置的只读 JSON。'
+	String get configPreviewDesc => '当前配置的只读 JSON。';
 
 	/// zh-CN: '复制'
 	String get configPreviewCopy => '复制';
@@ -8765,8 +8765,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '开源许可'
 	String get aboutLicense => '开源许可';
 
-	/// zh-CN: '查看本应用使用的开源组件。'
-	String get aboutLicenseDesc => '查看本应用使用的开源组件。';
+	/// zh-CN: '本应用使用的开源组件。'
+	String get aboutLicenseDesc => '本应用使用的开源组件。';
 
 	/// zh-CN: '主题色'
 	String get themeSeed => '主题色';
@@ -11060,8 +11060,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '检查更新'
 	String get checkUpdate => '检查更新';
 
-	/// zh-CN: '从项目的发行页读取最新版本。'
-	String get checkUpdateDesc => '从项目的发行页读取最新版本。';
+	/// zh-CN: '从发行页读取最新版本。'
+	String get checkUpdateDesc => '从发行页读取最新版本。';
 
 	/// zh-CN: '正在检查更新…'
 	String get checkingUpdate => '正在检查更新…';
@@ -11090,8 +11090,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '版本记录'
 	String get releaseHistory => '版本记录';
 
-	/// zh-CN: '查看项目历次发布与更新内容。'
-	String get releaseHistoryDesc => '查看项目历次发布与更新内容。';
+	/// zh-CN: '历次发布与更新内容。'
+	String get releaseHistoryDesc => '历次发布与更新内容。';
 
 	/// zh-CN: '暂无发布记录'
 	String get releaseHistoryEmpty => '暂无发布记录';
@@ -11117,8 +11117,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '最新版本'
 	String get downloadLatest => '最新版本';
 
-	/// zh-CN: '选与本机匹配的包；保存在「数据与缓存」的下载目录。'
-	String get downloadHint => '选与本机匹配的包；保存在「数据与缓存」的下载目录。';
+	/// zh-CN: '选与本机匹配的安装包。'
+	String get downloadHint => '选与本机匹配的安装包。';
 
 	/// zh-CN: '下载'
 	String get downloadAction => '下载';
@@ -12859,6 +12859,18 @@ class Translations$settings$zh_CN {
 
 	/// zh-CN: '窄屏一屏放几张卡片；放不下两张最小宽度时只能是一张。'
 	String get phoneColumnsDesc => '窄屏一屏放几张卡片；放不下两张最小宽度时只能是一张。';
+
+	/// zh-CN: '版本'
+	String get aboutGroupVersion => '版本';
+
+	/// zh-CN: '发布'
+	String get aboutGroupRelease => '发布';
+
+	/// zh-CN: '项目'
+	String get aboutGroupProject => '项目';
+
+	/// zh-CN: '检查'
+	String get checkNow => '检查';
 }
 
 // Path: shield
@@ -17712,7 +17724,7 @@ extension on Translations {
 			'settings.refreshRateMatchVideoSingle' => ({required Object rate}) => '这台设备只有 ${rate} Hz，用不上',
 			'settings.refreshRateMatchVideoUnsupported' => '此设备的系统接口不支持按视频内容切换刷新率',
 			'settings.autoCheckUpdate' => '启动时自动检查更新',
-			'settings.autoCheckUpdateDesc' => '每次启动静默检查一次，结果显示在「关于」。',
+			'settings.autoCheckUpdateDesc' => '启动时静默检查一次。',
 			'settings.windowSize' => '窗口尺寸',
 			'settings.windowSizeDesc' => '启动时的窗口大小。',
 			'settings.windowWidth' => '宽度',
@@ -17727,7 +17739,7 @@ extension on Translations {
 			'settings.splashAnimation' => '启动动画',
 			'settings.splashAnimationDesc' => '启动时先显示应用标记。',
 			'settings.configPreview' => '配置预览',
-			'settings.configPreviewDesc' => '备份包含的设置项，JSON 只读。',
+			'settings.configPreviewDesc' => '当前配置的只读 JSON。',
 			'settings.configPreviewCopy' => '复制',
 			'settings.configPreviewCopied' => '配置已复制',
 			'settings.autoShutdownGroup' => '定时关机',
@@ -17757,7 +17769,7 @@ extension on Translations {
 			'settings.aboutVersion' => '版本',
 			'settings.aboutProject' => '项目主页',
 			'settings.aboutLicense' => '开源许可',
-			'settings.aboutLicenseDesc' => '查看本应用使用的开源组件。',
+			'settings.aboutLicenseDesc' => '本应用使用的开源组件。',
 			'settings.themeSeed' => '主题色',
 			'settings.themeSeedSystem' => '跟随系统取色',
 			'settings.themeSeedDescription' => '用于按钮、选中态和强调色。',
@@ -18526,7 +18538,7 @@ extension on Translations {
 			'settings.backgroundGlassSurface' => '列表与卡片不透明度',
 			'settings.backgroundGlassSurfaceDescription' => '卡片、列表与输入框底色。',
 			'settings.checkUpdate' => '检查更新',
-			'settings.checkUpdateDesc' => '从项目的发行页读取最新版本。',
+			'settings.checkUpdateDesc' => '从发行页读取最新版本。',
 			'settings.checkingUpdate' => '正在检查更新…',
 			'settings.updateAvailable' => ({required Object version}) => '可更新到 ${version}',
 			'settings.upToDate' => '已是最新版本',
@@ -18536,7 +18548,7 @@ extension on Translations {
 			'settings.updateBuild' => ({required Object build}) => '构建 ${build}',
 			'settings.openDownload' => '打开下载页',
 			'settings.releaseHistory' => '版本记录',
-			'settings.releaseHistoryDesc' => '查看项目历次发布与更新内容。',
+			'settings.releaseHistoryDesc' => '历次发布与更新内容。',
 			'settings.releaseHistoryEmpty' => '暂无发布记录',
 			'settings.releaseHistoryFailed' => '发行记录加载失败',
 			'settings.prerelease' => '预览版',
@@ -18545,7 +18557,7 @@ extension on Translations {
 			'settings.downloadOtherBuilds' => '其他构建',
 			'settings.downloadTitle' => '获取安装包',
 			'settings.downloadLatest' => '最新版本',
-			'settings.downloadHint' => '选与本机匹配的包；保存在「数据与缓存」的下载目录。',
+			'settings.downloadHint' => '选与本机匹配的安装包。',
 			'settings.downloadAction' => '下载',
 			'settings.downloadCount' => ({required Object count}) => '${count} 次下载',
 			'settings.downloadFailed' => '无法读取发布文件列表',
@@ -19128,6 +19140,10 @@ extension on Translations {
 			'settings.refreshIntervalDesc' => '关注页在前台时，按这个间隔自动刷新一次。',
 			'settings.thumbnailRefreshIntervalDesc' => '关闭状态的封面按这个间隔轮询，开播即点亮。',
 			'settings.phoneColumnsDesc' => '窄屏一屏放几张卡片；放不下两张最小宽度时只能是一张。',
+			'settings.aboutGroupVersion' => '版本',
+			'settings.aboutGroupRelease' => '发布',
+			'settings.aboutGroupProject' => '项目',
+			'settings.checkNow' => '检查',
 			'shield.title' => '弹幕屏蔽',
 			'shield.description' => '按关键词、用户与相似度过滤直播间弹幕，规则保存在本机。',
 			'shield.masterTitle' => '总开关',
@@ -19382,12 +19398,12 @@ extension on Translations {
 			'vod.gestureSpeedHold' => '松手恢复',
 			'vod.skipHeadTailSwitch' => '自动跳过片头片尾',
 			'vod.skipHeadTailSwitchDesc' => '片头一到就跳到正片，片尾一到就算播完。',
+			_ => null,
+		} ?? switch (path) {
 			'vod.longPressSpeed' => '长按倍速',
 			'vod.longPressSpeedDesc' => '按住画面时用的倍速，松手回到原来的速度。',
 			'vod.seekPreview' => '进度条预览',
 			'vod.seekPreviewDesc' => '指针停在进度条上时，显示那一帧的画面和它的时间。',
-			_ => null,
-		} ?? switch (path) {
 			'vod.silentNotice' => '这个清晰度只有画面，没有声音；换一个清晰度试试。',
 			'vod.opening' => '正在打开视频…',
 			'vod.openFailed' => '视频打开失败',

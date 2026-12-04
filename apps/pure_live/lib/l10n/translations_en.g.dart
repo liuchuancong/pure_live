@@ -3040,7 +3040,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String refreshRateMatchVideoSingle({required Object rate}) => 'This device only has ${rate} Hz, so there is nothing to match';
 	@override String get refreshRateMatchVideoUnsupported => 'This device\'s system interface cannot switch the refresh rate to match video content';
 	@override String get autoCheckUpdate => 'Check for updates at startup';
-	@override String get autoCheckUpdateDesc => 'Checks the release feed once at launch; results show in About.';
+	@override String get autoCheckUpdateDesc => 'Checks quietly once at launch.';
 	@override String get windowSize => 'Window size';
 	@override String get windowSizeDesc => 'Window size at launch.';
 	@override String get windowWidth => 'Width';
@@ -3055,7 +3055,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get splashAnimation => 'Startup animation';
 	@override String get splashAnimationDesc => 'Shows the app mark at launch.';
 	@override String get configPreview => 'Config preview';
-	@override String get configPreviewDesc => 'What the backup carries, read-only JSON.';
+	@override String get configPreviewDesc => 'The current settings as read-only JSON.';
 	@override String get configPreviewCopy => 'Copy';
 	@override String get configPreviewCopied => 'Configuration copied';
 	@override String get autoShutdownGroup => 'Scheduled shutdown';
@@ -3860,7 +3860,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String updateBuild({required Object build}) => 'Build ${build}';
 	@override String get openDownload => 'Open the download page';
 	@override String get releaseHistory => 'Version history';
-	@override String get releaseHistoryDesc => 'The project’s releases and what changed in each.';
+	@override String get releaseHistoryDesc => 'Every release and what changed.';
 	@override String get releaseHistoryEmpty => 'No releases yet';
 	@override String get releaseHistoryFailed => 'The releases did not load';
 	@override String get prerelease => 'Pre-release';
@@ -3869,7 +3869,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get downloadOtherBuilds => 'Other builds';
 	@override String get downloadTitle => 'Downloads';
 	@override String get downloadLatest => 'The latest release';
-	@override String get downloadHint => 'Pick the package for this device; files go to the folder under Data and cache.';
+	@override String get downloadHint => 'Pick the build for this machine.';
 	@override String get downloadAction => 'Download';
 	@override String downloadCount({required Object count}) => '${count} downloads';
 	@override String get downloadFailed => 'The release\'s files could not be read';
@@ -4450,6 +4450,10 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get refreshIntervalDesc => 'The follows page refreshes itself on this interval while on screen.';
 	@override String get thumbnailRefreshIntervalDesc => 'Offline covers are re-polled on this interval, so a stream lights up as it goes live.';
 	@override String get phoneColumnsDesc => 'Cards per screen on a phone; below two minimum widths only one fits.';
+	@override String get aboutGroupVersion => 'Version';
+	@override String get aboutGroupRelease => 'Releases';
+	@override String get aboutGroupProject => 'Project';
+	@override String get checkNow => 'Check';
 }
 
 // Path: shield
@@ -8089,7 +8093,7 @@ extension on TranslationsEn {
 			'settings.refreshRateMatchVideoSingle' => ({required Object rate}) => 'This device only has ${rate} Hz, so there is nothing to match',
 			'settings.refreshRateMatchVideoUnsupported' => 'This device\'s system interface cannot switch the refresh rate to match video content',
 			'settings.autoCheckUpdate' => 'Check for updates at startup',
-			'settings.autoCheckUpdateDesc' => 'Checks the release feed once at launch; results show in About.',
+			'settings.autoCheckUpdateDesc' => 'Checks quietly once at launch.',
 			'settings.windowSize' => 'Window size',
 			'settings.windowSizeDesc' => 'Window size at launch.',
 			'settings.windowWidth' => 'Width',
@@ -8104,7 +8108,7 @@ extension on TranslationsEn {
 			'settings.splashAnimation' => 'Startup animation',
 			'settings.splashAnimationDesc' => 'Shows the app mark at launch.',
 			'settings.configPreview' => 'Config preview',
-			'settings.configPreviewDesc' => 'What the backup carries, read-only JSON.',
+			'settings.configPreviewDesc' => 'The current settings as read-only JSON.',
 			'settings.configPreviewCopy' => 'Copy',
 			'settings.configPreviewCopied' => 'Configuration copied',
 			'settings.autoShutdownGroup' => 'Scheduled shutdown',
@@ -8913,7 +8917,7 @@ extension on TranslationsEn {
 			'settings.updateBuild' => ({required Object build}) => 'Build ${build}',
 			'settings.openDownload' => 'Open the download page',
 			'settings.releaseHistory' => 'Version history',
-			'settings.releaseHistoryDesc' => 'The project’s releases and what changed in each.',
+			'settings.releaseHistoryDesc' => 'Every release and what changed.',
 			'settings.releaseHistoryEmpty' => 'No releases yet',
 			'settings.releaseHistoryFailed' => 'The releases did not load',
 			'settings.prerelease' => 'Pre-release',
@@ -8922,7 +8926,7 @@ extension on TranslationsEn {
 			'settings.downloadOtherBuilds' => 'Other builds',
 			'settings.downloadTitle' => 'Downloads',
 			'settings.downloadLatest' => 'The latest release',
-			'settings.downloadHint' => 'Pick the package for this device; files go to the folder under Data and cache.',
+			'settings.downloadHint' => 'Pick the build for this machine.',
 			'settings.downloadAction' => 'Download',
 			'settings.downloadCount' => ({required Object count}) => '${count} downloads',
 			'settings.downloadFailed' => 'The release\'s files could not be read',
@@ -9505,6 +9509,10 @@ extension on TranslationsEn {
 			'settings.refreshIntervalDesc' => 'The follows page refreshes itself on this interval while on screen.',
 			'settings.thumbnailRefreshIntervalDesc' => 'Offline covers are re-polled on this interval, so a stream lights up as it goes live.',
 			'settings.phoneColumnsDesc' => 'Cards per screen on a phone; below two minimum widths only one fits.',
+			'settings.aboutGroupVersion' => 'Version',
+			'settings.aboutGroupRelease' => 'Releases',
+			'settings.aboutGroupProject' => 'Project',
+			'settings.checkNow' => 'Check',
 			'shield.title' => 'Danmaku shield',
 			'shield.description' => 'Keep live-room danmaku out by keyword, user or near-duplicate text; the rules live on this device.',
 			'shield.masterTitle' => 'Master switch',
@@ -9759,12 +9767,12 @@ extension on TranslationsEn {
 			'vod.gestureSpeedHold' => 'back when you let go',
 			'vod.skipHeadTailSwitch' => 'Skip the opening and ending',
 			'vod.skipHeadTailSwitchDesc' => 'The part starts past its opening and ends at its ending.',
+			_ => null,
+		} ?? switch (path) {
 			'vod.longPressSpeed' => 'Held speed',
 			'vod.longPressSpeedDesc' => 'The rate a held picture runs at, back to the part\'s own when it lets go.',
 			'vod.seekPreview' => 'Seek preview',
 			'vod.seekPreviewDesc' => 'A paused pointer on the line shows that frame and its time.',
-			_ => null,
-		} ?? switch (path) {
 			'vod.silentNotice' => 'This rendition has picture only; pick another quality for sound.',
 			'vod.opening' => 'Opening the video…',
 			'vod.openFailed' => 'The video could not be opened',

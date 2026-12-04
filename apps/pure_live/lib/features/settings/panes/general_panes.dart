@@ -374,84 +374,103 @@ final class AboutPane extends ConsumerWidget {
         : check.checked
         ? t.settings.upToDate
         : t.settings.checkUpdateDesc;
-    return DsListSection(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: DsSpace.s16,
       children: [
-        FutureBuilder<PackageInfo>(
-          future: PackageInfo.fromPlatform(),
-          builder: (context, snapshot) {
-            final info = snapshot.data;
-            return DsListRow(
-              leading: const DsIcon(DsIcons.info),
-              title: Text(t.settings.aboutVersion),
-              detail: Text(info == null ? '…' : '${info.version}+${info.buildNumber}'),
-            );
-          },
+        DsListSection(
+          header: Text(t.settings.aboutGroupVersion),
+          children: [
+            FutureBuilder<PackageInfo>(
+              future: PackageInfo.fromPlatform(),
+              builder: (context, snapshot) {
+                final info = snapshot.data;
+                return DsListRow(
+                  leading: const DsIcon(DsIcons.info),
+                  title: Text(t.settings.aboutVersion),
+                  detail: Text(info == null ? '…' : '${info.version}+${info.buildNumber}'),
+                );
+              },
+            ),
+            DsListRow(
+              leading: const DsIcon(DsIcons.refreshCw),
+              title: Text(t.settings.checkUpdate),
+              description: Text(status),
+              trailing: latest != null
+                  ? DsButton(
+                      variant: DsButtonVariant.secondary,
+                      size: DsSize.sm,
+                      onPressed: () => unawaited(showUpdateDialog(context, latest)),
+                      child: Text(t.settings.viewUpdate),
+                    )
+                  : DsButton(
+                      variant: DsButtonVariant.secondary,
+                      size: DsSize.sm,
+                      onPressed: check.checking ? null : () => unawaited(ref.read(versionCheckProvider.notifier).check()),
+                      child: Text(t.settings.checkNow),
+                    ),
+            ),
+            SettingsConfigRow(
+              leading: const DsIcon(DsIcons.clock),
+              title: t.settings.autoCheckUpdate,
+              description: t.settings.autoCheckUpdateDesc,
+              control: DsSwitch(
+                value: ref.watch(updateSettingsProvider),
+                onChanged: (value) => ref.read(updateSettingsProvider.notifier).enabled = value,
+              ),
+            ),
+          ],
         ),
-        DsListRow(
-          leading: const DsIcon(DsIcons.cloudDownload),
-          title: Text(t.settings.checkUpdate),
-          description: Text(status),
-          trailing: latest != null
-              ? DsButton(
-                  variant: DsButtonVariant.secondary,
-                  size: DsSize.sm,
-                  onPressed: () => unawaited(showUpdateDialog(context, latest)),
-                  child: Text(t.settings.viewUpdate),
-                )
-              : DsButton(
-                  variant: DsButtonVariant.secondary,
-                  size: DsSize.sm,
-                  onPressed: check.checking ? null : () => unawaited(ref.read(versionCheckProvider.notifier).check()),
-                  child: Text(t.settings.checkUpdate),
-                ),
+        DsListSection(
+          header: Text(t.settings.aboutGroupRelease),
+          children: [
+            DsListRow(
+              leading: const DsIcon(DsIcons.history),
+              title: Text(t.settings.releaseHistory),
+              description: Text(t.settings.releaseHistoryDesc),
+              // A dialog is not a page: the chevron is the pushed-page's mark,
+              // and these open over the pane.
+              onPressed: () => unawaited(showReleaseHistory(context)),
+            ),
+            DsListRow(
+              leading: const DsIcon(DsIcons.packageOpen),
+              // The installers are the release's own files; the page lists
+              // every build so a viewer on another architecture can still
+              // take the right one.
+              title: Text(t.settings.downloadTitle),
+              description: Text(t.settings.downloadHint),
+              onPressed: () => unawaited(showDownloadPage(context)),
+            ),
+          ],
         ),
-        SettingsConfigRow(
-          leading: const DsIcon(DsIcons.refreshCw),
-          title: t.settings.autoCheckUpdate,
-          description: t.settings.autoCheckUpdateDesc,
-          control: DsSwitch(
-            value: ref.watch(updateSettingsProvider),
-            onChanged: (value) => ref.read(updateSettingsProvider.notifier).enabled = value,
-          ),
-        ),
-        DsListRow(
-          leading: const DsIcon(DsIcons.history),
-          title: Text(t.settings.releaseHistory),
-          description: Text(t.settings.releaseHistoryDesc),
-          // A dialog is not a page: the chevron is the pushed-page's mark,
-          // and these open over the pane.
-          onPressed: () => unawaited(showReleaseHistory(context)),
-        ),
-        DsListRow(
-          leading: const DsIcon(DsIcons.cloudDownload),
-          // The installers are the release's own files; the page lists
-          // every build so a viewer on another architecture can still
-          // take the right one.
-          title: Text(t.settings.downloadTitle),
-          description: Text(t.settings.downloadHint),
-          onPressed: () => unawaited(showDownloadPage(context)),
-        ),
-        DsListRow(
-          leading: const DsIcon(DsIcons.fileText),
-          title: Text(t.settings.configPreview),
-          description: Text(t.settings.configPreviewDesc),
-          onPressed: () => unawaited(showConfigPreview(context)),
-        ),
-        DsListRow(
-          leading: const DsIcon(DsIcons.link),
-          title: Text(t.settings.aboutProject),
-          description: const Text(_projectUrl),
-          onPressed: () => unawaited(launchUrl(Uri.parse(_projectUrl), mode: LaunchMode.externalApplication)),
-        ),
-        DsListRow(
-          leading: const DsIcon(DsIcons.scrollText),
-          title: Text(t.settings.aboutLicense),
-          description: Text(t.settings.aboutLicenseDesc),
-          onPressed: () => showLicensePage(
-            context: context,
-            applicationName: t.common.appTitle,
-            applicationIcon: const AppMark(size: 40),
-          ),
+        DsListSection(
+          header: Text(t.settings.aboutGroupProject),
+          children: [
+            DsListRow(
+              leading: const DsIcon(DsIcons.globe),
+              title: Text(t.settings.aboutProject),
+              // The scheme is noise in a row; the browser still gets the full
+              // address.
+              description: const Text('github.com/liuchuancong/pure_live'),
+              onPressed: () => unawaited(launchUrl(Uri.parse(_projectUrl), mode: LaunchMode.externalApplication)),
+            ),
+            DsListRow(
+              leading: const DsIcon(DsIcons.fileText),
+              title: Text(t.settings.configPreview),
+              description: Text(t.settings.configPreviewDesc),
+              onPressed: () => unawaited(showConfigPreview(context)),
+            ),
+            DsListRow(
+              leading: const DsIcon(DsIcons.scrollText),
+              title: Text(t.settings.aboutLicense),
+              description: Text(t.settings.aboutLicenseDesc),
+              onPressed: () => showLicensePage(
+                context: context,
+                applicationName: t.common.appTitle,
+                applicationIcon: const AppMark(size: 40),
+              ),
+            ),
+          ],
         ),
       ],
     );
