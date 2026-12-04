@@ -59,6 +59,8 @@ final class PlayerBarButton extends StatelessWidget {
     this.icon,
     this.iconAsset,
     this.selected = false,
+    this.selectedColor,
+    this.selectedFill = false,
     this.autofocus = false,
     this.size,
     this.iconSize,
@@ -75,6 +77,12 @@ final class PlayerBarButton extends StatelessWidget {
 
   /// Draws the glyph at full strength: a control that is on.
   final bool selected;
+
+  /// The glyph's own colour while [selected] (a followed room's red heart).
+  final Color? selectedColor;
+
+  /// Draws the glyph solid while [selected].
+  final bool selectedFill;
 
   /// Takes the focus when first built (a TV room's first control).
   final bool autofocus;
@@ -98,6 +106,8 @@ final class PlayerBarButton extends StatelessWidget {
       label: label,
       onPressed: onPressed,
       selected: selected,
+      selectedColor: selectedColor,
+      selectedFill: selectedFill,
       autofocus: autofocus,
       focusNode: focusNode,
       size: size ?? (tv ? sizes.lg : sizes.md),

@@ -19,6 +19,8 @@ final class MediaBarButton extends StatelessWidget {
     this.icon,
     this.iconAsset,
     this.selected = false,
+    this.selectedColor,
+    this.selectedFill = false,
     this.onDark = true,
     this.autofocus = false,
     this.tooltip = true,
@@ -44,6 +46,14 @@ final class MediaBarButton extends StatelessWidget {
 
   /// Draws the glyph at full strength: a control that is on.
   final bool selected;
+
+  /// The glyph's own colour while [selected] — a state the ink alone does
+  /// not carry (a followed room's red heart). Null keeps the ink.
+  final Color? selectedColor;
+
+  /// Draws the glyph solid while [selected] — the same shape, filled (a
+  /// followed room's heart).
+  final bool selectedFill;
 
   /// Draws for the ink over a picture instead of the app's own surface.
   final bool onDark;
@@ -88,15 +98,14 @@ final class MediaBarButton extends StatelessWidget {
         final lit = states.contains(WidgetState.hovered) || focused;
         final corners = theme.radii.controlCorners(null, side);
         final glyphSide = iconSize ?? theme.sizes.iconLg;
+        final stateColor = selected ? selectedColor : null;
         final glyphColor = onDark
             ? !enabled
                   ? OnVideoColors.iconDim
-                  : OnVideoColors.foreground
+                  : stateColor ?? OnVideoColors.foreground
             : !enabled
             ? colors.textSubtle
-            : selected
-            ? colors.text
-            : colors.textMuted;
+            : stateColor ?? (selected ? colors.text : colors.textMuted);
         return Container(
           width: side,
           height: side,
@@ -122,7 +131,7 @@ final class MediaBarButton extends StatelessWidget {
                 height: glyphSide,
                 colorFilter: ColorFilter.mode(glyphColor, BlendMode.srcIn),
               ),
-              _ => DsIcon(icon!, size: glyphSide, color: glyphColor),
+              _ => DsIcon(icon!, size: glyphSide, color: glyphColor, fill: selected && selectedFill ? true : null),
             },
           ),
         );

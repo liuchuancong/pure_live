@@ -46,6 +46,21 @@ double ratioCardTileHeight(BuildContext context, double width, {required double 
     width / aspectRatio +
     (infoExtent == null ? 0 : math.max(0, _responsiveTileExtent(context, infoExtent) - infoExtent));
 
+/// The tile height for a cover card whose [coverAspect] is the picture's own
+/// shape — a room card's 16:9, say — with the fixed [infoExtent] block laid
+/// out below it, the way [roomCardTileHeight] and the grid's own room measure
+/// add them. Unlike [ratioCardTileHeight], whose caller hands in an aspect
+/// that already contains the block, this one keeps the block whole instead of
+/// folding it into the ratio — a cover-only ratio plus a separate block given
+/// to that helper leaves the block exactly nothing to stand in. Large text
+/// grows only the block.
+double coverCardTileHeight(
+  BuildContext context,
+  double width, {
+  required double coverAspect,
+  required double infoExtent,
+}) => width / coverAspect + _responsiveTileExtent(context, infoExtent);
+
 /// The widest a feed card gets before the grid takes another column, and the
 /// narrowest one may get: the measure every card grid holds itself. A pinned
 /// column count densifies — it asks for more columns than the width's own

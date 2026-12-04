@@ -11,6 +11,7 @@ import 'package:pure_live/layouts/app_shell.dart';
 import 'package:pure_live/layouts/location_breadcrumb.dart';
 // No `show` clause on this one either: the save-time organizer wraps it.
 import 'package:pure_live/layouts/tv/tv_exit_confirm.dart';
+import 'package:pure_live/modules/bilimusic/bilimusic.dart' show BiliMusicNowPlayingBar;
 import 'package:pure_live/modules/hongguo/hongguo.dart' show hongguoLibraryProvider;
 import 'package:pure_live/modules/live/favorites/data/follow_repository.dart' show followsProvider;
 import 'package:pure_live/modules/music/widgets/music_now_playing_bar.dart' show MusicNowPlayingBar;
@@ -430,11 +431,10 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
       pageIdentity: inSettings
           ? '${module.name}/settings/${sectionOpen ? settingsSection.name : 'category/$settingsCategory'}'
           : '${module.name}/${selected.name}/',
-      // The IPTV module keeps the pair off: its browser embeds the playing
-      // picture as the third pane, and the two floating circles would stand
-      // on the picture's corner — the lists that scroll beside it move fine
-      // with a flick, so nothing here needs a jump button.
-      showControls: module != AppModule.iptv,
+      // IPTV's embedded player and the recording centre's file-manager table
+      // keep the floating edge-jump pair off so the circles never cover the
+      // channel preview, the table's trailing action column, or the status bar.
+      showControls: module != AppModule.iptv && selected != NavigationItem.record,
       // A module switch builds a new tree; IPTV alone keeps a global key so
       // entering fullscreen can reparent its browser without losing selection
       // or disposing the embedded player. Leaving the module retires that key.
@@ -444,15 +444,23 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
     // the lists, the local library, downloads, the effects page — the way the
     // reference's bar follows the viewer; the bar itself is empty until a
     // song is on air, and it takes the module's settings pages too.
-    final shownContent = module == AppModule.music
-        ? Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(child: page),
-              const MusicNowPlayingBar(),
-            ],
-          )
-        : page;
+    final shownContent = switch (module) {
+      AppModule.music => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: page),
+          const MusicNowPlayingBar(),
+        ],
+      ),
+      AppModule.biliMusic => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: page),
+          const BiliMusicNowPlayingBar(),
+        ],
+      ),
+      _ => page,
+    };
     // The TV's 「扫码到手机」 sits above every page: what is hard with a
     // remote — typing a cookie, reading a long log — is done on a phone that
     // scans a code. Pages ask through PhoneBridge.maybeOf and hide their
@@ -462,23 +470,9 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
         ? PhoneBridge(input: showTvPhoneInput, view: showTvPhoneView, child: shownContent)
         : shownContent;
 
-    // Reparent the keyed IPTV player without rebuilding its stream.
-    if (module == AppModule.iptv && playerOwnsWindow) {
-      final stage = PageSurface(
-        child: ColoredBox(color: const Color(0xFF000000), child: bridged),
-      );
-      if (!tv) return stage;
-      return PopScope(
-        canPop: false,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) unawaited(showTvExitConfirm(context));
-        },
-        child: stage,
-      );
-    }
-
     final shell = AppShell(
       content: bridged,
+      fullscreenContent: module == AppModule.iptv && playerOwnsWindow,
       module: module,
       selected: selected,
       onSelected: handleSelected,

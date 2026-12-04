@@ -118,13 +118,23 @@
 
 ### 2.8 直播间参考重排与离页音频收口（2026-11-30）
 
-- **竖屏/高窄窗**：非 TV 直播间改用本地 `LayoutBuilder` 的宽高关系分流，画面满铺；返回、头像、主播名、标题与更多在左上角叠加，最近消息、唯一沉浸 composer、控制条预留区和底部安全区按可用高度预算。键盘与表情面板展开时优先收缩消息区，空间不足时收起 composer，不再使用固定最小底 sheet。
+- **竖屏/高窄窗（仅手机/平板；2026-12-01 修正）**：手持设备直播间按本地 `LayoutBuilder` 的宽高关系分流，画面满铺；返回、头像、主播名、标题与更多在左上角叠加，最近消息、唯一沉浸 composer、控制条预留区和底部安全区按可用高度预算。键盘与表情面板展开时优先收缩消息区，空间不足时收起 composer，不再使用固定最小底 sheet。
 - **横屏/矮窗**：顶部 40–56dp 黑色房间信息条、中间画面、底部常驻消息与 composer；安全区和键盘只扣一次。`referenceRoomLandscapeBudget` 为画面保留下限，极矮窗口先收起信息条，空间不足以容纳输入框时不强行挤压。
 - **动作与控制栏**：移除右侧截图/锁定竖列，截图、锁定/解锁进入顶部更多菜单，PiP 与录制保留在顶部动作簇；未改底部控制栏的视觉、按钮顺序、`RoomBarPlan`/`RoomPipBarPlan` 或设置导航。固定“只能查看消息”提示移除，TV 保留既有焦点聊天列。
 - **音频交接**：保留 `floatPlay` 开启时的自动悬浮续播；普通离页、独立窗口关闭和悬浮交接失败路径依次执行即时静音、暂停、close/park 或 dispose。离页 provider 清理带房间身份 guard，并释放该房间的 `AudioOwner`；悬浮层插入异常会返回失败并触发关闭回退。
 - **配置与文件**：未新增依赖、持久化配置、Slang key、Provider 或主题 token；页面锁状态通过 `PlayerControlsLock` 由页面持有。主要修改直播间 `room_page.dart`、`room_page_layouts.dart`、`room_page_compact.dart`、`player_surface.dart`、`player_surface_top_bar.dart`、`room_more_menu.dart`、`room_chat_composer.dart`、`room_controller.dart`、`floating_room_player.dart`、`shared/player/player_teardown.dart` 与 `test/live/room_layout_guard_test.dart`。旧 `RoomBottomPanel` 已无直播间调用，本轮未扩大删除范围。
 
 验证：App `dart analyze lib` 退出码 0，无 error/warning，仅余 29 条其他模块既有 info；`room_layout_guard_test.dart`、`room_bar_plan_test.dart`、`playback_layout_test.dart`、`adaptive_layout_test.dart` 共 **52/52 All tests passed**。只格式化本轮点名文件，限定路径空白检查通过。未构建、未截图、未运行 UI；横竖屏视觉、键盘/安全区、悬浮成功与失败交接、关闭后静音、TV、大字体和主题对比度仍待运行时验收。未提交或推送。
+
+### 2.9 直播间沉浸边界与桌面工作区（2026-12-01）
+
+- **沉浸边界**：`RoomSurfaceKind` 只按真实设备形态分流。手机/平板进入全屏舞台，桌面和 TV 不进入移动沉浸形态；桌面窗口再窄也保留 AppBar、SafeArea 和页面内边距。
+- **移动竖屏**：顶部统一为返回、头像、主播名/房间标题双层身份与更多/画中画工具，放在统一顶部渐变上；底部最近消息上限收到 220，避免聊天遮住过多画面，输入框和控制栏预留区保持原顺序。
+- **移动横屏**：继续使用顶部房间条、中间画面、底部消息与唯一输入框；该形态只由手机/平板进入。
+- **桌面常规**：恢复房间 AppBar（返回、主播身份、关注、分享、详情、主题、聊天开关、窗口按钮）。舞台为圆角卡片，播放器顶栏承载标题/数据与呈现工具。
+- **桌面宽窗（≥840）**：舞台与右侧聊天工作区并排，聊天是独立面板而非覆盖层；聊天折叠时舞台占满工作区。
+- **桌面窄窗（<840）**：舞台与底部停靠聊天面板上下排列；高度不足时先收缩聊天面板，极矮窗口只保留舞台，避免纵向溢出。
+- **不变约束**：直播控制栏视觉/按钮顺序、直播菜单/设置导航、媒体核心和录制链路均未改。
 
 ## 3. 断点与尺寸契约
 

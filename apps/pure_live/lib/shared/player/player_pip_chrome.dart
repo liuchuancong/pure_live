@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/widgets.dart';
@@ -17,51 +19,39 @@ bool get playerHasWindowHost =>
         defaultTargetPlatform == TargetPlatform.macOS ||
         defaultTargetPlatform == TargetPlatform.linux);
 
-/// The air between two controls on the small window's bar.
+/// The air between two controls on the small window's bottom bar.
 const double playerPipGap = DsSpace.s4;
 
-/// The air a glass pill gives the control inside it.
-const double playerPipGlassExtent = DsSpace.s4 * 2;
+/// Extra horizontal chrome around one bottom bar verb. Controls sit directly
+/// on the soft bottom gradient (matching the main player bar) rather than in
+/// separate thick glass bubbles, so the extra horizontal overhead is zero.
+const double playerPipGlassExtent = 0;
 
-/// One control and its glass, measured before the bar places it.
+/// One control's horizontal footprint on the small window's bottom bar.
 double playerPipPillExtent(double control, {double? extent}) => (extent ?? control) + playerPipGlassExtent;
 
-/// One verb of the small window's bar: the control, and the width it asks
-/// for where it is not a plain control. The bar keeps what fits, so a verb
-/// has to say how wide it is before it is laid out.
+/// One verb of the small window's bottom bar: the control, and the width it
+/// asks for where it is not a plain control.
 final class PlayerPipVerb {
   /// The verb's [child], one control wide unless [extent] says otherwise.
   const PlayerPipVerb({required this.child, this.extent});
 
-  /// The control itself, without its glass.
+  /// The control itself.
   final Widget child;
 
-  /// The width the control takes inside its glass; null is one control's
-  /// footprint.
+  /// The width the control takes on the bar; null is one control's footprint.
   final double? extent;
 }
 
-/// The chrome of a window this small — the one chrome every video page's
-/// small window wears, where it used to be five.
-///
-/// A desktop's small window is the app's own window shrunk: it has a window
-/// to get back into and a place in the z-order, so its two corners answer
-/// those. Top-left is the way back into the picture's page, the identity
-/// beside it; top-right the close, the corner every window keeps it in; the
-/// pin sits at the bar's end, bottom-right, where it names the window rather
-/// than the picture. The transport leads the bar, play first.
-///
-/// A phone's small window has neither. There the window is a thing over the
-/// app, and a thumb holds it: the close moves to the top-left and the way
-/// back — the app, the page — to the top-right, the two ends a hand reaches
-/// without the other getting in the way; play stands in the middle of the
-/// picture, under the thumb that was holding it; and the bottom keeps what
-/// is read along an edge — the progress line, the danmaku, the sound.
-///
-/// [visible] is the host's answer to "is the pointer here": the chrome rides
-/// the pointer on a desktop and a tap's afterglow on a touch screen. One
-/// thing does not ride it: [alert], a take in flight's red dot, which stays
-/// on screen whatever the pointer does.
+/// Unified chrome for compact PiP & floating windows across desktop and mobile:
+/// - **Top-left**: exit PiP / restore room (always first) + optional identity
+///   (avatar & streamer name on desktop) + optional persistent recording alert.
+/// - **Top-right**: compact glass cluster with optional mode verbs (e.g. the
+///   live room's audio mode and record toggle) and the close button.
+/// - **Center** (touch/floating without desktop host): thumb play/pause pill.
+/// - **Bottom**: clean gradient playback bar (transport, mute/volume, danmaku,
+///   screenshot) with the window's pin at the bottom-right end, where it names
+///   the window rather than the picture.
 final class PlayerPipChrome extends StatelessWidget {
   /// The chrome of a window [width] wide.
   const PlayerPipChrome({
@@ -73,9 +63,11 @@ final class PlayerPipChrome extends StatelessWidget {
     this.visible = true,
     this.identity,
     this.restoreLabel,
+    this.topTrailing = const [],
     this.playPause,
     this.progress,
     this.leading,
+    this.sideVerb,
     this.verbs = const [],
     this.onTogglePin,
     this.pinned = false,
@@ -88,12 +80,10 @@ final class PlayerPipChrome extends StatelessWidget {
   /// The window's width.
   final double width;
 
-  /// One top control's footprint: `PlayerBarTier.controlFootprint`, the size
-  /// or the platform's tap target where that is larger.
+  /// One control's footprint: `PlayerBarTier.controlFootprint`.
   final double control;
 
-  /// The way back: out of the small window and into the picture's page, or
-  /// into the app itself where the window stands over other apps.
+  /// The way back: out of the small window and into the picture's page.
   final VoidCallback onRestore;
 
   /// "I am done watching": the picture stops and the window goes.
@@ -105,51 +95,46 @@ final class PlayerPipChrome extends StatelessWidget {
   /// Whether the chrome is showing.
   final bool visible;
 
-  /// What the top-left pill names once it has said the way back: the title,
-  /// the streamer. Only the desktop's window carries it — a phone's corners
-  /// are verbs alone.
+  /// Optional identity placed beside exit PiP in the top-left pill.
   final Widget? identity;
 
-  /// The way back's words for a screen reader and its tooltip; the
-  /// picture-in-picture verb where null.
+  /// Accessible label & tooltip for the top-left exit PiP button.
   final String? restoreLabel;
 
-  /// Play and pause, the middle of a phone's small window. Null draws none
-  /// and leaves the transport to the bar.
+  /// Optional mode verbs placed inside the top-right glass cluster before pin
+  /// and close (for example the live room's audio-only toggle).
+  final List<Widget> topTrailing;
+
+  /// Play and pause, the middle of a phone's small window.
   final Widget? playPause;
 
-  /// The line along the bottom edge above the bar — a video's progress; a
-  /// live picture, having none, passes nothing.
+  /// The line along the bottom edge above the bar (for VOD progress).
   final Widget? progress;
 
-  /// The bar's first control on a desktop's window — the transport, play
-  /// first. It is the one verb the bar never gives up.
+  /// The bar's first control on a desktop's window — play/pause.
   final Widget? leading;
 
-  /// The rest of the bar, in the order they are kept: a verb that does not
-  /// fit gives way to the narrower one after it.
+  /// A floating verb at the picture's right-middle edge — the frame copy —
+  /// vertically centered so the pointer reaches it without visiting either
+  /// bar. Null draws none.
+  final Widget? sideVerb;
+
+  /// Playback/content verbs along the bottom bar.
   final List<PlayerPipVerb> verbs;
 
-  /// Toggles the window's z-order. Null on a host that has none of its own —
-  /// an overlay inside the page, a phone's window — and the pin stays off the
-  /// bar.
+  /// Toggles the window's always-on-top z-order (desktop hosts).
   final VoidCallback? onTogglePin;
 
-  /// Whether the window is above the others now.
+  /// Whether the window is currently pinned above others.
   final bool pinned;
 
-  /// A mark that stays whatever the pointer does: a take in flight's red dot.
-  /// It stands beside the top-left pill.
+  /// Persistent mark shown even when chrome hides (e.g. active recording dot).
   final Widget? alert;
 
-  /// Whether this is a desktop's window, the two shapes' switch. Null reads
-  /// the platform ([playerHasWindowHost]).
+  /// Whether this is a desktop window host; null reads [playerHasWindowHost].
   final bool? windowHost;
 
-  /// Whether the chrome draws its bar. A host whose transport is a bar of
-  /// its own — a player the page does not drive — passes false and keeps the
-  /// corners and the middle alone, the host's bar standing where this one
-  /// would.
+  /// Whether the chrome draws its bottom bar.
   final bool foot;
 
   @override
@@ -157,12 +142,11 @@ final class PlayerPipChrome extends StatelessWidget {
     final t = context.t;
     final host = windowHost ?? playerHasWindowHost;
     const gap = playerPipGap;
+    final topControl = host ? math.min(control, 32).toDouble() : control;
     final restore = PlayerBarButton(
-      // The arrow is the desktop's way back into the window; the frame with
-      // the way out of it is the phone's, into the app.
-      icon: host ? DsIcons.arrowLeft : DsIcons.pictureInPicture2,
+      icon: DsIcons.pictureInPicture2,
       label: restoreLabel ?? (host ? t.player.pipOff : t.player.backToApp),
-      size: control,
+      size: topControl,
       onPressed: () {
         onWake();
         onRestore();
@@ -171,24 +155,49 @@ final class PlayerPipChrome extends StatelessWidget {
     final close = PlayerBarButton(
       icon: DsIcons.x,
       label: t.common.close,
-      size: control,
+      size: topControl,
       onPressed: () {
         onWake();
         onClose();
       },
     );
-    Widget pill(Widget child) => PlayerGlassPill(
-      child: Padding(padding: const EdgeInsets.all(DsSpace.s4), child: child),
-    );
+    final onTogglePin = this.onTogglePin;
+    final pinButton = onTogglePin == null
+        ? null
+        : PlayerBarButton(
+            icon: pinned ? DsIcons.pin : DsIcons.pinOff,
+            label: pinned ? t.player.unpin : t.player.pinOnTop,
+            selected: pinned,
+            size: topControl,
+            onPressed: () {
+              onWake();
+              onTogglePin();
+            },
+          );
     final identity = this.identity;
-    final lead = pill(
-      host ? Row(mainAxisSize: MainAxisSize.min, spacing: DsSpace.s6, children: [restore, ?identity]) : close,
+    Widget topPill(Widget child) => PlayerGlassPill(
+      child: Padding(padding: const EdgeInsets.all(DsSpace.s3), child: child),
     );
-    final trail = pill(host ? close : restore);
+    final lead = topPill(
+      host && identity != null
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: DsSpace.s4,
+              children: [
+                restore,
+                Flexible(child: identity),
+                const SizedBox(width: DsSpace.s3),
+              ],
+            )
+          : restore,
+    );
+    // The top-right cluster carries the room's mode verbs and the close; the
+    // pin lives at the bar's bottom-right end, where it names the window.
+    final trail = topPill(Row(mainAxisSize: MainAxisSize.min, spacing: DsSpace.s3, children: [...topTrailing, close]));
 
-    // What fits is read off the bar's own width: the pin is counted first
-    // where it fits, then the transport and the verbs in their order. A verb
-    // that does not fit gives way to any narrower one after it.
+    // Budget bottom playback verbs against the bar's own width. The pin is
+    // reserved first where it fits, so a running-take dot or a wide level
+    // never pushes the window's own verb off its corner.
     final barWidth = width - 2 * DsSpace.s12;
     var taken = 0.0;
     bool keep(double extent) {
@@ -198,33 +207,75 @@ final class PlayerPipChrome extends StatelessWidget {
       return true;
     }
 
-    final onTogglePin = this.onTogglePin;
-    final pinKept = onTogglePin != null && keep(playerPipPillExtent(control));
+    final pinKept = pinButton != null && keep(playerPipPillExtent(control));
     final transport = leading;
     final playPause = this.playPause;
-    // Play sits once: in the middle of a phone's picture, or — where no
-    // middle button was handed — at the head of the bar.
     final seated = host || playPause == null;
     final kept = <Widget>[
-      if (transport case final transport? when seated && keep(playerPipPillExtent(control))) pill(transport),
+      if (transport case final transport? when seated && keep(playerPipPillExtent(control))) transport,
       for (final verb in verbs)
-        if (keep(playerPipPillExtent(control, extent: verb.extent))) pill(verb.child),
+        if (keep(playerPipPillExtent(control, extent: verb.extent))) verb.child,
     ];
 
     Widget reveal(Widget child) => _PipReveal(visible: visible, child: child);
     final progress = this.progress;
     return Stack(
       children: [
+        // Soft top scrim for crisp legibility over bright video edges.
+        PositionedDirectional(
+          top: 0,
+          start: 0,
+          end: 0,
+          height: topControl + DsSpace.s24,
+          child: IgnorePointer(
+            child: reveal(
+              DecoratedBox(
+                decoration: BoxDecoration(gradient: OnVideoColors.shade(edge: VerticalDirection.up)),
+              ),
+            ),
+          ),
+        ),
+        // Top row: exit PiP + identity on top-left, mode/pin/close on top-right.
         PositionedDirectional(
           top: DsSpace.s8,
           start: DsSpace.s8,
-          child: Row(mainAxisSize: MainAxisSize.min, spacing: DsSpace.s6, children: [reveal(lead), ?alert]),
+          end: DsSpace.s8,
+          child: Row(
+            spacing: DsSpace.s6,
+            children: [
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: DsSpace.s6,
+                    children: [
+                      Flexible(child: reveal(lead)),
+                      ?alert,
+                    ],
+                  ),
+                ),
+              ),
+              reveal(trail),
+            ],
+          ),
         ),
-        PositionedDirectional(top: DsSpace.s8, end: DsSpace.s8, child: reveal(trail)),
-        // The middle of the picture: a button where the thumb was holding
-        // the window. The box around it takes no pointer of its own, so the
-        // picture's own tap — the chrome's toggle — still lands.
         if (!host && playPause != null) Positioned.fill(child: Center(child: reveal(playPause))),
+        // The frame copy floats at the picture's right-middle edge, between
+        // the two rows, where neither bar crowds it.
+        if (sideVerb case final side?)
+          PositionedDirectional(
+            top: 0,
+            bottom: 0,
+            end: DsSpace.s8,
+            child: Center(
+              child: reveal(
+                PlayerGlassPill(
+                  child: Padding(padding: const EdgeInsets.all(DsSpace.s3), child: side),
+                ),
+              ),
+            ),
+          ),
         if (foot)
           PositionedDirectional(
             bottom: 0,
@@ -232,10 +283,8 @@ final class PlayerPipChrome extends StatelessWidget {
             end: 0,
             child: reveal(
               Container(
-                padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s8, DsSpace.s12, DsSpace.s8),
+                padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s12, DsSpace.s12, DsSpace.s8),
                 decoration: BoxDecoration(
-                  // The control bar's own shade: the pane's ink deepening to the
-                  // edge.
                   gradient: OnVideoColors.shade(edge: VerticalDirection.down, strong: OnVideoColors.scrimDeep),
                 ),
                 child: Column(
@@ -250,21 +299,7 @@ final class PlayerPipChrome extends StatelessWidget {
                         ...kept,
                         // The window's pin, at the bar's end: bottom-right,
                         // where it names the window rather than the picture.
-                        if (onTogglePin case final onTogglePin? when pinKept) ...[
-                          const Spacer(),
-                          pill(
-                            PlayerBarButton(
-                              icon: pinned ? DsIcons.pin : DsIcons.pinOff,
-                              label: pinned ? t.player.unpin : t.player.pinOnTop,
-                              selected: pinned,
-                              size: control,
-                              onPressed: () {
-                                onWake();
-                                onTogglePin();
-                              },
-                            ),
-                          ),
-                        ],
+                        if (pinKept) ...[const Spacer(), pinButton],
                       ],
                     ),
                   ],

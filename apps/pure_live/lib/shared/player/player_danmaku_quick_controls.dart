@@ -3,20 +3,34 @@ import 'dart:async' show unawaited;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import 'package:pure_live/features/settings/danmaku/danmaku_style_providers.dart'
     show DanmakuStyleRange, danmakuStyleProvider;
+import 'package:pure_live/features/settings/panes/danmaku_panes.dart' show DanmakuStyleSettings;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/shared/player/on_video_colors.dart';
 import 'package:pure_live/shared/player/player_overlay.dart' show PlayerPanelSlider;
+import 'package:pure_live/shared/widgets/app_panel.dart' show AppPanel, showAppPanel;
 
-/// The players' compact danmaku settings: display area, font size, opacity
-/// and speed. Everything else waits behind [onAdvanced].
-///
-/// The live room's bar hangs the same four sliders over its own gear; this
-/// is the shared form every other player's gear opens, so the pair reads as
-/// one control across the app — the sliders speak in the accent ink over
-/// the picture's dark plate, the way the room's do.
+/// Opens the full advanced danmaku style settings in-place over the active
+/// player (live room, VOD, archive, or recording preview) so the user can tune
+/// text, effects, layout, performance, and mini-window knobs live without
+/// leaving playback.
+Future<void> showDanmakuAdvancedPanel(BuildContext context) {
+  return showAppPanel<void>(
+    context: context,
+    builder: (panelContext) => AppPanel(
+      title: Text(panelContext.t.settings.navDanmaku),
+      child: const Padding(
+        padding: EdgeInsets.only(bottom: DsSpace.s12),
+        child: DanmakuStyleSettings(initiallyExpanded: true),
+      ),
+    ),
+  );
+}
+
+/// The players' compact danmaku settings: display area, font size, opacity,
+/// speed, mass-mode toggle, quick reset, and the entry to full advanced
+/// settings ([onAdvanced]).
 final class PlayerDanmakuQuickControls extends ConsumerWidget {
   /// The controls; [onAdvanced] opens the full danmaku settings.
   const PlayerDanmakuQuickControls({required this.onWake, required this.onAdvanced, super.key});
@@ -25,7 +39,7 @@ final class PlayerDanmakuQuickControls extends ConsumerWidget {
   /// chrome stays up while the sliders move.
   final VoidCallback onWake;
 
-  /// Leaves the player for the full danmaku settings.
+  /// Opens the full danmaku advanced settings panel.
   final VoidCallback onAdvanced;
 
   @override
@@ -34,8 +48,8 @@ final class PlayerDanmakuQuickControls extends ConsumerWidget {
     final theme = DsTheme.of(context);
     final style = ref.watch(danmakuStyleProvider);
     final controller = ref.read(danmakuStyleProvider.notifier);
-    // The sliders speak in the panel's own ink over the picture; each one
-    // wakes the host's chrome as it moves, so it stays up while they do.
+    final labelStyle = theme.typography.caption.copyWith(color: OnVideoColors.inkMuted);
+
     PlayerPanelSlider slider({
       required String label,
       required String value,
@@ -58,6 +72,7 @@ final class PlayerDanmakuQuickControls extends ConsumerWidget {
         set(next);
       },
     );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s12,
@@ -95,33 +110,82 @@ final class PlayerDanmakuQuickControls extends ConsumerWidget {
           max: DanmakuStyleRange.speedMax,
           set: (value) => unawaited(controller.setBaseSpeed(value)),
         ),
+        Row(
+          spacing: DsSpace.s8,
+          children: [
+            Expanded(
+              child: Text(t.settings.styleMassMode, style: labelStyle, maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
+            DsSwitch(
+              value: style.massMode,
+              onChanged: (value) {
+                onWake();
+                unawaited(controller.setMassMode(value: value));
+              },
+            ),
+          ],
+        ),
         Container(height: 1, color: OnVideoColors.inkHover),
-        DsPressable(
-          semanticLabel: t.settings.styleAdvanced,
-          onPressed: onAdvanced,
-          builder: (context, states, _) => Container(
-            constraints: const BoxConstraints(minHeight: 36),
-            padding: const EdgeInsets.symmetric(horizontal: DsSpace.s4),
-            decoration: DsBoxDecoration(
-              color: states.contains(WidgetState.hovered) ? OnVideoColors.inkHover : null,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Row(
-              spacing: DsSpace.s8,
-              children: [
-                const DsIcon(DsIcons.settings2, size: 15, color: OnVideoColors.inkMuted),
-                Expanded(
-                  child: Text(
-                    t.settings.styleAdvanced,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.typography.caption.copyWith(color: OnVideoColors.foreground),
+        Row(
+          spacing: DsSpace.s8,
+          children: [
+            DsPressable(
+              semanticLabel: t.settings.styleReset,
+              onPressed: () {
+                onWake();
+                unawaited(controller.reset());
+              },
+              builder: (context, states, _) {
+                final hovered = states.contains(WidgetState.hovered);
+                return Container(
+                  height: 32,
+                  padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8),
+                  decoration: BoxDecoration(
+                    color: hovered ? OnVideoColors.inkHover : null,
+                    borderRadius: BorderRadius.circular(6),
                   ),
-                ),
-                const DsIcon(DsIcons.chevronRight, size: 14, color: OnVideoColors.inkMuted),
-              ],
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: DsSpace.s4,
+                    children: [
+                      const DsIcon(DsIcons.rotateCw, size: 13, color: OnVideoColors.inkMuted),
+                      Text(t.settings.styleReset, style: labelStyle),
+                    ],
+                  ),
+                );
+              },
             ),
-          ),
+            const Spacer(),
+            DsPressable(
+              semanticLabel: t.settings.styleAdvanced,
+              onPressed: onAdvanced,
+              builder: (context, states, _) {
+                final hovered = states.contains(WidgetState.hovered);
+                return Container(
+                  height: 32,
+                  padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8),
+                  decoration: BoxDecoration(
+                    color: hovered ? OnVideoColors.inkHover : null,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: DsSpace.s4,
+                    children: [
+                      Text(
+                        t.settings.styleAdvanced,
+                        style: theme.typography.caption.copyWith(
+                          color: OnVideoColors.foreground,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const DsIcon(DsIcons.chevronRight, size: 14, color: OnVideoColors.inkMuted),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ],
         ),
       ],
     );

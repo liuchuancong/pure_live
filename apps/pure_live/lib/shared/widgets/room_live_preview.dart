@@ -125,7 +125,7 @@ final class _RoomLivePreviewState extends ConsumerState<RoomLivePreview> {
           sources: roomSourcesOf(lines, title: room.content.title, artist: room.anchor?.name),
           title: room.content.title,
           allowEngineFallback: true,
-          engineOptions: playerStoredEngineOptions(
+          engineOptions: playerLightweightEngineOptions(
             hardwareDecoding: ref.read(playbackSettingsProvider).hardwareDecoding,
             tuning: ref.read(playerTuningProvider),
             proxy: ref.read(playerProxyProvider),

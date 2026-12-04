@@ -105,3 +105,16 @@ String recorderFailureText(Translations t, String reason) => switch (reason) {
   final String reason when reason.startsWith('cannot stop') => t.recorder.failureStopFailed,
   _ => t.recorder.failureGeneric,
 };
+
+/// One of the stable post-processing / capture warning codes as a viewer-facing
+/// sentence, shared by the recorder centre and the room's recording tab.
+String recorderWarningText(Translations t, String warning) => switch (warning) {
+  'join-failed' => t.recorder.warningJoinFailed,
+  'transcode-failed' => t.recorder.warningTranscodeFailed,
+  'stale' => t.recorder.warningStaleProcessing,
+  'disk-low' => t.recorder.warningDiskLow,
+  'size-cap' => t.recorder.warningSizeCap,
+  'canceled' => t.recorder.warningCanceled,
+  'file-deleted' => t.recorder.warningFileDeleted,
+  _ => t.recorder.warningFinalizeFailed,
+};

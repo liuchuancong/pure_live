@@ -76,8 +76,15 @@ final class AppShell extends ConsumerStatefulWidget {
     this.homeMenuItems = kHomeMenuItems,
     this.badges = const {},
     this.tv = false,
+    this.fullscreenContent = false,
     super.key,
   });
+
+  /// Hides shell chrome (title bar, sidebar, breadcrumb, bottom bar) while
+  /// keeping [content] mounted inside the exact same widget slot so embedded
+  /// players (e.g. IPTV) enter and exit fullscreen without reparenting across
+  /// [WindowClassScope]'s [LayoutBuilder].
+  final bool fullscreenContent;
 
   /// The current screen.
   final Widget content;
@@ -341,6 +348,13 @@ final class _AppShellState extends ConsumerState<AppShell> {
       NavigationItem.musicToplist,
       NavigationItem.musicLibrary,
     ],
+    AppModule.biliMusic => const [
+      NavigationItem.biliMusicHome,
+      NavigationItem.biliMusicSonglists,
+      NavigationItem.biliMusicRecent,
+      NavigationItem.biliMusicDownloads,
+      NavigationItem.biliMusicLocal,
+    ],
     AppModule.hongguo => const [
       NavigationItem.hongguoHome,
       NavigationItem.hongguoFind,
@@ -510,47 +524,53 @@ final class _AppShellState extends ConsumerState<AppShell> {
         ],
       );
       final scaffold = Scaffold(
-        extendBody: glass,
-        backgroundColor: wallpaper ? const Color(0x00000000) : colors.canvas,
-        appBar: AppBar(
-          automaticallyImplyLeading: false,
-          backgroundColor: chrome,
-          surfaceTintColor: const Color(0x00000000),
-          elevation: 0,
-          leading: atTab
-              ? Builder(
-                  builder: (context) => IconButton(
-                    tooltip: t.common.openNavigation,
-                    onPressed: () => Scaffold.of(context).openDrawer(),
-                    icon: DsIcon(DsIcons.menu, size: 20, color: colors.text),
-                  ),
-                )
-              : IconButton(
-                  tooltip: t.common.back,
-                  onPressed: widget.canBack ? widget.onBack : () => widget.onSelected(tabs.first),
-                  icon: DsIcon(DsIcons.arrowLeft, size: 20, color: colors.text),
-                ),
-          title: atTab
-              ? Text(
-                  widget.selected.label(t),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.typography.title.copyWith(color: colors.text),
-                )
-              : withPageLayout(widget.breadcrumb),
-          centerTitle: false,
-          actions: [
-            if (searchButtonShown) ...[searchButton(), const SizedBox(width: DsSpace.s8)],
-            if (verbs.isNotEmpty) ...[
-              PageHeadActionsOverflow(actions: verbs, maxDirect: maxDirectVerbs),
-              const SizedBox(width: DsSpace.s8),
-            ],
-            if (logsGear) ...[const LogsSettingsButton(), const SizedBox(width: DsSpace.s8)],
-            if (themeToggle) const ThemeModeToggle(size: 48, iconSize: 20),
-            const SizedBox(width: DsSpace.s4),
-          ],
-        ),
-        bottomNavigationBar: !atTab
+        extendBody: glass && !widget.fullscreenContent,
+        backgroundColor: widget.fullscreenContent
+            ? const Color(0xFF000000)
+            : wallpaper
+            ? const Color(0x00000000)
+            : colors.canvas,
+        appBar: widget.fullscreenContent
+            ? null
+            : AppBar(
+                automaticallyImplyLeading: false,
+                backgroundColor: chrome,
+                surfaceTintColor: const Color(0x00000000),
+                elevation: 0,
+                leading: atTab
+                    ? Builder(
+                        builder: (context) => IconButton(
+                          tooltip: t.common.openNavigation,
+                          onPressed: () => Scaffold.of(context).openDrawer(),
+                          icon: DsIcon(DsIcons.menu, size: 20, color: colors.text),
+                        ),
+                      )
+                    : IconButton(
+                        tooltip: t.common.back,
+                        onPressed: widget.canBack ? widget.onBack : () => widget.onSelected(tabs.first),
+                        icon: DsIcon(DsIcons.arrowLeft, size: 20, color: colors.text),
+                      ),
+                title: atTab
+                    ? Text(
+                        widget.selected.label(t),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.typography.title.copyWith(color: colors.text),
+                      )
+                    : withPageLayout(widget.breadcrumb),
+                centerTitle: false,
+                actions: [
+                  if (searchButtonShown) ...[searchButton(), const SizedBox(width: DsSpace.s8)],
+                  if (verbs.isNotEmpty) ...[
+                    PageHeadActionsOverflow(actions: verbs, maxDirect: maxDirectVerbs),
+                    const SizedBox(width: DsSpace.s8),
+                  ],
+                  if (logsGear) ...[const LogsSettingsButton(), const SizedBox(width: DsSpace.s8)],
+                  if (themeToggle) const ThemeModeToggle(size: 48, iconSize: 20),
+                  const SizedBox(width: DsSpace.s4),
+                ],
+              ),
+        bottomNavigationBar: !atTab || widget.fullscreenContent
             ? null
             : glass
             ? Padding(
@@ -588,7 +608,7 @@ final class _AppShellState extends ConsumerState<AppShell> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (WindowChromeState.drawsStrip) const WindowCaptionBar(),
+              if (WindowChromeState.drawsStrip && !widget.fullscreenContent) const WindowCaptionBar(),
               Expanded(child: scaffold),
             ],
           ),
@@ -607,10 +627,14 @@ final class _AppShellState extends ConsumerState<AppShell> {
       child: Focus(
         skipTraversal: true,
         child: ColoredBox(
-          color: wallpaper ? const Color(0x00000000) : colors.canvas,
+          color: widget.fullscreenContent
+              ? const Color(0xFF000000)
+              : wallpaper
+              ? const Color(0x00000000)
+              : colors.canvas,
           child: Column(
             children: [
-              if (WindowChromeState.drawsStrip)
+              if (WindowChromeState.drawsStrip && !widget.fullscreenContent)
                 WindowTitleBar(
                   expanded: widget.expanded,
                   onToggleSidebar: widget.onToggleSidebar,
@@ -622,71 +646,73 @@ final class _AppShellState extends ConsumerState<AppShell> {
               Expanded(
                 child: Row(
                   children: [
-                    DsTheme(
-                      // A live drag moves the width itself; the spring is for
-                      // the toggle, not for the pointer's hand.
-                      data: _resizing ? theme.copyWith(motion: theme.motion.copyWith(reduced: true)) : theme,
-                      // The rail is the remote's first stop: its own region
-                      // remembers the row the viewer left, and the beam walk
-                      // crosses into the page when the viewer presses right.
-                      child: _tvRegion(
-                        'tv.shell.rail',
-                        Column(
-                          children: [
-                            Expanded(
-                              child: DsSidebar(
-                                collapsed: !widget.expanded,
-                                header: widget.settingsSection == null
-                                    ? AppSwitcher(
-                                        collapsed: !widget.expanded,
-                                        module: widget.module,
-                                        onModule: widget.onModuleSelected,
-                                      )
-                                    : null,
-                                value: widget.menuValue,
-                                onChanged: widget.onMenu,
-                                style: sidebarStyle,
-                                children: items,
+                    if (!widget.fullscreenContent)
+                      DsTheme(
+                        // A live drag moves the width itself; the spring is for
+                        // the toggle, not for the pointer's hand.
+                        data: _resizing ? theme.copyWith(motion: theme.motion.copyWith(reduced: true)) : theme,
+                        // The rail is the remote's first stop: its own region
+                        // remembers the row the viewer left, and the beam walk
+                        // crosses into the page when the viewer presses right.
+                        child: _tvRegion(
+                          'tv.shell.rail',
+                          Column(
+                            children: [
+                              Expanded(
+                                child: DsSidebar(
+                                  collapsed: !widget.expanded,
+                                  header: widget.settingsSection == null
+                                      ? AppSwitcher(
+                                          collapsed: !widget.expanded,
+                                          module: widget.module,
+                                          onModule: widget.onModuleSelected,
+                                        )
+                                      : null,
+                                  value: widget.menuValue,
+                                  onChanged: widget.onMenu,
+                                  style: sidebarStyle,
+                                  children: items,
+                                ),
                               ),
-                            ),
-                            DsSidebar<Object>(
-                              collapsed: !widget.expanded,
-                              onChanged: _footerChanged,
-                              style: sidebarStyle,
-                              children: [
-                                if (widget.settingsSection == null)
-                                  DsSidebarItem<Object>(
-                                    value: NavigationItem.settings,
-                                    leading: const DsIcon(DsIcons.settings),
-                                    label: Text(t.navigation.settings),
-                                    style: widget.expanded ? null : _collapsedItem,
-                                  )
-                                else
-                                  DsSidebarItem<Object>(
-                                    value: NavigationItem.settings,
-                                    leading: const DsIcon(DsIcons.arrowLeft),
-                                    label: Text(t.settings.backHome),
-                                    style: widget.expanded ? null : _collapsedItem,
-                                  ),
-                              ],
-                            ),
-                          ],
+                              DsSidebar<Object>(
+                                collapsed: !widget.expanded,
+                                onChanged: _footerChanged,
+                                style: sidebarStyle,
+                                children: [
+                                  if (widget.settingsSection == null)
+                                    DsSidebarItem<Object>(
+                                      value: NavigationItem.settings,
+                                      leading: const DsIcon(DsIcons.settings),
+                                      label: Text(t.navigation.settings),
+                                      style: widget.expanded ? null : _collapsedItem,
+                                    )
+                                  else
+                                    DsSidebarItem<Object>(
+                                      value: NavigationItem.settings,
+                                      leading: const DsIcon(DsIcons.arrowLeft),
+                                      label: Text(t.settings.backHome),
+                                      style: widget.expanded ? null : _collapsedItem,
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                    if (widget.expanded)
-                      SidebarResizer(
-                        width: sidebarWidth,
-                        onWidthChanged: widget.onSidebarWidthChanged,
-                        onCollapse: widget.onToggleSidebar,
-                        onReset: () => widget.onSidebarWidthChanged(kSidebarDefaultWidth),
-                        onDragging: _setResizing,
-                      )
-                    else
-                      ColoredBox(
-                        color: colors.border,
-                        child: const SizedBox(width: 1, height: double.infinity),
-                      ),
+                    if (!widget.fullscreenContent)
+                      if (widget.expanded)
+                        SidebarResizer(
+                          width: sidebarWidth,
+                          onWidthChanged: widget.onSidebarWidthChanged,
+                          onCollapse: widget.onToggleSidebar,
+                          onReset: () => widget.onSidebarWidthChanged(kSidebarDefaultWidth),
+                          onDragging: _setResizing,
+                        )
+                      else
+                        ColoredBox(
+                          color: colors.border,
+                          child: const SizedBox(width: 1, height: double.infinity),
+                        ),
                     Expanded(
                       // The page's region: it remembers where the viewer was
                       // in each page's own columns, so coming back from the
@@ -695,47 +721,48 @@ final class _AppShellState extends ConsumerState<AppShell> {
                         'tv.shell.content',
                         Column(
                           children: [
-                            Padding(
-                              // The head rides the content's own gutter: a
-                              // fixed 16 left it 4px proud of the pages on a
-                              // wide window.
-                              padding: EdgeInsets.fromLTRB(pageInset, DsSpace.s12, pageInset, 0),
-                              child: Row(
-                                children: [
-                                  Expanded(child: withPageLayout(widget.breadcrumb)),
-                                  if (showField) ...[
-                                    const SizedBox(width: DsSpace.s16),
-                                    SizedBox(
-                                      width: searchFieldWidth,
-                                      child: _ToolbarSearch(
-                                        key: ValueKey((widget.module, widget.menuValue)),
-                                        hint: pageSearch.hint,
-                                        focusNode: _searchFocus,
-                                        shortcut: theme.platform == TargetPlatform.macOS ? '⌘K' : 'Ctrl K',
-                                        onSubmitted: (word) {
-                                          _clearInlineSearches();
-                                          pageSearch.take(word);
-                                        },
+                            if (!widget.fullscreenContent)
+                              Padding(
+                                // The head rides the content's own gutter: a
+                                // fixed 16 left it 4px proud of the pages on a
+                                // wide window.
+                                padding: EdgeInsets.fromLTRB(pageInset, DsSpace.s12, pageInset, 0),
+                                child: Row(
+                                  children: [
+                                    Expanded(child: withPageLayout(widget.breadcrumb)),
+                                    if (showField) ...[
+                                      const SizedBox(width: DsSpace.s16),
+                                      SizedBox(
+                                        width: searchFieldWidth,
+                                        child: _ToolbarSearch(
+                                          key: ValueKey((widget.module, widget.menuValue)),
+                                          hint: pageSearch.hint,
+                                          focusNode: _searchFocus,
+                                          shortcut: theme.platform == TargetPlatform.macOS ? '⌘K' : 'Ctrl K',
+                                          onSubmitted: (word) {
+                                            _clearInlineSearches();
+                                            pageSearch.take(word);
+                                          },
+                                        ),
                                       ),
-                                    ),
+                                    ],
+                                    if (searchButtonShown) ...[const SizedBox(width: DsSpace.s8), searchButton()],
+                                    if (verbs.isNotEmpty) ...[
+                                      const SizedBox(width: DsSpace.s8),
+                                      PageHeadActionsOverflow(actions: verbs, maxDirect: maxDirectVerbs),
+                                    ],
+                                    if (logsGear) ...[const LogsSettingsButton(), const SizedBox(width: DsSpace.s8)],
+                                    if (themeToggle) ...[
+                                      const SizedBox(width: DsSpace.s8),
+                                      // The control's own default (44): the
+                                      // head's reserve already budgets 48 per
+                                      // verb, and a 36 toggle read smaller than
+                                      // its neighbours.
+                                      const ThemeModeToggle(),
+                                    ],
                                   ],
-                                  if (searchButtonShown) ...[const SizedBox(width: DsSpace.s8), searchButton()],
-                                  if (verbs.isNotEmpty) ...[
-                                    const SizedBox(width: DsSpace.s8),
-                                    PageHeadActionsOverflow(actions: verbs, maxDirect: maxDirectVerbs),
-                                  ],
-                                  if (logsGear) ...[const LogsSettingsButton(), const SizedBox(width: DsSpace.s8)],
-                                  if (themeToggle) ...[
-                                    const SizedBox(width: DsSpace.s8),
-                                    // The control's own default (44): the
-                                    // head's reserve already budgets 48 per
-                                    // verb, and a 36 toggle read smaller than
-                                    // its neighbours.
-                                    const ThemeModeToggle(),
-                                  ],
-                                ],
+                                ),
                               ),
-                            ),
                             Expanded(
                               child: withPageLayout(
                                 // A TV build hangs the page shell here, so the

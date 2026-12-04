@@ -10,7 +10,7 @@ import 'package:pure_live/shared/player/on_video_colors.dart' show OnVideoColors
 /// tiers; the chrome is the app's, not the page's.
 final class PlayerControlBar extends StatelessWidget {
   /// The chrome around [child].
-  const PlayerControlBar({required this.child, super.key, this.padding, this.onFocusChange});
+  const PlayerControlBar({required this.child, super.key, this.padding, this.onFocusChange, this.shaded = true});
 
   /// The bar's inset. The default is the shape a bar with a seek line
   /// wears; a bar standing alone passes its own.
@@ -22,14 +22,31 @@ final class PlayerControlBar extends StatelessWidget {
   /// Reports whether a control in the bar owns keyboard focus.
   final ValueChanged<bool>? onFocusChange;
 
+  /// Whether the bar paints its own deep shade. A layout that hangs the bar
+  /// on a taller shade of its own — the portrait room's stacked talk and
+  /// composer — turns this off, so the picture sits under one ramp instead
+  /// of two (the doubled slope read as a slab at the foot).
+  final bool shaded;
+
   @override
   Widget build(BuildContext context) {
     final child = this.child;
     return Container(
       padding: padding ?? const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s4, DsSpace.s12, DsSpace.s12),
-      decoration: BoxDecoration(
-        gradient: OnVideoColors.shade(edge: VerticalDirection.down, strong: OnVideoColors.scrimDeep),
-      ),
+      decoration: shaded
+          ? const BoxDecoration(
+              // The plate holds deep across the row's lower half instead of
+              // fading linearly from the bar's top: a linear two-stop fade
+              // left the icons' own height on a half-strength veil, and a
+              // bright frame washed them out entirely.
+              gradient: LinearGradient(
+                begin: Alignment.bottomCenter,
+                end: Alignment.topCenter,
+                stops: [0.0, 0.55, 1.0],
+                colors: [OnVideoColors.scrimDeep, OnVideoColors.scrim, OnVideoColors.clear],
+              ),
+            )
+          : null,
       child: onFocusChange == null
           ? child
           : Focus(canRequestFocus: false, includeSemantics: false, onFocusChange: onFocusChange, child: child),

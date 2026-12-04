@@ -115,7 +115,7 @@ final class _CoverPreviewPlayerState extends ConsumerState<CoverPreviewPlayer> {
         return;
       }
       await handle.applyEngineOptions(
-        playerStoredEngineOptions(
+        playerLightweightEngineOptions(
           hardwareDecoding: ref.read(playbackSettingsProvider).hardwareDecoding,
           tuning: ref.read(playerTuningProvider),
           proxy: widget.viaPlayerProxy ? ref.read(playerProxyProvider) : null,

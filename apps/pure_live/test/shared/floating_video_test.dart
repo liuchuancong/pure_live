@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:live_platform/live_platform.dart' show DesktopDistribution, FormFactor, PlatformBootstrap;
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.g.dart';
 import 'package:pure_live/shared/shared.dart';
@@ -14,9 +15,16 @@ void main() {
       FloatingVideoHandoff(title: '测试视频', open: (kernel) async => throw StateError('no engine in tests'));
 
   Future<void> pumpApp(WidgetTester tester) async {
+    final runtime = PlatformBootstrap.init(
+      appNamespace: 'pure_live',
+      declaredDistribution: DesktopDistribution.unknown,
+      formFactor: FormFactor.desktop,
+      debug: true,
+    );
     await tester.pumpWidget(
       TranslationProvider(
         child: ProviderScope(
+          overrides: [platformRuntimeProvider.overrideWithValue(runtime)],
           child: MaterialApp(
             navigatorKey: rootNavigatorKey,
             home: const Scaffold(body: Text('页面')),

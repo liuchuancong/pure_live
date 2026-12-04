@@ -2,6 +2,7 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/modules/bilimusic/controller/bilimusic_playback.dart' show biliMusicSearchHandoffProvider;
 import 'package:pure_live/modules/iptv/controllers/iptv_controller.dart';
 import 'package:pure_live/modules/live/areas/areas.dart';
 import 'package:pure_live/modules/live/favorites/favorites.dart';
@@ -102,6 +103,14 @@ PageInlineSearch? pageInlineSearch(
         take: (word) {
           ref.read(musicSearchHandoffProvider.notifier).hand(word);
           if (page != NavigationItem.music) openPage(NavigationItem.music);
+        },
+      );
+    case AppModule.biliMusic:
+      return (
+        hint: t.bilimusic.searchHint,
+        take: (word) {
+          ref.read(biliMusicSearchHandoffProvider.notifier).hand(word);
+          if (page != NavigationItem.biliMusicHome) openPage(NavigationItem.biliMusicHome);
         },
       );
     case AppModule.hongguo:

@@ -16,6 +16,7 @@ export 'playback_layout.dart';
 export 'player_bar_choice.dart';
 export 'player_bar_tier.dart';
 export 'player_control_bar.dart';
+export 'player_danmaku_quick_controls.dart';
 export 'player_glass_card.dart';
 export 'player_more_container.dart';
 export 'player_overlay.dart';

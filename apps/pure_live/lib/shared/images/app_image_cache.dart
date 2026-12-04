@@ -43,19 +43,42 @@ ImageProvider cachedImage(
   Map<String, String> headers = const {},
 }) {
   final manager = liveCacheManager;
+  final effectivePolicy = policy ?? ImageCachePolicies.general;
+  final effectiveWidth = width ?? (height == null ? _defaultDecodeWidth(effectivePolicy) : null);
   return LiveCacheImage(
     cache: manager.image,
     request: ImageCacheRequest(
       url: Uri.parse(url),
-      policy: policy ?? ImageCachePolicies.general,
+      policy: effectivePolicy,
       cacheKey: cacheKey,
       version: version,
       accountScope: accountScope,
       headers: headers,
     ),
-    width: width,
+    width: effectiveWidth,
     height: height,
   );
+}
+
+/// Default decode width ceiling by image category (matching the reference's
+/// `memCacheWidth` limits) when a call site omits explicit dimensions.
+int? _defaultDecodeWidth(ImageCachePolicy policy) {
+  if (policy == ImageCachePolicies.avatar || policy == ImageCachePolicies.userAvatar) {
+    return 256;
+  }
+  if (policy == ImageCachePolicies.chatEmote ||
+      policy == ImageCachePolicies.platformIcon ||
+      policy == ImageCachePolicies.channelLogo) {
+    return 160;
+  }
+  if (policy == ImageCachePolicies.liveRoomCover ||
+      policy == ImageCachePolicies.videoCover ||
+      policy == ImageCachePolicies.categoryCover ||
+      policy == ImageCachePolicies.searchThumbnail ||
+      policy == ImageCachePolicies.albumCover) {
+    return 720;
+  }
+  return null;
 }
 
 /// A byte count in the settings surface's words: B, KB or MB, one decimal.

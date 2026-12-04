@@ -96,11 +96,25 @@ abstract final class OnVideoColors {
   /// The shade a bar hangs along [edge] of the picture: [strong] at the
   /// edge, fading straight out into the picture (the reference shades with
   /// a mid stop; the app's bars fade in two, the look the room mocks fixed).
-  static LinearGradient shade({required VerticalDirection edge, Color strong = scrim}) => LinearGradient(
-    begin: edge == VerticalDirection.up ? Alignment.topCenter : Alignment.bottomCenter,
-    end: edge == VerticalDirection.up ? Alignment.bottomCenter : Alignment.topCenter,
-    colors: [strong, clear],
-  );
+  ///
+  /// A [mid] colour turns the fade three-stop: [strong] at the edge, [mid]
+  /// at [midStop] of the way out, clear at the end — the shape a stacked
+  /// bottom block takes, whose talk would otherwise sit on raw picture
+  /// while the ramp gathers for the bar at the foot.
+  static LinearGradient shade({
+    required VerticalDirection edge,
+    Color strong = scrim,
+    Color? mid,
+    double midStop = 0.5,
+  }) {
+    final up = edge == VerticalDirection.up;
+    return LinearGradient(
+      begin: up ? Alignment.topCenter : Alignment.bottomCenter,
+      end: up ? Alignment.bottomCenter : Alignment.topCenter,
+      colors: mid == null ? [strong, clear] : [strong, mid, clear],
+      stops: mid == null ? null : [0.0, midStop, 1.0],
+    );
+  }
 }
 
 /// Ink on a colour the app did not choose (a platform's super chat gold, a

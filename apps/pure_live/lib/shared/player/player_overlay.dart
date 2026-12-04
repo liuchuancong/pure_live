@@ -1,22 +1,15 @@
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter, TileMode;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
-import 'package:pure_live/app/background/glass/live_glass.dart' show LiveGlassLevel;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/shared/player/on_video_colors.dart';
 import 'package:pure_live/shared/player/player_bar_tier.dart' show PlayerBarButton, PlayerBarTier;
 
-/// One frosted chip over the picture: a dark glass the frame's own motion
-/// bleeds through, rounded to a pill unless [radius] says otherwise, quiet
-/// enough to sit under words.
-///
-/// The frost is the subtle (G1) level's radius — the player-control tier the
-/// glass ladder assigns to a floating control bar — so no magic sigma lives
-/// here; the dark fill stays fixed rather than the theme's overlay, because
-/// the backdrop is a video that can be any colour and the white ink over it
-/// must not depend on the app's light/dark pick.
+/// One frosted chip over the picture: uses a crisp, high-contrast translucent
+/// surface with a subtle glass hairline instead of a per-frame `BackdropFilter`
+/// blur over 60 fps video and danmaku, avoiding expensive offscreen `saveLayer`
+/// compositing passes on every video frame.
 final class PlayerGlassPill extends StatelessWidget {
   /// The pill's contents.
   const PlayerGlassPill({required this.child, this.radius, super.key});
@@ -31,17 +24,14 @@ final class PlayerGlassPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final frost = LiveGlassLevel.subtle.blurSigma;
     final corners = BorderRadius.circular(radius ?? DsRadii.pill);
-    return ClipRRect(
-      borderRadius: corners,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: frost, sigmaY: frost, tileMode: TileMode.decal),
-        child: Container(
-          decoration: BoxDecoration(color: OnVideoColors.panel, borderRadius: corners),
-          child: child,
-        ),
+    return Container(
+      decoration: BoxDecoration(
+        color: OnVideoColors.ground.withValues(alpha: 0.72),
+        borderRadius: corners,
+        border: Border.all(color: OnVideoColors.foreground.withValues(alpha: 0.14)),
       ),
+      child: ClipRRect(borderRadius: corners, child: child),
     );
   }
 }
