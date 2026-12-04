@@ -340,12 +340,18 @@ final class _EqBandHandleState extends State<_EqBandHandle> {
                         color: widget.colors.accentTint,
                         borderRadius: BorderRadius.circular(theme.radii.control(20)),
                       ),
-                      child: Text(
-                        _label,
-                        style: theme.typography.numeric(
-                          theme.typography.caption.copyWith(
-                            color: widget.colors.accentText,
-                            fontWeight: FontWeight.w600,
+                      // ScaleDown like the axis labels below: the gain
+                      // figures have no break point, and a band column is
+                      // narrower than the chip's own padding on a phone.
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          _label,
+                          style: theme.typography.numeric(
+                            theme.typography.caption.copyWith(
+                              color: widget.colors.accentText,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                       ),

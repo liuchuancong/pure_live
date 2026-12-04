@@ -65,7 +65,9 @@ final class MusicSonglistTabs extends ConsumerWidget {
               DsTab<bool>(value: false, label: Text(t.music.songlistTabMine), count: mineCount),
               DsTab<bool>(value: true, label: Text(t.music.songlistTabOnline)),
             ],
-            semanticLabel: t.music.songlistTabMine,
+            // A group name, not the first tab's: the screen reader reads the
+            // pair through this word.
+            semanticLabel: t.music.songlistTabGroup,
           ),
         ),
         ...actions,
@@ -244,6 +246,11 @@ final class MusicOnlinePlaylistBrowseState extends ConsumerState<MusicOnlinePlay
     // same window back past its own horizon, so an empty page alone would keep
     // appending duplicates.
     final statedMore = pages.lastOrNull?.value?.hasMore;
+    // The last page's own failure closes the road and says itself above the
+    // grid: silently skipped rows read as a short answer, and the load-more
+    // would keep asking the page that just refused — the songlist search's
+    // banner, kept honest here too.
+    final lastFailed = pages.lastOrNull?.hasError ?? false;
 
     // The reference's 打开歌单: a pasted link or bare id opens the
     // playlist's detail on the current source. A source that cannot serve the
@@ -352,28 +359,63 @@ final class MusicOnlinePlaylistBrowseState extends ConsumerState<MusicOnlinePlay
                   ],
                 ),
               ),
-              (_, _, _, true, _) || (_, _, _, false, false) => MusicPlaylistGrid<MusicPlaylistInfo>(
-                items: items,
-                isLoading: loading,
-                hasMore: (statedMore ?? true) && (total == 0 || items.length < total),
-                onLoadMore: () async {
-                  setState(() => _page += 1);
-                },
-                onRefresh: () async {
-                  final tag = effectiveTag;
-                  if (tag == null) {
-                    ref
-                      ..invalidate(musicOnlineHotTagsProvider)
-                      ..invalidate(musicPlaylistTagGroupsProvider);
-                    return;
-                  }
-                  for (var page = 1; page <= _page; page++) {
-                    ref.invalidate(musicOnlinePlaylistsProvider((tag: tag, order: order, page: page)));
-                  }
-                  setState(() => _page = 1);
-                },
-                itemBuilder: (context, playlist) =>
-                    MusicPlaylistCard.online(info: playlist, onOpen: () => widget.onOpen(playlist)),
+              (_, _, _, true, _) || (_, _, _, false, false) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (lastFailed)
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s4),
+                      child: Row(
+                        spacing: DsSpace.s8,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              t.music.onlineLoadFailed,
+                              style: DsTheme.of(context).typography.caption
+                                  .copyWith(color: DsTheme.colorsOf(context).textMuted),
+                            ),
+                          ),
+                          DsButton(
+                            variant: DsButtonVariant.secondary,
+                            size: DsSize.sm,
+                            // Only the page that failed asks again; the pages
+                            // in hand stay.
+                            onPressed: () {
+                              final tag = effectiveTag;
+                              if (tag == null) return;
+                              ref.invalidate(musicOnlinePlaylistsProvider((tag: tag, order: order, page: _page)));
+                            },
+                            child: Text(t.common.retry),
+                          ),
+                        ],
+                      ),
+                    ),
+                  Expanded(
+                    child: MusicPlaylistGrid<MusicPlaylistInfo>(
+                      items: items,
+                      isLoading: loading,
+                      hasMore: !lastFailed && (statedMore ?? true) && (total == 0 || items.length < total),
+                      onLoadMore: () async {
+                        setState(() => _page += 1);
+                      },
+                      onRefresh: () async {
+                        final tag = effectiveTag;
+                        if (tag == null) {
+                          ref
+                            ..invalidate(musicOnlineHotTagsProvider)
+                            ..invalidate(musicPlaylistTagGroupsProvider);
+                          return;
+                        }
+                        for (var page = 1; page <= _page; page++) {
+                          ref.invalidate(musicOnlinePlaylistsProvider((tag: tag, order: order, page: page)));
+                        }
+                        setState(() => _page = 1);
+                      },
+                      itemBuilder: (context, playlist) =>
+                          MusicPlaylistCard.online(info: playlist, onOpen: () => widget.onOpen(playlist)),
+                    ),
+                  ),
+                ],
               ),
               (_, _, final pageError, false, true) => Center(
                 child: DsEmptyState(
@@ -557,51 +599,64 @@ final class MusicOnlinePlaylistDetail extends ConsumerWidget {
 
   Future<void> _import(BuildContext context, WidgetRef ref, List<audio.MusicTrack> tracks) async {
     final t = context.t;
-    final controller = ref.read(musicPlaylistsProvider.notifier);
-    final sourceId = ref.read(musicSourceProvider).id;
-    // The reference's duplicate check: a second 收藏 of the same online
-    // list offers to refresh what is already there.
-    final existing = controller.findLinked(sourceId, info.id);
-    if (existing != null) {
-      final confirmed = await showAppDialog<bool>(
-        context: context,
-        builder: (context) => AppDialog(
-          title: Text(t.music.playlistUpdateOnline),
-          description: Text(t.music.duplicateListTip(name: existing.name)),
-          actions: [
-            DsButton(
-              variant: DsButtonVariant.secondary,
-              onPressed: () => Navigator.of(context).pop(false),
-              child: Text(t.common.cancel),
-            ),
-            DsButton(onPressed: () => Navigator.of(context).pop(true), child: Text(t.common.confirm)),
-          ],
-        ),
-      );
-      if (confirmed != true || !context.mounted) return;
-      ref.invalidate(musicOnlinePlaylistDetailProvider(info.id));
-      final (_, fresh) = await ref.read(musicOnlinePlaylistDetailProvider(info.id).future);
-      final count = await controller.replaceTracks(existing.id, fresh);
+    // A refetch that the source refuses, or a write that the store declines,
+    // lands here instead of vanishing into an unawaited error — the charts
+    // view's collect says why its import failed, and so does this one.
+    try {
+      final controller = ref.read(musicPlaylistsProvider.notifier);
+      final sourceId = ref.read(musicSourceProvider).id;
+      // The reference's duplicate check: a second 收藏 of the same online
+      // list offers to refresh what is already there.
+      final existing = controller.findLinked(sourceId, info.id);
+      if (existing != null) {
+        final confirmed = await showAppDialog<bool>(
+          context: context,
+          builder: (context) => AppDialog(
+            title: Text(t.music.playlistUpdateOnline),
+            description: Text(t.music.duplicateListTip(name: existing.name)),
+            actions: [
+              DsButton(
+                variant: DsButtonVariant.secondary,
+                onPressed: () => Navigator.of(context).pop(false),
+                child: Text(t.common.cancel),
+              ),
+              DsButton(onPressed: () => Navigator.of(context).pop(true), child: Text(t.common.confirm)),
+            ],
+          ),
+        );
+        if (confirmed != true || !context.mounted) return;
+        ref.invalidate(musicOnlinePlaylistDetailProvider(info.id));
+        final (_, fresh) = await ref.read(musicOnlinePlaylistDetailProvider(info.id).future);
+        final count = await controller.replaceTracks(existing.id, fresh);
+        if (!context.mounted) return;
+        showDsToast(
+          context: context,
+          title: t.music.onlineUpdatedToast(name: existing.name, count: count),
+          status: DsStatus.success,
+        );
+        return;
+      }
+      final playlist = await controller.create(info.name);
+      if (playlist == null) return;
+      // The reference's collected list carries its origin (`source` +
+      // `sourceListId`) so a later pass can pull the online list afresh.
+      await controller.linkSource(playlist.id, source: sourceId, sourceListId: info.id);
+      final added = await controller.addTracks(playlist.id, tracks);
       if (!context.mounted) return;
       showDsToast(
         context: context,
-        title: t.music.onlineUpdatedToast(name: existing.name, count: count),
-        status: DsStatus.success,
+        title: t.music.onlineImported(name: playlist.name, count: added),
+        status: added > 0 ? DsStatus.success : DsStatus.warning,
       );
-      return;
+    } on Object catch (failure) {
+      if (context.mounted) {
+        showDsToast(
+          context: context,
+          title: t.music.playlistImportFailed(error: '$failure'),
+          status: DsStatus.danger,
+        );
+      }
     }
-    final playlist = await controller.create(info.name);
-    if (playlist == null) return;
-    // The reference's collected list carries its origin (`source` +
-    // `sourceListId`) so a later pass can pull the online list afresh.
-    await controller.linkSource(playlist.id, source: sourceId, sourceListId: info.id);
-    final added = await controller.addTracks(playlist.id, tracks);
-    if (!context.mounted) return;
-    showDsToast(
-      context: context,
-      title: t.music.onlineImported(name: playlist.name, count: added),
-      status: added > 0 ? DsStatus.success : DsStatus.warning,
-    );
   }
 
   @override

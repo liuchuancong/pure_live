@@ -1554,6 +1554,7 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get spectrumStyleWave => 'Wave';
 	@override String get uiReset => 'Reset display';
 	@override String get uiResetDesc => 'Show every interface element turned off above again';
+	@override String get searchTypeGroup => 'Search type';
 	@override String get searchTypeSongs => 'Songs';
 	@override String get searchTypeSonglists => 'Songlists';
 	@override String get searchSourceAll => 'All sources';
@@ -2074,6 +2075,7 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get eqRemovePreset => 'Remove this preset';
 	@override String eqRemovePresetConfirm({required Object name}) => '"${name}" will be removed from my presets. This cannot be undone.';
 	@override String get eqResetConfirm => 'Every band and the preamp go back to zero; a hand-tuned curve not saved as a preset is lost.';
+	@override String get songlistTabGroup => 'Playlist scope';
 	@override String get songlistTabMine => 'My playlists';
 	@override String get songlistTabOnline => 'Online';
 	@override String get onlineUnsupported => 'The current source does not serve online playlists';
@@ -6702,6 +6704,7 @@ extension on TranslationsEn {
 			'music.spectrumStyleWave' => 'Wave',
 			'music.uiReset' => 'Reset display',
 			'music.uiResetDesc' => 'Show every interface element turned off above again',
+			'music.searchTypeGroup' => 'Search type',
 			'music.searchTypeSongs' => 'Songs',
 			'music.searchTypeSonglists' => 'Songlists',
 			'music.searchSourceAll' => 'All sources',
@@ -6711,9 +6714,9 @@ extension on TranslationsEn {
 			'music.sourceNameTypeReal' => 'Real names',
 			'music.sourceAliasAll' => 'Aggregated',
 			'music.sourceAliasKw' => 'KW Music',
-			'music.sourceAliasKg' => 'KG Music',
 			_ => null,
 		} ?? switch (path) {
+			'music.sourceAliasKg' => 'KG Music',
 			'music.sourceAliasTx' => 'TX Music',
 			'music.sourceAliasWy' => 'WY Music',
 			'music.sourceAliasMg' => 'MG Music',
@@ -7224,10 +7227,11 @@ extension on TranslationsEn {
 			'music.eqRemovePreset' => 'Remove this preset',
 			'music.eqRemovePresetConfirm' => ({required Object name}) => '"${name}" will be removed from my presets. This cannot be undone.',
 			'music.eqResetConfirm' => 'Every band and the preamp go back to zero; a hand-tuned curve not saved as a preset is lost.',
-			'music.songlistTabMine' => 'My playlists',
-			'music.songlistTabOnline' => 'Online',
+			'music.songlistTabGroup' => 'Playlist scope',
 			_ => null,
 		} ?? switch (path) {
+			'music.songlistTabMine' => 'My playlists',
+			'music.songlistTabOnline' => 'Online',
 			'music.onlineUnsupported' => 'The current source does not serve online playlists',
 			'music.onlineEmpty' => 'No playlists under this tag',
 			'music.onlineLoadFailed' => 'Could not load the playlist',
@@ -7738,10 +7742,10 @@ extension on TranslationsEn {
 			'recorder.details' => 'Details',
 			'recorder.detailsTitle' => 'Recording details',
 			'recorder.detailsMetrics' => 'Recording',
-			'recorder.detailsLocation' => 'File',
-			'recorder.startRecording' => 'Start recording',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.detailsLocation' => 'File',
+			'recorder.startRecording' => 'Start recording',
 			'recorder.failureGone' => 'The room is gone; the recording cannot start',
 			'recorder.failureBusy' => 'A recording for this room is already running',
 			'recorder.failureNoLine' => 'There is no line to record',
@@ -8252,10 +8256,10 @@ extension on TranslationsEn {
 			'settings.refreshInterval' => 'Interval',
 			'settings.navNetwork' => 'Network',
 			'settings.proxy' => 'App proxy',
-			'settings.proxyHost' => 'Host',
-			'settings.proxyHostDesc' => 'The proxy server\'s address.',
 			_ => null,
 		} ?? switch (path) {
+			'settings.proxyHost' => 'Host',
+			'settings.proxyHostDesc' => 'The proxy server\'s address.',
 			'settings.proxyPort' => 'Port',
 			'settings.proxyPortDesc' => 'The port the proxy listens on.',
 			'settings.proxyUsername' => 'Username',
@@ -8766,10 +8770,10 @@ extension on TranslationsEn {
 			'settings.forceDestroy' => 'Force Stop Player',
 			'settings.forceDestroyDesc' => 'Destroys the player on leaving; off keeps it for the next room.',
 			'settings.mpvAdvanced' => 'mpv advanced',
-			'settings.mpvReset' => 'Restore the player defaults',
-			'settings.mpvResetConfirm' => 'These go back to their defaults:\n• Hardware decoding: on\n• Compatibility mode, RTX VSR: off\n• Force Stop Player: on\n• Custom drivers: off; the three drivers: default\nThe preferred quality in Video stays.',
 			_ => null,
 		} ?? switch (path) {
+			'settings.mpvReset' => 'Restore the player defaults',
+			'settings.mpvResetConfirm' => 'These go back to their defaults:\n• Hardware decoding: on\n• Compatibility mode, RTX VSR: off\n• Force Stop Player: on\n• Custom drivers: off; the three drivers: default\nThe preferred quality in Video stays.',
 			'settings.mpvResetDone' => 'Defaults restored',
 			'settings.mpvDocs' => 'Open the mpv manual',
 			'settings.mpvDocsDesc' => 'Full descriptions for every property.',
@@ -9280,10 +9284,10 @@ extension on TranslationsEn {
 			'settings.superChatIncludesMembership' => 'Memberships as cards',
 			'settings.danmakuShowGifts' => 'Show gifts',
 			'settings.floatWindowSize' => 'Floating window size',
-			'settings.floatWindowSizeDesc' => 'Base window size; drag-resizing is remembered per orientation.',
-			'settings.floatWindowSmall' => 'Small',
 			_ => null,
 		} ?? switch (path) {
+			'settings.floatWindowSizeDesc' => 'Base window size; drag-resizing is remembered per orientation.',
+			'settings.floatWindowSmall' => 'Small',
 			'settings.floatWindowMedium' => 'Medium',
 			'settings.floatWindowLarge' => 'Large',
 			'settings.backgroundPauseDanmaku' => 'Pause the danmaku connection in background',
@@ -9794,10 +9798,10 @@ extension on TranslationsEn {
 			'vod.followFailed' => 'Follow failed',
 			'vod.seasonFollow' => 'Follow',
 			'vod.seasonFollowOn' => 'Now following',
-			'vod.seasonFollowOff' => 'Follow removed',
-			'vod.seasonFollowFailed' => 'Follow action failed',
 			_ => null,
 		} ?? switch (path) {
+			'vod.seasonFollowOff' => 'Follow removed',
+			'vod.seasonFollowFailed' => 'Follow action failed',
 			'vod.description' => 'Description',
 			'vod.noDescription' => 'This video has no description.',
 			'vod.nextPart' => 'Next part',

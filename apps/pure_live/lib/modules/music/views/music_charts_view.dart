@@ -65,25 +65,38 @@ final class MusicChartsView extends ConsumerWidget {
         // back the enriched board, and the head wears that.
         final page = ref.watch(musicCatalogItemsProvider(selected)).value;
         final songs = page?.items ?? const <audio.MusicTrack>[];
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
-              child: DsTabs<String>(
-                value: selected.id,
-                onChanged: onCatalog,
-                style: kMusicFeedTabsStyle,
-                tabs: [for (final board in boards) DsTab(value: board.id, label: Text(board.name))],
+        // The head folds under a short viewport the way the playlist details
+        // do — capped at less than half the column, scrollable inside — so a
+        // two-line blurb plus wrapped verbs cannot starve the song list
+        // below.
+        return LayoutBuilder(
+          builder: (context, constraints) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
+                child: DsTabs<String>(
+                  value: selected.id,
+                  onChanged: onCatalog,
+                  style: kMusicFeedTabsStyle,
+                  tabs: [for (final board in boards) DsTab(value: board.id, label: Text(board.name))],
+                ),
               ),
-            ),
-            MusicChartBoardHead(
-              catalog: page?.catalog ?? selected,
-              songs: songs,
-              onCollect: () => _collect(context, ref, selected),
-            ),
-            Expanded(child: MusicChartItems(catalog: selected)),
-          ],
+              Flexible(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: constraints.maxHeight * 0.45),
+                  child: SingleChildScrollView(
+                    child: MusicChartBoardHead(
+                      catalog: page?.catalog ?? selected,
+                      songs: songs,
+                      onCollect: () => _collect(context, ref, selected),
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(child: MusicChartItems(catalog: selected)),
+            ],
+          ),
         );
       },
     );

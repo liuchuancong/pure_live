@@ -1046,10 +1046,14 @@ final class _EqNodeRow extends ConsumerWidget {
               ),
               SizedBox(
                 width: 64,
-                child: Text(
-                  'Q ${node.q.toStringAsFixed(1)}',
-                  textAlign: TextAlign.end,
-                  style: theme.typography.caption.copyWith(color: colors.textMuted),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    'Q ${node.q.toStringAsFixed(1)}',
+                    textAlign: TextAlign.end,
+                    style: theme.typography.caption.copyWith(color: colors.textMuted),
+                  ),
                 ),
               ),
             ],
@@ -1068,10 +1072,17 @@ final class _EqNodeRow extends ConsumerWidget {
               ),
               SizedBox(
                 width: 64,
-                child: Text(
-                  '${node.gainDb >= 0 ? '+' : ''}${node.gainDb.toStringAsFixed(1)} dB',
-                  textAlign: TextAlign.end,
-                  style: theme.typography.caption.copyWith(color: colors.textMuted),
+                // Shrinks before it wraps, like the loudness reading above —
+                // a magnified font must not fold the dB figures onto a
+                // second line inside the fixed-width slot.
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    '${node.gainDb >= 0 ? '+' : ''}${node.gainDb.toStringAsFixed(1)} dB',
+                    textAlign: TextAlign.end,
+                    style: theme.typography.caption.copyWith(color: colors.textMuted),
+                  ),
                 ),
               ),
             ],

@@ -4316,6 +4316,9 @@ class Translations$music$zh_CN {
 	/// zh-CN: '重新显示上面关闭的全部界面元素'
 	String get uiResetDesc => '重新显示上面关闭的全部界面元素';
 
+	/// zh-CN: '搜索类型'
+	String get searchTypeGroup => '搜索类型';
+
 	/// zh-CN: '歌曲'
 	String get searchTypeSongs => '歌曲';
 
@@ -5875,6 +5878,9 @@ class Translations$music$zh_CN {
 
 	/// zh-CN: '所有频段与预放增益将归零，未保存为预设的手调曲线会丢失。'
 	String get eqResetConfirm => '所有频段与预放增益将归零，未保存为预设的手调曲线会丢失。';
+
+	/// zh-CN: '歌单范围'
+	String get songlistTabGroup => '歌单范围';
 
 	/// zh-CN: '我的歌单'
 	String get songlistTabMine => '我的歌单';
@@ -16391,6 +16397,7 @@ extension on Translations {
 			'music.spectrumStyleWave' => '波形',
 			'music.uiReset' => '恢复默认显示',
 			'music.uiResetDesc' => '重新显示上面关闭的全部界面元素',
+			'music.searchTypeGroup' => '搜索类型',
 			'music.searchTypeSongs' => '歌曲',
 			'music.searchTypeSonglists' => '歌单',
 			'music.searchSourceAll' => '全部音源',
@@ -16400,9 +16407,9 @@ extension on Translations {
 			'music.sourceNameTypeReal' => '原名',
 			'music.sourceAliasAll' => '聚合大会',
 			'music.sourceAliasKw' => '小蜗音乐',
-			'music.sourceAliasKg' => '小枸音乐',
 			_ => null,
 		} ?? switch (path) {
+			'music.sourceAliasKg' => '小枸音乐',
 			'music.sourceAliasTx' => '小秋音乐',
 			'music.sourceAliasWy' => '小芸音乐',
 			'music.sourceAliasMg' => '小蜜音乐',
@@ -16913,10 +16920,11 @@ extension on Translations {
 			'music.eqRemovePreset' => '移除该预设',
 			'music.eqRemovePresetConfirm' => ({required Object name}) => '「${name}」将从我的预设中移除，此操作无法撤销。',
 			'music.eqResetConfirm' => '所有频段与预放增益将归零，未保存为预设的手调曲线会丢失。',
-			'music.songlistTabMine' => '我的歌单',
-			'music.songlistTabOnline' => '在线歌单',
+			'music.songlistTabGroup' => '歌单范围',
 			_ => null,
 		} ?? switch (path) {
+			'music.songlistTabMine' => '我的歌单',
+			'music.songlistTabOnline' => '在线歌单',
 			'music.onlineUnsupported' => '当前音乐源不支持在线歌单',
 			'music.onlineEmpty' => '该分类下暂无歌单',
 			'music.onlineLoadFailed' => '歌单加载失败',
@@ -17427,10 +17435,10 @@ extension on Translations {
 			'recorder.details' => '详情',
 			'recorder.detailsTitle' => '录制详情',
 			'recorder.detailsMetrics' => '录制数据',
-			'recorder.detailsLocation' => '文件',
-			'recorder.startRecording' => '开始录制',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.detailsLocation' => '文件',
+			'recorder.startRecording' => '开始录制',
 			'recorder.failureGone' => '房间已关闭，无法开始录制',
 			'recorder.failureBusy' => '这个房间已有录制在进行',
 			'recorder.failureNoLine' => '没有可以录制的线路',
@@ -17941,10 +17949,10 @@ extension on Translations {
 			'settings.refreshInterval' => '刷新间隔',
 			'settings.navNetwork' => '网络',
 			'settings.proxy' => '应用代理',
-			'settings.proxyHost' => '主机',
-			'settings.proxyHostDesc' => '代理服务器地址。',
 			_ => null,
 		} ?? switch (path) {
+			'settings.proxyHost' => '主机',
+			'settings.proxyHostDesc' => '代理服务器地址。',
 			'settings.proxyPort' => '端口',
 			'settings.proxyPortDesc' => '代理服务器端口。',
 			'settings.proxyUsername' => '用户名',
@@ -18455,10 +18463,10 @@ extension on Translations {
 			'settings.forceDestroy' => '播放器强制销毁',
 			'settings.forceDestroyDesc' => '离开房间即销毁播放器；关闭则保留下次复用。',
 			'settings.mpvAdvanced' => 'mpv 高级设置',
-			'settings.mpvReset' => '恢复播放内核默认设置',
-			'settings.mpvResetConfirm' => '下面这些恢复默认值：\n• 开启硬解码：开\n• 兼容模式、RTX VSR：关\n• 播放器强制销毁：开\n• 自定义驱动与硬件加速：关；三个驱动：默认\n视频设置里的首选清晰度不变。',
 			_ => null,
 		} ?? switch (path) {
+			'settings.mpvReset' => '恢复播放内核默认设置',
+			'settings.mpvResetConfirm' => '下面这些恢复默认值：\n• 开启硬解码：开\n• 兼容模式、RTX VSR：关\n• 播放器强制销毁：开\n• 自定义驱动与硬件加速：关；三个驱动：默认\n视频设置里的首选清晰度不变。',
 			'settings.mpvResetDone' => '已恢复默认设置',
 			'settings.mpvDocs' => '打开 mpv 官方文档',
 			'settings.mpvDocsDesc' => '每个属性的完整说明。',
@@ -18969,10 +18977,10 @@ extension on Translations {
 			'settings.superChatIncludesMembership' => '会员进醒目留言',
 			'settings.danmakuShowGifts' => '显示礼物',
 			'settings.floatWindowSize' => '小窗大小',
-			'settings.floatWindowSizeDesc' => '悬浮窗基础大小；拖动缩放按横竖屏分别记住。',
-			'settings.floatWindowSmall' => '小',
 			_ => null,
 		} ?? switch (path) {
+			'settings.floatWindowSizeDesc' => '悬浮窗基础大小；拖动缩放按横竖屏分别记住。',
+			'settings.floatWindowSmall' => '小',
 			'settings.floatWindowMedium' => '中',
 			'settings.floatWindowLarge' => '大',
 			'settings.backgroundPauseDanmaku' => '后台暂停弹幕连接',
@@ -19483,10 +19491,10 @@ extension on Translations {
 			'vod.followFailed' => '关注失败',
 			'vod.seasonFollow' => '追番',
 			'vod.seasonFollowOn' => '追番成功',
-			'vod.seasonFollowOff' => '已取消追番',
-			'vod.seasonFollowFailed' => '追番操作失败',
 			_ => null,
 		} ?? switch (path) {
+			'vod.seasonFollowOff' => '已取消追番',
+			'vod.seasonFollowFailed' => '追番操作失败',
 			'vod.description' => '简介',
 			'vod.noDescription' => '这个视频没有简介。',
 			'vod.nextPart' => '下一P',

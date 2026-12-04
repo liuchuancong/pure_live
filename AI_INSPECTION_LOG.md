@@ -6,6 +6,64 @@
 > A–E 压缩为文末摘要表；第一循环 A–G 均已压缩为摘要表（明细见各自 commit 与 DEVIATIONS.md）。
 
 
+## 轮次 A（第三循环）：music 模块复检 — 2026-12-05
+
+提交：本条所在 commit（14 文件，+约 370/−约 190）；`dart analyze lib`：**No issues found!**（零残留）；
+新 i18n 2 键（zh/en 同步）后 `dart run slang` 成功（0.41s）；`dart format` 12 个本轮 dart 文件 1 changed（其余 0 changed）。
+审查方式：3 个并行只读代理逐文件审（pages 6 文件约 5.7k 行；views 9 文件约 5.4k 行；widgets+music_page 16 文件约 6.1k 行）
++ controller 层自查（deeplink/binding/source/sources 约 0.9k 行）+ 主会话逐项对照 SDK/desen_ui 源码核实后修改。
+
+### 修复（10 项）
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| music_eq_editor.dart:343 | EQ 频段拖动增益气泡 Text 在窄列（板宽/10）内按默认 soft-wrap 从数字中间折行（textScaler 放大必现）→ 套 `FittedBox(fit: BoxFit.scaleDown)`，与同文件水平轴标签上轮修法同款 |
+| music_settings_pane.dart:1941/1972 | MusicFxRow 强度读数与 panner 速度读数 `SizedBox(width:72)` 钉宽、textScaler 放大后 "+6.0 dB" 折成两行 → 读数套 `FittedBox(scaleDown, centerRight)`，对齐 _LoudnessBar 先例 |
+| music_eq_center_page.dart:1049/1071 | _EqNodeRow 的 Q 与增益读数 `SizedBox(width:64)` 钉宽同类问题 → 同款 FittedBox |
+| music_online_playlists_view.dart:355 | **P2** 广场翻页失败被静默跳页：hasMore 无 lastFailed 拦截，失败页之后的结果永久跳过且无提示 → 对齐 _SonglistResults 姊妹实现：`lastFailed` 关闭 load-more + 网格上方失败横幅（重试仅重问失败页 `_page`） |
+| music_online_playlists_view.dart:601 | **P2** 在线歌单详情 _import 全链路无异常兜底（网络抖动即未捕获异步异常、用户零反馈）→ 包 try/catch + `playlistImportFailed` danger toast，对齐 charts _collect |
+| music_discover_view.dart:283 | 入口格子 mainAxisExtent 74 钉死不随字号（scale ≳2.2 时 label+badge 两行 Column 主轴溢出）→ `math.max(74, textScaler.scale(74))`，对齐同文件 recent shelf 先例 |
+| music_discover_view.dart:592 | 榜单预览行高 34 钉死、17px 排名数字大字号下削顶 → 同款随字号缩放 |
+| music_local_view.dart:250 | 文件夹卡片高 68 钉死（两行文本+垂直 s8，scale ≳2.4 溢出卡片）→ 同款随字号缩放（补 dart:math import） |
+| music_charts_view.dart:68 | 榜单头部 MusicDetailHero 无限高直接进 Column（矮窗格下 head+tabs 可吃满视口，先于 Expanded 溢出）→ 照搬两处姊妹详情的 `Flexible+ConstrainedBox(45%)+SingleChildScrollView`（外包 LayoutBuilder） |
+| music_songlists_view.dart:973 | 歌单详情列表内搜索每次 rebuild 全量重扫（播放 tick 每拍触发）→ State 内按 (tracks 恒等, query) 记忆化 `_searchMemoKey/_searchMemoHits` |
+| music_songlists_view.dart:375 | **P2** _addLocalSongs 裸调 FilePicker（插件抛 PlatformException 即未捕获异步异常）→ 包 try/catch + danger toast，对齐同文件 _import 与 local _addFolder |
+| music_library_view.dart:595 + music_online_playlists_view.dart:68 | DsTabs 组 semanticLabel 误用首 tab 名（搜索类型组被念成「歌曲」、歌单组被念成「我的歌单」）→ 新中性组键 `searchTypeGroup`（搜索类型/Search type）、`songlistTabGroup`（歌单范围/Playlist scope），对齐 DownloadStatusTabs.downloadFilterLabel 先例 |
+| music_widgets.dart:538-637 | 歌曲行 hover 三图标钮（收藏心/移除×/⋮菜单）缺 DsTooltip、同一动词在播放条有 tooltip（桌面 hover-reveal 不可名）→ 三处包 DsTooltip，复用既有文案键 |
+| music_stage_panels.dart:166 | 「清空最近播放」trash 钮缺 DsTooltip（队列工具行三钮全有，破坏性动作更需要）→ 补齐 |
+| music_lyric_preview.dart:167/430 | 歌词预览播放/暂停与桌面歌词明暗墙切换钮缺 DsTooltip → 补齐（文案现成） |
+
+### 代理报告核实后否决的 2 项（附证据）
+
+- **「弹窗关闭动画期间提前 dispose TextEditingController」**：不成立。本地 Flutter SDK
+  navigator.dart:4538「_RouteLifecycle.popping: Will exit this state when animation completes」+
+  handleComplete（:3381）→ TransitionRoute.dispose（routes.dart:637）才 complete popped future——
+  `await showAppDialog` 返回时反向动画已结束、弹窗子树已卸载，`field.dispose()` 安全；
+  且该写法为全仓统一模式（vod_jump_dialog.dart:53、music_actions.dart:43 等）。
+- **「队列面板 SizedBox 定高 320 下限在矮窗溢出」**：不成立。desen_ui panel.dart:205 内容在
+  `Flexible` 内、:237-242 底板整体被 `maxHeight = h*_sheetMaxShare` 约束；RenderConstrainedBox
+  performLayout 走 `_additionalConstraints.enforce(constraints)`，tight 高度被钳进可用上限，
+  定高 SizedBox 在此链路下不可能溢出（clamp 值只是期望值）。
+
+### 检查过、无需改动
+
+pages/settings（2735 行全读：controller dispose/async 守卫/破坏性确认/弹窗滚动全合规）、eq_center（对比键 held、
+订阅释放、9 个 fx id 全覆盖）、player_page（四态歌词搜索弹窗、listenPlaybackErrors 合法）、album/artist（三态齐全）、
+downloads/mine/playlist_card（指纹缓存为刻意设计、_asking 三重防护、极端宽度分档）、library（loadMore 有控制器内部守卫、
+debounce/controller 释放齐全）、now_playing_bar/queue_panel/tag_edit/actions/browse_widgets/spectrum/lyric_panel/
+eq_quick_sheet/lyric_quick_settings/detail_hero/quality_pill/browse_links/music_page 全部干净；controller 层
+（deeplink sealed 解析+逐源校验、换源 walk 错误路径）无 UI 问题。残留硬编码色均在豁免档（桌面歌词覆盖层、EQ 调色板）。
+
+### 命令结果
+
+- `dart run slang`：成功（0.41s，新键 searchTypeGroup/songlistTabGroup）
+- `dart format`（12 个本轮 dart 文件）：1 changed
+- `dart analyze lib`：**No issues found!**
+
+未做运行时视觉验证，等用户构建后实测。广场失败横幅、榜单头部 45% 折叠、tabs 组语义键为可见变化，实测时优先核对。
+
+---
+
 ## 轮次 G（第二循环）：复检收口 — 2026-12-05
 
 提交：本条所在 commit（代码 1 项补修 + 台账压缩）；`dart analyze lib`：**No issues found!**（零残留）。

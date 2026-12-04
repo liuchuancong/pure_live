@@ -1,4 +1,5 @@
 import 'dart:async' show unawaited;
+import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:file_picker/file_picker.dart' show FilePicker;
@@ -247,7 +248,9 @@ final class MusicLocalViewState extends ConsumerState<MusicLocalView> {
           Padding(
             padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s12),
             child: MusicShelf(
-              height: 68,
+              // Two text lines under s8 padding: the card grows with the
+              // viewer's text size like the discover shelf's tiles do.
+              height: math.max(68, AdaptiveLayoutScope.textScalerOf(context).scale(68)),
               itemWidth: 176,
               itemCount: (state.downloadRoot.trim().isNotEmpty ? 1 : 0) + added.length,
               itemBuilder: (context, index) {

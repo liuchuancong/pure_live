@@ -68,6 +68,13 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
   bool _searching = false;
   TextEditingController? _searchField;
 
+  /// The in-list search's last answer, kept between rebuilds: the playing
+  /// tick rebuilds this page every beat, and a large list must not walk for
+  /// the same query each time. The track list's identity is the key — a
+  /// playlist edit hands out a new list and re-asks honestly.
+  (List<audio.MusicTrack>, String)? _searchMemoKey;
+  List<int>? _searchMemoHits;
+
   /// Whether the view browses the source's online playlists (在线歌单)
   /// instead of the viewer's own lists; LX keeps both behind one rail.
   bool _online = false;
@@ -365,24 +372,37 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
   /// the list, with the local library's own scan semantics.
   Future<void> _addLocalSongs(MusicPlaylist playlist) async {
     final t = context.t;
-    final picked = await FilePicker.pickFiles(
-      dialogTitle: t.music.playlistAddLocalDesc,
-      type: FileType.custom,
-      allowedExtensions: audio.LocalMusicSource.defaultExtensions,
-    );
-    final paths = [for (final file in picked) ?file.path];
-    if (paths.isEmpty || !mounted) return;
-    final tracks = [for (final path in paths) await _localTrackFromFile(path)];
-    final added = await ref.read(musicPlaylistsProvider.notifier).addTracks(playlist.id, tracks);
-    if (!mounted) return;
-    if (added > 0) {
-      showDsToast(
-        context: context,
-        title: t.music.playlistAddLocalDone(count: added),
-        status: DsStatus.success,
+    // The picker itself can refuse (a platform plug-in missing, a shell
+    // denying the dialog); the local library's add-folder says so instead of
+    // vanishing, and so does this verb.
+    try {
+      final picked = await FilePicker.pickFiles(
+        dialogTitle: t.music.playlistAddLocalDesc,
+        type: FileType.custom,
+        allowedExtensions: audio.LocalMusicSource.defaultExtensions,
       );
-    } else {
-      showDsToast(context: context, title: t.music.playlistAddLocalNone, status: DsStatus.warning);
+      final paths = [for (final file in picked) ?file.path];
+      if (paths.isEmpty || !mounted) return;
+      final tracks = [for (final path in paths) await _localTrackFromFile(path)];
+      final added = await ref.read(musicPlaylistsProvider.notifier).addTracks(playlist.id, tracks);
+      if (!mounted) return;
+      if (added > 0) {
+        showDsToast(
+          context: context,
+          title: t.music.playlistAddLocalDone(count: added),
+          status: DsStatus.success,
+        );
+      } else {
+        showDsToast(context: context, title: t.music.playlistAddLocalNone, status: DsStatus.warning);
+      }
+    } on Object catch (failure) {
+      if (mounted) {
+        showDsToast(
+          context: context,
+          title: t.music.playlistImportFailed(error: '$failure'),
+          status: DsStatus.danger,
+        );
+      }
     }
   }
 
@@ -970,7 +990,16 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
             child: Builder(
               builder: (context) {
                 final query = _searching ? (_searchField?.text.trim() ?? '') : '';
-                final hits = query.isEmpty ? null : searchPlaylistTrackIndexes(playlist.tracks, query);
+                final List<int>? hits;
+                if (query.isEmpty) {
+                  hits = null;
+                } else if (identical(_searchMemoKey?.$1, playlist.tracks) && _searchMemoKey!.$2 == query) {
+                  hits = _searchMemoHits;
+                } else {
+                  hits = searchPlaylistTrackIndexes(playlist.tracks, query);
+                  _searchMemoKey = (playlist.tracks, query);
+                  _searchMemoHits = hits;
+                }
                 if (playlist.tracks.isEmpty) {
                   return Center(
                     child: DsEmptyState(

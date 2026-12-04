@@ -164,12 +164,15 @@ final class _MusicLyricPreviewState extends ConsumerState<MusicLyricPreview> wit
             Expanded(
               child: Text(t.music.lyricPreviewHint, style: theme.typography.caption.copyWith(color: colors.textSubtle)),
             ),
-            DsButton.icon(
-              variant: DsButtonVariant.ghost,
-              size: DsSize.sm,
-              semanticLabel: _playing ? t.player.pause : t.player.play,
-              onPressed: () => setState(() => _playing = !_playing),
-              icon: DsIcon(_playing ? DsIcons.pause : DsIcons.play, size: 14),
+            DsTooltip(
+              message: _playing ? t.player.pause : t.player.play,
+              child: DsButton.icon(
+                variant: DsButtonVariant.ghost,
+                size: DsSize.sm,
+                semanticLabel: _playing ? t.player.pause : t.player.play,
+                onPressed: () => setState(() => _playing = !_playing),
+                icon: DsIcon(_playing ? DsIcons.pause : DsIcons.play, size: 14),
+              ),
             ),
           ],
         ),
@@ -424,12 +427,15 @@ final class _MusicDesktopLyricPreviewState extends ConsumerState<MusicDesktopLyr
                 style: theme.typography.caption.copyWith(color: colors.textSubtle),
               ),
             ),
-            DsButton.icon(
-              variant: DsButtonVariant.ghost,
-              size: DsSize.sm,
-              semanticLabel: _lightWallpaper ? t.settings.themeModeDark : t.settings.themeModeLight,
-              icon: DsIcon(_lightWallpaper ? DsIcons.moon : DsIcons.sun, size: 15),
-              onPressed: () => setState(() => _lightWallpaper = !_lightWallpaper),
+            DsTooltip(
+              message: _lightWallpaper ? t.settings.themeModeDark : t.settings.themeModeLight,
+              child: DsButton.icon(
+                variant: DsButtonVariant.ghost,
+                size: DsSize.sm,
+                semanticLabel: _lightWallpaper ? t.settings.themeModeDark : t.settings.themeModeLight,
+                icon: DsIcon(_lightWallpaper ? DsIcons.moon : DsIcons.sun, size: 15),
+                onPressed: () => setState(() => _lightWallpaper = !_lightWallpaper),
+              ),
             ),
           ],
         ),

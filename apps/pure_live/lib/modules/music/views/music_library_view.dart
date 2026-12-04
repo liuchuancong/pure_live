@@ -592,7 +592,9 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
                           DsTab(value: _kSongsTab, label: Text(t.music.searchTypeSongs)),
                           DsTab(value: _kSonglistsTab, label: Text(t.music.searchTypeSonglists)),
                         ],
-                        semanticLabel: t.music.searchTypeSongs,
+                        // A group name, not the first tab's: the screen
+                        // reader reads the pair through this word.
+                        semanticLabel: t.music.searchTypeGroup,
                       ),
                     ),
                     if (!narrow && !_songlist)

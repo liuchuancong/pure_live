@@ -280,7 +280,9 @@ final class _DiscoverDoors extends ConsumerWidget {
             crossAxisCount: columns,
             mainAxisSpacing: DsSpace.s12,
             crossAxisSpacing: DsSpace.s12,
-            mainAxisExtent: 74,
+            // Grows with the viewer's text size like the recent shelf below:
+            // a magnified label + badge pair must not overflow the tile.
+            mainAxisExtent: math.max(74, AdaptiveLayoutScope.textScalerOf(context).scale(74)),
           ),
           itemBuilder: (context, index) {
             final item = entries[index];
@@ -587,7 +589,9 @@ final class _RankedPreviewRow extends StatelessWidget {
       builder: (context, states, _) {
         final rowHovered = states.contains(WidgetState.hovered);
         return Container(
-          height: 34,
+          // The rank figures set the row's voice; a magnified font gets a
+          // taller row instead of a clipped numeral.
+          height: math.max(34, AdaptiveLayoutScope.textScalerOf(context).scale(34)),
           padding: const EdgeInsetsDirectional.only(start: DsSpace.s6, end: DsSpace.s8),
           decoration: DsBoxDecoration(
             color: rowHovered ? colors.hover : null,

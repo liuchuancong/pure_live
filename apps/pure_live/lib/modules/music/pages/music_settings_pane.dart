@@ -1936,13 +1936,20 @@ final class MusicFxRow extends ConsumerWidget {
               onChanged: live ? (value) => unawaited(controller.setEffect(id, amount: value)) : null,
             ),
           ),
+          // ScaleDown like the EQ page's loudness reading: the readouts must
+          // shrink rather than wrap, or a magnified font makes each row's
+          // figures sit at a different height.
           SizedBox(
             width: 72,
-            child: Text(
-              _amountLabel(id, node.amount),
-              textAlign: TextAlign.end,
-              style: theme.typography.numeric(
-                theme.typography.caption.copyWith(color: live ? colors.text : colors.textSubtle),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                _amountLabel(id, node.amount),
+                textAlign: TextAlign.end,
+                style: theme.typography.numeric(
+                  theme.typography.caption.copyWith(color: live ? colors.text : colors.textSubtle),
+                ),
               ),
             ),
           ),
@@ -1968,11 +1975,15 @@ final class MusicFxRow extends ConsumerWidget {
               ),
               SizedBox(
                 width: 72,
-                child: Text(
-                  t.music.eqFxPannerSpeedValue(value: (1 + node.detail * 49).round()),
-                  textAlign: TextAlign.end,
-                  style: theme.typography.numeric(
-                    theme.typography.caption.copyWith(color: live ? colors.text : colors.textSubtle),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    t.music.eqFxPannerSpeedValue(value: (1 + node.detail * 49).round()),
+                    textAlign: TextAlign.end,
+                    style: theme.typography.numeric(
+                      theme.typography.caption.copyWith(color: live ? colors.text : colors.textSubtle),
+                    ),
                   ),
                 ),
               ),

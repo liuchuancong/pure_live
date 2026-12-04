@@ -535,24 +535,34 @@ final class MusicSongRow extends ConsumerWidget {
                                 spacing: DsSpace.s4,
                                 children: [
                                   ?trailingHandle,
-                                  DsButton.icon(
-                                    variant: DsButtonVariant.ghost,
-                                    size: DsSize.sm,
-                                    semanticLabel: favourite ? t.music.unfavourite : t.music.favourite,
-                                    onPressed: onFavourite,
-                                    icon: DsIcon(
-                                      DsIcons.heart,
-                                      size: 16,
-                                      color: favourite ? colors.accent : colors.textMuted,
+                                  // Hover-reveal glyphs are noise until a
+                                  // hover names them; the tooltips speak the
+                                  // same words the screen-reader labels do,
+                                  // the now-playing bar's heart included.
+                                  DsTooltip(
+                                    message: favourite ? t.music.unfavourite : t.music.favourite,
+                                    child: DsButton.icon(
+                                      variant: DsButtonVariant.ghost,
+                                      size: DsSize.sm,
+                                      semanticLabel: favourite ? t.music.unfavourite : t.music.favourite,
+                                      onPressed: onFavourite,
+                                      icon: DsIcon(
+                                        DsIcons.heart,
+                                        size: 16,
+                                        color: favourite ? colors.accent : colors.textMuted,
+                                      ),
                                     ),
                                   ),
                                   if (onRemove case final remove?)
-                                    DsButton.icon(
-                                      variant: DsButtonVariant.ghost,
-                                      size: DsSize.sm,
-                                      semanticLabel: t.music.removeSong,
-                                      onPressed: remove,
-                                      icon: const DsIcon(DsIcons.x, size: 16),
+                                    DsTooltip(
+                                      message: t.music.removeSong,
+                                      child: DsButton.icon(
+                                        variant: DsButtonVariant.ghost,
+                                        size: DsSize.sm,
+                                        semanticLabel: t.music.removeSong,
+                                        onPressed: remove,
+                                        icon: const DsIcon(DsIcons.x, size: 16),
+                                      ),
                                     ),
                                   _menu(context, ref, t, colors, theme, disliked),
                                 ],
@@ -628,12 +638,15 @@ final class MusicSongRow extends ConsumerWidget {
           onPressed: () => unawaited(_copyName(context)),
         ),
       ],
-      builder: (context, controller, _) => DsButton.icon(
-        variant: DsButtonVariant.ghost,
-        size: DsSize.sm,
-        semanticLabel: t.music.moreActions,
-        onPressed: controller.toggle,
-        icon: const DsIcon(DsIcons.ellipsisVertical, size: 16),
+      builder: (context, controller, _) => DsTooltip(
+        message: t.music.moreActions,
+        child: DsButton.icon(
+          variant: DsButtonVariant.ghost,
+          size: DsSize.sm,
+          semanticLabel: t.music.moreActions,
+          onPressed: controller.toggle,
+          icon: const DsIcon(DsIcons.ellipsisVertical, size: 16),
+        ),
       ),
     );
   }

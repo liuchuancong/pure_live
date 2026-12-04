@@ -163,12 +163,18 @@ final class _RecentPanel extends ConsumerWidget {
                           style: theme.typography.caption.copyWith(color: colors.textSubtle),
                         ),
                       ),
-                      DsButton.icon(
-                        variant: DsButtonVariant.ghost,
-                        size: DsSize.sm,
-                        semanticLabel: t.music.clearRecent,
-                        onPressed: () => unawaited(_confirmClear(context, recentController.clear)),
-                        icon: const DsIcon(DsIcons.trash2, size: 16),
+                      // The queue toolbar's rule: a bare glyph reads as
+                      // noise until a hover names it — and a destructive
+                      // verb most of all.
+                      DsTooltip(
+                        message: t.music.clearRecent,
+                        child: DsButton.icon(
+                          variant: DsButtonVariant.ghost,
+                          size: DsSize.sm,
+                          semanticLabel: t.music.clearRecent,
+                          onPressed: () => unawaited(_confirmClear(context, recentController.clear)),
+                          icon: const DsIcon(DsIcons.trash2, size: 16),
+                        ),
                       ),
                     ],
                   ),
