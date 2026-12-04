@@ -7,7 +7,7 @@ import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_head_actions.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart';
 import 'package:pure_live/shared/shared.dart'
-    show CardLayout, ChromeIconButton, LayoutToggle, NavigationItem;
+    show CardLayout, ChromeIconButton, LayoutToggle, NavigationItem, layoutHeadVerb;
 
 /// The content tabs a feed page wears in [VodFeedToolbar]: the toolbar's row
 /// is at least 44 tall, the bar starts at the page's own inset, and the

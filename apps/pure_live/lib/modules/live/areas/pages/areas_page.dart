@@ -225,15 +225,24 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
             if (inPlatformView) refreshButton,
             layoutChoice,
             if (inPlatformView && ids.isNotEmpty)
-              PlatformChoiceButton(
-                platforms: ids,
-                current: platform,
-                nameOf: _platformName,
-                onChanged: (id) {
-                  ref.read(areasSiteProvider.notifier).selected = id;
-                  unawaited(ref.read(areasCatalogProvider.notifier).open(id));
-                },
-                onManagePlatforms: () => openSettingsSectionStandalone(context, ref, SettingsSection.sitesDisplay),
+              HeadVerb(
+                icon: DsIcons.antenna,
+                label: t.common.switchPlatform,
+                onPressed: () => unawaited(
+                  showPlatformPickerPanel(
+                    context,
+                    platforms: ids,
+                    current: platform,
+                    nameOf: _platformName,
+                    iconOf: (id) => localizedSiteIcon(ref.read(sitesProvider).getById(id), size: 32),
+                    onChanged: (id) {
+                      ref.read(areasSiteProvider.notifier).selected = id;
+                      unawaited(ref.read(areasCatalogProvider.notifier).open(id));
+                    },
+                    onManagePlatforms: () =>
+                        openSettingsSectionStandalone(context, ref, SettingsSection.sitesDisplay),
+                  ),
+                ),
               ),
           ]
         : const <Widget>[];

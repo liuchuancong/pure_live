@@ -520,10 +520,10 @@ final class _InlineSearchFeedState extends ConsumerState<_InlineSearchFeed> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (narrow)
-          const PageHeadActionsScope(
+          PageHeadActionsScope(
             owner: NavigationItem.hot,
             actions: [layoutHeadVerb(context, ref)],
-            child: SizedBox.shrink(),
+            child: const SizedBox.shrink(),
           ),
         Padding(
           padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s8),
