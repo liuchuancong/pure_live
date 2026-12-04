@@ -417,32 +417,35 @@ final class _PlatformFeedState extends ConsumerState<_PlatformFeed> {
     // page still names what the grid holds, so the pager would otherwise sit
     // on the old number for the whole request.
     final shownPage = _askedPage ?? state.page;
+    final pages = pageCountOf(state);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(child: feedView),
-        Padding(
-          padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s12),
-          child: Center(
-            child: DsPagination(
-              page: shownPage,
-              pageCount: pageCountOf(state),
-              onChanged: (next) {
-                // A page already in flight drops the press: the pager keeps
-                // its normal ink instead of greying out under the viewer.
-                if (state.loading) return;
-                setState(() => _askedPage = next);
-                // A new page starts at its head, as desktop pagers do.
-                if (widget.scrollController?.hasClients ?? false) widget.scrollController!.jumpTo(0);
-                unawaited(
-                  controller.loadPage(platform, next).whenComplete(() {
-                    if (mounted) setState(() => _askedPage = null);
-                  }),
-                );
-              },
+        // A single page with nothing behind it has nothing to turn.
+        if (pages > 1)
+          Padding(
+            padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s12),
+            child: Center(
+              child: DsPagination(
+                page: shownPage,
+                pageCount: pages,
+                onChanged: (next) {
+                  // A page already in flight drops the press: the pager keeps
+                  // its normal ink instead of greying out under the viewer.
+                  if (state.loading) return;
+                  setState(() => _askedPage = next);
+                  // A new page starts at its head, as desktop pagers do.
+                  if (widget.scrollController?.hasClients ?? false) widget.scrollController!.jumpTo(0);
+                  unawaited(
+                    controller.loadPage(platform, next).whenComplete(() {
+                      if (mounted) setState(() => _askedPage = null);
+                    }),
+                  );
+                },
+              ),
             ),
           ),
-        ),
       ],
     );
   }
@@ -616,31 +619,34 @@ final class _InlineSearchFeedState extends ConsumerState<_InlineSearchFeed> {
     if (!wide) return grid;
     final last = roomLastPage(search.rooms.length, pageSize);
     final shown = search.hasMore ? page : math.min(page, last);
+    final pages = roomPageCount(
+      page: shown,
+      roomCount: search.rooms.length,
+      pageSize: pageSize,
+      hasMore: search.hasMore,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(child: grid),
-        Padding(
-          padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s12),
-          child: Center(
-            child: DsPagination(
-              page: shown,
-              pageCount: roomPageCount(
+        // A single page with nothing behind it has nothing to turn.
+        if (pages > 1)
+          Padding(
+            padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s12),
+            child: Center(
+              child: DsPagination(
                 page: shown,
-                roomCount: search.rooms.length,
-                pageSize: pageSize,
-                hasMore: search.hasMore,
+                pageCount: pages,
+                onChanged: (next) {
+                  // A page already in flight drops the press; the pager keeps
+                  // its normal ink instead of greying out under the viewer.
+                  if (search.loading) return;
+                  if (_scroll.hasClients) _scroll.jumpTo(0);
+                  unawaited(_showPage(next, pageSize));
+                },
               ),
-              onChanged: (next) {
-                // A page already in flight drops the press; the pager keeps
-                // its normal ink instead of greying out under the viewer.
-                if (search.loading) return;
-                if (_scroll.hasClients) _scroll.jumpTo(0);
-                unawaited(_showPage(next, pageSize));
-              },
             ),
           ),
-        ),
       ],
     );
   }

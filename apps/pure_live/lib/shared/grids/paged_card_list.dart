@@ -122,7 +122,8 @@ final class _PagedCardListState<T> extends State<PagedCardList<T>> {
         // The wide list does not page on its wheel's end: its rows are a
         // page, the pager under them is the way on.
         Expanded(child: _list(items: shown, hasMore: false, onLoadMore: null)),
-        if (widget.items.isNotEmpty)
+        // One local page with nothing behind it has no page to turn.
+        if (widget.items.isNotEmpty && (widget.hasMore || _lastInHand > 1))
           Padding(
             padding: feedGutter(context, custom: widget.padding, top: DsSpace.s12, bottom: DsSpace.s12),
             child: Center(

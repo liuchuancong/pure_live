@@ -330,20 +330,22 @@ final class _HistoryPageState extends ConsumerState<HistoryPage> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(child: records),
-        Padding(
-          padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s12),
-          child: Center(
-            child: DsPagination(
-              page: page,
-              pageCount: lastPage,
-              onChanged: (next) {
-                setState(() => _asked = next);
-                // A new page starts at its head, as desktop pagers do.
-                if (_scroll.hasClients) _scroll.jumpTo(0);
-              },
+        // One page of records has no page to turn.
+        if (lastPage > 1)
+          Padding(
+            padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s12),
+            child: Center(
+              child: DsPagination(
+                page: page,
+                pageCount: lastPage,
+                onChanged: (next) {
+                  setState(() => _asked = next);
+                  // A new page starts at its head, as desktop pagers do.
+                  if (_scroll.hasClients) _scroll.jumpTo(0);
+                },
+              ),
             ),
           ),
-        ),
       ],
     );
   }

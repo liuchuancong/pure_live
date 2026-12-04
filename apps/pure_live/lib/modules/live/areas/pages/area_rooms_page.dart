@@ -206,6 +206,12 @@ final class _AreaRoomsPageState extends ConsumerState<AreaRoomsPage> {
     } else if (!wide) {
       body = withHiddenNote(state, grid(state, state.rooms, endless: true));
     } else {
+      final pages = roomPageCount(
+        page: state.page,
+        roomCount: state.rooms.length,
+        pageSize: state.pageSize,
+        hasMore: state.hasMore,
+      );
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -215,37 +221,34 @@ final class _AreaRoomsPageState extends ConsumerState<AreaRoomsPage> {
               grid(state, roomPageOf(state.rooms, state.page, state.pageSize), endless: false),
             ),
           ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s12),
-            child: Center(
-              child: DsPagination(
-                // The pill moves to the page just asked for while it loads;
-                // the stored page still names what the grid holds, so the
-                // pager would otherwise sit on the old number for the whole
-                // request.
-                page: _askedPage ?? state.page,
-                pageCount: roomPageCount(
-                  page: state.page,
-                  roomCount: state.rooms.length,
-                  pageSize: state.pageSize,
-                  hasMore: state.hasMore,
+          // A single page with nothing behind it has nothing to turn.
+          if (pages > 1)
+            Padding(
+              padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s12),
+              child: Center(
+                child: DsPagination(
+                  // The pill moves to the page just asked for while it loads;
+                  // the stored page still names what the grid holds, so the
+                  // pager would otherwise sit on the old number for the whole
+                  // request.
+                  page: _askedPage ?? state.page,
+                  pageCount: pages,
+                  onChanged: (next) {
+                    // A page already in flight drops the press; the pager keeps
+                    // its normal ink instead of greying out under the viewer.
+                    if (state.loading) return;
+                    setState(() => _askedPage = next);
+                    // A new page starts at its head, as desktop pagers do.
+                    if (_scroll.hasClients) _scroll.jumpTo(0);
+                    unawaited(
+                      controller.loadPage(next).whenComplete(() {
+                        if (mounted) setState(() => _askedPage = null);
+                      }),
+                    );
+                  },
                 ),
-                onChanged: (next) {
-                  // A page already in flight drops the press; the pager keeps
-                  // its normal ink instead of greying out under the viewer.
-                  if (state.loading) return;
-                  setState(() => _askedPage = next);
-                  // A new page starts at its head, as desktop pagers do.
-                  if (_scroll.hasClients) _scroll.jumpTo(0);
-                  unawaited(
-                    controller.loadPage(next).whenComplete(() {
-                      if (mounted) setState(() => _askedPage = null);
-                    }),
-                  );
-                },
               ),
             ),
-          ),
         ],
       );
     }

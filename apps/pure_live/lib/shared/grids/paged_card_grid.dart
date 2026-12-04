@@ -220,7 +220,9 @@ final class _PagedCardGridState<T> extends State<PagedCardGrid<T>> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(child: _pagedGrid()),
-        if (widget.items.isNotEmpty)
+        // One local page with nothing behind it has no page to turn: the
+        // pager would only tell the count back to the reader.
+        if (widget.items.isNotEmpty && (widget.hasMore || _lastInHand > 1))
           Padding(
             padding: feedGutter(context, custom: widget.padding, top: DsSpace.s12, bottom: DsSpace.s12),
             child: Center(

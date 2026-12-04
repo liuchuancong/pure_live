@@ -137,6 +137,9 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
   }
 
   Future<void> _loadRemotePage(_RemoteSource source, int page, {required bool fresh}) async {
+    // The append is its own wait: the flag turns the footer into a spinner
+    // and closes the door on a second ask.
+    if (!_remoteLoading) setState(() => _remoteLoading = true);
     try {
       final List<VodVideo> incoming;
       final bool hasMore;
@@ -182,6 +185,18 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
         _remoteLoading = false;
       });
     }
+  }
+
+  /// A row built near the list's tail is the ask for the next page: it
+  /// loads under the thumb, and the footer button keeps only the wait.
+  /// The ask defers past the frame — a build may not mark itself dirty.
+  void _askForNextRemotePage(_RemoteSource source, int index) {
+    if (!_remoteHasMore || _remoteLoading || !identical(_openRemote, source)) return;
+    if (index < _remoteItems.length - 4) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_remoteHasMore || _remoteLoading || !identical(_openRemote, source)) return;
+      unawaited(_loadRemotePage(source, _remotePage + 1, fresh: false));
+    });
   }
 
   BiliSong _quickSongOf(VodVideo video) => BiliSong(
@@ -857,6 +872,7 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
                   itemBuilder: (context, i) {
                     if (i == 0) return const BiliSongTableHeader(trailingWidth: 112);
                     final idx = i - 1;
+                    _askForNextRemotePage(source, idx);
                     if (idx >= _remoteItems.length) {
                       return Padding(
                         padding: const EdgeInsets.symmetric(vertical: DsSpace.s16),

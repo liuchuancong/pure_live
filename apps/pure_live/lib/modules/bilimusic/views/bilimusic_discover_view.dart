@@ -168,6 +168,9 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
   }
 
   Future<void> _loadSearchPage(int page, {required bool fresh}) async {
+    // The append is its own wait: the flag turns the footer into a spinner
+    // and closes the door on a second ask.
+    if (!_searching) setState(() => _searching = true);
     try {
       final answer = await _client.search(_committed, page: page, order: _order, duration: _duration);
       if (!mounted) return;
@@ -191,6 +194,17 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
         _hasMore = false;
       });
     }
+  }
+
+  /// A row built near the list's tail is the ask for the next page: it
+  /// loads under the thumb, and the footer button keeps only the wait.
+  /// The ask defers past the frame — a build may not mark itself dirty.
+  void _askForNextSearchPage(int hitIndex) {
+    if (!_hasMore || _searching || hitIndex < _hits.length - 4) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_hasMore || _searching) return;
+      unawaited(_loadSearchPage(_searchPage + 1, fresh: false));
+    });
   }
 
   @override
@@ -488,6 +502,7 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
                   itemBuilder: (context, i) {
                     if (i == 0) return const BiliSongTableHeader(trailingWidth: 140);
                     final hitIndex = i - 1;
+                    _askForNextSearchPage(hitIndex);
                     if (hitIndex >= _hits.length) {
                       return Padding(
                         padding: const EdgeInsets.symmetric(vertical: DsSpace.s16),
