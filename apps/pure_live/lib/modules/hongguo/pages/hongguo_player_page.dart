@@ -270,6 +270,11 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
   // runs, and the leaving page must still exit its presentation mode and
   // release its handle.
   late final RoomPresentationController _presentationNotifier;
+
+  /// Cached in [initState]: Riverpod 3 refuses `ref` reads once the element
+  /// is unmounting, and a dispose that throws there leaks the playing
+  /// engine and every stream subscription it never got to cancel.
+  late final AudioArbiterController _audioArbiter;
   late final PlayerKernel _kernel;
   late final HongguoAccountClient _accountClient;
   late final HongguoLibraryController _library;
@@ -328,6 +333,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
   void initState() {
     super.initState();
     _presentationNotifier = ref.read(roomPresentationProvider.notifier);
+    _audioArbiter = ref.read(audioArbiterProvider.notifier);
     _kernel = ref.read(playerKernelProvider);
     _accountClient = ref.read(hongguoAccountClientProvider);
     _library = ref.read(hongguoLibraryProvider.notifier);
@@ -517,7 +523,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     _routePause = null;
     if (_route != null) _routeObserver?.unsubscribe(this);
     _route = null;
-    ref.read(audioArbiterProvider.notifier).release(AudioOwner(AudioOwnerKind.audiobook, 'hongguo:${widget.seriesId}'));
+    _audioArbiter.release(AudioOwner(AudioOwnerKind.audiobook, 'hongguo:${widget.seriesId}'));
     _backgroundGate?.dispose();
     _backgroundGate = null;
     unawaited(_screenAwake.disable().catchError((Object _) {}));

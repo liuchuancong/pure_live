@@ -343,6 +343,11 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   // release its handle.
   late final RoomPresentationController _presentationNotifier;
 
+  /// Cached in [initState]: Riverpod 3 refuses `ref` reads once the element
+  /// is unmounting, and a dispose that throws there leaks the playing
+  /// engine and every stream subscription it never got to cancel.
+  late final AudioArbiterController _audioArbiter;
+
   /// The sleep timer this page owns while it stands: its fire stops this
   /// video, and leaving disarms it.
   late final SleepTimerController _sleepTimerNotifier;
@@ -403,6 +408,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   void initState() {
     super.initState();
     _presentationNotifier = ref.read(roomPresentationProvider.notifier);
+    _audioArbiter = ref.read(audioArbiterProvider.notifier);
     // The sleep timer must stop this video, not some global notion of one.
     _sleepTimerNotifier = ref.read(sleepTimerProvider.notifier);
     // A timer armed with no player alive (the settings' ASMR dialog) dies
@@ -610,7 +616,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     // vote on: the earlier work runs guarded, and the release itself rides
     // the finally.
     try {
-      ref.read(audioArbiterProvider.notifier).release(AudioOwner(AudioOwnerKind.vod, 'vod-video:${widget.bvid}'));
+      _audioArbiter.release(AudioOwner(AudioOwnerKind.vod, 'vod-video:${widget.bvid}'));
       unawaited(_screenAwake.disable().catchError((Object _) {}));
       _saveProgress(force: true);
       if (handle != null && _presentationMode != PresentationMode.normal) {

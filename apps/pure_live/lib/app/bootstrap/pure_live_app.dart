@@ -84,13 +84,19 @@ final class _PureLiveAppState extends ConsumerState<PureLiveApp> {
   /// and without this lock a dismissed mark would come back mid-session.
   bool _splashDismissed = false;
 
+  /// Cached in [initState]: Riverpod 3 refuses `ref` reads once the element
+  /// is unmounting, and dispose needs this to know whether to unbind the
+  /// process-wide seams.
+  late final bool _isPrimaryWindow;
+
   @override
   void initState() {
     super.initState();
+    _isPrimaryWindow = ref.read(isPrimaryWindowProvider);
     // The process-wide seams bind once, and only from the primary: a
     // secondary window binding them would point the proxy ask and the
     // recording toast at its own hidden router.
-    if (ref.read(isPrimaryWindowProvider)) {
+    if (_isPrimaryWindow) {
       // The process-wide proxy hook: a client created by any package asks here
       // which route is in force at the moment it opens its connection.
       appProxyLookup = () => ref.read(appProxyRouteProvider);
@@ -351,7 +357,7 @@ final class _PureLiveAppState extends ConsumerState<PureLiveApp> {
     // must not reach a dead element. Only the primary ever bound them, so
     // only the primary unbinds — a secondary window's app closing must not
     // clear the primary's bindings.
-    if (ref.read(isPrimaryWindowProvider)) {
+    if (_isPrimaryWindow) {
       appProxyLookup = null;
       recordingTapHandler = null;
     }

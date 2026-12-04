@@ -158,6 +158,11 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
   // runs, and the leaving page must still exit its presentation mode.
   late final RoomPresentationController _presentationNotifier;
 
+  /// Cached in [initState]: Riverpod 3 refuses `ref` reads once the element
+  /// is unmounting, and a dispose that throws there leaks the playing
+  /// engine and every stream subscription it never got to cancel.
+  late final AudioArbiterController _audioArbiter;
+
   /// The sleep timer this page owns while it stands: its fire stops this
   /// recording, and leaving disarms it.
   late final SleepTimerController _sleepTimerNotifier;
@@ -196,6 +201,7 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
   void initState() {
     super.initState();
     _presentationNotifier = ref.read(roomPresentationProvider.notifier);
+    _audioArbiter = ref.read(audioArbiterProvider.notifier);
     ref.listenManual(roomPresentationProvider, (_, next) => _presentationMode = next, fireImmediately: true);
     // The sleep timer must stop this recording, not some global notion of one.
     _sleepTimerNotifier = ref.read(sleepTimerProvider.notifier);
@@ -483,7 +489,7 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
   @override
   void dispose() {
     _disposed = true;
-    ref.read(audioArbiterProvider.notifier).release(AudioOwner(AudioOwnerKind.archive, _soundId()));
+    _audioArbiter.release(AudioOwner(AudioOwnerKind.archive, _soundId()));
     _tipTimer?.cancel();
     _hideTimer?.cancel();
     _keySeekTimer?.cancel();

@@ -257,6 +257,11 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   // runs, and the leaving page must still exit its presentation mode and
   // release its handle.
   late final RoomPresentationController _presentationNotifier;
+
+  /// Cached in [initState]: Riverpod 3 refuses `ref` reads once the element
+  /// is unmounting, and a dispose that throws there leaks the playing
+  /// engine and every stream subscription it never got to cancel.
+  late final AudioArbiterController _audioArbiter;
   late final PlayerKernel _kernel;
 
   /// The continue checkpoint's writer, captured for the same reason: the
@@ -327,6 +332,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   void initState() {
     super.initState();
     _presentationNotifier = ref.read(roomPresentationProvider.notifier);
+    _audioArbiter = ref.read(audioArbiterProvider.notifier);
     _kernel = ref.read(playerKernelProvider);
     _progressNotifier = ref.read(vodSeasonProgressProvider.notifier);
     ref.listenManual(roomPresentationProvider, (_, next) => _presentationMode = next, fireImmediately: true);
@@ -512,7 +518,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     // gets a vote on: the earlier work runs guarded, and the release itself
     // rides the finally.
     try {
-      ref.read(audioArbiterProvider.notifier).release(AudioOwner(AudioOwnerKind.vod, 'vod-season:${widget.seasonId}'));
+      _audioArbiter.release(AudioOwner(AudioOwnerKind.vod, 'vod-season:${widget.seasonId}'));
       // The page's last position lands through the captured writer and
       // ladder; no `ref` read below this line.
       _savePosition(force: true);
