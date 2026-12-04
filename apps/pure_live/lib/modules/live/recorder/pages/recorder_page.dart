@@ -2368,24 +2368,26 @@ final class _RecordingSettingsPaneState extends ConsumerState<RecordingSettingsP
             // The folder is chosen right here now, not only on the storage
             // page: this is where a viewer looks when a recording lands
             // somewhere unexpected.
+            // The row carries the state words; the raw path is the muted
+            // line under the section, where a long path cannot wrap the row
+            // apart.
             SettingsConfigRow(
               leading: const DsIcon(DsIcons.folder),
               title: t.recorder.saveDirTitle,
-              description: directory.path,
-              detail: Text(custom ? t.settings.storageFolderCustomLabel : t.settings.storageFolderDefaultLabel),
-              controlWidth: 260,
-              control: Wrap(
+              description: custom ? t.settings.storageFolderCustomLabel : t.settings.storageFolderDefaultLabel,
+              controlWidth: 150,
+              control: Row(
                 spacing: DsSpace.s8,
-                runSpacing: DsSpace.s8,
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   DsButton(
-                    variant: DsButtonVariant.ghost,
+                    variant: DsButtonVariant.secondary,
                     size: DsSize.sm,
                     onPressed: () => unawaited(_pickFolder()),
                     child: Text(t.settings.storageFolderPick),
                   ),
                   DsButton.icon(
-                    variant: DsButtonVariant.ghost,
+                    variant: DsButtonVariant.secondary,
                     size: DsSize.sm,
                     semanticLabel: t.recorder.openFolder,
                     onPressed: () => unawaited(_openFolder(context, directory.path)),
@@ -2394,14 +2396,14 @@ final class _RecordingSettingsPaneState extends ConsumerState<RecordingSettingsP
                 ],
               ),
             ),
-            // Always there, so a custom folder never hides the way back; it says
-            // so rather than disappearing when the default already applies.
-            DsListRow(
-              leading: const DsIcon(DsIcons.rotateCcw),
-              title: Text(t.recorder.saveDirResetTitle),
-              description: Text(custom ? t.recorder.saveDirResetDesc : t.recorder.saveDirDefaultInUse),
-              onPressed: custom ? () => unawaited(_resetFolder()) : null,
-            ),
+            SettingsHint(directory.path),
+            if (custom)
+              DsListRow(
+                leading: const DsIcon(DsIcons.rotateCcw),
+                title: Text(t.recorder.saveDirResetTitle),
+                description: Text(t.recorder.saveDirResetDesc),
+                onPressed: () => unawaited(_resetFolder()),
+              ),
             DsListRow(
               leading: const DsIcon(DsIcons.fileText),
               title: Text(t.recorder.namingTitle),

@@ -8528,14 +8528,14 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '播放画面'
 	String get sharedPictureEntry => '播放画面';
 
-	/// zh-CN: '全局静音、默认音量、滚轮与后台播放里，本模块播放器会遵守的那几项。'
-	String get sharedSoundEntryDesc => '全局静音、默认音量、滚轮与后台播放里，本模块播放器会遵守的那几项。';
+	/// zh-CN: '本模块播放器会遵守的声音项。'
+	String get sharedSoundEntryDesc => '本模块播放器会遵守的声音项。';
 
 	/// zh-CN: '声音与后台'
 	String get sharedSoundEntry => '声音与后台';
 
-	/// zh-CN: '画面比例、控制条与屏幕常亮里，本模块播放器会遵守的那几项。'
-	String get sharedPictureEntryDesc => '画面比例、控制条与屏幕常亮里，本模块播放器会遵守的那几项。';
+	/// zh-CN: '本模块播放器会遵守的画面项。'
+	String get sharedPictureEntryDesc => '本模块播放器会遵守的画面项。';
 
 	/// zh-CN: '悬浮窗与画中画的大小、位置与置顶。'
 	String get floatingWindowPageDescription => '悬浮窗与画中画的大小、位置与置顶。';
@@ -8618,8 +8618,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '播放时匹配视频帧率'
 	String get refreshRateMatchVideo => '播放时匹配视频帧率';
 
-	/// zh-CN: '刷新率取视频帧率的整数倍，画面更匀；只在不会闪屏时切换，源未声明帧率则不动。'
-	String get refreshRateMatchVideoDesc => '刷新率取视频帧率的整数倍，画面更匀；只在不会闪屏时切换，源未声明帧率则不动。';
+	/// zh-CN: '刷新率取视频帧率的整数倍，画面更匀；只在不会闪屏时切换。'
+	String get refreshRateMatchVideoDesc => '刷新率取视频帧率的整数倍，画面更匀；只在不会闪屏时切换。';
 
 	/// zh-CN: '这台设备只有 {rate} Hz，用不上'
 	String refreshRateMatchVideoSingle({required Object rate}) => '这台设备只有 ${rate} Hz，用不上';
@@ -8645,8 +8645,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '高度'
 	String get windowHeight => '高度';
 
-	/// zh-CN: '宽度 400–16384，高度 300–16384（逻辑像素）。'
-	String get windowSizeRangeHint => '宽度 400–16384，高度 300–16384（逻辑像素）。';
+	/// zh-CN: '宽 400–16384、高 300–16384（逻辑像素）。'
+	String get windowSizeRangeHint => '宽 400–16384、高 300–16384（逻辑像素）。';
 
 	/// zh-CN: '尺寸超出范围：宽 400–16384，高 300–16384。'
 	String get windowSizeOutOfRange => '尺寸超出范围：宽 400–16384，高 300–16384。';
@@ -8876,8 +8876,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '当前房间不可看时自动换到下一个关注'
 	String get autoRoomSwitch => '当前房间不可看时自动换到下一个关注';
 
-	/// zh-CN: '平台明确说下播或播不了时，自动换到关注列表里下一个在播的房间；默认关闭。'
-	String get autoRoomSwitchDesc => '平台明确说下播或播不了时，自动换到关注列表里下一个在播的房间；默认关闭。';
+	/// zh-CN: '房间下播或播不了时，自动换到关注列表里下一个在播的房间。'
+	String get autoRoomSwitchDesc => '房间下播或播不了时，自动换到关注列表里下一个在播的房间。';
 
 	/// zh-CN: '开播提醒'
 	String get liveAlert => '开播提醒';
@@ -8936,8 +8936,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '密码'
 	String get proxyPassword => '密码';
 
-	/// zh-CN: '保存在系统钥匙串里，不写进偏好设置，也不会被备份导出。应用内请求、播放器与录制都会带上它；SOCKS 与 PAC 无法表达。'
-	String get proxyPasswordDesc => '保存在系统钥匙串里，不写进偏好设置，也不会被备份导出。应用内请求、播放器与录制都会带上它；SOCKS 与 PAC 无法表达。';
+	/// zh-CN: '保存在系统钥匙串，不随备份导出；应用内请求、播放与录制都会带上。SOCKS 与 PAC 无法使用。'
+	String get proxyPasswordDesc => '保存在系统钥匙串，不随备份导出；应用内请求、播放与录制都会带上。SOCKS 与 PAC 无法使用。';
 
 	/// zh-CN: '已保存'
 	String get proxyPasswordSaved => '已保存';
@@ -9830,8 +9830,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '清理全部缓存'
 	String get cacheClearAll => '清理全部缓存';
 
-	/// zh-CN: '删除全部临时图片、缓存文件与接口内存缓存；不会删除下载内容、录制文件和收藏数据。'
-	String get cacheClearAllDesc => '删除全部临时图片、缓存文件与接口内存缓存；不会删除下载内容、录制文件和收藏数据。';
+	/// zh-CN: '删除全部临时图片、缓存文件与接口内存缓存；不影响下载、录制与收藏。'
+	String get cacheClearAllDesc => '删除全部临时图片、缓存文件与接口内存缓存；不影响下载、录制与收藏。';
 
 	/// zh-CN: '已释放 {size}'
 	String cacheClearDone({required Object size}) => '已释放 ${size}';
@@ -10007,8 +10007,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '默认清晰度'
 	String get vodQuality => '默认清晰度';
 
-	/// zh-CN: '打开视频时想要的清晰度。服务端只把它愿意给的那几档列进菜单：未登录最高 720P，1080P 起要登录，高码率/高帧率/4K/HDR/杜比/8K 要大会员。'
-	String get vodQualityDesc => '打开视频时想要的清晰度。服务端只把它愿意给的那几档列进菜单：未登录最高 720P，1080P 起要登录，高码率/高帧率/4K/HDR/杜比/8K 要大会员。';
+	/// zh-CN: '打开视频时想要的清晰度；高档位需要登录或大会员。'
+	String get vodQualityDesc => '打开视频时想要的清晰度；高档位需要登录或大会员。';
 
 	/// zh-CN: '720P'
 	String get vodQuality720 => '720P';
@@ -11396,8 +11396,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '视频页小窗播放'
 	String get videoFloatWindow => '视频页小窗播放';
 
-	/// zh-CN: '视频播放页右上角显示「小窗」按钮；退出播放页时，正在播放的视频自动接续到应用内小窗'
-	String get videoFloatWindowDesc => '视频播放页右上角显示「小窗」按钮；退出播放页时，正在播放的视频自动接续到应用内小窗';
+	/// zh-CN: '视频播放页右上角显示「小窗」按钮；退出播放页时接续到应用内小窗。'
+	String get videoFloatWindowDesc => '视频播放页右上角显示「小窗」按钮；退出播放页时接续到应用内小窗。';
 
 	/// zh-CN: '小窗始终置顶'
 	String get windowsPipAlwaysOnTop => '小窗始终置顶';
@@ -11438,8 +11438,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '竖屏滑动换直播间'
 	String get portraitSwipeSwitch => '竖屏滑动换直播间';
 
-	/// zh-CN: '在竖屏直播间里，上下滑动画面中段就换到这份列表的下一个或上一个直播间。开启后进入沉浸式竖屏时会提示这个手势。'
-	String get portraitSwipeSwitchDesc => '在竖屏直播间里，上下滑动画面中段就换到这份列表的下一个或上一个直播间。开启后进入沉浸式竖屏时会提示这个手势。';
+	/// zh-CN: '竖屏直播间滑动画面中段，即可切到上一个或下一个直播间。'
+	String get portraitSwipeSwitchDesc => '竖屏直播间滑动画面中段，即可切到上一个或下一个直播间。';
 
 	/// zh-CN: '播放时保持屏幕常亮'
 	String get keepScreenOn => '播放时保持屏幕常亮';
@@ -12434,8 +12434,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '本机共享的数据'
 	String get lanSyncScopesTitle => '本机共享的数据';
 
-	/// zh-CN: '勾选的内容会与已配对设备互相同步；没勾选的只留在本机。改动后同步会重新启动。'
-	String get lanSyncScopesDesc => '勾选的内容会与已配对设备互相同步；没勾选的只留在本机。改动后同步会重新启动。';
+	/// zh-CN: '勾选的内容与已配对设备互相同步，其余只留本机。'
+	String get lanSyncScopesDesc => '勾选的内容与已配对设备互相同步，其余只留本机。';
 
 	/// zh-CN: '关注房间'
 	String get lanSyncScopeFavorites => '关注房间';
@@ -12524,8 +12524,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '要同步凭据，先在「备份与恢复」里打开「包含账号凭据」。'
 	String get lanSyncScopeSecretsOff => '要同步凭据，先在「备份与恢复」里打开「包含账号凭据」。';
 
-	/// zh-CN: '两台设备改了同一项时，自动保留哪一方；无法自动判定的会列在下方等你决定。'
-	String get lanSyncConflictPolicyDesc => '两台设备改了同一项时，自动保留哪一方；无法自动判定的会列在下方等你决定。';
+	/// zh-CN: '两台设备改了同一项时保留哪一方；判不了的会列出等你决定。'
+	String get lanSyncConflictPolicyDesc => '两台设备改了同一项时保留哪一方；判不了的会列出等你决定。';
 
 	/// zh-CN: '授权'
 	String get lanSyncGrants => '授权';
@@ -12719,8 +12719,8 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '同一网络的手机扫码或输入此地址，输入配对码即成。'
 	String get lanRemoteAddressHint => '同一网络的手机扫码或输入此地址，输入配对码即成。';
 
-	/// zh-CN: '配对码只显示在本机；命令是固定白名单，页面会话 12 小时后自动过期。'
-	String get lanRemoteHint => '配对码只显示在本机；命令是固定白名单，页面会话 12 小时后自动过期。';
+	/// zh-CN: '配对码只显示在本机；会话 12 小时后自动过期。'
+	String get lanRemoteHint => '配对码只显示在本机；会话 12 小时后自动过期。';
 
 	/// zh-CN: '遥控服务起不来（网络或端口受限）'
 	String get lanRemoteFailed => '遥控服务起不来（网络或端口受限）';
@@ -17678,9 +17678,9 @@ extension on Translations {
 			'settings.audioPageDescription' => '默认音量、静音与后台音频。',
 			'settings.picturePageDescription' => '画面比例、悬浮窗与画中画。',
 			'settings.sharedPictureEntry' => '播放画面',
-			'settings.sharedSoundEntryDesc' => '全局静音、默认音量、滚轮与后台播放里，本模块播放器会遵守的那几项。',
+			'settings.sharedSoundEntryDesc' => '本模块播放器会遵守的声音项。',
 			'settings.sharedSoundEntry' => '声音与后台',
-			'settings.sharedPictureEntryDesc' => '画面比例、控制条与屏幕常亮里，本模块播放器会遵守的那几项。',
+			'settings.sharedPictureEntryDesc' => '本模块播放器会遵守的画面项。',
 			'settings.floatingWindowPageDescription' => '悬浮窗与画中画的大小、位置与置顶。',
 			'settings.pictureDisplayGroup' => '画面显示',
 			'settings.floatWindowGroup' => '应用内悬浮窗',
@@ -17708,7 +17708,7 @@ extension on Translations {
 			'settings.refreshRateReadOnly' => '此平台只支持读取刷新率',
 			'settings.refreshRateReadOnlyDesc' => '系统未开放接口，显示实际值。',
 			'settings.refreshRateMatchVideo' => '播放时匹配视频帧率',
-			'settings.refreshRateMatchVideoDesc' => '刷新率取视频帧率的整数倍，画面更匀；只在不会闪屏时切换，源未声明帧率则不动。',
+			'settings.refreshRateMatchVideoDesc' => '刷新率取视频帧率的整数倍，画面更匀；只在不会闪屏时切换。',
 			'settings.refreshRateMatchVideoSingle' => ({required Object rate}) => '这台设备只有 ${rate} Hz，用不上',
 			'settings.refreshRateMatchVideoUnsupported' => '此设备的系统接口不支持按视频内容切换刷新率',
 			'settings.autoCheckUpdate' => '启动时自动检查更新',
@@ -17717,7 +17717,7 @@ extension on Translations {
 			'settings.windowSizeDesc' => '启动时的窗口大小。',
 			'settings.windowWidth' => '宽度',
 			'settings.windowHeight' => '高度',
-			'settings.windowSizeRangeHint' => '宽度 400–16384，高度 300–16384（逻辑像素）。',
+			'settings.windowSizeRangeHint' => '宽 400–16384、高 300–16384（逻辑像素）。',
 			'settings.windowSizeOutOfRange' => '尺寸超出范围：宽 400–16384，高 300–16384。',
 			'settings.windowSizeApplyFailed' => '窗口尺寸应用失败。',
 			'settings.windowSizeApplied' => '窗口尺寸已应用。',
@@ -17794,7 +17794,7 @@ extension on Translations {
 			'settings.followsAutoRefresh' => '关注自动刷新',
 			'settings.followsAutoRefreshDesc' => '停留在关注页时按间隔刷新关注列表。',
 			'settings.autoRoomSwitch' => '当前房间不可看时自动换到下一个关注',
-			'settings.autoRoomSwitchDesc' => '平台明确说下播或播不了时，自动换到关注列表里下一个在播的房间；默认关闭。',
+			'settings.autoRoomSwitchDesc' => '房间下播或播不了时，自动换到关注列表里下一个在播的房间。',
 			'settings.liveAlert' => '开播提醒',
 			'settings.liveAlertDesc' => '关注的主播开播时发系统通知；运行时每 15 分钟检查。',
 			'settings.liveAlertTags' => '提醒标签',
@@ -17814,7 +17814,7 @@ extension on Translations {
 			'settings.proxyUsername' => '用户名',
 			'settings.proxyUsernameDesc' => '代理要求认证时填写；留空即按开放代理处理。',
 			'settings.proxyPassword' => '密码',
-			'settings.proxyPasswordDesc' => '保存在系统钥匙串里，不写进偏好设置，也不会被备份导出。应用内请求、播放器与录制都会带上它；SOCKS 与 PAC 无法表达。',
+			'settings.proxyPasswordDesc' => '保存在系统钥匙串，不随备份导出；应用内请求、播放与录制都会带上。SOCKS 与 PAC 无法使用。',
 			'settings.proxyPasswordSaved' => '已保存',
 			'settings.proxyPasswordNone' => '未设置',
 			'settings.proxyPasswordReplace' => '输入新密码以替换',
@@ -18114,7 +18114,7 @@ extension on Translations {
 			'settings.cacheClearImages' => '清理图片缓存',
 			'settings.cacheClearImagesDesc' => '删除所有临时图片；不影响下载、录制和收藏。',
 			'settings.cacheClearAll' => '清理全部缓存',
-			'settings.cacheClearAllDesc' => '删除全部临时图片、缓存文件与接口内存缓存；不会删除下载内容、录制文件和收藏数据。',
+			'settings.cacheClearAllDesc' => '删除全部临时图片、缓存文件与接口内存缓存；不影响下载、录制与收藏。',
 			'settings.cacheClearDone' => ({required Object size}) => '已释放 ${size}',
 			'settings.cacheClearPartial' => ({required Object count}) => '${count} 个文件正在使用，下次清理再试',
 			'settings.cacheClearFailed' => '清理失败，请稍后再试',
@@ -18173,7 +18173,7 @@ extension on Translations {
 			'settings.musicEqDescription' => '音效总开关、预设与均衡器。',
 			'settings.musicDesktopLyricDescription' => '悬浮歌词的开关、锁定、字号、颜色与对齐。',
 			'settings.vodQuality' => '默认清晰度',
-			'settings.vodQualityDesc' => '打开视频时想要的清晰度。服务端只把它愿意给的那几档列进菜单：未登录最高 720P，1080P 起要登录，高码率/高帧率/4K/HDR/杜比/8K 要大会员。',
+			'settings.vodQualityDesc' => '打开视频时想要的清晰度；高档位需要登录或大会员。',
 			'settings.vodQuality720' => '720P',
 			'settings.vodQuality1080' => '1080P',
 			'settings.vodQuality1080Plus' => '1080P+',
@@ -18638,7 +18638,7 @@ extension on Translations {
 			'settings.floatPlay' => '返回时悬浮播放',
 			'settings.floatPlayDesc' => '离开房间时把画面留在可拖动的小窗。',
 			'settings.videoFloatWindow' => '视频页小窗播放',
-			'settings.videoFloatWindowDesc' => '视频播放页右上角显示「小窗」按钮；退出播放页时，正在播放的视频自动接续到应用内小窗',
+			'settings.videoFloatWindowDesc' => '视频播放页右上角显示「小窗」按钮；退出播放页时接续到应用内小窗。',
 			'settings.windowsPipAlwaysOnTop' => '小窗始终置顶',
 			'settings.windowsPipAlwaysOnTopDesc' => '小窗始终置顶。',
 			'settings.rememberPipPosition' => '记住小窗位置',
@@ -18652,7 +18652,7 @@ extension on Translations {
 			'settings.fullscreenDefault' => '自动全屏',
 			'settings.fullscreenDefaultDesc' => '当进入直播播放页，自动进入全屏',
 			'settings.portraitSwipeSwitch' => '竖屏滑动换直播间',
-			'settings.portraitSwipeSwitchDesc' => '在竖屏直播间里，上下滑动画面中段就换到这份列表的下一个或上一个直播间。开启后进入沉浸式竖屏时会提示这个手势。',
+			'settings.portraitSwipeSwitchDesc' => '竖屏直播间滑动画面中段，即可切到上一个或下一个直播间。',
 			'settings.keepScreenOn' => '播放时保持屏幕常亮',
 			'settings.keepScreenOnDesc' => '房间或频道播放时阻止屏幕自动熄灭；暂停后恢复系统休眠。',
 			'settings.controlsAutoHide' => '控制条自动隐藏',
@@ -18986,7 +18986,7 @@ extension on Translations {
 			'settings.lanSyncPairCountdown' => ({required int seconds}) => '${seconds} 秒后过期',
 			'settings.lanSyncScopes' => '同步内容',
 			'settings.lanSyncScopesTitle' => '本机共享的数据',
-			'settings.lanSyncScopesDesc' => '勾选的内容会与已配对设备互相同步；没勾选的只留在本机。改动后同步会重新启动。',
+			'settings.lanSyncScopesDesc' => '勾选的内容与已配对设备互相同步，其余只留本机。',
 			'settings.lanSyncScopeFavorites' => '关注房间',
 			'settings.lanSyncScopeFavoritesDesc' => '关注的主播与房间、标签。',
 			'settings.lanSyncScopeAreaFollows' => '关注分区',
@@ -19016,7 +19016,7 @@ extension on Translations {
 			'settings.lanSyncScopeSecrets' => '账号凭据',
 			'settings.lanSyncScopeSecretsDesc' => '平台 Cookie、WebDAV 密码等，明文传给对方。',
 			'settings.lanSyncScopeSecretsOff' => '要同步凭据，先在「备份与恢复」里打开「包含账号凭据」。',
-			'settings.lanSyncConflictPolicyDesc' => '两台设备改了同一项时，自动保留哪一方；无法自动判定的会列在下方等你决定。',
+			'settings.lanSyncConflictPolicyDesc' => '两台设备改了同一项时保留哪一方；判不了的会列出等你决定。',
 			'settings.lanSyncGrants' => '授权',
 			'settings.lanSyncGrantsTitle' => ({required String name}) => '「${name}」的授权',
 			'settings.lanSyncGrantsIntro' => '按内容决定这台设备能从本机读取什么、能改动本机的什么。',
@@ -19081,7 +19081,7 @@ extension on Translations {
 			'settings.lanRemotePairedLabel' => '已配对设备',
 			'settings.lanRemoteRevoke' => '全部断开',
 			'settings.lanRemoteAddressHint' => '同一网络的手机扫码或输入此地址，输入配对码即成。',
-			'settings.lanRemoteHint' => '配对码只显示在本机；命令是固定白名单，页面会话 12 小时后自动过期。',
+			'settings.lanRemoteHint' => '配对码只显示在本机；会话 12 小时后自动过期。',
 			'settings.lanRemoteFailed' => '遥控服务起不来（网络或端口受限）',
 			'settings.remoteTitle' => '纯粹直播遥控',
 			'settings.remotePair' => '配对',

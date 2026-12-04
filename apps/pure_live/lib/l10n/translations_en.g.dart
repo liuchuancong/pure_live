@@ -3006,9 +3006,9 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get audioPageDescription => 'Default volume, mute and background audio.';
 	@override String get picturePageDescription => 'Fit, floating window and picture-in-picture.';
 	@override String get sharedPictureEntry => 'Playback picture';
-	@override String get sharedPictureEntryDesc => 'Of the fit, the bar\'s hide delay and keeping the screen awake - the rows this module\'s player obeys.';
+	@override String get sharedPictureEntryDesc => 'The picture rows this module\'s player obeys.';
 	@override String get sharedSoundEntry => 'Sound and background';
-	@override String get sharedSoundEntryDesc => 'Of the global mute, the starting volume, the wheel step and background playback - the rows this module\'s player obeys.';
+	@override String get sharedSoundEntryDesc => 'The sound rows this module\'s player obeys.';
 	@override String get floatingWindowPageDescription => 'The floating window and PiP: size and pinning.';
 	@override String get pictureDisplayGroup => 'Picture';
 	@override String get floatWindowGroup => 'In-app floating window';
@@ -3036,7 +3036,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get refreshRateReadOnly => 'This platform exposes reading only';
 	@override String get refreshRateReadOnlyDesc => 'The system exposes no API; this is the real value.';
 	@override String get refreshRateMatchVideo => 'Match the video frame rate while playing';
-	@override String get refreshRateMatchVideoDesc => 'The screen refreshes at a whole multiple of the frame rate for smoother motion; it switches only when seamless. Rooms whose platform declares no frame rate are left unchanged.';
+	@override String get refreshRateMatchVideoDesc => 'The refresh rate locks to a multiple of the video\'s, for steadier motion; it only switches when that cannot flicker.';
 	@override String refreshRateMatchVideoSingle({required Object rate}) => 'This device only has ${rate} Hz, so there is nothing to match';
 	@override String get refreshRateMatchVideoUnsupported => 'This device\'s system interface cannot switch the refresh rate to match video content';
 	@override String get autoCheckUpdate => 'Check for updates at startup';
@@ -3122,7 +3122,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get followsAutoRefresh => 'Refresh follows automatically';
 	@override String get followsAutoRefreshDesc => 'Refreshes the follow list on an interval while the page is open.';
 	@override String get autoRoomSwitch => 'Move to the next follow when a room turns unwatchable';
-	@override String get autoRoomSwitchDesc => 'When the platform itself says the broadcast ended or refuses to serve the room, open the next live follow; off by default.';
+	@override String get autoRoomSwitchDesc => 'When a room ends or stalls, the next live follow takes its place.';
 	@override String get liveAlert => 'Live alerts';
 	@override String get liveAlertDesc => 'Post a system notification when a followed room starts broadcasting; checked every 15 minutes while the app runs.';
 	@override String get liveAlertTags => 'Alert tags';
@@ -3142,7 +3142,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get proxyUsername => 'Username';
 	@override String get proxyUsernameDesc => 'Fill this in when the proxy asks for credentials; empty treats it as an open proxy.';
 	@override String get proxyPassword => 'Password';
-	@override String get proxyPasswordDesc => 'Kept in the system keychain — never in the preferences, never in a backup export. App requests, the player and recordings all present it; SOCKS and PAC cannot be expressed.';
+	@override String get proxyPasswordDesc => 'Kept in the system keychain, never exported with a backup; in-app requests, playback and recording all send it. SOCKS and PAC cannot carry one.';
 	@override String get proxyPasswordSaved => 'Saved';
 	@override String get proxyPasswordNone => 'Not set';
 	@override String get proxyPasswordReplace => 'Type a new password to replace it';
@@ -3440,7 +3440,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get cacheClearImages => 'Clear image cache';
 	@override String get cacheClearImagesDesc => 'Deletes every temporary image; downloads, recordings and favourites stay.';
 	@override String get cacheClearAll => 'Clear all cache';
-	@override String get cacheClearAllDesc => 'Deletes temporary images, cache files and the API memory cache; downloads, recordings and favourites stay.';
+	@override String get cacheClearAllDesc => 'Clears every temp image, cache file and in-memory cache; downloads, recordings and favourites stay.';
 	@override String cacheClearDone({required Object size}) => 'Freed ${size}';
 	@override String cacheClearPartial({required Object count}) => '${count} files are in use; the next cleanup retries';
 	@override String get cacheClearFailed => 'Cleanup failed; try again later';
@@ -3499,7 +3499,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get musicEqDescription => 'The master switch, presets and the equalizer.';
 	@override String get musicDesktopLyricDescription => 'The floating lyric\'s switch, lock, font, colour and alignment.';
 	@override String get vodQuality => 'Default quality';
-	@override String get vodQualityDesc => 'The definition a video is asked for. Only the tiers the source grants appear in its menu: 720P for a guest, 1080P once signed in, and the high-bitrate, high-frame-rate, 4K, HDR, Dolby and 8K tiers for a paid membership.';
+	@override String get vodQualityDesc => 'The quality a video opens with; the higher tiers need a sign-in or membership.';
 	@override String get vodQuality720 => '720P';
 	@override String get vodQuality1080 => '1080P';
 	@override String get vodQuality1080Plus => '1080P+';
@@ -3962,7 +3962,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get floatPlay => 'Floating player on exit';
 	@override String get floatPlayDesc => 'Keeps the picture in a draggable mini window when you leave.';
 	@override String get videoFloatWindow => 'Mini window on video pages';
-	@override String get videoFloatWindowDesc => 'Show the mini-window button on video players; leaving a playing video hands it to the in-app mini window';
+	@override String get videoFloatWindowDesc => 'Shows the mini-window button on video pages; leaving hands the picture to it.';
 	@override String get windowsPipAlwaysOnTop => 'Keep the small window on top';
 	@override String get windowsPipAlwaysOnTopDesc => 'The mini window stays above others.';
 	@override String get rememberPipPosition => 'Remember the small window position';
@@ -3976,7 +3976,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get fullscreenDefault => 'Auto Full Screen';
 	@override String get fullscreenDefaultDesc => 'When enter live play, auto into full screen';
 	@override String get portraitSwipeSwitch => 'Swipe between rooms in portrait';
-	@override String get portraitSwipeSwitchDesc => 'In a portrait live room, swiping up or down over the picture\'s middle third opens the next or previous room in the list this one came from. Entering shows the gesture once.';
+	@override String get portraitSwipeSwitchDesc => 'Swipe the middle of a portrait room to hop to the previous or next one.';
 	@override String get keepScreenOn => 'Keep the screen awake while playing';
 	@override String get keepScreenOnDesc => 'Prevents the display from sleeping while a room or channel plays; pausing returns to the system policy.';
 	@override String get controlsAutoHide => 'Controls auto-hide';
@@ -4308,7 +4308,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String lanSyncPairCountdown({required int seconds}) => 'Expires in ${seconds} s';
 	@override String get lanSyncScopes => 'What syncs';
 	@override String get lanSyncScopesTitle => 'Shared by this device';
-	@override String get lanSyncScopesDesc => 'Checked content syncs both ways with paired devices; unchecked content stays here. Changing this restarts the sync.';
+	@override String get lanSyncScopesDesc => 'Checked entries sync with your paired devices; unchecked stay on this one.';
 	@override String get lanSyncScopeFavorites => 'Followed rooms';
 	@override String get lanSyncScopeFavoritesDesc => 'The streamers and rooms you follow, with their tags.';
 	@override String get lanSyncScopeAreaFollows => 'Followed areas';
@@ -4338,7 +4338,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get lanSyncScopeSecrets => 'Account credentials';
 	@override String get lanSyncScopeSecretsDesc => 'Platform cookies, WebDAV passwords and the like, sent to the peer in plain text.';
 	@override String get lanSyncScopeSecretsOff => 'To sync credentials, turn on “Include account credentials” under Backup and restore first.';
-	@override String get lanSyncConflictPolicyDesc => 'Which side wins when both devices changed the same item; what cannot be decided automatically is listed below for you.';
+	@override String get lanSyncConflictPolicyDesc => 'Which side wins when both devices changed one entry; undecidable ones are listed for you.';
 	@override String get lanSyncGrants => 'Grants';
 	@override String lanSyncGrantsTitle({required String name}) => 'Grants for “${name}”';
 	@override String get lanSyncGrantsIntro => 'Per content, whether this device may read it from here and change it here.';
@@ -4403,7 +4403,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get lanRemotePairedLabel => 'Paired devices';
 	@override String get lanRemoteRevoke => 'Unpair all';
 	@override String get lanRemoteAddressHint => 'Scan or type this address from a phone on the same network, then pair with the code.';
-	@override String get lanRemoteHint => 'The code shows only here; commands are a fixed whitelist, sessions expire after 12 hours.';
+	@override String get lanRemoteHint => 'The pairing code shows only here; a session expires after 12 hours.';
 	@override String get lanRemoteFailed => 'The remote could not start (network or port restricted)';
 	@override String get remoteTitle => 'PureLive remote';
 	@override String get remotePair => 'Pair';
@@ -8055,9 +8055,9 @@ extension on TranslationsEn {
 			'settings.audioPageDescription' => 'Default volume, mute and background audio.',
 			'settings.picturePageDescription' => 'Fit, floating window and picture-in-picture.',
 			'settings.sharedPictureEntry' => 'Playback picture',
-			'settings.sharedPictureEntryDesc' => 'Of the fit, the bar\'s hide delay and keeping the screen awake - the rows this module\'s player obeys.',
+			'settings.sharedPictureEntryDesc' => 'The picture rows this module\'s player obeys.',
 			'settings.sharedSoundEntry' => 'Sound and background',
-			'settings.sharedSoundEntryDesc' => 'Of the global mute, the starting volume, the wheel step and background playback - the rows this module\'s player obeys.',
+			'settings.sharedSoundEntryDesc' => 'The sound rows this module\'s player obeys.',
 			'settings.floatingWindowPageDescription' => 'The floating window and PiP: size and pinning.',
 			'settings.pictureDisplayGroup' => 'Picture',
 			'settings.floatWindowGroup' => 'In-app floating window',
@@ -8085,7 +8085,7 @@ extension on TranslationsEn {
 			'settings.refreshRateReadOnly' => 'This platform exposes reading only',
 			'settings.refreshRateReadOnlyDesc' => 'The system exposes no API; this is the real value.',
 			'settings.refreshRateMatchVideo' => 'Match the video frame rate while playing',
-			'settings.refreshRateMatchVideoDesc' => 'The screen refreshes at a whole multiple of the frame rate for smoother motion; it switches only when seamless. Rooms whose platform declares no frame rate are left unchanged.',
+			'settings.refreshRateMatchVideoDesc' => 'The refresh rate locks to a multiple of the video\'s, for steadier motion; it only switches when that cannot flicker.',
 			'settings.refreshRateMatchVideoSingle' => ({required Object rate}) => 'This device only has ${rate} Hz, so there is nothing to match',
 			'settings.refreshRateMatchVideoUnsupported' => 'This device\'s system interface cannot switch the refresh rate to match video content',
 			'settings.autoCheckUpdate' => 'Check for updates at startup',
@@ -8171,7 +8171,7 @@ extension on TranslationsEn {
 			'settings.followsAutoRefresh' => 'Refresh follows automatically',
 			'settings.followsAutoRefreshDesc' => 'Refreshes the follow list on an interval while the page is open.',
 			'settings.autoRoomSwitch' => 'Move to the next follow when a room turns unwatchable',
-			'settings.autoRoomSwitchDesc' => 'When the platform itself says the broadcast ended or refuses to serve the room, open the next live follow; off by default.',
+			'settings.autoRoomSwitchDesc' => 'When a room ends or stalls, the next live follow takes its place.',
 			'settings.liveAlert' => 'Live alerts',
 			'settings.liveAlertDesc' => 'Post a system notification when a followed room starts broadcasting; checked every 15 minutes while the app runs.',
 			'settings.liveAlertTags' => 'Alert tags',
@@ -8191,7 +8191,7 @@ extension on TranslationsEn {
 			'settings.proxyUsername' => 'Username',
 			'settings.proxyUsernameDesc' => 'Fill this in when the proxy asks for credentials; empty treats it as an open proxy.',
 			'settings.proxyPassword' => 'Password',
-			'settings.proxyPasswordDesc' => 'Kept in the system keychain — never in the preferences, never in a backup export. App requests, the player and recordings all present it; SOCKS and PAC cannot be expressed.',
+			'settings.proxyPasswordDesc' => 'Kept in the system keychain, never exported with a backup; in-app requests, playback and recording all send it. SOCKS and PAC cannot carry one.',
 			'settings.proxyPasswordSaved' => 'Saved',
 			'settings.proxyPasswordNone' => 'Not set',
 			'settings.proxyPasswordReplace' => 'Type a new password to replace it',
@@ -8491,7 +8491,7 @@ extension on TranslationsEn {
 			'settings.cacheClearImages' => 'Clear image cache',
 			'settings.cacheClearImagesDesc' => 'Deletes every temporary image; downloads, recordings and favourites stay.',
 			'settings.cacheClearAll' => 'Clear all cache',
-			'settings.cacheClearAllDesc' => 'Deletes temporary images, cache files and the API memory cache; downloads, recordings and favourites stay.',
+			'settings.cacheClearAllDesc' => 'Clears every temp image, cache file and in-memory cache; downloads, recordings and favourites stay.',
 			'settings.cacheClearDone' => ({required Object size}) => 'Freed ${size}',
 			'settings.cacheClearPartial' => ({required Object count}) => '${count} files are in use; the next cleanup retries',
 			'settings.cacheClearFailed' => 'Cleanup failed; try again later',
@@ -8550,7 +8550,7 @@ extension on TranslationsEn {
 			'settings.musicEqDescription' => 'The master switch, presets and the equalizer.',
 			'settings.musicDesktopLyricDescription' => 'The floating lyric\'s switch, lock, font, colour and alignment.',
 			'settings.vodQuality' => 'Default quality',
-			'settings.vodQualityDesc' => 'The definition a video is asked for. Only the tiers the source grants appear in its menu: 720P for a guest, 1080P once signed in, and the high-bitrate, high-frame-rate, 4K, HDR, Dolby and 8K tiers for a paid membership.',
+			'settings.vodQualityDesc' => 'The quality a video opens with; the higher tiers need a sign-in or membership.',
 			'settings.vodQuality720' => '720P',
 			'settings.vodQuality1080' => '1080P',
 			'settings.vodQuality1080Plus' => '1080P+',
@@ -9015,7 +9015,7 @@ extension on TranslationsEn {
 			'settings.floatPlay' => 'Floating player on exit',
 			'settings.floatPlayDesc' => 'Keeps the picture in a draggable mini window when you leave.',
 			'settings.videoFloatWindow' => 'Mini window on video pages',
-			'settings.videoFloatWindowDesc' => 'Show the mini-window button on video players; leaving a playing video hands it to the in-app mini window',
+			'settings.videoFloatWindowDesc' => 'Shows the mini-window button on video pages; leaving hands the picture to it.',
 			'settings.windowsPipAlwaysOnTop' => 'Keep the small window on top',
 			'settings.windowsPipAlwaysOnTopDesc' => 'The mini window stays above others.',
 			'settings.rememberPipPosition' => 'Remember the small window position',
@@ -9029,7 +9029,7 @@ extension on TranslationsEn {
 			'settings.fullscreenDefault' => 'Auto Full Screen',
 			'settings.fullscreenDefaultDesc' => 'When enter live play, auto into full screen',
 			'settings.portraitSwipeSwitch' => 'Swipe between rooms in portrait',
-			'settings.portraitSwipeSwitchDesc' => 'In a portrait live room, swiping up or down over the picture\'s middle third opens the next or previous room in the list this one came from. Entering shows the gesture once.',
+			'settings.portraitSwipeSwitchDesc' => 'Swipe the middle of a portrait room to hop to the previous or next one.',
 			'settings.keepScreenOn' => 'Keep the screen awake while playing',
 			'settings.keepScreenOnDesc' => 'Prevents the display from sleeping while a room or channel plays; pausing returns to the system policy.',
 			'settings.controlsAutoHide' => 'Controls auto-hide',
@@ -9363,7 +9363,7 @@ extension on TranslationsEn {
 			'settings.lanSyncPairCountdown' => ({required int seconds}) => 'Expires in ${seconds} s',
 			'settings.lanSyncScopes' => 'What syncs',
 			'settings.lanSyncScopesTitle' => 'Shared by this device',
-			'settings.lanSyncScopesDesc' => 'Checked content syncs both ways with paired devices; unchecked content stays here. Changing this restarts the sync.',
+			'settings.lanSyncScopesDesc' => 'Checked entries sync with your paired devices; unchecked stay on this one.',
 			'settings.lanSyncScopeFavorites' => 'Followed rooms',
 			'settings.lanSyncScopeFavoritesDesc' => 'The streamers and rooms you follow, with their tags.',
 			'settings.lanSyncScopeAreaFollows' => 'Followed areas',
@@ -9393,7 +9393,7 @@ extension on TranslationsEn {
 			'settings.lanSyncScopeSecrets' => 'Account credentials',
 			'settings.lanSyncScopeSecretsDesc' => 'Platform cookies, WebDAV passwords and the like, sent to the peer in plain text.',
 			'settings.lanSyncScopeSecretsOff' => 'To sync credentials, turn on “Include account credentials” under Backup and restore first.',
-			'settings.lanSyncConflictPolicyDesc' => 'Which side wins when both devices changed the same item; what cannot be decided automatically is listed below for you.',
+			'settings.lanSyncConflictPolicyDesc' => 'Which side wins when both devices changed one entry; undecidable ones are listed for you.',
 			'settings.lanSyncGrants' => 'Grants',
 			'settings.lanSyncGrantsTitle' => ({required String name}) => 'Grants for “${name}”',
 			'settings.lanSyncGrantsIntro' => 'Per content, whether this device may read it from here and change it here.',
@@ -9458,7 +9458,7 @@ extension on TranslationsEn {
 			'settings.lanRemotePairedLabel' => 'Paired devices',
 			'settings.lanRemoteRevoke' => 'Unpair all',
 			'settings.lanRemoteAddressHint' => 'Scan or type this address from a phone on the same network, then pair with the code.',
-			'settings.lanRemoteHint' => 'The code shows only here; commands are a fixed whitelist, sessions expire after 12 hours.',
+			'settings.lanRemoteHint' => 'The pairing code shows only here; a session expires after 12 hours.',
 			'settings.lanRemoteFailed' => 'The remote could not start (network or port restricted)',
 			'settings.remoteTitle' => 'PureLive remote',
 			'settings.remotePair' => 'Pair',
