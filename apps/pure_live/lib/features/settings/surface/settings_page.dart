@@ -153,113 +153,59 @@ final class _SectionPaneHead extends StatelessWidget {
   }
 }
 
-/// The centre page's category: the group's sections inline, one under the
-/// other, each under its own name - the settings themselves are the page, not
-/// a set of cards that lead elsewhere. A search hit or a child entry still
-/// opens its own pane above the stack.
+/// The centre page's category: the group's sections as one compact list - a
+/// sub-navigation, not the settings themselves and not a wall of cards. A row
+/// navigates into that section's page, which opens in place under its own
+/// name; a search hit and a child entry reach the same kind of page. The
+/// shell's sidebar already names the category, so this page carries no head
+/// of its own.
 final class _CategoryPage extends ConsumerWidget {
   const _CategoryPage();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
-    final theme = DsTheme.of(context);
-    final colors = DsTheme.colorsOf(context);
     final inset = PageLayoutScope.insetOf(context);
     final groups = navigationOf(ref.watch(selectedModuleProvider)).settingsGroups;
     final key = ref.watch(settingsCategoryProvider);
     final group = groups.where((group) => group.labelKey == key).firstOrNull ?? groups.first;
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(inset, DsSpace.s16, inset, DsSpace.s24),
-      child: _SettingsColumn(
-        spacing: DsSpace.s24,
+    // A group with one section has nothing to choose between: its page shows
+    // directly, under the same head an opened pane wears. The sidebar routes
+    // such a group here as a section already; this branch is the fallback.
+    final sole = settingsSolePageOf(group);
+    if (sole != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            spacing: DsSpace.s12,
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: colors.accentTint,
-                  borderRadius: BorderRadius.circular(theme.radii.control(10)),
-                ),
-                child: Center(child: DsIcon(settingsGroupIcon(group.labelKey), size: 20, color: colors.accentText)),
+          Padding(
+            padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s4),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: kSettingsContentMaxWidth),
+                child: _SectionPaneHead(section: sole),
               ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 2,
-                  children: [
-                    Text(
-                      settingsGroupLabel(t, group.labelKey),
-                      style: theme.typography.title.copyWith(color: colors.text),
-                    ),
-                    Text(
-                      settingsGroupDescription(t, group.labelKey),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.typography.caption.copyWith(color: colors.textMuted),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+            ),
           ),
-          for (final section in group.sections) ...[
-            _InlineSectionHead(section: section),
-            settingsPaneBody(section),
-          ],
+          Expanded(child: SettingsSectionPane(key: ValueKey(sole), section: sole)),
         ],
+      );
+    }
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: kSettingsContentMaxWidth),
+        child: DsListSection(
+          children: [
+            for (final section in group.sections)
+              DsListRow(
+                leading: DsIcon(section.icon),
+                title: Text(section.label(t)),
+                description: Text(section.description(t)),
+                showChevron: true,
+                onPressed: () => openSettingsSection(ref, section),
+              ),
+          ],
+        ),
       ),
-    );
-  }
-}
-
-/// One inline section's name over its rows: the pane head's compact print -
-/// a smaller chip and a body-weight name - since the group's own head sits
-/// right above the first of these.
-final class _InlineSectionHead extends StatelessWidget {
-  const _InlineSectionHead({required this.section});
-
-  final SettingsSection section;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.t;
-    final theme = DsTheme.of(context);
-    final colors = DsTheme.colorsOf(context);
-    return Row(
-      spacing: DsSpace.s8,
-      children: [
-        Container(
-          width: 28,
-          height: 28,
-          decoration: BoxDecoration(
-            color: colors.accentTint,
-            borderRadius: BorderRadius.circular(theme.radii.control(8)),
-          ),
-          child: Center(child: DsIcon(section.icon, size: 15, color: colors.accentText)),
-        ),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 1,
-            children: [
-              Text(
-                section.label(t),
-                style: theme.typography.body.copyWith(color: colors.text, fontWeight: FontWeight.w600),
-              ),
-              Text(
-                section.description(t),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.typography.caption.copyWith(color: colors.textMuted),
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }
