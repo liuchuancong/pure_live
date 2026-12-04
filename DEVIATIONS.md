@@ -23,6 +23,15 @@
    - 位置：`apps/pure_live/lib/modules/bilimusic/controller/bilimusic_downloads.dart:424-427`（`_delete` 静默吞 FileSystemException → `scratch.rename(target.path)` 因目标存在抛错，任务报 failed 而字节已完整）。
    - 未自动修改的原因：触发路径是「正在离线播放同一首时重下」，涉及文件占用与重试口径，属业务规则待人工决策。
 
+5. **bilimusic「下载时保存歌词文件」是死设置项（UI 承诺无实现）**
+   - 位置：`apps/pure_live/lib/modules/bilimusic/pages/bilimusic_settings_pane.dart:214`（开关 `settings.downloadWriteLyric`）
+     与 `apps/pure_live/lib/modules/bilimusic/controller/bilimusic_settings.dart`（持久化 `setDownloadWriteLyric`）；
+     下载器 `bilimusic_downloads.dart` 全文无任何 `lyric/.lrc` 写入路径（grep 零命中）。
+   - 现象：开关默认开启、可切换并持久化，但下载流程从不写歌词文件——设置承诺与行为不符（对照 music 模块
+     `music_downloads.dart:124` 有真实消费，bilimusic 是独立下载管线，未接同款能力）。
+   - 未自动修改的原因：两条路都超出 UI 微修——实现 .lrc 写入属新功能开发（需取词、编码、文件布局决策）；
+     移除该行则删除一个用户可见设置项且遗留已持久化的存储键（备份 schema 口径）。属产品决策，待人工定夺。
+
 ## 2026-12-04 轮次 C（第二循环：multiview / recorder / room / iptv）
 
 1. **multiview 墙格底色常量与 OnVideoColors.ground 并存且取值不同**
