@@ -455,29 +455,36 @@ final class BiliMusicPlaylistPage extends ConsumerWidget {
   Future<void> _rename(BuildContext context, WidgetRef ref, String id, String current) async {
     final t = context.t;
     final field = TextEditingController(text: current);
-    final name = await showAppDialog<String>(
-      context: context,
-      builder: (context) => AppDialog(
-        title: Text(t.bilimusic.renamePlaylist),
-        description: DsTextField(
-          controller: field,
-          autofocus: true,
-          clearable: true,
-          semanticLabel: t.bilimusic.playlistName,
-          onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
-        ),
-        actions: [
-          DsButton(
-            variant: DsButtonVariant.secondary,
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(t.common.cancel),
+    String? name;
+    // biliPromptName's grammar: the field dies with the dialog, however the
+    // dialog ends.
+    try {
+      name = await showAppDialog<String>(
+        context: context,
+        builder: (context) => AppDialog(
+          title: Text(t.bilimusic.renamePlaylist),
+          description: DsTextField(
+            controller: field,
+            autofocus: true,
+            clearable: true,
+            semanticLabel: t.bilimusic.playlistName,
+            onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
           ),
-          DsButton(onPressed: () => Navigator.of(context).pop(field.text.trim()), child: Text(t.common.confirm)),
-        ],
-      ),
-    );
-    field.dispose();
+          actions: [
+            DsButton(
+              variant: DsButtonVariant.secondary,
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(t.common.cancel),
+            ),
+            DsButton(onPressed: () => Navigator.of(context).pop(field.text.trim()), child: Text(t.common.confirm)),
+          ],
+        ),
+      );
+    } finally {
+      field.dispose();
+    }
     if (name == null || name.isEmpty || name == current) return;
+    if (!context.mounted) return;
     ref.read(biliMusicLibraryProvider.notifier).renamePlaylist(id, name);
   }
 
@@ -493,6 +500,15 @@ final class BiliMusicPlaylistPage extends ConsumerWidget {
     );
     if (!confirmed || !context.mounted) return;
     ref.read(biliMusicLibraryProvider.notifier).deletePlaylist(id);
-    if (context.mounted) context.pop();
+    // A cold-start deep link can land on the playlist page as the router's
+    // only entry; popping then throws, so the way out walks into the app's
+    // home module instead (music player page precedent).
+    if (context.mounted) {
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go(RouteNames.popular);
+      }
+    }
   }
 }

@@ -284,7 +284,13 @@ final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel>
     } else if (canReorder) {
       listBody = SingleChildScrollView(
         controller: _scroll,
+        // Inside a sheet the reorderable list scrolls nothing of its own:
+        // the wrap keeps it content-sized and the drag arena stays with the
+        // outer scroll (music queue panel, settings order list — every
+        // other DsReorderableList in the repo does this).
         child: DsReorderableList(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
           itemCount: visibleOrder.length,
           onReorder: (oldIndex, newIndex) {
             final target = newIndex > oldIndex ? newIndex - 1 : newIndex;

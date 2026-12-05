@@ -180,7 +180,10 @@ Widget biliVideoCard(
   );
 }
 
-/// One video as the shared song row: index, 16:9 art, queue verbs.
+/// One video as the shared song row: index, 16:9 art, queue verbs. On a
+/// [compact] host (below the 560 mark the recent page and the playlist page
+/// fold at) the four verbs gather behind one overflow button, so a phone's
+/// title keeps its room.
 Widget biliVideoRow(
   BuildContext context,
   WidgetRef ref,
@@ -192,6 +195,7 @@ Widget biliVideoRow(
   required Set<String> doneBvids,
   required List<VodVideo> contextList,
   bool rankAccent = false,
+  bool compact = false,
 }) {
   final colors = DsTheme.colorsOf(context);
   final song = biliQuickSongOf(video);
@@ -204,48 +208,87 @@ Widget biliVideoRow(
     leadingIndex: index,
     rankAccent: rankAccent,
     onPlay: () => unawaited(biliPlayVideo(context, ref, video, contextList: contextList)),
-    trailing: [
-      DsTooltip(
-        message: t.bilimusic.playNext,
-        child: DsButton.icon(
-          variant: DsButtonVariant.ghost,
-          size: DsSize.sm,
-          semanticLabel: t.bilimusic.playNext,
-          icon: const DsIcon(DsIcons.listStart, size: 15),
-          onPressed: () => unawaited(biliPlayNextVideo(context, ref, video)),
-        ),
-      ),
-      DsTooltip(
-        message: t.bilimusic.collect,
-        child: DsButton.icon(
-          variant: DsButtonVariant.ghost,
-          size: DsSize.sm,
-          semanticLabel: t.bilimusic.collect,
-          icon: DsIcon(DsIcons.heart, size: 15, color: isFav ? colors.danger.fill : null),
-          onPressed: () => unawaited(biliFavoriteVideo(context, ref, video)),
-        ),
-      ),
-      DsTooltip(
-        message: t.bilimusic.addToPlaylist,
-        child: DsButton.icon(
-          variant: DsButtonVariant.ghost,
-          size: DsSize.sm,
-          semanticLabel: t.bilimusic.addToPlaylist,
-          icon: const DsIcon(DsIcons.listPlus, size: 15),
-          onPressed: () => unawaited(biliAddVideoToPlaylist(context, ref, video)),
-        ),
-      ),
-      DsTooltip(
-        message: t.bilimusic.download,
-        child: DsButton.icon(
-          variant: DsButtonVariant.ghost,
-          size: DsSize.sm,
-          semanticLabel: t.bilimusic.download,
-          icon: DsIcon(DsIcons.download, size: 15, color: isOffline ? colors.success.fill : null),
-          onPressed: () => unawaited(biliDownloadVideo(context, ref, video)),
-        ),
-      ),
-    ],
+    trailing: compact
+        ? [
+            DsMenuAnchor(
+              semanticLabel: t.common.more,
+              align: DsAlign.end,
+              items: [
+                DsMenuItem(
+                  leading: const DsIcon(DsIcons.listStart),
+                  label: Text(t.bilimusic.playNext),
+                  onPressed: () => unawaited(biliPlayNextVideo(context, ref, video)),
+                ),
+                DsMenuItem(
+                  leading: DsIcon(DsIcons.heart, color: isFav ? colors.danger.fill : null),
+                  label: Text(t.bilimusic.collect),
+                  onPressed: () => unawaited(biliFavoriteVideo(context, ref, video)),
+                ),
+                DsMenuItem(
+                  leading: const DsIcon(DsIcons.listPlus),
+                  label: Text(t.bilimusic.addToPlaylist),
+                  onPressed: () => unawaited(biliAddVideoToPlaylist(context, ref, video)),
+                ),
+                DsMenuItem(
+                  leading: DsIcon(DsIcons.download, color: isOffline ? colors.success.fill : null),
+                  label: Text(t.bilimusic.download),
+                  onPressed: () => unawaited(biliDownloadVideo(context, ref, video)),
+                ),
+              ],
+              builder: (context, menu, _) => DsTooltip(
+                message: t.common.more,
+                child: DsButton.icon(
+                  variant: DsButtonVariant.ghost,
+                  size: DsSize.sm,
+                  semanticLabel: t.common.more,
+                  onPressed: menu.toggle,
+                  icon: const DsIcon(DsIcons.ellipsisVertical, size: 16),
+                ),
+              ),
+            ),
+          ]
+        : [
+            DsTooltip(
+              message: t.bilimusic.playNext,
+              child: DsButton.icon(
+                variant: DsButtonVariant.ghost,
+                size: DsSize.sm,
+                semanticLabel: t.bilimusic.playNext,
+                icon: const DsIcon(DsIcons.listStart, size: 15),
+                onPressed: () => unawaited(biliPlayNextVideo(context, ref, video)),
+              ),
+            ),
+            DsTooltip(
+              message: t.bilimusic.collect,
+              child: DsButton.icon(
+                variant: DsButtonVariant.ghost,
+                size: DsSize.sm,
+                semanticLabel: t.bilimusic.collect,
+                icon: DsIcon(DsIcons.heart, size: 15, color: isFav ? colors.danger.fill : null),
+                onPressed: () => unawaited(biliFavoriteVideo(context, ref, video)),
+              ),
+            ),
+            DsTooltip(
+              message: t.bilimusic.addToPlaylist,
+              child: DsButton.icon(
+                variant: DsButtonVariant.ghost,
+                size: DsSize.sm,
+                semanticLabel: t.bilimusic.addToPlaylist,
+                icon: const DsIcon(DsIcons.listPlus, size: 15),
+                onPressed: () => unawaited(biliAddVideoToPlaylist(context, ref, video)),
+              ),
+            ),
+            DsTooltip(
+              message: t.bilimusic.download,
+              child: DsButton.icon(
+                variant: DsButtonVariant.ghost,
+                size: DsSize.sm,
+                semanticLabel: t.bilimusic.download,
+                icon: DsIcon(DsIcons.download, size: 15, color: isOffline ? colors.success.fill : null),
+                onPressed: () => unawaited(biliDownloadVideo(context, ref, video)),
+              ),
+            ),
+          ],
   );
 }
 

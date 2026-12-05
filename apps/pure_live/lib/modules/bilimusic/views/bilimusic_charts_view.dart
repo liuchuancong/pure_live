@@ -208,31 +208,39 @@ final class _BiliMusicChartsViewState extends ConsumerState<BiliMusicChartsView>
     final colors = DsTheme.colorsOf(context);
     final rest = _list.length > 3 ? _list.sublist(3) : const <VodVideo>[];
     if (rest.isEmpty) return const SizedBox.shrink();
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: DsSpace.s4),
-      decoration: DsBoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(theme.radii.card),
-        shadows: [DsShadow.innerRing(colors.border)],
-      ),
-      child: Column(
-        children: [
-          const BiliSongTableHeader(trailingWidth: 140),
-          for (var i = 0; i < rest.length; i++)
-            biliVideoRow(
-              context,
-              ref,
-              t,
-              rest[i],
-              index: i + 4,
-              playback: playback,
-              library: library,
-              doneBvids: doneBvids,
-              contextList: _list,
-              rankAccent: true,
-            ),
-        ],
-      ),
+    // Below the shared 560 mark the four verbs fold behind one overflow
+    // button, the recent page's and the playlist page's grammar.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 560;
+        return Container(
+          padding: const EdgeInsets.symmetric(vertical: DsSpace.s4),
+          decoration: DsBoxDecoration(
+            color: colors.surface,
+            borderRadius: BorderRadius.circular(theme.radii.card),
+            shadows: [DsShadow.innerRing(colors.border)],
+          ),
+          child: Column(
+            children: [
+              BiliSongTableHeader(trailingWidth: compact ? 36 : 140),
+              for (var i = 0; i < rest.length; i++)
+                biliVideoRow(
+                  context,
+                  ref,
+                  t,
+                  rest[i],
+                  index: i + 4,
+                  playback: playback,
+                  library: library,
+                  doneBvids: doneBvids,
+                  contextList: _list,
+                  rankAccent: true,
+                  compact: compact,
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

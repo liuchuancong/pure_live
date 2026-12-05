@@ -3,6 +3,24 @@
 > 规则：涉及金额、权限、数据一致性、数据迁移、业务规则变更的问题只记录、不自动修改；
 > 或经判断属刻意设计、改动收益低于风险的事项，留待人工决策。
 
+## 2026-12-05 轮次 E（第六循环）：hongguo / bilimusic 两项
+
+1. **红果首页 feed 会话缓存创建时刻的登录身份，登录态变化后「换一批」仍用旧身份走游标**
+   - 位置：`apps/pure_live/lib/modules/hongguo/controller/hongguo_account_state.dart`
+     （`HongguoHomeController._feed ??= HongguoHomeFeed(..., account: ref.read(hongguoAccountProvider).credentials)`，
+     仅 `!keep` 时重建）与 `lib/modules/hongguo/official/hongguo_home_feed.dart`（`_account`
+     随每页请求携带 Cookie 头）。
+   - 现象：首屏匿名建 feed → 用户登录 → 换一批继续匿名身份走游标（个性化/设备参数整段缺失）；
+     登出同理反向残留。genre 切换会重建 feed，唯独登录态变化不会。
+   - 未自动修改的原因：按登录身份失效在途游标会话（跨身份的游标页是否可续、续不了要不要
+     丢页）属登录态与游标会话的业务规则裁决；把 account 改为 `page()` 调用参数则是 official
+     层接口形状变更。留人工定夺。
+
+2. **红果失败任务重下的旧 `.part` 孤儿（第二循环 E-1 留案，本轮控制器审计复核仍在）**
+   - 复核注记：`download()` 对 failed 行重入队仍走 `hongguoFreeDownloadFile` 取空闲名，旧
+     `.part` 无回收路径、字节不续传——与本轮发现的表述一致，原案维持待人工决策（续传 vs
+     换名重下的口径）。
+
 ## 2026-12-05 轮次 C（第六循环）：room 聊天一项
 
 1. **聊天面板切走 tab 即丢输入草稿（交互设计取舍）**
@@ -43,6 +61,9 @@
    - 现象：与本轮修掉的 music 播放页同型——`/bilimusic/player` 顶层路由在冷启动深链下成为唯一
      入口时 `pop()` 抛 `GoError`。本轮只修 music（轮次 A 范围），bilimusic 同型点留待本循环
      轮次 E 巡检同口径修复（`canPop()` 门 + `go(RouteNames.popular)` 兜底）。
+   - **✅ 已于轮次 E（第六循环）修复**：`_leave` 同口径落位；同族三处随修——now_playing_bar 的
+     tray close 分支（对齐 music 同文件先例）、hongguo 播放页 `_leave`、bilimusic 歌单页删除后
+     的页面 pop。
 
 ## 2026-12-05 轮次 F（第五循环）：TV 弹窗锁的嵌套提前释放（协议缺陷，无现成触发点）
 

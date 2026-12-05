@@ -433,8 +433,7 @@ final class _HongguoDownloadsPageState extends ConsumerState<HongguoDownloadsPag
         if ((_statusGroup == DownloadStatusGroup.all ||
                 downloadRowGroupOf(_hongguoRowPhase(task.phase, missing: missingAll[task.id] ?? false)) ==
                     _statusGroup) &&
-            (!_playableOnly ||
-                (task.phase == HongguoDownloadPhase.done && !(missingAll[task.id] ?? false))) &&
+            (!_playableOnly || (task.phase == HongguoDownloadPhase.done && !(missingAll[task.id] ?? false))) &&
             (query.isEmpty ||
                 task.title.toLowerCase().contains(query) ||
                 task.part.toLowerCase().contains(query) ||
@@ -605,22 +604,32 @@ final class _HongguoDownloadsPageState extends ConsumerState<HongguoDownloadsPag
   }
 
   /// The queue as the row cards: one block per drama, its head naming the drama
-  /// and carrying the verbs for the episodes it holds. The page is a bare body
-  /// on this device — no bottom tab hosts it — so the last row clears the
-  /// system gestures itself.
-  Widget _cards(List<HongguoDownloadItem> shown, Map<String, bool> missing) => ListView(
-    padding: EdgeInsets.only(left: _inset, right: _inset, bottom: DsSpace.s16 + MediaQuery.paddingOf(context).bottom),
-    children: [
-      for (final group in _hongguoDownloadGroups(shown)) ...[
-        _HongguoSeriesHead(group: group),
-        DsListSection(
+  /// and carrying the verbs for the episodes it holds. Built per drama block,
+  /// not all at once, so a long chase across many dramas only builds the ones
+  /// on screen. The page is a bare body on this device — no bottom tab hosts
+  /// it — so the last row clears the system gestures itself.
+  Widget _cards(List<HongguoDownloadItem> shown, Map<String, bool> missing) {
+    final groups = _hongguoDownloadGroups(shown);
+    return ListView.builder(
+      padding: EdgeInsets.only(left: _inset, right: _inset, bottom: DsSpace.s16 + MediaQuery.paddingOf(context).bottom),
+      itemCount: groups.length,
+      itemBuilder: (context, index) {
+        final group = groups[index];
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (final task in group.tasks) _hongguoTaskCard(context, ref, task, missing: missing[task.id] ?? false),
+            _HongguoSeriesHead(group: group),
+            DsListSection(
+              children: [
+                for (final task in group.tasks)
+                  _hongguoTaskCard(context, ref, task, missing: missing[task.id] ?? false),
+              ],
+            ),
           ],
-        ),
-      ],
-    ],
-  );
+        );
+      },
+    );
+  }
 
   /// Where the page keeps its own margin: the head and the queue read the same
   /// number, so their left edges line up.

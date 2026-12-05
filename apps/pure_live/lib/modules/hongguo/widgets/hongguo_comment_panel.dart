@@ -72,23 +72,6 @@ final class _HongguoCommentPanelState extends ConsumerState<HongguoCommentPanel>
     super.dispose();
   }
 
-  /// The reference's 到底自动续读: the next page is asked as the viewer nears
-  /// the bottom of a scrollable BELOW this listener. The usual dock — the
-  /// page's own scroll view — sits above, whose events never come through
-  /// here; the footer button in the list is the pagination that always works.
-  bool _onScroll(ScrollUpdateNotification notification) {
-    final metrics = notification.metrics;
-    if (metrics.axis != Axis.vertical || !_episodeTab) return false;
-    if (metrics.maxScrollExtent - metrics.pixels > 120) return false;
-    final state = ref.read(hongguoCommentsProvider);
-    // A failed page keeps its way forward but only the footer button (or the
-    // failure row's retry) re-asks — scroll ticks alone must not hammer a
-    // failing endpoint.
-    if (state.loading || !state.hasMore || state.error != null) return false;
-    unawaited(ref.read(hongguoCommentsProvider.notifier).loadMore());
-    return false;
-  }
-
   @override
   Widget build(BuildContext context) {
     final t = context.t;
@@ -123,12 +106,13 @@ final class _HongguoCommentPanelState extends ConsumerState<HongguoCommentPanel>
             ],
           ),
         ),
-        NotificationListener<ScrollUpdateNotification>(
-          onNotification: _onScroll,
-          child: _episodeTab
-              ? _CommentsList(seriesId: widget.seriesId, episodeVid: widget.episodeVid)
-              : _ReviewsList(seriesId: widget.seriesId, episodeVid: widget.episodeVid),
-        ),
+        // The footer button in the lists is the pagination that works: both
+        // hosts sit inside a scroll view above this subtree, so a scroll
+        // listener here would never see a tick of it.
+        if (_episodeTab)
+          _CommentsList(seriesId: widget.seriesId, episodeVid: widget.episodeVid)
+        else
+          _ReviewsList(seriesId: widget.seriesId, episodeVid: widget.episodeVid),
       ],
     );
   }

@@ -440,23 +440,30 @@ final class HongguoLibraryController extends Notifier<HongguoLibraryState> {
       checking: true,
       checksTotal: due.length,
     );
-    final updates = Map<String, HongguoFavoriteUpdate>.of(state.updates);
     var done = 0;
     var failures = 0;
     var consecutive = 0;
     String? error;
     final client = ref.read(hongguoClientProvider);
     for (final series in due) {
+      int? total;
       try {
-        final total = (await client.detail(series.seriesId)).meta.episodeCount;
-        if (total > 0) {
-          updates[series.seriesId] = HongguoFavoriteUpdate(total: total, seen: series.episodeCount, checkedAt: now);
-        }
+        total = (await client.detail(series.seriesId)).meta.episodeCount;
         consecutive = 0;
       } on Object catch (failure) {
         failures++;
         consecutive++;
         error = hongguoFailureText(failure);
+      }
+      // Each row merges into the freshest map rather than a walk-start
+      // snapshot: an acknowledge made mid-walk (opening the series zeroes
+      // its badge) must survive the next row write.
+      var updates = state.updates;
+      if (total != null && total > 0) {
+        updates = {
+          ...updates,
+          series.seriesId: HongguoFavoriteUpdate(total: total, seen: series.episodeCount, checkedAt: now),
+        };
       }
       done++;
       state = state.copyWith(updates: _keptUpdates(updates), checksDone: done, checkFailures: failures);
@@ -468,7 +475,7 @@ final class HongguoLibraryController extends Notifier<HongguoLibraryState> {
     state = HongguoLibraryState(
       favorites: state.favorites,
       history: state.history,
-      updates: _keptUpdates(updates),
+      updates: _keptUpdates(state.updates),
       checksDone: done,
       checksTotal: due.length,
       checkFailures: failures,

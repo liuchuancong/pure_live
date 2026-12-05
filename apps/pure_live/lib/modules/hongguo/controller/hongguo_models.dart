@@ -25,14 +25,6 @@ enum HongguoGenre {
     HongguoGenre.comicSeries => t.hongguo.genreComicSeries,
     HongguoGenre.aiSeries => t.hongguo.genreAiSeries,
   };
-
-  /// The genre behind its [wire] name, or null.
-  static HongguoGenre? ofWire(String? wire) {
-    for (final genre in HongguoGenre.values) {
-      if (genre.wire == wire) return genre;
-    }
-    return null;
-  }
 }
 
 /// One series as the station's lists name it: the same shape the browse,

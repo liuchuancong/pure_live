@@ -583,12 +583,16 @@ final class HongguoSearchController extends Notifier<HongguoSearchState> {
       appLog.forCategory('hongguo.feed').warning('feed request failed', fields: {'error': '$error'});
       if (generation != _generation) return;
       // Both doors refused: the words the viewer's own shelf endpoint gave are
-      // the more useful of the two, since that is the one the page names.
+      // the more useful of the two, since that is the one the page names. A
+      // next page that failed keeps the walk open — rows and cursor stay,
+      // one shake must not end it (browse/latest's own rule); a first page
+      // with nothing held still lands on the honest empty state.
       state = _searchState(
         query: query,
         genre: genre,
         items: held,
         cursor: cursor,
+        hasMore: held.isNotEmpty,
         history: history,
         error: hongguoFailureText(appFailure ?? error),
       );

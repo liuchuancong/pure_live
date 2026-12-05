@@ -79,14 +79,7 @@ enum BiliLyricSource {
   lrclib,
 
   /// Nothing loaded.
-  none;
-
-  static BiliLyricSource fromName(String? raw) {
-    for (final value in values) {
-      if (value.name == raw) return value;
-    }
-    return BiliLyricSource.none;
-  }
+  none,
 }
 
 /// Persisted user preferences for the BiliMusic module.

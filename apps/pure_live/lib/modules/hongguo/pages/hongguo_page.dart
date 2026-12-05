@@ -1013,7 +1013,9 @@ final class _FavoritesViewState extends ConsumerState<_FavoritesView> {
                     _managing = false;
                     _selected.clear();
                   });
-                  if (account && ref.read(hongguoAccountProvider).signedIn && shelf.items.isEmpty && !shelf.loading) {
+                  // The shelf's first look asks; a read that answered empty
+                  // does not ask again on every visit back.
+                  if (account && ref.read(hongguoAccountProvider).signedIn && !shelf.read && !shelf.loading) {
                     unawaited(ref.read(hongguoAccountFavoritesProvider.notifier).refresh());
                   }
                 },
@@ -1939,7 +1941,12 @@ final class _AccountViewState extends ConsumerState<_AccountView> {
                   child: _LibraryTile(
                     icon: DsIcons.heart,
                     label: t.hongguo.navFavorites,
-                    count: favorites.items.isEmpty ? library.favorites.length : favorites.items.length,
+                    // The local count stands in only until the shelf's own
+                    // read has answered; after it, an empty cloud shelf says
+                    // zero — otherwise the tile contradicts the tab it opens.
+                    count: !favorites.read && favorites.items.isEmpty
+                        ? library.favorites.length
+                        : favorites.items.length,
                     onPressed: () => widget.onGo(HongguoView.favorites),
                   ),
                 ),
@@ -1947,7 +1954,7 @@ final class _AccountViewState extends ConsumerState<_AccountView> {
                   child: _LibraryTile(
                     icon: DsIcons.history,
                     label: t.hongguo.navHistory,
-                    count: cloud.items.isEmpty ? library.history.length : cloud.items.length,
+                    count: !cloud.read && cloud.items.isEmpty ? library.history.length : cloud.items.length,
                     onPressed: () => widget.onGo(HongguoView.history),
                   ),
                 ),
@@ -1967,13 +1974,17 @@ final class _AccountViewState extends ConsumerState<_AccountView> {
                   leading: const DsIcon(DsIcons.heart),
                   title: Text(t.hongguo.accountFavoritesRefresh),
                   description: Text(_readCount(t, favorites.items.length, favorites.loading, favorites.error)),
-                  onPressed: () => unawaited(ref.read(hongguoAccountFavoritesProvider.notifier).refresh()),
+                  onPressed: favorites.loading
+                      ? null
+                      : () => unawaited(ref.read(hongguoAccountFavoritesProvider.notifier).refresh()),
                 ),
                 DsListRow(
                   leading: const DsIcon(DsIcons.history),
                   title: Text(t.hongguo.accountHistoryRefresh),
                   description: Text(_readCount(t, cloud.items.length, cloud.loading, cloud.error)),
-                  onPressed: () => unawaited(ref.read(hongguoAccountHistoryProvider.notifier).refresh()),
+                  onPressed: cloud.loading
+                      ? null
+                      : () => unawaited(ref.read(hongguoAccountHistoryProvider.notifier).refresh()),
                 ),
                 DsListRow(
                   leading: const DsIcon(DsIcons.calendarClock),
@@ -1986,7 +1997,9 @@ final class _AccountViewState extends ConsumerState<_AccountView> {
                       reservations.error,
                     ),
                   ),
-                  onPressed: () => unawaited(ref.read(hongguoReservationsProvider.notifier).refresh()),
+                  onPressed: reservations.loading
+                      ? null
+                      : () => unawaited(ref.read(hongguoReservationsProvider.notifier).refresh()),
                 ),
                 DsListRow(
                   leading: const DsIcon(DsIcons.logOut),
@@ -2529,6 +2542,7 @@ final class _QrLoginCardState extends ConsumerState<_QrLoginCard> {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.t;
     final colors = DsTheme.colorsOf(context);
     final theme = DsTheme.of(context);
     final session = ref.watch(hongguoLoginSessionProvider);
@@ -2562,7 +2576,7 @@ final class _QrLoginCardState extends ConsumerState<_QrLoginCard> {
             // stopped when the old code settled, failed or was left behind.
             _startPolling();
           },
-          child: Text(context.t.hongguo.accountQrRefresh),
+          child: Text(t.hongguo.accountQrRefresh),
         ),
       ],
     );

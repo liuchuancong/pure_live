@@ -81,7 +81,16 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
       case TrayPlaybackAction.openQueue:
         if (mounted) unawaited(biliOpenQueuePanel(context));
       case TrayPlaybackAction.close:
-        if (mounted && _onPlayerPage) context.pop();
+        // The player can be the router's only entry (the tray's own `show`
+        // puts it there); popping then throws, so the walk-out lands on the
+        // app's home module instead (music now-playing bar precedent).
+        if (mounted && _onPlayerPage) {
+          if (GoRouter.of(context).canPop()) {
+            GoRouter.of(context).pop();
+          } else {
+            GoRouter.of(context).go(RouteNames.popular);
+          }
+        }
         await controller.clearQueue();
       case TrayPlaybackAction.screenshot:
       case TrayPlaybackAction.previousPart:

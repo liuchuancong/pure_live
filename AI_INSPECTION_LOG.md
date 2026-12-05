@@ -7,6 +7,140 @@
 > 下方摘要表，第三/第二/第一循环均为文末摘要表
 > （明细见各自 commit 与 DEVIATIONS.md）。同窗口双执行器的记录按对账如实并档。
 
+## 轮次 E（第六循环）：hongguo / bilimusic 第六遍 — 2026-12-05
+
+提交：本条所在 commit（25 dart lib + 2 dart test + 台账/留案；无 i18n json 改动，全部复用既有键）。
+审查方式：5 个并行只读代理分片通读（hongguo player+浮层 ~5.9k / hongguo 页面+widgets ~5.5k /
+hongguo controller 13 文件+official 3 文件 ~7.5k / bilimusic controller ~4k / bilimusic 视图页面
+~6.5k，共 ~31.7k 行），主会话对全部报告逐项以现行磁盘代码核实后动手；另收编轮次 A 收口补记留案
+（bilimusic_player_page `_leave` 裸 pop）于本轮开头兑现。
+
+### 修复（P1×1、P2×5、P3×~20、死代码簇 ×10）
+
+**bilimusic**
+
+- **P1** downloads `_cancel` 无条件摘 `_workers[id]` + `_run` finally 无条件清 `_cancellations`/
+  `_clients`/`_workers`：pause→resume 快速连击时前任 worker 的 finally 会杀掉继任刚装的
+  canceller/client/worker 项，继任在下一检查点判 stopped 静默退出，行永久卡 running → 对齐
+  vod_downloads 同款身份守卫（`_cancel` 不再摘 worker，pump 的 whenComplete identical 守卫独占
+  生命周期；finally 三处 `identical` 门），顺带闭合 `_sinkCloses` 在 try 内 clean-exit 冲刷
+  未登记残留的测量交错窗。
+- **P2** `enqueue` 对终态行重入队仍前插同 id 新行，而 `_replace` 按 id 整表刷新——done 行与
+  新行被刷成同一对象，反复点每次多一行且持久化进存储 → 改 `_publish([新行, ...state.where(同 id 剔除)])`。
+- P3 playback `next()` 手动跨步在队尾对 repeatOne 落 -1 写停止态（按钮亮着却不前进，引擎还在
+  放靠下一帧 transport 掰回）→ repeatOne 与 repeatAll 同权回 0（自动播完的重播仍走 completed 分支）。
+- P3 playback 删「正在播放」行分支漏 `_adjustShuffleForRemove`，非当前行分支却有——shuffle
+  随机走历史被静默丢弃、下轮 `play()` 全量重排 → 补一行置换收编。
+- P3 downloads `_resolve` 失败行展示硬编码英文 `'the source named no audio track...'`（播放侧
+  同条件已走 `t.bilimusic.partNoAudioTrack`）→ 同键。
+- P3 downloads `build()` 补 `ref.listen(downloadConcurrent)` 重泵：调大并发立即补拉 queued 行，
+  不再等在飞 worker 收尾。
+- P2 播放页系统返回不经 `_leave`（Android 手势/返回键直弹顶层路由，mid-song 进度只在 `_leave`
+  落账，Recent 续播条退化为从头听）→ `PopScope(onPopInvokedWithResult)` 补同一 `_checkpoint` 写。
+- P3 队列面板 canReorder 分支 `DsReorderableList` 嵌 SingleChildScrollView 缺 `shrinkWrap+NeverScrollable`
+  （全仓其余 4 处一律有，独此一处例外；内层滚不动还吞拖动手势）→ 补齐两参对齐孪生 music 队列。
+- P2 `biliVideoRow` 四动词窄屏不折叠（recent/playlist 均 <560 收溢出钮，discover 搜索结果行与
+  charts 榜单行 360px 手机标题仅剩 ~36px）→ 加 `compact` 档（DsMenuAnchor 溢出钮，复用四个既有
+  verb），discover/charts 两宿主 LayoutBuilder 接线 + 表头 trailingWidth 140→36 同步。
+- P3 songlists 远端行三动词同症（hero 自称 wears playlist grammar 却无折叠档）→ 同口径折叠 +
+  行内三段内联展开 lambda 换共享 `biliPlayNextVideo/biliAddVideoToPlaylist/biliDownloadVideo`；
+  `_quickSongOf`/`_playRemoteVideo` 与 video_actions 逐行重复删私有副本改调共享
+  （biliPlayVideo 的 mounted 门更全，语义零变化）。
+- P3 playlist `_rename` controller 悬在 await 后顺序 dispose（dialog 构造抛即泄漏；孪生
+  biliPromptName 已 try/finally）→ 包 try/finally + 尾部 ref.read 前 `context.mounted` 门。
+- P3 now_playing_bar tray close 裸 pop：见上 pop 族。
+- 死代码：playback `hush`/`nextSong`/`previousSong`（全仓零调用）+ `BiliLyricSource.fromName`
+  （其余三枚 fromName 均有消费唯它没有）删。
+
+**hongguo**
+
+- P2 账号页收藏/历史磁贴把「未读取」与「读取后为空」混同（读取完成空集仍回退本机数，磁贴与
+  点进去的账户 tab 自相矛盾）→ `HongguoAccountListState`/`HongguoReservationsState` 增 `read`
+  标记（read 成功置 true），磁贴仅在 `!read && items.isEmpty` 回退本机数；账户 tab 切换的首次
+  请求条件同步改 `!read`（read 空集不再每次切 tab 重发）。
+- P3 账户三 shelf（favorites/history/reservations）`refresh()` 无代次守卫（feeds/social 全带
+  `_generation`，唯这三处慢答案可盖新答案）→ 平移 `int _generation` + `run != _generation` 两行模式。
+- P3 `checkUpdates` 拍 walk 起点快照整表回写，覆盖步进中途的 `acknowledgeUpdates`（打开剧集徽标
+  归零被下一次迭代写回复活）→ 改逐行并入当前最新表（含收尾 summary 同口径）。
+- P3 `refreshProfile` 重新登录分支 `await signOut()` 后裸写错误态（并发 signIn 恰在 await 窗落地
+  即被抹成登出）→ 补 `ref.mounted && state.credentials == null` 再查。
+- P3 `setFavorite` 静默吞错是全文件唯一无 appLog 的 catch → 补 warning（读回语义保留）。
+- P3 设置页设备身份重置一按即执行（同窗格解码器教训重置有 destructive 确认，兄弟口径不齐）→
+  补 showAppConfirm（复用既有文案键，无新 i18n）。
+- P3 播放页 `_load` 无在飞门（重试钮连击双请求、state 写交错；`_openEpisode` 有 `_opening` 门
+  唯此前置环节漏）→ `_loading` 早退门。
+- P2 open 前裸 `setVolume/setMute` 是全链唯一无失败隔离的步骤且三重冗余（PlayerConfig 已携带 +
+  open 后 `step()` 已重放）→ 删前置两行（注释记录原则）。
+- P3 沉浸顶栏投屏动词恒不可达：`_playUrl` 唯一来源是回环代理恒定地址，`_castUrl` loopback 守卫
+  恒 null → 按钮永不渲染 → 整链死代码删（`_playUrl` 字段/赋值、`_castUrl`、`_cast`、按钮、
+  `dart:io InternetAddress` 导入；守卫语义本身正确，TV 不读回环，真投屏需直连源属新能力）。
+- P3 榜单筛选行 marks Wrap 定高极端组合超高——存疑不动（300px+2x 字号+marks 全满才可能触界，
+  实测前不加投机裁剪）。
+- P3 下载管理页整队非惰性 `ListView(children:)` → 按剧集组块 `ListView.builder`（跨剧虚拟化；
+  不按行拆因 DsListSection 整组一个圆角盒，按行拆改边界半径系视觉回归风险）。
+- P3 账号页 QR 卡 build 用全局 `t` getter 绕过 InheritedWidget（同函数内两种口径，语言切换
+  陈旧）→ 补局部 `final t = context.t`。
+- P3 账号页三条刷新行无 loading 门（模块内其它刷新入口均按 loading 禁用）→ 补齐（控制器侧
+  代次守卫已上，双保险）。
+- P3 搜索翻页失败 `hasMore` 落回 false 偏离本模块「one shake must not end the walk」自定约定
+  （browse/latest/comments 三兄弟均刻意保留）→ 失败分支 `hasMore: held.isNotEmpty` 对齐，游标
+  原样保留续走；首屏无货仍诚实空态。
+- P3 弹幕层 `_onTick` 恒真三元死分支简化；评论面板 scroll 监听器永不触发（通知只从下方子树
+  冒泡，两宿主的滚动视图都在监听器上方，文件 doc 已自认）——删监听器与 `_onScroll`，footer
+  按钮本就是唯一可用分页（注释归实）。
+- 死代码：`HongguoGenre.ofWire`、`HongguoPublicReviewPage.empty`、vendor `base64Of`/`hexOf`/
+  `bytesOf`（signer 用自己的私有 `_hexOf`；decode64 保留）、downloads `taskOf`（页面走顶层
+  `hongguoDownloadOf`）+ `!_items.contains(existing)` 不可达守卫（existing 系 `_items.where()`
+  产出）、`HongguoDanmakuState.between`（生产零调用，测试成对删——第五轮 encode/decodeFollows
+  先例）。
+
+**跨模块（pop 族，轮次 A 留案兑现 + 同族随修）**
+
+- bilimusic_player_page `_leave`：`canPop()` 门 + `go(RouteNames.popular)` 兜底（轮次 A 收口
+  补记留案，DEVIATIONS 销案）。
+- bilimusic_now_playing_bar tray close：同口径（music 同文件先例逐字对齐）。
+- hongguo_player_page `_leave`：同口径（冷启动深链落 `/hongguo/series/:id/play` 唯一入口）。
+- bilimusic_playlist_page `_delete` 删歌单后的页面 pop：同口径。
+- **顺带修复**：`test/huya/huya_downloads_test.dart` 引用第五循环 D 轮已删的 `taskOf` 的陈旧
+  用例（该轮删方法漏删测试，test 文件编译已断；本轮死代码清扫时发现，随修并如实记录）。
+
+### 检查过但无需改动（代理报告核实后否决/留档）
+
+- hongguo covers `ImmutableBuffer` 未 dispose 系 SDK `FileImage/MemoryImage` 同模式（codec 接管），
+  代理自驳；signer/helios 队列收支平衡与 128 次 ticket 重试下限不可达，结构性边界核过无缺陷。
+- hongguo downloads `total<=0` 即判完成分支不可达（自代理恒设 Content-Length）；暂停落在「字节齐
+  未改名」缝隙 resume 从 0 重下系 ：925 注释已明示的既有取舍。
+- bilimusic `_open`/`_loadLyrics` 代次门与 `_teardown` 收齐、`playNextFromQueue`/队列映射/shuffle
+  拼接第五轮成果全部在位无回退；`remove(deleteFile:true)` 先删后 cancel 窗口仅对终态行开放不可达。
+- bilimusic 播放页顶栏三档 560/420 全页面无旁路；歌词 reduce-motion 经 pure_lyric_adapter 内部
+  消费 `maybeDisableAnimationsOf` 口径已覆盖；加歌弹窗长列表走 DsDialog 既有 Flexible 滚动。
+- hongguo `_topStrip` 极窄窗口溢出（DEVIATIONS 第二循环 E-2）维持留案待实测；搜索结果行/trailing
+  宽度算术与 recent 页 176=5 钮口径互证。
+- charts 奖牌碟 28px 固定徽章内 13px 序号系物理豁免口径（第一循环 E 轮「勋章字号钉死语义化」
+  既定，不随 typography 缩放）。
+- i18n：hongguo 206 键/bilimusic 190 键孤儿扫描全零、双语键集对齐；裸文案仅 `'Bilibili'` 品牌兜底
+  （既有豁免）。
+- bilimusic 路由层 `/bilimusic/search` 深链传参缺口（第五轮留案）维持：新增顶层搜索路由属深链
+  产品面扩展，不随 UI 轮自动补。
+- bilimusic「下载时保存歌词文件」死设置（DEVIATIONS 第二循环 E-5）维持：实现 .lrc 或删开关均属
+  产品决策。
+
+### DEVIATIONS
+
+- 销案 1：轮次 A（第六循环）「bilimusic 播放器 `_leave` 裸 pop」（本轮同口径修复，并追记同族
+  三处随修）。
+- 新留案 1：`HongguoHomeController._feed` 缓存创建时刻登录身份（换一批跨登录态旧身份走游标）。
+- 复核注记 1：红果 failed 重下旧 `.part` 孤儿（第二循环 E-1）本轮控制器审计复核仍在，原案维持。
+
+### 命令结果
+
+- `dart run slang`：未执行（无 i18n json 改动，全部复用既有键）。
+- `dart format`：本轮改动文件全量收敛（5 changed 后归零）。
+- `dart analyze lib`：**No issues found!**；两个触及的 test 文件单独分析亦 No issues。
+
+未做运行时视觉验证，等用户构建后实测。worker 身份守卫（pause/resume 连击）、磁贴 read 口径、
+videoRow 折叠档、PopScope 断点落账、队列面板手势归属为可见行为变化，实测时优先核对。
+
 ## 轮次 D（第六循环）：vod+huya 第六遍 — 2026-12-05
 
 提交：本条所在 commit（16 dart + 2 i18n json + 3 生成 g.dart + 台账/留案；另 2 文件系同病灶跨模块

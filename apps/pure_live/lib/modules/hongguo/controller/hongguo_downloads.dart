@@ -493,9 +493,6 @@ final class HongguoDownloadsController extends Notifier<List<HongguoDownloadItem
         phase: HongguoDownloadPhase.queued,
         stamp: DateTime.now().millisecondsSinceEpoch,
       );
-      if (existing != null && !_items.contains(existing)) {
-        return (outcome: HongguoDownloadEnqueue.duplicate, error: null);
-      }
       if (_dropping.contains(vid) || _pendingDrops.contains(vid)) {
         return (outcome: HongguoDownloadEnqueue.duplicate, error: null);
       }
@@ -517,9 +514,6 @@ final class HongguoDownloadsController extends Notifier<List<HongguoDownloadItem
       _enqueuing.remove(vid);
     }
   }
-
-  /// The task for one episode, when the queue has it.
-  HongguoDownloadItem? taskOf(String vid) => _items.where((item) => item.id == vid).firstOrNull;
 
   Future<void> pause(String id) async {
     final item = _items.where((row) => row.id == id).firstOrNull;

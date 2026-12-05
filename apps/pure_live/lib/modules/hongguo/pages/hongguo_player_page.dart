@@ -1,5 +1,4 @@
 import 'dart:async' show StreamSubscription, Timer, unawaited;
-import 'dart:io' show InternetAddress;
 import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
@@ -111,9 +110,6 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
   HongguoEpisode? _episode;
   PlayerHandle? _handle;
 
-  /// The address the episode plays from — kept for the cast, which sends a
-  /// TV what this player is reading.
-  String? _playUrl;
   PlayerId? _boundPlayer;
   final FocusNode _playFocus = FocusNode(debugLabel: 'hongguo-play');
   StreamSubscription<PlayerTransportState>? _transportSub;
@@ -313,20 +309,6 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
         handle.source != null &&
         handle.state.canControl &&
         ((_transport?.initialized ?? false) || _sleepStopped);
-  }
-
-  /// A TV cannot read this page's loopback proxy. Keep its tokenised address
-  /// on this device; only a directly reachable source may leave through cast.
-  String? get _castUrl {
-    final raw = _playUrl;
-    if (raw == null) return null;
-    final uri = Uri.tryParse(raw);
-    if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https') || uri.host.isEmpty) return null;
-    final host = uri.host.toLowerCase();
-    final normalized = host.endsWith('.') ? host.substring(0, host.length - 1) : host;
-    if (normalized.isEmpty || normalized == 'localhost' || normalized.endsWith('.localhost')) return null;
-    if (InternetAddress.tryParse(normalized)?.isLoopback ?? false) return null;
-    return raw;
   }
 
   /// A desktop owns the window-fullscreen verb; a phone has no window to
@@ -588,6 +570,10 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
   }
 
   Future<void> _load() async {
+    // One detail read at a time: a double-tapped retry would run two reads
+    // whose state writes interleave (the same guard `_openEpisode` keeps
+    // with `_opening`, this one just arrives earlier in the chain).
+    if (_loading) return;
     _stopWaiting();
     setState(() {
       _loading = true;
@@ -720,9 +706,10 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
       final uri = Uri.parse(url);
       // Kept only if it is directly reachable: the loopback proxy's token
       // address belongs to this device and must never be handed to a TV.
-      _playUrl = url;
-      await handle.setVolume(_volume);
-      await handle.setMute(muted: _effectivelyMuted);
+      // The config above already carries this episode's volume and mute, and
+      // the guarded steps after the open replay them: an unguarded pair here
+      // was the only unprotected step in the chain — a refusal would have
+      // torn down the whole episode for what the steps below redo anyway.
       await handle.open(
         PlayerSource.of(
           id: SourceId('hongguo:${widget.seriesId}:${episode.vid}:${DateTime.now().microsecondsSinceEpoch}'),
@@ -1247,14 +1234,6 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     );
   }
 
-  /// The episode playing now, sent to a TV on the local network — the same
-  /// dialog the other video pages open, over the address the player reads.
-  Future<void> _cast() async {
-    final url = _castUrl;
-    if (url == null) return;
-    await showCastUriDialog(context, url: url, title: _detail?.meta.title);
-  }
-
   /// The compact window the desktop offers (the phone's system picture-in-
   /// picture on iOS). This page had no way into it at all.
   Future<void> _togglePip() async {
@@ -1503,7 +1482,14 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
       unawaited(_presentationNotifier.exit(handle.id));
       return;
     }
-    context.pop();
+    // A cold-start deep link can land on `/hongguo/series/:id/play` as the
+    // router's only entry; popping then throws, so the way out walks into
+    // the app's home module instead (music player page precedent).
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(RouteNames.popular);
+    }
   }
 
   TrayPlaybackSnapshot? _traySnapshot(WidgetRef ref) {
@@ -3179,17 +3165,6 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                       onPressed: () {
                         _wake();
                         unawaited(_screenshot());
-                      },
-                    ),
-                  // The episode playing now, sent to a TV on the local
-                  // network — the same dialog the other video pages open.
-                  if (_castUrl != null)
-                    PlayerBarButton(
-                      icon: DsIcons.cast,
-                      label: t.player.cast,
-                      onPressed: () {
-                        _wake();
-                        unawaited(_cast());
                       },
                     ),
                   // The small window follows, the room's own order: where

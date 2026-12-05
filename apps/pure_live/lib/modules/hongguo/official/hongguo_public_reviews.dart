@@ -51,9 +51,6 @@ final class HongguoPublicReviewPage {
   /// Creates the page.
   const HongguoPublicReviewPage({required this.total, required this.items});
 
-  /// An empty page.
-  static const HongguoPublicReviewPage empty = HongguoPublicReviewPage(total: 0, items: []);
-
   /// The number the platform reports, which can be larger than the list.
   final int total;
 

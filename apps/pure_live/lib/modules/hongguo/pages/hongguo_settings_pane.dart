@@ -241,9 +241,19 @@ final class HongguoDevicePane extends ConsumerWidget {
           leading: const DsIcon(DsIcons.rotateCcw),
           title: Text(t.settings.hongguoDeviceReset),
           description: Text(t.settings.hongguoDeviceResetDesc),
-          // The row's own description cannot confirm the reset happened; the
-          // toast does, the way the pane's sibling resets all answer.
+          // The identity is discardable but is still this install's one
+          // account-facing self, so the reset asks first, the way the
+          // decoder-lessons reset in the entry pane does.
           onPressed: () => unawaited(() async {
+            final confirmed = await showAppConfirm(
+              context: context,
+              title: t.settings.hongguoDeviceReset,
+              description: t.settings.hongguoDeviceResetDesc,
+              confirmLabel: t.common.confirm,
+              cancelLabel: t.common.cancel,
+              destructive: true,
+            );
+            if (!confirmed || !context.mounted) return;
             await ref.read(hongguoClientProvider).resetDevice();
             if (!context.mounted) return;
             showDsToast(context: context, title: t.settings.hongguoDeviceResetDone, status: DsStatus.success);

@@ -89,6 +89,9 @@ base class HongguoAccountController extends Notifier<HongguoAccountState> {
       if (!ref.mounted || state.credentials != credentials) return;
       if (error is HongguoAccountFailure && error.message.contains('重新登录')) {
         await signOut();
+        // A sign-in settling inside the sign-out's await owns the state; the
+        // forced walk-out must not sign the fresh login out with it.
+        if (!ref.mounted || state.credentials != null) return;
         state = HongguoAccountState(error: hongguoFailureText(error));
         return;
       }
@@ -249,35 +252,55 @@ final hongguoLoginSessionProvider =
       HongguoLoginSessionController.new,
     );
 
-/// One account shelf's state: its rows and the ask's shape.
-typedef HongguoAccountListState<T> = ({List<T> items, bool loading, String? error});
+/// One account shelf's state: its rows and the ask's shape. `read` says the
+/// shelf's read answered at least once — an empty list after it is the
+/// cloud's answer, not a shelf nobody has asked yet.
+typedef HongguoAccountListState<T> = ({List<T> items, bool loading, bool read, String? error});
 
 // One constant per shelf, not one shared `Object?` row: a record of
 // `List<Object?>` is not a subtype of a record of `List<HongguoCloudFavorite>`,
 // so a shared constant had to be cast at every read and the cast threw.
-const HongguoAccountListState<HongguoCloudFavorite> _idleFavorites = (items: [], loading: false, error: null);
-const HongguoAccountListState<HongguoCloudProgress> _idleHistory = (items: [], loading: false, error: null);
+const HongguoAccountListState<HongguoCloudFavorite> _idleFavorites = (
+  items: [],
+  loading: false,
+  read: false,
+  error: null,
+);
+const HongguoAccountListState<HongguoCloudProgress> _idleHistory = (
+  items: [],
+  loading: false,
+  read: false,
+  error: null,
+);
 
 /// The account favorites shelf.
 final class HongguoAccountFavoritesController extends Notifier<HongguoAccountListState<HongguoCloudFavorite>> {
+  // A late answer must not write: a refresh overlapped with another (a
+  // setFavorite's read-back under a pull-to-refresh) lets the slower ask
+  // repaint a shelf the faster ask already answered.
+  int _generation = 0;
+
   @override
   HongguoAccountListState<HongguoCloudFavorite> build() => _idleFavorites;
 
   /// Reads the shelf again.
   Future<void> refresh() async {
+    final run = ++_generation;
     final account = ref.read(hongguoAccountProvider);
     final credentials = account.credentials;
     if (credentials == null) {
       state = _idleFavorites;
       return;
     }
-    state = (items: state.items, loading: true, error: null);
+    state = (items: state.items, loading: true, read: state.read, error: null);
     try {
       final items = await ref.read(hongguoAccountClientProvider).favorites(credentials);
-      state = (items: items, loading: false, error: null);
+      if (run != _generation) return;
+      state = (items: items, loading: false, read: true, error: null);
     } on Object catch (error) {
       appLog.forCategory('hongguo.account').warning('account operation failed', fields: {'error': '$error'});
-      state = (items: state.items, loading: false, error: hongguoFailureText(error));
+      if (run != _generation) return;
+      state = (items: state.items, loading: false, read: state.read, error: hongguoFailureText(error));
     }
   }
 
@@ -287,8 +310,9 @@ final class HongguoAccountFavoritesController extends Notifier<HongguoAccountLis
     if (credentials == null) return;
     try {
       await ref.read(hongguoAccountClientProvider).setFavorite(credentials, series.seriesId, add: add);
-    } on Object {
+    } on Object catch (error) {
       // The platform only acknowledges anyway; the shelf read-back decides.
+      appLog.forCategory('hongguo.account').warning('account operation failed', fields: {'error': '$error'});
     }
     await refresh();
   }
@@ -302,23 +326,29 @@ final hongguoAccountFavoritesProvider =
 
 /// The cloud watch history.
 final class HongguoAccountHistoryController extends Notifier<HongguoAccountListState<HongguoCloudProgress>> {
+  // A late answer must not write (favorites shelf precedent).
+  int _generation = 0;
+
   @override
   HongguoAccountListState<HongguoCloudProgress> build() => _idleHistory;
 
   /// Reads the history again.
   Future<void> refresh() async {
+    final run = ++_generation;
     final credentials = ref.read(hongguoAccountProvider).credentials;
     if (credentials == null) {
       state = _idleHistory;
       return;
     }
-    state = (items: state.items, loading: true, error: null);
+    state = (items: state.items, loading: true, read: state.read, error: null);
     try {
       final items = await ref.read(hongguoAccountClientProvider).history(credentials);
-      state = (items: items, loading: false, error: null);
+      if (run != _generation) return;
+      state = (items: items, loading: false, read: true, error: null);
     } on Object catch (error) {
       appLog.forCategory('hongguo.account').warning('account operation failed', fields: {'error': '$error'});
-      state = (items: state.items, loading: false, error: hongguoFailureText(error));
+      if (run != _generation) return;
+      state = (items: state.items, loading: false, read: state.read, error: hongguoFailureText(error));
     }
   }
 }
@@ -334,30 +364,43 @@ typedef HongguoReservationsState = ({
   List<HongguoCloudReservation> online,
   List<HongguoCloudReservation> upcoming,
   bool loading,
+  bool read,
   String? error,
 });
 
 /// The account's reservations, premiered and waiting.
 final class HongguoReservationsController extends Notifier<HongguoReservationsState> {
+  // A late answer must not write (favorites shelf precedent).
+  int _generation = 0;
+
   @override
-  HongguoReservationsState build() => (online: const [], upcoming: const [], loading: false, error: null);
+  HongguoReservationsState build() => (online: const [], upcoming: const [], loading: false, read: false, error: null);
 
   /// Reads both shelves again.
   Future<void> refresh() async {
+    final run = ++_generation;
     final credentials = ref.read(hongguoAccountProvider).credentials;
     if (credentials == null) {
-      state = (online: const [], upcoming: const [], loading: false, error: null);
+      state = (online: const [], upcoming: const [], loading: false, read: false, error: null);
       return;
     }
-    state = (online: state.online, upcoming: state.upcoming, loading: true, error: null);
+    state = (online: state.online, upcoming: state.upcoming, loading: true, read: state.read, error: null);
     try {
       final client = ref.read(hongguoAccountClientProvider);
       final online = await client.reservations(credentials, online: true);
       final upcoming = await client.reservations(credentials, online: false);
-      state = (online: online, upcoming: upcoming, loading: false, error: null);
+      if (run != _generation) return;
+      state = (online: online, upcoming: upcoming, loading: false, read: true, error: null);
     } on Object catch (error) {
       appLog.forCategory('hongguo.account').warning('account operation failed', fields: {'error': '$error'});
-      state = (online: state.online, upcoming: state.upcoming, loading: false, error: hongguoFailureText(error));
+      if (run != _generation) return;
+      state = (
+        online: state.online,
+        upcoming: state.upcoming,
+        loading: false,
+        read: state.read,
+        error: hongguoFailureText(error),
+      );
     }
   }
 }

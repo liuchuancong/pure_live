@@ -25,7 +25,6 @@ const int _kBiliMusicRegionTid = 1003;
 final class BiliMusicDiscoverView extends ConsumerStatefulWidget {
   const BiliMusicDiscoverView({super.key});
 
-
   @override
   ConsumerState<BiliMusicDiscoverView> createState() => _BiliMusicDiscoverViewState();
 }
@@ -521,58 +520,68 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
                     description: Text(t.bilimusic.searchEmptyDescription),
                   ),
                 )
-              : ListView.builder(
-                  padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
-                  itemCount: _hits.length + 1 + (_hasMore ? 1 : 0),
-                  itemBuilder: (context, i) {
-                    if (i == 0) return const BiliSongTableHeader(trailingWidth: 140);
-                    final hitIndex = i - 1;
-                    _askForNextSearchPage(hitIndex);
-                    if (hitIndex >= _hits.length) {
-                      // A mid-scroll page that failed says so where the next
-                      // page would have appeared, with the retry in the same
-                      // button — the append's door stayed open for it.
-                      final failed = !_searching && _searchError != null;
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: DsSpace.s16),
-                        child: Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            spacing: DsSpace.s8,
-                            children: [
-                              if (failed)
-                                Text(
-                                  _searchError!,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  textAlign: TextAlign.center,
-                                  style: theme.typography.caption.copyWith(color: colors.textMuted),
-                                ),
-                              DsButton(
-                                variant: DsButtonVariant.secondary,
-                                size: DsSize.sm,
-                                onPressed: _searching
-                                    ? null
-                                    : () => unawaited(_loadSearchPage(_searchPage + 1, fresh: false, gen: _searchGen)),
-                                child: _searching
-                                    ? const DsSpinner()
-                                    : Text(failed ? t.common.retry : t.bilimusic.loadMore),
+              : LayoutBuilder(
+                  builder: (context, constraints) {
+                    // Below the shared 560 mark the four verbs fold behind
+                    // one overflow button, the recent page's grammar.
+                    final compact = constraints.maxWidth < 560;
+                    return ListView.builder(
+                      padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
+                      itemCount: _hits.length + 1 + (_hasMore ? 1 : 0),
+                      itemBuilder: (context, i) {
+                        if (i == 0) return BiliSongTableHeader(trailingWidth: compact ? 36 : 140);
+                        final hitIndex = i - 1;
+                        _askForNextSearchPage(hitIndex);
+                        if (hitIndex >= _hits.length) {
+                          // A mid-scroll page that failed says so where the next
+                          // page would have appeared, with the retry in the same
+                          // button — the append's door stayed open for it.
+                          final failed = !_searching && _searchError != null;
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(vertical: DsSpace.s16),
+                            child: Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                spacing: DsSpace.s8,
+                                children: [
+                                  if (failed)
+                                    Text(
+                                      _searchError!,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.center,
+                                      style: theme.typography.caption.copyWith(color: colors.textMuted),
+                                    ),
+                                  DsButton(
+                                    variant: DsButtonVariant.secondary,
+                                    size: DsSize.sm,
+                                    onPressed: _searching
+                                        ? null
+                                        : () => unawaited(
+                                            _loadSearchPage(_searchPage + 1, fresh: false, gen: _searchGen),
+                                          ),
+                                    child: _searching
+                                        ? const DsSpinner()
+                                        : Text(failed ? t.common.retry : t.bilimusic.loadMore),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }
-                    return biliVideoRow(
-                      context,
-                      ref,
-                      t,
-                      _hits[hitIndex],
-                      index: hitIndex + 1,
-                      playback: playback,
-                      library: library,
-                      doneBvids: doneBvids,
-                      contextList: _hits,
+                            ),
+                          );
+                        }
+                        return biliVideoRow(
+                          context,
+                          ref,
+                          t,
+                          _hits[hitIndex],
+                          index: hitIndex + 1,
+                          playback: playback,
+                          library: library,
+                          doneBvids: doneBvids,
+                          contextList: _hits,
+                          compact: compact,
+                        );
+                      },
                     );
                   },
                 ),

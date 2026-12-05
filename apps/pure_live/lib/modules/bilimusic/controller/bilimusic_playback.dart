@@ -221,22 +221,6 @@ final class BiliMusicPlayback {
     return index > 0;
   }
 
-  /// The song after the current one, or null at the queue's tail.
-  BiliSong? get nextSong {
-    if (queue.isEmpty || index < 0) return null;
-    if (index + 1 < queue.length) return queue[index + 1];
-    if (mode == BiliPlayMode.repeatAll || mode == BiliPlayMode.shuffle) return queue.first;
-    return null;
-  }
-
-  /// The song before the current one, or null at the queue's head.
-  BiliSong? get previousSong {
-    if (queue.isEmpty || index < 0) return null;
-    if (index > 0) return queue[index - 1];
-    if (mode == BiliPlayMode.repeatAll || mode == BiliPlayMode.shuffle) return queue.last;
-    return null;
-  }
-
   BiliMusicPlayback copyWith({
     BiliSong? song,
     List<BiliSong>? queue,
@@ -656,6 +640,10 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
       // would then report a song that never played, and the next step would
       // skip it unheard).
       state = state.copyWith(queue: nextQueue, index: nextIndex, song: nextQueue[nextIndex]);
+      // The walk's permutation must shrink with the queue here too — the
+      // other branch does; skipping it drops the no-repeat history on the
+      // floor and the next play rolls a fresh table.
+      _adjustShuffleForRemove(index);
       _persistQueueSoon();
       await playAt(nextIndex);
       return;
@@ -762,9 +750,12 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
       await playAt(_shuffle[_shufflePos]);
       return;
     }
+    // A manual step at the tail wraps repeatOne like repeatAll — the step
+    // button reads enabled, so it must move — while a track's own end
+    // repeats through the completed branch, not here.
     final targetIndex = state.index + 1 < queue.length
         ? state.index + 1
-        : state.mode == BiliPlayMode.repeatAll
+        : state.mode == BiliPlayMode.repeatAll || state.mode == BiliPlayMode.repeatOne
         ? 0
         : -1;
     if (targetIndex < 0) {
@@ -931,13 +922,6 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
       return;
     }
     state = state.copyWith(sleepRemaining: remaining);
-  }
-
-  /// Leaves the engine quiet without tearing the queue down.
-  Future<void> hush() async {
-    _generation++;
-    await _handle?.pause();
-    _releaseSound();
   }
 
   /// The mpv_audio engine behind the current handle, when there is one —

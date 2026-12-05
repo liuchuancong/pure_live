@@ -19,6 +19,8 @@ import 'package:pure_live/modules/bilimusic/controller/bilimusic_models.dart';
 import 'package:pure_live/modules/bilimusic/controller/bilimusic_playback.dart';
 import 'package:pure_live/modules/bilimusic/views/bilimusic_actions.dart';
 import 'package:pure_live/modules/bilimusic/views/bilimusic_song_row.dart';
+import 'package:pure_live/modules/bilimusic/views/bilimusic_video_actions.dart'
+    show biliAddVideoToPlaylist, biliDownloadVideo, biliPlayNextVideo, biliPlayVideo, biliQuickSongOf;
 import 'package:pure_live/modules/vod/controller/vod_controller.dart' show vodClientProvider;
 import 'package:pure_live/shared/shared.dart' show DetailHeroBackdrop, HeroPlayDisc, MusicSectionHead, cachedImage;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
@@ -221,15 +223,6 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
     });
   }
 
-  BiliSong _quickSongOf(VodVideo video) => BiliSong(
-    bvid: video.bvid ?? video.id,
-    cid: 0,
-    title: video.title,
-    up: video.uploader ?? '',
-    cover: video.coverUrl ?? '',
-    durationMs: video.duration?.inMilliseconds ?? 0,
-  );
-
   Future<void> _createPlaylist() async {
     final t = context.t;
     final name = await biliPromptName(
@@ -287,7 +280,7 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
     final existing = ref.read(biliMusicLibraryProvider).playlists.where((p) => p.name == clean).firstOrNull;
     final targetId = existing?.id ?? library.createPlaylist(clean);
     if (targetId == null) return;
-    final songs = [for (final v in videos) _quickSongOf(v)];
+    final songs = [for (final v in videos) biliQuickSongOf(v)];
     final added = library.addSongs(targetId, songs);
     if (!mounted) return;
     showDsToast(
@@ -295,23 +288,6 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
       title: t.bilimusic.importedToLocal(count: added, name: clean),
       status: DsStatus.success,
     );
-  }
-
-  Future<void> _playRemoteVideo(VodVideo video) async {
-    final songs = await biliExpandVideoToSongs(_client, video);
-    if (!mounted || songs.isEmpty) return;
-    if (songs.length > 1 || _remoteItems.length <= 1) {
-      await ref.read(biliMusicPlaybackProvider.notifier).play(songs.first, queue: songs, index: 0, forceReload: true);
-      return;
-    }
-    final queue = [
-      for (final item in _remoteItems)
-        if ((item.bvid ?? item.id) == (video.bvid ?? video.id)) songs.first else _quickSongOf(item),
-    ];
-    final idx = queue.indexWhere((s) => s.bvid == songs.first.bvid);
-    await ref
-        .read(biliMusicPlaybackProvider.notifier)
-        .play(songs.first, queue: queue, index: idx < 0 ? 0 : idx, forceReload: true);
   }
 
   @override
@@ -832,7 +808,9 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
                     ),
                     HeroPlayDisc(
                       semanticLabel: t.bilimusic.playAll,
-                      onPressed: _remoteItems.isEmpty ? null : () => unawaited(_playRemoteVideo(_remoteItems.first)),
+                      onPressed: _remoteItems.isEmpty
+                          ? null
+                          : () => unawaited(biliPlayVideo(context, ref, _remoteItems.first, contextList: _remoteItems)),
                     ),
                   ],
                 ),
@@ -845,7 +823,8 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
                         variant: DsButtonVariant.secondary,
                         size: DsSize.sm,
                         leading: const DsIcon(DsIcons.play, size: 14),
-                        onPressed: () => unawaited(_playRemoteVideo(_remoteItems.first)),
+                        onPressed: () =>
+                            unawaited(biliPlayVideo(context, ref, _remoteItems.first, contextList: _remoteItems)),
                         child: Text(t.bilimusic.playAll),
                       ),
                       DsButton(
@@ -859,8 +838,9 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
                         variant: DsButtonVariant.secondary,
                         size: DsSize.sm,
                         leading: const DsIcon(DsIcons.download, size: 14),
-                        onPressed: () =>
-                            biliDownloadSongsWithToast(context, ref, [for (final v in _remoteItems) _quickSongOf(v)]),
+                        onPressed: () => biliDownloadSongsWithToast(context, ref, [
+                          for (final v in _remoteItems) biliQuickSongOf(v),
+                        ]),
                         child: Text(t.bilimusic.downloadAll),
                       ),
                     ],
@@ -913,84 +893,96 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
               ? Center(
                   child: DsEmptyState(icon: const DsIcon(DsIcons.listMusic), title: Text(t.bilimusic.biliRemoteEmpty)),
                 )
-              : ListView.builder(
-                  padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
-                  itemCount: _remoteItems.length + 1 + (_remoteHasMore ? 1 : 0),
-                  itemBuilder: (context, i) {
-                    if (i == 0) return const BiliSongTableHeader(trailingWidth: 112);
-                    final idx = i - 1;
-                    _askForNextRemotePage(source, idx);
-                    if (idx >= _remoteItems.length) {
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: DsSpace.s16),
-                        child: Center(
-                          child: DsButton(
-                            variant: DsButtonVariant.secondary,
-                            size: DsSize.sm,
-                            onPressed: _remoteLoading
-                                ? null
-                                : () => unawaited(_loadRemotePage(source, _remotePage + 1, fresh: false)),
-                            child: _remoteLoading ? const DsSpinner() : Text(t.bilimusic.loadMore),
+              : LayoutBuilder(
+                  builder: (context, constraints) {
+                    // Below the shared 560 mark the three verbs fold behind
+                    // one overflow button, the recent page's grammar — the
+                    // hero above already claims to wear it.
+                    final compact = constraints.maxWidth < 560;
+                    return ListView.builder(
+                      padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
+                      itemCount: _remoteItems.length + 1 + (_remoteHasMore ? 1 : 0),
+                      itemBuilder: (context, i) {
+                        if (i == 0) return BiliSongTableHeader(trailingWidth: compact ? 36 : 112);
+                        final idx = i - 1;
+                        _askForNextRemotePage(source, idx);
+                        if (idx >= _remoteItems.length) {
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(vertical: DsSpace.s16),
+                            child: Center(
+                              child: DsButton(
+                                variant: DsButtonVariant.secondary,
+                                size: DsSize.sm,
+                                onPressed: _remoteLoading
+                                    ? null
+                                    : () => unawaited(_loadRemotePage(source, _remotePage + 1, fresh: false)),
+                                child: _remoteLoading ? const DsSpinner() : Text(t.bilimusic.loadMore),
+                              ),
+                            ),
+                          );
+                        }
+                        final video = _remoteItems[idx];
+                        final song = biliQuickSongOf(video);
+                        final offline = doneBvids.contains(song.bvid);
+                        final verbs = [
+                          (
+                            t.bilimusic.playNext,
+                            const DsIcon(DsIcons.listStart),
+                            () => biliPlayNextVideo(context, ref, video),
                           ),
-                        ),
-                      );
-                    }
-                    final video = _remoteItems[idx];
-                    final song = _quickSongOf(video);
-                    final offline = doneBvids.contains(song.bvid);
-                    return BiliSongRow(
-                      song: song,
-                      playing: playback.song?.bvid == song.bvid,
-                      offline: offline,
-                      leadingIndex: idx + 1,
-                      onPlay: () => unawaited(_playRemoteVideo(video)),
-                      trailing: [
-                        DsTooltip(
-                          message: t.bilimusic.playNext,
-                          child: DsButton.icon(
-                            variant: DsButtonVariant.ghost,
-                            size: DsSize.sm,
-                            semanticLabel: t.bilimusic.playNext,
-                            icon: const DsIcon(DsIcons.listStart, size: 15),
-                            onPressed: () => unawaited(() async {
-                              final songs = await biliExpandVideoToSongs(_client, video);
-                              if (!context.mounted || songs.isEmpty) return;
-                              await ref.read(biliMusicPlaybackProvider.notifier).playNext(songs);
-                              if (context.mounted) showDsToast(context: context, title: t.bilimusic.queuedNext);
-                            }()),
+                          (
+                            t.bilimusic.addToPlaylist,
+                            const DsIcon(DsIcons.listPlus),
+                            () => biliAddVideoToPlaylist(context, ref, video),
                           ),
-                        ),
-                        DsTooltip(
-                          message: t.bilimusic.addToPlaylist,
-                          child: DsButton.icon(
-                            variant: DsButtonVariant.ghost,
-                            size: DsSize.sm,
-                            semanticLabel: t.bilimusic.addToPlaylist,
-                            icon: const DsIcon(DsIcons.listPlus, size: 15),
-                            onPressed: () => unawaited(() async {
-                              final songs = await biliExpandVideoToSongs(_client, video);
-                              if (context.mounted && songs.isNotEmpty) {
-                                await biliShowAddToPlaylistDialog(context, ref, songs);
-                              }
-                            }()),
+                          (
+                            t.bilimusic.download,
+                            DsIcon(DsIcons.download, color: offline ? colors.success.fill : null),
+                            () => biliDownloadVideo(context, ref, video),
                           ),
-                        ),
-                        DsTooltip(
-                          message: t.bilimusic.download,
-                          child: DsButton.icon(
-                            variant: DsButtonVariant.ghost,
-                            size: DsSize.sm,
-                            semanticLabel: t.bilimusic.download,
-                            icon: DsIcon(DsIcons.download, size: 15, color: offline ? colors.success.fill : null),
-                            onPressed: () => unawaited(() async {
-                              final songs = await biliExpandVideoToSongs(_client, video);
-                              if (context.mounted && songs.isNotEmpty) {
-                                biliDownloadSongsWithToast(context, ref, songs);
-                              }
-                            }()),
-                          ),
-                        ),
-                      ],
+                        ];
+                        return BiliSongRow(
+                          song: song,
+                          playing: playback.song?.bvid == song.bvid,
+                          offline: offline,
+                          leadingIndex: idx + 1,
+                          onPlay: () => unawaited(biliPlayVideo(context, ref, video, contextList: _remoteItems)),
+                          trailing: compact
+                              ? [
+                                  DsMenuAnchor(
+                                    semanticLabel: t.common.more,
+                                    align: DsAlign.end,
+                                    items: [
+                                      for (final (label, icon, onPressed) in verbs)
+                                        DsMenuItem(leading: icon, label: Text(label), onPressed: onPressed),
+                                    ],
+                                    builder: (context, menu, _) => DsTooltip(
+                                      message: t.common.more,
+                                      child: DsButton.icon(
+                                        variant: DsButtonVariant.ghost,
+                                        size: DsSize.sm,
+                                        semanticLabel: t.common.more,
+                                        onPressed: menu.toggle,
+                                        icon: const DsIcon(DsIcons.ellipsisVertical, size: 16),
+                                      ),
+                                    ),
+                                  ),
+                                ]
+                              : [
+                                  for (final (label, icon, onPressed) in verbs)
+                                    DsTooltip(
+                                      message: label,
+                                      child: DsButton.icon(
+                                        variant: DsButtonVariant.ghost,
+                                        size: DsSize.sm,
+                                        semanticLabel: label,
+                                        icon: icon,
+                                        onPressed: onPressed,
+                                      ),
+                                    ),
+                                ],
+                        );
+                      },
                     );
                   },
                 ),

@@ -8,6 +8,7 @@ import 'package:live_vod/live_vod.dart' show VodFailure, VodPlayInfo;
 
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
 import 'package:pure_live/app/providers/boot/storage_providers.dart' show appPathsProvider;
+import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/bilimusic/controller/bilimusic_models.dart';
 import 'package:pure_live/modules/bilimusic/controller/bilimusic_settings.dart';
 import 'package:pure_live/modules/vod/controller/vod_controller.dart' show vodClientProvider;
@@ -174,6 +175,9 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
       }
       _clients.clear();
     });
+    // A raised concurrency must pull the queued rows it just made room for,
+    // not wait for the running worker to finish first.
+    ref.listen(biliMusicSettingsProvider.select((s) => s.downloadConcurrent), (_, _) => _pump());
     return _lastSnapshot = _readTasks();
   }
 
@@ -209,7 +213,14 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
     final tier = quality ?? ref.read(biliMusicSettingsProvider).downloadQuality;
     final id = '${song.key}:${tier.name}';
     if (state.any((task) => task.id == id && !task.phase.isTerminal)) return false;
-    _publish([BiliDownloadTask(id: id, song: song, quality: tier, phase: BiliDownloadPhase.queued), ...state]);
+    // A terminal row of the same song re-joins as one fresh row at the head
+    // — never a second row of itself: `_replace` repaints every row of the
+    // id, so a prepended twin would end up two identical rows after the
+    // first tick, and again on every re-download.
+    _publish([
+      BiliDownloadTask(id: id, song: song, quality: tier, phase: BiliDownloadPhase.queued),
+      ...state.where((task) => task.id != id),
+    ]);
     _pump();
     _persistSoon();
     return true;
@@ -314,7 +325,10 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
     _cancellations[id]?.complete();
     _cancellations.remove(id);
     _clients.remove(id)?.close(force: true);
-    unawaited(_workers.remove(id));
+    // `_workers[id]` stays: the winding-down run owns its entry until the
+    // pump's whenComplete takes it by identity, so a resume cannot start a
+    // second worker whose finally would tear the first one's bookkeeping
+    // down and strand the row at running (vod_downloads' shape).
   }
 
   /// Fills the free lanes with queued tasks, oldest first.
@@ -442,9 +456,13 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
         // The run finished its own flush; the stored drain needs no wait.
         unawaited(_sinkCloses.remove(id));
       }
-      _cancellations.remove(id);
-      _clients.remove(id)?.close(force: true);
-      unawaited(_workers.remove(id));
+      // Identity-guarded: a pause followed by a resume installs the next
+      // run's canceller and client while this run is still unwinding, and
+      // an unguarded removal here would tear the new run's bookkeeping down
+      // and strand its row at running with no worker left. `_workers`
+      // belongs to the pump's whenComplete, which removes by identity too.
+      if (identical(_cancellations[id], cancellation)) _cancellations.remove(id);
+      if (identical(_clients[id], client)) _clients.remove(id)?.close(force: true);
     }
   }
 
@@ -456,7 +474,9 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
     final info = await client.playPart(bvid: task.song.bvid, cid: task.song.cid);
     final audio = task.quality.pickFrom(info);
     if (audio == null) {
-      throw const VodFailure('the source named no audio track for this part');
+      // The same words the player shows for the same answer (playback's
+      // resolve), so a failed row and a failed play speak alike.
+      throw VodFailure(t.bilimusic.partNoAudioTrack);
     }
     return VodPlayInfo(
       url: audio.url,
@@ -490,7 +510,10 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
 
   Future<void> _persist() async {
     try {
-      await StoragePrefs.setString(kBiliMusicDownloadsKey, jsonEncode([for (final task in _lastSnapshot) task.toJson()]));
+      await StoragePrefs.setString(
+        kBiliMusicDownloadsKey,
+        jsonEncode([for (final task in _lastSnapshot) task.toJson()]),
+      );
     } on Object {
       // A preference; a closed store loses it.
     }

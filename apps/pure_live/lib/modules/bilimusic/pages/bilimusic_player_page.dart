@@ -12,6 +12,7 @@ import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:live_sites/live_sites.dart' show SiteIds;
 import 'package:live_vod/live_vod.dart' show VodVideo;
 
+import 'package:pure_live/app/app.dart' show RouteNames;
 import 'package:pure_live/app/background/glass/live_glass.dart' show kLiveGlassHeroFrostSigma;
 import 'package:pure_live/app/providers/boot/environment_providers.dart' show adaptiveDeviceProvider;
 import 'package:pure_live/app/windows/chrome/window_chrome.dart'
@@ -175,9 +176,17 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
     return hours > 0 ? '$hours:${two(minutes)}:${two(seconds)}' : '${two(minutes)}:${two(seconds)}';
   }
 
+  /// `/bilimusic/player` is a top-level route: when a cold-start deep link
+  /// makes it the only entry, popping then throws, so the way out walks into
+  /// the app's home module instead (music player page precedent).
   void _leave() {
     _checkpoint(ref.read(biliMusicPlaybackProvider));
-    if (mounted) context.pop();
+    if (!mounted) return;
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(RouteNames.popular);
+    }
   }
 
   @override
@@ -203,176 +212,190 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
         ? cachedImage(song.cover, policy: ImageCachePolicies.videoCover)
         : null;
 
-    return CallbackShortcuts(
-      bindings: <SingleActivator, VoidCallback>{
-        const SingleActivator(LogicalKeyboardKey.space): () =>
-            unawaited(ref.read(biliMusicPlaybackProvider.notifier).toggle()),
-        const SingleActivator(LogicalKeyboardKey.arrowLeft): () => unawaited(
-          ref.read(biliMusicPlaybackProvider.notifier).seek(playback.position - const Duration(seconds: 5)),
-        ),
-        const SingleActivator(LogicalKeyboardKey.arrowRight): () => unawaited(
-          ref.read(biliMusicPlaybackProvider.notifier).seek(playback.position + const Duration(seconds: 5)),
-        ),
-        const SingleActivator(LogicalKeyboardKey.escape): _leave,
+    // A system back (Android's gesture or button) pops this top-level route
+    // without passing through `_leave`, so the mid-song progress it alone
+    // records would be lost and the resume line would fall back to the
+    // start position. The checkpoint here is the same write `_leave` makes.
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) _checkpoint(ref.read(biliMusicPlaybackProvider));
       },
-      child: Focus(
-        autofocus: true,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            const ColoredBox(color: OnVideoColors.ground),
-            Positioned.fill(
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 520),
-                switchInCurve: Curves.easeOut,
-                switchOutCurve: Curves.easeIn,
-                child: cover == null
-                    ? const SizedBox.expand(key: ValueKey('bili-backdrop-none'))
-                    : ClipRect(
-                        key: ValueKey(song?.cover ?? ''),
-                        child: RepaintBoundary(
-                          child: ImageFiltered(
-                            imageFilter: ImageFilter.blur(
-                              sigmaX: kLiveGlassHeroFrostSigma * 1.25,
-                              sigmaY: kLiveGlassHeroFrostSigma * 1.25,
-                            ),
-                            child: Transform.scale(
-                              scale: 1.5,
-                              child: Image(image: cover, fit: BoxFit.cover),
+      child: CallbackShortcuts(
+        bindings: <SingleActivator, VoidCallback>{
+          const SingleActivator(LogicalKeyboardKey.space): () =>
+              unawaited(ref.read(biliMusicPlaybackProvider.notifier).toggle()),
+          const SingleActivator(LogicalKeyboardKey.arrowLeft): () => unawaited(
+            ref.read(biliMusicPlaybackProvider.notifier).seek(playback.position - const Duration(seconds: 5)),
+          ),
+          const SingleActivator(LogicalKeyboardKey.arrowRight): () => unawaited(
+            ref.read(biliMusicPlaybackProvider.notifier).seek(playback.position + const Duration(seconds: 5)),
+          ),
+          const SingleActivator(LogicalKeyboardKey.escape): _leave,
+        },
+        child: Focus(
+          autofocus: true,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              const ColoredBox(color: OnVideoColors.ground),
+              Positioned.fill(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 520),
+                  switchInCurve: Curves.easeOut,
+                  switchOutCurve: Curves.easeIn,
+                  child: cover == null
+                      ? const SizedBox.expand(key: ValueKey('bili-backdrop-none'))
+                      : ClipRect(
+                          key: ValueKey(song?.cover ?? ''),
+                          child: RepaintBoundary(
+                            child: ImageFiltered(
+                              imageFilter: ImageFilter.blur(
+                                sigmaX: kLiveGlassHeroFrostSigma * 1.25,
+                                sigmaY: kLiveGlassHeroFrostSigma * 1.25,
+                              ),
+                              child: Transform.scale(
+                                scale: 1.5,
+                                child: Image(image: cover, fit: BoxFit.cover),
+                              ),
                             ),
                           ),
                         ),
-                      ),
+                ),
               ),
-            ),
-            Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: AlignmentDirectional.topCenter,
-                    end: AlignmentDirectional.bottomCenter,
-                    colors: [
-                      OnVideoColors.ground.withValues(alpha: 0.68),
-                      OnVideoColors.ground.withValues(alpha: 0.54),
-                      OnVideoColors.ground.withValues(alpha: 0.88),
-                    ],
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: AlignmentDirectional.topCenter,
+                      end: AlignmentDirectional.bottomCenter,
+                      colors: [
+                        OnVideoColors.ground.withValues(alpha: 0.68),
+                        OnVideoColors.ground.withValues(alpha: 0.54),
+                        OnVideoColors.ground.withValues(alpha: 0.88),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-            SafeArea(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _topBar(t, playback, library, song, eqEnabled: eqEnabled),
-                  Expanded(
-                    child: song == null
-                        ? Center(
-                            child: Text(
-                              playback.error ?? t.bilimusic.nothingPlaying,
-                              style: DsTheme.of(context).typography.body.copyWith(color: OnVideoColors.inkMuted),
-                            ),
-                          )
-                        : LayoutBuilder(
-                            builder: (context, constraints) {
-                              final wide = constraints.maxWidth >= 760 && constraints.maxHeight >= 400;
-                              final coverSize = wide
-                                  ? math.min<double>(310, math.max<double>(180, constraints.maxHeight * 0.54))
-                                  : math.min<double>(
-                                      200,
-                                      math.min<double>(
-                                        constraints.maxWidth * 0.54,
-                                        math.max<double>(104, constraints.maxHeight * 0.28),
-                                      ),
-                                    );
-                              final coverWidget = _cover(song, cover, size: coverSize, playing: playback.playing);
-                              final stagePanel = Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                spacing: DsSpace.s12,
-                                children: [
-                                  _stageTabBar(t, song),
-                                  Expanded(
-                                    child: _tab == _BiliStageTab.lyrics
-                                        ? _lyricSheet(t, playback, wide)
-                                        : _relatedSheet(t),
-                                  ),
-                                ],
-                              );
-                              final transport = _transport(t, playback, wide: wide);
-                              final facts = _facts(t, playback, colors);
-                              return Center(
-                                child: ConstrainedBox(
-                                  constraints: const BoxConstraints(maxWidth: 1120),
-                                  child: Padding(
-                                    padding: EdgeInsets.fromLTRB(
-                                      wide ? DsSpace.s32 : DsSpace.s16,
-                                      wide ? DsSpace.s12 : DsSpace.s8,
-                                      wide ? DsSpace.s32 : DsSpace.s16,
-                                      wide ? DsSpace.s24 : DsSpace.s12,
+              SafeArea(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _topBar(t, playback, library, song, eqEnabled: eqEnabled),
+                    Expanded(
+                      child: song == null
+                          ? Center(
+                              child: Text(
+                                playback.error ?? t.bilimusic.nothingPlaying,
+                                style: DsTheme.of(context).typography.body.copyWith(color: OnVideoColors.inkMuted),
+                              ),
+                            )
+                          : LayoutBuilder(
+                              builder: (context, constraints) {
+                                final wide = constraints.maxWidth >= 760 && constraints.maxHeight >= 400;
+                                final coverSize = wide
+                                    ? math.min<double>(310, math.max<double>(180, constraints.maxHeight * 0.54))
+                                    : math.min<double>(
+                                        200,
+                                        math.min<double>(
+                                          constraints.maxWidth * 0.54,
+                                          math.max<double>(104, constraints.maxHeight * 0.28),
+                                        ),
+                                      );
+                                final coverWidget = _cover(song, cover, size: coverSize, playing: playback.playing);
+                                final stagePanel = Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  spacing: DsSpace.s12,
+                                  children: [
+                                    _stageTabBar(t, song),
+                                    Expanded(
+                                      child: _tab == _BiliStageTab.lyrics
+                                          ? _lyricSheet(t, playback, wide)
+                                          : _relatedSheet(t),
                                     ),
-                                    child: wide
-                                        ? Column(
-                                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                                            spacing: DsSpace.s16,
-                                            children: [
-                                              Expanded(
-                                                child: LayoutBuilder(
-                                                  builder: (context, row) {
-                                                    // The artwork is sized off the
-                                                    // stage row's own height: the
-                                                    // pane-level budget above had to
-                                                    // guess what facts and the
-                                                    // transport take, and a three-line
-                                                    // error banner squeezed the row
-                                                    // past the guess and clipped the
-                                                    // titles. 96 covers the title
-                                                    // block plus its spacing.
-                                                    final size = math.min<double>(
-                                                      310,
-                                                      math.max<double>(120, row.maxHeight - 96),
-                                                    );
-                                                    return Row(
-                                                      spacing: DsSpace.s32,
-                                                      children: [
-                                                        Column(
-                                                          mainAxisAlignment: MainAxisAlignment.center,
-                                                          spacing: DsSpace.s16,
-                                                          children: [
-                                                            _cover(song, cover, size: size, playing: playback.playing),
-                                                            SizedBox(width: size, child: _titles(song, wide: false)),
-                                                          ],
-                                                        ),
-                                                        Expanded(child: stagePanel),
-                                                      ],
-                                                    );
-                                                  },
+                                  ],
+                                );
+                                final transport = _transport(t, playback, wide: wide);
+                                final facts = _facts(t, playback, colors);
+                                return Center(
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(maxWidth: 1120),
+                                    child: Padding(
+                                      padding: EdgeInsets.fromLTRB(
+                                        wide ? DsSpace.s32 : DsSpace.s16,
+                                        wide ? DsSpace.s12 : DsSpace.s8,
+                                        wide ? DsSpace.s32 : DsSpace.s16,
+                                        wide ? DsSpace.s24 : DsSpace.s12,
+                                      ),
+                                      child: wide
+                                          ? Column(
+                                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                                              spacing: DsSpace.s16,
+                                              children: [
+                                                Expanded(
+                                                  child: LayoutBuilder(
+                                                    builder: (context, row) {
+                                                      // The artwork is sized off the
+                                                      // stage row's own height: the
+                                                      // pane-level budget above had to
+                                                      // guess what facts and the
+                                                      // transport take, and a three-line
+                                                      // error banner squeezed the row
+                                                      // past the guess and clipped the
+                                                      // titles. 96 covers the title
+                                                      // block plus its spacing.
+                                                      final size = math.min<double>(
+                                                        310,
+                                                        math.max<double>(120, row.maxHeight - 96),
+                                                      );
+                                                      return Row(
+                                                        spacing: DsSpace.s32,
+                                                        children: [
+                                                          Column(
+                                                            mainAxisAlignment: MainAxisAlignment.center,
+                                                            spacing: DsSpace.s16,
+                                                            children: [
+                                                              _cover(
+                                                                song,
+                                                                cover,
+                                                                size: size,
+                                                                playing: playback.playing,
+                                                              ),
+                                                              SizedBox(width: size, child: _titles(song, wide: false)),
+                                                            ],
+                                                          ),
+                                                          Expanded(child: stagePanel),
+                                                        ],
+                                                      );
+                                                    },
+                                                  ),
                                                 ),
-                                              ),
-                                              facts,
-                                              transport,
-                                            ],
-                                          )
-                                        : Column(
-                                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                                            spacing: DsSpace.s8,
-                                            children: [
-                                              Center(child: coverWidget),
-                                              _titles(song, wide: false),
-                                              Expanded(child: stagePanel),
-                                              facts,
-                                              transport,
-                                            ],
-                                          ),
+                                                facts,
+                                                transport,
+                                              ],
+                                            )
+                                          : Column(
+                                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                                              spacing: DsSpace.s8,
+                                              children: [
+                                                Center(child: coverWidget),
+                                                _titles(song, wide: false),
+                                                Expanded(child: stagePanel),
+                                                facts,
+                                                transport,
+                                              ],
+                                            ),
+                                    ),
                                   ),
-                                ),
-                              );
-                            },
-                          ),
-                  ),
-                ],
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

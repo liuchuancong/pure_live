@@ -147,12 +147,6 @@ final class HongguoDanmakuState {
 
   /// The last window's failure, when one happened.
   final String? error;
-
-  /// The items between [from] and [to], exclusive/inclusive.
-  List<(int, String)> between(int from, int to) => [
-    for (final item in items)
-      if (item.$1 >= from && item.$1 < to) item,
-  ];
 }
 
 /// Owns one episode's danmaku chain; a playback position poll feeds it.

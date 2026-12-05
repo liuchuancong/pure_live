@@ -2,7 +2,7 @@
 // from drpys 22261ad; GPL-3.0-only. The device fingerprint, user agents, the
 // AesV3 s-box and the signer's hash table, exactly as the reference ships
 // them.
-import 'dart:convert' show base64Decode, base64Encode, utf8;
+import 'dart:convert' show base64Decode;
 import 'dart:typed_data' show Uint8List;
 
 /// The vendor's fixed identity: the app the requests claim to be and the
@@ -123,9 +123,6 @@ final class HongguoVendor {
     0x5fb37586,
   ];
 
-  /// Encodes bytes the way the platform's signer expects them.
-  static String base64Of(Uint8List bytes) => base64Encode(bytes);
-
   /// Decodes the reference's URL-safe-or-not base64.
   static Uint8List decode64(String value) {
     final buffer = StringBuffer(value.replaceAll('-', '+').replaceAll('_', '/'));
@@ -134,14 +131,4 @@ final class HongguoVendor {
     }
     return base64Decode(buffer.toString());
   }
-
-  static String hexOf(List<int> bytes) {
-    final buffer = StringBuffer();
-    for (final b in bytes) {
-      buffer.write((b & 0xFF).toRadixString(16).padLeft(2, '0'));
-    }
-    return buffer.toString();
-  }
-
-  static Uint8List bytesOf(String text) => Uint8List.fromList(utf8.encode(text));
 }

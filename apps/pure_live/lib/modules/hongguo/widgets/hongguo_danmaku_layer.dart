@@ -174,7 +174,7 @@ final class _HongguoDanmakuLayerState extends State<HongguoDanmakuLayer> with Si
     // is the frame — spawning here would stack the backlog frozen on the
     // right edge, and expiry cannot run on a stopped clock.
     if (!widget.playing()) return;
-    _currentMs = widget.playing() ? _anchorMs + (elapsed - _anchorTick).inMilliseconds : _anchorMs;
+    _currentMs = _anchorMs + (elapsed - _anchorTick).inMilliseconds;
     _travel = _travelMs / widget.settings.speed;
 
     while (_cursor < widget.items.length && widget.items[_cursor].$1 <= _currentMs) {

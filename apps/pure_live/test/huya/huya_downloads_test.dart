@@ -92,13 +92,6 @@ void main() {
     expect(items[1].phase, HuyaDownloadPhase.paused);
   });
 
-  test('taskOf answers the row it keeps', () async {
-    final container = await _container([_item('only', HuyaDownloadPhase.paused)]);
-    final controller = container.read(huyaDownloadsProvider.notifier);
-    expect(controller.taskOf('only')?.videoId, 'only');
-    expect(controller.taskOf('absent'), isNull);
-  });
-
   test('clearFinished drops the done rows and keeps the rest', () async {
     final container = await _container([
       _item('kept', HuyaDownloadPhase.paused),

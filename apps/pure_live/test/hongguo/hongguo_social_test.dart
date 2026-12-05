@@ -317,7 +317,6 @@ void main() {
       expect(chain.items.map((item) => item.$2), ['开场', '稍后']); // time-ordered
       expect(chain.nextMs, 60000); // the window advanced
       expect(chain.error, isNull);
-      expect(chain.between(0, 30000).single.$2, '开场'); // the slice is half-open
 
       // The same chain asked again does not tear down or re-fetch.
       controller.start('7100001', '7100002', 300000, () => 0);
