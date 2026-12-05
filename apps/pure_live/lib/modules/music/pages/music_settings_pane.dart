@@ -53,7 +53,12 @@ import 'package:pure_live/modules/music/controller/playback/eq/music_eq_dsp.dart
 import 'package:pure_live/modules/music/controller/playback/music_hotkeys.dart'
     show MusicHotkeyAction, MusicHotkeyCombo, musicHotkeysProvider;
 import 'package:pure_live/modules/music/controller/playback/music_open_api.dart'
-    show musicOpenApiGateProvider, musicOpenApiLanProvider, musicOpenApiPortProvider, musicOpenApiProvider;
+    show
+        musicOpenApiGateProvider,
+        musicOpenApiLanProvider,
+        musicOpenApiPortProvider,
+        musicOpenApiProvider,
+        musicOpenApiStartFailedProvider;
 import 'package:pure_live/modules/music/controller/playback/music_playback.dart'
     show musicAudioDevicesProvider, musicPlayerProvider;
 import 'package:pure_live/modules/music/controller/playback/music_playback_settings.dart'
@@ -1903,7 +1908,9 @@ final class MusicFxRow extends ConsumerWidget {
   static const Set<String> _kFixedAmount = <String>{'loudness', 'surround'};
 
   /// The strength slider's readout, in the units the engine spells: a share
-  /// of the effect's own scale, one decimal.
+  /// of the effect's own scale, one decimal. Where the engine clamps (the
+  /// panner's depth stops at 2.0) the label clamps with it — the honesty
+  /// rule is that the spoken figure is the heard one.
   static String _amountLabel(String id, double amount) => switch (id) {
     'pitch' => '${(0.5 + amount).toStringAsFixed(2)}x',
     'bass' => '+${(amount * 8).toStringAsFixed(1)} dB',
@@ -1911,7 +1918,7 @@ final class MusicFxRow extends ConsumerWidget {
     'width' => '${(1 + amount * 1.5).toStringAsFixed(2)}x',
     'dynamics' => '${(2 + amount * 2).toStringAsFixed(1)}:1',
     'reverb' => '${(amount * 100).round()}%',
-    'panner' => (amount * 3).toStringAsFixed(1),
+    'panner' => (amount * 3).clamp(0.1, 2).toStringAsFixed(1),
     _ => '${(amount * 100).round()}%',
   };
 
@@ -2053,10 +2060,12 @@ final class MusicFxRow extends ConsumerWidget {
   }
 
   /// The declared cost's words: which effects mention latency, and which
-  /// only make sense on stereo output.
+  /// only make sense on stereo output. `lookahead` is the latency cost's own
+  /// spelling for the loudness and dynamics stages — leaving it unmatched
+  /// would render a dangling prefix (“Note:”) with nothing after it.
   static String costText(Translations t, String cost) {
     final parts = <String>[];
-    if (cost.contains('latency')) parts.add(t.music.eqFxCostLatency);
+    if (cost.contains('lookahead') || cost.contains('latency')) parts.add(t.music.eqFxCostLatency);
     if (cost.contains('stereoOnly')) parts.add(t.music.eqFxCostStereo);
     return parts.join(' · ');
   }
@@ -2499,6 +2508,21 @@ final class MusicSyncPane extends ConsumerWidget {
                   size: DsSize.sm,
                   onPressed: () => unawaited(_copyAddress(context, api.address(apiPort))),
                   child: Text(t.music.openApiCopy),
+                ),
+              ),
+            // The switch above can be on while nothing answers — the bind can
+            // refuse (a taken port) and sync keeps the gate's word. Saying so
+            // here beats a status line that quietly vanished.
+            if (ref.watch(musicOpenApiStartFailedProvider))
+              SettingsConfigRow(
+                leading: const DsIcon(DsIcons.plug),
+                title: t.music.openApiStartFailed,
+                description: t.music.openApiStartFailedDesc,
+                control: DsButton(
+                  variant: DsButtonVariant.secondary,
+                  size: DsSize.sm,
+                  onPressed: () => ref.read(musicOpenApiProvider).resync?.call(),
+                  child: Text(t.common.retry),
                 ),
               ),
           ],

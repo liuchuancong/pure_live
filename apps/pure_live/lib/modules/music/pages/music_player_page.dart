@@ -188,8 +188,11 @@ final class _MusicPlayerPageState extends ConsumerState<MusicPlayerPage> {
                         ? Center(
                             child: DsEmptyState(
                               icon: const DsIcon(DsIcons.music),
-                              title: Text(t.music.searchIdleTitle),
-                              description: Text(t.music.searchIdleDescription),
+                              // The stage has no field to type into, so the
+                              // search page's “press enter” line would point
+                              // at an input that is not here.
+                              title: Text(t.music.playerIdleTitle),
+                              description: Text(t.music.playerIdleDescription),
                             ),
                           )
                         : Padding(

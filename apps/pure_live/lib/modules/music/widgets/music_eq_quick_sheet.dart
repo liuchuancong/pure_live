@@ -84,6 +84,9 @@ final class MusicEqQuickSheet extends ConsumerWidget {
               title: t.player.volume,
               value: muted ? 0 : volume,
               readout: muted ? t.player.mute : '${(volume * 100).round()}%',
+              // The visible figure is a percentage, so the spoken one is too —
+              // the bar's own slider speaks the same words.
+              semanticFormatter: (value) => '${(value * 100).round()}%',
               live: true,
               onChanged: (value) async {
                 await player.setVolume(value);

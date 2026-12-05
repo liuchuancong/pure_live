@@ -1676,6 +1676,8 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get searchHint => 'Search songs, artists or albums…';
 	@override String get searchIdleTitle => 'Search for a song';
 	@override String get searchIdleDescription => 'Type a title, an artist or an album and press enter.';
+	@override String get playerIdleTitle => 'Nothing playing yet';
+	@override String get playerIdleDescription => 'Pick a song from a list or search to start.';
 	@override String get noResultsTitle => 'No songs found';
 	@override String get noResultsDescription => 'Try another keyword.';
 	@override String get searchFailed => 'The search failed';
@@ -2174,6 +2176,8 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get openApiLan => 'Allow access from LAN';
 	@override String get openApiAddress => 'Service Address';
 	@override String get openApiCopy => 'Copy';
+	@override String get openApiStartFailed => 'The service could not start';
+	@override String get openApiStartFailedDesc => 'The port may be taken — pick another one or retry.';
 	@override String get syncModeMergeLocalRemote => 'Merge: local first';
 	@override String get syncModeMergeRemoteLocal => 'Merge: remote first';
 	@override String get syncModeOverwriteLocalRemote => 'Overwrite remote with local';
@@ -2208,6 +2212,7 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get tagEditSelectPic => 'Choose image';
 	@override String get tagEditSelectPicFailed => 'Reading the image failed';
 	@override String get tagEditRemovePic => 'Remove image';
+	@override String get tagEditUndoPic => 'Undo replacement';
 	@override String get tagEditClearLyric => 'Clear';
 	@override String get tagEditMatchOnline => 'Match online';
 	@override String get tagEditMatchLyricDone => 'Lyric matched';
@@ -2246,6 +2251,7 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get queueSaveAsPlaylist => 'Save as playlist';
 	@override String queueSaveAsPlaylistDesc({required int count}) => 'Shelve these ${count} queued songs as a new local playlist.';
 	@override String queueSavedAsPlaylist({required Object name, required int count}) => 'Saved “${name}” (${count} songs)';
+	@override String get queueSaveFailed => 'Could not save the playlist';
 	@override String get playlistCreateFailed => 'Could not create the playlist (limit reached or empty name)';
 	@override String get queueCleanup => 'Batch cleanup';
 	@override String queueClearPlayed({required int count}) => 'Clear played (${count})';
@@ -6881,6 +6887,8 @@ extension on TranslationsEn {
 			'music.searchHint' => 'Search songs, artists or albums…',
 			'music.searchIdleTitle' => 'Search for a song',
 			'music.searchIdleDescription' => 'Type a title, an artist or an album and press enter.',
+			'music.playerIdleTitle' => 'Nothing playing yet',
+			'music.playerIdleDescription' => 'Pick a song from a list or search to start.',
 			'music.noResultsTitle' => 'No songs found',
 			'music.noResultsDescription' => 'Try another keyword.',
 			'music.searchFailed' => 'The search failed',
@@ -7279,10 +7287,10 @@ extension on TranslationsEn {
 			'music.eqFxSurround' => 'Surround',
 			'music.eqFxSurroundDesc' => 'haas pseudo-surround from a small cross delay.',
 			'music.eqFxDynamics' => 'Compression & limiter',
-			'music.eqFxDynamicsDesc' => 'acompressor evens the peaks, alimiter guards the output.',
-			'music.eqFxReverb' => 'Reverb',
 			_ => null,
 		} ?? switch (path) {
+			'music.eqFxDynamicsDesc' => 'acompressor evens the peaks, alimiter guards the output.',
+			'music.eqFxReverb' => 'Reverb',
 			'music.eqFxReverbDesc' => 'aecho echo layering lays down a room\'s reverb tail.',
 			'music.eqFxPanner' => '3D surround',
 			'music.eqFxPannerDesc' => 'apulsator orbits the stereo image around the room.',
@@ -7381,6 +7389,8 @@ extension on TranslationsEn {
 			'music.openApiLan' => 'Allow access from LAN',
 			'music.openApiAddress' => 'Service Address',
 			'music.openApiCopy' => 'Copy',
+			'music.openApiStartFailed' => 'The service could not start',
+			'music.openApiStartFailedDesc' => 'The port may be taken — pick another one or retry.',
 			'music.syncModeMergeLocalRemote' => 'Merge: local first',
 			'music.syncModeMergeRemoteLocal' => 'Merge: remote first',
 			'music.syncModeOverwriteLocalRemote' => 'Overwrite remote with local',
@@ -7415,6 +7425,7 @@ extension on TranslationsEn {
 			'music.tagEditSelectPic' => 'Choose image',
 			'music.tagEditSelectPicFailed' => 'Reading the image failed',
 			'music.tagEditRemovePic' => 'Remove image',
+			'music.tagEditUndoPic' => 'Undo replacement',
 			'music.tagEditClearLyric' => 'Clear',
 			'music.tagEditMatchOnline' => 'Match online',
 			'music.tagEditMatchLyricDone' => 'Lyric matched',
@@ -7453,6 +7464,7 @@ extension on TranslationsEn {
 			'music.queueSaveAsPlaylist' => 'Save as playlist',
 			'music.queueSaveAsPlaylistDesc' => ({required int count}) => 'Shelve these ${count} queued songs as a new local playlist.',
 			'music.queueSavedAsPlaylist' => ({required Object name, required int count}) => 'Saved “${name}” (${count} songs)',
+			'music.queueSaveFailed' => 'Could not save the playlist',
 			'music.playlistCreateFailed' => 'Could not create the playlist (limit reached or empty name)',
 			'music.queueCleanup' => 'Batch cleanup',
 			'music.queueClearPlayed' => ({required int count}) => 'Clear played (${count})',
@@ -7789,14 +7801,14 @@ extension on TranslationsEn {
 			'recorder.scheduleStopAtEnd' => 'Stop recording at the window\'s end',
 			'recorder.scheduleStopAtEndDesc' => 'Off keeps a take running past the window until the stream ends.',
 			'recorder.scheduleEveryDay' => 'Every day',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.scheduleWorkdays' => 'Weekdays',
 			'recorder.scheduleWeekend' => 'Weekends',
 			'recorder.scheduleDayMon' => 'Mon',
 			'recorder.scheduleDayTue' => 'Tue',
 			'recorder.scheduleDayWed' => 'Wed',
 			'recorder.scheduleDayThu' => 'Thu',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.scheduleDayFri' => 'Fri',
 			'recorder.scheduleDaySat' => 'Sat',
 			'recorder.scheduleDaySun' => 'Sun',
@@ -8303,14 +8315,14 @@ extension on TranslationsEn {
 			'settings.sitesReset' => 'Reset',
 			'settings.sitesResetDesc' => 'Visibility, order and the preferred platform all return to what this build ships with.',
 			'settings.sitesGroupList' => 'Platforms',
+			_ => null,
+		} ?? switch (path) {
 			'settings.aboutVersion' => 'Version',
 			'settings.aboutProject' => 'Project home',
 			'settings.aboutLicense' => 'Licences',
 			'settings.aboutLicenseDesc' => 'The open-source packages this app builds on.',
 			'settings.themeSeed' => 'Accent colour',
 			'settings.themeSeedSystem' => 'Follow the system accent',
-			_ => null,
-		} ?? switch (path) {
 			'settings.themeSeedDescription' => 'Drives buttons, selection and emphasis.',
 			'settings.themeSeedDynamic' => 'Follow the system\'s dynamic colour',
 			'settings.themeSeedDynamicDescription' => 'On, the system picks the seed; off, you do.',
@@ -8817,14 +8829,14 @@ extension on TranslationsEn {
 			'settings.audioOutputAudiotrack' => 'AudioTrack (Android mixer, recommended)',
 			'settings.audioOutputAaudio' => 'AAudio (Android 8.0+, low latency)',
 			'settings.audioOutputOpensles' => 'OpenSL ES (Android legacy)',
+			_ => null,
+		} ?? switch (path) {
 			'settings.audioOutputAudiounit' => 'AudioUnit (iOS / macOS)',
 			'settings.audioOutputWasapi' => 'WASAPI (Windows default, recommended)',
 			'settings.audioOutputWin32' => 'win32 (waveOut, legacy)',
 			'settings.audioOutputSdl' => 'SDL (cross-platform fallback)',
 			'settings.audioOutputPcm' => 'PCM (dump to file, debugging)',
 			'settings.audioOutputAlsa' => 'ALSA (Linux, may claim the card)',
-			_ => null,
-		} ?? switch (path) {
 			'settings.audioOutputPipewire' => 'PipeWire (Linux new stack)',
 			'settings.audioOutputNull' => 'null (no audio, silent debugging)',
 			'settings.videoSync' => 'Video sync mode (--video-sync)',
@@ -9331,14 +9343,14 @@ extension on TranslationsEn {
 			'settings.roomCardShowAvatar' => 'Anchor avatar',
 			'settings.roomCardShowAnchor' => 'Anchor name',
 			'settings.roomCardShowPlatform' => 'Platform',
+			_ => null,
+		} ?? switch (path) {
 			'settings.roomCardShowAudience' => 'Heat',
 			'settings.roomCardReplay' => 'Replay',
 			'settings.roomCardResetCurrent' => 'Restore the default details',
 			'settings.roomCardResetConfirmTitle' => 'Restore the default details?',
 			'settings.roomCardResetConfirmBody' => 'Every detail goes back to its default; the current choices are lost.',
 			'settings.backgroundPreviewMedia' => 'Preview',
-			_ => null,
-		} ?? switch (path) {
 			'settings.backgroundCopyColor' => 'Copy color value',
 			'settings.backgroundCopyGradient' => 'Copy gradient',
 			'settings.backgroundCopyAddress' => 'Copy address',
@@ -9845,14 +9857,14 @@ extension on TranslationsEn {
 			'vod.regionFood' => 'Food',
 			'vod.regionAutomotive' => 'Automotive',
 			'vod.regionFashion' => 'Fashion & Beauty',
+			_ => null,
+		} ?? switch (path) {
 			'vod.regionSports' => 'Sports',
 			'vod.regionAnimals' => 'Animals',
 			'vod.search' => 'Search',
 			'vod.home' => 'Home',
 			'vod.personal' => 'Personal',
 			'vod.searchKindVideo' => 'Videos',
-			_ => null,
-		} ?? switch (path) {
 			'vod.searchKindBangumi' => 'Anime',
 			'vod.searchKindCinema' => 'Films',
 			'vod.searchKindUser' => 'Users',

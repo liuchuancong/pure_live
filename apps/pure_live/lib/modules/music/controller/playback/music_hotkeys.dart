@@ -282,7 +282,15 @@ final class MusicHotkeyConfig {
     if (combo == null) {
       assignments.remove(action);
     } else {
-      assignments.removeWhere((_, held) => held == combo);
+      assignments.removeWhere((_, held) {
+        if (held == combo) return true;
+        // Equal serialization is not the only collision: `mod+8` and
+        // `ctrl+8` spell differently in storage yet land on the same
+        // SingleActivator on every non-Apple platform, and a table with
+        // both would let the later assignment silently win.
+        final heldActivator = held.activator;
+        return heldActivator != null && heldActivator == combo.activator;
+      });
       assignments[action] = combo;
     }
     return MusicHotkeyConfig(enabled: enabled, globalEnabled: globalEnabled, assignments: assignments);
@@ -446,9 +454,16 @@ Future<void> runMusicHotkeyAction(MusicHotkeyTargets targets, String actionName)
       case MusicHotkeyAction.prev:
         await player.previous();
       case MusicHotkeyAction.seekBackward:
-        await player.seek(state.position - const Duration(seconds: 5));
+        // Near a track's head the subtraction would go negative and the
+        // engine's refusal would land as a silent log — every player clamps
+        // this to zero.
+        final back = state.position - const Duration(seconds: 5);
+        await player.seek(back < Duration.zero ? Duration.zero : back);
       case MusicHotkeyAction.seekForward:
-        await player.seek(state.position + const Duration(seconds: 5));
+        // An unknown duration (zero, a stream still loading) leaves forward
+        // seek alone; a known one keeps the jump inside the track.
+        final forward = state.position + const Duration(seconds: 5);
+        await player.seek(state.duration > Duration.zero && forward > state.duration ? state.duration : forward);
       case MusicHotkeyAction.volumeUp:
         await player.setVolume((state.volume + 0.05).clamp(0.0, 1.0));
       case MusicHotkeyAction.volumeDown:

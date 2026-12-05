@@ -1,10 +1,12 @@
 import 'dart:async' show Timer, unawaited;
 import 'dart:convert' show jsonEncode;
-import 'dart:io' show ContentType, HttpRequest, HttpResponse, HttpServer, InternetAddress;
+import 'dart:io'
+    show ContentType, HttpRequest, HttpResponse, HttpServer, InternetAddress, InternetAddressType, NetworkInterface;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 
+import 'package:pure_live/app/logging/app_log.dart';
 import 'package:pure_live/modules/music/controller/library/music_library.dart'
     show MusicFavouritesController, musicFavouritesProvider, musicTrackKey;
 import 'package:pure_live/modules/music/controller/playback/music_playback.dart';
@@ -163,11 +165,42 @@ final class MusicOpenApi {
   /// Whether the endpoint is answering.
   bool get running => _server != null;
 
-  /// The address the endpoint answers on, the reference's status line.
+  /// Re-arms the endpoint without touching the persisted switches — the
+  /// settings page's retry for a start that could not bind. The provider
+  /// hands its own resync over; null until that lands.
+  void Function()? resync;
+
+  /// The address the endpoint answers on, the reference's status line. A LAN
+  /// bind sits on `0.0.0.0`, which no other device can dial — the status line
+  /// and its copy button name the machine's LAN address instead (resolved at
+  /// bind time, the one async moment this sync status line has).
   String address(int port) {
     if (!running) return '';
-    final host = _server?.address.address ?? '127.0.0.1';
+    final bound = _server?.address;
+    final host = switch (bound) {
+      null => '127.0.0.1',
+      _ when bound == InternetAddress.anyIPv4 => _lanHost ?? bound.address,
+      _ => bound.address,
+    };
     return 'http://$host:$port';
+  }
+
+  /// The machine's LAN address at bind time, or null when the loopback is
+  /// the only road or the platform keeps its interfaces to itself.
+  String? _lanHost;
+
+  /// The machine's first site-local IPv4 address, or null.
+  Future<String?> _resolveLanHost() async {
+    try {
+      for (final interface in await NetworkInterface.list(type: InternetAddressType.IPv4)) {
+        for (final address in interface.addresses) {
+          if (!address.isLoopback) return address.address;
+        }
+      }
+    } on Object {
+      // No interface walk — the bind's own name is the honest fallback.
+    }
+    return null;
   }
 
   /// Binds the endpoint on [port] — the loopback alone, or every interface
@@ -175,6 +208,7 @@ final class MusicOpenApi {
   Future<void> start(int port, {required bool lan}) async {
     await stop();
     _server = await HttpServer.bind(lan ? InternetAddress.anyIPv4 : InternetAddress.loopbackIPv4, port);
+    _lanHost = lan ? await _resolveLanHost() : null;
     _server!.listen((request) async {
       try {
         await _serve(request);
@@ -188,6 +222,7 @@ final class MusicOpenApi {
   Future<void> stop() async {
     final server = _server;
     _server = null;
+    _lanHost = null;
     _subscribers.clear();
     await server?.close(force: true);
   }
@@ -436,6 +471,11 @@ final class MusicOpenApi {
     try {
       document = await _loadLyric();
     } on Object {
+      // The latched key would otherwise answer every later push for this
+      // song without retrying: the player page's loader has a force path,
+      // this read does not, so a single failed fetch must not become “this
+      // song has no lyric” for the whole track.
+      if (key == _lyricKey) _lyricKey = null;
       return null;
     }
     if (key != _lyricKey) return null;
@@ -502,15 +542,27 @@ final musicOpenApiProvider = Provider<MusicOpenApi>((ref) {
   var syncing = Future<void>.value();
   Future<void> sync() async {
     if (!ref.mounted) return;
+    final latch = ref.read(musicOpenApiStartFailedProvider.notifier);
     try {
       if (ref.read(musicOpenApiGateProvider)) {
         await api.start(ref.read(musicOpenApiPortProvider), lan: ref.read(musicOpenApiLanProvider));
+        latch.failed = false;
       } else {
         await api.stop();
+        latch.failed = false;
       }
-    } on Object {
+    } on Object catch (error) {
       // A port can be occupied temporarily; the deferred retry below gets
       // another attempt without taking the player down with the endpoint.
+      // The failure is not silent, though: the gate stays on while nothing
+      // answers, so the settings page is told and the log keeps the reason.
+      latch.failed = true;
+      appLog
+          .forCategory('music.open_api')
+          .warning(
+            'the endpoint could not bind',
+            fields: {'port': ref.read(musicOpenApiPortProvider), 'error': '$error'},
+          );
     }
   }
 
@@ -519,6 +571,7 @@ final musicOpenApiProvider = Provider<MusicOpenApi>((ref) {
   }
 
   scheduleSync();
+  api.resync = scheduleSync;
   // The one deferred retry: cancelled on rebuild so a disposed ref never
   // runs it.
   final retry = Timer(const Duration(seconds: 2), scheduleSync);
@@ -530,6 +583,7 @@ final musicOpenApiProvider = Provider<MusicOpenApi>((ref) {
     ..listen(musicFavouritesProvider, (_, _) => api.pushPlayerStatus())
     ..onDispose(() {
       retry.cancel();
+      api.resync = null;
       unawaited(api.stop());
     });
   return api;
@@ -538,3 +592,17 @@ final musicOpenApiProvider = Provider<MusicOpenApi>((ref) {
 final musicOpenApiGateProvider = NotifierProvider<MusicOpenApiGate, bool>(MusicOpenApiGate.new);
 final musicOpenApiPortProvider = NotifierProvider<MusicOpenApiPort, int>(MusicOpenApiPort.new);
 final musicOpenApiLanProvider = NotifierProvider<MusicOpenApiLan, bool>(MusicOpenApiLan.new);
+
+/// Whether the last gate-asked start could not bind. The settings page reads
+/// it so a dead endpoint stops pretending to be on; every later sync — a
+/// gate, port or LAN change — rewrites it.
+final musicOpenApiStartFailedProvider = NotifierProvider<_MusicOpenApiStartFailed, bool>(_MusicOpenApiStartFailed.new);
+
+final class _MusicOpenApiStartFailed extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  /// True after a bind that refused; false once the endpoint answers again.
+  // ignore: avoid_setters_without_getters
+  set failed(bool value) => state = value;
+}

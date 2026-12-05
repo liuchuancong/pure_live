@@ -172,7 +172,11 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
                 DsListRow(
                   leading: const DsIcon(DsIcons.timer),
                   title: Text(t.music.sleepMinutes(count: minutes)),
-                  trailing: !afterCurrent && remaining != null && remaining.inMinutes == minutes
+                  // The remaining time is a live countdown: by the time the
+                  // sheet opens, a 15-minute pick has almost always ticked to
+                  // 14:59, and a whole-minutes compare would check nothing.
+                  // Rounding up names the row the viewer actually chose.
+                  trailing: !afterCurrent && remaining != null && (remaining.inMilliseconds / 60000).ceil() == minutes
                       ? const DsIcon(DsIcons.check)
                       : null,
                   onPressed: () {

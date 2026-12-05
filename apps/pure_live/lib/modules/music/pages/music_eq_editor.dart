@@ -339,7 +339,12 @@ final class _EqBandHandleState extends State<_EqBandHandle> {
           },
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTapDown: widget.enabled
+            // The set fires on tap-up, not tap-down: a down fires before the
+            // arena rules — a scroll that starts on the board would already
+            // have written the touch's height into the persisted gain (and
+            // cleared the preset) while the scroll went on to win. Only a tap
+            // that actually wins the arena means “set here”.
+            onTapUp: widget.enabled
                 ? (details) => widget.onChanged(_gainOf(details.localPosition.dy, widget.size.height))
                 : null,
             onDoubleTap: widget.enabled ? () => widget.onChanged(0) : null,

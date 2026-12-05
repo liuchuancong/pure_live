@@ -577,9 +577,10 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
                 onSubmitted: (value) {
                   // The submit commits at once: the pending debounce ask drops
                   // and the overlay closes because the word is the query now.
+                  // _runSearch is the one commit path, so the ask also lands
+                  // on a fresh first page like the history/hot-word entries.
                   _suggestDebounce?.cancel();
-                  setState(() => _typed = value);
-                  unawaited(controller.search(value));
+                  _runSearch(value, controller);
                 },
               ),
             ),

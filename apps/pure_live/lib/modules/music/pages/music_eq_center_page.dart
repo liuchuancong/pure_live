@@ -69,7 +69,11 @@ final class MusicEqCenterPage extends ConsumerWidget {
                   Expanded(
                     child: Text(
                       t.music.eqApplyFailed,
-                      style: theme.typography.caption.copyWith(color: colors.danger.fill),
+                      // Body ink reads danger.text: the fill is a surface
+                      // paint and its contrast as body ink falls short of the
+                      // floor — the settings page carries the same banner in
+                      // text for the same reason.
+                      style: theme.typography.caption.copyWith(color: colors.danger.text),
                     ),
                   ),
                 ],

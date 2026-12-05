@@ -399,11 +399,21 @@ final class _EditTagsDialogState extends ConsumerState<_EditTagsDialog> {
                         DsButton(
                           variant: DsButtonVariant.secondary,
                           size: DsSize.sm,
+                          // Two verbs share one slot: over a matched or picked
+                          // replacement the tap undoes that choice and the
+                          // file's own cover shows again; only a tap over the
+                          // file's own picture means the embedded cover goes.
+                          // Collapsing both into one removal would wipe the
+                          // original cover the moment the viewer regrets a
+                          // match — a write the file cannot undo.
                           onPressed: () => setState(() {
-                            _newPicture = null;
-                            _removedPicture = true;
+                            if (_newPicture != null) {
+                              _newPicture = null;
+                            } else {
+                              _removedPicture = true;
+                            }
                           }),
-                          child: Text(t.music.tagEditRemovePic),
+                          child: Text(_newPicture != null ? t.music.tagEditUndoPic : t.music.tagEditRemovePic),
                         ),
                     ],
                   ),

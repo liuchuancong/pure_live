@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:app_links/app_links.dart';
+import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:pure_live/app/logging/app_log.dart';
+import 'package:pure_live/app/routing/navigation/root_navigator.dart' show rootNavigatorKey;
 import 'package:pure_live/modules/music/controller/music_deeplink.dart';
 
 /// Delivers `lxmusic://` links from the operating system to the music
@@ -11,9 +13,10 @@ import 'package:pure_live/modules/music/controller/music_deeplink.dart';
 ///
 /// The OS hands the app one link at cold start and any number while running;
 /// app_links folds both into one stream, which this binding forwards to
-/// `handleMusicDeeplink`. A failed link logs — there is no window to show a
-/// toast in yet when the app was launched by the link, and the dispatcher's
-/// own errors are already user-shaped strings.
+/// `handleMusicDeeplink`. A failed link says why when there is a window to
+/// say it in (the messages are the dispatcher's user-shaped diagnostics, the
+/// same ink the pages show raw errors in) and logs either way — a cold
+/// start has no overlay yet, so the log is all it gets.
 final class MusicDeeplinkBinding {
   /// Creates the binding; the ref lives for the process (the app root starts
   /// this once and never disposes it).
@@ -37,6 +40,12 @@ final class MusicDeeplinkBinding {
 
     if (message != null) {
       appLog.forCategory('music.deeplink').warning('the link was rejected', fields: {'reason': message});
+      // A tap in a running app that ends in silence reads as a dead link;
+      // the message exists precisely so something can show it.
+      final context = rootNavigatorKey.currentContext;
+      if (context != null && context.mounted) {
+        showDsToast(context: context, title: message, status: DsStatus.danger);
+      }
     }
   }
 

@@ -514,11 +514,18 @@ final class MusicQueuePanelState extends ConsumerState<MusicQueuePanel> {
     }
     final added = await playlists.addTracks(created.id, queue);
     if (!context.mounted) return;
-    showDsToast(
-      context: context,
-      title: added > 0 ? t.music.queueSavedAsPlaylist(name: name, count: added) : t.music.playlistExists,
-      status: added > 0 ? DsStatus.success : DsStatus.info,
-    );
+    // The playlist was created empty a line ago, so zero writes cannot mean
+    // “already there” — only the store refusing. Saying “name exists” would
+    // both misreport the failure and hide it.
+    if (added > 0) {
+      showDsToast(
+        context: context,
+        title: t.music.queueSavedAsPlaylist(name: name, count: added),
+        status: DsStatus.success,
+      );
+    } else {
+      showDsToast(context: context, title: t.music.queueSaveFailed, status: DsStatus.danger);
+    }
   }
 
   /// Walks the list to the song on air, once the frame laid it out.

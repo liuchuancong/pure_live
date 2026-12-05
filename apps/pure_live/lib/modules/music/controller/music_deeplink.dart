@@ -3,7 +3,7 @@ import 'dart:convert' show jsonDecode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 
-import 'package:pure_live/modules/music/controller/browse/music_search.dart' show musicSearchProvider;
+import 'package:pure_live/modules/music/controller/browse/music_search.dart' show musicSearchHandoffProvider;
 import 'package:pure_live/modules/music/controller/library/music_dislikes.dart' show musicDislikesProvider;
 import 'package:pure_live/modules/music/controller/library/music_library.dart' show musicFavouritesProvider;
 import 'package:pure_live/modules/music/controller/music_source.dart' show musicSourceProvider;
@@ -306,7 +306,11 @@ MusicDeeplinkAction _parseSonglistLink(String action, List<String> paths, Map<St
 Future<void> executeMusicDeeplink(Ref ref, MusicDeeplinkAction action) async {
   switch (action) {
     case MusicDeeplinkSearch(:final keywords):
-      await ref.read(musicSearchProvider.notifier).search(keywords);
+      // The word walks the toolbar's road: the handoff moves the featured
+      // page onto its search view and fills the field, so the answer lands
+      // where the viewer is looking — a direct search call would update a
+      // tab the link never opened.
+      ref.read(musicSearchHandoffProvider.notifier).hand(keywords);
 
     case MusicDeeplinkPlay(:final track):
       await ref.read(musicPlayerProvider.notifier).play(track);

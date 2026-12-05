@@ -4682,6 +4682,12 @@ class Translations$music$zh_CN {
 	/// zh-CN: '输入歌名、歌手或专辑，按回车开始搜索。'
 	String get searchIdleDescription => '输入歌名、歌手或专辑，按回车开始搜索。';
 
+	/// zh-CN: '还没有播放的歌曲'
+	String get playerIdleTitle => '还没有播放的歌曲';
+
+	/// zh-CN: '从列表或搜索里选一首歌开始。'
+	String get playerIdleDescription => '从列表或搜索里选一首歌开始。';
+
 	/// zh-CN: '没有找到歌曲'
 	String get noResultsTitle => '没有找到歌曲';
 
@@ -6176,6 +6182,12 @@ class Translations$music$zh_CN {
 	/// zh-CN: '复制'
 	String get openApiCopy => '复制';
 
+	/// zh-CN: '服务启动失败'
+	String get openApiStartFailed => '服务启动失败';
+
+	/// zh-CN: '端口可能被占用，换个端口或点击重试。'
+	String get openApiStartFailedDesc => '端口可能被占用，换个端口或点击重试。';
+
 	/// zh-CN: '合并（本地优先）'
 	String get syncModeMergeLocalRemote => '合并（本地优先）';
 
@@ -6277,6 +6289,9 @@ class Translations$music$zh_CN {
 
 	/// zh-CN: '移除图片'
 	String get tagEditRemovePic => '移除图片';
+
+	/// zh-CN: '撤销替换'
+	String get tagEditUndoPic => '撤销替换';
 
 	/// zh-CN: '清空'
 	String get tagEditClearLyric => '清空';
@@ -6391,6 +6406,9 @@ class Translations$music$zh_CN {
 
 	/// zh-CN: '已保存「{name}」（{count: int} 首）'
 	String queueSavedAsPlaylist({required Object name, required int count}) => '已保存「${name}」（${count} 首）';
+
+	/// zh-CN: '歌单保存失败，请重试。'
+	String get queueSaveFailed => '歌单保存失败，请重试。';
 
 	/// zh-CN: '歌单创建失败（数量已达上限或名称无效）'
 	String get playlistCreateFailed => '歌单创建失败（数量已达上限或名称无效）';
@@ -16680,6 +16698,8 @@ extension on Translations {
 			'music.searchHint' => '搜索歌曲、歌手或专辑…',
 			'music.searchIdleTitle' => '搜一首歌',
 			'music.searchIdleDescription' => '输入歌名、歌手或专辑，按回车开始搜索。',
+			'music.playerIdleTitle' => '还没有播放的歌曲',
+			'music.playerIdleDescription' => '从列表或搜索里选一首歌开始。',
 			'music.noResultsTitle' => '没有找到歌曲',
 			'music.noResultsDescription' => '换个关键词试试。',
 			'music.searchFailed' => '搜索失败',
@@ -17078,10 +17098,10 @@ extension on Translations {
 			'music.eqFxSurround' => '环境声场',
 			'music.eqFxSurroundDesc' => 'haas 交叉延迟伪环绕。',
 			'music.eqFxDynamics' => '动态压缩与限幅',
-			'music.eqFxDynamicsDesc' => 'acompressor 平滑峰值，alimiter 守住输出上限。',
-			'music.eqFxReverb' => '混响',
 			_ => null,
 		} ?? switch (path) {
+			'music.eqFxDynamicsDesc' => 'acompressor 平滑峰值，alimiter 守住输出上限。',
+			'music.eqFxReverb' => '混响',
 			'music.eqFxReverbDesc' => 'aecho 回声叠加，铺出房间混响尾音。',
 			'music.eqFxPanner' => '3D 环绕',
 			'music.eqFxPannerDesc' => 'apulsator 声像绕场旋转，模拟现场包围感。',
@@ -17180,6 +17200,8 @@ extension on Translations {
 			'music.openApiLan' => '允许来自局域网的访问',
 			'music.openApiAddress' => '服务地址',
 			'music.openApiCopy' => '复制',
+			'music.openApiStartFailed' => '服务启动失败',
+			'music.openApiStartFailedDesc' => '端口可能被占用，换个端口或点击重试。',
 			'music.syncModeMergeLocalRemote' => '合并（本地优先）',
 			'music.syncModeMergeRemoteLocal' => '合并（远端优先）',
 			'music.syncModeOverwriteLocalRemote' => '以本地覆盖远端',
@@ -17214,6 +17236,7 @@ extension on Translations {
 			'music.tagEditSelectPic' => '选择图片',
 			'music.tagEditSelectPicFailed' => '图片读取失败',
 			'music.tagEditRemovePic' => '移除图片',
+			'music.tagEditUndoPic' => '撤销替换',
 			'music.tagEditClearLyric' => '清空',
 			'music.tagEditMatchOnline' => '在线匹配',
 			'music.tagEditMatchLyricDone' => '歌词匹配成功',
@@ -17252,6 +17275,7 @@ extension on Translations {
 			'music.queueSaveAsPlaylist' => '存为歌单',
 			'music.queueSaveAsPlaylistDesc' => ({required int count}) => '把当前队列的 ${count} 首歌保存为一个新的本地歌单。',
 			'music.queueSavedAsPlaylist' => ({required Object name, required int count}) => '已保存「${name}」（${count} 首）',
+			'music.queueSaveFailed' => '歌单保存失败，请重试。',
 			'music.playlistCreateFailed' => '歌单创建失败（数量已达上限或名称无效）',
 			'music.queueCleanup' => '批量清理',
 			'music.queueClearPlayed' => ({required int count}) => '清除已播放（${count}）',
@@ -17588,14 +17612,14 @@ extension on Translations {
 			'recorder.scheduleStopAtEnd' => '窗口结束时停止录制',
 			'recorder.scheduleStopAtEndDesc' => '关闭时，窗口结束仍在录制的任务会继续录到流结束。',
 			'recorder.scheduleEveryDay' => '每天',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.scheduleWorkdays' => '工作日',
 			'recorder.scheduleWeekend' => '周末',
 			'recorder.scheduleDayMon' => '一',
 			'recorder.scheduleDayTue' => '二',
 			'recorder.scheduleDayWed' => '三',
 			'recorder.scheduleDayThu' => '四',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.scheduleDayFri' => '五',
 			'recorder.scheduleDaySat' => '六',
 			'recorder.scheduleDaySun' => '日',
@@ -18102,14 +18126,14 @@ extension on Translations {
 			'settings.sitesReset' => '重置',
 			'settings.sitesResetDesc' => '显示、顺序与首选平台都回到应用自带的默认。',
 			'settings.sitesGroupList' => '平台',
+			_ => null,
+		} ?? switch (path) {
 			'settings.aboutVersion' => '版本',
 			'settings.aboutProject' => '项目主页',
 			'settings.aboutLicense' => '开源许可',
 			'settings.aboutLicenseDesc' => '本应用使用的开源组件。',
 			'settings.themeSeed' => '主题色',
 			'settings.themeSeedSystem' => '跟随系统取色',
-			_ => null,
-		} ?? switch (path) {
 			'settings.themeSeedDescription' => '用于按钮、选中态和强调色。',
 			'settings.themeSeedDynamic' => '跟随系统动态取色',
 			'settings.themeSeedDynamicDescription' => '开启时由系统取色，关闭可自选。',
@@ -18616,14 +18640,14 @@ extension on Translations {
 			'settings.audioOutputAudiotrack' => 'AudioTrack（Android 系统混音器，推荐）',
 			'settings.audioOutputAaudio' => 'AAudio（Android 8.0+，低延迟）',
 			'settings.audioOutputOpensles' => 'OpenSL ES（Android 旧通道，兼容用）',
+			_ => null,
+		} ?? switch (path) {
 			'settings.audioOutputAudiounit' => 'AudioUnit（iOS / macOS）',
 			'settings.audioOutputWasapi' => 'WASAPI（Windows 默认通道，推荐）',
 			'settings.audioOutputWin32' => 'win32（waveOut 旧通道）',
 			'settings.audioOutputSdl' => 'SDL（跨平台兜底）',
 			'settings.audioOutputPcm' => 'PCM（原始数据转储到文件，调试用）',
 			'settings.audioOutputAlsa' => 'ALSA（Linux 直通，可能独占声卡）',
-			_ => null,
-		} ?? switch (path) {
 			'settings.audioOutputPipewire' => 'PipeWire（Linux 新声音栈）',
 			'settings.audioOutputNull' => 'null（不输出声音，静音调试）',
 			'settings.videoSync' => '视频同步模式 (--video-sync)',
@@ -19130,14 +19154,14 @@ extension on Translations {
 			'settings.roomCardShowAvatar' => '主播头像',
 			'settings.roomCardShowAnchor' => '主播名称',
 			'settings.roomCardShowPlatform' => '平台显示',
+			_ => null,
+		} ?? switch (path) {
 			'settings.roomCardShowAudience' => '热度',
 			'settings.roomCardReplay' => '回放',
 			'settings.roomCardResetCurrent' => '恢复默认显示',
 			'settings.roomCardResetConfirmTitle' => '恢复默认显示？',
 			'settings.roomCardResetConfirmBody' => '所有显示项回到默认，当前选择会丢失。',
 			'settings.backgroundPreviewMedia' => '预览',
-			_ => null,
-		} ?? switch (path) {
 			'settings.backgroundCopyColor' => '复制色值',
 			'settings.backgroundCopyGradient' => '复制渐变',
 			'settings.backgroundCopyAddress' => '复制地址',
@@ -19644,14 +19668,14 @@ extension on Translations {
 			'vod.regionFood' => '美食',
 			'vod.regionAutomotive' => '汽车',
 			'vod.regionFashion' => '时尚美妆',
+			_ => null,
+		} ?? switch (path) {
 			'vod.regionSports' => '体育运动',
 			'vod.regionAnimals' => '动物',
 			'vod.search' => '搜索',
 			'vod.home' => '主页',
 			'vod.personal' => '个人',
 			'vod.searchKindVideo' => '视频',
-			_ => null,
-		} ?? switch (path) {
 			'vod.searchKindBangumi' => '番剧',
 			'vod.searchKindCinema' => '影视',
 			'vod.searchKindUser' => '用户',

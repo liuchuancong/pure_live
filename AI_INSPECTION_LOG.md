@@ -2,9 +2,15 @@
 
 > 每 20 分钟一轮、按 A–G 队列循环：A music · B live(popular/favorites/history/areas/search) ·
 > C live(multiview/recorder/room)+iptv · D vod+huya · E hongguo+bilimusic ·
-> F layouts/settings/公共组件 · G 复检收口。只保留最近有效记录：九个循环均已压缩为
+> F layouts/settings/公共组件 · G 复检收口。只保留最近有效记录：九个完整循环均已压缩为
 > 摘要表（A–G），旁路/第二执行器明细并入对应表行
 > （明细见各自 commit 与 DEVIATIONS.md）。同窗口双执行器的记录按对账如实并档。
+
+## 第十循环（进行中，逐轮追加）
+
+| 轮次 | 范围 / commit | 修复要点 |
+|---|---|---|
+| A | music 第十遍（18 dart + 2 i18n + 3 生成，四只读代理分片全模块 pages/views/widgets/控制器；DEVIATIONS 未动；见本轮 commit） | P1×1 EQ 十段板整列 tap 用 onTapDown（tap-down 先于手势竞技场裁决，滚动起手即把触点纵位写进已持久化频段增益并清预设归属）→ 移 onTapUp 只在赢得竞技场时落值；P2×4：library 搜索框 onSubmitted 手写提交绕过 _runSearch 的 _asked=1 重置（宽屏新答案直接落旧页码）→ 统一走 _runSearch、songlists 重复歌曲对话框 removeTracks bool 被弃（写失败仍弹已移除 N 首假成功）→ 照 _removeSelected 范式消费 bool、在线广场筛选/翻页/滚动两条动线整体丢失（详情往返+tab 翻转整树换替 browse 四字段全回默认，grid 无 key）→ MusicOnlineBrowseHand 提升至 songlists 页持有 + grid 补 PageStorageKey('music-online-plaza')、Open API 端口绑定失败静默（sync on Object 吞 bind 异常=开关亮/地址行消失/无提示永不重试）→ musicOpenApiStartFailedProvider 失败位 + 设置页失败行带重试（resync 直通 scheduleSync，新键 openApiStartFailed/Desc 双语）+ appLog warning；P3×14：deeplink 搜索直呼 searchProvider 不走导航/交接（结果写进用户看不到的标签页）→ hand 交接切换视图填词、deeplink 失败 message 契约被唯一调用方丢弃（前台无声）→ rootNavigatorKey.currentContext 在位即 danger toast（冷启动无 overlay 仍仅日志）、播放页空态复用搜索页文案指挥去不存在的输入框 → 新键 playerIdleTitle/Description、playAll setQueue 分支不夹取 index（songlist 链接 index 直通引擎）→ 与 _pick 分支同款 clamp、热键 seekBackward 负位置静默失效 → 钳零/forward 夹 track 尾、withAssignment 只按 serialize 抢占（mod+8/ctrl+8 非 Apple 同键互覆）→ activator 等价比较、Open API LAN 地址显示/复制 0.0.0.0 → bind 时解析本机站点内 IPv4、_lyricFor 拉取失败缓存为整首空词 → catch 回滚 _lyricKey、EQ 总开关关时响度探针连带被丢（UI 开关仍亮 meter 永空条，typed 与 lavfi 两方言不一致）→ 探针提至 enabled 短路前、tag 写入原地整文件重写无原子性 → temp+rename（新 _writeAtomically，失败清 tmp 保原文件）、tag 编辑「移除图片」一钮混并两语义（匹配后悔即静默毁原内嵌封面）→ 分支撤销替换（新键 tagEditUndoPic）、播放条睡眠菜单勾选 inMinutes 整分比较（计时 1s 后任何档都不勾）→ ceil 匹配、队列存为歌单 added==0 弹「歌单已存在」假话（新建空歌单不可能已含歌=写盘失败）→ 新键 queueSaveFailed danger、EQ 快捷面板音量滑杆缺 semanticFormatter → 补 % 口径、音效行 costText 不识 lookahead（响度/动态两行渲染悬空「注意：」）→ 并入 latency 分支、panner 深度读数超引擎钳 2（滑杆后 1/3 读数区≠听感区）→ 同款 clamp(0.1,2)、eq_center 失败横幅正文 danger.fill（同文案同页设置侧 danger.text 且注释自书 fill 对比度不达标）→ 改 text；核实不改：music_downloads/local/mine/charts/playlist_card/discover 四态与泄漏零缺口、settings_pane 其余 2.8k 行（弹窗 field 全 dispose/破坏确认全覆盖）、bar 三档断点契约与 dock 安全员、 Deeplink 英文原文消息（failure_text 原文即诊断既定设计）；横切面：裸 showDialog 0/硬编码用户可见中文 0/钉死 fontSize 全豁免类/toast 极性除已修项全对/slang 成功（6 新键双语）；dart format 18+3 文件（4 changed 后归零）；dart analyze lib No issues found!（全量）；未做运行时视觉验证，等用户构建后实测 |
 
 ## 第九循环摘要（A–G） — 2026-12-06 完成
 

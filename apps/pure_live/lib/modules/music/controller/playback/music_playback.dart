@@ -960,11 +960,13 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
     _queueEpoch++;
 
     if (incoming.isNotEmpty && _sameQueue(incoming)) {
+      // Both handoffs clamp alike: a link-carried index (a songlist link
+      // hands one straight through) must not run past either engine path.
       await _pick(index.clamp(0, incoming.length - 1));
       return;
     }
 
-    await _audio.setQueue(incoming, startIndex: index);
+    await _audio.setQueue(incoming, startIndex: index.clamp(0, incoming.length - 1));
     _holdSound();
   }
 

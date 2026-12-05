@@ -129,7 +129,24 @@ Future<void> _writeMp3(
     ..add(body)
     ..add(v1 == null ? const <int>[] : _refreshV1(v1, title, artist, album));
 
-  await file.writeAsBytes(out.takeBytes(), flush: true);
+  await _writeAtomically(file, out.takeBytes());
+}
+
+/// Lands [bytes] on [file] without ever exposing a half-written original:
+/// the body goes to a sibling temp file first and only a successful rename —
+/// atomic within one directory — replaces the user's file. A crash or a full
+/// disk mid-write keeps the old track instead of a truncated one, and this
+/// dialog being the only writer means there is no other hand to lose the
+/// bytes to.
+Future<void> _writeAtomically(File file, List<int> bytes) async {
+  final temp = File('${file.path}.tmp');
+  try {
+    await temp.writeAsBytes(bytes, flush: true);
+    await temp.rename(file.path);
+  } on Object {
+    if (temp.existsSync()) temp.deleteSync();
+    rethrow;
+  }
 }
 
 Uint8List _refreshV1(Uint8List old, String? title, String? artist, String? album) {
@@ -245,7 +262,7 @@ Future<void> _writeFlac(
       ..add(content);
   }
   out.add(Uint8List.sublistView(bytes, audioStart));
-  await file.writeAsBytes(out.takeBytes(), flush: true);
+  await _writeAtomically(file, out.takeBytes());
 }
 
 Uint8List _vorbisComment(String? title, String? artist, String? album, String? lyric) {

@@ -44,15 +44,16 @@ import 'package:pure_live/modules/music/controller/playback/eq/music_eq_config.d
 /// in the chain the meter's stream stays silent, which is why the switch
 /// lives with the chain it feeds.
 List<AudioEffect> musicEqAudioEffects(MusicEqConfig config) {
-  if (!config.enabled) return const <AudioEffect>[];
-
   final effects = <AudioEffect>[];
 
-  // The analysis probe measures what the finished chain produces, so it is
-  // the last stage: everything the viewer hears is what it reads.
+  // The analysis probe outlives the master switch: it measures, it does not
+  // shape, and the meter's switch reads `analysis` alone — dropping the
+  // probe with the chain would leave that switch promising a meter that
+  // never speaks. (The lavfi dialect keeps the probe on the same terms.)
   if (config.analysis) {
     effects.add(const Ebur128Effect(enabled: true, metadata: true));
   }
+  if (!config.enabled) return effects;
 
   // The enhancement effects, in the chain order the DSP layer documents:
   // loudness settles the level first, tonal shapes next, the stereo-field

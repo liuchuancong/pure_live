@@ -133,13 +133,41 @@ final class MusicDetailBackRow extends StatelessWidget {
   }
 }
 
+/// The plaza's chosen view — sort, category, tag and fetched-page depth —
+/// held by the songlists page: a detail round-trip or a 我的/在线 tab flip
+/// unmounts the browser, and without a hand the viewer lands back on the
+/// plaza's defaults with the wall scrolled to its top.
+final class MusicOnlineBrowseHand {
+  /// The sort tab; null waits for the sorts to name the first.
+  String? order;
+
+  /// The category group; empty is the hot tags.
+  String group = '';
+
+  /// The tag; null waits for the chips to name the first.
+  String? tag;
+
+  /// How many pages are wanted.
+  int page = 1;
+}
+
 /// The 在线歌单 browser: hot tags as chips, one page row per fetched page,
 /// a load-more at the end. A source without the capability says so plainly
 /// instead of showing an empty list.
 ///
 /// The 歌单 page shows it under the 我的/在线 tabs.
 final class MusicOnlinePlaylistBrowse extends ConsumerStatefulWidget {
-  const MusicOnlinePlaylistBrowse({required this.onOpen, this.mineCount = 0, this.onBackToMine, super.key});
+  const MusicOnlinePlaylistBrowse({
+    required this.hand,
+    required this.onOpen,
+    this.mineCount = 0,
+    this.onBackToMine,
+    super.key,
+  });
+
+  /// The chosen view, owned by the parent so it survives this subtree's
+  /// unmounts.
+  final MusicOnlineBrowseHand hand;
 
   final ValueChanged<MusicPlaylistInfo> onOpen;
 
@@ -154,18 +182,9 @@ final class MusicOnlinePlaylistBrowse extends ConsumerStatefulWidget {
 }
 
 final class MusicOnlinePlaylistBrowseState extends ConsumerState<MusicOnlinePlaylistBrowse> {
-  /// The sort tab in browse; null waits for the sorts to name the first.
-  String? _order;
-
-  /// The category group in browse; empty is the hot tags.
-  String _group = '';
-
-  /// The tag in browse; null waits for the chips to name the first.
-  String? _tag;
-
-  /// How many pages are wanted; the family provider caches each one, so
-  /// widening this range re-reads, it does not re-fetch.
-  int _page = 1;
+  /// The four field reads go through the parent-owned hand: this state dies
+  /// on every tab flip and detail round-trip, the hand does not.
+  MusicOnlineBrowseHand get _hand => widget.hand;
 
   /// The reference's 打开歌单 dialog: the pasted link or id, opened as the
   /// playlist's detail once confirmed.
@@ -220,21 +239,21 @@ final class MusicOnlinePlaylistBrowseState extends ConsumerState<MusicOnlinePlay
     final sorts = ref.watch(musicPlaylistSortsProvider);
     final supported = musicCapabilityOf<OnlinePlaylists>(ref.watch(musicSourceProvider)) != null;
 
-    final order = _order ?? sorts.firstOrNull?.id ?? '';
+    final order = _hand.order ?? sorts.firstOrNull?.id ?? '';
     final tagGroups = tree.value ?? const <MusicPlaylistTagGroup>[];
     final hotValues = [
       // The platform's own pair: the chip shows the name, the page asks by id.
       for (final tag in hotTags.value ?? const <MusicPlaylistTag>[])
         if (tag.name.trim().isNotEmpty && tag.id.isNotEmpty) tag,
     ];
-    final chips = _group.isEmpty
+    final chips = _hand.group.isEmpty
         ? hotValues
-        : tagGroups.where((group) => group.name == _group).firstOrNull?.tags ?? const <MusicPlaylistTag>[];
-    final effectiveTag = _tag ?? chips.firstOrNull?.id;
+        : tagGroups.where((group) => group.name == _hand.group).firstOrNull?.tags ?? const <MusicPlaylistTag>[];
+    final effectiveTag = _hand.tag ?? chips.firstOrNull?.id;
 
     final pages = <AsyncValue<MusicPlaylistPage>>[
       if (effectiveTag != null)
-        for (var page = 1; page <= _page; page++)
+        for (var page = 1; page <= _hand.page; page++)
           ref.watch(musicOnlinePlaylistsProvider((tag: effectiveTag, order: order, page: page))),
     ];
     final items = <MusicPlaylistInfo>[
@@ -271,7 +290,7 @@ final class MusicOnlinePlaylistBrowseState extends ConsumerState<MusicOnlinePlay
     // one line under the head. Nothing to choose is no entry at all, not a
     // greyed one.
     final hasFilters = supported && (sorts.length > 1 || tagGroups.isNotEmpty || hotValues.isNotEmpty);
-    final groupLabel = _group.isEmpty ? t.music.playlistHotTags : _group;
+    final groupLabel = _hand.group.isEmpty ? t.music.playlistHotTags : _hand.group;
     final summary = [
       if (sorts.length > 1)
         musicPlaylistSortLabel(t, sorts.firstWhere((sort) => sort.id == order, orElse: () => sorts.first)),
@@ -292,13 +311,14 @@ final class MusicOnlinePlaylistBrowseState extends ConsumerState<MusicOnlinePlay
               groups: tagGroups,
               hotTags: hotValues,
               order: order,
-              group: _group,
+              group: _hand.group,
               tag: effectiveTag,
               onChanged: (order, group, tag) => setState(() {
-                _order = order;
-                _group = group;
-                _tag = tag;
-                _page = 1;
+                _hand
+                  ..order = order
+                  ..group = group
+                  ..tag = tag
+                  ..page = 1;
               }),
             ),
           ),
@@ -356,7 +376,12 @@ final class MusicOnlinePlaylistBrowseState extends ConsumerState<MusicOnlinePlay
                     DsButton(
                       variant: DsButtonVariant.secondary,
                       size: DsSize.sm,
-                      onPressed: () => ref.invalidate(musicOnlineHotTagsProvider),
+                      // Both tag sources feed this wall — the chip rail asks the
+                      // hot list while the filter panel asks the group tree, so
+                      // a retry that only re-asks one leaves the other stuck.
+                      onPressed: () => ref
+                        ..invalidate(musicOnlineHotTagsProvider)
+                        ..invalidate(musicPlaylistTagGroupsProvider),
                       child: Text(t.common.retry),
                     ),
                   ],
@@ -392,7 +417,7 @@ final class MusicOnlinePlaylistBrowseState extends ConsumerState<MusicOnlinePlay
                             onPressed: () {
                               final tag = effectiveTag;
                               if (tag == null) return;
-                              ref.invalidate(musicOnlinePlaylistsProvider((tag: tag, order: order, page: _page)));
+                              ref.invalidate(musicOnlinePlaylistsProvider((tag: tag, order: order, page: _hand.page)));
                             },
                             child: Text(t.common.retry),
                           ),
@@ -401,11 +426,15 @@ final class MusicOnlinePlaylistBrowseState extends ConsumerState<MusicOnlinePlay
                     ),
                   Expanded(
                     child: MusicPlaylistGrid<MusicPlaylistInfo>(
+                      // The wall's scroll offset rides the route's storage like
+                      // the sibling lists, so a detail round-trip reopens in
+                      // place.
+                      key: const PageStorageKey('music-online-plaza'),
                       items: items,
                       isLoading: loading,
                       hasMore: !lastFailed && (statedMore ?? true) && (total == 0 || items.length < total),
                       onLoadMore: () async {
-                        setState(() => _page += 1);
+                        setState(() => _hand.page += 1);
                       },
                       onRefresh: () async {
                         final tag = effectiveTag;
@@ -415,10 +444,10 @@ final class MusicOnlinePlaylistBrowseState extends ConsumerState<MusicOnlinePlay
                             ..invalidate(musicPlaylistTagGroupsProvider);
                           return;
                         }
-                        for (var page = 1; page <= _page; page++) {
+                        for (var page = 1; page <= _hand.page; page++) {
                           ref.invalidate(musicOnlinePlaylistsProvider((tag: tag, order: order, page: page)));
                         }
-                        setState(() => _page = 1);
+                        setState(() => _hand.page = 1);
                       },
                       itemBuilder: (context, playlist) =>
                           MusicPlaylistCard.online(info: playlist, onOpen: () => widget.onOpen(playlist)),
@@ -439,7 +468,7 @@ final class MusicOnlinePlaylistBrowseState extends ConsumerState<MusicOnlinePlay
                         onPressed: () {
                           final tag = effectiveTag;
                           if (tag == null) return;
-                          for (var page = 1; page <= _page; page++) {
+                          for (var page = 1; page <= _hand.page; page++) {
                             ref.invalidate(musicOnlinePlaylistsProvider((tag: tag, order: order, page: page)));
                           }
                         },

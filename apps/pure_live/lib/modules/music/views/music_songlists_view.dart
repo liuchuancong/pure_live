@@ -82,6 +82,10 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
   /// The online playlist opened to its tracks; null shows the browse list.
   MusicPlaylistInfo? _onlineOpen;
 
+  /// The plaza's chosen view (sort/category/tag/page depth), outliving the
+  /// browse subtree's unmounts on tab flips and detail round-trips.
+  final MusicOnlineBrowseHand _onlineHand = MusicOnlineBrowseHand();
+
   @override
   void initState() {
     super.initState();
@@ -146,7 +150,9 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
     ].firstOrNull;
     if (!mounted) return;
     if (plaza == null) {
-      showDsToast(context: context, title: t.music.onlineUpdateFailed, status: DsStatus.warning);
+      // A failed verb is danger, not warning — warning here reads as “nothing
+      // happened”, while the linked list the user asked to refresh is broken.
+      showDsToast(context: context, title: t.music.onlineUpdateFailed, status: DsStatus.danger);
       return;
     }
     // Captured before the fetch: the await below may outlive this page, and a
@@ -177,7 +183,9 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
       );
     } on Object {
       if (!mounted) return;
-      showDsToast(context: context, title: t.music.onlineUpdateFailed, status: DsStatus.warning);
+      // Same polarity as the sibling fetch-and-write verbs (charts collect,
+      // plaza import): a failed update is danger, not a “nothing happened”.
+      showDsToast(context: context, title: t.music.onlineUpdateFailed, status: DsStatus.danger);
     }
   }
 
@@ -545,8 +553,18 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
       ),
     );
     field.dispose();
-    final position = int.tryParse(answer?.trim() ?? '');
-    if (position == null || !mounted) return;
+    final word = answer?.trim() ?? '';
+    final position = int.tryParse(word);
+    if (position == null) {
+      // A non-empty non-number gets a hint instead of a silent no-op; an empty
+      // answer reads as a dismissed dialog. Out-of-range numbers are the
+      // controller's clamp, not this dialog's problem.
+      if (word.isNotEmpty && mounted) {
+        showDsToast(context: context, title: t.music.repositionHint, status: DsStatus.warning);
+      }
+      return;
+    }
+    if (!mounted) return;
     final moved = await ref.read(musicPlaylistsProvider.notifier).moveTracksTo(playlist.id, tracks, position);
     if (!mounted) return;
     if (!moved) {
@@ -613,6 +631,9 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
     }
     if (_online) {
       return MusicOnlinePlaylistBrowse(
+        // The plaza's chosen view rides this page's state: the browser dies
+        // on every tab flip and detail round-trip, the hand does not.
+        hand: _onlineHand,
         mineCount: playlists.length,
         onOpen: (info) => setState(() => _onlineOpen = info),
         onBackToMine: () => setState(() => _online = false),
@@ -1138,8 +1159,14 @@ final class _DuplicateTracksDialogState extends ConsumerState<_DuplicateTracksDi
       );
       if (!confirmed || !mounted) return;
     }
-    await ref.read(musicPlaylistsProvider.notifier).removeTracks(widget.playlistId, tracks);
+    final removed = await ref.read(musicPlaylistsProvider.notifier).removeTracks(widget.playlistId, tracks);
     if (!mounted) return;
+    // The write can refuse — report it like the selection batch does instead
+    // of telling the user rows are gone while they are still on screen.
+    if (!removed) {
+      showDsToast(context: context, title: context.t.music.playlistWriteFailed, status: DsStatus.danger);
+      return;
+    }
     showDsToast(
       context: context,
       title: context.t.music.selectionRemoveDone(count: count),
