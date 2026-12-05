@@ -29,19 +29,22 @@ abstract final class BilibiliDanmakuJson {
       if (text.isEmpty) continue;
       final progress = _number(row['progress']);
       final seconds = progress == null ? _number(row['time']) : progress / 1000;
-      if (seconds == null || seconds < 0) continue;
-      final mode = _number(row['mode'])?.round() ?? 1;
+      // `1e400` is legal JSON and reads back as infinity; a line whose time
+      // has no 64-bit millisecond answer is skipped, not a crash.
+      final ms = _millisOf(seconds);
+      if (ms == null) continue;
+      final mode = _intOf(_number(row['mode']), 1);
       entries.add(
         DanmakuEntry(
-          time: Duration(milliseconds: (seconds * 1000).round()),
+          time: Duration(milliseconds: ms),
           text: text,
-          color: DanmakuColor.fromInt(_number(row['color'])?.round() ?? 0xFFFFFF),
+          color: DanmakuColor.fromInt(_intOf(_number(row['color']), 0xFFFFFF)),
           placement: switch (mode) {
             4 => DanmakuPlacement.bottom,
             5 => DanmakuPlacement.top,
             _ => DanmakuPlacement.scroll,
           },
-          fontSize: _number(row['fontsize'])?.round() ?? 25,
+          fontSize: _intOf(_number(row['fontsize']), 25),
           user: '${row['midHash'] ?? row['user'] ?? ''}',
           id: '${row['id'] ?? ''}',
         ),
@@ -57,7 +60,7 @@ abstract final class BilibiliDanmakuJson {
       for (final entry in entries)
         if (!entry.isEmpty)
           {
-            'id': _intOf(entry.id),
+            'id': _intOfText(entry.id),
             'progress': entry.time.inMilliseconds,
             'mode': switch (entry.placement) {
               DanmakuPlacement.bottom => 4,
@@ -80,5 +83,21 @@ abstract final class BilibiliDanmakuJson {
     return null;
   }
 
-  static int _intOf(String value) => int.tryParse(value) ?? 0;
+  /// The row's time in whole milliseconds, or null when [seconds] is
+  /// missing, negative, or has no 64-bit millisecond answer.
+  static int? _millisOf(num? seconds) {
+    if (seconds == null || !seconds.isFinite || seconds < 0) return null;
+    final ms = seconds * 1000;
+    if (ms >= 9.223372036854776e18) return null;
+    return ms.round();
+  }
+
+  /// A whole-field read with bounds: a number that has no 64-bit answer
+  /// (infinity, NaN, an exponent past int64) takes the fallback.
+  static int _intOf(num? value, int fallback) =>
+      value != null && value.isFinite && value.round() >= -0x8000000000000000 && value.round() <= 0x7FFFFFFFFFFFFFFF
+      ? value.round()
+      : fallback;
+
+  static int _intOfText(String value) => int.tryParse(value) ?? 0;
 }

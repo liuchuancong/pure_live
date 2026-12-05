@@ -1,5 +1,6 @@
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
+import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart';
 
 /// The loading shapes the data pages settle into: the grid of cover blocks a
@@ -33,19 +34,31 @@ final class SkeletonGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final effective = padding ?? EdgeInsets.all(PageLayoutScope.insetOf(context));
-    return GridView.builder(
-      padding: effective,
-      // Scrollable like [SkeletonRows]: an extremely short viewport (a
-      // landscape phone) would cut the lower tiles off otherwise.
-      physics: const AlwaysScrollableScrollPhysics(),
-      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 240,
-        mainAxisSpacing: mainAxisSpacing,
-        crossAxisSpacing: crossAxisSpacing,
-        childAspectRatio: childAspectRatio,
+    // The card grid's own loading dialect: the sweep and the "loading"
+    // announcement live here, so every caller inherits them.
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      label: context.t.common.loading,
+      child: ExcludeSemantics(
+        child: DsShimmer(
+          child: GridView.builder(
+            padding: effective,
+            // Scrollable like [SkeletonRows] used to be: an extremely short
+            // viewport (a landscape phone) would cut the lower tiles off
+            // otherwise.
+            physics: const AlwaysScrollableScrollPhysics(),
+            gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 240,
+              mainAxisSpacing: mainAxisSpacing,
+              crossAxisSpacing: crossAxisSpacing,
+              childAspectRatio: childAspectRatio,
+            ),
+            itemCount: tiles,
+            itemBuilder: (context, index) => const DsSkeleton.block(width: double.infinity),
+          ),
+        ),
       ),
-      itemCount: tiles,
-      itemBuilder: (context, index) => const DsSkeleton.block(width: double.infinity),
     );
   }
 }
@@ -65,37 +78,53 @@ final class SkeletonRows extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.symmetric(vertical: DsSpace.s12),
-      physics: const AlwaysScrollableScrollPhysics(),
-      children: [
-        for (final _ in List<int>.generate(rows, (index) => index))
-          Padding(
-            padding: const EdgeInsets.only(bottom: DsSpace.s12),
-            child: Row(
-              spacing: DsSpace.s12,
+    // Shrink-wrapped on purpose: some hosts hand an unbounded column down
+    // (a scrollable AppPanel, a page's SingleChildScrollView) and a viewport
+    // there would throw; the rows are a few hundred px, so the host scrolls
+    // them instead. The sweep and the "loading" announcement are the card
+    // grid's dialect, inherited here.
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      label: context.t.common.loading,
+      child: ExcludeSemantics(
+        child: DsShimmer(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: DsSpace.s12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                DsSkeleton.circle(size: leading),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: DsSpace.s8,
-                    children: [
-                      const DsSkeleton(width: double.infinity, height: 14),
-                      // The short bar cedes to a narrower host instead of
-                      // tearing the row's column.
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 140),
-                        child: const DsSkeleton(width: double.infinity, height: 12),
-                      ),
-                    ],
+                for (final _ in List<int>.generate(rows, (index) => index))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: DsSpace.s12),
+                    child: Row(
+                      spacing: DsSpace.s12,
+                      children: [
+                        DsSkeleton.circle(size: leading),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: DsSpace.s8,
+                            children: [
+                              const DsSkeleton(width: double.infinity, height: 14),
+                              // The short bar cedes to a narrower host instead of
+                              // tearing the row's column.
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 140),
+                                child: const DsSkeleton(width: double.infinity, height: 12),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (trailing) const DsSkeleton(width: 48, height: 12),
+                      ],
+                    ),
                   ),
-                ),
-                if (trailing) const DsSkeleton(width: 48, height: 12),
               ],
             ),
           ),
-      ],
+        ),
+      ),
     );
   }
 }

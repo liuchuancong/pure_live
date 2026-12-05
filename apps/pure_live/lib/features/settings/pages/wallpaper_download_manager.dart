@@ -39,9 +39,15 @@ Future<void> showWallpaperDownloads(BuildContext context) {
 
 /// Words a hand-over to the queue — queued, or already there — with the
 /// manager one tap away on the toast itself. [openManager] decides how the
-/// tap opens it: the preview pushes the page, the settings panes switch to
-/// the section in place.
-void showDownloadHandoverToast(BuildContext context, WallpaperDownloadHandover handover, {VoidCallback? openManager}) {
+/// tap opens it — the preview pushes the page, the settings panes switch to
+/// the section in place — and receives the toast's own context: the toast
+/// outlives the pane that raised it, so a closure whose host died takes
+/// this one, not the host's.
+void showDownloadHandoverToast(
+  BuildContext context,
+  WallpaperDownloadHandover handover, {
+  void Function(BuildContext context)? openManager,
+}) {
   final t = context.t;
   final task = handover.task;
   showDsToast(
@@ -54,10 +60,11 @@ void showDownloadHandoverToast(BuildContext context, WallpaperDownloadHandover h
     actionLabel: t.settings.downloadManagerView,
     onAction: () {
       // The toast floats past the page that queued the download; a tap after
-      // that page popped must not walk a dead context.
+      // that page popped must not walk a dead context — the action takes the
+      // toast's own, still-mounted, context instead.
       if (!context.mounted) return;
       if (openManager != null) {
-        openManager();
+        openManager(context);
       } else {
         unawaited(showWallpaperDownloads(context));
       }

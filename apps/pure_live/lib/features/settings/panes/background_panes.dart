@@ -302,7 +302,12 @@ final class _BackgroundColorsPaneState extends ConsumerState<BackgroundColorsPan
       showDownloadHandoverToast(
         context,
         handover,
-        openManager: () => _openBackgroundChild(context, ref, SettingsSection.backgroundDownloads),
+        // The toast outlives this pane: the viewer can switch sections while
+        // it floats. Alive, the tap switches in place; gone, it falls back
+        // to the manager page on the toast's own context.
+        openManager: (toast) => mounted
+            ? _openBackgroundChild(context, ref, SettingsSection.backgroundDownloads)
+            : unawaited(showWallpaperDownloads(toast)),
       );
     } on Object catch (error) {
       if (!context.mounted) return;
@@ -787,7 +792,12 @@ final class _BackgroundLibraryPaneState extends ConsumerState<BackgroundLibraryP
     showDownloadHandoverToast(
       context,
       handover,
-      openManager: () => _openBackgroundChild(context, ref, SettingsSection.backgroundDownloads),
+      // The toast outlives this pane: the viewer can switch sections while
+      // it floats. Alive, the tap switches in place; gone, it falls back
+      // to the manager page on the toast's own context.
+      openManager: (toast) => mounted
+          ? _openBackgroundChild(context, ref, SettingsSection.backgroundDownloads)
+          : unawaited(showWallpaperDownloads(toast)),
     );
   }
 
@@ -1438,7 +1448,12 @@ final class _BackgroundDevicePaneState extends ConsumerState<BackgroundDevicePan
     showDownloadHandoverToast(
       context,
       handover,
-      openManager: () => _openBackgroundChild(context, ref, SettingsSection.backgroundDownloads),
+      // The toast outlives this pane: the viewer can switch sections while
+      // it floats. Alive, the tap switches in place; gone, it falls back
+      // to the manager page on the toast's own context.
+      openManager: (toast) => mounted
+          ? _openBackgroundChild(context, ref, SettingsSection.backgroundDownloads)
+          : unawaited(showWallpaperDownloads(toast)),
     );
   }
 

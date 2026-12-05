@@ -21,9 +21,3 @@ String formatDownloadBytes(int bytes) {
   }
   return unit == 0 ? '${value.round()} B' : '${value.toStringAsFixed(1)} ${units[unit]}';
 }
-
-/// The same figure as a rate: what a running capture moves per second. A rate
-/// of zero is not "0 B/s" but nothing to say — a paused row has no speed, and a
-/// row that claims one invents a fact the engine never measured.
-String? formatDownloadRate(int bytesPerSecond) =>
-    bytesPerSecond <= 0 ? null : '${formatDownloadBytes(bytesPerSecond)}/s';

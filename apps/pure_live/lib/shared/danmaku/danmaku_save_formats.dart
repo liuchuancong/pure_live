@@ -1,5 +1,3 @@
-import 'dart:async' show unawaited;
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 
@@ -51,7 +49,9 @@ final class DanmakuSaveFormatsController extends Notifier<Set<DanmakuFormat>> {
 
   Future<void> _save() async {
     try {
-      unawaited(StoragePrefs.setString(kDanmakuSaveFormatsKey, state.map((format) => format.id).join(',')));
+      // Awaited, not fired: a `try` only catches what it can see, and the
+      // write's own failure (a closed store) would otherwise land nowhere.
+      await StoragePrefs.setString(kDanmakuSaveFormatsKey, state.map((format) => format.id).join(','));
     } on Object {
       // A preference; a closed store loses it.
     }

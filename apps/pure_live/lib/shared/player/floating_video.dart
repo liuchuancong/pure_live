@@ -203,10 +203,11 @@ final class FloatingVideoWindow {
 /// The mini window: the picture under the chrome every small window wears
 /// (`PlayerPipChrome`) and a resize corner.
 ///
-/// On a phone the window is a thing a thumb holds: the close sits top-left,
-/// the way back top-right, play in the middle of the picture under the thumb,
-/// and the bottom keeps the episode's line and the sound. On a desktop the
-/// way back leads the title top-left, the close is the top-right corner, and
+/// On a phone the window is a thing a thumb holds: the way back leads the
+/// title top-left, the close is the top-right corner, play sits in the middle
+/// of the picture under the thumb, and the bottom keeps the episode's line
+/// and the sound. On a desktop the same corners hold — the way back leads
+/// the title top-left, the close is the top-right corner, and
 /// the transport runs along the bottom. The chrome rides the pointer there
 /// and a tap on a touch screen; the picture is the whole window the rest of
 /// the time. Controls are text-free with semantics labels so the window
@@ -531,7 +532,14 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
       label: playing ? t.player.pause : t.player.play,
       size: size,
       iconSize: glyph,
-      onPressed: handle == null ? null : () => unawaited(playing ? handle.pause() : handle.play()),
+      // A press is attention: the idle that would put the chrome away in
+      // the middle of using it restarts here, like the corner buttons do.
+      onPressed: handle == null
+          ? null
+          : () {
+              _pokeChrome();
+              unawaited(playing ? handle.pause() : handle.play());
+            },
     );
 
     return TrayPlaybackBinding(
@@ -660,7 +668,12 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
                                     child: PlayerBarButton(
                                       icon: muted ? DsIcons.volumeX : DsIcons.volume2,
                                       label: muted ? t.player.unmute : t.player.mute,
-                                      onPressed: handle == null ? null : () => unawaited(handle.setMute(muted: !muted)),
+                                      onPressed: handle == null
+                                          ? null
+                                          : () {
+                                              _pokeChrome();
+                                              unawaited(handle.setMute(muted: !muted));
+                                            },
                                     ),
                                   ),
                                 ],
@@ -675,7 +688,13 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
                                             : Duration(milliseconds: (scrub * 1000).round()),
                                         duration: _duration,
                                         buffered: handle.buffer.ranges,
-                                        onScrub: (seconds) => setState(() => _scrub = seconds),
+                                        // A drag is attention too: the line and
+                                        // the clock stay under the thumb, and the
+                                        // idle starts counting from the release.
+                                        onScrub: (seconds) {
+                                          _pokeChrome();
+                                          setState(() => _scrub = seconds);
+                                        },
                                         onSeek: (seconds) {
                                           setState(() => _scrub = null);
                                           unawaited(handle.seek(Duration(milliseconds: (seconds * 1000).round())));

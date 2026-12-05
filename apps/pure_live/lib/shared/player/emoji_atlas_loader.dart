@@ -40,7 +40,9 @@ Future<List<String>> _codes() async {
     return [for (final key in rectsJson.keys) key];
   } on Object {
     // The codes are an enhancement's index: without them the panel offers
-    // only what the room itself has used.
+    // only what the room itself has used. The memo clears so a later panel
+    // retries, the loader's own "a later room retries" way.
+    _codesPending = null;
     return const [];
   }
 }

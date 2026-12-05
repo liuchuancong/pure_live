@@ -33,7 +33,9 @@ final class ShowUnplayableController extends Notifier<bool> {
   /// once, and the feeds re-apply the rule on their own change listener.
   void setShow({required bool value}) {
     state = value;
-    unawaited(StoragePrefs.setBool('browse.showUnplayable', value));
+    // The write's own failure (a closed store) lands here, not in a zone:
+    // a preference; a closed store loses it.
+    unawaited(StoragePrefs.setBool('browse.showUnplayable', value).catchError((Object _) => false));
   }
 }
 

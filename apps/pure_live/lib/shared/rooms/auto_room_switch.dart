@@ -146,6 +146,9 @@ final class AutoRoomSwitch {
   /// Binds a new room; an explicit user choice starts a fresh round, an
   /// automatic switch keeps the attempts already spent.
   void setRoom(LiveRoom room, {bool automatic = false}) {
+    // Late calls after [dispose] must not re-claim the released owner back
+    // into the group — the same dead-voice rule [update] reads.
+    if (_disposed) return;
     if (!automatic || _room?.ref.identityKey != room.ref.identityKey) _resetConfirmations();
     _cancel();
     _healthy?.cancel();
@@ -206,6 +209,7 @@ final class AutoRoomSwitch {
   /// round's memory starts over, so nothing the old state tried is skipped
   /// or retried because of it.
   void restart() {
+    if (_disposed) return;
     _cancel();
     _resetConfirmations();
     _attempted.clear();
@@ -215,6 +219,9 @@ final class AutoRoomSwitch {
 
   /// Empties the scheduler and releases its reservation (the room closed).
   void clear() {
+    // [dispose] already released the owner; a late clear would release it
+    // twice.
+    if (_disposed) return;
     _resetConfirmations();
     _cancel();
     _healthy?.cancel();

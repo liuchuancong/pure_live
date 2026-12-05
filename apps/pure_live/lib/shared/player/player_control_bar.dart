@@ -144,7 +144,10 @@ final class PlayerBarRows extends StatelessWidget {
           children: [
             if (foldAbove) Align(alignment: AlignmentDirectional.centerStart, child: middle),
             Row(spacing: gap, children: [start, const Spacer(), end]),
-            if (!foldAbove) Row(spacing: gap, children: [middle]),
+            // Under the bar too, [middle] sits in a box the bar's own width
+            // bounds — as a bare row child it would be unbounded, and the
+            // flexing children the contract allows would throw.
+            if (!foldAbove) Align(alignment: AlignmentDirectional.centerStart, child: middle),
           ],
         );
       },

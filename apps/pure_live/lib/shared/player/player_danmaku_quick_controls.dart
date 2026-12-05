@@ -84,6 +84,8 @@ final class PlayerDanmakuQuickControls extends ConsumerWidget {
           min: DanmakuStyleRange.areaMin,
           max: DanmakuStyleRange.areaMax,
           divisions: DanmakuStyleRange.areaDivisions,
+          // The readout's own words, not a bare 0..1 number, for the reader.
+          formatter: (value) => '${(value * 100).round()}%',
           set: (value) => unawaited(controller.setArea(value)),
         ),
         slider(
@@ -92,6 +94,7 @@ final class PlayerDanmakuQuickControls extends ConsumerWidget {
           current: style.fontSize,
           min: DanmakuStyleRange.fontSizeMin,
           max: DanmakuStyleRange.fontSizeMax,
+          formatter: (value) => '${value.toStringAsFixed(0)} px',
           set: (value) => unawaited(controller.setFontSize(value)),
         ),
         slider(
@@ -100,6 +103,7 @@ final class PlayerDanmakuQuickControls extends ConsumerWidget {
           current: style.opacity,
           min: DanmakuStyleRange.opacityMin,
           max: DanmakuStyleRange.opacityMax,
+          formatter: (value) => '${(value * 100).round()}%',
           set: (value) => unawaited(controller.setOpacity(value)),
         ),
         slider(
@@ -108,6 +112,7 @@ final class PlayerDanmakuQuickControls extends ConsumerWidget {
           current: style.baseSpeed,
           min: DanmakuStyleRange.speedMin,
           max: DanmakuStyleRange.speedMax,
+          formatter: (value) => '${value.round()} px/s',
           set: (value) => unawaited(controller.setBaseSpeed(value)),
         ),
         Row(
@@ -137,6 +142,7 @@ final class PlayerDanmakuQuickControls extends ConsumerWidget {
               },
               builder: (context, states, _) {
                 final hovered = states.contains(WidgetState.hovered);
+                final focused = states.contains(WidgetState.focused);
                 return Container(
                   height: 32,
                   padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8),
@@ -144,6 +150,11 @@ final class PlayerDanmakuQuickControls extends ConsumerWidget {
                     color: hovered ? OnVideoColors.inkHover : null,
                     borderRadius: BorderRadius.circular(6),
                   ),
+                  // The keyboard's place, the panels' own ring: the pressed
+                  // chip and the hovered one must not read as each other.
+                  foregroundDecoration: focused
+                      ? BoxDecoration(border: Border.all(color: OnVideoColors.foreground, width: 2))
+                      : null,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     spacing: DsSpace.s4,
@@ -161,6 +172,7 @@ final class PlayerDanmakuQuickControls extends ConsumerWidget {
               onPressed: onAdvanced,
               builder: (context, states, _) {
                 final hovered = states.contains(WidgetState.hovered);
+                final focused = states.contains(WidgetState.focused);
                 return Container(
                   height: 32,
                   padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8),
@@ -168,6 +180,9 @@ final class PlayerDanmakuQuickControls extends ConsumerWidget {
                     color: hovered ? OnVideoColors.inkHover : null,
                     borderRadius: BorderRadius.circular(6),
                   ),
+                  foregroundDecoration: focused
+                      ? BoxDecoration(border: Border.all(color: OnVideoColors.foreground, width: 2))
+                      : null,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     spacing: DsSpace.s4,

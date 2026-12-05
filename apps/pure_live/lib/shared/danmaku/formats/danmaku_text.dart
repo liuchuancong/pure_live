@@ -30,7 +30,14 @@ abstract final class TextDanmaku {
       final hours = int.tryParse(match.group(1) ?? '') ?? 0;
       final minutes = int.tryParse(match.group(2) ?? '') ?? 0;
       final seconds = double.tryParse((match.group(3) ?? '').replaceAll(',', '.')) ?? 0;
-      final millis = ((hours * 3600 + minutes * 60 + seconds) * 1000).round();
+      // The digits before the last field are unbounded, so the sum can sit
+      // past what a millisecond count answers; such a line is skipped, not
+      // a crash under the reader.
+      final total = hours * 3600 + minutes * 60 + seconds;
+      final millis = !total.isFinite || total < 0 || total * 1000 >= 9.223372036854776e18
+          ? null
+          : (total * 1000).round();
+      if (millis == null) continue;
       entries.add(
         DanmakuEntry(
           time: Duration(milliseconds: millis),

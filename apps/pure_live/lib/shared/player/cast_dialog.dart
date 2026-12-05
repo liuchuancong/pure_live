@@ -144,8 +144,10 @@ final class _CastDialog extends ConsumerWidget {
     try {
       await controller.cast(device, CastMedia(url: url, title: title, headers: headers));
       if (!context.mounted) return;
-      Navigator.of(context).pop();
+      // The toast lands before the pop, the pairing dialog's way: a toast
+      // raised off a popped route's context only survives on timing.
       showDsToast(context: context, title: room.castStarted);
+      Navigator.of(context).pop();
     } on Object {
       if (!context.mounted) return;
       showDsToast(context: context, title: room.castFailed);

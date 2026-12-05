@@ -18,7 +18,11 @@ abstract final class BilibiliDanmakuXml {
       final fields = match.group(1)!.split(',');
       if (fields.length < 4) continue;
       final seconds = double.tryParse(fields[0]);
-      if (seconds == null) continue;
+      // A hand-edited file can carry "NaN"/"Infinity"/an exponent whose
+      // millisecond value has no 64-bit answer; those lines are skipped,
+      // not a crash under the reader.
+      final ms = _millisOf(seconds);
+      if (ms == null) continue;
       final mode = int.tryParse(fields[1].trim()) ?? 1;
       if (mode == 8) continue;
       final text = unescape(match.group(3)!).trim();
@@ -26,7 +30,7 @@ abstract final class BilibiliDanmakuXml {
       final user = RegExp('user="([^"]*)"').firstMatch(match.group(2) ?? '')?.group(1) ?? '';
       entries.add(
         DanmakuEntry(
-          time: Duration(milliseconds: (seconds * 1000).round()),
+          time: Duration(milliseconds: ms),
           text: text,
           color: DanmakuColor.fromInt(int.tryParse(fields[3].trim()) ?? 0xFFFFFF),
           placement: switch (mode) {
@@ -40,6 +44,18 @@ abstract final class BilibiliDanmakuXml {
       );
     }
     return entries;
+  }
+
+  /// The line's time in whole milliseconds, or null when [seconds] is
+  /// missing, negative, or has no 64-bit millisecond answer — every shape
+  /// a corrupted attribute arrives in.
+  static int? _millisOf(double? seconds) {
+    if (seconds == null || !seconds.isFinite || seconds < 0) return null;
+    final ms = seconds * 1000;
+    // The largest double under int64's ceiling; past it there is no
+    // millisecond count to answer with.
+    if (ms >= 9.223372036854776e18) return null;
+    return ms.round();
   }
 
   /// Writes [entries] as the XML a player or DanmakuFactory opens.

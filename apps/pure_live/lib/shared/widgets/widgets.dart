@@ -18,6 +18,7 @@ export 'download_status_tabs.dart';
 export 'download_task_card.dart';
 export 'download_workspace.dart';
 export 'guide_chapter.dart';
+export 'inline_filter_bar.dart';
 export 'module_page_head.dart';
 export 'page_header.dart';
 export 'page_surface.dart';

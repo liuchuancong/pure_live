@@ -293,8 +293,9 @@ final class _ScrollEdgeControlsState extends State<ScrollEdgeControls> {
         child: Stack(
           children: [
             Positioned.fill(key: const ValueKey('scrollEdgeContent'), child: widget.child),
-            // The pair sits above the status bar's safe-area inset, so a
-            // page's own bottom bar never hides it — nor it the bar.
+            // The pair sits above the bottom (gesture/nav bar) safe-area
+            // inset, so a page's own bottom bar never hides it — nor it the
+            // bar.
             if (_scrollable && widget.showControls)
               Positioned(
                 key: const ValueKey('scrollEdgeButtons'),

@@ -537,12 +537,18 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
       badges: badges,
       settingsSection: inSettings ? settingsSection : null,
       // The toggle rules; a window crossing under the breakpoint folds the
-      // sidebar once (didChangeDependencies), never outvoting this.
-      expanded: (tv && ref.watch(tvMenuExpandedProvider)) || sidebar.expanded,
+      // sidebar once (didChangeDependencies), never outvoting this. The TV
+      // rail reads only its own preference — OR-ing it with the desktop
+      // sidebar let a wide TV (whose desktop state defaults to expanded)
+      // pin the rail open and strand the setting switch dead.
+      expanded: tv ? ref.watch(tvMenuExpandedProvider) : sidebar.expanded,
       sidebarWidth: sidebar.width,
       onToggleSidebar: () {
-        if (tv && ref.read(tvMenuExpandedProvider)) {
-          unawaited(ref.read(tvMenuExpandedProvider.notifier).set(value: false));
+        if (tv) {
+          // One state source per platform: a TV toggle that fell through to
+          // the desktop sidebar expanded the rail while the switch kept
+          // saying off, and no second press could reach it again.
+          unawaited(ref.read(tvMenuExpandedProvider.notifier).set(value: !ref.read(tvMenuExpandedProvider)));
         } else {
           ref.read(sidebarProvider.notifier).toggle();
         }

@@ -10,6 +10,7 @@ import 'package:pure_live/app/providers/network/system_proxy_provider.dart' show
 import 'package:pure_live/features/settings/panes/github_mirror_pane.dart' show GithubMirrorSection;
 import 'package:pure_live/features/settings/surface/settings_widgets.dart' show SettingsChoiceRow, SettingsConfigRow;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/shared/widgets/app_dialog.dart' show showAppConfirm;
 
 enum NetworkTab {
   /// The proxy the shared transport factory applies to every module's
@@ -210,7 +211,21 @@ final class NetworkPaneState extends ConsumerState<NetworkPane> {
                 title: Text(t.settings.proxyPasswordClear),
                 description: Text(t.settings.proxyPasswordClearDesc),
                 destructive: true,
-                onPressed: () => unawaited(controller.setPassword('')),
+                // The field is write-only — once cleared, retyping is the
+                // only way back. A destructive row asks first, like every
+                // other "put a stored value away" row.
+                onPressed: () async {
+                  final confirmed = await showAppConfirm(
+                    context: context,
+                    title: t.settings.proxyPasswordClear,
+                    description: t.settings.proxyPasswordClearDesc,
+                    confirmLabel: t.settings.proxyPasswordClear,
+                    cancelLabel: t.common.cancel,
+                    destructive: true,
+                  );
+                  if (!confirmed || !context.mounted) return;
+                  unawaited(controller.setPassword(''));
+                },
               ),
             Padding(
               padding: const EdgeInsets.fromLTRB(DsSpace.s20, DsSpace.s4, DsSpace.s20, DsSpace.s12),

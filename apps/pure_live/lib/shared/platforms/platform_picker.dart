@@ -76,7 +76,6 @@ final class PlatformWallButton extends StatelessWidget {
   }
 }
 
-/// The platform tabs row under a page's title
 /// The platform tabs row under a page's title: one tab per platform, the
 /// row scrolling when the names overflow, and a dropdown chevron at its
 /// end opening every platform in a menu (the reference's
