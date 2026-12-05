@@ -113,6 +113,12 @@ final class PopularCatalogController extends Notifier<Map<String, PopularFeedSta
 
   @override
   Map<String, PopularFeedState> build() {
+    // A re-run on the same notifier instance must not inherit the last
+    // catalogue: stale walks and rooms would make [open] and [loadMore]
+    // answer locally from catalogues the fresh state no longer shows.
+    _walks.clear();
+    _seen.clear();
+    _fullRooms.clear();
     // The filter answer and the sign-ins live outside this controller: a
     // change re-runs the rule over the loaded catalogues at once (the
     // reference's setting-change listener + `visibilityChanged`).
@@ -190,7 +196,12 @@ final class PopularCatalogController extends Notifier<Map<String, PopularFeedSta
     if (held >= target || !feed.hasMore) {
       final last = roomLastPage(held, feed.pageSize);
       final shown = feed.hasMore ? page : math.min(page, last);
-      state = {...state, platform: _with(feed, page: shown)};
+      // The wide layout's error-bar retry routes here, and this branch
+      // answers without a request: the shown page is fully held (or the walk
+      // is over), so a stale failure must not outlive it — the banner would
+      // hang under a retry that can never answer (the narrow layout's retry
+      // clears through [_fill] already).
+      state = {...state, platform: _with(feed, page: shown, clearError: true)};
       return;
     }
     await _fill(platform, target: target, page: page, pageSize: feed.pageSize);
