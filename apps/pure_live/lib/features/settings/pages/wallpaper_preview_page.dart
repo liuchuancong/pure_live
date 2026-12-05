@@ -997,11 +997,14 @@ final class _WallpaperPreviewPageState extends ConsumerState<WallpaperPreviewPag
                         spacing: DsSpace.s8,
                         children: [
                           if (widget.subject.downloadable)
-                            DsButton.icon(
-                              variant: DsButtonVariant.secondary,
-                              onPressed: _canCommit && !_downloading ? () => unawaited(_download()) : null,
-                              icon: const DsIcon(DsIcons.download),
-                              semanticLabel: t.settings.downloadAction,
+                            DsTooltip(
+                              message: t.settings.downloadAction,
+                              child: DsButton.icon(
+                                variant: DsButtonVariant.secondary,
+                                onPressed: _canCommit && !_downloading ? () => unawaited(_download()) : null,
+                                icon: const DsIcon(DsIcons.download),
+                                semanticLabel: t.settings.downloadAction,
+                              ),
                             ),
                           Expanded(
                             child: DsButton(
@@ -1040,11 +1043,14 @@ final class _WallpaperPreviewPageState extends ConsumerState<WallpaperPreviewPag
   /// The download manager: the queue and its history live one tap away while
   /// the viewer picks what to keep. A preview opened from the manager is
   /// already there, so the way in goes with the download action.
-  Widget _managerButton(Translations t) => DsButton.icon(
-    variant: DsButtonVariant.tinted,
-    onPressed: () => unawaited(showWallpaperDownloads(context)),
-    icon: const DsIcon(DsIcons.folderOpen),
-    semanticLabel: t.settings.downloadManagerTitle,
+  Widget _managerButton(Translations t) => DsTooltip(
+    message: t.settings.downloadManagerTitle,
+    child: DsButton.icon(
+      variant: DsButtonVariant.tinted,
+      onPressed: () => unawaited(showWallpaperDownloads(context)),
+      icon: const DsIcon(DsIcons.folderOpen),
+      semanticLabel: t.settings.downloadManagerTitle,
+    ),
   );
 
   /// The bar's top-right corner, at every width: the theme's light/dark/system
@@ -1070,11 +1076,14 @@ final class _WallpaperPreviewPageState extends ConsumerState<WallpaperPreviewPag
             spacing: DsSpace.s4,
             children: [
               _barTrailing(t),
-              DsButton.icon(
-                variant: DsButtonVariant.ghost,
-                onPressed: () => unawaited(_openSettingsSheet()),
-                icon: const DsIcon(DsIcons.settings),
-                semanticLabel: t.settings.backgroundPreviewSettingsTitle,
+              DsTooltip(
+                message: t.settings.backgroundPreviewSettingsTitle,
+                child: DsButton.icon(
+                  variant: DsButtonVariant.ghost,
+                  onPressed: () => unawaited(_openSettingsSheet()),
+                  icon: const DsIcon(DsIcons.settings),
+                  semanticLabel: t.settings.backgroundPreviewSettingsTitle,
+                ),
               ),
             ],
           ),

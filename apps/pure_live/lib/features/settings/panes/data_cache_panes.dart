@@ -202,12 +202,15 @@ final class _StorageFoldersSectionState extends ConsumerState<StorageFoldersSect
                   spacing: DsSpace.s4,
                   runSpacing: DsSpace.s4,
                   children: [
-                    DsButton.icon(
-                      variant: DsButtonVariant.ghost,
-                      size: DsSize.sm,
-                      semanticLabel: t.settings.storageFolderCopyPath,
-                      onPressed: () => unawaited(_copyPath(context, directory)),
-                      icon: const DsIcon(DsIcons.copy, size: 16),
+                    DsTooltip(
+                      message: t.settings.storageFolderCopyPath,
+                      child: DsButton.icon(
+                        variant: DsButtonVariant.ghost,
+                        size: DsSize.sm,
+                        semanticLabel: t.settings.storageFolderCopyPath,
+                        onPressed: () => unawaited(_copyPath(context, directory)),
+                        icon: const DsIcon(DsIcons.copy, size: 16),
+                      ),
                     ),
                     DsButton(
                       variant: DsButtonVariant.ghost,
@@ -264,12 +267,15 @@ final class _StorageFoldersSectionState extends ConsumerState<StorageFoldersSect
                 message: '${folders.data.path} · ${t.settings.storageFolderDataDesc}',
                 child: Text(folders.data.path, maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
-              trailing: DsButton.icon(
-                variant: DsButtonVariant.ghost,
-                size: DsSize.sm,
-                semanticLabel: t.settings.storageFolderCopyPath,
-                onPressed: () => unawaited(_copyPath(context, folders.data.path)),
-                icon: const DsIcon(DsIcons.copy, size: 16),
+              trailing: DsTooltip(
+                message: t.settings.storageFolderCopyPath,
+                child: DsButton.icon(
+                  variant: DsButtonVariant.ghost,
+                  size: DsSize.sm,
+                  semanticLabel: t.settings.storageFolderCopyPath,
+                  onPressed: () => unawaited(_copyPath(context, folders.data.path)),
+                  icon: const DsIcon(DsIcons.copy, size: 16),
+                ),
               ),
             ),
           ],
@@ -483,12 +489,15 @@ final class CachePaneState extends ConsumerState<CachePane> {
                   padding: const EdgeInsets.only(top: DsSpace.s6),
                   child: DsProgressBar(value: fraction, semanticLabel: t.settings.cacheSize),
                 ),
-                trailing: DsButton.icon(
-                  variant: DsButtonVariant.ghost,
-                  size: DsSize.sm,
-                  semanticLabel: t.settings.cacheRefresh,
-                  onPressed: _busy ? null : () => ref.invalidate(cacheStatisticsProvider),
-                  icon: const DsIcon(DsIcons.refreshCw, size: 16),
+                trailing: DsTooltip(
+                  message: t.settings.cacheRefresh,
+                  child: DsButton.icon(
+                    variant: DsButtonVariant.ghost,
+                    size: DsSize.sm,
+                    semanticLabel: t.settings.cacheRefresh,
+                    onPressed: _busy ? null : () => ref.invalidate(cacheStatisticsProvider),
+                    icon: const DsIcon(DsIcons.refreshCw, size: 16),
+                  ),
                 ),
               ),
               DsListRow(
@@ -518,12 +527,15 @@ final class CachePaneState extends ConsumerState<CachePane> {
               DsListRow(
                 leading: const DsIcon(DsIcons.image),
                 title: Text(t.settings.cacheCategoryBreakdown),
-                trailing: DsButton.icon(
-                  variant: DsButtonVariant.ghost,
-                  size: DsSize.sm,
-                  semanticLabel: t.settings.cacheCategoryBreakdown,
-                  onPressed: () => setState(() => _showCategories = !_showCategories),
-                  icon: DsIcon(_showCategories ? DsIcons.chevronUp : DsIcons.chevronDown, size: 16),
+                trailing: DsTooltip(
+                  message: t.settings.cacheCategoryBreakdown,
+                  child: DsButton.icon(
+                    variant: DsButtonVariant.ghost,
+                    size: DsSize.sm,
+                    semanticLabel: t.settings.cacheCategoryBreakdown,
+                    onPressed: () => setState(() => _showCategories = !_showCategories),
+                    icon: DsIcon(_showCategories ? DsIcons.chevronUp : DsIcons.chevronDown, size: 16),
+                  ),
                 ),
               ),
               if (_showCategories)
@@ -661,12 +673,15 @@ final class CachePaneState extends ConsumerState<CachePane> {
                 message: folders.liveCache.path,
                 child: Text(folders.liveCache.path, maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
-              trailing: DsButton.icon(
-                variant: DsButtonVariant.ghost,
-                size: DsSize.sm,
-                semanticLabel: t.settings.storageFolderCopyPath,
-                onPressed: () => unawaited(_copyPath(folders.liveCache.path)),
-                icon: const DsIcon(DsIcons.copy, size: 16),
+              trailing: DsTooltip(
+                message: t.settings.storageFolderCopyPath,
+                child: DsButton.icon(
+                  variant: DsButtonVariant.ghost,
+                  size: DsSize.sm,
+                  semanticLabel: t.settings.storageFolderCopyPath,
+                  onPressed: () => unawaited(_copyPath(folders.liveCache.path)),
+                  icon: const DsIcon(DsIcons.copy, size: 16),
+                ),
               ),
             ),
           ],

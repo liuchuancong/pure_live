@@ -46,6 +46,72 @@
 
 未做运行时视觉验证，等用户构建后实测。缓存统计刷新不再随 pane 换出抛错、三个下载页筛选重置后搜索框同步清空、head 行三钮悬停提示为可见行为变化，实测时优先核对。
 
+## 轮次 F（第五循环）第二执行器收口：settings 深审 + shared widgets/layouts 追加 — 2026-12-05
+
+提交：本条所在 commit。上一节（12:31 c97d5b5f0）与本节为同轮双执行器：其提交把本会话开局在盘的 4 文件
+在途改动（tooltip×3 + DownloadQueueHeader Stateful 化）收编入库，本节全部修复在其之上继续落笔。
+
+### 审查范围
+
+四只只读代理全文第五遍审计：`lib/layouts/`（19 文件）、`lib/shared/widgets/`（29 文件）、
+`lib/features/settings/` dialogs/pages/surface/general/browse/room/playback（39 文件）、
+`lib/features/settings/panes/`（13 文件），主会话逐项对照源码核实后修改（async-gap 三处、防抖/批次两处
+均先核 Riverpod 3 与 StoragePrefs.persistBatch 源码语义）；公共交互组件随审：DsSearchField
+controller/initialValue 互斥断言、DsSlider max 隐式默认 1、DsCount 内置 Semantics（badge.dart）、
+showActionsPanel→showAppPanel useRootNavigator 默认 true 均包源码复核。
+
+### 修复（P2×5、P3×17）
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| cover_preview_player.dart `_open` | **P2** `kernel.create` 成功后 `applyEngineOptions`/`open` 抛错时 handle 孤儿（变量在 try 作用域内，catch 触达不了；`_handle` 唯一赋值路径在 try 后；dispose 只放 `_handle`）——封面 hover 高频挂载，一条必失败线路每 hover 泄漏一个解码器实例 → handle 提为 nullable 进 try，catch 中 silencePlayer+_release 对齐 stale 路径 |
+| room_live_preview.dart `_resolveLines` | **P2** ingest relay 的 `proxyRoute` 闭包捕获 widget ref：relay 可比预览活得久（live_ingest.dart 文档自证），findProxy 每上游请求回调，close 握手期在途请求打已卸载 ConsumerState 的 ref.read → Riverpod 3 StateError 变该次请求失败（仅 Bigo 线路）→ await 前捕获 `ProviderScope.containerOf(context, listen: false)`，闭包走 container（container 寿命长于 element） |
+| playback_panes.dart `_setWindowsPipAlwaysOnTop` | **P2** `await window.setAlwaysOnTop` 之后才 `ref.read(playbackSettingsProvider.notifier)`：pane 换出即抛（同文件 `_applyOneClickPreset`/player_kernel 均有显式注释约定，此为漏网）→ await 前捕获 notifier |
+| sites_display_pane.dart `_save`/`_reset` | **P2** 第二个 `ref.read` 在首个 await 之后无 mounted 门（同库 browse_sites/github_mirror 均注释声明捕获规则）→ 进入即捕获两 notifier 再依次 await |
+| auto_shutdown_provider.dart `setEnabled`/`setMinutes` | **P2** 裸 `await StoragePrefs.setBool/setInt` 无 catch（同文件 `_shutdown`/`_read*` 四处均包、唯此两写盘漏；库关时 setInt 抛 → auto_shutdown_section 弹窗 `_apply` 的 toast+pop 全跳过，确认键无 loading 卡死可反复点双写）→ provider 两处包 try on Object（兄弟注释口径「A preference; a closed store loses it」）+ 弹窗补 `_applying`+`loading:` 门（asmr_sleep_dialog 先例）+ notifier await 前捕获 |
+| theme_color_dialog.dart `_selectSystem` | P3 只清 `_named/_custom` 不同步 `_hsv/_hex`：先点过自定义色再点「跟随系统」，40×40 预览块与 hex 框残留被放弃的颜色与选中态自相矛盾（`_selectNamed`/`_selectColor` 都同步，唯此不同步）→ 存 `_referenceColor`（开局生效色），system 分支复位 `_hsv`/`_hex` |
+| network_pane.dart 端口错误残留 | P3 `int.tryParse` null 直接 return：越界后改敲字母/清空，`proxyPortInvalid` 文案永驻 → null 分支同样清错（半输入是途中的编辑不是错端口，错误只指越界数字，对齐 theme_color_dialog hex 空串口径） |
+| network_providers.dart setHost/setPort/setUsername | P3 每敲一键一次 4 键事务+flush（同文件 password 注释自称「slow and pointless」并做 500ms 防抖，此三字段漏）→ 平移同模式：state 先行吃归一化值（路由每请求读 state，中途即真值），`_endpointWrite` 500ms 防抖合并写盘，onDispose 冲刷在途；`setMode` 系点击动词保持直写 |
+| danmaku_panes.dart `_resetAll` | P3 11 连发独立写盘事务（9×reset+2×playback set，各自 StoragePrefs.setPrefs）→ `StoragePrefs.persistBatch` 单事务（`_put`/`setPrefs` 均同步并入 batch 已核 live_storage 源码；崩溃不再留半套默认值） |
+| danmaku_panes.dart 预览字幕条 | P3 `Color(0xCCFFFFFF)` 裸白 → `OnVideoColors.inkMuted`（settings_preview 同位置先例）；opacity/area 两滑杆补 `semanticFormatter`（全文件其余 20 滑杆均有，detail 本就显示 %）；pip 缩放滑杆补注释声明 max 依赖隐式 1.0 契约（`kPipDanmakuScaleMax` 恒等于 DsSlider 默认 max，显式传同值撞 avoid_redundant_argument_values，上调常量须同步加 `max:`） |
+| background_panes.dart | P3 玻璃两滑杆补 `semanticFormatter`（同文件另两滑杆有）；缩略图 play 标记/选中勾裸白两处 → `OnVideoColors.inkMuted`/新增 `_SelectionTick`（coverMark 软底圈+foreground 勾，亮色封面裸白勾不可见，对齐 feed cover chip 先例）；`_sizeOf` 每 build `lengthSync`（进度事件高频重建放大同步 stat，网络盘/冷缓存卡帧）→ 正向记忆化 Map（未命中不缓存：文件未落盘时假阴性不得钉死） |
+| wallpaper_download_manager.dart `_posterOf` | P3 每 build `existsSync`（同型）→ 正向记忆化 `_stillOnDisk` |
+| 图标钮 DsTooltip 补齐 ×16 | wallpaper_download_manager（compact 动作钮/设置钮/行 ⋯）×3、wallpaper_preview_page（下载/管理器/设置面板）×3、settings_preview（面板开关/返回）×2、settings_order_list `_OrderButton`（一处封装覆盖四排序钮）、refresh_rate_section 刷新钮、data_cache_panes ×5（复制路径×3/刷新统计/明细折叠）、sites_display_pane `_orderButton`（四钮）、download_task_card（行 ⋯ DsPressable/分组头 ⋯）×2、inline_filter_bar 清除钮——semanticLabel 已有只进读屏，桌面悬停无提示，room_card_pane/scroll_edge_controls 先例 |
+| browse_sites_panes.dart 首选平台 detail | P3 未选时 detail 复用行标题自身（读作「当前值：首选平台」）→ 新键 `settings.preferPlatformNone`（未设置/Not set）双语 + `dart run slang` |
+| music_stage_artwork.dart | P3 `Semantics(button,label)` 包在 GestureDetector 外层且无 onTap：label 节点不带激活动作，读屏聚焦后无法触发（激活落到内层只播专辑名的节点）→ Semantics 补 `onTap: widget.onToggleStyle` |
+| download_workspace.dart 窄屏更多面板 | P3 两行 pop 用页面侧 context 的最近 Navigator（面板经 useRootNavigator 默认开在根导航器；头部若被复用到嵌套 Navigator 之下会 pop 掉面板底下页面——page_head_actions.dart 同款问题当年已修并注释）→ 两处改 `Navigator.of(context, rootNavigator: true).pop()` 同款注释；头部自持 controller 恒非空后 `initialValue` 死分支删（DsSearchField 互斥断言路径不可达），`_owned!` 不变量注释在案 |
+| app_shell.dart 折叠 rail 徽标 | P3 `_badgeIcon` 的 `DsCount` 不传 `semanticLabel`（kit 内置 Semantics 按 label ?? text 播裸数字，`t.favorites.followCount` 的「N 个关注房间」语境在折叠 rail 丢失，kit 折叠态文档自称「still hear every count」）→ 传 `_badgeLabel(context.t, item)` |
+| app_shell.dart 全屏黑底 ×2 | P3 `Color(0xFF000000)`（Scaffold backgroundColor + ColoredBox，全屏播放）→ `OnVideoColors.ground` 令牌（舞台黑，非主题色，注释在案防清扫误伤） |
+| menuGroupLabels 整条死链 | P3 app_layout 生产端两分支恒 `add(null)`，app_shell `_groupLead` 的 `expanded && label != null` 恒假、`_SettingsGroupHeading` 永不构造（字段文档宣称的 expanded rail 设置分组标题不存在）→ 构造参数/字段/label 分支/类四点删除，`_groupLead` 归一为分隔线（doc 归实） |
+| tv_input_field.dart controller | P3 `late final _own = widget.controller ?? ...` 不响应实例更换（与 TextField 契约不同；现 5 调用方均 State 稳定字段无现行 bug）→ 参数文档补契约声明（换实例须换 key 重挂） |
+
+### 核实后不改的代理发现（附理由）
+
+- music_stage_artwork 漆面/金属/阴影描边 6 处物理色（_VinylGroovesPainter/_TonearmPainter 及装饰层）：黑胶舞台属艺术品绘制，既有「物理色豁免」口径。
+- TvDialogLock 布尔锁嵌套 TV 模态提前释放（tv_dialog.dart）：A 存续期内开 B，B 先关 finally 的 350ms 解锁在 A 开着时放锁——协议级缺陷但全部现存调用链均先 pop 再链式开，无触发点 → **DEVIATIONS 留案**（计数锁为协议改动）。
+- settings_preview `SettingsPreviewCircleButton` 无 tooltip：媒体画面上避免遮挡预览，维持现状。
+- download_status_tabs `Color(0x00000000)`：透明哨兵非物理色违规。
+- wallpaper_download_manager 摘要行其余 async/mounted 链、cover_preview_dwell 计时器、scroll_edge_controls element 证人门、choice_dialog `context.mounted`、app_dialog DsDialog 滚动约束：代理逐一核实成立，无新增坏点。
+
+### 命令结果
+
+- `dart run slang`：成功（preferPlatformNone 双语入 translations_en/_zh_CN.g.dart）
+- `dart format`：本轮 34 文件 2 changed 后补 2 文件归零
+- `dart analyze lib`：**No issues found!**
+
+### 双执行器对账
+
+同工作树并行执行器 12:31 提交 c97d5b5f0（其轮次 F 10 文件：本会话开局在盘的 tooltip×3 +
+DownloadQueueHeader Stateful 化 4 文件，加其自查的 data_cache P1×2、twitch_languages_dialog 降级、
+sites_display_provider 死码对删等），本节修复全部在其提交之上落笔；两批改动在 data_cache_panes /
+settings_preview / app_shell / download_workspace 四文件同文件不同行，行级零冲突，合并后全量
+analyze 通过。其「核实后不改」清单（homeMenu.first 空表不可达、downloadFilePresent 每 build stat
+取舍等）与本节代理发现重叠处已按其在案结论归并，不重复动。
+
+未做运行时视觉验证，等用户构建后实测。封面 hover 失败不再漏解码器、Bigo 预览中继关停期请求不再报错、
+自动关机确认键防重入、代理 host/port/username 打字停顿才落盘、弹幕重置单事务、缩略图选中勾深底圈为可见
+行为变化，实测时优先核对。
+
 ## 轮次 D（第五循环）收口补记（并行执行器侧） — 2026-12-05
 
 提交：本条所在 commit（vod_personal_page + DEVIATIONS + 本记录）。上一条记录与 bfb2af096 为本轮主

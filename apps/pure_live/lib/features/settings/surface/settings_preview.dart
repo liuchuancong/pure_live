@@ -116,11 +116,14 @@ final class _SettingsPreviewPageState extends State<SettingsPreviewPage> {
   /// The narrow window's way into the controls, at the bar's right edge: a
   /// bare glyph like the bar's other controls, tinted with the accent while
   /// the panel stands open.
-  Widget _panelToggle(BuildContext context) => DsButton.icon(
-    variant: DsButtonVariant.ghost,
-    onPressed: () => setState(() => _settingsOpen = !_settingsOpen),
-    icon: DsIcon(DsIcons.settings, color: _settingsOpen ? DsTheme.colorsOf(context).accent : null),
-    semanticLabel: context.t.settings.backgroundPreviewSettingsTitle,
+  Widget _panelToggle(BuildContext context) => DsTooltip(
+    message: context.t.settings.backgroundPreviewSettingsTitle,
+    child: DsButton.icon(
+      variant: DsButtonVariant.ghost,
+      onPressed: () => setState(() => _settingsOpen = !_settingsOpen),
+      icon: DsIcon(DsIcons.settings, color: _settingsOpen ? DsTheme.colorsOf(context).accent : null),
+      semanticLabel: context.t.settings.backgroundPreviewSettingsTitle,
+    ),
   );
 
   /// The title bar: the way back, the preview's icon and subject, and on a
@@ -287,11 +290,14 @@ final class SettingsPreviewTitleBar extends StatelessWidget {
           builder: (context, constraints) {
             final compact =
                 constraints.maxWidth < LiveWindow.toolbar || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
-            final back = DsButton.icon(
-              variant: DsButtonVariant.ghost,
-              onPressed: onBack,
-              icon: const DsIcon(DsIcons.chevronLeft),
-              semanticLabel: t.common.back,
+            final back = DsTooltip(
+              message: t.common.back,
+              child: DsButton.icon(
+                variant: DsButtonVariant.ghost,
+                onPressed: onBack,
+                icon: const DsIcon(DsIcons.chevronLeft),
+                semanticLabel: t.common.back,
+              ),
             );
             final iconTile = Container(
               width: 32,

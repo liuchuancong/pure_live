@@ -306,17 +306,12 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
         ),
     ]..removeWhere((block) => block.isEmpty);
     final menuGroups = <List<Object>>[];
-    final menuGroupLabels = <String?>[];
     if (inSettings) {
       // One rail row per first-level category; the category's own page in
       // the content area lists the section pages under it.
       menuGroups.add([for (final group in navigation.settingsGroups) group.labelKey]);
-      menuGroupLabels.add(null);
     } else {
-      for (final block in appMenu) {
-        menuGroups.add(block);
-        menuGroupLabels.add(null);
-      }
+      menuGroups.addAll(appMenu);
     }
     // A section page keeps its category row lit.
     final menuValue = inSettings ? settingsCategory : selected;
@@ -494,7 +489,6 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
       onForward: goForward,
       onBackToApp: () => handleSelected(_lastAppItem ?? defaultNavigationItemFor(AppModule.live)),
       menuGroups: menuGroups,
-      menuGroupLabels: menuGroupLabels,
       menuValue: menuValue,
       onMenu: handleMenu,
       badges: badges,

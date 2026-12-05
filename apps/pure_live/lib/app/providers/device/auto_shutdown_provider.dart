@@ -70,7 +70,12 @@ final class AutoShutdownController extends Notifier<AutoShutdownState> {
       remaining: enabled ? Duration(minutes: state.minutes) : null,
       clearRemaining: !enabled,
     );
-    await StoragePrefs.setBool(_enabledKey, enabled);
+    try {
+      await StoragePrefs.setBool(_enabledKey, enabled);
+    } on Object {
+      // A preference, like every sibling controller's: a closed store loses
+      // it, while the running session keeps the countdown truthful.
+    }
     if (enabled) {
       _schedule(state.minutes);
     } else {
@@ -86,7 +91,11 @@ final class AutoShutdownController extends Notifier<AutoShutdownState> {
       remaining: state.enabled ? Duration(minutes: normalized) : null,
       clearRemaining: !state.enabled,
     );
-    await StoragePrefs.setInt(_minutesKey, normalized);
+    try {
+      await StoragePrefs.setInt(_minutesKey, normalized);
+    } on Object {
+      // A closed store loses the choice; this session still counts to it.
+    }
     if (state.enabled) _schedule(normalized);
   }
 

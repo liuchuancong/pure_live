@@ -10067,6 +10067,9 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '热门与分区的优先平台。'
 	String get preferPlatformDesc => '热门与分区的优先平台。';
 
+	/// zh-CN: '未设置'
+	String get preferPlatformNone => '未设置';
+
 	/// zh-CN: '搜索平台'
 	String get preferPlatformFilterHint => '搜索平台';
 
@@ -18379,6 +18382,7 @@ extension on Translations {
 			'settings.cacheClearFailed' => '清理失败，请稍后再试',
 			'settings.preferPlatform' => '首选平台',
 			'settings.preferPlatformDesc' => '热门与分区的优先平台。',
+			'settings.preferPlatformNone' => '未设置',
 			'settings.preferPlatformFilterHint' => '搜索平台',
 			'settings.preferPlatformFilterEmpty' => '没有匹配的平台',
 			'settings.groupApp' => '应用',
@@ -18543,9 +18547,9 @@ extension on Translations {
 			'settings.scaleEwaLanczos4Sharpest' => 'EWA Lanczos 4 Sharpest（配合插帧）',
 			'settings.scaleEwaLanczos' => 'EWA Lanczos',
 			'settings.scaleSpline36' => 'Spline36',
-			'settings.scaleSpline16' => 'Spline16（快）',
 			_ => null,
 		} ?? switch (path) {
+			'settings.scaleSpline16' => 'Spline16（快）',
 			'settings.scaleCatmullRom' => 'Catmull-Rom',
 			'settings.scaleMitchell' => 'Mitchell',
 			'settings.scaleHermite' => 'Hermite（柔和）',
@@ -19057,9 +19061,9 @@ extension on Translations {
 			'settings.twitchLanguage_de' => '德语',
 			'settings.twitchLanguage_fr' => '法语',
 			'settings.twitchLanguage_ru' => '俄语',
-			'settings.twitchLanguage_it' => '意大利语',
 			_ => null,
 		} ?? switch (path) {
+			'settings.twitchLanguage_it' => '意大利语',
 			'settings.twitchLanguage_th' => '泰语',
 			'settings.twitchLanguage_vi' => '越南语',
 			'settings.twitchLanguage_id' => '印度尼西亚语',
@@ -19571,9 +19575,9 @@ extension on Translations {
 			'vod.sortPubdate' => '最新',
 			'vod.sortDm' => '弹幕多',
 			'vod.sortStow' => '收藏多',
-			'vod.duration' => '时长',
 			_ => null,
 		} ?? switch (path) {
+			'vod.duration' => '时长',
 			'vod.durationAny' => '全部时长',
 			'vod.durationUnder10' => '10 分钟以下',
 			'vod.duration10to30' => '10–30 分钟',

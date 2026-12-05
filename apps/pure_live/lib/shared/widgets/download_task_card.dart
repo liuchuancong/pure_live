@@ -358,20 +358,23 @@ final class DownloadTaskCard extends StatelessWidget {
               DsMenuAnchor(
                 semanticLabel: '$title · ${t.common.more}',
                 align: DsAlign.end,
-                builder: (context, controller, child) => DsPressable(
-                  semanticLabel: '$title · ${t.common.more}',
-                  onPressed: controller.toggle,
-                  builder: (context, states, _) {
-                    final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
-                    return Padding(
-                      padding: const EdgeInsets.all(DsSpace.s4),
-                      child: DsIcon(
-                        DsIcons.ellipsisVertical,
-                        size: theme.sizes.iconSm,
-                        color: lit ? colors.text : colors.textSubtle,
-                      ),
-                    );
-                  },
+                builder: (context, controller, child) => DsTooltip(
+                  message: t.common.more,
+                  child: DsPressable(
+                    semanticLabel: '$title · ${t.common.more}',
+                    onPressed: controller.toggle,
+                    builder: (context, states, _) {
+                      final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+                      return Padding(
+                        padding: const EdgeInsets.all(DsSpace.s4),
+                        child: DsIcon(
+                          DsIcons.ellipsisVertical,
+                          size: theme.sizes.iconSm,
+                          color: lit ? colors.text : colors.textSubtle,
+                        ),
+                      );
+                    },
+                  ),
                 ),
                 items: downloadRowMenu(context, menu!),
               ),
@@ -500,12 +503,15 @@ final class DownloadGroupHead extends StatelessWidget {
             semanticLabel: menuSemanticLabel,
             align: DsAlign.end,
             items: menuItems,
-            builder: (context, anchor, _) => DsButton.icon(
-              variant: DsButtonVariant.secondary,
-              size: DsSize.sm,
-              semanticLabel: menuSemanticLabel,
-              onPressed: anchor.toggle,
-              icon: const DsIcon(DsIcons.ellipsisVertical, size: 16),
+            builder: (context, anchor, _) => DsTooltip(
+              message: menuSemanticLabel,
+              child: DsButton.icon(
+                variant: DsButtonVariant.secondary,
+                size: DsSize.sm,
+                semanticLabel: menuSemanticLabel,
+                onPressed: anchor.toggle,
+                icon: const DsIcon(DsIcons.ellipsisVertical, size: 16),
+              ),
             ),
           ),
         ],

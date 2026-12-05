@@ -3,6 +3,18 @@
 > 规则：涉及金额、权限、数据一致性、数据迁移、业务规则变更的问题只记录、不自动修改；
 > 或经判断属刻意设计、改动收益低于风险的事项，留待人工决策。
 
+## 2026-12-05 轮次 F（第五循环）：TV 弹窗锁的嵌套提前释放（协议缺陷，无现成触发点）
+
+1. **TvDialogLock 是布尔锁，嵌套 TV 模态时先关者会提前放锁**
+   - 位置：`apps/pure_live/lib/layouts/tv/tv_dialog.dart:19`（`TvDialogLock` 单 bool）+ `:26-41`
+     （取消逻辑只覆盖「上一个弹窗关闭后 350ms 内再开」的顺序场景）。
+   - 现象：TV 上所有 AppDialog/AppPanel 都经 appDialogHost 走 showTvDialog。若 A 开着时再开 B
+     （栈叠），B 先关闭时 finally 调度的 350ms 解锁会在 A 仍开着时放锁，`tvDialogLockedNow` 失守——
+     恰是该锁要防的「select 穿透到被盖卡片」窗口。
+   - 未自动修改的原因：已排查全部调用点（bilimusic create→prompt 等嵌套链均为先 pop 再链式打开），
+     现无任何现成触发路径；修法是计数锁或 finally 检查模态栈仍有 TV 弹窗则不调度解锁，属锁协议的
+     语义改动，盲改需同步核对 tv_dialog_lock 的两个消费方与 claim 重试语义，留人工决策。
+
 ## 2026-12-05 轮次 E（第五循环）补遗：hongguo official 层
 
 1. **红果「相关作品/预约」端点是未替换的模板占位符（P1，留案待人工核对参考实现）**
@@ -502,6 +514,11 @@
      `hongguoFailureText`/`vodFailureText` 句化器口径不一致。
    - 未自动修改的原因：跨模块统一口径决策——单独改 bilimusic 会与 music 不一致，改 music 超出
      本轮范围；需一次全局决策（视图错误串统一走句化器 + 原始串留日志）后一起改。
+   - 轮次 G（第五循环）复核注记：已核实 music/bilimusic 的错误链路在 controller 侧即已
+     `toString()` String 化（视图持有的 `state.error`/`_error` 均为 String），`networkFailureText`
+     的类型化分发对其恒走 `'$error'` 兜底——直接包一层是空操作。真句化需新增字符串模式匹配器
+     （`downloadFailureText` 同型：HTTP 状态码/SocketException/TimeoutException 等形态 → 本地化句）
+     并接 12 处视图，属新公共组件的口径设计，维持留案待人工决策。
 
 2. **bilimusic 搜索 tab 切走即销毁，切回丢搜索结果并重触发深链搜索**
    - 位置：`bilimusic_page.dart:150-155`（`AnimatedSwitcher + KeyedSubtree(ValueKey(_view))`）。
@@ -586,15 +603,18 @@
 
 ## 2026-12-05 轮次 C（第五循环）并行执行器复查遗留（room 模块代理报告三项，因文件当时被另一执行器占用未改）
 
-1. **`RoomController._startPlayback` 的 `playback.play()` 异常经 unawaited 缝隙零观测逃逸**
-   - 位置：`apps/pure_live/lib/modules/live/room/controller/room_controller.dart` 约 2219 行（`selectLine` 约 1411、`retry` 约 1423 同族）。
-   - 现象：`play()`/`switchLine()`/`retry()` 全部经 `unawaited(...)` 到达 UI 与租约定时器，内核管线 `_drain` 在快速换房/换画质竞态时会 completeError+rethrow（'Staged engine was abandoned mid-open.' 等）；异常直达 zone，无 appLog、无 `state.error`、`_openTiming` 不 fail 上报。同文件 ingest 路径（约 2103–2118）已有本口径的 try + 日志 + networkFailureText 先例。
-   - 未自动修改的原因：发现时该文件正被另一执行器大规模改写（错误句化/Either 重构），避让未改；下轮 room 巡检时按 ingest 先例补 try/on Object + isCurrent() 门即可。
+1. **【已于轮次 G（第五循环）收口】`RoomController._startPlayback` 的 `playback.play()` 异常经 unawaited 缝隙零观测逃逸**
+   - 位置：`room_controller.dart`（`play()` 交接、`selectLine`、`retry` 同族三处）。
+   - 处置：按 ingest 先例补 `try/on Object` + appLog（`room.player` 类别，含 site/room/quality/committed 字段）；
+     plan 未被更新者接管（isCurrent / planEpoch 未动）时按既有口径落地——已提交画面走
+     `roomHintProvider.show` 提示、无画面走 `state.error`，`_startPlayback` 另做 `_reportOpenTiming(failed: true)`；
+     `retry` 只补日志（房间本就处于失败态，引擎流式失败由 onError 自己说话，状态改写会盖掉旧判词）。
+     内核竞态弃开异常（'Staged engine was abandoned mid-open.'）不再直达 zone。
 
-2. **`RoomChatController`（实际为 RoomDanmakuPipeline 侧）`_paidShown` 上限淘汰按插入序而非最近使用，长会话仍可能重复卡片**
-   - 位置：同文件约 374 行（`if (_paidShown.length > 500) _paidShown.remove(_paidShown.first)`）。
-   - 现象：LinkedHashSet 重复 add 不刷新位置；付费卡片多的长会话 (>500 张) 中仍被平台轮询的卡片 id 可被挤出，下次轮询走 seen==false 分支再上一条重复行。注释承诺「不堆积」只在 ≤500 时成立。
-   - 未自动修改的原因：同上避让；修法极小（命中即 remove+add 刷位），下轮顺手改。
+2. **【已于轮次 G（第五循环）收口】`_paidShown` 上限淘汰按插入序而非最近使用，长会话仍可能重复卡片**
+   - 位置：同文件 RoomDanmakuPipeline 侧。
+   - 处置：命中即 `remove(key)..add(key)` 刷位后再做 500 上限淘汰——平台持续轮询的活跃卡片 id
+     不再被挤出后以 seen==false 再画一条重复行。
 
 3. **`RoomBottomPanel` 整文件（408 行）为死生产代码，且文档自称是窄房间竖排面板的现行实现**
    - 位置：`apps/pure_live/lib/modules/live/room/page/room_bottom_panel.dart`；唯一构造调用在 `test/live/room_bottom_panel_test.dart`。

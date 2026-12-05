@@ -145,7 +145,14 @@ final class NetworkPaneState extends ConsumerState<NetworkPane> {
                 keyboardType: TextInputType.number,
                 onChanged: (value) {
                   final port = int.tryParse(value.trim());
-                  if (port == null) return;
+                  // A half-typed or emptied field is an edit on its way
+                  // somewhere, not a wrong port: the complaint only names an
+                  // out-of-range number, and it clears while typing so it
+                  // cannot outlive the entry that earned it.
+                  if (port == null) {
+                    if (_portError != null) setState(() => _portError = null);
+                    return;
+                  }
                   if (port < 1 || port > 65535) {
                     setState(() => _portError = t.settings.proxyPortInvalid);
                     return;

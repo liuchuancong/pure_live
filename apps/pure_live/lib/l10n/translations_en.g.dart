@@ -3519,6 +3519,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get cacheClearFailed => 'Cleanup failed; try again later';
 	@override String get preferPlatform => 'Preferred platform';
 	@override String get preferPlatformDesc => 'The platform popular and areas open on.';
+	@override String get preferPlatformNone => 'Not set';
 	@override String get preferPlatformFilterHint => 'Search platforms';
 	@override String get preferPlatformFilterEmpty => 'No platforms match';
 	@override String get groupApp => 'App';
@@ -8632,6 +8633,7 @@ extension on TranslationsEn {
 			'settings.cacheClearFailed' => 'Cleanup failed; try again later',
 			'settings.preferPlatform' => 'Preferred platform',
 			'settings.preferPlatformDesc' => 'The platform popular and areas open on.',
+			'settings.preferPlatformNone' => 'Not set',
 			'settings.preferPlatformFilterHint' => 'Search platforms',
 			'settings.preferPlatformFilterEmpty' => 'No platforms match',
 			'settings.groupApp' => 'App',
@@ -8796,9 +8798,9 @@ extension on TranslationsEn {
 			'settings.scaleEwaLanczos4Sharpest' => 'EWA Lanczos 4 Sharpest (with interpolation)',
 			'settings.scaleEwaLanczos' => 'EWA Lanczos',
 			'settings.scaleSpline36' => 'Spline36',
-			'settings.scaleSpline16' => 'Spline16 (fast)',
 			_ => null,
 		} ?? switch (path) {
+			'settings.scaleSpline16' => 'Spline16 (fast)',
 			'settings.scaleCatmullRom' => 'Catmull-Rom',
 			'settings.scaleMitchell' => 'Mitchell',
 			'settings.scaleHermite' => 'Hermite (soft)',
@@ -9310,9 +9312,9 @@ extension on TranslationsEn {
 			'settings.twitchLanguage_de' => 'German',
 			'settings.twitchLanguage_fr' => 'French',
 			'settings.twitchLanguage_ru' => 'Russian',
-			'settings.twitchLanguage_it' => 'Italian',
 			_ => null,
 		} ?? switch (path) {
+			'settings.twitchLanguage_it' => 'Italian',
 			'settings.twitchLanguage_th' => 'Thai',
 			'settings.twitchLanguage_vi' => 'Vietnamese',
 			'settings.twitchLanguage_id' => 'Indonesian',
@@ -9824,9 +9826,9 @@ extension on TranslationsEn {
 			'vod.sortPubdate' => 'Newest',
 			'vod.sortDm' => 'Most danmaku',
 			'vod.sortStow' => 'Most favourited',
-			'vod.duration' => 'Length',
 			_ => null,
 		} ?? switch (path) {
+			'vod.duration' => 'Length',
 			'vod.durationAny' => 'Any length',
 			'vod.durationUnder10' => 'Under 10 min',
 			'vod.duration10to30' => '10–30 min',

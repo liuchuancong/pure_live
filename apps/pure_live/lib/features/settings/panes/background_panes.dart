@@ -69,6 +69,7 @@ final class BackgroundGlassSection extends ConsumerWidget {
               divisions: 20,
               onChanged: controller.setGlassFloatingOpacity,
               semanticLabel: t.settings.backgroundGlassFloating,
+              semanticFormatter: (value) => '${(value * 100).round()}%',
             ),
           ),
           SettingsConfigRow(
@@ -82,6 +83,7 @@ final class BackgroundGlassSection extends ConsumerWidget {
               divisions: 20,
               onChanged: controller.setGlassSurfaceOpacity,
               semanticLabel: t.settings.backgroundGlassSurface,
+              semanticFormatter: (value) => '${(value * 100).round()}%',
             ),
           ),
         ],
@@ -995,18 +997,32 @@ final class _WallpaperTile extends StatelessWidget {
                   semanticLabel: semanticLabel,
                   fallback: ColoredBox(color: colors.control),
                 ),
-                if (item.video) const Center(child: DsIcon(DsIcons.play, size: 26, color: Color(0xCCFFFFFF))),
-                if (selected)
-                  const PositionedDirectional(
-                    top: 6,
-                    end: 6,
-                    child: DsIcon(DsIcons.checkCircle, size: 20, color: Color(0xFFFFFFFF)),
-                  ),
+                if (item.video) const Center(child: DsIcon(DsIcons.play, size: 26, color: OnVideoColors.inkMuted)),
+                // The tick rides the same soft disc a feed cover's mark wears:
+                // a bare white glyph vanishes on a bright still.
+                if (selected) const PositionedDirectional(top: 6, end: 6, child: _SelectionTick()),
               ],
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The selected thumbnail's tick: the shared soft disc behind the mark, so
+/// the glyph keeps its contrast on any still the catalogue sends.
+final class _SelectionTick extends StatelessWidget {
+  const _SelectionTick();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 24,
+      height: 24,
+      decoration: const BoxDecoration(shape: BoxShape.circle, color: OnVideoColors.coverMark),
+      alignment: AlignmentDirectional.center,
+      child: const DsIcon(DsIcons.checkCircle, size: 18, color: OnVideoColors.foreground),
     );
   }
 }
@@ -1338,9 +1354,19 @@ final class _BackgroundDevicePaneState extends ConsumerState<BackgroundDevicePan
     _preview(_itemOf(path, video: video));
   }
 
+  // Answers each existing file's size once: the row rebuilds on every
+  // settings emission, and a `lengthSync` per build stalls the frame on a
+  // cold or network-path stat. A miss stays uncached — the file may still
+  // be on its way to disk.
+  final Map<String, int> _sizeCache = {};
+
   int? _sizeOf(String path) {
+    final cached = _sizeCache[path];
+    if (cached != null) return cached;
     try {
-      return File(path).lengthSync();
+      final size = File(path).lengthSync();
+      _sizeCache[path] = size;
+      return size;
     } on Object {
       return null;
     }

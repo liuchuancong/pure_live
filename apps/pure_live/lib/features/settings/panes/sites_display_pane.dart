@@ -59,10 +59,16 @@ final class SitesDisplayPaneState extends ConsumerState<SitesDisplayPane> {
       showDsToast(context: context, title: t.settings.sitesKeepOne);
       return;
     }
+    // Both notifiers come off the ref before the first await: the pane can
+    // be swapped out while the order write is in flight, and a ref that
+    // outlived its widget throws instead of finishing the save (the
+    // browse-sites pane's capture rule).
+    final order = ref.read(sitesOrderProvider.notifier);
+    final display = ref.read(sitesDisplayProvider.notifier);
     setState(() => _busy = true);
     try {
-      await ref.read(sitesOrderProvider.notifier).setOrder(draft.order);
-      await ref.read(sitesDisplayProvider.notifier).setHidden(draft.hidden);
+      await order.setOrder(draft.order);
+      await display.setHidden(draft.hidden);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -144,10 +150,14 @@ final class SitesDisplayPaneState extends ConsumerState<SitesDisplayPane> {
       destructive: true,
     );
     if (!confirmed || !mounted) return;
+    // Same capture rule as the save: both notifiers off the ref before the
+    // first await of the pair.
+    final display = ref.read(sitesDisplayProvider.notifier);
+    final order = ref.read(sitesOrderProvider.notifier);
     setState(() => _busy = true);
     try {
-      await ref.read(sitesDisplayProvider.notifier).setAllShown(value: true);
-      await ref.read(sitesOrderProvider.notifier).reset();
+      await display.setAllShown(value: true);
+      await order.reset();
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -340,12 +350,15 @@ final class SitesDisplayPaneState extends ConsumerState<SitesDisplayPane> {
   /// One of the four order buttons at a row's end: a small square glyph that
   /// greys out when the row already sits where it would move.
   Widget _orderButton(BuildContext context, DsIconData icon, String label, bool enabled, VoidCallback onPressed) {
-    return DsButton.icon(
-      variant: DsButtonVariant.secondary,
-      size: DsSize.sm,
-      semanticLabel: label,
-      onPressed: enabled ? onPressed : null,
-      icon: DsIcon(icon, size: 14),
+    return DsTooltip(
+      message: label,
+      child: DsButton.icon(
+        variant: DsButtonVariant.secondary,
+        size: DsSize.sm,
+        semanticLabel: label,
+        onPressed: enabled ? onPressed : null,
+        icon: DsIcon(icon, size: 14),
+      ),
     );
   }
 }

@@ -96,6 +96,10 @@ final class WindowPane extends ConsumerWidget {
 /// Applies the z-order choice to a compact Windows window when one is up,
 /// then stores it for the next entry.
 Future<void> _setWindowsPipAlwaysOnTop(WidgetRef ref, bool value) async {
+  // The notifier comes off the ref before the window call: the pane can be
+  // swapped out while the z-order lands, and a ref that outlived its widget
+  // throws instead of storing the choice (the preset applier's capture rule).
+  final playback = ref.read(playbackSettingsProvider.notifier);
   final window = ref.read(windowsPipWindowProvider);
   if (window != null) {
     try {
@@ -104,7 +108,7 @@ Future<void> _setWindowsPipAlwaysOnTop(WidgetRef ref, bool value) async {
       // The next PiP entry reads the stored choice again.
     }
   }
-  await ref.read(playbackSettingsProvider.notifier).setWindowsPipAlwaysOnTop(value: value);
+  await playback.setWindowsPipAlwaysOnTop(value: value);
 }
 
 /// Pushes the current PiP size policy into the driver; the next compact

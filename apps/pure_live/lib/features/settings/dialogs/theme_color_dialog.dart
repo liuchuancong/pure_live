@@ -75,6 +75,10 @@ final class _ThemeColorDialogState extends State<_ThemeColorDialog> {
   Color? _custom;
   bool _hexInvalid = false;
 
+  /// The accent in force as the dialog opened — what the pickers and the
+  /// swatch fall back to while no custom draft is on the table.
+  late final Color _referenceColor;
+
   @override
   void initState() {
     super.initState();
@@ -84,6 +88,7 @@ final class _ThemeColorDialogState extends State<_ThemeColorDialog> {
         (seed == null
             ? DsOklch(DsSeed.blue.l, DsSeed.blue.c, DsSeed.blue.h).toColor()
             : DsOklch(seed.l, seed.c, seed.h).toColor());
+    _referenceColor = initial;
     _hsv = HSVColor.fromColor(initial);
     for (final (name, candidate) in kNamedSeeds) {
       if (candidate == seed) _named = name;
@@ -101,9 +106,14 @@ final class _ThemeColorDialogState extends State<_ThemeColorDialog> {
   }
 
   void _selectSystem() {
+    // The swatch and the pickers follow the same rule the named tones do:
+    // they return to the accent the dialog opened with, so a custom colour
+    // abandoned for the system stops haunting the preview and the hex box.
     setState(() {
       _named = null;
       _custom = null;
+      _hsv = HSVColor.fromColor(_referenceColor);
+      _hex.text = ThemePersistence.encodeSeedColor(_referenceColor);
       _hexInvalid = false;
     });
   }

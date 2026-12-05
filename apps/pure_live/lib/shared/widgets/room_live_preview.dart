@@ -142,6 +142,12 @@ final class _RoomLivePreviewState extends ConsumerState<RoomLivePreview> {
   /// front of them (Bigo's scrambled HLS); the previous relay, if any, is
   /// closed once the new one stands.
   Future<List<LivePlayLine>> _resolveLines(LiveRoom room, LivePlayQuality? quality) async {
+    // The container, captured before any await: the relay can outlive this
+    // preview — its per-request findProxy keeps calling back through the
+    // closing handshake, after dispose has retired the element this ref
+    // belongs to — and the container itself survives, so the proxy route is
+    // read through it instead of the widget's ref.
+    final container = ProviderScope.containerOf(context, listen: false);
     final site = ref.read(sitesProvider).getById(room.ref.platform);
     final capability = site?.capability<LivePlaybackProvider>();
     if (capability == null) return const <LivePlayLine>[];
@@ -149,7 +155,7 @@ final class _RoomLivePreviewState extends ConsumerState<RoomLivePreview> {
     final lines = answer.fold((_) => <LivePlayLine>[], (lines) => lines);
     if (lines.isEmpty || site == null || site.runtimeInfo.ingest == null) return lines;
     final ingest = await startLiveIngest(
-      proxyRoute: () => ref.read(appProxyRouteProvider),
+      proxyRoute: () => container.read(appProxyRouteProvider),
       site: site,
       line: lines.first,
     );

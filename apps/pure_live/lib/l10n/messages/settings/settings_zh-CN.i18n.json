@@ -505,6 +505,7 @@
   "cacheClearFailed": "清理失败，请稍后再试",
   "preferPlatform": "首选平台",
   "preferPlatformDesc": "热门与分区的优先平台。",
+  "preferPlatformNone": "未设置",
   "preferPlatformFilterHint": "搜索平台",
   "preferPlatformFilterEmpty": "没有匹配的平台",
   "groupApp": "应用",

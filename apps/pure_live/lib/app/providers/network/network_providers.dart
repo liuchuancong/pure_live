@@ -152,6 +152,13 @@ final class ProxySettingsController extends Notifier<ProxySettings> {
         if (pending == null || !pending.isActive) return;
         pending.cancel();
         unawaited(_commitPassword());
+        // The endpoint fields share the same flush: leaving the pane
+        // mid-word commits what the typing last held.
+        final endpoint = _endpointWrite;
+        _endpointWrite = null;
+        if (endpoint == null || !endpoint.isActive) return;
+        endpoint.cancel();
+        unawaited(_commitEndpoint());
       });
       return (
         mode: stored ?? (legacyOn ? ProxyMode.manual : ProxyMode.off),
@@ -181,17 +188,33 @@ final class ProxySettingsController extends Notifier<ProxySettings> {
   Future<void> setMode(ProxyMode mode) => _write(copyProxySettings(state, mode: mode));
 
   /// Moves the host, writing through.
-  Future<void> setHost(String host) => _write(copyProxySettings(state, host: normalizeAppProxyHost(host)));
+  Future<void> setHost(String host) => _setEndpoint(copyProxySettings(state, host: normalizeAppProxyHost(host)));
 
   /// Moves the port, writing through.
-  Future<void> setPort(int port) => _write(copyProxySettings(state, port: normalizeAppProxyPort(port)));
+  Future<void> setPort(int port) => _setEndpoint(copyProxySettings(state, port: normalizeAppProxyPort(port)));
 
   /// Moves the proxy's username. The password rides beside it, so changing the
   /// name without a password leaves an endpoint nothing to present.
   Future<void> setUsername(String username) {
     final value = username.trim();
-    return _write(copyProxySettings(state, username: value));
+    return _setEndpoint(copyProxySettings(state, username: value));
   }
+
+  /// The endpoint fields report every keystroke, and a four-key transaction
+  /// per character is the write churn the password's own comment calls slow
+  /// and pointless. The state takes the (already normalized) value at once,
+  /// so every route reads a truthful endpoint mid-word; the preference
+  /// commits once the typing pauses, and a dispose flushes what is still
+  /// pending. `setMode` is a click verb and keeps its write at once.
+  Timer? _endpointWrite;
+
+  Future<void> _setEndpoint(ProxySettings next) async {
+    state = next;
+    _endpointWrite?.cancel();
+    _endpointWrite = Timer(const Duration(milliseconds: 500), () => unawaited(_commitEndpoint()));
+  }
+
+  Future<void> _commitEndpoint() => _write(state);
 
   /// Stores the proxy's password in the vault; an empty one removes it.
   ///

@@ -505,6 +505,7 @@
   "cacheClearFailed": "Cleanup failed; try again later",
   "preferPlatform": "Preferred platform",
   "preferPlatformDesc": "The platform popular and areas open on.",
+  "preferPlatformNone": "Not set",
   "preferPlatformFilterHint": "Search platforms",
   "preferPlatformFilterEmpty": "No platforms match",
   "groupApp": "App",

@@ -190,7 +190,9 @@ final class SitesPane extends ConsumerWidget {
               leading: const DsIcon(DsIcons.pin),
               title: Text(t.settings.preferPlatform),
               description: Text(t.settings.preferPlatformDesc),
-              detail: Text(order.preferred.isEmpty ? t.settings.preferPlatform : name(order.preferred)),
+              // An empty choice answers 未设置, not the row's own title: a
+              // detail that repeats the title reads as a value of itself.
+              detail: Text(order.preferred.isEmpty ? t.settings.preferPlatformNone : name(order.preferred)),
               showChevron: true,
               onPressed: () => unawaited(pickPreferred()),
             ),

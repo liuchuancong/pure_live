@@ -819,11 +819,14 @@ final class _WallpaperDownloadsPaneState extends ConsumerState<WallpaperDownload
       t.settings.downloadSummary(total: '$shown'),
       style: theme.typography.caption.copyWith(color: colors.textMuted),
     );
-    final settingsButton = DsButton.icon(
-      variant: DsButtonVariant.secondary,
-      onPressed: () => unawaited(_openSettings()),
-      icon: const DsIcon(DsIcons.settings),
-      semanticLabel: t.settings.downloadSettings,
+    final settingsButton = DsTooltip(
+      message: t.settings.downloadSettings,
+      child: DsButton.icon(
+        variant: DsButtonVariant.secondary,
+        onPressed: () => unawaited(_openSettings()),
+        icon: const DsIcon(DsIcons.settings),
+        semanticLabel: t.settings.downloadSettings,
+      ),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1021,12 +1024,15 @@ final class _WallpaperDownloadsPaneState extends ConsumerState<WallpaperDownload
     };
     final quiet = task.phase == WallpaperDownloadPhase.running || task.phase == WallpaperDownloadPhase.done;
     if (compact) {
-      return DsButton.icon(
-        variant: quiet ? DsButtonVariant.secondary : DsButtonVariant.primary,
-        size: DsSize.sm,
-        icon: DsIcon(icon, size: 16),
-        semanticLabel: label,
-        onPressed: onPressed,
+      return DsTooltip(
+        message: label,
+        child: DsButton.icon(
+          variant: quiet ? DsButtonVariant.secondary : DsButtonVariant.primary,
+          size: DsSize.sm,
+          icon: DsIcon(icon, size: 16),
+          semanticLabel: label,
+          onPressed: onPressed,
+        ),
       );
     }
     return DsButton(
@@ -1047,12 +1053,15 @@ final class _WallpaperDownloadsPaneState extends ConsumerState<WallpaperDownload
       semanticLabel: t.common.more,
       items: _rowMenu(context, task),
       builder: (context, controller, _) => compact
-          ? DsButton.icon(
-              variant: DsButtonVariant.secondary,
-              size: DsSize.sm,
-              icon: const DsIcon(DsIcons.ellipsis, size: 16),
-              semanticLabel: t.common.more,
-              onPressed: controller.toggle,
+          ? DsTooltip(
+              message: t.common.more,
+              child: DsButton.icon(
+                variant: DsButtonVariant.secondary,
+                size: DsSize.sm,
+                icon: const DsIcon(DsIcons.ellipsis, size: 16),
+                semanticLabel: t.common.more,
+                onPressed: controller.toggle,
+              ),
             )
           : DsButton(
               variant: DsButtonVariant.secondary,
@@ -1170,6 +1179,12 @@ final class _Thumb extends StatelessWidget {
   );
 }
 
+/// Which clip stills answered present — asked once per path: the queue's
+/// progress emissions rebuild the table constantly, and an `existsSync` per
+/// build stalls the frame on a cold or network-path stat. A miss stays
+/// uncached; the file may still be on its way to disk.
+final Map<String, bool> _stillOnDisk = {};
+
 /// The still a row shows before its file is here: the saved picture once it
 /// exists, else the catalogue's thumbnail, else the picture's own address. A
 /// clip shows its still, never the clip file.
@@ -1182,7 +1197,13 @@ String? _posterOf(WallpaperDownloadTask task) {
   // A clip's still, taken when the download landed: the catalogue
   // often sends no cover for a clip, and the file itself cannot be painted.
   final still = task.thumbPath;
-  if (still != null && still.isNotEmpty && File(still).existsSync()) return Uri.file(still).toString();
+  if (still != null && still.isNotEmpty) {
+    final present = _stillOnDisk[still] ?? File(still).existsSync();
+    if (present) {
+      _stillOnDisk[still] = true;
+      return Uri.file(still).toString();
+    }
+  }
   final url = task.url?.trim() ?? '';
   final thumb = task.thumbUrl?.trim() ?? '';
   // The still the catalogue sent, when it sent a picture of its own: a

@@ -415,7 +415,8 @@ class PlaybackSettingsController extends Notifier<PlaybackSettings> {
   /// Whether the flying danmaku draws.
   bool get danmakuVisible => state.danmakuVisible;
 
-  /// Whether the flying danmaku also draws while the window is in PiP.
+  /// Whether the danmaku list — the side record of what was said — is
+  /// shown (the setter two rows down walks the same field).
   bool get danmakuListVisible => state.danmakuListVisible;
 
   bool get miniDanmakuVisible => state.miniDanmakuVisible;

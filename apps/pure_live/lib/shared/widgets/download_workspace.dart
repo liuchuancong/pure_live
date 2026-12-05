@@ -162,12 +162,14 @@ final class _DownloadQueueHeaderState extends State<DownloadQueueHeader> {
       builder: (context, constraints) {
         final compact = constraints.maxWidth < LiveWindow.toolbar;
         final hasSettings = widget.onSettings != null && widget.settingsLabel != null;
-        final controller = widget.searchController ?? _owned;
+        // Never null: a queue that can't reset its query gets the head-owned
+        // controller from initState, so the seed path of DsSearchField's
+        // controller/initialValue pair never comes up here.
+        final controller = widget.searchController ?? _owned!;
         final search = SizedBox(
           width: compact ? 132 : 220,
           child: DsSearchField(
             controller: controller,
-            initialValue: controller == null ? widget.query : null,
             onChanged: widget.onQuery,
             placeholder: widget.searchHint,
             semanticLabel: widget.searchHint,
@@ -251,7 +253,11 @@ final class _DownloadQueueHeaderState extends State<DownloadQueueHeader> {
                               title: Text(action.label),
                               destructive: action.destructive,
                               onPressed: () {
-                                Navigator.of(context).pop();
+                                // The panel rides the root navigator; the
+                                // nearest stack from the page-side context
+                                // is the page's, and popping that would
+                                // leave a page under an open panel.
+                                Navigator.of(context, rootNavigator: true).pop();
                                 action.onPressed!();
                               },
                             ),
@@ -260,7 +266,7 @@ final class _DownloadQueueHeaderState extends State<DownloadQueueHeader> {
                               leading: const DsIcon(DsIcons.settings, size: 16),
                               title: Text(widget.settingsLabel!),
                               onPressed: () {
-                                Navigator.of(context).pop();
+                                Navigator.of(context, rootNavigator: true).pop();
                                 widget.onSettings!();
                               },
                             ),

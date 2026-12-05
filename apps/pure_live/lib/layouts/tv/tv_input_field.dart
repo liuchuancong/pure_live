@@ -38,7 +38,10 @@ final class TvInputField extends ConsumerStatefulWidget {
   });
 
   /// The text the field holds and edits; null lets the field own its text
-  /// (a picker filter that only reports changes).
+  /// (a picker filter that only reports changes). The instance is adopted
+  /// once at construction — a caller that swaps in a different controller
+  /// later must rebuild this field with a fresh key, the way a `TextField`
+  /// keyed by its controller would.
   final TextEditingController? controller;
 
   /// Reports every change while editing.

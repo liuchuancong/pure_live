@@ -94,7 +94,10 @@ final class _CoverPreviewPlayerState extends ConsumerState<CoverPreviewPlayer> {
     }
     final kernel = ref.read(previewKernelProvider);
     _kernel = kernel;
-    final PlayerHandle handle;
+    // Nullable through the try so a throw after `create` still reaches the
+    // catch with the handle it must retire — the stale paths release
+    // explicitly, and an engine option or open failure is the same orphan.
+    PlayerHandle? handle;
     try {
       handle = await kernel.create(
         config: const PlayerConfig(
@@ -134,6 +137,13 @@ final class _CoverPreviewPlayerState extends ConsumerState<CoverPreviewPlayer> {
         return;
       }
     } on Object {
+      // A create half-way to open leaves a live decoder; the failure retires
+      // it the way the stale paths above do.
+      final created = handle;
+      if (created != null) {
+        unawaited(silencePlayer(created));
+        unawaited(_release(kernel, created));
+      }
       if (mounted && epoch == _epoch) setState(() => _failed = true);
       answer.onDone?.call();
       return;

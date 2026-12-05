@@ -77,6 +77,7 @@ final class _AutoShutdownDurationDialogState extends ConsumerState<_AutoShutdown
 
   late final TextEditingController _minutes = TextEditingController(text: '${widget.initial}');
   String? _error;
+  bool _applying = false;
 
   @override
   void dispose() {
@@ -91,7 +92,16 @@ final class _AutoShutdownDurationDialogState extends ConsumerState<_AutoShutdown
       setState(() => _error = t.settings.autoShutdownInvalid);
       return;
     }
-    await ref.read(autoShutdownProvider.notifier).setMinutes(value);
+    if (_applying) return;
+    setState(() {
+      _error = null;
+      _applying = true;
+    });
+    // The notifier is taken before the await: the dialog can close while
+    // the write is in flight, and a disposed State's ref cannot be read
+    // (the sleep dialog's capture rule).
+    final shutdown = ref.read(autoShutdownProvider.notifier);
+    await shutdown.setMinutes(value);
     if (!mounted) return;
     showDsToast(context: context, title: t.settings.autoShutdownSaved);
     Navigator.of(context).pop();
@@ -153,7 +163,11 @@ final class _AutoShutdownDurationDialogState extends ConsumerState<_AutoShutdown
           onPressed: () => Navigator.of(context).pop(),
           child: Text(t.common.cancel),
         ),
-        DsButton(onPressed: () => unawaited(_apply()), child: Text(t.common.confirm)),
+        DsButton(
+          loading: _applying,
+          onPressed: _applying ? null : () => unawaited(_apply()),
+          child: Text(t.common.confirm),
+        ),
       ],
     );
   }

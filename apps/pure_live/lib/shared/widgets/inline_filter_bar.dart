@@ -71,12 +71,15 @@ final class InlineFilterBar extends StatelessWidget {
               style: DsTheme.of(context).typography.caption.copyWith(color: colors.textMuted),
             ),
           ),
-          DsButton.icon(
-            variant: DsButtonVariant.ghost,
-            size: DsSize.sm,
-            semanticLabel: t.common.cancel,
-            onPressed: onClear,
-            icon: const DsIcon(DsIcons.x, size: 14),
+          DsTooltip(
+            message: t.common.cancel,
+            child: DsButton.icon(
+              variant: DsButtonVariant.ghost,
+              size: DsSize.sm,
+              semanticLabel: t.common.cancel,
+              onPressed: onClear,
+              icon: const DsIcon(DsIcons.x, size: 14),
+            ),
           ),
         ],
       ),

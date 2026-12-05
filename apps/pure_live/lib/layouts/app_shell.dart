@@ -71,7 +71,6 @@ final class AppShell extends ConsumerStatefulWidget {
     required this.canForward,
     required this.onBackToApp,
     required this.menuGroups,
-    required this.menuGroupLabels,
     required this.menuValue,
     required this.onMenu,
     required this.expanded,
@@ -128,9 +127,6 @@ final class AppShell extends ConsumerStatefulWidget {
 
   /// The sidebar's menu, one list per block; a divider separates the blocks.
   final List<List<Object>> menuGroups;
-
-  /// One label key per [menuGroups] entry, or null for an unlabelled block.
-  final List<String?> menuGroupLabels;
 
   /// The selected entry of the menu, when one is.
   final Object? menuValue;
@@ -335,14 +331,9 @@ final class _AppShellState extends ConsumerState<AppShell> {
     return row;
   }
 
-  /// The lead above a menu block: a named heading for a settings group in the
-  /// expanded rail, the plain divider elsewhere, nothing above the first block.
-  Widget? _groupLead(Translations t, int index) {
-    final labels = widget.menuGroupLabels;
-    final label = index < labels.length ? labels[index] : null;
-    if (widget.expanded && label != null) return _SettingsGroupHeading(label: settingsGroupLabel(t, label));
-    return index > 0 ? const SidebarDivider() : null;
-  }
+  /// The lead above a menu block: the plain divider between blocks, nothing
+  /// above the first one.
+  Widget? _groupLead(int index) => index > 0 ? const SidebarDivider() : null;
 
   void _footerChanged(Object value) {
     if (widget.settingsSection == null) {
@@ -414,9 +405,13 @@ final class _AppShellState extends ConsumerState<AppShell> {
           PositionedDirectional(
             top: 0,
             end: 0,
+            // The count's context rides along here too: the kit's own
+            // Semantics would read a bare number where the folded rail has
+            // no label beside it to carry the meaning.
             child: DsCount(
               count,
               style: const DsCountStyle(minSize: 15, padding: EdgeInsets.symmetric(horizontal: DsSpace.s4)),
+              semanticLabel: _badgeLabel(context.t, item),
             ),
           ),
         ],
@@ -554,8 +549,10 @@ final class _AppShellState extends ConsumerState<AppShell> {
       );
       final scaffold = Scaffold(
         extendBody: glass && !widget.fullscreenContent,
+        // Full-screen video sits on the stage's own black — the same token
+        // the player chrome wears, not a theme colour.
         backgroundColor: widget.fullscreenContent
-            ? const Color(0xFF000000)
+            ? OnVideoColors.ground
             : wallpaper
             ? const Color(0x00000000)
             : colors.canvas,
@@ -647,7 +644,7 @@ final class _AppShellState extends ConsumerState<AppShell> {
 
     final items = <Widget>[
       for (final (index, group) in widget.menuGroups.indexed) ...[
-        ?_groupLead(t, index),
+        ?_groupLead(index),
         for (final entry in group) _menuItem(t, entry),
       ],
     ];
@@ -656,8 +653,9 @@ final class _AppShellState extends ConsumerState<AppShell> {
       child: Focus(
         skipTraversal: true,
         child: ColoredBox(
+          // The scaffold's black above wears the stage token; so does this.
           color: widget.fullscreenContent
-              ? const Color(0xFF000000)
+              ? OnVideoColors.ground
               : wallpaper
               ? const Color(0x00000000)
               : colors.canvas,
@@ -933,26 +931,6 @@ final class _ToolbarSearchState extends State<_ToolbarSearch> {
         widget.onSubmitted(word.trim());
         _field.clear();
       },
-    );
-  }
-}
-
-/// A settings group's name above its rows in the expanded rail.
-final class _SettingsGroupHeading extends StatelessWidget {
-  const _SettingsGroupHeading({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = DsTheme.colorsOf(context);
-    final theme = DsTheme.of(context);
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s16, DsSpace.s12, DsSpace.s12, DsSpace.s4),
-      child: Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: Text(label, style: theme.typography.overline.copyWith(color: colors.textSubtle)),
-      ),
     );
   }
 }

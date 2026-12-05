@@ -259,9 +259,11 @@ final class _MusicStageArtworkState extends State<MusicStageArtwork> with Single
       cursor: SystemMouseCursors.click,
       child: Semantics(
         // The tap flips vinyl/floating cover; without this the gesture is
-        // invisible to a screen reader.
+        // invisible to a screen reader. The action rides this same node —
+        // a label without the tap would focus as a button that cannot fire.
         button: true,
         label: context.t.common.stageStyleToggle,
+        onTap: widget.onToggleStyle,
         child: GestureDetector(onTap: widget.onToggleStyle, child: stage),
       ),
     );

@@ -399,12 +399,15 @@ final class _OrderButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DsButton.icon(
-      variant: DsButtonVariant.ghost,
-      size: DsSize.sm,
-      semanticLabel: label,
-      onPressed: enabled ? onPressed : null,
-      icon: DsIcon(icon, size: 14),
+    return DsTooltip(
+      message: label,
+      child: DsButton.icon(
+        variant: DsButtonVariant.ghost,
+        size: DsSize.sm,
+        semanticLabel: label,
+        onPressed: enabled ? onPressed : null,
+        icon: DsIcon(icon, size: 14),
+      ),
     );
   }
 }

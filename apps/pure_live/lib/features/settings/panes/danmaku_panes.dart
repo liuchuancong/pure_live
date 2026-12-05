@@ -4,6 +4,7 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flame_barrage/flame_barrage.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:live_storage/live_storage.dart';
 import 'package:media_core_danmaku/media_core_danmaku.dart'
     show BarrageItemMapper, DanmakuColor, DanmakuMessage, DanmakuMessageType, DanmakuPlacement, DanmakuStyle;
 import 'package:pure_live/app/app.dart';
@@ -34,6 +35,7 @@ import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/live/shield/shield.dart' show ShieldPane;
 import 'package:pure_live/shared/danmaku/danmaku.dart' show DanmakuSaveFormatsSection;
 import 'package:pure_live/shared/player/barrage_config.dart' show playerBarrageConfig;
+import 'package:pure_live/shared/player/on_video_colors.dart' show OnVideoColors;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 /// The danmaku settings' categories: the flying layer's own controls, the
@@ -355,17 +357,25 @@ final class _DanmakuStyleSettingsState extends ConsumerState<DanmakuStyleSetting
       destructive: true,
     );
     if (!confirmed || !mounted) return;
-    unawaited(ref.read(danmakuStyleProvider.notifier).reset());
-    unawaited(ref.read(danmakuFrameRateProvider.notifier).reset());
-    unawaited(ref.read(danmakuFixedTopProvider.notifier).reset());
-    unawaited(ref.read(danmakuFixedBottomProvider.notifier).reset());
-    unawaited(ref.read(danmakuFixedDurationProvider.notifier).reset());
-    unawaited(ref.read(danmakuTapInteractionProvider.notifier).reset());
-    unawaited(ref.read(danmakuLongPressInteractionProvider.notifier).reset());
-    unawaited(ref.read(danmakuHoldProvider.notifier).reset());
-    unawaited(ref.read(pipDanmakuScaleProvider.notifier).reset());
-    unawaited(ref.read(playbackSettingsProvider.notifier).setMiniDanmakuVisible(value: true));
-    unawaited(ref.read(playbackSettingsProvider.notifier).setDanmakuDisplayMode(DanmakuDisplayMode.bottom));
+    // Eleven knobs reset as one write: the batch folds every store
+    // transaction the resets queue into a single commit, so a crash or a
+    // closed store mid-press cannot leave half a default in force (the
+    // playback pane's preset applier walks the same rule).
+    unawaited(
+      StoragePrefs.persistBatch(() {
+        unawaited(ref.read(danmakuStyleProvider.notifier).reset());
+        unawaited(ref.read(danmakuFrameRateProvider.notifier).reset());
+        unawaited(ref.read(danmakuFixedTopProvider.notifier).reset());
+        unawaited(ref.read(danmakuFixedBottomProvider.notifier).reset());
+        unawaited(ref.read(danmakuFixedDurationProvider.notifier).reset());
+        unawaited(ref.read(danmakuTapInteractionProvider.notifier).reset());
+        unawaited(ref.read(danmakuLongPressInteractionProvider.notifier).reset());
+        unawaited(ref.read(danmakuHoldProvider.notifier).reset());
+        unawaited(ref.read(pipDanmakuScaleProvider.notifier).reset());
+        unawaited(ref.read(playbackSettingsProvider.notifier).setMiniDanmakuVisible(value: true));
+        unawaited(ref.read(playbackSettingsProvider.notifier).setDanmakuDisplayMode(DanmakuDisplayMode.bottom));
+      }),
+    );
   }
 
   /// The words themselves: size, weight, colour, spacing, speed, opacity and
@@ -455,6 +465,7 @@ final class _DanmakuStyleSettingsState extends ConsumerState<DanmakuStyleSetting
             value: style.opacity,
             onChanged: (value) => unawaited(controller.setOpacity(value)),
             semanticLabel: t.settings.styleOpacity,
+            semanticFormatter: (value) => '${(value * 100).round()}%',
           ),
         ),
         SettingsConfigRow(
@@ -593,6 +604,7 @@ final class _DanmakuStyleSettingsState extends ConsumerState<DanmakuStyleSetting
                 divisions: DanmakuStyleRange.areaDivisions,
                 onChanged: (value) => unawaited(controller.setArea(value)),
                 semanticLabel: t.settings.styleArea,
+                semanticFormatter: (value) => '${(value * 100).round()}%',
               ),
             ),
             SettingsConfigRow(
@@ -949,6 +961,9 @@ final class _DanmakuStyleSettingsState extends ConsumerState<DanmakuStyleSetting
               control: DsSlider(
                 value: pipScale.scale,
                 min: kPipDanmakuScaleMin,
+                // No `max:` here: the ceiling is the slider's implicit 1.0
+                // and kPipDanmakuScaleMax is that same 1 today — raising the
+                // constant must add `max:` alongside it.
                 divisions: ((kPipDanmakuScaleMax - kPipDanmakuScaleMin) / 0.01).round(),
                 onChanged: (value) => unawaited(pipScaleController.setScale(value)),
                 semanticLabel: t.settings.pipDanmakuScale,
@@ -1145,7 +1160,7 @@ final class _DanmakuPreviewPageState extends ConsumerState<DanmakuPreviewPage> {
                   // A live-sample caption, not the "preview" action label the
                   // wallpaper pages use for their buttons.
                   t.settings.danmakuPreviewSample,
-                  style: theme.typography.small.copyWith(color: const Color(0xCCFFFFFF)),
+                  style: theme.typography.small.copyWith(color: OnVideoColors.inkMuted),
                 ),
                 const Spacer(),
               ],
