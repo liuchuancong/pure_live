@@ -3,6 +3,25 @@
 > 规则：涉及金额、权限、数据一致性、数据迁移、业务规则变更的问题只记录、不自动修改；
 > 或经判断属刻意设计、改动收益低于风险的事项，留待人工决策。
 
+## 2026-12-05 轮次 A（第六循环）：music 两项
+
+1. **歌词偏移滑杆 ±2000ms 与 provider 钳制 ±60000ms 两界不一致（存量超界值的 UI 失真）**
+   - 位置：`apps/pure_live/lib/modules/music/pages/music_settings_pane.dart`（歌词偏移滑杆
+     min/max ±2000，detail 文本随 provider 值显示）与
+     `lib/modules/music/controller/lyric/music_lyric_settings.dart`（水合/写入钳制 ±60000）。
+   - 现象：第五循环 A 轮已把微调钮钳到 ±2000 与滑杆同界；但 provider 仍放行 ±60000——跨端同步
+     或旧数据带来超界存量值时，thumb 钉在端点、detail 数值与滑杆位置不一致，一拖即静默改写为界内值。
+   - 未自动修改的原因：水合钳到 ±2000 是一次性静默缩窄用户存量偏移（数据语义变更）；滑杆放开到
+     ±60000 则丧失 100ms 微调手感（1200 divisions 摊薄），第五循环 A 轮已否决过该向。两向都是
+     口径裁决，留人工定夺后再动。
+
+2. **bilimusic 播放器 `_leave` 同型裸 `context.pop()`（本轮 music 侧已修，bilimusic 属轮次 E 范围）**
+   - 位置：`apps/pure_live/lib/modules/bilimusic/pages/bilimusic_player_page.dart:180`
+     （`if (mounted) context.pop();`）。
+   - 现象：与本轮修掉的 music 播放页同型——`/bilimusic/player` 顶层路由在冷启动深链下成为唯一
+     入口时 `pop()` 抛 `GoError`。本轮只修 music（轮次 A 范围），bilimusic 同型点留待本循环
+     轮次 E 巡检同口径修复（`canPop()` 门 + `go(RouteNames.popular)` 兜底）。
+
 ## 2026-12-05 轮次 F（第五循环）：TV 弹窗锁的嵌套提前释放（协议缺陷，无现成触发点）
 
 1. **TvDialogLock 是布尔锁，嵌套 TV 模态时先关者会提前放锁**

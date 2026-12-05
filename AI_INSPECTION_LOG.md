@@ -70,6 +70,23 @@ music_lyric_preview ticker 归一 `_syncTicker`（didChangeDependencies 响应 r
 - 歌词预览 `_togglePlaying` 绕过 reduce-motion——第二执行器同窗口已把该文件重构成 `_syncTicker`
   归一守卫，代理读到的是改前旧版（工具缓存偏差，与播放页代理同类教训：动手前必对现行磁盘）。
 
+### 第二执行器补记（对账快照后完成的三项，并入本 commit）
+
+- **播放页 `_leave` 裸 `context.pop()` 深链/托盘即抛**（music_player_page.dart）：`/music/player`
+  是根导航顶层路由，冷启动深链或托盘 `show`（`go(musicPlayer)`）可使其成为路由栈唯一入口，
+  go_router 18 `pop()` 无路可弹直接 `throw GoError`——chevron-down 关闭钮与 Escape 均空转抛异常 →
+  `canPop()` 门，兜底 `go(RouteNames.popular)` 落回应用首页；托盘 `close` 分支（now_playing_bar
+  `TrayPlaybackAction.close`）同口径同修。
+- **播放页顶行窄窗大字档溢出带**（music_player_page.dart）：非 compact 分支
+  close 32 + modeSwitch + 菜单胶囊 64 + 窗口三键 120 + spacing 固定合计 ≈404px，textScale 1.3–1.5
+  时 modeSwitch 涨 ~25px，420–430px 宽带内 Expanded 拖拽区饿死 Row 溢出数像素 → `modeSwitch()`
+  包 `Flexible+FittedBox(scaleDown)`（先缩后溢，模块读数同规）。
+- **手机迷你条 `_BarProgress` 拖拽每帧 seek**（music_now_playing_bar.dart）：
+  `onHorizontalDragUpdate` 直调 seek——流媒体下一次拖动产生几十次网络 seek 反复重缓冲，与
+  `_BarSeek`「拖动只预览、onChangeEnd 才提交」自相矛盾 → 转 ConsumerStatefulWidget，拖动只存
+  `_drag` 驱动绘制，`onHorizontalDragEnd` 一次 seek，cancel 复位；顺带补 Semantics `value`
+  （读屏此前只报「进度」读不到位置/总时长，对齐 DsSlider 的 value 口径）。
+
 ### 命令结果
 
 - dart format：5 文件 2 changed（charts/library 即合规）；收编全部 dart 复跑 0 changed。
