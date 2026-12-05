@@ -213,7 +213,7 @@ base class HongguoOfficialClient {
         if (key == 'max-age' && parts.length > 1) {
           expiresAtMs = DateTime.now().millisecondsSinceEpoch + (int.tryParse(parts[1].trim()) ?? 0);
         } else if (key == 'expires' && parts.length > 1) {
-          expiresAtMs = DateTime.tryParse(parts.skip(1).join('=').trim())?.millisecondsSinceEpoch;
+          expiresAtMs = _httpDateMs(parts.skip(1).join('=').trim());
         }
       }
       jar[name] = (value, expiresAtMs);
@@ -346,7 +346,7 @@ base class HongguoOfficialClient {
       throw const HongguoOfficialFailure('剧集榜单格式已变化');
     }
     final pagination = payload['pagination'];
-    final totalPages = pagination is Map<String, Object?> ? (pagination['totalPages'] as num?)?.toInt() ?? 0 : 0;
+    final totalPages = pagination is Map<String, Object?> ? _intOf(pagination['totalPages']) ?? 0 : 0;
     if (totalPages < 1) {
       throw const HongguoOfficialFailure('剧集分页信息缺失');
     }
@@ -552,7 +552,7 @@ base class HongguoOfficialClient {
       final series = _seriesFromCard(row);
       if (series != null) items.add(series);
     }
-    final totalPages = (section['totalPages'] as num?)?.toInt() ?? 0;
+    final totalPages = _intOf(section['totalPages']) ?? 0;
     final more = section['hasMore'] == true || (totalPages > 0 && page < totalPages);
     return (items: items, hasMore: items.isNotEmpty && page < 100 && more);
   }
@@ -621,7 +621,7 @@ base class HongguoOfficialClient {
         HongguoSeries(
           seriesId: id,
           title: title,
-          episodeCount: (row['episode_cnt'] as num?)?.toInt() ?? 0,
+          episodeCount: _intOf(row['episode_cnt']) ?? 0,
           cover: _cleanUrl(_str(row, 'cover')),
           intro: _str(row, 'video_desc'),
           category: _schemaTags(row['category_schema']),
@@ -663,7 +663,7 @@ base class HongguoOfficialClient {
     final more = data['has_more'] == true && page < 100;
     HongguoDiscoveryCursor? next;
     if (more) {
-      final offset = (data['next_offset'] as num?)?.toInt() ?? -1;
+      final offset = _intOf(data['next_offset']) ?? -1;
       final session = _str(data, 'session_id').isNotEmpty ? _str(data, 'session_id') : cursor?.session ?? '';
       if (offset <= (cursor?.offset ?? 0) || session.isEmpty) {
         throw const HongguoOfficialFailure('分类续页信息异常');
@@ -721,7 +721,7 @@ base class HongguoOfficialClient {
     }
     Map<String, Object?>? tab;
     for (final row in tabs) {
-      if (row is Map<String, Object?> && (row['tab_type'] as num?)?.toInt() == tabType) tab = row;
+      if (row is Map<String, Object?> && _intOf(row['tab_type']) == tabType) tab = row;
     }
     if (tab == null) {
       throw const HongguoOfficialFailure('剧集搜索暂不可用');
@@ -761,7 +761,7 @@ base class HongguoOfficialClient {
       }
     }
     final hasMore = tab['has_more'] == true && page < 100;
-    final nextOffset = (tab['next_offset'] as num?)?.toInt();
+    final nextOffset = _intOf(tab['next_offset']);
     final next = hasMore
         ? HongguoSearchCursor(
             page: page + 1,
@@ -867,7 +867,7 @@ base class HongguoOfficialClient {
     );
     final data = _jsonBody(raw, emptyMessage: '播放地址为空');
     final status = data['base_resp'];
-    final code = status is Map<String, Object?> ? (status['StatusCode'] as num?)?.toInt() : null;
+    final code = status is Map<String, Object?> ? _intOf(status['StatusCode']) : null;
     if (code != null && code != 0) return null;
     final url = _cleanUrl(_str(data, 'main_url'));
     if (!url.startsWith('http')) return null;
@@ -951,7 +951,7 @@ base class HongguoOfficialClient {
       );
     }
     final data = _jsonBody(raw, emptyMessage: '播放信息为空');
-    final code = (data['Code'] as num?)?.toInt() ?? (data['code'] as num?)?.toInt() ?? 0;
+    final code = _intOf(data['Code']) ?? _intOf(data['code']) ?? 0;
     if (code != 0) {
       throw HongguoOfficialFailure('播放接口暂不可用（错误码 $code）');
     }
@@ -968,7 +968,16 @@ base class HongguoOfficialClient {
     final model = rawModel is Map<String, Object?>
         ? rawModel
         : rawModel is String && rawModel.isNotEmpty
-        ? jsonDecode(rawModel)
+        ? () {
+            try {
+              return jsonDecode(rawModel);
+            } on Object {
+              // A corrupt model string is one row lost, not a playback
+              // failure: _jsonBody's own note says a bare FormatException
+              // here would bypass the web fallback the ladder runs.
+              return null;
+            }
+          }()
         : null;
     return model is Map<String, Object?> ? model : null;
   }
@@ -1002,8 +1011,8 @@ base class HongguoOfficialClient {
         final codec = _str(meta, 'codec_type').toLowerCase();
         final url = _cleanUrl(_str(row, 'main_url'));
         if (codec.isEmpty || codec == 'bytevc2' || codec == 'bvc2' || !url.startsWith('http')) continue;
-        final width = (meta['vwidth'] as num?)?.toInt() ?? (meta['width'] as num?)?.toInt();
-        final height = (meta['vheight'] as num?)?.toInt() ?? (meta['height'] as num?)?.toInt();
+        final width = _intOf(meta['vwidth']) ?? _intOf(meta['width']);
+        final height = _intOf(meta['vheight']) ?? _intOf(meta['height']);
         final spade = _str(encryption, 'spade_a');
         Uint8List? key;
         if (spade.isNotEmpty) {
@@ -1079,14 +1088,24 @@ base class HongguoOfficialClient {
           ? _str(row, 'height')
           : entry.key;
       final spade = _str(row, 'spade_a');
+      Uint8List? key;
+      if (spade.isNotEmpty) {
+        try {
+          key = HongguoMediaCrypto.deriveKey(spade);
+        } on Object {
+          // _inlineRenditions guards this the same way: a malformed spade_a
+          // costs the key alone, not the whole fallback ladder.
+          key = null;
+        }
+      }
       renditions.add(
         HongguoRendition(
           quality: _qualityNumber(qualityText),
           codec: codec,
-          width: (row['vwidth'] as num?)?.toInt(),
-          height: (row['vheight'] as num?)?.toInt(),
+          width: _intOf(row['vwidth']),
+          height: _intOf(row['vheight']),
           url: url,
-          key: spade.isEmpty ? null : HongguoMediaCrypto.deriveKey(spade),
+          key: key,
         ),
       );
     }
@@ -1181,7 +1200,7 @@ HongguoSeries? _seriesFromCard(Map<String, Object?> item) {
   return HongguoSeries(
     seriesId: id,
     title: title,
-    episodeCount: (o['episode_cnt'] as num?)?.toInt() ?? 0,
+    episodeCount: _intOf(o['episode_cnt']) ?? 0,
     cover: _cleanUrl(_str(o, 'series_cover')),
     intro: _str(o, 'series_intro'),
     hot: hot,
@@ -1194,7 +1213,7 @@ HongguoSeries? _seriesFromRank(Map<String, Object?> row) {
   final title = _str(row, 'title');
   if (!RegExp(r'^[0-9]{1,30}$').hasMatch(id) || title.isEmpty) return null;
   final episodeVids = row['episodeVids'];
-  final count = (row['episodeCount'] as num?)?.toInt() ?? (episodeVids is List<Object?> ? episodeVids.length : 0);
+  final count = _intOf(row['episodeCount']) ?? (episodeVids is List<Object?> ? episodeVids.length : 0);
   final tags = row['tags'];
   // The board stamps its own tags (新剧 / 爆剧) beside each row's score, the
   // same corner marks a listing's cover carries.
@@ -1209,7 +1228,7 @@ HongguoSeries? _seriesFromRank(Map<String, Object?> row) {
     favoriteText: _str(row, 'favoriteText'),
     likeText: _str(row, 'likeText'),
     score: _str(row, 'scoreText'),
-    rank: (row['rank'] as num?)?.toInt(),
+    rank: _intOf(row['rank']),
     category: tags is List<Object?> ? [for (final tag in tags.take(5)) tag.toString()].join(' / ') : '',
     coverTags: statusTags is List<Object?>
         ? [
@@ -1224,4 +1243,40 @@ int _qualityNumber(String value) {
   final match = RegExp('2160|1440|1080|720|576|540|480|360').firstMatch(value);
   if (match != null) return int.parse(match.group(0)!);
   return const {'1920': 1080, '1280': 720, '1024': 576, '854': 480, '640': 360}[value] ?? int.tryParse(value) ?? 0;
+}
+
+/// Reads an RFC-1123 HTTP-date (the `Expires` attribute's only legal
+/// shape, e.g. `Wed, 21 Oct 2026 07:28:00 GMT`). `DateTime.tryParse` reads
+/// ISO-8601 only, so it never accepted one of these — every dated cookie
+/// sat in the jar forever, and the stale-cookie sweep never swept it.
+int? _httpDateMs(String value) {
+  final match = RegExp(r'^[A-Za-z]{3}, (\d{2}) ([A-Za-z]{3}) (\d{2,4}) (\d{2}):(\d{2}):(\d{2}) GMT$')
+      .firstMatch(value.trim());
+  if (match == null) return null;
+  const months = {
+    'Jan': 1,
+    'Feb': 2,
+    'Mar': 3,
+    'Apr': 4,
+    'May': 5,
+    'Jun': 6,
+    'Jul': 7,
+    'Aug': 8,
+    'Sep': 9,
+    'Oct': 10,
+    'Nov': 11,
+    'Dec': 12,
+  };
+  final month = months[match.group(2)];
+  if (month == null) return null;
+  var year = int.parse(match.group(3)!);
+  if (year < 100) year += year < 70 ? 2000 : 1900;
+  return DateTime.utc(
+    year,
+    month,
+    int.parse(match.group(1)!),
+    int.parse(match.group(4)!),
+    int.parse(match.group(5)!),
+    int.parse(match.group(6)!),
+  ).millisecondsSinceEpoch;
 }

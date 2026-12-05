@@ -184,7 +184,15 @@ final class HongguoAccountClient {
     if (text.trim().isEmpty) {
       throw const HongguoAccountFailure('账号接口返回空响应，请稍后重试');
     }
-    final decoded = jsonDecode(text);
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(text);
+    } on Object {
+      // A non-JSON 200 here is the HTML wall the other layers already
+      // refuse in their own words; a bare FormatException would bypass the
+      // login flow's error card.
+      throw const HongguoAccountFailure('账号接口返回格式异常');
+    }
     if (decoded is! Map<String, Object?>) {
       throw const HongguoAccountFailure('账号接口返回格式异常');
     }
@@ -231,16 +239,16 @@ final class HongguoAccountClient {
       final id = _str(row, 'series_id').isNotEmpty ? _str(row, 'series_id') : _str(row, 'book_id');
       final vid = _str(row, 'vid');
       if (!RegExp(r'^[0-9]{1,30}$').hasMatch(id) || !kHongguoVidPattern.hasMatch(vid)) continue;
-      var stamp = (row['last_watch_time'] as num?)?.toInt() ?? 0;
+      var stamp = _intOf(row['last_watch_time']);
       if (stamp >= 1 && stamp <= 9999999999) stamp *= 1000;
       rows.add((
         id: id,
         vid: vid,
-        index: (((row['vid_index'] as num?)?.toInt() ?? 1) - 1).clamp(0, 1 << 30),
-        position: (row['current_play_time'] as num?)?.toInt() ?? 0,
-        duration: (row['current_total_time'] as num?)?.toInt() ?? 0,
+        index: (_intOf(row['vid_index'], 1) - 1).clamp(0, 1 << 30),
+        position: _intOf(row['current_play_time']),
+        duration: _intOf(row['current_total_time']),
         updatedAt: stamp,
-        count: (row['episode_count'] as num?)?.toInt() ?? 0,
+        count: _intOf(row['episode_count']),
       ));
     }
     if (rows.isEmpty) return const [];
@@ -311,13 +319,9 @@ final class HongguoAccountClient {
       if (id.isEmpty) id = _str(row, 'book_id');
       final title = _pick3(row, video, row, 'series_title', 'title', 'book_name');
       if (!RegExp(r'^[0-9]{1,30}$').hasMatch(id) || title.isEmpty) continue;
-      final count =
-          (video['episode_cnt'] as num?)?.toInt() ??
-          (video['episode_count'] as num?)?.toInt() ??
-          (row['episode_cnt'] as num?)?.toInt() ??
-          0;
+      final count = _intOf(video['episode_cnt'], _intOf(video['episode_count'], _intOf(row['episode_cnt'])));
       final tags = _schemaTags(row['category_schema']);
-      var stamp = (row['collect_time'] as num?)?.toInt() ?? 0;
+      var stamp = _intOf(row['collect_time']);
       if (stamp >= 1 && stamp <= 9999999999) stamp *= 1000;
       result.add(
         HongguoCloudFavorite(
@@ -424,7 +428,7 @@ final class HongguoAccountClient {
       if (title.isEmpty) continue;
       final rowOnline = row['is_online'];
       if (rowOnline is bool && rowOnline != online) continue;
-      var stamp = (row['schedule_publish_time'] as num?)?.toInt() ?? 0;
+      var stamp = _intOf(row['schedule_publish_time']);
       if (stamp >= 1 && stamp <= 9999999999) stamp *= 1000;
       final badge = online ? (_episodeBadge(video).isNotEmpty ? _episodeBadge(video) : '已上线') : '待上线';
       result.add(
@@ -591,7 +595,7 @@ String _clean(String value) => value.replaceAll(r'\/', '/').replaceAll('&amp;', 
 
 int _episodeCount(Map<String, Object?> row) {
   for (final key in ['episode_cnt', 'episode_count', 'drama_chapter_number']) {
-    final value = (row[key] as num?)?.toInt() ?? 0;
+    final value = _intOf(row[key]);
     if (value > 0) return value;
   }
   return 0;
@@ -614,4 +618,12 @@ String _schemaTags(Object? schema) {
   } on Object {
     return '';
   }
+}
+
+/// Reads a count-like field the service sends as a number or a numeric
+/// string; a mis-typed field answers [fallback] instead of a TypeError.
+int _intOf(Object? value, [int fallback = 0]) {
+  if (value is num) return value.toInt();
+  if (value is String) return int.tryParse(value.trim()) ?? fallback;
+  return fallback;
 }

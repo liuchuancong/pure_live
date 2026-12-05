@@ -180,7 +180,7 @@ final class HongguoHomeFeed {
       }
       final parsed = genre == null ? _parseMall(data) : _parseCategory(data);
       _session = parsed.session.isNotEmpty ? parsed.session : _session;
-      _offset = genre == null ? _offset + 1 : ((data['next_offset'] as num?)?.toInt() ?? _offset + parsed.items.length);
+      _offset = genre == null ? _offset + 1 : (_intOf(data['next_offset'], _offset + parsed.items.length));
       _seen.addAll(parsed.allIds);
       while (_seen.length > 540) {
         _seen.remove(_seen.first);
@@ -265,7 +265,7 @@ final class HongguoHomeFeed {
           title: title,
           cover: cover.replaceAll(r'\/', '/'),
           intro: intro,
-          episodeCount: (row['episode_cnt'] as num?)?.toInt() ?? 0,
+          episodeCount: _intOf(row['episode_cnt']),
         ),
       );
       if (items.length >= 30) break;
@@ -298,3 +298,11 @@ String _str(Map<String, Object?> json, String key) {
 
 /// The three shapes a feed request takes: URL, headers and optional body.
 typedef HongguoSignedRequestLike = ({Uri url, Map<String, String> headers, Uint8List? body});
+
+/// Reads a count-like field the service sends as a number or a numeric
+/// string; a mis-typed field answers [fallback] instead of a TypeError.
+int _intOf(Object? value, [int fallback = 0]) {
+  if (value is num) return value.toInt();
+  if (value is String) return int.tryParse(value.trim()) ?? fallback;
+  return fallback;
+}

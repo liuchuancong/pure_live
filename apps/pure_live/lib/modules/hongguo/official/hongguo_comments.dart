@@ -84,7 +84,11 @@ Map<String, String> _commentHeaders(String query, {int? now, Uint8List? nonce}) 
       reversed = (reversed << 1) | (bits & 1);
       bits >>>= 1;
     }
-    input[i] = ((reversed >>> 24) ^ 0xEB) & 0xFF;
+    // The signer's twin computes this byte as ~(reversed ^ 20) & 0xFF —
+    // algebraically reversed ^ 0xEB, data-dependent. The `>>> 24` below was
+    // dead on an 8-bit reversed (always zero), which wrote a constant byte
+    // and turned the checksum into a fixed tail.
+    input[i] = (reversed ^ 0xEB) & 0xFF;
   }
   return {
     'X-Gorgon': _hexOf([0x84, 0x04, first, second, 0x00, 0x00, ...input]),
@@ -451,17 +455,19 @@ final class HongguoCommentClient {
             author: user is Map<String, Object?> ? _str(user, 'user_name') : '',
             avatar: avatar,
             content: content,
-            created: (common['create_timestamp'] as num?)?.toInt() ?? 0,
-            likes: stat is Map<String, Object?> ? (stat['digg_count'] as num?)?.toInt() ?? 0 : 0,
+            created: _intOf(common['create_timestamp']),
+            likes: stat is Map<String, Object?> ? _intOf(stat['digg_count']) : 0,
           ),
         );
       }
     }
     return HongguoCommentPage(
-      total: (info['total'] as num?)?.toInt() ?? 0,
+      total: _intOf(info['total']),
       items: items,
       nextCursor: more ? next : '',
-      hasMore: more,
+      // A "more" without a cursor to walk has no next page: claiming it sent
+      // the reader re-pulling page one forever, stacking duplicates.
+      hasMore: more && next.isNotEmpty,
     );
   }
 
@@ -505,11 +511,15 @@ final class HongguoCommentClient {
       throw const HongguoCommentFailure('弹幕数据缺失');
     }
     final extra = data['extra'];
-    final nextRaw = extra is Map<String, Object?> ? (extra['next_query_danmaku_list_time'] as num?)?.toInt() ?? 0 : 0;
-    if (nextRaw <= startMs || nextRaw > 86400000) {
+    final nextRaw = extra is Map<String, Object?> ? _intOf(extra['next_query_danmaku_list_time']) : 0;
+    if (nextRaw > 86400000) {
       throw const HongguoCommentFailure('弹幕时间段无效');
     }
-    final end = nextRaw < durationMs ? nextRaw : durationMs;
+    // A next window that is absent, or one that never advanced past this
+    // one, is the stream's own tail: an empty window reaching the episode's
+    // end ends the walk. Throwing here pinned the caller's tick on this
+    // same window — a re-ask every five seconds for the whole episode.
+    final end = nextRaw > startMs && nextRaw < durationMs ? nextRaw : durationMs;
     final rows = data['data_list'];
     final items = <(int, String)>[];
     final seen = <String>{};
@@ -525,7 +535,7 @@ final class HongguoCommentClient {
             (common['status'] is num ? (common['status']! as num).toInt() : -1) != 1) {
           continue;
         }
-        final time = (expand['offset_time'] as num?)?.toInt() ?? -1;
+        final time = _intOf(expand['offset_time'], -1);
         if (time < startMs || time >= end) continue;
         final id = _str(comment, 'comment_id');
         final text = _text(common);
@@ -564,4 +574,12 @@ String _text(Map<String, Object?> common) {
   final text = content['text'];
   if (text is! String) return '';
   return text.replaceAll(RegExp(r'[\x00-\x1F\x7F\u2028\u2029]'), ' ').trim();
+}
+
+/// Reads a count-like field the service sends as a number or a numeric
+/// string; a mis-typed field answers [fallback] instead of a TypeError.
+int _intOf(Object? value, [int fallback = 0]) {
+  if (value is num) return value.toInt();
+  if (value is String) return int.tryParse(value.trim()) ?? fallback;
+  return fallback;
 }

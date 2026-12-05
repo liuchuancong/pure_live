@@ -109,6 +109,12 @@ final class HongguoRelatedClient {
     if (!work.upcoming || !RegExp(r'^[0-9]{1,19}$').hasMatch(raw)) {
       throw const HongguoAccountFailure('只有待上线作品可以预约');
     }
+    // 19 digits can still outrun a 64-bit int; the wire needs the number,
+    // so an unrepresentable id refuses here rather than posting 0.
+    final itemId = int.tryParse(raw);
+    if (itemId == null) {
+      throw const HongguoAccountFailure('剧集编号无效');
+    }
     final device = {
       ...HongguoVendor.device,
       ...credentials.device,
@@ -121,9 +127,7 @@ final class HongguoRelatedClient {
     // The reference sends this write gzipped, and signs the bytes it puts on
     // the wire — not the plaintext behind them.
     final wireBody = Uint8List.fromList(
-      gzip.encode(
-        utf8.encode(jsonEncode({'item_id': int.parse(raw), 'item_type': 3, 'op_type': 1, 'subscribe_source': 0})),
-      ),
+      gzip.encode(utf8.encode(jsonEncode({'item_id': itemId, 'item_type': 3, 'op_type': 1, 'subscribe_source': 0}))),
     );
     final signed = HongguoSigner(device: device).sign(
       'https://api5-normal-sinfonlinea.fqnovel.com/reading/bookapi/search/uncover_subscribe/v1/',
@@ -165,7 +169,7 @@ List<HongguoRelatedWork> _parseRelated(String raw, String currentId) {
   } on FormatException catch (error) {
     throw HongguoAccountFailure('相关作品响应格式已变化（$error）');
   }
-  if (root is! Map<String, Object?> || ((root['code'] as num?)?.toInt() ?? -1) != 0) {
+  if (root is! Map<String, Object?> || _intOf(root['code'], -1) != 0) {
     throw const HongguoAccountFailure('相关作品接口暂不可用');
   }
   final cells = root['data'];
@@ -182,7 +186,7 @@ List<HongguoRelatedWork> _parseRelated(String raw, String currentId) {
   final result = <HongguoRelatedWork>[];
   for (final cell in cells) {
     if (cell is! Map<String, Object?>) continue;
-    final showType = (cell['show_type'] as num?)?.toInt() ?? 0;
+    final showType = _intOf(cell['show_type']);
     if (showType != 547 && str(cell, 'cell_name') != '相关作品') continue;
     final rows = cell['video_data'];
     if (rows is! List<Object?>) continue;
@@ -190,7 +194,7 @@ List<HongguoRelatedWork> _parseRelated(String raw, String currentId) {
       if (row is! Map<String, Object?>) continue;
       final id = str(row, 'series_id');
       final title = str(row, 'title');
-      final type = (row['content_type'] as num?)?.toInt() ?? 0;
+      final type = _intOf(row['content_type']);
       if (id == currentId ||
           !RegExp(r'^[0-9]{1,30}$').hasMatch(id) ||
           title.isEmpty ||
@@ -198,13 +202,13 @@ List<HongguoRelatedWork> _parseRelated(String raw, String currentId) {
         continue;
       }
       final upcoming = type == 1007;
-      if (!upcoming && ((row['disable_play'] == true) || ((row['episode_cnt'] as num?)?.toInt() ?? 0) <= 0)) {
+      if (!upcoming && ((row['disable_play'] == true) || (_intOf(row['episode_cnt']) <= 0))) {
         continue;
       }
       final tagInfo = row['tag_info'];
       var season = tagInfo is Map<String, Object?> ? str(tagInfo, 'text') : '';
       if (season.isEmpty) {
-        final seasonIndex = (row['season_index'] as num?)?.toInt() ?? 0;
+        final seasonIndex = _intOf(row['season_index']);
         if (seasonIndex > 0) season = '第$seasonIndex季';
       }
       result.add(
@@ -214,7 +218,7 @@ List<HongguoRelatedWork> _parseRelated(String raw, String currentId) {
             title: title,
             cover: str(row, 'cover').replaceAll(r'\/', '/'),
             intro: str(row, 'video_desc'),
-            episodeCount: (row['episode_cnt'] as num?)?.toInt() ?? 0,
+            episodeCount: _intOf(row['episode_cnt']),
             hot: upcoming ? '待上线' : '已上线',
           ),
           season: season,
@@ -228,4 +232,12 @@ List<HongguoRelatedWork> _parseRelated(String raw, String currentId) {
     for (final work in result)
       if (seen.add(work.series.seriesId)) work,
   ].take(30).toList();
+}
+
+/// Reads a count-like field the service sends as a number or a numeric
+/// string; a mis-typed field answers [fallback] instead of a TypeError.
+int _intOf(Object? value, [int fallback = 0]) {
+  if (value is num) return value.toInt();
+  if (value is String) return int.tryParse(value.trim()) ?? fallback;
+  return fallback;
 }

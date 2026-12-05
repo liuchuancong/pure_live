@@ -196,7 +196,10 @@ final class HongguoWebLogin {
       throw const HongguoLoginFailure('请先获取二维码');
     }
     final data = _checked(await _call('/passport/web/check_qrconnect/', params: {'next': '$_kBase/', 'token': _token}));
-    final status = data['status'];
+    // The passport answers the status as a number when it feels like it;
+    // both shapes must hit the same branch or an expired QR never expires
+    // and a confirmed one never finishes its redirect.
+    final status = '${data['status']}';
     if (status == '5' || status == 'expired') {
       throw const HongguoLoginFailure('二维码已过期，请重新获取');
     }
@@ -238,7 +241,8 @@ final class HongguoWebLogin {
 
   /// Mixes a field the way the web passport expects: each UTF-8 byte
   /// xored with 5, written as two hex digits.
-  static String _mix(String value) => utf8.encode(value).map((byte) => ((byte & 0xFF) ^ 0x05).toRadixString(16)).join();
+  static String _mix(String value) =>
+      utf8.encode(value).map((byte) => ((byte & 0xFF) ^ 0x05).toRadixString(16).padLeft(2, '0')).join();
 
   /// Sends the login code to [number] (`138…` mainland, `+区号 号码`
   /// elsewhere). The QR fetch warms the CSRF cookie when the session has

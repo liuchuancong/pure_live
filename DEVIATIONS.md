@@ -3,6 +3,34 @@
 > 规则：涉及金额、权限、数据一致性、数据迁移、业务规则变更的问题只记录、不自动修改；
 > 或经判断属刻意设计、改动收益低于风险的事项，留待人工决策。
 
+## 2026-12-05 轮次 E（第五循环）补遗：hongguo official 层
+
+1. **红果「相关作品/预约」端点是未替换的模板占位符（P1，留案待人工核对参考实现）**
+   - 位置：`apps/pure_live/lib/modules/hongguo/official/hongguo_related.dart:78`
+     `_signer.sign('https://$host/reading/bookapi/plan/v:version/', values)`。
+   - 现象：已核实 `HongguoSigner.sign` 只做 `'$base?$query'` 拼接、无任何路径模板替换（hongguo_signer.dart:660-691），
+     同模块其余端点全部是具体版本（`search/uncover_subscribe/v1/`、`bookshelf/v…`）；字面 `v:version` 上线必 404，
+     三个 host 逐个失败后被 `on Object` 吞掉——相关作品/预约功能自移植以来静默不可用（测试桩只按子串
+     `bookapi/plan` 匹配，从未校验完整 URL，故未暴露）。
+   - 未自动修改的原因：正确的版本段需对照参考仓库确认。参考仓库已定位为
+     github.com/N3urda/hongguoTV（React Native，API 层在 src/data 下），修复时点网络反复超时无法取源；
+     盲改版本号无法验证，会把「确定坏」换成「未验证的猜测」并冒充修复。人工对照参考实现确认版本段后替换即可。
+
+2. **X-Gorgon 尾字节与 signer 孪生实现对齐（服务端校验行为无法离线验证，记录观察）**
+   - 位置：`hongguo_comments.dart:87`（弹幕流的 gorgon）。
+   - 现象：该处原写 `((reversed >>> 24) ^ 0xEB) & 0xFF`，而 `reversed` 由 8 位循环构成恒在 0..255，
+     `>>> 24` 恒 0 → 尾部 20 字节恒为常量 0xEB（不是校验和）；同算法的 signer 版（hongguo_signer.dart:433）
+     为 `~(reversed ^ 20) & 0xFF`，代数上即数据相关的 `reversed ^ 0xEB`。
+   - 已按 signer 对齐改 `(reversed ^ 0xEB) & 0xFF`。若服务端不严格校验 gorgon 则行为无差；若校验，
+     常量尾必然全拒（弹幕功能现状即不可用），数据相关形是唯一可能成立者。若实测弹幕请求新增被拒，
+     优先回看本条。
+
+3. **bilimusic 远端歌单详情「下载全部/导入到本地」只作用于已加载页（语义口径待裁决）**
+   - 位置：`bilimusic_songlists_view.dart:855-865`（hero 动作只取 `_remoteItems`）。
+   - 现象：大收藏夹 `hasMore` 时底部还有「加载更多」，hero 的「全部」实际是「全部已加载」，toast 有数量但文案有歧义。
+   - 未自动修改的原因：两种修法（动作前自动取完剩余页 vs 文案改「下载已加载」）属产品语义选择；
+     改文案最保守但弱化承诺，自动取完在大收藏夹下有请求量代价。留人工裁决。
+
 ## 2026-12-05 轮次 D（第五循环）新增
 
 1. **vod/huya 下载队列持久化为整体 JSON 且读回零容错（数据一致性）**

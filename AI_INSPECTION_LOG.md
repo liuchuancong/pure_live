@@ -1254,3 +1254,42 @@ part 删除、switcher 面板等 ~30 文件，其中 recorder_page/player_surfac
 本执行器审计窗口与修复执行器同工作树并行：其清扫自 11:35 起逐文件推进（bilimusic 控制器→视图→页面→hongguo 控制器→页面），本侧以 mtime 静默监控避让，静默后重验全部代理发现按盘上最新内容修复（hongguo_player_page/hongguo_page/bilimusic_models 三文件两执行器先后落笔，analyze 全量通过无冲突）。bilimusic_page initialSearch 死链疑点被其同窗口接线消化（handoff 单次接力），路由层传参缺口如实留案。
 
 未做运行时视觉验证，等用户构建后实测。相关推荐双页互踢、失败恢复断点、卡片下载 ref 失效、榜单筛选即时点亮、设置页弹幕行选中可见性、favorite 单行容错为可见行为变化，实测时优先核对。
+
+### 轮次 E 补记（同轮次第二执行器）：hongguo official 解析/签名层全文首审 — 2026-12-05
+
+审查方式：1 只读代理逐行审 official 12 文件（~5.2k 行）+ 主会话逐项对照源码核实后修改（signer 替换行为、
+双 gorgon 实现代数对照均主会话复核）。本轮后段共修复 14 项（1×P2 群组、2×P2、11×P3）+ 17 枚孤儿键清理 +
+1 新键，与上方主记录的分片修复同属一轮：
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| hongguo_comments.dart gorgon | 尾字节 `((reversed >>> 24) ^ 0xEB)` 在 8 位 reversed 上恒输出常量 0xEB（非校验和）→ 与 signer 孪生实现（`~(reversed ^ 20) & 0xFF` ≡ `reversed ^ 0xEB`，数据相关）对齐；服务端校验行为无法离线验证，DEVIATIONS 留观察 |
+| hongguo_comments.dart 弹幕末窗 | `next_query_danmaku_list_time` 缺省/不推进 → throw「时间段无效」，调用方 tick 出错保持 nextMs 自旋 → 每 5 秒重打同一窗整集不停 → 末窗改返回空窗 `nextMs: durationMs`（走调用方既有停止条件），仅 `> 86400000` 才报无效 |
+| hongguo_comments.dart hasMore | `has_more=true` 而 cursor 空时 hasMore 仍 true → 调用方无去重整页重拉重复追加 → `hasMore: more && next.isNotEmpty` |
+| hongguo_official.dart Cookie Expires | `DateTime.tryParse` 只认 ISO-8601，RFC-1123 HTTP 日期恒 null → 日期 cookie 永不过期、陈旧 cookie 清扫永不生效（189-192 行注释自警的榜单变空即此）→ 新增 `_httpDateMs` RFC-1123 解析（月份表+两位年窗） |
+| hongguo_official.dart `_modelOf` | `video_model` 字符串损坏时裸 `jsonDecode` FormatException 绕过 playbackLadder 网站兜底（同文件 261-267 行注释把该形态列为要消灭项）→ 包 try、坏串按「无 model」处理 |
+| hongguo_official.dart `_fallbackLadder` | `deriveKey(spade)` 在 try 之外，spade_a 异常同样绕过兜底（对照 `_inlineRenditions` 已包）→ 包 try、失败置 null key |
+| hongguo_official.dart:954 等 15 处 | JSON 数值字段裸强转 `as num?`，字段变字符串即 TypeError；其中 954 行 `data['Code']` 的 TypeError 不被 ladder 降级捕获直通播放器 → 全部改走既有 `_intOf`（num/字符串双形态，603/712 行先例） |
+| hongguo_account.dart `_json` | 非 JSON 200 响应裸 FormatException（同码库 official/comments/home_feed/related 全包、唯此处漏）→ 包成 `HongguoAccountFailure('账号接口返回格式异常')`；同文件 9 处 `as num?` 同批改 `_intOf` |
+| hongguo_home_feed.dart ×2、hongguo_related.dart ×6 | 同型 `as num?` 裸转 → `_intOf` |
+| hongguo_related.dart reserve | 19 位编号可超 int64，`int.parse` 抛未捕获 → 入口 `int.tryParse` 前置、不可表示即报「剧集编号无效」不发 0 |
+| hongguo_web_login.dart 轮询 status | 只按字符串形态比较，passport 返回数值时过期不报过期、确认不执行跳转 → `'${data['status']}'` 归一后比较 |
+| hongguo_web_login.dart `_mix` | 注释承诺两位十六进制，实现无 `padLeft(2,'0')`（当前 ASCII 输入未触发，补齐与注释一致） |
+| hongguo_media_crypto.dart `_counterPlus` | 进位循环允许越过字节 8 与 CENC 语义/注释不符（blocks 有界实际不可达）→ 下限改 `i >= 8`，注释补 CENC 依据 |
+| hongguo_device.dart `profile()` | 无在途去重，并发首播各自 POST device_register、各自生成 cdid 后写覆盖 → `_registering` 共享在途 Future（finally 清），两路同得一身份 |
+| hongguo_proxy.dart Range | 超长数字 `int.parse` 抛 FormatException 落兜底变 502 → `int.tryParse`、畸形头按无 Range 处理 |
+
+**核实后不修（附理由）**：hongguo_related `plan/v:version` 占位符（P1，signer 无路径替换已核实必 404——
+正确版本段需对照参考仓库 N3urda/hongguoTV，修复时点网络不可达，盲改冒充修复不如留案，见 DEVIATIONS）；
+bilimusic_songlists 远端 hero「下载全部」只含已加载页（语义裁决留案）；signer `_xmXor` 掩码/hongguo_vendor
+sbox 与 hashTable 尺寸/media_crypto AesV3 位抽取（代理逐位核对自洽）。
+
+**i18n**：hongguo ns 10 枚 + bilimusic ns 7 枚孤儿键清理（title/search/openSettings/episodesPrevious/
+episodesNext/danmakuOn/danmakuOff/commentsFailed/accountId/episodeNo；discoverRanking/relatedSongs/
+queueUpNext/queuePlayed/queuePlaying/downloadsFolder/stageQueue——danmakuOn/Off 系与 common ns 同名键并存、
+episodeNo 系 episodeLabel 取代后的遗留），新键 `hongguo.loginSessionMissing`（登录态未下发提示入 Slang），
+`dart run slang` 全量同步。
+
+**命令结果**：`dart format`（9 文件 3 changed 归零）；`dart analyze lib`：**No issues found!**
+（official 层修复后全树零残留）。
+

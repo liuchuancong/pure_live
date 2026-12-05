@@ -223,42 +223,55 @@ final class HongguoDeviceSession {
   final LiveHttp _http;
   ({Map<String, String> values, String cookie})? _profile;
 
+  Future<({Map<String, String> values, String cookie})>? _registering;
+
   /// The query values and cookie a playback request signs with, registering
   /// (or re-reading the stored registration) when there is no profile yet.
-  Future<({Map<String, String> values, String cookie})> profile() async {
+  /// Concurrent first plays share the one registration in flight instead of
+  /// each posting its own device — two cdids racing for the stored slot,
+  /// last write winning.
+  Future<({Map<String, String> values, String cookie})> profile() {
     final cached = _profile;
-    if (cached != null) return cached;
-    final stored = _readStored();
-    if (stored != null) {
-      return _profile = _profileOf(stored);
+    if (cached != null) return Future.value(cached);
+    return _registering ??= _register();
+  }
+
+  Future<({Map<String, String> values, String cookie})> _register() async {
+    try {
+      final stored = _readStored();
+      if (stored != null) {
+        return _profile = _profileOf(stored);
+      }
+      final body = hongguoDevicePayload(HongguoVendor.device);
+      final response = await _http.send(
+        LiveRequest.custom(
+          method: 'POST',
+          url: Uri.parse(hongguoDeviceRegisterUrl),
+          bodyBytes: body,
+          headers: hongguoDeviceHeaders(body, HongguoVendor.device),
+          timeout: const Duration(seconds: 20),
+        ),
+      );
+      if (!response.isOk) {
+        throw HongguoDeviceException('HTTP ${response.statusCode}');
+      }
+      final registered = hongguoParseRegistered(response.text, response.setCookies);
+      if (registered == null ||
+          !RegExp(r'^[1-9][0-9]{0,29}$').hasMatch(registered.deviceId) ||
+          !RegExp(r'^[1-9][0-9]{0,29}$').hasMatch(registered.installId)) {
+        throw const HongguoDeviceException('播放设备注册失败');
+      }
+      final identity = _Identity(
+        deviceId: registered.deviceId,
+        installId: registered.installId,
+        cdid: _uuid(),
+        cookies: registered.cookies,
+      );
+      _writeStored(identity);
+      return _profile = _profileOf(identity);
+    } finally {
+      _registering = null;
     }
-    final body = hongguoDevicePayload(HongguoVendor.device);
-    final response = await _http.send(
-      LiveRequest.custom(
-        method: 'POST',
-        url: Uri.parse(hongguoDeviceRegisterUrl),
-        bodyBytes: body,
-        headers: hongguoDeviceHeaders(body, HongguoVendor.device),
-        timeout: const Duration(seconds: 20),
-      ),
-    );
-    if (!response.isOk) {
-      throw HongguoDeviceException('HTTP ${response.statusCode}');
-    }
-    final registered = hongguoParseRegistered(response.text, response.setCookies);
-    if (registered == null ||
-        !RegExp(r'^[1-9][0-9]{0,29}$').hasMatch(registered.deviceId) ||
-        !RegExp(r'^[1-9][0-9]{0,29}$').hasMatch(registered.installId)) {
-      throw const HongguoDeviceException('播放设备注册失败');
-    }
-    final identity = _Identity(
-      deviceId: registered.deviceId,
-      installId: registered.installId,
-      cdid: _uuid(),
-      cookies: registered.cookies,
-    );
-    _writeStored(identity);
-    return _profile = _profileOf(identity);
   }
 
   ({Map<String, String> values, String cookie}) _profileOf(_Identity identity) {

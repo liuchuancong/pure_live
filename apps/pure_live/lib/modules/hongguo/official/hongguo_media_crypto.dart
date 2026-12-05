@@ -344,11 +344,13 @@ final class HongguoMediaCrypto {
     return result;
   }
 
-  /// IV + block counter, the top bytes kept, the low 64 added.
+  /// IV + block counter, the top bytes kept, the low 64 added — the CENC
+  /// rule: the counter lives in the low half, so carry stops at byte 8 even
+  /// if a huge [blocks] would have run it into the high half.
   static Uint8List _counterPlus(Uint8List iv, int blocks) {
     final out = Uint8List.fromList(iv);
     var carry = blocks;
-    for (var i = 15; i >= 0 && carry > 0; i--) {
+    for (var i = 15; i >= 8 && carry > 0; i--) {
       final sum = out[i] + (carry & 0xFF);
       out[i] = sum & 0xFF;
       carry = (carry >>> 8) + (sum >>> 8);

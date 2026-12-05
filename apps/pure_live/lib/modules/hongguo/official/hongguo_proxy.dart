@@ -134,13 +134,18 @@ final class HongguoStreamProxy {
     final rawStart = match.group(1) ?? '';
     final rawEnd = match.group(2) ?? '';
     if (rawStart.isEmpty && rawEnd.isEmpty) return null;
+    // The regex allows digits of any width; a number past 64 bits throws,
+    // and the throw would land in the handler's 502 instead of the "no
+    // usable Range" answer a malformed header earns.
+    final suffix = int.tryParse(rawEnd);
+    final start = int.tryParse(rawStart);
+    final end = rawEnd.isEmpty ? null : int.tryParse(rawEnd);
     if (rawStart.isEmpty) {
-      final suffix = int.parse(rawEnd);
+      if (suffix == null) return null;
       return (math.max(0, total - suffix), total - 1); // a wider suffix than the file is the whole file
     }
-    final start = int.parse(rawStart);
-    final end = rawEnd.isEmpty ? total - 1 : math.min(int.parse(rawEnd), total - 1);
-    return (start, end);
+    if (start == null || (end == null && rawEnd.isNotEmpty)) return null;
+    return (start, end == null ? total - 1 : math.min(end, total - 1));
   }
 
   /// The header's map and the file's length, fetched once per stream.
