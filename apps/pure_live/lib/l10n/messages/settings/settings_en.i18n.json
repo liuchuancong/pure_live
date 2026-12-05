@@ -1468,6 +1468,7 @@
   "downloadDirectory": "Save location",
   "downloadDeleteFileBody": "The video file is deleted with it; this cannot be undone.",
   "downloadDeleteFailed": "Couldn't delete the file",
+  "downloadRecordRemoveFailed": "Couldn't remove the download record",
   "downloadPauseAll": "Pause all",
   "downloadResumeAll": "Resume all",
   "downloadQueuedNotice": "Added to the download queue",

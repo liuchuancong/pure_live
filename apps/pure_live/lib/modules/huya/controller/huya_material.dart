@@ -71,6 +71,11 @@ final class HuyaMaterialController extends Notifier<HuyaMaterialState> {
   @override
   HuyaMaterialState build() => const HuyaMaterialState();
 
+  /// Monotonic serial per shelf ask: re-asking the same word/stand while a
+  /// read is still out leaves two flights matching the key-only guard, and
+  /// the older one landing last must not erase the newer one's answer.
+  int _shelfSerial = 0;
+
   /// Loads the stands and the landing page when the page arrives without
   /// them. A shelf the page already holds does not end the visit: a strip
   /// whose first read failed stays empty for the session otherwise, and no
@@ -137,6 +142,7 @@ final class HuyaMaterialController extends Notifier<HuyaMaterialState> {
     if (state.loading) return;
     final word = state.word;
     final channelId = state.channelId;
+    final serial = ++_shelfSerial;
     state = state.withShelf(videos: const <HuyaVideo>[], loading: true);
     final api = ref.read(huyaMaterialApiProvider);
     try {
@@ -145,10 +151,10 @@ final class HuyaMaterialController extends Notifier<HuyaMaterialState> {
         ('', final id) => await api.channel(id),
         (final w, _) => await api.search(w),
       };
-      if (!ref.mounted || state.word != word || state.channelId != channelId) return;
+      if (serial != _shelfSerial || !ref.mounted || state.word != word || state.channelId != channelId) return;
       state = state.withShelf(videos: videos, loading: false);
     } on Object catch (failure) {
-      if (!ref.mounted || state.word != word || state.channelId != channelId) return;
+      if (serial != _shelfSerial || !ref.mounted || state.word != word || state.channelId != channelId) return;
       state = state.withShelf(videos: const <HuyaVideo>[], loading: false, error: _materialFailure(failure));
     }
   }

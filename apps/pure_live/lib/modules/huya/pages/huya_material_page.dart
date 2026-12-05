@@ -121,8 +121,10 @@ final class _HuyaMaterialPageState extends ConsumerState<HuyaMaterialPage> {
           ),
           // The count line reads as an answer, so it waits for one: a word
           // mid-flight has an emptied shelf behind it, and "found 0" there
-          // says the index came back empty before it did.
-          if (searching && !state.loading)
+          // says the index came back empty before it did. A failed read is
+          // no answer either — the grid below already carries the failure
+          // and its retry.
+          if (searching && !state.loading && state.error == null)
             Padding(
               padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
               child: Text(
@@ -132,6 +134,8 @@ final class _HuyaMaterialPageState extends ConsumerState<HuyaMaterialPage> {
             ),
           Expanded(
             child: HuyaVideoGrid(
+              // A stand or a search word is a new feed: the grid starts over.
+              storageKey: 'huya-material-${state.word.isEmpty ? 'hot-${state.channelId}' : 'search-${state.word}'}',
               videos: state.videos,
               loading: state.loading,
               hasMore: false,

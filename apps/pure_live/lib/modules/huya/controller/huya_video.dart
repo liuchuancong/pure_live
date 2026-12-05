@@ -354,6 +354,7 @@ final class HuyaRankState {
     this.hasMore = true,
     this.loading = false,
     this.boardsLoaded = false,
+    this.videosAsked = false,
     this.updatedAt,
     this.error,
   });
@@ -364,6 +365,13 @@ final class HuyaRankState {
   /// Whether the boards read has answered at all — an empty station answer
   /// is settled, not still waiting, and must not re-ask on every rebuild.
   final bool boardsLoaded;
+
+  /// Whether the board's own first page has answered at all. A board whose
+  /// ranked rows are legitimately zero is a settled answer like the boards
+  /// read above: without the flag, the page's post-frame open walks into a
+  /// self-sustaining loop — each empty success republishes the state, the
+  /// rebuild re-fires open, open sees no rows and asks page 1 again.
+  final bool videosAsked;
 
   /// The board on screen.
   final String boardId;
@@ -395,6 +403,7 @@ final class HuyaRankState {
     bool? hasMore,
     bool? loading,
     bool? boardsLoaded,
+    bool? videosAsked,
     DateTime? updatedAt,
     VodFailure? error,
     bool clearError = false,
@@ -407,6 +416,7 @@ final class HuyaRankState {
     hasMore: hasMore ?? this.hasMore,
     loading: loading ?? this.loading,
     boardsLoaded: boardsLoaded ?? this.boardsLoaded,
+    videosAsked: videosAsked ?? this.videosAsked,
     updatedAt: clearUpdatedAt ? null : (updatedAt ?? this.updatedAt),
     error: clearError ? null : (error ?? this.error),
   );
@@ -441,7 +451,9 @@ final class HuyaRankController extends Notifier<HuyaRankState> {
         return;
       }
     }
-    if (state.videos.isEmpty) await _load(1);
+    // A board whose rows already answered — empty or not — is settled: the
+    // ask happens once per board, and a retry goes through refresh().
+    if (state.videos.isEmpty && !state.videosAsked) await _load(1);
   }
 
   /// Walks onto [boardId], keeping each board's own page walk. A page the
@@ -455,6 +467,7 @@ final class HuyaRankController extends Notifier<HuyaRankState> {
       videos: const <HuyaVideo>[],
       nextPage: 1,
       loading: false,
+      videosAsked: false,
       clearUpdatedAt: true,
       clearError: true,
     );
@@ -487,11 +500,19 @@ final class HuyaRankController extends Notifier<HuyaRankState> {
         nextPage: answer.page + 1,
         hasMore: answer.hasMore,
         loading: false,
+        videosAsked: page == 1 ? true : null,
         updatedAt: answer.updatedAt,
       );
     } on Object catch (failure) {
       if (!ref.mounted || state.boardId != boardId) return;
-      state = state.copyWith(loading: false, hasMore: false, error: _failure(failure));
+      // The refusal is an answer too: it settles the first-page ask, and the
+      // grid's retry verb is the way back.
+      state = state.copyWith(
+        loading: false,
+        hasMore: false,
+        error: _failure(failure),
+        videosAsked: page == 1 ? true : null,
+      );
     }
   }
 }

@@ -103,13 +103,19 @@ final class _HuyaSearchPageState extends ConsumerState<HuyaSearchPage> {
               child: _HuyaSearchIdle(onPick: _run),
             )
           else ...[
-            Padding(
-              padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
-              child: Text(
-                t.huya.searchResults(count: state.total, word: _word),
-                style: theme.typography.caption.copyWith(color: colors.textMuted),
+            // The count line reads as an answer, so it waits for one: the
+            // controller zeroes the answer while a query is out, and "0 个"
+            // there says the index came back empty before it did. A failed
+            // read is no answer either — the grid below carries the failure
+            // and its retry (the material page's own guard).
+            if (!state.loading && state.error == null && state.query == _word)
+              Padding(
+                padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
+                child: Text(
+                  t.huya.searchResults(count: state.total, word: _word),
+                  style: theme.typography.caption.copyWith(color: colors.textMuted),
+                ),
               ),
-            ),
             // A word with no result still has the station's own completions to
             // offer; each replaces the query and searches again.
             if (!state.loading && state.videos.isEmpty && state.error == null)
@@ -158,6 +164,8 @@ final class _HuyaSearchPageState extends ConsumerState<HuyaSearchPage> {
               ),
             Expanded(
               child: HuyaVideoGrid(
+                // A word is a new feed: the grid starts over.
+                storageKey: 'huya-search-$_word',
                 videos: state.videos,
                 loading: state.loading,
                 hasMore: false,
@@ -250,12 +258,15 @@ final class _HuyaSearchIdle extends ConsumerWidget {
                                     onChanged: (_) => onPick(word),
                                   ),
                                 ),
-                                DsButton.icon(
-                                  variant: DsButtonVariant.ghost,
-                                  size: DsSize.sm,
-                                  semanticLabel: t.huya.searchHistoryRemove(word: word),
-                                  onPressed: () => ref.read(huyaSearchHistoryProvider.notifier).remove(word),
-                                  icon: const DsIcon(DsIcons.x, size: 14),
+                                DsTooltip(
+                                  message: t.huya.searchHistoryRemove(word: word),
+                                  child: DsButton.icon(
+                                    variant: DsButtonVariant.ghost,
+                                    size: DsSize.sm,
+                                    semanticLabel: t.huya.searchHistoryRemove(word: word),
+                                    onPressed: () => ref.read(huyaSearchHistoryProvider.notifier).remove(word),
+                                    icon: const DsIcon(DsIcons.x, size: 14),
+                                  ),
                                 ),
                               ],
                             ),

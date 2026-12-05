@@ -17,6 +17,7 @@ import 'package:pure_live/l10n/translations.dart';
 /// exact code.
 const String kVodFailureNoRendition = 'the video keeps no permitted rendition';
 const String kVodFailureRenditionGone = 'the rendition the viewer held is no longer offered';
+const String kVodFailureVideoReplaced = 'the video was replaced while its walk was out';
 const String kVodSeekRecoveryStuck = 'The seek recovery was not acknowledged';
 
 /// The line [error] shows a viewer: a typed kind reads as its word, an
@@ -40,6 +41,7 @@ String vodFailureText(Object? error) => switch (error) {
   null => '',
   VodFailure(message: kVodFailureNoRendition) => t.player.renditionNone,
   VodFailure(message: kVodFailureRenditionGone) => t.player.renditionGone,
+  VodFailure(message: kVodFailureVideoReplaced) => t.player.videoReplaced,
   TimeoutException(message: kVodSeekRecoveryStuck) => t.player.seekRecoveryStuck,
   VodFailure(:final message) => message,
   _ => networkFailureText(error),

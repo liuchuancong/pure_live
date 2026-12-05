@@ -444,7 +444,14 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
       }
       if (!_isCurrent(id, token)) return;
       final current = _items.where((row) => row.videoId == id).firstOrNull;
-      if (deleteFile && current?.phase == HuyaDownloadPhase.done && !await _delete(File(current!.filePath))) {
+      // A stop landing between the rename and the done write leaves the
+      // finished file on the target path while the row still reads running:
+      // the viewer's "remove and delete file" follows the bytes, not the
+      // phase label.
+      if (deleteFile &&
+          current != null &&
+          (current.phase == HuyaDownloadPhase.done || File(current.filePath).existsSync()) &&
+          !await _delete(File(current.filePath))) {
         throw FileSystemException('Cannot remove downloaded video', current.filePath);
       }
       if (!_isCurrent(id, token)) return;
@@ -543,7 +550,11 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
         throw HttpException('HTTP ${response.statusCode}');
       }
       received = resume ? written : 0;
-      final total = resume ? written + response.contentLength : response.contentLength;
+      // A chunked body reports -1: on a resume that must not read as
+      // "written - 1" — a caption over 100 % and a truncation guard that
+      // can never fire. Unknown means the early-end check stands down.
+      final contentLength = response.contentLength;
+      final total = contentLength < 0 ? -1 : (resume ? written + contentLength : contentLength);
       item = item.copyWith(received: received, total: total);
       _replace(item);
 
@@ -580,7 +591,6 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
       await file.close();
       file = null;
       if (_stops.containsKey(videoId)) throw const _HuyaStopped();
-      if (stopped) return;
       // A stream that ends early with a polite close is not a finished
       // file: the row must not claim done over bytes it never received.
       if (total > 0 && received < total) {
@@ -595,7 +605,10 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
       _replace(item);
       if (_stops.containsKey(videoId)) throw const _HuyaStopped();
     } on Object catch (error) {
-      if (_isCurrent(videoId, generation) && error is! _HuyaStopped && !stopped) {
+      // A pause or remove mid-transfer usually surfaces as the socket's
+      // "connection closed" before the loop can observe the stop: the row
+      // must not wear that refusal as a failure (the vod queue's own rule).
+      if (_isCurrent(videoId, generation) && error is! _HuyaStopped && !stopped && !_stops.containsKey(videoId)) {
         _replace(
           item.copyWith(
             received: received,
@@ -682,6 +695,26 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
     final dirPath = p.dirname(item.filePath);
     final dir = dirPath.isEmpty || dirPath == '.' ? ref.read(appPathsProvider).videos : Directory(dirPath);
     final target = freeDownloadFile(dir, cleanName, reservedPaths: reservedPaths);
+    // The repair must follow the bytes, not only the record: a done row
+    // whose odd name was legal where it was written keeps its video only if
+    // the file moves with the record, and a transfer's `.part` under the
+    // old name would otherwise sit abandoned forever (the fresh target
+    // restarts from zero).
+    try {
+      final legacy = File(item.filePath);
+      if (legacy.existsSync()) {
+        if (item.phase == HuyaDownloadPhase.done) {
+          legacy.renameSync(target.path);
+        } else {
+          legacy.deleteSync();
+        }
+      }
+      final part = File('${item.filePath}.part');
+      if (part.existsSync()) part.deleteSync();
+    } on Object {
+      // A file the repair cannot move leaves the row on the fresh name: it
+      // reads missing (or restarts), which redownload and retry answer.
+    }
     return item.copyWith(
       fileName: p.basename(target.path),
       filePath: target.path,

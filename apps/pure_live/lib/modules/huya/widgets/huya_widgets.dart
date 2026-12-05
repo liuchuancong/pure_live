@@ -6,7 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_vod/live_vod.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/vod/widgets/vod_widgets.dart' show VodVideoCard, VodVideoRow, kVodCardInfoExtent;
+import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
+    show VodVideoCard, VodVideoRow, kVodCardInfoExtent, vodVideoRowExtent;
 import 'package:pure_live/shared/shared.dart';
 
 /// One card in a Huya grid, with the stand it holds on a board.
@@ -106,6 +107,7 @@ final class HuyaVideoGrid extends ConsumerWidget {
     required this.onLoadMore,
     required this.onOpen,
     this.scrollController,
+    this.storageKey,
     this.error,
     this.onRetry,
     this.onRefresh,
@@ -133,6 +135,13 @@ final class HuyaVideoGrid extends ConsumerWidget {
   /// The grid's scroll controller, when the page keeps one.
   final ScrollController? scrollController;
 
+  /// What one feed's grid is, as a storage key: keepScrollOffset restores
+  /// only through a PageStorageKey on the attach path (the areas page's own
+  /// rule), and a feed switch is a new grid — the key both recreates the
+  /// pager and lets the kept controller put the viewer back where the list
+  /// was. Null keeps the old shape: re-attach at the top.
+  final String? storageKey;
+
   /// The failure to show in place of rows.
   final String? error;
 
@@ -142,10 +151,10 @@ final class HuyaVideoGrid extends ConsumerWidget {
   /// Reloads the whole page.
   final Future<void> Function()? onRefresh;
 
-  /// What an empty page says under its title.
+  /// What an empty page says as its title.
   final String? emptyTitle;
 
-  /// What an empty page says under its title.
+  /// What an empty page says under that title.
   final String? emptyDescription;
 
   /// Whether the cards wear their 1-based stand on the board.
@@ -163,12 +172,15 @@ final class HuyaVideoGrid extends ConsumerWidget {
         // The station's own measure, over the content the page really has;
         // the shared answer stands where the viewer's cap or a phone speaks.
         final content = constraints.maxWidth - feedGutter(context).horizontal;
-        return PagedCardGrid<HuyaCard>(
+        final grid = PagedCardGrid<HuyaCard>(
           scrollController: scrollController,
           items: cards,
           layout: ref.watch(browseLayoutProvider),
           cardExtent: huyaVideoCardExtent(content, browse),
-          listMainAxisExtent: 104,
+          // The archive row's own extent formula: a pinned height drifts
+          // from the row's real budget the day typography moves (the vod
+          // module derives it at all three of its call sites).
+          listMainAxisExtent: vodVideoRowExtent(context),
           listItemBuilder: (context, card) => VodVideoRow(video: card.video, onOpen: () => onOpen(card.video.id)),
           infoExtent: kVodCardInfoExtent,
           crossSpacing: browse.crossSpacing,
@@ -189,6 +201,8 @@ final class HuyaVideoGrid extends ConsumerWidget {
             onOpen: () => onOpen(card.video.id),
           ),
         );
+        if (storageKey == null) return grid;
+        return KeyedSubtree(key: PageStorageKey(storageKey), child: grid);
       },
     );
   }

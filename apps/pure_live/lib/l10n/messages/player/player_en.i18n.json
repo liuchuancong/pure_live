@@ -57,5 +57,6 @@
   "downloadDanmakuDesc": "Writes the danmaku sidecar files, in the chosen formats, beside the finished video.",
   "renditionNone": "This video has no playable quality",
   "renditionGone": "The quality you were watching is no longer offered; pick another",
-  "seekRecoveryStuck": "The seek never got its answer; try again"
+  "seekRecoveryStuck": "The seek never got its answer; try again",
+  "videoReplaced": "Another video has taken its place"
 }

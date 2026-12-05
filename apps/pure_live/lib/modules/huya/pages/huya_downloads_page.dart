@@ -4,7 +4,8 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pure_live/app/providers/boot/storage_providers.dart' show appPathsProvider;
-import 'package:pure_live/features/settings/pages/wallpaper_download_manager.dart' show openDownloadedPath;
+import 'package:pure_live/features/settings/pages/wallpaper_download_manager.dart'
+    show confirmClearFinished, openDownloadedPath;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/huya/controller/huya_downloads.dart';
@@ -23,7 +24,6 @@ import 'package:pure_live/shared/shared.dart'
         formatDownloadBytes,
         inlineFilterKeeps,
         inlineFilterProvider;
-import 'package:pure_live/shared/widgets/app_dialog.dart' show showAppConfirm;
 import 'package:pure_live/shared/widgets/inline_filter_bar.dart' show InlineFilterBar;
 
 /// 虎牙视频's download queue as its own page — the station's videos on one
@@ -41,6 +41,11 @@ final class HuyaDownloadsPage extends ConsumerStatefulWidget {
 
 final class _HuyaDownloadsPageState extends ConsumerState<HuyaDownloadsPage> {
   String _query = '';
+
+  /// The box's own controller: the header applies the query word only at
+  /// field init, so a reset that clears [_query] without this controller
+  /// leaves the old word sitting in the box over an unfiltered list.
+  final TextEditingController _searchController = TextEditingController();
 
   /// The state tab the queue is cut to; all reads as every state.
   DownloadStatusGroup _statusGroup = DownloadStatusGroup.all;
@@ -64,18 +69,16 @@ final class _HuyaDownloadsPageState extends ConsumerState<HuyaDownloadsPage> {
     return downloadRowGroupOf(huyaRowPhaseOf(task.phase, missing: missing[task.videoId] ?? false)) == _statusGroup;
   }
 
-  Future<void> _clearFinished(List<HuyaDownloadItem> tasks) async {
-    final t = context.t;
-    final confirmed = await showAppConfirm(
-      context: context,
-      title: t.settings.downloadClearFinished,
-      description: t.settings.downloadClearFinishedBody,
-      confirmLabel: t.settings.downloadClearFinished,
-      cancelLabel: t.common.cancel,
-      destructive: true,
-    );
-    if (!confirmed || !mounted) return;
-    await ref.read(huyaDownloadsProvider.notifier).clearFinished();
+  Future<void> _clearFinished() => confirmClearFinished(
+    context,
+    title: context.t.settings.downloadClearFinished,
+    clear: () => ref.read(huyaDownloadsProvider.notifier).clearFinished(),
+  );
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   @override
@@ -130,6 +133,7 @@ final class _HuyaDownloadsPageState extends ConsumerState<HuyaDownloadsPage> {
                       size: DsSize.sm,
                       leading: const DsIcon(DsIcons.filter, size: 14),
                       onPressed: () {
+                        _searchController.clear();
                         setState(() {
                           _statusGroup = DownloadStatusGroup.all;
                           _query = '';
@@ -184,6 +188,7 @@ final class _HuyaDownloadsPageState extends ConsumerState<HuyaDownloadsPage> {
                 if (speed > 0) t.common.downloadSpeed(speed: '${formatDownloadBytes(speed)}/s'),
               ].join(' · '),
               searchHint: t.settings.downloadSearchPlaceholder,
+              searchController: _searchController,
               query: _query,
               onQuery: (value) => setState(() => _query = value),
               actions: [
@@ -211,7 +216,7 @@ final class _HuyaDownloadsPageState extends ConsumerState<HuyaDownloadsPage> {
                     label: t.settings.downloadClearFinished,
                     icon: DsIcons.trash2,
                     destructive: true,
-                    onPressed: () => unawaited(_clearFinished(tasks)),
+                    onPressed: () => unawaited(_clearFinished()),
                   ),
               ],
             ),

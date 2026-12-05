@@ -159,6 +159,7 @@ final class _VodPageState extends ConsumerState<VodPage> {
               value: _tab,
               onChanged: _selectTab,
               style: kVodFeedTabsStyle,
+              semanticLabel: t.vod.home,
               tabs: [for (final tab in VodTab.values) DsTab(value: tab, label: Text(tab.label(t)))],
             ),
             showLayout: _tab != VodTab.dynamics,
@@ -236,8 +237,11 @@ final class _VodFeedView extends ConsumerWidget {
       onRefresh: () => controller.refresh(feedKey),
       refreshError: state.error?.message,
       emptyIcon: DsIcons.film,
-      emptyTitle: filter != null ? t.common.empty : t.vod.noResultsTitle,
-      emptyDescription: t.vod.noResultsDescription,
+      // A search miss and an empty browse feed are different answers: the
+      // keyword wording belongs to the filter, a settled feed with nothing
+      // in it says so on its own (the pgc/regions pages' own split).
+      emptyTitle: filter != null ? t.vod.noResultsTitle : t.common.empty,
+      emptyDescription: filter != null ? t.vod.noResultsDescription : t.vod.feedEmptyDescription,
       itemBuilder: (context, video) => VodVideoCard(
         video: video,
         onOpen: () => onOpen(video),
@@ -252,7 +256,13 @@ final class _VodFeedView extends ConsumerWidget {
             word: filter,
             onClear: () => ref.read(inlineFilterProvider(NavigationItem.vod).notifier).clear(),
           ),
-        Expanded(child: grid),
+        // keepScrollOffset restores only through a PageStorageKey on the
+        // attach path (the areas page's own rule): without one the kept
+        // controller re-attaches at zero and every tab switch lands the
+        // viewer back at the top.
+        Expanded(
+          child: KeyedSubtree(key: PageStorageKey('vod-feed-$feedKey'), child: grid),
+        ),
       ],
     );
   }

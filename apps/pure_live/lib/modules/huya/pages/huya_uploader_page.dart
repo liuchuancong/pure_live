@@ -72,10 +72,13 @@ final class _HuyaUploaderPageState extends ConsumerState<HuyaUploaderPage> with 
 
   @override
   void didPopNext() {
-    // A deeper uploader page reset the shared provider to its own uid;
-    // uncovered again, this page asks its own back, so it never wears
-    // another uploader's face.
-    unawaited(ref.read(huyaUploaderProvider.notifier).open(widget.uid));
+    // A deeper uploader page resets the shared provider to its own uid;
+    // uncovered again, this page asks its own back — but only when the
+    // provider really wears another face. An open() on the uid it already
+    // holds would reset the state and refetch page 1, collapsing this page
+    // to a skeleton and dropping the scroll on every return from a video.
+    final held = ref.read(huyaUploaderProvider).uid;
+    if (held != widget.uid) unawaited(ref.read(huyaUploaderProvider.notifier).open(widget.uid));
     if (_tab == _UploaderTab.replays) unawaited(ref.read(huyaReplayProvider.notifier).open(widget.uid));
   }
 
@@ -155,6 +158,9 @@ final class _HuyaUploaderPageState extends ConsumerState<HuyaUploaderPage> with 
                         )
                       : HuyaVideoGrid(
                           scrollController: _videos,
+                          // One uid one feed: the shared provider changing
+                          // hands is a new grid (the areas page's own rule).
+                          storageKey: 'huya-uploader-videos-${widget.uid}',
                           videos: state.videos,
                           loading: state.loading,
                           hasMore: state.hasMore,
@@ -166,6 +172,7 @@ final class _HuyaUploaderPageState extends ConsumerState<HuyaUploaderPage> with 
                         ),
                 _UploaderTab.replays => HuyaVideoGrid(
                   scrollController: _replays,
+                  storageKey: 'huya-uploader-replays-${widget.uid}',
                   videos: replay.videoRows,
                   loading: replay.loading,
                   hasMore: replay.hasMore,

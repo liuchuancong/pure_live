@@ -16,19 +16,49 @@ import 'package:pure_live/shared/shared.dart';
 /// plain row position are each their own reading. An answer the parse
 /// refuses keeps the ask open with a word of why: a dialog that closes and
 /// does nothing reads as a broken button.
+///
+/// The field's controller belongs to the content widget, not to this
+/// function: the future completes at pop, while the route's exit animation
+/// keeps the field alive for a few hundred milliseconds more, and a
+/// controller disposed under a mounted field is an exception away.
 Future<int?> showVodJumpDialog(
   BuildContext context, {
   required String title,
   required int count,
   required int? Function(String typed) parse,
-}) async {
-  final controller = TextEditingController();
-  void submit(BuildContext dialogContext) {
-    final position = parse(controller.text);
+}) {
+  return showAppDialog<int>(
+    context: context,
+    builder: (dialogContext) => _JumpAsk(title: title, count: count, parse: parse),
+  );
+}
+
+final class _JumpAsk extends StatefulWidget {
+  const _JumpAsk({required this.title, required this.count, required this.parse});
+
+  final String title;
+  final int count;
+  final int? Function(String typed) parse;
+
+  @override
+  State<_JumpAsk> createState() => _JumpAskState();
+}
+
+final class _JumpAskState extends State<_JumpAsk> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit(BuildContext dialogContext) {
+    final position = widget.parse(_controller.text);
     if (position == null) {
       showDsToast(
         context: dialogContext,
-        title: dialogContext.t.vod.jumpRangeInvalid(count: count),
+        title: dialogContext.t.vod.jumpRangeInvalid(count: widget.count),
         status: DsStatus.danger,
       );
       return;
@@ -36,32 +66,28 @@ Future<int?> showVodJumpDialog(
     Navigator.of(dialogContext).pop(position);
   }
 
-  final position = await showAppDialog<int>(
-    context: context,
-    builder: (dialogContext) {
-      final t = dialogContext.t;
-      return AppDialog(
-        title: Text(title),
-        description: DsTextField(
-          controller: controller,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          placeholder: '1–$count',
-          semanticLabel: title,
-          onSubmitted: (_) => submit(dialogContext),
+  @override
+  Widget build(BuildContext context) {
+    final t = context.t;
+    return AppDialog(
+      title: Text(widget.title),
+      description: DsTextField(
+        controller: _controller,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        placeholder: '1–${widget.count}',
+        semanticLabel: widget.title,
+        onSubmitted: (_) => _submit(context),
+      ),
+      actions: [
+        DsButton(
+          variant: DsButtonVariant.ghost,
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(t.common.cancel),
         ),
-        actions: [
-          DsButton(
-            variant: DsButtonVariant.ghost,
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(t.common.cancel),
-          ),
-          DsButton(onPressed: () => submit(dialogContext), child: Text(t.common.confirm)),
-        ],
-      );
-    },
-  );
-  controller.dispose();
-  return position;
+        DsButton(onPressed: () => _submit(context), child: Text(t.common.confirm)),
+      ],
+    );
+  }
 }

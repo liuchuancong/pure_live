@@ -94,7 +94,7 @@ Future<void> _removeRecord(BuildContext context, WidgetRef ref, String videoId) 
     await ref.read(huyaDownloadsProvider.notifier).remove(videoId);
   } on Object {
     if (context.mounted) {
-      showDsToast(context: context, title: t.common.previewDeleteFailed, status: DsStatus.danger);
+      showDsToast(context: context, title: t.settings.downloadRecordRemoveFailed, status: DsStatus.danger);
     }
   }
 }
@@ -163,6 +163,9 @@ Widget huyaTaskCard(BuildContext context, WidgetRef ref, HuyaDownloadItem task, 
     ].join(' · '),
     DownloadRowPhase.done => task.total > 0 ? formatDownloadBytes(task.total) : t.settings.downloadStatusDone,
     DownloadRowPhase.failed => huyaDownloadError(t, task.error),
+    // A husked row's byte count reads as a healthy size; the missing word
+    // is what the badge says, said again where the eye lands first.
+    DownloadRowPhase.missing => t.common.previewFileMissing,
     _ => task.received > 0 ? formatDownloadBytes(task.received) : '',
   };
   return DownloadTaskCard(
@@ -189,10 +192,32 @@ Widget huyaTaskCard(BuildContext context, WidgetRef ref, HuyaDownloadItem task, 
       onRemove: () => unawaited(_removeRecord(context, ref, task.videoId)),
       missing: missing,
       // The husk comes back: the queue re-uses the record's own facts and
-      // either finds the file where it landed or builds it again.
+      // either finds the file where it landed or builds it again. The ask's
+      // answer is spoken — a source that now only serves HLS, or a quality
+      // that vanished, must not read as a tap that did nothing (the vod
+      // manager's own three-way answer, plus this station's HLS verdict).
       onRedownload: missing
           ? () => unawaited(
-              notifier.download(videoId: task.videoId, title: task.title, qualityId: task.qualityId, cover: task.cover),
+              notifier
+                  .download(videoId: task.videoId, title: task.title, qualityId: task.qualityId, cover: task.cover)
+                  .then((result) {
+                    if (!context.mounted) return;
+                    switch (result.outcome) {
+                      case HuyaDownloadEnqueue.queued:
+                        showDsToast(context: context, title: t.settings.downloadQueuedNotice, status: DsStatus.success);
+                      case HuyaDownloadEnqueue.duplicate:
+                        showDsToast(context: context, title: t.player.downloadDuplicate);
+                      case HuyaDownloadEnqueue.unsupported:
+                        showDsToast(context: context, title: t.room.replayDownloadUnsupported, status: DsStatus.danger);
+                      case HuyaDownloadEnqueue.failed:
+                        showDsToast(
+                          context: context,
+                          title: t.settings.downloadStatusFailed,
+                          description: huyaDownloadError(t, result.error),
+                          status: DsStatus.danger,
+                        );
+                    }
+                  }),
             )
           : null,
       onOpenFile: task.phase == HuyaDownloadPhase.done && !missing

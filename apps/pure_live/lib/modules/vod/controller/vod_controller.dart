@@ -10,7 +10,8 @@ import 'package:live_vod/live_vod.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/account/account.dart';
 
-/// The search page's tabs: the reference's five result kinds.
+/// The search page's tabs: four of the reference's result kinds (the live
+/// one this module does not carry is left out).
 enum VodSearchKind {
   /// Archives (`search/type` with `search_type=video`).
   video,
@@ -458,6 +459,11 @@ final class VodUploaderController extends Notifier<VodUploaderState> {
   int _generation = 0;
   int? _failedPage;
 
+  /// The page in flight; the pull waits it out rather than being eaten by
+  /// the loading gate (the feed controller's own rule — a slow tail page
+  /// must not swallow the reload).
+  Future<void>? _flight;
+
   @override
   VodUploaderState build() {
     ref.listen(vodClientProvider, (_, _) {
@@ -482,14 +488,29 @@ final class VodUploaderController extends Notifier<VodUploaderState> {
     await _load(state.nextPage);
   }
 
-  /// Reads the page again from its first page.
-  Future<void> refresh() => _load(1);
+  /// Reads the page again from its first page. The pull always lands: an
+  /// in-flight page is waited out rather than dropped.
+  Future<void> refresh() async {
+    await _flight;
+    if (state.loading) return;
+    await _load(1);
+  }
 
   /// Retries the page that failed without discarding earlier pages.
   Future<void> retry() => _load(_failedPage ?? state.nextPage);
 
   Future<void> _load(int page) async {
     if (state.loading) return;
+    final flight = _runLoad(page);
+    _flight = flight;
+    try {
+      await flight;
+    } finally {
+      if (identical(_flight, flight)) _flight = null;
+    }
+  }
+
+  Future<void> _runLoad(int page) async {
     final mid = state.mid;
     final generation = ++_generation;
     state = VodUploaderState(

@@ -57,5 +57,6 @@
   "downloadDanmakuDesc": "下载完成后在视频旁写入所选格式的弹幕文件。",
   "renditionNone": "这个视频没有可播放的清晰度",
   "renditionGone": "当前清晰度已不再提供，请换一档",
-  "seekRecoveryStuck": "进度跳转没有得到回应，请重试"
+  "seekRecoveryStuck": "进度跳转没有得到回应，请重试",
+  "videoReplaced": "已经换到别的视频了"
 }

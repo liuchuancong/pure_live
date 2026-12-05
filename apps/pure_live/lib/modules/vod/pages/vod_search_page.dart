@@ -24,7 +24,7 @@ import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
         vodVideoRowExtent;
 import 'package:pure_live/shared/shared.dart';
 
-/// The kind's tab words, the reference's five search types.
+/// The kind's tab words, the four search kinds this module carries.
 String vodSearchKindLabel(Translations t, VodSearchKind kind) => switch (kind) {
   VodSearchKind.video => t.vod.searchKindVideo,
   VodSearchKind.bangumi => t.vod.searchKindBangumi,
@@ -64,7 +64,7 @@ const double _kSearchHeadMaxWidth = 960;
 /// The station's search page: two head rows over the results — the
 /// reference's search screen. The first row is the field, its search verb
 /// and the archive tab's condition entry (the panel behind it carries the
-/// sort and the length); the second is the five result kinds with the
+/// sort and the length); the second is the four result kinds with the
 /// conditions' caption at its end. The results share the browse feeds' grid,
 /// so the viewer's spacing, the card/list layout, the wide pager and the
 /// narrow append all work here as they do on the feeds.

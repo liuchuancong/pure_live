@@ -2375,6 +2375,7 @@ class _Translations$player$en extends Translations$player$zh_CN {
 	@override String get renditionNone => 'This video has no playable quality';
 	@override String get renditionGone => 'The quality you were watching is no longer offered; pick another';
 	@override String get seekRecoveryStuck => 'The seek never got its answer; try again';
+	@override String get videoReplaced => 'Another video has taken its place';
 }
 
 // Path: popular
@@ -4497,6 +4498,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get downloadDirectory => 'Save location';
 	@override String get downloadDeleteFileBody => 'The video file is deleted with it; this cannot be undone.';
 	@override String get downloadDeleteFailed => 'Couldn\'t delete the file';
+	@override String get downloadRecordRemoveFailed => 'Couldn\'t remove the download record';
 	@override String get downloadPauseAll => 'Pause all';
 	@override String get downloadResumeAll => 'Resume all';
 	@override String get downloadQueuedNotice => 'Added to the download queue';
@@ -4746,6 +4748,7 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 	@override String get pgcTv => 'TV series';
 	@override String get pgcVariety => 'Variety';
 	@override String get pgcEmptyDescription => 'Nothing in this catalogue right now.';
+	@override String get feedEmptyDescription => 'Nothing here right now; check back later.';
 	@override String get episodes => 'Episodes';
 	@override String get following => 'Following';
 	@override String get pictureOnly => 'Picture only';
@@ -4811,6 +4814,7 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 	@override String get silentNotice => 'This rendition has picture only; pick another quality for sound.';
 	@override String get opening => 'Opening the video…';
 	@override String get openFailed => 'The video could not be opened';
+	@override String get archiveNoParts => 'This archive carries no part';
 	@override String get up => 'Uploader';
 	@override String uploaderVideos({required Object count}) => '${count} videos';
 	@override String get openingSpeed => 'Opening speed';
@@ -7540,6 +7544,7 @@ extension on TranslationsEn {
 			'player.renditionNone' => 'This video has no playable quality',
 			'player.renditionGone' => 'The quality you were watching is no longer offered; pick another',
 			'player.seekRecoveryStuck' => 'The seek never got its answer; try again',
+			'player.videoReplaced' => 'Another video has taken its place',
 			'popular.allPlatforms' => 'All platforms',
 			'popular.allPlatformsHint' => 'Tap one to switch to it right away; hide and reorder platforms under Platform display.',
 			'popular.page' => ({required int page, required int total}) => 'Page ${page} of ${total}',
@@ -7779,9 +7784,9 @@ extension on TranslationsEn {
 			'recorder.scheduleDayFri' => 'Fri',
 			'recorder.scheduleDaySat' => 'Sat',
 			'recorder.scheduleDaySun' => 'Sun',
-			'recorder.scheduleSaved' => 'Schedule window saved',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.scheduleSaved' => 'Schedule window saved',
 			'recorder.startNowStarted' => 'Recording started',
 			'recorder.startNowOffline' => 'The room is not live',
 			'recorder.startNowNoStream' => 'No recordable line',
@@ -8293,9 +8298,9 @@ extension on TranslationsEn {
 			'settings.themeSeedDescription' => 'Drives buttons, selection and emphasis.',
 			'settings.themeSeedDynamic' => 'Follow the system\'s dynamic colour',
 			'settings.themeSeedDynamicDescription' => 'On, the system picks the seed; off, you do.',
-			'settings.dynamicColor' => 'Dynamic colour',
 			_ => null,
 		} ?? switch (path) {
+			'settings.dynamicColor' => 'Dynamic colour',
 			'settings.dynamicColorDescription' => 'Builds the theme from the wallpaper or accent colour.',
 			'settings.themeColorTitle' => 'Accent colour',
 			'settings.themeColorPresets' => 'Presets',
@@ -8807,9 +8812,9 @@ extension on TranslationsEn {
 			'settings.videoSyncDesc' => 'Display resampling is smoothest; costs GPU.',
 			'settings.videoSyncAudio' => 'Audio clock (mpv default)',
 			'settings.videoSyncDisplayResample' => 'Display resample (smoothest, GPU heavy)',
-			'settings.videoSyncDisplayResampleVdrop' => 'Display resample + vdrop',
 			_ => null,
 		} ?? switch (path) {
+			'settings.videoSyncDisplayResampleVdrop' => 'Display resample + vdrop',
 			'settings.videoSyncDisplayResampleDrop' => 'Display resample + drop',
 			'settings.videoSyncDisplayAdrop' => 'Display clock + adrop',
 			'settings.videoSyncDisplayVdrop' => 'Display clock + vdrop',
@@ -9321,9 +9326,9 @@ extension on TranslationsEn {
 			'settings.storageFolderPickFailed' => 'Could not select a download folder',
 			'settings.storageFolderPermissionHint' => 'The chosen folder is not writable. Grant storage access, or use the default folder.',
 			'settings.chatPanelWidth' => 'Panel width',
-			'settings.twitchLanguages' => 'Twitch directory languages',
 			_ => null,
 		} ?? switch (path) {
+			'settings.twitchLanguages' => 'Twitch directory languages',
 			'settings.twitchLanguagesDesc' => 'Show only streams in the chosen languages; none selected shows every language.',
 			'settings.twitchAllLanguages' => 'All languages',
 			'settings.twitchLegacyLanguages' => 'Chinese + Korean',
@@ -9625,6 +9630,7 @@ extension on TranslationsEn {
 			'settings.downloadDirectory' => 'Save location',
 			'settings.downloadDeleteFileBody' => 'The video file is deleted with it; this cannot be undone.',
 			'settings.downloadDeleteFailed' => 'Couldn\'t delete the file',
+			'settings.downloadRecordRemoveFailed' => 'Couldn\'t remove the download record',
 			'settings.downloadPauseAll' => 'Pause all',
 			'settings.downloadResumeAll' => 'Resume all',
 			'settings.downloadQueuedNotice' => 'Added to the download queue',
@@ -9834,12 +9840,13 @@ extension on TranslationsEn {
 			'vod.pgcAnime' => 'Anime',
 			'vod.pgcMovie' => 'Movies',
 			'vod.pgcDocumentary' => 'Documentaries',
-			'vod.pgcGuochuang' => 'Guochuang',
-			'vod.pgcTv' => 'TV series',
 			_ => null,
 		} ?? switch (path) {
+			'vod.pgcGuochuang' => 'Guochuang',
+			'vod.pgcTv' => 'TV series',
 			'vod.pgcVariety' => 'Variety',
 			'vod.pgcEmptyDescription' => 'Nothing in this catalogue right now.',
+			'vod.feedEmptyDescription' => 'Nothing here right now; check back later.',
 			'vod.episodes' => 'Episodes',
 			'vod.following' => 'Following',
 			'vod.pictureOnly' => 'Picture only',
@@ -9905,6 +9912,7 @@ extension on TranslationsEn {
 			'vod.silentNotice' => 'This rendition has picture only; pick another quality for sound.',
 			'vod.opening' => 'Opening the video…',
 			'vod.openFailed' => 'The video could not be opened',
+			'vod.archiveNoParts' => 'This archive carries no part',
 			'vod.up' => 'Uploader',
 			'vod.uploaderVideos' => ({required Object count}) => '${count} videos',
 			'vod.openingSpeed' => 'Opening speed',

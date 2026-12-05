@@ -188,7 +188,10 @@ final class _RegionFeedView extends ConsumerWidget {
     final controller = ref.read(vodFeedProvider.notifier);
     final filter = ref.watch(inlineFilterProvider(NavigationItem.vodRegions));
     final grid = PagedCardGrid<VodVideo>(
-      key: ValueKey(feedKey),
+      // The key both recreates the pager per channel and lets the kept
+      // scroll controller restore: keepScrollOffset writes through a
+      // PageStorageKey only (the areas page's own rule).
+      key: PageStorageKey('vod-regions-$feedKey'),
       scrollController: scrollController,
       items: state.videos,
       layout: ref.watch(browseLayoutProvider),

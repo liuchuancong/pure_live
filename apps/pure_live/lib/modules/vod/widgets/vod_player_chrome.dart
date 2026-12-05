@@ -77,7 +77,12 @@ final class VodGestureTip extends StatelessWidget {
             curve: Curves.easeOutCubic,
             builder: (context, scale, child) => Transform.scale(scale: scale, child: child),
             child: Container(
-              constraints: const BoxConstraints(maxWidth: 320, minWidth: 120),
+              // No floor: the chip rides a window that may legally shrink
+              // below 200 px, and a minWidth wider than the picture's own
+              // budget hands the layout unnormalizable constraints (a debug
+              // exception, garbage paint in release). The maxWidth alone
+              // keeps the chip polite on a real stage.
+              constraints: const BoxConstraints(maxWidth: 320),
               padding: const EdgeInsets.symmetric(horizontal: DsSpace.s20, vertical: DsSpace.s12),
               decoration: BoxDecoration(
                 color: OnVideoColors.scrimDeep,

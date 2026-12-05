@@ -3,6 +3,34 @@
 > 规则：涉及金额、权限、数据一致性、数据迁移、业务规则变更的问题只记录、不自动修改；
 > 或经判断属刻意设计、改动收益低于风险的事项，留待人工决策。
 
+## 2026-12-05 轮次 D（第五循环）新增
+
+1. **vod/huya 下载队列持久化为整体 JSON 且读回零容错（数据一致性）**
+   - 位置：`vod_downloads.dart`/`huya_downloads.dart` `_readTasks`（`jsonDecode` 顶层失败整队
+     列返回空，无隔离备份；单条坏形已按 `entry is Map` 跳过）。
+   - 现象：一个截断/损坏的顶层值静默丢弃全部行——包括库与预览页依赖的 `done` 记录；无部分
+     恢复、无现场保全。
+   - 未自动修改的原因：解码失败时把原值写入隔离键（如 `<key>.corrupt`，至少一次）属持久化
+     写入路径的新增行为，涉存储设计与恢复语义，待人工定夺后再改。
+
+2. **huya uploader 共享 provider 的跨页接管语义（本会话已消其直接恶果，彻底方案留案）**
+   - 位置：`huya_video.dart` `huyaUploaderProvider`（全 app 单实例）与
+     `huya_uploader_page.dart` `didPopNext`。
+   - 现象：从视频页进入另一 UP 主主页会重置共享 provider；返回时本页此前会无条件 `open(uid)`
+     再拉一页——本轮已改为仅在 provider 所持 uid 与本页不同才重开（不再空白回灌、不再丢滚动）。
+     但「同 uid 返回时 videos 空且 error 在场仍会 reset+refetch」仍在（open 自身守卫放行），
+     且共享实例使两个 uploader 页无法同时保活各自状态。
+   - 未自动修改的原因：per-uid family provider 化（`huyaUploaderCardProvider` 先例）涉页面
+     保活与内存取舍，属产品决策。
+
+3. **vod `_phases()` 读的是绘制期快照（文档已按现实改写，行为不变）**
+   - 位置：`vod_downloads_page.dart` `_VodBlock`。原注释承诺「action 时读」，实为 build 时
+     快照；无功能损害（每个 controller 动词自校相位），注释已如实。此条仅存档口径来源。
+
+4. **`'${seconds}s'`/`'${rate}fps'` 单位符号不入翻译（口径存档）**
+   - 位置：`vod_downloads_page.dart` 重试延迟选项、`vod_video_page.dart` 规格芯片。
+   - 处置：与 recorder `'REC'` 同口径（行业通用单位符号），已各补一行口径注释，不建键。
+
 ## 2026-12-05 轮次 C（第五循环）新增
 
 1. **recorder `moveStrandedTakes` 同卷移动 rename 成功后 `setFinalPath` 抛错会让行指向旧路径（数据一致性）**

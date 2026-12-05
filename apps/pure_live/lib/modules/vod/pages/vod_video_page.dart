@@ -156,7 +156,6 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   bool _disposed = false;
   String? _error;
   double? _dragSeconds;
-  double? _resumeSeconds;
   double? _retryResume;
   bool _muted = false;
   bool _globalMute = false;
@@ -383,6 +382,10 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   /// after `ref` has stopped answering.
   late final VodHistoryController _historyNotifier;
 
+  /// The module's own playback settings, captured in [initState]: dispose
+  /// writes the resting volume through it after `ref` has stopped answering.
+  late final ModulePlaybackSettingsController _moduleSettings;
+
   /// The presentation mode, followed through a manual listener for the same
   /// reason: the leaving page reads its own field, not `ref`.
   PresentationMode _presentationMode = PresentationMode.normal;
@@ -442,6 +445,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     _sleepTimerNotifier.onFire_ = _onSleepFire;
     _kernel = ref.read(playerKernelProvider);
     _historyNotifier = ref.read(vodHistoryProvider.notifier);
+    _moduleSettings = ref.read(modulePlaybackSettingsProvider(PlayerModule.vod).notifier);
     ref.listenManual(roomPresentationProvider, (_, next) => _presentationMode = next, fireImmediately: true);
     WidgetsBinding.instance.addObserver(this);
     _globalMute = ref.read(playbackSettingsProvider).globalMute;
@@ -645,13 +649,27 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     // Everything this method once ran ahead of the release could throw — the
     // arbiter read, the progress write, the presentation exit — and a dispose
     // that throws skips its tail: the video kept sounding with no page left
-    // to stop it. So the release is the one step nothing above it gets a
-    // vote on: the earlier work runs guarded, and the release itself rides
-    // the finally.
+    // to stop it, and the wake lock kept the screen from ever dimming. So
+    // the release is the one step nothing above it gets a vote on: each
+    // earlier step stands in its own guard (one refusing must not take the
+    // steps after it), and the release itself rides the finally.
+    void guarded(String step, void Function() body) {
+      try {
+        body();
+      } on Object catch (error, stackTrace) {
+        vodLog.error(
+          'teardown step threw',
+          fields: {'bvid': widget.bvid, 'step': step},
+          error: error,
+          stackTrace: stackTrace,
+        );
+      }
+    }
+
     try {
-      _audioArbiter.release(AudioOwner(AudioOwnerKind.vod, 'vod-video:${widget.bvid}'));
+      guarded('arbiter', () => _audioArbiter.release(AudioOwner(AudioOwnerKind.vod, 'vod-video:${widget.bvid}')));
       unawaited(_screenAwake.disable().catchError((Object _) {}));
-      _saveProgress(force: true);
+      guarded('progress', () => _saveProgress(force: true));
       if (handle != null && _presentationMode != PresentationMode.normal) {
         unawaited(_presentationNotifier.exit(handle.id));
       }
@@ -679,17 +697,17 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       // what the module should remember. Untouched sessions write nothing.
       _volumeSaveTimer?.cancel();
       if (_volumeTouched) {
-        unawaited(ref.read(modulePlaybackSettingsProvider(PlayerModule.vod).notifier).setVolume(_volume));
+        unawaited(_moduleSettings.setVolume(_volume));
       }
       WidgetsBinding.instance.removeObserver(this);
       _backgroundGate?.dispose();
       _backgroundGate = null;
       _sleepTimerNotifier.onFire_ = null;
       Timer.run(() => _sleepTimerNotifier.start(null));
-      _routeObserver?.unsubscribe(this);
       _clearTransportSubscriptions();
-      unawaited(_danmakuBinding?.dispose() ?? Future<void>.value());
-      _danmakuBinding = null;
+      // Detach already retired the binding and nulled the field
+      // ([_clearTransportSubscriptions]); a dispose after it would always
+      // see null, so the binding's own teardown is the detach.
       _barrage.dispose();
       _playFocus.dispose();
       _railDoorFocus.dispose();
@@ -709,7 +727,6 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       _play = null;
       _silent = false;
       _transport = null;
-      _resumeSeconds = null;
       _retryResume = null;
     });
     final client = ref.read(vodClientProvider);
@@ -738,16 +755,17 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       unawaited(_loadRelated(client));
       if (detail.parts.isEmpty) {
         vodLog.warning('the archive carries no part', fields: {'bvid': widget.bvid});
-        setState(() => _error = context.t.vod.openFailed);
+        // Its own sentence: the generic open failure reads as a retry-able
+        // answer, and an archive with no part is one no retry can fill.
+        setState(() => _error = context.t.vod.archiveNoParts);
         return;
       }
       final saved = _readProgress();
       final part = saved == null
           ? detail.parts.first
           : detail.parts.where((candidate) => candidate.cid == saved.cid).firstOrNull ?? detail.parts.first;
-      _resumeSeconds = saved != null && saved.cid == part.cid ? saved.seconds : null;
-      await _openPart(part, resume: _resumeSeconds);
-      _resumeSeconds = null;
+      final resumeSeconds = saved != null && saved.cid == part.cid ? saved.seconds : null;
+      await _openPart(part, resume: resumeSeconds);
     } on Object catch (error) {
       vodLog.warning(
         'detail load failed',
@@ -782,7 +800,8 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     }
   }
 
-  /// The rail's current twenty, wrapping through the pool it holds.
+  /// The rail's current twenty: the window walks forward through the pool it
+  /// holds and stands at the end instead of wrapping.
   List<VodVideo> get _relatedWindow {
     final pool = _relatedPool;
     if (pool.isEmpty) return const [];
@@ -1296,20 +1315,26 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       if (!mounted || _disposed || _partOf(_openedIdentity)?.cid != cid) return;
       final entries = BilibiliDanmakuXml.decode(xml);
       final items = [for (final entry in entries) BarrageItemMapper.toItem(entry.toMessage(), at: entry.time)];
-      _barrage
-        ..clear()
-        ..loadTimeline(items)
-        ..seekTo(_transport?.position ?? Duration.zero);
-      _danmakuEntries = entries;
-      _danmakuLines = [
-        for (final entry in entries)
-          (
-            at: entry.time,
-            text: entry.text,
-            color: 0xFF000000 | (entry.color.r << 16) | (entry.color.g << 8) | entry.color.b,
-          ),
-      ];
-      _danmakuCid = cid;
+      // The answers feed the chrome, not only the engine: the list button
+      // gates on [_danmakuEntries] and the flying layer on [_danmakuCid],
+      // and a track that lands while the picture is paused gets no tick to
+      // rebuild from — the write goes through [setState] like [_loadExtra]'s.
+      setState(() {
+        _barrage
+          ..clear()
+          ..loadTimeline(items)
+          ..seekTo(_transport?.position ?? Duration.zero);
+        _danmakuEntries = entries;
+        _danmakuLines = [
+          for (final entry in entries)
+            (
+              at: entry.time,
+              text: entry.text,
+              color: 0xFF000000 | (entry.color.r << 16) | (entry.color.g << 8) | entry.color.b,
+            ),
+        ];
+        _danmakuCid = cid;
+      });
     } on Object {
       // The picture never depends on a comment track.
     }
@@ -1358,7 +1383,11 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         // this part again — or is not done with the last frame — can stop it.
         if (index >= 0 && index + 1 < parts.length) _startCountdown(parts[index + 1]);
       case VodFinishAction.exit:
-        if (mounted) context.pop();
+        // The more container rides a dialog route over this page: popping
+        // whatever is topmost would close the panel and leave the page —
+        // the configured "leave on finish" quietly doing nothing. Exit
+        // only when this page's own route is the one on top.
+        if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) context.pop();
       case VodFinishAction.playRelated:
         // The pool sometimes quotes the video now playing; playing it
         // again would open this same page over itself.
@@ -1958,7 +1987,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     _routePause = null;
     _routeResumeWhenReady = false;
     _routeAutoplayRequested = false;
-    unawaited(_playableHandle?.pause() ?? Future<void>.value());
+    unawaited(_playableHandle?.pause().catchError((Object _) {}) ?? Future<void>.value());
     if (mounted) showDsToast(context: context, title: context.t.player.sleepDone);
   }
 
@@ -3204,7 +3233,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       },
       onClose: () {
         _wake();
-        unawaited(_playableHandle?.pause());
+        unawaited(_playableHandle?.pause().catchError((Object _) {}));
         final close = ref.read(roomLeaveProvider);
         if (close != null) {
           unawaited(close());
@@ -3639,6 +3668,13 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         // so they hold the notifiers.
         final playback = ref.read(playbackSettingsProvider.notifier);
         final sleep = ref.read(sleepTimerProvider.notifier);
+        // Only a transfer still in motion pins the tile: a failed, paused or
+        // done record must not read as a dead button — the queue answers a
+        // re-ask (duplicate for a healthy record, a fresh run for the rest),
+        // the way the pill over the bar already gates itself.
+        final downloadActive =
+            download != null &&
+            (download.phase == VodDownloadPhase.running || download.phase == VodDownloadPhase.queued);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: DsSpace.s12,
@@ -3661,12 +3697,12 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                             : t.settings.downloadPercent(percent: '${(task.progress! * 100).round()}'),
                       _ => t.player.download,
                     },
-                    onTap: download == null
-                        ? () {
+                    onTap: downloadActive
+                        ? null
+                        : () {
                             Navigator.of(context).pop();
                             unawaited(_startDownload());
-                          }
-                        : null,
+                          },
                   ),
                 PlayerMoreTile(
                   color: PlayerMoreHues.audio,
@@ -4475,12 +4511,16 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
 
   /// The watching lock: taking it puts the panels away first, and locked the
   /// strip, the bar and the gestures stand down until the unlock pill says
-  /// otherwise — the room's and the channel's own rule.
+  /// otherwise — the room's and the channel's own rule. The next-part
+  /// countdown stands down with them: its notice lives on the bar the lock
+  /// hides, and a viewer locking at a part's end (to keep the outro from
+  /// stray taps) must not be yanked forward with no countdown to cancel.
   void _toggleLock() {
     if (!_locked && _openPanel != null) setState(() => _openPanel = null);
     setState(() => _locked = !_locked);
     if (_locked) {
       _hideTimer?.cancel();
+      _cancelCountdown();
       return;
     }
     _wake();
@@ -4661,6 +4701,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         : videos.reduce((tallest, video) => (video.height ?? 0) > (tallest.height ?? 0) ? video : tallest);
     final specs = <String>[
       if (_play case final play? when best != null) ?vodQualityLabel(play, best.quality),
+      // 帧率符号与「REC」同类：行业通用单位，不入翻译。
       if (best?.frameRate case final rate? when rate >= 50) '${rate.round()}fps',
       if (_play?.dolby != null) t.vod.specDolby,
       if (_play?.flac != null) t.vod.specHiRes,
@@ -4763,7 +4804,14 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
           spacing: DsSpace.s20,
           children: [
             if (_error != null)
-              _RetryAlert(title: t.vod.openFailed, description: _error!, onRetry: _part == null ? null : _retryOpen),
+              _RetryAlert(
+                title: t.vod.openFailed,
+                description: _error!,
+                // An archive that answered with no part has nothing a retry
+                // asks again for: the button stands down rather than reading
+                // as a broken page.
+                onRetry: _part == null ? null : _retryOpen,
+              ),
             if (silent) DsAlert(status: DsStatus.warning, title: Text(t.vod.silentNotice)),
             if (showDetails && uploader.isNotEmpty)
               // The uploader's row leads the block: who made the archive

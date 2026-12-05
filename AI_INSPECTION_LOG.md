@@ -2,9 +2,92 @@
 
 > 每 20 分钟一轮、按 A–G 队列循环：A music · B live(popular/favorites/history/areas/search) ·
 > C live(multiview/recorder/room)+iptv · D vod+huya · E hongguo+bilimusic ·
-> F layouts/settings/公共组件 · G 复检收口。只保留最近有效记录：第五循环 B、C 在案，第四循环 A–D 在案，
+> F layouts/settings/公共组件 · G 复检收口。只保留最近有效记录：第五循环 B、C、D 在案，第四循环 A–D 在案，
 > 第三循环 A–G 七轮全文在案，第二循环 A–G 均已压缩为文末摘要表；第一循环 A–G 均已压缩为摘要表
 > （明细见各自 commit 与 DEVIATIONS.md）。
+
+## 轮次 D（第五循环）：vod / huya 第五遍 — 2026-12-05
+
+提交：本条所在 commit（约 35 文件：28 dart + 4 i18n json + 3 生成 g.dart + DEVIATIONS + 本记录）。
+本模块再现双执行器同窗口竞速：另一执行器同轮跑轮次 D，其改动（`kVodFailureVideoReplaced` 稳定码
++ `player.videoReplaced` 键、rank `videosAsked` 空榜单防自循环（控制器层）、`vod.archiveNoParts` 键、
+`settings.downloadRecordRemoveFailed` 措辞接线 ×3）与本会话改动在同一工作树合流，逐项核实兼容后
+一并入库；本条所在 commit 同时带其内容，台账如实注记。
+`dart analyze lib`：**No issues found!**（修复全程两跑一致）。
+审查方式：6 个并行只读代理分片通读 vod/huya 全部 40 文件约 28k 行（vod_video 5.5k / season+chrome
+4.7k / huya 播放器+控制器 4.7k / 双端下载+库 4k / vod 其余页面+控制器 4.2k / huya 页面+vod widgets
+3.3k）+ 主会话逐项核实全部报告后实施；实际修复约 55 项（P1×2、P2×11、P3×42）。
+
+### P1（2）
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| huya_video_player_page.dart dispose | **P1** 静音/拖动/滚轮改过音量的会话（`_volumeTouched`）在 dispose 里直读 `ref.read(modulePlaybackSettingsProvider...)`——Riverpod 3.3.2 对已 unmount 元素无条件抛 StateError，异常跳过 dispose 全部后续：睡眠定时器解除、悬浮交接、`exit`/`silencePlayer`、`controller.dispose()`（含进度存档）、`kernel.release`、仲裁释放、双订阅取消、观察者注销——引擎带着声泄漏（文件自身 156-163 行注释正是为此才在 initState 捕获三个 notifier）→ `late final ModulePlaybackSettingsController _moduleSettings` initState 捕获后使用 |
+| vod_video_page.dart dispose:682 | **P1** 同型：dispose 内 `ref.read(modulePlaybackSettingsProvider(PlayerModule.vod).notifier)`（`_volumeTouched` 时）→ 同法 initState 捕获 `_moduleSettings`；顺带把 release 前的四步拆为逐步守卫（原单 try 包 arbiter 释放/熄屏/进度存档/演示退出，第一步抛错即吞掉熄屏与最后进度） |
+
+### P2（11）
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| huya_video_playback selectQuality | **P2** 清晰度切换失败一律回拨 `qualityId = previous`：`session.open` 成功后 seek/setVolume/restoreRate/pause 抛错时，画面已是新档在播而芯片标回旧档（对不上）→ `opened` 旗标：open 前失败回拨、open 后失败芯片保持在播档，仅报失败步骤 |
+| huya_video_playback `_changed`/`record` | **P2** 上述失败后新开在 ~0s 而 `_lastSaved` 仍是切换前位置，下个 tick 判 ≥5s 漂移即把 ~0 写进续播点（失败自己毁掉续播）→ 两处存档门补 `error == null`，catch 内 `_lastSaved` 重基为当前时钟 |
+| vod_video_page `_loadDanmaku` | **P2** 弹幕轨道落地三字段（`_danmakuEntries/_danmakuLines/_danmakuCid`）裸写不走 setState：暂停态/自动播放被抑制时无 tick 重建，列表按钮与飞行层恒关 → setState 包裹（对齐 `_loadExtra`） |
+| vod_video_page 锁定与倒计时 | **P2** 观看锁不令下一P倒计时退场：通知活在被锁藏起的底栏里而 `_countdownTimer` 照走，锁定者在片尾被静默拽进下一P且无可取消 → `_toggleLock` 锁定时 `_cancelCountdown()`（对齐房间页锁定退场规则） |
+| vod_season_page 完播重看 | **P2** 倒计时与 `_finished` 不理观众重播/回拖：5 秒内被拽进下一集；二刷到尾不再触发完播 → transport 监听补「playing 且 position+15s<duration 即 `_cancelCountdown()`+复位 `_finished`」 |
+| vod_season_page 失败重试 | **P3→升** 切集失败 `_episode` 回拨到在播集，重试钮 `_playNow` 打开的是旧集（观众点的 B 不可达）→ 记 `_requestedEpisode`，`_error != null` 时重试优先它 |
+| vod_page/pgc/regions 三页滚动保持 | **P2** 每页保留 ScrollController 期望切 tab 回位，但全模块零 PageStorageKey——Flutter 的 writeState 无 key 不落盘，保持机制整链无效 → feed 视图包 `KeyedSubtree(PageStorageKey('vod-feed-$feedKey'))`、pgc/regions 网格键改 `PageStorageKey('vod-pgc-$type')`/`'vod-regions-$feedKey'`（键兼负逐目录重建 pager，areas 先例） |
+| huya_video_page 三视图自动重试 | **P2** 持续失败下每次失败重建都 postFrame 再 `open()`——每往返一请求永久自循环、错误与骨架交替闪烁（home/channels/rank 三处）→ postFrame 各补在败门（`state.error != null` 即退，面板重试钮是有意回路）；rank 空榜单成功自循环由并行执行器的 `videosAsked` 旗标在控制器层收口 |
+| huya 网格 feed 身份 | **P2** `HuyaVideoGrid` 无身份键：换 shelf/频道/排序/榜单/uid 时 `_asked` 与滚动残留，新 feed 落在旧像素（areas「新 feed 从第一页」规则的反例）→ 组件加 `storageKey` 参数（KeyedSubtree+PageStorageKey），六个调用点各接 shelf/群组+频道+排序/boardId/uid/词 身份 |
+| huya_downloads_pane 重下载 | **P2** `onRedownload` 吞结果：源改供 HLS 或画质消失时点击零反馈（vod 孪生有三路 toast）→ 对齐 vod 四路 switch（queued/duplicate/unsupported/failed + huyaDownloadError） |
+| huya_downloads boot 修复 | **P2** 非法文件名修复只改记录：done 行（旧名在其他平台合法）被指向发明的新名——原文件成孤儿、行永 missing；传输行旧 `.part` 永久遗弃 → 修复跟随字节：done 行 `renameSync` 旧文件随记录、非 done 行清旧 `.part`，失败保持原 fallback（missing/重下） |
+
+### P3（要点 42 项，按文件归组）
+
+- **huya_video_playback**：`open()` 补 busy 重入门（重试双击双梯读+引擎 stop/open 交错）；`StateError('A different video...')` 与 `_refresh` 两处 `'The video was replaced'` 换 `VodFailure(kVodFailureVideoReplaced)` 稳定码（新键 `player.videoReplaced` 双语）；`_setVolume`/睡眠火/小窗关三处裸 `await` 写补 `catchError`（全 unawaited 调用，拒绝即 zone 错）。
+- **huya_video_player_page**：seek 恢复期（busy 至 10s）整条 bar 连同 seek 线塌成 56px 空洞再弹回 → `(!_playerReady && _transport == null)` 才占位，恢复期保位并 `AbsorbPointer` 封 tap；更多容器文档「screenshot 在 bar」按现实改写（截图在画面右缘簇）。
+- **huya_material**：`_shelf` 同词并发旧败覆新成 → `_shelfSerial` 单调序号门；素材页计数行失败态也隐藏（原只看 loading，失败时「找到 0 个」与下方错误横幅自相矛盾）。
+- **vod/huya 下载控制器**：206 分块响应 `contentLength == -1` 时 `total = written - 1`（百分比 >100%、截断守卫恒死）→ 负长按未知（`-1`）走 `downloadPercentUnknown`（双端）；stop 落在 rename 与 done 写之间 `_drop` 按相位不删文件（观众要的连文件删留在盘上无记录）→ `deleteFile` 补目标文件 `existsSync()` 分支（双端）；vod `clearFinished` 不等在飞弹幕侧车（代次移除使写中止、文件裸奔）→ 先等 `_sidecarWrites` 再删（对齐 `_drop`）；huya `_run` catch 补 `!_stops.containsKey`（pause/remove 的 socket 断开被穿成 failed 行，vod 同位已有此门）；vod 死 `_persistTimer` 字段与不可达 `if (stopped) return;` 删、huya `_clearFinished` 死参删。
+- **vod_downloads_page**：设置面 `VodDownloadsPane` 每 tick 对每个 done 行 `existsSync`（页面同型已有指纹缓存，pane 反而裸扫）→ 改 ConsumerStatefulWidget 复用指纹缓存；toolbar 内联词不过滤 `task.part`（页面搜索框能搜到、工具栏词搜不到，两框不同覆盖）；`_phases()` 文档按绘制期快照如实改写；重试延迟 `'${seconds}s'` 与 fps 各补单位符号口径注释。
+- **vod_season_page**：≤5s 清晰度切换丢位置（`from > 5000ms` 才 seek，与音频回退路径不一致）→ `from > Duration.zero` 即 seek（checkpoint 近零地板是另一处独立刻意门）；集栏 rail 开合卸载丢滚动 → 提 `_railScroll` controller 进 dispose 链；`_savePosition` 死防御分支删（episode 本就出自同列表）；跳集两处（页面+集区）对 await 后的陈旧列表做界 → 落地重读 fresh 列表再验界；标签 Wrap 徽章 `Text` 无界 → maxLines+ellipsis（RenderFlex overflow 隐患）。
+- **vod_player_chrome**：手势提示 `minWidth: 120` 与合法 <200px 小窗相撞（debug 布局异常/release 脏绘）→ 去 minWidth 保 maxWidth。
+- **vod_video_page**：`VodFinishAction.exit` `context.pop()` 弹的是顶路由（更多容器开着时完播「退出」只关面板、页面不动、`_finished` 已真）→ `ModalRoute.isCurrent` 门；无分P稿 dead-end（title=description 同串+重试钮永久禁用读作坏页）→ 新键 `vod.archiveNoParts` 专句；dispose 死 `_danmakuBinding?.dispose()`（detach 已置 null）删并注如实；`_resumeSeconds` 只当局部用的字段归局部；dispose 尾重复 unsubscribe 删；更多菜单下载块对 failed/paused/done 记录恒死按钮 → 门改 `running||queued`（对齐 bar pill，队列自答 duplicate）。
+- **vod_controller/search**：uploader `refresh()` 被 `state.loading` 门吞（慢尾页在飞时下拉零反应，feed/pgc 同型已修此为最后一个）→ `_flight` 在飞等待（对齐 feed 控制器）；`VodSearchKind` 四值文档三处「five」改四；首页 DsTabs 补 `semanticLabel: t.vod.home`（四页中唯一漏网）；推荐/热门空态误用搜索措辞（「换个关键词」）→ filter 在场才用 noResults，真空态走 `t.common.empty`+新键 `vod.feedEmptyDescription`（对齐 pgc/regions 分叉）。
+- **vod_jump_dialog**：controller 在 pop 即 dispose 而退场动画仍持有字段（重建即 "used after disposed"）→ 内容改私有 StatefulWidget 自持自 dispose。
+- **huya 页面/widgets**：搜索页计数行新查询进行中闪「0 个」→ `!loading && query == _word` 门；三页刷新图标钮与搜索历史移除 X 补 `DsTooltip`（DsButton.icon 无内建 tooltip，vod_toolbar 先例）；行高钉死 104 → `vodVideoRowExtent(context)` 派生（对齐 vod 三调用点）；`_stamp` 与 `vodWatchStamp(namedDay: false)` 逐字重复 → 归共享版；`emptyTitle/emptyDescription` 复制粘贴同文档改各自语义；uploader `didPopNext` 仅在 provider uid 与本页不同才重开（原每次返回 reset+refetch 骨架闪+丢滚动）；素材/搜索网格 storageKey 接线。
+- **huya_downloads_page**：搜索框重置无法清字（header 契约的 `searchController` 未传，框留旧词列表已全量）→ 页自持 controller 并 clear；清空已完成确认流归共享 `confirmClearFinished`（music/hongguo/vod/bilimusic 四页先例）。
+- **i18n**：新键 4 枚双语（`player.videoReplaced`、`vod.archiveNoParts` 系并行执行器建键本会话接线；`vod.feedEmptyDescription` 本会话新建；`settings.downloadRecordRemoveFailed` 并行执行器建键其自接线）；`dart run slang` 成功后生成物一并入库。
+
+### DEVIATIONS 新增 4 条
+
+下载队列整体 JSON 零容错无隔离备份（数据一致性）· huya uploader 共享 provider 跨页接管彻底方案
+（family provider 化属产品决策，直接恶果本会话已消）· `_phases` 绘制期快照口径存档 · `'s'/'fps'`
+单位符号不入翻译口径存档。
+
+### 检查过、无需改动（要点）
+
+两页 transport 订阅/didPushNext/didPopNext 代次与句柄身份守卫、`_recoverSeek`/`_pending` 确认窗、
+睡眠/背景门、下载四套代次/停机令牌/`_enqueuing` 去重、`LocalJsonStore` 写序、resume 双方 Interleaving
+推演、进度 tombstone/epoch 沉底复核、season 生成守卫与 `_pendingEpisode` newest-wins、feed/search/
+social 分页 seen-set 与停滞停走、`PagedCardGrid` 滚动约束、全部 async-gap mounted 门、两播放器图标钮
+语义标签、 barren spinner 零残留（骨架惯例已全覆盖）、渲染溢出除已记录 MediaBarButton/徽章两案外无新增。
+
+### 命令结果
+
+- `dart run slang`：成功（0.30s；本会话 `vod.feedEmptyDescription` 双语 + 并行执行器三键合流）
+- `dart format`（本轮 huya/vod 全部 44 dart）：3 changed（vod_season/vod_video/vod_downloads_page 归一）
+- `dart analyze lib`：**No issues found!**（提交前后两跑一致）
+
+### 并行执行器对账
+
+同一 20 分钟窗口另一执行器亦跑轮次 D：其独立审查落盘 `huya_video.dart` rank `videosAsked`（空榜单
+成功自循环的控制器层收口）、`kVodFailureVideoReplaced`+`player.videoReplaced`（与本会话 huya 播放
+控制器的稳定码改造同靶，本会话 import 即用其常量）、`vod.archiveNoParts`（本会话 vod_video_page
+dead-end 改造接其键）、`settings.downloadRecordRemoveFailed` 三处接线、`failure_text.dart` 映射行。
+全部改动经逐 hunk 核实与本会话改动互补无冲突，一并入库并如实注记（ef855b675/b7132da2c 先例）。
+
+未做运行时视觉验证，等用户构建后实测。dispose 音量写不再中断拆解、锁定即停下一P倒计时、完播重播
+复位、清晰度切换失败标签真实、三 vod 页切 tab 回位、huya 三视图换 feed 回顶、重下载有反馈、seek
+恢复期工具条不消失、6 处网格换 feed 从第一页顶部开始为可见变化，实测时优先核对。
 
 ## 轮次 C（第五循环）：multiview / recorder / room + iptv 第五遍 — 2026-12-05
 

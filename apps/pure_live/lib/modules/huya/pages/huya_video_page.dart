@@ -10,7 +10,7 @@ import 'package:pure_live/layouts/page_head_actions.dart' show PageHeadActionsSc
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/huya/controller/huya_video.dart';
 import 'package:pure_live/modules/huya/widgets/huya_widgets.dart';
-import 'package:pure_live/modules/vod/widgets/vod_widgets.dart' show vodDateText;
+import 'package:pure_live/modules/vod/widgets/vod_widgets.dart' show vodWatchStamp;
 import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/shared.dart';
 
@@ -183,6 +183,11 @@ final class _HomeViewState extends ConsumerState<_HomeView> {
     final browseController = ref.read(huyaBrowseProvider.notifier);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      // A failure already on the wall is the pane's own answer: re-asking
+      // from every failure rebuild would pump one request per round-trip
+      // with the source down, error and skeleton trading places forever.
+      // The pane's retry verb is the deliberate way back.
+      if (state.error != null) return;
       unawaited(controller.open());
       // The chosen shelf's listing primes with the browse walk, so the feed's
       // load-more answers from the first reached row.
@@ -216,12 +221,15 @@ final class _HomeViewState extends ConsumerState<_HomeView> {
         if (inlineFilterKeeps(filter, [video.title, video.uploaderName])) video,
     ];
 
-    final refresh = DsButton.icon(
-      variant: DsButtonVariant.secondary,
-      size: DsSize.sm,
-      semanticLabel: t.common.refresh,
-      onPressed: () => unawaited(controller.refresh()),
-      icon: const DsIcon(DsIcons.refreshCw, size: 16),
+    final refresh = DsTooltip(
+      message: t.common.refresh,
+      child: DsButton.icon(
+        variant: DsButtonVariant.secondary,
+        size: DsSize.sm,
+        semanticLabel: t.common.refresh,
+        onPressed: () => unawaited(controller.refresh()),
+        icon: const DsIcon(DsIcons.refreshCw, size: 16),
+      ),
     );
     final actions = <Widget>[
       // 换一批 belongs to a 专区 with a channel: 推荐 has none to draw a
@@ -274,6 +282,9 @@ final class _HomeViewState extends ConsumerState<_HomeView> {
         Expanded(
           child: HuyaVideoGrid(
             scrollController: widget.scrollController,
+            // One feed one grid: a shelf switch is a new feed (fresh pager,
+            // top of its own scroll), the areas page's own rule.
+            storageKey: 'huya-home-${selected ?? -1}',
             videos: shown,
             loading:
                 state.loading ||
@@ -336,10 +347,12 @@ final class _HomeViewState extends ConsumerState<_HomeView> {
           onLoadMore: () => browseController.loadListing(listing),
         );
       }
-      // A listing that came back refused stands down: the home rows keep the
-      // shelf readable, but a feed that claims more and never loads it is a
-      // dead end — the failure is said by the toast, the walk by nothing.
-      if (walked.loaded && walked.error != null) {
+      // A listing that came back settled with no rows — refused, or an
+      // empty success — stands down: the home rows keep the shelf readable,
+      // but a feed that claims more and never loads it is a dead end (the
+      // pager would show a page the loader refuses for good). The failure
+      // is said by the toast, an empty answer by nothing.
+      if (walked.loaded) {
         return (videos: shelf.videos, hasMore: false, onLoadMore: idle);
       }
       // The home answer's own rows stand in until the listing lands.
@@ -365,7 +378,11 @@ final class _ChannelsView extends ConsumerWidget {
     final state = ref.watch(huyaBrowseProvider);
     final controller = ref.read(huyaBrowseProvider.notifier);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (context.mounted) unawaited(controller.open());
+      if (!context.mounted) return;
+      // A standing groups failure is the pane's answer; the retry verb
+      // re-asks. Re-firing from every rebuild would pump the source forever.
+      if (state.groups.isEmpty && state.error != null) return;
+      unawaited(controller.open());
     });
     if (state.groups.isEmpty) {
       return Column(
@@ -398,12 +415,15 @@ final class _ChannelsView extends ConsumerWidget {
       if (channel != null && channel.id != 'all') channel.name,
       huyaOrderLabel(t, state.order),
     ].join(' · ');
-    final refresh = DsButton.icon(
-      variant: DsButtonVariant.secondary,
-      size: DsSize.sm,
-      semanticLabel: t.common.refresh,
-      onPressed: () => unawaited(controller.refresh()),
-      icon: const DsIcon(DsIcons.refreshCw, size: 16),
+    final refresh = DsTooltip(
+      message: t.common.refresh,
+      child: DsButton.icon(
+        variant: DsButtonVariant.secondary,
+        size: DsSize.sm,
+        semanticLabel: t.common.refresh,
+        onPressed: () => unawaited(controller.refresh()),
+        icon: const DsIcon(DsIcons.refreshCw, size: 16),
+      ),
     );
     final order = DsSegmentedControl<HuyaVideoOrder>(
       value: state.order,
@@ -488,6 +508,9 @@ final class _ChannelsView extends ConsumerWidget {
         Expanded(
           child: HuyaVideoGrid(
             scrollController: scrollController,
+            // A channel, a stand or an order is a new feed: the pager and
+            // the scroll start over (the areas page's own rule).
+            storageKey: 'huya-channels-${state.groupId}-${state.channelId}-${state.order.name}',
             videos: list.videos,
             loading: list.loading,
             hasMore: list.hasMore,
@@ -519,7 +542,12 @@ final class _RankView extends ConsumerWidget {
     final state = ref.watch(huyaRankProvider);
     final controller = ref.read(huyaRankProvider.notifier);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (context.mounted) unawaited(controller.open());
+      if (!context.mounted) return;
+      // A standing failure (boards or the videos under them) is the pane's
+      // answer; the retry verb re-asks. Re-firing from every rebuild would
+      // pump the source forever.
+      if (state.error != null) return;
+      unawaited(controller.open());
     });
     if (state.boards.isEmpty) {
       return Column(
@@ -536,12 +564,15 @@ final class _RankView extends ConsumerWidget {
         ],
       );
     }
-    final refresh = DsButton.icon(
-      variant: DsButtonVariant.secondary,
-      size: DsSize.sm,
-      semanticLabel: t.common.refresh,
-      onPressed: () => unawaited(controller.refresh()),
-      icon: const DsIcon(DsIcons.refreshCw, size: 16),
+    final refresh = DsTooltip(
+      message: t.common.refresh,
+      child: DsButton.icon(
+        variant: DsButtonVariant.secondary,
+        size: DsSize.sm,
+        semanticLabel: t.common.refresh,
+        onPressed: () => unawaited(controller.refresh()),
+        icon: const DsIcon(DsIcons.refreshCw, size: 16),
+      ),
     );
     final updated = state.updatedAt;
     return Column(
@@ -569,6 +600,8 @@ final class _RankView extends ConsumerWidget {
         Expanded(
           child: HuyaVideoGrid(
             scrollController: scrollController,
+            // A board is a new feed: the pager and the scroll start over.
+            storageKey: 'huya-rank-${state.boardId}',
             videos: state.videos,
             loading: state.loading,
             hasMore: state.hasMore,
@@ -594,7 +627,4 @@ String huyaOrderLabel(Translations t, HuyaVideoOrder order) => switch (order) {
 
 /// A wall clock the station prints, as the board's own line reads it: the
 /// shared date, the clock beside it.
-String _stamp(DateTime time) {
-  String two(int value) => value.toString().padLeft(2, '0');
-  return '${vodDateText(time)} ${two(time.hour)}:${two(time.minute)}';
-}
+String _stamp(DateTime time) => vodWatchStamp(time, namedDay: false);

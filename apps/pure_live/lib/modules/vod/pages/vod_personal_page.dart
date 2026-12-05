@@ -513,11 +513,14 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
         VodFeedAction(icon: DsIcons.trash2, label: t.vod.clearHistory, onPressed: () => unawaited(_clearHistory())),
     ];
     // The count is an answer, not a placeholder: a tab whose first read is
-    // still out says nothing for a beat rather than "共 0 部" jumping to its
-    // number (the uploader page's own first-frame rule).
+    // still out — or came back refused with nothing to show — says nothing
+    // rather than "共 0 部" jumping to its number (the uploader page's own
+    // first-frame rule); a zero sitting over the failure panel would read
+    // as an answer the panel denies.
     final firstLoad = switch (_tab) {
-      VodPersonalTab.toView => (watchLater?.isLoading ?? false) && toView.isEmpty,
-      VodPersonalTab.following => followingLoading && followingSeasons.isEmpty,
+      VodPersonalTab.toView =>
+        ((watchLater?.isLoading ?? false) || (watchLater?.hasError ?? false)) && toView.isEmpty,
+      VodPersonalTab.following => (followingLoading || followingError != null) && followingSeasons.isEmpty,
       _ => false,
     };
     final summary = <String>[

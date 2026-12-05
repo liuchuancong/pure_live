@@ -83,7 +83,7 @@ Future<void> _removeRecord(BuildContext context, WidgetRef ref, String id) async
     await ref.read(vodDownloadsProvider.notifier).remove(id);
   } on Object {
     if (context.mounted) {
-      showDsToast(context: context, title: t.common.previewDeleteFailed, status: DsStatus.danger);
+      showDsToast(context: context, title: t.settings.downloadRecordRemoveFailed, status: DsStatus.danger);
     }
   }
 }
@@ -114,7 +114,7 @@ Future<void> _openVodPreview(BuildContext context, WidgetRef ref, VodDownloadIte
         await ref.read(vodDownloadsProvider.notifier).remove(item.id);
       } on Object {
         if (context.mounted) {
-          showDsToast(context: context, title: t.common.previewDeleteFailed, status: DsStatus.danger);
+          showDsToast(context: context, title: t.settings.downloadRecordRemoveFailed, status: DsStatus.danger);
         }
       }
     },
@@ -284,11 +284,24 @@ Widget _vodTaskCard(
 /// thing two entrances: the settings half could not carry the speed, the group
 /// verbs or the table, so the same tasks read differently depending on which
 /// door the viewer came through.
-final class VodDownloadsPane extends ConsumerWidget {
+final class VodDownloadsPane extends ConsumerStatefulWidget {
   /// The pane shown under Settings → Videos → 下载.
   const VodDownloadsPane({super.key});
 
-  Future<void> _pickDirectory(BuildContext context, WidgetRef ref) async {
+  @override
+  ConsumerState<VodDownloadsPane> createState() => _VodDownloadsPaneState();
+}
+
+final class _VodDownloadsPaneState extends ConsumerState<VodDownloadsPane> {
+  /// File presence by task identity and queue shape — the page's own rule:
+  /// progress ticks republish the queue, but only a state or path change
+  /// needs another disk stat, and this pane rebuilds on every tick too.
+  Map<String, bool> _missingCache = const {};
+  String _missingFingerprint = '';
+
+  bool _fileMissing(VodDownloadItem task) => task.phase == VodDownloadPhase.done && (_missingCache[task.id] ?? false);
+
+  Future<void> _pickDirectory(BuildContext context) async {
     final t = context.t;
     try {
       final selected = await FilePicker.getDirectoryPath(dialogTitle: t.settings.downloadDirectory);
@@ -308,7 +321,7 @@ final class VodDownloadsPane extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final t = context.t;
     final tasks = ref.watch(vodDownloadsProvider);
     final lanes = ref.watch(vodDownloadSettingsProvider);
@@ -320,10 +333,16 @@ final class VodDownloadsPane extends ConsumerWidget {
     final active = tasks
         .where((task) => task.phase == VodDownloadPhase.queued || task.phase == VodDownloadPhase.running)
         .length;
+    final fingerprint =
+        '$directory|${[for (final task in tasks) '${task.id}:${task.phase.index}:${task.filePath}'].join(',')}';
+    if (fingerprint != _missingFingerprint) {
+      _missingFingerprint = fingerprint;
+      _missingCache = {for (final task in tasks) task.id: _vodFileMissing(task)};
+    }
     // What the queue has already put on disk — the line's second half, so the
     // pane says how much there is and not only how many rows.
     final finishedBytes = tasks
-        .where((task) => task.phase == VodDownloadPhase.done && !_vodFileMissing(task))
+        .where((task) => task.phase == VodDownloadPhase.done && !_fileMissing(task))
         .fold<int>(0, (sum, task) => sum + (task.total > 0 ? task.total : task.received));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -360,6 +379,7 @@ final class VodDownloadsPane extends ConsumerWidget {
               description: t.common.downloadRetryDelayDesc,
               value: retryDelay,
               options: [
+                // 秒数符号与「REC」「fps」同类：行业通用单位，不入翻译。
                 for (final seconds in VodDownloadRetryDelayController.choices)
                   DsSelectOption(value: seconds, label: '${seconds}s'),
               ],
@@ -391,7 +411,7 @@ final class VodDownloadsPane extends ConsumerWidget {
               title: Text(t.settings.downloadDirectory),
               description: Text(directory, maxLines: 2, overflow: TextOverflow.ellipsis),
               showChevron: true,
-              onPressed: () => unawaited(_pickDirectory(context, ref)),
+              onPressed: () => unawaited(_pickDirectory(context)),
             ),
             DsListRow(
               leading: const DsIcon(DsIcons.rotateCcw),
@@ -512,6 +532,7 @@ final class _VodDownloadsPageState extends ConsumerState<VodDownloadsPage> {
             (inline == null ||
                 inline.isEmpty ||
                 task.title.toLowerCase().contains(inline) ||
+                task.part.toLowerCase().contains(inline) ||
                 task.fileName.toLowerCase().contains(inline)))
           task,
     ];
@@ -820,9 +841,11 @@ final class _VodArchiveHead extends ConsumerWidget {
     }
   }
 
-  /// The block's own phases, read when the action is asked for rather than when
-  /// the line was painted: a task that finished in between is no longer
-  /// something to pause.
+  /// The painted snapshot's phases: this reads the group's tasks the block
+  /// was built with, so a task that changed phase after paint is counted by
+  /// its painted state. Harmless for the verbs — every controller verb
+  /// re-checks the row's phase before acting — and the counts are captions,
+  /// not gates.
   ({List<String> pausable, List<String> resumable}) _phases() => (
     pausable: [
       for (final task in group.tasks)
@@ -854,7 +877,7 @@ final class _VodArchiveHead extends ConsumerWidget {
       await _apply(ref, ids, (controller, id) => controller.remove(id));
     } on Object {
       if (context.mounted) {
-        showDsToast(context: context, title: t.common.previewDeleteFailed, status: DsStatus.danger);
+        showDsToast(context: context, title: t.settings.downloadRecordRemoveFailed, status: DsStatus.danger);
       }
     }
   }

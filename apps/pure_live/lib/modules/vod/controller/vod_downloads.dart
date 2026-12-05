@@ -423,7 +423,6 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
   int _queueRevision = 0;
   final Set<String> _dropping = {};
   final Set<String> _enqueuing = {};
-  Timer? _persistTimer;
 
   @override
   List<VodDownloadItem> build() {
@@ -445,7 +444,6 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
     ref.listen(vodDownloadRetryProvider, (_, _) => _rescheduleRetries());
     ref.listen(vodDownloadRetryDelayProvider, (_, _) => _rescheduleRetries());
     ref.onDispose(() {
-      _persistTimer?.cancel();
       for (final timer in _retryTimers.values) {
         timer.cancel();
       }
@@ -670,6 +668,15 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
 
   /// Drops the finished rows; their files stay.
   Future<void> clearFinished() async {
+    // A done row's danmaku sidecar may still be writing: dropping the row
+    // retires its generation and the write would abort mid-flight, leaving
+    // the file without the comments the toggle promised. Wait the writes
+    // out first, the way _drop does.
+    final sidecars = <Future<void>>[
+      for (final item in _items)
+        if (item.phase == VodDownloadPhase.done && !_dropping.contains(item.id)) ?_sidecarWrites[item.id],
+    ];
+    if (sidecars.isNotEmpty) await Future.wait(sidecars);
     for (final item in _items) {
       if (item.phase == VodDownloadPhase.done && !_dropping.contains(item.id)) {
         _generations.remove(item.id);
@@ -695,12 +702,19 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
       }
       if (!_isCurrent(id, token)) return;
       final current = _items.where((row) => row.id == id).firstOrNull;
-      if (deleteFile && current?.phase == VodDownloadPhase.done) {
-        final video = File(current!.filePath);
-        if (!await _delete(video)) {
-          throw FileSystemException('Cannot remove downloaded video', video.path);
+      // A stop landing between the rename and the done write leaves the
+      // finished file on the target path while the row still reads running:
+      // the viewer's "remove and delete file" follows the bytes, not the
+      // phase label.
+      final targetFile = current == null ? null : File(current.filePath);
+      if (deleteFile &&
+          current != null &&
+          targetFile != null &&
+          (current.phase == VodDownloadPhase.done || targetFile.existsSync())) {
+        if (!await _delete(targetFile)) {
+          throw FileSystemException('Cannot remove downloaded video', targetFile.path);
         }
-        await deleteDanmakuSidecars(video);
+        await deleteDanmakuSidecars(targetFile);
       }
       if (!_isCurrent(id, token)) return;
       _items.removeWhere((row) => row.id == id);
@@ -816,7 +830,11 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
         throw HttpException('HTTP ${response.statusCode}');
       }
       received = resume ? written : 0;
-      final total = resume ? written + response.contentLength : response.contentLength;
+      // A chunked body reports -1: on a resume that must not read as
+      // "written - 1" — a caption over 100 % and a truncation guard that
+      // can never fire. Unknown means the early-end check stands down.
+      final contentLength = response.contentLength;
+      final total = contentLength < 0 ? -1 : (resume ? written + contentLength : contentLength);
       item = item.copyWith(received: received, total: total);
       _replace(item);
 
@@ -854,7 +872,6 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
       await sink.close();
       sink = null;
       if (_stops.containsKey(id)) throw const _Stopped();
-      if (stopped) return;
       // A stream that ends early with a polite close is not a finished
       // file: the row must not claim done over bytes it never received.
       // The part file stays, so the retry resumes from it instead of

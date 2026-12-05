@@ -433,7 +433,8 @@ final class VodLikeController extends Notifier<VodLikeState> {
     if (_writing) return;
     _writing = true;
     final generation = ++_generation;
-    final next = !(state.liked ?? false);
+    final previous = state.liked;
+    final next = !(previous ?? false);
     // The write in flight is loading: the page's gate then stands the
     // button down and a second click never arrives to be swallowed.
     state = (liked: next, loading: true);
@@ -443,7 +444,10 @@ final class VodLikeController extends Notifier<VodLikeState> {
       state = (liked: next, loading: false);
     } on Object {
       if (!ref.mounted || generation != _generation) return;
-      state = (liked: !next, loading: false);
+      // The refusal puts back exactly what the flip replaced: a first read
+      // that had not answered yet goes back to unknown, so its late answer
+      // can still land — not to a definite "not liked" nobody confirmed.
+      state = (liked: previous, loading: false);
       rethrow;
     } finally {
       if (generation == _generation) _writing = false;
@@ -504,7 +508,8 @@ final class VodFollowUpController extends Notifier<VodFollowUpState> {
     if (_writing) return;
     _writing = true;
     final generation = ++_generation;
-    final next = !(state.followed ?? false);
+    final previous = state.followed;
+    final next = !(previous ?? false);
     // The write in flight is loading: the page's gate then stands the
     // button down and a second click never arrives to be swallowed.
     state = (followed: next, loading: true);
@@ -514,7 +519,10 @@ final class VodFollowUpController extends Notifier<VodFollowUpState> {
       state = (followed: next, loading: false);
     } on Object {
       if (!ref.mounted || generation != _generation) return;
-      state = (followed: !next, loading: false);
+      // The refusal puts back exactly what the flip replaced: a first read
+      // that had not answered yet goes back to unknown, so its late answer
+      // can still land — not to a definite "not followed" nobody confirmed.
+      state = (followed: previous, loading: false);
       rethrow;
     } finally {
       if (generation == _generation) _writing = false;

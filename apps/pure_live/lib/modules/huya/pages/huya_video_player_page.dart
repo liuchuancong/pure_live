@@ -165,6 +165,11 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
   /// The sleep timer this page owns while it stands: its fire stops this
   /// video, and leaving disarms it.
   late final SleepTimerController _sleepTimerNotifier;
+
+  /// Cached in [initState] for the same reason as the notifiers above:
+  /// dispose writes the resting volume through it, and Riverpod 3 refuses
+  /// `ref` reads once the element is unmounting.
+  late final ModulePlaybackSettingsController _moduleSettings;
   late final TrayPlaybackExecutor _trayExecutor = _executeTrayAction;
 
   /// The presentation mode, followed through a manual listener for the same
@@ -205,6 +210,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     ref.listenManual(roomPresentationProvider, (_, next) => _presentationMode = next, fireImmediately: true);
     // The sleep timer must stop this video, not some global notion of one.
     _sleepTimerNotifier = ref.read(sleepTimerProvider.notifier);
+    _moduleSettings = ref.read(modulePlaybackSettingsProvider(PlayerModule.huya).notifier);
     // A timer armed with no player alive (the settings' ASMR dialog) dies
     // here: this page owns the fire now and inherits no leftover.
     Timer.run(() => _sleepTimerNotifier.start(null));
@@ -497,9 +503,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     _volumeSaveTimer?.cancel();
     final restingStream = _volumeTouched ? _handle?.playbackStream : null;
     if (restingStream != null) {
-      unawaited(
-        ref.read(modulePlaybackSettingsProvider(PlayerModule.huya).notifier).setVolume(restingStream.value.volume),
-      );
+      unawaited(_moduleSettings.setVolume(restingStream.value.volume));
     }
     _sleepTimerNotifier.onFire_ = null;
     Timer.run(() => _sleepTimerNotifier.start(null));
@@ -825,7 +829,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     _routePause = null;
     _routeResumeWhenReady = false;
     _routeAutoplayRequested = false;
-    unawaited(_handle?.pause() ?? Future<void>.value());
+    unawaited(_handle?.pause().catchError((Object _) {}) ?? Future<void>.value());
     if (mounted) showDsToast(context: context, title: context.t.player.sleepDone);
   }
 
@@ -1081,7 +1085,9 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     if (handle == null) return;
     if (_muted) setState(() => _muted = false);
     _volumeTouched = true;
-    await handle.setVolume(value);
+    // Every caller runs this unawaited; a refused write must not reach the
+    // zone, the way the mute write beside it already stands guarded.
+    await handle.setVolume(value).catchError((Object _) {});
     await handle.setMute(muted: _effectivelyMuted).catchError((Object _) {});
     // The module remembers it — but a drag repaints every frame, so the
     // store gets the resting value, not each beat of the gesture.
@@ -2078,7 +2084,14 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     final t = context.t;
     final controller = _controller;
     final handle = _handle;
-    if (controller == null || handle == null || !_playerReady) return const SizedBox(height: 56);
+    // The empty 56 px seat is the first-open shape — no transport has ever
+    // spoken. A recovery re-open (a seek the engine would not take) runs
+    // with a transport alive: folding the whole bar away mid-play, then
+    // snapping it back up to ten seconds later, reads as the page dying.
+    // The bar keeps its seat and stops taking taps until the walk lands.
+    if (controller == null || handle == null || (!_playerReady && _transport == null)) {
+      return const SizedBox(height: 56);
+    }
     final tv = PlayerBarTier.tvOf(context);
     final presentation = ref.watch(roomPresentationProvider);
     final playing = _transport?.isPlaying ?? false;
@@ -2263,15 +2276,18 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     );
     return PlayerControlBar(
       key: _barAnchor,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: DsSpace.s4,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ?_downloadPill(),
-          _seekLine(controller, position: position, total: total),
-          bar,
-        ],
+      child: AbsorbPointer(
+        absorbing: !_playerReady,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: DsSpace.s4,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ?_downloadPill(),
+            _seekLine(controller, position: position, total: total),
+            bar,
+          ],
+        ),
       ),
     );
   }
@@ -2338,7 +2354,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
       },
       onClose: () {
         _wake();
-        unawaited(_handle?.pause());
+        unawaited(_handle?.pause().catchError((Object _) {}));
         final close = ref.read(roomLeaveProvider);
         if (close != null) {
           unawaited(close());
@@ -2771,10 +2787,10 @@ final class _ColumnDoor extends StatelessWidget {
 
 /// The video's more container's content, the room's own shape: what the
 /// panel does as a round tile over one list of settings. The bar keeps the
-/// verbs that live on it — screenshot, the small window, the pace — and the
+/// verbs that live on it — cast, the small window, the pace — and the
 /// container carries what has no bar: the download, the timer that ends a
 /// long video by itself, and the auto-hide pace, the setting the bar already
-/// obeys.
+/// obeys. The screenshot rides the picture's right-edge cluster, not here.
 final class _HuyaMoreContent extends ConsumerWidget {
   const _HuyaMoreContent({this.onDownload});
 

@@ -6724,6 +6724,9 @@ class Translations$player$zh_CN {
 
 	/// zh-CN: '进度跳转没有得到回应，请重试'
 	String get seekRecoveryStuck => '进度跳转没有得到回应，请重试';
+
+	/// zh-CN: '已经换到别的视频了'
+	String get videoReplaced => '已经换到别的视频了';
 }
 
 // Path: popular
@@ -13001,6 +13004,9 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '文件未能删除'
 	String get downloadDeleteFailed => '文件未能删除';
 
+	/// zh-CN: '下载记录未能移除'
+	String get downloadRecordRemoveFailed => '下载记录未能移除';
+
 	/// zh-CN: '全部暂停'
 	String get downloadPauseAll => '全部暂停';
 
@@ -13676,6 +13682,9 @@ class Translations$vod$zh_CN {
 	/// zh-CN: '这个分类暂时没有内容。'
 	String get pgcEmptyDescription => '这个分类暂时没有内容。';
 
+	/// zh-CN: '这里暂时没有视频，稍后再来看看。'
+	String get feedEmptyDescription => '这里暂时没有视频，稍后再来看看。';
+
 	/// zh-CN: '选集'
 	String get episodes => '选集';
 
@@ -13870,6 +13879,9 @@ class Translations$vod$zh_CN {
 
 	/// zh-CN: '视频打开失败'
 	String get openFailed => '视频打开失败';
+
+	/// zh-CN: '这个稿件没有任何分P'
+	String get archiveNoParts => '这个稿件没有任何分P';
 
 	/// zh-CN: 'UP主'
 	String get up => 'UP主';
@@ -17309,6 +17321,7 @@ extension on Translations {
 			'player.renditionNone' => '这个视频没有可播放的清晰度',
 			'player.renditionGone' => '当前清晰度已不再提供，请换一档',
 			'player.seekRecoveryStuck' => '进度跳转没有得到回应，请重试',
+			'player.videoReplaced' => '已经换到别的视频了',
 			'popular.allPlatforms' => '全部平台',
 			'popular.allPlatformsHint' => '点一个直接切过去；在「平台显示」里隐藏和排序。',
 			'popular.page' => ({required int page, required int total}) => '第 ${page} 页，共 ${total} 页',
@@ -17548,9 +17561,9 @@ extension on Translations {
 			'recorder.scheduleDayFri' => '五',
 			'recorder.scheduleDaySat' => '六',
 			'recorder.scheduleDaySun' => '日',
-			'recorder.scheduleSaved' => '定时窗口已保存',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.scheduleSaved' => '定时窗口已保存',
 			'recorder.startNowStarted' => '已开始录制',
 			'recorder.startNowOffline' => '直播间未开播',
 			'recorder.startNowNoStream' => '没有可录制的线路',
@@ -18062,9 +18075,9 @@ extension on Translations {
 			'settings.themeSeedDescription' => '用于按钮、选中态和强调色。',
 			'settings.themeSeedDynamic' => '跟随系统动态取色',
 			'settings.themeSeedDynamicDescription' => '开启时由系统取色，关闭可自选。',
-			'settings.dynamicColor' => '动态取色',
 			_ => null,
 		} ?? switch (path) {
+			'settings.dynamicColor' => '动态取色',
 			'settings.dynamicColorDescription' => '用系统壁纸或强调色生成主题。',
 			'settings.themeColorTitle' => '主题色',
 			'settings.themeColorPresets' => '预设颜色',
@@ -18576,9 +18589,9 @@ extension on Translations {
 			'settings.videoSyncDesc' => '显示重采样最平滑，更吃 GPU。',
 			'settings.videoSyncAudio' => '音频时钟（mpv 默认）',
 			'settings.videoSyncDisplayResample' => '显示重采样（最平滑，吃 GPU）',
-			'settings.videoSyncDisplayResampleVdrop' => '显示重采样 + 视频丢帧',
 			_ => null,
 		} ?? switch (path) {
+			'settings.videoSyncDisplayResampleVdrop' => '显示重采样 + 视频丢帧',
 			'settings.videoSyncDisplayResampleDrop' => '显示重采样 + 整帧丢弃',
 			'settings.videoSyncDisplayAdrop' => '显示时钟 + 音频丢样',
 			'settings.videoSyncDisplayVdrop' => '显示时钟 + 视频丢帧',
@@ -19090,9 +19103,9 @@ extension on Translations {
 			'settings.storageFolderPickFailed' => '无法选择下载目录',
 			'settings.storageFolderPermissionHint' => '所选目录无法写入：请授予存储权限，或改用默认目录。',
 			'settings.chatPanelWidth' => '栏宽',
-			'settings.twitchLanguages' => 'Twitch 目录语言',
 			_ => null,
 		} ?? switch (path) {
+			'settings.twitchLanguages' => 'Twitch 目录语言',
 			'settings.twitchLanguagesDesc' => '只显示所选语言的直播；不选则显示全部。',
 			'settings.twitchAllLanguages' => '全部语言',
 			'settings.twitchLegacyLanguages' => '中文 + 韩语',
@@ -19394,6 +19407,7 @@ extension on Translations {
 			'settings.downloadDirectory' => '保存目录',
 			'settings.downloadDeleteFileBody' => '视频文件会被一并删除，此操作无法撤销。',
 			'settings.downloadDeleteFailed' => '文件未能删除',
+			'settings.downloadRecordRemoveFailed' => '下载记录未能移除',
 			'settings.downloadPauseAll' => '全部暂停',
 			'settings.downloadResumeAll' => '全部继续',
 			'settings.downloadQueuedNotice' => '已加入下载队列',
@@ -19603,12 +19617,13 @@ extension on Translations {
 			'vod.pgcAnime' => '番剧',
 			'vod.pgcMovie' => '电影',
 			'vod.pgcDocumentary' => '纪录片',
-			'vod.pgcGuochuang' => '国创',
-			'vod.pgcTv' => '电视剧',
 			_ => null,
 		} ?? switch (path) {
+			'vod.pgcGuochuang' => '国创',
+			'vod.pgcTv' => '电视剧',
 			'vod.pgcVariety' => '综艺',
 			'vod.pgcEmptyDescription' => '这个分类暂时没有内容。',
+			'vod.feedEmptyDescription' => '这里暂时没有视频，稍后再来看看。',
 			'vod.episodes' => '选集',
 			'vod.following' => '已追',
 			'vod.pictureOnly' => '仅画面',
@@ -19674,6 +19689,7 @@ extension on Translations {
 			'vod.silentNotice' => '这个清晰度只有画面，没有声音；换一个清晰度试试。',
 			'vod.opening' => '正在打开视频…',
 			'vod.openFailed' => '视频打开失败',
+			'vod.archiveNoParts' => '这个稿件没有任何分P',
 			'vod.up' => 'UP主',
 			'vod.uploaderVideos' => ({required Object count}) => '${count} 个视频',
 			'vod.openingSpeed' => '默认倍速',

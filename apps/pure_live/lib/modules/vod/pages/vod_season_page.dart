@@ -123,6 +123,12 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   VodPlayInfo? _play;
   _SeasonMediaIdentity? _openedIdentity;
   _SeasonOpenIntent? _pendingEpisode;
+
+  /// The pick the drain last consumed. The failure path resets [_episode]
+  /// to the episode that was playing (its checkpoint is the honest state),
+  /// but the retry button must answer the pick the viewer made, not the
+  /// one that was already on the screen.
+  VodEpisode? _requestedEpisode;
   PlayerHandle? _attemptHandle;
   int _openGeneration = 0;
   int _openedGeneration = 0;
@@ -579,6 +585,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
       _clearTransportSubscriptions();
       _railDoorFocus.dispose();
       _railCloseFocus.dispose();
+      _railScroll.dispose();
     } finally {
       super.dispose();
     }
@@ -598,6 +605,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
       final intent = _pendingEpisode!;
       _pendingEpisode = null;
       final episode = intent.episode;
+      _requestedEpisode = episode;
       // Checkpoint the source that actually reported a transport before its
       // identity is cleared; the requested episode has not opened yet. The
       // save must read before the open generation steps: its own guard
@@ -761,7 +769,11 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
         await handle.setVolume(_volume);
         await handle.setMute(muted: _effectivelyMuted);
         await handle.setRate(_speed);
-        if (from != null && from.inMilliseconds > 5000) {
+        // Any real position follows the viewer: the checkpoint's own
+        // near-zero floor is a separate, deliberate gate — this ask is a
+        // quality switch's captured clock, and dropping it restarts the
+        // episode at 0:00 under the viewer's finger.
+        if (from != null && from > Duration.zero) {
           await handle.seek(from);
         }
         if (!_isCurrentGeneration(generation)) return;
@@ -832,9 +844,11 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     final now = DateTime.now();
     if (!force && now.difference(_lastPositionSave) < const Duration(seconds: 5)) return;
     _lastPositionSave = now;
-    final detail = _seasonDetail;
-    final index = detail?.episodes.indexOf(episode) ?? -1;
-    if (detail == null || index < 0) return;
+    // [episode] came out of this very list ([_episodeOf] walks
+    // [_seasonDetail?.episodes]), so the detail is present and the index is
+    // found by construction.
+    final detail = _seasonDetail!;
+    final index = detail.episodes.indexOf(episode);
     unawaited(
       _progressNotifier.save(
         seasonId: '${widget.seasonId}',
@@ -1423,6 +1437,17 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     });
     _transportSub = handle.playbackStream.listen((state) {
       if (!_isCurrentGeneration(generation)) return;
+      // A viewer who re-engages after the finish — rewinding to rewatch the
+      // ending, or hitting play — has answered the countdown's question:
+      // the step forward stands down and the episode is watchable to its
+      // end again.
+      final duration = state.duration;
+      final reengaged =
+          state.isPlaying && duration > Duration.zero && state.position + const Duration(seconds: 15) < duration;
+      if (reengaged && (_countdown > 0 || _finished)) {
+        _cancelCountdown();
+        setState(() => _finished = false);
+      }
       setState(() {
         _transport = state;
         if (state.isPlaying) _error = null;
@@ -1836,8 +1861,14 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
       count: episodes.length,
       parse: parse,
     );
-    if (position == null || position < 0 || position >= episodes.length || !mounted) return;
-    unawaited(_openEpisode(episodes[position]));
+    if (position == null || !mounted) return;
+    // A refresh while the dialog stood open (a follow write invalidates the
+    // detail) can have shrunk or reordered the ladder: the pick is bounded
+    // against the ladder as it stands now, not the snapshot the dialog
+    // quoted its count from.
+    final fresh = ref.read(vodSeasonDetailProvider(widget.seasonId)).value?.episodes ?? episodes;
+    if (position < 0 || position >= fresh.length) return;
+    unawaited(_openEpisode(fresh[position]));
   }
 
   /// The picture verbs over the picture: the two small windows, then the
@@ -2318,6 +2349,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
                 ),
                 Expanded(
                   child: SingleChildScrollView(
+                    controller: _railScroll,
                     padding: EdgeInsets.fromLTRB(
                       DsSpace.s12,
                       0,
@@ -2342,6 +2374,11 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   double _railWidth = _railDefaultWidth;
   final FocusNode _railDoorFocus = FocusNode(debugLabel: 'vod-season-rail-door');
   final FocusNode _railCloseFocus = FocusNode(debugLabel: 'vod-season-rail-close');
+
+  /// The shelf's own scroll: closing the rail unmounts it, and a controller
+  /// keeps the position across that — reopening puts the viewer back where
+  /// the list was, not at its top.
+  final ScrollController _railScroll = ScrollController();
   static const double _railMin = 280;
   static const double _railMax = 520;
   static const double _railDefaultWidth = 340;
@@ -2397,7 +2434,10 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
         .where((entry) => entry.seasonId == '${widget.seasonId}')
         .firstOrNull;
     final saved = checkpoint == null ? null : episodes.elementAtOrNull(checkpoint.episodeIndex);
-    final episode = _episode ?? opened ?? saved ?? episodes.first;
+    // After a failed switch the failure alert's retry answers the pick the
+    // viewer made — the fallback reset [_episode] to what was playing, but
+    // that episode is not what the tap asked for.
+    final episode = (_error != null ? _requestedEpisode : null) ?? _episode ?? opened ?? saved ?? episodes.first;
     unawaited(_openEpisode(episode));
   }
 
@@ -3567,9 +3607,13 @@ final class _SeasonHead extends StatelessWidget {
                       runSpacing: DsSpace.s6,
                       children: [
                         // The score stays on the poster's corner — the accent
-                        // stamp says it once, not twice on one screen.
+                        // stamp says it once, not twice on one screen. A
+                        // source style longer than the run stays one line:
+                        // an unbounded badge child cannot wrap wider than
+                        // the head column without an overflow stripe.
                         for (final chip in chips)
-                          if (!chip.score) DsBadge(label: Text(chip.text), dot: false),
+                          if (!chip.score)
+                            DsBadge(label: Text(chip.text, maxLines: 1, overflow: TextOverflow.ellipsis), dot: false),
                       ],
                     ),
                   if (facts.isNotEmpty)
@@ -3781,8 +3825,12 @@ final class _EpisodesSectionState extends ConsumerState<_EpisodesSection> {
       count: episodes.length,
       parse: parse,
     );
-    if (position == null || position < 0 || position >= episodes.length || !mounted) return;
-    widget.onOpen(episodes[position]);
+    if (position == null || !mounted) return;
+    // Bound the pick against the ladder as it stands now: a rebuild while
+    // the dialog stood open may have replaced [widget.episodes] wholesale.
+    final fresh = widget.episodes;
+    if (position < 0 || position >= fresh.length) return;
+    widget.onOpen(fresh[position]);
   }
 
   @override

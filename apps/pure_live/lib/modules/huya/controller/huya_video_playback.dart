@@ -16,7 +16,7 @@ import 'package:media_core/media_core.dart'
 import 'package:pure_live/modules/live/archive/archive_playback.dart';
 import 'package:pure_live/modules/live/archive/archive_progress.dart';
 import 'package:pure_live/shared/network/failure_text.dart'
-    show kVodFailureNoRendition, kVodFailureRenditionGone, kVodSeekRecoveryStuck;
+    show kVodFailureNoRendition, kVodFailureRenditionGone, kVodFailureVideoReplaced, kVodSeekRecoveryStuck;
 
 /// One video of the Huya station, opened on the page's own kernel handle:
 /// every rendition is a progressive mp4 (or its HLS twin) on the station's
@@ -115,9 +115,12 @@ final class HuyaVideoPlaybackController extends ArchivePlaybackController {
   /// position, and the rendition the app opens at.
   @override
   Future<void> open(String id, {Duration? start, bool autoPlay = true}) async {
-    if (_disposed) return;
+    // One walk at a time: a retry tapped twice issues two ladder reads and
+    // interleaves stop/open on the engine, the way [selectQuality] and
+    // [seek] already refuse.
+    if (_disposed || busy) return;
     if (id != video.id) {
-      error = StateError('A different video was selected');
+      error = const VodFailure(kVodFailureVideoReplaced);
       notifyListeners();
       return;
     }
@@ -200,9 +203,9 @@ final class HuyaVideoPlaybackController extends ArchivePlaybackController {
   /// Re-reads the ladder; the recovery's fresh read, and the rendition
   /// switch's re-opened source.
   Future<PlayerSource> _refresh(int generation) async {
-    if (!_current(generation)) throw StateError('The video was replaced');
+    if (!_current(generation)) throw const VodFailure(kVodFailureVideoReplaced);
     final offered = (await api.detail(video.id)).qualities;
-    if (!_current(generation)) throw StateError('The video was replaced');
+    if (!_current(generation)) throw const VodFailure(kVodFailureVideoReplaced);
     final selected =
         offered.where((item) => item.playable && item.id == qualityId).firstOrNull ??
         HuyaVideoApi.openingQuality(offered, maxHeight: maxHeight);
@@ -235,11 +238,13 @@ final class HuyaVideoPlaybackController extends ArchivePlaybackController {
     _pending = at;
     _ready = false;
     notifyListeners();
+    var opened = false;
     try {
       final source = await _refresh(generation);
       if (!_current(generation)) return;
       await session.setVolume(volume);
       await session.open(source, autoPlay: true);
+      opened = true;
       if (!_current(generation)) return;
       await session.setVolume(volume);
       if (at > Duration.zero) await session.seek(at);
@@ -249,9 +254,18 @@ final class HuyaVideoPlaybackController extends ArchivePlaybackController {
       _ready = true;
     } on Object catch (failure) {
       if (_current(generation)) {
-        qualityId = previous;
+        // A refusal before the open lands leaves the old rendition live —
+        // the chip goes back to it. Once the open landed the new rendition
+        // is what plays; the chip stays on it and only the failing step is
+        // reported.
+        if (!opened) qualityId = previous;
         error = failure;
         _pending = null;
+        // The clock sits near the new open's start: re-basing the save
+        // anchor keeps the five-second drift gate from reading the whole
+        // pre-switch position as elapsed and overwriting the viewer's
+        // resume point with a fresh zero.
+        _lastSaved = session.playbackStream.value.position;
         _ready = true;
       }
     } finally {
@@ -356,7 +370,7 @@ final class HuyaVideoPlaybackController extends ArchivePlaybackController {
         error = null;
       }
     }
-    if (_ready && _pending == null) {
+    if (_ready && _pending == null && error == null) {
       if ((position - _lastSaved).abs().inSeconds >= 5 || _atEnd(state)) {
         _lastSaved = position;
         unawaited(record().catchError((Object _) {}));
@@ -366,10 +380,12 @@ final class HuyaVideoPlaybackController extends ArchivePlaybackController {
   }
 
   /// Saves the video's own id and position only; transient transport states
-  /// must not overwrite a walk with zero.
+  /// must not overwrite a walk with zero, and a standing failure's clock
+  /// (a failed switch leaves the fresh open near zero) must not overwrite
+  /// the resume point the viewer already holds.
   @override
   Future<void> record() async {
-    if (!_ready || _pending != null) return;
+    if (!_ready || _pending != null || error != null) return;
     final state = session.playbackStream.value;
     if (state.command.isLoading || state.command.isIdle || state.command.isStopped) return;
     await progress.save(_progressKey, _atEnd(state) ? Duration.zero : position);

@@ -154,7 +154,10 @@ final class _PgcFeedView extends ConsumerWidget {
     final content = PageLayoutScope.contentWidthOf(context);
     final filter = ref.watch(inlineFilterProvider(NavigationItem.vodPgc));
     final grid = PagedCardGrid<VodSeason>(
-      key: ValueKey(type),
+      // The key both recreates the pager per catalogue and lets the kept
+      // scroll controller restore: keepScrollOffset writes through a
+      // PageStorageKey only (the areas page's own rule).
+      key: PageStorageKey('vod-pgc-$type'),
       scrollController: scrollController,
       items: feed.seasons,
       cardExtent: vodPosterExtentForWidth(content, spacing: browse.crossSpacing, pinned: browse.gridColumns),
