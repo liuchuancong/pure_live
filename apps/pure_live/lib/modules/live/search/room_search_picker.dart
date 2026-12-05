@@ -112,6 +112,11 @@ final class _RoomSearchPickerPanelState extends ConsumerState<_RoomSearchPickerP
     // The app's own verdicts read as sentences; the platforms' answers stay
     // as they came (the search page's empty state runs the same mapping).
     final failureText = searchFailureText(t, search.error);
+    // The "all" ask's partially failed platforms speak here too: the search
+    // page shows the same banner over its results, and a picker that
+    // silently drops those platforms' hits reads as the full answer.
+    final failed = ref.watch(searchFailuresProvider);
+    final failureNames = [for (final id in failed) _platformName(id)].join(localeListJoiner);
     final settings = ref.watch(browseSettingsProvider);
     // The platform-display choice is a browse-wide choice: a switched-off
     // platform is not offered as a scope here either. The search page's own
@@ -162,6 +167,21 @@ final class _RoomSearchPickerPanelState extends ConsumerState<_RoomSearchPickerP
             showLayoutToggle: false,
             onChanged: _chooseScope,
           ),
+          if (failed.isNotEmpty && search.rooms.isNotEmpty)
+            DsAlert(
+              title: Text(t.search.partialFailureTitle),
+              description: Text(
+                t.search.partialFailureDescription(platforms: failureNames),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              action: DsButton(
+                variant: DsButtonVariant.secondary,
+                size: DsSize.sm,
+                onPressed: () => unawaited(ref.read(searchProvider.notifier).retry(target: LiveSearchTarget.rooms)),
+                child: Text(t.search.partialFailureRetry),
+              ),
+            ),
           Expanded(
             child: PagedCardGrid<LiveRoom>(
               scrollController: _scroll,

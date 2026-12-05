@@ -178,8 +178,15 @@ final class _LiveAlertWatcherState extends ConsumerState<LiveAlertWatcher> with 
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    liveAlertTapHandler = _tapHandler;
-    liveAlertObserver = _refreshObserver;
+    // The seams are the primary window's alone (see liveAlertEvents' and
+    // pure_live_app's unbind rules): a pop-out room window mounts this
+    // watcher too, and an unconditional bind would replace the primary's
+    // observer with one that no-ops on !_primary — losing refresh passes —
+    // and its dispose would then null the primary's bindings for good.
+    if (ref.read(isPrimaryWindowProvider)) {
+      liveAlertTapHandler = _tapHandler;
+      liveAlertObserver = _refreshObserver;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) => _arm());
   }
 

@@ -218,6 +218,13 @@ class HistoryController extends Notifier<HistoryState> {
         _subscribed = null;
         return (ready: false, records: const [], error: error.toString());
       default:
+        // Loading mirrors the areas store mirror: a retry that lands the
+        // repository provider back in loading must drop the retired store's
+        // subscription, or its last write would re-light this mirror with
+        // ready old data while the page is showing the reopening skeleton.
+        unawaited(_subscription?.cancel() ?? Future<void>.value());
+        _subscription = null;
+        _subscribed = null;
         return (ready: false, records: const [], error: null);
     }
   }

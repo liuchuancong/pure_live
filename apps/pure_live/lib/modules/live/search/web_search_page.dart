@@ -132,8 +132,10 @@ final class _WebSearchPageState extends ConsumerState<WebSearchPage> {
             // bar left up would point at a page the viewer has already left,
             // and the next back press would spend itself dismissing it. The
             // new URL gets its own ask — an SPA hop is how the site's search
-            // results lead to a room in the first place.
-            final stale = _found != null && url != _currentUrl;
+            // results lead to a room in the first place, so every hop asks,
+            // not just hops that already showed a bar (_detectRoom's own
+            // generation and dismissed-room guards keep the repeats honest).
+            final stale = url != _currentUrl;
             setState(() {
               _currentUrl = url;
               if (stale) _found = null;

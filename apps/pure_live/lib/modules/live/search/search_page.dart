@@ -31,10 +31,6 @@ import 'package:webview_all/webview_all.dart' show WebViewPlatform;
 /// reach honest while bounding the panel's height in a short window.
 const int _maxSuggestionsShown = 5;
 
-/// The list joiner follows the locale — the settings dialogs' own summaries
-/// use the same branch.
-String get localeListJoiner => LocaleSettings.currentLocale.languageCode == 'zh' ? '、' : ', ';
-
 /// The order the room/anchor results show in. [smart] keeps the platforms'
 /// merged order; the others sort the received pages locally, so paging
 /// keeps asking the same server pages.
@@ -194,11 +190,15 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
     }
     if (link != null && await _openLink(link, seq)) return;
     if (!mounted || seq != _submitSeq) return;
-    // A link the tools could not read (the ask failed, not "not a room")
-    // stops here: committing the address as a keyword would file it into
-    // the history and send every platform hunting for a literal URL. Only
-    // a resolution that answered falls through to the keyword search.
-    if (link != null && ref.read(linkToolProvider).failure != null) return;
+    // A link whose ask failed (timeout, network trouble — the tools could
+    // not read it) stops here: committing the address as a keyword would
+    // file it into the history and send every platform hunting for a
+    // literal URL. A resolution that answered "no platform owns this link"
+    // falls through to the keyword search, as the reference does.
+    if (link != null) {
+      final failure = ref.read(linkToolProvider).failure;
+      if (failure != null && failure.isTransient) return;
+    }
     unawaited(ref.read(searchHistoryProvider.notifier).commit(word));
     // A fresh word speaks again about the platforms it loses, even when the
     // failure set matches one the viewer closed earlier.
@@ -293,10 +293,11 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
         unawaited(ref.read(searchProvider.notifier).search(''));
         return;
       }
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        unawaited(ref.read(searchProvider.notifier).search(word));
-      });
+      // Synchronous like the empty branch above: the read re-initializes
+      // the controller on the new scope and the ask lands before the next
+      // frame — a post-frame turn would paint one frame of the fresh
+      // scope's idle empty state ahead of the skeleton.
+      unawaited(ref.read(searchProvider.notifier).search(word));
     }
 
     void switchTarget(LiveSearchTarget target) {
@@ -1047,13 +1048,16 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
       return true;
     }
     final failure = link.failure;
-    final action = failure != null && failure.isTransient ? () => unawaited(_openLink(text, seq)) : null;
+    // An answered "not a room" is not an ask failure: the keyword search
+    // this submit falls through to is the answer, so no failure toast may
+    // contradict it — only a transient ask (timeout, network) speaks.
+    if (failure == null || !failure.isTransient) return false;
     showDsToast(
       context: context,
       title: context.t.search.linkFailed,
       status: DsStatus.danger,
-      actionLabel: action != null ? context.t.common.retry : null,
-      onAction: action,
+      actionLabel: context.t.common.retry,
+      onAction: () => unawaited(_openLink(text, seq)),
     );
     return false;
   }
@@ -1311,7 +1315,7 @@ final class _SearchResults extends ConsumerWidget {
       return switch (search.target) {
         LiveSearchTarget.rooms => const _RoomSkeletonGrid(),
         LiveSearchTarget.anchors => const _ListSkeleton(),
-        LiveSearchTarget.areas => _AreaSkeleton(search: search),
+        LiveSearchTarget.areas => const _AreaSkeleton(),
       };
     }
     if (empty && search.error != null) {
@@ -1537,15 +1541,17 @@ final class _AnchorCard extends StatelessWidget {
     final followers = AudienceFormat.format(anchor.followerCount);
     final introduction = (anchor.introduction ?? '').trim();
     final caption = theme.typography.caption.copyWith(color: colors.textSubtle);
-    // The card's label is the row read whole — name, live state, followers:
-    // a card-level label replaces the children's semantics (DsCard's label
-    // channel excludes the subtree), and whether the streamer is live is
-    // the one fact a results row exists to tell.
+    // The card's label is the row read whole — name, live state,
+    // introduction, followers: a card-level label replaces the children's
+    // semantics (DsCard's label channel excludes the subtree), so anything
+    // the row shows must ride in the label, joined by the locale's list
+    // separator like the failure banner above does.
     final label = [
       anchor.name,
       if (live) context.t.search.liveBadge else context.t.search.offlineBadge,
+      if (introduction.isNotEmpty) introduction,
       if (followers.isNotEmpty) followers,
-    ].join('，');
+    ].join(localeListJoiner);
     return DsCard(
       onPressed: onOpen,
       semanticLabel: label,
@@ -1730,10 +1736,7 @@ final class _SearchLayoutToggle extends ConsumerWidget {
 /// The areas target's first-page placeholder: the catalogue's own grid in
 /// the page's tile or row preference, no content.
 final class _AreaSkeleton extends ConsumerWidget {
-  const _AreaSkeleton({required this.search});
-
-  /// The search whose areas are loading.
-  final SearchState search;
+  const _AreaSkeleton();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

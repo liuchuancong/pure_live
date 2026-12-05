@@ -501,6 +501,28 @@ final class SearchController extends Notifier<SearchState> {
         if (replace || (_everywhereMore[candidate.site.manifest.id] ?? true)) candidate,
     ];
     if (candidates.isEmpty) {
+      // A fresh ask with no search-capable platform in the visible,
+      // not-excluded set (every platform excluded, or none of them carries
+      // this target's adapter) is an answer, not an empty world: the
+      // unsupported error puts the page in its failure state — "no results"
+      // would lie about an ask that never went out (the single-scope path
+      // names the same verdict, and the scope sentence still counts the
+      // platforms it had to leave out).
+      if (replace) {
+        state = (
+          query: query,
+          target: target,
+          rooms: state.rooms,
+          anchors: state.anchors,
+          areas: state.areas,
+          nextPage: state.nextPage,
+          hasMore: false,
+          loading: false,
+          error: const LiveSiteError.unsupported(siteId: kSearchAllPlatforms, message: kSearchNoCapabilityMessage),
+          suggestions: state.suggestions,
+        );
+        return;
+      }
       // Every platform's walk ended: nothing more to ask for the old list.
       state = (
         query: query,

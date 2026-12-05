@@ -54,24 +54,29 @@ final class PlatformWallButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // The same square, secondary icon button as the toolbar's refresh: a text
-    // button's padding would make the chevron a wide bar beside it.
-    return DsButton.icon(
-      variant: DsButtonVariant.secondary,
-      size: DsSize.sm,
-      semanticLabel: context.t.common.switchPlatform,
-      onPressed: () => unawaited(
-        showPlatformPickerPanel(
-          context,
-          platforms: platforms,
-          current: current,
-          nameOf: nameOf,
-          iconOf: iconOf,
-          onChanged: onChanged,
-          onManagePlatforms: onManagePlatforms,
-          countOf: countOf,
+    // button's padding would make the chevron a wide bar beside it. The tip
+    // rides outside the button — DsButton renders no hover hint of its own —
+    // so the icon-only chevron names itself on hover like the refresh twin.
+    return DsTooltip(
+      message: context.t.common.switchPlatform,
+      child: DsButton.icon(
+        variant: DsButtonVariant.secondary,
+        size: DsSize.sm,
+        semanticLabel: context.t.common.switchPlatform,
+        onPressed: () => unawaited(
+          showPlatformPickerPanel(
+            context,
+            platforms: platforms,
+            current: current,
+            nameOf: nameOf,
+            iconOf: iconOf,
+            onChanged: onChanged,
+            onManagePlatforms: onManagePlatforms,
+            countOf: countOf,
+          ),
         ),
+        icon: const DsIcon(DsIcons.chevronDown, size: 16),
       ),
-      icon: const DsIcon(DsIcons.chevronDown, size: 16),
     );
   }
 }

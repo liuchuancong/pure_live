@@ -87,6 +87,11 @@ const String kSearchTargetUnsupportedPrefix = 'search target ';
 const String kSearchTimedOutMessage = 'search timed out';
 const String kSearchEveryPlatformFailedMessage = 'every platform failed';
 
+/// The list joiner follows the locale — the settings dialogs' own summaries
+/// use the same branch. Shared here so every search surface joins its names
+/// the same way.
+String get localeListJoiner => LocaleSettings.currentLocale.languageCode == 'zh' ? '、' : ', ';
+
 /// The search's failure words. This app's own verdicts — the capability
 /// refusal, the request window, the "all" scope's empty answer — read as
 /// sentences; the platform's own answers stay as they came (the same rule

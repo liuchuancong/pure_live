@@ -169,7 +169,11 @@ final class _FollowTagPickerState extends ConsumerState<_FollowTagPicker> {
                         variant: DsButtonVariant.ghost,
                         size: DsSize.sm,
                         semanticLabel: t.favorites.deleteTagTip(name: tag.name),
-                        onPressed: () => unawaited(_removeTag(tag)),
+                        // Disabled inside the busy window like the pane's
+                        // menu verbs: a confirm resolving while a toggle
+                        // write is still in flight would otherwise drop
+                        // the confirmed removal silently.
+                        onPressed: _busy ? null : () => unawaited(_removeTag(tag)),
                         icon: const DsIcon(DsIcons.trash2, size: 16),
                       ),
                     ),

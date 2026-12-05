@@ -198,14 +198,14 @@ final class _TagMenu extends StatelessWidget {
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
     return DsMenuAnchor(
-      semanticLabel: t.recorder.menuMore,
+      semanticLabel: t.common.more,
       align: DsAlign.end,
       builder: (context, controller, child) => DsTooltip(
         // Hover-reveal: the semantic label alone never reaches a pointer
         // (the recorder library's pane dresses its twin the same way).
-        message: t.recorder.menuMore,
+        message: t.common.more,
         child: DsPressable(
-          semanticLabel: t.recorder.menuMore,
+          semanticLabel: t.common.more,
           onPressed: controller.toggle,
           builder: (context, states, _) {
             final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);

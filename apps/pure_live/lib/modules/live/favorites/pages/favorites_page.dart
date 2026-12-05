@@ -409,10 +409,10 @@ final class _FavoritesPageState extends ConsumerState<FavoritesPage> with Widget
                       onChanged: _selectGroup,
                       tabs: [
                         // The reference's order: live, replay, offline, all.
-                        // Each count rides as a badge on the label — the
-                        // kit's tab count read as a bare number beside the
-                        // words, and the badge is what every other count in
-                        // the app wears.
+                        // Each count rides as a badge on the label — a
+                        // deliberate deviation from the kit's DsCount slot
+                        // so the tabs wear what every other count in the
+                        // app wears (see _TabCountBadge).
                         DsTab<LiveFollowGroup?>(
                           value: LiveFollowGroup.live,
                           label: _TabCountBadge(t.favorites.statusLiveNow, counts[LiveFollowGroup.live]),
@@ -667,9 +667,11 @@ final class _RefreshButton extends StatelessWidget {
   }
 }
 
-/// A tab's words with the page's count as a badge: the count the kit's own
-/// tab slot renders reads as a bare number beside the words; the badge is
-/// what the app's other counts wear, so the tabs wear it too.
+/// A tab's words with the page's count as a badge. The kit's own tab slot
+/// ([DsTab.count]) renders a neutral [DsCount] and reads differently from
+/// the badge every other count in the app wears — the tabs deliberately
+/// deviate to match those, and the words sit in the same label row, so the
+/// number still reads in the tab's context.
 final class _TabCountBadge extends StatelessWidget {
   const _TabCountBadge(this.name, this.count);
 

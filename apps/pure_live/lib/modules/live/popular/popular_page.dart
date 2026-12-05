@@ -326,7 +326,11 @@ final class _PlatformFeedState extends ConsumerState<_PlatformFeed> {
           pageSize: roomFeedRequestSize(platform),
           hidden: 0,
           hasMore: true,
-          loading: false,
+          // Skeleton, not a settled empty: the first open waits for a
+          // post-frame callback, so the very first build has no feed yet —
+          // a `false` here would paint the empty state one frame before
+          // the real loading state arrives.
+          loading: true,
           error: null,
         );
     final wide = PageLayoutScope.isPaging(context);
@@ -447,12 +451,20 @@ final class _PlatformFeedState extends ConsumerState<_PlatformFeed> {
     // the grid, never a wrapper that swaps the Column in over the bare grid
     // — a swap would tear the grid's element down and reset its scroll. No
     // head above the wall: the page is 热门, the wall needs no second name.
-    final feedView = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(child: grid),
-        ?hiddenNote,
-      ],
+    // The keyed subtree gives the kept per-platform controller its storage
+    // slot: keepScrollOffset restores only through a PageStorageKey on the
+    // attach path, and without one every platform switch lands back at the
+    // top despite the promise in the page's state (the areas page keeps the
+    // same bucket shape).
+    final feedView = KeyedSubtree(
+      key: PageStorageKey('popular-$platform'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: grid),
+          ?hiddenNote,
+        ],
+      ),
     );
     // A wide window pages by number (the reference's desktop feed) — the
     // kit's pagination: numbers with gaps, arrows at the ends; a narrow
@@ -606,34 +618,52 @@ final class _InlineSearchFeedState extends ConsumerState<_InlineSearchFeed> {
     final search = ref.watch(searchProvider);
     final settings = ref.watch(browseSettingsProvider);
     final narrow = PageLayoutScope.isNarrow(context) || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (narrow)
-          PageHeadActionsScope(
-            owner: NavigationItem.hot,
-            actions: [layoutHeadVerb(context, ref)],
-            child: const SizedBox.shrink(),
-          ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s8),
-          // The toolbar's word as the kit's callout, the areas page's own
-          // line: what is being searched and the way back to the feed.
-          child: DsAlert(
-            title: Text(t.popular.inlineAt(platform: _platformName(), query: widget.query)),
-            // The grid below carries the loading state itself (skeletons and
-            // the footer tile), so the callout stays one plain action.
-            action: DsButton(
-              variant: DsButtonVariant.secondary,
-              size: DsSize.sm,
-              onPressed: () => ref.read(popularInlineSearchProvider.notifier).clear(),
-              leading: const DsIcon(DsIcons.x, size: 14),
-              child: Text(t.popular.backToBrowse),
+    return KeyedSubtree(
+      // The one feed's storage slot: the controller is kept across the
+      // browse/search round-trip, so its offset restores through a
+      // PageStorageKey like the browse feed's per-platform slots do.
+      key: const PageStorageKey('popular-inline'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (narrow)
+            PageHeadActionsScope(
+              owner: NavigationItem.hot,
+              actions: [layoutHeadVerb(context, ref)],
+              child: const SizedBox.shrink(),
+            ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s8),
+            // The toolbar's word as the kit's callout, the areas page's own
+            // line: what is being searched and the way back to the feed.
+            // Wide screens have no head actions row, so the grid/list
+            // switch rides beside the callout — the narrow fold provides
+            // the same verb, and the grid below reads the same setting.
+            child: Row(
+              spacing: DsSpace.s8,
+              children: [
+                Expanded(
+                  child: DsAlert(
+                    title: Text(t.popular.inlineAt(platform: _platformName(), query: widget.query)),
+                    // The grid below carries the loading state itself
+                    // (skeletons and the footer tile), so the callout stays
+                    // one plain action.
+                    action: DsButton(
+                      variant: DsButtonVariant.secondary,
+                      size: DsSize.sm,
+                      onPressed: () => ref.read(popularInlineSearchProvider.notifier).clear(),
+                      leading: const DsIcon(DsIcons.x, size: 14),
+                      child: Text(t.popular.backToBrowse),
+                    ),
+                  ),
+                ),
+                if (!narrow) layoutHeadVerb(context, ref),
+              ],
             ),
           ),
-        ),
-        Expanded(child: _pagedResults(context, search, settings)),
-      ],
+          Expanded(child: _pagedResults(context, search, settings)),
+        ],
+      ),
     );
   }
 

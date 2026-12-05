@@ -255,6 +255,7 @@ final class PopularCatalogController extends Notifier<Map<String, PopularFeedSta
       target: pageSize,
       onProgress: () => publish(loading: true, hasMore: walk.hasMore),
     );
+    if (!ref.mounted) return;
     // The entry went in before the ask (the loading step above) and no
     // path removes one, so it is there when the answer lands.
     if (failure != null) {
@@ -325,6 +326,7 @@ final class PopularCatalogController extends Notifier<Map<String, PopularFeedSta
       target: target,
       onProgress: publishProgress,
     );
+    if (!ref.mounted) return;
     // The entry went in before the ask (the loading step above) and no
     // path removes one, so it is there when the answer lands — the
     // progress steps may have republished it, and the failure must land
