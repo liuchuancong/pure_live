@@ -43,6 +43,16 @@ final class HongguoCoverCache {
   /// URL carries a fresh signature, so a later read tries anew.
   final Set<String> _failed = {};
 
+  /// A failed cover's URL joins the memo — bounded, because a rotated
+  /// signature never comes back twice and the set would otherwise grow by
+  /// one dead entry per listing refresh for as long as the process runs.
+  /// Sweeping whole keeps recent failures memoed; the swept signatures are
+  /// stale ones no rebuild will ask for again.
+  void _memoFailed(String url) {
+    if (_failed.length >= 512) _failed.clear();
+    _failed.add(url);
+  }
+
   /// The PNG rendition of [url], converting and caching it on first sight.
   /// Answers null when the cover cannot be read or converted; callers draw
   /// their fallback then.
@@ -54,10 +64,10 @@ final class HongguoCoverCache {
         // A graceful null (source gone, conversion refused) is a failure the
         // same way a throw is: without the memo every rebuild re-downloads
         // the same dead still.
-        if (file == null) _failed.add(url);
+        if (file == null) _memoFailed(url);
         return file;
       } on Object {
-        _failed.add(url);
+        _memoFailed(url);
         return null;
       } finally {
         // The entry is bookkeeping; the conversion itself is the answer.

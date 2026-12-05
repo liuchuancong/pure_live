@@ -2908,6 +2908,9 @@ class Translations$hongguo$zh_CN {
 
 	/// zh-CN: '登录态没有下发，请重试'
 	String get loginSessionMissing => '登录态没有下发，请重试';
+
+	/// zh-CN: '上一次登录确认还在进行，请稍候再试'
+	String get loginVerifyBusy => '上一次登录确认还在进行，请稍候再试';
 }
 
 // Path: huya
@@ -16063,6 +16066,7 @@ extension on Translations {
 			'hongguo.reservationsUpcomingCount' => ({required int count}) => '${count} 部待播',
 			'hongguo.searchSuggestions' => '搜索建议',
 			'hongguo.loginSessionMissing' => '登录态没有下发，请重试',
+			'hongguo.loginVerifyBusy' => '上一次登录确认还在进行，请稍候再试',
 			'huya.home' => '首页',
 			'huya.channels' => '频道',
 			'huya.rank' => '排行榜',
@@ -16529,9 +16533,9 @@ extension on Translations {
 			'music.playerModeSwitch' => '播放器模式',
 			'music.playerModeStandard' => '标准',
 			'music.playerModeCover' => '封面',
-			'music.playerModeLyrics' => '歌词',
 			_ => null,
 		} ?? switch (path) {
+			'music.playerModeLyrics' => '歌词',
 			'music.uiSpectrum' => '播放频谱',
 			'music.uiSpectrumDesc' => '播放详情页舞台上的实时频谱',
 			'music.uiSpectrumStyle' => '频谱样式',
@@ -17043,9 +17047,9 @@ extension on Translations {
 			'music.eqFxReverb' => '混响',
 			'music.eqFxReverbDesc' => 'aecho 回声叠加，铺出房间混响尾音。',
 			'music.eqFxPanner' => '3D 环绕',
-			'music.eqFxPannerDesc' => 'apulsator 声像绕场旋转，模拟现场包围感。',
 			_ => null,
 		} ?? switch (path) {
+			'music.eqFxPannerDesc' => 'apulsator 声像绕场旋转，模拟现场包围感。',
 			'music.eqFxPannerSpeed' => '环绕速度',
 			'music.eqFxPitch' => '升降调',
 			'music.eqFxPitchDesc' => 'asetrate 升降音高，atempo 补回节奏。',
@@ -17557,9 +17561,9 @@ extension on Translations {
 			'recorder.startNowStarted' => '已开始录制',
 			'recorder.startNowOffline' => '直播间未开播',
 			'recorder.startNowNoStream' => '没有可录制的线路',
-			'recorder.startNowTimeout' => '读取直播流超时',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.startNowTimeout' => '读取直播流超时',
 			'recorder.startNowFailed' => ({required Object error}) => '无法开始录制：${error}',
 			'recorder.cacheBusy' => '有录制任务正在进行（可能在另一个窗口），缓存不会被清理或自动裁剪。',
 			'recorder.cacheOtherRoot' => '另有录制正在旧目录进行；本页的统计、清理与自动裁剪只针对当前目录。',
@@ -18071,9 +18075,9 @@ extension on Translations {
 			'settings.dynamicColorDescription' => '用系统壁纸或强调色生成主题。',
 			'settings.themeColorTitle' => '主题色',
 			'settings.themeColorPresets' => '预设颜色',
-			'settings.themeColorCustom' => '自定义颜色',
 			_ => null,
 		} ?? switch (path) {
+			'settings.themeColorCustom' => '自定义颜色',
 			'settings.themeColorHex' => '十六进制颜色',
 			'settings.themeColorHexInvalid' => '请输入 6 位或 8 位十六进制颜色，例如 #2196F3。',
 			'settings.themeColorHue' => '色相',
@@ -18585,9 +18589,9 @@ extension on Translations {
 			'settings.videoSyncAudio' => '音频时钟（mpv 默认）',
 			'settings.videoSyncDisplayResample' => '显示重采样（最平滑，吃 GPU）',
 			'settings.videoSyncDisplayResampleVdrop' => '显示重采样 + 视频丢帧',
-			'settings.videoSyncDisplayResampleDrop' => '显示重采样 + 整帧丢弃',
 			_ => null,
 		} ?? switch (path) {
+			'settings.videoSyncDisplayResampleDrop' => '显示重采样 + 整帧丢弃',
 			'settings.videoSyncDisplayAdrop' => '显示时钟 + 音频丢样',
 			'settings.videoSyncDisplayVdrop' => '显示时钟 + 视频丢帧',
 			'settings.videoSyncDisplayDesync' => '显示时钟 + 不同步',
@@ -19099,9 +19103,9 @@ extension on Translations {
 			'settings.storageFolderDefaultLabel' => '默认',
 			'settings.storageFolderCustomLabel' => '自定义',
 			'settings.storageFolderPickFailed' => '无法选择下载目录',
-			'settings.storageFoldersResetFailed' => '恢复默认目录失败',
 			_ => null,
 		} ?? switch (path) {
+			'settings.storageFoldersResetFailed' => '恢复默认目录失败',
 			'settings.storageFolderPermissionHint' => '所选目录无法写入：请授予存储权限，或改用默认目录。',
 			'settings.twitchLanguages' => 'Twitch 目录语言',
 			'settings.twitchLanguagesDesc' => '只显示所选语言的直播；不选则显示全部。',
@@ -19613,9 +19617,9 @@ extension on Translations {
 			'vod.pgcTitle' => '影视',
 			'vod.pgcAnime' => '番剧',
 			'vod.pgcMovie' => '电影',
-			'vod.pgcDocumentary' => '纪录片',
 			_ => null,
 		} ?? switch (path) {
+			'vod.pgcDocumentary' => '纪录片',
 			'vod.pgcGuochuang' => '国创',
 			'vod.pgcTv' => '电视剧',
 			'vod.pgcVariety' => '综艺',

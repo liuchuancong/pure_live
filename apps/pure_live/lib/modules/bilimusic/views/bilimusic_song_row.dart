@@ -115,9 +115,13 @@ final class BiliSongRow extends StatelessWidget {
     final uploader = song.up.isEmpty ? 'Bilibili' : song.up;
     final hasResume = resumePositionMs != null && resumePositionMs! > 3000;
 
+    // No row-level label: the pressable's label channel excludes the whole
+    // subtree's semantics (desen_ui pressable), and this row's trailing
+    // verbs — play-next, collect, download, remove, the menu — would all go
+    // mute behind it. The title Text inside names the row on its own, the
+    // way the music module's row does.
     return DsPressable(
       onPressed: onPlay,
-      semanticLabel: song.displayTitle,
       builder: (context, states, _) {
         final hovered = states.contains(WidgetState.hovered);
         return LayoutBuilder(

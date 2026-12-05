@@ -120,6 +120,10 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
   }
 
   void _resetSearch() {
+    // A page load already in the air must not land after the clear: the
+    // generation check in its completion reads this bump and drops the
+    // stale answer, the same retirement `_search` and `_lookupBvid` run.
+    _searchGen++;
     setState(() {
       _query.clear();
       _committed = '';

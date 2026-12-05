@@ -288,7 +288,7 @@ final class HongguoFilterOption {
 @immutable
 final class HongguoFilterRow {
   /// Creates the row.
-  const HongguoFilterRow({required this.type, required this.rowName, required this.items, this.multiple = false});
+  const HongguoFilterRow({required this.type, required this.rowName, required this.items});
 
   /// The dimension's key — the `select_items` name the source's own browse
   /// call carries (`category_dim_theme`, `sort`, …).
@@ -299,7 +299,4 @@ final class HongguoFilterRow {
 
   /// The dimension's options.
   final List<HongguoFilterOption> items;
-
-  /// Whether the source allows several options of this dimension at once.
-  final bool multiple;
 }

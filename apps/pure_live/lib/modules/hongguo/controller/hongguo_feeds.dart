@@ -370,9 +370,9 @@ typedef HongguoSearchState = ({
   List<String> history,
 });
 
-/// The most words the suggestion call answers, and the most searches kept on
-/// this machine — the reference's own numbers.
-const int kHongguoSuggestionCount = 8;
+/// The most searches kept on this machine — the reference's own number.
+/// (The suggestion call's count of eight lives beside its ask in the
+/// official client; this constant had no consumer.)
 const int kHongguoHistoryCount = 20;
 
 const String _kHistoryKey = 'hongguo.search.history';

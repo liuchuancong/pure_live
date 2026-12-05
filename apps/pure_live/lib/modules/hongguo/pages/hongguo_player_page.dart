@@ -1823,8 +1823,11 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
               bindings: {
                 const SingleActivator(LogicalKeyboardKey.escape): _leave,
                 if (!tv)
-                  const SingleActivator(LogicalKeyboardKey.keyI): () =>
-                      ref.read(playerStatsVisibleProvider.notifier).toggle(),
+                  const SingleActivator(LogicalKeyboardKey.keyI): () {
+                    // Locked, the figures ride no more than any other chrome.
+                    if (_locked) return;
+                    ref.read(playerStatsVisibleProvider.notifier).toggle();
+                  },
               },
               child: Focus(autofocus: true, child: _playerSurface(context, immersive: true)),
             ),
@@ -1835,10 +1838,19 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     final volumeStep = ref.watch(playbackSettingsProvider.select((settings) => settings.volumeWheelStepPercent)) / 100;
     void nudgeVolume(double delta) => unawaited(_setVolume((_volume + delta).clamp(0.0, 1.0)));
     void nudgeSeek(double delta) {
-      final position = _transport?.position;
-      if (position == null) return;
-      final target = position.inMilliseconds / 1000 + delta;
-      unawaited(_seekTo(target < 0 ? 0 : target));
+      final transport = _transport;
+      if (transport == null) return;
+      final target = transport.position.inMilliseconds / 1000 + delta;
+      // Clamped at both ends like the tray's own seek: an arrow past the
+      // episode's tail lands on the tail instead of asking the engine for
+      // a position it will refuse.
+      final end = transport.duration;
+      final clamped = target < 0
+          ? 0.0
+          : end > Duration.zero && target > end.inMilliseconds / 1000
+          ? end.inMilliseconds / 1000
+          : target;
+      unawaited(_seekTo(clamped));
     }
 
     // A held arrow keeps stepping, and each step in a row is bigger: five
@@ -1868,6 +1880,16 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
       unawaited(_setSpeed(choices[next]));
     }
 
+    // The lock mutes the keyboard the way the surface mutes the wheel and
+    // every gesture: locked, the unlock pill is the whole chrome and nothing
+    // else rides the picture. Escape stays live — leaving is the way out,
+    // not a playback verb (the room page's in-verb gate, on every binding
+    // below but the leave).
+    VoidCallback gated(VoidCallback verb) => () {
+      if (_locked) return;
+      verb();
+    };
+
     return _withTrayPlayback(
       PlayerBarTier(
         tv: tv,
@@ -1875,47 +1897,48 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
           bindings: {
             // A remote cannot tap the picture to raise the bar, so its transport
             // keys wake the chrome they drive.
-            const SingleActivator(LogicalKeyboardKey.space): () {
+            const SingleActivator(LogicalKeyboardKey.space): gated(() {
               _wake();
               unawaited(_togglePlay());
-            },
-            const SingleActivator(LogicalKeyboardKey.keyF): () {
+            }),
+            const SingleActivator(LogicalKeyboardKey.keyF): gated(() {
               _wake();
               unawaited(_toggleFullscreen());
-            },
+            }),
             // The window variant of the same verb, on the desktop's own chord.
-            const SingleActivator(LogicalKeyboardKey.f11): () {
+            const SingleActivator(LogicalKeyboardKey.f11): gated(() {
               _wake();
               unawaited(_toggleWindowFullscreen());
-            },
+            }),
             // The stream's own figures: the key every player answers to, over
             // the same panel the bar's menu item opens.
             if (!tv)
-              const SingleActivator(LogicalKeyboardKey.keyI): () =>
-                  ref.read(playerStatsVisibleProvider.notifier).toggle(),
+              const SingleActivator(LogicalKeyboardKey.keyI): gated(
+                () => ref.read(playerStatsVisibleProvider.notifier).toggle(),
+              ),
             const SingleActivator(LogicalKeyboardKey.escape): _leave,
             // While the bar is down a TV's arrows and OK have nothing to move
             // through, so they raise it; while it is up they stay with focus.
             if (tv && !_controlsVisible) ...{
-              const SingleActivator(LogicalKeyboardKey.arrowUp): _wake,
-              const SingleActivator(LogicalKeyboardKey.arrowDown): _wake,
-              const SingleActivator(LogicalKeyboardKey.arrowLeft): _wake,
-              const SingleActivator(LogicalKeyboardKey.arrowRight): _wake,
-              const SingleActivator(LogicalKeyboardKey.select): _wake,
+              const SingleActivator(LogicalKeyboardKey.arrowUp): gated(_wake),
+              const SingleActivator(LogicalKeyboardKey.arrowDown): gated(_wake),
+              const SingleActivator(LogicalKeyboardKey.arrowLeft): gated(_wake),
+              const SingleActivator(LogicalKeyboardKey.arrowRight): gated(_wake),
+              const SingleActivator(LogicalKeyboardKey.select): gated(_wake),
             },
-            if (!tv) const SingleActivator(LogicalKeyboardKey.arrowUp): () => nudgeVolume(volumeStep),
-            if (!tv) const SingleActivator(LogicalKeyboardKey.arrowDown): () => nudgeVolume(-volumeStep),
-            if (!tv) const SingleActivator(LogicalKeyboardKey.arrowLeft): () => nudgeKeySeek(-1),
-            if (!tv) const SingleActivator(LogicalKeyboardKey.arrowRight): () => nudgeKeySeek(1),
+            if (!tv) const SingleActivator(LogicalKeyboardKey.arrowUp): gated(() => nudgeVolume(volumeStep)),
+            if (!tv) const SingleActivator(LogicalKeyboardKey.arrowDown): gated(() => nudgeVolume(-volumeStep)),
+            if (!tv) const SingleActivator(LogicalKeyboardKey.arrowLeft): gated(() => nudgeKeySeek(-1)),
+            if (!tv) const SingleActivator(LogicalKeyboardKey.arrowRight): gated(() => nudgeKeySeek(1)),
             // The speed ladder and the sound: comma and period walk the panel's
             // own choices, M flips the mute.
-            if (!tv) const SingleActivator(LogicalKeyboardKey.comma): () => stepSpeed(-1),
-            if (!tv) const SingleActivator(LogicalKeyboardKey.period): () => stepSpeed(1),
+            if (!tv) const SingleActivator(LogicalKeyboardKey.comma): gated(() => stepSpeed(-1)),
+            if (!tv) const SingleActivator(LogicalKeyboardKey.period): gated(() => stepSpeed(1)),
             if (!tv)
-              const SingleActivator(LogicalKeyboardKey.keyM): () {
+              const SingleActivator(LogicalKeyboardKey.keyM): gated(() {
                 _wake();
                 unawaited(_setMuted(muted: !_effectivelyMuted));
-              },
+              }),
           },
           child: Scaffold(
             backgroundColor: colors.canvas,

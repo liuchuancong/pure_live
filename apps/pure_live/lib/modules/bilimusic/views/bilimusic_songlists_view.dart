@@ -400,9 +400,12 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
     final firstCover = playlist.songs.where((s) => s.cover.trim().isNotEmpty).firstOrNull?.cover;
     final cover = firstCover == null ? null : cachedImage(firstCover, policy: ImageCachePolicies.videoCover);
 
+    // No card-level label: it would exclude the card's whole subtree from
+    // the semantics tree — the play-all button and the menu inside would be
+    // unreachable to a screen reader. The title Text and the cover's own
+    // `semanticLabel` name the card instead.
     return DsPressable(
       onPressed: () => unawaited(context.push(RouteNames.biliMusicPlaylistFor(playlist.id))),
-      semanticLabel: title,
       builder: (context, states, _) => Container(
         decoration: DsBoxDecoration(
           color: colors.surface,

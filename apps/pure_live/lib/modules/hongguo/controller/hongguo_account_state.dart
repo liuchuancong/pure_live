@@ -180,16 +180,26 @@ base class HongguoLoginSessionController extends Notifier<({HongguoQrCode? qr, b
 
   HongguoWebLogin _ensureLogin() => _login ??= _newLogin();
 
+  /// Guards [load]'s two state writes: the refresh button is not single-
+  /// flight and the phone page re-enters while `qr == null`, so one load's
+  /// late answer (or its disposed transport's error) must not overwrite a
+  /// fresher load's code — a stale QR on screen is one the poll loop no
+  /// longer drives, and scanning it can never settle.
+  int _loadGeneration = 0;
+
   /// Fetches a fresh QR code.
   Future<void> load() async {
+    final generation = ++_loadGeneration;
     _login?.dispose();
     _login = _newLogin();
     state = (qr: null, polling: false, error: null);
     try {
       final qr = await _login!.qr();
+      if (generation != _loadGeneration) return;
       state = (qr: qr, polling: false, error: null);
     } on Object catch (error) {
       appLog.forCategory('hongguo.account').warning('account operation failed', fields: {'error': '$error'});
+      if (generation != _loadGeneration) return;
       state = (qr: null, polling: false, error: error is HongguoLoginFailure ? error.message : '$error');
     }
   }
@@ -215,7 +225,10 @@ base class HongguoLoginSessionController extends Notifier<({HongguoQrCode? qr, b
     // A tap that lands while the last verify still runs skips its turn —
     // two concurrent verifies would drive two sign-ins whose settles
     // interleave (poll() below runs the same gate for the same reason).
-    if (state.polling) return;
+    // The skip surfaces as a failure, not a bare return: the QR poll loop
+    // keeps `polling` lit every other second while the phone form is open,
+    // and a silent return reads to the form as a tap that did nothing.
+    if (state.polling) throw HongguoLoginFailure(t.hongguo.loginVerifyBusy);
     state = (qr: null, polling: true, error: null);
     try {
       final settled = await login.verifyCode(code);

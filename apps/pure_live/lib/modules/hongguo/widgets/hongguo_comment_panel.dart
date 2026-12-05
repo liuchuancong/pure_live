@@ -264,7 +264,11 @@ final class _CommentsListState extends ConsumerState<_CommentsList> {
               ],
             ],
           ),
-        if (state.hasMore && state.loading)
+        // Only this pane's own episode's pagination shows here: the slot is
+        // station-wide (the player dock drives it too), and a foreign page in
+        // flight must not paint a stray spinner under another caption — the
+        // same ownership rule the rows, the error and the loading read by.
+        if (owned && state.hasMore && state.loading)
           const Center(child: DsSpinner(style: DsSpinnerStyle(size: 20)))
         else if (state.hasMore && items.isNotEmpty)
           // The panel docks inside the page's scrollable, whose scroll

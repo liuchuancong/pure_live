@@ -205,5 +205,6 @@
   "reservationsOnlineCount": "{count: int} online",
   "reservationsUpcomingCount": "{count: int} to air",
   "searchSuggestions": "Suggestions",
-  "loginSessionMissing": "The sign-in session did not come through, please try again"
+  "loginSessionMissing": "The sign-in session did not come through, please try again",
+  "loginVerifyBusy": "The previous sign-in check is still running; try again shortly"
 }

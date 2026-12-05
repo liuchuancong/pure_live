@@ -208,10 +208,11 @@ final class HongguoDanmakuController extends Notifier<HongguoDanmakuState> {
       final window = await ref.read(hongguoCommentClientProvider).danmaku(seriesId, episodeVid, start, durationMs);
       if (run != _generation) return;
       final merged = [...state.items, ...window.items]..sort((a, b) => a.$1.compareTo(b.$1));
+      // The client only ever answers a positive next window (the next ask's
+      // start, or the episode's own duration); the walk ends when the tick
+      // sees the chain run past the episode — a `nextMs <= 0` stop here had
+      // nothing it could fire on.
       state = HongguoDanmakuState(items: merged, nextMs: window.nextMs);
-      // The server ends the chain here — no more windows: the walk stops
-      // instead of re-asking the same empty window every tick.
-      if (window.nextMs <= 0) _poll?.cancel();
     } on Object catch (error) {
       if (run != _generation) return;
       state = HongguoDanmakuState(items: state.items, nextMs: start, error: hongguoFailureText(error));

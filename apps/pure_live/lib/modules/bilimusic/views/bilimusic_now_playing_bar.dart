@@ -522,7 +522,14 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
               child: DsSlider(
                 value: effectiveVolume,
                 semanticLabel: t.player.volume,
-                onChanged: (value) => unawaited(controller.setVolume(value)),
+                // Spoken as the percentage, and a drag out of a mute unmutes:
+                // the engine mutes by sending zero, so the drag would
+                // otherwise move the number while nothing gets heard.
+                semanticFormatter: (value) => '${(value * 100).round()}%',
+                onChanged: (value) async {
+                  await controller.setVolume(value);
+                  if (playback.muted && value > 0) await controller.setMuted(muted: false);
+                },
               ),
             ),
           ),

@@ -1209,7 +1209,14 @@ final class _FavoritesViewState extends ConsumerState<_FavoritesView> {
                         onRefresh: local ? null : () => ref.read(hongguoAccountFavoritesProvider.notifier).refresh(),
                         refreshError: local ? null : shelf.error,
                         emptyIcon: HongguoView.favorites.icon,
-                        emptyTitle: local ? t.hongguo.favoritesLocalEmpty : t.hongguo.favoritesAccountEmpty,
+                        // An active toolbar word that zeroes the wall speaks
+                        // for the filter, not the shelf — the shelf may hold
+                        // rows the word is hiding (rank's topic branch does
+                        // the same split).
+                        emptyTitle: filter != null
+                            ? t.common.empty
+                            : (local ? t.hongguo.favoritesLocalEmpty : t.hongguo.favoritesAccountEmpty),
+                        emptyDescription: filter != null ? t.hongguo.noResultsDescription : null,
                       );
                       if (filter == null) return grid;
                       return Column(
@@ -1469,7 +1476,10 @@ final class _HistoryViewState extends ConsumerState<_HistoryView> {
               loading: cloud.loading,
               error: cloud.error,
               emptyText: t.hongguo.historyAccountEmpty,
-              onRetry: () => ref.invalidate(hongguoAccountHistoryProvider),
+              // build() is idle — invalidate resets the shelf without
+              // asking again; refresh() is the verb the two sibling
+              // shelves retry through.
+              onRetry: () => unawaited(ref.read(hongguoAccountHistoryProvider.notifier).refresh()),
             ),
             _ => LayoutBuilder(
               builder: (context, constraints) {
@@ -1566,7 +1576,10 @@ final class _HistoryViewState extends ConsumerState<_HistoryView> {
                   isLoading: false,
                   onLoadMore: () async {},
                   emptyIcon: HongguoView.history.icon,
-                  emptyTitle: _watched == 0 ? t.hongguo.historyLocalEmpty : t.common.empty,
+                  // The watched chip or the toolbar's word hiding every row
+                  // speaks for the filter, not for the shelf itself.
+                  emptyTitle: filter != null || _watched != 0 ? t.common.empty : t.hongguo.historyLocalEmpty,
+                  emptyDescription: filter != null || _watched != 0 ? t.hongguo.noResultsDescription : null,
                 );
                 if (filter == null) return grid;
                 return Column(
@@ -1840,7 +1853,13 @@ final class _AccountViewState extends ConsumerState<_AccountView> {
     // read keeps its words on screen until the viewer asks again.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (!ref.read(hongguoAccountProvider).signedIn && !ref.read(hongguoLoginSessionProvider).polling) {
+      if (!ref.read(hongguoAccountProvider).signedIn) {
+        // The loop starts even while a poll left over from a torn-down view
+        // still holds `polling`: that flag clears when the ask settles, and
+        // skipping here would leave the code on screen with nobody polling
+        // it — a scan could never settle until a manual refresh. load()'s
+        // generation guard keeps a fresh code from being clobbered, and
+        // _poll ??= dedupes the loop itself.
         unawaited(ref.read(hongguoLoginSessionProvider.notifier).load());
         _startPolling();
       }
@@ -2478,10 +2497,15 @@ final class _SignInGateState extends ConsumerState<_SignInGate> {
       // last row clears the system gestures like the account gate does.
       return Center(
         child: SingleChildScrollView(
+          // The same gutter the module's shelves answer (`_hongguoPageInset`):
+          // the sign-in card sits on one page and the shelves on another, and
+          // two left edges at the same window is the mismatch the helper
+          // exists to prevent. Only the sides follow it; the top/bottom keep
+          // the card's breathing room.
           padding: EdgeInsets.fromLTRB(
+            _hongguoPageInset(context),
             DsSpace.s24,
-            DsSpace.s24,
-            DsSpace.s24,
+            _hongguoPageInset(context),
             DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
           ),
           child: const _QrLoginCard(),

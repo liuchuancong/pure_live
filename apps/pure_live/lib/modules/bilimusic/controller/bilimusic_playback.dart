@@ -105,8 +105,6 @@ final class BiliMusicSearchHandoffController extends Notifier<String?> {
     state = null;
     return word;
   }
-
-  void clear() => state = null;
 }
 
 final biliMusicSearchHandoffProvider = NotifierProvider<BiliMusicSearchHandoffController, String?>(
@@ -738,6 +736,13 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
       lyricName: '',
       lyricSource: BiliLyricSource.none,
     );
+    // The mirror wins the persist — a snapshot taken while the queue still
+    // had rows would be written back over the clear and the whole queue
+    // would walk in again at the next cold start. The pending debounce is
+    // cancelled with it: its own persist would read the same stale mirror.
+    _queueSave?.cancel();
+    _queueSave = null;
+    _lastQueueSnapshot = null;
     unawaited(_persistQueue());
   }
 
@@ -1157,15 +1162,28 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
       return;
     }
     try {
-      final extra = await client.playerExtra(bvid: song.bvid, cid: song.cid);
-      if (generation != _generation) return;
-      final tracks = extra.subtitles;
-      if (tracks.isNotEmpty) {
-        final track = _pickTrack(tracks, settings.subtitlePreference);
-        final lines = await client.subtitleLines(track.url);
+      // Queue neighbors built from list answers (charts, radio, discover,
+      // search) carry no cid — the subtitle ask refuses `cid <= 0` outright,
+      // so the archive's own words were silently skipped for every song
+      // reached through auto-next. Resolve the first part once, the same
+      // resolution `playPart` runs for the audio before this.
+      var cid = song.cid;
+      if (cid <= 0) {
+        final detail = await client.detail(song.bvid);
         if (generation != _generation) return;
-        state = state.copyWith(lyrics: lines, lyricName: track.languageName, lyricSource: BiliLyricSource.bilibili);
-        return;
+        cid = detail.parts.isEmpty ? 0 : detail.parts.first.cid;
+      }
+      if (cid > 0) {
+        final extra = await client.playerExtra(bvid: song.bvid, cid: cid);
+        if (generation != _generation) return;
+        final tracks = extra.subtitles;
+        if (tracks.isNotEmpty) {
+          final track = _pickTrack(tracks, settings.subtitlePreference);
+          final lines = await client.subtitleLines(track.url);
+          if (generation != _generation) return;
+          state = state.copyWith(lyrics: lines, lyricName: track.languageName, lyricSource: BiliLyricSource.bilibili);
+          return;
+        }
       }
     } on Object {
       // The archive said nothing usable; the lookup is next.

@@ -205,5 +205,6 @@
   "reservationsOnlineCount": "{count: int} 部在线",
   "reservationsUpcomingCount": "{count: int} 部待播",
   "searchSuggestions": "搜索建议",
-  "loginSessionMissing": "登录态没有下发，请重试"
+  "loginSessionMissing": "登录态没有下发，请重试",
+  "loginVerifyBusy": "上一次登录确认还在进行，请稍候再试"
 }

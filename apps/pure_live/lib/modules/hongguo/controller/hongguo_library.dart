@@ -446,6 +446,10 @@ final class HongguoLibraryController extends Notifier<HongguoLibraryState> {
     String? error;
     final client = ref.read(hongguoClientProvider);
     for (final series in due) {
+      // A favorite walk is one network round trip a row; a container torn
+      // down mid-walk must not keep writing rows after it (the downloads
+      // walker's UnmountedRefException note runs the same gate).
+      if (!ref.mounted) return;
       int? total;
       try {
         total = (await client.detail(series.seriesId)).meta.episodeCount;

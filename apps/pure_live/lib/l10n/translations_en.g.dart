@@ -1061,6 +1061,7 @@ class _Translations$hongguo$en extends Translations$hongguo$zh_CN {
 	@override String reservationsUpcomingCount({required int count}) => '${count} to air';
 	@override String get searchSuggestions => 'Suggestions';
 	@override String get loginSessionMissing => 'The sign-in session did not come through, please try again';
+	@override String get loginVerifyBusy => 'The previous sign-in check is still running; try again shortly';
 }
 
 // Path: huya
@@ -6288,6 +6289,7 @@ extension on TranslationsEn {
 			'hongguo.reservationsUpcomingCount' => ({required int count}) => '${count} to air',
 			'hongguo.searchSuggestions' => 'Suggestions',
 			'hongguo.loginSessionMissing' => 'The sign-in session did not come through, please try again',
+			'hongguo.loginVerifyBusy' => 'The previous sign-in check is still running; try again shortly',
 			'huya.home' => 'Home',
 			'huya.channels' => 'Channels',
 			'huya.rank' => 'Rankings',
@@ -6754,9 +6756,9 @@ extension on TranslationsEn {
 			'music.playerModeSwitch' => 'Player mode',
 			'music.playerModeStandard' => 'Standard',
 			'music.playerModeCover' => 'Cover',
-			'music.playerModeLyrics' => 'Lyrics',
 			_ => null,
 		} ?? switch (path) {
+			'music.playerModeLyrics' => 'Lyrics',
 			'music.uiSpectrum' => 'Playback spectrum',
 			'music.uiSpectrumDesc' => 'The live spectrum on the player page\'s stage',
 			'music.uiSpectrumStyle' => 'Spectrum style',
@@ -7268,9 +7270,9 @@ extension on TranslationsEn {
 			'music.eqFxReverb' => 'Reverb',
 			'music.eqFxReverbDesc' => 'aecho echo layering lays down a room\'s reverb tail.',
 			'music.eqFxPanner' => '3D surround',
-			'music.eqFxPannerDesc' => 'apulsator orbits the stereo image around the room.',
 			_ => null,
 		} ?? switch (path) {
+			'music.eqFxPannerDesc' => 'apulsator orbits the stereo image around the room.',
 			'music.eqFxPannerSpeed' => 'Orbit speed',
 			'music.eqFxPitch' => 'Pitch shift',
 			'music.eqFxPitchDesc' => 'asetrate shifts the pitch, atempo pays the tempo back.',
@@ -7782,9 +7784,9 @@ extension on TranslationsEn {
 			'recorder.startNowStarted' => 'Recording started',
 			'recorder.startNowOffline' => 'The room is not live',
 			'recorder.startNowNoStream' => 'No recordable line',
-			'recorder.startNowTimeout' => 'Reading the stream timed out',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.startNowTimeout' => 'Reading the stream timed out',
 			'recorder.startNowFailed' => ({required Object error}) => 'Could not start recording: ${error}',
 			'recorder.cacheBusy' => 'A recording is in progress (possibly in another window); the cache will not be cleared or trimmed now.',
 			'recorder.cacheOtherRoot' => 'A take is still writing to the old folder; this page\'s size, clear and automatic trimming cover the current folder only.',
@@ -8296,9 +8298,9 @@ extension on TranslationsEn {
 			'settings.dynamicColorDescription' => 'Builds the theme from the wallpaper or accent colour.',
 			'settings.themeColorTitle' => 'Accent colour',
 			'settings.themeColorPresets' => 'Presets',
-			'settings.themeColorCustom' => 'Custom colour',
 			_ => null,
 		} ?? switch (path) {
+			'settings.themeColorCustom' => 'Custom colour',
 			'settings.themeColorHex' => 'Hex colour',
 			'settings.themeColorHexInvalid' => 'Enter a 6- or 8-digit hex colour, such as #2196F3.',
 			'settings.themeColorHue' => 'Hue',
@@ -8810,9 +8812,9 @@ extension on TranslationsEn {
 			'settings.videoSyncAudio' => 'Audio clock (mpv default)',
 			'settings.videoSyncDisplayResample' => 'Display resample (smoothest, GPU heavy)',
 			'settings.videoSyncDisplayResampleVdrop' => 'Display resample + vdrop',
-			'settings.videoSyncDisplayResampleDrop' => 'Display resample + drop',
 			_ => null,
 		} ?? switch (path) {
+			'settings.videoSyncDisplayResampleDrop' => 'Display resample + drop',
 			'settings.videoSyncDisplayAdrop' => 'Display clock + adrop',
 			'settings.videoSyncDisplayVdrop' => 'Display clock + vdrop',
 			'settings.videoSyncDisplayDesync' => 'Display clock + desync',
@@ -9324,9 +9326,9 @@ extension on TranslationsEn {
 			'settings.storageFolderDefaultLabel' => 'Default',
 			'settings.storageFolderCustomLabel' => 'Custom',
 			'settings.storageFolderPickFailed' => 'Could not select a download folder',
-			'settings.storageFoldersResetFailed' => 'Restoring default folders failed',
 			_ => null,
 		} ?? switch (path) {
+			'settings.storageFoldersResetFailed' => 'Restoring default folders failed',
 			'settings.storageFolderPermissionHint' => 'The chosen folder is not writable. Grant storage access, or use the default folder.',
 			'settings.twitchLanguages' => 'Twitch directory languages',
 			'settings.twitchLanguagesDesc' => 'Show only streams in the chosen languages; none selected shows every language.',
@@ -9838,9 +9840,9 @@ extension on TranslationsEn {
 			'vod.pgcTitle' => 'Cinema',
 			'vod.pgcAnime' => 'Anime',
 			'vod.pgcMovie' => 'Movies',
-			'vod.pgcDocumentary' => 'Documentaries',
 			_ => null,
 		} ?? switch (path) {
+			'vod.pgcDocumentary' => 'Documentaries',
 			'vod.pgcGuochuang' => 'Guochuang',
 			'vod.pgcTv' => 'TV series',
 			'vod.pgcVariety' => 'Variety',

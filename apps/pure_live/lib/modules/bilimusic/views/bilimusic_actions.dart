@@ -409,7 +409,9 @@ final class BiliMusicEqQuickSheet extends ConsumerWidget {
                 '+$gainDb dB',
                 style: theme.typography.numeric(theme.typography.caption.copyWith(color: colors.textMuted)),
               ),
-              DsSwitch(value: enabled, onChanged: eq.enabled ? onToggle : null),
+              // The plain Row does not merge semantics (a DsListRow would),
+              // so the switch names itself or a reader hears a bare toggled.
+              DsSwitch(value: enabled, semanticLabel: label, onChanged: eq.enabled ? onToggle : null),
             ],
           ),
           DsSlider(

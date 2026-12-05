@@ -877,7 +877,7 @@ base class HongguoOfficialClient {
     if (code != null && code != 0) return null;
     final url = _cleanUrl(_str(data, 'main_url'));
     if (!url.startsWith('http')) return null;
-    final expire = (data['url_expire'] as num?)?.toInt() ?? 0;
+    final expire = _intOf(data['url_expire']) ?? 0;
     if (expire > 0 && expire < DateTime.now().millisecondsSinceEpoch ~/ 1000) return null;
     return HongguoRendition(quality: 0, codec: 'h264', url: url);
   }

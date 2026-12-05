@@ -718,9 +718,12 @@ final class HongguoDownloadsController extends Notifier<List<HongguoDownloadItem
         moved++;
       } on _MergeCancelled {
         break;
-      } on Object {
+      } on Object catch (failure) {
         // Before commit the source and row are untouched; after a persistence
         // failure both copies remain so a restart still has a valid source.
+        // The count alone would leave a disk-full invisible — the source
+        // delete above logs its own failure, so the copy path does too.
+        appLog.forCategory('hongguo.download').warning('merge failed', fields: {'error': '$failure'});
         failed++;
       } finally {
         if (temporary != null) await _delete(temporary);
@@ -968,7 +971,12 @@ final class HongguoDownloadsController extends Notifier<List<HongguoDownloadItem
           await responseSink?.close();
           responseSink = null;
           sink = null;
-          await scratch.delete();
+          // A fresh run lands here on the file's first window: the proxy
+          // answers a range-less ask for a whole small file with 200, and
+          // the scratch has not been opened yet — deleting a missing file
+          // throws and fails every retry of the task. The other resets sit
+          // behind guards that prove the file exists.
+          await _delete(scratch);
           received = 0;
         }
         total = transfer.total;

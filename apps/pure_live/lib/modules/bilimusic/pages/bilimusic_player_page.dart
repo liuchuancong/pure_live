@@ -945,6 +945,10 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
                     _drag ??
                     (total == Duration.zero ? 0 : (position.inMilliseconds / total.inMilliseconds).clamp(0.0, 1.0)),
                 semanticLabel: t.player.progress,
+                // Spoken as the clock the row shows, not the raw 0..1 the
+                // default announces — the music bar's progress reads this way
+                // (musicDurationText's bili twin is _clock).
+                semanticFormatter: (value) => _clock(total * value),
                 style: const DsSliderStyle(
                   height: 24,
                   trackHeight: 4,
@@ -1065,6 +1069,9 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
                 child: DsSlider(
                   value: effectiveVolume,
                   semanticLabel: t.player.volume,
+                  // Spoken as the percentage, not the raw 0..1 the default
+                  // announces — the music bar's same slider reads this way.
+                  semanticFormatter: (value) => '${(value * 100).round()}%',
                   style: const DsSliderStyle(
                     height: 24,
                     trackHeight: 3,
@@ -1073,7 +1080,13 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
                     thumbColor: OnVideoColors.foreground,
                     thumbSize: 10,
                   ),
-                  onChanged: (value) => unawaited(controller.setVolume(value)),
+                  onChanged: (value) async {
+                    await controller.setVolume(value);
+                    // Dragging out of a mute says "I want to hear it": the
+                    // engine mutes by sending zero, so without the unmute the
+                    // whole drag is audibly dead.
+                    if (playback.muted && value > 0) await controller.setMuted(muted: false);
+                  },
                 ),
               ),
           ],

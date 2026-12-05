@@ -132,10 +132,18 @@ final class _HongguoSeriesPageState extends ConsumerState<HongguoSeriesPage> {
           Expanded(
             child: _loading && detail == null
                 // The shelf's silhouette while the detail reads, not a bare
-                // spinner that reads as a stall.
-                ? const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: DsSpace.s24, vertical: DsSpace.s16),
-                    child: SkeletonRows(rows: 6),
+                // spinner that reads as a stall. The gutter is the page's own
+                // (`insetOf`): the loaded body answers the shell's published
+                // inset, and a skeleton on a deeper local guess would shift
+                // the left edge the moment the rows land.
+                ? Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      PageLayoutScope.insetOf(context),
+                      DsSpace.s16,
+                      PageLayoutScope.insetOf(context),
+                      DsSpace.s16,
+                    ),
+                    child: const SkeletonRows(rows: 6),
                   )
                 : _error != null && detail == null
                 ? Center(
@@ -451,12 +459,17 @@ final class _HongguoSeriesHeadState extends ConsumerState<HongguoSeriesHead> {
                       ),
                       child: Text(t.hongguo.cloudFavoriteOn),
                     ),
-                  DsButton.icon(
-                    variant: DsButtonVariant.ghost,
-                    size: DsSize.sm,
-                    semanticLabel: t.hongguo.share,
-                    onPressed: () => unawaited(_share()),
-                    icon: const DsIcon(DsIcons.share),
+                  // Icon-only buttons carry their own hover word: the icon
+                  // button ships no tooltip of its own.
+                  DsTooltip(
+                    message: t.hongguo.share,
+                    child: DsButton.icon(
+                      variant: DsButtonVariant.ghost,
+                      size: DsSize.sm,
+                      semanticLabel: t.hongguo.share,
+                      onPressed: () => unawaited(_share()),
+                      icon: const DsIcon(DsIcons.share),
+                    ),
                   ),
                 ],
               ),
