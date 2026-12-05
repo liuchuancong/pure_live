@@ -32,8 +32,9 @@ final class _StorageFoldersSectionState extends ConsumerState<StorageFoldersSect
   /// The pushed page's header slot, when the page has one.
   ValueNotifier<Widget?>? _slot;
 
-  /// The reset action as last handed to the slot; null when none was.
-  String? _published;
+  /// The reset action as last handed to the slot; a marker for dispose's
+  /// slot clear, not a gate.
+  bool _published = false;
 
   @override
   void didChangeDependencies() {
@@ -46,16 +47,19 @@ final class _StorageFoldersSectionState extends ConsumerState<StorageFoldersSect
     // The page outlives this pane only while this pane is gone with it: a
     // header left holding a dead action would press nothing.
     final slot = _slot;
-    if (slot != null && _published != null) slot.value = null;
+    if (slot != null && _published) slot.value = null;
     super.dispose();
   }
 
-  /// Hands [action] to the page header, once per signature; a header above
-  /// this body must not be rebuilt mid-layout.
-  void _publish(String? signature, Widget? action) {
+  /// Hands [action] to the page header on every body rebuild. Gating by the
+  /// list's emptiness would leave the header holding the first-built action,
+  /// whose localized words go stale across a locale switch; the notifier
+  /// only fires on instance change, so equal rebuilds cost one small header
+  /// pass (the order list's rule).
+  void _publish(Widget? action) {
     final slot = _slot;
-    if (slot == null || _published == signature) return;
-    _published = signature;
+    if (slot == null) return;
+    _published = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) slot.value = action;
     });
@@ -133,6 +137,18 @@ final class _StorageFoldersSectionState extends ConsumerState<StorageFoldersSect
 
   Future<void> _reset(BuildContext context, WidgetRef ref, StorageFolder folder) async {
     final t = context.t;
+    // The stored path is dropped for good — the viewer would have to find it
+    // in the file system again — so the reset asks first like the batch
+    // reset beside it and every other put-a-stored-value-away row.
+    final confirmed = await showAppConfirm(
+      context: context,
+      title: t.settings.storageFolderReset,
+      description: t.settings.storageFolderResetDescription,
+      confirmLabel: t.common.confirm,
+      cancelLabel: t.common.cancel,
+      destructive: true,
+    );
+    if (!confirmed || !context.mounted) return;
     try {
       await ref.read(storageFolderOverridesProvider.notifier).reset(folder);
     } on Object {
@@ -205,7 +221,7 @@ final class _StorageFoldersSectionState extends ConsumerState<StorageFoldersSect
       onPressed: overrides.isEmpty ? null : () => unawaited(_resetAll(context, ref)),
       child: Text(t.settings.storageFoldersResetAll),
     );
-    _publish('resetAll:${overrides.isEmpty}', resetAll);
+    _publish(resetAll);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s16,

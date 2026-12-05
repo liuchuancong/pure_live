@@ -356,6 +356,15 @@ String _intervalLabel(Translations t, int minutes) {
 /// only flash the placeholder back.
 final Future<PackageInfo> _packageInfo = PackageInfo.fromPlatform();
 
+/// The project home, the about pane's one external link: a viewer with no
+/// browser (a leanback box, a blocked handler) hears about it instead of a
+/// row that does nothing (the player guide's open-failed toast rule).
+Future<void> _openProjectPage(BuildContext context) async {
+  final ok = await launchUrl(Uri.parse(AboutPane._projectUrl), mode: LaunchMode.externalApplication);
+  if (ok || !context.mounted) return;
+  showDsToast(context: context, title: context.t.settings.externalLinkOpenFailed, status: DsStatus.danger);
+}
+
 /// The about pane: the app's name and version, the update check, the
 /// release history, the project home, and the open-source licences (the
 /// reference's about view, without an in-app installer: a release opens its
@@ -459,7 +468,7 @@ final class AboutPane extends ConsumerWidget {
               // The scheme is noise in a row; the browser still gets the full
               // address.
               description: const Text('github.com/liuchuancong/pure_live'),
-              onPressed: () => unawaited(launchUrl(Uri.parse(_projectUrl), mode: LaunchMode.externalApplication)),
+              onPressed: () => unawaited(_openProjectPage(context)),
             ),
             DsListRow(
               leading: const DsIcon(DsIcons.fileText),

@@ -794,7 +794,10 @@ final class _AppShellState extends ConsumerState<AppShell> {
                                       const SizedBox(width: DsSpace.s8),
                                       PageHeadActionsOverflow(actions: verbs, maxDirect: maxDirectVerbs),
                                     ],
-                                    if (logsGear) ...[const LogsSettingsButton(), const SizedBox(width: DsSpace.s8)],
+                                    // Leading-spaced like every other block:
+                                    // a trailing gap next to the toggle's own
+                                    // leading gap doubled the seam to 16.
+                                    if (logsGear) ...[const SizedBox(width: DsSpace.s8), const LogsSettingsButton()],
                                     if (themeToggle) ...[
                                       const SizedBox(width: DsSpace.s8),
                                       // The control's own default (44): the

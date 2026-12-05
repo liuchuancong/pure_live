@@ -1313,6 +1313,7 @@
   "storageFolderRestart": "重启应用后生效",
   "storageFolderPick": "选择目录",
   "storageFolderReset": "恢复默认",
+  "storageFolderResetDescription": "将丢弃该文件夹已存储的自定义位置，恢复为设备默认路径，需重新选择才能找回。",
   "storageFoldersResetAll": "全部恢复默认",
   "storageFoldersResetAllDescription": "将丢弃全部文件夹的自定义位置，恢复为默认存储路径。",
   "resetGroup": "重置",

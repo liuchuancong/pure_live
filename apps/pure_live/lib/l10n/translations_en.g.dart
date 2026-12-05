@@ -4346,6 +4346,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get storageFolderRestart => 'Takes effect after a restart';
 	@override String get storageFolderPick => 'Choose folder';
 	@override String get storageFolderReset => 'Use default';
+	@override String get storageFolderResetDescription => 'Drops this folder\'s stored custom location for good and follows the device default again; picking it again is the only way back.';
 	@override String get storageFoldersResetAll => 'Reset all folders';
 	@override String get storageFoldersResetAllDescription => 'Discards every custom folder location and restores the default storage paths.';
 	@override String get resetGroup => 'Reset';
@@ -9488,6 +9489,7 @@ extension on TranslationsEn {
 			'settings.storageFolderRestart' => 'Takes effect after a restart',
 			'settings.storageFolderPick' => 'Choose folder',
 			'settings.storageFolderReset' => 'Use default',
+			'settings.storageFolderResetDescription' => 'Drops this folder\'s stored custom location for good and follows the device default again; picking it again is the only way back.',
 			'settings.storageFoldersResetAll' => 'Reset all folders',
 			'settings.storageFoldersResetAllDescription' => 'Discards every custom folder location and restores the default storage paths.',
 			'settings.resetGroup' => 'Reset',
@@ -9849,9 +9851,9 @@ extension on TranslationsEn {
 			'vod.home' => 'Home',
 			'vod.personal' => 'Personal',
 			'vod.searchKindVideo' => 'Videos',
-			'vod.searchKindBangumi' => 'Anime',
 			_ => null,
 		} ?? switch (path) {
+			'vod.searchKindBangumi' => 'Anime',
 			'vod.searchKindCinema' => 'Films',
 			'vod.searchKindUser' => 'Users',
 			'vod.searchFilterTitle' => 'Filters',

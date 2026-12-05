@@ -356,17 +356,24 @@ final class _EdgeButton extends StatelessWidget {
           onPressed: enabled ? onPressed : null,
           builder: (context, states, _) {
             final hovered = enabled && states.contains(WidgetState.hovered);
-            return Container(
-              alignment: Alignment.center,
-              decoration: DsBoxDecoration(
-                color: colors.overlay,
-                borderRadius: BorderRadius.circular(_edgeButtonSide / 2),
-                shadows: [...theme.shadows.overlay, if (hovered) ...theme.shadows.surfaceRaised],
-              ),
-              child: DsIcon(
-                icon,
-                size: 18,
-                color: !enabled ? colors.textSubtle : (hovered ? colors.accent : colors.text),
+            // The circle's idle and focused looks are identical otherwise, so
+            // a keyboard or remote focus would land invisibly; the ring shows
+            // only while the keyboard is in use.
+            return DsFocusRing(
+              focused: states.contains(WidgetState.focused),
+              borderRadius: BorderRadius.circular(_edgeButtonSide / 2),
+              child: Container(
+                alignment: Alignment.center,
+                decoration: DsBoxDecoration(
+                  color: colors.overlay,
+                  borderRadius: BorderRadius.circular(_edgeButtonSide / 2),
+                  shadows: [...theme.shadows.overlay, if (hovered) ...theme.shadows.surfaceRaised],
+                ),
+                child: DsIcon(
+                  icon,
+                  size: 18,
+                  color: !enabled ? colors.textSubtle : (hovered ? colors.accent : colors.text),
+                ),
               ),
             );
           },

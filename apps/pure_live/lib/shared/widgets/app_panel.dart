@@ -10,8 +10,8 @@ const double kAppPanelContentFloor = 280;
 /// The app's panel: the kit's [DsPanel] with a floor under the content. A
 /// bottom sheet that hugs its content never drops below [minChildHeight]
 /// (pass 0 to keep the kit's hug); content taller than the floor grows the
-/// sheet as before, up to the sheet's share of the window. Side panels
-/// ignore the floor — they are the window's height already.
+/// sheet as before, up to the sheet's share of the window. The floor holds
+/// for side panels as well — only a [minChildHeight] of 0 drops it.
 class AppPanel extends StatelessWidget {
   /// Creates a panel.
   const AppPanel({

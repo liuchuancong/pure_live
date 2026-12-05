@@ -12548,6 +12548,9 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '恢复默认'
 	String get storageFolderReset => '恢复默认';
 
+	/// zh-CN: '将丢弃该文件夹已存储的自定义位置，恢复为设备默认路径，需重新选择才能找回。'
+	String get storageFolderResetDescription => '将丢弃该文件夹已存储的自定义位置，恢复为设备默认路径，需重新选择才能找回。';
+
 	/// zh-CN: '全部恢复默认'
 	String get storageFoldersResetAll => '全部恢复默认';
 
@@ -19285,6 +19288,7 @@ extension on Translations {
 			'settings.storageFolderRestart' => '重启应用后生效',
 			'settings.storageFolderPick' => '选择目录',
 			'settings.storageFolderReset' => '恢复默认',
+			'settings.storageFolderResetDescription' => '将丢弃该文件夹已存储的自定义位置，恢复为设备默认路径，需重新选择才能找回。',
 			'settings.storageFoldersResetAll' => '全部恢复默认',
 			'settings.storageFoldersResetAllDescription' => '将丢弃全部文件夹的自定义位置，恢复为默认存储路径。',
 			'settings.resetGroup' => '重置',
@@ -19646,9 +19650,9 @@ extension on Translations {
 			'vod.home' => '主页',
 			'vod.personal' => '个人',
 			'vod.searchKindVideo' => '视频',
-			'vod.searchKindBangumi' => '番剧',
 			_ => null,
 		} ?? switch (path) {
+			'vod.searchKindBangumi' => '番剧',
 			'vod.searchKindCinema' => '影视',
 			'vod.searchKindUser' => '用户',
 			'vod.searchFilterTitle' => '筛选',

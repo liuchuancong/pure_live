@@ -1313,6 +1313,7 @@
   "storageFolderRestart": "Takes effect after a restart",
   "storageFolderPick": "Choose folder",
   "storageFolderReset": "Use default",
+  "storageFolderResetDescription": "Drops this folder's stored custom location for good and follows the device default again; picking it again is the only way back.",
   "storageFoldersResetAll": "Reset all folders",
   "storageFoldersResetAllDescription": "Discards every custom folder location and restores the default storage paths.",
   "resetGroup": "Reset",

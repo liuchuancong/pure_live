@@ -109,21 +109,28 @@ final class HeroPlayDisc extends StatelessWidget {
                 : 1.0,
             duration: motion.toneDuration,
             curve: motion.toneCurve,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: colors.accent,
-                boxShadow: [
-                  BoxShadow(
-                    color: colors.accent.withValues(alpha: hovered ? 0.45 : 0.28),
-                    blurRadius: 16,
-                    offset: const Offset(0, 5),
-                  ),
-                ],
-              ),
-              child: SizedBox.square(
-                dimension: 52,
-                child: Center(child: DsIcon(DsIcons.play, size: 24, color: colors.onAccent)),
+            // The disc sits over media, so a hover tooltip stays away (the
+            // preview circle's media-surface rule) — but a keyboard or remote
+            // focus must still land visibly, ring included.
+            child: DsFocusRing(
+              focused: states.contains(WidgetState.focused),
+              borderRadius: BorderRadius.circular(26),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: colors.accent,
+                  boxShadow: [
+                    BoxShadow(
+                      color: colors.accent.withValues(alpha: hovered ? 0.45 : 0.28),
+                      blurRadius: 16,
+                      offset: const Offset(0, 5),
+                    ),
+                  ],
+                ),
+                child: SizedBox.square(
+                  dimension: 52,
+                  child: Center(child: DsIcon(DsIcons.play, size: 24, color: colors.onAccent)),
+                ),
               ),
             ),
           );

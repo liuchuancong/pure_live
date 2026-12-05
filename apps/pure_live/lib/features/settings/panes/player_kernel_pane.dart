@@ -421,12 +421,20 @@ final class _PlayerAdvancedSection extends ConsumerWidget {
           title: Text(t.settings.mpvDocs),
           description: Text(t.settings.mpvDocsDesc),
           showChevron: true,
-          onPressed: () =>
-              unawaited(launchUrl(Uri.parse('https://mpv.io/manual/'), mode: LaunchMode.externalApplication)),
+          onPressed: () => unawaited(_openMpvManual(context)),
         ),
       ],
     );
   }
+}
+
+/// mpv's manual, the pane's one external link: a viewer with no browser (a
+/// leanback box, a blocked handler) hears about it instead of a row that
+/// does nothing (the player guide's open-failed toast rule, same address).
+Future<void> _openMpvManual(BuildContext context) async {
+  final ok = await launchUrl(Uri.parse('https://mpv.io/manual/'), mode: LaunchMode.externalApplication);
+  if (ok || !context.mounted) return;
+  showDsToast(context: context, title: context.t.settings.externalLinkOpenFailed, status: DsStatus.danger);
 }
 
 Future<void> _resetMpvSettings(BuildContext context, WidgetRef ref) async {

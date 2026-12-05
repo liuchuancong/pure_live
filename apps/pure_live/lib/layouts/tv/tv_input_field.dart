@@ -139,6 +139,9 @@ final class _TvInputFieldState extends ConsumerState<TvInputField> {
           placeholder: widget.placeholder,
           semanticLabel: widget.semanticLabel,
           focusNode: widget.focusNode,
+          // The kit takes the keyboard itself; the TV branch's display claim
+          // below is the same promise.
+          autofocus: widget.autofocus,
         );
       }
       return DsTextField.multiline(
@@ -149,6 +152,7 @@ final class _TvInputFieldState extends ConsumerState<TvInputField> {
         maxLines: widget.maxLines,
         semanticLabel: widget.semanticLabel,
         focusNode: widget.focusNode,
+        autofocus: widget.autofocus,
       );
     }
     final colors = DsTheme.colorsOf(context);
