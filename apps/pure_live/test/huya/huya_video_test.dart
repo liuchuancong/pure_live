@@ -91,7 +91,11 @@ void main() {
         })
         ..route('rank/2168.html', (url) async => _fail())
         ..route('rank/1.html', (url) async {
-          return _ok(_ssr({'rankData': {'list': <Object?>[], 'total': 0}}));
+          return _ok(
+            _ssr({
+              'rankData': {'list': <Object?>[], 'total': 0},
+            }),
+          );
         });
       final oldBoard = http.hold('rank/2168.html');
       final container = ProviderContainer(overrides: [huyaVideoApiProvider.overrideWith((ref) => HuyaVideoApi(http))]);
@@ -343,7 +347,8 @@ void main() {
       final controller = container.read(huyaBrowseProvider.notifier);
 
       await controller.open();
-      await controller.walkInto('135'); // the shelf's channel
+      final group = container.read(huyaBrowseProvider).groups.firstWhere((entry) => entry.setId == 2);
+      await controller.selectChannel(group, group.channels.single); // the shelf's channel
       final state = container.read(huyaBrowseProvider);
       expect(state.groupId, 2); // the group that holds it leads the strip
       expect(state.channelId, '135');
@@ -443,9 +448,17 @@ void main() {
       expect(container.read(huyaBatchProvider).videos.single.id, '11');
       expect(container.read(huyaBatchProvider).page, 1);
 
-      await controller.exchange(channelId: '712', setId: 0); // another channel starts over
+      await controller.exchange(
+        channelId: '712',
+        setId: 0,
+        skipShownPage: true,
+      ); // the feed stands on the primed first page: past it
       expect(container.read(huyaBatchProvider).videos.single.id, '71');
-      expect(container.read(huyaBatchProvider).page, 1);
+      expect(container.read(huyaBatchProvider).page, 2);
+
+      await controller.exchange(channelId: '712', setId: 0); // the walk continues from where it stood
+      expect(container.read(huyaBatchProvider).videos.single.id, '71');
+      expect(container.read(huyaBatchProvider).page, 3);
     });
   });
 

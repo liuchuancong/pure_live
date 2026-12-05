@@ -487,8 +487,10 @@ final class VodLikeController extends Notifier<VodLikeState> {
     } on Object {
       if (!ref.mounted || generation != _generation) return;
       // The refusal puts back exactly what the flip replaced: a first read
-      // that had not answered yet goes back to unknown, so its late answer
-      // can still land — not to a definite "not liked" nobody confirmed.
+      // that had not answered yet goes back to unknown, not to a definite
+      // "not liked" nobody confirmed. That read's late answer cannot land —
+      // this flip stepped the generation it checks — so the verdict stays
+      // unknown until `reload` asks again.
       state = (liked: previous, loading: false);
       rethrow;
     } finally {
@@ -562,8 +564,10 @@ final class VodFollowUpController extends Notifier<VodFollowUpState> {
     } on Object {
       if (!ref.mounted || generation != _generation) return;
       // The refusal puts back exactly what the flip replaced: a first read
-      // that had not answered yet goes back to unknown, so its late answer
-      // can still land — not to a definite "not followed" nobody confirmed.
+      // that had not answered yet goes back to unknown, not to a definite
+      // "not followed" nobody confirmed. That read's late answer cannot
+      // land — this flip stepped the generation it checks — so the verdict
+      // stays unknown until `reload` asks again.
       state = (followed: previous, loading: false);
       rethrow;
     } finally {

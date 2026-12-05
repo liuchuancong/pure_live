@@ -106,14 +106,21 @@ String? vodQualityLabel(VodPlayInfo info, int qn) {
 
 /// The picture to show for [maxQuality]: the best definition that does not
 /// exceed it, AVC preferred, then HEVC, then AV1 — the order the engines can
-/// decode, not the order the ladder lists them in.
+/// decode, not the order the ladder lists them in. When every rendition
+/// exceeds the cap, the closest tier above it (its best decodable codec)
+/// stands in — the top rung would invert the ceiling the setting expresses.
 VodDashVideo? vodDashVideoOf(VodPlayInfo info, {required int maxQuality}) {
   if (info.videos.isEmpty) return null;
   final fitting = [
     for (final video in info.videos)
       if (video.quality <= maxQuality) video,
   ];
-  final pool = fitting.isEmpty ? [...info.videos] : fitting;
+  final pool = fitting.isEmpty
+      ? [
+          for (final video in info.videos)
+            if (video.quality == _closestQuality(info)) video,
+        ]
+      : fitting;
   int rank(VodDashVideo video) {
     final codec = video.codec.toLowerCase();
     final codecRank = video.codecId == 7 || codec.startsWith('avc')
@@ -131,4 +138,14 @@ VodDashVideo? vodDashVideoOf(VodPlayInfo info, {required int maxQuality}) {
 
   pool.sort((a, b) => rank(b).compareTo(rank(a)));
   return pool.first;
+}
+
+/// The closest tier above the viewer's cap: the ladder's lowest, for the
+/// nothing-fits fallback (the top rung would invert the ceiling).
+int _closestQuality(VodPlayInfo info) {
+  var lowest = info.videos.first.quality;
+  for (final video in info.videos) {
+    if (video.quality < lowest) lowest = video.quality;
+  }
+  return lowest;
 }

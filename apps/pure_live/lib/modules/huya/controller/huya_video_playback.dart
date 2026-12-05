@@ -162,7 +162,15 @@ final class HuyaVideoPlaybackController extends ArchivePlaybackController {
       await restoreRate();
       _ready = true;
     } on Object catch (failure) {
-      if (_current(generation)) error = failure;
+      if (_current(generation)) {
+        // Nothing is loaded: the pending resume ask is the failed open's
+        // own, and `selectQuality`'s refusal disarms it the same way — a
+        // standing _pending would test the next transport's acks against a
+        // target nothing is seeking to, and `record` would stay blocked.
+        _pending = null;
+        _lastSaved = session.playbackStream.value.position;
+        error = failure;
+      }
     } finally {
       if (_current(generation)) {
         busy = false;

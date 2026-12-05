@@ -205,7 +205,8 @@ final class _VodUploaderPageState extends ConsumerState<VodUploaderPage> with Ro
                   emptyIcon: DsIcons.circleUser,
                   emptyTitle: t.vod.uploaderEmptyTitle,
                   emptyDescription: t.vod.uploaderEmptyDescription,
-                  itemBuilder: (context, video) => VodVideoCard(video: video, onOpen: () => _openVideo(video)),
+                  itemBuilder: (context, video) =>
+                      VodVideoCard(video: video, onOpen: () => _openVideo(video), preview: true),
                 ),
               ),
             ],

@@ -140,6 +140,11 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   /// but the retry button must answer the pick the viewer made, not the
   /// one that was already on the screen.
   VodEpisode? _requestedEpisode;
+
+  /// The next episode's zero-second checkpoint owns the archive until that
+  /// episode opens: ticks and the way out must not write over it (the
+  /// video page's own next-part rule).
+  bool _nextEpisodeCheckpointPending = false;
   PlayerHandle? _attemptHandle;
   int _openGeneration = 0;
   int _openedGeneration = 0;
@@ -570,7 +575,10 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
       // The page's last position lands through the captured writer and
       // ladder; no `ref` read below this line.
       _savePosition(force: true);
-      if (handle != null && _presentationNotifier.modeOwnsWindow(_presentationMode)) {
+      // The video page's own gate: a phone's system PiP window survives the
+      // handle it points at unless the page leaves the mode on its way out —
+      // `modeOwnsWindow` answers false there and would leave it floating.
+      if (handle != null && _presentationMode != PresentationMode.normal) {
         unawaited(_presentationNotifier.exit(handle.id));
       }
     } on Object catch (error, stackTrace) {
@@ -628,6 +636,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
       _pendingEpisode = null;
       final episode = intent.episode;
       _requestedEpisode = episode;
+      _nextEpisodeCheckpointPending = false;
       // Checkpoint the source that actually reported a transport before its
       // identity is cleared; the requested episode has not opened yet. The
       // save must read before the open generation steps: its own guard
@@ -723,7 +732,10 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
         }
         if (!_isCurrentGeneration(generation)) return;
         final handle = await _kernel.create(
-          config: const PlayerConfig(name: 'vod-pgc'),
+          // The page's own volume and mute ride the opening config: a short
+          // blip at the engine's default can escape before the post-open set
+          // lands (the video page's own opening config).
+          config: PlayerConfig(name: 'vod-pgc', volume: _volume, muted: _effectivelyMuted),
           preferredBackend: ref.read(playerKernelBackendProvider).id,
         );
         if (!_isCurrentGeneration(generation)) {
@@ -855,6 +867,8 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   /// open-time write names the ladder's position; this one adds the
   /// where within the episode.
   void _savePosition({bool force = false, Duration? positionOverride, bool markDone = false}) {
+    // The next episode's zero-second checkpoint owns the archive until it opens.
+    if (_nextEpisodeCheckpointPending) return;
     final episode = _episodeOf(_openedIdentity);
     final transport = _transport;
     if (episode == null || transport == null || _openedGeneration != _openGeneration) return;
@@ -1321,13 +1335,47 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     final next = _episodeStepped(1);
     _seasonCompleted = next == null;
     _savePosition(force: true, markDone: _seasonCompleted);
+    if (next != null) {
+      // The continue card points past the episode that just ended — the
+      // video page's next-part stamp. A stamp must not wash away a place
+      // the viewer already holds in that episode (rewatching an earlier
+      // one would hand the archive back to its start), so the anchor
+      // decides; until the stamped episode opens, ticks stand down.
+      final detail = _seasonDetail;
+      final nextIndex = detail?.episodes.indexOf(next) ?? -1;
+      if (detail != null && nextIndex >= 0) {
+        final checkpoint = ref
+            .read(vodSeasonProgressProvider)
+            .where((entry) => entry.seasonId == '${widget.seasonId}')
+            .firstOrNull;
+        final fresh =
+            checkpoint == null || checkpoint.episodeIndex != nextIndex || (checkpoint.positionSeconds ?? 0) <= 15;
+        if (fresh) {
+          unawaited(
+            _progressNotifier.save(
+              seasonId: '${widget.seasonId}',
+              title: detail.title,
+              cover: detail.coverUrl,
+              episodeIndex: nextIndex,
+              total: detail.episodes.length,
+              positionSeconds: 0,
+            ),
+          );
+        }
+      }
+      _nextEpisodeCheckpointPending = true;
+    }
     switch (ref.read(vodPlaybackSettingsProvider).finish) {
       case VodFinishAction.pause:
         break;
       case VodFinishAction.nextPart:
         if (next != null) _startCountdown(next);
       case VodFinishAction.exit:
-        if (mounted) context.pop();
+        // The more container rides a dialog route over this page: popping
+        // whatever is topmost would close the panel and leave the page —
+        // the configured "leave on finish" quietly doing nothing. Exit
+        // only when this page's own route is the one on top.
+        if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) context.pop();
       case VodFinishAction.playRelated:
         if (next == null) return;
         unawaited(_openEpisode(next));
@@ -1518,6 +1566,12 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
           state.isPlaying && duration > Duration.zero && state.position + const Duration(seconds: 15) < duration;
       if (reengaged && (_countdown > 0 || _finished)) {
         _cancelCountdown();
+        // Rewatching stands the whole finish down — including the season
+        // completion (whose mark would otherwise keep the series off the
+        // continue card through an unfinished rewatch) and the next
+        // episode's stamp, whose episode the viewer is not going to.
+        _nextEpisodeCheckpointPending = false;
+        _seasonCompleted = false;
         setState(() => _finished = false);
       }
       setState(() {
@@ -1551,7 +1605,13 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
             _dashAudioFallbackPending = true;
             if (!_opening) unawaited(_fallbackDashAudio(handle, generation));
           } else {
-            setState(() => _error = error.message);
+            // The engine's words are diagnostics, not copy: the page's own
+            // words stand in the bar while the log keeps the detail.
+            vodSeasonLog.warning(
+              'playback engine failed',
+              fields: {'seasonId': '${widget.seasonId}', 'error': error.message},
+            );
+            setState(() => _error = t.vod.playerActionFailed);
           }
         case PlayerAdapterCompleted():
           if (_openedGeneration == generation && _openedIdentity != null) unawaited(_handleFinished());
@@ -1596,7 +1656,9 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
           cid: cid,
           title: season?.title ?? episode.title,
           part: episode.title,
-          index: position >= 0 ? position + 1 : 1,
+          // The episode's own number (specials count differently from the
+          // ladder), the ladder's rung only where the source gave none.
+          index: int.tryParse(episode.index) ?? (position >= 0 ? position + 1 : 1),
           parts: episodes.isEmpty ? 1 : episodes.length,
           qn: ref.read(vodDownloadQualityProvider).qn,
           cover: episode.coverUrl?.toString() ?? season?.coverUrl?.toString() ?? '',
@@ -2207,41 +2269,45 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
       body = _page(season);
     }
     final tv = device.isTv;
+    // The watch lock stands the keyboard down with the gestures — a lock a
+    // keyboard could still drive would not be one (the video page's rule):
+    // only the way out of the page stays.
+    final locked = _locked;
     final page = PlayerBarTier(
       tv: tv,
       child: CallbackShortcuts(
         bindings: {
-          const SingleActivator(LogicalKeyboardKey.space): _togglePlay,
-          const SingleActivator(LogicalKeyboardKey.keyF): _toggleFullscreen,
-          const SingleActivator(LogicalKeyboardKey.f11): _toggleWindowFullscreen,
+          if (!locked) const SingleActivator(LogicalKeyboardKey.space): _togglePlay,
+          if (!locked) const SingleActivator(LogicalKeyboardKey.keyF): _toggleFullscreen,
+          if (!locked) const SingleActivator(LogicalKeyboardKey.f11): _toggleWindowFullscreen,
           // The stream's own figures: the key every player answers to.
-          if (!tv)
+          if (!tv && !locked)
             const SingleActivator(LogicalKeyboardKey.keyI): () =>
                 ref.read(playerStatsVisibleProvider.notifier).toggle(),
           // A remote's arrows belong to the focus walk while the chrome is up.
           // When it is down they only raise it, the same contract as the archive
           // page; a desktop keyboard keeps the seek and volume steps.
-          if (tv && !_controlsVisible) ...{
+          if (tv && !locked && !_controlsVisible) ...{
             const SingleActivator(LogicalKeyboardKey.arrowUp): _wake,
             const SingleActivator(LogicalKeyboardKey.arrowDown): _wake,
             const SingleActivator(LogicalKeyboardKey.arrowLeft): _wake,
             const SingleActivator(LogicalKeyboardKey.arrowRight): _wake,
             const SingleActivator(LogicalKeyboardKey.select): _wake,
           },
-          if (!tv)
+          if (!tv && !locked)
             const SingleActivator(LogicalKeyboardKey.arrowLeft): () {
               _wake();
               _keySeek(-1);
             },
-          if (!tv)
+          if (!tv && !locked)
             const SingleActivator(LogicalKeyboardKey.arrowRight): () {
               _wake();
               _keySeek(1);
             },
-          if (!tv) const SingleActivator(LogicalKeyboardKey.arrowUp): _nudgeUp,
-          if (!tv) const SingleActivator(LogicalKeyboardKey.arrowDown): _nudgeDown,
-          if (!tv) const SingleActivator(LogicalKeyboardKey.comma): () => unawaited(_stepSpeed(-1)),
-          if (!tv) const SingleActivator(LogicalKeyboardKey.period): () => unawaited(_stepSpeed(1)),
+          if (!tv && !locked) const SingleActivator(LogicalKeyboardKey.arrowUp): _nudgeUp,
+          if (!tv && !locked) const SingleActivator(LogicalKeyboardKey.arrowDown): _nudgeDown,
+          if (!tv && !locked) const SingleActivator(LogicalKeyboardKey.comma): () => unawaited(_stepSpeed(-1)),
+          if (!tv && !locked) const SingleActivator(LogicalKeyboardKey.period): () => unawaited(_stepSpeed(1)),
           const SingleActivator(LogicalKeyboardKey.escape): _leave,
         },
         child: Focus(

@@ -337,6 +337,12 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   bool _archiveCompleted = false;
   bool _nextPartCheckpointPending = false;
 
+  /// The pick the drain last consumed. The failure path resets [_part] to
+  /// the part that was playing (its checkpoint is the honest state), but the
+  /// retry button must answer the pick the viewer made, not the one that
+  /// was already on the screen (the season page's own `_requestedEpisode`).
+  VodPart? _requestedPart;
+
   /// The Android background-playback gate and the handle it paused.
   BackgroundPlaybackGate? _backgroundGate;
   PlayerId? _backgroundPausedHandle;
@@ -847,6 +853,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   Future<void> _openPart(VodPart part, {int? qn, double? resume, bool resumeExplicit = false}) async {
     if (!mounted || _disposed) return;
     _pendingPart = (part: part, qn: qn, resume: resume, resumeExplicit: resumeExplicit);
+    _requestedPart = part;
     if (_opening) return;
     await _drainPartOpens();
   }
@@ -1437,7 +1444,10 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   }
 
   void _retryOpen() {
-    final part = _part ?? _detail?.parts.firstOrNull;
+    // After a failed switch the failure alert's retry answers the pick the
+    // viewer made — the fallback reset [_part] to what was playing, but
+    // that part is not what the tap asked for.
+    final part = (_error != null ? _requestedPart : null) ?? _part ?? _detail?.parts.firstOrNull;
     if (part == null) return;
     final resume = _retryResume ?? _resumeFor(part);
     unawaited(_openPart(part, resume: resume));

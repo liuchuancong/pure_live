@@ -310,7 +310,11 @@ final class HuyaBrowseController extends Notifier<HuyaBrowseState> {
           request.key: (
             videos: open.videos,
             nextPage: open.nextPage,
-            hasMore: false,
+            // The walk keeps its future (the uploader walk's rule): dropping
+            // hasMore would end the list at the last good page, and the only
+            // retry would be a refresh that trades the whole shelf for its
+            // first page.
+            hasMore: open.hasMore,
             loading: false,
             loaded: true,
             error: failureOf,
@@ -406,6 +410,10 @@ final class HuyaRankState {
 
 /// The station's ranking surface.
 final class HuyaRankController extends Notifier<HuyaRankState> {
+  /// Unchanged answers per board, the browse walk's own counter: two in a
+  /// row end the walk even when the station still claims more.
+  final Map<String, int> _stagnant = {};
+
   @override
   HuyaRankState build() => const HuyaRankState();
 
@@ -477,10 +485,16 @@ final class HuyaRankController extends Notifier<HuyaRankState> {
         final seen = {for (final video in merged) video.id};
         merged.addAll(answer.videos.where((video) => seen.add(video.id)));
       }
+      // The walk ends after two unchanged pages even if the station still
+      // claims more (the browse walk's rule): a board whose listing ignores
+      // its page argument cannot spin the grid's load-more.
+      final fresh = page == 1 || merged.length > state.videos.length;
+      final stagnant = fresh ? 0 : (_stagnant[boardId] ?? 0) + 1;
+      _stagnant[boardId] = stagnant;
       state = state.copyWith(
         videos: List<HuyaVideo>.unmodifiable(merged),
         nextPage: answer.page + 1,
-        hasMore: answer.hasMore,
+        hasMore: answer.hasMore && stagnant < 2,
         loading: false,
         videosAsked: page == 1 ? true : null,
         updatedAt: answer.updatedAt,
@@ -488,10 +502,13 @@ final class HuyaRankController extends Notifier<HuyaRankState> {
     } on Object catch (failure) {
       if (!ref.mounted || state.boardId != boardId) return;
       // The refusal is an answer too: it settles the first-page ask, and the
-      // grid's retry verb is the way back.
+      // grid's retry verb is the way back. The walk keeps its future (the
+      // uploader walk's rule) — dropping hasMore would end the list at the
+      // last good page, and the only retry would be a refresh that trades
+      // the whole board for its first page.
       state = state.copyWith(
         loading: false,
-        hasMore: false,
+        hasMore: state.hasMore,
         error: _failure(failure),
         videosAsked: page == 1 ? true : null,
       );
@@ -522,9 +539,6 @@ final class HuyaSearchState {
 
   /// The last failure.
   final VodFailure? error;
-
-  /// Whether a word has been searched.
-  bool get ran => query.isNotEmpty;
 }
 
 /// The station's search: one answer per word, no paging.
@@ -548,9 +562,6 @@ final class HuyaSearchController extends Notifier<HuyaSearchState> {
       state = HuyaSearchState(query: trimmed, error: _failure(failure));
     }
   }
-
-  /// Forgets the answer, so the page returns to its own content.
-  void clear() => state = const HuyaSearchState();
 }
 
 /// The station's search answer.
@@ -988,12 +999,15 @@ final class HuyaBatchController extends Notifier<HuyaBatchState> {
   HuyaBatchState build() => const HuyaBatchState();
 
   /// Reads the next batch for [channelId]; another channel — or another
-  /// shelf of the same channel — starts at page one.
-  Future<void> exchange({required String channelId, required int setId}) async {
+  /// shelf of the same channel — starts at page one. [skipShownPage] says
+  /// the shelf's feed already stands on the listing's primed first page,
+  /// so that first press starts past it instead of handing back what the
+  /// viewer is looking at.
+  Future<void> exchange({required String channelId, required int setId, bool skipShownPage = false}) async {
     if (channelId.isEmpty || state.loading) return;
     final sameBatch = state.channelId == channelId && state.setId == setId;
     final kept = sameBatch ? state.videos : const <HuyaVideo>[];
-    final keptPage = sameBatch ? state.page : 0;
+    final keptPage = sameBatch ? state.page : (skipShownPage ? 1 : 0);
     final start = keptPage + 1;
     state = HuyaBatchState(channelId: channelId, setId: setId, videos: kept, page: keptPage, loading: true);
     try {

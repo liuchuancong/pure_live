@@ -250,7 +250,9 @@ final class VodHistoryController extends Notifier<List<VodHistoryEntry>> {
       (keys) {
         if (!keys.any((key) => key.startsWith(kVodProgressPrefix))) return;
         _reload?.cancel();
-        _reload = Timer(const Duration(milliseconds: 800), () => state = _read());
+        _reload = Timer(const Duration(milliseconds: 800), () {
+          if (ref.mounted) state = _read();
+        });
       },
       onError: (Object _) {
         // A watch stream that dies leaves the shelf on its last read; the
@@ -603,7 +605,9 @@ final class VodSeasonProgressController extends Notifier<List<VodSeasonProgress>
       (keys) {
         if (!keys.any((key) => key.startsWith(kVodSeasonProgressPrefix))) return;
         _reload?.cancel();
-        _reload = Timer(const Duration(milliseconds: 800), () => state = _read());
+        _reload = Timer(const Duration(milliseconds: 800), () {
+          if (ref.mounted) state = _read();
+        });
       },
       onError: (Object _) {
         // A watch stream that dies leaves the shelf on its last read; the

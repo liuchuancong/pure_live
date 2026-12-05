@@ -253,9 +253,14 @@ final class _VodAppLoginDialogState extends ConsumerState<_VodAppLoginDialog> {
           ? const Center(child: DsIcon(DsIcons.cloudOff, size: 40, color: InkOnColor.inkMuted))
           : const SizedBox(width: 28, height: 28, child: DsSpinner());
     }
-    if (_expired) {
-      // The code aged out but is still on the field: a veil says so, the
-      // way the scanned veil does — the stale picture never invites a scan.
+    if (_expired || _failure != null) {
+      // The code aged out — or the polls gave up under it — while it is
+      // still on the field: a veil says so, the way the scanned veil does.
+      // The stale picture never invites a scan, because nothing polls
+      // behind it any more: a phone's confirmation would silently do
+      // nothing. The expiry's word wins when both stand.
+      final failure = _failure;
+      final expired = _expired;
       return Stack(
         fit: StackFit.expand,
         children: [
@@ -266,10 +271,15 @@ final class _VodAppLoginDialogState extends ConsumerState<_VodAppLoginDialog> {
               mainAxisSize: MainAxisSize.min,
               spacing: DsSpace.s8,
               children: [
-                const DsIcon(DsIcons.clock, size: 40, color: InkOnColor.inkMuted),
+                if (expired || failure == null)
+                  const DsIcon(DsIcons.clock, size: 40, color: InkOnColor.inkMuted)
+                else
+                  const DsIcon(DsIcons.cloudOff, size: 40, color: InkOnColor.inkMuted),
                 Text(
-                  t.vod.appLoginExpired,
+                  expired || failure == null ? t.vod.appLoginExpired : t.vod.appLoginFailed(message: failure),
                   textAlign: TextAlign.center,
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
                   style: DsTheme.of(context).typography.caption.copyWith(color: InkOnColor.ink),
                 ),
               ],

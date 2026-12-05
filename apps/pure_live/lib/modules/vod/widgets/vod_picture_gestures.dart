@@ -129,8 +129,13 @@ final class _VodPictureGesturesState extends State<VodPictureGestures> {
               onHorizontalDragUpdate: !answers || widget.onScrub == null
                   ? null
                   : (move) => widget.onScrub!(move.delta.dx, width),
-              onHorizontalDragEnd: !answers || widget.onScrubEnd == null ? null : (_) => widget.onScrubEnd!(true),
-              onHorizontalDragCancel: !answers || widget.onScrubEnd == null ? null : () => widget.onScrubEnd!(false),
+              // The end and cancel of a gesture already in flight stay wired
+              // however `enabled` flips mid-gesture: a lock (or a dying
+              // handle) that silenced them would strand the scrub's chip and
+              // never release the long-press speed hold — the page would sit
+              // at the boost rate until the next part.
+              onHorizontalDragEnd: widget.onScrubEnd == null ? null : (_) => widget.onScrubEnd!(true),
+              onHorizontalDragCancel: widget.onScrubEnd == null ? null : () => widget.onScrubEnd!(false),
               onVerticalDragStart: !answers || widget.onAdjustStart == null
                   ? null
                   : (start) => widget.onAdjustStart!(width <= 0 ? 0.5 : start.localPosition.dx / width),
@@ -138,8 +143,8 @@ final class _VodPictureGesturesState extends State<VodPictureGestures> {
                   ? null
                   : (move) => widget.onAdjust!(move.delta.dy),
               onLongPressStart: !answers || widget.onHold == null ? null : (_) => widget.onHold!(true),
-              onLongPressEnd: !answers || widget.onHold == null ? null : (_) => widget.onHold!(false),
-              onLongPressCancel: !answers || widget.onHold == null ? null : () => widget.onHold!(false),
+              onLongPressEnd: widget.onHold == null ? null : (_) => widget.onHold!(false),
+              onLongPressCancel: widget.onHold == null ? null : () => widget.onHold!(false),
               // What the page floats under the pointer's own layer — a hover
               // that keeps the bar, a picture of its own. It is laid out, not
               // merely carried: a widget kept in a field draws nothing, and a

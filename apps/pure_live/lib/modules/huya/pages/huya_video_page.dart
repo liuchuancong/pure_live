@@ -241,7 +241,16 @@ final class _HomeViewState extends ConsumerState<_HomeView> {
           loading: batch.loading,
           onPressed: batch.loading
               ? null
-              : () => unawaited(batchController.exchange(channelId: shelf.channelId, setId: shelf.setId)),
+              // The feed stands on the listing's primed first page when it
+              // has rows: the first press starts past it, so the spinner
+              // never hands back what the viewer is already looking at.
+              : () => unawaited(
+                  batchController.exchange(
+                    channelId: shelf.channelId,
+                    setId: shelf.setId,
+                    skipShownPage: videos.isNotEmpty,
+                  ),
+                ),
           leading: const DsIcon(DsIcons.shuffle, size: 15),
           child: Text(t.huya.exchange),
         ),
@@ -436,6 +445,9 @@ final class _ChannelsView extends ConsumerWidget {
       onChanged: (order) => unawaited(controller.selectOrder(order)),
     );
     final channelStrip = ShaderMask(
+      // The strip's end fades under the order control beside it. A dstIn
+      // mask reads only the shader's alpha — the whites here are the mask
+      // idiom's constant, not theme ink.
       shaderCallback: (bounds) => const LinearGradient(
         begin: AlignmentDirectional.centerStart,
         end: AlignmentDirectional.centerEnd,

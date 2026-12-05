@@ -103,7 +103,9 @@ final class _HuyaDownloadsPageState extends ConsumerState<HuyaDownloadsPage> {
         .length;
     final finishedBytes = tasks.fold<int>(
       0,
-      (sum, task) => sum + (task.phase == HuyaDownloadPhase.done ? task.total : 0),
+      // A chunked answer's task keeps the -1 sentinel for its unknown total;
+      // the row caption guards it, so the sum does too.
+      (sum, task) => sum + (task.phase == HuyaDownloadPhase.done && task.total > 0 ? task.total : 0),
     );
     final speed = tasks.fold<int>(0, (sum, task) => sum + task.speed);
     final finishedCount = tasks.where((task) => task.phase == HuyaDownloadPhase.done).length;

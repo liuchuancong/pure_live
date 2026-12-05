@@ -42,7 +42,9 @@ final class HuyaDownloadsPane extends ConsumerWidget {
         .length;
     final finishedBytes = tasks.fold<int>(
       0,
-      (sum, task) => sum + (task.phase == HuyaDownloadPhase.done ? task.total : 0),
+      // A chunked answer's task keeps the -1 sentinel for its unknown total;
+      // the row caption guards it, so the sum does too.
+      (sum, task) => sum + (task.phase == HuyaDownloadPhase.done && task.total > 0 ? task.total : 0),
     );
     // The queue is one row and one tap away, on the station's own 下载管理
     // page: this pane drew the same videos a second time, with a weaker

@@ -23,7 +23,9 @@ String vodDownloadFileName({
   String clip(String value, int max) =>
       value.length <= max ? value : String.fromCharCodes(value.runes.take(max)).trim();
   final raw = parts > 1 ? '${clip(title, 80)} - P$index ${clip(part, 30)}' : clip(title, 120);
-  final clean = raw.replaceAll(RegExp(r'[\\/:*?"<>|\r\n\t]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+  // The whole C0 control range, not just the line breaks: Windows rejects
+  // every one of them in a path (errno 123).
+  final clean = raw.replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
   final name = clean.isEmpty ? 'bilibili_$index' : clean;
   // The container is name material too: keep its letters and digits alone,
   // so a URL's query string that leaked into an extension can never ride

@@ -209,7 +209,12 @@ final class _PagedCardGridState<T> extends State<PagedCardGrid<T>> {
     // a thumb never learned to aim a pager, and the page edges only break
     // the scroll. The rule lives here, so every feed that pages inherits it.
     if (PageLayoutScope.isNarrow(context)) {
-      return _grid(items: widget.items, hasMore: widget.hasMore, onLoadMore: () => widget.onLoadMore(), pages: false);
+      // The pager's display pages run the filter on the wide branch; the
+      // narrow feed hands the list straight through, so it filters here —
+      // the inline bar's word must hold on a phone the same as anywhere.
+      final filter = widget.itemFilter;
+      final shown = filter == null ? widget.items : widget.items.where(filter).toList();
+      return _grid(items: shown, hasMore: widget.hasMore, onLoadMore: () => widget.onLoadMore(), pages: false);
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
