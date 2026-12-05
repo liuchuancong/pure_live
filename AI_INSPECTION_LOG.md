@@ -145,6 +145,30 @@ search_page(1.7k)+search其余(1.9k) 共 ~12.3k 行，主会话对全部报告�
 
 ### 未做运行时视觉验证，等用户构建后实测。
 
+### 收口补记（并行执行器侧对账，同日）
+
+同窗口另一执行器与本执行器并行在同一轮次 B 工作，其本侧在途 hunk 在本执行器 commit 时点一并
+带入（第五循环 G 轮先例），如实并档：
+
+- **favorites 工具栏窄口径缺 text-scale 子句**（favorites_page.dart，已随本节 commit 落地）：
+  `narrow` 只问 `isNarrow`，同行 popular/areas/history/search 四页均有
+  `|| AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21`——大字号时不折叠动词进头部行，
+  `Expanded(DsTabs)+PlatformWallButton+LayoutToggle+刷新` 同行挤压；补齐同款子句（与上节
+  "筛选钮 narrow 单一变量"同文件并行改动，各自独立成立）。
+- **history `record` 冷启动等待店铺打开**（history_repository.dart，已随本节 commit 落地）：
+  `.value ?? await .future` 形态在 riverpod 3.4.3 下过不了空安全分析（`record` 可空接收器），
+  收敛为 `await ref.read(historyRepositoryProvider.future)`（core/modifiers/future.dart:44
+  `Future<ValueT>` 非空，backup_repository.dart:403 同款先例），语义与上节 "history P2×2" 第一
+  项一致。
+- **上会话在途 areas/history 11 文件**：本执行器逐项核实完整（调用方 try/on Object+toast 对
+  throw 门、`JsonStore.flush` 接口与两实现、`current.areas` await 前捕获、total==0 由调用方
+  `records.isEmpty` 门守住、`entries()` 加载已 `toLocal()`、`categoriesFilter` slang 生成与
+  `areas_top_bar_actions.dart` 零引用），收编判定与上节一致，无分歧项。
+- 检查过无需改动留档（本侧独立通读）：popular_page/popular_controller/room_card/room_card_menu、
+  search_page 全文/search_scope/search_capability/web_search_page/room_search_picker、
+  follow_tags_pane/follow_tag_picker、live_alerts（covered 现行版作用域正确）、area_rooms_page、
+  history_page 全文——与上节"核实后不改"清单零冲突。
+
 ## 轮次 A（第六循环）：music 第六遍 — 2026-12-05
 
 提交：本条所在 commit（本会话实修 6 文件 + 收编上会话在途 8 文件 + 同窗口第二执行器 7 文件与
