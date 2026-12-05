@@ -386,5 +386,11 @@ Future<String?> handleMusicDeeplink(Ref ref, String link) async {
     return null;
   } on MusicDeeplinkException catch (error) {
     return error.message;
+  } on Object catch (error) {
+    // The searches, the playlist fetch and the engine calls throw their own
+    // failures — the contract above only holds if they land here too, and
+    // the most common way a link fails (a dead network) is exactly one of
+    // those.
+    return '$error';
   }
 }

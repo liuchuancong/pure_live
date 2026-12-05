@@ -5933,6 +5933,9 @@ class Translations$music$zh_CN {
 	/// zh-CN: '移除该均衡节点'
 	String get eqRemoveNode => '移除该均衡节点';
 
+	/// zh-CN: '移除后该节点无法找回，需要重新调出。'
+	String get eqRemoveNodeConfirm => '移除后该节点无法找回，需要重新调出。';
+
 	/// zh-CN: '移除该预设'
 	String get eqRemovePreset => '移除该预设';
 
@@ -5956,6 +5959,9 @@ class Translations$music$zh_CN {
 
 	/// zh-CN: '该分类下暂无歌单'
 	String get onlineEmpty => '该分类下暂无歌单';
+
+	/// zh-CN: '这个音源没有提供可浏览的标签'
+	String get onlineNoTags => '这个音源没有提供可浏览的标签';
 
 	/// zh-CN: '歌单加载失败'
 	String get onlineLoadFailed => '歌单加载失败';
@@ -6110,6 +6116,9 @@ class Translations$music$zh_CN {
 	/// zh-CN: '清理换源歌曲缓存'
 	String get cacheSwapsClear => '清理换源歌曲缓存';
 
+	/// zh-CN: '这将清除全部换源记录，歌曲回到各平台的默认结果，是否确认清理？'
+	String get cacheSwapsConfirm => '这将清除全部换源记录，歌曲回到各平台的默认结果，是否确认清理？';
+
 	/// zh-CN: '歌词数量：'
 	String get cacheLyricLabel => '歌词数量：';
 
@@ -6131,6 +6140,9 @@ class Translations$music$zh_CN {
 	/// zh-CN: '清除未能保存，请重试。'
 	String get libraryClearFailed => '清除未能保存，请重试。';
 
+	/// zh-CN: '歌单未能保存，请重试。'
+	String get playlistWriteFailed => '歌单未能保存，请重试。';
+
 	/// zh-CN: '将移除所有已结束任务（含失败与已取消）的记录，已下载的文件不受影响。'
 	String get downloadClearEndedBody => '将移除所有已结束任务（含失败与已取消）的记录，已下载的文件不受影响。';
 
@@ -6145,6 +6157,9 @@ class Translations$music$zh_CN {
 
 	/// zh-CN: '请输入开放 API 服务端口'
 	String get openApiPortHint => '请输入开放 API 服务端口';
+
+	/// zh-CN: '端口需在 1 – 65535 之间'
+	String get portInvalid => '端口需在 1 – 65535 之间';
 
 	/// zh-CN: '允许来自局域网的访问'
 	String get openApiLan => '允许来自局域网的访问';
@@ -17075,6 +17090,7 @@ extension on Translations {
 			'music.eqCompare' => '按住试听原始声音',
 			'music.eqCompareHeld' => '正在播放原始声音——松开恢复',
 			'music.eqRemoveNode' => '移除该均衡节点',
+			'music.eqRemoveNodeConfirm' => '移除后该节点无法找回，需要重新调出。',
 			'music.eqRemovePreset' => '移除该预设',
 			'music.eqRemovePresetConfirm' => ({required Object name}) => '「${name}」将从我的预设中移除，此操作无法撤销。',
 			'music.eqResetConfirm' => '所有频段与预放增益将归零，未保存为预设的手调曲线会丢失。',
@@ -17083,6 +17099,7 @@ extension on Translations {
 			'music.songlistTabOnline' => '在线歌单',
 			'music.onlineUnsupported' => '当前音乐源不支持在线歌单',
 			'music.onlineEmpty' => '该分类下暂无歌单',
+			'music.onlineNoTags' => '这个音源没有提供可浏览的标签',
 			'music.onlineLoadFailed' => '歌单加载失败',
 			'music.onlineImport' => '导入歌单',
 			'music.onlineImported' => ({required Object count, required Object name}) => '已导入 ${count} 首到「${name}」',
@@ -17134,6 +17151,7 @@ extension on Translations {
 			'music.cacheCleanButton' => '清理',
 			'music.cacheSwapsLabel' => '换源歌曲信息数量：',
 			'music.cacheSwapsClear' => '清理换源歌曲缓存',
+			'music.cacheSwapsConfirm' => '这将清除全部换源记录，歌曲回到各平台的默认结果，是否确认清理？',
 			'music.cacheLyricLabel' => '歌词数量：',
 			'music.cacheLyricClear' => '清理歌词缓存',
 			'music.cacheOverrideLabel' => '关联歌词数量：',
@@ -17141,11 +17159,13 @@ extension on Translations {
 			'music.cacheOverrideConfirm' => '这将清理所有歌曲已关联的歌词，是否确认清理？',
 			'music.cacheCleared' => '已清理',
 			'music.libraryClearFailed' => '清除未能保存，请重试。',
+			'music.playlistWriteFailed' => '歌单未能保存，请重试。',
 			'music.downloadClearEndedBody' => '将移除所有已结束任务（含失败与已取消）的记录，已下载的文件不受影响。',
 			'music.openApi' => '开放 API',
 			'music.openApiEnable' => '启用开放 API 服务',
 			'music.openApiPort' => '服务端口',
 			'music.openApiPortHint' => '请输入开放 API 服务端口',
+			'music.portInvalid' => '端口需在 1 – 65535 之间',
 			'music.openApiLan' => '允许来自局域网的访问',
 			'music.openApiAddress' => '服务地址',
 			'music.openApiCopy' => '复制',
@@ -17565,13 +17585,13 @@ extension on Translations {
 			'recorder.scheduleDayThu' => '四',
 			'recorder.scheduleDayFri' => '五',
 			'recorder.scheduleDaySat' => '六',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.scheduleDaySun' => '日',
 			'recorder.scheduleSaved' => '定时窗口已保存',
 			'recorder.startNowStarted' => '已开始录制',
 			'recorder.startNowOffline' => '直播间未开播',
 			'recorder.startNowNoStream' => '没有可录制的线路',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.startNowTimeout' => '读取直播流超时',
 			'recorder.startNowFailed' => ({required Object error}) => '无法开始录制：${error}',
 			'recorder.cacheBusy' => '有录制任务正在进行（可能在另一个窗口），缓存不会被清理或自动裁剪。',
@@ -18079,13 +18099,13 @@ extension on Translations {
 			'settings.themeSeedSystem' => '跟随系统取色',
 			'settings.themeSeedDescription' => '用于按钮、选中态和强调色。',
 			'settings.themeSeedDynamic' => '跟随系统动态取色',
+			_ => null,
+		} ?? switch (path) {
 			'settings.themeSeedDynamicDescription' => '开启时由系统取色，关闭可自选。',
 			'settings.dynamicColor' => '动态取色',
 			'settings.dynamicColorDescription' => '用系统壁纸或强调色生成主题。',
 			'settings.themeColorTitle' => '主题色',
 			'settings.themeColorPresets' => '预设颜色',
-			_ => null,
-		} ?? switch (path) {
 			'settings.themeColorCustom' => '自定义颜色',
 			'settings.themeColorHex' => '十六进制颜色',
 			'settings.themeColorHexInvalid' => '请输入 6 位或 8 位十六进制颜色，例如 #2196F3。',
@@ -18593,13 +18613,13 @@ extension on Translations {
 			'settings.audioOutputAlsa' => 'ALSA（Linux 直通，可能独占声卡）',
 			'settings.audioOutputPipewire' => 'PipeWire（Linux 新声音栈）',
 			'settings.audioOutputNull' => 'null（不输出声音，静音调试）',
+			_ => null,
+		} ?? switch (path) {
 			'settings.videoSync' => '视频同步模式 (--video-sync)',
 			'settings.videoSyncDesc' => '显示重采样最平滑，更吃 GPU。',
 			'settings.videoSyncAudio' => '音频时钟（mpv 默认）',
 			'settings.videoSyncDisplayResample' => '显示重采样（最平滑，吃 GPU）',
 			'settings.videoSyncDisplayResampleVdrop' => '显示重采样 + 视频丢帧',
-			_ => null,
-		} ?? switch (path) {
 			'settings.videoSyncDisplayResampleDrop' => '显示重采样 + 整帧丢弃',
 			'settings.videoSyncDisplayAdrop' => '显示时钟 + 音频丢样',
 			'settings.videoSyncDisplayVdrop' => '显示时钟 + 视频丢帧',
@@ -19107,13 +19127,13 @@ extension on Translations {
 			'settings.backgroundPreviewMedia' => '预览',
 			'settings.backgroundCopyColor' => '复制色值',
 			'settings.backgroundCopyGradient' => '复制渐变',
+			_ => null,
+		} ?? switch (path) {
 			'settings.backgroundCopyAddress' => '复制地址',
 			'settings.backgroundDownloadFailed' => '下载失败',
 			'settings.cacheRefreshThumbnails' => '刷新缩略图',
 			'settings.cacheRefreshThumbnailsDesc' => '清空封面、头像与图标缓存。',
 			'settings.cacheRefreshThumbnailsDone' => '缩略图已刷新',
-			_ => null,
-		} ?? switch (path) {
 			'settings.storageFolderDefaultLabel' => '默认',
 			'settings.storageFolderCustomLabel' => '自定义',
 			'settings.storageFolderPickFailed' => '无法选择下载目录',
@@ -19621,13 +19641,13 @@ extension on Translations {
 			'vod.searchKindBangumi' => '番剧',
 			'vod.searchKindCinema' => '影视',
 			'vod.searchKindUser' => '用户',
+			_ => null,
+		} ?? switch (path) {
 			'vod.searchFilterTitle' => '筛选',
 			'vod.fans' => '粉丝',
 			'vod.videoCount' => '视频',
 			'vod.refresh' => '刷新',
 			'vod.regionEmptyDescription' => '这个分区暂时没有推荐视频。',
-			_ => null,
-		} ?? switch (path) {
 			'vod.pgcTitle' => '影视',
 			'vod.pgcAnime' => '番剧',
 			'vod.pgcMovie' => '电影',

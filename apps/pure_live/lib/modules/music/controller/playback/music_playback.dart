@@ -243,6 +243,12 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
   String? _erroredSkipKey;
   int _erroredSkipIndex = -1;
   int _erroredSkips = 0;
+
+  // The warning's own dedup, separate from the skip bookkeeping above: with
+  // the auto-skip off the skip fields never set, and deduplicating the log
+  // on them would repeat the warning every tick.
+  String? _erroredLogKey;
+  int _erroredLogIndex = -1;
   String? _lyricOverrideKey;
   String? _sessionTrackKey;
   bool _engineSessionBound = false;
@@ -298,6 +304,8 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
     _erroredSkipKey = null;
     _erroredSkipIndex = -1;
     _erroredSkips = 0;
+    _erroredLogKey = null;
+    _erroredLogIndex = -1;
     _lyricOverrideKey = null;
     _sessionTrackKey = null;
     _engineSessionBound = false;
@@ -1304,9 +1312,6 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
     }
   }
 
-  /// Whether the desktop lyric overlay is on screen.
-  bool get desktopLyricVisible => _desktopLyric?.visible ?? false;
-
   /// Whether the overlay ignores pointer input.
   bool get desktopLyricLocked => ref.read(musicDesktopLyricsSettingsProvider).desktopLyricLocked;
 
@@ -1566,6 +1571,8 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
     if (next.error == null || track == null) {
       _erroredSkipKey = null;
       _erroredSkips = 0;
+      _erroredLogKey = null;
+      _erroredLogIndex = -1;
 
       return;
     }
@@ -1577,7 +1584,10 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
     // once per position visit, before the skip logic moves the queue along.
     // An error state lingers across ticks, and a log outside this guard
     // would repeat it every tick.
-    if (!repeated) {
+    final loggedBefore = _erroredLogKey == key && _erroredLogIndex == next.index;
+    if (!loggedBefore) {
+      _erroredLogKey = key;
+      _erroredLogIndex = next.index;
       appLog
           .forCategory('music.playback')
           .warning('the engine errored on a track', fields: {'track': track.title, 'error': '${next.error}'});

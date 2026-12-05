@@ -245,8 +245,10 @@ final class _MusicPlaylistGridState<T> extends ConsumerState<MusicPlaylistGrid<T
   /// The page the viewer asked for; a shorter list reads as its first.
   int _asked = 1;
 
-  /// How many display pages the accumulated list fills whole.
-  int get _inHandPages => widget.items.length ~/ widget.pageSize;
+  /// How many display pages the accumulated list fills — a partial tail is
+  /// its own page, or the few songs past the last whole page would have no
+  /// page to live on (and a list of 31–59 would never grow a pager at all).
+  int get _inHandPages => (widget.items.length / widget.pageSize).ceil();
 
   /// The page actually shown: [_asked] pulled back into the list's range.
   int get _page {
@@ -287,7 +289,7 @@ final class _MusicPlaylistGridState<T> extends ConsumerState<MusicPlaylistGrid<T
     setState(() => _asked = next);
   }
 
-  Widget _grid(List<T> items, {required bool paged, bool hasMore = false}) {
+  Widget _grid(List<T> items, {bool hasMore = false}) {
     final refresh = widget.onRefresh;
     final collection = NotificationListener<ScrollNotification>(
       onNotification: (notification) {
@@ -385,14 +387,14 @@ final class _MusicPlaylistGridState<T> extends ConsumerState<MusicPlaylistGrid<T
     final wide = PageLayoutScope.isPaging(context);
     // The grid keeps the page's gutter, the live module's measure.
     final inset = PageLayoutScope.insetOf(context);
-    if (!wide) return _grid(widget.items, paged: false, hasMore: widget.hasMore);
+    if (!wide) return _grid(widget.items, hasMore: widget.hasMore);
     final end = _page * widget.pageSize;
     final shown = widget.items.length <= end ? widget.items : widget.items.sublist(0, end);
     final moreInHand = widget.items.length > end;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(child: _grid(shown, paged: true, hasMore: moreInHand || widget.hasMore)),
+        Expanded(child: _grid(shown, hasMore: moreInHand || widget.hasMore)),
         // A collection that fills one page never grows a pager.
         if (_inHandPages + (widget.hasMore ? 1 : 0) > 1)
           Padding(

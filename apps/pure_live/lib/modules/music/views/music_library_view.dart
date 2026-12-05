@@ -181,7 +181,9 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
   /// past the hand asks the source and only moves when the page arrived.
   Future<void> _goToPage(int next, {required MusicSearchController controller}) async {
     final songs = ref.read(musicSearchProvider).songs;
-    final inHand = songs.length ~/ _pageSize;
+    // A partial tail is its own page — the remainder past the last whole
+    // page has no other way onto the screen.
+    final inHand = (songs.length / _pageSize).ceil();
     // Pages the pager can reach are at most one past the hand, so anything
     // before the shown page is already in hand and moves without a request.
     if (next == _pageOf(songs.length) || next > inHand + 1) return;
@@ -447,6 +449,7 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
               resultsHead(),
               Expanded(
                 child: ListView.builder(
+                  key: const PageStorageKey('music-search-results'),
                   // The table shares the head's page gutter (the bare rows'
                   // own s12 sits inside it) and keeps a bottom the glass
                   // bar can clear — the module's two fixed tab pages set
@@ -476,7 +479,10 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
         );
       } else {
         final start = (page - 1) * _pageSize;
-        final pageCount = state.songs.length ~/ _pageSize + (state.hasMore ? 1 : 0);
+        // The ceiling, not the floor: a merged 'all' answer rarely stops on a
+        // whole page, and the remainder rows are unreachable without one more
+        // page number.
+        final pageCount = (state.songs.length / _pageSize).ceil() + (state.hasMore ? 1 : 0);
         body = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -487,6 +493,7 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
                   resultsHead(),
                   Expanded(
                     child: ListView.builder(
+                      key: const PageStorageKey('music-search-results'),
                       // Same gutter-and-bottom form as the narrow results
                       // table — the paged wide one keeps the head's edge.
                       padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),

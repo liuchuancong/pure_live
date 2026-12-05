@@ -330,6 +330,7 @@ final class MusicChartItems extends ConsumerWidget {
                 ),
               )
             : ListView.builder(
+                key: const PageStorageKey('music-charts'),
                 padding: EdgeInsets.fromLTRB(
                   PageLayoutScope.insetOf(context),
                   0,

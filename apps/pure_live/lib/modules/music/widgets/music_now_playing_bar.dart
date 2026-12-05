@@ -1111,7 +1111,10 @@ final class _BarProgressState extends ConsumerState<_BarProgress> {
       child: LayoutBuilder(
         builder: (context, constraints) => GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTapDown: total <= 0 ? null : (details) => seekTo(details.localPosition.dx / constraints.maxWidth),
+          // The tap commits on tap-up, after the arena settles: on tap-down
+          // a finger that lands here to fling the stage above would already
+          // have moved the song before the scroll took the gesture away.
+          onTapUp: total <= 0 ? null : (details) => seekTo(details.localPosition.dx / constraints.maxWidth),
           onHorizontalDragUpdate: total <= 0
               ? null
               : (details) => setState(() => _drag = (details.localPosition.dx / constraints.maxWidth).clamp(0.0, 1.0)),

@@ -318,6 +318,12 @@ final class _ToggleSourceDialogState extends ConsumerState<_ToggleSourceDialog> 
         source.id: musicSourceDisplayName(t, settings.sourceNameType, source.id, source.name),
     };
     final candidates = _answers[_source] ?? const <audio.MusicTrack>[];
+    // The empty tab names its reason. `_source` is the '' sentinel when no
+    // platform answered with a track — every search failed or came back
+    // empty — and that default view must read as a failed search too, not
+    // as "no results": the dialog's own rule about what a fold to empty
+    // swears, kept for the tab the viewer lands on first.
+    final failedTab = _failedSources.contains(_source) || (_source.isEmpty && _failedSources.isNotEmpty);
     return AppDialog(
       title: Text(t.music.toggleSource),
       description: Column(
@@ -355,12 +361,12 @@ final class _ToggleSourceDialogState extends ConsumerState<_ToggleSourceDialog> 
                       spacing: DsSpace.s8,
                       children: [
                         Text(
-                          _failedSources.contains(_source) ? t.music.toggleSourceFailed : t.music.toggleSourceEmpty,
+                          failedTab ? t.music.toggleSourceFailed : t.music.toggleSourceEmpty,
                           style: theme.typography.body.copyWith(color: colors.textMuted),
                         ),
                         // A failed source can be asked again; a genuinely
                         // empty one cannot — the verb only shows on failure.
-                        if (_failedSources.contains(_source))
+                        if (failedTab)
                           DsButton(
                             variant: DsButtonVariant.secondary,
                             size: DsSize.sm,

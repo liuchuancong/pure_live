@@ -2093,6 +2093,7 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get eqCompare => 'Hold to hear the original';
 	@override String get eqCompareHeld => 'Playing the original — release to restore';
 	@override String get eqRemoveNode => 'Remove this equalizer node';
+	@override String get eqRemoveNodeConfirm => 'A removed node cannot be brought back — retune it if it was a mistake.';
 	@override String get eqRemovePreset => 'Remove this preset';
 	@override String eqRemovePresetConfirm({required Object name}) => '"${name}" will be removed from my presets. This cannot be undone.';
 	@override String get eqResetConfirm => 'Every band and the preamp go back to zero; a hand-tuned curve not saved as a preset is lost.';
@@ -2101,6 +2102,7 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get songlistTabOnline => 'Online';
 	@override String get onlineUnsupported => 'The current source does not serve online playlists';
 	@override String get onlineEmpty => 'No playlists under this tag';
+	@override String get onlineNoTags => 'This source offers no browsable tags';
 	@override String get onlineLoadFailed => 'Could not load the playlist';
 	@override String get onlineImport => 'Import';
 	@override String onlineImported({required Object count, required Object name}) => 'Imported ${count} songs into “${name}”';
@@ -2152,6 +2154,7 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get cacheCleanButton => 'Clear';
 	@override String get cacheSwapsLabel => 'Source-swapped songs:';
 	@override String get cacheSwapsClear => 'Clear source-swapped songs';
+	@override String get cacheSwapsConfirm => 'This clears every remembered source swap; songs fall back to each platform\'s own result. Continue?';
 	@override String get cacheLyricLabel => 'Cached lyrics:';
 	@override String get cacheLyricClear => 'Clear lyric cache';
 	@override String get cacheOverrideLabel => 'Associated lyrics:';
@@ -2159,11 +2162,13 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get cacheOverrideConfirm => 'This clears every song\'s associated lyric. Continue?';
 	@override String get cacheCleared => 'Cleared';
 	@override String get libraryClearFailed => 'The clear could not be saved; try again.';
+	@override String get playlistWriteFailed => 'The playlist could not be saved; try again.';
 	@override String get downloadClearEndedBody => 'Removes every ended task\'s entry — completed, failed or cancelled; the downloaded files are not touched.';
 	@override String get openApi => 'Open API';
 	@override String get openApiEnable => 'Enable Open API service';
 	@override String get openApiPort => 'Service Port';
 	@override String get openApiPortHint => 'Please enter the Open API service port';
+	@override String get portInvalid => 'The port must be between 1 and 65535';
 	@override String get openApiLan => 'Allow access from LAN';
 	@override String get openApiAddress => 'Service Address';
 	@override String get openApiCopy => 'Copy';
@@ -7292,6 +7297,7 @@ extension on TranslationsEn {
 			'music.eqCompare' => 'Hold to hear the original',
 			'music.eqCompareHeld' => 'Playing the original — release to restore',
 			'music.eqRemoveNode' => 'Remove this equalizer node',
+			'music.eqRemoveNodeConfirm' => 'A removed node cannot be brought back — retune it if it was a mistake.',
 			'music.eqRemovePreset' => 'Remove this preset',
 			'music.eqRemovePresetConfirm' => ({required Object name}) => '"${name}" will be removed from my presets. This cannot be undone.',
 			'music.eqResetConfirm' => 'Every band and the preamp go back to zero; a hand-tuned curve not saved as a preset is lost.',
@@ -7300,6 +7306,7 @@ extension on TranslationsEn {
 			'music.songlistTabOnline' => 'Online',
 			'music.onlineUnsupported' => 'The current source does not serve online playlists',
 			'music.onlineEmpty' => 'No playlists under this tag',
+			'music.onlineNoTags' => 'This source offers no browsable tags',
 			'music.onlineLoadFailed' => 'Could not load the playlist',
 			'music.onlineImport' => 'Import',
 			'music.onlineImported' => ({required Object count, required Object name}) => 'Imported ${count} songs into “${name}”',
@@ -7351,6 +7358,7 @@ extension on TranslationsEn {
 			'music.cacheCleanButton' => 'Clear',
 			'music.cacheSwapsLabel' => 'Source-swapped songs:',
 			'music.cacheSwapsClear' => 'Clear source-swapped songs',
+			'music.cacheSwapsConfirm' => 'This clears every remembered source swap; songs fall back to each platform\'s own result. Continue?',
 			'music.cacheLyricLabel' => 'Cached lyrics:',
 			'music.cacheLyricClear' => 'Clear lyric cache',
 			'music.cacheOverrideLabel' => 'Associated lyrics:',
@@ -7358,11 +7366,13 @@ extension on TranslationsEn {
 			'music.cacheOverrideConfirm' => 'This clears every song\'s associated lyric. Continue?',
 			'music.cacheCleared' => 'Cleared',
 			'music.libraryClearFailed' => 'The clear could not be saved; try again.',
+			'music.playlistWriteFailed' => 'The playlist could not be saved; try again.',
 			'music.downloadClearEndedBody' => 'Removes every ended task\'s entry — completed, failed or cancelled; the downloaded files are not touched.',
 			'music.openApi' => 'Open API',
 			'music.openApiEnable' => 'Enable Open API service',
 			'music.openApiPort' => 'Service Port',
 			'music.openApiPortHint' => 'Please enter the Open API service port',
+			'music.portInvalid' => 'The port must be between 1 and 65535',
 			'music.openApiLan' => 'Allow access from LAN',
 			'music.openApiAddress' => 'Service Address',
 			'music.openApiCopy' => 'Copy',
@@ -7782,13 +7792,13 @@ extension on TranslationsEn {
 			'recorder.scheduleDayThu' => 'Thu',
 			'recorder.scheduleDayFri' => 'Fri',
 			'recorder.scheduleDaySat' => 'Sat',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.scheduleDaySun' => 'Sun',
 			'recorder.scheduleSaved' => 'Schedule window saved',
 			'recorder.startNowStarted' => 'Recording started',
 			'recorder.startNowOffline' => 'The room is not live',
 			'recorder.startNowNoStream' => 'No recordable line',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.startNowTimeout' => 'Reading the stream timed out',
 			'recorder.startNowFailed' => ({required Object error}) => 'Could not start recording: ${error}',
 			'recorder.cacheBusy' => 'A recording is in progress (possibly in another window); the cache will not be cleared or trimmed now.',
@@ -8296,13 +8306,13 @@ extension on TranslationsEn {
 			'settings.themeSeedSystem' => 'Follow the system accent',
 			'settings.themeSeedDescription' => 'Drives buttons, selection and emphasis.',
 			'settings.themeSeedDynamic' => 'Follow the system\'s dynamic colour',
+			_ => null,
+		} ?? switch (path) {
 			'settings.themeSeedDynamicDescription' => 'On, the system picks the seed; off, you do.',
 			'settings.dynamicColor' => 'Dynamic colour',
 			'settings.dynamicColorDescription' => 'Builds the theme from the wallpaper or accent colour.',
 			'settings.themeColorTitle' => 'Accent colour',
 			'settings.themeColorPresets' => 'Presets',
-			_ => null,
-		} ?? switch (path) {
 			'settings.themeColorCustom' => 'Custom colour',
 			'settings.themeColorHex' => 'Hex colour',
 			'settings.themeColorHexInvalid' => 'Enter a 6- or 8-digit hex colour, such as #2196F3.',
@@ -8810,13 +8820,13 @@ extension on TranslationsEn {
 			'settings.audioOutputAlsa' => 'ALSA (Linux, may claim the card)',
 			'settings.audioOutputPipewire' => 'PipeWire (Linux new stack)',
 			'settings.audioOutputNull' => 'null (no audio, silent debugging)',
+			_ => null,
+		} ?? switch (path) {
 			'settings.videoSync' => 'Video sync mode (--video-sync)',
 			'settings.videoSyncDesc' => 'Display resampling is smoothest; costs GPU.',
 			'settings.videoSyncAudio' => 'Audio clock (mpv default)',
 			'settings.videoSyncDisplayResample' => 'Display resample (smoothest, GPU heavy)',
 			'settings.videoSyncDisplayResampleVdrop' => 'Display resample + vdrop',
-			_ => null,
-		} ?? switch (path) {
 			'settings.videoSyncDisplayResampleDrop' => 'Display resample + drop',
 			'settings.videoSyncDisplayAdrop' => 'Display clock + adrop',
 			'settings.videoSyncDisplayVdrop' => 'Display clock + vdrop',
@@ -9324,13 +9334,13 @@ extension on TranslationsEn {
 			'settings.backgroundPreviewMedia' => 'Preview',
 			'settings.backgroundCopyColor' => 'Copy color value',
 			'settings.backgroundCopyGradient' => 'Copy gradient',
+			_ => null,
+		} ?? switch (path) {
 			'settings.backgroundCopyAddress' => 'Copy address',
 			'settings.backgroundDownloadFailed' => 'Download failed',
 			'settings.cacheRefreshThumbnails' => 'Refresh thumbnails',
 			'settings.cacheRefreshThumbnailsDesc' => 'Clears cover, avatar and icon caches.',
 			'settings.cacheRefreshThumbnailsDone' => 'Thumbnails refreshed',
-			_ => null,
-		} ?? switch (path) {
 			'settings.storageFolderDefaultLabel' => 'Default',
 			'settings.storageFolderCustomLabel' => 'Custom',
 			'settings.storageFolderPickFailed' => 'Could not select a download folder',
@@ -9838,13 +9848,13 @@ extension on TranslationsEn {
 			'vod.searchKindBangumi' => 'Anime',
 			'vod.searchKindCinema' => 'Films',
 			'vod.searchKindUser' => 'Users',
+			_ => null,
+		} ?? switch (path) {
 			'vod.searchFilterTitle' => 'Filters',
 			'vod.fans' => 'Followers',
 			'vod.videoCount' => 'Videos',
 			'vod.refresh' => 'Refresh',
 			'vod.regionEmptyDescription' => 'This region has no recommendations right now.',
-			_ => null,
-		} ?? switch (path) {
 			'vod.pgcTitle' => 'Cinema',
 			'vod.pgcAnime' => 'Anime',
 			'vod.pgcMovie' => 'Movies',

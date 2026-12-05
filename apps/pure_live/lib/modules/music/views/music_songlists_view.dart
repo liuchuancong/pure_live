@@ -206,7 +206,11 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
     );
     field.dispose();
     if (name == null || name.trim().isEmpty || !mounted) return;
-    await ref.read(musicPlaylistsProvider.notifier).rename(playlist.id, name);
+    final renamed = await ref.read(musicPlaylistsProvider.notifier).rename(playlist.id, name);
+    if (renamed || !mounted) return;
+    // A rename that cannot be written must not read as done — the row keeps
+    // its old name and the viewer gets the reason.
+    showDsToast(context: context, title: t.music.playlistWriteFailed, status: DsStatus.danger);
   }
 
   Future<void> _downloadAll(MusicPlaylist playlist) async {
@@ -235,13 +239,16 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
       destructive: true,
     );
     if (!confirmed || !mounted) return;
-    await ref.read(musicPlaylistsProvider.notifier).clear(playlist.id);
-    if (mounted) {
-      showDsToast(
-        context: context,
-        title: t.music.playlistClearDone(name: playlist.name),
-      );
+    final cleared = await ref.read(musicPlaylistsProvider.notifier).clear(playlist.id);
+    if (!mounted) return;
+    if (!cleared) {
+      showDsToast(context: context, title: t.music.libraryClearFailed, status: DsStatus.danger);
+      return;
     }
+    showDsToast(
+      context: context,
+      title: t.music.playlistClearDone(name: playlist.name),
+    );
   }
 
   Future<void> _delete(MusicPlaylist playlist) async {
@@ -255,14 +262,19 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
       destructive: true,
     );
     if (!confirmed || !mounted) return;
-    await ref.read(musicPlaylistsProvider.notifier).delete(playlist.id);
-    if (mounted) {
-      setState(() {
-        _openId = null;
-        _selecting = false;
-        _selected.clear();
-      });
+    final deleted = await ref.read(musicPlaylistsProvider.notifier).delete(playlist.id);
+    if (!mounted) return;
+    if (!deleted) {
+      // The write failed, so the shelf keeps the list — leaving the detail
+      // view would strand the viewer on a page that is still there.
+      showDsToast(context: context, title: t.music.playlistWriteFailed, status: DsStatus.danger);
+      return;
     }
+    setState(() {
+      _openId = null;
+      _selecting = false;
+      _selected.clear();
+    });
   }
 
   /// Reads a playlist file the viewer picked; a `.lxmc` list backup lands
@@ -535,8 +547,12 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
     field.dispose();
     final position = int.tryParse(answer?.trim() ?? '');
     if (position == null || !mounted) return;
-    await ref.read(musicPlaylistsProvider.notifier).moveTracksTo(playlist.id, tracks, position);
+    final moved = await ref.read(musicPlaylistsProvider.notifier).moveTracksTo(playlist.id, tracks, position);
     if (!mounted) return;
+    if (!moved) {
+      showDsToast(context: context, title: t.music.playlistWriteFailed, status: DsStatus.danger);
+      return;
+    }
     _setSelecting(selecting: false);
   }
 
@@ -555,8 +571,14 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
       destructive: true,
     );
     if (!confirmed || !mounted) return;
-    await ref.read(musicPlaylistsProvider.notifier).removeTracks(playlist.id, tracks);
+    final removed = await ref.read(musicPlaylistsProvider.notifier).removeTracks(playlist.id, tracks);
     if (!mounted) return;
+    if (!removed) {
+      // The write failed, so the rows are still there — the selection stays
+      // so the verb can simply be asked again.
+      showDsToast(context: context, title: t.music.playlistWriteFailed, status: DsStatus.danger);
+      return;
+    }
     showDsToast(
       context: context,
       title: t.music.selectionRemoveDone(count: tracks.length),
@@ -695,6 +717,7 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
         toolbar,
         Expanded(
           child: MusicPlaylistGrid<MusicPlaylist>(
+            key: const PageStorageKey('music-songlists'),
             items: playlists,
             padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
             itemBuilder: (context, playlist) => MusicPlaylistCard.own(
@@ -848,7 +871,9 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
                     DsMenuItem(
                       leading: const DsIcon(DsIcons.x),
                       label: Text(t.music.playlistClear),
-                      onPressed: () => unawaited(_clear(playlist)),
+                      // An empty list has nothing to clear; running the verb
+                      // would only produce the controller's refusal.
+                      onPressed: playlist.tracks.isEmpty ? null : () => unawaited(_clear(playlist)),
                     ),
                     DsMenuItem(
                       leading: const DsIcon(DsIcons.trash2),
@@ -1085,8 +1110,8 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
   }
 }
 
-/// The 歌单 rail's two tabs: the viewer's own lists and the source's online
-/// playlists (在线歌单), the way LX keeps both behind one view.
+/// The reference's 重复歌曲 dialog: duplicate titles in one playlist, each
+/// removable in place, with a sweep that keeps the first of every group.
 final class _DuplicateTracksDialog extends ConsumerStatefulWidget {
   const _DuplicateTracksDialog({required this.playlistId});
 

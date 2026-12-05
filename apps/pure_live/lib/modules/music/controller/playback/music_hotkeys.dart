@@ -343,7 +343,16 @@ final class MusicHotkeysController extends Notifier<MusicHotkeyConfig> {
   /// later call a no-op, the same degradation the overlay window has.
   Future<void> _bindGlobal(MusicHotkeyConfig config) async {
     final transport = _global ??= MethodChannelGlobalHotkeysTransport();
-    _globalSupported = await transport.isSupported();
+    // The transport is a platform channel: a missing implementation or a
+    // failed call throws, and build() runs this unawaited at boot — an
+    // unsupportable platform degrades to off, it does not get to crash the
+    // zone (media session's enable bootstrap reads the same way).
+    try {
+      _globalSupported = await transport.isSupported();
+    } on Object {
+      _globalSupported = false;
+      return;
+    }
     // The await above can outlive this controller: a dispose in flight has
     // already torn the transport down, and listening on it now would write
     // into a disposed notifier.
@@ -379,12 +388,22 @@ final class MusicHotkeysController extends Notifier<MusicHotkeyConfig> {
     final transport = _global;
     if (transport == null || !_globalSupported) return;
     if (!config.enabled || !config.globalEnabled || config.assignments.isEmpty) {
-      await transport.clear();
+      try {
+        await transport.clear();
+      } on Object {
+        // A channel write that refuses leaves the table stale; the next
+        // config change re-applies it, so this stays quiet.
+      }
       return;
     }
-    await transport.replace({
-      for (final entry in config.assignments.entries) entry.value.serialize(): entry.key.storageName,
-    });
+    try {
+      await transport.replace({
+        for (final entry in config.assignments.entries) entry.value.serialize(): entry.key.storageName,
+      });
+    } on Object {
+      // Same quiet tolerance: the in-app accelerators keep working without
+      // the OS half.
+    }
   }
 }
 

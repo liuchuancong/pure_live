@@ -3,7 +3,7 @@ import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/gestures.dart' show PointerDownEvent, VerticalDragGestureRecognizer;
-import 'package:flutter/services.dart' show KeyDownEvent, KeyEvent, LogicalKeyboardKey;
+import 'package:flutter/services.dart' show KeyDownEvent, KeyEvent, KeyRepeatEvent, LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -274,7 +274,9 @@ final class _EqBandHandleState extends State<_EqBandHandle> {
   /// decrease do — up raises the band, down lowers it — and a held arrow
   /// sweeps by the key repeats.
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
-    if (!widget.enabled || event is! KeyDownEvent) return KeyEventResult.ignored;
+    // KeyRepeatEvent is its own kind, not a KeyDownEvent subclass: letting
+    // it through is what makes the held-arrow sweep the doc above promises.
+    if (!widget.enabled || (event is! KeyDownEvent && event is! KeyRepeatEvent)) return KeyEventResult.ignored;
     final step = switch (event.logicalKey) {
       LogicalKeyboardKey.arrowUp => _step,
       LogicalKeyboardKey.arrowDown => -_step,

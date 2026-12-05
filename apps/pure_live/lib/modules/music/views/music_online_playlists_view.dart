@@ -362,6 +362,12 @@ final class MusicOnlinePlaylistBrowseState extends ConsumerState<MusicOnlinePlay
                   ],
                 ),
               ),
+              // A source that serves the plaza but names no tags has nothing
+              // to browse — an empty wall with no word would read as a broken
+              // page, so it says why instead.
+              (null, AsyncValue(hasValue: true), _, _, _) => Center(
+                child: DsEmptyState(icon: DsIcon(MusicView.songlists.icon), title: Text(t.music.onlineNoTags)),
+              ),
               (_, _, _, true, _) || (_, _, _, false, false) => Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -829,6 +835,3 @@ final class MusicOnlinePlaylistDetail extends ConsumerWidget {
     );
   }
 }
-
-/// The reference's 重复歌曲 dialog: duplicate titles in one playlist, each
-/// removable in place, with a sweep that keeps the first of every group.

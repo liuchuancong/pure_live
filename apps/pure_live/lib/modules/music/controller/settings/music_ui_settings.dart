@@ -76,9 +76,6 @@ final class MusicPlayerModeController extends Notifier<MusicPlayerMode> {
       // A preference; a closed store loses it.
     }
   }
-
-  /// Back to the reference's standard stage.
-  Future<void> reset() => set(MusicPlayerMode.standard);
 }
 
 /// The default stage every player surface starts from.

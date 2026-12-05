@@ -215,6 +215,7 @@ final class MusicMineView extends ConsumerWidget {
     }
 
     return CustomScrollView(
+      key: const PageStorageKey('music-mine'),
       slivers: [
         if (favourites.isNotEmpty) SliverToBoxAdapter(child: favouritesHeader()),
         if (favourites.isNotEmpty)

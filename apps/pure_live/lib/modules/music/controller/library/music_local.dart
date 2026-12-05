@@ -146,6 +146,10 @@ final class MusicLocalController extends Notifier<MusicLocalState> {
       state = (downloadRoot: downloadRoot, roots: roots, tracks: const [], loading: false, error: null);
       return;
     }
+    // The deferred first scan can land after an invalidate disposed this
+    // instance (settings_refresh rebuilds the list); the empty-folder path
+    // above already guards, and this write sits behind the same window.
+    if (!ref.mounted) return;
     state = (downloadRoot: downloadRoot, roots: roots, tracks: state.tracks, loading: true, error: null);
     try {
       final found = await audio.LocalMusicSource(roots: folders).listTracks();

@@ -1000,6 +1000,23 @@ final class _EqNodeRow extends ConsumerWidget {
   static String _frequencyLabel(double frequency) =>
       frequency >= 1000 ? '${(frequency / 1000).toStringAsFixed(1)} kHz' : '${frequency.round()} Hz';
 
+  Future<void> _remove(BuildContext context) async {
+    final t = context.t;
+    // A node's three numbers were each hand-tuned, and the bin sits right
+    // beside the sliders the finger was just on — the same guard a saved
+    // preset wears, one row over.
+    final confirmed = await showAppConfirm(
+      context: context,
+      title: t.music.eqRemoveNode,
+      description: t.music.eqRemoveNodeConfirm,
+      confirmLabel: t.music.eqRemoveNode,
+      cancelLabel: t.common.cancel,
+      destructive: true,
+    );
+    if (!confirmed || !context.mounted) return;
+    await controller.removeNode(node.id);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
@@ -1037,7 +1054,7 @@ final class _EqNodeRow extends ConsumerWidget {
                   variant: DsButtonVariant.ghost,
                   size: DsSize.sm,
                   semanticLabel: t.music.eqRemoveNode,
-                  onPressed: () => unawaited(controller.removeNode(node.id)),
+                  onPressed: () => unawaited(_remove(context)),
                   icon: DsIcon(DsIcons.trash2, size: 16, color: colors.textMuted),
                 ),
               ),

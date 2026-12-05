@@ -348,6 +348,7 @@ final class MusicLocalViewState extends ConsumerState<MusicLocalView> {
                   ),
                 )
               : ListView.builder(
+                  key: const PageStorageKey('music-local'),
                   // The table shares the page gutter its Play All verb rides,
                   // and keeps a bottom the gesture bar can clear.
                   padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),

@@ -496,6 +496,19 @@ final class _MusicSettingsPaneState extends ConsumerState<MusicSettingsPane> {
   }
 
   Future<void> _clearSwaps(BuildContext context, WidgetRef ref) async {
+    final t = context.t;
+    // Every remembered swap is a hand-picked answer; a mis-tap must not send
+    // the whole shelf back to each platform's default without a word, the
+    // way the dislikes wipe one section over asks first.
+    final confirmed = await showAppConfirm(
+      context: context,
+      title: t.music.cacheSwapsClear,
+      description: t.music.cacheSwapsConfirm,
+      confirmLabel: t.common.confirm,
+      cancelLabel: t.common.cancel,
+      destructive: true,
+    );
+    if (!confirmed || !context.mounted) return;
     await ref.read(musicSourceSwapsProvider.notifier).clear();
     if (!context.mounted) return;
     showDsToast(context: context, title: context.t.music.cacheCleared, status: DsStatus.success);
@@ -2163,10 +2176,19 @@ final class _HotkeyCaptureButton extends ConsumerStatefulWidget {
 }
 
 final class _HotkeyCaptureButtonState extends ConsumerState<_HotkeyCaptureButton> {
-  final FocusNode _focus = FocusNode();
+  // The armed look rides the focus state, and a Focus widget never rebuilds
+  // its parent on focus changes — without this listener the button would sit
+  // on its idle face while capturing (and the tap-out-to-cancel would be an
+  // invisible operation), the way eq_center's compare button listens too.
+  late final FocusNode _focus = FocusNode(debugLabel: 'musicHotkeyCapture')..addListener(_onFocusChange);
+
+  void _onFocusChange() {
+    if (mounted) setState(() {});
+  }
 
   @override
   void dispose() {
+    _focus.removeListener(_onFocusChange);
     _focus.dispose();
     super.dispose();
   }
@@ -2418,7 +2440,7 @@ final class MusicSyncPane extends ConsumerWidget {
                 control: DsButton(
                   variant: DsButtonVariant.secondary,
                   size: DsSize.sm,
-                  onPressed: () => unawaited(Clipboard.setData(ClipboardData(text: server.address(serverPort)))),
+                  onPressed: () => unawaited(_copyAddress(context, server.address(serverPort))),
                   child: Text(t.music.syncServerCopy),
                 ),
               ),
@@ -2475,7 +2497,7 @@ final class MusicSyncPane extends ConsumerWidget {
                 control: DsButton(
                   variant: DsButtonVariant.secondary,
                   size: DsSize.sm,
-                  onPressed: () => unawaited(Clipboard.setData(ClipboardData(text: api.address(apiPort)))),
+                  onPressed: () => unawaited(_copyAddress(context, api.address(apiPort))),
                   child: Text(t.music.openApiCopy),
                 ),
               ),
@@ -2493,38 +2515,54 @@ final class MusicSyncPane extends ConsumerWidget {
     await ref.read(musicSyncProvider.notifier).setHost(value);
   }
 
+  /// Puts the address on the clipboard and says so — the pane's other
+  /// success verbs toast, and a silent copy leaves the viewer guessing
+  /// whether the tap landed.
+  Future<void> _copyAddress(BuildContext context, String address) async {
+    await Clipboard.setData(ClipboardData(text: address));
+    if (!context.mounted) return;
+    showDsToast(context: context, title: context.t.common.copied, status: DsStatus.success);
+  }
+
   /// The reference's port input: a number field saved through the port
   /// provider; an unusable value leaves the previous port.
   Future<void> _editPort(BuildContext context, WidgetRef ref) async {
     final t = context.t;
     final current = '${ref.read(musicOpenApiPortProvider)}';
-    // Digits only, so the parser's silent keep-old fallback is left for the
-    // empty field alone (which reads as cancel).
-    final value = await _editField(
-      context,
-      t.music.openApiPort,
-      t.music.openApiPortHint,
-      current,
-      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-    );
-    if (value == null || !context.mounted) return;
-    final port = int.tryParse(value.trim());
-    if (port != null) await ref.read(musicOpenApiPortProvider.notifier).set(port);
+    final port = await _askPort(context, t.music.openApiPort, t.music.openApiPortHint, current);
+    if (port == null || !context.mounted) return;
+    await ref.read(musicOpenApiPortProvider.notifier).set(port);
   }
 
   Future<void> _editServerPort(BuildContext context, WidgetRef ref) async {
     final t = context.t;
     final current = '${ref.read(musicSyncServerPortProvider)}';
+    final port = await _askPort(context, t.music.syncServerPort, t.music.syncServerPortHint, current);
+    if (port == null || !context.mounted) return;
+    await ref.read(musicSyncServerPortProvider.notifier).set(port);
+  }
+
+  /// Asks for a port and reads it back: an empty field reads as cancel, and
+  /// a number the providers would silently refuse (they keep the old port
+  /// for `1 > port > 65535`) says so here instead — a confirmed dialog that
+  /// quietly changed nothing would read as saved.
+  Future<int?> _askPort(BuildContext context, String title, String hint, String current) async {
+    final t = context.t;
     final value = await _editField(
       context,
-      t.music.syncServerPort,
-      t.music.syncServerPortHint,
+      title,
+      hint,
       current,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
     );
-    if (value == null || !context.mounted) return;
+    if (value == null || !context.mounted) return null;
     final port = int.tryParse(value.trim());
-    if (port != null) await ref.read(musicSyncServerPortProvider.notifier).set(port);
+    if (port == null) return null;
+    if (port < 1 || port > 65535) {
+      showDsToast(context: context, title: t.music.portInvalid, status: DsStatus.warning);
+      return null;
+    }
+    return port;
   }
 
   /// The connection code dialog: an extra action refreshes the code, the
