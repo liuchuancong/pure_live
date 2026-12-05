@@ -185,6 +185,8 @@ final class LiveAlertWatchFile {
   /// The state; null when there is none or it cannot be read.
   Future<LiveAlertWatch?> read() async {
     try {
+      // existsSync, not the awaited form: the lint pins dart:io's cheap
+      // checks to their synchronous versions (avoid_slow_async_io).
       if (!file.existsSync()) return null;
       return LiveAlertWatch.fromJson(jsonDecode(await file.readAsString()));
     } on Object {
@@ -213,8 +215,11 @@ final class LiveAlertWatchFile {
     }
   });
 
-  /// Removes the state (the switch turned off).
-  Future<void> clear() async {
+  /// Removes the state (the switch turned off). It queues behind the
+  /// writes: a store that answers nothing cannot let a write still in
+  /// flight land after the delete and resurrect the file the switch
+  /// retired.
+  Future<void> clear() => _inTurn(() async {
     try {
       // The delete's error surfaces asynchronously, so the try only sees it
       // through the await.
@@ -222,10 +227,16 @@ final class LiveAlertWatchFile {
     } on FileSystemException {
       // Gone already.
     }
-  }
+  });
 
   static int _serial = 0;
-  Future<void> _last = Future<void>.value();
+
+  /// Process-wide, not per instance: callers build a fresh store per write
+  /// (`LiveAlertsState._watchFile`), so an instance field would queue
+  /// nothing — the checker and the refresh listener would write beside each
+  /// other and the last rename would win, a stale coverage outliving the
+  /// newer one.
+  static Future<void> _last = Future<void>.value();
 
   Future<void> _inTurn(Future<void> Function() work) {
     final done = _last.then((_) => work());

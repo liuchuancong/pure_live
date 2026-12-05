@@ -150,6 +150,13 @@ final class _FollowTagsPaneState extends ConsumerState<FollowTagsPane> {
                 trailing: _TagMenu(
                   tag: tag,
                   rooms: countOf(tag.id),
+                  // The header's add and the empty state's add stand down
+                  // while a write runs; the menu is a third way into the
+                  // same stores, so its verbs stand down with them — an
+                  // edit opened mid-write would write beside the pane's
+                  // busy window (the picker keeps its own gate the same
+                  // way).
+                  enabled: !_busy,
                   onEdit: () => unawaited(_edit(tag)),
                   onDelete: () => unawaited(_delete(tag, countOf(tag.id))),
                   onPin: () => unawaited(_run(() => ref.read(followTagsProvider.notifier).pinToTop(tag.id))),
@@ -169,6 +176,7 @@ final class _TagMenu extends StatelessWidget {
   const _TagMenu({
     required this.tag,
     required this.rooms,
+    required this.enabled,
     required this.onEdit,
     required this.onDelete,
     required this.onPin,
@@ -176,6 +184,10 @@ final class _TagMenu extends StatelessWidget {
 
   final FollowTag tag;
   final int rooms;
+
+  /// Whether the verbs may run: false while a pane write is in flight, so
+  /// the menu cannot start a second one beside the busy window.
+  final bool enabled;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final VoidCallback onPin;
@@ -209,14 +221,22 @@ final class _TagMenu extends StatelessWidget {
         ),
       ),
       items: [
-        DsMenuItem(leading: const DsIcon(DsIcons.pin), label: Text(t.settings.tagPin), onPressed: onPin),
-        DsMenuItem(leading: const DsIcon(DsIcons.pencil), label: Text(t.settings.tagEdit), onPressed: onEdit),
+        DsMenuItem(
+          leading: const DsIcon(DsIcons.pin),
+          label: Text(t.settings.tagPin),
+          onPressed: enabled ? onPin : null,
+        ),
+        DsMenuItem(
+          leading: const DsIcon(DsIcons.pencil),
+          label: Text(t.settings.tagEdit),
+          onPressed: enabled ? onEdit : null,
+        ),
         const DsMenuDivider(),
         DsMenuItem(
           leading: const DsIcon(DsIcons.trash2),
           label: Text(t.common.delete),
           destructive: true,
-          onPressed: onDelete,
+          onPressed: enabled ? onDelete : null,
         ),
       ],
     );

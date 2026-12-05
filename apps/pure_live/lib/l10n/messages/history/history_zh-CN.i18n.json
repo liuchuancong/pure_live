@@ -34,6 +34,7 @@
   "limitSavedUnlimited": "观看记录已设为不设上限",
   "limitTitle": "观看记录保留数量",
   "limitDescription": "超出上限后，最早的记录会被移除；选不设上限则全部保留。",
+  "limitDropHint": "保存后，最早的 {count: int} 条记录将被删除。",
   "limitPresetsLabel": "预设数量",
   "limitUnlimited": "不设上限",
   "limitCustomLabel": "自定义数量",

@@ -21,9 +21,6 @@ enum SearchCoverage {
   /// The channels imported on this device.
   localChannels,
 
-  /// No search in the app; the platform's web search only.
-  webOnly,
-
   /// No search at all.
   unavailable,
 }
@@ -58,8 +55,12 @@ final class SearchCapability {
   /// A platform-specific explanation, replacing the one of [coverage].
   final SearchCoverageNote? note;
 
-  /// Whether the app can search the platform itself.
-  bool get native => coverage != SearchCoverage.webOnly && coverage != SearchCoverage.unavailable;
+  /// Whether the app can search the platform itself. A platform with no
+  /// in-app search still answers through its web search (`webSearch: true`
+  /// beside a real coverage), so [SearchCoverage.unavailable] is the only
+  /// never-native state — no row promises a web-only coverage nothing
+  /// constructs.
+  bool get native => coverage != SearchCoverage.unavailable;
 }
 
 /// The abilities of every platform, ported from the reference's table; a
@@ -157,7 +158,7 @@ String searchCoverageText(Translations t, SearchCapability capability, String si
     SearchCoverage.roomLookup => t.search.coverageRoomLookup(site: siteName),
     SearchCoverage.showcaseSnapshot => t.search.coverageShowcaseSnapshot(site: siteName),
     SearchCoverage.localChannels => t.search.coverageLocalChannels(site: siteName),
-    SearchCoverage.webOnly || SearchCoverage.unavailable => t.search.coverageUnavailable(site: siteName),
+    SearchCoverage.unavailable => t.search.coverageUnavailable(site: siteName),
   };
 }
 
@@ -182,6 +183,6 @@ String searchCoverageShortText(Translations t, SearchCapability capability) {
     SearchCoverage.roomLookup => t.search.coverageShortRoomLookup,
     SearchCoverage.showcaseSnapshot => t.search.coverageShortShowcase,
     SearchCoverage.localChannels => t.search.coverageShortLocal,
-    SearchCoverage.webOnly || SearchCoverage.unavailable => t.search.coverageShortUnavailable,
+    SearchCoverage.unavailable => t.search.coverageShortUnavailable,
   };
 }

@@ -105,12 +105,19 @@ final class FollowTagsController extends Notifier<List<FollowTag>> {
   /// `tagIds`.
   Future<void> remove(String id) async {
     if (!state.any((tag) => tag.id == id)) return;
+    final previous = state;
     state = [
       for (final tag in state)
         if (tag.id != id) tag,
     ];
     try {
       await _write();
+    } on Object {
+      // The removal reverts with the failed write, like add's does: the pane
+      // showing the tag gone while the toast says the save failed would put
+      // the next launch's list against the session's.
+      state = previous;
+      rethrow;
     } finally {
       // The in-memory follows lose the dead id even when the write threw:
       // skipping the strip would leave the orphan id riding in the snapshot,

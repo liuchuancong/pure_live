@@ -34,6 +34,7 @@
   "limitSavedUnlimited": "The watch history keeps every record now",
   "limitTitle": "Watch History Retention",
   "limitDescription": "The oldest records are dropped past the limit; no limit keeps them all.",
+  "limitDropHint": "Saving drops the oldest {count: int} records.",
   "limitPresetsLabel": "Preset Limits",
   "limitUnlimited": "No limit",
   "limitCustomLabel": "Custom Limit",

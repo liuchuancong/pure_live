@@ -2087,6 +2087,9 @@ class Translations$favorites$zh_CN {
 	/// zh-CN: '删除标签“{name: String}”？'
 	String deleteTagTitle({required String name}) => '删除标签“${name}”？';
 
+	/// zh-CN: '删除标签“{name: String}”'
+	String deleteTagTip({required String name}) => '删除标签“${name}”';
+
 	/// zh-CN: '所有直播间都会移出这个标签，直播间本身不会被取消关注。'
 	String get deleteTagBody => '所有直播间都会移出这个标签，直播间本身不会被取消关注。';
 
@@ -2248,6 +2251,9 @@ class Translations$history$zh_CN {
 
 	/// zh-CN: '超出上限后，最早的记录会被移除；选不设上限则全部保留。'
 	String get limitDescription => '超出上限后，最早的记录会被移除；选不设上限则全部保留。';
+
+	/// zh-CN: '保存后，最早的 {count: int} 条记录将被删除。'
+	String limitDropHint({required int count}) => '保存后，最早的 ${count} 条记录将被删除。';
 
 	/// zh-CN: '预设数量'
 	String get limitPresetsLabel => '预设数量';
@@ -15748,6 +15754,7 @@ extension on Translations {
 			'favorites.tagFieldHint' => '新标签名称',
 			'favorites.addTag' => '添加标签',
 			'favorites.deleteTagTitle' => ({required String name}) => '删除标签“${name}”？',
+			'favorites.deleteTagTip' => ({required String name}) => '删除标签“${name}”',
 			'favorites.deleteTagBody' => '所有直播间都会移出这个标签，直播间本身不会被取消关注。',
 			'favorites.tagFollowTitle' => '先关注再设置标签',
 			'favorites.tagFollowBody' => '标签只属于关注的房间。先关注这个直播间，之后可以为它设置任意多个标签。',
@@ -15799,6 +15806,7 @@ extension on Translations {
 			'history.limitSavedUnlimited' => '观看记录已设为不设上限',
 			'history.limitTitle' => '观看记录保留数量',
 			'history.limitDescription' => '超出上限后，最早的记录会被移除；选不设上限则全部保留。',
+			'history.limitDropHint' => ({required int count}) => '保存后，最早的 ${count} 条记录将被删除。',
 			'history.limitPresetsLabel' => '预设数量',
 			'history.limitUnlimited' => '不设上限',
 			'history.limitCustomLabel' => '自定义数量',
@@ -15969,10 +15977,10 @@ extension on Translations {
 			'hongguo.waitingForNetwork' => '当前没有网络 · 联网后会自动接着播',
 			'hongguo.decoderLessons' => '设备解码记录',
 			'hongguo.decoderLessonsCount' => ({required Object count}) => '已记住 ${count} 条解码失败，选流时会跳过它们',
-			'hongguo.decoderLessonsEmpty' => '还没有解码失败记录，选流按平台声明',
-			'hongguo.decoderLessonsResetDesc' => ({required Object count}) => '将清除已记住的 ${count} 条解码失败记录，选流恢复按平台声明',
 			_ => null,
 		} ?? switch (path) {
+			'hongguo.decoderLessonsEmpty' => '还没有解码失败记录，选流按平台声明',
+			'hongguo.decoderLessonsResetDesc' => ({required Object count}) => '将清除已记住的 ${count} 条解码失败记录，选流恢复按平台声明',
 			'hongguo.decoderResetDone' => ({required Object count}) => '已清除 ${count} 条设备解码记录',
 			'hongguo.favoriteCheck' => '检查更新',
 			'hongguo.favoriteChecking' => ({required Object done, required Object total}) => '检查更新 ${done}/${total}…',
@@ -16483,10 +16491,10 @@ extension on Translations {
 			'music.spectrumStyleBars' => '柱状',
 			'music.spectrumStyleCircle' => '圆形',
 			'music.spectrumStyleWave' => '波形',
-			'music.uiReset' => '恢复默认显示',
-			'music.uiResetDesc' => '重新显示上面关闭的全部界面元素',
 			_ => null,
 		} ?? switch (path) {
+			'music.uiReset' => '恢复默认显示',
+			'music.uiResetDesc' => '重新显示上面关闭的全部界面元素',
 			'music.searchTypeGroup' => '搜索类型',
 			'music.searchTypeSongs' => '歌曲',
 			'music.searchTypeSonglists' => '歌单',
@@ -16997,10 +17005,10 @@ extension on Translations {
 			'music.eqAnalysis' => '响度探针',
 			'music.eqMeterNote' => '响度表（M=400ms 瞬时，S=3s 短期），不是 FFT 频谱——mpv 不提供原始频谱。',
 			'music.eqNodesTitle' => '参数均衡器',
-			'music.eqNodesAdd' => '添加节点',
-			'music.eqNodeFrequency' => '频率',
 			_ => null,
 		} ?? switch (path) {
+			'music.eqNodesAdd' => '添加节点',
+			'music.eqNodeFrequency' => '频率',
 			'music.eqNodeQ' => 'Q 值',
 			'music.eqNodeEnabled' => '启用节点',
 			'music.eqNodeGain' => '增益',
@@ -17511,10 +17519,10 @@ extension on Translations {
 			'recorder.addTitle' => '添加录制',
 			'recorder.addBodyLive' => ({required String title}) => '「${title}」正在直播，立即开始录制？',
 			'recorder.addBodyOffline' => ({required String title}) => '「${title}」未开播，加入等待列表，开播后自动开始录制？',
-			'recorder.addStartNow' => '开始录制',
-			'recorder.addArm' => '加入等待',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.addStartNow' => '开始录制',
+			'recorder.addArm' => '加入等待',
 			'recorder.addArmed' => ({required int seconds}) => '已加入等待，每 ${seconds} 秒检查一次开播',
 			'recorder.addAlreadyRecording' => '这个房间已在录制中',
 			'recorder.stateFileDeleted' => '文件已删除',
@@ -18025,10 +18033,10 @@ extension on Translations {
 			'settings.seedBlue' => '蓝',
 			'settings.seedNavy' => '藏青',
 			'settings.seedGraphite' => '石墨',
-			'settings.seedOxblood' => '绛红',
-			'settings.seedForest' => '森绿',
 			_ => null,
 		} ?? switch (path) {
+			'settings.seedOxblood' => '绛红',
+			'settings.seedForest' => '森绿',
 			'settings.seedIndigo' => '靛蓝',
 			'settings.corners' => '圆角',
 			'settings.cornersStandard' => '标准',
@@ -18539,10 +18547,10 @@ extension on Translations {
 			'settings.scaleKernel' => '缩放算法',
 			'settings.scaleKernelDesc' => '放大画面时的重采样算法。',
 			'settings.scaleLanczos' => 'Lanczos（均衡推荐）',
-			'settings.scaleEwaLanczosSharp' => 'EWA Lanczos Sharp（锐利，吃 GPU）',
-			'settings.scaleEwaLanczos4Sharpest' => 'EWA Lanczos 4 Sharpest（配合插帧）',
 			_ => null,
 		} ?? switch (path) {
+			'settings.scaleEwaLanczosSharp' => 'EWA Lanczos Sharp（锐利，吃 GPU）',
+			'settings.scaleEwaLanczos4Sharpest' => 'EWA Lanczos 4 Sharpest（配合插帧）',
 			'settings.scaleEwaLanczos' => 'EWA Lanczos',
 			'settings.scaleSpline36' => 'Spline36',
 			'settings.scaleSpline16' => 'Spline16（快）',
@@ -19053,10 +19061,10 @@ extension on Translations {
 			'settings.twitchLanguage_en' => '英语',
 			'settings.twitchLanguage_ko' => '韩语',
 			'settings.twitchLanguage_ja' => '日语',
-			'settings.twitchLanguage_es' => '西班牙语',
-			'settings.twitchLanguage_pt' => '葡萄牙语',
 			_ => null,
 		} ?? switch (path) {
+			'settings.twitchLanguage_es' => '西班牙语',
+			'settings.twitchLanguage_pt' => '葡萄牙语',
 			'settings.twitchLanguage_de' => '德语',
 			'settings.twitchLanguage_fr' => '法语',
 			'settings.twitchLanguage_ru' => '俄语',
@@ -19567,10 +19575,10 @@ extension on Translations {
 			'vod.sortTotalrank' => '综合',
 			'vod.sortClick' => '播放多',
 			'vod.sortPubdate' => '最新',
-			'vod.sortDm' => '弹幕多',
-			'vod.sortStow' => '收藏多',
 			_ => null,
 		} ?? switch (path) {
+			'vod.sortDm' => '弹幕多',
+			'vod.sortStow' => '收藏多',
 			'vod.duration' => '时长',
 			'vod.durationAny' => '全部时长',
 			'vod.durationUnder10' => '10 分钟以下',

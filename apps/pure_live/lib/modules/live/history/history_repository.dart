@@ -180,6 +180,12 @@ typedef HistoryState = ({bool ready, List<(LiveRoom, DateTime)> records, String?
 class HistoryController extends Notifier<HistoryState> {
   StreamSubscription<void>? _subscription;
 
+  /// The store this state is subscribed to. The cancel of a retired store's
+  /// stream is unawaited, so its last words can land after the new
+  /// subscription exists — the areas mirror keeps the same identical rule
+  /// for the same re-subscribe (a retry opens a new store).
+  HistoryRepository? _subscribed;
+
   @override
   HistoryState build() {
     ref.onDispose(() {
@@ -195,12 +201,22 @@ class HistoryController extends Notifier<HistoryState> {
         // every build, or the stale field would silence the new store's
         // watch stream for good.
         unawaited(_subscription?.cancel() ?? Future<void>.value());
-        _subscription = value.watch().listen((_) => _refresh(value));
+        _subscribed = value;
+        _subscription = value.watch().listen(
+          (_) => _refresh(value),
+          onError: (Object error, StackTrace _) {
+            // The plain watch stream adds no errors today, but a retired
+            // store's last words must not fault the mirror at all — the
+            // guard answers before the event is even looked at.
+            if (identical(value, _subscribed)) _fail(value, error);
+          },
+        );
         _refresh(value);
         return state;
       case AsyncError(:final error):
         unawaited(_subscription?.cancel() ?? Future<void>.value());
         _subscription = null;
+        _subscribed = null;
         return (ready: false, records: const [], error: error.toString());
       default:
         return (ready: false, records: const [], error: null);
@@ -208,7 +224,18 @@ class HistoryController extends Notifier<HistoryState> {
   }
 
   void _refresh(HistoryRepository repository) {
+    // A store swap cancels the old stream without awaiting it, so its last
+    // event can land after the new subscription exists: only the store this
+    // state is subscribed to may write the mirror — a retired store's
+    // in-flight event must not overwrite the new one's answer.
+    if (!identical(repository, _subscribed)) return;
     state = (ready: true, records: repository.entries(), error: null);
+  }
+
+  /// The mirror faults with the store's stream: the page's retry reopens it.
+  void _fail(HistoryRepository repository, Object error) {
+    if (!identical(repository, _subscribed)) return;
+    state = (ready: false, records: const [], error: error.toString());
   }
 
   /// Records a viewing of [room] ending now, at the history cap the

@@ -775,6 +775,7 @@ class _Translations$favorites$en extends Translations$favorites$zh_CN {
 	@override String get tagFieldHint => 'New tag name';
 	@override String get addTag => 'Add tag';
 	@override String deleteTagTitle({required String name}) => 'Delete “${name}”?';
+	@override String deleteTagTip({required String name}) => 'Delete tag “${name}”';
 	@override String get deleteTagBody => 'Every room leaves this tag; the rooms stay followed.';
 	@override String get tagFollowTitle => 'Follow first to add tags';
 	@override String get tagFollowBody => 'Tags belong to followed rooms. Follow this room first, then give it any number of tags.';
@@ -835,6 +836,7 @@ class _Translations$history$en extends Translations$history$zh_CN {
 	@override String get limitSavedUnlimited => 'The watch history keeps every record now';
 	@override String get limitTitle => 'Watch History Retention';
 	@override String get limitDescription => 'The oldest records are dropped past the limit; no limit keeps them all.';
+	@override String limitDropHint({required int count}) => 'Saving drops the oldest ${count} records.';
 	@override String get limitPresetsLabel => 'Preset Limits';
 	@override String get limitUnlimited => 'No limit';
 	@override String get limitCustomLabel => 'Custom Limit';
@@ -6003,6 +6005,7 @@ extension on TranslationsEn {
 			'favorites.tagFieldHint' => 'New tag name',
 			'favorites.addTag' => 'Add tag',
 			'favorites.deleteTagTitle' => ({required String name}) => 'Delete “${name}”?',
+			'favorites.deleteTagTip' => ({required String name}) => 'Delete tag “${name}”',
 			'favorites.deleteTagBody' => 'Every room leaves this tag; the rooms stay followed.',
 			'favorites.tagFollowTitle' => 'Follow first to add tags',
 			'favorites.tagFollowBody' => 'Tags belong to followed rooms. Follow this room first, then give it any number of tags.',
@@ -6054,6 +6057,7 @@ extension on TranslationsEn {
 			'history.limitSavedUnlimited' => 'The watch history keeps every record now',
 			'history.limitTitle' => 'Watch History Retention',
 			'history.limitDescription' => 'The oldest records are dropped past the limit; no limit keeps them all.',
+			'history.limitDropHint' => ({required int count}) => 'Saving drops the oldest ${count} records.',
 			'history.limitPresetsLabel' => 'Preset Limits',
 			'history.limitUnlimited' => 'No limit',
 			'history.limitCustomLabel' => 'Custom Limit',
@@ -6224,10 +6228,10 @@ extension on TranslationsEn {
 			'hongguo.waitingForNetwork' => 'No network right now · playback resumes where it stopped once it is back',
 			'hongguo.decoderLessons' => 'Decoder notes',
 			'hongguo.decoderLessonsCount' => ({required Object count}) => '${count} decode failures remembered; those renditions are skipped',
-			'hongguo.decoderLessonsEmpty' => 'No decode failures yet; the ladder follows the platform\'s claims',
-			'hongguo.decoderLessonsResetDesc' => ({required Object count}) => 'Drops the ${count} decode failures remembered; the ladder follows the platform\'s claims again',
 			_ => null,
 		} ?? switch (path) {
+			'hongguo.decoderLessonsEmpty' => 'No decode failures yet; the ladder follows the platform\'s claims',
+			'hongguo.decoderLessonsResetDesc' => ({required Object count}) => 'Drops the ${count} decode failures remembered; the ladder follows the platform\'s claims again',
 			'hongguo.decoderResetDone' => ({required Object count}) => 'Cleared ${count} decoder notes',
 			'hongguo.favoriteCheck' => 'Check for updates',
 			'hongguo.favoriteChecking' => ({required Object done, required Object total}) => 'Checking ${done}/${total}…',
@@ -6738,10 +6742,10 @@ extension on TranslationsEn {
 			'music.spectrumStyleBars' => 'Bars',
 			'music.spectrumStyleCircle' => 'Ring',
 			'music.spectrumStyleWave' => 'Wave',
-			'music.uiReset' => 'Reset display',
-			'music.uiResetDesc' => 'Show every interface element turned off above again',
 			_ => null,
 		} ?? switch (path) {
+			'music.uiReset' => 'Reset display',
+			'music.uiResetDesc' => 'Show every interface element turned off above again',
 			'music.searchTypeGroup' => 'Search type',
 			'music.searchTypeSongs' => 'Songs',
 			'music.searchTypeSonglists' => 'Songlists',
@@ -7252,10 +7256,10 @@ extension on TranslationsEn {
 			'music.eqAnalysis' => 'Loudness probe',
 			'music.eqMeterNote' => 'Loudness level meter (M = 400 ms momentary, S = 3 s short-term), not an FFT spectrum — mpv exposes no raw spectrum.',
 			'music.eqNodesTitle' => 'Parametric EQ',
-			'music.eqNodesAdd' => 'Add node',
-			'music.eqNodeFrequency' => 'Frequency',
 			_ => null,
 		} ?? switch (path) {
+			'music.eqNodesAdd' => 'Add node',
+			'music.eqNodeFrequency' => 'Frequency',
 			'music.eqNodeQ' => 'Q',
 			'music.eqNodeEnabled' => 'Enable node',
 			'music.eqNodeGain' => 'Gain',
@@ -7766,10 +7770,10 @@ extension on TranslationsEn {
 			'recorder.addTitle' => 'Add recording',
 			'recorder.addBodyLive' => ({required String title}) => '“${title}” is live. Start recording now?',
 			'recorder.addBodyOffline' => ({required String title}) => '“${title}” is offline. Add it to the waiting list and record once it goes live?',
-			'recorder.addStartNow' => 'Start recording',
-			'recorder.addArm' => 'Add to waiting',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.addStartNow' => 'Start recording',
+			'recorder.addArm' => 'Add to waiting',
 			'recorder.addArmed' => ({required int seconds}) => 'Added to waiting; checked every ${seconds} seconds',
 			'recorder.addAlreadyRecording' => 'This room is already being recorded',
 			'recorder.stateFileDeleted' => 'File deleted',
@@ -8280,10 +8284,10 @@ extension on TranslationsEn {
 			'settings.seedBlue' => 'Blue',
 			'settings.seedNavy' => 'Navy',
 			'settings.seedGraphite' => 'Graphite',
-			'settings.seedOxblood' => 'Oxblood',
-			'settings.seedForest' => 'Forest',
 			_ => null,
 		} ?? switch (path) {
+			'settings.seedOxblood' => 'Oxblood',
+			'settings.seedForest' => 'Forest',
 			'settings.seedIndigo' => 'Indigo',
 			'settings.corners' => 'Corners',
 			'settings.cornersStandard' => 'Standard',
@@ -8794,10 +8798,10 @@ extension on TranslationsEn {
 			'settings.scaleKernel' => 'Scale kernel',
 			'settings.scaleKernelDesc' => 'Resampler used when upscaling the picture.',
 			'settings.scaleLanczos' => 'Lanczos (balanced)',
-			'settings.scaleEwaLanczosSharp' => 'EWA Lanczos Sharp (sharpest, heavy)',
-			'settings.scaleEwaLanczos4Sharpest' => 'EWA Lanczos 4 Sharpest (with interpolation)',
 			_ => null,
 		} ?? switch (path) {
+			'settings.scaleEwaLanczosSharp' => 'EWA Lanczos Sharp (sharpest, heavy)',
+			'settings.scaleEwaLanczos4Sharpest' => 'EWA Lanczos 4 Sharpest (with interpolation)',
 			'settings.scaleEwaLanczos' => 'EWA Lanczos',
 			'settings.scaleSpline36' => 'Spline36',
 			'settings.scaleSpline16' => 'Spline16 (fast)',
@@ -9308,10 +9312,10 @@ extension on TranslationsEn {
 			'settings.twitchLanguage_en' => 'English',
 			'settings.twitchLanguage_ko' => 'Korean',
 			'settings.twitchLanguage_ja' => 'Japanese',
-			'settings.twitchLanguage_es' => 'Spanish',
-			'settings.twitchLanguage_pt' => 'Portuguese',
 			_ => null,
 		} ?? switch (path) {
+			'settings.twitchLanguage_es' => 'Spanish',
+			'settings.twitchLanguage_pt' => 'Portuguese',
 			'settings.twitchLanguage_de' => 'German',
 			'settings.twitchLanguage_fr' => 'French',
 			'settings.twitchLanguage_ru' => 'Russian',
@@ -9822,10 +9826,10 @@ extension on TranslationsEn {
 			'vod.sortTotalrank' => 'Relevance',
 			'vod.sortClick' => 'Most played',
 			'vod.sortPubdate' => 'Newest',
-			'vod.sortDm' => 'Most danmaku',
-			'vod.sortStow' => 'Most favourited',
 			_ => null,
 		} ?? switch (path) {
+			'vod.sortDm' => 'Most danmaku',
+			'vod.sortStow' => 'Most favourited',
 			'vod.duration' => 'Length',
 			'vod.durationAny' => 'Any length',
 			'vod.durationUnder10' => 'Under 10 min',

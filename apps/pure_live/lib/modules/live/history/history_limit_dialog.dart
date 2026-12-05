@@ -9,10 +9,13 @@ import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 /// Asks for the history cap, the number of watch records the history keeps;
 /// [save] writes the choice through. Returns the saved cap, or null when
-/// the dialog was dismissed.
+/// the dialog was dismissed. [current] is how many records the history
+/// holds now, so a lowered cap can say how many leaves on save — the page's
+/// other destructive flows name their count, and this one deletes the most.
 Future<int?> showHistoryLimitDialog(
   BuildContext context, {
   required int limit,
+  required int current,
   required Future<void> Function(int limit) save,
 }) => showAppDialog<int>(
   context: context,
@@ -20,18 +23,22 @@ Future<int?> showHistoryLimitDialog(
   // dialog that vanishes mid-save reads as "nothing saved" while the cap
   // has already taken effect.
   dismissible: false,
-  builder: (_) => HistoryLimitDialog(limit: limit, save: save),
+  builder: (_) => HistoryLimitDialog(limit: limit, current: current, save: save),
 );
 
 /// The history cap dialog: the 不设上限 choice, the preset caps, and a custom
 /// number the viewer may type freely — only a positive whole number is asked
-/// for, no range.
+/// for, no range. A draft below [current] says how many records the save
+/// deletes, the way the page's clear does before it deletes.
 final class HistoryLimitDialog extends StatefulWidget {
   /// Creates the dialog for the current [limit], saving through [save].
-  const HistoryLimitDialog({required this.limit, required this.save, super.key});
+  const HistoryLimitDialog({required this.limit, required this.current, required this.save, super.key});
 
   /// The cap now.
   final int limit;
+
+  /// How many records the history holds while the dialog is open.
+  final int current;
 
   /// Stores a chosen cap.
   final Future<void> Function(int limit) save;
@@ -116,6 +123,10 @@ final class _HistoryLimitDialogState extends State<HistoryLimitDialog> {
     final t = context.t;
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
+    // The save trims at once (the page's own rule), so a draft under the
+    // held count deletes on confirm — said here, in the count, before it
+    // happens rather than only as the static "past the limit" line.
+    final drop = _draft == HistoryLimitController.unlimited ? 0 : widget.current - _draft;
     return AppDialog(
       title: Text(t.history.limitTitle),
       description: Column(
@@ -124,6 +135,11 @@ final class _HistoryLimitDialogState extends State<HistoryLimitDialog> {
         spacing: DsSpace.s12,
         children: [
           Text(t.history.limitDescription, style: theme.typography.body.copyWith(color: colors.textMuted)),
+          if (drop > 0)
+            Text(
+              t.history.limitDropHint(count: drop),
+              style: theme.typography.body.copyWith(color: colors.danger.text),
+            ),
           Text(t.history.limitPresetsLabel, style: theme.typography.small.copyWith(color: colors.textMuted)),
           DsChoiceChips<int>(
             value: _draft,

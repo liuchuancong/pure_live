@@ -106,10 +106,14 @@ final class AreaRoomsController extends Notifier<AreaRoomsState?> {
   Future<void> reload() => _reload();
 
   /// Loads at least one more room for the endless list; a chunk is shown
-  /// whole.
+  /// whole. An all-hidden fetch (every room restricted out of view) still
+  /// walks on: `rooms` is the visible list, so empty beside a hidden count
+  /// means pages were fetched — refusing there would strand the endless
+  /// feed behind the hidden block for good.
   Future<void> loadMore() async {
     final current = state;
-    if (current == null || current.loading || !current.hasMore || current.rooms.isEmpty) return;
+    if (current == null || current.loading || !current.hasMore) return;
+    if (current.rooms.isEmpty && current.hidden == 0) return;
     await _fill(target: current.rooms.length + 1, page: current.page);
   }
 
@@ -157,8 +161,11 @@ final class AreaRoomsController extends Notifier<AreaRoomsState?> {
     );
     final open = state;
     // The generation, not the area record, is the truth: a late write from
-    // an earlier area can no longer confuse this answer into dropping.
-    if (open == null || generation != _generation) return;
+    // an earlier area can no longer confuse this answer into dropping. A
+    // torn-down notifier refuses too — Riverpod 3 throws on a post-dispose
+    // write, and the await above is exactly where the dispose lands (the
+    // areas mirror keeps the same guard).
+    if (open == null || !ref.mounted || generation != _generation) return;
     if (failure != null) {
       state = _with(open, loading: false, error: failure);
       return;
@@ -205,7 +212,7 @@ final class AreaRoomsController extends Notifier<AreaRoomsState?> {
     // page that opened another area mid-walk stops the publishing: the old
     // area's rooms must not write over the new one's state.
     void publishProgress() {
-      if (generation != _generation) return;
+      if (!ref.mounted || generation != _generation) return;
       _seen = seen;
       _fullRooms = List.unmodifiable(rooms);
       final visible = _visibleOf(rooms);
@@ -232,8 +239,9 @@ final class AreaRoomsController extends Notifier<AreaRoomsState?> {
     );
     final open = state;
     // The generation, not the area record, is the truth: a late write from
-    // an earlier area can no longer confuse this answer into dropping.
-    if (open == null || generation != _generation) return;
+    // an earlier area can no longer confuse this answer into dropping. A
+    // torn-down notifier refuses too, like _reload's guard.
+    if (open == null || !ref.mounted || generation != _generation) return;
     if (failure != null) {
       _fullRooms = List.unmodifiable(rooms);
       final visible = _visibleOf(rooms);

@@ -32,6 +32,7 @@
   "tagFieldHint": "New tag name",
   "addTag": "Add tag",
   "deleteTagTitle": "Delete “{name: String}”?",
+  "deleteTagTip": "Delete tag “{name: String}”",
   "deleteTagBody": "Every room leaves this tag; the rooms stay followed.",
   "tagFollowTitle": "Follow first to add tags",
   "tagFollowBody": "Tags belong to followed rooms. Follow this room first, then give it any number of tags.",

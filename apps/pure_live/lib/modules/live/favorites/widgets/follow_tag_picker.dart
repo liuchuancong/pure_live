@@ -158,12 +158,13 @@ final class _FollowTagPickerState extends ConsumerState<_FollowTagPicker> {
                     ),
                     DsTooltip(
                       // Hover-reveal: the semantic label alone never
-                      // reaches a pointer.
-                      message: t.favorites.deleteTagTitle(name: tag.name),
+                      // reaches a pointer. The tip reads as the verb's
+                      // name, not the confirm dialog's question.
+                      message: t.favorites.deleteTagTip(name: tag.name),
                       child: DsButton.icon(
                         variant: DsButtonVariant.ghost,
                         size: DsSize.sm,
-                        semanticLabel: t.favorites.deleteTagTitle(name: tag.name),
+                        semanticLabel: t.favorites.deleteTagTip(name: tag.name),
                         onPressed: () => unawaited(_removeTag(tag)),
                         icon: const DsIcon(DsIcons.trash2, size: 16),
                       ),

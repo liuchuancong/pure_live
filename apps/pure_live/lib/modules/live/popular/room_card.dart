@@ -465,7 +465,14 @@ final class _GridTileState extends State<_GridTile> with CoverPreviewDwell<_Grid
                       PositionedDirectional(
                         top: DsSpace.s8,
                         start: DsSpace.s8,
-                        child: _PlatformMark(icon: widget.platformIcon, name: widget.platformName),
+                        // Capped like the corner chips below: on a phone's
+                        // two-column card a long platform name would paint
+                        // over the resident corner row — a Stack child is
+                        // never negotiated, so the mark bounds itself.
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: width * 0.4),
+                          child: _PlatformMark(icon: widget.platformIcon, name: widget.platformName),
+                        ),
                       ),
                     PositionedDirectional(
                       top: DsSpace.s8,

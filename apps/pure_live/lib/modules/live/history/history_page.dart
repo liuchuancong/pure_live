@@ -544,6 +544,9 @@ final class _HistoryPageState extends ConsumerState<HistoryPage> {
     final saved = await showHistoryLimitDialog(
       context,
       limit: ref.read(historyLimitProvider),
+      // The dialog names the count a lowered cap deletes, so it needs what
+      // the history holds now (the save below trims right away).
+      current: ref.read(historyProvider).records.length,
       // The cap applies on save: the records past it leave now, not on the
       // next watch — a lowered limit that keeps showing 1000 entries reads
       // as if the save failed.
