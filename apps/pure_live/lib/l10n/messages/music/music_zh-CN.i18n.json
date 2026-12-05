@@ -169,7 +169,7 @@
   "stagePanels": "播放面板",
   "lyrics": "歌词",
   "lyricsEmpty": "这首歌还没有歌词。",
-  "lyricLoadFailed": "歌词加载失败",
+  "lyricLoadFailed": "歌词加载失败：{error}",
   "openPlayer": "打开播放页",
   "loadMore": "加载更多",
   "clearRecent": "清空最近播放",

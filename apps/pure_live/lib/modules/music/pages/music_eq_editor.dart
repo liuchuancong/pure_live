@@ -188,7 +188,10 @@ final class _EqCurvePainter extends CustomPainter {
       height * (1 - (gainDb - kMusicEqMinGain) / (kMusicEqMaxGain - kMusicEqMinGain));
 
   @override
-  bool shouldRepaint(_EqCurvePainter oldDelegate) => oldDelegate.eq != eq;
+  // Colors ride identity (DsColors has no ==): a theme switch hands the
+  // painter a new set while the config stays identical, and the curve must
+  // follow the theme instead of waiting for the next gain drag.
+  bool shouldRepaint(_EqCurvePainter oldDelegate) => oldDelegate.eq != eq || oldDelegate.colors != colors;
 }
 
 /// One band's drag column: a faint track and the knob, mapped top-to-bottom
@@ -436,5 +439,6 @@ final class _BandPainter extends CustomPainter {
       oldDelegate.knobY != knobY ||
       oldDelegate.enabled != enabled ||
       oldDelegate.dragging != dragging ||
-      oldDelegate.focused != focused;
+      oldDelegate.focused != focused ||
+      oldDelegate.colors != colors;
 }

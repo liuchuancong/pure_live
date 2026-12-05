@@ -183,6 +183,8 @@ final class MusicEqCenterPage extends ConsumerWidget {
                 DsSlider(
                   value: (eq.preampDb - kMusicEqMinPreamp) / (kMusicEqMaxPreamp - kMusicEqMinPreamp),
                   semanticLabel: t.music.eqPreamp,
+                  semanticFormatter: (value) =>
+                      '${(kMusicEqMinPreamp + value * (kMusicEqMaxPreamp - kMusicEqMinPreamp)).toStringAsFixed(1)} dB',
                   onChanged: eq.enabled
                       ? (value) => unawaited(
                           controller.setPreamp(kMusicEqMinPreamp + value * (kMusicEqMaxPreamp - kMusicEqMinPreamp)),
@@ -1044,6 +1046,7 @@ final class _EqNodeRow extends ConsumerWidget {
           DsSlider(
             value: ((math.log(node.frequency / 20) / math.ln10) / 3).clamp(0.0, 1.0),
             semanticLabel: t.music.eqNodeFrequency,
+            semanticFormatter: (value) => _frequencyLabel(20 * math.pow(10, value * 3).toDouble()),
             onChanged: live
                 ? (value) {
                     final frequency = 20 * math.pow(10, value * 3).toDouble();
@@ -1058,6 +1061,7 @@ final class _EqNodeRow extends ConsumerWidget {
                 child: DsSlider(
                   value: ((math.log(node.q / kMusicEqNodeMinQ) / math.ln10) / 2).clamp(0.0, 1.0),
                   semanticLabel: t.music.eqNodeQ,
+                  semanticFormatter: (value) => 'Q ${(kMusicEqNodeMinQ * math.pow(10, value * 2)).toStringAsFixed(1)}',
                   onChanged: live
                       ? (value) {
                           final q = kMusicEqNodeMinQ * math.pow(10, value * 2).toDouble();
@@ -1089,6 +1093,7 @@ final class _EqNodeRow extends ConsumerWidget {
                   max: kMusicEqMaxGain,
                   value: node.gainDb,
                   semanticLabel: t.music.eqNodeGain,
+                  semanticFormatter: (value) => '${value >= 0 ? '+' : ''}${value.toStringAsFixed(1)} dB',
                   onChanged: live ? (value) => unawaited(controller.updateNode(node.id, gainDb: value)) : null,
                 ),
               ),
@@ -1136,6 +1141,17 @@ final class _CompareButtonState extends ConsumerState<_CompareButton> {
 
   void _onFocusChange() {
     if (!mounted) return;
+    if (!_focus.hasFocus && _held) {
+      // Losing focus mid-hold (a click elsewhere, a window switch) means the
+      // key-up that would end the hold never arrives — release the chain the
+      // way dispose does, instead of holding the bypass behind a dead focus.
+      setState(() {
+        _held = false;
+        _focused = false;
+      });
+      widget.player.setCompareBypass(bypass: false);
+      return;
+    }
     setState(() => _focused = _focus.hasFocus);
   }
 
@@ -1180,10 +1196,15 @@ final class _CompareButtonState extends ConsumerState<_CompareButton> {
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
     return Semantics(
-      // A press-and-hold reads as a pressed button: activation by a
-      // reader is a tap, which bypasses until the next activation —
-      // usable, and the text names the trade.
+      // A press-and-hold reads as a pressed button: a gesture-derived tap is
+      // a synchronous down-up pair, which would end the hold the same frame
+      // it started — so the reader's tap action is bound here explicitly to
+      // a plain toggle: activation bypasses, the next activation restores.
       button: true,
+      onTap: () {
+        setState(() => _held = !_held);
+        widget.player.setCompareBypass(bypass: _held);
+      },
       child: Focus(
         focusNode: _focus,
         onKeyEvent: _onKey,

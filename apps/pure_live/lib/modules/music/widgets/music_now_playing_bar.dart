@@ -51,9 +51,9 @@ final musicQueueOpenRequestProvider = NotifierProvider<MusicQueueOpenRequestCont
 const double _regularBarWidth = 720;
 
 /// From here the bar draws every control of its own inline: the speed, the
-/// volume slider, the output picker and the lyric settings — below it they
-/// ride the overflow menu and the quick sheet, so no width leaves a control
-/// unreachable.
+/// volume slider, the output picker and the lyric settings — below it the
+/// volume, the speed and the output ride the overflow menu and the quick
+/// sheet, so no width leaves a control unreachable.
 const double _expandedBarWidth = 1020;
 
 /// Below this the bar keeps play and next only: the previous button is the
@@ -66,9 +66,11 @@ const double _previousButtonWidth = 460;
 /// The seek is the bar's own bottom line with its clocks at the two ends.
 ///
 /// Every width reaches every control: wide windows draw the sound controls
-/// inline, a tablet's bar folds the speed, the volume and the output into
-/// the overflow menu beside the quick-effect sheet, and a phone keeps the
-/// song, the transport, the queue and one menu that carries the rest.
+/// inline, a tablet's bar folds the speed and the output into the overflow
+/// menu beside the quick-effect sheet, and a phone keeps the song, the
+/// transport, the queue and one menu that carries the rest. The volume's
+/// home below the expanded width is the quick sheet's volume row — the one
+/// sound panel every width opens from the bar's own waveform button.
 final class MusicNowPlayingBar extends ConsumerStatefulWidget {
   /// The bar.
   const MusicNowPlayingBar({super.key, this.publishTray = true, this.onStage = false});
@@ -721,7 +723,12 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
               child: DsSlider(
                 value: state.muted ? 0 : state.volume,
                 semanticLabel: t.player.volume,
-                onChanged: (value) => unawaited(controller.setVolume(value)),
+                onChanged: (value) async {
+                  await controller.setVolume(value);
+                  // Dragging out of a mute says "I want to hear it": the
+                  // drag unmutes past zero, the quick sheet's row agrees.
+                  if (state.muted && value > 0) await controller.setMuted(muted: false);
+                },
               ),
             ),
           ),

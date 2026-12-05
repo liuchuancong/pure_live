@@ -4736,8 +4736,8 @@ class Translations$music$zh_CN {
 	/// zh-CN: '这首歌还没有歌词。'
 	String get lyricsEmpty => '这首歌还没有歌词。';
 
-	/// zh-CN: '歌词加载失败'
-	String get lyricLoadFailed => '歌词加载失败';
+	/// zh-CN: '歌词加载失败：{error}'
+	String lyricLoadFailed({required Object error}) => '歌词加载失败：${error}';
 
 	/// zh-CN: '打开播放页'
 	String get openPlayer => '打开播放页';
@@ -16617,7 +16617,7 @@ extension on Translations {
 			'music.stagePanels' => '播放面板',
 			'music.lyrics' => '歌词',
 			'music.lyricsEmpty' => '这首歌还没有歌词。',
-			'music.lyricLoadFailed' => '歌词加载失败',
+			'music.lyricLoadFailed' => ({required Object error}) => '歌词加载失败：${error}',
 			'music.openPlayer' => '打开播放页',
 			'music.loadMore' => '加载更多',
 			'music.clearRecent' => '清空最近播放',

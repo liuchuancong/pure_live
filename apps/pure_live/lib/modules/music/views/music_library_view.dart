@@ -182,7 +182,9 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
   Future<void> _goToPage(int next, {required MusicSearchController controller}) async {
     final songs = ref.read(musicSearchProvider).songs;
     final inHand = songs.length ~/ _pageSize;
-    if (next <= _pageOf(songs.length) || next > inHand + 1) return;
+    // Pages the pager can reach are at most one past the hand, so anything
+    // before the shown page is already in hand and moves without a request.
+    if (next == _pageOf(songs.length) || next > inHand + 1) return;
     if (next > inHand) {
       final before = songs.length;
       await controller.loadMore();

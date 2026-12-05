@@ -606,7 +606,7 @@ final class MusicOnlinePlaylistDetail extends ConsumerWidget {
   final MusicPlaylistInfo info;
   final VoidCallback onBack;
 
-  Future<void> _import(BuildContext context, WidgetRef ref, List<audio.MusicTrack> tracks) async {
+  Future<void> _import(BuildContext context, WidgetRef ref, List<audio.MusicTrack> tracks, {String? name}) async {
     final t = context.t;
     // The header action rides unawaited; a second tap while the first fetch
     // (or its confirm dialog) is still out must not create two linked
@@ -650,7 +650,10 @@ final class MusicOnlinePlaylistDetail extends ConsumerWidget {
         );
         return;
       }
-      final playlist = await controller.create(info.name);
+      // The fetched detail's name, not the entry info: a list opened by a
+      // pasted link carries the raw link as its entry name, and the shelf
+      // would grow a list titled with that string instead of the real name.
+      final playlist = await controller.create(name ?? info.name);
       if (playlist == null) {
         // The shelf is full: silence reads as a dead verb, so the real
         // reason gets its own word (the playlist chooser's toast).
@@ -710,12 +713,12 @@ final class MusicOnlinePlaylistDetail extends ConsumerWidget {
             detail.when(
               skipLoadingOnReload: true,
               data: (entry) {
-                final (_, tracks) = entry;
+                final (fetchedInfo, tracks) = entry;
                 return MusicToolAction(
                   label: t.music.onlineImport,
                   icon: DsIcons.plus,
                   available: tracks.isNotEmpty,
-                  onPressed: () => unawaited(_import(context, ref, tracks)),
+                  onPressed: () => unawaited(_import(context, ref, tracks, name: fetchedInfo.name)),
                 );
               },
               loading: () => const SizedBox.shrink(),

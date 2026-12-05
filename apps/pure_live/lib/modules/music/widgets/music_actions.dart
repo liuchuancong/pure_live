@@ -262,10 +262,14 @@ final class _ToggleSourceDialog extends ConsumerStatefulWidget {
 
 final class _ToggleSourceDialogState extends ConsumerState<_ToggleSourceDialog> {
   final Map<String, List<audio.MusicTrack>> _answers = {};
+
+  /// The sources whose search threw: their tabs must say "the search
+  /// failed", not "no results" — a fold to empty would swear a song is
+  /// absent from a platform the network never answered for.
+  final Set<String> _failedSources = {};
   String _source = '';
   audio.MusicTrack? _picked;
   bool _loading = true;
-  bool _failed = true;
 
   @override
   void initState() {
@@ -290,8 +294,15 @@ final class _ToggleSourceDialogState extends ConsumerState<_ToggleSourceDialog> 
     if (!mounted) return;
     setState(() {
       _loading = false;
-      _failed = answers.every((answer) => answer.value == null);
-      _answers.addAll({for (final answer in answers) answer.key: answer.value ?? const <audio.MusicTrack>[]});
+      _failedSources
+        ..clear()
+        ..addAll([
+          for (final answer in answers)
+            if (answer.value == null) answer.key,
+        ]);
+      _answers
+        ..clear()
+        ..addAll({for (final answer in answers) answer.key: answer.value ?? const <audio.MusicTrack>[]});
       _source = _answers.keys.firstWhere((id) => _answers[id]!.isNotEmpty, orElse: () => '');
     });
   }
@@ -339,9 +350,27 @@ final class _ToggleSourceDialogState extends ConsumerState<_ToggleSourceDialog> 
                 ? const Center(child: DsSpinner())
                 : candidates.isEmpty
                 ? Center(
-                    child: Text(
-                      _failed ? t.music.toggleSourceFailed : t.music.toggleSourceEmpty,
-                      style: theme.typography.body.copyWith(color: colors.textMuted),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: DsSpace.s8,
+                      children: [
+                        Text(
+                          _failedSources.contains(_source) ? t.music.toggleSourceFailed : t.music.toggleSourceEmpty,
+                          style: theme.typography.body.copyWith(color: colors.textMuted),
+                        ),
+                        // A failed source can be asked again; a genuinely
+                        // empty one cannot — the verb only shows on failure.
+                        if (_failedSources.contains(_source))
+                          DsButton(
+                            variant: DsButtonVariant.secondary,
+                            size: DsSize.sm,
+                            onPressed: () => setState(() {
+                              _loading = true;
+                              unawaited(_load());
+                            }),
+                            child: Text(t.common.retry),
+                          ),
+                      ],
                     ),
                   )
                 : ListView.builder(

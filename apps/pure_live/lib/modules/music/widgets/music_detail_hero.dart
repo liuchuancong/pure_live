@@ -1,7 +1,6 @@
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
-import 'package:media_core_audio/media_core_audio.dart' as audio;
 
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/shared/shared.dart' show CoverFallback, DetailHeroBackdrop, HeroPlayDisc, cachedImage;
@@ -162,6 +161,3 @@ final class MusicDetailHero extends StatelessWidget {
     );
   }
 }
-
-/// The track whose cover a head borrows when the record itself names none.
-audio.MusicTrack? heroCoverTrack(List<audio.MusicTrack> tracks) => tracks.firstOrNull;

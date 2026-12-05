@@ -569,12 +569,6 @@ final class _PlayerMenuState extends ConsumerState<_PlayerMenu> {
   // past that would pin the slider's thumb while its label keeps counting.
   static const int _offsetLimitMs = 2000;
 
-  String _offsetLabel(Translations t, int ms) {
-    if (ms == 0) return t.music.lyricOffsetReset;
-    final seconds = (ms / 1000).toStringAsFixed(1);
-    return ms > 0 ? '+${seconds}s' : '${seconds}s';
-  }
-
   /// Moves the lyric delay by [delta] milliseconds, the reference's ±10/±100.
   Future<void> _nudgeOffset(int delta) {
     final next = (ref.read(musicLyricsSettingsProvider).lyricOffsetMs + delta).clamp(-_offsetLimitMs, _offsetLimitMs);
@@ -746,11 +740,11 @@ final class _PlayerMenuState extends ConsumerState<_PlayerMenu> {
                 ),
               const DsMenuDivider(),
               DsMenuItem.submenu(
-                label: Text('${t.music.lyricOffset} · ${_offsetLabel(t, lyrics.lyricOffsetMs)}'),
+                label: Text('${t.music.lyricOffset} · ${musicLyricOffsetLabel(t, lyrics.lyricOffsetMs)}'),
                 submenu: [
                   for (final offset in _offsets)
                     DsMenuItem(
-                      label: Text(_offsetLabel(t, offset)),
+                      label: Text(musicLyricOffsetLabel(t, offset)),
                       checked: offset == lyrics.lyricOffsetMs,
                       onPressed: () => unawaited(controller.setLyricOffset(Duration(milliseconds: offset))),
                     ),

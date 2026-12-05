@@ -609,7 +609,7 @@ final class MusicSongRow extends ConsumerWidget {
                                         icon: const DsIcon(DsIcons.x, size: 16),
                                       ),
                                     ),
-                                  _menu(context, ref, t, colors, theme, disliked),
+                                  _menu(context, ref, t, disliked),
                                 ],
                               ),
                             ),
@@ -641,7 +641,7 @@ final class MusicSongRow extends ConsumerWidget {
 
   /// The row's own ⋮ menu: the list moves, the queue and playlist verbs, the
   /// dislike switch, the details and the copy.
-  Widget _menu(BuildContext context, WidgetRef ref, Translations t, DsColors colors, DsThemeData theme, bool disliked) {
+  Widget _menu(BuildContext context, WidgetRef ref, Translations t, bool disliked) {
     return DsMenuAnchor(
       semanticLabel: t.music.moreActions,
       items: [
@@ -802,4 +802,14 @@ String musicDurationText(Duration duration) {
   final seconds = total % 60;
   String two(int value) => value.toString().padLeft(2, '0');
   return hours > 0 ? '$hours:${two(minutes)}:${two(seconds)}' : '${two(minutes)}:${two(seconds)}';
+}
+
+/// The lyric delay as the player speaks it: tenths of a second for the
+/// slider's 100 ms lattice, raw milliseconds below — the menu's ±10 ms nudge
+/// writes values a tenth-second label would read as `+0.0s`, i.e. zero.
+String musicLyricOffsetLabel(Translations t, int ms) {
+  if (ms == 0) return t.music.lyricOffsetReset;
+  if (ms.abs() < 100) return '${ms > 0 ? '+' : ''}${ms}ms';
+  final seconds = (ms / 1000).toStringAsFixed(1);
+  return ms > 0 ? '+${seconds}s' : '${seconds}s';
 }

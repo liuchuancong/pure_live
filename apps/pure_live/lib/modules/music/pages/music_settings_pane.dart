@@ -75,6 +75,7 @@ import 'package:pure_live/modules/music/controller/sync/music_sync_server.dart'
         musicSyncServerProvider,
         musicSyncServerStatusProvider;
 import 'package:pure_live/modules/music/widgets/music_lyric_preview.dart';
+import 'package:pure_live/modules/music/widgets/music_widgets.dart' show musicLyricOffsetLabel;
 import 'package:pure_live/shared/player/player_rate_label.dart' show playerRateLabel;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
@@ -1129,12 +1130,6 @@ final class MusicLyricPane extends ConsumerStatefulWidget {
 final class _MusicLyricPaneState extends ConsumerState<MusicLyricPane> {
   late SettingsSection _section = widget.initialSection;
 
-  String _offsetLabel(Translations t, int ms) {
-    if (ms == 0) return t.music.lyricOffsetReset;
-    final seconds = (ms / 1000).toStringAsFixed(1);
-    return ms > 0 ? '+${seconds}s' : '${seconds}s';
-  }
-
   @override
   Widget build(BuildContext context) {
     final t = context.t;
@@ -1317,7 +1312,7 @@ final class _MusicLyricPaneState extends ConsumerState<MusicLyricPane> {
               leading: const DsIcon(DsIcons.clock),
               title: t.music.lyricOffset,
               description: t.music.lyricOffsetDesc,
-              detail: Text(_offsetLabel(t, settings.lyricOffsetMs)),
+              detail: Text(musicLyricOffsetLabel(t, settings.lyricOffsetMs)),
               controlWidth: 260,
               control: Row(
                 spacing: DsSpace.s8,
@@ -1329,7 +1324,7 @@ final class _MusicLyricPaneState extends ConsumerState<MusicLyricPane> {
                       max: 2000,
                       divisions: 40,
                       semanticLabel: t.music.lyricOffset,
-                      semanticFormatter: (value) => _offsetLabel(t, value.round()),
+                      semanticFormatter: (value) => musicLyricOffsetLabel(t, value.round()),
                       onChanged: (value) => unawaited(controller.setLyricOffsetMs(value.round())),
                     ),
                   ),
@@ -1864,6 +1859,7 @@ final class _PreampField extends ConsumerWidget {
           child: DsSlider(
             value: (eq.preampDb - kMusicEqMinPreamp) / span,
             semanticLabel: t.music.eqPreamp,
+            semanticFormatter: (value) => '${(kMusicEqMinPreamp + value * span).toStringAsFixed(1)} dB',
             onChanged: eq.enabled ? (value) => unawaited(controller.setPreamp(kMusicEqMinPreamp + value * span)) : null,
           ),
         ),
@@ -1952,6 +1948,7 @@ final class MusicFxRow extends ConsumerWidget {
             child: DsSlider(
               value: node.amount,
               semanticLabel: title,
+              semanticFormatter: (value) => _amountLabel(id, value),
               onChanged: live ? (value) => unawaited(controller.setEffect(id, amount: value)) : null,
             ),
           ),
@@ -1989,6 +1986,7 @@ final class MusicFxRow extends ConsumerWidget {
                 child: DsSlider(
                   value: node.detail,
                   semanticLabel: t.music.eqFxPannerSpeed,
+                  semanticFormatter: (value) => t.music.eqFxPannerSpeedValue(value: (1 + value * 49).round()),
                   onChanged: live ? (value) => unawaited(controller.setEffect(id, detail: value)) : null,
                 ),
               ),

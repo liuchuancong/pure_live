@@ -1694,7 +1694,7 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get stagePanels => 'Playback panels';
 	@override String get lyrics => 'Lyrics';
 	@override String get lyricsEmpty => 'This song has no lyrics yet.';
-	@override String get lyricLoadFailed => 'Couldn\'t load the lyrics';
+	@override String lyricLoadFailed({required Object error}) => 'Couldn\'t load the lyrics: ${error}';
 	@override String get openPlayer => 'Open the player';
 	@override String get loadMore => 'Load more';
 	@override String get clearRecent => 'Clear recently played';
@@ -6872,7 +6872,7 @@ extension on TranslationsEn {
 			'music.stagePanels' => 'Playback panels',
 			'music.lyrics' => 'Lyrics',
 			'music.lyricsEmpty' => 'This song has no lyrics yet.',
-			'music.lyricLoadFailed' => 'Couldn\'t load the lyrics',
+			'music.lyricLoadFailed' => ({required Object error}) => 'Couldn\'t load the lyrics: ${error}',
 			'music.openPlayer' => 'Open the player',
 			'music.loadMore' => 'Load more',
 			'music.clearRecent' => 'Clear recently played',

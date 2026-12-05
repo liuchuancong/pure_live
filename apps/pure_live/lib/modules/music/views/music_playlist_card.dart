@@ -273,7 +273,9 @@ final class _MusicPlaylistGridState<T> extends ConsumerState<MusicPlaylistGrid<T
   /// page arrived.
   Future<void> _goToPage(int next) async {
     final onLoadMore = widget.onLoadMore;
-    if (next <= _page || widget.isLoading) return;
+    // Pages the pager can reach are at most one past the hand, so anything
+    // before the shown page is already in hand and moves without a request.
+    if (next == _page || widget.isLoading) return;
     if (next > _inHandPages + 1) return;
     if (next > _inHandPages) {
       if (onLoadMore == null) return;

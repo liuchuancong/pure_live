@@ -7,6 +7,12 @@
 > （明细见各自 commit 与 DEVIATIONS.md）。同窗口双执行器的记录按对账如实并档。
 
 
+## 第七循环摘要（A–G） — 2026-12-05 进行中
+
+| 轮次 | 范围 / commit | 修复要点 |
+|---|---|---|
+| A | music 第七遍（15 dart + 2 i18n + 2 生成） | P1 窄宽度音量全模块无入口（唯一 setVolume UI 在 bar expanded≥1020 档，与 53-57 行「no width leaves a control unreachable」契约矛盾）→ EQ 快捷面板加音量行（波形钮全档常驻直开该面板，readout 静音/%）+ 拖动越零解除静音（面板与 bar 内联滑杆同口径）+ 契约两注释归实；P1×2 分页器后退死链（playlist_card `_goToPage` `next <= _page` 吞掉 DsPagination 启用的上一页箭头/小页码回调，library_view 搜索宽窗分页同根）→ 改 `next == _page` 早退，在手工页直接 setState 前进后退皆通；P2 下载页「移除记录」失败误报 `previewDeleteFailed`（文件未能删除）改 `settings.downloadRecordRemoveFailed` 对齐 huya/vod 同形动作（hongguo 同型 `_removeRecord` 属 E 轮移交）；P3×5 链接打开歌单导入后本地列表以粘贴串命名（detail 头部动作只传 tracks，create 用 widget 级 info.name）→ 抓取后真实名经 `name:` 参数下传；EQ 滑杆读屏 ×7 缺 `semanticFormatter`（eq_center 前置放大/节点频率/Q/增益 + settings_pane 前置放大/效果强度/声场速度，读屏听 0..1 裸小数）→ 复用既有读数格式补齐；_CompareButton 读屏 tap 走手势语义委托同步 down→up 旁路一帧闪断、注释承诺失效 → Semantics 显式 onTap 真切换 + 焦点丢失即释放旁路（keyup 永不到达场景）；eq_editor 两 painter shouldRepaint 缺 colors 比较（DsColors 无 == 恒等、主题切换后曲线/旋钮旧色滞留至下次拖动）→ 补 `oldDelegate.colors != colors`；歌词偏移标签 ±10ms 显示 "+0.0s"（播放页菜单 ±10/±100ms 微调自产值读作零）→ `musicLyricOffsetLabel` 毫秒分支 + player/pane 两份私有实现合并进 music_widgets；歌词面板失败态吞具体错误（`_failure` 存而不显）→ `lyricLoadFailed` 键加 `{error}` 占位对齐 commentsFailed 先例（maxLines 4 ellipsis 防长错误顶飞重试钮）；换源弹窗单源失败折叠成「没有找到」（onError 折空列表，_failed 仅全失败才真，跨源找替代场景误导判词）→ `_failedSources` 按源记录 + 失败页签给重试钮 + 死字段 `_failed` 删；eqApplyFailed 同句 description+danger 双显 → description 归常态错误只由 danger 行说；死代码×2（heroCoverTrack 全库零引用连 unused import 成对删/MusicSongRow._menu colors+theme 死参数及实参删）；核实不改：队列 sheet 320 下限 clamp 在矮窗（DsPanel maxHeight 0.9h 外钳 + MusicStagePanels 内容 Expanded 吸收挤压，无害）；DEVIATIONS 未动（歌词偏移两界/dislike 视觉态留案维持）。slang 成功（lyricLoadFailed 键形变更双语）；dart format 15 文件 1 changed；dart analyze lib No issues found! |
+
 ## 第六循环摘要（A–G） — 2026-12-05
 
 | 轮次 | 范围 / commit | 修复要点 |

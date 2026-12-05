@@ -169,7 +169,7 @@
   "stagePanels": "Playback panels",
   "lyrics": "Lyrics",
   "lyricsEmpty": "This song has no lyrics yet.",
-  "lyricLoadFailed": "Couldn't load the lyrics",
+  "lyricLoadFailed": "Couldn't load the lyrics: {error}",
   "openPlayer": "Open the player",
   "loadMore": "Load more",
   "clearRecent": "Clear recently played",

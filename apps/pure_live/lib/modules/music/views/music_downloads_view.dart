@@ -65,7 +65,9 @@ Future<void> _removeRecord(BuildContext context, WidgetRef ref, String id) async
     await ref.read(musicDownloadsProvider.notifier).remove(id);
   } on Object {
     if (context.mounted) {
-      showDsToast(context: context, title: t.common.previewDeleteFailed, status: DsStatus.danger);
+      // A record removal, not a file deletion: the failure names the record,
+      // the same wording the vod and huya queues keep.
+      showDsToast(context: context, title: t.settings.downloadRecordRemoveFailed, status: DsStatus.danger);
     }
   }
 }

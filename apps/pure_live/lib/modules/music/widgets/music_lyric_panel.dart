@@ -183,8 +183,14 @@ final class MusicLyricsPanelState extends ConsumerState<MusicLyricsPanel> {
                           spacing: DsSpace.s8,
                           children: [
                             Text(
-                              t.music.lyricLoadFailed,
+                              // The concrete reason, like the comments tab's
+                              // failure: "no lyrics" and "the network broke"
+                              // must not wear one sentence. Capped so a long
+                              // engine error cannot push the retry out.
+                              t.music.lyricLoadFailed(error: _failure!),
                               textAlign: TextAlign.center,
+                              maxLines: 4,
+                              overflow: TextOverflow.ellipsis,
                               style: theme.typography.caption.copyWith(color: colors.danger.text),
                             ),
                             DsButton(
