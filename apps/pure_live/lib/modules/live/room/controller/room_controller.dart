@@ -371,8 +371,15 @@ final class RoomDanmakuPipeline {
       final key = id.isNotEmpty ? id : 'card:${card?.userName ?? ''}|${message.text}|${card?.price.amount ?? 0}';
       final seen = _paidShown.contains(key);
       if (seen && id.isEmpty) return;
+      // A hit re-enters at the tail: an id the platform keeps re-sending on
+      // every poll stays remembered as recently seen, so the cap's eviction
+      // below cannot drop an active card and let its next re-poll draw a
+      // duplicate line. A plain add on a member is a no-op and would leave
+      // the stale insertion position in place.
+      _paidShown
+        ..remove(key)
+        ..add(key);
       if (_paidShown.length > 500) _paidShown.remove(_paidShown.first);
-      _paidShown.add(key);
       onChat(message, replaceId: seen ? id : null);
       return;
     }
@@ -1404,13 +1411,36 @@ final class RoomController extends Notifier<RoomState> {
     // and start over at line zero, nor write the engine's reset source
     // index over the line just chosen.
     _playbackPlanEpoch++;
+    final planEpoch = _playbackPlanEpoch;
     state = _with(lineIndex: index);
     // A line switch over no committed handle — the picker's way out of a
     // failed open — stages a fresh sweep, whose staged player carries the
     // first frames the same way an open's does.
-    await _playback?.switchLine(index);
+    try {
+      await _playback?.switchLine(index);
+    } on Object catch (error, stack) {
+      // The same net as the play hand-off: the kernel's abandonment error is
+      // the race's loser, not the room's verdict. Log it here so it does not
+      // reach the zone through the awaiting callers; the plan that won owns
+      // the surface.
+      appLog
+          .forCategory('room.player')
+          .error(
+            'line switch failed',
+            fields: {'site': state.room?.ref.platform, 'room': state.room?.ref.roomId, 'line': index},
+            error: error,
+            stackTrace: stack,
+          );
+      if (ref.mounted && planEpoch == _playbackPlanEpoch) {
+        if (state.handle != null) {
+          ref.read(roomHintProvider.notifier).show(networkFailureText(error));
+        } else {
+          state = _with(error: networkFailureText(error));
+        }
+      }
+    }
     // Each line carries its own lease, so the timer is the new line's.
-    _armLeaseRenewal();
+    if (ref.mounted) _armLeaseRenewal();
   }
 
   /// The recovery button: the live controller's retry.
@@ -1420,7 +1450,22 @@ final class RoomController extends Notifier<RoomState> {
       // A retry over no committed handle is a fresh sweep (an open whose
       // candidates all failed): its staged player carries the first frames
       // the same way an open's does.
-      await playback.retry();
+      try {
+        await playback.retry();
+      } on Object catch (error, stack) {
+        // The same net as the play hand-off: an abandoned retry is the
+        // race's loser, not a verdict. The room's failure surface already
+        // speaks for itself — the engine's own streams report a real
+        // failure — so this stays a log line, not a state write.
+        appLog
+            .forCategory('room.player')
+            .error(
+              'retry failed',
+              fields: {'site': state.room?.ref.platform, 'room': state.room?.ref.roomId},
+              error: error,
+              stackTrace: stack,
+            );
+      }
       return;
     }
     final platform = _requestedPlatform;
@@ -2227,20 +2272,51 @@ final class RoomController extends Notifier<RoomState> {
       _watchOpenSignals(handle, isCurrent: isCurrent);
       state = _with(player: handle, pictureReady: false);
     };
-    await playback.play(
-      LiveSourceRequest(
-        sources: roomSourcesOf(
-          lines,
+    try {
+      await playback.play(
+        LiveSourceRequest(
+          sources: roomSourcesOf(
+            lines,
+            title: room.content.title,
+            artist: room.anchor?.name,
+            artUri: room.content.coverUrl,
+          ),
           title: room.content.title,
-          artist: room.anchor?.name,
-          artUri: room.content.coverUrl,
+          allowEngineFallback: true,
+          engineOptions: _storedEngineOptions(),
         ),
-        title: room.content.title,
-        allowEngineFallback: true,
-        engineOptions: _storedEngineOptions(),
-      ),
-      preferredBackend: ref.read(playerKernelBackendProvider).id,
-    );
+        preferredBackend: ref.read(playerKernelBackendProvider).id,
+      );
+    } on Object catch (error, stack) {
+      // The kernel completes a staged open with its abandonment error when a
+      // newer plan took the engine mid-open — the race's loser, not a verdict
+      // about this room. Caught here so it lands in the log instead of
+      // reaching the zone through the unawaited callers above.
+      appLog
+          .forCategory('room.player')
+          .error(
+            'play hand-off failed',
+            fields: {
+              'site': room.ref.platform,
+              'room': room.ref.roomId,
+              'quality': _wantedQuality?.label,
+              'committed': state.handle != null,
+            },
+            error: error,
+            stackTrace: stack,
+          );
+      if (isCurrent()) {
+        // The same reading as the plan-read failure: over a committed stream
+        // the failure is a hint, not a verdict; over nothing it is the room's
+        // own error to show.
+        if (state.handle != null) {
+          ref.read(roomHintProvider.notifier).show(networkFailureText(error));
+        } else {
+          state = _with(error: networkFailureText(error));
+        }
+        _reportOpenTiming(failed: true);
+      }
+    }
     if (isCurrent()) _armLeaseRenewal();
   }
 
