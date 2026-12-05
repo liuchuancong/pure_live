@@ -196,6 +196,25 @@ final class _WallpaperVideoPlayerState extends State<WallpaperVideoPlayer> {
     unawaited(_start());
   }
 
+  @override
+  void didUpdateWidget(WallpaperVideoPlayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // `uri` is a create-time input — a new address means a new decoder (the
+    // class contract above) — and a host that swaps it passes a new key, so
+    // this State is rebuilt fresh and never sees the change. Reaching here
+    // with a different URI is an in-place swap, which would otherwise keep
+    // playing the old clip under the new address forever.
+    assert(
+      widget.uri == oldWidget.uri,
+      'WallpaperVideoPlayer.uri changed without re-keying the widget; a new address means a new decoder.',
+    );
+    // `loop` reacts live on the open handle.
+    if (widget.loop != oldWidget.loop) {
+      final handle = _handle;
+      if (handle != null) unawaited(handle.setLoop(loop: widget.loop).catchError((Object _) {}));
+    }
+  }
+
   /// Puts the bar back up and restarts its countdown.
   void _wakeBar() {
     // The tracker still walks the clip's lost regions: its exit lands here

@@ -12,7 +12,6 @@ export 'page_inline_search.dart';
 export 'page_layout_scope.dart';
 export 'tv/tv_dialog.dart';
 export 'tv/tv_exit_confirm.dart';
-export 'tv/tv_focusable.dart';
 export 'tv/tv_grow_on_focus.dart';
 export 'tv/tv_input_field.dart';
 export 'tv/tv_page_shell.dart';

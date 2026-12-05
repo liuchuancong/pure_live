@@ -163,12 +163,15 @@ class _SettingsOrderListState<T> extends State<SettingsOrderList<T>> {
     super.dispose();
   }
 
-  /// Hands [action] to the page header, once per edit state.
+  /// Hands [action] to the page header on every body rebuild. Gating by
+  /// edit state would leave the header holding the first-built action, whose
+  /// localized words and theme accent go stale across a locale or theme
+  /// switch; the notifier only fires on instance change, so equal rebuilds
+  /// cost one small header pass.
   void _publish(Widget? action) {
     final slot = _slot;
-    final signature = (_editing, action != null);
-    if (slot == null || _published == signature) return;
-    _published = signature;
+    if (slot == null) return;
+    _published = (_editing, action != null);
     // A header is above this body: notifying it mid-build would rebuild an
     // ancestor while the tree is still being laid out.
     WidgetsBinding.instance.addPostFrameCallback((_) {

@@ -3,6 +3,24 @@
 > 规则：涉及金额、权限、数据一致性、数据迁移、业务规则变更的问题只记录、不自动修改；
 > 或经判断属刻意设计、改动收益低于风险的事项，留待人工决策。
 
+## 2026-12-06 轮次 F（第八循环）：danmaku 一项
+
+1. **`danmakuShowGifts`（礼物飞行动画开关）偏好死链——有 provider、有持久化、有消费方、入备份，但全仓零写入 UI（用户不可达）**
+   - 位置：`apps/pure_live/lib/features/settings/danmaku/danmaku_show_gifts_provider.dart`
+     （provider 与持久化齐全，默认 `false`）；消费方
+     `lib/modules/live/room/controller/room_controller.dart:224/350/1188/2667`
+     （礼物飞行门控，永久跟随默认 false = 礼物飞行动画恒关）；
+     `lib/features/backup/document/backup_settings.dart:242` 备份携带该键；
+     `lib/app/providers/settings/settings_refresh.dart:89` 入刷新清单。
+   - 现象：全仓 grep 证实 `.notifier` 零调用、任何 pane/行/弹窗都无该开关
+     （danmaku_panes.dart:214-215 的是另一个键 `danmaku.showChatGifts` 聊天礼物开关）。
+     唯一能让它变 true 的路径是恢复一份带该键为 true 的备份。与第七循环 F 在案的
+     `superChatIncludesMembership` 同病（偏好承诺与行为不符），但是独立键。
+   - 未自动修改的原因：两条出路均涉业务行为裁决——(a) 接线（danmaku 面板加开关行 + 文案双语）
+     是给礼物飞行动画开放用户可见开关，属产品行为变更（默认关意味着接线后多数用户行为不变，
+     但打开会增加渲染负载）；(b) 删除 provider/备份键/刷新清单行是放弃半成品并动备份 schema。
+     与 superChat 案同口径留人工决策。
+
 ## 2026-12-06 轮次 E（第八循环）：bilimusic 一项
 
 1. **bilimusic 下载文件名多档位共用同一 `.m4a` 词干——一旦出现按档位并发的下载任务将共用 `.part`/目标文件互相覆写（潜伏，现无 UI 路径）**

@@ -244,12 +244,13 @@ List<Widget> downloadRowMenu(BuildContext context, DownloadRowMenuActions action
 
 /// How long a moving task still asks for, in the one format every queue
 /// prints: minutes and seconds under an hour, hours and minutes over it; an
-/// unknown speed says nothing rather than `--:--`.
-String downloadEtaText(Duration eta) {
+/// unknown speed says nothing rather than `--:--`. The units are words of
+/// the caller's locale, not ASCII letters.
+String downloadEtaText(Duration eta, Translations t) {
   final minutes = eta.inMinutes;
-  if (minutes >= 60) return '${eta.inHours}h ${minutes % 60}m';
-  if (minutes >= 1) return '${minutes}m ${eta.inSeconds % 60}s';
-  return '${eta.inSeconds}s';
+  if (minutes >= 60) return t.settings.downloadEtaHM(hours: eta.inHours, minutes: minutes % 60);
+  if (minutes >= 1) return t.settings.downloadEtaMS(minutes: minutes, seconds: eta.inSeconds % 60);
+  return t.settings.downloadEtaS(seconds: eta.inSeconds);
 }
 
 /// One download task's row — the shape every manager's queue wears: the

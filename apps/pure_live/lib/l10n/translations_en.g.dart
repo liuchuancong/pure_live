@@ -3978,6 +3978,9 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get downloadManagerEmptyDesc => 'Choose “Download” in a preview or the library and the task shows up here.';
 	@override String get downloadStatusRunning => 'Downloading';
 	@override String downloadEta({required Object time}) => '${time} left';
+	@override String downloadEtaHM({required Object hours, required Object minutes}) => '${hours}h ${minutes}m';
+	@override String downloadEtaMS({required Object minutes, required Object seconds}) => '${minutes}m ${seconds}s';
+	@override String downloadEtaS({required Object seconds}) => '${seconds}s';
 	@override String get downloadPercentUnknown => 'Downloading…';
 	@override String downloadTaskCount({required int count, required int active}) => '${count} tasks · ${active} active';
 	@override String get downloadQueueEmpty => 'No downloads yet';
@@ -9108,6 +9111,9 @@ extension on TranslationsEn {
 			'settings.downloadManagerEmptyDesc' => 'Choose “Download” in a preview or the library and the task shows up here.',
 			'settings.downloadStatusRunning' => 'Downloading',
 			'settings.downloadEta' => ({required Object time}) => '${time} left',
+			'settings.downloadEtaHM' => ({required Object hours, required Object minutes}) => '${hours}h ${minutes}m',
+			'settings.downloadEtaMS' => ({required Object minutes, required Object seconds}) => '${minutes}m ${seconds}s',
+			'settings.downloadEtaS' => ({required Object seconds}) => '${seconds}s',
 			'settings.downloadPercentUnknown' => 'Downloading…',
 			'settings.downloadTaskCount' => ({required int count, required int active}) => '${count} tasks · ${active} active',
 			'settings.downloadQueueEmpty' => 'No downloads yet',
@@ -9323,11 +9329,11 @@ extension on TranslationsEn {
 			'settings.cacheRefreshThumbnails' => 'Refresh thumbnails',
 			'settings.cacheRefreshThumbnailsDesc' => 'Clears cover, avatar and icon caches.',
 			'settings.cacheRefreshThumbnailsDone' => 'Thumbnails refreshed',
+			_ => null,
+		} ?? switch (path) {
 			'settings.storageFolderDefaultLabel' => 'Default',
 			'settings.storageFolderCustomLabel' => 'Custom',
 			'settings.storageFolderPickFailed' => 'Could not select a download folder',
-			_ => null,
-		} ?? switch (path) {
 			'settings.storageFoldersResetFailed' => 'Restoring default folders failed',
 			'settings.storageFolderPermissionHint' => 'The chosen folder is not writable. Grant storage access, or use the default folder.',
 			'settings.twitchLanguages' => 'Twitch directory languages',
@@ -9837,11 +9843,11 @@ extension on TranslationsEn {
 			'vod.videoCount' => 'Videos',
 			'vod.refresh' => 'Refresh',
 			'vod.regionEmptyDescription' => 'This region has no recommendations right now.',
+			_ => null,
+		} ?? switch (path) {
 			'vod.pgcTitle' => 'Cinema',
 			'vod.pgcAnime' => 'Anime',
 			'vod.pgcMovie' => 'Movies',
-			_ => null,
-		} ?? switch (path) {
 			'vod.pgcDocumentary' => 'Documentaries',
 			'vod.pgcGuochuang' => 'Guochuang',
 			'vod.pgcTv' => 'TV series',

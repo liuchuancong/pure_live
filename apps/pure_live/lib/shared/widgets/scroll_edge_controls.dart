@@ -137,7 +137,11 @@ final class _ScrollEdgeControlsState extends State<ScrollEdgeControls> {
     final owner = scrollable.context as Element;
     final position = scrollable.position;
     final current = _tracked;
-    if (identical(current?.$1, owner)) {
+    // The element alone is not proof: ScrollableState swaps its position in
+    // place when device pixel ratio, gesture settings or scroll behavior
+    // change, detaching the old one. Re-binding must compare the position
+    // too, or the pair freezes on a dead position that never notifies.
+    if (identical(current?.$1, owner) && identical(current?.$2, position)) {
       _read();
       return;
     }

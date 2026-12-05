@@ -12,6 +12,12 @@ import 'package:pure_live/shared/widgets/app_dialog.dart';
 /// open: a row stages the choice, and Confirm is what answers. Escape, the
 /// barrier and Cancel all answer null.
 ///
+/// [T] must be non-nullable in practice: null is the dialog's own "dismissed"
+/// answer, so a row whose value is null would stage as nothing selected
+/// (Confirm stays disabled) and, once popped, be indistinguishable from a
+/// cancel — the change never reaches [showChoiceDialog]'s caller. Map the
+/// "none" choice to a sentinel value instead.
+///
 /// Every row is a full-width pressable list row, not just its radio mark:
 /// the whole row selects, and the rows and the two actions are ordinary Tab
 /// stops (and arrow-key destinations), so focus always reaches Cancel and

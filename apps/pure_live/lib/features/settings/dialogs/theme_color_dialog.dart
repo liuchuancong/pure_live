@@ -159,11 +159,16 @@ final class _ThemeColorDialogState extends State<_ThemeColorDialog> {
       setState(() => _hexInvalid = text.trim().isNotEmpty);
       return;
     }
+    // The applied seed is opaque (DsSeed.color carries no alpha), so an
+    // 8-digit paste is masked like the danmaku picker does: an alpha-bearing
+    // draft would preview translucent and then apply opaque, and the field
+    // text would not round-trip (encodeSeedColor writes six digits).
+    final opaque = Color(0xFF000000 | (parsed.toARGB32() & 0xFFFFFF));
     setState(() {
       _hexInvalid = false;
       _named = null;
-      _custom = parsed;
-      _hsv = HSVColor.fromColor(parsed);
+      _custom = opaque;
+      _hsv = HSVColor.fromColor(opaque);
     });
   }
 
@@ -230,7 +235,15 @@ final class _ThemeColorDialogState extends State<_ThemeColorDialog> {
                   },
                 ),
               for (final color in kThemeColorPresets)
-                _PresetSwatch(color: color, selected: _custom == color, onPressed: () => _selectColor(color)),
+                _PresetSwatch(
+                  // Compare through the seed, not raw sRGB: the stored pick
+                  // round-trips sRGB→OKLCH→sRGB on reopen and is not
+                  // guaranteed bit-exact, so an exact Color equality would
+                  // drop the check mark off the swatch that is in force.
+                  color: color,
+                  selected: _custom != null && DsSeed.color(_custom!) == DsSeed.color(color),
+                  onPressed: () => _selectColor(color),
+                ),
             ],
           ),
           Text(t.settings.themeColorCustom, style: sectionStyle),

@@ -246,7 +246,7 @@ final class _BiliMusicDownloadsViewState extends ConsumerState<BiliMusicDownload
               final moving = task.phase == BiliDownloadPhase.running || task.phase == BiliDownloadPhase.paused;
               final filePath = task.filePath(baseDir);
               final eta = task.phase == BiliDownloadPhase.running && task.total > task.received && task.speed > 0
-                  ? downloadEtaText(Duration(seconds: ((task.total - task.received) / task.speed).ceil()))
+                  ? downloadEtaText(Duration(seconds: ((task.total - task.received) / task.speed).ceil()), t)
                   : null;
               final facts = [
                 if (task.song.up.isNotEmpty) task.song.up,

@@ -544,7 +544,7 @@ String? _etaOf(Translations t, audio.MusicDownloadTask task) {
   if (task.status != audio.MusicDownloadStatus.running) return null;
   final left = task.remaining;
   if (left == null) return null;
-  return t.settings.downloadEta(time: downloadEtaText(left));
+  return t.settings.downloadEta(time: downloadEtaText(left, t));
 }
 
 /// One state's word. The row's caption, the table's badge and the filter panel's

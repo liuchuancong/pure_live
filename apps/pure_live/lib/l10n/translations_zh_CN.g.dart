@@ -11444,6 +11444,15 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '剩余 {time}'
 	String downloadEta({required Object time}) => '剩余 ${time}';
 
+	/// zh-CN: '{hours}时{minutes}分'
+	String downloadEtaHM({required Object hours, required Object minutes}) => '${hours}时${minutes}分';
+
+	/// zh-CN: '{minutes}分{seconds}秒'
+	String downloadEtaMS({required Object minutes, required Object seconds}) => '${minutes}分${seconds}秒';
+
+	/// zh-CN: '{seconds}秒'
+	String downloadEtaS({required Object seconds}) => '${seconds}秒';
+
 	/// zh-CN: '下载中…'
 	String get downloadPercentUnknown => '下载中…';
 
@@ -18885,6 +18894,9 @@ extension on Translations {
 			'settings.downloadManagerEmptyDesc' => '在预览或图库点「下载」，任务会出现在这里。',
 			'settings.downloadStatusRunning' => '下载中',
 			'settings.downloadEta' => ({required Object time}) => '剩余 ${time}',
+			'settings.downloadEtaHM' => ({required Object hours, required Object minutes}) => '${hours}时${minutes}分',
+			'settings.downloadEtaMS' => ({required Object minutes, required Object seconds}) => '${minutes}分${seconds}秒',
+			'settings.downloadEtaS' => ({required Object seconds}) => '${seconds}秒',
 			'settings.downloadPercentUnknown' => '下载中…',
 			'settings.downloadTaskCount' => ({required int count, required int active}) => '${count} 个任务 · ${active} 个进行中',
 			'settings.downloadQueueEmpty' => '还没有下载任务',
@@ -19100,11 +19112,11 @@ extension on Translations {
 			'settings.cacheRefreshThumbnails' => '刷新缩略图',
 			'settings.cacheRefreshThumbnailsDesc' => '清空封面、头像与图标缓存。',
 			'settings.cacheRefreshThumbnailsDone' => '缩略图已刷新',
+			_ => null,
+		} ?? switch (path) {
 			'settings.storageFolderDefaultLabel' => '默认',
 			'settings.storageFolderCustomLabel' => '自定义',
 			'settings.storageFolderPickFailed' => '无法选择下载目录',
-			_ => null,
-		} ?? switch (path) {
 			'settings.storageFoldersResetFailed' => '恢复默认目录失败',
 			'settings.storageFolderPermissionHint' => '所选目录无法写入：请授予存储权限，或改用默认目录。',
 			'settings.twitchLanguages' => 'Twitch 目录语言',
@@ -19614,11 +19626,11 @@ extension on Translations {
 			'vod.videoCount' => '视频',
 			'vod.refresh' => '刷新',
 			'vod.regionEmptyDescription' => '这个分区暂时没有推荐视频。',
+			_ => null,
+		} ?? switch (path) {
 			'vod.pgcTitle' => '影视',
 			'vod.pgcAnime' => '番剧',
 			'vod.pgcMovie' => '电影',
-			_ => null,
-		} ?? switch (path) {
 			'vod.pgcDocumentary' => '纪录片',
 			'vod.pgcGuochuang' => '国创',
 			'vod.pgcTv' => '电视剧',

@@ -580,7 +580,11 @@ final class _AppShellState extends ConsumerState<AppShell> {
                         ),
                       )
                     : IconButton(
-                        tooltip: t.common.back,
+                        // Without trail history (a cold start deep-linked
+                        // straight onto this page) the verb is really "go to
+                        // the first tab", so the label names that tab instead
+                        // of a back that does not exist.
+                        tooltip: widget.canBack ? t.common.back : tabs.first.label(t),
                         onPressed: widget.canBack ? widget.onBack : () => widget.onSelected(tabs.first),
                         icon: DsIcon(DsIcons.arrowLeft, size: 20, color: colors.text),
                       ),

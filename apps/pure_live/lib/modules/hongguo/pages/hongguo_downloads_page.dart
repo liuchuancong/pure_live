@@ -393,7 +393,7 @@ final class _HongguoDownloadsPaneState extends ConsumerState<HongguoDownloadsPan
 /// every manager's queue reads the same.
 String? _etaOf(Translations t, {required int speed, required int total, required int received}) {
   if (speed <= 0 || received >= total) return null;
-  return t.settings.downloadEta(time: downloadEtaText(Duration(seconds: (total - received) ~/ speed)));
+  return t.settings.downloadEta(time: downloadEtaText(Duration(seconds: (total - received) ~/ speed), t));
 }
 
 /// The station's download manager as its own page: the queue as row cards

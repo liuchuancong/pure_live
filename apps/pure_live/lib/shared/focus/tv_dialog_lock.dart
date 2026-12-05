@@ -29,6 +29,3 @@ final class TvDialogLock extends ChangeNotifier {
 
 /// One per process, like the playback receiver.
 final TvDialogLock tvDialogLock = TvDialogLock();
-
-/// The synchronous check every select handler makes before acting.
-bool get tvDialogLockedNow => tvDialogLock.locked;

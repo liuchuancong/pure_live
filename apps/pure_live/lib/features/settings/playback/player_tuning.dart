@@ -267,6 +267,12 @@ List<String> playerScaleOptions(TargetPlatform platform) => switch (platform) {
   ],
 };
 
+/// The scaler in use on [platform]. A pick restored from another platform's
+/// backup may name a shader this build does not offer (mobile ships only two
+/// scalers); the cross-platform default is used instead of sending it.
+String effectivePlayerScale(String value, TargetPlatform platform) =>
+    playerScaleOptions(platform).contains(value) ? value : 'bilinear';
+
 const List<String> playerDeinterlaceOptions = ['auto', 'no', 'yes'];
 
 /// The deinterlace mode in use. The reference keeps only these three values;
@@ -504,7 +510,7 @@ PlayerTuning _decodeTuning(String? raw) {
           : kDefaultPlayerTuning.hwdec,
       videoSync: normalizePlayerVideoSync(read('videoSync', kDefaultPlayerTuning.videoSync)!),
       interpolation: read('interpolation', kDefaultPlayerTuning.interpolation)!,
-      scale: read('scale', kDefaultPlayerTuning.scale)!,
+      scale: effectivePlayerScale(read('scale', kDefaultPlayerTuning.scale)!, defaultTargetPlatform),
       deinterlace: normalizePlayerDeinterlace(read('deinterlace', kDefaultPlayerTuning.deinterlace)!),
       hwdecCodecs: read('hwdecCodecs', kDefaultPlayerTuning.hwdecCodecs)!,
       audioExclusive: read('audioExclusive', kDefaultPlayerTuning.audioExclusive)!,

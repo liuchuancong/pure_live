@@ -71,22 +71,26 @@ final class WindowPane extends ConsumerWidget {
               ),
             ],
           ),
-        DsListSection(
-          header: Text(t.settings.windowGroup),
-          children: [
-            if (desktop)
-              SettingsConfigRow(
-                leading: const DsIcon(DsIcons.appWindow),
-                title: t.settings.roomWindow,
-                description: t.settings.roomWindowDesc,
-                control: DsSwitch(
-                  value: ref.watch(roomWindowsProvider),
-                  onChanged: (value) => unawaited(ref.read(roomWindowsProvider.notifier).setEnabled(value: value)),
+        // Both window rows are desktop-only (room windows and the size
+        // presets need a real window): on another form factor the section
+        // would render a labelled empty card, so it is gated wholesale.
+        if (desktop)
+          DsListSection(
+            header: Text(t.settings.windowGroup),
+            children: [
+              if (desktop)
+                SettingsConfigRow(
+                  leading: const DsIcon(DsIcons.appWindow),
+                  title: t.settings.roomWindow,
+                  description: t.settings.roomWindowDesc,
+                  control: DsSwitch(
+                    value: ref.watch(roomWindowsProvider),
+                    onChanged: (value) => unawaited(ref.read(roomWindowsProvider.notifier).setEnabled(value: value)),
+                  ),
                 ),
-              ),
-            if (primary && desktop) const WindowSizeRow(),
-          ],
-        ),
+              if (primary && desktop) const WindowSizeRow(),
+            ],
+          ),
         const RefreshRateSection(),
       ],
     );
