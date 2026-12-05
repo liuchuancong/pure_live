@@ -7,6 +7,51 @@
 > 下方摘要表，第三/第二/第一循环均为文末摘要表
 > （明细见各自 commit 与 DEVIATIONS.md）。同窗口双执行器的记录按对账如实并档。
 
+## 轮次 F（第六循环）第二执行器对账收口（台账-only）：主修在途 51 文件三代理逐 hunk 对账 — 2026-12-05
+
+提交：本条所在 commit（仅本台账；无代码修复、无 i18n 键改动——主修在途期间本侧不碰同文件，
+按双执行器分工走逐 hunk 对账+哨兵回归+旁路复核，对账结论与其收口提交 632fa6e0e 互证）。
+
+### 三代理对账（66+ hunks 全部成立、零分歧）
+
+- **settings 17 文件 / 35 hunks**：setPrefs 事务化三 provider 键组正确、错误具名两新键双语在案、
+  `_syncWindowsPipConfig` 死删主张核实（presentation_providers.dart:183-195 `ref.listen` 四字段
+  在案零行为损失）、clipboard 解析四处收紧无调用方破坏（multiview_picker L149 兼容）、
+  wallpaper_video_player 亚秒延迟 `Duration.zero` 实修、live_alert_tags 整行 onPressed 走
+  gesture arena 无双触发；存疑 2 项系移交项未落地非新 bug（见下方处置对账）。
+- **layouts/shared/grids/music/lyric/live 两页/app 26 文件 / 31 hunks**：app_layout
+  `_scheduleBranchSync` 微任务四重守卫（防重入+代次+mounted+越界+新鲜读）逐行核实成立、
+  paged_card_list 整文件删 lib+test 零残留（含 barrel export）、ModulePageHead 四调用方全兼容、
+  window_breakpoints 三死常量零消费残留、chrome_icon_button `controlCorners(24)` 默认主题
+  6.0 与旧值逐像素一致、music 三文件纯 format 零逻辑变化、archive_catalog_page 两缺参补齐
+  （PagedCardGrid 五必填全就位+空载骨架路径核实）。
+- **i18n 四 json+三生成文件**：3 新键（inlineFilterClear/sitesSaveFailed/storageFoldersResetFailed）
+  双语成对、每键有真实消费点（7 处 t.xx）、生成文件精确 +3、四 json 均可解析、其余 .g.dart
+  差异均为 slang 再生搬移噪音。
+
+### 哨兵回归与旁路复核（本侧自查）
+
+- 第六循环 A–F 修复哨兵全部在位：charts `ValueKey(chart-head/items-)`、search `_submitSeq`、
+  areas `StateError`（area_follow_repository.dart:151,158）、bilimusic `identical` 守卫 ×5、
+  wallpaper `picture.dispose()`、music handoff `take` 双路径——主修大扫荡零回退。
+- 公共交互组件：全仓零处裸 `showDialog`/`showModalBottomSheet`，弹窗/面板全走应用封装。
+- DEVIATIONS 全案逐条复核：剩余在案条目均为数据一致性/业务规则/产品裁决类，无可安全补修项。
+
+### 移交项处置对账（与主修 632fa6e0e 对账节一致）
+
+auto_shutdown 取消键门 → 主修随修（本侧对账确认 L169 在案）；`_sizeOf` 首见 lengthSync →
+主修维持第五循环正向记忆化裁决；`_load` 全重复页不终止 → 主修落 DEVIATIONS 留案（分页终止
+判据语义裁决）——三项处置均与本侧判定一致，移交清单清空。
+
+### 命令结果
+
+- `dart run slang`：未执行（本轮无 i18n 键改动）
+- `dart format`：未执行（本轮无 dart 改动，仅台账）
+- `dart analyze lib`：No issues found!（主修收口提交后全量复核两轮，基线与终态均清洁）
+- 未做运行时视觉验证，等用户构建后实测。本侧无代码改动，无新增可见行为。
+
+---
+
 ## 轮次 F（第六循环）主修收口：layouts / settings / 公共组件 第六遍 — 2026-12-05
 
 提交：本条所在 commit（46 dart lib + 2 dart test 删 + 4 i18n json + translations*.g + 台账/留案）。
