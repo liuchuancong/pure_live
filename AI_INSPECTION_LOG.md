@@ -141,6 +141,54 @@ hongguo controller 13 文件+official 3 文件 ~7.5k / bilimusic controller ~4k 
 未做运行时视觉验证，等用户构建后实测。worker 身份守卫（pause/resume 连击）、磁贴 read 口径、
 videoRow 折叠档、PopScope 断点落账、队列面板手势归属为可见行为变化，实测时优先核对。
 
+## 轮次 E（第六循环）第二执行器对账收口 — 2026-12-05
+
+提交：本条所在 commit（仅台账：DEVIATIONS 销案注记 + 本节；零代码改动）。同窗口并行执行器
+主修 45792b932 在途期间，本侧不碰同文件，改走「逐项核实 + 旁路巡检」分工，对账如实如下。
+
+### 主修 27 文件逐项核实（全部成立，零分歧）
+
+- **两处疑点深查后排除**（本侧独立求证）：①hongguo 播放页 cast 整链删除非功能删除——播放源
+  唯一出口是 `hongguoStreamProxyProvider.register(rendition)` 回环代理（player_page:683），
+  `_castUrl` 的 loopback 过滤使其恒 null、按钮永不渲染，属不可达死 UI 清理，且「loopback 地址
+  不出设备」的原始安全约束以注释形式保留在 open 调用点；②downloads `enqueue` 删
+  `existing != null && !_items.contains(existing)` 守卫非越界引入——`existing` 恒出自
+  `_items` 自身（`_items.where((item) => item.id == vid).firstOrNull`），该分支恒假，删除的
+  是不可达守卫，重下载语义由 `_dropping`/`_pendingDrops` 在飞门与 failed-phase 门承接。
+- 其余 25 文件（worker 身份守卫、enqueue 幽灵行、shuffle 走表收编、read 位三货架、
+  checkUpdates 逐行并入、compact 折叠四宿主、PopScope 四处、死代码簇与孤儿测试成对删等）
+  逐项与现行磁盘代码互证，判定与主节一致。
+
+### 本侧旁路巡检（主修未触及的 11 文件，全部产品级零改动）
+
+bilimusic：radio_view（loading/empty/error 三态+种子游标换一批）、song_row（620 宽塌缩+
+pill Flexible）、downloads_view（指纹门缺失缓存+共享 DownloadQueueHeader）、actions（在飞
+detail 去重+全链 mounted 门）、page（recent 复读卡+compact 语法）、settings_pane、eq（尾趟
+dispose 冲刷 `_lastConfig` 镜像在位）、library controller；hongguo：series_page（intro
+TextPainter dispose+related 生命周期版在位）、downloads_page（settings 侧合并进度/搁浅指纹）、
+settings_pane（连续量程补行先例在位）。
+
+### 本侧修复（随主修 commit 收编落地）
+
+- `hongguo_account_state.dart:255` 文档注释 `[read]` 裸引用指向 record typedef 字段不可解析
+  （comment_references info），改 `` `read` `` 反引号措辞——主修执行器落盘时收编带入其 commit，
+  analyze 归零的证据之一。
+
+### 台账
+
+- DEVIATIONS 销案 1：第四循环轮次 E #3「hongguo 账户页 _LibraryTile 云端货架为空时回退显示
+  本机计数」——主修 read 位正是该案的正确修法（未问过→回退本机数、已答空/失败→如实说零），
+  本侧补收案注记（主修 commit 未及注记该案）。
+- 复核不改：第四循环 E #1（错误串句化需新公共组件）与 #2（tab 切换销毁跨模块口径）原案维持。
+
+### 命令结果
+
+- `dart run slang`：未执行（无 i18n json 改动）。
+- `dart format`：--output=none 全模块干跑核对（主修已收敛，本侧零代码改动无新增）。
+- `dart analyze lib`：**No issues found!**（主修 commit 后工作树干净状态复核）。
+
+未做运行时视觉验证，等用户构建后实测。
+
 ## 轮次 D（第六循环）：vod+huya 第六遍 — 2026-12-05
 
 提交：本条所在 commit（16 dart + 2 i18n json + 3 生成 g.dart + 台账/留案；另 2 文件系同病灶跨模块
