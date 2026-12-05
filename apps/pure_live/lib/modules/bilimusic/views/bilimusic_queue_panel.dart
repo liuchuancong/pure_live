@@ -293,8 +293,11 @@ final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel>
           physics: const NeverScrollableScrollPhysics(),
           itemCount: visibleOrder.length,
           onReorder: (oldIndex, newIndex) {
-            final target = newIndex > oldIndex ? newIndex - 1 : newIndex;
-            unawaited(controller.move(visibleOrder[oldIndex], visibleOrder[target]));
+            // The list hands the index the row ends up at, counted after the
+            // move (every other DsReorderableList here passes it straight
+            // through) — the Material-style `-1` would turn a one-step drag
+            // down into a no-op and land longer drags one row short.
+            unawaited(controller.move(visibleOrder[oldIndex], visibleOrder[newIndex]));
           },
           itemBuilder: (context, i) {
             final queueIndex = visibleOrder[i];

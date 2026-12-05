@@ -62,18 +62,6 @@ final class BiliMusicEqController extends Notifier<MusicEqConfig> {
 
   Timer? _saveDebounce;
 
-  /// Sets one band's gain; the curve stops being a preset's.
-  Future<void> setGain(int band, double gain) async {
-    final gains = List<double>.of(state.gains);
-    gains[band] = gain.clamp(kMusicEqMinGain, kMusicEqMaxGain);
-    await update(state.copyWith(gains: gains, clearPreset: true));
-  }
-
-  /// Sets the preamp gain.
-  Future<void> setPreamp(double preampDb) async {
-    await update(state.copyWith(preampDb: preampDb.clamp(kMusicEqMinPreamp, kMusicEqMaxPreamp)));
-  }
-
   /// Applies a built-in preset, remembering which one the curve came from.
   Future<void> applyPreset(MusicEqPreset preset) async {
     await update(state.copyWith(gains: List<double>.of(preset.gains), presetId: preset.id));

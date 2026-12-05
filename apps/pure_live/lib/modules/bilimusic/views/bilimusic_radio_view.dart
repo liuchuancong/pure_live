@@ -38,6 +38,11 @@ final class _BiliMusicRadioViewState extends ConsumerState<BiliMusicRadioView> {
   bool _loaded = false;
   String? _error;
 
+  /// Monotonic token for the seed ask in flight: a song change while the
+  /// feed ask runs owns the radio, and the stale answer must not re-seed
+  /// over it (`_load`'s own `_seedBvid` gate only judges from its call on).
+  int _requestGen = 0;
+
   @override
   void initState() {
     super.initState();
@@ -89,8 +94,14 @@ final class _BiliMusicRadioViewState extends ConsumerState<BiliMusicRadioView> {
       }
     }
     if (seedBvid.isEmpty) {
+      // The ask is async: a song the listener starts while it runs calls
+      // `_load` and steps the generation — this answer then belongs to a
+      // seed nobody asked for, and continuing would re-seed over the song
+      // and drop the song's own board when it lands.
+      final gen = ++_requestGen;
       try {
         final feed = await _client.regionFeed(tid: _kBiliMusicRegionTid, page: _seedPage, requestCount: 12);
+        if (gen != _requestGen) return;
         final head = feed.videos.firstOrNull;
         if (head != null) {
           seedBvid = head.bvid ?? head.id;
@@ -100,7 +111,7 @@ final class _BiliMusicRadioViewState extends ConsumerState<BiliMusicRadioView> {
           _seedPage = _seedPage >= 10 ? 1 : _seedPage + 1;
         }
       } on Object catch (error) {
-        if (!mounted) return;
+        if (!mounted || gen != _requestGen) return;
         setState(() {
           _loading = false;
           _error = '$error';
@@ -116,6 +127,10 @@ final class _BiliMusicRadioViewState extends ConsumerState<BiliMusicRadioView> {
   }
 
   Future<void> _load(String bvid, String title) async {
+    // The newest ask owns the board: stepping here retires a feed answer
+    // still in flight (its continuation re-checks below) and any older
+    // load's landing.
+    final gen = ++_requestGen;
     setState(() {
       _seedBvid = bvid;
       _seedTitle = title;
@@ -125,13 +140,13 @@ final class _BiliMusicRadioViewState extends ConsumerState<BiliMusicRadioView> {
     });
     try {
       final list = await _client.related(bvid);
-      if (!mounted || _seedBvid != bvid) return;
+      if (!mounted || gen != _requestGen || _seedBvid != bvid) return;
       setState(() {
         _list = list.take(12).toList();
         _loading = false;
       });
     } on Object catch (error) {
-      if (!mounted || _seedBvid != bvid) return;
+      if (!mounted || gen != _requestGen || _seedBvid != bvid) return;
       setState(() {
         _loading = false;
         _error = '$error';

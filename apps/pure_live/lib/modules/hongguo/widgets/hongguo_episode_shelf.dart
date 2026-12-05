@@ -115,13 +115,18 @@ final class _HongguoEpisodeShelfState extends ConsumerState<HongguoEpisodeShelf>
   Future<void> _jumpToEpisode() async {
     final episodes = widget.detail.episodes;
     if (episodes.isEmpty) return;
-    final controller = TextEditingController();
+    // The typed digits ride a plain capture, not a TextEditingController:
+    // the dialog's subtree outlives this future by the whole exit
+    // animation, so a controller disposed here would still be held by the
+    // field when it unmounts — a use-after-dispose on every close (the
+    // github mirror dialog's no-controller form).
+    var typed = '';
     int? parse() {
-      final typed = int.tryParse(controller.text.trim());
-      if (typed == null) return null;
-      final byIndex = episodes.where((episode) => episode.index == typed);
+      final number = int.tryParse(typed.trim());
+      if (number == null) return null;
+      final byIndex = episodes.where((episode) => episode.index == number);
       if (byIndex.isNotEmpty) return episodes.indexOf(byIndex.first);
-      return typed >= 1 && typed <= episodes.length ? typed - 1 : null;
+      return number >= 1 && number <= episodes.length ? number - 1 : null;
     }
 
     final position = await showAppDialog<int>(
@@ -131,12 +136,12 @@ final class _HongguoEpisodeShelfState extends ConsumerState<HongguoEpisodeShelf>
         return AppDialog(
           title: Text(t.hongguo.episodesJump),
           description: DsTextField(
-            controller: controller,
             autofocus: true,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],
             placeholder: '1–${episodes.length}',
             semanticLabel: t.hongguo.episodesJump,
+            onChanged: (value) => typed = value,
             onSubmitted: (_) => Navigator.of(dialogContext).pop(parse()),
           ),
           actions: [
@@ -150,7 +155,6 @@ final class _HongguoEpisodeShelfState extends ConsumerState<HongguoEpisodeShelf>
         );
       },
     );
-    controller.dispose();
     if (position == null || !mounted) return;
     widget.onOpen(episodes[position]);
   }

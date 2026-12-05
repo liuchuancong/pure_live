@@ -304,6 +304,17 @@ final class BiliMusicPlaylistPage extends ConsumerWidget {
                                                 leading: const DsIcon(DsIcons.listStart),
                                                 label: Text(t.bilimusic.playNext),
                                                 onPressed: () {
+                                                  // playNext no-ops on a song
+                                                  // the queue already holds;
+                                                  // the toast must not claim
+                                                  // an insert that never
+                                                  // happened (the queue
+                                                  // row's playNextFromQueue
+                                                  // gate is the same rule).
+                                                  final playback = ref.read(biliMusicPlaybackProvider);
+                                                  if (playback.queue.any((entry) => entry.key == song.key)) {
+                                                    return;
+                                                  }
                                                   unawaited(
                                                     ref.read(biliMusicPlaybackProvider.notifier).playNext([song]),
                                                   );
@@ -361,6 +372,11 @@ final class BiliMusicPlaylistPage extends ConsumerWidget {
                                               semanticLabel: t.bilimusic.playNext,
                                               icon: const DsIcon(DsIcons.listStart, size: 15),
                                               onPressed: () {
+                                                // Same gate as the menu's
+                                                // verb: a song the queue
+                                                // holds is a no-op.
+                                                final playback = ref.read(biliMusicPlaybackProvider);
+                                                if (playback.queue.any((entry) => entry.key == song.key)) return;
                                                 unawaited(
                                                   ref.read(biliMusicPlaybackProvider.notifier).playNext([song]),
                                                 );

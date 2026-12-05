@@ -89,14 +89,35 @@ final class _HongguoDanmakuLayerState extends State<HongguoDanmakuLayer> with Si
   void didUpdateWidget(HongguoDanmakuLayer oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.items, widget.items)) {
-      _rewind();
+      // The host grows the sky by appending each polled window — the old
+      // list's entries reappear unchanged at its head. That is not a new
+      // moment: the flights stay up and the cursor just walks into the
+      // fresh tail. A changed head is an episode switch and rewinds.
+      if (!_extends(widget.items, oldWidget.items)) {
+        _rewind();
+      }
     } else if ((widget.positionMs() - _lastSample).abs() > _seekThresholdMs) {
       // A seek lands here rather than in a tick: the pump rests while the
       // picture is paused, and a jumped-to position still drops the words
       // that no longer belong to its moment.
       _rewind();
+    } else if (!identical(oldWidget.settings, widget.settings)) {
+      // A style change while the sky is paused would otherwise wait for the
+      // next flight to show up: the frame pump is resting, so nudge it.
+      _frame.value++;
     }
     _syncTicker();
+  }
+
+  /// Whether [now] extends [before]: every old entry back at its old spot
+  /// and new ones only at the tail (the polled windows splice nothing into
+  /// the past).
+  static bool _extends(List<(int, String)> now, List<(int, String)> before) {
+    if (now.length <= before.length) return false;
+    for (var i = 0; i < before.length; i++) {
+      if (!identical(now[i], before[i])) return false;
+    }
+    return true;
   }
 
   @override

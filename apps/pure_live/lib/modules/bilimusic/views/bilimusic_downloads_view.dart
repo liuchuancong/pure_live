@@ -306,14 +306,19 @@ final class _BiliMusicDownloadsViewState extends ConsumerState<BiliMusicDownload
                       ? () => unawaited(controller.pause(task.id))
                       : null,
                   onResume: task.phase == BiliDownloadPhase.paused ? () => unawaited(controller.resume(task.id)) : null,
-                  onRetry: task.phase == BiliDownloadPhase.failed || isMissing
-                      ? () => unawaited(controller.retry(task.id))
-                      : null,
+                  // The shared row draws a missing phase as its disabled
+                  // file icon whatever lands here, so the recovery verb
+                  // lives only in the menu below (the vod page's shape).
+                  onRetry: task.phase == BiliDownloadPhase.failed ? () => unawaited(controller.retry(task.id)) : null,
                   onRemove: task.phase == BiliDownloadPhase.cancelled
                       ? () => unawaited(_removeTask(task, deleteFile: false))
                       : null,
                 ),
                 menu: DownloadRowMenuActions(
+                  // The husk comes back: retry re-creates the file from the
+                  // record's own facts — without it the menu's only way out
+                  // is removing the row (the vod page's same verb).
+                  onRedownload: isMissing ? () => unawaited(controller.retry(task.id)) : null,
                   onDetails: () => unawaited(
                     showDownloadDetails(context, _detailsOf(t, task, baseDir, filePath, missing: isMissing)),
                   ),

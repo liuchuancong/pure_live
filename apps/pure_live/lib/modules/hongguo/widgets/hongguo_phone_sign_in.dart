@@ -84,8 +84,17 @@ final class _HongguoPhoneSignInState extends ConsumerState<HongguoPhoneSignIn> {
     });
     try {
       await ref.read(hongguoLoginSessionProvider.notifier).verifyCode(code);
-      // The session change rebuilds the account view into the signed-in one.
-      if (mounted && ref.read(hongguoAccountProvider).signedIn) _code.clear();
+      if (!mounted) return;
+      if (ref.read(hongguoAccountProvider).signedIn) {
+        // The session change rebuilds the account view into the signed-in one.
+        _code.clear();
+      } else {
+        // A settle that did not sign in — the QR poll's in-flight gate, or a
+        // sign-in that failed inside (its word lands on the account state) —
+        // must not pass for a dead tap: the layer's own word goes up.
+        final word = ref.read(hongguoLoginSessionProvider).error ?? ref.read(hongguoAccountProvider).error;
+        if (word != null) setState(() => _error = word);
+      }
     } on Object catch (error) {
       if (mounted) setState(() => _error = hongguoFailureText(error));
     } finally {

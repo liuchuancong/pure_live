@@ -264,6 +264,12 @@ final class _BiliMusicPageState extends ConsumerState<BiliMusicPage> {
                           leading: const DsIcon(DsIcons.listStart),
                           label: Text(t.bilimusic.playNext),
                           onPressed: () {
+                            // playNext no-ops on a song the queue already
+                            // holds; a toast then would claim an insert that
+                            // never happened (the queue row's playNextFrom
+                            // Queue runs the same gate over its toast).
+                            final playback = ref.read(biliMusicPlaybackProvider);
+                            if (playback.queue.any((entry) => entry.key == song.key)) return;
                             unawaited(ref.read(biliMusicPlaybackProvider.notifier).playNext([song]));
                             showDsToast(context: context, title: t.bilimusic.queuedNext);
                           },
@@ -308,6 +314,11 @@ final class _BiliMusicPageState extends ConsumerState<BiliMusicPage> {
                         semanticLabel: t.bilimusic.playNext,
                         icon: const DsIcon(DsIcons.listStart, size: 15),
                         onPressed: () {
+                          // Same gate as the menu's verb: a song the queue
+                          // holds is a no-op, and the toast must not claim
+                          // otherwise.
+                          final playback = ref.read(biliMusicPlaybackProvider);
+                          if (playback.queue.any((entry) => entry.key == song.key)) return;
                           unawaited(ref.read(biliMusicPlaybackProvider.notifier).playNext([song]));
                           showDsToast(context: context, title: t.bilimusic.queuedNext);
                         },

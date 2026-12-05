@@ -208,6 +208,11 @@ final class HongguoDanmakuPane extends ConsumerWidget {
           options: [
             for (final value in const <double>[0.5, 1, 1.5, 2])
               DsSelectOption(value: value, label: playerRateLabel(value)),
+            // The stored speed is clamped, not stepped — a restored 0.75
+            // would match no row and read as unselected, the size row's
+            // same rule.
+            if (!const <double>[0.5, 1, 1.5, 2].contains(danmaku.speed))
+              DsSelectOption(value: danmaku.speed, label: playerRateLabel(danmaku.speed)),
           ],
           onChanged: (value) => unawaited(controller.setSpeed(value)),
         ),

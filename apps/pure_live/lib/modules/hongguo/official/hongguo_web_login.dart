@@ -6,7 +6,7 @@
 // Set-Cookie on the chain is kept.
 import 'dart:async' show TimeoutException;
 import 'dart:convert' show base64Decode, jsonDecode, utf8;
-import 'dart:io' show HttpClient, HttpClientResponse, HttpHeaders;
+import 'dart:io' show Cookie, HttpClient, HttpClientResponse, HttpHeaders;
 import 'dart:typed_data' show Uint8List;
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -23,6 +23,17 @@ final class _LoginCookie {
   final int expiresAt;
 
   bool get alive => expiresAt <= 0 || expiresAt * 1000 > DateTime.now().millisecondsSinceEpoch;
+}
+
+/// RFC 6265 §5.3: when a Set-Cookie carries both attributes, Max-Age wins and
+/// Expires is ignored — reading Expires alone would let a server-killed
+/// cookie (Max-Age=0 beside an old future date) stay alive for the whole
+/// sign-in (the official client's same rule). No attribute at all is a
+/// session cookie: 0, which [_LoginCookie.alive] reads as always living.
+int _loginCookieExpiresAt(Cookie cookie) {
+  final maxAge = cookie.maxAge;
+  if (maxAge != null) return DateTime.now().millisecondsSinceEpoch ~/ 1000 + maxAge;
+  return (cookie.expires?.millisecondsSinceEpoch ?? 0) ~/ 1000;
 }
 
 /// The QR code to show, and how long it stays valid.
@@ -103,11 +114,7 @@ final class HongguoWebLogin {
       } on TimeoutException {
         throw const HongguoLoginFailure('连接官网超时，请重试');
       }
-      _absorb(
-        response.cookies.map(
-          (cookie) => _LoginCookie(cookie.name, cookie.value, (cookie.expires?.millisecondsSinceEpoch ?? 0) ~/ 1000),
-        ),
-      );
+      _absorb(response.cookies.map((cookie) => _LoginCookie(cookie.name, cookie.value, _loginCookieExpiresAt(cookie))));
       return response;
     }
   }
@@ -187,7 +194,14 @@ final class HongguoWebLogin {
     final expiry = data['expire_time'] is num ? (data['expire_time']! as num).toInt() : 180;
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     final seconds = expiry > 1000000000 ? (expiry - now).clamp(0, 600) : expiry.clamp(0, 600);
-    return HongguoQrCode(image: base64Decode(raw), expiresIn: seconds);
+    // The picture's bytes are untrusted payload: a malformed base64 must
+    // leave as the QR's own word, not a raw FormatException the login pane
+    // would print verbatim.
+    try {
+      return HongguoQrCode(image: base64Decode(raw), expiresIn: seconds);
+    } on FormatException {
+      throw const HongguoLoginFailure('二维码数据异常');
+    }
   }
 
   /// Whether the visitor confirmed the code yet; false while waiting.

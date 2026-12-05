@@ -1494,9 +1494,13 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
 
   void _leave() {
     final handle = _handle;
-    // A phone's picture-in-picture window floats over the page; leaving the
-    // page is the way out of it (the system owns its own close).
-    if (handle != null && _presentationNotifier.modeOwnsWindow(_presentationMode)) {
+    // Any window mode folds back into the page first — the dispose gate's
+    // own `!= normal`, not `modeOwnsWindow`: on a phone that last answers
+    // false for the system's PiP, so back would pop the page and the
+    // dispose right behind it would kill the window and the engine under
+    // it (this page has no float-on-exit handoff for the window to
+    // outlive the handle). First back folds the picture in, second leaves.
+    if (handle != null && _presentationMode != PresentationMode.normal) {
       unawaited(_presentationNotifier.exit(handle.id));
       return;
     }

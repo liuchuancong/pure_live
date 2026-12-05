@@ -289,7 +289,13 @@ final class BiliSongRow extends StatelessWidget {
                           ),
                         ),
                       if (trailing.isNotEmpty)
-                        Row(mainAxisSize: MainAxisSize.min, spacing: DsSpace.s4, children: trailing),
+                        // The row's one unprotected tail: a narrow host
+                        // (queue sheet on a phone) squeezes the title's
+                        // Expanded to nothing and still overflows — under a
+                        // Flexible the verbs fold instead of spilling.
+                        Flexible(
+                          child: Row(mainAxisSize: MainAxisSize.min, spacing: DsSpace.s4, children: trailing),
+                        ),
                     ],
                   ),
                 ],
