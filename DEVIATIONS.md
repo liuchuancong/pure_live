@@ -128,6 +128,9 @@
    - 未自动修改的原因：已排查全部调用点（bilimusic create→prompt 等嵌套链均为先 pop 再链式打开），
      现无任何现成触发路径；修法是计数锁或 finally 检查模态栈仍有 TV 弹窗则不调度解锁，属锁协议的
      语义改动，盲改需同步核对 tv_dialog_lock 的两个消费方与 claim 重试语义，留人工决策。
+   - **✅ 已于轮次 F（第七循环）收口**：`showTvDialog` 补进程级计数 `_tvDialogsOpen`（入场自增、
+     finally 递减），350ms 延迟解锁仅在计数归零时放锁——嵌套/栈叠弹窗先关者不再提前释放，
+     原案提出的「计数锁」修法照案落地；裸 scope/null 让位语义照旧不误伤（tv_dialog.dart）。
 
 ## 2026-12-05 轮次 E（第五循环）补遗：hongguo official 层
 
@@ -519,12 +522,19 @@
    - 现象：内置镜像删后可经「恢复内置」一键找回，自定义镜像重输 URL 即恢复，破坏面小；成熟工具
      对列表项删除通常不二次确认；但同范围「删除字体」有确认，口径可再斟酌。
    - 未自动修改的原因：属交互口径取舍（可逆性充分），从严加确认反而与行业惯例不一致。
+   - **✅ 已于轮次 F（第七循环）收口**：行级删除补 `showAppConfirm` destructive 门
+     （github_mirror_pane.dart:128，新键 `githubMirrorRemoveTitle`/`githubMirrorRemoveDesc`
+     双语）——判词对账：同循环主修在 network_pane 密码清除补确认时自书「A destructive row
+     asks first, like every other put-a-stored-value-away row」已自建该惯例且覆盖面更弱
+     （密码亦可重输），按其自书惯例从严收口（a463243ab）。
 
 3. **「清除已保存代理密码」无确认**
    - 位置：`features/settings/panes/network_pane.dart:183-190`
    - 现象：密码清空不可恢复，行本身已标 destructive 样式并带描述；主流浏览器/系统代理设置对该类
      单字段清除一般也不确认。
    - 未自动修改的原因：涉及凭证数据（数据一致性敏感区），按规则记录待人工决策。
+   - **✅ 已于轮次 F（第七循环）收口**：密码清除行补 destructive `showAppConfirm`
+     （network_pane.dart:213-224，其注释即上文自书惯例的出处），原案关闭（e63572b0e）。
 
 ## 2026-12-04 轮次 E（hongguo / bilimusic）
 
@@ -595,6 +605,8 @@
    - 现象：组件完整（拖拽把手 + 底部面板，glass card 形态），但当前无任何页面接线；
      其把手 grip 未居中的潜伏缺陷已就地修复。
    - 未自动修改的原因：接线（哪个宿主该用它）或删除属产品/架构决策，不属 UI 微修范围。
+   - **✅ 已于轮次 C（第七循环）收口**：全文件成对删档（lib + test，paged_card_list 先例），
+     与下文「轮次 C（第五循环）并行执行器复查遗留 #3」同案一并关闭。
 
 ## 2026-12-05 轮次 D（第三循环：vod / huya）
 
@@ -757,6 +769,8 @@
    - 位置：`apps/pure_live/lib/modules/live/room/page/room_bottom_panel.dart`；唯一构造调用在 `test/live/room_bottom_panel_test.dart`。
    - 现象：现行竖屏沉浸布局（room_page_layouts.dart）自带 strip/composer 覆盖层，不走该类；其文档承诺的 onPortraitFullscreen 句柄行也不存在。属删文件+删测试或重新接线的取舍，非本轮 UI 修正可单方决定。
    - 未自动修改的原因：删除涉及测试与产品意图确认（是未来功能的半成品还是遗留），留人工/后续轮次裁决。
+   - **✅ 已于轮次 C（第七循环）收口**：裁决落为删除——全文件与唯一引用它的单测成对删档
+     （上文「轮次 C（第二循环）#2」同案一并关闭）。
 
 ## 2026-12-05 轮次 D（第五循环：vod / huya）新增
 
