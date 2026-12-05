@@ -150,7 +150,10 @@ final class _IptvCompactChannelBarState extends ConsumerState<IptvCompactChannel
                               ),
                               Expanded(
                                 child: Text(
-                                  programme.title,
+                                  // A title-less guide row keeps the pill's
+                                  // middle column alive, the way the guide
+                                  // panel's and the zapper's rows do.
+                                  programme.title.isEmpty ? '—' : programme.title,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: theme.typography.caption.copyWith(

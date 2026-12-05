@@ -936,11 +936,16 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
 
   void _scheduleLiveReconnect({bool immediate = false}) {
     if (!mounted || _disposed || !_hadPlayed || _reconnectAttempts >= _kReconnectMaxAttempts) return;
+    // A failure is a spent round wherever it arrives: counting it before the
+    // covered check is what lets the return trip's pickup gate (attempts
+    // > 0, no timer behind them) restart the ladder. Below this line the
+    // covered swallow would leave attempts at zero — a stream that died
+    // under a covering page froze with no card, no countdown and no pickup.
+    _reconnectAttempts += 1;
     // Another page holds the route: its pause was the point, and a retry
     // here would dial a channel nobody is watching, only to be paused
     // again the moment it connects.
     if (_routeCovered) return;
-    _reconnectAttempts += 1;
     final attempt = _reconnectAttempts;
     const steps = [1, 2, 4, 8, 15, 30, 30, 30];
     final delay = immediate

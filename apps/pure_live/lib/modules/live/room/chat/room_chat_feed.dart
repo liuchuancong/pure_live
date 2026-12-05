@@ -197,6 +197,21 @@ final class _ChatFeedState extends ConsumerState<_ChatFeed> {
     shown = [for (final line in shown) _chat.replacementOf(line) ?? line];
     final arrivals = _chat.added - _seen;
     _seen = _chat.added;
+    // A hold with zero lines holds nothing: a removal sweep that took every
+    // held line (a keyword block matching the whole held window, a recall
+    // storm) leaves the pause vacuous — the build would fall back to the live
+    // feed while the unread count and the boundary mark kept counting over
+    // it. Resuming keeps the record honest; the room-opened branch above is
+    // the same word for the same shape.
+    if (shown.isEmpty) {
+      setState(() {
+        _following = true;
+        _shown = const [];
+        _boundaryId = null;
+        _unseen = 0;
+      });
+      return;
+    }
     if (identical(shown, _shown) && arrivals == 0) return;
     setState(() {
       _shown = shown;

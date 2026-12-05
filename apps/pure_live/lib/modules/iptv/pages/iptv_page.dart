@@ -197,6 +197,12 @@ final class _ChannelsViewState extends ConsumerState<_ChannelsView> {
     ref.listenManual(iptvNowPlayingProvider, (_, channelId) {
       if (channelId == null || !mounted) return;
       if (ref.read(iptvLibraryProvider).value?.channelById(channelId) == null) return;
+      // A channel this browser already points at needs no re-selection — and
+      // one playing in the embedded pane must not have its play ask demoted
+      // by its own on-air mark: the stream reaching playing is what fired
+      // this follow, so the demotion would swap the live player for the
+      // quiet door about a second in, every time.
+      if (ref.read(iptvChannelSelectionProvider).channelId == channelId) return;
       _selection.select(channelId);
     });
     ref.listenManual(iptvLibraryProvider, (_, library) {

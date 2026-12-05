@@ -848,8 +848,20 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
     // The picked quality lands on the row as it is now, not on the snapshot
     // the picker opened with: fetching the choices waits on the network, and
     // a capture the monitor started in between must not be written back over.
+    // The session mark tells the two apart — a whole-row save whose snapshot
+    // predates the capture's `beginSession` would replace the startedAt every
+    // later engine write is keyed on, and the fresh take would tear itself
+    // down unwritten (the same refusal _addFromSearch makes).
     final row = ref.read(recordingTasksProvider).tasks.where((item) => item.id == task.id).firstOrNull;
     if (row == null) return;
+    if (!row.startedAt.isAtSameMomentAs(task.startedAt)) {
+      showDsToast(
+        context: context,
+        title: row.postProcessing ? t.recorder.stateProcessing : t.recorder.addAlreadyRecording,
+        status: DsStatus.info,
+      );
+      return;
+    }
     await ref.read(recordingTasksProvider.notifier).add(row.copyWith(quality: picked));
   }
 
@@ -1188,9 +1200,21 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
     final days = draft.days.toList()..sort();
     // The panel's confirmed window lands on the row as it is now, not on
     // the snapshot the panel opened with: a capture the monitor started in
-    // between must not be written back over.
+    // between must not be written back over. The session mark tells the two
+    // apart — writing a pre-capture snapshot would replace the startedAt
+    // every later engine write keys on, stranding the take (the same
+    // refusal _addFromSearch makes). Same-session edits (a window tightened
+    // while the capture runs) still land.
     final current = ref.read(recordingTasksProvider).tasks.where((item) => item.id == task.id).firstOrNull;
     if (current == null) return;
+    if (!current.startedAt.isAtSameMomentAs(task.startedAt)) {
+      showDsToast(
+        context: context,
+        title: current.postProcessing ? t.recorder.stateProcessing : t.recorder.addAlreadyRecording,
+        status: DsStatus.info,
+      );
+      return;
+    }
     await ref
         .read(recordingTasksProvider.notifier)
         .add(
@@ -1279,6 +1303,17 @@ final class _TaskDetailsPanel extends ConsumerWidget {
 
   final RecordingTask task;
   final LiveRoom? room;
+
+  /// The guarded verb the card's switch uses: a store write failing here
+  /// says so in the log instead of vanishing into the zone while the
+  /// switch reverts.
+  Future<void> _setWatched(WidgetRef ref, RecordingTask row, {required bool watched}) async {
+    try {
+      await ref.read(recordingTasksProvider.notifier).setEnabled(row.id, enabled: watched);
+    } on Object catch (error) {
+      appLog.forCategory('recorder').warning('watch toggle failed', fields: {'task': row.id, 'error': '$error'});
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1383,8 +1418,7 @@ final class _TaskDetailsPanel extends ConsumerWidget {
                     title: Text(t.recorder.roomCheckTitle),
                     trailing: DsSwitch(
                       value: task.enabled,
-                      onChanged: (value) =>
-                          unawaited(ref.read(recordingTasksProvider.notifier).setEnabled(task.id, enabled: value)),
+                      onChanged: (value) => unawaited(_setWatched(ref, task, watched: value)),
                       semanticLabel: t.recorder.roomCheckTitle,
                     ),
                   ),

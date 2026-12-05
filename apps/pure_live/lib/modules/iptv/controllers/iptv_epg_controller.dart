@@ -208,11 +208,15 @@ final class IptvEpgController extends Notifier<IptvEpgState> {
   /// A library that already has a guide gets another only when the viewer
   /// asked for it ([force], the preview's "add this guide too"): one guide
   /// in use is the design.
-  Future<void> attachPlaylistGuide(String playlistId, {bool force = false}) async {
+  ///
+  /// Answers the committed guide source's id — a net-new source or a
+  /// same-named replace alike — or null when no address landed one, so the
+  /// caller's Done page reports exactly what landed.
+  Future<String?> attachPlaylistGuide(String playlistId, {bool force = false}) async {
     final library = _library();
-    if (library == null) return;
+    if (library == null) return null;
     final playlist = library.playlistById(playlistId);
-    if (playlist == null || (library.guideSources.isNotEmpty && !force)) return;
+    if (playlist == null || (library.guideSources.isNotEmpty && !force)) return null;
     for (final address in playlist.guideUrls) {
       final uri = Uri.tryParse(address.trim());
       if (uri == null || !uri.isAbsolute || uri.host.isEmpty) continue;
@@ -222,13 +226,14 @@ final class IptvEpgController extends Notifier<IptvEpgState> {
         final lastStop = preview.lastStop;
         if (lastStop == null || lastStop.isBefore(DateTime.now())) continue;
         final result = await commitPreview(preview, name: t.iptv.guideNameOf(name: playlist.name), replace: true);
-        if (result.isImported) return;
+        if (result.isImported) return result.id;
       } on Object catch (error) {
         appLog
             .forCategory('iptv.epg')
             .warning("the playlist's guide address failed", fields: {'address': address, 'error': '$error'});
       }
     }
+    return null;
   }
 
   /// Deletes [expected] with its channels, programmes and mappings; when it

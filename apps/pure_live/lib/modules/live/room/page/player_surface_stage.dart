@@ -151,8 +151,6 @@ enum _PictureDrag {
 }
 
 extension _PlayerSurfaceStageParts on _PlayerSurfaceState {
-  /// The TV room's key scope.
-
   /// The TV room's key scope: the one stop that holds the keyboard when no
   /// control does, so the remote's Up and Down switch rooms instead of
   /// dying on the picture. The pointer builds pass through.

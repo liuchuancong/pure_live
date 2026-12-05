@@ -339,13 +339,15 @@ final class IptvImportFlow extends Notifier<IptvImportFlowState> {
   }
 
   Future<void> _attach(String playlistId) async {
-    final library = ref.read(iptvLibraryProvider).value;
-    final before = library?.guideSources.length ?? 0;
-    await ref.read(iptvEpgProvider.notifier).attachPlaylistGuide(playlistId, force: state.attachGuide);
+    final guideId = await ref.read(iptvEpgProvider.notifier).attachPlaylistGuide(playlistId, force: state.attachGuide);
     if (!ref.mounted) return;
-    final after = ref.read(iptvLibraryProvider).value?.guideSources ?? const <EpgSource>[];
-    if (after.length > before) {
-      state = _with(guideResult: IptvImportResult(IptvImportStatus.imported, id: after.last.id));
+    // The id answers "ours landed" whether the guide was net-new or a
+    // same-named replace: the commit replaces in place, so a count
+    // comparison only ever saw the net-new case and left the Done page
+    // silent about a guide that did land (and equally silent when every
+    // address failed — null keeps that quiet too, as it should).
+    if (guideId != null) {
+      state = _with(guideResult: IptvImportResult(IptvImportStatus.imported, id: guideId));
     }
   }
 

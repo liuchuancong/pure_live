@@ -130,8 +130,20 @@ final class _MultiviewPickerBodyState extends ConsumerState<_MultiviewPickerBody
   int _refreshDone = 0;
   int _refreshTotal = 0;
 
+  /// The scope writer the body talks to; `ref` is refused by the time
+  /// dispose runs, so the notifier is captured while the body is alive.
+  late final SearchSiteController _scopeNotifier = ref.read(searchSiteIdProvider.notifier);
+
   @override
   void dispose() {
+    // The restore moves provider state, refused during teardown; it runs
+    // after the frame, and puts back the *persisted* choice transiently —
+    // this body's forced "all" is a passing surface's word and must not
+    // rewrite the viewer's stored scope (the room search picker's rule).
+    Timer.run(() {
+      final stored = _scopeNotifier.persisted;
+      if (_scopeNotifier.selected != stored) _scopeNotifier.showTransient(stored);
+    });
     _queryController.dispose();
     super.dispose();
   }
@@ -160,8 +172,12 @@ final class _MultiviewPickerBodyState extends ConsumerState<_MultiviewPickerBody
     if (_tab != _PickerSourceTab.search) {
       setState(() => _tab = _PickerSourceTab.search);
     }
-    ref.read(searchSiteIdProvider.notifier).selected = kSearchAllPlatforms;
-    unawaited(ref.read(searchProvider.notifier).search(query));
+    // Transient, and rooms-pinned, like the room search picker's: a picker
+    // passing by must not write the viewer's persisted scope over, and the
+    // remembered tab on the search page must not leave this panel searching
+    // anchors or areas — a feed of rooms that can never fill.
+    _scopeNotifier.showTransient(kSearchAllPlatforms);
+    unawaited(ref.read(searchProvider.notifier).search(query, target: LiveSearchTarget.rooms));
   }
 
   Future<void> _refreshFollows() async {
@@ -592,6 +608,10 @@ final class _MultiviewPickerBodyState extends ConsumerState<_MultiviewPickerBody
     Map<String, int> onWall,
   ) {
     final search = ref.watch(searchProvider);
+    // The "all" ask's partially failed platforms speak here too: the room
+    // search picker shows the same banner over its results, and a picker
+    // that silently drops those platforms' hits reads as the full answer.
+    final failed = ref.watch(searchFailuresProvider);
     if (search.loading && search.rooms.isEmpty) {
       return const Center(child: DsSpinner());
     }
@@ -623,7 +643,7 @@ final class _MultiviewPickerBodyState extends ConsumerState<_MultiviewPickerBody
               description: Text(error.message),
               actions: [
                 DsButton(
-                  onPressed: () => unawaited(ref.read(searchProvider.notifier).retry()),
+                  onPressed: () => unawaited(ref.read(searchProvider.notifier).retry(target: LiveSearchTarget.rooms)),
                   child: Text(t.common.retry),
                 ),
               ],
@@ -638,7 +658,32 @@ final class _MultiviewPickerBodyState extends ConsumerState<_MultiviewPickerBody
         ),
       );
     }
-    return _roomListView(search.rooms, sites, onWall);
+    final results = _roomListView(search.rooms, sites, onWall);
+    if (failed.isEmpty) return results;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s8, DsSpace.s12, 0),
+          child: DsAlert(
+            title: Text(t.search.partialFailureTitle),
+            description: Text(
+              t.search.partialFailureDescription(
+                platforms: [for (final id in failed) _siteShort(sites, id)].join(localeListJoiner),
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            action: DsButton(
+              variant: DsButtonVariant.secondary,
+              size: DsSize.sm,
+              onPressed: () => unawaited(ref.read(searchProvider.notifier).retry(target: LiveSearchTarget.rooms)),
+              child: Text(t.search.partialFailureRetry),
+            ),
+          ),
+        ),
+        Expanded(child: results),
+      ],
+    );
   }
 
   Widget _historyTab(

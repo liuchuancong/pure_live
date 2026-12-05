@@ -147,6 +147,23 @@ class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
   /// their title and cover immediately before `getRoom` resolves.
   void rememberRoom(LiveRoom room) {
     _knownRooms[room.ref.identityKey] = room;
+    _evictKnownRooms();
+  }
+
+  /// The cache holds one entry per room ever picked — a whole-session run
+  /// can walk hundreds — so past a generous bound the oldest entries
+  /// nothing points at go first, in insertion order. Entries the wall or a
+  /// live session still names stay: their panes re-open from them.
+  void _evictKnownRooms() {
+    const bound = 128;
+    if (_knownRooms.length <= bound) return;
+    final wall = ref.read(multiviewProvider);
+    final held = <String>{...wall.slots.whereType<String>(), ..._sessions.map((session) => session.identity)};
+    for (final identity in _knownRooms.keys.toList()) {
+      if (_knownRooms.length <= bound) break;
+      if (held.contains(identity)) continue;
+      _knownRooms.remove(identity);
+    }
   }
 
   /// Returns previously remembered metadata for [identity], if any.
@@ -281,16 +298,41 @@ class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
     if (_restoreDecided) return;
     _restoreDecided = true;
     _declining = true;
+    var failed = false;
     try {
       final wall = ref.read(multiviewProvider);
       final controller = ref.read(multiviewProvider.notifier);
       for (var index = 0; index < wall.slots.length; index++) {
-        if (wall.slots[index] != null) await controller.clearSlot(index);
+        if (wall.slots[index] == null) continue;
+        try {
+          await controller.clearSlot(index);
+        } on Object catch (error) {
+          // One slot's store write failing must not strand the walk half
+          // done: the remaining slots still go, and the refused one reports
+          // below instead of quietly keeping rooms the viewer declined.
+          failed = true;
+          appLog
+              .forCategory('multiview')
+              .warning('restore decline slot clear failed', fields: {'slot': '$index', 'error': '$error'});
+        }
       }
     } finally {
       _declining = false;
-      // A clearSlot throwing (a closed store) must not leave the decision
-      // recorded but the slots half-cleared and the panel unreachable.
+      if (failed) {
+        // A slot whose write was refused still holds its room: the decision
+        // goes back to undecided and the refused panes' sessions go with
+        // it, so the ask returns over the survivors instead of a
+        // half-blanked wall opening rooms the viewer just declined — what
+        // this finally's old comment promised, and what the code did not
+        // do.
+        _restoreDecided = false;
+        final wall = ref.read(multiviewProvider);
+        final stillHeld = {
+          for (var index = 0; index < wall.slots.length; index++)
+            if (wall.slots[index] != null) index,
+        };
+        [..._sessions.where((session) => stillHeld.contains(session.slot))].forEach(_release);
+      }
       _publish();
       _sync();
     }

@@ -5,11 +5,10 @@ part of 'player_surface.dart';
 // ignore_for_file: invalid_use_of_protected_member
 
 extension _PlayerSurfacePictureGestures on _PlayerSurfaceState {
-  /// The picture's own gestures and the layers they feed: the tap and the
-
-  /// them back whatever it hit; a message opens its actions only while the
-  /// bars already show, and not on a picture that is stopped — there the tap
-  /// is the way back to play.
+  /// The picture's own gestures and the layers they feed: the tap toggles
+  /// the control bars, hiding them or bringing them back whatever it hit; a
+  /// message opens its actions only while the bars already show, and not on
+  /// a picture that is stopped — there the tap is the way back to play.
   Future<void> _onPictureTap() async {
     // Locked, the picture answers nothing: a tap must neither open the
     // message under the finger nor bring the bars back.

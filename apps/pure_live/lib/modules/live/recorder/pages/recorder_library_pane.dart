@@ -6,7 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:path/path.dart' as p;
-import 'package:pure_live/app/app.dart' show appPathsProvider, sitesProvider;
+import 'package:pure_live/app/app.dart' show appLog, appPathsProvider, sitesProvider;
 import 'package:pure_live/features/media_preview/media_preview_item.dart';
 import 'package:pure_live/features/media_preview/media_preview_page.dart';
 import 'package:pure_live/features/settings/pages/wallpaper_download_manager.dart' show openDownloadedPath;
@@ -351,7 +351,11 @@ final class _RecorderLibraryPaneState extends ConsumerState<RecorderLibraryPane>
                   overflow: TextOverflow.ellipsis,
                   style: theme.typography.numeric(theme.typography.caption.copyWith(color: colors.textMuted)),
                 );
-          final viewSwitch = constraints.maxWidth >= 680
+          // Grid mode keeps its way out at any width: the body renders the
+          // grid down to a 560px content budget, so hiding the toggles in
+          // the ~600–680px band would strand a viewer who turned grid on at
+          // a wider window with a mode they cannot leave.
+          final viewSwitch = constraints.maxWidth >= 680 || _gridMode
               ? Row(
                   mainAxisSize: MainAxisSize.min,
                   spacing: 2,
@@ -824,10 +828,15 @@ final class _RecorderLibraryPaneState extends ConsumerState<RecorderLibraryPane>
           // subscription that is about to start.
           await store.add(current.copyWith(filePath: current.takeDirectory, bytes: 0));
         }
-      } on Object {
+      } on Object catch (error) {
         // One row's record failing to follow its deleted folder must not
         // strand the batch: the remaining takes still go, and the single
-        // rescan below still runs.
+        // rescan below still runs. But the silence elsewhere owns a word —
+        // a row still claiming a playable path over a gone folder is
+        // undiagnosable after the fact.
+        appLog
+            .forCategory('recorder')
+            .warning('deleted take record update failed', fields: {'task': current.id, 'error': '$error'});
       }
     }
     // Each take's tree scan is a full walk of the library root, so the batch

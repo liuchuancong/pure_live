@@ -1402,9 +1402,20 @@ final class RoomController extends Notifier<RoomState> {
     final room = state.room;
     final playbackProvider = _playbackCapabilityOf(room);
     if (room == null || playbackProvider == null) return;
+    final epoch = _openEpoch;
+    // What the record named before the pick: the chip moves now so the tap
+    // reads at once, and goes back if the ask fails — the stream that keeps
+    // playing is the old tier at the old line, and a record still naming the
+    // refused pick would disagree with the audio until some later event
+    // resynced it.
+    final previousQuality = state.quality;
+    final previousLine = state.lineIndex;
     _wantedQuality = quality;
     state = _with(quality: quality, lineIndex: 0);
-    await _startPlayback(playbackProvider, room, keepPlayingWhenUnchanged: true);
+    final landed = await _startPlayback(playbackProvider, room, keepPlayingWhenUnchanged: true);
+    if (!landed && ref.mounted && epoch == _openEpoch) {
+      state = _with(quality: previousQuality, lineIndex: previousLine);
+    }
   }
 
   /// Moves playback to the line at [index] without re-reading the plan.
@@ -1419,6 +1430,10 @@ final class RoomController extends Notifier<RoomState> {
     // touching the plan, so the plan gate alone cannot tell that the switch
     // was answered into a room that is already gone.
     final epoch = _openEpoch;
+    // The engine's truth to fall back on: the switch below writes the pick
+    // in before it can know it will land, and a refused one must not leave
+    // the record naming a line that never played.
+    final previous = state.lineIndex;
     state = _with(lineIndex: index);
     // A line switch over no committed handle — the picker's way out of a
     // failed open — stages a fresh sweep, whose staged player carries the
@@ -1440,6 +1455,13 @@ final class RoomController extends Notifier<RoomState> {
           );
       if (ref.mounted && epoch == _openEpoch && planEpoch == _playbackPlanEpoch) {
         if (state.handle != null) {
+          // The old line is still what the engine serves: the pick goes back
+          // to it, or the line chips would light a line that refused, the
+          // next-line verb would skip from a phantom index, and the lease
+          // re-arm below would read the failed line's deadline and re-open
+          // the stream minutes later on its own — the very gap the lease
+          // mechanism exists to avoid.
+          state = _with(lineIndex: _playback?.sourceIndex ?? previous);
           ref.read(roomHintProvider.notifier).show(networkFailureText(error));
         } else {
           state = _with(error: networkFailureText(error));
@@ -2127,7 +2149,13 @@ final class RoomController extends Notifier<RoomState> {
     standby.keep(session);
   }
 
-  Future<void> _startPlayback(
+  /// Re-reads the plan and (re)starts playback from its first line.
+  ///
+  /// Answers whether the sweep landed for the room it belongs to: `false`
+  /// says a failure was observed into the record while current — the caller
+  /// that moved a chip optimistically before the ask (a quality switch) must
+  /// then put it back, because the stream it describes kept playing.
+  Future<bool> _startPlayback(
     LivePlaybackProvider capability,
     LiveRoom room, {
     bool keepPlayingWhenUnchanged = false,
@@ -2163,7 +2191,7 @@ final class RoomController extends Notifier<RoomState> {
         }
         _reportOpenTiming(failed: true);
       }
-      return;
+      return false;
     }
     if (resolved.error case final error?) {
       if (isCurrent()) {
@@ -2195,9 +2223,9 @@ final class RoomController extends Notifier<RoomState> {
         }
         _reportOpenTiming(failed: true);
       }
-      return;
+      return false;
     }
-    if (!isCurrent()) return;
+    if (!isCurrent()) return true;
     final resolvedLines = resolved.lines;
     if (resolvedLines.isEmpty) {
       // The ask succeeded and the platform still offers nothing to play: its
@@ -2213,7 +2241,7 @@ final class RoomController extends Notifier<RoomState> {
           );
       state = _with(lines: const [], error: l10n.t.room.roomUnplayable);
       _reportOpenTiming(failed: true);
-      return;
+      return false;
     }
     // The platform's own word about what it served outranks the tier the room
     // asked for.
@@ -2234,9 +2262,9 @@ final class RoomController extends Notifier<RoomState> {
         state = _with(error: networkFailureText(error));
         _reportOpenTiming(failed: true);
       }
-      return;
+      return false;
     }
-    if (!isCurrent()) return;
+    if (!isCurrent()) return true;
     // A tier the platform cannot serve comes back as the media already
     // loaded: Steam lists one quality per variant of its master and answers
     // every one with the master itself, because its variants carry no audio
@@ -2244,7 +2272,13 @@ final class RoomController extends Notifier<RoomState> {
     // label, so the ask stops here. Only a quality change may say this: a
     // lease rebuild asks for a fresh address and has to reach the engine
     // even when the platform answers with the old one.
-    if (keepPlayingWhenUnchanged && state.playback.playing && isSamePlayPlan(state.lines, lines)) return;
+    if (keepPlayingWhenUnchanged && state.playback.playing && isSamePlayPlan(state.lines, lines)) {
+      // The media is unchanged, so the line the engine serves is unchanged
+      // too: the optimistic reset to the first line goes back to the truth
+      // (the served label above already moved for the same reason).
+      state = _with(lineIndex: _playback?.sourceIndex ?? state.lineIndex);
+      return true;
+    }
     _openTiming?.markLines();
     state = _with(clearError: true, lines: lines);
     final playback = _playback ??= _openSession(capability, room);
@@ -2387,9 +2421,14 @@ final class RoomController extends Notifier<RoomState> {
           state = _with(error: networkFailureText(error));
         }
         _reportOpenTiming(failed: true);
+        // The hand-off died before a new picture committed, so the caller's
+        // optimistic chip describes a stream that never came: the same
+        // restore word the plan failures answer with.
+        return false;
       }
     }
     if (isCurrent()) _armLeaseRenewal();
+    return true;
   }
 
   /// Re-reads the plan when the platform said its address must be rebuilt.

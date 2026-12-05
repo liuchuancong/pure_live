@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show Timer, unawaited;
 import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
@@ -8,7 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart' show GoRouterHelper;
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:live_sites/live_sites.dart'
-    show LivePlayQuality, LiveRoom, LiveRoomRefIdentity, LiveSite, LiveSiteRegistry, RoomContent;
+    show LivePlayQuality, LiveRoom, LiveRoomRefIdentity, LiveSearchTarget, LiveSite, LiveSiteRegistry, RoomContent;
 import 'package:media_core/media_core.dart' show MediaPlayerView;
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/settings.dart';
@@ -23,7 +23,8 @@ import 'package:pure_live/modules/live/multiview/multiview_search_handoff.dart';
 import 'package:pure_live/modules/live/popular/popular_controller.dart' show popularCatalogProvider;
 import 'package:pure_live/modules/live/search/room_search_picker.dart' show showRoomSearchPicker;
 import 'package:pure_live/modules/live/search/search_controller.dart'
-    show kSearchAllPlatforms, searchProvider, searchSiteIdProvider;
+    show SearchSiteController, kSearchAllPlatforms, searchFailuresProvider, searchProvider, searchSiteIdProvider;
+import 'package:pure_live/modules/live/search/search_scope.dart' show localeListJoiner;
 import 'package:pure_live/shared/shared.dart';
 
 part 'multiview_picker.dart';
@@ -109,7 +110,7 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
     _playbackNotifier.rememberRoom(room);
     final target = _pickingSlot;
     if (target != null) {
-      await ref.read(multiviewProvider.notifier).assign(target, room);
+      await _assignCapped(target, room);
       return;
     }
     final result = await ref.read(multiviewProvider.notifier).addRoom(room, maxPanes: _deviceMaxPanes);
@@ -129,6 +130,19 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
     final device = ref.read(adaptiveDeviceProvider);
     if (device.isTv) return 6;
     return kMultiviewMaxPanes;
+  }
+
+  /// The targeted-cell paths' assign, under the same pane cap the free-add
+  /// ones keep: a document restored with more slots than this device runs
+  /// offers cells past [_deviceMaxPanes], and assigning into one would grow
+  /// the engine count the cap exists to prevent. A refused pick says the
+  /// wall is full, the same word free-add uses.
+  Future<void> _assignCapped(int slot, LiveRoom room) async {
+    if (slot >= _deviceMaxPanes) {
+      showDsToast(context: context, title: context.t.multiview.wallFull, status: DsStatus.warning);
+      return;
+    }
+    await ref.read(multiviewProvider.notifier).assign(slot, room);
   }
 
   @override
@@ -490,7 +504,7 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
 
   Future<void> _dropRoomIntoSlot(int slot, LiveRoom room) async {
     _playbackNotifier.rememberRoom(room);
-    await ref.read(multiviewProvider.notifier).assign(slot, room);
+    await _assignCapped(slot, room);
   }
 
   void _openDockForFirstEmptyCell(MultiviewState wall) {
@@ -581,7 +595,7 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
 
   Future<void> _assignFromSheet(int index, LiveRoom room) async {
     _playbackNotifier.rememberRoom(room);
-    await ref.read(multiviewProvider.notifier).assign(index, room);
+    await _assignCapped(index, room);
     if (!mounted) return;
     setState(() {
       _pickerOpen = false;
@@ -596,7 +610,7 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
       return;
     }
     _playbackNotifier.rememberRoom(room);
-    await ref.read(multiviewProvider.notifier).assign(target, room);
+    await _assignCapped(target, room);
     if (!mounted) return;
     final next = _nextFreeSlot(target);
     setState(() {
@@ -687,7 +701,11 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
 
   int? _nextFreeSlot(int after) {
     final slots = ref.read(multiviewProvider).slots;
-    for (var index = after + 1; index < slots.length; index++) {
+    // The scan stops at this device's pane cap: a document with more slots
+    // than the device runs must not keep offering cells past it (the dock's
+    // capacity close below reads the same cap).
+    final limit = math.min(_deviceMaxPanes, slots.length);
+    for (var index = after + 1; index < limit; index++) {
       if (slots[index] == null) return index;
     }
     for (var index = 0; index < after; index++) {

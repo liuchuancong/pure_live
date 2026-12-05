@@ -238,7 +238,13 @@ final class RecordingLiveMonitor {
     final polling = _ref.read(recordingSettingsProvider).schedule.pollingEnabled;
     for (final task in _ref.read(recordingTasksProvider).tasks) {
       if (task.isIptv) continue;
-      if (polling && task.isArmed && task.isWithinSchedule(DateTime.now())) return true;
+      // Armed is enough — the window test lives in the cadence choice below,
+      // not here. Gating this clause on `isWithinSchedule` made every
+      // armed-outside-window task answer false, killing the clock before
+      // [_arm] could sleep toward the window's opening: the sleep branch was
+      // dead code, and a nightly subscription stopped recording after its
+      // first night (nothing ticks at the next window's start).
+      if (polling && task.isArmed) return true;
       if (!task.scheduleEnabled) continue;
       if (task.state == RecordingTaskState.recording && task.stopAtWindowEnd) return true;
     }
