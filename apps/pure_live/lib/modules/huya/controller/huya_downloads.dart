@@ -208,6 +208,11 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
       ..addAll({for (final item in _items) item.videoId: Object()});
     _deleteFiles.clear();
     _dropping.clear();
+    // Stop markers name runs of past generations, and the dispose above has
+    // already cancelled every one of them; a survivor here would drop a
+    // future re-download of the same video the moment it starts.
+    _stops.clear();
+    _enqueuing.clear();
     // A run the previous session left mid-flight keeps its bytes, paused.
     // Also repair any legacy persisted rows whose file name carried a URL
     // query string (e.g. `.mp4?bitrate=...`), which Windows rejects with

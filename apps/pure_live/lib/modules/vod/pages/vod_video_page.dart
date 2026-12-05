@@ -1276,8 +1276,11 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       setState(() {
         _transport = state;
         // A recovered engine keeps playing; the notice belongs to the
-        // failure that stopped it, not to a session that healed.
-        if (state.isPlaying) _error = null;
+        // failure that stopped it, not to a session that healed. The
+        // playing edge is what says "healed": clearing on every playing
+        // tick would also wipe an action failure (a refused seek, a play
+        // conflict) before the retry alert survives one beat.
+        if (state.isPlaying && wasPlaying != state.isPlaying) _error = null;
         // A finished part the viewer drags back into plays again: the end
         // state must unlock, or the rewatch saves nothing (the pending
         // next-part checkpoint refuses every write, dispose included) and
@@ -2240,7 +2243,14 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         },
       ),
     );
-    if (!ok || !mounted || _disposed) return;
+    if (!ok) {
+      // The window took nothing: the shell refused or the handoff was
+      // replaced. The pip verb says its own word; this one says the mini
+      // window's, instead of a button press that reads as a dead end.
+      if (mounted && context.mounted) showDsToast(context: context, title: t.common.miniWindowUnavailable);
+      return;
+    }
+    if (!mounted || _disposed) return;
     // The window now carries the sound: this page goes quiet before it
     // pops, so the two never speak over each other.
     unawaited(silencePlayer(handle));
@@ -2838,14 +2848,17 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                   child: Row(
                     children: [
                       const Spacer(),
-                      DsButton.icon(
-                        variant: DsButtonVariant.ghost,
-                        size: DsSize.sm,
-                        focusNode: _railCloseFocus,
-                        semanticExpanded: true,
-                        onPressed: () => _setRailOpen(false),
-                        icon: const DsIcon(DsIcons.panelRightClose),
-                        semanticLabel: t.common.previewCollapseList,
+                      DsTooltip(
+                        message: t.common.previewCollapseList,
+                        child: DsButton.icon(
+                          variant: DsButtonVariant.ghost,
+                          size: DsSize.sm,
+                          focusNode: _railCloseFocus,
+                          semanticExpanded: true,
+                          onPressed: () => _setRailOpen(false),
+                          icon: const DsIcon(DsIcons.panelRightClose),
+                          semanticLabel: t.common.previewCollapseList,
+                        ),
                       ),
                     ],
                   ),

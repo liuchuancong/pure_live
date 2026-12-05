@@ -309,6 +309,9 @@ final class _VodDownloadsPaneState extends ConsumerState<VodDownloadsPane> {
     final t = context.t;
     try {
       final selected = await FilePicker.getDirectoryPath(dialogTitle: t.settings.downloadDirectory);
+      // The pane can be gone while the system picker was up (its section
+      // closed, the page left): the write belongs to a living tree.
+      if (!context.mounted) return;
       if (selected == null || selected.trim().isEmpty) return;
       final saved = await ref.read(storageFolderOverridesProvider.notifier).set(StorageFolder.videos, selected);
       if (!context.mounted) return;

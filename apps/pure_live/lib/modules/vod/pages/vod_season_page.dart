@@ -877,6 +877,10 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
         }
         _wake();
       } on Object catch (failure) {
+        // The main open path is the one that fails most (the fetch, the
+        // engine create, the source open); the surface's generic sentence
+        // is the only word it leaves, so the trace starts here.
+        vodSeasonLog.warning('episode open failed', fields: {'seasonId': '${widget.seasonId}', 'error': '$failure'});
         final stale = _attemptHandle ?? _handle;
         _handle = null;
         _attemptHandle = null;
@@ -2567,15 +2571,21 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
                   ),
                 ),
                 Expanded(
-                  child: SingleChildScrollView(
-                    controller: _railScroll,
-                    padding: EdgeInsets.fromLTRB(
-                      DsSpace.s12,
-                      0,
-                      DsSpace.s12,
-                      DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
+                  child: KeyedSubtree(
+                    // The storage key is the channel the offset rides across
+                    // the rail's unmount: a bare controller starts back at
+                    // zero on re-attach.
+                    key: const PageStorageKey('vod-season-rail'),
+                    child: SingleChildScrollView(
+                      controller: _railScroll,
+                      padding: EdgeInsets.fromLTRB(
+                        DsSpace.s12,
+                        0,
+                        DsSpace.s12,
+                        DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
+                      ),
+                      child: shelf(),
                     ),
-                    child: shelf(),
                   ),
                 ),
               ],
@@ -2594,9 +2604,9 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   final FocusNode _railDoorFocus = FocusNode(debugLabel: 'vod-season-rail-door');
   final FocusNode _railCloseFocus = FocusNode(debugLabel: 'vod-season-rail-close');
 
-  /// The shelf's own scroll: closing the rail unmounts it, and a controller
-  /// keeps the position across that — reopening puts the viewer back where
-  /// the list was, not at its top.
+  /// The shelf's own scroll: closing the rail unmounts it, and the rail
+  /// subtree's storage key keeps the offset across that — reopening puts
+  /// the viewer back where the list was, not at its top.
   final ScrollController _railScroll = ScrollController();
   static const double _railMin = 280;
   static const double _railMax = 520;
@@ -3410,12 +3420,15 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
               style: theme.typography.caption.copyWith(color: OnVideoColors.foreground),
             ),
           ),
-          DsButton.icon(
-            variant: DsButtonVariant.ghost,
-            size: DsSize.sm,
-            semanticLabel: t.player.downloadPause,
-            onPressed: () => unawaited(ref.read(vodDownloadsProvider.notifier).pause(download.id)),
-            icon: const DsIcon(DsIcons.pause),
+          DsTooltip(
+            message: t.player.downloadPause,
+            child: DsButton.icon(
+              variant: DsButtonVariant.ghost,
+              size: DsSize.sm,
+              semanticLabel: t.player.downloadPause,
+              onPressed: () => unawaited(ref.read(vodDownloadsProvider.notifier).pause(download.id)),
+              icon: const DsIcon(DsIcons.pause),
+            ),
           ),
         ],
       );
@@ -3874,12 +3887,15 @@ final class _SeasonHead extends StatelessWidget {
                         onPressed: canDownload ? onDownload : null,
                         child: Text(t.player.download),
                       ),
-                      DsButton.icon(
-                        variant: DsButtonVariant.ghost,
-                        size: DsSize.sm,
-                        semanticLabel: t.vod.share,
-                        onPressed: onShare,
-                        icon: const DsIcon(DsIcons.share),
+                      DsTooltip(
+                        message: t.vod.share,
+                        child: DsButton.icon(
+                          variant: DsButtonVariant.ghost,
+                          size: DsSize.sm,
+                          semanticLabel: t.vod.share,
+                          onPressed: onShare,
+                          icon: const DsIcon(DsIcons.share),
+                        ),
                       ),
                     ],
                   ),

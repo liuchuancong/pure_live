@@ -797,6 +797,24 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
       await Directory(item.filePath).parent.create(recursive: true);
       final scratch = File('${item.filePath}.part');
       final written = scratch.existsSync() ? scratch.lengthSync() : 0;
+      // A scratch already at the item's full length is a transfer that
+      // finished writing but was paused or killed between the last flush
+      // and the rename. Asking for `bytes=<total>-` only earns the
+      // bodyless 416, whose handler deletes the scratch: a whole finished
+      // download would be thrown away and started from the front. The
+      // length match is the best verdict a pre-flight check can give, so
+      // rename straight to done instead of exchanging any request.
+      if (item.total > 0 && written >= item.total) {
+        final target = File(item.filePath);
+        await _delete(target);
+        if (_stops.containsKey(id)) throw const _Stopped();
+        final file = await scratch.rename(target.path);
+        item = item.copyWith(received: written, speed: 0, phase: VodDownloadPhase.done);
+        _replace(item);
+        if (_stops.containsKey(id)) throw const _Stopped();
+        await _saveDanmaku(id, file, item.cid, generation);
+        return;
+      }
       client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
       _clients[id] = client;
       final request = await client.getUrl(Uri.parse(info.url));

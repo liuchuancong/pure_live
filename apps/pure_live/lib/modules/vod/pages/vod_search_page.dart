@@ -273,12 +273,15 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
                         builder: (context, value, _) {
                           final enabled = value.text.trim().isNotEmpty;
                           return compact
-                              ? DsButton.icon(
-                                  variant: DsButtonVariant.secondary,
-                                  size: DsSize.sm,
-                                  semanticLabel: t.vod.search,
-                                  onPressed: enabled ? _run : null,
-                                  icon: const DsIcon(DsIcons.search, size: 16),
+                              ? DsTooltip(
+                                  message: t.vod.search,
+                                  child: DsButton.icon(
+                                    variant: DsButtonVariant.secondary,
+                                    size: DsSize.sm,
+                                    semanticLabel: t.vod.search,
+                                    onPressed: enabled ? _run : null,
+                                    icon: const DsIcon(DsIcons.search, size: 16),
+                                  ),
                                 )
                               : DsButton(
                                   variant: DsButtonVariant.ghost,
@@ -290,12 +293,15 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
                       ),
                       if (filterable && !narrow) ...[
                         const SizedBox(width: DsSpace.s8),
-                        DsButton.icon(
-                          variant: _filtered ? DsButtonVariant.tinted : DsButtonVariant.ghost,
-                          size: DsSize.sm,
-                          semanticLabel: t.vod.searchFilterTitle,
-                          onPressed: () => unawaited(_openFilters()),
-                          icon: const DsIcon(DsIcons.listFilter, size: 16),
+                        DsTooltip(
+                          message: t.vod.searchFilterTitle,
+                          child: DsButton.icon(
+                            variant: _filtered ? DsButtonVariant.tinted : DsButtonVariant.ghost,
+                            size: DsSize.sm,
+                            semanticLabel: t.vod.searchFilterTitle,
+                            onPressed: () => unawaited(_openFilters()),
+                            icon: const DsIcon(DsIcons.listFilter, size: 16),
+                          ),
                         ),
                       ],
                     ],

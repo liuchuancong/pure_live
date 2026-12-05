@@ -663,6 +663,7 @@ class _Translations$common$en extends Translations$common$zh_CN {
 	@override String get downloadFileMissingBody => 'It finished once, but the file is no longer on disk — it may have been moved, renamed or deleted. Open its folder to check, or remove this record from the list.';
 	@override String get downloadRemoveFromList => 'Remove from list';
 	@override String get pipUnavailable => 'Picture-in-picture is not available for this device or player engine.';
+	@override String get miniWindowUnavailable => 'The mini window is not available for this device or player engine.';
 	@override String get moduleHongguo => 'Hongguo Drama';
 	@override String get moduleHuya => 'Huya Video';
 	@override String previewCount({required int count}) => '${count} items';
@@ -5925,6 +5926,7 @@ extension on TranslationsEn {
 			'common.downloadFileMissingBody' => 'It finished once, but the file is no longer on disk — it may have been moved, renamed or deleted. Open its folder to check, or remove this record from the list.',
 			'common.downloadRemoveFromList' => 'Remove from list',
 			'common.pipUnavailable' => 'Picture-in-picture is not available for this device or player engine.',
+			'common.miniWindowUnavailable' => 'The mini window is not available for this device or player engine.',
 			'common.moduleHongguo' => 'Hongguo Drama',
 			'common.moduleHuya' => 'Huya Video',
 			'common.previewCount' => ({required int count}) => '${count} items',
@@ -6250,9 +6252,9 @@ extension on TranslationsEn {
 			'hongguo.stopAutoRetry' => 'Stop auto-retry',
 			'hongguo.autoRetry' => ({required Object attempt, required Object seconds}) => 'Retrying ${attempt}/3 in ${seconds}s',
 			'hongguo.autoRetryStopped' => 'Auto-retry stopped. Retry by hand or pick a lower quality.',
-			'hongguo.retryExhausted' => 'Three automatic retries did not help. Retry by hand or pick a lower quality.',
 			_ => null,
 		} ?? switch (path) {
+			'hongguo.retryExhausted' => 'Three automatic retries did not help. Retry by hand or pick a lower quality.',
 			'hongguo.waitingForNetwork' => 'No network right now · playback resumes where it stopped once it is back',
 			'hongguo.decoderLessons' => 'Decoder notes',
 			'hongguo.decoderLessonsCount' => ({required Object count}) => '${count} decode failures remembered; those renditions are skipped',
@@ -6764,9 +6766,9 @@ extension on TranslationsEn {
 			'music.playerMode' => 'Default player mode',
 			'music.playerModeDesc' => 'How the player page opens: the cover card, or the words alone. The player page switches it any time.',
 			'music.playerModeSwitch' => 'Player mode',
-			'music.playerModeStandard' => 'Standard',
 			_ => null,
 		} ?? switch (path) {
+			'music.playerModeStandard' => 'Standard',
 			'music.playerModeCover' => 'Cover',
 			'music.playerModeLyrics' => 'Lyrics',
 			'music.uiSpectrum' => 'Playback spectrum',
@@ -7278,9 +7280,9 @@ extension on TranslationsEn {
 			'music.eqFxDynamics' => 'Compression & limiter',
 			'music.eqFxDynamicsDesc' => 'acompressor evens the peaks, alimiter guards the output.',
 			'music.eqFxReverb' => 'Reverb',
-			'music.eqFxReverbDesc' => 'aecho echo layering lays down a room\'s reverb tail.',
 			_ => null,
 		} ?? switch (path) {
+			'music.eqFxReverbDesc' => 'aecho echo layering lays down a room\'s reverb tail.',
 			'music.eqFxPanner' => '3D surround',
 			'music.eqFxPannerDesc' => 'apulsator orbits the stereo image around the room.',
 			'music.eqFxPannerSpeed' => 'Orbit speed',
@@ -7792,9 +7794,9 @@ extension on TranslationsEn {
 			'recorder.scheduleDayTue' => 'Tue',
 			'recorder.scheduleDayWed' => 'Wed',
 			'recorder.scheduleDayThu' => 'Thu',
-			'recorder.scheduleDayFri' => 'Fri',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.scheduleDayFri' => 'Fri',
 			'recorder.scheduleDaySat' => 'Sat',
 			'recorder.scheduleDaySun' => 'Sun',
 			'recorder.scheduleSaved' => 'Schedule window saved',
@@ -8306,9 +8308,9 @@ extension on TranslationsEn {
 			'settings.aboutLicenseDesc' => 'The open-source packages this app builds on.',
 			'settings.themeSeed' => 'Accent colour',
 			'settings.themeSeedSystem' => 'Follow the system accent',
-			'settings.themeSeedDescription' => 'Drives buttons, selection and emphasis.',
 			_ => null,
 		} ?? switch (path) {
+			'settings.themeSeedDescription' => 'Drives buttons, selection and emphasis.',
 			'settings.themeSeedDynamic' => 'Follow the system\'s dynamic colour',
 			'settings.themeSeedDynamicDescription' => 'On, the system picks the seed; off, you do.',
 			'settings.dynamicColor' => 'Dynamic colour',
@@ -8820,9 +8822,9 @@ extension on TranslationsEn {
 			'settings.audioOutputSdl' => 'SDL (cross-platform fallback)',
 			'settings.audioOutputPcm' => 'PCM (dump to file, debugging)',
 			'settings.audioOutputAlsa' => 'ALSA (Linux, may claim the card)',
-			'settings.audioOutputPipewire' => 'PipeWire (Linux new stack)',
 			_ => null,
 		} ?? switch (path) {
+			'settings.audioOutputPipewire' => 'PipeWire (Linux new stack)',
 			'settings.audioOutputNull' => 'null (no audio, silent debugging)',
 			'settings.videoSync' => 'Video sync mode (--video-sync)',
 			'settings.videoSyncDesc' => 'Display resampling is smoothest; costs GPU.',
@@ -9334,9 +9336,9 @@ extension on TranslationsEn {
 			'settings.roomCardResetConfirmTitle' => 'Restore the default details?',
 			'settings.roomCardResetConfirmBody' => 'Every detail goes back to its default; the current choices are lost.',
 			'settings.backgroundPreviewMedia' => 'Preview',
-			'settings.backgroundCopyColor' => 'Copy color value',
 			_ => null,
 		} ?? switch (path) {
+			'settings.backgroundCopyColor' => 'Copy color value',
 			'settings.backgroundCopyGradient' => 'Copy gradient',
 			'settings.backgroundCopyAddress' => 'Copy address',
 			'settings.backgroundDownloadFailed' => 'Download failed',
@@ -9848,9 +9850,9 @@ extension on TranslationsEn {
 			'vod.personal' => 'Personal',
 			'vod.searchKindVideo' => 'Videos',
 			'vod.searchKindBangumi' => 'Anime',
-			'vod.searchKindCinema' => 'Films',
 			_ => null,
 		} ?? switch (path) {
+			'vod.searchKindCinema' => 'Films',
 			'vod.searchKindUser' => 'Users',
 			'vod.searchFilterTitle' => 'Filters',
 			'vod.fans' => 'Followers',

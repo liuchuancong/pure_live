@@ -54,6 +54,7 @@
   "downloadFileMissingBody": "下载完成过，但盘上已经找不到这个文件——可能被移动、改名或删除了。打开所在文件夹确认，或把这条记录从列表移除。",
   "downloadRemoveFromList": "从列表移除",
   "pipUnavailable": "当前设备或播放内核无法进入画中画。",
+  "miniWindowUnavailable": "当前设备或播放内核无法打开小窗。",
   "moduleHongguo": "红果短剧",
   "moduleHuya": "虎牙视频",
   "previewCount": "共 {count: int} 项",

@@ -54,6 +54,7 @@
   "downloadFileMissingBody": "It finished once, but the file is no longer on disk — it may have been moved, renamed or deleted. Open its folder to check, or remove this record from the list.",
   "downloadRemoveFromList": "Remove from list",
   "pipUnavailable": "Picture-in-picture is not available for this device or player engine.",
+  "miniWindowUnavailable": "The mini window is not available for this device or player engine.",
   "moduleHongguo": "Hongguo Drama",
   "moduleHuya": "Huya Video",
   "previewCount": "{count: int} items",

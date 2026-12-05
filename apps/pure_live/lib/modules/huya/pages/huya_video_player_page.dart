@@ -286,6 +286,10 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
   void didPopNext() {
     if (_routeCoverDepth > 0) _routeCoverDepth--;
     if (_routeCoverDepth > 0) return;
+    // Fully uncovered again: the player page that covered this one took the
+    // fire slot down with it, and this page owns the timer's fire from here
+    // (a callback registration only — no countdown rides on it).
+    _sleepTimerNotifier.onFire_ = _onSleepFire;
     final covered = _routeCovered;
     final generation = ++_routePauseGeneration;
     final pausedHandleId = _routePausedHandleId;
@@ -460,11 +464,13 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     _aspectRatio = 16 / 9;
     _transportSub = handle.playbackStream.listen((state) {
       if (!mounted) return;
+      // The position ticks keep coming while the video plays; only the
+      // playing edge may restart the auto-hide clock — a tick-fed timer
+      // would be reset every beat and the bar would never fold.
+      final wasPlaying = _transport?.isPlaying ?? false;
       setState(() => _transport = state);
-      if (state.isPlaying) {
-        _scheduleHide();
-        if (_routeCovered) unawaited(_pauseForRoute(handle));
-      }
+      if (state.isPlaying && wasPlaying != state.isPlaying) _scheduleHide();
+      if (state.isPlaying && _routeCovered) unawaited(_pauseForRoute(handle));
     });
     _geometrySub = handle.geometryController.state.listen((state) {
       if (!mounted || !identical(_handle, handle)) return;
@@ -526,7 +532,12 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     if (restingStream != null) {
       unawaited(_moduleSettings.setVolume(restingStream.value.volume));
     }
-    _sleepTimerNotifier.onFire_ = null;
+    // The fire slot is one callback on the app-scope timer, and a page this
+    // one replaced arms its own before this late dispose runs: only take
+    // the slot down when it still holds this page's word.
+    if (identical(_sleepTimerNotifier.onFire_, _onSleepFire)) {
+      _sleepTimerNotifier.onFire_ = null;
+    }
     Timer.run(() => _sleepTimerNotifier.start(null));
     // A page leaving while a mode owns the window takes the mode with it;
     // the release's silence keeps the video from speaking over the page the
