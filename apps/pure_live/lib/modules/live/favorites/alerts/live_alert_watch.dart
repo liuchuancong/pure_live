@@ -4,6 +4,7 @@ import 'dart:io' show File, FileSystemException;
 
 import 'package:live_sites/live_sites.dart' show LiveRoom;
 
+import 'package:pure_live/app/app.dart' show appLog;
 import 'package:pure_live/modules/live/favorites/alerts/live_alerts.dart' show LiveAlertSeen;
 
 /// The notification's words, in the app's language at the last write, with
@@ -231,11 +232,14 @@ final class LiveAlertWatchFile {
 
   static int _serial = 0;
 
-  /// Process-wide, not per instance: callers build a fresh store per write
+  /// Isolate-wide, not per instance: callers build a fresh store per write
   /// (`LiveAlertsState._watchFile`), so an instance field would queue
   /// nothing — the checker and the refresh listener would write beside each
   /// other and the last rename would win, a stale coverage outliving the
-  /// newer one.
+  /// newer one. Each isolate the check runs in (the app's and the
+  /// background task's) holds its own queue; across that boundary the
+  /// writers re-read the file instead (the background check drops its pass
+  /// when the file the switch cleared answers a null).
   static Future<void> _last = Future<void>.value();
 
   Future<void> _inTurn(Future<void> Function() work) {
@@ -246,5 +250,10 @@ final class LiveAlertWatchFile {
 }
 
 /// One watch write nobody waits on: the file is the record, not the flow.
-void writeLiveAlertWatch(LiveAlertWatchFile file, LiveAlertWatch watch) =>
-    unawaited(file.write(watch).catchError((Object _) {}));
+/// A refusal is logged, not swallowed — a check that keeps failing to
+/// persist would otherwise repeat its alerts with nothing to read why.
+void writeLiveAlertWatch(LiveAlertWatchFile file, LiveAlertWatch watch) => unawaited(
+  file.write(watch).catchError((Object error) {
+    appLog.forCategory('live-alerts').warning('live alert watch write failed', fields: {'error': '$error'});
+  }),
+);

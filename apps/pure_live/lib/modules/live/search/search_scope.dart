@@ -77,6 +77,16 @@ final class SearchExcludedController extends Notifier<Set<String>> {
 /// The platforms left out of "all".
 final searchExcludedProvider = NotifierProvider<SearchExcludedController, Set<String>>(SearchExcludedController.new);
 
+/// The failure verdicts the search's own asks raise, word for word what
+/// [searchFailureText] matches: the controller writes these messages and
+/// this mapping translates them — one source for both sides, so a reworded
+/// verdict cannot leave the UI's sentence silently unmapped (the platform's
+/// own answers stay free-form by design).
+const String kSearchNoCapabilityMessage = 'no search capability';
+const String kSearchTargetUnsupportedPrefix = 'search target ';
+const String kSearchTimedOutMessage = 'search timed out';
+const String kSearchEveryPlatformFailedMessage = 'every platform failed';
+
 /// The search's failure words. This app's own verdicts — the capability
 /// refusal, the request window, the "all" scope's empty answer — read as
 /// sentences; the platform's own answers stay as they came (the same rule
@@ -85,10 +95,12 @@ final searchExcludedProvider = NotifierProvider<SearchExcludedController, Set<St
 String? searchFailureText(Translations t, LiveSiteError? error) {
   if (error == null) return null;
   final message = error.message;
-  if (error is LiveSiteUnsupported && message == 'no search capability') return t.search.noCapability;
-  if (error is LiveSiteUnsupported && message.startsWith('search target ')) return t.search.targetUnsupported;
-  if (message == 'search timed out') return t.search.timedOut;
-  if (message == 'every platform failed') return t.search.everyPlatformFailed;
+  if (error is LiveSiteUnsupported && message == kSearchNoCapabilityMessage) return t.search.noCapability;
+  if (error is LiveSiteUnsupported && message.startsWith(kSearchTargetUnsupportedPrefix)) {
+    return t.search.targetUnsupported;
+  }
+  if (message == kSearchTimedOutMessage) return t.search.timedOut;
+  if (message == kSearchEveryPlatformFailedMessage) return t.search.everyPlatformFailed;
   return message;
 }
 

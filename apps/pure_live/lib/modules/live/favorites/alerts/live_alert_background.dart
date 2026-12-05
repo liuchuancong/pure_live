@@ -111,7 +111,12 @@ Future<void> runLiveAlertBackgroundCheck({
       // seen the broadcast, so this check does not repeat it.
     }
   }
-  final latest = await file.read() ?? watch;
+  // The state read back after the walk: the switch may have turned the
+  // alerts off meanwhile and cleared the file — writing the pre-walk copy
+  // back would resurrect a state file the switch retired (the queue that
+  // orders this isolate's writes cannot see the app isolate's clear).
+  final latest = await file.read();
+  if (latest == null) return;
   final merged = LiveAlertTracker(now: now)
     ..adopt(latest.states)
     ..adopt(tracker.states);

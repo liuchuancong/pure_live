@@ -9,7 +9,13 @@ import 'package:live_storage/live_storage.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/modules/live/search/search_capability.dart' show SearchCapabilities;
-import 'package:pure_live/modules/live/search/search_scope.dart' show searchExcludedProvider;
+import 'package:pure_live/modules/live/search/search_scope.dart'
+    show
+        kSearchEveryPlatformFailedMessage,
+        kSearchNoCapabilityMessage,
+        kSearchTargetUnsupportedPrefix,
+        kSearchTimedOutMessage,
+        searchExcludedProvider;
 import 'package:pure_live/shared/shared.dart';
 
 /// What the search page holds: the committed query, the target it runs on,
@@ -378,7 +384,9 @@ final class SearchController extends Notifier<SearchState> {
         loading: false,
         error: LiveSiteError.unsupported(
           siteId: scope,
-          message: capability == null ? 'no search capability' : 'search target ${target.name} not supported',
+          message: capability == null
+              ? kSearchNoCapabilityMessage
+              : '$kSearchTargetUnsupportedPrefix${target.name} not supported',
         ),
         suggestions: state.suggestions,
       );
@@ -401,7 +409,7 @@ final class SearchController extends Notifier<SearchState> {
           : capability.search(requestOf());
       answer = await ask.timeout(_searchRequestTimeout);
     } on TimeoutException catch (error) {
-      answer = left(LiveSiteError.network(siteId: site.manifest.id, message: 'search timed out', cause: error));
+      answer = left(LiveSiteError.network(siteId: site.manifest.id, message: kSearchTimedOutMessage, cause: error));
     } on Object catch (error) {
       answer = left(LiveSiteError.network(siteId: site.manifest.id, message: '$error', cause: error));
     }
@@ -568,7 +576,7 @@ final class SearchController extends Notifier<SearchState> {
               : capability.search(requestOf());
           answer = await ask.timeout(_searchRequestTimeout);
         } on TimeoutException catch (error) {
-          answer = left(LiveSiteError.network(siteId: id, message: 'search timed out', cause: error));
+          answer = left(LiveSiteError.network(siteId: id, message: kSearchTimedOutMessage, cause: error));
         } on Object catch (error) {
           answer = left(LiveSiteError.network(siteId: id, message: '$error', cause: error));
         }
@@ -590,7 +598,7 @@ final class SearchController extends Notifier<SearchState> {
         nextPage: state.nextPage,
         hasMore: false,
         loading: false,
-        error: const LiveSiteError.network(siteId: kSearchAllPlatforms, message: 'every platform failed'),
+        error: const LiveSiteError.network(siteId: kSearchAllPlatforms, message: kSearchEveryPlatformFailedMessage),
         suggestions: state.suggestions,
       );
       return;

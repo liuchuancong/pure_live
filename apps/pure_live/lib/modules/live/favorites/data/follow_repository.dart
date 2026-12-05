@@ -50,6 +50,14 @@ final class FollowRepository {
     return store.put(key, merged.toJson());
   }
 
+  /// Replaces the entries of [rooms] whole, in one write — [add]'s batch
+  /// form: one commit and one broadcast, not one per room (a tag strip
+  /// across many follows moves as one change the way a refresh pass does).
+  Future<void> replaceAll(Map<String, LiveRoom> rooms) async {
+    if (rooms.isEmpty) return;
+    await store.putAll({for (final entry in rooms.entries) entry.key: entry.value.toJson()});
+  }
+
   /// Merges every room of [incoming] into the stored copies in one write:
   /// a whole refresh pass is one broadcast and one re-sort, not one per
   /// card arriving. A stored row that no longer parses takes its room's
@@ -160,7 +168,11 @@ class FollowsController extends Notifier<FollowsState> {
         unawaited(_subscription?.cancel() ?? Future<void>.value());
         _subscription = value.watch().listen((_) => _refresh(value));
         _refresh(value);
-        return state;
+        // The open store's own list, spelled out rather than read back off
+        // `state` — the read only answers because [_refresh] happened to
+        // assign first, and a build that returns its state plainly has no
+        // such ordering to lean on.
+        return (ready: true, rooms: value.list(), error: null);
       case AsyncError(:final error):
         // The stale instance's stream must not outlive the failed open any
         // more than it outlives a handed-over store.
@@ -226,24 +238,27 @@ class FollowsController extends Notifier<FollowsState> {
     await repository.add(updated);
   }
 
-  /// Strips [tagId] from every followed room that carries it.
+  /// Strips [tagId] from every followed room that carries it — one write
+  /// for the whole walk (the repository's batch put), the way a refresh
+  /// pass lands.
   Future<void> stripTag(String tagId) async {
     final repository = ref.read(followRepositoryProvider).value;
     if (repository == null) return;
+    final updates = <String, LiveRoom>{};
     for (final room in state.rooms) {
       if (!room.local.tagIds.contains(tagId)) continue;
-      // The walk writes its snapshot between awaits: a room unfollowed
-      // while it ran must stay gone, not ride back on a stale copy.
+      // The walk reads the store before it writes: a room unfollowed while
+      // it ran must stay gone, not ride back on a stale copy.
       if (!repository.contains(room.ref.identityKey)) continue;
-      final updated = room.rebuild(
+      updates[room.ref.identityKey] = room.rebuild(
         (b) => b
           ..local.tagIds.replace([
             for (final id in room.local.tagIds)
               if (id != tagId) id,
           ]),
       );
-      await repository.add(updated);
     }
+    await repository.replaceAll(updates);
   }
 
   /// Refreshes every followed room against its platform (the reference's

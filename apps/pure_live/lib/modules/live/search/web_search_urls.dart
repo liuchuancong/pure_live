@@ -11,7 +11,9 @@ bool hasWebSearch(String platform) => webSearchUrl(platform, 'x') != null;
 Uri? webSearchUrl(String platform, String keyword) {
   final query = Uri.encodeComponent(keyword.trim());
   if (query.isEmpty) return null;
-  final url = switch (platform) {
+  // The same normalization the capability table and the live-page list run:
+  // a caller handing a raw or mixed-case id still finds its platform.
+  final url = switch (platform.trim().toLowerCase()) {
     'bilibili' => 'https://search.bilibili.com/live?keyword=$query',
     'douyu' => 'https://www.douyu.com/search?kw=$query',
     'huya' => 'https://www.huya.com/search?hsk=$query',
