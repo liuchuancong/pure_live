@@ -548,12 +548,15 @@ final class _ChartShelf extends ConsumerWidget {
                           style: theme.typography.title.copyWith(color: colors.text),
                         ),
                       ),
-                      DsButton.icon(
-                        variant: DsButtonVariant.secondary,
-                        size: DsSize.sm,
-                        semanticLabel: t.music.playAll,
-                        icon: DsIcon(DsIcons.play, size: 15, color: colors.accentText),
-                        onPressed: () => unawaited(player.playAll(songs)),
+                      DsTooltip(
+                        message: t.music.playAll,
+                        child: DsButton.icon(
+                          variant: DsButtonVariant.secondary,
+                          size: DsSize.sm,
+                          semanticLabel: t.music.playAll,
+                          icon: DsIcon(DsIcons.play, size: 15, color: colors.accentText),
+                          onPressed: () => unawaited(player.playAll(songs)),
+                        ),
                       ),
                     ],
                   ),

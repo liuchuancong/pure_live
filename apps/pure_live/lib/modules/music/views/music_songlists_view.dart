@@ -797,68 +797,73 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
                 available: playlist.tracks.isNotEmpty,
                 onPressed: () => _setSelecting(selecting: !_selecting),
               ),
-              DsMenuAnchor(
-                semanticLabel: t.music.moreActions,
-                items: [
-                  DsMenuItem(
-                    leading: const DsIcon(DsIcons.download),
-                    label: Text(t.music.downloadAll),
-                    onPressed: playlist.tracks.isEmpty ? null : () => unawaited(_downloadAll(playlist)),
-                  ),
-                  DsMenuItem(
-                    leading: const DsIcon(DsIcons.upload),
-                    label: Text(t.music.playlistExport),
-                    onPressed: playlist.tracks.isEmpty ? null : () => unawaited(_export(playlist)),
-                  ),
-                  DsMenuItem.submenu(
-                    leading: const DsIcon(DsIcons.arrowUpDown),
-                    label: Text(t.music.playlistSort),
-                    submenu: [
-                      DsMenuItem(
-                        label: Text(t.music.sortByTitle),
-                        onPressed: () => unawaited(controller.sortTracks(playlist.id, MusicPlaylistSort.title)),
-                      ),
-                      DsMenuItem(
-                        label: Text(t.music.sortByArtist),
-                        onPressed: () => unawaited(controller.sortTracks(playlist.id, MusicPlaylistSort.artist)),
-                      ),
-                      DsMenuItem(
-                        label: Text(t.music.sortByAlbum),
-                        onPressed: () => unawaited(controller.sortTracks(playlist.id, MusicPlaylistSort.album)),
-                      ),
-                      DsMenuItem(
-                        label: Text(t.music.sortByDuration),
-                        onPressed: () => unawaited(controller.sortTracks(playlist.id, MusicPlaylistSort.duration)),
-                      ),
-                      DsMenuItem(
-                        label: Text(t.music.sortByShuffle),
-                        onPressed: () => unawaited(controller.sortTracks(playlist.id, MusicPlaylistSort.shuffle)),
-                      ),
-                    ],
-                  ),
-                  DsMenuItem(
-                    leading: const DsIcon(DsIcons.pencil),
-                    label: Text(t.music.playlistRename),
-                    onPressed: () => unawaited(_rename(playlist)),
-                  ),
-                  DsMenuItem(
-                    leading: const DsIcon(DsIcons.x),
-                    label: Text(t.music.playlistClear),
-                    onPressed: () => unawaited(_clear(playlist)),
-                  ),
-                  DsMenuItem(
-                    leading: const DsIcon(DsIcons.trash2),
-                    label: Text(t.music.playlistDelete),
-                    destructive: true,
-                    onPressed: () => unawaited(_delete(playlist)),
-                  ),
-                ],
-                builder: (context, controller, _) => DsButton.icon(
-                  variant: DsButtonVariant.secondary,
-                  size: DsSize.sm,
+              // Hover names the menu trigger like its bar-side siblings do;
+              // the screen-reader label is already on the anchor.
+              DsTooltip(
+                message: t.music.moreActions,
+                child: DsMenuAnchor(
                   semanticLabel: t.music.moreActions,
-                  onPressed: controller.toggle,
-                  icon: const DsIcon(DsIcons.ellipsisVertical, size: 16),
+                  items: [
+                    DsMenuItem(
+                      leading: const DsIcon(DsIcons.download),
+                      label: Text(t.music.downloadAll),
+                      onPressed: playlist.tracks.isEmpty ? null : () => unawaited(_downloadAll(playlist)),
+                    ),
+                    DsMenuItem(
+                      leading: const DsIcon(DsIcons.upload),
+                      label: Text(t.music.playlistExport),
+                      onPressed: playlist.tracks.isEmpty ? null : () => unawaited(_export(playlist)),
+                    ),
+                    DsMenuItem.submenu(
+                      leading: const DsIcon(DsIcons.arrowUpDown),
+                      label: Text(t.music.playlistSort),
+                      submenu: [
+                        DsMenuItem(
+                          label: Text(t.music.sortByTitle),
+                          onPressed: () => unawaited(controller.sortTracks(playlist.id, MusicPlaylistSort.title)),
+                        ),
+                        DsMenuItem(
+                          label: Text(t.music.sortByArtist),
+                          onPressed: () => unawaited(controller.sortTracks(playlist.id, MusicPlaylistSort.artist)),
+                        ),
+                        DsMenuItem(
+                          label: Text(t.music.sortByAlbum),
+                          onPressed: () => unawaited(controller.sortTracks(playlist.id, MusicPlaylistSort.album)),
+                        ),
+                        DsMenuItem(
+                          label: Text(t.music.sortByDuration),
+                          onPressed: () => unawaited(controller.sortTracks(playlist.id, MusicPlaylistSort.duration)),
+                        ),
+                        DsMenuItem(
+                          label: Text(t.music.sortByShuffle),
+                          onPressed: () => unawaited(controller.sortTracks(playlist.id, MusicPlaylistSort.shuffle)),
+                        ),
+                      ],
+                    ),
+                    DsMenuItem(
+                      leading: const DsIcon(DsIcons.pencil),
+                      label: Text(t.music.playlistRename),
+                      onPressed: () => unawaited(_rename(playlist)),
+                    ),
+                    DsMenuItem(
+                      leading: const DsIcon(DsIcons.x),
+                      label: Text(t.music.playlistClear),
+                      onPressed: () => unawaited(_clear(playlist)),
+                    ),
+                    DsMenuItem(
+                      leading: const DsIcon(DsIcons.trash2),
+                      label: Text(t.music.playlistDelete),
+                      destructive: true,
+                      onPressed: () => unawaited(_delete(playlist)),
+                    ),
+                  ],
+                  builder: (context, controller, _) => DsButton.icon(
+                    variant: DsButtonVariant.secondary,
+                    size: DsSize.sm,
+                    semanticLabel: t.music.moreActions,
+                    onPressed: controller.toggle,
+                    icon: const DsIcon(DsIcons.ellipsisVertical, size: 16),
+                  ),
                 ),
               ),
             ],

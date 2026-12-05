@@ -155,7 +155,15 @@ final class MusicChartsView extends ConsumerWidget {
       }
       final tracks = (await ref.read(musicCatalogItemsProvider(catalog).future)).items;
       final playlist = await controller.create(catalog.name);
-      if (playlist == null || !context.mounted) return;
+      if (playlist == null) {
+        // The shelf is full: silence reads as a dead verb, so the real
+        // reason gets its own word (the playlist chooser's toast).
+        if (context.mounted) {
+          showDsToast(context: context, title: t.music.playlistLimitReached, status: DsStatus.warning);
+        }
+        return;
+      }
+      if (!context.mounted) return;
       await controller.linkSource(playlist.id, source: sourceId, sourceListId: sourceListId);
       final added = await controller.addTracks(playlist.id, tracks);
       if (!context.mounted) return;

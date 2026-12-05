@@ -392,12 +392,15 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
                           title: Text(query),
                           showChevron: true,
                           onPressed: () => runHistory(query),
-                          trailing: DsButton.icon(
-                            variant: DsButtonVariant.secondary,
-                            size: DsSize.sm,
-                            semanticLabel: t.music.searchHistoryRemove,
-                            onPressed: () => unawaited(ref.read(musicSearchHistoryProvider.notifier).remove(query)),
-                            icon: const DsIcon(DsIcons.x, size: 16),
+                          trailing: DsTooltip(
+                            message: t.music.searchHistoryRemove,
+                            child: DsButton.icon(
+                              variant: DsButtonVariant.secondary,
+                              size: DsSize.sm,
+                              semanticLabel: t.music.searchHistoryRemove,
+                              onPressed: () => unawaited(ref.read(musicSearchHistoryProvider.notifier).remove(query)),
+                              icon: const DsIcon(DsIcons.x, size: 16),
+                            ),
                           ),
                         ),
                     ],

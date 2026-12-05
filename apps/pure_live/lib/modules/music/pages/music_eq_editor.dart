@@ -2,6 +2,7 @@ import 'dart:async' show unawaited;
 import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
+import 'package:flutter/gestures.dart' show PointerDownEvent, VerticalDragGestureRecognizer;
 import 'package:flutter/services.dart' show KeyDownEvent, KeyEvent, LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -251,6 +252,11 @@ final class _EqBandHandleState extends State<_EqBandHandle> {
 
   static const double _knobRadius = 6;
 
+  /// How far from the knob a touch may still start a gain drag: generous
+  /// around the 6 px knob so a finger lands inside, yet small enough that
+  /// most of the column stays the page's scroll.
+  static const double _knobGrabRadius = 28;
+
   double _yOf(double value, double height) =>
       height * (1 - (value - kMusicEqMinGain) / (kMusicEqMaxGain - kMusicEqMinGain));
 
@@ -298,70 +304,91 @@ final class _EqBandHandleState extends State<_EqBandHandle> {
         focusNode: _focus,
         canRequestFocus: widget.enabled,
         onKeyEvent: _onKey,
-        child: GestureDetector(
+        // The drag claims only pointers near the knob: the board is ten
+        // adjacent columns covering the whole curve, and a whole-column drag
+        // claim walls the host page's scroll off behind it (the sound-effect
+        // page scrolls). A touch away from the knob never joins the arena and
+        // the scroll wins; on the knob the band wins as before. Taps still
+        // set the gain anywhere and a double tap zeroes, so nothing about the
+        // band's vocabulary is lost.
+        child: RawGestureDetector(
           behavior: HitTestBehavior.opaque,
-          onVerticalDragStart: widget.enabled
-              ? (details) {
-                  widget.onDragState(true);
-                  widget.onChanged(_gainOf(details.localPosition.dy, widget.size.height));
-                }
-              : null,
-          onVerticalDragUpdate: widget.enabled
-              ? (details) => widget.onChanged(_gainOf(details.localPosition.dy, widget.size.height))
-              : null,
-          onVerticalDragEnd: widget.enabled ? (_) => widget.onDragState(false) : null,
-          onVerticalDragCancel: widget.enabled ? () => widget.onDragState(false) : null,
-          onTapDown: widget.enabled
-              ? (details) => widget.onChanged(_gainOf(details.localPosition.dy, widget.size.height))
-              : null,
-          onDoubleTap: widget.enabled ? () => widget.onChanged(0) : null,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              CustomPaint(
-                size: Size.infinite,
-                painter: _BandPainter(
-                  knobY: y,
-                  knobRadius: _knobRadius,
-                  colors: widget.colors,
-                  enabled: widget.enabled,
-                  dragging: widget.dragging,
-                  focused: _focused,
-                ),
+          gestures: <Type, GestureRecognizerFactory>{
+            if (widget.enabled)
+              _KnobZoneVerticalDrag: GestureRecognizerFactoryWithHandlers<_KnobZoneVerticalDrag>(
+                () => _KnobZoneVerticalDrag(claims: (position) => (position.dy - y).abs() <= _knobGrabRadius),
+                (recognizer) {
+                  recognizer
+                    ..onStart = (details) {
+                      widget.onDragState(true);
+                      widget.onChanged(_gainOf(details.localPosition.dy, widget.size.height));
+                    }
+                    ..onUpdate = (details) {
+                      widget.onChanged(_gainOf(details.localPosition.dy, widget.size.height));
+                    }
+                    ..onEnd = (_) {
+                      widget.onDragState(false);
+                    }
+                    ..onCancel = () {
+                      widget.onDragState(false);
+                    };
+                },
               ),
-              // The dragged band's own reading: one chip above the knob, kept on
-              // the board even when the knob nears its top edge.
-              if (widget.dragging)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  top: math.max(0, y - 30),
-                  child: Center(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: DsSpace.s6, vertical: 2),
-                      decoration: DsBoxDecoration(
-                        color: widget.colors.accentTint,
-                        borderRadius: BorderRadius.circular(theme.radii.control(20)),
-                      ),
-                      // ScaleDown like the axis labels below: the gain
-                      // figures have no break point, and a band column is
-                      // narrower than the chip's own padding on a phone.
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          _label,
-                          style: theme.typography.numeric(
-                            theme.typography.caption.copyWith(
-                              color: widget.colors.accentText,
-                              fontWeight: FontWeight.w600,
+          },
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: widget.enabled
+                ? (details) => widget.onChanged(_gainOf(details.localPosition.dy, widget.size.height))
+                : null,
+            onDoubleTap: widget.enabled ? () => widget.onChanged(0) : null,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                CustomPaint(
+                  size: Size.infinite,
+                  painter: _BandPainter(
+                    knobY: y,
+                    knobRadius: _knobRadius,
+                    colors: widget.colors,
+                    enabled: widget.enabled,
+                    dragging: widget.dragging,
+                    focused: _focused,
+                  ),
+                ),
+                // The dragged band's own reading: one chip above the knob, kept on
+                // the board even when the knob nears its top edge.
+                if (widget.dragging)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: math.max(0, y - 30),
+                    child: Center(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: DsSpace.s6, vertical: 2),
+                        decoration: DsBoxDecoration(
+                          color: widget.colors.accentTint,
+                          borderRadius: BorderRadius.circular(theme.radii.control(20)),
+                        ),
+                        // ScaleDown like the axis labels below: the gain
+                        // figures have no break point, and a band column is
+                        // narrower than the chip's own padding on a phone.
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            _label,
+                            style: theme.typography.numeric(
+                              theme.typography.caption.copyWith(
+                                color: widget.colors.accentText,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -441,4 +468,21 @@ final class _BandPainter extends CustomPainter {
       oldDelegate.dragging != dragging ||
       oldDelegate.focused != focused ||
       oldDelegate.colors != colors;
+}
+
+/// The band's vertical drag, limited to the pointers the knob can claim: ten
+/// adjacent columns cover the whole board, and a whole-column claim walls the
+/// host page's scroll off behind it. A pointer down away from the knob never
+/// joins the arena, so the scroll keeps the gesture; on the knob the band
+/// wins as before.
+final class _KnobZoneVerticalDrag extends VerticalDragGestureRecognizer {
+  _KnobZoneVerticalDrag({required this.claims});
+
+  /// Whether a pointer down at this band-local position may start a drag.
+  final bool Function(Offset localPosition) claims;
+
+  @override
+  void addPointer(PointerDownEvent event) {
+    if (claims(event.localPosition)) super.addPointer(event);
+  }
 }

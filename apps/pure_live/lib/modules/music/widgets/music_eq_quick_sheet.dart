@@ -155,6 +155,9 @@ final class MusicEqQuickSheet extends ConsumerWidget {
               title: t.music.eqFxBass,
               value: eq.effectOf('bass').amount,
               readout: '+${(eq.effectOf('bass').amount * 8).toStringAsFixed(1)} dB',
+              // The visible figure is dB, so the spoken figure must be too —
+              // the default reads the raw 0..1 as a percentage.
+              semanticFormatter: (value) => '+${(value * 8).toStringAsFixed(1)} dB',
               live: eq.enabled,
               onChanged: (value) => unawaited(controller.setEffect('bass', enabled: true, amount: value)),
             ),
@@ -164,6 +167,7 @@ final class MusicEqQuickSheet extends ConsumerWidget {
               title: t.music.eqFxVocal,
               value: eq.effectOf('vocal').amount,
               readout: '+${(eq.effectOf('vocal').amount * 4).toStringAsFixed(1)} dB',
+              semanticFormatter: (value) => '+${(value * 4).toStringAsFixed(1)} dB',
               live: eq.enabled,
               onChanged: (value) => unawaited(controller.setEffect('vocal', enabled: true, amount: value)),
             ),
@@ -221,6 +225,7 @@ final class MusicEqQuickSheet extends ConsumerWidget {
     required String readout,
     required bool live,
     required ValueChanged<double> onChanged,
+    String Function(double value)? semanticFormatter,
   }) {
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
@@ -231,7 +236,12 @@ final class MusicEqQuickSheet extends ConsumerWidget {
         spacing: DsSpace.s8,
         children: [
           Expanded(
-            child: DsSlider(value: value, semanticLabel: title, onChanged: live ? onChanged : null),
+            child: DsSlider(
+              value: value,
+              semanticLabel: title,
+              semanticFormatter: semanticFormatter,
+              onChanged: live ? onChanged : null,
+            ),
           ),
           SizedBox(
             width: 68,

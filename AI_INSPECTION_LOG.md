@@ -7,6 +7,12 @@
 > （明细见各自 commit 与 DEVIATIONS.md）。同窗口双执行器的记录按对账如实并档。
 
 
+## 第八循环摘要（A–G） — 2026-12-05 进行中
+
+| 轮次 | 范围 / commit | 修复要点 |
+|---|---|---|
+| A | music 第八遍（7 dart，无 i18n） | P2 charts 榜单收藏静默死钮（`create` null〔歌单架满/写失败〕裸 return，与 online_playlists_view:656 同流程已成文的 playlistLimitReached toast 口径相悖）→ 补 warning toast（复用既有键，music_actions:52 同源）；P2 EQ 手势占用：频带整列 opaque + `onVerticalDrag*` 使音效页 SingleChildScrollView 在整张 EQ 卡片（180px 全宽横带）成滚动死区（触屏无法滚过曲线）→ 自定义 `_KnobZoneVerticalDrag` 识别器 addPointer 门控旋钮纵向 ±28px 邻近区，远离旋钮的触摸不进竞技场放行滚动，点按任意处跳增益/双击归零/D-pad 台阶全保留（成熟触屏 EQ「按住滑块拖、点空白跳值」惯例）；P3×3 悬停提示漏网（`DsButton.icon` 39 处全查，35 处有包裹）：songlists 行内「更多」菜单锚（bar:683 同形态有 tooltip）/library 搜索历史删除 X/discover 头部「播放全部」三处补 DsTooltip（复用各自 semanticLabel 键）；P3×3 滑杆读屏（16 处 DsSlider formatter 13/16 漏 3）：bar 音量补 % 口径（快捷面板读数同款）/bar 进度补时钟口径（musicDurationText，total≤0 禁用态不播报）/EQ 快捷面板低音×8·人声×4 补 dB 口径（`_quickSliderRow` 加可选 semanticFormatter 透传，音量行百分比与缺省一致不动）；误报销案 1：queue_panel 清理钮 tooltip 报缺实为 ：294 DsTooltip 已包裹（menu anchor 整体包）；核实不改：EQ 已删自定义预设下拉回显边缘态（自愈于下次选择）/EQ 双击归零先落一次 tap-down 单帧闪烁（换单击零延迟的设计权衡）；横切面：裸 showDialog 0/showAppDialog 28 配对/showAppPanel 5、硬编码色 40 行全豁免类（品类色卡/桌面歌词镜像窗/OnVideoColors 令牌/透明分隔线）、fontSize 15 处全有 ellipsis/FittedBox/clamp、toast 44 处 mounted 门全在位、SafeArea 与 bottom inset 全合规、Riverpod 535 处零误用、music ns 720 键零孤儿；slang 未执行（无 i18n）；dart format 7 文件 2 changed；dart analyze lib No issues found!（全量） |
+
 ## 第七循环摘要（A–G） — 2026-12-05 进行中
 
 | 轮次 | 范围 / commit | 修复要点 |

@@ -723,6 +723,9 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
               child: DsSlider(
                 value: state.muted ? 0 : state.volume,
                 semanticLabel: t.player.volume,
+                // Spoken as the percentage the quick sheet's row shows, not
+                // the raw 0..1 the default announces.
+                semanticFormatter: (value) => '${(value * 100).round()}%',
                 onChanged: (value) async {
                   await controller.setVolume(value);
                   // Dragging out of a mute says "I want to hear it": the
@@ -1035,6 +1038,9 @@ final class _BarSeekState extends ConsumerState<_BarSeek> {
             child: DsSlider(
               value: shown,
               semanticLabel: t.player.progress,
+              // Spoken as a clock position like the neighbours' text is —
+              // the raw 0..1 default means nothing against a timeline.
+              semanticFormatter: (value) => musicDurationText(Duration(milliseconds: (value * total).round())),
               onChanged: total <= 0 ? null : (value) => setState(() => _drag = value),
               onChangeEnd: total <= 0
                   ? null
