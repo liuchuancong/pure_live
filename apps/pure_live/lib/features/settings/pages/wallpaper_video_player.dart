@@ -370,14 +370,16 @@ final class _WallpaperVideoPlayerState extends State<WallpaperVideoPlayer> {
     _wakeBar();
     final handle = _handle;
     if (handle == null) return;
-    await (_playing ? handle.pause() : handle.play());
+    // A press racing the page's own teardown lands on a released handle; the
+    // commands swallow that here, the way the loop swap above does.
+    await (_playing ? handle.pause() : handle.play()).catchError((Object _) {});
   }
 
   Future<void> _seekTo(double fraction) async {
     final handle = _handle;
     final duration = _duration;
     if (handle == null || duration <= Duration.zero) return;
-    await handle.seek(duration * fraction.clamp(0.0, 1.0));
+    await handle.seek(duration * fraction.clamp(0.0, 1.0)).catchError((Object _) {});
   }
 
   /// Jumps [offset] from where the clip stands, held inside its length: the
@@ -390,11 +392,11 @@ final class _WallpaperVideoPlayerState extends State<WallpaperVideoPlayer> {
     _wakeBar();
     final target = _position + offset;
     if (target < Duration.zero) {
-      await handle.seek(Duration.zero);
+      await handle.seek(Duration.zero).catchError((Object _) {});
     } else if (target > duration) {
-      await handle.seek(duration);
+      await handle.seek(duration).catchError((Object _) {});
     } else {
-      await handle.seek(target);
+      await handle.seek(target).catchError((Object _) {});
     }
   }
 
@@ -402,7 +404,7 @@ final class _WallpaperVideoPlayerState extends State<WallpaperVideoPlayer> {
     final handle = _handle;
     if (handle == null) return;
     setState(() => _muted = !_muted);
-    await handle.setMute(muted: _muted);
+    await handle.setMute(muted: _muted).catchError((Object _) {});
   }
 
   /// The bar's value: the finger's own while it drags, the decoder's

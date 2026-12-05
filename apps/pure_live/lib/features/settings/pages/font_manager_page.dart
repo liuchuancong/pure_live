@@ -5,11 +5,13 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:live_platform/live_platform.dart' show FormFactor;
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/danmaku/danmaku_style_providers.dart' show danmakuStyleProvider;
 import 'package:pure_live/features/settings/surface/settings_navigation.dart' show openSettingsChild;
 import 'package:pure_live/features/settings/surface/settings_sections.dart' show SettingsSection;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 import 'package:pure_live/shared/widgets/app_panel.dart';
@@ -512,12 +514,22 @@ final class _FontManagerPageState extends ConsumerState<FontManagerPage> {
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
     final chinese = _script != _Script.google;
-    final search = DsSearchField(
-      controller: _search,
-      placeholder: t.settings.fontManagerSearchPlaceholder,
-      semanticLabel: t.settings.fontManagerSearchPlaceholder,
-      onChanged: (value) => _refilter(() => _query = value),
-    );
+    // A TV build reads the field as text until OK: a live search field would
+    // eat the remote's arrows for caret moves — the surface hides its own
+    // search on TV, and a pane-owned field is the one search left showing.
+    final search = ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv
+        ? TvInputField(
+            controller: _search,
+            placeholder: t.settings.fontManagerSearchPlaceholder,
+            semanticLabel: t.settings.fontManagerSearchPlaceholder,
+            onChanged: (value) => _refilter(() => _query = value),
+          )
+        : DsSearchField(
+            controller: _search,
+            placeholder: t.settings.fontManagerSearchPlaceholder,
+            semanticLabel: t.settings.fontManagerSearchPlaceholder,
+            onChanged: (value) => _refilter(() => _query = value),
+          );
     // The control is as wide as its three labels; the theme's own stretch is
     // undone where it would fill the line.
     final script = DsSegmentedControl<_Script>(

@@ -74,7 +74,7 @@ final class AppBackground extends ConsumerWidget {
     );
     // A preview page decodes its own clip; the wallpaper stands down
     // while one is up so the shell never runs two players.
-    final previewing = ref.watch(backgroundPreviewOpenProvider);
+    final previewing = ref.watch(backgroundPreviewOpenProvider) > 0;
     final suspendVideoWallpaper = roomActive || multiviewActive || previewing;
     final config = _configOf(context, settings, scrim, suspendVideo: suspendVideoWallpaper);
     final paused = !AppVisibleScope.isVisibleOf(context) || suspendVideoWallpaper;
@@ -202,19 +202,25 @@ final class AppBackgroundScrim extends StatelessWidget {
   }
 }
 
-/// Whether a wallpaper preview page is on screen.
-final class BackgroundPreviewOpenController extends Notifier<bool> {
+/// How many wallpaper preview pages are on screen. A count, not a flag: the
+/// download manager opens a second preview on top of the first, and the one
+/// that closes must not stand the wallpaper back up while its sibling still
+/// decodes.
+final class BackgroundPreviewOpenController extends Notifier<int> {
   @override
-  bool build() => false;
+  int build() => 0;
 
-  /// The preview page opened.
-  void open() => state = true;
+  /// A preview page opened.
+  void open() => state += 1;
 
-  /// The preview page closed.
-  void close() => state = false;
+  /// A preview page closed; the count floors at zero so an unpaired close
+  /// cannot pin the wallpaper down forever.
+  void close() {
+    if (state > 0) state -= 1;
+  }
 }
 
 /// See [BackgroundPreviewOpenController].
-final backgroundPreviewOpenProvider = NotifierProvider<BackgroundPreviewOpenController, bool>(
+final backgroundPreviewOpenProvider = NotifierProvider<BackgroundPreviewOpenController, int>(
   BackgroundPreviewOpenController.new,
 );

@@ -726,7 +726,9 @@ final class CachePaneState extends ConsumerState<CachePane> {
     );
   }
 
-  static String _sizeLabel(int megabytes) => megabytes >= 1024 ? '${megabytes ~/ 1024} GB' : '$megabytes MB';
+  // The one formatter every size in this pane reads through, so a usage row
+  // and its own ceiling never speak different units.
+  static String _sizeLabel(int megabytes) => formatCacheSize(megabytes * 1024 * 1024);
 
   static String _formatTime(DateTime value) {
     final local = value.toLocal();

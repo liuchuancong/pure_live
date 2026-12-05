@@ -22,7 +22,9 @@ final class DynamicColorController extends Notifier<bool> {
   set enabled(bool value) {
     if (state == value) return;
     state = value;
-    unawaited(ThemePersistence.storeDynamicColor(value: value));
+    // The write's own failure (a closed store) lands here, not in a zone:
+    // a preference; a closed store loses it.
+    unawaited(ThemePersistence.storeDynamicColor(value: value).catchError((Object _) {}));
   }
 }
 

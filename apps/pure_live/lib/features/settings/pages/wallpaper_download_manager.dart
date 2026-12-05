@@ -7,6 +7,7 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
+import 'package:live_platform/live_platform.dart' show FormFactor;
 import 'package:open_file/open_file.dart' show OpenFile, ResultType;
 import 'package:path/path.dart' as p;
 import 'package:pure_live/app/app.dart';
@@ -14,6 +15,7 @@ import 'package:pure_live/features/settings/pages/wallpaper_preview_page.dart' s
 import 'package:pure_live/features/settings/surface/settings_preview.dart' show SettingsPreviewTitleBar;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
+import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/shared/shared.dart';
 
 /// The room the pager takes under the table (its row plus the gap above it),
@@ -304,7 +306,11 @@ final class _WallpaperDownloadDetail extends ConsumerWidget {
                   ),
                   WallpaperDownloadPhase.paused => DsButton(
                     leading: const DsIcon(DsIcons.play),
-                    onPressed: () => unawaited(controller.resume(task.id)),
+                    // The row button and the row menu gate the same verb on
+                    // isResumable (a paused byte/copy task with no address
+                    // cannot resume); the controller no-ops without it, so an
+                    // ungated press here would be a dead button.
+                    onPressed: task.isResumable ? () => unawaited(controller.resume(task.id)) : null,
                     child: Text(t.settings.downloadResume),
                   ),
                   WallpaperDownloadPhase.failed => DsButton(
@@ -805,12 +811,22 @@ final class _WallpaperDownloadsPaneState extends ConsumerState<WallpaperDownload
     final t = context.t;
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
-    final search = DsSearchField(
-      controller: _search,
-      placeholder: t.settings.downloadSearchPlaceholder,
-      semanticLabel: t.settings.downloadSearchPlaceholder,
-      onChanged: (value) => _refilter(() => _query = value),
-    );
+    // A TV build reads the field as text until OK: a live search field would
+    // eat the remote's arrows for caret moves — the surface hides its own
+    // search on TV, and a pane-owned field is the one search left showing.
+    final search = ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv
+        ? TvInputField(
+            controller: _search,
+            placeholder: t.settings.downloadSearchPlaceholder,
+            semanticLabel: t.settings.downloadSearchPlaceholder,
+            onChanged: (value) => _refilter(() => _query = value),
+          )
+        : DsSearchField(
+            controller: _search,
+            placeholder: t.settings.downloadSearchPlaceholder,
+            semanticLabel: t.settings.downloadSearchPlaceholder,
+            onChanged: (value) => _refilter(() => _query = value),
+          );
     final kind = DsSegmentedControl<_KindFilter>(
       value: _kind,
       semanticLabel: t.settings.downloadKindFilter,

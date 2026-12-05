@@ -27,7 +27,9 @@ final class KeepScreenOnController extends Notifier<bool> {
   /// Stores the choice; players read it before taking the wakelock.
   set enabled(bool value) {
     state = value;
-    unawaited(StoragePrefs.setBool(prefsKey, value));
+    // The write's own failure (a closed store) lands here, not in a zone:
+    // a preference; a closed store loses it.
+    unawaited(StoragePrefs.setBool(prefsKey, value).catchError((Object _) => false));
   }
 }
 

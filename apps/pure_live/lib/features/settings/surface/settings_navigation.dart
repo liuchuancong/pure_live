@@ -88,15 +88,13 @@ void openModuleItem(BuildContext context, WidgetRef ref, NavigationItem item) {
   // Settings closes to its categories on the next visit, rather than reopening
   // on the pane that just sent the viewer away from it.
   ref.read(settingsSectionOpenProvider.notifier).open = false;
-  final runtime = ref.read(platformRuntimeProvider).environment.runtime;
-  final stacked = settingsStacksRoutes(
-    context,
-    formFactor: runtime.formFactor,
-    desktopProfile: ref.read(deviceProfileProvider).isDesktop,
-  );
-  // A shell that navigates settings as pushed pages has the section on top of
-  // the shell; the module's page is what lies under it, so stepping off the
-  // section is the way out. The desktop pane needs no pop — the content area
-  // follows the selection on its own.
-  if (stacked && Navigator.of(context).canPop()) Navigator.of(context).maybePop();
+  // Settings may sit more than one page above the shell: a child section (the
+  // download managers) stacks a category's pane and its own page, and a pane
+  // surface can carry one standalone section. The module's page is under all
+  // of them, so leaving for it pops everything above the shell — a single pop
+  // would land on the settings pane that just sent the viewer away, with the
+  // bottom bar already naming the module. With nothing pushed (the desktop
+  // pane surface) there is nothing to pop and the content follows the
+  // selection on its own.
+  if (Navigator.of(context).canPop()) Navigator.of(context).popUntil((route) => route.isFirst);
 }

@@ -442,24 +442,30 @@ final class SettingsPreviewCircleButton extends StatelessWidget {
           ? OnVideoColors.iconDim
           : OnVideoColors.foreground;
     }
-    return DsPressable(
-      semanticLabel: semanticLabel,
-      onPressed: onPressed,
-      builder: (context, states, _) => Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          // The stage's chrome sits over media, so the pointer's answer is the
-          // theme's hover wash blended onto its own fill rather than a swap:
-          // the button stays legible on a bright or a dark frame alike.
-          color: states.contains(WidgetState.hovered) || states.contains(WidgetState.pressed)
-              ? Color.alphaBlend(colors.hover, background)
-              : background,
-          border: Border.all(color: border),
-        ),
-        child: Center(
-          child: DsIcon(icon, size: size * 0.45, color: glyph),
+    // The label is more than the screen reader's name: these circles are
+    // real controls (a strip's replay, a layout toggle, the wallpaper
+    // pager), and an icon-only button owes a hover name like any other.
+    return DsTooltip(
+      message: semanticLabel,
+      child: DsPressable(
+        semanticLabel: semanticLabel,
+        onPressed: onPressed,
+        builder: (context, states, _) => Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            // The stage's chrome sits over media, so the pointer's answer is the
+            // theme's hover wash blended onto its own fill rather than a swap:
+            // the button stays legible on a bright or a dark frame alike.
+            color: states.contains(WidgetState.hovered) || states.contains(WidgetState.pressed)
+                ? Color.alphaBlend(colors.hover, background)
+                : background,
+            border: Border.all(color: border),
+          ),
+          child: Center(
+            child: DsIcon(icon, size: size * 0.45, color: glyph),
+          ),
         ),
       ),
     );
