@@ -518,8 +518,7 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
     // first-frame rule); a zero sitting over the failure panel would read
     // as an answer the panel denies.
     final firstLoad = switch (_tab) {
-      VodPersonalTab.toView =>
-        ((watchLater?.isLoading ?? false) || (watchLater?.hasError ?? false)) && toView.isEmpty,
+      VodPersonalTab.toView => ((watchLater?.isLoading ?? false) || (watchLater?.hasError ?? false)) && toView.isEmpty,
       VodPersonalTab.following => (followingLoading || followingError != null) && followingSeasons.isEmpty,
       _ => false,
     };
@@ -573,7 +572,9 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
                     icon: const DsIcon(DsIcons.cloudOff),
                     title: Text(t.common.loadFailed),
                     description: Text(vodFailureText(account.error)),
-                    actions: [DsButton(onPressed: () => ref.invalidate(vodAccountProvider), child: Text(t.vod.retry))],
+                    actions: [
+                      DsButton(onPressed: () => ref.invalidate(vodAccountProvider), child: Text(t.common.retry)),
+                    ],
                   ),
                 )
               : !loggedIn && _tab.needsLogin
@@ -826,7 +827,7 @@ final class _RemoteVideoList extends StatelessWidget {
           icon: const DsIcon(DsIcons.cloudOff),
           title: Text(t.common.loadFailed),
           description: Text(vodFailureText(error)),
-          actions: [DsButton(onPressed: onRetry, child: Text(t.vod.retry))],
+          actions: [DsButton(onPressed: onRetry, child: Text(t.common.retry))],
         ),
       );
     }

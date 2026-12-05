@@ -6,6 +6,55 @@
 > 第三循环 A–G 七轮全文在案，第二循环 A–G 均已压缩为文末摘要表；第一循环 A–G 均已压缩为摘要表
 > （明细见各自 commit 与 DEVIATIONS.md）。
 
+## 轮次 D（第五循环）收口补记（并行执行器侧） — 2026-12-05
+
+提交：本条所在 commit（vod_personal_page + DEVIATIONS + 本记录）。上一条记录与 bfb2af096 为本轮主
+执行器先行落地；本条为其同窗口并行执行器（即上条记录中「并行执行器」侧）的收口与对账余项。
+
+**合流对账（已在 bfb2af096 中、由上条记录如实注记的本文改动）**：`player.videoReplaced`/
+`vod.archiveNoParts` 两键与 `kVodFailureVideoReplaced` 稳定码系本侧在盘上补全的半成品（对方遗留
+的未定义引用，当时 analyze 挂 3 error），对方接线后一并入库；rank `videosAsked` 旗标、
+`settings.downloadRecordRemoveFailed` 键与 4 处调用点接线（移除记录失败误报「文件未能删除」与
+确认框承诺相反）、搜索计数行失败态门（对齐素材页）、`vod_social` 点赞/关注失败恢复精确前值
+（null 保持 null，迟到真答案仍可落地）均为本侧修复、在其 commit 中落地；`vod_personal_page` 摘要行
+首载门在 HEAD 的形态为本侧写法（含 `hasError`/`followingError` 失败态，比上条记录描述的
+「首载中省略」更宽——失败且列表空同样不报数），其台账描述以本条为准。
+
+**本 commit 新增（余项）**：
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| vod_personal_page.dart:576/:829 | P3 账号失败面板与 `_RemoteVideoList` 失败面板重试钮用 `t.vod.retry`，同文件其余三处重试走 `t.common.retry`（渲染串相同，纯口径）→ 统一 `t.common.retry`；`t.vod.retry` 仍被 season/video 两页使用，非孤儿键 |
+
+**核实后不改的代理发现（附理由）**：
+
+- home/频道/排行榜「失败不落定每重建重问」：三视图 postFrame 已有 `state.error != null` 在败门 +
+  面板重试动词（主执行器同轮也独立加固了此处），代理报告的循环路径在页面层已断——代理读的是
+  控制器层漏看页面层，误报。
+- UP主空间 `refresh()` 在飞吞下拉：现行代码已是 `await _flight` 等 in-flight 的「pull always
+  lands」形态（主执行器同轮从 `refresh() => _load(1)` 改为此形态），代理基线过期。
+- `huya_widgets.dart` `emptyDescription` 文档复制粘贴：实文两行语义各正（"as its title"/"under
+  that title"），主执行器同轮已改，误报。
+- huya `open()`/`selectQuality` pending seek 无超时兜底：**不确定**，是否可达取决于 media_core
+  对 open 后首次 seek 的必答保证；盲目加 deadline 可能与慢首帧正常路径冲突，记 DEVIATIONS。
+
+### DEVIATIONS 新增（2 条，详见该文件轮次 D 节）
+
+1. vod 季进度 `remove` 与在飞 checkpoint 写入无串行队列（数据一致性，低置信，涉存储写序设计）
+2. huya pending seek 无超时兜底（跨模块内核契约核实，见上）
+
+### 命令结果
+
+- `dart run slang`：成功 ×3（本侧补键 videoReplaced/archiveNoParts/downloadRecordRemoveFailed
+  双语 + 生成物；主执行器侧 feedEmptyDescription 自行建键，最终全量一致）
+- `dart format`：本侧 7 个 dart 文件 0 changed（即写即格式化）；收口文件 1 changed
+- `dart analyze lib`：**No issues found!**（本侧三次跑通：补全半成品后、代理修复后、收口提交前）
+
+未做运行时视觉验证，等用户构建后实测。本侧可见行为变化（多数已在 bfb2af096 内）：排行榜空榜单
+不再每重建打一次接口、首页专区空 listing 不再宣称还有下一页、搜索/素材计数行失败不再报「找到
+0 个」、移除记录失败 toast 措辞与确认框一致、点赞/关注失败回退不再伪造确定态、个人页失败首帧
+不再闪「共 0 个」。
+
 ## 轮次 D（第五循环）：vod / huya 第五遍 — 2026-12-05
 
 提交：本条所在 commit（约 35 文件：28 dart + 4 i18n json + 3 生成 g.dart + DEVIATIONS + 本记录）。

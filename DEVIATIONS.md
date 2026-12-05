@@ -572,3 +572,15 @@
    - 位置：`apps/pure_live/lib/modules/live/room/page/room_bottom_panel.dart`；唯一构造调用在 `test/live/room_bottom_panel_test.dart`。
    - 现象：现行竖屏沉浸布局（room_page_layouts.dart）自带 strip/composer 覆盖层，不走该类；其文档承诺的 onPortraitFullscreen 句柄行也不存在。属删文件+删测试或重新接线的取舍，非本轮 UI 修正可单方决定。
    - 未自动修改的原因：删除涉及测试与产品意图确认（是未来功能的半成品还是遗留），留人工/后续轮次裁决。
+
+## 2026-12-05 轮次 D（第五循环：vod / huya）新增
+
+1. **vod 季进度 `remove` 与在飞 checkpoint 写入无串行队列，迟到的 upsert 可复活刚删的记录（数据一致性，低置信）**
+   - 位置：`vod_library.dart` `VodSeasonProgressController`：注释（约 :600）声称「still in flight 的 checkpoint 不会把系列放回来」，但墓碑检查只在每次 `save` 开始时做；`remove`（约 :683）与 `save` 的落盘（`StoragePrefs.setString`）之间没有队列。
+   - 现象：一个已在飞的 setString 若在 remove 的删除之后落盘，会把刚删的季进度记录复活。窗口几毫秒、需 Drift 对并发写按特定顺序落盘才触发。对比同文件 `VodHistoryController` 的 remove 走 `_enqueue` 与 save 串行（删除必胜），季进度没有等价保障。
+   - 未自动修改的原因：给该控制器补 `_enqueue` 串行属存储写序设计变更，涉数据一致性敏感区，按本轮边界只记录。
+
+2. **huya 排行榜 open 的 pending seek 无超时兜底（不确定，取决于内核 seek 必答保证）**
+   - 位置：`huya_video_playback.dart` `open`（resume）与 `selectQuality` 设 `_pending` 后仅依赖 `_changed` 容差 ack；同文件 `seek()`/`_recoverSeek` 有 `_seekDeadline` 10s 兜底。
+   - 现象：若引擎对初始 seek/换档 seek 不回 ack，`_pending` 永不清、进度保存（`record()` 的 `_pending != null` 门）本会话停摆。
+   - 未自动修改的原因：是否可达取决于 media_core 内核对 open 后首次 seek 的必答保证，属跨模块契约核实；盲目加 deadline 可能与引擎慢首帧正常路径冲突，留待内核口径确认。
