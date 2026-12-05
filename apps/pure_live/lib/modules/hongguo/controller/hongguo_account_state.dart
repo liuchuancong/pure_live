@@ -207,6 +207,7 @@ base class HongguoLoginSessionController extends Notifier<({HongguoQrCode? qr, b
   /// Sends the login code to [number] over the same website passport the QR
   /// flow uses — the account's second way in, without a second sign-in path.
   Future<({String maskedMobile, int retrySeconds})> sendCode(String number) async {
+    final generation = _loadGeneration;
     try {
       final sent = await _ensureLogin().sendCode(number);
       state = (qr: null, polling: false, error: null);
@@ -214,7 +215,10 @@ base class HongguoLoginSessionController extends Notifier<({HongguoQrCode? qr, b
     } on Object catch (error) {
       appLog.forCategory('hongguo.account').warning('account operation failed', fields: {'error': '$error'});
       final message = error is HongguoLoginFailure ? error.message : '$error';
-      state = (qr: null, polling: false, error: message);
+      // A refresh that swapped the session mid-ask owns the state: its code,
+      // not this ask's transport words, belongs on the sheet. The throw below
+      // still reaches the form for its own line.
+      if (generation == _loadGeneration) state = (qr: null, polling: false, error: message);
       throw HongguoLoginFailure(message);
     }
   }
@@ -229,6 +233,7 @@ base class HongguoLoginSessionController extends Notifier<({HongguoQrCode? qr, b
     // keeps `polling` lit every other second while the phone form is open,
     // and a silent return reads to the form as a tap that did nothing.
     if (state.polling) throw HongguoLoginFailure(t.hongguo.loginVerifyBusy);
+    final generation = _loadGeneration;
     state = (qr: null, polling: true, error: null);
     try {
       final settled = await login.verifyCode(code);
@@ -240,7 +245,9 @@ base class HongguoLoginSessionController extends Notifier<({HongguoQrCode? qr, b
     } on Object catch (error) {
       appLog.forCategory('hongguo.account').warning('account operation failed', fields: {'error': '$error'});
       final message = error is HongguoLoginFailure ? error.message : '$error';
-      state = (qr: null, polling: false, error: message);
+      // A refresh that swapped the session mid-ask owns the state (sendCode's
+      // same rule); the throw below still reaches the form for its own line.
+      if (generation == _loadGeneration) state = (qr: null, polling: false, error: message);
       throw HongguoLoginFailure(message);
     }
   }
@@ -254,6 +261,7 @@ base class HongguoLoginSessionController extends Notifier<({HongguoQrCode? qr, b
     final login = _login;
     if (login == null) return true;
     if (state.polling) return false;
+    final generation = _loadGeneration;
     state = (qr: state.qr, polling: true, error: null);
     try {
       final confirmed = await login.poll();
@@ -270,6 +278,12 @@ base class HongguoLoginSessionController extends Notifier<({HongguoQrCode? qr, b
       return true;
     } on Object catch (error) {
       appLog.forCategory('hongguo.account').warning('account operation failed', fields: {'error': '$error'});
+      // A refresh that swapped the session mid-ask owns the state (sendCode's
+      // same rule): the disposed transport's error must not land on the fresh
+      // code's screen, and the walk must go on for it — a true here would end
+      // the page's poll loop with nobody driving the code the refresh is
+      // about to show.
+      if (generation != _loadGeneration) return false;
       state = (qr: state.qr, polling: false, error: error is HongguoLoginFailure ? error.message : '$error');
       return true;
     }

@@ -1165,7 +1165,14 @@ final class HongguoDownloadsController extends Notifier<List<HongguoDownloadItem
   }
 
   static List<HongguoDownloadItem> _readTasks() {
-    final raw = StoragePrefs.getString(kHongguoDownloadsKey);
+    final String? raw;
+    try {
+      raw = StoragePrefs.getString(kHongguoDownloadsKey);
+    } on Object {
+      // A closed store queues nothing; the boot itself promises browsing
+      // without storage, and every sibling read here falls back the same way.
+      return const [];
+    }
     if (raw == null || raw.isEmpty) return const [];
     final Object? decoded;
     try {

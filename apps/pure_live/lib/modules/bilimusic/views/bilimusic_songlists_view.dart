@@ -258,7 +258,12 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
       initialValue: playlist.name,
     );
     if (!mounted || name == null || name.trim().isEmpty) return;
-    ref.read(biliMusicLibraryProvider.notifier).renamePlaylist(playlist.id, name.trim());
+    // A refused rename (a name another playlist holds) must not close the
+    // dialog as a silent no-op — the create flow names the same refusal
+    // through playlistExists.
+    if (!ref.read(biliMusicLibraryProvider.notifier).renamePlaylist(playlist.id, name.trim()) && mounted) {
+      showDsToast(context: context, title: t.bilimusic.playlistExists, status: DsStatus.warning);
+    }
   }
 
   Future<void> _deletePlaylist(BiliPlaylist playlist) async {
@@ -293,10 +298,13 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
     final songs = [for (final v in videos) biliQuickSongOf(v)];
     final added = library.addSongs(targetId, songs);
     if (!mounted) return;
+    // Every part already on the shelf moves nothing: an "imported 0" success
+    // line reads as a glitch — the add-to-playlist dialog's neutral
+    // already-there line runs instead.
     showDsToast(
       context: context,
-      title: t.bilimusic.importedToLocal(count: added, name: clean),
-      status: DsStatus.success,
+      title: added > 0 ? t.bilimusic.importedToLocal(count: added, name: clean) : t.bilimusic.alreadyInList,
+      status: added > 0 ? DsStatus.success : DsStatus.neutral,
     );
   }
 
@@ -381,6 +389,12 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
     final all = library.all;
 
     return SingleChildScrollView(
+      // The local gallery, the Bilibili index and the remote detail below
+      // are three scrollables under the page switcher's one bucket key;
+      // without their own keys each would read the other's saved offset
+      // across a tab step (music_songlists view's 'music-songlists' stands
+      // for the same reason).
+      key: const PageStorageKey('bili-songlists-local'),
       padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -688,6 +702,7 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
     }
 
     return ListView(
+      key: const PageStorageKey('bili-songlists-index'),
       padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
       children: [
         // A section that failed names itself here — the empty tile it would
@@ -932,6 +947,11 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
                     // hero above already claims to wear it.
                     final compact = constraints.maxWidth < 560;
                     return ListView.builder(
+                      // The source is the key: each opened folder starts at
+                      // its own head instead of reading the previous one's
+                      // saved offset (the source instances never compare
+                      // equal, so every open lands a fresh slot).
+                      key: PageStorageKey(source),
                       padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
                       itemCount: _remoteItems.length + 1 + (_remoteHasMore ? 1 : 0),
                       itemBuilder: (context, i) {

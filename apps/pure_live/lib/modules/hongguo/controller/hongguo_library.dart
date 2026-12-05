@@ -213,7 +213,15 @@ final class HongguoLibraryController extends Notifier<HongguoLibraryState> {
   /// A corrupt row drops itself, not the whole shelf: one mis-typed field
   /// must not read as a wiped favorites list.
   static List<HongguoSeries> _readFavorites() {
-    final raw = StoragePrefs.getString(_kFavoritesKey);
+    final String? raw;
+    try {
+      raw = StoragePrefs.getString(_kFavoritesKey);
+    } on Object {
+      // A closed store keeps the shelf empty for this run; the boot promises
+      // browsing without storage, and the module's other readers fall back
+      // the same way.
+      return const [];
+    }
     if (raw == null || raw.isEmpty) return const [];
     final Object? decoded;
     try {
@@ -242,7 +250,13 @@ final class HongguoLibraryController extends Notifier<HongguoLibraryState> {
   }
 
   static List<HongguoWatchProgress> _readHistory() {
-    final raw = StoragePrefs.getString(_kHistoryKey);
+    final String? raw;
+    try {
+      raw = StoragePrefs.getString(_kHistoryKey);
+    } on Object {
+      // A closed store keeps the history empty for this run.
+      return const [];
+    }
     if (raw == null || raw.isEmpty) return const [];
     final Object? decoded;
     try {
@@ -265,7 +279,13 @@ final class HongguoLibraryController extends Notifier<HongguoLibraryState> {
   }
 
   static Map<String, HongguoFavoriteUpdate> _readUpdates() {
-    final raw = StoragePrefs.getString(_kUpdatesKey);
+    final String? raw;
+    try {
+      raw = StoragePrefs.getString(_kUpdatesKey);
+    } on Object {
+      // A closed store keeps the badges empty for this run.
+      return const {};
+    }
     if (raw == null || raw.isEmpty) return const {};
     final Object? decoded;
     try {

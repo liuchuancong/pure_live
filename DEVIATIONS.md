@@ -3,6 +3,25 @@
 > 规则：涉及金额、权限、数据一致性、数据迁移、业务规则变更的问题只记录、不自动修改；
 > 或经判断属刻意设计、改动收益低于风险的事项，留待人工决策。
 
+## 2026-12-06 轮次 E（第十循环）：hongguo 两条（只记录）
+
+1. **`hongguo_downloads._under` 路径前缀比对大小写敏感（Windows 误判 stranded）——与 recorder `_isWithin` 完全同案**
+   - 位置：`apps/pure_live/lib/modules/hongguo/controller/hongguo_downloads.dart:821-825`
+     （`stranded()`/`mergeStranded` 据此判 done 行是否在 dramas 根目录内）。
+   - 现象：与 2026-12-06 轮次 C #2（recorder `_isWithin`）同型：Windows 不区分路径大小写，
+     同目录不同大小写的存量路径会把全部 done 行误判 stranded；并入时 `hongguoFreeDownloadFile`
+     撞 FS 层已存在同名文件→逐行改名 `_2` 复制一份、重指行、删源——数据不丢但纯噪音改名。
+   - 未自动修改的原因：与 recorder 案同口径——按平台做大小写不敏感比对改变 stranded 判定口径，
+     涉跨平台路径语义裁决，留人工决策后再动（两案宜同批统一处理）。
+
+2. **`HongguoPublicReviews.episode`（公共页「本集评论」）抓取并解析后无任何消费方**
+   - 位置：`apps/pure_live/lib/modules/hongguo/official/hongguo_comments.dart`（episode 列）+
+     `hongguo_social.dart`（open 链路每次 open 都拉取解析该列）；全仓 grep 无
+     `.episode.items` 读者——评论面板只用 `series` 列。
+   - 现象：每次打开评论面板白付一份网络请求与 JSON 解析（纯浪费，无正确性影响）。
+   - 未自动修改的原因：两条出路均需裁决——(a) 裁掉该列属 official 客户端接口形状变更
+     （若未来要做「本集评论」tab 还得加回）；(b) 补 UI 消费是功能新增。留人工决策后再动。
+
 ## 2026-12-06 轮次 C（第十循环）：recorder 两条（存疑，只记录）
 
 1. **`acquireFinalizeLock` 在 `lock()` 成功后、return 前的写窗抛错会让句柄不关，该 take 的锁在本进程存续期内永久被占**

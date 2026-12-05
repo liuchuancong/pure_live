@@ -254,24 +254,31 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
       ),
     );
 
-    Widget playButton({required bool wide}) => DsPressable(
-      onPressed: playback.loading ? null : () => unawaited(controller.toggle()),
-      semanticLabel: playback.playing ? t.player.pause : t.player.play,
-      builder: (context, states, _) => AnimatedScale(
-        scale: states.contains(WidgetState.pressed) ? 0.94 : 1.0,
-        duration: const Duration(milliseconds: 120),
-        child: Container(
-          width: wide ? 38 : 34,
-          height: wide ? 38 : 34,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: colors.accent,
-            boxShadow: [BoxShadow(color: colors.accent.withValues(alpha: 0.28), blurRadius: 10)],
-          ),
-          child: Center(
-            child: playback.loading
-                ? const DsSpinner()
-                : DsIcon(playback.playing ? DsIcons.pause : DsIcons.play, size: wide ? 17 : 15, color: colors.onAccent),
+    Widget playButton({required bool wide}) => DsTooltip(
+      message: playback.playing ? t.player.pause : t.player.play,
+      child: DsPressable(
+        onPressed: playback.loading ? null : () => unawaited(controller.toggle()),
+        semanticLabel: playback.playing ? t.player.pause : t.player.play,
+        builder: (context, states, _) => AnimatedScale(
+          scale: states.contains(WidgetState.pressed) ? 0.94 : 1.0,
+          duration: const Duration(milliseconds: 120),
+          child: Container(
+            width: wide ? 38 : 34,
+            height: wide ? 38 : 34,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: colors.accent,
+              boxShadow: [BoxShadow(color: colors.accent.withValues(alpha: 0.28), blurRadius: 10)],
+            ),
+            child: Center(
+              child: playback.loading
+                  ? const DsSpinner()
+                  : DsIcon(
+                      playback.playing ? DsIcons.pause : DsIcons.play,
+                      size: wide ? 17 : 15,
+                      color: colors.onAccent,
+                    ),
+            ),
           ),
         ),
       ),
@@ -449,27 +456,38 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
       mainAxisSize: MainAxisSize.min,
       spacing: DsSpace.s6,
       children: [
-        DsButton.icon(
-          variant: DsButtonVariant.ghost,
-          size: DsSize.sm,
-          semanticLabel: biliPlayModeLabel(t, playback.mode),
-          icon: DsIcon(biliPlayModeIcon(playback.mode), size: 16),
-          onPressed: controller.cycleMode,
+        // Each glyph gets a hover name like the rest of the bar's icon-only
+        // buttons (the music bar's same rule).
+        DsTooltip(
+          message: biliPlayModeLabel(t, playback.mode),
+          child: DsButton.icon(
+            variant: DsButtonVariant.ghost,
+            size: DsSize.sm,
+            semanticLabel: biliPlayModeLabel(t, playback.mode),
+            icon: DsIcon(biliPlayModeIcon(playback.mode), size: 16),
+            onPressed: controller.cycleMode,
+          ),
         ),
-        DsButton.icon(
-          variant: DsButtonVariant.ghost,
-          size: DsSize.sm,
-          semanticLabel: t.bilimusic.previous,
-          icon: const DsIcon(DsIcons.skipBack, size: 17),
-          onPressed: playback.canStepPrevious ? () => unawaited(controller.previous()) : null,
+        DsTooltip(
+          message: t.bilimusic.previous,
+          child: DsButton.icon(
+            variant: DsButtonVariant.ghost,
+            size: DsSize.sm,
+            semanticLabel: t.bilimusic.previous,
+            icon: const DsIcon(DsIcons.skipBack, size: 17),
+            onPressed: playback.canStepPrevious ? () => unawaited(controller.previous()) : null,
+          ),
         ),
         playButton(wide: wide),
-        DsButton.icon(
-          variant: DsButtonVariant.ghost,
-          size: DsSize.sm,
-          semanticLabel: t.bilimusic.next,
-          icon: const DsIcon(DsIcons.skipForward, size: 17),
-          onPressed: playback.canStepNext ? () => unawaited(controller.next()) : null,
+        DsTooltip(
+          message: t.bilimusic.next,
+          child: DsButton.icon(
+            variant: DsButtonVariant.ghost,
+            size: DsSize.sm,
+            semanticLabel: t.bilimusic.next,
+            icon: const DsIcon(DsIcons.skipForward, size: 17),
+            onPressed: playback.canStepNext ? () => unawaited(controller.next()) : null,
+          ),
         ),
       ],
     );
@@ -495,27 +513,33 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
           ),
         qualityPill(),
         if (expanded) ratePill(),
-        DsButton.icon(
-          variant: DsButtonVariant.ghost,
-          size: DsSize.sm,
-          semanticLabel: t.bilimusic.effectsTitle,
-          icon: DsIcon(DsIcons.waves, size: 16, color: eqEnabled ? colors.accent : null),
-          onPressed: () => unawaited(biliOpenEqQuickSheet(context)),
-        ),
-        if (expanded) ...[
-          DsButton.icon(
+        DsTooltip(
+          message: t.bilimusic.effectsTitle,
+          child: DsButton.icon(
             variant: DsButtonVariant.ghost,
             size: DsSize.sm,
-            semanticLabel: t.player.volume,
-            icon: DsIcon(
-              effectiveVolume <= 0
-                  ? DsIcons.volumeX
-                  : effectiveVolume < 0.5
-                  ? DsIcons.volume1
-                  : DsIcons.volume2,
-              size: 16,
+            semanticLabel: t.bilimusic.effectsTitle,
+            icon: DsIcon(DsIcons.waves, size: 16, color: eqEnabled ? colors.accent : null),
+            onPressed: () => unawaited(biliOpenEqQuickSheet(context)),
+          ),
+        ),
+        if (expanded) ...[
+          DsTooltip(
+            message: playback.muted ? t.player.unmute : t.player.mute,
+            child: DsButton.icon(
+              variant: DsButtonVariant.ghost,
+              size: DsSize.sm,
+              semanticLabel: playback.muted ? t.player.unmute : t.player.mute,
+              icon: DsIcon(
+                effectiveVolume <= 0
+                    ? DsIcons.volumeX
+                    : effectiveVolume < 0.5
+                    ? DsIcons.volume1
+                    : DsIcons.volume2,
+                size: 16,
+              ),
+              onPressed: () => unawaited(controller.setMuted(muted: !playback.muted)),
             ),
-            onPressed: () => unawaited(controller.setMuted(muted: !playback.muted)),
           ),
           // The slider yields before the row does: 84 px is only its
           // ceiling, the music bar's own rule.
@@ -652,20 +676,28 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
                                   ),
                                 ),
                                 if (withPrevious)
-                                  DsButton.icon(
-                                    variant: DsButtonVariant.ghost,
-                                    size: DsSize.sm,
-                                    semanticLabel: t.bilimusic.previous,
-                                    icon: const DsIcon(DsIcons.skipBack, size: 16),
-                                    onPressed: playback.canStepPrevious ? () => unawaited(controller.previous()) : null,
+                                  DsTooltip(
+                                    message: t.bilimusic.previous,
+                                    child: DsButton.icon(
+                                      variant: DsButtonVariant.ghost,
+                                      size: DsSize.sm,
+                                      semanticLabel: t.bilimusic.previous,
+                                      icon: const DsIcon(DsIcons.skipBack, size: 16),
+                                      onPressed: playback.canStepPrevious
+                                          ? () => unawaited(controller.previous())
+                                          : null,
+                                    ),
                                   ),
                                 playButton(wide: false),
-                                DsButton.icon(
-                                  variant: DsButtonVariant.ghost,
-                                  size: DsSize.sm,
-                                  semanticLabel: t.bilimusic.next,
-                                  icon: const DsIcon(DsIcons.skipForward, size: 16),
-                                  onPressed: playback.canStepNext ? () => unawaited(controller.next()) : null,
+                                DsTooltip(
+                                  message: t.bilimusic.next,
+                                  child: DsButton.icon(
+                                    variant: DsButtonVariant.ghost,
+                                    size: DsSize.sm,
+                                    semanticLabel: t.bilimusic.next,
+                                    icon: const DsIcon(DsIcons.skipForward, size: 16),
+                                    onPressed: playback.canStepNext ? () => unawaited(controller.next()) : null,
+                                  ),
                                 ),
                                 queueButton(),
                                 moreButton(includeRate: true, includeQuality: true, includeEq: true),
@@ -694,7 +726,12 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
                           unawaited(controller.seek(Duration(milliseconds: (progress * totalMs).round() - 1000))),
                       child: GestureDetector(
                         behavior: HitTestBehavior.translucent,
-                        onTapDown: (details) {
+                        // The tap commits on tap-up, after the arena settles:
+                        // on tap-down a finger that lands here to fling the
+                        // page above would already have moved the song before
+                        // the scroll took the gesture away (the music bar's
+                        // own rail rule).
+                        onTapUp: (details) {
                           final ratio = (details.localPosition.dx / width).clamp(0.0, 1.0);
                           unawaited(controller.seek(Duration(milliseconds: (totalMs * ratio).round())));
                         },

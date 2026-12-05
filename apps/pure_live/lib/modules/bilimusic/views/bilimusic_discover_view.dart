@@ -311,6 +311,11 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
     ];
 
     return ListView(
+      // The landing and the search body below are two scrollables under the
+      // page switcher's one bucket key; without their own keys each would
+      // read the other's saved offset across a search step (music_discover
+      // view's 'music-discovery' stands for the same reason).
+      key: const PageStorageKey('bili-discover'),
       padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
       children: [
         // The front door: the accent wash, the page's name, and the search
@@ -551,6 +556,10 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
                     // one overflow button, the recent page's grammar.
                     final compact = constraints.maxWidth < 560;
                     return ListView.builder(
+                      // The search results' own slot: the landing's offset
+                      // above must not surface here when the toolbar steps
+                      // the page back to discover.
+                      key: const PageStorageKey('bili-search'),
                       padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
                       itemCount: _hits.length + 1 + (_hasMore ? 1 : 0),
                       itemBuilder: (context, i) {

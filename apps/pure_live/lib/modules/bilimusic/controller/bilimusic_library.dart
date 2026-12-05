@@ -122,13 +122,17 @@ final class BiliMusicLibraryController extends Notifier<BiliMusicLibrary> {
   }
 
   /// Renames the playlist [id]; a duplicated or empty name keeps the old one.
-  void renamePlaylist(String id, String name) {
+  /// Answers whether the rename landed, so the caller can name a refusal
+  /// instead of closing the dialog on a silent no-op (createPlaylist's
+  /// same-named refuse speaks through its null).
+  bool renamePlaylist(String id, String name) {
     final clean = name.trim();
-    if (clean.isEmpty) return;
-    if (state.playlists.any((playlist) => playlist.id != id && playlist.name == clean)) return;
+    if (clean.isEmpty) return false;
+    if (state.playlists.any((playlist) => playlist.id != id && playlist.name == clean)) return false;
     final playlist = state.playlistOf(id);
-    if (playlist == null) return;
+    if (playlist == null) return false;
     _commit(_replace(playlist.copyWith(name: clean)));
+    return true;
   }
 
   /// Deletes the playlist [id]; 我喜欢的 is built in and refuses.

@@ -774,6 +774,14 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
       }
       setState(() => _opening = false);
       if (_drainPending(episode)) return;
+      // The pause before the fetch re-armed the transport with the episode
+      // being left — a pause report keeps its position, and this handle's
+      // stream is still the one `_bind` listens to — so the switch's own
+      // failure must not read it: `_onPlaybackFailure` would keep that
+      // position as the new episode's retry position and save it into the
+      // new episode's history row. Dropping the transport sends it to the
+      // checkpoint branch kept for exactly this.
+      if (!sameEpisode) setState(() => _transport = null);
       _onPlaybackFailure(error);
     }
   }
@@ -3014,7 +3022,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
       },
       onClose: () {
         _wake();
-        unawaited(_handle?.pause());
+        unawaited(_handle?.pause().catchError((Object _) {}));
         final close = ref.read(roomLeaveProvider);
         if (close != null) {
           unawaited(close());

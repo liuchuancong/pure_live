@@ -834,14 +834,16 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
     }
     final targetIndex = state.index > 0
         ? state.index - 1
-        : state.mode == BiliPlayMode.repeatAll
+        : state.mode == BiliPlayMode.repeatAll || state.mode == BiliPlayMode.repeatOne
         ? queue.length - 1
         : -1;
     if (targetIndex < 0) {
       // The sequential head stands, like the tail does: `canStepPrevious`
       // keeps the buttons disabled there, and a forced reload of the song
       // already playing — the tray menu's ungated call — must not sneak a
-      // replay in under a verb the UI refuses.
+      // replay in under a verb the UI refuses. repeatOne stays out of this
+      // stand — its step button reads enabled, so like next()'s tail it
+      // wraps instead of stalling on a pause the engine never obeyed.
       state = state.copyWith(playing: false, position: Duration.zero);
       return;
     }
@@ -1126,16 +1128,24 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
       // switch window's stale ones stay silent until the next open re-arms.
       _openGeneration = generation;
       state = state.copyWith(loading: false, clearError: true, servedQuality: served, offline: offline);
+      var stamped = true;
       if (resume > Duration.zero) {
-        await handle.seek(resume);
+        try {
+          await handle.seek(resume);
+        } on Object {
+          // The resume point missed: the song keeps playing from its head.
+          // A failed seek is not a failed open — the source is already on
+          // air, and the error banner must not rise over playing audio.
+          stamped = false;
+        }
         // A newer open took the handle while this seek ran: its song owns
         // the state and the recent-plays line — this answer's resume stamp
         // must not land on the other song (every neighbor await here keeps
         // the same gate).
         if (generation != _generation) return;
-        state = state.copyWith(position: resume);
+        if (stamped) state = state.copyWith(position: resume);
       }
-      ref.read(biliMusicLibraryProvider.notifier).recordPlay(song, positionMs: resume.inMilliseconds);
+      ref.read(biliMusicLibraryProvider.notifier).recordPlay(song, positionMs: stamped ? resume.inMilliseconds : 0);
     } on Object catch (error) {
       if (generation != _generation) return;
       state = state.copyWith(loading: false, error: _messageOf(error));
@@ -1259,6 +1269,12 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
     unawaited(_events?.cancel() ?? Future<void>.value());
     _transport = handle.playbackStream.listen((transport) {
       if (!identical(_handle, handle)) return;
+      // A tick from the open before the one in flight belongs to the
+      // outgoing song: on the reused handle the identity check alone cannot
+      // tell the sources apart, and the outgoing clock would bleed into the
+      // fresh state until the open re-arms this — the completed event's
+      // same rule.
+      if (_openGeneration != _generation) return;
       final playing = transport.isPlaying;
       final position = transport.position;
       final duration = transport.duration;

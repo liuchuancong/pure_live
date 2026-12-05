@@ -507,7 +507,12 @@ final class BiliMusicPlaylistPage extends ConsumerWidget {
     }
     if (name == null || name.isEmpty || name == current) return;
     if (!context.mounted) return;
-    ref.read(biliMusicLibraryProvider.notifier).renamePlaylist(id, name);
+    // A refused rename (a name another playlist holds) must not close the
+    // dialog as a silent no-op — the create flow names the same refusal
+    // through playlistExists.
+    if (!ref.read(biliMusicLibraryProvider.notifier).renamePlaylist(id, name) && context.mounted) {
+      showDsToast(context: context, title: t.bilimusic.playlistExists, status: DsStatus.warning);
+    }
   }
 
   Future<void> _delete(BuildContext context, WidgetRef ref, String id) async {

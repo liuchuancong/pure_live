@@ -400,7 +400,10 @@ final class _FindViewState extends ConsumerState<_FindView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (state.error != null) const _ServiceHint(),
+        // A renewal that failed behind rows still showing says so here; a
+        // shelf that never answered is the grid's own failure pane below
+        // (the rank bar's same gate).
+        if (state.error != null && state.items.isNotEmpty) const _ServiceHint(),
         Padding(
           padding: EdgeInsets.fromLTRB(_hongguoPageInset(context), DsSpace.s4, _hongguoPageInset(context), DsSpace.s8),
           child: Column(
@@ -1000,6 +1003,19 @@ final class _FavoritesViewState extends ConsumerState<_FavoritesView> {
     final library = ref.watch(hongguoLibraryProvider);
     final account = ref.watch(hongguoAccountProvider);
     final shelf = ref.watch(hongguoAccountFavoritesProvider);
+    // Signing in from the gate swaps the pane for the shelf without a tab
+    // round-trip, so the shelf's first look has to ask here — the same ask
+    // the tab switch makes; an unread empty shelf would read as the cloud's
+    // answer rather than a shelf nobody has asked yet.
+    ref.listen(hongguoAccountProvider, (previous, next) {
+      if (previous == null || previous.signedIn || !next.signedIn) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final shelf = ref.read(hongguoAccountFavoritesProvider);
+        if (shelf.loading || shelf.read) return;
+        unawaited(ref.read(hongguoAccountFavoritesProvider.notifier).refresh());
+      });
+    });
     // Where this device stands on each title the shelf holds, one pass per
     // build — the local tab's cards read it, the account tab's do not.
     final watchedById = _hongguoWatchedById(library.history);
@@ -1327,6 +1343,14 @@ final class _HistoryViewState extends ConsumerState<_HistoryView> {
     _selected.clear();
   });
 
+  /// Applies the watched filter; a batch left holding rows the filter now
+  /// hides would delete what the viewer cannot see — the tab switch's same
+  /// rule, so the ticks go with the filter.
+  void _setWatched(int value) => setState(() {
+    _watched = value;
+    _selected.clear();
+  });
+
   /// The row's own snapshot of the series, enough to render and open it.
   HongguoSeries _rowSeries(HongguoWatchProgress row) =>
       HongguoSeries(seriesId: row.seriesId, title: row.title, cover: row.cover, episodeCount: row.episodeCount);
@@ -1340,6 +1364,18 @@ final class _HistoryViewState extends ConsumerState<_HistoryView> {
     final library = ref.watch(hongguoLibraryProvider);
     final account = ref.watch(hongguoAccountProvider);
     final cloud = ref.watch(hongguoAccountHistoryProvider);
+    // Signing in from the gate swaps the pane for the shelf without a tab
+    // round-trip, so the shelf's first look has to ask here — the same ask
+    // the tab switch makes.
+    ref.listen(hongguoAccountProvider, (previous, next) {
+      if (previous == null || previous.signedIn || !next.signedIn) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final cloud = ref.read(hongguoAccountHistoryProvider);
+        if (cloud.loading || cloud.read) return;
+        unawaited(ref.read(hongguoAccountHistoryProvider.notifier).refresh());
+      });
+    });
     final rows = [
       for (final row in library.history)
         if (_watched == 0 || (_watched == 1) == row.completed) row,
@@ -1421,20 +1457,16 @@ final class _HistoryViewState extends ConsumerState<_HistoryView> {
                       constraints.maxWidth >= _kHistoryHeadChipsFloor &&
                       AdaptiveLayoutScope.textScalerOf(context).scale(14) <= 21;
                   final chips = [
-                    DsChip(
-                      label: Text(t.hongguo.filterAll),
-                      selected: _watched == 0,
-                      onChanged: (_) => setState(() => _watched = 0),
-                    ),
+                    DsChip(label: Text(t.hongguo.filterAll), selected: _watched == 0, onChanged: (_) => _setWatched(0)),
                     DsChip(
                       label: Text(t.hongguo.historyFilterWatched),
                       selected: _watched == 1,
-                      onChanged: (_) => setState(() => _watched = 1),
+                      onChanged: (_) => _setWatched(1),
                     ),
                     DsChip(
                       label: Text(t.hongguo.historyFilterUnwatched),
                       selected: _watched == 2,
-                      onChanged: (_) => setState(() => _watched = 2),
+                      onChanged: (_) => _setWatched(2),
                     ),
                   ];
                   return Column(
@@ -1704,6 +1736,15 @@ final class _ReservationsViewState extends ConsumerState<_ReservationsView> {
     final browse = ref.watch(browseSettingsProvider);
     final account = ref.watch(hongguoAccountProvider);
     final state = ref.watch(hongguoReservationsProvider);
+    // Signing in from the gate swaps the pane for the shelves without a tab
+    // round-trip, so the shelves' first look has to ask here — the same ask
+    // `_readIfNeeded` makes on the visit and the tab switch.
+    ref.listen(hongguoAccountProvider, (previous, next) {
+      if (previous == null || previous.signedIn || !next.signedIn) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _readIfNeeded();
+      });
+    });
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -2175,8 +2216,9 @@ final class _SearchViewState extends ConsumerState<_SearchView> {
   void initState() {
     super.initState();
     // A deep link's word outranks the last visit's: the field reads it and
-    // the search answers it, as though typed here.
-    if (widget.initialSearch case final word? when word.isNotEmpty) {
+    // the search answers it, as though typed here. The blank gate reads the
+    // word the way didUpdateWidget does — a whitespace-only link is no word.
+    if (widget.initialSearch case final word? when word.trim().isNotEmpty) {
       _query.value = TextEditingValue(
         text: word,
         selection: TextSelection.collapsed(offset: word.length),
@@ -2243,7 +2285,10 @@ final class _SearchViewState extends ConsumerState<_SearchView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (state.error != null) const _ServiceHint(),
+        // A search that failed behind hits still showing says so here; one
+        // that never answered is the grid's own failure pane below (the rank
+        // bar's same gate).
+        if (state.error != null && state.items.isNotEmpty) const _ServiceHint(),
         Flexible(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 240),

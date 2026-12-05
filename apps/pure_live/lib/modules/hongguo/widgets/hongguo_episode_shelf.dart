@@ -100,7 +100,11 @@ final class _HongguoEpisodeShelfState extends ConsumerState<HongguoEpisodeShelf>
   @override
   void didUpdateWidget(HongguoEpisodeShelf oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.detail, widget.detail) || oldWidget.current?.vid != widget.current?.vid) {
+    final detailChanged = !identical(oldWidget.detail, widget.detail);
+    // The old series' range tabs are gone with its detail; their keys must
+    // not hold the map open to groups the new series never counts.
+    if (detailChanged) _tabKeys.clear();
+    if (detailChanged || oldWidget.current?.vid != widget.current?.vid) {
       final group = _groupOf(widget.current);
       if (group != _group) _revealTabs = true;
       _group = group;

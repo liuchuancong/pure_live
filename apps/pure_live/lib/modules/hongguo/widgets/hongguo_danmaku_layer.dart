@@ -109,13 +109,17 @@ final class _HongguoDanmakuLayerState extends State<HongguoDanmakuLayer> with Si
     _syncTicker();
   }
 
-  /// Whether [now] extends [before]: every old entry back at its old spot
+  /// Whether [now] extends [before]: every old entry back at its old moment
   /// and new ones only at the tail (the polled windows splice nothing into
-  /// the past).
+  /// the past). The moments, not the entries themselves, are compared: the
+  /// host's merge sorts the spliced list, and an unstable sort may trade
+  /// equal moments across the old/new boundary — a swap the time-driven
+  /// cursor and the spawn loop read exactly the same, while a whole other
+  /// episode's moments cannot line up by accident.
   static bool _extends(List<(int, String)> now, List<(int, String)> before) {
     if (now.length <= before.length) return false;
     for (var i = 0; i < before.length; i++) {
-      if (!identical(now[i], before[i])) return false;
+      if (now[i].$1 != before[i].$1) return false;
     }
     return true;
   }
@@ -143,16 +147,18 @@ final class _HongguoDanmakuLayerState extends State<HongguoDanmakuLayer> with Si
     final wanted = widget.playing();
     if (wanted && !_ticker.isActive) {
       _ticker.start();
+      // The restarted pump's elapsed book starts at zero again, so both ways
+      // below re-anchor under it: the frozen flights aim at the fresh epoch
+      // directly, and a rewind reads [_lastElapsed] — which still holds the
+      // stopped epoch's last answer here, and must not stand in for the
+      // epoch that is only beginning.
+      _lastElapsed = Duration.zero;
       if (_flights.isEmpty) {
         _rewind();
       } else {
-        // The restarted pump's elapsed book starts at zero again, so the
-        // clock re-anchors under the frozen flights instead of rewinding
-        // them away.
         _lastSample = widget.positionMs();
         _anchorMs = _lastSample;
         _anchorTick = Duration.zero;
-        _lastElapsed = Duration.zero;
       }
     } else if (!wanted && _ticker.isActive) {
       _ticker.stop();
