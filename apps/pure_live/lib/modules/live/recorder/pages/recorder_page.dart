@@ -2135,12 +2135,15 @@ final class _TaskMenu extends StatelessWidget {
     return DsMenuAnchor(
       semanticLabel: t.recorder.menuMore,
       align: DsAlign.end,
-      builder: (context, controller, child) => DsButton.icon(
-        variant: DsButtonVariant.ghost,
-        size: DsSize.xs,
-        semanticLabel: t.recorder.menuMore,
-        onPressed: controller.toggle,
-        icon: const DsIcon(DsIcons.ellipsisVertical, size: 14),
+      builder: (context, controller, child) => DsTooltip(
+        message: t.recorder.menuMore,
+        child: DsButton.icon(
+          variant: DsButtonVariant.ghost,
+          size: DsSize.xs,
+          semanticLabel: t.recorder.menuMore,
+          onPressed: controller.toggle,
+          icon: const DsIcon(DsIcons.ellipsisVertical, size: 14),
+        ),
       ),
       items: [
         if (onPlay != null)

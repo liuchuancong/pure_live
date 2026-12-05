@@ -972,12 +972,15 @@ final class RecorderLibraryToolbar extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: DsSpace.s8,
           children: [
-            DsButton.icon(
-              variant: query.isEmpty ? DsButtonVariant.secondary : DsButtonVariant.primary,
-              size: DsSize.sm,
-              onPressed: () => unawaited(_editLibrarySearch(context, ref)),
-              icon: const DsIcon(DsIcons.search, size: 16),
-              semanticLabel: t.recorder.searchHint,
+            DsTooltip(
+              message: t.recorder.searchHint,
+              child: DsButton.icon(
+                variant: query.isEmpty ? DsButtonVariant.secondary : DsButtonVariant.primary,
+                size: DsSize.sm,
+                onPressed: () => unawaited(_editLibrarySearch(context, ref)),
+                icon: const DsIcon(DsIcons.search, size: 16),
+                semanticLabel: t.recorder.searchHint,
+              ),
             ),
             if (showPlatformFilter)
               RecorderPlatformFilterButton(platforms: platforms, nameOf: nameOf, compact: compact),
@@ -988,12 +991,15 @@ final class RecorderLibraryToolbar extends ConsumerWidget {
               align: DsAlign.end,
               items: _sortItems(context, ref),
               builder: (context, menu, _) => compact
-                  ? DsButton.icon(
-                      variant: DsButtonVariant.secondary,
-                      size: DsSize.sm,
-                      onPressed: menu.toggle,
-                      icon: const DsIcon(DsIcons.filter, size: 16),
-                      semanticLabel: t.recorder.filterLabel,
+                  ? DsTooltip(
+                      message: t.recorder.filterLabel,
+                      child: DsButton.icon(
+                        variant: DsButtonVariant.secondary,
+                        size: DsSize.sm,
+                        onPressed: menu.toggle,
+                        icon: const DsIcon(DsIcons.filter, size: 16),
+                        semanticLabel: t.recorder.filterLabel,
+                      ),
                     )
                   : DsButton(
                       variant: DsButtonVariant.secondary,
@@ -1004,27 +1010,33 @@ final class RecorderLibraryToolbar extends ConsumerWidget {
                     ),
             ),
             if (!compact)
-              DsButton.icon(
+              DsTooltip(
+                message: t.recorder.openFolder,
+                child: DsButton.icon(
+                  variant: DsButtonVariant.secondary,
+                  size: DsSize.sm,
+                  onPressed: () => unawaited(openDownloadedPath(context, root)),
+                  icon: const DsIcon(DsIcons.folderOpen, size: 16),
+                  semanticLabel: t.recorder.openFolder,
+                ),
+              ),
+            DsTooltip(
+              message: t.recorder.refresh,
+              child: DsButton.icon(
                 variant: DsButtonVariant.secondary,
                 size: DsSize.sm,
-                onPressed: () => unawaited(openDownloadedPath(context, root)),
-                icon: const DsIcon(DsIcons.folderOpen, size: 16),
-                semanticLabel: t.recorder.openFolder,
+                onPressed: library.isLoading
+                    ? null
+                    : () {
+                        // Walking the tree again is also the moment a take that could
+                        // not be read last time gets asked again — a file that has
+                        // since been joined or finished writing answers now.
+                        ref.read(recordingCoversProvider.notifier).resetAttempts();
+                        unawaited(ref.read(recordingLibraryProvider.notifier).refresh());
+                      },
+                icon: const DsIcon(DsIcons.refresh, size: 16),
+                semanticLabel: t.recorder.refresh,
               ),
-            DsButton.icon(
-              variant: DsButtonVariant.secondary,
-              size: DsSize.sm,
-              onPressed: library.isLoading
-                  ? null
-                  : () {
-                      // Walking the tree again is also the moment a take that could
-                      // not be read last time gets asked again — a file that has
-                      // since been joined or finished writing answers now.
-                      ref.read(recordingCoversProvider.notifier).resetAttempts();
-                      unawaited(ref.read(recordingLibraryProvider.notifier).refresh());
-                    },
-              icon: const DsIcon(DsIcons.refresh, size: 16),
-              semanticLabel: t.recorder.refresh,
             ),
           ],
         );
@@ -1093,12 +1105,15 @@ List<Widget> recorderLibraryToolbarActions(
   final platform = ref.watch(recorderPlatformFilterProvider);
   final controller = ref.read(recorderLibraryFilterProvider.notifier);
   return [
-    DsButton.icon(
-      variant: DsButtonVariant.secondary,
-      size: DsSize.sm,
-      semanticLabel: query.isEmpty ? t.recorder.searchHint : '${t.recorder.searchHint}, $query',
-      icon: const DsIcon(DsIcons.search, size: 16),
-      onPressed: () => unawaited(_editLibrarySearch(context, ref)),
+    DsTooltip(
+      message: t.recorder.searchHint,
+      child: DsButton.icon(
+        variant: DsButtonVariant.secondary,
+        size: DsSize.sm,
+        semanticLabel: query.isEmpty ? t.recorder.searchHint : '${t.recorder.searchHint}, $query',
+        icon: const DsIcon(DsIcons.search, size: 16),
+        onPressed: () => unawaited(_editLibrarySearch(context, ref)),
+      ),
     ),
     if (showPlatformFilter)
       DsButton(
@@ -1138,24 +1153,30 @@ List<Widget> recorderLibraryToolbarActions(
       },
       child: Text(recorderLibrarySortLabel(t, filter.sort)),
     ),
-    DsButton.icon(
-      variant: DsButtonVariant.secondary,
-      size: DsSize.sm,
-      semanticLabel: t.recorder.openFolder,
-      icon: const DsIcon(DsIcons.folderOpen, size: 16),
-      onPressed: () => unawaited(openDownloadedPath(context, root)),
+    DsTooltip(
+      message: t.recorder.openFolder,
+      child: DsButton.icon(
+        variant: DsButtonVariant.secondary,
+        size: DsSize.sm,
+        semanticLabel: t.recorder.openFolder,
+        icon: const DsIcon(DsIcons.folderOpen, size: 16),
+        onPressed: () => unawaited(openDownloadedPath(context, root)),
+      ),
     ),
-    DsButton.icon(
-      variant: DsButtonVariant.secondary,
-      size: DsSize.sm,
-      semanticLabel: t.recorder.refresh,
-      icon: const DsIcon(DsIcons.refreshCw, size: 16),
-      onPressed: library.isLoading
-          ? null
-          : () {
-              ref.read(recordingCoversProvider.notifier).resetAttempts();
-              unawaited(ref.read(recordingLibraryProvider.notifier).refresh());
-            },
+    DsTooltip(
+      message: t.recorder.refresh,
+      child: DsButton.icon(
+        variant: DsButtonVariant.secondary,
+        size: DsSize.sm,
+        semanticLabel: t.recorder.refresh,
+        icon: const DsIcon(DsIcons.refreshCw, size: 16),
+        onPressed: library.isLoading
+            ? null
+            : () {
+                ref.read(recordingCoversProvider.notifier).resetAttempts();
+                unawaited(ref.read(recordingLibraryProvider.notifier).refresh());
+              },
+      ),
     ),
   ];
 }
