@@ -72,23 +72,29 @@ final class MusicLyricQuickSettings extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             spacing: DsSpace.s4,
             children: [
-              DsButton.icon(
-                variant: DsButtonVariant.ghost,
-                size: DsSize.sm,
-                semanticLabel: t.music.lyricFontSmaller,
-                onPressed: scale <= 100 ? null : () => unawaited(controller.setLyricFontScale(scale - 10)),
-                icon: const DsIcon(DsIcons.minus),
+              DsTooltip(
+                message: t.music.lyricFontSmaller,
+                child: DsButton.icon(
+                  variant: DsButtonVariant.ghost,
+                  size: DsSize.sm,
+                  semanticLabel: t.music.lyricFontSmaller,
+                  onPressed: scale <= 100 ? null : () => unawaited(controller.setLyricFontScale(scale - 10)),
+                  icon: const DsIcon(DsIcons.minus),
+                ),
               ),
               Text(
                 '$scale%',
                 style: theme.typography.numeric(theme.typography.caption.copyWith(color: colors.textMuted)),
               ),
-              DsButton.icon(
-                variant: DsButtonVariant.ghost,
-                size: DsSize.sm,
-                semanticLabel: t.music.lyricFontLarger,
-                onPressed: scale >= 200 ? null : () => unawaited(controller.setLyricFontScale(scale + 10)),
-                icon: const DsIcon(DsIcons.plus),
+              DsTooltip(
+                message: t.music.lyricFontLarger,
+                child: DsButton.icon(
+                  variant: DsButtonVariant.ghost,
+                  size: DsSize.sm,
+                  semanticLabel: t.music.lyricFontLarger,
+                  onPressed: scale >= 200 ? null : () => unawaited(controller.setLyricFontScale(scale + 10)),
+                  icon: const DsIcon(DsIcons.plus),
+                ),
               ),
             ],
           ),

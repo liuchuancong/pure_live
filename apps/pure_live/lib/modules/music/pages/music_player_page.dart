@@ -248,12 +248,15 @@ final class _MusicPlayerPageState extends ConsumerState<MusicPlayerPage> {
             spacing: DsSpace.s8,
             children: [
               glassPill(
-                DsButton.icon(
-                  variant: DsButtonVariant.ghost,
-                  size: DsSize.sm,
-                  semanticLabel: t.common.close,
-                  onPressed: _leave,
-                  icon: const DsIcon(DsIcons.chevronDown),
+                DsTooltip(
+                  message: t.common.close,
+                  child: DsButton.icon(
+                    variant: DsButtonVariant.ghost,
+                    size: DsSize.sm,
+                    semanticLabel: t.common.close,
+                    onPressed: _leave,
+                    icon: const DsIcon(DsIcons.chevronDown),
+                  ),
                 ),
               ),
               if (drawsCaptionControls)
@@ -266,12 +269,15 @@ final class _MusicPlayerPageState extends ConsumerState<MusicPlayerPage> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     const _PlayerMenu(),
-                    DsButton.icon(
-                      variant: DsButtonVariant.ghost,
-                      size: DsSize.sm,
-                      semanticLabel: fullscreen ? t.player.fullscreenOff : t.player.fullscreen,
-                      onPressed: () => unawaited(_presentation.toggleBareFullscreen()),
-                      icon: DsIcon(fullscreen ? DsIcons.minimize : DsIcons.fullscreen),
+                    DsTooltip(
+                      message: fullscreen ? t.player.fullscreenOff : t.player.fullscreen,
+                      child: DsButton.icon(
+                        variant: DsButtonVariant.ghost,
+                        size: DsSize.sm,
+                        semanticLabel: fullscreen ? t.player.fullscreenOff : t.player.fullscreen,
+                        onPressed: () => unawaited(_presentation.toggleBareFullscreen()),
+                        icon: DsIcon(fullscreen ? DsIcons.minimize : DsIcons.fullscreen),
+                      ),
                     ),
                   ],
                 ),
@@ -545,6 +551,10 @@ final class _PlayerMenu extends ConsumerStatefulWidget {
 final class _PlayerMenuState extends ConsumerState<_PlayerMenu> {
   static const List<int> _offsets = [-2000, -1500, -1000, -500, 0, 500, 1000, 1500, 2000];
 
+  // The settings slider and this menu's presets both speak ±2 s — nudging
+  // past that would pin the slider's thumb while its label keeps counting.
+  static const int _offsetLimitMs = 2000;
+
   String _offsetLabel(Translations t, int ms) {
     if (ms == 0) return t.music.lyricOffsetReset;
     final seconds = (ms / 1000).toStringAsFixed(1);
@@ -552,9 +562,10 @@ final class _PlayerMenuState extends ConsumerState<_PlayerMenu> {
   }
 
   /// Moves the lyric delay by [delta] milliseconds, the reference's ±10/±100.
-  Future<void> _nudgeOffset(int delta) => ref
-      .read(musicPlayerProvider.notifier)
-      .setLyricOffset(Duration(milliseconds: ref.read(musicLyricsSettingsProvider).lyricOffsetMs + delta));
+  Future<void> _nudgeOffset(int delta) {
+    final next = (ref.read(musicLyricsSettingsProvider).lyricOffsetMs + delta).clamp(-_offsetLimitMs, _offsetLimitMs);
+    return ref.read(musicPlayerProvider.notifier).setLyricOffset(Duration(milliseconds: next));
+  }
 
   Future<void> _exportLyric(audio.MusicTrack track) async {
     final t = context.t;
@@ -816,12 +827,15 @@ final class _PlayerMenuState extends ConsumerState<_PlayerMenu> {
           ),
         ],
       ],
-      builder: (context, controller, _) => DsButton.icon(
-        variant: DsButtonVariant.secondary,
-        size: DsSize.sm,
-        semanticLabel: t.music.moreActions,
-        onPressed: controller.toggle,
-        icon: const DsIcon(DsIcons.ellipsisVertical),
+      builder: (context, controller, _) => DsTooltip(
+        message: t.music.moreActions,
+        child: DsButton.icon(
+          variant: DsButtonVariant.secondary,
+          size: DsSize.sm,
+          semanticLabel: t.music.moreActions,
+          onPressed: controller.toggle,
+          icon: const DsIcon(DsIcons.ellipsisVertical),
+        ),
       ),
     );
   }

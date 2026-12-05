@@ -467,8 +467,8 @@ final class MgMusicSource extends LxPlatformSource
           // the reference files it under `play_count`, not the list's size.
           // The size is `musicNum`; until it speaks, the rows already read
           // are the honest count.
-          trackCount: (infoData['musicNum'] as num?)?.toInt() ?? tracks.length,
-          playCount: opNum is Map ? (opNum['playNum'] as num?)?.toInt() ?? 0 : 0,
+          trackCount: int.tryParse('${infoData['musicNum'] ?? ''}') ?? tracks.length,
+          playCount: opNum is Map ? int.tryParse('${opNum['playNum'] ?? ''}') ?? 0 : 0,
         );
       }
     } on Object catch (error, stackTrace) {

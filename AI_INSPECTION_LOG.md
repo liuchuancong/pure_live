@@ -270,6 +270,72 @@ favorites_view/favorite_rules、search_scope——窄档 HeadVerb、底部 SafeA
 
 ---
 
+## 轮次 A（第五循环）：music 源解析层全文首审 + UI 第五遍 — 2026-12-05
+
+提交：本条所在 commit（16 dart 文件 + DEVIATIONS.md + 本记录）；`dart analyze apps/pure_live/lib`：
+**No issues found!**（零残留）；本轮零 i18n 变更（tooltip 全部复用既有 semanticLabel 文案，未跑 slang）；
+`dart format` 16 文件 3 changed。
+审查方式：6 个并行只读代理——views 9 文件第五遍；widgets 15+顶层入口第五遍（顺手核 desen_ui 0.3.3
+DsDialog/DsPanel 自带滚动、riverpod 3.4.3 listenManual 随卸载关闭）；pages 6 文件第五遍；
+**sources 解析层首次全文通读**（chinese_s2t 2549 行 + lyric_decoders 1317 行、kg+kw、tx+mg+wy+wy_crypto+
+两缓存，此前四轮只做过风险模式扫描）；主会话逐项核实全部报告后落笔。
+
+### 修复（24 项；P1×2，P2×6，P3×16）
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| lyric_decoders.dart:1258/1262 | **P1** `_teaDecrypt` MX 公式分组移植错：`((C+D)^A)+B`，上游 lx-music-mobile mrc.js 为 `(C+D)^(A+B)`（XOR/加法不可交换）→ MRC 逐字歌词全量乱码静默失效 → 两处改回 `(C+D)^((A)+(B))` 分组 |
+| lyric_decoders.dart:1066 | **P1** `_qrcIntervalMs` 把 2 位百分秒 `.45` 当 45ms（主歌词 `_qrcStamp` 为 3 位毫秒），差 405ms 超 100ms 对齐容差 → QQ 翻译行全部静默落选 → 小数段右补零到 3 位 + 从右按 60 进制累加（顺带修 mm 当 hh 的自洽怪值） |
+| music_source_tx.dart:399 | **P2** `_recommendPage` 行守卫缺 `basic` 判空，缺字段推荐行抛 TypeError 整页广场报错 → 对齐 :369 补 `['basic'] is Map` 守卫 |
+| music_source_cache.dart:73 | **P2** `resolveLyric` 裸吞异常返回 null 无日志（bilibili 源歌词失败零痕，违反 music_source_failure「每次静默留一行」约定）→ 补 `noteMusicSourceSilence('${inner.id} resolveLyric')` |
+| music_local_view.dart:67 | **P2** `_selectRange` 用陈旧 `_anchor` 做 sublist，重扫描/删文件夹缩列表后点行抛 RangeError（tap 回调内未捕获）→ anchor 越界按新选处理 + end 钳到 `tracks.length-1` |
+| music_eq_config.dart:423 | **P2** EQ reset 连带清空音效与自建节点，确认文案只承诺「频段与预放归零」→ 改 `copyWith(gains 全零, preampDb 0, presetId flat)` 保留 effects/nodes/analysis |
+| music_settings_pane.dart:1316+player_page | **P2** 歌词偏移滑杆 ±2000 与微调钮无界累加不一致（推过滑杆量程后拇指钉死、拖动静默截值）→ `_nudgeOffset` 钳制 ±2000（滑杆与菜单预设同界） |
+| music_actions.dart:172 | **P2** `_choosePlaylist` 用本地化串「新建歌单」作创建意图哨兵（真实同名歌单误判）且 `listName` 路径按 id find（名字≠id 静默失败）→ 私有 `_createPlaylistChoice` 哨兵对象 `identical` 判定 + listName 改按名解析 |
+| music_playback_settings.dart:354 | **P3** reset 七连发逐项写盘（对齐 vod 播放设置既定修法）→ 单次 `StoragePrefs.setPrefs` 批量写 |
+| music_source_tx.dart:360 | **P3** `_categoryPage` `playlist['data'] as Map?` 裸强转 → is 判断后转换 |
+| music_source_mg.dart:470 | **P3** `musicNum/playNum` 用 `as num?` 与全文件字符串数字口径不符（TypeError 静默退化为名字=id 卡）→ `int.tryParse` 对齐 |
+| music_source_kw.dart:426/951 | **P3** `_listDetail`/`catalogItems` 读 `scriptQualities()` 前无 `ensureLoaded`，冷启动音质钉死 128k → 两入口补 `await runtime.ensureLoaded()` |
+| music_source_kw.dart:867/895 | **P3** `hotSearches`/`suggestions` 六源中唯一无捕获无日志（端点死亡零痕）→ 补 try-catch + `noteMusicSourceSilence` 对齐 kg/wy/tx/mg 口径 |
+| chinese_s2t.dart | **P2+P3 表八条**：钟→鍾移植错位改鐘；删 呼→唿/畲→佘/凌→淩/噼→劈/嚯→謔/坂→阪/嵴→脊/碹→镟/鉅→钜 九条错映射（输出改 pass-through 或纠正）；疴→痾、碱→鹼 两条纠正 |
+| chinese_s2t.dart:2546 | **P2** 无词组层多音字系统性转错（头发→頭發/干净→幹淨/皇后→皇後等）→ 新增 `kChineseS2TWordOverrides` 15 词组后置校正层（键=单字表错误输出形态，已繁歌词不命中） |
+| lyric_decoders.dart:1328 | **P3** parseMrc 逐字标签缺负值钳制（同构 QRC/YRC 均有）→ 补 `<0 : start-startMs>` |
+| tooltip×9 | settings_pane 源删除/设备删除/主机删除/偏移重置 + eq_center 预设删除/节点删除 + player_page 关闭/全屏/更多菜单，全部 DsButton.icon 补 DsTooltip（复用 semanticLabel 文案） |
+| music_online_playlists_view.dart:594 | **P3** `_importInFlight` 裸 `info.id` 为键跨源可碰撞（切源导入静默吞）→ 键改 `$sourceId:${info.id}`（add/remove/finally 三处同步） |
+| music_browse_widgets.dart:49 + lyric_quick_settings:75/86 | **P3** 返回钮与歌词字号 −/+ 两图标钮补 DsTooltip |
+
+### 核实后否决/不改的代理发现（附理由）
+
+- views 代理上「songlists 详情 `_selectRange` 同型收缩」：`MusicSongRow` selecting 模式尾槽仅复选框、
+  行级动词不可达（music_widgets.dart:511-516），无已证触发路径，不报。
+- widgets 代理：queue_panel field.dispose 紧跟 dialog future（现代 Flutter removeListener-after-dispose
+  为 no-op）；eq_quick_sheet 开关位于 DsListRow MergeSemantics 内——均不改。
+- pages 代理：滑杆改 ±60000 的替代修法否决——1200 divisions 丧失 100ms 微调手感，与「fine 100ms steps」
+  既有设计注释矛盾，改钳制微调钮保三面对齐。
+
+### 检查过、无需改动
+
+- wy/wy_crypto/music_audio_cache/kg 五文件全读干净（`.first` 守卫/签名拼串/密钥块长/`as num` 数值端点
+  逐一核实）；tx `zzcSign` substring 落点、mg 各 `first/texts/columns` 守卫、audio_cache `.part` 先写后改名
+  与 abort 配对均无路径。
+- views 九文件（songlists/online_playlists/library/discover/downloads/local/charts/playlist_card/mine）
+  除上表两处外干净：async gap 纪律、骨架/失败/空态三态、网格间距走浏览设置、无裸色无硬编码文案。
+- widgets 十七文件除上表外干净：now_playing_bar 宽度四档、spectrum 双订阅 dispose、tag_edit 五入口
+  mounted 门、stage_panels postFrame 门、lyric_panel 代际防陈旧。
+- pages 除上表外干净：eq_editor focus dispose+增益钳制、album/artist 双空态、九滑杆范围与写盘钳制
+  逐一比对一致（歌词偏移一处例外已修）、全部 showAppConfirm await 后有守卫。
+
+### 命令结果
+
+- `dart run slang`：未执行（零 i18n 变更）
+- `dart format`（16 个改动文件）：3 changed（格式化归一，无语义 diff）
+- `dart analyze apps/pure_live/lib`：**No issues found!**
+
+未做运行时视觉验证，等用户构建后实测。优先核对：咪咕 MRC/QQ QRC 翻译歌词是否恢复输出（两处 P1），
+繁体模式歌词转换（钟/髮/乾/皇后等词组），EQ 重置不再清音效，微调钮推偏移不再顶死滑杆。
+
+---
+
 ## 轮次 A（第四循环）：music 控制器层深查 + UI 第四遍 — 2026-12-05
 
 提交：本条所在 commit（30 文件：25 dart + 2 i18n json + 3 生成 g.dart + DEVIATIONS.md + 本记录）；

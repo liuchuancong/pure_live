@@ -419,9 +419,12 @@ final class MusicEqController extends Notifier<MusicEqConfig> {
     await update(state.copyWith(effects: {...state.effects, id: next}));
   }
 
-  /// Zeroes every band and the preamp — the spec's reset.
+  /// Zeroes every band and the preamp — the spec's reset. The sound effects
+  /// and hand-built nodes stay: the reset's confirm copy promises only the
+  /// curve, and silently dropping an enabled reverb would surprise.
   Future<void> reset() async {
-    await update(kMusicEqPresets.last.enabledFlat.copyWith(enabled: state.enabled));
+    final flat = kMusicEqPresets.last;
+    await update(state.copyWith(gains: List<double>.of(flat.gains), preampDb: 0, presetId: flat.id));
   }
 
   Future<void> _save() async {

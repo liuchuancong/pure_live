@@ -765,13 +765,16 @@ final class _MyPresetsList extends ConsumerWidget {
                             onPressed: () => unawaited(eqController.applyCustomPreset(preset)),
                             child: Text(t.music.eqUse),
                           ),
-                        DsButton.icon(
-                          variant: DsButtonVariant.ghost,
-                          size: DsSize.sm,
-                          semanticLabel: t.music.eqRemovePreset,
-                          onPressed: () =>
-                              unawaited(_removeCustomPreset(context, preset.name, () => custom.remove(preset.id))),
-                          icon: DsIcon(DsIcons.trash2, size: 16, color: colors.textMuted),
+                        DsTooltip(
+                          message: t.music.eqRemovePreset,
+                          child: DsButton.icon(
+                            variant: DsButtonVariant.ghost,
+                            size: DsSize.sm,
+                            semanticLabel: t.music.eqRemovePreset,
+                            onPressed: () =>
+                                unawaited(_removeCustomPreset(context, preset.name, () => custom.remove(preset.id))),
+                            icon: DsIcon(DsIcons.trash2, size: 16, color: colors.textMuted),
+                          ),
                         ),
                       ],
                     ),
@@ -1020,12 +1023,15 @@ final class _EqNodeRow extends ConsumerWidget {
                   style: theme.typography.body.copyWith(color: node.enabled ? colors.text : colors.textMuted),
                 ),
               ),
-              DsButton.icon(
-                variant: DsButtonVariant.ghost,
-                size: DsSize.sm,
-                semanticLabel: t.music.eqRemoveNode,
-                onPressed: () => unawaited(controller.removeNode(node.id)),
-                icon: DsIcon(DsIcons.trash2, size: 16, color: colors.textMuted),
+              DsTooltip(
+                message: t.music.eqRemoveNode,
+                child: DsButton.icon(
+                  variant: DsButtonVariant.ghost,
+                  size: DsSize.sm,
+                  semanticLabel: t.music.eqRemoveNode,
+                  onPressed: () => unawaited(controller.removeNode(node.id)),
+                  icon: DsIcon(DsIcons.trash2, size: 16, color: colors.textMuted),
+                ),
               ),
             ],
           ),

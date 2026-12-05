@@ -5,6 +5,7 @@ import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 
 import 'package:pure_live/modules/music/controller/library/music_library.dart' show musicTrackKey;
+import 'package:pure_live/modules/music/controller/sources/music_source_failure.dart' show noteMusicSourceSilence;
 
 /// The preference the fetched lyrics are cached under.
 const String kMusicLyricCacheKey = 'music.lyrics.cache';
@@ -70,7 +71,8 @@ class CachedLyricSource extends audio.MusicSource {
         }
       }
       return payload;
-    } on Object {
+    } on Object catch (error, stackTrace) {
+      noteMusicSourceSilence('${inner.id} resolveLyric', error, stackTrace);
       return null;
     }
   }

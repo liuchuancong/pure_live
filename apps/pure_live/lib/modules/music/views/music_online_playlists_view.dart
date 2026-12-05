@@ -588,9 +588,10 @@ final class _MusicPlazaFilterPanelState extends State<MusicPlazaFilterPanel> {
   }
 }
 
-/// The online lists whose import is already running, keyed by list id: the
-/// detail header's import action rides unawaited, and a second tap before
-/// the first resolve lands must not create two linked copies of one list.
+/// The online lists whose import is already running, keyed by
+/// `sourceId:listId`: the detail header's import action rides unawaited, and
+/// a second tap before the first resolve lands must not create two linked
+/// copies of one list — ids alone can collide across sources.
 final _importInFlight = <String>{};
 
 /// One online playlist opened to its tracks: import it into the viewer's
@@ -606,14 +607,15 @@ final class MusicOnlinePlaylistDetail extends ConsumerWidget {
     final t = context.t;
     // The header action rides unawaited; a second tap while the first fetch
     // (or its confirm dialog) is still out must not create two linked
-    // copies of the same online list.
-    if (!_importInFlight.add(info.id)) return;
+    // copies of the same online list. The key carries the source: ids are
+    // only unique within one platform.
+    final controller = ref.read(musicPlaylistsProvider.notifier);
+    final sourceId = ref.read(musicSourceProvider).id;
+    if (!_importInFlight.add('$sourceId:${info.id}')) return;
     // A refetch that the source refuses, or a write that the store declines,
     // lands here instead of vanishing into an unawaited error — the charts
     // view's collect says why its import failed, and so does this one.
     try {
-      final controller = ref.read(musicPlaylistsProvider.notifier);
-      final sourceId = ref.read(musicSourceProvider).id;
       // The reference's duplicate check: a second 收藏 of the same online
       // list offers to refresh what is already there.
       final existing = controller.findLinked(sourceId, info.id);
@@ -666,7 +668,7 @@ final class MusicOnlinePlaylistDetail extends ConsumerWidget {
         );
       }
     } finally {
-      _importInFlight.remove(info.id);
+      _importInFlight.remove('$sourceId:${info.id}');
     }
   }
 

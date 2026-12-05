@@ -121,7 +121,6 @@ const Map<String, String> kChineseSimplifiedTraditional = {
   '净': '淨',
   '凄': '淒',
   '凉': '涼',
-  '凌': '淩',
   '减': '減',
   '凑': '湊',
   '凛': '凜',
@@ -251,7 +250,6 @@ const Map<String, String> kChineseSimplifiedTraditional = {
   '唢': '嗩',
   '唣': '唕',
   '唤': '喚',
-  '呼': '唿',
   '啧': '嘖',
   '啬': '嗇',
   '啭': '囀',
@@ -268,9 +266,7 @@ const Map<String, String> kChineseSimplifiedTraditional = {
   '嘤': '嚶',
   '嘱': '囑',
   '噜': '嚕',
-  '噼': '劈',
   '嚣': '囂',
-  '嚯': '謔',
   '团': '團',
   '园': '園',
   '囱': '囪',
@@ -282,7 +278,6 @@ const Map<String, String> kChineseSimplifiedTraditional = {
   '圣': '聖',
   '圹': '壙',
   '场': '場',
-  '坂': '阪',
   '坏': '壞',
   '块': '塊',
   '坚': '堅',
@@ -416,7 +411,6 @@ const Map<String, String> kChineseSimplifiedTraditional = {
   '嵚': '嶔',
   '嵛': '崳',
   '嵝': '嶁',
-  '嵴': '脊',
   '巅': '巔',
   '巩': '鞏',
   '巯': '巰',
@@ -920,7 +914,6 @@ const Map<String, String> kChineseSimplifiedTraditional = {
   '电': '電',
   '画': '畫',
   '畅': '暢',
-  '畲': '佘',
   '畴': '疇',
   '疖': '癤',
   '疗': '療',
@@ -931,7 +924,7 @@ const Map<String, String> kChineseSimplifiedTraditional = {
   '疮': '瘡',
   '疯': '瘋',
   '疱': '皰',
-  '疴': '屙',
+  '疴': '痾',
   '痈': '癰',
   '痉': '痙',
   '痒': '癢',
@@ -995,8 +988,7 @@ const Map<String, String> kChineseSimplifiedTraditional = {
   '碍': '礙',
   '碛': '磧',
   '碜': '磣',
-  '碱': '堿',
-  '碹': '镟',
+  '碱': '鹼',
   '磙': '滾',
   '礼': '禮',
   '祎': '禕',
@@ -1809,7 +1801,6 @@ const Map<String, String> kChineseSimplifiedTraditional = {
   '酿': '釀',
   '释': '釋',
   '里': '裏',
-  '鉅': '钜',
   '鉴': '鑒',
   '銮': '鑾',
   '錾': '鏨',
@@ -1837,7 +1828,7 @@ const Map<String, String> kChineseSimplifiedTraditional = {
   '钛': '鈦',
   '钝': '鈍',
   '钞': '鈔',
-  '钟': '鍾',
+  '钟': '鐘',
   '钠': '鈉',
   '钡': '鋇',
   '钢': '鋼',
@@ -2543,7 +2534,36 @@ const Map<String, String> kChineseSimplifiedTraditional = {
   '拼': '拚',
 };
 
-/// Rewrites text character by character into traditional Chinese;
-/// characters outside the table pass through untouched.
-String traditionalize(String text) =>
-    [for (final char in text.split('')) kChineseSimplifiedTraditional[char] ?? char].join();
+/// Word-level corrections applied after the per-character table, keyed by the
+/// wrongly-converted forms the table produces: a fixed one-to-one map reads
+/// polyphones with the wrong traditional shape in the common word
+/// (頭發/幹淨/皇後), while the whole word carries its own form. Already-
+/// traditional lyrics never hit these keys and pass through untouched.
+const Map<String, String> kChineseS2TWordOverrides = {
+  '頭發': '頭髮',
+  '幹淨': '乾淨',
+  '皇後': '皇后',
+  '恢複': '恢復',
+  '曆史': '歷史',
+  '公裏': '公里',
+  '山穀': '山谷',
+  '北鬥': '北斗',
+  '係統': '系統',
+  '誌氣': '志氣',
+  '製度': '制度',
+  '彙款': '匯款',
+  '面包': '麵包',
+  '拉面': '拉麵',
+  '一只': '一隻',
+};
+
+/// Rewrites text into traditional Chinese: the per-character table first,
+/// then the word-level corrections — a polyphone's right shape lives in the
+/// word, not the character; characters outside both pass through untouched.
+String traditionalize(String text) {
+  var out = [for (final char in text.split('')) kChineseSimplifiedTraditional[char] ?? char].join();
+  for (final entry in kChineseS2TWordOverrides.entries) {
+    out = out.replaceAll(entry.key, entry.value);
+  }
+  return out;
+}

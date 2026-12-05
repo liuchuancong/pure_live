@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:live_storage/live_storage.dart' show StoragePrefs;
 
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/music/controller/settings/music_settings_store.dart';
@@ -350,7 +351,9 @@ final class MusicPlaybackSettingsController extends Notifier<MusicPlaybackSettin
     await writeMusicPrefBool(_autoCleanPlayedListKey, value: value);
   }
 
-  /// Back to the source, playback and list defaults this group owns.
+  /// Back to the source, playback and list defaults this group owns. One
+  /// state swap, one batched write — per-setter writes used to leave seven
+  /// intermediate preference snapshots on the way back.
   Future<void> reset() async {
     state = state.copyWith(
       defaultSourceId: '',
@@ -361,13 +364,19 @@ final class MusicPlaybackSettingsController extends Notifier<MusicPlaybackSettin
       addToTop: true,
       showSource: true,
     );
-    await setDefaultSource('');
-    await setQuality(MusicQuality.standard);
-    await setSkipOnError(value: true);
-    await setAutoplay(value: true);
-    await setRememberProgress(value: true);
-    await setAddToTop(value: true);
-    await setShowSource(value: true);
+    try {
+      await StoragePrefs.setPrefs(<String, Object>{
+        _sourceKey: '',
+        _qualityKey: MusicQuality.standard.name,
+        _skipOnErrorKey: true,
+        _autoplayKey: true,
+        _rememberProgressKey: true,
+        _addToTopKey: true,
+        _showSourceKey: true,
+      });
+    } on Object {
+      // A preference; a closed store loses it — same as the setters.
+    }
   }
 }
 

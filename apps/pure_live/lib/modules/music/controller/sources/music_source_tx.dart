@@ -357,7 +357,7 @@ final class TxMusicSource extends LxPlatformSource
     });
     final json = jsonDecode(await getText(uri)) as Map<String, Object?>;
     final playlist = json['playlist'];
-    final playlistData = playlist is Map ? playlist['data'] as Map? : null;
+    final playlistData = playlist is Map && playlist['data'] is Map ? playlist['data'] as Map : null;
     final content = playlistData?['content'];
     if (json['code'] != 0 || content is! Map) return const MusicPlaylistPage(items: [], total: 0);
     final raw = content['v_item'];
@@ -396,7 +396,7 @@ final class TxMusicSource extends LxPlatformSource
       items: [
         if (raw is List)
           for (final entry in raw)
-            if (entry is Map && entry['Playlist'] is Map)
+            if (entry is Map && entry['Playlist'] is Map && (entry['Playlist'] as Map)['basic'] is Map)
               _playlistOf(((entry['Playlist'] as Map)['basic'] as Map).cast<String, Object?>()),
       ],
       total: (feed['FromLimit'] as num?)?.toInt() ?? 0,

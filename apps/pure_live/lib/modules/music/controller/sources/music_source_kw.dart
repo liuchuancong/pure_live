@@ -424,6 +424,7 @@ final class KwMusicSource extends LxPlatformSource
   /// The songlist detail — the reference's `getListDetailDigest8`, pl.svc's
   /// paginated getlistinfo walked to the end.
   Future<(MusicPlaylistInfo, List<audio.MusicTrack>)> _listDetail(String pid) async {
+    await runtime.ensureLoaded();
     final rows = <Map<String, Object?>>[];
     var page = 0;
     var total = 1;
@@ -864,52 +865,62 @@ final class KwMusicSource extends LxPlatformSource
   /// The viewer-shown top searches — the reference's 热门搜索.
   @override
   Future<List<String>> hotSearches() async {
-    final uri = Uri.https('hotword.kuwo.cn', '/hotword.s', {
-      'prod': 'kwplayer_ar_9.3.0.1',
-      'corp': 'kuwo',
-      'newver': '2',
-      'vipver': '9.3.0.1',
-      'source': 'kwplayer_ar_9.3.0.1_40.apk',
-      'p2p': '1',
-      'notrace': '0',
-      'uid': '0',
-      'plat': 'kwplayer_ar',
-      'rformat': 'json',
-      'encoding': 'utf8',
-      'tabid': '1',
-    });
-    final json = jsonDecode(await getText(uri, userAgent: _hotUserAgent)) as Map<String, Object?>;
-    final raw = json['tagvalue'];
-    if (raw is! List) return const [];
-    return [
-      for (final entry in raw)
-        if (entry is Map && entry['key'] is String && (entry['key'] as String).trim().isNotEmpty)
-          (entry['key'] as String).trim(),
-    ];
+    try {
+      final uri = Uri.https('hotword.kuwo.cn', '/hotword.s', {
+        'prod': 'kwplayer_ar_9.3.0.1',
+        'corp': 'kuwo',
+        'newver': '2',
+        'vipver': '9.3.0.1',
+        'source': 'kwplayer_ar_9.3.0.1_40.apk',
+        'p2p': '1',
+        'notrace': '0',
+        'uid': '0',
+        'plat': 'kwplayer_ar',
+        'rformat': 'json',
+        'encoding': 'utf8',
+        'tabid': '1',
+      });
+      final json = jsonDecode(await getText(uri, userAgent: _hotUserAgent)) as Map<String, Object?>;
+      final raw = json['tagvalue'];
+      if (raw is! List) return const [];
+      return [
+        for (final entry in raw)
+          if (entry is Map && entry['key'] is String && (entry['key'] as String).trim().isNotEmpty)
+            (entry['key'] as String).trim(),
+      ];
+    } on Object catch (error, stackTrace) {
+      noteMusicSourceSilence('kw hotSearches', error, stackTrace);
+      return const [];
+    }
   }
 
   /// The completions for a partially typed query — the reference's
   /// `tipSearch.js`, which swapped the 403-prone www endpoint for tips.kuwo.cn.
   @override
   Future<List<String>> suggestions(String query) async {
-    final uri = Uri.https('tips.kuwo.cn', '/t.s', {
-      'corp': 'kuwo',
-      'newver': '3',
-      'p2p': '1',
-      'notrace': '0',
-      'c': 'mbox',
-      'w': query,
-      'encoding': 'utf8',
-      'rformat': 'json',
-    });
-    final json = jsonDecode(await getText(uri, headers: {'Referer': 'http://www.kuwo.cn/'})) as Map<String, Object?>;
-    final raw = json['WORDITEMS'];
-    if (raw is! List) return const [];
-    return [
-      for (final entry in raw)
-        if (entry is Map && entry['RELWORD'] is String && (entry['RELWORD'] as String).trim().isNotEmpty)
-          (entry['RELWORD'] as String).trim(),
-    ];
+    try {
+      final uri = Uri.https('tips.kuwo.cn', '/t.s', {
+        'corp': 'kuwo',
+        'newver': '3',
+        'p2p': '1',
+        'notrace': '0',
+        'c': 'mbox',
+        'w': query,
+        'encoding': 'utf8',
+        'rformat': 'json',
+      });
+      final json = jsonDecode(await getText(uri, headers: {'Referer': 'http://www.kuwo.cn/'})) as Map<String, Object?>;
+      final raw = json['WORDITEMS'];
+      if (raw is! List) return const [];
+      return [
+        for (final entry in raw)
+          if (entry is Map && entry['RELWORD'] is String && (entry['RELWORD'] as String).trim().isNotEmpty)
+            (entry['RELWORD'] as String).trim(),
+      ];
+    } on Object catch (error, stackTrace) {
+      noteMusicSourceSilence('kw suggestions', error, stackTrace);
+      return const [];
+    }
   }
 
   /// One page of a song's comments, hot or newest — the reference's kw
@@ -949,6 +960,7 @@ final class KwMusicSource extends LxPlatformSource
 
   @override
   Future<audio.MusicSourcePage<audio.MusicTrack>> catalogItems(audio.MusicCatalog catalog, {int page = 1}) async {
+    await runtime.ensureLoaded();
     if (page > 1) return const audio.MusicSourcePage.empty();
     final id = catalog.id.split(':').last;
     final uri = Uri.https('kbangserver.kuwo.cn', '/ksong.s', {

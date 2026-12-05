@@ -66,8 +66,11 @@ final class MusicLocalViewState extends ConsumerState<MusicLocalView> {
   /// the anchor itself clears — and only those two move the anchor.
   void _selectRange(List<audio.MusicTrack> tracks, int index) {
     setState(() {
+      // A rescan or a removed folder can shrink the list under a held
+      // selection, leaving the anchor past the end — the span must never
+      // read past the current rows.
       final anchor = _anchor;
-      if (anchor == null || _selected.isEmpty) {
+      if (anchor == null || anchor >= tracks.length || _selected.isEmpty) {
         _selected
           ..clear()
           ..add(tracks[index]);
@@ -76,7 +79,7 @@ final class MusicLocalViewState extends ConsumerState<MusicLocalView> {
         _selected.clear();
       } else {
         final start = anchor < index ? anchor : index;
-        final end = anchor < index ? index : anchor;
+        final end = (anchor < index ? index : anchor).clamp(0, tracks.length - 1);
         _selected
           ..clear()
           ..addAll(tracks.sublist(start, end + 1));

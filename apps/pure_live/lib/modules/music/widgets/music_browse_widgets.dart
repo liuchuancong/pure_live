@@ -46,11 +46,14 @@ final class MusicBrowseHeader extends StatelessWidget {
       child: Row(
         spacing: DsSpace.s4,
         children: [
-          DsButton.icon(
-            variant: DsButtonVariant.ghost,
-            semanticLabel: t.common.back,
-            onPressed: () => Navigator.of(context).maybePop(),
-            icon: const DsIcon(DsIcons.chevronLeft),
+          DsTooltip(
+            message: t.common.back,
+            child: DsButton.icon(
+              variant: DsButtonVariant.ghost,
+              semanticLabel: t.common.back,
+              onPressed: () => Navigator.of(context).maybePop(),
+              icon: const DsIcon(DsIcons.chevronLeft),
+            ),
           ),
           Flexible(
             child: Text(

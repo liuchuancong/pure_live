@@ -757,12 +757,15 @@ final class MusicSourcesPane extends ConsumerWidget {
                         onChanged: (value) =>
                             unawaited(ref.read(musicSourcesProvider.notifier).setEnabled(source.id, enabled: value)),
                       ),
-                      DsButton.icon(
-                        variant: DsButtonVariant.secondary,
-                        size: DsSize.sm,
-                        semanticLabel: t.music.sourceDelete,
-                        onPressed: () => unawaited(_remove(context, ref, source)),
-                        icon: const DsIcon(DsIcons.trash2, size: 16),
+                      DsTooltip(
+                        message: t.music.sourceDelete,
+                        child: DsButton.icon(
+                          variant: DsButtonVariant.secondary,
+                          size: DsSize.sm,
+                          semanticLabel: t.music.sourceDelete,
+                          onPressed: () => unawaited(_remove(context, ref, source)),
+                          icon: const DsIcon(DsIcons.trash2, size: 16),
+                        ),
                       ),
                     ],
                   ),
@@ -1323,12 +1326,15 @@ final class _MusicLyricPaneState extends ConsumerState<MusicLyricPane> {
                       onChanged: (value) => unawaited(controller.setLyricOffsetMs(value.round())),
                     ),
                   ),
-                  DsButton.icon(
-                    variant: DsButtonVariant.ghost,
-                    size: DsSize.sm,
-                    semanticLabel: t.music.lyricOffsetReset,
-                    onPressed: settings.lyricOffsetMs == 0 ? null : () => unawaited(controller.setLyricOffsetMs(0)),
-                    icon: const DsIcon(DsIcons.rotateCcw, size: 14),
+                  DsTooltip(
+                    message: t.music.lyricOffsetReset,
+                    child: DsButton.icon(
+                      variant: DsButtonVariant.ghost,
+                      size: DsSize.sm,
+                      semanticLabel: t.music.lyricOffsetReset,
+                      onPressed: settings.lyricOffsetMs == 0 ? null : () => unawaited(controller.setLyricOffsetMs(0)),
+                      icon: const DsIcon(DsIcons.rotateCcw, size: 14),
+                    ),
                   ),
                 ],
               ),
@@ -2590,17 +2596,20 @@ final class MusicSyncPane extends ConsumerWidget {
                               ],
                             ),
                           ),
-                          DsButton.icon(
-                            variant: DsButtonVariant.ghost,
-                            size: DsSize.sm,
-                            semanticLabel: t.music.syncRemoveDevice,
-                            onPressed: () async {
-                              await server.removeDevice(device.clientId);
-                              // The dialog may close over the removal; the list
-                              // has nowhere to repaint then.
-                              if (listContext.mounted) setState(() => devices = server.deviceView());
-                            },
-                            icon: const DsIcon(DsIcons.trash2, size: 16),
+                          DsTooltip(
+                            message: t.music.syncRemoveDevice,
+                            child: DsButton.icon(
+                              variant: DsButtonVariant.ghost,
+                              size: DsSize.sm,
+                              semanticLabel: t.music.syncRemoveDevice,
+                              onPressed: () async {
+                                await server.removeDevice(device.clientId);
+                                // The dialog may close over the removal; the list
+                                // has nowhere to repaint then.
+                                if (listContext.mounted) setState(() => devices = server.deviceView());
+                              },
+                              icon: const DsIcon(DsIcons.trash2, size: 16),
+                            ),
                           ),
                         ],
                       );
@@ -2667,15 +2676,18 @@ final class MusicSyncPane extends ConsumerWidget {
                               ),
                             ),
                           ),
-                          DsButton.icon(
-                            variant: DsButtonVariant.ghost,
-                            size: DsSize.sm,
-                            semanticLabel: t.music.syncRemoveHost,
-                            onPressed: () {
-                              setState(() => hosts = [...hosts]..removeAt(index));
-                              unawaited(controller.removeHostHistory(index));
-                            },
-                            icon: const DsIcon(DsIcons.trash2, size: 16),
+                          DsTooltip(
+                            message: t.music.syncRemoveHost,
+                            child: DsButton.icon(
+                              variant: DsButtonVariant.ghost,
+                              size: DsSize.sm,
+                              semanticLabel: t.music.syncRemoveHost,
+                              onPressed: () {
+                                setState(() => hosts = [...hosts]..removeAt(index));
+                                unawaited(controller.removeHostHistory(index));
+                              },
+                              icon: const DsIcon(DsIcons.trash2, size: 16),
+                            ),
                           ),
                         ],
                       );

@@ -121,6 +121,11 @@ Future<void> showAddToPlaylistDialog(
   );
 }
 
+/// The "create a new list" answer the picker pops — an identity, not a word:
+/// a user playlist genuinely named after the create action must not read as
+/// the create intent.
+final Object _createPlaylistChoice = Object();
+
 /// The picker both add-to-playlist paths share.
 Future<MusicPlaylist?> _choosePlaylist(
   BuildContext context,
@@ -136,7 +141,7 @@ Future<MusicPlaylist?> _choosePlaylist(
   ];
   final choice =
       listName ??
-      await showAppDialog<String>(
+      await showAppDialog<Object>(
         context: context,
         builder: (context) => AppDialog(
           title: Text(title ?? t.music.addToPlaylist),
@@ -169,18 +174,26 @@ Future<MusicPlaylist?> _choosePlaylist(
             ),
             if (playlists.isNotEmpty)
               DsButton(
-                onPressed: () => Navigator.of(context).pop(t.music.playlistCreateTitle),
+                onPressed: () => Navigator.of(context).pop(_createPlaylistChoice),
                 child: Text(t.music.playlistCreate),
               ),
           ],
         ),
       );
   if (choice == null || !context.mounted) return null;
-  if (choice == t.music.playlistCreateTitle) {
+  if (identical(choice, _createPlaylistChoice)) {
     return await showCreatePlaylistDialog(context, ref);
   }
 
-  return ref.read(musicPlaylistsProvider.notifier).find(choice);
+  // A pre-picked [listName] speaks in names — the dialog path above speaks in
+  // ids — so the pre-picked answer is resolved against the shelf by name.
+  if (listName != null) {
+    for (final playlist in ref.read(musicPlaylistsProvider)) {
+      if (playlist.name == listName) return playlist;
+    }
+    return null;
+  }
+  return ref.read(musicPlaylistsProvider.notifier).find(choice as String);
 }
 
 /// Downloads [track] and words what happened.

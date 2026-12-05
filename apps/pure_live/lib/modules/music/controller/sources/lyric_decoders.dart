@@ -1064,11 +1064,28 @@ String _qrcRemoveTag(String str) =>
 String _qrcStamp(int totalMs) => '[${_stamp(totalMs)}]';
 
 int _qrcIntervalMs(String interval) {
-  var parts = interval.split(RegExp(r':|\.'));
-  while (parts.length < 3) {
-    parts = ['0', ...parts];
+  final timeParts = interval.split(':');
+  // The trailing fraction is decimal: `01:23.45` means 450 ms, not 45 — the
+  // old raw append left translations 400 ms adrift of the main lyric's
+  // 3-digit stamps and every line fell past the alignment tolerance.
+  var fractionMs = 0;
+  if (timeParts.isNotEmpty) {
+    final last = timeParts.last;
+    final dot = last.indexOf('.');
+    if (dot >= 0) {
+      final fraction = last.substring(dot + 1);
+      fractionMs = int.tryParse(fraction) ?? 0;
+      for (var scale = fraction.length; scale < 3; scale++) {
+        fractionMs *= 10;
+      }
+      timeParts[timeParts.length - 1] = last.substring(0, dot);
+    }
   }
-  return int.parse(parts[0]) * 3600000 + int.parse(parts[1]) * 1000 + int.parse(parts[2]);
+  var seconds = 0;
+  for (final part in timeParts) {
+    seconds = seconds * 60 + (int.tryParse(part) ?? 0);
+  }
+  return seconds * 1000 + fractionMs;
 }
 
 /// Splits a decrypted QRC payload into main/translation/romanization lines
@@ -1255,11 +1272,13 @@ List<int> _teaDecrypt(List<int> data) {
       p--;
       if (p <= 0) break;
       final z = data[p - 1];
-      y = data[p] - ((((y ^ round) + (z ^ _teaKey[(p & 3) ^ e])) ^ ((z >> 5) ^ (y << 2))) + ((y >> 3) ^ (z << 4)));
+      // The reference's grouping: the delta terms sum first, then XOR the
+      // key/round mix — scattering the sum across the XOR garbles every word.
+      y = data[p] - (((y ^ round) + (z ^ _teaKey[(p & 3) ^ e])) ^ (((z >> 5) ^ (y << 2)) + ((y >> 3) ^ (z << 4))));
       data[p] = y;
     }
     final z = data[n - 1];
-    y = data[0] - ((((_teaKey[(p & 3) ^ e] ^ z) + (y ^ round)) ^ ((z >> 5) ^ (y << 2))) + ((y >> 3) ^ (z << 4)));
+    y = data[0] - (((_teaKey[(p & 3) ^ e] ^ z) + (y ^ round)) ^ (((z >> 5) ^ (y << 2)) + ((y >> 3) ^ (z << 4))));
     data[0] = y;
     sum = round - _teaDelta;
   }
@@ -1306,7 +1325,7 @@ DecodedLyric? parseMrc(String? raw) {
     for (final time in _mrcWordTag.allMatches(words)) {
       final start = int.parse(time[1]!);
       final duration = int.parse(time[2]!);
-      lxLine.write('${words.substring(last, time.start)}<${start - startMs},$duration>');
+      lxLine.write('${words.substring(last, time.start)}<${start - startMs < 0 ? 0 : start - startMs},$duration>');
       last = time.end;
     }
     lxLine.write(words.substring(last));
