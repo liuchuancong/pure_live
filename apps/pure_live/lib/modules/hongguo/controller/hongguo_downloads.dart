@@ -1005,7 +1005,6 @@ final class HongguoDownloadsController extends Notifier<List<HongguoDownloadItem
         if (total <= 0 || received >= total) break;
       }
       if (_stops.containsKey(id)) throw const _Stopped();
-      if (stopped) return;
       final completedSink = sink;
       if (completedSink == null) throw const HttpException('download produced no response');
       await completedSink.flush();
@@ -1139,18 +1138,29 @@ final class HongguoDownloadsController extends Notifier<List<HongguoDownloadItem
   }
 
   static List<HongguoDownloadItem> _readTasks() {
+    final raw = StoragePrefs.getString(kHongguoDownloadsKey);
+    if (raw == null || raw.isEmpty) return const [];
+    final Object? decoded;
     try {
-      final raw = StoragePrefs.getString(kHongguoDownloadsKey);
-      if (raw == null || raw.isEmpty) return const [];
-      final json = jsonDecode(raw);
-      if (json is! List) return const [];
-      return [
-        for (final entry in json)
-          if (entry is Map) HongguoDownloadItem.fromJson(entry.cast<String, Object?>()),
-      ];
+      decoded = jsonDecode(raw);
     } on Object {
       return const [];
     }
+    if (decoded is! List) return const [];
+    // One corrupt record drops itself, not the whole queue: rows here carry
+    // the viewers' progress and file paths, so losing every row over a
+    // single mis-typed field would read as a wiped library.
+    final tasks = <HongguoDownloadItem>[];
+    for (final entry in decoded) {
+      if (entry is! Map) continue;
+      try {
+        tasks.add(HongguoDownloadItem.fromJson(entry.cast<String, Object?>()));
+      } on Object {
+        // The row is skipped; its file stays on disk and it can be
+        // re-downloaded.
+      }
+    }
+    return tasks;
   }
 }
 

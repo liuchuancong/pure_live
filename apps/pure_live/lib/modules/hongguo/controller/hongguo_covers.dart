@@ -50,7 +50,12 @@ final class HongguoCoverCache {
     if (_failed.contains(url)) return Future<File?>.value();
     return _inFlight.putIfAbsent(url, () async {
       try {
-        return await _convert(url);
+        final file = await _convert(url);
+        // A graceful null (source gone, conversion refused) is a failure the
+        // same way a throw is: without the memo every rebuild re-downloads
+        // the same dead still.
+        if (file == null) _failed.add(url);
+        return file;
       } on Object {
         _failed.add(url);
         return null;

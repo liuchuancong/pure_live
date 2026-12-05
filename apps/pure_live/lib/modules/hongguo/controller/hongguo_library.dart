@@ -210,58 +210,80 @@ final class HongguoLibraryController extends Notifier<HongguoLibraryState> {
   HongguoLibraryState build() =>
       HongguoLibraryState(favorites: _readFavorites(), history: _readHistory(), updates: _readUpdates());
 
+  /// A corrupt row drops itself, not the whole shelf: one mis-typed field
+  /// must not read as a wiped favorites list.
   static List<HongguoSeries> _readFavorites() {
+    final raw = StoragePrefs.getString(_kFavoritesKey);
+    if (raw == null || raw.isEmpty) return const [];
+    final Object? decoded;
     try {
-      final raw = StoragePrefs.getString(_kFavoritesKey);
-      if (raw == null || raw.isEmpty) return const [];
-      final decoded = jsonDecode(raw);
-      if (decoded is! List<Object?>) return const [];
-      return [
-        for (final row in decoded.take(500))
-          if (row is Map<String, Object?>)
-            HongguoSeries(
-              seriesId: row['seriesId'] is String ? row['seriesId']! as String : '',
-              title: row['title'] is String ? row['title']! as String : '',
-              cover: row['cover'] is String ? row['cover']! as String : '',
-              intro: row['intro'] is String ? row['intro']! as String : '',
-              episodeCount: (row['episodeCount'] as num?)?.toInt() ?? 0,
-            ),
-      ].where((series) => series.seriesId.isNotEmpty).toList();
+      decoded = jsonDecode(raw);
     } on Object {
       return const [];
     }
+    if (decoded is! List<Object?>) return const [];
+    final series = <HongguoSeries>[];
+    for (final row in decoded.take(500)) {
+      if (row is! Map<String, Object?>) continue;
+      try {
+        final parsed = HongguoSeries(
+          seriesId: row['seriesId'] is String ? row['seriesId']! as String : '',
+          title: row['title'] is String ? row['title']! as String : '',
+          cover: row['cover'] is String ? row['cover']! as String : '',
+          intro: row['intro'] is String ? row['intro']! as String : '',
+          episodeCount: row['episodeCount'] is num ? (row['episodeCount']! as num).toInt() : 0,
+        );
+        if (parsed.seriesId.isNotEmpty) series.add(parsed);
+      } on Object {
+        // The row is skipped.
+      }
+    }
+    return series;
   }
 
   static List<HongguoWatchProgress> _readHistory() {
+    final raw = StoragePrefs.getString(_kHistoryKey);
+    if (raw == null || raw.isEmpty) return const [];
+    final Object? decoded;
     try {
-      final raw = StoragePrefs.getString(_kHistoryKey);
-      if (raw == null || raw.isEmpty) return const [];
-      final decoded = jsonDecode(raw);
-      if (decoded is! List<Object?>) return const [];
-      final rows = [
-        for (final row in decoded.take(200))
-          if (row is Map<String, Object?>) HongguoWatchProgress.fromJson(row),
-      ].where((row) => row.seriesId.isNotEmpty).toList()..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-      return rows;
+      decoded = jsonDecode(raw);
     } on Object {
       return const [];
     }
+    if (decoded is! List<Object?>) return const [];
+    final rows = <HongguoWatchProgress>[];
+    for (final row in decoded.take(200)) {
+      if (row is! Map<String, Object?>) continue;
+      try {
+        final parsed = HongguoWatchProgress.fromJson(row);
+        if (parsed.seriesId.isNotEmpty) rows.add(parsed);
+      } on Object {
+        // The row is skipped.
+      }
+    }
+    return rows..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
   }
 
   static Map<String, HongguoFavoriteUpdate> _readUpdates() {
+    final raw = StoragePrefs.getString(_kUpdatesKey);
+    if (raw == null || raw.isEmpty) return const {};
+    final Object? decoded;
     try {
-      final raw = StoragePrefs.getString(_kUpdatesKey);
-      if (raw == null || raw.isEmpty) return const {};
-      final decoded = jsonDecode(raw);
-      if (decoded is! Map<String, Object?>) return const {};
-      return {
-        for (final entry in decoded.entries.take(500))
-          if (entry.value is Map<String, Object?>)
-            entry.key: HongguoFavoriteUpdate.fromJson(entry.value! as Map<String, Object?>),
-      };
+      decoded = jsonDecode(raw);
     } on Object {
       return const {};
     }
+    if (decoded is! Map<String, Object?>) return const {};
+    final updates = <String, HongguoFavoriteUpdate>{};
+    for (final entry in decoded.entries.take(500)) {
+      if (entry.value is! Map<String, Object?>) continue;
+      try {
+        updates[entry.key] = HongguoFavoriteUpdate.fromJson(entry.value! as Map<String, Object?>);
+      } on Object {
+        // The row is skipped.
+      }
+    }
+    return updates;
   }
 
   /// Writes back only the shelves a change touched: the playback walk lands

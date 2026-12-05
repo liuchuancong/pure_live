@@ -23,9 +23,8 @@ const int _kBiliMusicRegionTid = 1003;
 /// the search field and the genre tags, above the music region's picks
 /// wall. Charts and radio live on their own pages; this one only browses.
 final class BiliMusicDiscoverView extends ConsumerStatefulWidget {
-  const BiliMusicDiscoverView({this.initialSearch = '', super.key});
+  const BiliMusicDiscoverView({super.key});
 
-  final String initialSearch;
 
   @override
   ConsumerState<BiliMusicDiscoverView> createState() => _BiliMusicDiscoverViewState();
@@ -72,14 +71,11 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
     ref.listenManual<String?>(biliMusicSearchHandoffProvider, (_, _) => _takeHandoff());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (widget.initialSearch.trim().isNotEmpty) {
-        // The deep link's word outranks the toolbar's.
-        ref.read(biliMusicSearchHandoffProvider.notifier).clear();
-        _query.text = widget.initialSearch.trim();
-        unawaited(_search(widget.initialSearch.trim()));
-      } else {
-        _takeHandoff();
-      }
+      // Every word into this view — the toolbar's and the page's launch deep
+      // link alike — now rides the same one-shot handoff, so a hand that
+      // lands while this state is alive can no longer be clobbered by a
+      // replayed launch word.
+      _takeHandoff();
       if (_picks.isEmpty && _committed.isEmpty && !_searching) {
         unawaited(_loadPicks(page: _feedPage));
       }

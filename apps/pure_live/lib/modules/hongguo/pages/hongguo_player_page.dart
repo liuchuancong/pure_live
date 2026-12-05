@@ -734,14 +734,27 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
         ),
         autoPlay: autoplay && !_sleepStopped && !_routeCovered,
       );
-      await handle.setVolume(_volume);
-      await handle.setMute(muted: _effectivelyMuted);
-      await handle.setRate(_speed);
-      if (_audioOnly) await _applyAudioOnly(handle);
+      // The open succeeded: the stream stands. A refused volume, rate or
+      // seek step is that step alone failing — a log line, not the whole
+      // episode's failure state machine (the answer _seekTo gives on the
+      // same refusal), which would tear down a playing stream and spend
+      // recovery budget the open never owed.
+      Future<void> step(Future<void> Function() action) async {
+        try {
+          await action();
+        } on Object catch (error) {
+          appLog.forCategory('hongguo.play').warning('playback step failed', fields: {'error': '$error'});
+        }
+      }
+
+      await step(() => handle.setVolume(_volume));
+      await step(() => handle.setMute(muted: _effectivelyMuted));
+      await step(() => handle.setRate(_speed));
+      if (_audioOnly) await step(() => _applyAudioOnly(handle));
       final seekTo = resume ?? _resumeSeconds;
       _resumeSeconds = null;
       if (seekTo != null && seekTo > 5) {
-        await handle.seek(Duration(milliseconds: (seekTo * 1000).round()));
+        await step(() => handle.seek(Duration(milliseconds: (seekTo * 1000).round())));
       }
       if (!mounted || _disposed) return;
       await _settleRouteAutoplay(handle);
@@ -807,13 +820,13 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     } else {
       // The stream never opened — a switch or a first open that failed: the
       // episode's own checkpoint is the resume, never the position the
-      // episode before it was left at.
+      // episode before it was left at. The row names its episode by vid;
+      // `episodeIndex` is a 1-based display ordinal, so matching it against
+      // a 0-based list position never met and every recovery started from
+      // the head.
       final episode = _episode;
       final row = ref.read(hongguoLibraryProvider).progressOf(widget.seriesId);
-      final index = episode == null || row == null
-          ? -1
-          : (_detail?.episodes.indexWhere((entry) => entry.vid == episode.vid) ?? -1);
-      _retryPosition = row != null && index >= 0 && row.episodeIndex == index
+      _retryPosition = row != null && episode != null && row.episodeVid == episode.vid
           ? Duration(milliseconds: row.positionMs)
           : Duration.zero;
     }
@@ -2322,11 +2335,18 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     final busy =
         task != null && (task.phase == HongguoDownloadPhase.running || task.phase == HongguoDownloadPhase.queued);
     final finished = task != null && task.phase == HongguoDownloadPhase.done;
+    // Paused says 继续下载 — the label is a promise, so the tap resumes the
+    // held task; handing it back to download() would read as a duplicate.
+    final paused = task != null && task.phase == HongguoDownloadPhase.paused;
     return DsButton(
       variant: DsButtonVariant.secondary,
       size: DsSize.sm,
       leading: busy ? const DsSpinner(style: DsSpinnerStyle(size: 12)) : const DsIcon(DsIcons.download, size: 16),
-      onPressed: busy || finished || _detail == null ? null : () => unawaited(_startDownload()),
+      onPressed: busy || finished || _detail == null
+          ? null
+          : paused
+          ? () => unawaited(ref.read(hongguoDownloadsProvider.notifier).resume(task.id))
+          : () => unawaited(_startDownload()),
       child: Text(label),
     );
   }
@@ -3056,7 +3076,10 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     // shape it sits in and leaves that one, never falling into the other on
     // the way, the way the bar's pair never does.
     final presentation = ref.watch(roomPresentationProvider);
-    final inPip = presentation == PresentationMode.pip;
+    // No pip branch here: this strip renders only while the mode owns its
+    // window and is not the pip that does (immersive && !smallWindow), so a
+    // pip presentation never reaches it — the dead branches are gone rather
+    // than carried.
     return Container(
       padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s8, DsSpace.s12, DsSpace.s20),
       decoration: BoxDecoration(gradient: OnVideoColors.shade(edge: VerticalDirection.up)),
@@ -3064,47 +3087,25 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
         spacing: DsSpace.s8,
         children: [
           PlayerGlassPill(
-            child: inPip
-                ? PlayerBarButton(
-                    icon: DsIcons.pictureInPicture2,
-                    label: t.player.pipOff,
-                    autofocus: true,
-                    onPressed: () {
-                      _wake();
-                      unawaited(_togglePip());
-                    },
-                  )
-                : PlayerBarButton(
-                    icon: switch (presentation) {
-                      PresentationMode.windowFullscreen => DsIcons.squareShrinkUpLeftDownRight,
-                      _ => DsIcons.minimize,
-                    },
-                    label: switch (presentation) {
-                      PresentationMode.windowFullscreen => t.player.windowFullscreenOff,
-                      _ => t.player.fullscreenOff,
-                    },
-                    autofocus: true,
-                    onPressed: () {
-                      _wake();
-                      _leave();
-                    },
-                  ),
+            child: PlayerBarButton(
+              icon: switch (presentation) {
+                PresentationMode.windowFullscreen => DsIcons.squareShrinkUpLeftDownRight,
+                _ => DsIcons.minimize,
+              },
+              label: switch (presentation) {
+                PresentationMode.windowFullscreen => t.player.windowFullscreenOff,
+                _ => t.player.fullscreenOff,
+              },
+              autofocus: true,
+              onPressed: () {
+                _wake();
+                _leave();
+              },
+            ),
           ),
           Expanded(
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onPanStart: inPip
-                  ? (_) {
-                      final window = ref.read(windowsPipWindowProvider);
-                      if (window != null) unawaited(window.startDragging());
-                    }
-                  : null,
-              onDoubleTap: inPip
-                  ? () {
-                      _wake();
-                      unawaited(_togglePip());
-                    }
-                  : null,
               child: Text(
                 detail == null
                     ? ''
@@ -3120,23 +3121,6 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
           // The stage's corner cluster rides the strip in fullscreen: the
           // capture, the download and the switches the bar no longer carries.
           if (detail != null) _stageCornerActions(t, detail),
-          // The small window's own close: done watching here means the window
-          // goes, and the page stays where its host left it. A window that
-          // cannot close carries no verb.
-          if (inPip)
-            PlayerGlassPill(
-              child: PlayerBarButton(
-                icon: DsIcons.x,
-                label: t.common.close,
-                onPressed: () {
-                  final close = ref.read(roomLeaveProvider);
-                  if (close == null) return;
-                  _wake();
-                  unawaited(_handle?.pause());
-                  unawaited(close());
-                },
-              ),
-            ),
         ],
       ),
     );
@@ -3274,9 +3258,19 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                                           // circle.
                                           label: task == null ? t.hongguo.download : downloadLabel,
                                           // A task running or already finished has
-                                          // nothing to press.
+                                          // nothing to press; a paused one resumes
+                                          // — the same promise the watch head's
+                                          // button makes.
                                           onTap: busy || finished
                                               ? null
+                                              : task?.phase == HongguoDownloadPhase.paused
+                                              ? () {
+                                                  Navigator.of(context).pop();
+                                                  _wake();
+                                                  unawaited(
+                                                    ref.read(hongguoDownloadsProvider.notifier).resume(task!.id),
+                                                  );
+                                                }
                                               : () {
                                                   Navigator.of(context).pop();
                                                   _wake();

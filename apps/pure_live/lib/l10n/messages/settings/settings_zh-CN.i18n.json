@@ -976,6 +976,7 @@
   "downloadMergeRunning": "正在并入 {done}/{total}：{name}",
   "downloadMergeDone": "已并入 {count} 个文件",
   "downloadMergePartial": "已并入 {moved} 个，{failed} 个未完成",
+  "downloadMergeFailed": "并入失败：目标目录无法创建，文件未移动",
   "downloadColumnFile": "文件",
   "downloadColumnSize": "大小",
   "downloadColumnTime": "时间",

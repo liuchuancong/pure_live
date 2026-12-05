@@ -52,6 +52,15 @@ final class _BiliMusicRadioViewState extends ConsumerState<BiliMusicRadioView> {
   /// else the region feed's head (advancing a page each 换一批). Then loads
   /// the seed's related videos.
   Future<void> _syncSeed({required bool reshuffle}) async {
+    // The seed read is network work too: without this the first entry (no
+    // playback, no recent song) spends the fetch showing the empty state and
+    // with its refresh/retry buttons live — a double-tap fires it twice.
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     var seedBvid = '';
     var seedTitle = '';
     if (!reshuffle) {

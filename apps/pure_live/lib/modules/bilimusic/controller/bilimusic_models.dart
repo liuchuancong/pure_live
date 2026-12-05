@@ -169,16 +169,30 @@ final class BiliMusicLibrary {
 
   BiliMusicLibrary.fromJson(Map<String, Object?> json)
     : this(
-        favorite: BiliPlaylist.fromJson(Map<String, Object?>.from(json['favorite'] as Map? ?? const {})),
+        // The built-in shelf reads through the same per-row guard: a corrupt
+        // favorite line falling to the document's outer catch would reset
+        // the whole library — playlists and records with it.
+        favorite:
+            _rowOf(json['favorite'], BiliPlaylist.fromJson) ??
+            const BiliPlaylist(id: kFavoritePlaylistId, name: '', songs: []),
+        // One corrupt row drops itself, not the whole shelf: a playlist or
+        // record with a mis-typed field must not read as an emptied library.
         playlists: [
-          for (final playlist in (json['playlists'] as List? ?? const []))
-            if (playlist is Map) BiliPlaylist.fromJson(Map<String, Object?>.from(playlist)),
+          for (final playlist in (json['playlists'] as List? ?? const [])) ?_rowOf(playlist, BiliPlaylist.fromJson),
         ],
-        records: [
-          for (final record in (json['records'] as List? ?? const []))
-            if (record is Map) BiliRecord.fromJson(Map<String, Object?>.from(record)),
-        ],
+        records: [for (final record in (json['records'] as List? ?? const [])) ?_rowOf(record, BiliRecord.fromJson)],
       );
+
+  /// Parses one document row, answering null when the row cannot survive its
+  /// own read — the shelf keeps its other rows instead of the whole write.
+  static T? _rowOf<T>(Object? row, T Function(Map<String, Object?>) parse) {
+    if (row is! Map) return null;
+    try {
+      return parse(Map<String, Object?>.from(row));
+    } on Object {
+      return null;
+    }
+  }
 
   /// The built-in 我喜欢的 playlist's id.
   static const String kFavoritePlaylistId = 'favorite';

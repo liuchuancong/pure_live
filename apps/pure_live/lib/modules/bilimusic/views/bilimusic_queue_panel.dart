@@ -136,8 +136,12 @@ final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel>
                 size: DsSize.sm,
                 semanticLabel: t.bilimusic.playNext,
                 icon: const DsIcon(DsIcons.listStart, size: 15),
-                onPressed: () {
-                  unawaited(controller.playNextFromQueue(queueIndex));
+                onPressed: () async {
+                  // Only claim success when the queue actually moved: a row
+                  // already sitting next (or an index that went stale) moves
+                  // nothing, and the toast must not say it did.
+                  final moved = await controller.playNextFromQueue(queueIndex);
+                  if (!moved || !context.mounted) return;
                   showDsToast(context: context, title: t.bilimusic.queuedNext);
                 },
               ),

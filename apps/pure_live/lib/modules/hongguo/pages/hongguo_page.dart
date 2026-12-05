@@ -120,6 +120,11 @@ final class _HongguoPageState extends ConsumerState<HongguoPage> {
     // The shell keeps this state while the menu moves between the module's
     // entries, so a new entry has to move the page to its view.
     if (widget.view != _view) setState(() => _view = widget.view);
+    // A fresh deep link into a living page moves to the search view; the
+    // search view picks the new word up through its own didUpdateWidget.
+    if (oldWidget.initialSearch != widget.initialSearch && widget.initialSearch?.trim().isNotEmpty == true) {
+      if (_view != HongguoView.search) setState(() => _view = HongguoView.search);
+    }
   }
 
   @override
@@ -789,7 +794,7 @@ final class _RankViewState extends ConsumerState<_RankView> {
 /// The board's topics, in the panel the board's own filter row opens: one
 /// dimension, so its single choice goes straight to the board behind the
 /// panel and the rows keep the place the board gave them.
-final class _RankFilterPanel extends StatelessWidget {
+final class _RankFilterPanel extends StatefulWidget {
   const _RankFilterPanel({required this.topics, required this.topic, required this.onSelect});
 
   /// The topics the whole board carries, most frequent first.
@@ -800,6 +805,27 @@ final class _RankFilterPanel extends StatelessWidget {
 
   /// Carries the chosen topic, or null for the board whole.
   final ValueChanged<String?> onSelect;
+
+  @override
+  State<_RankFilterPanel> createState() => _RankFilterPanelState();
+}
+
+/// Holds the selection locally: the sheet is a StatelessWidget otherwise,
+/// and a just-tapped chip plus the reset button would both keep answering
+/// the value captured at open — the chip never lit, the reset stayed dead.
+final class _RankFilterPanelState extends State<_RankFilterPanel> {
+  late String _topic = widget.topic;
+
+  @override
+  void didUpdateWidget(_RankFilterPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.topic != widget.topic) _topic = widget.topic;
+  }
+
+  void _pick(String? topic) {
+    setState(() => _topic = topic ?? '');
+    widget.onSelect(topic);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -822,7 +848,7 @@ final class _RankFilterPanel extends StatelessWidget {
               Expanded(
                 child: DsButton(
                   variant: DsButtonVariant.secondary,
-                  onPressed: topic.isEmpty ? null : () => onSelect(null),
+                  onPressed: _topic.isEmpty ? null : () => _pick(null),
                   child: Text(t.hongguo.filterReset),
                 ),
               ),
@@ -838,11 +864,12 @@ final class _RankFilterPanel extends StatelessWidget {
           type: 'topic',
           rowName: t.hongguo.rankFilterTitle,
           items: [
-            for (final entry in topics) HongguoFilterOption(id: entry.topic, name: '${entry.topic} · ${entry.count}'),
+            for (final entry in widget.topics)
+              HongguoFilterOption(id: entry.topic, name: '${entry.topic} · ${entry.count}'),
           ],
         ),
-        selection: topic.isEmpty ? const <String, String>{} : <String, String>{'topic': topic},
-        onSelect: onSelect,
+        selection: _topic.isEmpty ? const <String, String>{} : <String, String>{'topic': _topic},
+        onSelect: _pick,
       ),
     );
   }
@@ -1444,7 +1471,11 @@ final class _HistoryViewState extends ConsumerState<_HistoryView> {
                 ];
                 final grid = PagedCardGrid<HongguoWatchProgress>(
                   items: shown,
-                  layout: ref.watch(browseLayoutProvider),
+                  // The tick lives on the row's end, so the batch mode draws the
+                  // list cut whatever the viewer's wall says — the favorites
+                  // shelf's rule; the grid card has nowhere to put the tick and
+                  // a managing wall would have nothing to tick.
+                  layout: _managing ? CardLayout.list : ref.watch(browseLayoutProvider),
                   cardExtent: hongguoPosterExtentForWidth(
                     content,
                     spacing: browse.crossSpacing,
@@ -2050,7 +2081,9 @@ final class _AccountViewState extends ConsumerState<_AccountView> {
                       child: Text(session.error!, style: theme.typography.caption.copyWith(color: colors.danger.text)),
                     )
                   else
-                    const SizedBox(height: 240, child: Center(child: DsSpinner())),
+                    // The QR's own footprint, waiting as a block — a bare
+                    // spinner inside a 240px slot reads as a stalled layout.
+                    const Center(child: DsSkeleton.block(width: 240, height: 240)),
                   DsButton(
                     variant: DsButtonVariant.secondary,
                     onPressed: () {
@@ -2114,6 +2147,22 @@ final class _SearchViewState extends ConsumerState<_SearchView> {
         selection: TextSelection.collapsed(offset: query.length),
       );
     });
+  }
+
+  @override
+  void didUpdateWidget(_SearchView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The page's state outlives this view, so a second deep link arrives
+    // here as a widget update, not a fresh state: a word that is new runs
+    // the same way a first one would have.
+    if (oldWidget.initialSearch == widget.initialSearch) return;
+    if (widget.initialSearch case final word? when word.trim().isNotEmpty) {
+      _query.value = TextEditingValue(
+        text: word,
+        selection: TextSelection.collapsed(offset: word.length),
+      );
+      unawaited(ref.read(hongguoSearchProvider.notifier).search(word, genre: _genre));
+    }
   }
 
   /// Asks before the whole wall goes: a full clear cannot be undone.
@@ -2502,7 +2551,7 @@ final class _QrLoginCardState extends ConsumerState<_QrLoginCard> {
             ),
           )
         else
-          const Center(child: DsSpinner(style: DsSpinnerStyle(size: 48))),
+          const DsSkeleton.block(width: 240, height: 240),
         if (session.error != null)
           Text(session.error!, style: theme.typography.caption.copyWith(color: colors.danger.text)),
         DsButton(

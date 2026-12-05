@@ -78,6 +78,11 @@ final class _HongguoDanmakuLayerState extends State<HongguoDanmakuLayer> with Si
   void initState() {
     super.initState();
     _ticker = createTicker(_onTick)..start();
+    // The layer can mount while the picture is paused (the provider's poll
+    // rebuilds the sky mid-pause too): the pump's own rule — paused means
+    // stopped — must hold from the first frame, not wait for the first
+    // parent rebuild to notice.
+    _syncTicker();
   }
 
   @override
@@ -242,6 +247,8 @@ final class _HongguoDanmakuLayerState extends State<HongguoDanmakuLayer> with Si
                 lineHeight: widget.settings.lineHeight,
                 currentMs: () => _currentMs,
                 xOf: _xOf,
+                builtAtMs: _currentMs,
+                flightCount: _flights.length,
                 repaint: _frame,
               ),
             ),
@@ -258,6 +265,8 @@ final class _DanmakuPainter extends CustomPainter {
     required this.lineHeight,
     required this.currentMs,
     required this.xOf,
+    required this.builtAtMs,
+    required this.flightCount,
     required super.repaint,
   });
 
@@ -265,6 +274,13 @@ final class _DanmakuPainter extends CustomPainter {
   final double lineHeight;
   final int Function() currentMs;
   final double Function(_Flight flight) xOf;
+
+  /// Snapshots taken when this painter was built. The live closures and the
+  /// list identity never differ between two delegates — both read the same
+  /// State's fields — so the comparison below needs the built-time answers
+  /// to ever fire at all.
+  final int builtAtMs;
+  final int flightCount;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -275,5 +291,5 @@ final class _DanmakuPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_DanmakuPainter oldDelegate) =>
-      currentMs() != oldDelegate.currentMs() || flights.length != oldDelegate.flights.length;
+      currentMs() != oldDelegate.builtAtMs || flights.length != oldDelegate.flightCount;
 }

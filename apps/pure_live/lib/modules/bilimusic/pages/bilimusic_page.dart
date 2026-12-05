@@ -58,6 +58,7 @@ final class _BiliMusicPageState extends ConsumerState<BiliMusicPage> {
     // handed as the page arrives.
     ref.listenManual<String?>(biliMusicSearchHandoffProvider, (_, _) => _arriveAtSearch());
     WidgetsBinding.instance.addPostFrameCallback((_) => _arriveAtSearch());
+    _handDeepLink(widget.initialSearch);
   }
 
   void _arriveAtSearch() {
@@ -67,11 +68,29 @@ final class _BiliMusicPageState extends ConsumerState<BiliMusicPage> {
     if (_view != BiliMusicView.search) setState(() => _view = BiliMusicView.search);
   }
 
+  /// The launch deep link rides the same one-shot hand the toolbar's inline
+  /// search uses: the search view consumes whichever word arrives, exactly
+  /// once. A later return to the tab replays nothing, and a toolbar hand
+  /// that lands first simply wins the slot — the old dedicated field kept
+  /// replaying the launch word over every fresh hand.
+  void _handDeepLink(String word) {
+    final clean = word.trim();
+    if (clean.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(biliMusicSearchHandoffProvider.notifier).hand(clean);
+    });
+  }
+
   @override
   void didUpdateWidget(covariant BiliMusicPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.view != widget.view) {
       _view = widget.view;
+    }
+    final deepLink = widget.initialSearch.trim();
+    if (deepLink.isNotEmpty && oldWidget.initialSearch.trim() != deepLink) {
+      _handDeepLink(deepLink);
     }
   }
 
@@ -152,7 +171,7 @@ final class _BiliMusicPageState extends ConsumerState<BiliMusicPage> {
             child: KeyedSubtree(
               key: ValueKey(_view),
               child: switch (_view) {
-                BiliMusicView.search => BiliMusicDiscoverView(initialSearch: widget.initialSearch),
+                BiliMusicView.search => const BiliMusicDiscoverView(),
                 BiliMusicView.charts => const BiliMusicChartsView(),
                 BiliMusicView.radio => const BiliMusicRadioView(),
                 BiliMusicView.songlists => const BiliMusicSonglistsView(),

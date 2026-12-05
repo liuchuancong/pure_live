@@ -4,9 +4,11 @@ import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_net/live_net.dart' show ClientProfile;
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
+
 import 'package:pure_live/app/app.dart'
     show appProxyEndpoint, networkFactoryProvider, proxySettingsProvider, systemProxyProvider;
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
+import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/hongguo/controller/hongguo_client.dart' show hongguoFailureText;
 import 'package:pure_live/modules/hongguo/controller/hongguo_models.dart';
 import 'package:pure_live/modules/hongguo/official/hongguo_account.dart'
@@ -136,7 +138,9 @@ final hongguoAccountClientProvider = Provider<HongguoAccountClient>((ref) {
 });
 
 /// One QR login session in flight: the code to show, its expiry, and the
-/// poll loop's state. Disposed when the account view leaves.
+/// poll loop's state. The controller lives as long as the container — a
+/// plain Notifier is not auto-dispose — so the session's client disposes
+/// with it, not when the account view leaves.
 ///
 /// Base, not final: a test scripts the passport's answers, since neither
 /// the store nor the transport runs under the widget test's clock.
@@ -144,7 +148,13 @@ base class HongguoLoginSessionController extends Notifier<({HongguoQrCode? qr, b
   HongguoWebLogin? _login;
 
   @override
-  ({HongguoQrCode? qr, bool polling, String? error}) build() => (qr: null, polling: false, error: null);
+  ({HongguoQrCode? qr, bool polling, String? error}) build() {
+    ref.onDispose(() {
+      _login?.dispose();
+      _login = null;
+    });
+    return (qr: null, polling: false, error: null);
+  }
 
   /// A fresh login session over the app's proxy, when one is in force.
   HongguoWebLogin _newLogin() {
@@ -189,7 +199,7 @@ base class HongguoLoginSessionController extends Notifier<({HongguoQrCode? qr, b
     state = (qr: null, polling: true, error: null);
     try {
       final settled = await login.verifyCode(code);
-      if (!settled) throw const HongguoLoginFailure('登录态没有下发，请重试');
+      if (!settled) throw HongguoLoginFailure(t.hongguo.loginSessionMissing);
       await ref.read(hongguoAccountProvider.notifier).signIn(login);
       login.dispose();
       if (identical(_login, login)) _login = null;
@@ -220,7 +230,9 @@ base class HongguoLoginSessionController extends Notifier<({HongguoQrCode? qr, b
       }
       await ref.read(hongguoAccountProvider.notifier).signIn(login);
       login.dispose();
-      _login = null;
+      // A refresh that ran inside the poll's await may have swapped a new
+      // session in; only the session this poll drove goes.
+      if (identical(_login, login)) _login = null;
       state = (qr: null, polling: false, error: null);
       return true;
     } on Object catch (error) {

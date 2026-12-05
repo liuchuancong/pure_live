@@ -202,18 +202,26 @@ final class _HongguoDownloadsPaneState extends ConsumerState<HongguoDownloadsPan
       _merging = (done: 0, total: stranded.length, name: '');
       _mergeCancelRequested = false;
     });
-    final result = await ref
-        .read(hongguoDownloadsProvider.notifier)
-        .mergeStranded(
-          stranded,
-          onProgress: (done, total, name) {
-            if (mounted) setState(() => _merging = (done: done, total: total, name: name));
-          },
-          cancelled: () => _mergeCancelRequested,
-        )
-        .whenComplete(() {
-          if (mounted) setState(() => _merging = null);
-        });
+    final ({int moved, int failed})? result;
+    try {
+      result = await ref
+          .read(hongguoDownloadsProvider.notifier)
+          .mergeStranded(
+            stranded,
+            onProgress: (done, total, name) {
+              if (mounted) setState(() => _merging = (done: done, total: total, name: name));
+            },
+            cancelled: () => _mergeCancelRequested,
+          );
+    } on Object {
+      // The walk never started (the destination folder itself could not be
+      // created), so nothing moved and every row still names its file.
+      if (mounted) setState(() => _merging = null);
+      if (!mounted) return;
+      showDsToast(context: context, title: t.settings.downloadMergeFailed, status: DsStatus.danger);
+      return;
+    }
+    if (mounted) setState(() => _merging = null);
     if (!mounted) return;
     showDsToast(
       context: context,
@@ -425,7 +433,8 @@ final class _HongguoDownloadsPageState extends ConsumerState<HongguoDownloadsPag
         if ((_statusGroup == DownloadStatusGroup.all ||
                 downloadRowGroupOf(_hongguoRowPhase(task.phase, missing: missingAll[task.id] ?? false)) ==
                     _statusGroup) &&
-            (!_playableOnly || (task.phase == HongguoDownloadPhase.done && downloadFilePresent(task.filePath))) &&
+            (!_playableOnly ||
+                (task.phase == HongguoDownloadPhase.done && !(missingAll[task.id] ?? false))) &&
             (query.isEmpty ||
                 task.title.toLowerCase().contains(query) ||
                 task.part.toLowerCase().contains(query) ||
@@ -558,9 +567,14 @@ final class _HongguoDownloadsPageState extends ConsumerState<HongguoDownloadsPag
                   DownloadQueueAction(
                     label: t.settings.downloadRecheck,
                     icon: DsIcons.refresh,
-                    // The recheck is the rebuild itself: the live store's
-                    // stat is asked once more as the rows re-render.
-                    onPressed: () => setState(() {}),
+                    // The recheck is the rebuild itself — but the read's
+                    // fingerprint gate must reopen too: rows whose queue
+                    // record did not change keep their old disk answer,
+                    // which is exactly the staleness a recheck asks about.
+                    onPressed: () {
+                      _missingFingerprint = '';
+                      setState(() {});
+                    },
                   ),
                 ],
               ),

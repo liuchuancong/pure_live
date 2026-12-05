@@ -179,6 +179,11 @@ final class HongguoDanmakuPane extends ConsumerWidget {
           options: [
             for (final size in const <double>[16, 20, 24, 28, 32])
               DsSelectOption(value: size, label: '${size.round()}'),
+            // The player's slider lands continuous values between the listed
+            // steps; without its own row the choice row matches nothing and
+            // the line reads as unselected.
+            if (!const <double>[16, 20, 24, 28, 32].contains(danmaku.fontSize))
+              DsSelectOption(value: danmaku.fontSize, label: '${danmaku.fontSize.round()}'),
           ],
           onChanged: (value) => unawaited(controller.setFontSize(value)),
         ),
@@ -190,6 +195,8 @@ final class HongguoDanmakuPane extends ConsumerWidget {
           options: [
             for (final value in const <double>[0.5, 0.7, 0.9, 1])
               DsSelectOption(value: value, label: '${(value * 100).round()}%'),
+            if (!const <double>[0.5, 0.7, 0.9, 1].contains(danmaku.opacity))
+              DsSelectOption(value: danmaku.opacity, label: '${(danmaku.opacity * 100).round()}%'),
           ],
           onChanged: (value) => unawaited(controller.setOpacity(value)),
         ),

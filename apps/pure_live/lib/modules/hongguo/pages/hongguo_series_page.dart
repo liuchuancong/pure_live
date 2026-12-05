@@ -535,14 +535,33 @@ final class _RelatedSection extends ConsumerStatefulWidget {
 
 final class _RelatedSectionState extends ConsumerState<_RelatedSection> {
   @override
+  void initState() {
+    super.initState();
+    _open();
+  }
+
+  @override
+  void didUpdateWidget(_RelatedSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.seriesId != widget.seriesId) _open();
+  }
+
+  /// Reads the series once per mount or series change — never from `build`:
+  /// a build-time postFrame re-asks on every rebuild, and two mounted series
+  /// pages watching this provider would trade overwrites (and network asks)
+  /// until one of them left, each build answering the other's id.
+  void _open() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(ref.read(hongguoRelatedProvider.notifier).open(widget.seriesId));
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     final t = context.t;
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
     final state = ref.watch(hongguoRelatedProvider);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(ref.read(hongguoRelatedProvider.notifier).open(widget.seriesId));
-    });
     final account = ref.watch(hongguoAccountProvider);
     // The row's figure line — the season, and whether the work runs or is yet
     // to come — is what the card stamps on its cover, so the same words ride

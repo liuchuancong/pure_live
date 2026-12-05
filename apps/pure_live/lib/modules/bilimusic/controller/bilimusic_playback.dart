@@ -592,12 +592,29 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
   }
 
   /// Moves an existing queue entry at [index] to sit right after the playing
-  /// track — the queue row's own 下一首播放 verb.
-  Future<void> playNextFromQueue(int index) async {
+  /// track — the queue row's own 下一首播放 verb. Answers whether the queue
+  /// actually changed: a row that already sits next moves nothing, and the
+  /// caller's toast must not claim it did. In shuffle the moved slot is
+  /// spliced right after the walk's cursor — [move] rebuilds the permutation
+  /// from scratch, which would send the next step somewhere random and drop
+  /// the promise the verb makes.
+  Future<bool> playNextFromQueue(int index) async {
     final playing = state.index;
-    if (playing < 0 || index < 0 || index >= state.queue.length || index == playing) return;
+    if (playing < 0 || index < 0 || index >= state.queue.length || index == playing) return false;
     final target = (index < playing ? playing : playing + 1).clamp(0, state.queue.length - 1);
+    if (target == index) return false;
     await move(index, target);
+    if (state.mode == BiliPlayMode.shuffle && _shuffle.isNotEmpty) {
+      final slot = _shuffle.indexOf(target);
+      if (slot >= 0 && slot != _shufflePos + 1) {
+        final value = _shuffle.removeAt(slot);
+        // The cursor slides with a removal ahead of it; the insert below
+        // then lands the song straight after it, like [playNext]'s splice.
+        if (slot <= _shufflePos) _shufflePos--;
+        _shuffle.insert(_shufflePos + 1, value);
+      }
+    }
+    return true;
   }
 
   /// Adds [songs] to the queue's tail.
@@ -797,12 +814,15 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
   }
 
   /// Toggles the transport. A restored queue's song has no engine behind it
-  /// yet — its first tap opens at the remembered position instead.
+  /// yet — its first tap opens at the remembered position instead. An open
+  /// that failed leaves the previous song's engine behind; resuming that
+  /// would play the old source under the new song's name, so the tap reopens
+  /// the current song — the same answer the facts row's retry gives.
   Future<void> toggle() async {
     final song = state.song;
     if (song == null || state.loading) return;
     final handle = _handle;
-    if (handle == null) {
+    if (handle == null || state.error != null) {
       await play(song, queue: state.queue, index: state.index, forceReload: true, resumeAt: state.position);
       return;
     }

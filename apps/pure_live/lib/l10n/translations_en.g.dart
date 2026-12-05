@@ -520,7 +520,6 @@ class _Translations$bilimusic$en extends Translations$bilimusic$zh_CN {
 	@override String get tagLofi => 'Lo-Fi Chill';
 	@override String get tagLive => 'Live Sessions';
 	@override String get discoverRecommended => 'Music Picks';
-	@override String get discoverRanking => 'Music Charts';
 	@override String get discoverRadio => 'Related Radio';
 	@override String discoverRadioFrom({required String title}) => 'Inspired by "${title}"';
 	@override String get discoverRadioEmpty => 'Play a song first to unlock similar music recommendations';
@@ -547,7 +546,6 @@ class _Translations$bilimusic$en extends Translations$bilimusic$zh_CN {
 	@override String get audioUrlMissing => 'No playable audio address came back';
 	@override String get biliPartialFailed => 'Some Bilibili sections failed to load — the list may be incomplete';
 	@override String get downloadedBadge => 'Offline';
-	@override String get relatedSongs => 'Related tracks';
 	@override String get noRelated => 'No related tracks available';
 	@override String get relatedFailed => 'Couldn\'t load related tracks';
 	@override String get localPlaylists => 'Local playlists';
@@ -569,9 +567,6 @@ class _Translations$bilimusic$en extends Translations$bilimusic$zh_CN {
 	@override String get queueClearAll => 'Clear queue';
 	@override String get queueClearConfirmTitle => 'Clear play queue?';
 	@override String get queueClearConfirmBody => 'Playback will stop and all tracks will be removed from the queue.';
-	@override String get queueUpNext => 'Up next';
-	@override String get queuePlayed => 'Played';
-	@override String get queuePlaying => 'Now playing';
 	@override String get queueEmpty => 'Play queue is empty';
 	@override String get queueFilteredEmpty => 'No matching tracks in queue';
 	@override String get queueFilteredEmptyDesc => 'Try another keyword, or clear the filter to see the whole queue.';
@@ -599,10 +594,8 @@ class _Translations$bilimusic$en extends Translations$bilimusic$zh_CN {
 	@override String get downloadsTitle => 'BiliMusic Downloads';
 	@override String get downloadsEmpty => 'No downloads yet';
 	@override String get downloadsEmptyDesc => 'Download tracks from Discover, Search or Playlists to listen offline.';
-	@override String get downloadsFolder => 'Download folder';
 	@override String get downloadsSearchHint => 'Search downloaded or queued tracks…';
 	@override String get stageLyrics => 'Lyrics';
-	@override String get stageQueue => 'Queue';
 	@override String get stageRelated => 'Related';
 	@override String get playlistGoneDesc => 'It may have been deleted or made private.';
 }
@@ -856,26 +849,21 @@ class _Translations$hongguo$en extends Translations$hongguo$zh_CN {
 	final TranslationsEn _root; // ignore: unused_field
 
 	// Translations
-	@override String get title => 'Hongguo Drama';
 	@override String get navRank => 'Boards';
 	@override String get navSearch => 'Search';
 	@override String get genreShortPlay => 'Short drama';
 	@override String get genreComicSeries => 'Comic drama';
 	@override String get genreAiSeries => 'AI drama';
 	@override String get filterAll => 'All';
-	@override String get search => 'Search';
 	@override String get searchHint => 'Search drama';
 	@override String get searchIdleTitle => 'Search drama';
 	@override String get searchIdleDescription => 'Type a name to search Hongguo\'s short, comic and AI drama.';
 	@override String get noResultsDescription => 'Try another condition.';
 	@override String get serverHint => 'The Hongguo endpoints did not answer; check the network and try again.';
-	@override String get openSettings => 'Hongguo settings';
 	@override String get episodes => 'Episodes';
 	@override String episodeLabel({required Object index}) => 'Episode ${index}';
 	@override String episodesCount({required Object count}) => '${count} eps';
 	@override String get episodesJump => 'Jump to episode';
-	@override String get episodesPrevious => 'Previous group';
-	@override String get episodesNext => 'Next group';
 	@override String get plays => 'plays';
 	@override String get followers => 'followers';
 	@override String get todayTag => 'New';
@@ -961,8 +949,6 @@ class _Translations$hongguo$en extends Translations$hongguo$zh_CN {
 	@override String get loadMore => 'Load more';
 	@override String get anonymousUser => 'Hongguo user';
 	@override String get danmaku => 'Danmaku';
-	@override String get danmakuOn => 'Danmaku on';
-	@override String get danmakuOff => 'Danmaku off';
 	@override String get danmakuEnabledDesc => 'Fly this episode\'s comments over the picture';
 	@override String get danmakuFontSize => 'Comment size';
 	@override String get danmakuFontSizeDesc => 'How large the comment text is';
@@ -982,7 +968,6 @@ class _Translations$hongguo$en extends Translations$hongguo$zh_CN {
 	@override String get phoneSent => 'Code sent to';
 	@override String get accountPhoneToggle => 'Use a phone number';
 	@override String get accountQrToggle => 'Scan a code';
-	@override String get commentsFailed => 'Comments did not load';
 	@override String allEpisodesCount({required Object count}) => 'All ${count} ep.';
 	@override String get filterReset => 'Reset';
 	@override String get filterNone => 'All';
@@ -1000,7 +985,6 @@ class _Translations$hongguo$en extends Translations$hongguo$zh_CN {
 	@override String get filter => 'Filter';
 	@override String get filterPanelTitle => 'Filter';
 	@override String get filterDone => 'Done';
-	@override String get accountId => 'Hongguo ID';
 	@override String accountIdValue({required Object id}) => 'Hongguo ID: ${id}';
 	@override String get copyAccountId => 'Copy';
 	@override String get copied => 'Copied';
@@ -1070,7 +1054,7 @@ class _Translations$hongguo$en extends Translations$hongguo$zh_CN {
 	@override String reservationsOnlineCount({required int count}) => '${count} online';
 	@override String reservationsUpcomingCount({required int count}) => '${count} to air';
 	@override String get searchSuggestions => 'Suggestions';
-	@override String episodeNo({required int index}) => 'Ep. ${index}';
+	@override String get loginSessionMissing => 'The sign-in session did not come through, please try again';
 }
 
 // Path: huya
@@ -4006,6 +3990,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String downloadMergeRunning({required Object done, required Object total, required Object name}) => 'Merging ${done}/${total}: ${name}';
 	@override String downloadMergeDone({required Object count}) => 'Merged ${count} file(s)';
 	@override String downloadMergePartial({required Object moved, required Object failed}) => 'Merged ${moved}; ${failed} did not finish';
+	@override String get downloadMergeFailed => 'Merge failed: the destination folder could not be created, nothing moved';
 	@override String get downloadColumnFile => 'File';
 	@override String get downloadColumnSize => 'Size';
 	@override String get downloadColumnTime => 'Time';
@@ -5782,7 +5767,6 @@ extension on TranslationsEn {
 			'bilimusic.tagLofi' => 'Lo-Fi Chill',
 			'bilimusic.tagLive' => 'Live Sessions',
 			'bilimusic.discoverRecommended' => 'Music Picks',
-			'bilimusic.discoverRanking' => 'Music Charts',
 			'bilimusic.discoverRadio' => 'Related Radio',
 			'bilimusic.discoverRadioFrom' => ({required String title}) => 'Inspired by "${title}"',
 			'bilimusic.discoverRadioEmpty' => 'Play a song first to unlock similar music recommendations',
@@ -5809,7 +5793,6 @@ extension on TranslationsEn {
 			'bilimusic.audioUrlMissing' => 'No playable audio address came back',
 			'bilimusic.biliPartialFailed' => 'Some Bilibili sections failed to load — the list may be incomplete',
 			'bilimusic.downloadedBadge' => 'Offline',
-			'bilimusic.relatedSongs' => 'Related tracks',
 			'bilimusic.noRelated' => 'No related tracks available',
 			'bilimusic.relatedFailed' => 'Couldn\'t load related tracks',
 			'bilimusic.localPlaylists' => 'Local playlists',
@@ -5831,9 +5814,6 @@ extension on TranslationsEn {
 			'bilimusic.queueClearAll' => 'Clear queue',
 			'bilimusic.queueClearConfirmTitle' => 'Clear play queue?',
 			'bilimusic.queueClearConfirmBody' => 'Playback will stop and all tracks will be removed from the queue.',
-			'bilimusic.queueUpNext' => 'Up next',
-			'bilimusic.queuePlayed' => 'Played',
-			'bilimusic.queuePlaying' => 'Now playing',
 			'bilimusic.queueEmpty' => 'Play queue is empty',
 			'bilimusic.queueFilteredEmpty' => 'No matching tracks in queue',
 			'bilimusic.queueFilteredEmptyDesc' => 'Try another keyword, or clear the filter to see the whole queue.',
@@ -5861,10 +5841,8 @@ extension on TranslationsEn {
 			'bilimusic.downloadsTitle' => 'BiliMusic Downloads',
 			'bilimusic.downloadsEmpty' => 'No downloads yet',
 			'bilimusic.downloadsEmptyDesc' => 'Download tracks from Discover, Search or Playlists to listen offline.',
-			'bilimusic.downloadsFolder' => 'Download folder',
 			'bilimusic.downloadsSearchHint' => 'Search downloaded or queued tracks…',
 			'bilimusic.stageLyrics' => 'Lyrics',
-			'bilimusic.stageQueue' => 'Queue',
 			'bilimusic.stageRelated' => 'Related',
 			'bilimusic.playlistGoneDesc' => 'It may have been deleted or made private.',
 			'common.appTitle' => 'Pure Live',
@@ -6082,26 +6060,21 @@ extension on TranslationsEn {
 			'history.limitInvalid' => 'Enter a whole number above zero.',
 			'history.refresh' => 'Refresh',
 			'history.refreshFailed' => ({required int count}) => '${count} records could not be refreshed',
-			'hongguo.title' => 'Hongguo Drama',
 			'hongguo.navRank' => 'Boards',
 			'hongguo.navSearch' => 'Search',
 			'hongguo.genreShortPlay' => 'Short drama',
 			'hongguo.genreComicSeries' => 'Comic drama',
 			'hongguo.genreAiSeries' => 'AI drama',
 			'hongguo.filterAll' => 'All',
-			'hongguo.search' => 'Search',
 			'hongguo.searchHint' => 'Search drama',
 			'hongguo.searchIdleTitle' => 'Search drama',
 			'hongguo.searchIdleDescription' => 'Type a name to search Hongguo\'s short, comic and AI drama.',
 			'hongguo.noResultsDescription' => 'Try another condition.',
 			'hongguo.serverHint' => 'The Hongguo endpoints did not answer; check the network and try again.',
-			'hongguo.openSettings' => 'Hongguo settings',
 			'hongguo.episodes' => 'Episodes',
 			'hongguo.episodeLabel' => ({required Object index}) => 'Episode ${index}',
 			'hongguo.episodesCount' => ({required Object count}) => '${count} eps',
 			'hongguo.episodesJump' => 'Jump to episode',
-			'hongguo.episodesPrevious' => 'Previous group',
-			'hongguo.episodesNext' => 'Next group',
 			'hongguo.plays' => 'plays',
 			'hongguo.followers' => 'followers',
 			'hongguo.todayTag' => 'New',
@@ -6187,8 +6160,6 @@ extension on TranslationsEn {
 			'hongguo.loadMore' => 'Load more',
 			'hongguo.anonymousUser' => 'Hongguo user',
 			'hongguo.danmaku' => 'Danmaku',
-			'hongguo.danmakuOn' => 'Danmaku on',
-			'hongguo.danmakuOff' => 'Danmaku off',
 			'hongguo.danmakuEnabledDesc' => 'Fly this episode\'s comments over the picture',
 			'hongguo.danmakuFontSize' => 'Comment size',
 			'hongguo.danmakuFontSizeDesc' => 'How large the comment text is',
@@ -6208,7 +6179,6 @@ extension on TranslationsEn {
 			'hongguo.phoneSent' => 'Code sent to',
 			'hongguo.accountPhoneToggle' => 'Use a phone number',
 			'hongguo.accountQrToggle' => 'Scan a code',
-			'hongguo.commentsFailed' => 'Comments did not load',
 			'hongguo.allEpisodesCount' => ({required Object count}) => 'All ${count} ep.',
 			'hongguo.filterReset' => 'Reset',
 			'hongguo.filterNone' => 'All',
@@ -6226,7 +6196,6 @@ extension on TranslationsEn {
 			'hongguo.filter' => 'Filter',
 			'hongguo.filterPanelTitle' => 'Filter',
 			'hongguo.filterDone' => 'Done',
-			'hongguo.accountId' => 'Hongguo ID',
 			'hongguo.accountIdValue' => ({required Object id}) => 'Hongguo ID: ${id}',
 			'hongguo.copyAccountId' => 'Copy',
 			'hongguo.copied' => 'Copied',
@@ -6242,8 +6211,6 @@ extension on TranslationsEn {
 			'hongguo.sleepAfter' => ({required Object minutes}) => 'In ${minutes} min',
 			'hongguo.sleepMinutes' => ({required Object count}) => '${count} min left',
 			'hongguo.sleepThisEpisode' => 'After this episode',
-			_ => null,
-		} ?? switch (path) {
 			'hongguo.sleepAfterEpisodes' => ({required Object count}) => 'After ${count} more',
 			'hongguo.sleepEpisodes' => ({required Object count}) => '${count} episodes left',
 			'hongguo.sleepStopped' => 'Sleep timer stopped playback · position saved · press play to continue',
@@ -6260,6 +6227,8 @@ extension on TranslationsEn {
 			'hongguo.decoderLessonsResetDesc' => ({required Object count}) => 'Drops the ${count} decode failures remembered; the ladder follows the platform\'s claims again',
 			'hongguo.decoderResetDone' => ({required Object count}) => 'Cleared ${count} decoder notes',
 			'hongguo.favoriteCheck' => 'Check for updates',
+			_ => null,
+		} ?? switch (path) {
 			'hongguo.favoriteChecking' => ({required Object done, required Object total}) => 'Checking ${done}/${total}…',
 			'hongguo.favoriteChecked' => ({required Object done, required Object total}) => 'Checked ${done}/${total} · done',
 			'hongguo.favoriteCheckedSome' => ({required Object done, required Object total, required Object failures}) => 'Checked ${done}/${total} · ${failures} failed, retry later',
@@ -6298,7 +6267,7 @@ extension on TranslationsEn {
 			'hongguo.reservationsOnlineCount' => ({required int count}) => '${count} online',
 			'hongguo.reservationsUpcomingCount' => ({required int count}) => '${count} to air',
 			'hongguo.searchSuggestions' => 'Suggestions',
-			'hongguo.episodeNo' => ({required int index}) => 'Ep. ${index}',
+			'hongguo.loginSessionMissing' => 'The sign-in session did not come through, please try again',
 			'huya.home' => 'Home',
 			'huya.browse' => 'Browse',
 			'huya.channels' => 'Channels',
@@ -6756,8 +6725,6 @@ extension on TranslationsEn {
 			'music.settingsPlayback' => 'Source and playback',
 			'music.settingsList' => 'Lists',
 			'music.settingsInterface' => 'Interface',
-			_ => null,
-		} ?? switch (path) {
 			'music.uiBlurredBackdrop' => 'Blurred backdrop',
 			'music.uiBlurredBackdropDesc' => 'Paint the player page over the playing song\'s cover, blown up and blurred',
 			'music.playerMode' => 'Default player mode',
@@ -6774,6 +6741,8 @@ extension on TranslationsEn {
 			'music.spectrumStyleCircle' => 'Ring',
 			'music.spectrumStyleWave' => 'Wave',
 			'music.uiReset' => 'Reset display',
+			_ => null,
+		} ?? switch (path) {
 			'music.uiResetDesc' => 'Show every interface element turned off above again',
 			'music.searchTypeGroup' => 'Search type',
 			'music.searchTypeSongs' => 'Songs',
@@ -7270,8 +7239,6 @@ extension on TranslationsEn {
 			'music.eqFxVocalDesc' => 'presence lift at 3 kHz with a mud cut at 300 Hz.',
 			'music.eqFxWidth' => 'Stereo width',
 			'music.eqFxWidthDesc' => 'stereotools raises the side level, keeping the centre intact.',
-			_ => null,
-		} ?? switch (path) {
 			'music.eqFxSurround' => 'Surround',
 			'music.eqFxSurroundDesc' => 'haas pseudo-surround from a small cross delay.',
 			'music.eqFxDynamics' => 'Compression & limiter',
@@ -7288,6 +7255,8 @@ extension on TranslationsEn {
 			'music.eqMeterNote' => 'Loudness level meter (M = 400 ms momentary, S = 3 s short-term), not an FFT spectrum — mpv exposes no raw spectrum.',
 			'music.eqNodesTitle' => 'Parametric EQ',
 			'music.eqNodesAdd' => 'Add node',
+			_ => null,
+		} ?? switch (path) {
 			'music.eqNodeFrequency' => 'Frequency',
 			'music.eqNodeQ' => 'Q',
 			'music.eqNodeEnabled' => 'Enable node',
@@ -7784,8 +7753,6 @@ extension on TranslationsEn {
 			'recorder.scheduleDayFri' => 'Fri',
 			'recorder.scheduleDaySat' => 'Sat',
 			'recorder.scheduleDaySun' => 'Sun',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.scheduleSaved' => 'Schedule window saved',
 			'recorder.startNowStarted' => 'Recording started',
 			'recorder.startNowOffline' => 'The room is not live',
@@ -7802,6 +7769,8 @@ extension on TranslationsEn {
 			'recorder.addArm' => 'Add to waiting',
 			'recorder.addArmed' => ({required int seconds}) => 'Added to waiting; checked every ${seconds} seconds',
 			'recorder.addAlreadyRecording' => 'This room is already being recorded',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.stateFileDeleted' => 'File deleted',
 			'recorder.warningFileDeleted' => 'The video was deleted from the preview; the chat files and segments in the take folder remain',
 			'recorder.filterPaused' => 'Paused',
@@ -8298,8 +8267,6 @@ extension on TranslationsEn {
 			'settings.themeSeedDescription' => 'Drives buttons, selection and emphasis.',
 			'settings.themeSeedDynamic' => 'Follow the system\'s dynamic colour',
 			'settings.themeSeedDynamicDescription' => 'On, the system picks the seed; off, you do.',
-			_ => null,
-		} ?? switch (path) {
 			'settings.dynamicColor' => 'Dynamic colour',
 			'settings.dynamicColorDescription' => 'Builds the theme from the wallpaper or accent colour.',
 			'settings.themeColorTitle' => 'Accent colour',
@@ -8316,6 +8283,8 @@ extension on TranslationsEn {
 			'settings.seedForest' => 'Forest',
 			'settings.seedIndigo' => 'Indigo',
 			'settings.corners' => 'Corners',
+			_ => null,
+		} ?? switch (path) {
 			'settings.cornersStandard' => 'Standard',
 			'settings.cornersSharp' => 'Sharp',
 			'settings.cornersSoft' => 'Soft',
@@ -8812,8 +8781,6 @@ extension on TranslationsEn {
 			'settings.videoSyncDesc' => 'Display resampling is smoothest; costs GPU.',
 			'settings.videoSyncAudio' => 'Audio clock (mpv default)',
 			'settings.videoSyncDisplayResample' => 'Display resample (smoothest, GPU heavy)',
-			_ => null,
-		} ?? switch (path) {
 			'settings.videoSyncDisplayResampleVdrop' => 'Display resample + vdrop',
 			'settings.videoSyncDisplayResampleDrop' => 'Display resample + drop',
 			'settings.videoSyncDisplayAdrop' => 'Display clock + adrop',
@@ -8830,6 +8797,8 @@ extension on TranslationsEn {
 			'settings.scaleEwaLanczos' => 'EWA Lanczos',
 			'settings.scaleSpline36' => 'Spline36',
 			'settings.scaleSpline16' => 'Spline16 (fast)',
+			_ => null,
+		} ?? switch (path) {
 			'settings.scaleCatmullRom' => 'Catmull-Rom',
 			'settings.scaleMitchell' => 'Mitchell',
 			'settings.scaleHermite' => 'Hermite (soft)',
@@ -9136,6 +9105,7 @@ extension on TranslationsEn {
 			'settings.downloadMergeRunning' => ({required Object done, required Object total, required Object name}) => 'Merging ${done}/${total}: ${name}',
 			'settings.downloadMergeDone' => ({required Object count}) => 'Merged ${count} file(s)',
 			'settings.downloadMergePartial' => ({required Object moved, required Object failed}) => 'Merged ${moved}; ${failed} did not finish',
+			'settings.downloadMergeFailed' => 'Merge failed: the destination folder could not be created, nothing moved',
 			'settings.downloadColumnFile' => 'File',
 			'settings.downloadColumnSize' => 'Size',
 			'settings.downloadColumnTime' => 'Time',
@@ -9326,8 +9296,6 @@ extension on TranslationsEn {
 			'settings.storageFolderPickFailed' => 'Could not select a download folder',
 			'settings.storageFolderPermissionHint' => 'The chosen folder is not writable. Grant storage access, or use the default folder.',
 			'settings.chatPanelWidth' => 'Panel width',
-			_ => null,
-		} ?? switch (path) {
 			'settings.twitchLanguages' => 'Twitch directory languages',
 			'settings.twitchLanguagesDesc' => 'Show only streams in the chosen languages; none selected shows every language.',
 			'settings.twitchAllLanguages' => 'All languages',
@@ -9343,6 +9311,8 @@ extension on TranslationsEn {
 			'settings.twitchLanguage_fr' => 'French',
 			'settings.twitchLanguage_ru' => 'Russian',
 			'settings.twitchLanguage_it' => 'Italian',
+			_ => null,
+		} ?? switch (path) {
 			'settings.twitchLanguage_th' => 'Thai',
 			'settings.twitchLanguage_vi' => 'Vietnamese',
 			'settings.twitchLanguage_id' => 'Indonesian',
@@ -9840,8 +9810,6 @@ extension on TranslationsEn {
 			'vod.pgcAnime' => 'Anime',
 			'vod.pgcMovie' => 'Movies',
 			'vod.pgcDocumentary' => 'Documentaries',
-			_ => null,
-		} ?? switch (path) {
 			'vod.pgcGuochuang' => 'Guochuang',
 			'vod.pgcTv' => 'TV series',
 			'vod.pgcVariety' => 'Variety',
@@ -9857,6 +9825,8 @@ extension on TranslationsEn {
 			'vod.sortDm' => 'Most danmaku',
 			'vod.sortStow' => 'Most favourited',
 			'vod.duration' => 'Length',
+			_ => null,
+		} ?? switch (path) {
 			'vod.durationAny' => 'Any length',
 			'vod.durationUnder10' => 'Under 10 min',
 			'vod.duration10to30' => '10–30 min',

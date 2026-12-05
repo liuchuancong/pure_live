@@ -316,19 +316,36 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
                                             spacing: DsSpace.s16,
                                             children: [
                                               Expanded(
-                                                child: Row(
-                                                  spacing: DsSpace.s32,
-                                                  children: [
-                                                    Column(
-                                                      mainAxisAlignment: MainAxisAlignment.center,
-                                                      spacing: DsSpace.s16,
+                                                child: LayoutBuilder(
+                                                  builder: (context, row) {
+                                                    // The artwork is sized off the
+                                                    // stage row's own height: the
+                                                    // pane-level budget above had to
+                                                    // guess what facts and the
+                                                    // transport take, and a three-line
+                                                    // error banner squeezed the row
+                                                    // past the guess and clipped the
+                                                    // titles. 96 covers the title
+                                                    // block plus its spacing.
+                                                    final size = math.min<double>(
+                                                      310,
+                                                      math.max<double>(120, row.maxHeight - 96),
+                                                    );
+                                                    return Row(
+                                                      spacing: DsSpace.s32,
                                                       children: [
-                                                        coverWidget,
-                                                        SizedBox(width: coverSize, child: _titles(song, wide: false)),
+                                                        Column(
+                                                          mainAxisAlignment: MainAxisAlignment.center,
+                                                          spacing: DsSpace.s16,
+                                                          children: [
+                                                            _cover(song, cover, size: size, playing: playback.playing),
+                                                            SizedBox(width: size, child: _titles(song, wide: false)),
+                                                          ],
+                                                        ),
+                                                        Expanded(child: stagePanel),
                                                       ],
-                                                    ),
-                                                    Expanded(child: stagePanel),
-                                                  ],
+                                                    );
+                                                  },
                                                 ),
                                               ),
                                               facts,

@@ -110,7 +110,9 @@ Future<void> biliFavoriteVideo(BuildContext context, WidgetRef ref, VodVideo vid
     final added = library.addSongs(BiliMusicLibrary.kFavoritePlaylistId, songs);
     showDsToast(
       context: context,
-      title: t.bilimusic.addedParts(count: added),
+      // Every part already in 我喜欢的 moves nothing: an "added 0" success
+      // line reads as a glitch, so the neutral already-there line runs.
+      title: added > 0 ? t.bilimusic.addedParts(count: added) : t.bilimusic.alreadyInList,
     );
   }
 }

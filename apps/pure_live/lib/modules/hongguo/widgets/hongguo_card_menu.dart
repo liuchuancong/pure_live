@@ -155,6 +155,13 @@ final class HongguoCardMenu extends ConsumerWidget {
   /// resolves its own ladder and proxy when the task's turn comes.
   Future<void> _startDownload(BuildContext context, WidgetRef ref) async {
     final t = context.t;
+    // The reads the awaits need are captured before any of them: a card can
+    // leave the tree while the detail fetch is in flight (a virtualized grid
+    // recycling it, or a popped page), and a dead ref throws instead of
+    // enqueueing — the tap would go nowhere, with no toast either.
+    final library = ref.read(hongguoLibraryProvider);
+    final downloads = ref.read(hongguoDownloadsProvider.notifier);
+    final maxHeight = ref.read(hongguoDownloadQualityProvider).maxHeight;
     final HongguoSeriesDetail detail;
     try {
       detail = await ref.read(hongguoClientProvider).detail(series.seriesId);
@@ -174,21 +181,19 @@ final class HongguoCardMenu extends ConsumerWidget {
       showDsToast(context: context, title: t.hongguo.cardNoEpisodes, status: DsStatus.danger);
       return;
     }
-    final vid = ref.read(hongguoLibraryProvider).progressOf(series.seriesId)?.episodeVid ?? '';
+    final vid = library.progressOf(series.seriesId)?.episodeVid ?? '';
     final position = episodes.indexWhere((episode) => episode.vid == vid);
     final chosen = position < 0 ? episodes.first : episodes[position];
-    final result = await ref
-        .read(hongguoDownloadsProvider.notifier)
-        .download(
-          vid: chosen.vid,
-          seriesId: series.seriesId,
-          title: detail.meta.title.isEmpty ? series.title : detail.meta.title,
-          part: chosen.title.isEmpty ? t.hongguo.episodeLabel(index: chosen.index) : chosen.title,
-          index: chosen.index > 0 ? chosen.index : position + 1,
-          parts: episodes.length,
-          maxHeight: ref.read(hongguoDownloadQualityProvider).maxHeight,
-          cover: detail.meta.cover.isEmpty ? series.cover : detail.meta.cover,
-        );
+    final result = await downloads.download(
+      vid: chosen.vid,
+      seriesId: series.seriesId,
+      title: detail.meta.title.isEmpty ? series.title : detail.meta.title,
+      part: chosen.title.isEmpty ? t.hongguo.episodeLabel(index: chosen.index) : chosen.title,
+      index: chosen.index > 0 ? chosen.index : position + 1,
+      parts: episodes.length,
+      maxHeight: maxHeight,
+      cover: detail.meta.cover.isEmpty ? series.cover : detail.meta.cover,
+    );
     if (!context.mounted) return;
     switch (result.outcome) {
       case HongguoDownloadEnqueue.queued:

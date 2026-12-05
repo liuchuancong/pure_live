@@ -148,7 +148,11 @@ final class _HongguoCardPreviewPageState extends ConsumerState<HongguoCardPrevie
                   child: _list
                       ? SizedBox(
                           width: _rowWidth,
-                          height: kHongguoSeriesRowExtent,
+                          // The real hosts scale this row with the text
+                          // scale; the sample must ask the same answer or
+                          // the staged row overflows where the live one
+                          // grows.
+                          height: hongguoSeriesRowExtentOf(context),
                           child: HongguoSeriesRow(series: series, poster: _poster),
                         )
                       : SizedBox(

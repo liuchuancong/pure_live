@@ -1197,3 +1197,60 @@ part 删除、switcher 面板等 ~30 文件，其中 recorder_page/player_surfac
 
 未做运行时视觉验证，等用户构建后实测。礼物开关中途切换、画质切换失败保画面、折行预算、
 守卫对称化后的 boot 恢复、指南末条回退、tier 过滤即时生效为可见行为变化，实测时优先核对。
+
+## 轮次 E（第五循环）：hongguo / bilimusic 第五遍 — 2026-12-05
+
+### 审查范围
+
+`lib/modules/hongguo/`（pages 6 / widgets 8 / controller 10）+ `lib/modules/bilimusic/`（pages 3 / views 7 / controller 6），共 30+ 文件；另复核公共交互组件口径（showDsToast/AppPanel/SettingsChoiceRow 选中匹配）。双执行器同窗口：本执行器以两只只读代理第五遍全文审计 + 主会话逐项核实修复；修复执行器同期在同工作树推进其自身清扫，提交时点按 b7132da2c 先例对账收编。
+
+### 修复（本侧 7 项：P1×1、P2×2、P3×4）
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| hongguo_series_page.dart `_RelatedSectionState` | **P1** build 内每帧排 postFrame 调 `open(seriesId)`：相关推荐只对异 seriesId 才短路，从相关推荐点进另一部剧后两个系列页同挂同 watch 一 provider，A 页 rebuild 排 open(A)→状态变→B 页 rebuild 排 open(B)→……每帧 2 个网络请求无限互踢直到返回，且被覆盖页短暂显示对方数据 → 改挂 initState/didUpdateWidget(seriesId 变)生命周期 + postFrame 包裹（对齐 comment_panel 先例），注释如实记录竞态成因 |
+| hongguo_player_page.dart `_onPlaybackFailure` | **P2** 流未打开的失败恢复断点差一位：`row.episodeIndex` 系 1 基展示序号（`episode.index`，card_menu 的 `position + 1` 回退佐证），与 0 基 `indexWhere` 恒不等 → `_retryPosition` 恒 0，自动恢复/等网恢复/手动重试全部从头播，注释承诺的「该集自己的断点」从不生效 → 改 `row.episodeVid == episode.vid` 身份比对（progress 行自带 vid 字段，天然稳健） |
+| hongguo_card_menu.dart `_startDownload` | **P2** `await client.detail(...)` 后裸用 `ref`×4：卡片被虚拟化网格回收或页面 pop 后 ref 失效即抛未捕获异步异常，下载静默不入队无任何提示（同文件对 context.mounted 有守卫唯漏 ref）→ 四个 provider/notifier 读全部前置捕获为局部量（对齐同文件 HongguoSeriesPreview._resolve 先例） |
+| hongguo_page.dart `_RankFilterPanel` | **P3** StatelessWidget 冻结开板时 topic：选中 chip 不亮、`topic.isEmpty` 用冻结值使「重置」钮选中后仍禁用（只能点「全部」chip 曲线清除）→ 改 StatefulWidget 自持 `_topic`（initState/didUpdateWidget 同步 + _pick 统一 setState+转发），chip 高亮与重置钮跟随最新选择 |
+| hongguo_settings_pane.dart 弹幕字号/不透明度 | **P3** 播放器滑杆连续量程（fontSize 14–40 / opacity 0.2–1）超出设置页选项集（[16..32] / [0.5,0.7,0.9,1]），滑出列表外的值令 SettingsChoiceRow `_selected` 匹配恒 null，设置行显示「未选择」→ 选项集尾部按现值补行（contains 门去重），选中恒可见；不改滑杆语义 |
+| bilimusic_models.dart `BiliMusicLibrary.fromJson` | **P3** `favorite` 行未纳入逐行容错（playlists/records 已走 `_rowOf`，注释声称 whole-shelf 防护）：favorite 一行损坏（如 favorite 字段是 List）异常穿到 `_stored()` 外层 catch，整库含自建歌单+播放记录全部清空 → favorite 走 `_rowOf` + 内置空壳回退（BiliSong.fromJson 全防御字段已核，嵌套 song 行无抛出路径） |
+| bilimusic_video_actions.dart `biliFavoriteVideo` | **P3** 多分P视频全部已收藏时 `addSongs` 返回 0 仍弹「已将 0 个分 P 加入我喜欢的」成功提示 → `added > 0` 走 addedParts，否则走 `t.bilimusic.alreadyInList` 中性提示（复用既有键） |
+
+### 修复执行器侧修复（同窗口对账收编，30 文件）
+
+| 文件 | 摘要 |
+|---|---|
+| bilimusic_downloads.dart | dispose 冲刷改 `_lastSnapshot` 镜像（onDispose 期 state getter 已不可读，尾趟 change 的整次持久化被吞）+ `_publish` 统一出口；暂停在飞 sink 排水 await（resume 先量后接字节交错损坏 .part）；open 后 stop 复活门（paused/cancel 竞态重发 running 行无 worker 收尸）；boot 行 running→queued 修复；损坏行逐行隔离 |
+| bilimusic_eq.dart | 同型 dispose 冲刷 `_lastConfig` 镜像（拖拽尾趟保存被吞） |
+| bilimusic_playback.dart | `playNextFromQueue` 返回是否真移动（已邻行不再谎报）+ shuffle 置换拼接（原 move 全量重建把下一步送随机位丢「下一首播放」承诺）；`toggle` 对 open 失败残留旧引擎改重开当前曲（否则旧源顶着新歌名播放） |
+| bilimusic_queue_panel.dart | 「下一首播放」toast 按 moved 门控 |
+| bilimusic_player_page.dart | 舞台行 artwork 尺寸改 LayoutBuilder 按行高现算（三行错误横幅挤压裁标题） |
+| bilimusic_radio_view.dart | `_syncSeed` 入口 loading 门（首入无种子时空态+刷新钮双击双发） |
+| bilimusic_page.dart / discover_view.dart | 深链词改走 biliMusicSearchHandoffProvider 单次接力（与工具栏同槽，启动词不再每手覆盖；discover_view 的 initialSearch 参数删除）；**注记**：BiliMusicPage.initialSearch 参数已接线但路由层暂无传参调用点（app_router 仅给 MusicPage/HongguoPage 传 q），留后续深链裁决 |
+| hongguo_covers.dart | `_convert` 优雅 null 也入 `_failed` 记忆（否则每 rebuild 重复下载死图） |
+| hongguo_downloads.dart | 停止检查去重（stops 门已有）；`_readTasks` 逐行容错（单行损坏不再清空整个下载队列） |
+| hongguo_library.dart | favorites/history/updates 三 shelf 逐行容错（与 downloads 同型） |
+| hongguo_downloads_page.dart | `mergeStranded` 抛出捕获（目标目录创建失败整批未动）+ downloadMergeFailed 危险 toast；可播筛改按 missingAll 缓存答（原 filePresent 现场查询被指纹门吞，筛出假缺行）；重检钮重开 `_missingFingerprint` 门（否则队列记录未变的行保留旧盘答，恰是重检要刷新的东西） |
+| hongguo_page.dart | 深链 initialSearch 驱动 search 视图切换（didUpdateWidget 链）+ _SearchView 自身 didUpdateWidget 接词；批量管理模式锁列表布局（勾选行在网格卡无处落）；QR 等待改骨架块（240px 空槽内裸 spinner 似卡死） |
+| hongguo_player_page.dart | open 成功后音量/静音/倍速/纯音频/seek 五步失败隔离（单步拒绝不再整集进失败态机耗恢复预算，对齐 _seekTo 口径）；下载钮 paused 态走 resume（标签承诺「继续下载」却把任务交回 download() 读作重复）；pip 死分支删除（strip 只在非 pip 呈现渲染）；**注记**：其改动未覆盖本侧 F2 断点差一位（两执行器同文件互补改） |
+| hongguo_account_state.dart | 会话控制器寿命文档如实（plain Notifier 随容器而非随视图） |
+| hongguo_card_preview.dart / danmaku_layer.dart | 见 diff（骨架/层细节） |
+| i18n | bilimusic/hongguo 两 ns 孤儿键清理（discoverRanking/relatedSongs/queueUpNext/queuePlayed/queuePlaying 等接线删除后回收）+ settings 新键 downloadMergeFailed 双语 + slang 全量同步生成物 |
+
+### 核实后不改的代理发现（附理由）
+
+- bilimusic `biliShowAddToPlaylistDialog` 歌单列表无滚动：DsDialog 已把 title+description 包进 Flexible(SingleChildScrollView)，多歌单可滚——误报。
+- bilimusic settings `_commit` 无 try 的 unawaited(setString)：try 只挡 jsonEncode 同步异常，settings toJson 全基元不抛，与 library 的 try 防护力等同——非差异缺陷。
+- hongguo 卡片阴影 0x28000000、OnVideoColors 封面墨色、透明分隔线：既有物理色豁免口径。
+
+### 命令结果
+
+- `dart run slang`：成功（0.33s；downloadMergeFailed 双语入 translations_en/_zh_CN.g.dart；孤儿键清理同步进生成物）
+- `dart format`：本轮 7 文件（2 changed 后 models 复格式化 1 changed）
+- `dart analyze lib`：**No issues found!**
+
+### 双执行器对账
+
+本执行器审计窗口与修复执行器同工作树并行：其清扫自 11:35 起逐文件推进（bilimusic 控制器→视图→页面→hongguo 控制器→页面），本侧以 mtime 静默监控避让，静默后重验全部代理发现按盘上最新内容修复（hongguo_player_page/hongguo_page/bilimusic_models 三文件两执行器先后落笔，analyze 全量通过无冲突）。bilimusic_page initialSearch 死链疑点被其同窗口接线消化（handoff 单次接力），路由层传参缺口如实留案。
+
+未做运行时视觉验证，等用户构建后实测。相关推荐双页互踢、失败恢复断点、卡片下载 ref 失效、榜单筛选即时点亮、设置页弹幕行选中可见性、favorite 单行容错为可见行为变化，实测时优先核对。

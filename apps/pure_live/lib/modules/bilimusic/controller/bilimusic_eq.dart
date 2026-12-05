@@ -21,6 +21,12 @@ const String kBiliMusicEqKey = 'bilimusic.eq';
 /// together sets 跟随 Music 音效 in the settings, and the playback
 /// controller reads the Music provider instead of this one.
 final class BiliMusicEqController extends Notifier<MusicEqConfig> {
+  /// The last configuration this controller published. The dispose flush
+  /// writes this, not `state` — by the time onDispose runs the state getter
+  /// is already off-limits, and the write it guarded was silently dropping
+  /// the trailing drag's whole save.
+  MusicEqConfig? _lastConfig;
+
   @override
   MusicEqConfig build() {
     ref.onDispose(() {
@@ -33,9 +39,11 @@ final class BiliMusicEqController extends Notifier<MusicEqConfig> {
       final raw = StoragePrefs.getString(kBiliMusicEqKey);
       if (raw == null || raw.isEmpty) return kMusicEqPresets.last.enabledFlat;
       final parsed = MusicEqConfig.fromJson(jsonDecode(raw));
-      return parsed ?? kMusicEqPresets.last.enabledFlat;
+      _lastConfig = parsed ?? kMusicEqPresets.last.enabledFlat;
+      return _lastConfig!;
     } on Object {
-      return kMusicEqPresets.last.enabledFlat;
+      _lastConfig = kMusicEqPresets.last.enabledFlat;
+      return _lastConfig!;
     }
   }
 
@@ -43,6 +51,7 @@ final class BiliMusicEqController extends Notifier<MusicEqConfig> {
   /// the way the Music controller does: a drag lands one write, not one per
   /// frame.
   Future<void> update(MusicEqConfig next) async {
+    _lastConfig = next;
     state = next;
     _saveDebounce?.cancel();
     _saveDebounce = Timer(const Duration(milliseconds: 300), () {
@@ -95,8 +104,10 @@ final class BiliMusicEqController extends Notifier<MusicEqConfig> {
   }
 
   Future<void> _save() async {
+    final config = _lastConfig;
+    if (config == null) return;
     try {
-      await StoragePrefs.setString(kBiliMusicEqKey, jsonEncode(state.toJson()));
+      await StoragePrefs.setString(kBiliMusicEqKey, jsonEncode(config.toJson()));
     } on Object {
       // A preference; a closed store loses it.
     }

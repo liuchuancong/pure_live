@@ -151,7 +151,14 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
   final Map<String, HttpClient> _clients = {};
   final Map<String, Completer<void>> _cancellations = {};
   final Map<String, Future<void>> _workers = {};
+  final Map<String, Future<void>> _sinkCloses = {};
   Timer? _persistTimer;
+
+  /// The last list this controller published. The dispose flush writes this,
+  /// not `state` — by the time onDispose runs the state getter is already
+  /// off-limits, and the write it guarded was swallowing the trailing
+  /// change's whole persist.
+  List<BiliDownloadTask> _lastSnapshot = const [];
 
   /// The folder the audio files land in, created on demand.
   String get _baseDir => '${ref.read(appPathsProvider).music.path}${Platform.pathSeparator}bilimusic';
@@ -167,7 +174,7 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
       }
       _clients.clear();
     });
-    return _readTasks();
+    return _lastSnapshot = _readTasks();
   }
 
   /// The task [id] names, or null.
@@ -202,7 +209,7 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
     final tier = quality ?? ref.read(biliMusicSettingsProvider).downloadQuality;
     final id = '${song.key}:${tier.name}';
     if (state.any((task) => task.id == id && !task.phase.isTerminal)) return false;
-    state = [BiliDownloadTask(id: id, song: song, quality: tier, phase: BiliDownloadPhase.queued), ...state];
+    _publish([BiliDownloadTask(id: id, song: song, quality: tier, phase: BiliDownloadPhase.queued), ...state]);
     _pump();
     _persistSoon();
     return true;
@@ -279,19 +286,19 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
       }
     }
     _cancel(id);
-    state = [
+    _publish([
       for (final task in state)
         if (task.id != id) task,
-    ];
+    ]);
     _persistSoon();
   }
 
   /// Forgets every finished record, keeping the files.
   Future<void> clearFinished() async {
-    state = [
+    _publish([
       for (final task in state)
         if (task.phase != BiliDownloadPhase.done) task,
-    ];
+    ]);
     _persistSoon();
   }
 
@@ -347,10 +354,13 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
     IOSink? sink;
     try {
       final info = await _resolve(found);
-      task = task.copyWith(clearError: true);
       final file = File(found.filePath(_baseDir));
       await Directory(file.parent.path).create(recursive: true);
       final scratch = File('${file.path}.part');
+      // A paused run's sink may still be draining its last buffered bytes;
+      // measuring or appending before they land interleaves byte ranges and
+      // quietly corrupts the part file.
+      await _sinkCloses.remove(id)?.catchError((Object _) {});
       final written = scratch.existsSync() ? scratch.lengthSync() : 0;
       if (_isStopped(id, cancellation)) return;
       client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
@@ -372,6 +382,10 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
       final received = resume ? written : 0;
       final total = resume ? written + response.contentLength : response.contentLength;
       task = task.copyWith(received: received, total: total);
+      // The close (and the discarded part above) can outlast a pause or a
+      // cancel; republishing `running` here would resurrect a row the
+      // viewer already stopped, with no worker left to move it.
+      if (_isStopped(id, cancellation)) return;
       _replace(task);
 
       sink = scratch.openWrite(mode: resume ? FileMode.append : FileMode.write);
@@ -417,7 +431,17 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
       _replace(task.copyWith(phase: BiliDownloadPhase.failed, speed: 0, error: message));
       _persistSoon();
     } finally {
-      unawaited(sink?.close().catchError((Object _) {}));
+      // A local: the field-capture below must not observe the null the
+      // finished run assigns after it.
+      final open = sink;
+      if (open != null) {
+        final draining = open.flush().then<void>((_) => open.close()).catchError((Object _) {});
+        _sinkCloses[id] = draining;
+        unawaited(draining);
+      } else {
+        // The run finished its own flush; the stored drain needs no wait.
+        unawaited(_sinkCloses.remove(id));
+      }
       _cancellations.remove(id);
       _clients.remove(id)?.close(force: true);
       unawaited(_workers.remove(id));
@@ -445,11 +469,18 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
       !identical(_cancellations[id], cancellation) || cancellation.isCompleted;
 
   void _replace(BiliDownloadTask next) {
-    if (!ref.mounted) return;
-    state = [
-      for (final task in state)
+    _publish([
+      for (final task in _lastSnapshot)
         if (task.id == next.id) next else task,
-    ];
+    ]);
+  }
+
+  /// Publishes through the snapshot mirror so every write stays visible to
+  /// the dispose flush even after the container is gone.
+  void _publish(List<BiliDownloadTask> tasks) {
+    _lastSnapshot = tasks;
+    if (!ref.mounted) return;
+    state = tasks;
   }
 
   void _persistSoon() {
@@ -459,34 +490,43 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
 
   Future<void> _persist() async {
     try {
-      await StoragePrefs.setString(kBiliMusicDownloadsKey, jsonEncode([for (final task in state) task.toJson()]));
+      await StoragePrefs.setString(kBiliMusicDownloadsKey, jsonEncode([for (final task in _lastSnapshot) task.toJson()]));
     } on Object {
       // A preference; a closed store loses it.
     }
   }
 
   List<BiliDownloadTask> _readTasks() {
+    final raw = StoragePrefs.getString(kBiliMusicDownloadsKey);
+    if (raw == null || raw.isEmpty) return const [];
+    final Object? decoded;
     try {
-      final raw = StoragePrefs.getString(kBiliMusicDownloadsKey);
-      if (raw == null || raw.isEmpty) return const [];
-      final json = jsonDecode(raw);
-      if (json is! List) return const [];
-      // A restart puts the moving work back in the waiting line: the part
-      // files are still there, and the retry's fresh address carries on.
-      return [
-        for (final entry in json)
-          if (entry is Map)
-            () {
-              final task = BiliDownloadTask.fromJson(Map<String, Object?>.from(entry));
-              return task.copyWith(
-                phase: task.phase == BiliDownloadPhase.running ? BiliDownloadPhase.queued : task.phase,
-                speed: 0,
-              );
-            }(),
-      ];
+      decoded = jsonDecode(raw);
     } on Object {
       return const [];
     }
+    if (decoded is! List) return const [];
+    // One corrupt record drops itself, not the whole queue: rows here carry
+    // finished files' records, so a single mis-typed field must not read as
+    // a wiped library.
+    final tasks = <BiliDownloadTask>[];
+    for (final entry in decoded) {
+      if (entry is! Map) continue;
+      try {
+        final task = BiliDownloadTask.fromJson(Map<String, Object?>.from(entry));
+        // A restart puts the moving work back in the waiting line: the part
+        // files are still there, and the retry's fresh address carries on.
+        tasks.add(
+          task.copyWith(
+            phase: task.phase == BiliDownloadPhase.running ? BiliDownloadPhase.queued : task.phase,
+            speed: 0,
+          ),
+        );
+      } on Object {
+        // The row is skipped.
+      }
+    }
+    return tasks;
   }
 }
 

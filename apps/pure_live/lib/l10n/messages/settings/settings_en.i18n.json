@@ -976,6 +976,7 @@
   "downloadMergeRunning": "Merging {done}/{total}: {name}",
   "downloadMergeDone": "Merged {count} file(s)",
   "downloadMergePartial": "Merged {moved}; {failed} did not finish",
+  "downloadMergeFailed": "Merge failed: the destination folder could not be created, nothing moved",
   "downloadColumnFile": "File",
   "downloadColumnSize": "Size",
   "downloadColumnTime": "Time",

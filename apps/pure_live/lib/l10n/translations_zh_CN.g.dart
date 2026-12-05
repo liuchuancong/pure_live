@@ -1358,9 +1358,6 @@ class Translations$bilimusic$zh_CN {
 	/// zh-CN: '音乐区推荐'
 	String get discoverRecommended => '音乐区推荐';
 
-	/// zh-CN: '音乐热榜'
-	String get discoverRanking => '音乐热榜';
-
 	/// zh-CN: '相关音乐电台'
 	String get discoverRadio => '相关音乐电台';
 
@@ -1439,9 +1436,6 @@ class Translations$bilimusic$zh_CN {
 	/// zh-CN: '离线'
 	String get downloadedBadge => '离线';
 
-	/// zh-CN: '相关推荐'
-	String get relatedSongs => '相关推荐';
-
 	/// zh-CN: '暂无相关推荐'
 	String get noRelated => '暂无相关推荐';
 
@@ -1504,15 +1498,6 @@ class Translations$bilimusic$zh_CN {
 
 	/// zh-CN: '当前播放将停止，队列中的所有曲目将被移除。'
 	String get queueClearConfirmBody => '当前播放将停止，队列中的所有曲目将被移除。';
-
-	/// zh-CN: '接下来播放'
-	String get queueUpNext => '接下来播放';
-
-	/// zh-CN: '已播放'
-	String get queuePlayed => '已播放';
-
-	/// zh-CN: '正在播放'
-	String get queuePlaying => '正在播放';
 
 	/// zh-CN: '播放队列为空'
 	String get queueEmpty => '播放队列为空';
@@ -1595,17 +1580,11 @@ class Translations$bilimusic$zh_CN {
 	/// zh-CN: '在发现、搜索或歌单中点击下载，即可将音频保存到本地离线收听。'
 	String get downloadsEmptyDesc => '在发现、搜索或歌单中点击下载，即可将音频保存到本地离线收听。';
 
-	/// zh-CN: '下载目录'
-	String get downloadsFolder => '下载目录';
-
 	/// zh-CN: '搜索已下载或排队曲目…'
 	String get downloadsSearchHint => '搜索已下载或排队曲目…';
 
 	/// zh-CN: '歌词'
 	String get stageLyrics => '歌词';
-
-	/// zh-CN: '队列'
-	String get stageQueue => '队列';
 
 	/// zh-CN: '相关推荐'
 	String get stageRelated => '相关推荐';
@@ -2294,9 +2273,6 @@ class Translations$hongguo$zh_CN {
 
 	// Translations
 
-	/// zh-CN: '红果短剧'
-	String get title => '红果短剧';
-
 	/// zh-CN: '榜单'
 	String get navRank => '榜单';
 
@@ -2315,9 +2291,6 @@ class Translations$hongguo$zh_CN {
 	/// zh-CN: '全部'
 	String get filterAll => '全部';
 
-	/// zh-CN: '搜索'
-	String get search => '搜索';
-
 	/// zh-CN: '搜索短剧'
 	String get searchHint => '搜索短剧';
 
@@ -2333,9 +2306,6 @@ class Translations$hongguo$zh_CN {
 	/// zh-CN: '红果接口没有应答；请检查网络后重试。'
 	String get serverHint => '红果接口没有应答；请检查网络后重试。';
 
-	/// zh-CN: '红果设置'
-	String get openSettings => '红果设置';
-
 	/// zh-CN: '剧集'
 	String get episodes => '剧集';
 
@@ -2347,12 +2317,6 @@ class Translations$hongguo$zh_CN {
 
 	/// zh-CN: '跳转集数'
 	String get episodesJump => '跳转集数';
-
-	/// zh-CN: '上一组'
-	String get episodesPrevious => '上一组';
-
-	/// zh-CN: '下一组'
-	String get episodesNext => '下一组';
 
 	/// zh-CN: '播放'
 	String get plays => '播放';
@@ -2609,12 +2573,6 @@ class Translations$hongguo$zh_CN {
 	/// zh-CN: '弹幕'
 	String get danmaku => '弹幕';
 
-	/// zh-CN: '弹幕开'
-	String get danmakuOn => '弹幕开';
-
-	/// zh-CN: '弹幕关'
-	String get danmakuOff => '弹幕关';
-
 	/// zh-CN: '在画面上飞行显示本集评论'
 	String get danmakuEnabledDesc => '在画面上飞行显示本集评论';
 
@@ -2672,9 +2630,6 @@ class Translations$hongguo$zh_CN {
 	/// zh-CN: '扫码登录'
 	String get accountQrToggle => '扫码登录';
 
-	/// zh-CN: '评论没有加载出来'
-	String get commentsFailed => '评论没有加载出来';
-
 	/// zh-CN: '全{count}集'
 	String allEpisodesCount({required Object count}) => '全${count}集';
 
@@ -2725,9 +2680,6 @@ class Translations$hongguo$zh_CN {
 
 	/// zh-CN: '完成'
 	String get filterDone => '完成';
-
-	/// zh-CN: '红果号'
-	String get accountId => '红果号';
 
 	/// zh-CN: '红果号：{id}'
 	String accountIdValue({required Object id}) => '红果号：${id}';
@@ -2936,8 +2888,8 @@ class Translations$hongguo$zh_CN {
 	/// zh-CN: '搜索建议'
 	String get searchSuggestions => '搜索建议';
 
-	/// zh-CN: '第 {index: int} 话'
-	String episodeNo({required int index}) => '第 ${index} 话';
+	/// zh-CN: '登录态没有下发，请重试'
+	String get loginSessionMissing => '登录态没有下发，请重试';
 }
 
 // Path: huya
@@ -11528,6 +11480,9 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '已并入 {moved} 个，{failed} 个未完成'
 	String downloadMergePartial({required Object moved, required Object failed}) => '已并入 ${moved} 个，${failed} 个未完成';
 
+	/// zh-CN: '并入失败：目标目录无法创建，文件未移动'
+	String get downloadMergeFailed => '并入失败：目标目录无法创建，文件未移动';
+
 	/// zh-CN: '文件'
 	String get downloadColumnFile => '文件';
 
@@ -15559,7 +15514,6 @@ extension on Translations {
 			'bilimusic.tagLofi' => 'Lo-Fi 助眠',
 			'bilimusic.tagLive' => '现场 Live',
 			'bilimusic.discoverRecommended' => '音乐区推荐',
-			'bilimusic.discoverRanking' => '音乐热榜',
 			'bilimusic.discoverRadio' => '相关音乐电台',
 			'bilimusic.discoverRadioFrom' => ({required String title}) => '基于「${title}」为你延伸',
 			'bilimusic.discoverRadioEmpty' => '先播一首喜欢的歌，电台会自动推荐相似音乐',
@@ -15586,7 +15540,6 @@ extension on Translations {
 			'bilimusic.audioUrlMissing' => '没有拿到可播放的音频地址',
 			'bilimusic.biliPartialFailed' => '部分 B 站内容读取失败，列表可能不全',
 			'bilimusic.downloadedBadge' => '离线',
-			'bilimusic.relatedSongs' => '相关推荐',
 			'bilimusic.noRelated' => '暂无相关推荐',
 			'bilimusic.relatedFailed' => '相关推荐加载失败',
 			'bilimusic.localPlaylists' => '本地歌单',
@@ -15608,9 +15561,6 @@ extension on Translations {
 			'bilimusic.queueClearAll' => '清空队列',
 			'bilimusic.queueClearConfirmTitle' => '清空播放队列？',
 			'bilimusic.queueClearConfirmBody' => '当前播放将停止，队列中的所有曲目将被移除。',
-			'bilimusic.queueUpNext' => '接下来播放',
-			'bilimusic.queuePlayed' => '已播放',
-			'bilimusic.queuePlaying' => '正在播放',
 			'bilimusic.queueEmpty' => '播放队列为空',
 			'bilimusic.queueFilteredEmpty' => '没有匹配的队列曲目',
 			'bilimusic.queueFilteredEmptyDesc' => '换个关键词，或清空筛选框查看全部队列。',
@@ -15638,10 +15588,8 @@ extension on Translations {
 			'bilimusic.downloadsTitle' => 'B站音乐下载',
 			'bilimusic.downloadsEmpty' => '还没有下载任务',
 			'bilimusic.downloadsEmptyDesc' => '在发现、搜索或歌单中点击下载，即可将音频保存到本地离线收听。',
-			'bilimusic.downloadsFolder' => '下载目录',
 			'bilimusic.downloadsSearchHint' => '搜索已下载或排队曲目…',
 			'bilimusic.stageLyrics' => '歌词',
-			'bilimusic.stageQueue' => '队列',
 			'bilimusic.stageRelated' => '相关推荐',
 			'bilimusic.playlistGoneDesc' => '它可能已被删除或设为私密，稍后再来看看。',
 			'common.appTitle' => 'Pure Live',
@@ -15859,26 +15807,21 @@ extension on Translations {
 			'history.limitInvalid' => '请输入大于 0 的整数。',
 			'history.refresh' => '刷新',
 			'history.refreshFailed' => ({required int count}) => '${count} 条记录刷新失败',
-			'hongguo.title' => '红果短剧',
 			'hongguo.navRank' => '榜单',
 			'hongguo.navSearch' => '搜索',
 			'hongguo.genreShortPlay' => '短剧',
 			'hongguo.genreComicSeries' => '漫剧',
 			'hongguo.genreAiSeries' => 'AI短剧',
 			'hongguo.filterAll' => '全部',
-			'hongguo.search' => '搜索',
 			'hongguo.searchHint' => '搜索短剧',
 			'hongguo.searchIdleTitle' => '搜索短剧',
 			'hongguo.searchIdleDescription' => '输入剧名搜索红果的短剧、漫剧和 AI 短剧。',
 			'hongguo.noResultsDescription' => '换个条件再试试。',
 			'hongguo.serverHint' => '红果接口没有应答；请检查网络后重试。',
-			'hongguo.openSettings' => '红果设置',
 			'hongguo.episodes' => '剧集',
 			'hongguo.episodeLabel' => ({required Object index}) => '第${index}集',
 			'hongguo.episodesCount' => ({required Object count}) => '${count}集',
 			'hongguo.episodesJump' => '跳转集数',
-			'hongguo.episodesPrevious' => '上一组',
-			'hongguo.episodesNext' => '下一组',
 			'hongguo.plays' => '播放',
 			'hongguo.followers' => '追剧',
 			'hongguo.todayTag' => '今日',
@@ -15964,8 +15907,6 @@ extension on Translations {
 			'hongguo.loadMore' => '加载更多',
 			'hongguo.anonymousUser' => '红果用户',
 			'hongguo.danmaku' => '弹幕',
-			'hongguo.danmakuOn' => '弹幕开',
-			'hongguo.danmakuOff' => '弹幕关',
 			'hongguo.danmakuEnabledDesc' => '在画面上飞行显示本集评论',
 			'hongguo.danmakuFontSize' => '弹幕字号',
 			'hongguo.danmakuFontSizeDesc' => '评论文字的大小',
@@ -15985,7 +15926,6 @@ extension on Translations {
 			'hongguo.phoneSent' => '验证码已发送到',
 			'hongguo.accountPhoneToggle' => '用手机号登录',
 			'hongguo.accountQrToggle' => '扫码登录',
-			'hongguo.commentsFailed' => '评论没有加载出来',
 			'hongguo.allEpisodesCount' => ({required Object count}) => '全${count}集',
 			'hongguo.filterReset' => '重置',
 			'hongguo.filterNone' => '全部条件',
@@ -16003,7 +15943,6 @@ extension on Translations {
 			'hongguo.filter' => '筛选',
 			'hongguo.filterPanelTitle' => '筛选条件',
 			'hongguo.filterDone' => '完成',
-			'hongguo.accountId' => '红果号',
 			'hongguo.accountIdValue' => ({required Object id}) => '红果号：${id}',
 			'hongguo.copyAccountId' => '复制',
 			'hongguo.copied' => '已复制',
@@ -16019,8 +15958,6 @@ extension on Translations {
 			'hongguo.sleepAfter' => ({required Object minutes}) => '${minutes} 分钟后',
 			'hongguo.sleepMinutes' => ({required Object count}) => '${count} 分钟后',
 			'hongguo.sleepThisEpisode' => '本集播完',
-			_ => null,
-		} ?? switch (path) {
 			'hongguo.sleepAfterEpisodes' => ({required Object count}) => '再播完 ${count} 集',
 			'hongguo.sleepEpisodes' => ({required Object count}) => '再播完 ${count} 集',
 			'hongguo.sleepStopped' => '定时停止已生效 · 观看位置已保存 · 按播放可继续',
@@ -16037,6 +15974,8 @@ extension on Translations {
 			'hongguo.decoderLessonsResetDesc' => ({required Object count}) => '将清除已记住的 ${count} 条解码失败记录，选流恢复按平台声明',
 			'hongguo.decoderResetDone' => ({required Object count}) => '已清除 ${count} 条设备解码记录',
 			'hongguo.favoriteCheck' => '检查更新',
+			_ => null,
+		} ?? switch (path) {
 			'hongguo.favoriteChecking' => ({required Object done, required Object total}) => '检查更新 ${done}/${total}…',
 			'hongguo.favoriteChecked' => ({required Object done, required Object total}) => '已检查 ${done}/${total} 部 · 检查完成',
 			'hongguo.favoriteCheckedSome' => ({required Object done, required Object total, required Object failures}) => '已检查 ${done}/${total} 部 · ${failures} 部失败，稍后可重试',
@@ -16075,7 +16014,7 @@ extension on Translations {
 			'hongguo.reservationsOnlineCount' => ({required int count}) => '${count} 部在线',
 			'hongguo.reservationsUpcomingCount' => ({required int count}) => '${count} 部待播',
 			'hongguo.searchSuggestions' => '搜索建议',
-			'hongguo.episodeNo' => ({required int index}) => '第 ${index} 话',
+			'hongguo.loginSessionMissing' => '登录态没有下发，请重试',
 			'huya.home' => '首页',
 			'huya.browse' => '分类',
 			'huya.channels' => '频道',
@@ -16533,8 +16472,6 @@ extension on Translations {
 			'music.settingsPlayback' => '音源与播放',
 			'music.settingsList' => '列表',
 			'music.settingsInterface' => '界面设置',
-			_ => null,
-		} ?? switch (path) {
 			'music.uiBlurredBackdrop' => '播放页模糊背景',
 			'music.uiBlurredBackdropDesc' => '播放详情页以当前歌曲的封面放大模糊作为背景',
 			'music.playerMode' => '默认播放器模式',
@@ -16551,6 +16488,8 @@ extension on Translations {
 			'music.spectrumStyleCircle' => '圆形',
 			'music.spectrumStyleWave' => '波形',
 			'music.uiReset' => '恢复默认显示',
+			_ => null,
+		} ?? switch (path) {
 			'music.uiResetDesc' => '重新显示上面关闭的全部界面元素',
 			'music.searchTypeGroup' => '搜索类型',
 			'music.searchTypeSongs' => '歌曲',
@@ -17047,8 +16986,6 @@ extension on Translations {
 			'music.eqFxVocalDesc' => '3 kHz 人声凸起，同时收 300 Hz 浑浊段。',
 			'music.eqFxWidth' => '立体声拓宽',
 			'music.eqFxWidthDesc' => 'stereotools 抬高侧声道电平，中央声像不动。',
-			_ => null,
-		} ?? switch (path) {
 			'music.eqFxSurround' => '环境声场',
 			'music.eqFxSurroundDesc' => 'haas 交叉延迟伪环绕。',
 			'music.eqFxDynamics' => '动态压缩与限幅',
@@ -17065,6 +17002,8 @@ extension on Translations {
 			'music.eqMeterNote' => '响度表（M=400ms 瞬时，S=3s 短期），不是 FFT 频谱——mpv 不提供原始频谱。',
 			'music.eqNodesTitle' => '参数均衡器',
 			'music.eqNodesAdd' => '添加节点',
+			_ => null,
+		} ?? switch (path) {
 			'music.eqNodeFrequency' => '频率',
 			'music.eqNodeQ' => 'Q 值',
 			'music.eqNodeEnabled' => '启用节点',
@@ -17561,8 +17500,6 @@ extension on Translations {
 			'recorder.scheduleDayFri' => '五',
 			'recorder.scheduleDaySat' => '六',
 			'recorder.scheduleDaySun' => '日',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.scheduleSaved' => '定时窗口已保存',
 			'recorder.startNowStarted' => '已开始录制',
 			'recorder.startNowOffline' => '直播间未开播',
@@ -17579,6 +17516,8 @@ extension on Translations {
 			'recorder.addArm' => '加入等待',
 			'recorder.addArmed' => ({required int seconds}) => '已加入等待，每 ${seconds} 秒检查一次开播',
 			'recorder.addAlreadyRecording' => '这个房间已在录制中',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.stateFileDeleted' => '文件已删除',
 			'recorder.warningFileDeleted' => '视频文件已在预览中删除；任务目录里的弹幕与分段仍保留',
 			'recorder.filterPaused' => '已暂停',
@@ -18075,8 +18014,6 @@ extension on Translations {
 			'settings.themeSeedDescription' => '用于按钮、选中态和强调色。',
 			'settings.themeSeedDynamic' => '跟随系统动态取色',
 			'settings.themeSeedDynamicDescription' => '开启时由系统取色，关闭可自选。',
-			_ => null,
-		} ?? switch (path) {
 			'settings.dynamicColor' => '动态取色',
 			'settings.dynamicColorDescription' => '用系统壁纸或强调色生成主题。',
 			'settings.themeColorTitle' => '主题色',
@@ -18093,6 +18030,8 @@ extension on Translations {
 			'settings.seedForest' => '森绿',
 			'settings.seedIndigo' => '靛蓝',
 			'settings.corners' => '圆角',
+			_ => null,
+		} ?? switch (path) {
 			'settings.cornersStandard' => '标准',
 			'settings.cornersSharp' => '锐利',
 			'settings.cornersSoft' => '柔和',
@@ -18589,8 +18528,6 @@ extension on Translations {
 			'settings.videoSyncDesc' => '显示重采样最平滑，更吃 GPU。',
 			'settings.videoSyncAudio' => '音频时钟（mpv 默认）',
 			'settings.videoSyncDisplayResample' => '显示重采样（最平滑，吃 GPU）',
-			_ => null,
-		} ?? switch (path) {
 			'settings.videoSyncDisplayResampleVdrop' => '显示重采样 + 视频丢帧',
 			'settings.videoSyncDisplayResampleDrop' => '显示重采样 + 整帧丢弃',
 			'settings.videoSyncDisplayAdrop' => '显示时钟 + 音频丢样',
@@ -18607,6 +18544,8 @@ extension on Translations {
 			'settings.scaleEwaLanczos' => 'EWA Lanczos',
 			'settings.scaleSpline36' => 'Spline36',
 			'settings.scaleSpline16' => 'Spline16（快）',
+			_ => null,
+		} ?? switch (path) {
 			'settings.scaleCatmullRom' => 'Catmull-Rom',
 			'settings.scaleMitchell' => 'Mitchell',
 			'settings.scaleHermite' => 'Hermite（柔和）',
@@ -18913,6 +18852,7 @@ extension on Translations {
 			'settings.downloadMergeRunning' => ({required Object done, required Object total, required Object name}) => '正在并入 ${done}/${total}：${name}',
 			'settings.downloadMergeDone' => ({required Object count}) => '已并入 ${count} 个文件',
 			'settings.downloadMergePartial' => ({required Object moved, required Object failed}) => '已并入 ${moved} 个，${failed} 个未完成',
+			'settings.downloadMergeFailed' => '并入失败：目标目录无法创建，文件未移动',
 			'settings.downloadColumnFile' => '文件',
 			'settings.downloadColumnSize' => '大小',
 			'settings.downloadColumnTime' => '时间',
@@ -19103,8 +19043,6 @@ extension on Translations {
 			'settings.storageFolderPickFailed' => '无法选择下载目录',
 			'settings.storageFolderPermissionHint' => '所选目录无法写入：请授予存储权限，或改用默认目录。',
 			'settings.chatPanelWidth' => '栏宽',
-			_ => null,
-		} ?? switch (path) {
 			'settings.twitchLanguages' => 'Twitch 目录语言',
 			'settings.twitchLanguagesDesc' => '只显示所选语言的直播；不选则显示全部。',
 			'settings.twitchAllLanguages' => '全部语言',
@@ -19120,6 +19058,8 @@ extension on Translations {
 			'settings.twitchLanguage_fr' => '法语',
 			'settings.twitchLanguage_ru' => '俄语',
 			'settings.twitchLanguage_it' => '意大利语',
+			_ => null,
+		} ?? switch (path) {
 			'settings.twitchLanguage_th' => '泰语',
 			'settings.twitchLanguage_vi' => '越南语',
 			'settings.twitchLanguage_id' => '印度尼西亚语',
@@ -19617,8 +19557,6 @@ extension on Translations {
 			'vod.pgcAnime' => '番剧',
 			'vod.pgcMovie' => '电影',
 			'vod.pgcDocumentary' => '纪录片',
-			_ => null,
-		} ?? switch (path) {
 			'vod.pgcGuochuang' => '国创',
 			'vod.pgcTv' => '电视剧',
 			'vod.pgcVariety' => '综艺',
@@ -19634,6 +19572,8 @@ extension on Translations {
 			'vod.sortDm' => '弹幕多',
 			'vod.sortStow' => '收藏多',
 			'vod.duration' => '时长',
+			_ => null,
+		} ?? switch (path) {
 			'vod.durationAny' => '全部时长',
 			'vod.durationUnder10' => '10 分钟以下',
 			'vod.duration10to30' => '10–30 分钟',
