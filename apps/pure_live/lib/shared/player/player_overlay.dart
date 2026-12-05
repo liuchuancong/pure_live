@@ -383,9 +383,10 @@ final class PlayerPanelTile extends StatelessWidget {
       builder: (context, states, _) {
         final focused = states.contains(WidgetState.focused);
         final lit = states.contains(WidgetState.hovered) || focused;
-        // The dark the card itself is cut from, for the words on a lit tile.
+        // The dark the card itself is cut from, for the words on a lit tile —
+        // the menu plate's own value held opaque.
         final ink = selected
-            ? const Color(0xFF131519)
+            ? OnVideoColors.menuPlate.withValues(alpha: 1)
             : mark == PlayerPanelTileMark.watched
             ? OnVideoColors.inkSubtle
             : OnVideoColors.inkMuted;

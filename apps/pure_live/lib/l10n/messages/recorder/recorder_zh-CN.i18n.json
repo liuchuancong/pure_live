@@ -84,6 +84,7 @@
   "mergeRunning": "正在并入 {done}/{total}：{name}",
   "mergeDone": "已并入 {count: int} 个录像",
   "mergePartial": "已并入 {moved: int} 个，{failed: int} 个未完成",
+  "mergeFailed": "合并中断，未能全部完成",
   "caCustomTitle": "自定义 CA 证书",
   "caCustomDesc": "未设置：录制使用应用内置的 Mozilla 根证书。选择自己的证书束（PEM 文本）可在不关闭校验的前提下信任企业根或自签链路。",
   "caCustomPicked": "正在使用：{name}",

@@ -2474,6 +2474,7 @@ class _Translations$recorder$en extends Translations$recorder$zh_CN {
 	@override String mergeRunning({required Object done, required Object total, required Object name}) => 'Merging ${done}/${total}: ${name}';
 	@override String mergeDone({required int count}) => 'Merged ${count} recording(s)';
 	@override String mergePartial({required int moved, required int failed}) => 'Merged ${moved}; ${failed} did not finish';
+	@override String get mergeFailed => 'The merge stopped early; not every take was brought over';
 	@override String get caCustomTitle => 'Custom CA bundle';
 	@override String get caCustomDesc => 'Not set: recordings trust the bundled Mozilla store. Picking your own bundle (PEM text) trusts a corporate root or a self-signed chain without switching verification off.';
 	@override String caCustomPicked({required Object name}) => 'In use: ${name}';
@@ -7614,6 +7615,7 @@ extension on TranslationsEn {
 			'recorder.mergeRunning' => ({required Object done, required Object total, required Object name}) => 'Merging ${done}/${total}: ${name}',
 			'recorder.mergeDone' => ({required int count}) => 'Merged ${count} recording(s)',
 			'recorder.mergePartial' => ({required int moved, required int failed}) => 'Merged ${moved}; ${failed} did not finish',
+			'recorder.mergeFailed' => 'The merge stopped early; not every take was brought over',
 			'recorder.caCustomTitle' => 'Custom CA bundle',
 			'recorder.caCustomDesc' => 'Not set: recordings trust the bundled Mozilla store. Picking your own bundle (PEM text) trusts a corporate root or a self-signed chain without switching verification off.',
 			'recorder.caCustomPicked' => ({required Object name}) => 'In use: ${name}',
@@ -7772,9 +7774,9 @@ extension on TranslationsEn {
 			'recorder.addTitle' => 'Add recording',
 			'recorder.addBodyLive' => ({required String title}) => '“${title}” is live. Start recording now?',
 			'recorder.addBodyOffline' => ({required String title}) => '“${title}” is offline. Add it to the waiting list and record once it goes live?',
-			'recorder.addStartNow' => 'Start recording',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.addStartNow' => 'Start recording',
 			'recorder.addArm' => 'Add to waiting',
 			'recorder.addArmed' => ({required int seconds}) => 'Added to waiting; checked every ${seconds} seconds',
 			'recorder.addAlreadyRecording' => 'This room is already being recorded',
@@ -8286,9 +8288,9 @@ extension on TranslationsEn {
 			'settings.seedBlue' => 'Blue',
 			'settings.seedNavy' => 'Navy',
 			'settings.seedGraphite' => 'Graphite',
-			'settings.seedOxblood' => 'Oxblood',
 			_ => null,
 		} ?? switch (path) {
+			'settings.seedOxblood' => 'Oxblood',
 			'settings.seedForest' => 'Forest',
 			'settings.seedIndigo' => 'Indigo',
 			'settings.corners' => 'Corners',
@@ -8800,9 +8802,9 @@ extension on TranslationsEn {
 			'settings.scaleKernel' => 'Scale kernel',
 			'settings.scaleKernelDesc' => 'Resampler used when upscaling the picture.',
 			'settings.scaleLanczos' => 'Lanczos (balanced)',
-			'settings.scaleEwaLanczosSharp' => 'EWA Lanczos Sharp (sharpest, heavy)',
 			_ => null,
 		} ?? switch (path) {
+			'settings.scaleEwaLanczosSharp' => 'EWA Lanczos Sharp (sharpest, heavy)',
 			'settings.scaleEwaLanczos4Sharpest' => 'EWA Lanczos 4 Sharpest (with interpolation)',
 			'settings.scaleEwaLanczos' => 'EWA Lanczos',
 			'settings.scaleSpline36' => 'Spline36',
@@ -9314,9 +9316,9 @@ extension on TranslationsEn {
 			'settings.twitchLanguage_ko' => 'Korean',
 			'settings.twitchLanguage_ja' => 'Japanese',
 			'settings.twitchLanguage_es' => 'Spanish',
-			'settings.twitchLanguage_pt' => 'Portuguese',
 			_ => null,
 		} ?? switch (path) {
+			'settings.twitchLanguage_pt' => 'Portuguese',
 			'settings.twitchLanguage_de' => 'German',
 			'settings.twitchLanguage_fr' => 'French',
 			'settings.twitchLanguage_ru' => 'Russian',
@@ -9828,9 +9830,9 @@ extension on TranslationsEn {
 			'vod.pictureOnly' => 'Picture only',
 			'vod.sort' => 'Sort',
 			'vod.sortTotalrank' => 'Relevance',
-			'vod.sortClick' => 'Most played',
 			_ => null,
 		} ?? switch (path) {
+			'vod.sortClick' => 'Most played',
 			'vod.sortPubdate' => 'Newest',
 			'vod.sortDm' => 'Most danmaku',
 			'vod.sortStow' => 'Most favourited',

@@ -110,7 +110,17 @@ final class RecordChatWriter {
   Future<void> _openFiles() async {
     for (final format in _formats) {
       final file = File('$_base.${format.extension}');
-      final handle = await file.open(mode: FileMode.write);
+      final RandomAccessFile handle;
+      try {
+        handle = await file.open(mode: FileMode.write);
+      } on Object {
+        // The formats already opened before this one failed stay in
+        // _handles with no writer to close them — on Windows a locked
+        // sidecar later blocks the take directory's rename — so the whole
+        // set closes before the failure leaves.
+        await _closeAll();
+        rethrow;
+      }
       try {
         final header = switch (format) {
           DanmakuFormat.xml => _xmlHeader,
@@ -123,9 +133,22 @@ final class RecordChatWriter {
         _handles[format] = handle;
       } on Object {
         await handle.close();
+        await _closeAll();
         rethrow;
       }
     }
+  }
+
+  /// Closes every handle opened so far (idempotent per map state).
+  Future<void> _closeAll() async {
+    for (final handle in _handles.values) {
+      try {
+        await handle.close();
+      } on Object {
+        // A handle already gone owns nothing to release.
+      }
+    }
+    _handles.clear();
   }
 
   /// Writes the entries added since the last flush.

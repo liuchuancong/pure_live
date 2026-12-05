@@ -304,11 +304,18 @@ final class _FloatingRoomPlayerViewState extends ConsumerState<FloatingRoomPlaye
     final maxWidth = math.min(screen.width - 16, math.max(220, (screen.height - 16) * ratio)).toDouble();
     final width = inWindow ? screen.width : (_width ?? base * scale).clamp(200, math.max(200, maxWidth)).toDouble();
     final height = inWindow ? screen.height : width / ratio;
-    final maxX = inWindow ? 0.0 : math.max(0, screen.width - width - 8).toDouble();
-    final maxY = inWindow ? 0.0 : math.max(0, screen.height - height - 8).toDouble();
+    // The overlay spans the whole screen, system bars included. Keeping the
+    // home corner and the drag range inside the safe area: on a phone the
+    // default bottom-right landing would put the 44px drag band under the
+    // status bar's notch and the resize corner under the gesture bar, where
+    // neither can be reached. (Both bounds keep min ≤ max so clamp never
+    // throws on a window wider than the inset leaves.)
+    final insets = MediaQuery.paddingOf(context);
+    final maxX = inWindow ? 0.0 : math.max(insets.left, screen.width - width - 8 - insets.right);
+    final maxY = inWindow ? 0.0 : math.max(insets.top, screen.height - height - 8 - insets.bottom);
     final origin = _origin ?? Offset(maxX, maxY);
-    final left = inWindow ? 0.0 : origin.dx.clamp(0, maxX).toDouble();
-    final top = inWindow ? 0.0 : origin.dy.clamp(0, maxY).toDouble();
+    final left = inWindow ? 0.0 : math.max(insets.left, math.min(origin.dx, maxX));
+    final top = inWindow ? 0.0 : math.max(insets.top, math.min(origin.dy, maxY));
 
     return Stack(
       fit: StackFit.expand,

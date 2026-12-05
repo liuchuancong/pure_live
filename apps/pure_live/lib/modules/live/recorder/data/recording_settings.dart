@@ -315,7 +315,11 @@ final class RecordingSettingsController extends Notifier<RecordingSettings> {
       verifyOutput: _storedBool('recorder.verify') ?? true,
       restartLimit: (_storedInt('recorder.restartLimit') ?? 5).clamp(0, 20),
       restartBackoffSeconds: (_storedInt('recorder.restartBackoff') ?? 30).clamp(5, 120),
-      stallTimeoutSeconds: (_storedInt('recorder.stallTimeout') ?? 30).clamp(10, 600),
+      // The read clamps to the slider's own band (10..300): a backup that
+      // carried a wider value would show its number while the knob sat
+      // pinned at the ceiling, and the first touch would silently rewrite
+      // it — the same slider-band contract every other key here keeps.
+      stallTimeoutSeconds: (_storedInt('recorder.stallTimeout') ?? 30).clamp(10, 300),
       diskWatermarkMb: _storedDiskWatermark() ?? RecordingSettings.defaults.diskWatermarkMb,
       maxTasks: _storedMaxTasks() ?? 3,
       container:
@@ -640,7 +644,9 @@ final class RecordingSettingsController extends Notifier<RecordingSettings> {
 
   /// Changes how long silence counts as a stalled stream.
   set stallTimeoutSeconds(int seconds) {
-    final clamped = seconds.clamp(10, 600);
+    // The read clamps to the slider's own band (10..300), same contract as
+    // the backoff above.
+    final clamped = seconds.clamp(10, 300);
     state = state.copyWith(stallTimeoutSeconds: clamped);
     unawaited(_write('recorder.stallTimeout', clamped));
   }

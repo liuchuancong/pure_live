@@ -157,9 +157,9 @@ String formatRecordingMoment(DateTime utc) {
 /// a finished recording can honestly answer with.
 String formatRecordingBitrate(int bytes, Duration duration) {
   if (bytes <= 0 || duration.inSeconds <= 0) return '';
-  final kbps = bytes * 8 / duration.inSeconds;
+  final bps = bytes * 8 / duration.inSeconds;
   // A wide take passes a gigabit a second; four digits of Mbps read worse
   // than the unit above them.
-  if (kbps >= 1000000) return '${(kbps / 1000000).toStringAsFixed(1)} Gbps';
-  return kbps >= 1000 ? '${(kbps / 1000).toStringAsFixed(1)} Mbps' : '${kbps.round()} kbps';
+  if (bps >= 1000000000) return '${(bps / 1000000000).toStringAsFixed(1)} Gbps';
+  return bps >= 1000000 ? '${(bps / 1000000).toStringAsFixed(1)} Mbps' : '${(bps / 1000).round()} kbps';
 }

@@ -762,14 +762,19 @@ final class RecorderEngine {
       await session.quiet();
       _sessions.remove(task.id);
       _notifySessionChange();
-      await repo.setEnded(
-        task.id,
-        RecordingTaskState.failed,
-        expectedStartedAt: sessionTask.startedAt,
-        errorText: _errorOf(error),
-      );
+      try {
+        await repo.setEnded(
+          task.id,
+          RecordingTaskState.failed,
+          expectedStartedAt: sessionTask.startedAt,
+          errorText: _errorOf(error),
+        );
+      } on Object {
+        // The store is failing wholesale; the boot recovery settles the row.
+        // Skipping the write must not skip the claim release below.
+      }
       await releaseRecordingClaim(session.claim);
-      unawaited(manager.dispose());
+      unawaited(_disposeManager(session));
       appLog
           .forCategory('recorder')
           .error(
@@ -810,7 +815,7 @@ final class RecorderEngine {
         // The store is failing wholesale; the boot recovery settles the row.
       }
       await releaseRecordingClaim(session.claim);
-      unawaited(manager.dispose());
+      unawaited(_disposeManager(session));
       appLog
           .forCategory('recorder')
           .error(
@@ -1403,10 +1408,18 @@ final class RecorderEngine {
     var warning = initialWarning;
     var lowDisk = initialWarning == 'disk-low';
     if (!lowDisk && diskWatermarkMb > 0) {
-      final free = await FfmpegDiskSpace.probe(root.path);
-      if (free != null && free < diskWatermarkMb * 1024 * 1024) {
-        lowDisk = true;
-        warning = 'disk-low';
+      // Inside its own net: the probe throws when the disk layer cannot
+      // answer (the same guard `_checkFreeSpace` keeps), and a throw here —
+      // before the try below — would leak the finalize lock and pin the
+      // row in postProcessing with no release path.
+      try {
+        final free = await FfmpegDiskSpace.probe(root.path);
+        if (free != null && free < diskWatermarkMb * 1024 * 1024) {
+          lowDisk = true;
+          warning = 'disk-low';
+        }
+      } on Object {
+        // An unknown disk state keeps the take's own warning.
       }
     }
     var released = false;
@@ -1754,10 +1767,19 @@ final class RecorderEngine {
       // if the path in it says it lives elsewhere.
       if (isRecording(task.id) || task.postProcessing) continue;
       onProgress?.call(index, tasks.length, _roomLabel(task));
-      if (await _moveOneTake(task, root, repo, cancelled: cancelled)) {
-        moved++;
-      } else {
+      try {
+        if (await _moveOneTake(task, root, repo, cancelled: cancelled)) {
+          moved++;
+        } else {
+          failed++;
+        }
+      } on Object catch (error) {
+        // One take whose row write died (a closed store) must not abort the
+        // whole batch — the rest still move, and the page reports what did.
+        // A rename that landed while the re-point failed leaves the row on
+        // the old path: the next round lists the take again and retries.
         failed++;
+        appLog.forCategory('recorder').warning('take move failed', fields: {'task': task.id, 'error': '$error'});
       }
     }
     onProgress?.call(tasks.length, tasks.length, '');

@@ -6989,6 +6989,9 @@ class Translations$recorder$zh_CN {
 	/// zh-CN: '已并入 {moved: int} 个，{failed: int} 个未完成'
 	String mergePartial({required int moved, required int failed}) => '已并入 ${moved} 个，${failed} 个未完成';
 
+	/// zh-CN: '合并中断，未能全部完成'
+	String get mergeFailed => '合并中断，未能全部完成';
+
 	/// zh-CN: '自定义 CA 证书'
 	String get caCustomTitle => '自定义 CA 证书';
 
@@ -17370,6 +17373,7 @@ extension on Translations {
 			'recorder.mergeRunning' => ({required Object done, required Object total, required Object name}) => '正在并入 ${done}/${total}：${name}',
 			'recorder.mergeDone' => ({required int count}) => '已并入 ${count} 个录像',
 			'recorder.mergePartial' => ({required int moved, required int failed}) => '已并入 ${moved} 个，${failed} 个未完成',
+			'recorder.mergeFailed' => '合并中断，未能全部完成',
 			'recorder.caCustomTitle' => '自定义 CA 证书',
 			'recorder.caCustomDesc' => '未设置：录制使用应用内置的 Mozilla 根证书。选择自己的证书束（PEM 文本）可在不关闭校验的前提下信任企业根或自签链路。',
 			'recorder.caCustomPicked' => ({required Object name}) => '正在使用：${name}',
@@ -17527,9 +17531,9 @@ extension on Translations {
 			'recorder.addTitle' => '添加录制',
 			'recorder.addBodyLive' => ({required String title}) => '「${title}」正在直播，立即开始录制？',
 			'recorder.addBodyOffline' => ({required String title}) => '「${title}」未开播，加入等待列表，开播后自动开始录制？',
-			'recorder.addStartNow' => '开始录制',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.addStartNow' => '开始录制',
 			'recorder.addArm' => '加入等待',
 			'recorder.addArmed' => ({required int seconds}) => '已加入等待，每 ${seconds} 秒检查一次开播',
 			'recorder.addAlreadyRecording' => '这个房间已在录制中',
@@ -18041,9 +18045,9 @@ extension on Translations {
 			'settings.seedBlue' => '蓝',
 			'settings.seedNavy' => '藏青',
 			'settings.seedGraphite' => '石墨',
-			'settings.seedOxblood' => '绛红',
 			_ => null,
 		} ?? switch (path) {
+			'settings.seedOxblood' => '绛红',
 			'settings.seedForest' => '森绿',
 			'settings.seedIndigo' => '靛蓝',
 			'settings.corners' => '圆角',
@@ -18555,9 +18559,9 @@ extension on Translations {
 			'settings.scaleKernel' => '缩放算法',
 			'settings.scaleKernelDesc' => '放大画面时的重采样算法。',
 			'settings.scaleLanczos' => 'Lanczos（均衡推荐）',
-			'settings.scaleEwaLanczosSharp' => 'EWA Lanczos Sharp（锐利，吃 GPU）',
 			_ => null,
 		} ?? switch (path) {
+			'settings.scaleEwaLanczosSharp' => 'EWA Lanczos Sharp（锐利，吃 GPU）',
 			'settings.scaleEwaLanczos4Sharpest' => 'EWA Lanczos 4 Sharpest（配合插帧）',
 			'settings.scaleEwaLanczos' => 'EWA Lanczos',
 			'settings.scaleSpline36' => 'Spline36',
@@ -19069,9 +19073,9 @@ extension on Translations {
 			'settings.twitchLanguage_ko' => '韩语',
 			'settings.twitchLanguage_ja' => '日语',
 			'settings.twitchLanguage_es' => '西班牙语',
-			'settings.twitchLanguage_pt' => '葡萄牙语',
 			_ => null,
 		} ?? switch (path) {
+			'settings.twitchLanguage_pt' => '葡萄牙语',
 			'settings.twitchLanguage_de' => '德语',
 			'settings.twitchLanguage_fr' => '法语',
 			'settings.twitchLanguage_ru' => '俄语',
@@ -19583,9 +19587,9 @@ extension on Translations {
 			'vod.pictureOnly' => '仅画面',
 			'vod.sort' => '排序',
 			'vod.sortTotalrank' => '综合',
-			'vod.sortClick' => '播放多',
 			_ => null,
 		} ?? switch (path) {
+			'vod.sortClick' => '播放多',
 			'vod.sortPubdate' => '最新',
 			'vod.sortDm' => '弹幕多',
 			'vod.sortStow' => '收藏多',

@@ -203,6 +203,10 @@ final class RecordingLiveMonitor {
           task.enabled,
           task.state.name,
           task.startedAt.toUtc().toIso8601String(),
+          // The requested quality is part of what a start consumes: a
+          // quality edit arms the clock at once instead of waiting out the
+          // next tick to pick it up.
+          task.quality,
           task.scheduleEnabled,
           task.checkSeconds,
           task.checkBackoff,

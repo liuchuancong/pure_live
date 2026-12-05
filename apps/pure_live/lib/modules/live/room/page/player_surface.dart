@@ -621,6 +621,9 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
   final Map<_Picker, GlobalKey> _pickerAnchors = {
     for (final picker in _Picker.values) picker: GlobalKey(debugLabel: 'room-picker-${picker.name}'),
   };
+  // One-shot guard for the close-an-unanchored-picker escape (see
+  // _pickerAnchor in player_surface_pickers.dart).
+  bool _pickerUnanchored = false;
 
   /// Shows the bar and, while the stream plays, lets it settle away again.
   ///

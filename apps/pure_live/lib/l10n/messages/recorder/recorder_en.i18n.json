@@ -83,6 +83,7 @@
   "mergeRunning": "Merging {done}/{total}: {name}",
   "mergeDone": "Merged {count: int} recording(s)",
   "mergePartial": "Merged {moved: int}; {failed: int} did not finish",
+  "mergeFailed": "The merge stopped early; not every take was brought over",
   "caCustomTitle": "Custom CA bundle",
   "caCustomDesc": "Not set: recordings trust the bundled Mozilla store. Picking your own bundle (PEM text) trusts a corporate root or a self-signed chain without switching verification off.",
   "caCustomPicked": "In use: {name}",

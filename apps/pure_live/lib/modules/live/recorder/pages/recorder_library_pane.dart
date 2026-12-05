@@ -1201,16 +1201,33 @@ final class _DayHeader extends StatelessWidget {
                 size: 15,
                 color: hovered ? colors.text : colors.textMuted,
               ),
-              Text(title, style: theme.typography.bodyStrong.copyWith(color: colors.text)),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  color: colors.control,
-                  borderRadius: BorderRadius.circular(DsRadii.pill),
-                  border: Border.all(color: colors.border),
+              // Both bounded: at a large text scale an unbounded title and
+              // summary pill would push the trailing line out of the row
+              // entirely (the pill's words compress first).
+              Flexible(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.typography.bodyStrong.copyWith(color: colors.text),
                 ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: 2),
-                  child: Text(summary, style: theme.typography.caption.copyWith(color: colors.textMuted)),
+              ),
+              Flexible(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: colors.control,
+                    borderRadius: BorderRadius.circular(DsRadii.pill),
+                    border: Border.all(color: colors.border),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: 2),
+                    child: Text(
+                      summary,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.typography.caption.copyWith(color: colors.textMuted),
+                    ),
+                  ),
                 ),
               ),
               Expanded(child: DsLine(color: colors.border)),
@@ -1566,6 +1583,10 @@ final class _FileManagerRowState extends ConsumerState<_FileManagerRow> {
                   formatRecordingMoment(take.takenAt),
                   textAlign: TextAlign.end,
                   maxLines: 1,
+                  // Said instead of the default clip: a large text scale
+                  // would silently cut the minute digits off an unmarked
+                  // date, reading "12-05 14:" as a full stamp.
+                  overflow: TextOverflow.ellipsis,
                   style: theme.typography.numeric(theme.typography.caption.copyWith(color: colors.textMuted)),
                 ),
               ),

@@ -115,7 +115,9 @@ final class _ChatLine extends ConsumerWidget {
     final superChat = message.type == LiveMessageType.superChat && message.payload is LiveSuperChatMessage
         ? message.payload! as LiveSuperChatMessage
         : null;
-    final replayed = message.messageId.startsWith('local-replay-');
+    // The message's own backlog mark: no code mints the `local-replay-` id
+    // prefix this check used to read, so replayed lines never wore the tag.
+    final replayed = message.replayed;
     final words = gift == null ? message.text : giftSentenceText(t, gift, anchorName);
     // The room's own notices (the platform's notice and system lines) sit
     // apart from the conversation: centred, quiet, no "系统:" voice. A chat

@@ -835,10 +835,14 @@ Future<void> toggleRoomAutoRecord(BuildContext context, WidgetRef ref, LiveRoom 
             coverUrl: coverUrl.isEmpty ? task.coverUrl : coverUrl,
             state: RecordingTaskState.waiting,
           );
+    // Read before the await: this panel can be torn down while the task
+    // row is being written, and a disposed WidgetRef must not be reached
+    // for the immediate check below.
+    final monitor = ref.read(recordingLiveMonitorProvider);
     await tasks.add(armed);
     // Ask for a check right away so a room already on air starts recording
     // immediately rather than waiting out the first poll interval.
-    unawaited(ref.read(recordingLiveMonitorProvider).checkNow());
+    unawaited(monitor.checkNow());
   }
   if (!context.mounted) return;
   showDsToast(

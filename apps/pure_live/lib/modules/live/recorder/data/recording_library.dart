@@ -1,4 +1,4 @@
-import 'dart:io' show Directory, File, FileStat, FileSystemEntity, FileSystemEntityType;
+import 'dart:io' show Directory, File, FileStat, FileSystemEntity, FileSystemEntityType, RandomAccessFile;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_core_recording_ffmpeg/media_core_recording_ffmpeg.dart' show FfmpegRecordArguments;
@@ -9,6 +9,8 @@ import 'package:pure_live/modules/live/recorder/data/recording_repository.dart' 
 import 'package:pure_live/modules/live/recorder/data/recording_task.dart'
     show RecordingTask, RecordingTaskState, kIptvRecordingKind, kLiveRecordingKind, recordingKindOf;
 import 'package:pure_live/modules/live/recorder/engine/recorder_engine.dart' show recorderEngineProvider;
+import 'package:pure_live/modules/live/recorder/engine/recording_claim.dart'
+    show acquireRecordingClaim, releaseRecordingClaim;
 
 /// The folder-name marker the recorder leaves in the root it owns; it is not a
 /// take and never belongs in the library.
@@ -179,10 +181,25 @@ final class RecordingLibraryController extends AsyncNotifier<List<RecordingTake>
       final engine = ref.read(recorderEngineProvider);
       if (engine.isRecording(task.id) || engine.isPostProcessing(task.id)) return false;
     }
-    if (!await _deletePath(take.folder)) {
-      final file = take.filePath;
-      // A hand-dropped clip under the root is a file, not a take folder.
-      if (file == null || !await _deletePath(file)) return false;
+    // Held across the delete, the task's claim is the same probe the boot
+    // recovery uses: a monitor tick that arms this room while the checks
+    // above run would take the claim before its engine.start, and a delete
+    // without the probe would still pull the fresh writer's folder out.
+    // (A claim that cannot be taken means a window — this one included,
+    // across processes — is capturing: refuse.)
+    RandomAccessFile? probe;
+    if (task != null) {
+      probe = await acquireRecordingClaim(ref.read(appPathsProvider).recordingClaims, task.id);
+      if (probe == null) return false;
+    }
+    try {
+      if (!await _deletePath(take.folder)) {
+        final file = take.filePath;
+        // A hand-dropped clip under the root is a file, not a take folder.
+        if (file == null || !await _deletePath(file)) return false;
+      }
+    } finally {
+      await releaseRecordingClaim(probe);
     }
     if (refreshTree) await refresh();
     return true;

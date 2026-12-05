@@ -77,6 +77,110 @@ room_switcher_panel/recorder_library_pane）+ room_controller 合流块；并行
 5+ 文件（floating_room_player/player_overlay/recording_indicator/room_chat_line/room_record_tab/
 recording_preview/player_surface/player_surface_pickers）未暂存，其 analyze 残留与本节如实分工。
 
+### 并行执行器收口补记（同窗口后半批，收口 commit 落地）
+
+审查方式：9 个并行只读代理分片通读 iptv play+zapper(6.1k)/iptv pages+views(3.4k)/iptv
+controllers+data(2k)/multiview 全部(5.3k)/recorder pages(5.3k)/recorder engine+data(5.5k)/
+room controller+player(4.6k)/room page+more(7k)/room chat+弹幕(2.5k) 共 ~49k 行，逐项以现行磁盘
+代码核实后动手；上节与本节在同一轮次窗口内分两笔 commit（本节系其收口笔）。
+
+**recorder 引擎与数据层（P2×3、P3×5）**
+
+- **P2** `formatRecordingBitrate` 码率单位错 1000 倍（`bytes*8/s` 是 bit/s 却按 kbit/s 分档，
+  1 Mbps 的流显示 "4.0 Gbps"）→ bps 按亿/百万/千分档（详情面板与录制卡两消费方随迁）。
+- **P2** `start()` 第一失败路径 `repo.setEnded` 裸 await（store 整体失效时跳过 claim 释放与
+  manager 销毁，该任务此后 start 恒 busy 直到重启）→ 包 try 对齐兄弟块；两处裸
+  `unawaited(manager.dispose())` 改走 `_disposeManager(session)` 守卫封装。
+- **P2** `_finalizeRecording` 的 `FfmpegDiskSpace.probe` 在 try 外（probe 抛出即 finalize 锁句柄
+  泄漏、行永久钉 postProcessing、`_finalizing` 残留令修剪定时器空转）→ 本地 try/on Object，
+  抛出按未知盘态保留原 warning（`_checkFreeSpace` 同款先例）。
+- P3 `RecordingTasksController` watch 流三修：onDispose 置 null+identical 门补
+  `_subscription==null`（iptv 四控制器同款 rebuild 死流窗）、listen 补 onError（store watch 流
+  报错原为未处理 zone 错误）、`_refresh` 补 `ref.mounted` 门。
+- P3 `RecordChatWriter._openFiles` 中途失败泄漏已开句柄（Windows 锁 sidecar 卡后续 take 目录
+  rename）→ 新增 `_closeAll`，open 失败与写头失败两分支先清全部句柄再 rethrow。
+- P3 `deleteTake` 检查与删除之间 await 缝（monitor tick 恰在缝中 start 即抽出新鲜写手目录）→
+  task 存在时 `acquireRecordingClaim` 探测跨删除持有（boot 恢复 `_recoverInterruptedRow` 同法），
+  拿不到即拒。
+- P3 `moveStrandedTakes` 循环补逐任务 try（一次 setFinalPath 抛出中止整批且 onProgress 收尾
+  不执行；rename 落地而 repoint 失败时下轮 stranded 重列自然重试）。
+- P3 `_monitorKey` 补 `task.quality`（注释承诺监听「requested quality」而键里没有，质量编辑只写
+  quality 不触发 immediate 重臂，新质量迟到下个 tick）。
+- P3 `stallTimeoutSeconds` 模型带宽 10..600 收窄 10..300（UI 滑杆口径；备份带入 600 时旋钮钉死
+  首触静默改写——restartBackoff 第五轮同型收口的最后一个漏网键）。
+
+**recorder 页面（P2×1、P3×4）**
+
+- **P2** `_addFromSearch` 离线重布防 waiting 行残留 `file-deleted` warning（copyWith 保旧值，
+  徽标常驻+waiting 页签不命中与卡上「立即开录」自相矛盾）→ 该分支补 `warning: ''`（live 分支
+  不动：文件确实已删，start 成功自会重写）。
+- P3 紧凑卡状态 pill 无宽度约束（无界约束下 DsBadge 取固有宽不省略，大字级条纹出卡）→
+  `Flexible` 包裹对齐同行 action/switch 先例。
+- P3 `_DayHeader` 标题与摘要 pill 双无界（1.6x 字号+手机宽顶破 Expanded）→ 各套 Flexible+ellipsis。
+- P3 日期列 112px 无 overflow（默认 clip 静默切掉分钟位）→ 补 ellipsis。
+- P3 `_mergeStranded` 引擎异常分支 toast 误借 `cacheFailed`（合并动词自己的失败没有词）→ 新键
+  `recorder.mergeFailed`（合并中断，未能全部完成 / The merge stopped early; not every take was
+  brought over）双语+slang。
+
+**room 控制器/表面/聊天（P2×1、P3×8）**
+
+- **P2** chat 行「之前发的」标记死判据（`messageId.startsWith('local-replay-')`——全仓已无铸造点，
+  现载体是 `LiveMessage.replayed` 布尔，YouTube 编解码/douyu 归档设置并经管线传递）→ 改读
+  `message.replayed`，回放行恢复标记。
+- P3 `toggleRecording` 的 danmaku 查找移到画质 ask 的 await 前（房间在请求途中关闭即读已释放
+  ref）；`sendDanmaku` catch 内 `state.room?.ref.platform` 改 await 前捕获的 platform。
+- P3 `toggleRoomAutoRecord` 的 monitor checkNow 移 await 前捕获（面板随 tab/房间关闭销毁后
+  WidgetRef.read 抛）。
+- P3 `PlayerPanelHost` 系 picker 锚点双卸载边角：窗口收窄使 quality/fit 钮同卸或控制条淡出后，
+  host 每帧重测永不收敛且全屏不可见点击屏障吞掉画面 → `_pickerAnchor` 无锚可依时 post-frame
+  一次 `_hidePicker`（面板不得比拉起它的钮活得久；`_showPicker` 复位一次性旗标）。
+- P3 `RecordingIndicator` 录制红点裸 `0xFFFF0000` → `OnVideoColors.signal`（同一画面上直播红
+  与录制红两种红，房间页 5 处指示随迁）。
+- P3 `PlayerPanelTile` 选中墨色裸 `0xFF131519` → `OnVideoColors.menuPlate.withValues(alpha:1)`
+  （menuPlate 同 RGB 的不透明复写，调色盘改动不再漏）。
+- P3 悬浮小窗定位只钳屏幕边不留安全区（手机默认右下落点把 44px 拖带压进状态栏/挖孔、resize 角
+  压进手势区点不到）→ 默认落点与拖拽范围按 `MediaQuery.paddingOf` 收紧（min≤max 保 clamp
+  不抛；桌面 inset 零为 no-op）。
+- P3 `open()` 局部 `roomProvider` 遮蔽文件顶层 notifier provider → 改名 `roomCapability`。
+
+**iptv（收编笔已记，本笔无新增）**
+
+### 检查过但无需改动（本笔）
+
+- iptv 全 5 页+zapper：zapper 三列阈值/TV 头带/`_DigitOsd`/`IptvCompactChannelBar` 分档无溢出；
+  Riverpod 异步缝隙逐 await 核过（`_play` isCurrent×3、`_resumeAfterRoute` 五重防护、全部 timer
+  mounted 门）；guide docked 列表/recent 页尾已带 bottom inset。
+- recorder 引擎数据层：finishPostProcessing 守卫放宽/boot 恢复逐行容错/fallback lease 重臂/
+  rename 后 `_finalizing` 双挂/onError 覆盖面（第五轮补丁）逐一核实仍在位；其余 clamp 写读
+  三带宽成对一致。
+- multiview：toolbar 三档固定件宽度估算 2x 字号低于带宽下限；picker sheet/dock 滚动约束已核；
+  dispose 链完整；数字键 1-9→槽 0-8 无 off-by-one。
+- room：locked 透传三处 onStop 置 null、compact 预算 38px、睡眠定时器、悬浮交接活性门、
+  CallbackShortcuts 嵌套（第五轮修复）全部在位；`_paidShown` LRU/play() 弃开网/`_onSiteMessage`
+  门在位；switcher 换房竞态（_openEpoch/pageToken 双门）闭合；chat feed 边界标记挂持有列表最新行
+  在位；AbsorbPointer 瞬断保草稿在位。
+- `recording_task.needsLiveCheck` 生产零调用但有语义文档与 4 处断言测试——系模型语义契约
+  非死重，保留（删则连测试契约一并消失）。
+- `RecordingSettingsController` 30 个 state 透传 getter「零外部调用」报告**否决**：删除后
+  `avoid_setters_without_getters` 30 发（setter 的声明读回契约），已从 HEAD 恢复——它们是
+  写 API 的对称面，非死代码。
+- 聊天行正文无 maxLines 上限：Twitch/YouTube/bilibili live 桌面均不截断聊天正文，截断属产品
+  决策不改（屏蔽侧已有「屏蔽超长弹幕」开关可挡极端复制体）。
+- iptv zapper 极窄窗（<~300px）左右胶囊理论重叠：极端尺寸+复制自房间页参照模式，不报。
+
+### DEVIATIONS 新增（本笔 1 条）
+
+- room 聊天面板切走 tab 即丢输入草稿：composer 是 danmaku 页签分支的内联子树，切 SC/录制/屏蔽
+  页签整树销毁。瞬断（AbsorbPointer）与双 composer 场景均有处理，唯 tab 切换无草稿保留；轻量修法
+  需把草稿提升到面板 State 或内存 store（草稿持久化的所有权与生命周期属交互设计决策），留案。
+
+### 命令结果（本笔收口）
+
+- dart run slang：成功（recorder.mergeFailed 新键双语）。
+- dart format：改动目录全量收敛，0 changed（收口笔前 2 changed 已归）。
+- dart analyze lib：**No issues found!**（上节留的 4 个 floating_room_player noop 残留已随
+  `math.max/min` 改写清零；30 个 setter 对称 lint 经恢复 getter 清零）。
+
 ## 轮次 B（第六循环）：live 五子模块第六遍 — 2026-12-05
 
 提交：本条所在 commit（20 dart + 2 i18n json + 3 生成 g.dart + 台账 + 留案；另收编 2 文件纯 formatter

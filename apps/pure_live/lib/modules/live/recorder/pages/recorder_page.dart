@@ -302,6 +302,12 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
           maxCheckSeconds: settings.schedule.maxCheckSeconds,
           state: RecordingTaskState.waiting,
           startedAt: now,
+          // copyWith keeps the old warning; a row re-armed from "the saved
+          // file is gone" would wear the badge and drop out of the waiting
+          // filter while its card says "start now". (The live branch above
+          // keeps its warning — the file really is gone — and a successful
+          // start rewrites it.)
+          warning: '',
         ) ??
         RecordingTask(
           id: id,
@@ -1898,7 +1904,11 @@ final class _TaskCard extends ConsumerWidget {
                         ],
                       ),
                     ),
-                    badge,
+                    // Bounded like the row's other yielding parts: a badge
+                    // with no ceiling takes its intrinsic width and, at a
+                    // large text scale, stripes the card's edge instead of
+                    // compressing.
+                    Flexible(child: badge),
                   ],
                 ),
                 Row(
@@ -3115,9 +3125,11 @@ final class _RecordingCacheSectionState extends ConsumerState<_RecordingCacheSec
       // A store write mid-move throwing leaves takes half moved; the strip
       // must still come down and the viewer must hear that it failed — the
       // call is fired unawaited, so a rethrow would only reach the zone.
+      // The merge's own word, not the cache-clearing one this verb used to
+      // borrow.
       if (mounted) {
         setState(() => _merging = null);
-        showDsToast(context: context, title: t.recorder.cacheFailed, status: DsStatus.danger);
+        showDsToast(context: context, title: t.recorder.mergeFailed, status: DsStatus.danger);
       }
       return;
     }

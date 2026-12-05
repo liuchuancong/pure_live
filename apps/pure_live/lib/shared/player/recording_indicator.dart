@@ -148,7 +148,10 @@ final class _RecordingIndicatorState extends State<RecordingIndicator> with Sing
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: const Color(0xFFFF0000).withValues(alpha: alpha),
+                  // The one red every player surface uses for "this is
+                  // live / this is being captured", not a straight
+                  // #FF0000 beside it.
+                  color: OnVideoColors.signal.withValues(alpha: alpha),
                 ),
               ),
             ),

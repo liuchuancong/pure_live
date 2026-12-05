@@ -413,7 +413,14 @@ class RecordingTasksController extends Notifier<RecordingTasksState> {
 
   @override
   RecordingTasksState build() {
-    ref.onDispose(() => unawaited(_subscription?.cancel() ?? Future<void>.value()));
+    // Riverpod runs the previous build's onDispose listeners before every
+    // rebuild, so the cancel also fires on a rebuild that keeps the same
+    // repository instance; nulling the field lets the check below re-arm
+    // the stream instead of holding a cancelled one forever.
+    ref.onDispose(() {
+      unawaited(_subscription?.cancel() ?? Future<void>.value());
+      _subscription = null;
+    });
     // The refresh has to come back as the return value: a `state =` inside
     // build is discarded — the build's return is the initial state — and a
     // hardcoded loading tuple here would leave the page on its skeleton
@@ -423,10 +430,16 @@ class RecordingTasksController extends Notifier<RecordingTasksState> {
       // The subscription rides the repository instance: a reopened store
       // (an invalidated provider) rebinds here instead of listening to the
       // old instance forever.
-      if (!identical(_subscribedTo, repository)) {
+      if (!identical(_subscribedTo, repository) || _subscription == null) {
         unawaited(_subscription?.cancel() ?? Future<void>.value());
         _subscribedTo = repository;
-        _subscription = repository.watch().listen((_) => _refresh(repository));
+        _subscription = repository.watch().listen(
+          (_) => _refresh(repository),
+          onError: (Object _) {
+            // A watch stream that dies leaves the mirror on its last read;
+            // an explicit reload or the page's own pull brings it back.
+          },
+        );
       }
       initial = (ready: true, tasks: repository.list());
     });
@@ -434,6 +447,9 @@ class RecordingTasksController extends Notifier<RecordingTasksState> {
   }
 
   void _refresh(RecordingTaskRepository repository) {
+    // An event queued as the provider tears down can land after the
+    // dispose-time cancel: writing a closed notifier throws.
+    if (!ref.mounted) return;
     state = (ready: true, tasks: repository.list());
   }
 

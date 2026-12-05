@@ -3,6 +3,18 @@
 > 规则：涉及金额、权限、数据一致性、数据迁移、业务规则变更的问题只记录、不自动修改；
 > 或经判断属刻意设计、改动收益低于风险的事项，留待人工决策。
 
+## 2026-12-05 轮次 C（第六循环）：room 聊天一项
+
+1. **聊天面板切走 tab 即丢输入草稿（交互设计取舍）**
+   - 位置：`apps/pure_live/lib/modules/live/room/chat/room_chat.dart`（danmaku 页签分支内联
+     构造 composer，切到 SC/录制/屏蔽页签时 body 整树替换，`_RoomChatComposerState._field`
+     连同草稿销毁）。
+   - 现状：瞬断保留草稿（AbsorbPointer，第五轮修）与双 composer 场景（showComposer）均有
+     处理，唯 tab 切换这条路径没有；列表侧有 RoomChatListMemory 存滚动位置，草稿无对应机制。
+   - 未自动修改的原因：轻量修法是把草稿文本提升到面板 State 或内存级 store、composer
+     initState 恢复——草稿的所有权与生命周期（换房清不清、多久算过期、悬浮窗与面板两宿主
+     是否共享）属交互设计决策，无运行时验证手段，待产品口径定夺。
+
 ## 2026-12-05 轮次 B（第六循环）：favorites 一项
 
 1. **`setTags`/`stripTag` 改收藏不记 LAN 同步日志，标签编辑单向丢失且可被远端旧数据覆盖（数据一致性）**

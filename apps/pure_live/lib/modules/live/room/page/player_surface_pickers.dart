@@ -188,6 +188,7 @@ extension _PlayerSurfaceStreamPickers on _PlayerSurfaceState {
     // and both layers autofocus the shared panel focus node, so a pointer
     // lock is no guard on the keyboard/TV path.
     _closeDanmakuSettings();
+    _pickerUnanchored = false;
     final wasClosed = _openPicker == null;
     setState(() => _openPicker = picker);
     if (wasClosed) _setPanelOpen(true);
@@ -197,8 +198,24 @@ extension _PlayerSurfaceStreamPickers on _PlayerSurfaceState {
   /// button of their own on a narrow strip, so their card opens over fit.
   GlobalKey _pickerAnchor(_Picker picker) {
     final own = _pickerAnchors[picker]!;
-    if (own.currentContext != null) return own;
-    return _pickerAnchors[_Picker.fit]!;
+    if (own.currentContext != null) {
+      _pickerUnanchored = false;
+      return own;
+    }
+    final fit = _pickerAnchors[_Picker.fit]!;
+    if (fit.currentContext != null) return fit;
+    // No anchor is mounted: the strip that owned the buttons went away while
+    // the card was open (the window shrank past `catalogues`, or the controls
+    // faded). The host would re-measure forever behind the layer's invisible
+    // full-surface tap barrier, so the card closes itself instead — the panel
+    // never outlives the buttons that raised it.
+    if (!_pickerUnanchored) {
+      _pickerUnanchored = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _openPicker != null) _hidePicker();
+      });
+    }
+    return own;
   }
 
   void _hidePicker() {
