@@ -782,8 +782,10 @@ final class DanmakuFrameRateController extends Notifier<DanmakuFrameRate> {
   Future<void> _write(DanmakuFrameRate next) async {
     state = next;
     try {
-      await StoragePrefs.setInt('danmaku.style.fps', next.fps);
-      await StoragePrefs.setBool('danmaku.style.autoFps', next.autoFps);
+      // The pair lands as one transaction: a crash or closed store between
+      // two separate writes would leave a half state (the repeat writer's
+      // setPrefs rule).
+      await StoragePrefs.setPrefs({'danmaku.style.fps': next.fps, 'danmaku.style.autoFps': next.autoFps});
     } on Object {
       // The rate is a preference; a closed store loses it.
     }

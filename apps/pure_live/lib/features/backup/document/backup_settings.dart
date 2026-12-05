@@ -240,7 +240,6 @@ const List<BackupPrefEntry> kBackedUpPrefs = [
   ('danmaku.chatGiftsAboveTier', BackupPrefKind.boolean),
   ('danmaku.superChatIncludesMembership', BackupPrefKind.boolean),
   ('danmaku.showGifts', BackupPrefKind.boolean),
-  ('danmaku.chatPanelWidth', BackupPrefKind.floating),
   ('danmaku.chatCollapsed', BackupPrefKind.boolean),
   ('danmaku.interaction.tap', BackupPrefKind.boolean),
   ('danmaku.interaction.longPress', BackupPrefKind.boolean),

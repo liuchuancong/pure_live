@@ -107,7 +107,11 @@ final class RefreshRateSection extends ConsumerWidget {
 
   Future<void> _select(BuildContext context, WidgetRef ref, RefreshRateMode mode) async {
     await ref.read(displayRefreshRateProvider.notifier).select(mode);
-    if (!context.mounted) return;
+    // Two quick taps overlap the applies: the outcome read back after an
+    // await can name the other tap's result. Only the mode that still
+    // stands reports its own outcome (a failed select keeps the mode it
+    // asked for, so its toast still answers).
+    if (!context.mounted || ref.read(displayRefreshRateProvider).mode != mode) return;
     final outcome = ref.read(displayRefreshRateProvider).lastOutcome;
     if (outcome == DisplayRefreshRatePreference.failed ||
         outcome == DisplayRefreshRatePreference.unavailable ||

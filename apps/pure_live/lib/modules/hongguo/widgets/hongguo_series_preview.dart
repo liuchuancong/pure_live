@@ -42,7 +42,15 @@ HongguoRendition? hongguoPreviewRendition(List<HongguoRendition> ladder) {
 final class _HongguoSeriesPreviewState extends ConsumerState<HongguoSeriesPreview> {
   @override
   Widget build(BuildContext context) {
-    return CoverPreviewPlayer(resolve: _resolve, viaPlayerProxy: false);
+    // A key, like the vod previews': a card element can be reused with a
+    // different series while the hover is mounted, and this player opens
+    // its source once per mount — without the key it would keep playing
+    // the series it was built for.
+    return CoverPreviewPlayer(
+      key: ValueKey('hongguo-preview:${widget.series.seriesId}'),
+      resolve: _resolve,
+      viaPlayerProxy: false,
+    );
   }
 
   Future<CoverPreviewSource?> _resolve() async {

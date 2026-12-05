@@ -115,12 +115,17 @@ Widget downloadRowVerb(
   bool playable = false,
 }) {
   final t = context.t;
-  Widget icon(String label, DsIconData glyph, VoidCallback? onPressed) => DsButton.icon(
-    variant: DsButtonVariant.secondary,
-    size: DsSize.sm,
-    semanticLabel: label,
-    onPressed: onPressed,
-    icon: DsIcon(glyph, size: 16),
+  // The row's ⋯ and the group head's ⋯ both hover-label (semanticLabel only
+  // reaches a screen reader), and so does every verb glyph beside them.
+  Widget icon(String label, DsIconData glyph, VoidCallback? onPressed) => DsTooltip(
+    message: label,
+    child: DsButton.icon(
+      variant: DsButtonVariant.secondary,
+      size: DsSize.sm,
+      semanticLabel: label,
+      onPressed: onPressed,
+      icon: DsIcon(glyph, size: 16),
+    ),
   );
   if (phase == DownloadRowPhase.missing) {
     return icon(t.common.previewFileMissing, DsIcons.fileX, null);

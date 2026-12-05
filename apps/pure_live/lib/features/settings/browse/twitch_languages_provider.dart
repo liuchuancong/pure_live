@@ -55,12 +55,6 @@ final class TwitchLanguagesController extends Notifier<List<String>> {
       // A preference; a closed store loses it.
     }
   }
-
-  /// The legacy zh/ko preset.
-  Future<void> useLegacy() => set(kTwitchLegacyLanguages);
-
-  /// Every language.
-  Future<void> clear() => set(const []);
 }
 
 /// The Twitch directory language filter.

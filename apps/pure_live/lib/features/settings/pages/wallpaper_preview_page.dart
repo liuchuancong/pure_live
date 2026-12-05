@@ -168,13 +168,21 @@ Future<Uint8List> encodeWallpaperPaint(WallpaperPreviewPaint paint) async {
     final gradient = LinearGradient(begin: begin, end: end, colors: preset.colors, stops: preset.stops);
     canvas.drawRect(rect, Paint()..shader = gradient.createShader(rect));
   }
-  final image = await recorder.endRecording().toImage(size.width.round(), size.height.round());
+  // The picture is a native object of its own, distinct from the image it
+  // rasterizes into: it is disposed here, after toImage has drained it, on
+  // every path the encoding can take.
+  final picture = recorder.endRecording();
   try {
-    final data = await image.toByteData(format: ui.ImageByteFormat.png);
-    if (data == null) throw const FormatException('The swatch could not be encoded.');
-    return data.buffer.asUint8List();
+    final image = await picture.toImage(size.width.round(), size.height.round());
+    try {
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (data == null) throw const FormatException('The swatch could not be encoded.');
+      return data.buffer.asUint8List();
+    } finally {
+      image.dispose();
+    }
   } finally {
-    image.dispose();
+    picture.dispose();
   }
 }
 
@@ -271,7 +279,6 @@ final class _WallpaperPreviewPageState extends ConsumerState<WallpaperPreviewPag
   bool _saving = false;
   bool _downloading = false;
   RandomWallpaperFailure? _failure;
-  int _generation = 0;
 
   /// The resolved pixel size of the picture in view, when it is a picture.
   Size? _mediaSize;
@@ -376,10 +383,12 @@ final class _WallpaperPreviewPageState extends ConsumerState<WallpaperPreviewPag
   }
 
   Future<void> _fetch() async {
+    // The loading gate makes this walk non-reentrant: no second fetch can
+    // start while one is out, so a stale-generation guard would never fire
+    // and the mounted checks below carry the real protection.
     if (_loading) return;
     final source = widget.subject.source;
     if (source == null) return;
-    final generation = ++_generation;
     setState(() => _loading = true);
     try {
       final client = ref.read(randomWallpaperClientProvider);
@@ -390,9 +399,9 @@ final class _WallpaperPreviewPageState extends ConsumerState<WallpaperPreviewPag
       for (var redraws = 0; redraws < 3 && _shotDigests.contains(digest); redraws++) {
         picture = await client.fetch(source);
         digest = _digest(picture.bytes);
-        if (!mounted || generation != _generation) return;
+        if (!mounted) return;
       }
-      if (!mounted || generation != _generation) return;
+      if (!mounted) return;
       setState(() {
         _shots.add((bytes: picture.bytes, format: picture.format));
         _shotDigests.add(digest);
@@ -409,13 +418,13 @@ final class _WallpaperPreviewPageState extends ConsumerState<WallpaperPreviewPag
       _refreshMediaSize();
       _revealCurrentThumb();
     } on RandomWallpaperFailure catch (failure) {
-      if (!mounted || generation != _generation) return;
+      if (!mounted) return;
       setState(() {
         _failure = failure;
         _loading = false;
       });
     } on Object catch (error) {
-      if (!mounted || generation != _generation) return;
+      if (!mounted) return;
       setState(() {
         _failure = RandomWallpaperFailure(RandomWallpaperFailureKind.network, '$error');
         _loading = false;
@@ -510,19 +519,27 @@ final class _WallpaperPreviewPageState extends ConsumerState<WallpaperPreviewPag
   }
 
   void _selectShot(int index) {
-    if (index < 0 || index >= _shots.length || index == _shotIndex) return;
+    if (index < 0 || index >= _shots.length) return;
+    // The shot in view is the stage's content, so picking it again has work
+    // to do only while a failed fetch still owns the stage — without this,
+    // a failed "next" would wedge the strip on the failure view (Apply
+    // still enabled) until a retry succeeded.
+    if (index == _shotIndex && _failure == null) return;
     final shot = _shots[index];
     setState(() {
       _shotIndex = index;
       _bytes = shot.bytes;
       _extension = shot.format;
+      _failure = null;
     });
     _refreshMediaSize();
     _revealCurrentThumb();
     _restartSlideshow();
   }
 
-  /// The slideshow's own tick: no restart, so the timer keeps its rhythm.
+  /// The slideshow's own tick. Each walk it takes ends in a restart of the
+  /// timer, so every picture gets the full interval from its own first
+  /// paint — the rhythm resets per picture, which is the intended pacing.
   void _tickSlideshow() {
     if (!mounted || _videoMode) return;
     if (widget.subject.isRandom) {
@@ -622,10 +639,18 @@ final class _WallpaperPreviewPageState extends ConsumerState<WallpaperPreviewPag
 
   Future<void> _apply() async {
     final t = context.t;
-    _commitStyle();
+    // One apply at a time: the stage's context menu carries no disabled
+    // state of its own, so a second entry while an import is copying would
+    // run the copy twice (the buttons' own !_saving gate is not enough).
+    if (_saving) return;
     final controller = ref.read(backgroundSettingsProvider.notifier);
     final paint = _currentPaint;
     if (paint != null) {
+      // The staged style rides with the media it was judged on: every
+      // branch commits it at its own success point, so a failed import
+      // leaves the background exactly as the preview found it (the
+      // _PreviewSettings promise).
+      _commitStyle();
       final preset = paint.preset;
       final color = paint.color;
       if (preset != null) {
@@ -643,11 +668,15 @@ final class _WallpaperPreviewPageState extends ConsumerState<WallpaperPreviewPag
       final local = _localPathOf(item.url);
       if (local != null) {
         // A file the viewer picked is applied by copying it into the slot the
-        // app owns, so the wallpaper outlives the original being moved.
+        // app owns, so the wallpaper outlives the original being moved. The
+        // copy rides the same busy gate the random fetch does: it can take
+        // hundreds of milliseconds, and the buttons stay honest about it.
+        setState(() => _saving = true);
         await controller.importDroppedFile(local, image: !item.video);
         if (!mounted) return;
         final error = ref.read(backgroundSettingsProvider).error;
         if (error.isNotEmpty) {
+          setState(() => _saving = false);
           showDsToast(
             context: context,
             title: t.settings.backgroundImportFailed,
@@ -656,6 +685,7 @@ final class _WallpaperPreviewPageState extends ConsumerState<WallpaperPreviewPag
           );
           return;
         }
+        _commitStyle();
         showDsToast(context: context, title: t.settings.backgroundLibraryApplied);
         _closePreview();
         return;
@@ -665,6 +695,7 @@ final class _WallpaperPreviewPageState extends ConsumerState<WallpaperPreviewPag
       } else {
         controller.setImageUrl(item.url);
       }
+      _commitStyle();
       if (!mounted) return;
       showDsToast(context: context, title: t.settings.backgroundLibraryApplied);
       _closePreview();
@@ -686,6 +717,7 @@ final class _WallpaperPreviewPageState extends ConsumerState<WallpaperPreviewPag
       );
       return;
     }
+    _commitStyle();
     showDsToast(context: context, title: t.wallpaper.applied);
     _closePreview();
   }
@@ -1187,16 +1219,20 @@ final class _WallpaperPreviewPageState extends ConsumerState<WallpaperPreviewPag
     return DsContextMenuRegion(
       semanticLabel: _title(t),
       items: [
+        // The same gates the apply buttons carry: a preview whose content is
+        // still on its way (or whose fetch failed) has nothing to apply, and
+        // the menu must not write the staged style onto the live background
+        // behind their backs.
         DsMenuItem(
           leading: const DsIcon(DsIcons.check),
           label: Text(t.settings.backgroundApply),
-          onPressed: () => unawaited(_apply()),
+          onPressed: _canCommit && !_saving ? () => unawaited(_apply()) : null,
         ),
         if (widget.subject.downloadable)
           DsMenuItem(
             leading: const DsIcon(DsIcons.download),
             label: Text(t.settings.downloadAction),
-            onPressed: () => unawaited(_download()),
+            onPressed: _canCommit && !_downloading ? () => unawaited(_download()) : null,
           ),
         if (item != null)
           DsMenuItem(
@@ -1406,7 +1442,13 @@ final class _WallpaperPreviewPageState extends ConsumerState<WallpaperPreviewPag
               final swatch = walked ? _swatches[position] : null;
               final provider = random
                   ? MemoryImage(_shots[position].bytes)
-                  : (swatch == null ? imageProviderOf(_items[position].thumb) : null);
+                  : (swatch == null
+                        // A clip (or picture) still cropping its poster
+                        // carries no address; an empty string would fire a
+                        // network fetch for it, and the tile's own bare
+                        // face stands in until the poster lands.
+                        ? (_items[position].thumb.isEmpty ? null : imageProviderOf(_items[position].thumb))
+                        : null);
               final video = !random && !walked && _items[position].video;
               final label = item?.name ?? swatch?.name ?? '${t.settings.backgroundMoreImages} ${position + 1}';
               return DsContextMenuRegion(

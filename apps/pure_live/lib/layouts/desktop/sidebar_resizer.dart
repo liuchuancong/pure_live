@@ -56,18 +56,22 @@ final class _SidebarResizerState extends State<SidebarResizer> {
   /// does, Shift coarsening the step — the chat seam's own rule.
   final FocusNode _focusNode = FocusNode(debugLabel: 'sidebar-resizer');
 
+  /// Repaints the hairline when focus lands on or leaves the strip.
+  void _onFocusChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
     // A Tab landing on (or leaving) the strip repaints the hairline: the
     // keyboard user gets the same accent the pointer user does.
-    _focusNode.addListener(() {
-      if (mounted) setState(() {});
-    });
+    _focusNode.addListener(_onFocusChanged);
   }
 
   @override
   void dispose() {
+    _focusNode.removeListener(_onFocusChanged);
     _focusNode.dispose();
     super.dispose();
   }

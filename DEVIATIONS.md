@@ -3,6 +3,33 @@
 > 规则：涉及金额、权限、数据一致性、数据迁移、业务规则变更的问题只记录、不自动修改；
 > 或经判断属刻意设计、改动收益低于风险的事项，留待人工决策。
 
+## 2026-12-05 轮次 F（第六循环）第二执行器：两项
+
+1. **player_tuning 不可用预设解码即擦除，窗格占位机制成死路（UI 与持久层自相矛盾）**
+   - 位置：`apps/pure_live/lib/features/settings/playback/player_tuning.dart`
+     `_decodeTuning`（`preset: presetHere ? storedPreset : PlayerPresetId.balanced`）与
+     `lib/features/settings/panes/player_kernel_pane.dart:233-236`（`value: active.availableHere
+     ? active : null, placeholder: _presetName(t, active)`，注释自称「restored from another
+     platform's backup is named but not offered」）。
+   - 现象：跨平台备份恢复的 Windows 专享（如 rtxVsr）/Android 专享预设，解码即被改写为
+     balanced——窗格为「命名但不可选」准备的占位路径永不可达，存储中的配方名在下一次写入时丢失。
+   - 未自动修改的原因：`tuning.preset` 并非纯显示名——`player_tuning.dart:376` 引擎选项直接
+     展开 `tuning.preset.extraProperties`，:431 的换档中性化也按 id 比较；若解码保留不可用 id，
+     不可用配方的过滤/解码器键会被发给接不住的引擎（正是解码注释声明要防的）。正确修法需把
+     「显示 id」与「引擎生效 id」解耦成两个 record 字段并迁移存量键，属存储记录形状变更，
+     按数据一致性边界只记录。
+
+2. **sites_display 编辑草稿跨窗竞速可静默落半份（hidden 落、order 丢）**
+   - 位置：`apps/pure_live/lib/features/settings/panes/sites_display_pane.dart` `_save`
+     （`await order.setOrder(draft.order)` 后 `await display.setHidden(draft.hidden)`）与
+     `lib/features/settings/browse/sites_display_provider.dart:194`（`setOrder` 拒绝非「当前
+     存储序的全量重排」，静默 no-op）。
+   - 现象：多窗同步桥下另一窗在编辑期间改写顺序时，本窗保存的 setOrder 被 no-op、setHidden
+     照常成功，窗格报成功并清草稿——顺序改动无信号丢失。单窗使用不受影响。
+   - 未自动修改的原因：失败如何呈现（重读合并/报错保草稿/禁止并发编辑）属多窗同步与编辑
+     会话的业务规则裁决；且触发依赖多窗同时编辑同一窗格，低置信。主修执行器本轮在同文件
+     在途补失败 toast，跨窗静默 no-op 仍不在其修复面内，留人工裁决。
+
 ## 2026-12-05 轮次 E（第六循环）：hongguo / bilimusic 两项
 
 1. **红果首页 feed 会话缓存创建时刻的登录身份，登录态变化后「换一批」仍用旧身份走游标**

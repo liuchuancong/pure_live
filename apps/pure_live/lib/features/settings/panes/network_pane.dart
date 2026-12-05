@@ -113,7 +113,14 @@ final class NetworkPaneState extends ConsumerState<NetworkPane> {
                 DsSelectOption(value: ProxyMode.system, label: t.settings.proxyModeSystem),
                 DsSelectOption(value: ProxyMode.manual, label: t.settings.proxyModeManual),
               ],
-              onChanged: (mode) => unawaited(controller.setMode(mode)),
+              onChanged: (mode) {
+                // A complaint about a port the field no longer accepts edits
+                // from cannot outlive the manual mode that earned it: a
+                // disabled row wearing 代理端口无效 reads as an error the
+                // viewer is expected to fix but cannot reach.
+                if (mode != ProxyMode.manual && _portError != null) setState(() => _portError = null);
+                unawaited(controller.setMode(mode));
+              },
             ),
             SettingsConfigRow(
               leading: const DsIcon(DsIcons.server),

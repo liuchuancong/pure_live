@@ -191,12 +191,15 @@ final class _DownloadQueueHeaderState extends State<DownloadQueueHeader> {
                 onPressed: action.onPressed,
               ),
           ],
-          builder: (context, controller, _) => DsButton.icon(
-            variant: DsButtonVariant.ghost,
-            size: DsSize.sm,
-            semanticLabel: t.common.more,
-            onPressed: live.isEmpty ? null : controller.toggle,
-            icon: const DsIcon(DsIcons.ellipsisVertical),
+          builder: (context, controller, _) => DsTooltip(
+            message: t.common.more,
+            child: DsButton.icon(
+              variant: DsButtonVariant.ghost,
+              size: DsSize.sm,
+              semanticLabel: t.common.more,
+              onPressed: live.isEmpty ? null : controller.toggle,
+              icon: const DsIcon(DsIcons.ellipsisVertical),
+            ),
           ),
         );
         return Column(
@@ -219,12 +222,15 @@ final class _DownloadQueueHeaderState extends State<DownloadQueueHeader> {
                 ),
                 search,
                 if (!compact && hasSettings)
-                  DsButton.icon(
-                    variant: DsButtonVariant.ghost,
-                    size: DsSize.sm,
-                    onPressed: widget.onSettings,
-                    icon: const DsIcon(DsIcons.settings),
-                    semanticLabel: widget.settingsLabel!,
+                  DsTooltip(
+                    message: widget.settingsLabel!,
+                    child: DsButton.icon(
+                      variant: DsButtonVariant.ghost,
+                      size: DsSize.sm,
+                      onPressed: widget.onSettings,
+                      icon: const DsIcon(DsIcons.settings),
+                      semanticLabel: widget.settingsLabel!,
+                    ),
                   ),
                 // Same rule the head declares and the narrow branch keeps: an
                 // idle queue has no verb to answer, so the anchor stays out.

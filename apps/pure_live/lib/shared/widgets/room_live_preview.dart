@@ -107,7 +107,7 @@ final class _RoomLivePreviewState extends ConsumerState<RoomLivePreview> {
           ? null
           : qualities[preferredQualityIndex(qualities.map((entry) => entry.label), kPreferredResolutionChoices.last)];
       _quality = quality;
-      final lines = await _resolveLines(room, quality);
+      final lines = await _resolveLines(room, quality, epoch: at);
       if (_stale(at)) return;
       if (lines.isEmpty) return _giveUp();
       final playback = createRoomPlayback(kernel: ref.read(previewKernelProvider), onLinesNeeded: _refreshLines);
@@ -134,14 +134,30 @@ final class _RoomLivePreviewState extends ConsumerState<RoomLivePreview> {
         preferredBackend: ref.read(playerKernelBackendProvider).id,
       );
     } on Object {
-      if (!_stale(at)) _giveUp();
+      if (_stale(at)) return;
+      // A play that throws while this mount is still current strands the
+      // controller and its subscription until the hover ends — every other
+      // exit tears them down, and a late engine event on the still-attached
+      // subscription could repaint the preview this give-up just folded.
+      unawaited(_handles?.cancel() ?? Future<void>.value());
+      _handles = null;
+      final handle = _handle;
+      _handle = null;
+      if (handle != null && !handle.disposed) unawaited(silencePlayer(handle));
+      unawaited(_ingest?.close() ?? Future<void>.value());
+      _ingest = null;
+      unawaited(_playback?.dispose() ?? Future<void>.value());
+      _playback = null;
+      _giveUp();
     }
   }
 
   /// The site's lines for [quality], with a site-declared ingest relay in
   /// front of them (Bigo's scrambled HLS); the previous relay, if any, is
-  /// closed once the new one stands.
-  Future<List<LivePlayLine>> _resolveLines(LiveRoom room, LivePlayQuality? quality) async {
+  /// closed once the new one stands. A caller mid-[_reopen] passes its
+  /// [epoch]: a relay standing up for a room the preview already left is
+  /// closed here instead of being assigned over the current one.
+  Future<List<LivePlayLine>> _resolveLines(LiveRoom room, LivePlayQuality? quality, {int? epoch}) async {
     // The container, captured before any await: the relay can outlive this
     // preview — its per-request findProxy keeps calling back through the
     // closing handshake, after dispose has retired the element this ref
@@ -161,9 +177,11 @@ final class _RoomLivePreviewState extends ConsumerState<RoomLivePreview> {
     );
     if (ingest == null) return lines;
     // The relay standing up outlived the preview (dispose ran under the
-    // await): assigning it now would orphan it past the teardown that
-    // already emptied _ingest — close it here instead.
-    if (!mounted) {
+    // await), or belongs to a room this preview already left (a reopen
+    // bumped the epoch under the await): assigning it now would orphan it
+    // past the teardown that already emptied _ingest — or hand the new room
+    // a relay the stale call closes one line below — so close it here.
+    if (!mounted || (epoch != null && epoch != _epoch)) {
       unawaited(ingest.close());
       return lines;
     }
@@ -177,8 +195,11 @@ final class _RoomLivePreviewState extends ConsumerState<RoomLivePreview> {
   /// same tier.
   Future<List<LivePlayLine>> _refreshLines() async {
     if (!mounted) return const <LivePlayLine>[];
+    // The recovery's lines answer the epoch they were asked under: a reopen
+    // mid-refresh must not hand the old room's relay to the assignment.
+    final epoch = _epoch;
     try {
-      return await _resolveLines(widget.room, _quality);
+      return await _resolveLines(widget.room, _quality, epoch: epoch);
     } on Object {
       return const <LivePlayLine>[];
     }

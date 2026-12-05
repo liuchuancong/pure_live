@@ -175,9 +175,12 @@ final class _GithubMirrorSectionState extends ConsumerState<GithubMirrorSection>
   /// Asks for an endpoint and adds it to the list.
   Future<void> _addMirror() async {
     final t = context.t;
-    final field = TextEditingController();
-    // The section can be unmounted while the dialog is up: the notifier is
-    // captured before the await, like data_cache_panes' mounted gate.
+    // The typed text rides a closure variable, not a controller here: the
+    // dialog's future resolves when the pop starts, with the route's exit
+    // transition still holding the field mounted, and a controller disposed
+    // at that moment hands a corpse to the field it still drives. The pane's
+    // notifier is captured before the await, like data_cache_panes' gate.
+    var address = '';
     final mirrors = ref.read(githubMirrorProvider.notifier);
     final value = await showAppDialog<String>(
       context: context,
@@ -189,10 +192,10 @@ final class _GithubMirrorSectionState extends ConsumerState<GithubMirrorSection>
           children: [
             Text(t.settings.githubMirrorAddDesc),
             DsTextField(
-              controller: field,
               autofocus: true,
               placeholder: 'https://your-proxy.example/',
               semanticLabel: t.settings.githubMirrorAddTitle,
+              onChanged: (text) => address = text,
             ),
           ],
         ),
@@ -203,11 +206,10 @@ final class _GithubMirrorSectionState extends ConsumerState<GithubMirrorSection>
             onPressed: () => Navigator.of(dialogContext).pop(),
             child: Text(t.common.cancel),
           ),
-          DsButton(onPressed: () => Navigator.of(dialogContext).pop(field.text), child: Text(t.common.confirm)),
+          DsButton(onPressed: () => Navigator.of(dialogContext).pop(address), child: Text(t.common.confirm)),
         ],
       ),
     );
-    field.dispose();
     if (value == null || value.trim().isEmpty) return;
     final added = mirrors.addMirror(value);
     if (!added && mounted) {

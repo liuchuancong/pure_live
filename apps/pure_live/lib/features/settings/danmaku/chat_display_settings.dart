@@ -69,51 +69,11 @@ final chatGiftsAboveTierProvider = NotifierProvider<ChatGiftsAboveTierController
   ChatGiftsAboveTierController.new,
 );
 
-/// The room page's chat column width bounds, in px.
+/// The room page's chat column width bounds, in px. The width itself is
+/// fixed (`kChatPanelWidthFixed` above): the seam that once dragged it and
+/// the controller that stored it are gone.
 const double kChatPanelWidthMin = 280;
 const double kChatPanelWidthMax = 520;
-
-const String _kChatPanelWidthKey = 'danmaku.chatPanelWidth';
-
-/// The width the wide layout starts from, and the one the seam's double-tap
-/// puts back.
-const double kChatPanelWidthDefault = 340;
-
-/// Owns the room page's chat column width: the wide room layout gives the
-/// chat this many px instead of its proportional share.
-base class ChatPanelWidthController extends Notifier<double> {
-  @override
-  double build() {
-    try {
-      return (StoragePrefs.getDouble(_kChatPanelWidthKey) ?? kChatPanelWidthDefault).clamp(
-        kChatPanelWidthMin,
-        kChatPanelWidthMax,
-      );
-    } on Object {
-      return kChatPanelWidthDefault;
-    }
-  }
-
-  /// Shows [value] while the seam is dragged, without the write a pointer
-  /// move does not need; the drag's end stores it through [set].
-  void preview(double value) {
-    state = value.clamp(kChatPanelWidthMin, kChatPanelWidthMax);
-  }
-
-  /// Stores the width, clamped to the bounds.
-  Future<void> set(double value) async {
-    final next = value.clamp(kChatPanelWidthMin, kChatPanelWidthMax);
-    state = next;
-    try {
-      await StoragePrefs.setDouble(_kChatPanelWidthKey, next);
-    } on Object {
-      // A preference; a closed store loses it.
-    }
-  }
-}
-
-/// The room page's chat column width.
-final chatPanelWidthProvider = NotifierProvider<ChatPanelWidthController, double>(ChatPanelWidthController.new);
 
 /// Whether the wide room's chat column is folded away; the choice is
 /// remembered for the next room.
