@@ -87,14 +87,6 @@ enum _RecorderFilter {
         RecordingDisplayState.saved => this == saved,
         RecordingDisplayState.fileDeleted => false,
       };
-
-  /// The section's icon.
-  DsIconData get icon => switch (this) {
-    all || recording || saved => DsIcons.disc3,
-    waiting => DsIcons.clock,
-    paused => DsIcons.pause,
-    failed => DsIcons.circleAlert,
-  };
 }
 
 /// The page's own cut of the recorder's stores, derived once per change
@@ -120,29 +112,6 @@ final ProviderFamily<List<RecordingTask>, RecordingPageScope> recorderScopedTask
           if (task.isIptv == (scope == RecordingPageScope.iptv)) task,
       ];
     });
-
-/// The live rows under the centre's platform filter.
-final recorderLiveTasksProvider = Provider<List<RecordingTask>>(
-  (ref) => ref.watch(recorderScopedTasksProvider(RecordingPageScope.live)),
-);
-
-final ProviderFamily<List<RecordingTask>, RecordingPageScope> recorderScopedListedTasksProvider =
-    Provider.family<List<RecordingTask>, RecordingPageScope>((ref, scope) {
-      final tasks = ref.watch(recorderScopedTasksProvider(scope));
-      if (scope == RecordingPageScope.iptv) return tasks;
-      final platformFilter = ref.watch(recorderPlatformFilterProvider);
-      return platformFilter == kAllPlatforms
-          ? tasks
-          : [
-              for (final task in tasks)
-                if (task.platform == platformFilter) task,
-            ];
-    });
-
-/// The live rows under the centre's platform filter.
-final recorderListedTasksProvider = Provider<List<RecordingTask>>(
-  (ref) => ref.watch(recorderScopedListedTasksProvider(RecordingPageScope.live)),
-);
 
 /// The task facts the centre's filters, counts and ordering depend on.
 ///
@@ -240,9 +209,12 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
   }
 
   void _takeHandoff() {
+    // The post-frame callback still runs when the first frame ended in a
+    // dispose; `widget` and `ref` are dead by then, so the gate comes first.
+    if (!mounted) return;
     if (widget.scope != RecordingPageScope.live) return;
     final word = ref.read(recorderSearchHandoffProvider.notifier).take();
-    if (word == null || word.isEmpty || !mounted) return;
+    if (word == null || word.isEmpty) return;
     unawaited(showRoomSearchPicker(context, query: word, title: context.t.recorder.searchHint, onPick: _addFromSearch));
   }
 
@@ -309,6 +281,13 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
     // Nothing begins a take on its own with the live check off.
     if (!settings.schedule.pollingEnabled) {
       ref.read(recordingSettingsProvider.notifier).pollingEnabled = true;
+    }
+    // A take still being joined owns this row: overwriting its state here
+    // would pin the row at postProcessing forever (the finish only accepts
+    // an ended state) and drop the subscription out of the monitor.
+    if (ref.read(recorderEngineProvider).isPostProcessing(id)) {
+      showDsToast(context: context, title: t.recorder.stateProcessing, status: DsStatus.info);
+      return;
     }
     final waiting =
         existing?.copyWith(
@@ -540,7 +519,11 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
     // empty state that reads as "nothing recorded".
     final store = ref.watch(recordingRepositoryProvider);
     final pageCount = math.max(1, (attention.length / _taskPageSize).ceil());
+    // The clamp writes back: a shrunken list may pin the view to its last
+    // page, and without this the state would keep the stale high page and
+    // jump back once the list grows again.
     final page = _taskPage.clamp(1, pageCount);
+    if (page != _taskPage) _taskPage = page;
     final shown = attention.skip((page - 1) * _taskPageSize).take(_taskPageSize).toList();
     // The rows take the page's whole width: the table spreads its columns
     // across it, and the cards read as rows of one worklist instead of a
@@ -684,7 +667,9 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
                       ),
                     ),
             ),
-            if (attention.isNotEmpty)
+            // One page needs no pager — the library pane hides its own the
+            // same way, and a lone "1 / 1" is noise.
+            if (attention.isNotEmpty && pageCount > 1)
               Padding(
                 padding: EdgeInsets.fromLTRB(
                   inset,
@@ -749,8 +734,8 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
           label(liveScope ? t.recorder.tabTasks : t.iptv.viewRecordings),
           if (showPlatform) label(t.recorder.filterPlatformGroup, width: 92),
           if (liveScope) label(t.room.recordLabelQuality, width: 108),
-          label(t.recorder.filterAll, width: 148),
-          if (liveScope) label(t.recorder.roomCheckTitle, width: 64, align: TextAlign.center),
+          label(t.recorder.columnHeaderStatus, width: 148),
+          if (liveScope) label(t.recorder.columnHeaderCheck, width: 64, align: TextAlign.center),
           // The actions column: the widest labelled verb (播放录像 beside the
           // two icon verbs) fits whole, so the row's tail never stripes.
           const SizedBox(width: 168),
@@ -885,8 +870,15 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
 
   /// Turns a room's watch switch on or off. A take already running is left to
   /// its own stop: pausing decides whether the next live check begins one.
-  Future<void> _setWatched(RecordingTask task, {required bool watched}) =>
-      ref.read(recordingTasksProvider.notifier).setEnabled(task.id, enabled: watched);
+  Future<void> _setWatched(RecordingTask task, {required bool watched}) async {
+    try {
+      await ref.read(recordingTasksProvider.notifier).setEnabled(task.id, enabled: watched);
+    } on Object catch (error) {
+      // The row keeps its previous switch; a store write failing is rare,
+      // but it says so instead of vanishing into the zone.
+      appLog.forCategory('recorder').warning('watch toggle failed', fields: {'task': task.id, 'error': '$error'});
+    }
+  }
 
   /// Deletes a task. A capture this window is running stops first: a row
   /// that goes while its capture lives would leave a recording no surface
@@ -894,6 +886,9 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
   /// still filling.
   Future<void> _deleteTask(RecordingTask task) async {
     final engine = ref.read(recorderEngineProvider);
+    // The stop's await runs seconds on a long take; a viewer leaving the
+    // page in that window must not turn the delete into a dead ref read.
+    final tasks = ref.read(recordingTasksProvider.notifier);
     if (engine.isRecording(task.id)) {
       final failure = await engine.stop(task.id);
       if (failure != null) {
@@ -909,7 +904,14 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
       if (mounted) showDsToast(context: context, title: context.t.recorder.stateProcessing, status: DsStatus.info);
       return;
     }
-    await ref.read(recordingTasksProvider.notifier).remove(task.id);
+    try {
+      await tasks.remove(task.id);
+    } on Object catch (error) {
+      appLog.forCategory('recorder').warning('task delete failed', fields: {'task': task.id, 'error': '$error'});
+      if (mounted) {
+        showDsToast(context: context, title: context.t.recorder.deleteFailed, status: DsStatus.danger);
+      }
+    }
   }
 
   /// Ends a running capture; its finished segments stay, and the task's
@@ -947,7 +949,16 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
   /// the reason.
   Future<void> _retryJoin(RecordingTask task) async {
     final t = context.t;
-    final failure = await ref.read(recorderEngineProvider).retryFinalize(task);
+    String? failure;
+    try {
+      failure = await ref.read(recorderEngineProvider).retryFinalize(task);
+    } on Object catch (error) {
+      // The engine's own refusals come back as codes; a thrown one (a
+      // closed store under the begin) lands here as the generic line
+      // instead of an unhandled zone error.
+      appLog.forCategory('recorder').warning('retry join threw', fields: {'task': task.id, 'error': '$error'});
+      failure = 'retry-failed';
+    }
     if (!mounted) return;
     if (failure == null) {
       showDsToast(context: context, title: t.recorder.retryJoinStarted, status: DsStatus.info);
@@ -1245,11 +1256,10 @@ String? resolutionOf(String quality) {
 /// Everything the card no longer draws: the take's figures, where its file is
 /// and the room's check cadence. A panel on a window, a sheet on a phone.
 final class _TaskDetailsPanel extends ConsumerWidget {
-  const _TaskDetailsPanel({required this.task, required this.room, required this.platformName});
+  const _TaskDetailsPanel({required this.task, required this.room});
 
   final RecordingTask task;
   final LiveRoom? room;
-  final String platformName;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1376,8 +1386,6 @@ final class _TaskDetailsPanel extends ConsumerWidget {
   }
 }
 
-/// How the saved file reads in the panel: its size, then the container and the
-/// segment count while the take is still being written.
 /// Opens the folder a finished take lies in, saying so plainly when the
 /// drive no longer holds it — the take was moved or deleted under the
 /// sheet, and OpenFile would only guess.
@@ -1396,6 +1404,8 @@ Future<void> openSavedLocation(BuildContext context, String saved) async {
   }
 }
 
+/// How the saved file reads in the panel: its size, then the container and the
+/// segment count while the take is still being written.
 String savingNote({required RecordingTask task, required String size, required String empty, String? segments}) {
   final container = task.container.toUpperCase();
   if (task.bytes <= 0) return empty;
@@ -1499,6 +1509,9 @@ final class _TaskCard extends ConsumerWidget {
     // read while it is still writing.
     final recorded = Duration(milliseconds: task.durationMs);
     final elapsed = task.isRunning && recorded == Duration.zero ? DateTime.now().difference(task.startedAt) : recorded;
+    // The card and the details panel tell one story: media time even while
+    // running. A stalled stream measured by the wall clock would inflate
+    // the length beside a byte count that stopped moving.
     // A room that has already recorded keeps its last take's moment on the
     // card; a fresh subscription has none to name.
     final lastRun = task.isRunning || (task.endedAt == null && task.bytes == 0)
@@ -1510,7 +1523,7 @@ final class _TaskCard extends ConsumerWidget {
     final failed = task.state == RecordingTaskState.failed && !processing;
     final live = !task.isIptv;
     final area = (room?.area?.areaName ?? '').trim();
-    final liveElapsed = task.isRunning ? DateTime.now().difference(task.startedAt) : elapsed;
+    final liveElapsed = elapsed;
     final segmentSeconds = ref.watch(recordingSettingsProvider).segmentSeconds;
     final segmentMinutes = segmentSeconds <= 0 ? 0 : (segmentSeconds / 60).ceil();
     final segment = liveElapsed <= Duration.zero || segmentMinutes <= 0
@@ -1598,7 +1611,7 @@ final class _TaskCard extends ConsumerWidget {
         : task.state == RecordingTaskState.failed && task.errorText.trim().isNotEmpty
         ? task.errorText.trim()
         : !processing && task.warning.isNotEmpty && !fileDeleted
-        ? _warningLabel(t, task.warning)
+        ? recorderWarningText(t, task.warning)
         : '';
     final alertTone = task.state == RecordingTaskState.failed ? DsStatus.danger : DsStatus.warning;
     final subtitleLine = [
@@ -1631,6 +1644,8 @@ final class _TaskCard extends ConsumerWidget {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                     child: Text(
+                      // 'REC' is the industry's universal capture mark (the
+                      // camera's own), not a sentence to translate.
                       'REC',
                       style: theme.typography.overline.copyWith(
                         color: colors.danger.onFill,
@@ -1688,7 +1703,7 @@ final class _TaskCard extends ConsumerWidget {
         onPressed: () => unawaited(
           showAppPanel<void>(
             context: context,
-            builder: (context) => _TaskDetailsPanel(task: task, room: room, platformName: platformName),
+            builder: (context) => _TaskDetailsPanel(task: task, room: room),
           ),
         ),
       ),
@@ -1942,7 +1957,7 @@ final class _TaskCard extends ConsumerWidget {
 
   /// Whether the take's file was deleted from the preview: a settled row
   /// whose recording is gone reads as that, not as saved.
-  bool get _fileDeleted => task.state == RecordingTaskState.stopped && task.warning == 'file-deleted';
+  bool get _fileDeleted => task.state == RecordingTaskState.stopped && task.warning == kRecordingFileDeletedWarning;
 
   /// The tile's letter: the platform id's first rune, uppercased.
   static String platformLetter(String platform) {
@@ -2164,18 +2179,6 @@ String _formatBitrate(int kbps) =>
 /// The bitrate choices, plus the stored value when it came from an older
 /// build, so the dropdown never opens on a value it does not list.
 List<int> _transcodeBitrateChoices(int current) => ({1500, 2500, 4000, 6000, 8000, current}.toList()..sort());
-
-/// One of the stable post-processing warning codes as the viewer's sentence.
-String _warningLabel(Translations t, String warning) => switch (warning) {
-  'join-failed' => t.recorder.warningJoinFailed,
-  'transcode-failed' => t.recorder.warningTranscodeFailed,
-  'stale' => t.recorder.warningStaleProcessing,
-  'disk-low' => t.recorder.warningDiskLow,
-  'size-cap' => t.recorder.warningSizeCap,
-  'canceled' => t.recorder.warningCanceled,
-  'file-deleted' => t.recorder.warningFileDeleted,
-  _ => t.recorder.warningFinalizeFailed,
-};
 
 String _scheduleDayLabel(Translations t, int day) => switch (day) {
   1 => t.recorder.scheduleDayMon,

@@ -346,8 +346,11 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
                       _sheetOpen = false;
                       return;
                     }
+                    // whenComplete, not then: a sheet future that ends in an
+                    // error must still clear the open-flags, or the narrow
+                    // layout would never offer the sheet again this visit.
                     unawaited(
-                      _openPickerSheet(targetSlot).then((_) {
+                      _openPickerSheet(targetSlot).whenComplete(() {
                         if (!mounted) return;
                         setState(() {
                           _pickerOpen = false;

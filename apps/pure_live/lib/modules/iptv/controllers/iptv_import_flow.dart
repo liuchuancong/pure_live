@@ -73,6 +73,11 @@ typedef IptvImportFlowState = ({
   IptvImportResult? guideResult,
   XtreamAccount? account,
   Object? accountError,
+
+  /// Whether [accountError] was the panel refusing the credentials (as
+  /// opposed to an unreachable server or an unreadable answer). Decided once
+  /// here — the pane must not re-parse the error's words.
+  bool accountRejected,
   bool checkingAccount,
 });
 
@@ -117,6 +122,7 @@ final class IptvImportFlow extends Notifier<IptvImportFlowState> {
     guideResult: null,
     account: null,
     accountError: null,
+    accountRejected: false,
     checkingAccount: false,
   );
 
@@ -137,8 +143,11 @@ final class IptvImportFlow extends Notifier<IptvImportFlowState> {
     state = _reset(kind: state.kind, origin: origin);
   }
 
-  /// Back from a preview or a result to the source, keeping the inputs.
-  void backToSource() => state = _reset(kind: state.kind, origin: state.origin);
+  /// Back from a preview or a result to the source, keeping the inputs. The
+  /// "import another" verb passes `keepName: false`: the kept name is the one
+  /// just written, so every fresh import would open with a clash warning.
+  void backToSource({bool keepName = true}) =>
+      state = _reset(kind: state.kind, origin: state.origin, name: keepName ? null : '');
 
   /// The name the import will carry.
   void setName(String name) => state = _with(name: name, replaceNamed: false);
@@ -234,7 +243,13 @@ final class IptvImportFlow extends Notifier<IptvImportFlowState> {
       final account = await XtreamCatalogService(http: http).fetchAccount(source);
       if (ref.mounted) state = _with(account: account, checkingAccount: false);
     } on Object catch (error) {
-      if (ref.mounted) state = _with(accountError: error, checkingAccount: false, clearAccount: true);
+      // The catalogue service says a refused account in its message's words;
+      // reading those words belongs here and nowhere else, so the pane's
+      // red/yellow split survives a rewording of the error's wrapping.
+      final rejected = error is FormatException && error.message.contains('rejected');
+      if (ref.mounted) {
+        state = _with(accountError: error, accountRejected: rejected, checkingAccount: false, clearAccount: true);
+      }
     }
   }
 
@@ -244,8 +259,12 @@ final class IptvImportFlow extends Notifier<IptvImportFlowState> {
     final guide = state.guide;
     final name = state.name.trim();
     if (name.isEmpty) return;
-    state = _with(step: IptvImportStep.writing);
+    // The writing step hides the commit button, but the hide lands on the
+    // next frame; a same-frame second tap would re-enter here and race the
+    // first write (its echo reads as a misleading "failed" toast).
+    if (state.step == IptvImportStep.writing) return;
     if (state.kind == IptvImportKind.guide && guide != null) {
+      state = _with(step: IptvImportStep.writing);
       final result = await ref
           .read(iptvEpgProvider.notifier)
           .commitPreview(guide, name: name, replace: _guideNameIsOurs(name));
@@ -253,7 +272,14 @@ final class IptvImportFlow extends Notifier<IptvImportFlowState> {
       state = _with(step: result.isImported ? IptvImportStep.done : IptvImportStep.preview, result: result);
       return;
     }
-    if (playlist == null) return;
+    if (playlist == null) {
+      // Defensive: the preview step is only reachable with something
+      // readable, but a stray write without one must not park the flow on
+      // the writing step (the footer hides and the spinner never stops).
+      state = _with(step: IptvImportStep.preview);
+      return;
+    }
+    state = _with(step: IptvImportStep.writing);
     final clash = nameClash();
     if (clash != null && !state.replaceNamed) {
       state = _with(step: IptvImportStep.preview);
@@ -326,13 +352,13 @@ final class IptvImportFlow extends Notifier<IptvImportFlowState> {
     return base.isEmpty ? fileName : base;
   }
 
-  IptvImportFlowState _reset({required IptvImportKind kind, required IptvImportOrigin origin}) => (
+  IptvImportFlowState _reset({required IptvImportKind kind, required IptvImportOrigin origin, String? name}) => (
     kind: kind,
     origin: origin,
     step: IptvImportStep.source,
     playlist: null,
     guide: null,
-    name: state.name,
+    name: name ?? state.name,
     hiddenGroups: const {},
     attachGuide: false,
     replaceNamed: false,
@@ -341,6 +367,7 @@ final class IptvImportFlow extends Notifier<IptvImportFlowState> {
     guideResult: null,
     account: state.account,
     accountError: state.accountError,
+    accountRejected: state.accountRejected,
     checkingAccount: false,
   );
 
@@ -357,6 +384,7 @@ final class IptvImportFlow extends Notifier<IptvImportFlowState> {
     IptvImportResult? guideResult,
     XtreamAccount? account,
     Object? accountError,
+    bool? accountRejected,
     bool? checkingAccount,
     bool clearAccount = false,
   }) => (
@@ -374,6 +402,7 @@ final class IptvImportFlow extends Notifier<IptvImportFlowState> {
     guideResult: guideResult ?? state.guideResult,
     account: clearAccount ? account : (account ?? state.account),
     accountError: clearAccount ? accountError : (accountError ?? state.accountError),
+    accountRejected: clearAccount ? (accountRejected ?? false) : (accountRejected ?? state.accountRejected),
     checkingAccount: checkingAccount ?? state.checkingAccount,
   );
 }

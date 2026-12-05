@@ -486,11 +486,7 @@ extension _RoomPageLayouts on _RoomPageState {
     final t = context.t;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final maxChatWidth = math.max(
-          kChatPanelWidthMin,
-          math.min(kChatPanelWidthMax, constraints.maxWidth - _RoomPageState._wideStageFloor),
-        );
-        final chatWidth = kChatPanelWidthFixed.clamp(kChatPanelWidthMin, maxChatWidth);
+        final chatWidth = _theaterChatWidth(constraints.maxWidth);
         void toggleChat() {
           unawaited(ref.read(chatCollapsedProvider.notifier).set(value: !chatCollapsed));
         }
@@ -509,7 +505,11 @@ extension _RoomPageLayouts on _RoomPageState {
                 ),
               ),
               PositionedDirectional(
-                top: DsSpace.s8,
+                // Below the TV strip's own band (the same 64 the danmaku
+                // padding above reserves for it), not beside its trailing
+                // cluster: the strip keeps the more pill at this corner, and
+                // a button on top of it would steal its taps and its focus.
+                top: 64,
                 end: DsSpace.s8,
                 child: DsButton.icon(
                   variant: DsButtonVariant.secondary,

@@ -466,9 +466,12 @@ final class _ChannelsToolbar extends ConsumerWidget {
               if (groupsEntry == null)
                 SizedBox(width: 200, child: field)
               else ...[
-                Expanded(
-                  // The search takes the room left over; the groups chip
-                  // keeps the line's end.
+                // The search caps at 200 and the groups chip keeps the
+                // line's end; a loose Flexible is what makes the cap real —
+                // a tight Expanded would enforce the full leftover width
+                // over it, and a hard SizedBox would fight the chip on the
+                // narrow end of the band.
+                Flexible(
                   child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 200), child: field),
                 ),
                 groupsEntry!,

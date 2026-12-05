@@ -48,9 +48,6 @@ final class RecorderLibraryFilterController extends Notifier<RecorderLibraryFilt
 
   /// Reorders the list.
   void setSort(RecorderLibrarySort value) => state = state.copyWith(sort: value);
-
-  /// Widens the library back to everything it holds.
-  void reset() => state = const RecorderLibraryFilter();
 }
 
 /// How the recording library is narrowed right now.

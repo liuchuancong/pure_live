@@ -1,22 +1,12 @@
 part of 'player_surface.dart';
 
-/// The stream's own catalogues: quality and line.
-///
-/// They live in the bottom bar, beside the transport, because they change what
-/// is playing rather than who is playing: the strip above the picture names the
-/// room and carries its state, and a viewer looking for "why is this blurry"
-/// reaches for the bar they just used to unmute it. The picture's fit sits
-/// beside them on the wide bar, its catalogue the same card the
-/// quality and the line drop — one popup language for the bar.
-/// The picture's fit on the wide bar: the current fit's words and the chevron
-/// that points the way its list opens — up, over the bar — drawn like the
-/// stream's own pickers beside it, wired to the surface's picker machinery
-/// rather than a menu of its own.
 /// The inline room's caption, the picture's top-left: the room's title over
 /// its figures (viewers, watched). The identity lives in the page's own bar —
 /// this strip is the content's, so a folded chat column still leaves the
 /// room nameable. It follows the bars' auto-hide: mouse away, it goes with
-/// them; a tap opens the room's details.
+/// them; a tap opens the room's details. The stream's own catalogues (the
+/// quality, the line, the picture's fit) live on the bar below the picture,
+/// beside the transport — see the control bar's own doc in player_surface.
 final class _RoomTitleCaption extends ConsumerWidget {
   const _RoomTitleCaption();
 
@@ -48,73 +38,6 @@ final class _RoomTitleCaption extends ConsumerWidget {
   }
 }
 
-/// Theme-adapted compact chrome tools for narrow desktop rooms: PiP, recording
-/// toggle and the room's more sheet.
-final class PlayerCompactChromeTools extends ConsumerWidget {
-  const PlayerCompactChromeTools({required this.onMore, super.key});
-
-  final VoidCallback onMore;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = context.t;
-    final room = ref.watch(roomProvider);
-    final task = roomRecordingTaskOf(ref.watch(recordingTasksProvider).tasks, room.room);
-    final recording = task?.state == RecordingTaskState.recording;
-    final presentation = ref.watch(roomPresentationProvider);
-    final pipInWindow = presentation == PresentationMode.pip;
-    final pipAvailable = room.handle != null && ref.read(roomPresentationProvider.notifier).pipAvailable;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: DsSpace.s3,
-      children: [
-        if (room.room != null)
-          ChromeIconButton(
-            icon: DsIcons.arrowLeftRight,
-            semanticLabel: t.room.switchRoom,
-            tooltip: t.room.switchRoom,
-            size: 32,
-            onPressed: () => unawaited(openRoomSwitcher(context, ref, current: room.room!)),
-          ),
-        if (recording)
-          Padding(
-            padding: const EdgeInsetsDirectional.only(end: DsSpace.s4),
-            child: DsButton(
-              variant: DsButtonVariant.dangerSoft,
-              size: DsSize.xs,
-              leading: const DsIcon(DsIcons.squareStop, size: 12),
-              onPressed: () => unawaited(toggleRoomRecording(context, ref)),
-              child: Text(t.room.stopRecording),
-            ),
-          )
-        else
-          ChromeIconButton(
-            icon: DsIcons.disc,
-            semanticLabel: t.room.record,
-            tooltip: t.room.record,
-            size: 32,
-            onPressed: () => unawaited(toggleRoomRecording(context, ref)),
-          ),
-        if (pipAvailable)
-          ChromeIconButton(
-            icon: pipInWindow ? DsIcons.pictureInPicture2 : DsIcons.pictureInPicture,
-            semanticLabel: pipInWindow ? t.player.pipOff : t.player.pipOn,
-            tooltip: pipInWindow ? t.player.pipOff : t.player.pipOn,
-            size: 32,
-            onPressed: () => unawaited(toggleRoomPip(context, ref)),
-          ),
-        ChromeIconButton(
-          icon: DsIcons.ellipsis,
-          semanticLabel: t.common.more,
-          tooltip: t.common.more,
-          size: 32,
-          onPressed: onMore,
-        ),
-      ],
-    );
-  }
-}
-
 final class PlayerTopTools extends ConsumerWidget {
   const PlayerTopTools({required this.onMore, this.onWake, this.narrow = false, super.key});
 
@@ -139,14 +62,13 @@ final class PlayerTopTools extends ConsumerWidget {
 }
 
 /// The strip over the picture: the way out in a glass pill, the room's name
-/// in the viewer's own type, the live state and the audience beside it, and —
-/// the reference's own arrangement — the stream's choices on the far end: the
-/// flying danmaku's switch, the quality, the line and the picture's shape.
+/// in the viewer's own type, the live state and the audience beside it, the
+/// flying danmaku's switch and the session verbs on the far end.
 ///
-/// A picker drops its catalogue *under* the strip as a panel: resting the
-/// pointer on a picker opens it, a press toggles it, a choice closes it. That
-/// keeps one overlay over the picture instead of a menu per control, and lets
-/// the button read "线路 2" while the panel says what that line is.
+/// The stream's own choices — quality, line, the picture's fit — live in the
+/// bottom bar beside the transport (see _ControlBar): they change what is
+/// playing rather than who is playing, and the bar is where a viewer asking
+/// "why is this blurry" already is. No picker hangs off this strip.
 final class _PlayerTopBar extends ConsumerStatefulWidget {
   const _PlayerTopBar({
     required this.room,
@@ -154,6 +76,7 @@ final class _PlayerTopBar extends ConsumerStatefulWidget {
     required this.onWake,
     this.onMore,
     this.endInset = DsSpace.s12,
+    this.locked = false,
   });
 
   final RoomState room;
@@ -169,6 +92,11 @@ final class _PlayerTopBar extends ConsumerStatefulWidget {
   /// drawer (方案B) reserves the picture's end edge, and the strip keeps out
   /// from under it.
   final double endInset;
+
+  /// Whether the controls are locked. The strip stays readable while locked,
+  /// but a running take's stop is not on offer there — the picture's own
+  /// pill is the mark, and the verb is back the moment the lock is off.
+  final bool locked;
 
   @override
   ConsumerState<_PlayerTopBar> createState() => _PlayerTopBarState();
@@ -201,7 +129,12 @@ final class _PlayerTopBarState extends ConsumerState<_PlayerTopBar> {
         // The same floor the control bar uses for its medium tier: below it a
         // strip has room for status, not for three more verbs.
         final narrow = constraints.maxWidth < 460;
-        final cluster = _PresentationCluster(room: widget.room, onWake: widget.onWake, narrow: narrow);
+        final cluster = _PresentationCluster(
+          room: widget.room,
+          onWake: widget.onWake,
+          narrow: narrow,
+          locked: widget.locked,
+        );
         final onMore = widget.onMore;
         final menuPill = onMore == null
             ? const SizedBox.shrink()
@@ -223,7 +156,7 @@ final class _PlayerTopBarState extends ConsumerState<_PlayerTopBar> {
                 spacing: DsSpace.s4,
                 children: [
                   menuPill,
-                  _NarrowRecordingUnderMenu(room: widget.room),
+                  _NarrowRecordingUnderMenu(room: widget.room, locked: widget.locked),
                 ],
               )
             : menuPill;
@@ -443,13 +376,19 @@ final class _AnchorFollowChip extends ConsumerWidget {
 /// session verbs — the small window, the recorder and the room's more
 /// container — in one glass pill (the redesign's tcluster). The frame copy
 /// lives on the picture's right edge above the lock now, so a viewer reaching
-/// for one adjustment finds both there. A wide
-/// picture draws icons; a narrow one (under 460 px, the strip's own narrow
-/// measure) switches to text chips and drops the small window, which has no
-/// room for a fourth word. The verbs ride the bars' auto-hide with everything
-/// else, and a running capture turns its chip the recorder's red.
+/// for one adjustment finds both there. The cluster draws icons at every
+/// width (the [narrow] measure only gates the capture timer's digits); the
+/// small window stays whenever the platform offers one. The verbs ride the
+/// bars' auto-hide with everything else, and a running capture turns its
+/// chip the recorder's red.
 final class _TopToolCluster extends ConsumerWidget {
-  const _TopToolCluster({required this.room, required this.onWake, this.onMore, this.narrow = false});
+  const _TopToolCluster({
+    required this.room,
+    required this.onWake,
+    this.onMore,
+    this.narrow = false,
+    this.locked = false,
+  });
 
   final RoomState room;
 
@@ -464,6 +403,10 @@ final class _TopToolCluster extends ConsumerWidget {
   /// top band's row, which hands it no width of its own, so the band reads the
   /// stage and says.
   final bool narrow;
+
+  /// Whether the controls are locked: a running take keeps its mark here,
+  /// and its stop waits for the unlock.
+  final bool locked;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -552,7 +495,9 @@ final class _TopToolCluster extends ConsumerWidget {
                 startedAt: task?.startedAt,
                 showTimer: !compact,
                 label: context.t.room.stopRecording,
-                onStop: () => unawaited(toggleRoomRecording(context, ref)),
+                // Locked, the mark is all this chip is: the stop lives behind
+                // the unlock, the same word the picture's own pill keeps.
+                onStop: locked ? null : () => unawaited(toggleRoomRecording(context, ref)),
               )
             else
               chip(
@@ -591,11 +536,15 @@ final class _WindowDragBand extends ConsumerWidget {
 /// The duration of a narrow strip's running take, under its More pill.
 ///
 /// The take no longer says its byte count on the picture; the time is enough
-/// to know it is still moving, and a press still stops it.
+/// to know it is still moving, and a press still stops it — unless the
+/// controls are locked, when it is a mark like the picture's own pill.
 final class _NarrowRecordingUnderMenu extends ConsumerWidget {
-  const _NarrowRecordingUnderMenu({required this.room});
+  const _NarrowRecordingUnderMenu({required this.room, this.locked = false});
 
   final RoomState room;
+
+  /// Whether the controls are locked: the stop waits for the unlock.
+  final bool locked;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -605,7 +554,7 @@ final class _NarrowRecordingUnderMenu extends ConsumerWidget {
       child: RecordingIndicator(
         startedAt: task!.startedAt,
         label: context.t.room.stopRecording,
-        onStop: () => unawaited(toggleRoomRecording(context, ref)),
+        onStop: locked ? null : () => unawaited(toggleRoomRecording(context, ref)),
       ),
     );
   }

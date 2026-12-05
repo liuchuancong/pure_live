@@ -40,8 +40,11 @@ const Duration _kCoverTtl = Duration(days: 30);
 final class RecordingCovers extends Notifier<Map<String, String>> {
   final FfmpegKitExecutor _executor = FfmpegKitExecutor();
 
-  /// Paths whose cover is cached, queued or running.
-  final Set<String> _known = {};
+  /// Paths whose cover is cached, queued or running, each carrying the file
+  /// stamp it was accepted at: the same path with a new last write — a take
+  /// re-joined or replaced in place — asks again, the way the kept cover
+  /// files themselves are keyed.
+  final Map<String, int> _known = {};
 
   /// Paths tried and answered with nothing; asking again this run would only
   /// fail again.
@@ -64,17 +67,21 @@ final class RecordingCovers extends Notifier<Map<String, String>> {
   /// Cuts and keeps the frame of [filePath], asking for it whenever a row shows
   /// the take. A repeat ask costs nothing; the first one queues a process.
   void request(String filePath) {
-    if (filePath.isEmpty || _known.contains(filePath)) return;
+    if (filePath.isEmpty) return;
     final file = File(filePath);
     final stamp = _stampOf(file);
     if (stamp == null) return;
+    // Cached, queued or running at this exact content: a repeat ask costs
+    // nothing. A new stamp under the same path falls through and is sampled
+    // again, into a cover file of its own.
+    if (_known[filePath] == stamp) return;
     final kept = _coverFile(filePath, stamp);
     if (kept.existsSync()) {
-      _known.add(filePath);
+      _known[filePath] = stamp;
       state = {...state, filePath: kept.path};
       return;
     }
-    _known.add(filePath);
+    _known[filePath] = stamp;
     _queue.add(filePath);
     _drain();
   }
@@ -82,7 +89,7 @@ final class RecordingCovers extends Notifier<Map<String, String>> {
   /// Forgets what was tried, so a refreshed library asks its takes again — a
   /// file that has since been repaired or finished writing can answer now.
   void resetAttempts() {
-    _known.removeAll(_failed);
+    _known.removeWhere((path, _) => _failed.contains(path));
     _failed.clear();
   }
 

@@ -305,8 +305,9 @@ final class RecordingTask {
   /// A stable warning code from the last post-processing run, or ''.
   ///
   /// Known values: `join-failed`, `transcode-failed`, `finalize-failed`,
-  /// `stale`. The page maps them to the viewer's language; the files are kept
-  /// in every case.
+  /// `stale`, `size-cap`, `disk-low`, `canceled`, `file-deleted`. The
+  /// page maps them to the viewer's language; the files are kept in every
+  /// case.
   final String warning;
 
   /// Whether the engine would be capturing this task right now.

@@ -595,8 +595,11 @@ final class _InlineFocusBar extends ConsumerWidget {
         spacing: DsSpace.s6,
         children: [
           if (focusPill != null) Flexible(child: focusPill),
-          quality,
-          ?lineChip,
+          // The two catalogues flex too: at the band's narrow end a long
+          // quality or line label plus the fixed slider would overflow the
+          // fixed-height bar (the chips already ellipsize their labels).
+          Flexible(child: quality),
+          if (lineChip != null) Flexible(child: lineChip),
           if (showVolumeSlider)
             SizedBox(
               width: 112,

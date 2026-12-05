@@ -216,7 +216,12 @@ class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
         session.autoSwitch?.restart();
       }
     });
-    ref.onDispose(_releaseAll);
+    // The deferred deactivate is part of the release: a timer surviving
+    // into the next notifier would press its stale word on the new wall.
+    ref.onDispose(() {
+      _pendingDeactivate?.cancel();
+      _releaseAll();
+    });
     // A rebuild (a dependency the kernel or the presentation chain rewrote)
     // disposes the sessions and publishes the blank state below — while the
     // page on top is still active. The page's own `setActive` would early
@@ -254,7 +259,9 @@ class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
     }
     _releaseAll();
     _allMuted = false;
-    _restoreDecided = false;
+    // The restore answer is a session's, not a visit's: resetting it here
+    // re-asked the same saved document on every return, and only the
+    // viewer's own decline (which clears the document) ends the asking.
     _arrivalSeen = false;
     _savedAtArrival = false;
     _publish();
@@ -282,9 +289,11 @@ class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
       }
     } finally {
       _declining = false;
+      // A clearSlot throwing (a closed store) must not leave the decision
+      // recorded but the slots half-cleared and the panel unreachable.
+      _publish();
+      _sync();
     }
-    _publish();
-    _sync();
   }
 
   /// Picks the pane whose sound plays; every other pane is muted. A tap on

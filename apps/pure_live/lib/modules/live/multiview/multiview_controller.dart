@@ -166,6 +166,10 @@ final class MultiviewRepository {
       return switch (raw) {
         1 => MultiviewLayout.single,
         2 => MultiviewLayout.dual,
+        // The pre-string documents could hold a six or nine pane wall; a
+        // quad would silently drop the rooms past the fourth slot.
+        >= 9 => MultiviewLayout.nine,
+        >= 6 => MultiviewLayout.six,
         _ => MultiviewLayout.quad,
       };
     }
@@ -261,19 +265,26 @@ final class MultiviewController extends Notifier<MultiviewState> {
     await _save(repository, layout: layout, slots: slots);
   }
 
+  /// The writes themselves run through one queue: an engine-driven
+  /// reassignment (a room switch firing mid-edit) interleaving with the
+  /// viewer's slot edit would otherwise both compute from the same stale
+  /// mirror and the later full overwrite silently drop the earlier change.
+  /// The watch stream stays for writers this process cannot see coming.
+  Future<void> _queue = Future<void>.value();
+
   /// Writes the wall and re-reads it before returning: every mutation
   /// computes from the mirrored state, and the mirror is refreshed by the
   /// store's watch stream on its own schedule — two awaited mutations in a
   /// row would otherwise read a stale mirror and the second write would
   /// erase the first (a quick pair of picks losing the earlier room).
-  /// The watch stream stays for writers this process cannot see coming.
-  Future<void> _save(
-    MultiviewRepository repository, {
-    required MultiviewLayout layout,
-    required List<String?> slots,
-  }) async {
-    await repository.save(layout: layout, slots: slots);
-    _refresh(repository);
+  Future<void> _save(MultiviewRepository repository, {required MultiviewLayout layout, required List<String?> slots}) {
+    final run = _queue.then((_) async {
+      await repository.save(layout: layout, slots: slots);
+      _refresh(repository);
+    });
+    // A failing write must not wedge the queue for every writer after it.
+    _queue = run.then((_) {}, onError: (Object _) {});
+    return run;
   }
 
   /// Puts [room] into slot [index], replacing whoever was there. A room

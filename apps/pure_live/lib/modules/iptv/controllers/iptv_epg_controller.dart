@@ -98,7 +98,8 @@ final class IptvEpgController extends Notifier<IptvEpgState> {
   /// use when none is.
   Future<IptvImportResult> commitPreview(IptvGuidePreview preview, {required String name, bool replace = false}) async {
     final importer = await readyIptvImporter(ref);
-    if (importer == null || state.importing) {
+    // The importer wait can run for seconds; a closed notifier reads no state.
+    if (!ref.mounted || importer == null || state.importing) {
       return IptvImportResult(IptvImportStatus.failed);
     }
     state = _with(importing: true, dropError: true);
@@ -124,7 +125,9 @@ final class IptvEpgController extends Notifier<IptvEpgState> {
   Future<IptvImportResult?> syncSource(EpgSource source) async {
     final key = _keyOf(source);
     final importer = await readyIptvImporter(ref);
-    if (importer == null || state.busy.contains(key)) return null;
+    // The importer wait can run for seconds; a closed notifier reads no
+    // state — the same gate commitPreview keeps two functions up.
+    if (!ref.mounted || importer == null || state.busy.contains(key)) return null;
     state = _with(busy: {...state.busy, key});
     IptvImportResult? result;
     try {
@@ -137,6 +140,9 @@ final class IptvEpgController extends Notifier<IptvEpgState> {
     } finally {
       if (ref.mounted) state = _with(busy: {...state.busy}..remove(key));
     }
+    // A module closed mid-sync keeps its verdict bookkeeping silent: the
+    // reads below would throw past the finally and lose the log line.
+    if (!ref.mounted) return result;
     ref.read(iptvSourceUpdatesProvider.notifier).failed(key, result);
     _logVerdict('sync', source.source, result);
     await _afterImport(result, sourceId: source.id);
@@ -149,6 +155,7 @@ final class IptvEpgController extends Notifier<IptvEpgState> {
   /// matcher's next run picks the matching up.
   Future<void> _afterImport(IptvImportResult? result, {String? sourceId}) async {
     if (result == null || !result.isImported) return;
+    if (!ref.mounted) return;
     final id = result.id ?? sourceId;
     if (id == null) return;
     try {

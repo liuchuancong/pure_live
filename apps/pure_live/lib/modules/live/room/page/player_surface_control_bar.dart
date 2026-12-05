@@ -17,9 +17,7 @@ final class _ControlBar extends ConsumerStatefulWidget {
     this.onDanmakuSettings,
     this.danmakuSettingsAnchor,
     this.autofocusPlay = false,
-    this.canEnterPortraitFullscreen = false,
     this.portraitFullscreen = false,
-    this.onPortraitFullscreen,
     this.onFullscreen,
     this.flyingDanmaku = true,
     this.shaded = true,
@@ -52,14 +50,8 @@ final class _ControlBar extends ConsumerStatefulWidget {
   /// Focuses the play button when it first builds (the TV room's start).
   final bool autofocusPlay;
 
-  /// Whether a portrait stream offers the entry button.
-  final bool canEnterPortraitFullscreen;
-
   /// Whether the portrait full-screen surface is already showing.
   final bool portraitFullscreen;
-
-  /// Enters portrait full screen.
-  final VoidCallback? onPortraitFullscreen;
 
   /// The page's shape-aware fullscreen toggle (a portrait stream answers
   /// with the portrait surface); null keeps the presentation's own toggle.

@@ -141,9 +141,10 @@ final class IptvPlayPage extends ConsumerStatefulWidget {
 
   /// The aspect last picked from the bar's menu.
   ///
-  /// Zapping replaces the route and with it this page's state, and the
-  /// reference keeps the picture as the viewer set it while the channel
-  /// changes; the choice outlives one channel, not the app.
+  /// A route rebuild (a deep link, a guide replay, a floating window's
+  /// reopen) drops this page's state, and the reference keeps the picture
+  /// as the viewer set it while the channel changes; the choice outlives
+  /// one channel, not the app.
   static IptvAspectMode lastAspect = IptvAspectMode.automatic;
 
   @override
@@ -511,7 +512,9 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
     if (next != null && next.id != oldWidget.channel?.id && next.id != _channel?.id) {
       _switchTo(next);
     } else if (widget.autoPlay && !oldWidget.autoPlay) {
-      unawaited(_togglePlayPause());
+      // A flipped-on autoplay means "start", not "toggle": pausing a
+      // picture already playing is the opposite of what was asked.
+      if (!_playbackState.playing) unawaited(_togglePlayPause());
     }
   }
 
@@ -653,10 +656,14 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
       _reconnectAttempts = 0;
       _hadPlayed = false;
       if (handle != null) unawaited(silencePlayer(handle));
+      // The silenced handle's paused event is filtered out by the request
+      // epoch bumped above, so the state must be let go here — a stale
+      // playing would keep the screen-keep-on alive over an error card.
       setState(() {
         _urls = const [];
         _lineIndex = 0;
         _handle = null;
+        _playbackState = PlayerCoreState.idle;
         _error = context.t.iptv.playerNoStream;
       });
       return;
@@ -1225,7 +1232,15 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
       // The embedded pane switches in place (see _switchTo): the host page
       // stays, and the named channel opens on its replay right here — a
       // route replacement would throw the browser away.
+      // The catch-up address is decided before the identity moves: a
+      // programme that just slid out of the replay window must not leave
+      // the header naming a channel whose picture never came.
+      final catchupReady = catchupUrlOf(channel, programme) != null;
       if (!mounted) return;
+      if (!catchupReady) {
+        showDsToast(context: context, title: context.t.iptv.catchupFailed, status: DsStatus.danger);
+        return;
+      }
       setState(() => _channel = channel);
       _favourite = channel.favorite;
       _wake();
@@ -1302,8 +1317,10 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
     // own load: reading the snapshot instead would call an empty first
     // walk a missing take.
     final takes = [
-      for (final take
-          in await ref.read(recordingLibraryProvider.future).catchError((Object _) => const <RecordingTake>[]))
+      for (final take in await ref.read(recordingLibraryProvider.future).catchError((Object error) {
+        appLog.forCategory('recorder').warning('iptv recordings load failed', fields: {'error': '$error'});
+        return const <RecordingTake>[];
+      }))
         if (take.platformId == kIptvRecordingPlatform && take.roomId == channel.id && take.playable) take,
     ];
     final newest = takes.isEmpty ? null : takes.first;
@@ -1526,7 +1543,8 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
       return;
     }
     if (handle != null) unawaited(ref.read(roomPresentationProvider.notifier).exit(handle.id));
-    context.pop();
+    // A cold-start deep link makes this page the root: there is nothing to pop.
+    if (context.canPop()) context.pop();
   }
 
   Future<void> _applyAudio(PlayerHandle handle) async {
@@ -2233,9 +2251,10 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
           },
           if (!_zapperOpen) const SingleActivator(LogicalKeyboardKey.arrowLeft): _openZapper,
           if (!_zapperOpen) const SingleActivator(LogicalKeyboardKey.escape): () => unawaited(_leave()),
-          // Space plays and pauses, the baseline the other players already bind.
-          const SingleActivator(LogicalKeyboardKey.space): () =>
-              unawaited(_playback?.togglePlayPause() ?? Future<void>.value()),
+          // Space plays and pauses, the baseline the other players already
+          // bind — through the button's own verb, so a not-yet-open playback
+          // opens instead of dropping the key.
+          const SingleActivator(LogicalKeyboardKey.space): () => unawaited(_togglePlayPause()),
           // The stream's own figures: the key every player answers to.
           if (!tv)
             const SingleActivator(LogicalKeyboardKey.keyI): () =>
@@ -2582,6 +2601,12 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
                                                   fixed: [
                                                     if (canStep && !tv) control,
                                                     control,
+                                                    if (canStep && !tv) control,
+                                                    control,
+                                                    // The four footprints above are the row's own:
+                                                    // the step back, play, the step forward and
+                                                    // the mute, in the order the start row renders
+                                                    // them (vod_video's line keeps the same ladder).
                                                     ?volumeWidth,
                                                     if (tv && handle != null && presentationController.pipAvailable)
                                                       control,
@@ -3183,7 +3208,9 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
             TrayPlaybackAction.close,
           },
           disabled: {
-            if (index < 0 || order.length <= 1 || index == 0) TrayPlaybackAction.previous,
+            // Channel steps wrap (the keyboard's own arithmetic), so the
+            // tray's verbs stay enabled at the ends too.
+            if (index < 0 || order.length <= 1) TrayPlaybackAction.previous,
             if (index < 0 || order.length <= 1 || index >= order.length - 1) TrayPlaybackAction.next,
             if (_playbackState.isTransitioning) TrayPlaybackAction.togglePlay,
             if (!(handle?.canCaptureScreenshot ?? false)) TrayPlaybackAction.screenshot,

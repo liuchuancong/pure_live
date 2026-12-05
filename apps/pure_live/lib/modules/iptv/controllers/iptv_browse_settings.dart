@@ -1,3 +1,5 @@
+import 'dart:async' show StreamSubscription, unawaited;
+
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_iptv/live_iptv.dart' show IptvLibrary, iptvGroupKeyOf;
@@ -192,8 +194,29 @@ typedef IptvGroupRow = ({String name, int channels, bool hidden});
 /// and writes through the same seam, which is why un-hiding a group gives
 /// back exactly the line-up that was there before.
 final class IptvGroupsController extends Notifier<List<IptvGroupRow>> {
+  StreamSubscription<Object?>? _changes;
+
   @override
-  List<IptvGroupRow> build() => _rows(ref.watch(iptvLibraryProvider).value);
+  List<IptvGroupRow> build() {
+    final library = ref.watch(iptvLibraryProvider).value;
+    // An import rewrites the facts this panel mirrors — it hides the groups
+    // the viewer unchecked, and adds and removes groups with the channels.
+    // The library says so on its own stream, the way the channels and the
+    // sources mirrors already listen; without it the panel sat on the old
+    // rows until a switch of its own rebuilt them.
+    if (!identical(_listened, library)) {
+      unawaited(_changes?.cancel() ?? Future<void>.value());
+      _changes = library?.changes.listen((_) {
+        final current = ref.read(iptvLibraryProvider).value;
+        if (current != null) state = _rows(current);
+      });
+      _listened = library;
+    }
+    ref.onDispose(() => unawaited(_changes?.cancel() ?? Future<void>.value()));
+    return _rows(library);
+  }
+
+  IptvLibrary? _listened;
 
   static List<IptvGroupRow> _rows(IptvLibrary? library) {
     if (library == null) return const [];

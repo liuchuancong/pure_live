@@ -97,6 +97,11 @@ CompactLandscapeBudget resolveCompactLandscapeBudget({
 }) {
   final topChrome = hasDesktopChrome ? kCompactDesktopChromeHeight : 0.0;
   final usable = math.max(0, height - safeTop - topChrome - keyboard).toDouble();
+  // The mobile column keeps a dark chrome line even when the info bar is
+  // away: the layout renders one whenever the info bar is not there. The
+  // budget pays for it in the branches that hide the info bar, or the
+  // ultra-short column overflows by exactly this height.
+  final mobileChrome = hasDesktopChrome ? 0.0 : kCompactDesktopChromeHeight;
   if (usable <= 0) {
     return (
       topChromeHeight: topChrome,
@@ -132,10 +137,13 @@ CompactLandscapeBudget resolveCompactLandscapeBudget({
 
   // Tight height (e.g. keyboard open on a shorter phone): hide info bar first
   // so the user keeps both the picture and the chat composer/panel.
-  if (usable >= kCompactStageMinHeight + kCompactChatMinHeight) {
-    final maxStage = math.max(kCompactStageMinHeight, math.min(usable * 0.52, usable - kCompactChatMinHeight));
+  if (usable >= kCompactStageMinHeight + kCompactChatMinHeight + mobileChrome) {
+    final maxStage = math.max(
+      kCompactStageMinHeight,
+      math.min(usable * 0.52, usable - kCompactChatMinHeight - mobileChrome),
+    );
     final stage = idealStage.clamp(kCompactStageMinHeight, maxStage);
-    final chat = math.max(0, usable - stage).toDouble();
+    final chat = math.max(0, usable - stage - mobileChrome).toDouble();
     return (
       topChromeHeight: topChrome,
       stageHeight: stage,
@@ -159,10 +167,11 @@ CompactLandscapeBudget resolveCompactLandscapeBudget({
     );
   }
 
-  // Ultra-short window: stage alone, zero overflow.
+  // Ultra-short window: stage alone, zero overflow. A mobile column still
+  // draws its dark chrome line, so that is the first thing the stage pays.
   return (
     topChromeHeight: topChrome,
-    stageHeight: usable,
+    stageHeight: math.max(0, usable - mobileChrome),
     infoBarHeight: 0,
     chatHeight: 0,
     showInfoBar: false,

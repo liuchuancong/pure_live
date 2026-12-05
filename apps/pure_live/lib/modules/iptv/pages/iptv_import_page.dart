@@ -1,4 +1,6 @@
 import 'dart:async' show unawaited;
+import 'dart:convert' show utf8;
+import 'dart:io' show File;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:file_picker/file_picker.dart';
@@ -53,9 +55,11 @@ final class _IptvImportPageState extends ConsumerState<IptvImportPage> {
   /// The last read, for the retry verb.
   Future<void> Function()? _lastRead;
 
-  /// The last picked file, so a guide that arrived as a playlist can be read
-  /// again under the guide tab without picking it twice.
-  ({List<int> bytes, String name, String path})? _lastFile;
+  /// The last picked file's identity, so a guide that arrived as a playlist
+  /// can be read again under the guide tab without picking it twice. Only
+  /// the name and the path are kept — the bytes are re-read on demand, or
+  /// a hundred-megabyte playlist would stay resident for the page's life.
+  ({String name, String path})? _lastFile;
 
   bool get _tv => ref.read(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv;
 
@@ -180,7 +184,7 @@ final class _IptvImportPageState extends ConsumerState<IptvImportPage> {
       final bytes = await file.readAsBytes();
       if (!mounted) return;
       final picked = (bytes: bytes, name: file.name, path: file.path ?? file.name);
-      _lastFile = picked;
+      _lastFile = (name: picked.name, path: picked.path);
       final flow = ref.read(iptvImportFlowProvider.notifier);
       await _read(() => flow.previewFile(picked.bytes, fileName: picked.name, path: picked.path));
     } on Object {
@@ -261,18 +265,41 @@ final class _IptvImportPageState extends ConsumerState<IptvImportPage> {
 
   /// A playlist read that turned out to be a guide, read again as one.
   void _switchToGuide() {
+    final t = context.t;
     final flow = ref.read(iptvImportFlowProvider.notifier);
     final origin = ref.read(iptvImportFlowProvider).origin;
     flow.setKind(IptvImportKind.guide);
     final file = _lastFile;
     if (origin == IptvImportOrigin.file && file != null) {
       flow.setOrigin(IptvImportOrigin.file);
-      unawaited(_read(() => flow.previewFile(file.bytes, fileName: file.name, path: file.path)));
+      unawaited(_rereadAsGuide(file));
+      return;
+    }
+    // The pasted text is still the source the viewer meant: the guide tab
+    // has no paste form of its own, so the bytes go through the file read.
+    final pasted = _text.text;
+    if (origin == IptvImportOrigin.text && pasted.trim().isNotEmpty) {
+      flow.setOrigin(IptvImportOrigin.file);
+      unawaited(_read(() => flow.previewFile(utf8.encode(pasted), fileName: t.iptv.importDefaultName, path: '')));
       return;
     }
     flow.setOrigin(IptvImportOrigin.link);
     final raw = _link.text.trim();
     if (raw.isNotEmpty) unawaited(_read(() => flow.previewLink(raw)));
+  }
+
+  /// Re-reads the picked file from disk for the guide tab. The path may have
+  /// moved since the pick (or the picker may never have given one); either
+  /// way the answer is the same failure toast a fresh pick would show.
+  Future<void> _rereadAsGuide(({String name, String path}) file) async {
+    final flow = ref.read(iptvImportFlowProvider.notifier);
+    try {
+      final bytes = await File(file.path).readAsBytes();
+      if (!mounted) return;
+      await _read(() => flow.previewFile(bytes, fileName: file.name, path: file.path));
+    } on Object {
+      if (mounted) _toast(context.t.iptv.importFailed);
+    }
   }
 
   void _finish({required bool showChannels}) {

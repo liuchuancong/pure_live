@@ -341,6 +341,9 @@ final class RoomDanmakuPipeline {
         return;
       }
       if (showChatGifts()) {
+        // The tier gate reads here, per gift: the setter early-returns on
+        // an unchanged value, so the steady stream pays one comparison.
+        chatGifts.aboveTier = chatGiftsAboveTier();
         final line = chatGifts.add(message);
         if (line != null) onChat(line.message, replaceId: line.replaceId);
       }
@@ -667,30 +670,6 @@ final class RoomChatController extends Notifier<List<LiveMessage>> {
     _publish();
   }
 
-  /// Puts local danmaku sent in this room before this visit at the top,
-  /// oldest first; they are already filtered and do not fly again. They are
-  /// not counted in [added] (no 「N 条新弹幕」 for lines sent hours ago).
-  void replayOldest(Iterable<LiveMessage> messages) {
-    final replay = [
-      for (final message in messages)
-        if (message.text.trim().isNotEmpty) message,
-    ];
-    if (replay.isEmpty) return;
-    var next = [...replay, ..._lines];
-    if (next.length > kRoomChatLimit) {
-      final over = next.length - kRoomChatLimit;
-      for (var i = 0; i < over; i++) {
-        if (next[i].type == LiveMessageType.gift) _gifts--;
-      }
-      next = next.sublist(next.length - kRoomChatLimit);
-    }
-    for (final message in replay) {
-      if (message.type == LiveMessageType.gift) _gifts++;
-    }
-    _lines = next;
-    _publish();
-  }
-
   /// Drops every gift line (the chat gift switch was turned off).
   void removeGifts() => _removeWhere((message) => message.type == LiveMessageType.gift);
 
@@ -863,22 +842,6 @@ final class RoomChatController extends Notifier<List<LiveMessage>> {
 
 /// The open room's chat lines.
 final roomChatProvider = NotifierProvider<RoomChatController, List<LiveMessage>>(RoomChatController.new);
-
-/// The chat's standing as the overlay reads it: a narrow select over the
-/// room's state, so a glance surface does not rebuild for every playback
-/// twitch the room publishes. The panel's own list watches [roomProvider]
-/// directly; the overlay's wants are smaller than the room.
-final roomChatStandingProvider = Provider<RoomChat>(
-  (ref) => ref.watch(roomProvider.select((state) => state.chat)),
-  dependencies: [roomProvider],
-);
-
-/// The room's anchor name as the overlay reads it: a gift line names its
-/// receiver only when it differs, and the name is the room's own fact.
-final roomAnchorNameProvider = Provider<String>(
-  (ref) => ref.watch(roomProvider.select((state) => state.room?.anchor?.name ?? '')),
-  dependencies: [roomProvider],
-);
 
 /// One line the room raises for the viewer about a login (a Bilibili
 /// connection that only sees masked names, a Twitch cookie the server
@@ -1219,6 +1182,24 @@ final class RoomController extends Notifier<RoomState> {
       if (previous == next) return;
       _pipeline?.setFlyGifts(enabled: next);
     });
+    // The chat list's gift switch mirrors the flying one: off takes the
+    // gift lines already on the list away, and forgets the combos counted
+    // out of sight — the same cleanup the pipeline's setChatGifts names.
+    ref.listen(chatShowGiftsProvider, (previous, next) {
+      if (previous == next) return;
+      _pipeline?.setChatGifts(enabled: next);
+      if (next) return;
+      ref.read(roomChatProvider.notifier).removeGifts();
+    });
+    // The tier gate reads per gift below, so a change bites the next gift
+    // at once; turning the gate on also takes the cheap lines already on
+    // the list away — a switch the viewer flips mid-room is not a hint for
+    // the next room only.
+    ref.listen(chatGiftsAboveTierProvider, (previous, next) {
+      if (previous == next) return;
+      _pipeline?.chatAboveTier = next;
+      if (next) ref.read(roomChatProvider.notifier).removeNormalTierGifts();
+    });
     ref.listen(playbackSettingsProvider.select((settings) => settings.globalMute), (previous, next) {
       if (previous == next) return;
       _globalMute = next;
@@ -1299,7 +1280,7 @@ final class RoomController extends Notifier<RoomState> {
     final roomProvider = site?.capability<LiveRoomProvider>();
     final playbackProvider = site?.capability<LivePlaybackProvider>();
     if (site == null || roomProvider == null || playbackProvider == null) {
-      state = _with(error: 'the site has no room or playback capability');
+      state = _with(error: l10n.t.room.siteCapabilityMissing);
       _reportOpenTiming(failed: true);
       return;
     }
@@ -1477,16 +1458,26 @@ final class RoomController extends Notifier<RoomState> {
     // The room this refresh was asked for: a switch landing mid-flight must
     // not merge the old room into the new room's state.
     if (!ref.mounted || epoch != _openEpoch || state.room?.ref != room.ref) return;
-    answer.match((error) {
-      appLog
-          .forCategory('room')
-          .log(
-            manual ? live_log.LogLevel.warning : live_log.LogLevel.debug,
-            'refresh read failed',
-            fields: {'site': platform, 'room': roomId, 'manual': manual, 'message': error.message},
-          );
-      if (manual) state = _with(error: error.message);
-    }, (fresh) => state = _with(clearError: true, room: room.mergedWith(fresh)));
+    answer.match(
+      (error) {
+        appLog
+            .forCategory('room')
+            .log(
+              manual ? live_log.LogLevel.warning : live_log.LogLevel.debug,
+              'refresh read failed',
+              fields: {'site': platform, 'room': roomId, 'manual': manual, 'message': error.message},
+            );
+        if (manual) state = _with(error: error.message);
+      },
+      (fresh) {
+        // The merge runs against the state's current room, not the snapshot
+        // the refresh asked for: a mid-flight audience write must survive,
+        // not be rolled back by an older rebuild.
+        final current = state.room;
+        if (current == null || current.ref != room.ref) return;
+        state = _with(clearError: true, room: current.mergedWith(fresh));
+      },
+    );
   }
 
   /// The minute-by-minute re-read of the open room's figures, status and text.
@@ -2085,7 +2076,15 @@ final class RoomController extends Notifier<RoomState> {
                 'message': error.message,
               },
             );
-        state = _with(error: error.message);
+        if (state.handle != null) {
+          // A quality switch failing over a still-playing stream is a
+          // hint, not a verdict: the picture stays (the comment above is
+          // the method's own contract), and a full-screen mask with a
+          // retry would cover a working stream to say the switch failed.
+          ref.read(roomHintProvider.notifier).show(error.message);
+        } else {
+          state = _with(error: error.message);
+        }
         _reportOpenTiming(failed: true);
       }
       return;
@@ -2104,7 +2103,7 @@ final class RoomController extends Notifier<RoomState> {
             'the platform served no lines',
             fields: {'site': room.ref.platform, 'room': room.ref.roomId, 'quality': _wantedQuality?.label},
           );
-      state = _with(lines: const [], error: 'the room has nothing to play');
+      state = _with(lines: const [], error: l10n.t.room.roomUnplayable);
       _reportOpenTiming(failed: true);
       return;
     }
@@ -2364,6 +2363,14 @@ final class RoomController extends Notifier<RoomState> {
             );
         _armChatRetry(error, provider, room);
       }, (session) => _installDanmaku(session, room, epoch: epoch));
+    } on Object catch (error) {
+      // A throw past the Result arms (a transport or store blowing up under
+      // createSession) must not leave the column stuck on "connecting" —
+      // it says failed and arms the same retry the refused logins take.
+      if (_danmakuCurrent(epoch, room)) {
+        _setChat(RoomChatStatus.failed, error: '$error');
+        _armChatRetry(error, provider, room);
+      }
     } finally {
       // Only this open's own marker: a room switch already put its open there.
       if (_danmakuOpeningEpoch == epoch) _danmakuOpeningEpoch = null;
@@ -2384,14 +2391,18 @@ final class RoomController extends Notifier<RoomState> {
   /// Bounded, so a platform that says "transient" forever does not get an
   /// unlimited number of tries; past the bound the button is the only way back,
   /// which is where a viewer who has been waiting expects to find it.
-  void _armChatRetry(LiveSiteError error, LiveDanmakuProvider provider, LiveRoom room) {
-    if (!error.isTransient || _chatAttempts >= _kChatTransientRetries) return;
+  void _armChatRetry(Object error, LiveDanmakuProvider provider, LiveRoom room) {
+    // A thrown error (no site verdict attached) counts as transient: it is
+    // a transport or a store misbehaving, not the site refusing the room.
+    final transient = error is! LiveSiteError || error.isTransient;
+    if (!transient || _chatAttempts >= _kChatTransientRetries) return;
     _chatAttempts++;
     // A throttle without a named wait is given more room than a socket that
     // blinked: the first says the site wants quiet, the second says nothing.
-    final wait =
-        error.retryAfter ??
-        (error is LiveSiteRateLimitError ? const Duration(seconds: 15) : Duration(seconds: 2 * _chatAttempts));
+    final wait = error is LiveSiteError
+        ? error.retryAfter ??
+              (error is LiveSiteRateLimitError ? const Duration(seconds: 15) : Duration(seconds: 2 * _chatAttempts))
+        : Duration(seconds: 2 * _chatAttempts);
     final epoch = _danmakuEpoch;
     _chatRetry?.cancel();
     _chatRetry = Timer(wait, () {
@@ -2424,20 +2435,34 @@ final class RoomController extends Notifier<RoomState> {
   /// the old chat stays up rather than a gap where a reconnect failed.
   Future<void> _reopenDanmaku(LiveRoom room, LiveDanmakuProvider provider) async {
     final epoch = ++_danmakuEpoch;
-    final answer = await provider.createSession(room: room);
-    final session = answer.match<LiveDanmakuSession?>((error) {
-      // The old chat is still up at this point, so the room does not lose
-      // its voice; but the new credentials were refused, and the column must
-      // say that rather than go quiet on a stale connection.
+    // A createSession that throws (rather than answering a refused login)
+    // keeps the old session: the reconnect gives up, the chat stays up.
+    LiveDanmakuSession? session;
+    try {
+      final answer = await provider.createSession(room: room);
+      session = answer.match<LiveDanmakuSession?>((error) {
+        // The old chat is still up at this point, so the room does not
+        // lose its voice; but the new credentials were refused, and the
+        // column must say that rather than go quiet on a stale connection.
+        appLog
+            .forCategory('room.chat')
+            .warning(
+              'danmaku reconnect refused',
+              fields: {'site': room.ref.platform, 'room': room.ref.roomId, 'message': error.message},
+            );
+        if (_danmakuCurrent(epoch, room)) _setChat(RoomChatStatus.failed, error: error.message);
+        return null;
+      }, (created) => created);
+    } on Object catch (error) {
       appLog
           .forCategory('room.chat')
           .warning(
-            'danmaku reconnect refused',
-            fields: {'site': room.ref.platform, 'room': room.ref.roomId, 'message': error.message},
+            'danmaku reconnect threw',
+            fields: {'site': room.ref.platform, 'room': room.ref.roomId, 'error': '$error'},
           );
-      if (_danmakuCurrent(epoch, room)) _setChat(RoomChatStatus.failed, error: error.message);
-      return null;
-    }, (created) => created);
+      if (_danmakuCurrent(epoch, room)) _setChat(RoomChatStatus.failed, error: '$error');
+      return;
+    }
     if (session == null) return;
     if (!_danmakuCurrent(epoch, room)) {
       unawaited(session.dispose());
@@ -2647,6 +2672,9 @@ final class RoomController extends Notifier<RoomState> {
   /// policy slot, ahead of the duplicate and similarity filters — so a
   /// shielded viewer's paid super chat still reaches the board.
   void _onSiteMessage(LiveMessage message) {
+    // A buffered event still in flight when the teardown's cancels ran must
+    // not write a released notifier — the same gate `_retract` keeps.
+    if (!ref.mounted) return;
     if (message.type == LiveMessageType.chat) _trackBilibiliNames(message);
     // A retraction says nothing, so it leaves before the pipeline: the shape
     // check would drop an empty line, the text filters have nothing to judge,
@@ -2762,17 +2790,31 @@ final class RoomController extends Notifier<RoomState> {
     final capability = ref.read(sitesProvider).getById(room.ref.platform)?.capability<LiveSuperChatFeed>();
     if (capability == null) return;
     final board = ref.read(roomSuperChatsProvider.notifier)..beginLoad();
-    final answer = await capability.getSuperChatMessages(room: room);
-    if (!ref.mounted || state.room?.ref != room.ref) return;
-    answer.match((error) {
+    List<LiveSuperChatMessage>? loaded;
+    try {
+      final answer = await capability.getSuperChatMessages(room: room);
+      loaded = answer.match<List<LiveSuperChatMessage>?>((error) {
+        appLog
+            .forCategory('room')
+            .warning(
+              'super chats read failed',
+              fields: {'site': room.ref.platform, 'room': room.ref.roomId, 'message': error.message},
+            );
+        if (ref.mounted && state.room?.ref == room.ref) board.fail(error.message);
+        return null;
+      }, (messages) => messages);
+    } on Object catch (error) {
+      // A throw past the Result arms must not leave the board on beginLoad;
+      // the column's own failure line covers it.
       appLog
           .forCategory('room')
-          .warning(
-            'super chats read failed',
-            fields: {'site': room.ref.platform, 'room': room.ref.roomId, 'message': error.message},
-          );
-      board.fail(error.message);
-    }, board.addAll);
+          .warning('super chats read threw', fields: {'site': room.ref.platform, 'error': '$error'});
+      if (ref.mounted && state.room?.ref == room.ref) board.fail(l10n.t.room.superChatFailed);
+      return;
+    }
+    if (loaded == null) return;
+    if (!ref.mounted || state.room?.ref != room.ref) return;
+    board.addAll(loaded);
   }
 
   /// Whether the reference's content blocks drop [message]: emoticon-only

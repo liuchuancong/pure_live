@@ -691,13 +691,15 @@ final class _SwitcherCard extends ConsumerWidget {
                           height: constraints.maxHeight,
                         ),
                       ),
-                    // Soft bottom scrim so overlay badges stay legible over bright covers.
+                    // Soft bottom scrim so overlay badges stay legible over bright
+                    // covers — the shared cover tokens, not a third spelling of
+                    // the same band.
                     const DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          colors: [Color(0x28000000), Color(0x00000000), Color(0x8A000000)],
+                          colors: [OnVideoColors.veil, OnVideoColors.clear, OnVideoColors.coverMark],
                           stops: [0.0, 0.45, 1.0],
                         ),
                       ),

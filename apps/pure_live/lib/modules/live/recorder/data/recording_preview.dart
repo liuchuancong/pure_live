@@ -149,3 +149,17 @@ String formatRecordingMoment(DateTime utc) {
   final clock = '${two(local.hour)}:${two(local.minute)}';
   return sameDay ? clock : '${two(local.month)}-${two(local.day)} $clock';
 }
+
+/// A take's average write rate, in the units a player's info line uses.
+///
+/// The store keeps bytes and media time and no live bitrate, so this is the
+/// take's own average rather than the stream's instantaneous one — which is all
+/// a finished recording can honestly answer with.
+String formatRecordingBitrate(int bytes, Duration duration) {
+  if (bytes <= 0 || duration.inSeconds <= 0) return '';
+  final kbps = bytes * 8 / duration.inSeconds;
+  // A wide take passes a gigabit a second; four digits of Mbps read worse
+  // than the unit above them.
+  if (kbps >= 1000000) return '${(kbps / 1000000).toStringAsFixed(1)} Gbps';
+  return kbps >= 1000 ? '${(kbps / 1000).toStringAsFixed(1)} Mbps' : '${kbps.round()} kbps';
+}

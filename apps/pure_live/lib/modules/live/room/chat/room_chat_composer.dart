@@ -59,11 +59,18 @@ final class _RoomChatComposerState extends ConsumerState<RoomChatComposer> {
     final chat = ref.watch(roomProvider.select((room) => room.chat));
     final connected = chat.status == RoomChatStatus.connected;
     final canSend = connected && ref.read(roomProvider.notifier).canSendDanmaku;
-    if (!connected) {
-      // The platform's chat only listens: no composer stands here.
-      return const SizedBox.shrink();
-    }
-    if (!canSend) return const SizedBox.shrink();
+    // A platform without chat at all has no composer. A transient handshake
+    // does get to take the viewer's half-typed line: connecting and failed
+    // keep the field up — input and send off, one quiet line saying why —
+    // so a reconnect hands the draft back instead of an empty box.
+    if (chat.status == RoomChatStatus.unsupported) return const SizedBox.shrink();
+    if (connected && !canSend) return const SizedBox.shrink();
+    final listening = canSend;
+    final waiting = switch (chat.status) {
+      RoomChatStatus.connecting => t.room.chatConnecting,
+      RoomChatStatus.failed => t.room.chatFailedTitle,
+      _ => null,
+    };
     final fieldStyle = widget.immersive
         ? DsTextFieldStyle(
             height: 40,
@@ -103,7 +110,7 @@ final class _RoomChatComposerState extends ConsumerState<RoomChatComposer> {
     final sendButton = ValueListenableBuilder<TextEditingValue>(
       valueListenable: _field,
       builder: (context, value, _) {
-        final sendable = value.text.trim().isNotEmpty && !_sending;
+        final sendable = listening && value.text.trim().isNotEmpty && !_sending;
         return widget.immersive
             ? PlayerBarButton(
                 icon: DsIcons.send,
@@ -114,46 +121,40 @@ final class _RoomChatComposerState extends ConsumerState<RoomChatComposer> {
             : DsButton(onPressed: sendable ? () => unawaited(_send(value.text)) : null, child: Text(t.room.send));
       },
     );
+    final field = DsTextField(
+      controller: _field,
+      clearable: true,
+      placeholder: t.room.sendHint,
+      maxLength: 100,
+      onSubmitted: listening ? (word) => unawaited(_send(word)) : null,
+      style: fieldStyle,
+    );
     final row = Row(
       spacing: DsSpace.s8,
       children: [
         Expanded(
-          child: DsTextField(
-            controller: _field,
-            clearable: true,
-            placeholder: t.room.sendHint,
-            maxLength: 100,
-            onSubmitted: (word) => unawaited(_send(word)),
-            style: fieldStyle,
-          ),
+          // Disconnected, the field holds its draft and takes nothing: the
+          // row absorbs the pointers until the session is back.
+          child: AbsorbPointer(absorbing: !listening, child: field),
         ),
         emoteButton,
         sendButton,
       ],
     );
     final emotePanel = RoomEmotePanel(onPick: _insertEmote, immersive: widget.immersive);
-    final body = widget.maxHeight == null
-        ? Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: DsSpace.s8,
-            // The panel bends like the maxHeight branch's does: a host that
-            // caps this composer (a short chat column) leaves less than the
-            // panel's intrinsic 180, and only a flex child gives it back.
-            children: [
-              if (_emotesOpen) Flexible(child: emotePanel),
-              row,
-            ],
-          )
-        : Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: DsSpace.s8,
-            children: [
-              if (_emotesOpen) Flexible(child: emotePanel),
-              row,
-            ],
-          );
+    final body = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: DsSpace.s8,
+      // A host that caps this composer (a short chat column) leaves less
+      // than the panel's intrinsic 180, and only a flex child gives it back.
+      children: [
+        if (_emotesOpen) Flexible(child: emotePanel),
+        if (waiting != null)
+          Text(waiting, style: DsTheme.of(context).typography.overline.copyWith(color: colors.textSubtle)),
+        row,
+      ],
+    );
     if (widget.immersive) {
       return PlayerGlassPill(
         child: Padding(padding: const EdgeInsets.all(DsSpace.s4), child: body),

@@ -109,8 +109,11 @@ final class _LiveRecording {
   /// before they move or rename its files.
   bool managerDisposed = false;
 
-  /// When this take's video began; chat entries are timed from here.
-  late DateTime videoStartedAt;
+  /// When this take's video began; chat entries are timed from here. The
+  /// fallback is the session's own construction: a "record danmaku" flip
+  /// landing while the FFmpeg start is still in flight reads this instead of
+  /// throwing, and the real stamp overwrites it a moment later.
+  late DateTime videoStartedAt = DateTime.now();
 
   RecordChatWriter? chat;
   bool chatOpening = false;
@@ -527,16 +530,24 @@ final class RecorderEngine {
           videoCodec: video.codec,
           audioCodec: audioCodec,
         );
-      final repo = _ref.read(recordingRepositoryProvider).value;
-      await repo?.setVideo(
-        session.task.id,
-        expectedStartedAt: session.task.startedAt,
-        width: video.width,
-        height: video.height,
-        frameRate: video.frameRate,
-        videoCodec: video.codec,
-        audioCodec: audioCodec,
-      );
+      try {
+        final repo = _ref.read(recordingRepositoryProvider).value;
+        await repo?.setVideo(
+          session.task.id,
+          expectedStartedAt: session.task.startedAt,
+          width: video.width,
+          height: video.height,
+          frameRate: video.frameRate,
+          videoCodec: video.codec,
+          audioCodec: audioCodec,
+        );
+      } on Object catch (error) {
+        // The probe's write failing keeps the take recording; the shape is
+        // re-probed nowhere, so the miss is logged rather than thrown.
+        appLog
+            .forCategory('recorder')
+            .warning('the video probe write failed', fields: {'task': session.task.id, 'error': '$error'});
+      }
     } finally {
       session.videoProbing = false;
     }
@@ -815,7 +826,12 @@ final class RecorderEngine {
     session
       ..task = repo.taskById(task.id) ?? session.task
       ..videoStartedAt = DateTime.now()
-      .._states = backend.onStateChanged.listen((state) => unawaited(_onState(task.id, state)))
+      .._states = backend.onStateChanged.listen(
+        (state) => unawaited(_onState(task.id, state)),
+        onError: (Object error) => appLog
+            .forCategory('recorder')
+            .warning('the backend state stream errored', fields: {'task': task.id, 'error': '$error'}),
+      )
       .._ticker = Timer.periodic(_kProgressWrite, (_) => unawaited(_writeProgress(task.id)));
     if (settings.recordDanmaku) unawaited(_openChat(session));
     _armLeasePrefetch(session, sourceUrl: line.url, line: line);
@@ -869,10 +885,16 @@ final class RecorderEngine {
       // The minted line carries its own lease: the one after this mints on
       // its clock.
       _armLeasePrefetch(session, sourceUrl: stream.line.url, line: stream.line);
-    } on Object {
+    } on Object catch (error) {
       // Nothing minted: the re-open's own refresh still answers, a round
       // trip later. Try again on a stretching clock — a platform answering
-      // nothing must not take a full resolve every lead interval.
+      // nothing must not take a full resolve every lead interval. The
+      // failures stay visible: a platform gone stale should be diagnosable.
+      if (session.leaseFailures == 0) {
+        appLog
+            .forCategory('recorder')
+            .warning('the lease prefetch failed', fields: {'task': session.task.id, 'error': '$error'});
+      }
       session.leaseFailures += 1;
       final wait = _kLeasePrefetchLead * (1 << min(session.leaseFailures - 1, 6));
       session.leaseTimer = Timer(wait, () => unawaited(_prefetchLease(session, sourceUrl)));
@@ -901,9 +923,26 @@ final class RecorderEngine {
         await writer.close();
         return;
       }
+      var flushFailures = 0;
       session
         ..chat = writer
-        .._chatTicker = Timer.periodic(_kChatFlush, (_) => unawaited(writer.flush().catchError((Object _) {})));
+        .._chatTicker = Timer.periodic(_kChatFlush, (_) {
+          unawaited(
+            writer.flush().catchError((Object error) {
+              // Continuous write failures used to be invisible while the
+              // take kept going; the first and every tenth say so.
+              flushFailures += 1;
+              if (flushFailures == 1 || flushFailures % 10 == 0) {
+                appLog
+                    .forCategory('recorder.chat')
+                    .warning(
+                      'chat flush failed',
+                      fields: {'task': session.task.id, 'count': flushFailures, 'error': '$error'},
+                    );
+              }
+            }),
+          );
+        });
     } on Object catch (error) {
       // A chat file that cannot be opened never affects the video — but the
       // take's chat sidecar silently missing is worth a line in the log.
@@ -937,7 +976,14 @@ final class RecorderEngine {
       session._chatEvents = created.events.listen(
         (message) => _recordChatMessage(session, message),
         onDone: () => unawaited(_dropChatSession(session, retry: true)),
-        onError: (Object _) {},
+        // An error the socket raises without a done used to leave the take's
+        // chat silently dead — no retry, no record of why.
+        onError: (Object error) {
+          appLog
+              .forCategory('recorder.chat')
+              .warning('chat event stream errored', fields: {'task': session.task.id, 'error': '$error'});
+          unawaited(_dropChatSession(session, retry: true));
+        },
       );
       await created.connect().timeout(_kChatTimeout);
       if (session._quieted || !_ref.read(recordingSettingsProvider).recordDanmaku) {
@@ -1169,16 +1215,24 @@ final class RecorderEngine {
       session
         .._persistedBytes = bytes
         .._persistedDurationMs = durationMs;
-      final repo = _ref.read(recordingRepositoryProvider).value;
-      await repo?.setProgress(
-        taskId,
-        bytes,
-        expectedStartedAt: startedAt,
-        durationMs: durationMs,
-        segments: files,
-        liveFps: liveFps,
-        droppedFrames: dropped,
-      );
+      try {
+        final repo = _ref.read(recordingRepositoryProvider).value;
+        await repo?.setProgress(
+          taskId,
+          bytes,
+          expectedStartedAt: startedAt,
+          durationMs: durationMs,
+          segments: files,
+          liveFps: liveFps,
+          droppedFrames: dropped,
+        );
+      } on Object catch (error) {
+        // A closed store during the minute ticks must not turn every second
+        // into an unhandled zone error; the end write still settles the row.
+        appLog
+            .forCategory('recorder')
+            .warning('the progress write failed', fields: {'task': taskId, 'error': '$error'});
+      }
     }
     if (!owns()) return;
     // The cap stops the take on purpose: naming the reason lets the task
@@ -1237,7 +1291,11 @@ final class RecorderEngine {
   }) async {
     _sessions.remove(session.task.id);
     _notifySessionChange();
-    final repo = _ref.read(recordingRepositoryProvider).value;
+    // Both reads sit behind a closed-store guard: a provider teardown that
+    // lands between the capture's last event and this continuation would
+    // otherwise throw out of the unprotected line, skipping the claim's
+    // release in the finally and every cleanup below it.
+    final repo = _ref.mounted ? _ref.read(recordingRepositoryProvider).value : null;
     final directory = session.backend.activeDirectory ?? '';
     try {
       await repo?.setEnded(
@@ -1260,8 +1318,8 @@ final class RecorderEngine {
     } finally {
       await releaseRecordingClaim(session.claim);
     }
-    final settings = _ref.read(recordingSettingsProvider);
-    if (!failed) {
+    final settings = _ref.mounted ? _ref.read(recordingSettingsProvider) : null;
+    if (!failed && settings != null) {
       // The task is already saved and visible; the join/transcode/rename
       // happen behind it. The settings and the store are read here, while the
       // engine is alive.
@@ -1300,8 +1358,9 @@ final class RecorderEngine {
     } else {
       unawaited(_disposeManager(session));
       // The finished take is no longer protected: apply the cap at once
-      // instead of waiting for the next recording or the minute.
-      if (settings.cacheLimitEnabled) trimCacheQuietly();
+      // instead of waiting for the next recording or the minute. A torn
+      // down notifier has no settings left to read — the trim skips.
+      if (settings?.cacheLimitEnabled ?? false) trimCacheQuietly();
       _stopCacheTrimIfIdle();
     }
   }
@@ -1356,6 +1415,11 @@ final class RecorderEngine {
       released = true;
       await releaseFinalizeLock(lock, root);
     }
+
+    // The renamed directory, once the take has moved: it joins _finalizing
+    // beside the old root, or the trim timer running in the window between
+    // the move and the finish would see the fresh take as unprotected.
+    var renamedRoot = '';
 
     var lastProgressAt = DateTime.fromMillisecondsSinceEpoch(0);
     var progressWrites = Future<void>.value();
@@ -1428,6 +1492,16 @@ final class RecorderEngine {
               bytes = result.bytesWritten;
             } else {
               warning = 'transcode-failed';
+              // The join's failure cleans its partial the same way: a half-
+              // written `.transcoded.mp4` left behind would outrank the good
+              // `.combined.mp4` in `_joinedFileOf`, so the next retry would
+              // finish the take on the broken file.
+              try {
+                final file = File(output);
+                if (file.existsSync()) file.deleteSync();
+              } on FileSystemException {
+                // A partial transcode is cache-cleared later.
+              }
             }
           }
           await target.close();
@@ -1437,6 +1511,8 @@ final class RecorderEngine {
           // finished so the take moves into `live/<day>/<platform>/<room>/`.
           await release();
           final renamed = await _renameTake(target, sourceFile: source);
+          renamedRoot = renamed.directory;
+          _finalizing.add(p.normalize(renamedRoot));
           finalFile = renamed.filePath;
           finalBytes = bytes;
           singleFileHandled = true;
@@ -1455,6 +1531,8 @@ final class RecorderEngine {
         await target.close();
         await release();
         final renamed = await _renameTake(target);
+        renamedRoot = renamed.directory;
+        _finalizing.add(p.normalize(renamedRoot));
         await repository?.setFinalPath(target.taskId, expectedStartedAt: target.startedAt, filePath: renamed.directory);
       }
     } on Object {
@@ -1471,6 +1549,7 @@ final class RecorderEngine {
       _finalizeExecutions.remove(target.taskId);
       _finalizeCancelled.remove(target.taskId);
       _finalizing.remove(p.normalize(target.root));
+      if (renamedRoot.isNotEmpty) _finalizing.remove(p.normalize(renamedRoot));
       try {
         // The finish record failing must not skip the manager's teardown
         // or the cache trim below — a close that never ran leaks the
@@ -2010,6 +2089,11 @@ final class RecorderEngine {
         lineOffset: session.lineOffset,
       ).timeout(_kTakeRefreshTimeout);
 
+      // The fallback line's own lease must arm its next round too: a mint
+      // that expired (or never came) leaves this resolve as the only chance
+      // to keep the URL-ahead promise, and an unarmed line re-pays the
+      // resolve round-trip on every drop.
+      _armLeasePrefetch(session, sourceUrl: stream.line.url, line: stream.line);
       return (url: stream.line.url, headers: _sourceHeaders(stream.line));
     } on Object {
       return (url: source.value, headers: source.headers);

@@ -1,7 +1,7 @@
 part of 'player_surface.dart';
 
 final class _PresentationCluster extends ConsumerWidget {
-  const _PresentationCluster({required this.room, required this.onWake, required this.narrow});
+  const _PresentationCluster({required this.room, required this.onWake, required this.narrow, this.locked = false});
 
   final RoomState room;
 
@@ -10,6 +10,10 @@ final class _PresentationCluster extends ConsumerWidget {
 
   /// Whether the strip has room for the verbs; below it they live in the menu.
   final bool narrow;
+
+  /// Whether the controls are locked: the strip keeps its mark, the stop
+  /// waits for the unlock (the picture's own pill says the same).
+  final bool locked;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -70,8 +74,9 @@ final class _PresentationCluster extends ConsumerWidget {
               tv: tv,
               label: recording ? t.room.stopRecording : t.room.record,
               // A joining take has nothing to press: starting again now would
-              // answer a question the viewer did not ask.
-              onStop: joining
+              // answer a question the viewer did not ask. Locked, the stop is
+              // not on offer either — the mark stays, the verb waits.
+              onStop: joining || locked
                   ? null
                   : () {
                       onWake();

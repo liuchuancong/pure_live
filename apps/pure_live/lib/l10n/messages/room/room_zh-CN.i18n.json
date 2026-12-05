@@ -218,5 +218,7 @@
   "recordLabelSegment": "分段",
   "recordSegmentN": "第 {index} 段",
   "recordFilesPane": "录制文件",
-  "replayDownloadUnsupported": "这条回放的格式暂不支持下载"
+  "replayDownloadUnsupported": "这条回放的格式暂不支持下载",
+  "siteCapabilityMissing": "该站点没有房间或播放能力",
+  "roomUnplayable": "该房间暂时没有可播放的内容"
 }

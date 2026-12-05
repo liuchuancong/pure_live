@@ -329,7 +329,9 @@ final class _RoomMoreContent extends ConsumerWidget {
             DsListRow(
               title: Text(t.player.line),
               leading: const DsIcon(DsIcons.route),
-              detail: room.lines.isEmpty ? null : Text(t.player.lineNumber(n: room.lineIndex + 1)),
+              detail: room.lines.isEmpty
+                  ? null
+                  : Text(t.player.lineNumber(n: room.lineIndex.clamp(0, room.lines.length - 1) + 1)),
               showChevron: true,
               onPressed: room.lines.isEmpty
                   ? null

@@ -89,7 +89,7 @@ final class _MultiviewWall extends ConsumerWidget {
                 final wide = (layoutFacts.facts?.area.orientation ?? Orientation.landscape) == Orientation.landscape;
 
                 if (wall.layout.isAuto) {
-                  return _buildAutoWall(context, activeSlots, gap, layoutFacts, wide: wide);
+                  return _buildAutoWall(activeSlots, gap, layoutFacts, wide: wide);
                 }
                 if (wall.layout.isFocus) {
                   return _buildFocusWall(slots, gap, layoutFacts);
@@ -110,7 +110,6 @@ final class _MultiviewWall extends ConsumerWidget {
   }
 
   Widget _buildAutoWall(
-    BuildContext context,
     List<_Slot> activeSlots,
     double gap,
     PlaybackLayout layoutFacts, {

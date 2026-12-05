@@ -151,7 +151,7 @@ IptvChannelsState _initial() => (
 const int kIptvRevealStep = 60;
 
 /// The IPTV module's channel browser: the library's groups as tabs, the
-/// open group's channels as a grid that reveals a page at a time.
+/// open group's channels as a table that reveals a page at a time.
 ///
 /// The channels themselves live in the library; this notifier only mirrors
 /// them — it listens to the library's `changes` stream the way the follows
@@ -256,6 +256,7 @@ final class IptvChannelsController extends Notifier<IptvChannelsState> {
     // switches: revealing into the unfiltered list would answer the old
     // question after the new one.
     if (!ref.mounted ||
+        !identical(library, _library()) ||
         state.selectedGroup != group ||
         state.playlistId != playlistId ||
         state.scope != scope ||
@@ -311,6 +312,9 @@ final class IptvChannelsController extends Notifier<IptvChannelsState> {
   /// starts from — the blank state during a build, the current one
   /// otherwise.
   void _mirror(IptvLibrary library, {int? reveal, bool resetReveal = false, IptvChannelsState? from}) {
+    // A change event landing between dispose and the subscription cancel
+    // must not read the dead state.
+    if (!ref.mounted) return;
     final current = from ?? state;
     final favouritesOnly = current.scope == IptvChannelScope.favourites;
     final requested = current.playlistId;

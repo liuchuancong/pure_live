@@ -222,7 +222,10 @@ final class _RecorderLibraryPaneState extends ConsumerState<RecorderLibraryPane>
       _selected.clear();
     }
     final pageCount = math.max(1, (filtered.length / _pageSize).ceil());
+    // Written back like the task table's page: a shrunken list must not
+    // leave a stale high page in the state, ready to jump back on growth.
     final page = _page.clamp(1, pageCount);
+    if (page != _page) _page = page;
     final shown = filtered.skip((page - 1) * _pageSize).take(_pageSize).toList();
     final shownKeys = {for (final take in shown) take.filePath ?? take.folder};
     return Column(
@@ -714,8 +717,9 @@ final class _RecorderLibraryPaneState extends ConsumerState<RecorderLibraryPane>
       showDsToast(context: context, title: context.t.recorder.previewUnavailable);
       return;
     }
-    // The run is everything on screen, ordered as the viewer sees it, so the
-    // player's next and previous walk the library in its own order.
+    // The run is the whole filtered library — every page of it, not just the
+    // rows on screen — ordered as the viewer sees it, so the player's next
+    // and previous walk the library in its own order.
     final filter = ref.read(recorderLibraryFilterProvider);
     final query = ref.read(recorderLibrarySearchProvider);
     widget.onPlay(
@@ -1779,17 +1783,3 @@ final class _TakeRowMenu extends StatelessWidget {
 /// [avatarInitials] would draw as the disc's letter; the first letter or digit
 /// is the one the avatar should show.
 String _initialsOfTitle(String title) => title.replaceFirst(RegExp(r'^[^\p{L}\p{N}]+', unicode: true), '');
-
-/// A take's average write rate, in the units a player's info line uses.
-///
-/// The store keeps bytes and media time and no live bitrate, so this is the
-/// take's own average rather than the stream's instantaneous one — which is all
-/// a finished recording can honestly answer with.
-String formatRecordingBitrate(int bytes, Duration duration) {
-  if (bytes <= 0 || duration.inSeconds <= 0) return '';
-  final kbps = bytes * 8 / duration.inSeconds;
-  // A wide take passes a gigabit a second; four digits of Mbps read worse
-  // than the unit above them.
-  if (kbps >= 1000000) return '${(kbps / 1000000).toStringAsFixed(1)} Gbps';
-  return kbps >= 1000 ? '${(kbps / 1000).toStringAsFixed(1)} Mbps' : '${kbps.round()} kbps';
-}

@@ -253,7 +253,7 @@ final class _ChatLine extends ConsumerWidget {
             alignment: PlaceholderAlignment.middle,
             child: Padding(
               padding: const EdgeInsetsDirectional.only(end: DsSpace.s4),
-              child: UserLevelBadge(level: levelNumber, height: tagHeight, onVideo: onVideo),
+              child: UserLevelBadge(level: levelNumber, height: tagHeight),
             ),
           ),
         WidgetSpan(

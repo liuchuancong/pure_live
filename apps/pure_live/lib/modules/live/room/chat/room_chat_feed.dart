@@ -147,7 +147,10 @@ final class _ChatFeedState extends ConsumerState<_ChatFeed> {
       // the feed's cap cannot pull the row under the viewer's eye away; what
       // the feed drops or adds from here on is applied to the held lines.
       // The counters are read after a flush, so they describe the lines on
-      // screen and not ones still waiting for the frame.
+      // screen and not ones still waiting for the frame. (The 2–40 px band
+      // between the two thresholds stays a follower on purpose: those are a
+      // flick's distance from the bottom, and holding there would fight the
+      // very gesture that is on its way back.)
       _chat.flush();
       final shown = ref.read(roomChatProvider);
       setState(() {
@@ -284,10 +287,12 @@ final class _ChatFeedState extends ConsumerState<_ChatFeed> {
     }
     // Reversed: item 0 sits at the bottom, so new messages stay in view
     // without a scroll command, and scrolling up leaves the list where the
-    // viewer put it. The boundary message — the oldest unseen one — carries
-    // the 「以下为新消息」 line above it, so what arrived while the viewer
-    // read earlier talk is said, not implied.
+    // viewer put it. While paused, arrivals never join the held list, so
+    // 「以下为新消息」 rides above the newest held line — index 0 — where
+    // everything below it is exactly what arrived; a mark naming the first
+    // arrival could never render, that message has no row in the held list.
     final boundary = _boundaryId;
+    final pausedOnHold = !_following && _shown.isNotEmpty;
     final list = ListView.builder(
       controller: _scroll,
       reverse: true,
@@ -304,7 +309,7 @@ final class _ChatFeedState extends ConsumerState<_ChatFeed> {
           platform: platform,
           repeats: above != null && _continuesSpeaker(above, message),
         );
-        if (boundary == null || message.messageId != boundary) return line;
+        if (boundary == null || !pausedOnHold || index != 0) return line;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

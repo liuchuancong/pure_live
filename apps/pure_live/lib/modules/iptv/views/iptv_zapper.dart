@@ -6,6 +6,7 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_iptv/live_iptv.dart';
+import 'package:pure_live/app/logging/app_log.dart' show appLog;
 import 'package:pure_live/app/providers/boot/environment_providers.dart' show deviceProfileProvider;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/iptv/controllers/iptv_browse_settings.dart';
@@ -198,7 +199,9 @@ final class _IptvZapperState extends ConsumerState<IptvZapper> {
     final live = schedule.indexWhere((programme) => !programme.start.isAfter(now) && !programme.stop.isBefore(now));
     if (live >= 0) return live;
     final next = schedule.indexWhere((programme) => programme.start.isAfter(now));
-    return next < 0 ? 0 : next;
+    // Past the day's last programme the picture sits on that last one, not
+    // back at the morning's first row.
+    return next < 0 ? schedule.length - 1 : next;
   }
 
   @override
@@ -718,9 +721,13 @@ final class _IptvZapperState extends ConsumerState<IptvZapper> {
     if (library == null) return;
     try {
       await library.toggleFavorite(channel.id);
-    } on Object {
+    } on Object catch (error) {
       // A store write failing is rare; the heart stays as it was rather
-      // than throwing through the gesture.
+      // than throwing through the gesture — but the failure is logged, the
+      // way the controller's own toggle path is.
+      appLog
+          .forCategory('iptv.library')
+          .warning('zapper favourite toggle failed', fields: {'channel': channel.id, 'error': '$error'});
       return;
     }
     if (mounted) setState(() {});

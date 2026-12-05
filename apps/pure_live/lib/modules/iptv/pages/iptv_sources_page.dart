@@ -440,6 +440,9 @@ final class _IptvSourcesPageState extends ConsumerState<IptvSourcesPage> {
 
   Future<void> _setAllAutoUpdate(bool value) async {
     await ref.read(iptvSourcesProvider.notifier).setAllAutoUpdate(value: value);
+    // The per-source writes run a store round each; a viewer who left the
+    // page in that window must not turn the second half into a dead ref read.
+    if (!mounted) return;
     await ref.read(iptvEpgProvider.notifier).setAllAutoUpdate(value: value);
   }
 

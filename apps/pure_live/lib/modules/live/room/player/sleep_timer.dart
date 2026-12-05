@@ -21,10 +21,6 @@ final class SleepTimerController extends Notifier<SleepTimerState> {
     return (minutes: null, endsAt: null);
   }
 
-  /// The timer's remaining time, ticking once a minute (and once the
-  /// minute of the end arrives, stopping the room).
-  Timer? get ticker => _ticker;
-
   /// Starts (or restarts) the timer for [minutes], or stops it: null or
   /// zero cancels the running one.
   void start(int? minutes) {

@@ -31,9 +31,6 @@ final class FloatingRoomPlayer {
   static bool _scheduled = false;
   static int _generation = 0;
 
-  /// Whether the floating window is on screen (or about to be inserted).
-  static bool get isShowing => _entry != null || _scheduled;
-
   /// Whether the root overlay exists right now, so a leaving room can decide
   /// to hand off instead of stopping when the host is already tearing down.
   ///
@@ -263,6 +260,12 @@ final class _FloatingRoomPlayerViewState extends ConsumerState<FloatingRoomPlaye
     ref.listen<bool>(roomProvider.select((state) => state.playback.playing), (previous, next) {
       if (previous != next && mounted) setState(() {});
     });
+    // A size-preset change must reach the pulled width even while the window
+    // sits empty: this build returns below when no stream is up, and a listen
+    // past that return would only re-arm on the next playing build.
+    ref.listen(floatingWindowSettingsProvider.select((value) => value.size), (previous, next) {
+      if (previous != next && mounted) setState(() => _width = null);
+    });
     if (handle == null || liveRoom == null) return const SizedBox.shrink();
 
     // In the Android window the viewport *is* the small window: the player
@@ -294,9 +297,6 @@ final class _FloatingRoomPlayerViewState extends ConsumerState<FloatingRoomPlaye
     );
     final bottomDanmaku = danmaku.bottom;
     final showDanmaku = danmaku.flying && barrage != null;
-    ref.listen(floatingWindowSettingsProvider.select((value) => value.size), (previous, next) {
-      if (previous != next && mounted) setState(() => _width = null);
-    });
     final ratio = detected > 0 && detected.isFinite ? detected.clamp(0.5, 2.4) : 16 / 9;
     final portrait = layout.isPortraitMedia;
     final base = kFloatingWindowBaseWidth * floatingWindowSizeFactor(floating.size);
@@ -378,6 +378,10 @@ final class _FloatingRoomPlayerViewState extends ConsumerState<FloatingRoomPlaye
                                   height: math.min(84, height * .28),
                                   child: const RoomDanmakuStrip(onVideo: true),
                                 ),
+                                // The compact transport bar's own band under the
+                                // strip: control footprint plus its vertical
+                                // paddings as the tier renders it today (the
+                                // 44 drag band below is owned the same way).
                                 const SizedBox(height: 64),
                               ],
                             ),

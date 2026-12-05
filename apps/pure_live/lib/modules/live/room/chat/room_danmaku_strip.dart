@@ -64,6 +64,11 @@ final class RoomDanmakuStrip extends ConsumerWidget {
           ? onVideo
                 ? Align(alignment: Alignment.bottomCenter, child: empty)
                 : Center(child: empty)
+          // A bare reversed list, unlike the chat feed's held copy: scrolling
+          // up here lets an arrival push the read row by one line height. In
+          // this compact strip the drift is the accepted cost of the feed's
+          // simpler shape — the tall chat column is where reading is meant
+          // to happen, and that one holds its lines.
           : ListView.builder(
               reverse: true,
               padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s6, DsSpace.s8, DsSpace.s8),

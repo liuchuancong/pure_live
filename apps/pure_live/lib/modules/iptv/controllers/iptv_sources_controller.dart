@@ -94,7 +94,8 @@ final class IptvSourcesController extends Notifier<IptvSourcesState> {
     Set<String> hiddenGroups = const {},
   }) async {
     final importer = await readyIptvImporter(ref);
-    if (importer == null || state.importing) {
+    // The importer wait can run for seconds; a closed notifier reads no state.
+    if (!ref.mounted || importer == null || state.importing) {
       return IptvImportResult(IptvImportStatus.failed);
     }
     state = _with(importing: true);
@@ -151,10 +152,14 @@ final class IptvSourcesController extends Notifier<IptvSourcesState> {
   Future<IptvImportResult?> syncPlaylist(IptvPlaylist playlist) async {
     final importer = await readyIptvImporter(ref);
     final key = _keyOf(playlist);
-    if (importer == null || state.busy.contains(key)) return null;
+    // The importer wait can run for seconds; a closed notifier reads no state.
+    if (!ref.mounted || importer == null || state.busy.contains(key)) return null;
     state = _with(busy: {...state.busy, key});
     try {
       final result = await importer.syncPlaylist(playlist);
+      // A module closed mid-sync keeps its verdict bookkeeping silent: the
+      // read below would throw past the finally and lose the log line.
+      if (!ref.mounted) return result;
       ref.read(iptvSourceUpdatesProvider.notifier).failed(key, result);
       _logVerdict('sync', playlist.url ?? playlist.name, result);
       return result;
@@ -163,7 +168,7 @@ final class IptvSourcesController extends Notifier<IptvSourcesState> {
           .forCategory('iptv.playlist')
           .error('playlist sync threw', fields: {'name': playlist.name}, error: error, stackTrace: stack);
       final failed = IptvImportResult(IptvImportStatus.failed, error: error);
-      ref.read(iptvSourceUpdatesProvider.notifier).failed(key, failed);
+      if (ref.mounted) ref.read(iptvSourceUpdatesProvider.notifier).failed(key, failed);
       return failed;
     } finally {
       if (ref.mounted) state = _with(busy: {...state.busy}..remove(key));
@@ -257,6 +262,9 @@ final class IptvSourcesController extends Notifier<IptvSourcesState> {
       done++;
       if (ref.mounted) state = _with(syncAll: (done: done, total: total));
     }
+    // The notifier read sits behind a mounted gate: the playlist round's
+    // awaits above may have outlived this controller.
+    if (!ref.mounted) return (total: total, failed: failed);
     final epg = ref.read(iptvEpgProvider.notifier);
     for (final source in guides) {
       if (!ref.mounted) return (total: total, failed: failed);

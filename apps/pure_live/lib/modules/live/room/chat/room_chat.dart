@@ -117,7 +117,7 @@ final class _RoomChatPanelState extends ConsumerState<RoomChatPanel> {
     // rows there are, which is right until the feed fills up.
     final unseen = mark == null || mark.isEmpty
         ? (previous == null || next.length <= previous.length ? _unread : next.where(_countable).length)
-        : _after(next, mark);
+        : _after(next, mark, fallback: _unread);
     if (unseen == _unread) return;
     setState(() => _unread = unseen);
   }
@@ -150,9 +150,12 @@ final class _RoomChatPanelState extends ConsumerState<RoomChatPanel> {
   /// the session's own notices are surfaces of their own, not unread talk.
   static bool _countable(LiveMessage line) => line.type == LiveMessageType.chat;
 
-  static int _after(List<LiveMessage> chat, String mark) {
+  static int _after(List<LiveMessage> chat, String mark, {required int fallback}) {
     final index = chat.lastIndexWhere((line) => line.messageId == mark);
-    if (index < 0) return chat.where(_countable).length;
+    // A mark whose row is gone (filtered, retracted, or pushed out of the
+    // feed's capacity) cannot be counted from: the honest answer is what the
+    // badge already said, not the whole feed re-read as unread.
+    if (index < 0) return fallback;
     return chat.skip(index + 1).where(_countable).length;
   }
 

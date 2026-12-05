@@ -37,7 +37,6 @@ import 'package:pure_live/modules/live/room/player/room_switcher.dart' show open
 import 'package:pure_live/shared/shared.dart';
 
 part 'player_surface_control_bar.dart';
-part 'player_surface_danmaku.dart';
 part 'player_surface_gestures.dart';
 part 'player_surface_pickers.dart';
 part 'player_surface_pip.dart';
@@ -236,8 +235,6 @@ final class PlayerSurface extends ConsumerStatefulWidget {
     this.autofocusFirstControl = false,
     this.tv = false,
     this.portraitFullscreen = false,
-    this.canEnterPortraitFullscreen = false,
-    this.onPortraitFullscreen,
     this.onPortraitSwipe,
     this.onPortraitRestore,
     this.onSwitchRoom,
@@ -291,12 +288,6 @@ final class PlayerSurface extends ConsumerStatefulWidget {
   /// Whether the room is in its portrait full-screen presentation.
   final bool portraitFullscreen;
 
-  /// Whether a portrait stream offers the entry button.
-  final bool canEnterPortraitFullscreen;
-
-  /// Enter portrait full screen (the page owns the presentation).
-  final VoidCallback? onPortraitFullscreen;
-
   /// A vertical swipe in the middle third of the portrait full screen: +1
   /// for the next room, -1 for the previous (the page owns the list).
   final ValueChanged<int>? onPortraitSwipe;
@@ -342,11 +333,6 @@ final class PlayerSurface extends ConsumerStatefulWidget {
   /// bar's transport steps right of it instead of under it.
   final double controlBarStartInset;
 
-  /// Whether the capsule shapes carry the mode-exit chip (the redesign's
-  /// `exit` verb). The immersive room's own layouts suppress it: there is no
-  /// page layout under an always-on surface to return to, and a chip that
-  /// leaves the room while reading as "exit the mode" would lie.
-
   /// How much of the picture's top edge the system's own chrome (a status
   /// bar drawn edge-to-edge) covers: the capsule and the strips stand below
   /// it, exactly as the page's `SafeArea` would put them where the surface
@@ -379,8 +365,8 @@ final class PlayerSurface extends ConsumerStatefulWidget {
   /// stream's pickers, the bars and the statistics still draw above it.
   final Widget? overlay;
 
-  /// The room's own actions (details, switch room, share, capture…), the same
-  /// Opens the room's more container — the redesign's single more-entry,
+  /// Opens the room's more container (the room's own actions: details,
+  /// switch room, share, capture…) — the redesign's single more-entry,
   /// carried by the strips' ⋯ wherever they draw. The container itself lives
   /// at the page level, so it can dock over the chat column.
   final VoidCallback? onMore;
@@ -658,10 +644,13 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
   /// window keeps it — there is no way back to a paused picture otherwise —
   /// and so does a viewer who asked for the controls to stay.
   void _leaveCompact() {
+    // MouseTracker can deliver the exit after dispose (the same race
+    // _scheduleHide guards below); a dead state reads no store.
+    if (!mounted) return;
     _hideTimer?.cancel();
     if (ref.read(playbackSettingsProvider).controlsAutoHideSeconds <= 0) return;
     if (!ref.read(roomProvider).playback.playing) return;
-    if (mounted && _controlsVisible) setState(() => _controlsVisible = false);
+    if (_controlsVisible) setState(() => _controlsVisible = false);
   }
 
   /// A tap on the compact window's picture. A finger has no hover to show the
@@ -1267,6 +1256,7 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                             onWake: _wake,
                             onMore: widget.onMore,
                             narrow: stageWidth < 460,
+                            locked: _locked,
                           );
                           // A desktop window that shows a capsule shape has no
                           // strip of its own: the page fills the window, so the
@@ -1381,6 +1371,7 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                         onWake: _wake,
                         onMore: widget.onMore,
                         endInset: widget.topBarEndInset,
+                        locked: _locked,
                       ),
                     ),
                   // The compact window's own strip: its caption is hidden, so this is
@@ -1466,9 +1457,7 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                               onToggle: _togglePicker,
                             ),
                             autofocusPlay: widget.autofocusFirstControl,
-                            canEnterPortraitFullscreen: widget.canEnterPortraitFullscreen,
                             portraitFullscreen: widget.portraitFullscreen,
-                            onPortraitFullscreen: widget.onPortraitFullscreen,
                             onFullscreen: widget.onFullscreen,
                             shaded: widget.controlBarShade,
                             startInset: widget.controlBarStartInset,

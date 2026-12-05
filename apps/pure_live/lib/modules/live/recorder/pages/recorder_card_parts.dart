@@ -77,9 +77,9 @@ final class RecorderPlatformFilterButton extends ConsumerWidget {
   }
 }
 
-/// The site ids a list holds, in display-name order.
+/// The site ids a list holds, once each, in display-name order.
 List<String> recorderPlatformsOf(Iterable<String> ids, String Function(String id) nameOf) {
-  final unique = ids.toList()..sort((a, b) => nameOf(a).compareTo(nameOf(b)));
+  final unique = ids.toSet().toList()..sort((a, b) => nameOf(a).compareTo(nameOf(b)));
   return unique;
 }
 

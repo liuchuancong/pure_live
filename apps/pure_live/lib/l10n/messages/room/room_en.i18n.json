@@ -218,5 +218,7 @@
   "recordLabelSegment": "Segments",
   "recordSegmentN": "Segment {index}",
   "recordFilesPane": "Files",
-  "replayDownloadUnsupported": "This replay's format cannot be downloaded yet"
+  "replayDownloadUnsupported": "This replay's format cannot be downloaded yet",
+  "siteCapabilityMissing": "This site has no room or playback capability",
+  "roomUnplayable": "The room has nothing to play right now"
 }

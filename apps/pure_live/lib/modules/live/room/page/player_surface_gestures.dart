@@ -113,7 +113,10 @@ extension _PlayerSurfacePictureGestures on _PlayerSurfaceState {
     _pressLocal = null;
     if (_heldDanmaku == null) return;
     _heldDanmaku = null;
-    ref.read(barrageProvider)?.resumeAllPaused();
+    // dispose() runs this too, and a disposed element's `ref` throws — the
+    // field clearing above is the part that must always happen; the resume
+    // rides only when the state can still ask for the provider.
+    if (mounted) ref.read(barrageProvider)?.resumeAllPaused();
   }
 
   /// Shows the figure the picture's gesture is setting; [brightness] says which

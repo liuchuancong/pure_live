@@ -813,3 +813,131 @@ AI_INSPECTION_LOG.md 压缩重排：第三循环 A–G 七轮全文压入摘要�
 | E | hongguo+bilimusic | 21 项 | 6bf559910 | bilimusic 顶栏三档 LayoutBuilder（560/420）防手机溢出；广播页静默失败补错误态+重试；悬浮条右组刚性三处弹性；勋章白墨/字号钉死语义化；红果沉浸 SafeArea、历史单删确认、解码器重置确认、跳集 cancel 对齐 secondary；共享 MusicRowPill 字号；新 i18n 2 键 |
 | F | layouts+settings+公共件 | 18 项 | 58a9d7a5d | **DEVIATIONS E-3 收口**：feedGutter 并接 MediaQuery bottom；shell 全屏注入条件对齐；骨架 insetOf；设置分类页滚动容器；弹幕/壁纸删除确认；弹幕预览样例走 Slang（12 新键）；排序草稿取消确认、刷新率谎报修正 |
 | G | 复检收口 | 1 项 | 8bd91e382 | recorder 死代码清理（RecorderTagChip）；A–F 修复抽查全部在位；DEVIATIONS 复核（E-3 关闭）；analyze No issues |
+
+## 轮次 C（第五循环）：multiview / recorder / room / iptv 第五遍 — 2026-12-05
+
+审查方式：8 个并行只读代理分片通读 iptv(播放页/页面控制器/导入面板共 ~12.6k 行)、recorder
+(页面+引擎+数据 ~9.5k 行)、room(控制器页面层+表面聊天层 ~12.8k 行)、multiview 全部 ~5.5k 行；
+主会话另通读 live/shield 全目录 + room/identity ~2.4k 行（shield 近几轮未深查），并程序化核对
+本轮 947 个 i18n 键引用（0 孤儿）与硬编码颜色分布。主会话逐项核实全部报告后实施，其中 3 项
+核实为误报（见下）。
+
+### 修复（P1×1、P2×11、P3×30，共 31 文件）
+
+**iptv 导入流（flow/page/panes/panels）**
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| iptv_import_flow.dart `commit` | **P2** 无重入守卫：writing 步按钮隐藏靠下一帧 rebuild，同帧第二击再入与首笔竞争（第二笔被 `state.importing` 挡成 failed，先闪「导入失败」再跳 done）→ 开头 `step == writing` 早退；guide 早退可把 flow 永久卡 writing（页脚消失、预览区永远转圈）→ 有效性校验前置，无 playlist 非 guide 提交回 preview |
+| iptv_import_flow.dart `backToSource` | P3 done 步「再导入一个」保留刚入库的名字，每次新导入必然撞名 → `keepName` 参数，done 场景清空（preview 步「换源」保留输入的原设计不变） |
+| iptv_import_flow.dart `checkXtream` | P3 UI 用异常文本 `contains('rejected')` 反解定红/黄 → state 增 `accountRejected` 标志，判据集中 flow 一处并注释依赖包措辞，pane 只读标志 |
+| iptv_import_page.dart `_lastFile` | **P2** 已选文件全量字节驻留页面整个生命周期（TV 低内存设备上百 MB m3u）→ 只存 name+path，切 guide 时按 path 重读，失败退化为同款失败 toast |
+| iptv_import_preview_pane.dart | P3 `fontFamily: 'monospace'` Windows 无此家族静默回退 → `theme.typography.monoFamily` |
+| iptv_panels.dart | P3 频道行右键菜单 semanticLabel 恒 guideTitle（无节目单入口的行读作「节目单」）→ 按 `onOpenGuide != null` 二选一行名；`IptvOnAirEqualizer` 纯装饰动画无可聚焦语义 → `ExcludeSemantics` |
+
+**iptv 页面/控制器**
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| iptv_epg_controller.dart `commitPreview` | **P2** `readyIptvImporter` 可等 15 秒，await 后裸读 `state`（dispose 即 StateError）→ `!ref.mounted` 前置 |
+| iptv_epg_controller.dart `syncSource`/`_afterImport` | **P2** finally 后 `ref.read` 记账未守卫（dispose 即抛，verdict 日志丢失）→ mounted 早退；`_afterImport` 开头补同款 |
+| iptv_sources_controller.dart `syncPlaylist`/`commitPreview`/`syncAll` | **P2** 三处 await 后裸用 ref/state（catch 内二次 read 可再抛）→ 各 await 后 mounted 门；catch 记账移入 mounted 判；syncAll 的 epg notifier read 补即时守卫 |
+| iptv_controller.dart `_mirror` | P3 库事件在 dispose 与订阅 cancel 之间触达裸读 state → 补 `ref.mounted`（对齐 epg/sources 版）；类文档 grid→table（页面实为资源表） |
+| iptv_zapper.dart `_toggleFavourite` | P3 直连 library 吞错无日志（controller 路径有）→ catch 补 appLog 对齐 |
+| iptv_zapper.dart `_liveProgramme` | P3 全天节目播完后回退索引 0（高亮落在清晨第一条，TiviMate 惯例停在最后一条）→ `schedule.length - 1` |
+| iptv_page.dart 搜索字段 | P3 Spacer+Expanded 各占一半 flex，`ConstrainedBox(maxWidth:200)` 被紧约束覆盖失效（字段实际取剩余一半且无上限，注释两条承诺皆落空）→ 改宽松 `Flexible` 包裹，上限真实生效 |
+| iptv_play_page.dart `playerBarLine` | **P2** fixed 预算漏算「下一台」与「静音」两个按钮，480–640px 中等宽度折行判定乐观（线路/画幅滞留传输行横向滚动，违背 PlayerBarRows 契约）→ 预算补齐两 control（与 vod_season_page 先例对齐） |
+| iptv_play_page.dart 无地址频道分支 | **P2** 旧 playing 冻结在 `_playbackState`（silenced 句柄的 paused 事件被请求 epoch 过滤），错误卡常驻期间屏幕保活被错误持有 → setState 内复位 `PlayerCoreState.idle` |
+| iptv_play_page.dart 其余 | P3 空格键 `_playback == null` 时死键 → 走 `_togglePlayPause()` 与按钮同入口；`_closeChannel` 裸 `context.pop()` 深链根路由抛错 → canPop 守卫；嵌入式跨台回看先换台后验 catchup URL（失败时头部身份错位）→ URL 前置判 null 早退；录像库读取失败静默 → 补 appLog；autoPlay false→true 翻转调 toggle（已在播会暂停）→ 仅未播放才拉起；托盘上一台端点禁用与按键循环回绕口径不一 → 对齐按键（回绕）；`lastAspect` 文档 route 重建措辞过时 → 按现实重写 |
+
+**multiview**
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| multiview_controller.dart `_save` | **P2** 写后回读只保护顺序 await，并发变更（自动换房回调 vs 用户编辑）从同一陈旧镜像整份覆写，先发变更静默蒸发 → 进程内 `_queue` 串行队列（失败不楔死队列），注释如实 |
+| multiview_controller.dart `_layoutOf` | P3 遗留 int 布局 6/9 槽读回变 quad 截到 4 槽丢格 → `>=9 nine / >=6 six` |
+| multiview_playback.dart `ref.onDispose` | P3 `_pendingDeactivate` 零延时 Timer 未随 dispose 取消，迟到 setActive 把刚重建的墙重新按下去 → onDispose 一并 cancel |
+| multiview_playback.dart `declineRestoreWall` | P3 clearSlot 抛错跳过收尾 `_publish/_sync`（决定已记录、槽半清、面板打不开）→ 移入 finally |
+| multiview_toolbar.dart `_InlineFocusBar` | P3 quality/line chip 非弹性，880–990px 波段长标签+112px 音量可溢出固定高行 → 两 chip 包 `Flexible`（内部已 ellipsis） |
+
+**recorder 引擎/数据**
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| recording_repository.dart `finishPostProcessing`/`setFinalPath` | **P1** 与 `beginPostProcessing` 状态守卫不对称（begin 收 waiting/stopped/failed，finish 只认 stopped）：boot 恢复 retryFinalize 踢起后台 finalize 后行被翻 waiting，finish/setFinalPath 全被拒 → 行永久钉死 postProcessing=true，isArmed/_tick 拒绝，订阅从此不再自动录制且状态持久化 → 两处守卫对称化为「任意已结束态 + startedAt 匹配」（顺带使 `_moveOneTake` 对 failed/waiting 行的 setFinalPath 生效，原 DEVIATION 条目随之解决） |
+| recorder_engine.dart `_refreshTake` | **P2** 兜底 resolve 返回的新租约线从不重挂预取定时器，之后每次断流重开都付全量 resolve 往返 → 返回前 `_armLeasePrefetch` |
+| recorder_engine.dart `_endAs` | **P2** dispose 后迟到续体在 try 之外 `ref.read`（claim 泄漏、manager 不 dispose）→ 两处 read 收进 `ref.mounted` 门，else 分支 settings 空安全 |
+| recorder_engine.dart 弹幕事件流 | **P2** onError 空吞（websocket 发 error 无 done 时整 take 弹幕静默死亡零观测）→ 记 warning + `_dropChatSession(retry: true)`；backend 状态流 listen 补 onError |
+| recorder_engine.dart 进度/探针 | **P2** `_writeProgress` 每秒 tick 的 store 写无 try（故障期每秒一个 zone 错误）、`_probeVideo` 的 setVideo 同 → try/catch + 分类日志 |
+| recorder_engine.dart flush/prefetch | P3 弹幕 flush 2s 一轮 catchError 全静默 → 首败与每 10 次记日志；`_prefetchLease` catch 零观测 → 首败记 warning |
+| recording_monitor.dart `_recoverInterrupted` | P3 全部任务共享一个 try，单行写失败放弃本次 boot 剩余恢复 → 提取 `_recoverInterruptedRow` 逐行 try/catch（对齐批量删库单行容错先例） |
+| recording_library.dart 扫树 | P3 四处 `await for` 无 FSE 防护，扫描期间并发 trim 删目录让整次 refresh 落成 error → 逐层 handleError 降级跳过 |
+| recording_task.dart | P3 warning 文档只列 4 码，实际另有 size-cap/disk-low/canceled/file-deleted → 注释补全 |
+| 死代码 | P3 `RecordingTasksController.setFailed`、`RecordChatWriter.xmlPath`（全仓零调用）删除 |
+
+**recorder 页面**
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| recorder_page.dart `_deleteTask` | **P2** `engine.stop` 数秒 await 后裸 `ref.read`（离开页面即 StateError，删除被跳过且无反馈）→ 通知器 await 前快照；remove 补 try + `deleteFailed` toast |
+| recorder_page.dart `_addFromSearch` | **P2** 等待分支直写 `state: waiting` 绕过引擎守卫，本窗口该 take 正在 join 时把行翻 waiting → postProcessing 永久卡死、订阅失效（跨窗口半缺口记 DEVIATIONS）→ 写入前 `isPostProcessing` 拒绝 + 提示 |
+| recorder_page.dart 任务表格列头 | P2 第 4 列（状态徽章+时长/字节）表头误用筛选 tab 的「全部」→ 新键 `recorder.columnHeaderStatus`（zh 状态/en Status） |
+| recorder_page.dart `_warningLabel` | P3 与共享 `recorderWarningText` 逐分支相同的私有副本（两处会漂移）→ 删除，调用点改共享版 |
+| recorder_page.dart `_fileDeleted` | P3 魔法串 `'file-deleted'`（常量已在同文件用过）→ `kRecordingFileDeletedWarning` |
+| recorder_page.dart 卡片时长 | P3 运行中一律被墙钟覆写（1501 的媒体时间回退成死分支），详情面板刻意用媒体时间并注明卡顿流墙钟虚报——同条 take 两处口径矛盾 → 统一媒体时间优先 |
+| recording_settings.dart segment/diskWatermark | P3 数据 clamp 宽于滑杆量程（10s–24h vs 10–60min；50–4096MB vs 50–2048MB），备份恢复大值滑杆钉死一碰静默改写 → 双向收口到滑杆量程（0 不限保留）；`restartBackoffSeconds` setter 经核已是 5..120（代理报告误报） |
+| recorder_page.dart 其余 | P3 `_setWatched`/`_retryJoin` 仓库/引擎写路径无 catch（罕见 DB 失败成 zone 错误）→ try + appLog（retry 失败走既有 recorderFailureText 句化）；'REC' 角标补「行业通用捕捉符号不入翻译」注释；`savingNote` 错位文档归位 |
+
+**room 核心/表面**
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| room_controller.dart 礼物开关 | **P2** 「只显示值钱的礼物」构造时读一次，房间中途切换不生效（`chatAboveTier` setter 零调用，注释承诺 read per gift 落空）；关「聊天显示礼物」不清理已入列礼物行（`setChatGifts`/`removeGifts` 零调用，飞行侧有完整接线先例）→ build 补两个 `ref.listen`（关→setChatGifts(false)+removeGifts；tier→pipeline.chatAboveTier + 开时 removeNormalTierGifts），gift 分支每礼物同步 tier（setter 等值早退） |
+| room_controller.dart 裸英文×2 | **P2** `'the site has no room or playback capability'`/`'the room has nothing to play'` 直出全屏遮罩 → 新键 `room.siteCapabilityMissing`/`room.roomUnplayable`（zh/en） |
+| room_controller.dart `refreshRoom` | P3 用开刷时捕获的旧 room 对象合并写回，回滚 await 期间 `_applyAudience` 的人气回写 → 用 `state.room` 当前镜像合并（身份校验保留） |
+| room_controller.dart unawaited 链 | P3 `_openDanmaku`（只有 finally 无 catch）/`_reopenDanmaku`/`_loadSuperChats` 三条 unawaited 路径依赖「adapter 必不抛」契约，抛出即 zone 错误且 superChat board 卡 beginLoad → 三处补 on Object 兜底：chat 走 failed+重试、reopen 保持旧会话、board.fail；`_armChatRetry` 放宽收 Object（非站点错误按普通退避） |
+| room_controller.dart 画质切换失败 | P3 已提交画面切换画质失败仍写全屏 error 遮罩盖住还在播的流（与自身注释「stream keeps playing」相悖）→ handle 在场走 roomHint 提示，仅无画面写遮罩 |
+| room_controller.dart 死代码 | P3 `roomChatStandingProvider`/`roomAnchorNameProvider`（全仓零调用）删除 |
+| player_surface.dart `_leaveCompact` | **P2** MouseTracker 可在 dispose 后补送 exit，函数在任何 mounted 判断前先 `ref.read`×2（同文件 `_scheduleHide` 为此专有守卫）→ 首行 `!mounted` 前置 |
+| player_surface.dart 注释 | P3 孤儿段（已删的 mode-exit chip 字段文档）+ onMore 两段机械拼接 → 删除/重写 |
+| player_surface_top_bar.dart 文档 | P3 `_PlayerTopBar` 宣称的质量/线路/比例 picker 已迁底栏、悬停展开不存在 → 按现实重写；`_TopToolCluster` 窄档文字 chips 与弃小窗未实现 → 注释改实况 |
+| room_chat_composer.dart | P3 `maxHeight` 三元两分支逐字相同（死分支）→ 合并单 Column |
+| room_more_menu.dart | P3 线路行编号 `room.lineIndex + 1` 未钳制（他处全按 lines.length 钳）→ clamp 对齐 |
+| player_surface_top_bar.dart | P3 `PlayerCompactChromeTools` 全仓零调用（PiP/录制/更多已由 _TopToolCluster 承担）删除 |
+
+### 核实后不改的代理发现（附理由）
+
+- recorder `_deleteTake`/`openFolder` 「先 pop 后用 context」：row 闭包的 context 是 State 的宿主
+  context 而非 sheet 的，pop 后仍 mounted，toast 正常弹出——代理误报，就地撤销试改。
+- recorder `restartBackoffSeconds` setter clamp(1,120) 与 build 不一致：实码已是 5..120 且带注释
+  ——代理报告过期。
+- room `replayOldest` 死代码：全仓 grep 零命中（代理基线陈旧）。
+- iptv guide 弹窗节目单非虚拟化：弹窗内容处于 AppPanel/DsPanel 滚动容器内，ListView.builder 会
+  unbounded 崩溃，shrinkWrap 无虚拟化收益；分钟 tick 全量重建 288 个轻量行 <5ms，容器契约决定
+  维持现状。
+- multiview_picker 直播点边框 0xAA000000：彩色点在任意底色上保持清晰的物理色手法，按既有
+  「品牌渐变/玻璃光效物理色豁免」口径不换语义色（wall 的 0xFF0A0C10 并入已记录的 _paneGlass 案）。
+- room Escape 编辑豁免、iptv 搜索防抖、卡片 select 失效、shield 滑杆写盘：记 DEVIATIONS（交互
+  口径/性能实测/数据一致性敏感区）。
+- multiview engine start 同任务并发竞态、`_addFromSearch` 跨窗口 claim 半缺口：修法需状态机
+  配套 API，改动面超出本轮安全边界，记 DEVIATIONS（P1 守卫对称化已消掉其主要下游恶果）。
+
+### DEVIATIONS 新增（10 条，详见该文件轮次 C 节）
+
+### 命令结果
+
+- `dart run slang`：成功（0.35s；4 新键：recorder.columnHeaderStatus/deleteFailed +
+  room.siteCapabilityMissing/roomUnplayable，双语同步）
+- `dart format`（本轮 27 dart + 3 生成物）：27 文件 2 changed（room_controller/player_surface_top_bar）
+- `dart analyze lib`：**No issues found!**（审查与修复全程该执行器的逐目录分片分析清零；
+  提交前曾撞上并行执行器 player_surface 竖屏全屏半成品 4 error，其在本轮等待窗口内自行回退
+  收口，提交时点全量通过）
+
+### 并行执行器对账
+
+本轮提交时点撞上另一执行器在同一工作树的活跃编辑（recorder 库筛选重构、player_surface_danmaku
+part 删除、switcher 面板等 ~30 文件，其中 recorder_page/player_surface 与本轮混改）：其改动在其
+自身窗口内收口（半成品已回退、全量分析通过），按 b7132da2c 先例混入内容一并入库并如实注记。
+
+未做运行时视觉验证，等用户构建后实测。礼物开关中途切换、画质切换失败保画面、折行预算、
+守卫对称化后的 boot 恢复、指南末条回退、tier 过滤即时生效为可见行为变化，实测时优先核对。

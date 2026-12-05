@@ -308,7 +308,7 @@ final class RecordingSettingsController extends Notifier<RecordingSettings> {
       recordDanmakuGifts: _storedBool('recorder.chatGifts') ?? false,
       namingTemplate: _storedString('recorder.naming') ?? kDefaultNamingTemplate,
       maxSizeMb: _storedSize() ?? RecordingSettings.defaults.maxSizeMb,
-      segmentSeconds: (_storedInt('recorder.segment') ?? RecordingSettings.defaults.segmentSeconds).clamp(10, 86400),
+      segmentSeconds: (_storedInt('recorder.segment') ?? RecordingSettings.defaults.segmentSeconds).clamp(600, 3600),
       queueSize: (_storedInt('recorder.queue') ?? RecordingSettings.defaults.queueSize).clamp(256, 32768),
       preferBestStream: _storedBool('recorder.preferBest') ?? true,
       keepAlive: _storedBool('recorder.keepAlive') ?? true,
@@ -398,7 +398,7 @@ final class RecordingSettingsController extends Notifier<RecordingSettings> {
   static int? _storedDiskWatermark() {
     final stored = _storedInt('recorder.diskWatermark');
     if (stored == null) return null;
-    return stored == 0 ? 0 : stored.clamp(50, 4096);
+    return stored == 0 ? 0 : stored.clamp(50, 2048);
   }
 
   /// The stored concurrency cap, with zero as "no cap".
@@ -582,7 +582,10 @@ final class RecordingSettingsController extends Notifier<RecordingSettings> {
 
   /// Changes one segment's length.
   set segmentSeconds(int seconds) {
-    final clamped = seconds.clamp(10, 86400);
+    // The read clamps to the slider's own band (10..60 minutes): a wider
+    // write would let a restored backup hold a value the slider pins at
+    // its end, silently rewritten on the first touch.
+    final clamped = seconds.clamp(600, 3600);
     state = state.copyWith(segmentSeconds: clamped);
     unawaited(_write('recorder.segment', clamped));
   }
@@ -628,7 +631,9 @@ final class RecordingSettingsController extends Notifier<RecordingSettings> {
 
   /// Changes the pause before a restart.
   set restartBackoffSeconds(int seconds) {
-    final clamped = seconds.clamp(1, 120);
+    // The read clamps to the slider's own band (5..120): a write looser than
+    // that would let 1..4 persist, then drift to 5 on the next launch read.
+    final clamped = seconds.clamp(5, 120);
     state = state.copyWith(restartBackoffSeconds: clamped);
     unawaited(_write('recorder.restartBackoff', clamped));
   }
@@ -642,7 +647,9 @@ final class RecordingSettingsController extends Notifier<RecordingSettings> {
 
   /// Changes the free-space floor a recording stops at.
   set diskWatermarkMb(int megabytes) {
-    final clamped = megabytes == 0 ? 0 : megabytes.clamp(50, 4096);
+    // Same slider-band contract as the segment length above: zero stays the
+    // viewer's no-limit, everything else reads no wider than the slider.
+    final clamped = megabytes == 0 ? 0 : megabytes.clamp(50, 2048);
     state = state.copyWith(diskWatermarkMb: clamped);
     unawaited(_write('recorder.diskWatermark', clamped));
   }

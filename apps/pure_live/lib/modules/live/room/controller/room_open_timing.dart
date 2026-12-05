@@ -183,7 +183,11 @@ final class RoomOpenTiming {
     if (at == null) return null;
     var from = started;
     for (final mark in _marks) {
-      if (mark == null || mark == at) continue;
+      // Identity, not equality: the caller passes the field itself, so this
+      // skips only this stage's own mark — another stage stamped at the same
+      // clock tick still counts, and an equal-valued skip would start this
+      // stage from an earlier one and swallow that stage's span.
+      if (mark == null || identical(mark, at)) continue;
       if (mark.isBefore(at) && mark.isAfter(from)) from = mark;
     }
     return at.difference(from);

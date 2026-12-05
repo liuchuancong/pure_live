@@ -403,27 +403,32 @@ final class _IptvOnAirEqualizerState extends State<IptvOnAirEqualizer> with Sing
     // unbounded width, and a factor of infinity is how the last version
     // brought the whole list's layout down.
     final bar = widget.size / 5.0;
-    return AnimatedBuilder(
-      animation: _pulse,
-      builder: (context, _) {
-        final t = _pulse.value;
-        return SizedBox(
-          width: widget.size,
-          height: widget.size,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              for (final phase in const [0, 0.25, 0.5])
-                Container(
-                  width: bar,
-                  height: math.max(2, widget.size * (0.35 + 0.6 * (0.5 + 0.5 * math.sin((t + phase) * math.pi * 2)))),
-                  decoration: BoxDecoration(color: colors.accent, borderRadius: BorderRadius.circular(1)),
-                ),
-            ],
-          ),
-        );
-      },
+    // A decoration, not a control: the dancing bars carry no meaning for a
+    // screen reader beyond the row they mark, and the pulse must not read as
+    // a focusable something.
+    return ExcludeSemantics(
+      child: AnimatedBuilder(
+        animation: _pulse,
+        builder: (context, _) {
+          final t = _pulse.value;
+          return SizedBox(
+            width: widget.size,
+            height: widget.size,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (final phase in const [0, 0.25, 0.5])
+                  Container(
+                    width: bar,
+                    height: math.max(2, widget.size * (0.35 + 0.6 * (0.5 + 0.5 * math.sin((t + phase) * math.pi * 2)))),
+                    decoration: BoxDecoration(color: colors.accent, borderRadius: BorderRadius.circular(1)),
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }
@@ -486,7 +491,9 @@ final class IptvChannelTile extends StatelessWidget {
     // label ink. The bar keeps its slot on every row, so the marks line up
     // down the list.
     return DsContextMenuRegion(
-      semanticLabel: t.iptv.guideTitle,
+      // The menu's own name is the row it sits on; "guide" only when a guide
+      // entry is actually among the items.
+      semanticLabel: onOpenGuide != null ? t.iptv.guideTitle : channel.entry.name,
       items: [
         if (onOpenGuide != null)
           DsMenuItem(

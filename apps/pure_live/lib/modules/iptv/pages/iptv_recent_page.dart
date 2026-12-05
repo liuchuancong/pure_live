@@ -129,12 +129,19 @@ final class _IptvRecentPageState extends ConsumerState<IptvRecentPage> {
       counts[group] = (counts[group] ?? 0) + 1;
     }
     final order = library?.groupNames ?? const <String>[];
+    // The module's hidden groups stay out of the picker, the same promise
+    // the channel and guide surfaces keep — a group hidden in the settings
+    // does not come back through the recent page's side door.
+    final visibleOrder = [
+      for (final name in order)
+        if (library?.isGroupHidden(name) != true) name,
+    ];
     final filter = (
       groups: [
-        for (final name in order)
+        for (final name in visibleOrder)
           if (counts.containsKey(name)) name,
         for (final name in counts.keys)
-          if (!order.contains(name)) name,
+          if (!visibleOrder.contains(name)) name,
       ],
       groupCounts: counts,
       totalCount: rows.length,

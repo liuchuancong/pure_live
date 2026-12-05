@@ -285,6 +285,10 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
     // A new room page supersedes any older floating handoff; open() below
     // tears the old handle down.
     FloatingRoomPlayer.hide();
+    // This page owns the sleep timer from here: a countdown left by the room
+    // the route replaced would keep running and pause this room — one its
+    // viewer never set a timer on. The ASMR arm below re-arms its own.
+    _sleepTimerNotifier.start(null);
     // The sleep timer must stop this room, not some global notion of one.
     ref.read(sleepTimerProvider.notifier).onFire_ = _onSleepFire;
     _autoFullscreenArmed = ref.read(playbackSettingsProvider).fullscreenDefault;
@@ -511,7 +515,11 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
       _sleepTimerNotifier.onFire_ = null;
       _writeAfterFrame(() => _sleepTimerNotifier.start(null));
     }
-    if (isCurrentOwner && _floatsOnDispose && FloatingRoomPlayer.canShow) {
+    // The handoff needs a living room: a window closed a moment ago (its
+    // close already emptied the state) still reads as `canShow` through its
+    // leftover overlay entry, and a show() against that would return true
+    // over an empty shell while the room behind the pages plays on.
+    if (isCurrentOwner && _floatsOnDispose && FloatingRoomPlayer.canShow && ref.read(roomProvider).handle != null) {
       // The room controller outlives this page; the overlay takes over its
       // handle until the viewer closes or re-enters the room. A handoff
       // that did not land (a same-frame hide won, the host is gone) stops
@@ -967,12 +975,20 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
 
     // The page, not the body, holds the shortcuts: Space and the arrows
     // must work while an AppBar action or a chat field has focus too.
-    Widget withShortcuts(Widget child) => Focus(
-      focusNode: _shortcutFocus,
-      // A mouse/keyboard room keeps the page itself as the shortcut
-      // holder; the TV room leaves the focus to the player's first control.
-      autofocus: !tv,
-      child: CallbackShortcuts(bindings: keys, child: child),
+    //
+    // The nesting matters: keys walk from the focused node up through its
+    // ancestors, so the bindings must sit ABOVE the focus holder — the other
+    // way around, a holder holding the primary focus never reaches the
+    // bindings under it and every key reads as dead.
+    Widget withShortcuts(Widget child) => CallbackShortcuts(
+      bindings: keys,
+      child: Focus(
+        focusNode: _shortcutFocus,
+        // A mouse/keyboard room keeps the page itself as the shortcut
+        // holder; the TV room leaves the focus to the player's first control.
+        autofocus: !tv,
+        child: child,
+      ),
     );
 
     final systemFullscreenInsets = presentation == PresentationMode.fullscreen

@@ -8,6 +8,7 @@ import 'package:pure_live/modules/live/recorder/data/recording_preview.dart' sho
 import 'package:pure_live/modules/live/recorder/data/recording_repository.dart' show recordingTasksProvider;
 import 'package:pure_live/modules/live/recorder/data/recording_task.dart'
     show RecordingTask, RecordingTaskState, kIptvRecordingKind, kLiveRecordingKind, recordingKindOf;
+import 'package:pure_live/modules/live/recorder/engine/recorder_engine.dart' show recorderEngineProvider;
 
 /// The folder-name marker the recorder leaves in the root it owns; it is not a
 /// take and never belongs in the library.
@@ -170,6 +171,14 @@ final class RecordingLibraryController extends AsyncNotifier<List<RecordingTake>
   Future<bool> deleteTake(RecordingTake take, {bool refreshTree = true}) async {
     final task = _currentTaskOf(take);
     if (task != null && (task.state == RecordingTaskState.recording || task.postProcessing)) return false;
+    // The row lags the engine at a take's edges: a session's FFmpeg runs for
+    // seconds before the row says recording, and the row sits at stopped all
+    // that while. The engine is the truth for that window — a delete there
+    // would pull the folder out from under the writer.
+    if (task != null) {
+      final engine = ref.read(recorderEngineProvider);
+      if (engine.isRecording(task.id) || engine.isPostProcessing(task.id)) return false;
+    }
     if (!await _deletePath(take.folder)) {
       final file = take.filePath;
       // A hand-dropped clip under the root is a file, not a take folder.
@@ -230,11 +239,14 @@ final class RecordingLibraryController extends AsyncNotifier<List<RecordingTake>
     };
     final takes = <RecordingTake>[];
     // A day holds platforms, a platform holds rooms, a room holds takes.
+    // Every walk catches its own directory errors: a trim or a cache clear
+    // running beside this scan removes folders under it, and one vanished
+    // directory must not turn the whole refresh into an error page.
     Future<void> walkDay(Directory dayFolder, String dayName) async {
-      await for (final platformEntry in dayFolder.list(followLinks: false)) {
+      await for (final platformEntry in dayFolder.list(followLinks: false).handleError((Object _) {})) {
         if (platformEntry is! Directory) continue;
         final platformFolder = p.basename(platformEntry.path);
-        await for (final roomEntry in platformEntry.list(followLinks: false)) {
+        await for (final roomEntry in platformEntry.list(followLinks: false).handleError((Object _) {})) {
           if (roomEntry is! Directory) continue;
           await _collectTakes(
             roomEntry,
@@ -249,7 +261,7 @@ final class RecordingLibraryController extends AsyncNotifier<List<RecordingTake>
       }
     }
 
-    await for (final entry in root.list(followLinks: false)) {
+    await for (final entry in root.list(followLinks: false).handleError((Object _) {})) {
       if (entry is! Directory) continue;
       final name = p.basename(entry.path);
       if (name == _kManagedRootMarker) continue;
@@ -259,7 +271,7 @@ final class RecordingLibraryController extends AsyncNotifier<List<RecordingTake>
       // list after the split. Anything else under the root is walked as one
       // folder of takes instead of being dropped.
       if (_isKindFolder(name)) {
-        await for (final dayEntry in entry.list(followLinks: false)) {
+        await for (final dayEntry in entry.list(followLinks: false).handleError((Object _) {})) {
           if (dayEntry is! Directory) continue;
           final dayName = p.basename(dayEntry.path);
           if (_isDayFolder(dayName)) await walkDay(dayEntry, dayName);
@@ -309,7 +321,7 @@ final class RecordingLibraryController extends AsyncNotifier<List<RecordingTake>
       );
       return;
     }
-    await for (final entry in folder.list(followLinks: false)) {
+    await for (final entry in folder.list(followLinks: false).handleError((Object _) {})) {
       if (entry is! Directory) continue;
       if (p.basename(entry.path).toLowerCase() == 'original') continue;
       final file = _playableFileOf(entry);

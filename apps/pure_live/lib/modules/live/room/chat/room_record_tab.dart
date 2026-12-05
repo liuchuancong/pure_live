@@ -53,6 +53,10 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
   bool _ticking = false;
   bool _toggling = false;
   String? _pickedQuality;
+
+  /// The room the picked quality belongs to, so a room switch (this tab's
+  /// state survives it) starts the next room's picker clean.
+  String? _qualityRoomKey;
   _RoomPane _pane = _RoomPane.live;
   // The live dot breathes: a fixed red circle reads as a label, a breathing
   // one reads as on air — every recorder's REC dot does this, and the eye
@@ -108,6 +112,15 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
   Widget build(BuildContext context) {
     final colors = DsTheme.colorsOf(context);
     final room = ref.watch(roomProvider.select((state) => state.room));
+    // A hand-picked quality belongs to the room it was picked on: this tab
+    // is const in the layout, so a room switch reuses this state — the old
+    // room's pick pre-filled here would be silently dropped by the new
+    // room's own ladder.
+    final identity = room == null ? null : '${room.ref.platform}:${room.ref.roomId}';
+    if (identity != _qualityRoomKey) {
+      _qualityRoomKey = identity;
+      _pickedQuality = null;
+    }
     final task = room == null
         ? null
         : ref

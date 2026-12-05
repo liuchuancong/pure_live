@@ -255,11 +255,17 @@ final class RecordingTaskRepository {
   /// Guarded by [expectedStartedAt]: a new take of the same room may have
   /// replaced the entry while the older take was joined, and that older work
   /// must not clear the new session's status. Returns whether it applied.
+  ///
+  /// The state check mirrors [beginPostProcessing] — any ended take, not
+  /// only a stopped one: a retry kicked from the boot recovery or the join
+  /// button runs against rows the monitor has already moved to waiting or
+  /// failed, and a finish that only accepted stopped would leave those rows
+  /// pinned at postProcessing forever (every later start refuses them).
   Future<bool> finishPostProcessing(String id, {required DateTime expectedStartedAt, String warning = ''}) async {
     final stored = store.get(id);
     if (stored == null) return false;
     final task = RecordingTask.fromJson(stored);
-    if (task.state != RecordingTaskState.stopped || !task.startedAt.isAtSameMomentAs(expectedStartedAt)) {
+    if (task.isRunning || !task.startedAt.isAtSameMomentAs(expectedStartedAt)) {
       return false;
     }
     await save(task.copyWith(postProcessing: false, postProcessingProgress: -1, warning: warning));
@@ -272,7 +278,9 @@ final class RecordingTaskRepository {
   /// renamed take directory. Guarded by [expectedStartedAt]: a new take of the
   /// same room replaces the entry while an older take is still being finished,
   /// and that older work must not write its path over the new session.
-  /// Returns whether the task was still the expected one.
+  /// Returns whether the task was still the expected one. Like
+  /// [finishPostProcessing], the state check accepts any ended take: the
+  /// row a retry runs against may already sit in waiting or failed.
   Future<bool> setFinalPath(
     String id, {
     required DateTime expectedStartedAt,
@@ -282,7 +290,7 @@ final class RecordingTaskRepository {
     final stored = store.get(id);
     if (stored == null) return false;
     final task = RecordingTask.fromJson(stored);
-    if (task.state != RecordingTaskState.stopped || !task.startedAt.isAtSameMomentAs(expectedStartedAt)) {
+    if (task.isRunning || !task.startedAt.isAtSameMomentAs(expectedStartedAt)) {
       return false;
     }
     await save(task.copyWith(filePath: filePath, bytes: bytes));
@@ -507,26 +515,6 @@ class RecordingTasksController extends Notifier<RecordingTasksState> {
       bytes: bytes,
       errorText: errorText,
       warning: warning,
-    );
-  }
-
-  /// Marks the task behind [id] as failed (its session ended in an error).
-  Future<void> setFailed(
-    String id, {
-    required DateTime expectedStartedAt,
-    String? filePath,
-    int? bytes,
-    String? errorText,
-  }) async {
-    final repository = ref.read(recordingRepositoryProvider).value;
-    if (repository == null) return;
-    await repository.setEnded(
-      id,
-      RecordingTaskState.failed,
-      expectedStartedAt: expectedStartedAt,
-      filePath: filePath,
-      bytes: bytes,
-      errorText: errorText,
     );
   }
 

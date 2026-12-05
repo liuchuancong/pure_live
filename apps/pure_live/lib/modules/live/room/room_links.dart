@@ -46,7 +46,9 @@ Future<void> openRoomArea(BuildContext context, WidgetRef ref, LiveRoom room) as
   if (!context.mounted) return;
   unawaited(
     context.push(
-      AreaRoomsRoute(platform: target.platform, areaId: target.areaId).location,
+      // The route carries the trimmed id: the half above judged on it, so a
+      // raw ` 123 ` must not slip through to the partition page's matching.
+      AreaRoomsRoute(platform: target.platform, areaId: target.areaId.trim()).location,
       extra: target,
     ),
   );
@@ -86,6 +88,10 @@ Future<void> openAnchorVideos(BuildContext context, WidgetRef ref, LiveRoom room
 /// paused it.
 Future<void> _openReplayCatalog(BuildContext context, WidgetRef ref, LiveRoom room) async {
   final controller = ref.read(roomProvider.notifier);
+  // Whether the room was playing before the walk: once it has run, a pause
+  // the walk made is indistinguishable from one the viewer made earlier,
+  // and only the first kind earns a resume.
+  final wasPlaying = ref.read(roomProvider).playback.playing;
   final walk = await openArchives(
     context,
     room: room,
@@ -93,9 +99,9 @@ Future<void> _openReplayCatalog(BuildContext context, WidgetRef ref, LiveRoom ro
     beforePlay: controller.pause,
   );
   if (!walk.walked || !context.mounted) return;
-  // Only a decoder the walk itself parked plays again; a room the viewer
-  // had personally paused keeps their choice.
-  if (walk.parked && pictureStateOf(context.t, ref.read(roomProvider)).kind == RoomPictureKind.paused) {
+  // Only a room playing when the walk began and parked by the walk plays
+  // again; a room the viewer had personally paused keeps their choice.
+  if (wasPlaying && walk.parked && pictureStateOf(context.t, ref.read(roomProvider)).kind == RoomPictureKind.paused) {
     await controller.togglePlayPause();
   }
 }

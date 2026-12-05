@@ -2504,6 +2504,7 @@ class _Translations$recorder$en extends Translations$recorder$zh_CN {
 	@override String get delete => 'Delete';
 	@override String deleteTitle({required String name}) => 'Delete “${name}”?';
 	@override String get deleteBody => 'This removes the task only; files already saved stay on disk.';
+	@override String get deleteFailed => 'Delete failed';
 	@override String get runningTitle => 'In progress';
 	@override String get libraryTitle => 'Recording library';
 	@override String librarySummary({required int count, required String size}) => '${count} · ${size}';
@@ -2515,6 +2516,8 @@ class _Translations$recorder$en extends Translations$recorder$zh_CN {
 	@override String get emptySearchDescription => 'Try another word, or clear the filters.';
 	@override String get filterTitle => 'Filter recordings';
 	@override String get filterPlatformGroup => 'Platform';
+	@override String get columnHeaderStatus => 'Status';
+	@override String get columnHeaderCheck => 'Watch';
 	@override String get refresh => 'Refresh';
 	@override String get reset => 'Clear filters';
 	@override String selectedCount({required int count}) => '${count} selected';
@@ -2911,6 +2914,8 @@ class _Translations$room$en extends Translations$room$zh_CN {
 	@override String recordSegmentN({required Object index}) => 'Segment ${index}';
 	@override String get recordFilesPane => 'Files';
 	@override String get replayDownloadUnsupported => 'This replay\'s format cannot be downloaded yet';
+	@override String get siteCapabilityMissing => 'This site has no room or playback capability';
+	@override String get roomUnplayable => 'The room has nothing to play right now';
 }
 
 // Path: search
@@ -7646,6 +7651,7 @@ extension on TranslationsEn {
 			'recorder.delete' => 'Delete',
 			'recorder.deleteTitle' => ({required String name}) => 'Delete “${name}”?',
 			'recorder.deleteBody' => 'This removes the task only; files already saved stay on disk.',
+			'recorder.deleteFailed' => 'Delete failed',
 			'recorder.runningTitle' => 'In progress',
 			'recorder.libraryTitle' => 'Recording library',
 			'recorder.librarySummary' => ({required int count, required String size}) => '${count} · ${size}',
@@ -7657,6 +7663,8 @@ extension on TranslationsEn {
 			'recorder.emptySearchDescription' => 'Try another word, or clear the filters.',
 			'recorder.filterTitle' => 'Filter recordings',
 			'recorder.filterPlatformGroup' => 'Platform',
+			'recorder.columnHeaderStatus' => 'Status',
+			'recorder.columnHeaderCheck' => 'Watch',
 			'recorder.refresh' => 'Refresh',
 			'recorder.reset' => 'Clear filters',
 			'recorder.selectedCount' => ({required int count}) => '${count} selected',
@@ -7772,11 +7780,11 @@ extension on TranslationsEn {
 			'recorder.scheduleDaySat' => 'Sat',
 			'recorder.scheduleDaySun' => 'Sun',
 			'recorder.scheduleSaved' => 'Schedule window saved',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.startNowStarted' => 'Recording started',
 			'recorder.startNowOffline' => 'The room is not live',
 			'recorder.startNowNoStream' => 'No recordable line',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.startNowTimeout' => 'Reading the stream timed out',
 			'recorder.startNowFailed' => ({required Object error}) => 'Could not start recording: ${error}',
 			'recorder.cacheBusy' => 'A recording is in progress (possibly in another window); the cache will not be cleared or trimmed now.',
@@ -8046,6 +8054,8 @@ extension on TranslationsEn {
 			'room.recordSegmentN' => ({required Object index}) => 'Segment ${index}',
 			'room.recordFilesPane' => 'Files',
 			'room.replayDownloadUnsupported' => 'This replay\'s format cannot be downloaded yet',
+			'room.siteCapabilityMissing' => 'This site has no room or playback capability',
+			'room.roomUnplayable' => 'The room has nothing to play right now',
 			'search.idleTitle' => 'Search',
 			'search.idleDescription' => 'Type to search rooms, streamers or areas.',
 			'search.suggestionsTitle' => 'Suggestions',
@@ -8284,13 +8294,13 @@ extension on TranslationsEn {
 			'settings.themeSeedDynamic' => 'Follow the system\'s dynamic colour',
 			'settings.themeSeedDynamicDescription' => 'On, the system picks the seed; off, you do.',
 			'settings.dynamicColor' => 'Dynamic colour',
+			_ => null,
+		} ?? switch (path) {
 			'settings.dynamicColorDescription' => 'Builds the theme from the wallpaper or accent colour.',
 			'settings.themeColorTitle' => 'Accent colour',
 			'settings.themeColorPresets' => 'Presets',
 			'settings.themeColorCustom' => 'Custom colour',
 			'settings.themeColorHex' => 'Hex colour',
-			_ => null,
-		} ?? switch (path) {
 			'settings.themeColorHexInvalid' => 'Enter a 6- or 8-digit hex colour, such as #2196F3.',
 			'settings.themeColorHue' => 'Hue',
 			'settings.themeColorSaturation' => 'Saturation and brightness',
@@ -8798,13 +8808,13 @@ extension on TranslationsEn {
 			'settings.videoSyncAudio' => 'Audio clock (mpv default)',
 			'settings.videoSyncDisplayResample' => 'Display resample (smoothest, GPU heavy)',
 			'settings.videoSyncDisplayResampleVdrop' => 'Display resample + vdrop',
+			_ => null,
+		} ?? switch (path) {
 			'settings.videoSyncDisplayResampleDrop' => 'Display resample + drop',
 			'settings.videoSyncDisplayAdrop' => 'Display clock + adrop',
 			'settings.videoSyncDisplayVdrop' => 'Display clock + vdrop',
 			'settings.videoSyncDisplayDesync' => 'Display clock + desync',
 			'settings.videoSyncDesync' => 'Desync (debug)',
-			_ => null,
-		} ?? switch (path) {
 			'settings.interpolation' => 'Motion interpolation',
 			'settings.interpolationDesc' => 'With display resampling, pans look smoother.',
 			'settings.scaleKernel' => 'Scale kernel',
@@ -9312,13 +9322,13 @@ extension on TranslationsEn {
 			'settings.storageFolderPermissionHint' => 'The chosen folder is not writable. Grant storage access, or use the default folder.',
 			'settings.chatPanelWidth' => 'Panel width',
 			'settings.twitchLanguages' => 'Twitch directory languages',
+			_ => null,
+		} ?? switch (path) {
 			'settings.twitchLanguagesDesc' => 'Show only streams in the chosen languages; none selected shows every language.',
 			'settings.twitchAllLanguages' => 'All languages',
 			'settings.twitchLegacyLanguages' => 'Chinese + Korean',
 			'settings.twitchLanguagesHint' => 'Filter the Twitch popular and category directories by broadcaster language.',
 			'settings.twitchLanguage_zh' => 'Chinese',
-			_ => null,
-		} ?? switch (path) {
 			'settings.twitchLanguage_en' => 'English',
 			'settings.twitchLanguage_ko' => 'Korean',
 			'settings.twitchLanguage_ja' => 'Japanese',
@@ -9826,13 +9836,13 @@ extension on TranslationsEn {
 			'vod.pgcDocumentary' => 'Documentaries',
 			'vod.pgcGuochuang' => 'Guochuang',
 			'vod.pgcTv' => 'TV series',
+			_ => null,
+		} ?? switch (path) {
 			'vod.pgcVariety' => 'Variety',
 			'vod.pgcEmptyDescription' => 'Nothing in this catalogue right now.',
 			'vod.episodes' => 'Episodes',
 			'vod.following' => 'Following',
 			'vod.pictureOnly' => 'Picture only',
-			_ => null,
-		} ?? switch (path) {
 			'vod.sort' => 'Sort',
 			'vod.sortTotalrank' => 'Relevance',
 			'vod.sortClick' => 'Most played',

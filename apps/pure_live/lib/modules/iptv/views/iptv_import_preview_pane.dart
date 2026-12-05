@@ -93,7 +93,9 @@ final class IptvImportPreviewFooter extends ConsumerWidget {
         actions = [
           DsButton(
             variant: DsButtonVariant.secondary,
-            onPressed: controller.backToSource,
+            // The kept name is the one just written; "another" starts clean,
+            // or every fresh import would open on a clash warning.
+            onPressed: () => controller.backToSource(keepName: false),
             leading: const DsIcon(DsIcons.plus, size: 16),
             child: Text(t.iptv.resultImportAnother),
           ),
@@ -592,7 +594,10 @@ final class _Issues extends StatelessWidget {
               for (final issue in issues.take(50))
                 Text(
                   '$issue',
-                  style: theme.typography.caption.copyWith(color: colors.textMuted, fontFamily: 'monospace'),
+                  style: theme.typography.caption.copyWith(
+                    color: colors.textMuted,
+                    fontFamily: theme.typography.monoFamily,
+                  ),
                 ),
               Align(
                 alignment: AlignmentDirectional.centerStart,

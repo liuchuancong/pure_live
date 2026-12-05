@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_sites/live_sites.dart' show LiveDanmakuProvider;
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/modules/live/recorder/data/recording_repository.dart'
-    show RecordingTasksState, recordingRepositoryProvider, recordingTasksProvider;
+    show RecordingTaskRepository, RecordingTasksState, recordingRepositoryProvider, recordingTasksProvider;
 import 'package:pure_live/modules/live/recorder/data/recording_schedule.dart';
 import 'package:pure_live/modules/live/recorder/data/recording_settings.dart' show recordingSettingsProvider;
 import 'package:pure_live/modules/live/recorder/data/recording_task.dart' show RecordingTask, RecordingTaskState;
@@ -86,35 +86,18 @@ final class RecordingLiveMonitor {
       if (!_ref.mounted) return;
       final claims = _ref.read(appPathsProvider).recordingClaims;
       final resume = _ref.read(recordingSettingsProvider).schedule.autoStartOnBoot;
-      final engine = _ref.read(recorderEngineProvider);
       var resumed = false;
       for (final task in repository.list()) {
-        if (task.state != RecordingTaskState.recording) continue;
-        // A row whose claim another process holds is not interrupted: that
-        // window is recording it right now, and touching the row would tell
-        // both windows otherwise. The probe is held across the write so a
-        // start cannot slip in between the check and the change.
-        final probe = await acquireRecordingClaim(claims, task.id);
-        if (probe == null) continue;
+        // One row's write failing leaves the rest of the boot recovery
+        // intact — the same per-row tolerance the batched deletes keep.
         try {
-          await repository.setEnded(task.id, RecordingTaskState.stopped, expectedStartedAt: task.startedAt);
-        } finally {
-          await releaseRecordingClaim(probe);
+          await _recoverInterruptedRow(repository, claims, task, resume: resume);
+          if (repository.taskById(task.id)?.state == RecordingTaskState.waiting) resumed = true;
+        } on Object catch (error) {
+          appLog
+              .forCategory('recorder.monitor')
+              .warning('interrupted row recovery failed', fields: {'task': task.id, 'error': '$error'});
         }
-        // The finish runs from the folder alone (see `retryFinalize`): it
-        // begins here and goes on in the background, guarded by the take's
-        // own lock and start time, so a resumed room's new take never
-        // collides with it.
-        final stopped = repository.taskById(task.id) ?? task;
-        if (stopped.takeDirectory.isNotEmpty) await engine.retryFinalize(stopped);
-        if (!resume || task.isIptv) continue;
-        // Finalize can take long enough for the row to be deleted or replaced.
-        // Resume only the session that was stopped above; an old snapshot must
-        // never recreate a deleted subscription or overwrite a newer take.
-        final settled = repository.taskById(task.id);
-        if (settled == null || !settled.startedAt.isAtSameMomentAs(stopped.startedAt)) continue;
-        await repository.save(settled.copyWith(state: RecordingTaskState.waiting));
-        resumed = true;
       }
       // The reference checks once even when the periodic live check is off;
       // let the task mirror see the writes first, then run that one round.
@@ -126,6 +109,46 @@ final class RecordingLiveMonitor {
       // A store that cannot open leaves the tasks as they were.
       appLog.forCategory('recorder.monitor').warning('recording store failed to open', fields: {'error': '$error'});
     }
+  }
+
+  /// Settles one interrupted row: the take on disk finishes first (the same
+  /// join, archive and rename a stop runs, read back from the folder the row
+  /// names) and the row then either returns to the waiting pool (the boot
+  /// setting on, so the live check resumes the room) or stays stopped with
+  /// the finished take.
+  Future<void> _recoverInterruptedRow(
+    RecordingTaskRepository repository,
+    Directory claims,
+    RecordingTask task, {
+    required bool resume,
+  }) async {
+    if (task.state != RecordingTaskState.recording) return;
+    // A row whose claim another process holds is not interrupted: that
+    // window is recording it right now, and touching the row would tell
+    // both windows otherwise. The probe is held across the write so a
+    // start cannot slip in between the check and the change.
+    final probe = await acquireRecordingClaim(claims, task.id);
+    if (probe == null) return;
+    try {
+      await repository.setEnded(task.id, RecordingTaskState.stopped, expectedStartedAt: task.startedAt);
+    } finally {
+      await releaseRecordingClaim(probe);
+    }
+    // The finish runs from the folder alone (see `retryFinalize`): it
+    // begins here and goes on in the background, guarded by the take's
+    // own lock and start time, so a resumed room's new take never
+    // collides with it.
+    final stopped = repository.taskById(task.id) ?? task;
+    if (stopped.takeDirectory.isNotEmpty) {
+      await _ref.read(recorderEngineProvider).retryFinalize(stopped);
+    }
+    if (!resume || task.isIptv) return;
+    // Finalize can take long enough for the row to be deleted or replaced.
+    // Resume only the session that was stopped above; an old snapshot must
+    // never recreate a deleted subscription or overwrite a newer take.
+    final settled = repository.taskById(task.id);
+    if (settled == null || !settled.startedAt.isAtSameMomentAs(stopped.startedAt)) return;
+    await repository.save(settled.copyWith(state: RecordingTaskState.waiting));
   }
 
   /// The boot recovery, in order: the interrupted takes settle first (their

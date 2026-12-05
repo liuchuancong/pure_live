@@ -84,9 +84,6 @@ final class RecordChatWriter {
   bool _closed = false;
   Future<void>? _writing;
 
-  /// The path of the XML sidecar, the one every player reads.
-  String get xmlPath => '$_base.${DanmakuFormat.xml.extension}';
-
   /// Chat entries added.
   int get count => _entries.length;
 

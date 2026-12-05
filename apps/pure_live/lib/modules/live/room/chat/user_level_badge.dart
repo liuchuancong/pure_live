@@ -17,19 +17,19 @@ import 'package:flutter/widgets.dart';
 /// - 80–99 platinum star
 /// - 100–199 diamond gem
 /// - 200+ mythic sparkles
+///
+/// The tier colours are the platform ladder's own physical hues, read as such
+/// on every surface (light, dark, over video) — deliberately outside the
+/// theme's semantic palette, the same exemption the on-video overlay inks keep.
 final class UserLevelBadge extends StatelessWidget {
   /// Creates a level badge for [level]. Values `<= 0` render nothing.
-  const UserLevelBadge({required this.level, this.height = 18, this.onVideo = false, super.key});
+  const UserLevelBadge({required this.level, this.height = 18, super.key});
 
   /// The numeric level; values at or below zero render nothing.
   final int level;
 
   /// Badge height; width and glyph size scale proportionally from it.
   final double height;
-
-  /// Kept for call-site clarity; the vivid gradient reads clearly on every
-  /// surface (light, dark, and over video).
-  final bool onVideo;
 
   @override
   Widget build(BuildContext context) {

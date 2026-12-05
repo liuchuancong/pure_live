@@ -303,7 +303,7 @@ final class _XtreamStatus extends StatelessWidget {
     final t = context.t;
     final account = flow.account;
     if (flow.accountError != null) {
-      final rejected = '${flow.accountError}'.contains('rejected');
+      final rejected = flow.accountRejected;
       return DsBadge(
         status: rejected ? DsStatus.danger : DsStatus.warning,
         label: Text(rejected ? t.iptv.importXtreamAccountBad : t.iptv.importXtreamCheckFailed),

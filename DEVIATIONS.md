@@ -354,3 +354,57 @@
      净收益为负。
    - 未自动修改的原因：根治需对照上游全表补齐缺失键 + 建立成规模的词组表（词组优先于单字），
      属转换语料决策；建议引入上游词组数据或换用成熟 opencc 级方案时一并处理。
+
+## 2026-12-05 轮次 C（第五循环：multiview / recorder / room / iptv）
+
+1. **multiview 墙写并发丢失更新已加串行队列，墙文档外仍有进程级写者未串行化**
+   - 位置：`multiview_controller.dart`（本轮 `_save` 已改为进程内串行队列，先写者不再被后写者
+     整体覆写；多窗口场景由 store 的 watch 流与各自窗口队列承担，跨窗口仍可能交错）。
+   - 未自动修改的原因：跨窗口串行化需仓库层文件锁语义（跨进程），属存储层设计决策；单窗口内
+     已修复，跨窗口竞争窗口极小，待实测后再议。
+
+2. **recorder 引擎同任务并发 start 竞态（POSIX 下 claim 按进程持有）**
+   - 位置：`recorder_engine.dart` start 入口查重与 `_sessions` 插入之间有多个 await；同进程
+     第二次 start（双击「立即录制」/monitor tick 与手动并发）会在插入点覆盖第一会话，其
+     FFmpeg manager 出表失控、claim 泄漏。
+   - 未自动修改的原因：根治需引擎侧可重入 start 或 beginSession 回滚 API（被拦会话已把行置
+     running，回收牵动状态机三处守卫），改动面大且无运行时验证手段；触发窗口毫秒级，后果是
+     一路失控录制（进程退出即停），待设计配套 API 后一并修。
+
+3. **recorder `_addFromSearch` 等待分支直写任务行，绕过引擎/仓库守卫（跨窗口半缺口）**
+   - 位置：`recorder_page.dart`（本轮已补 isPostProcessing 拒绝，堵住本窗口卡死）；跨窗口
+     claim 在别处时此处 `copyWith(state: waiting, startedAt: now)` 仍会令对方 setProgress/
+     setEnded 全部失配，磁盘 take 与行脱节。
+   - 未自动修改的原因：需要仓库层带 postProcessing+claim 检查的 armWaiting API（属状态迁移
+     一致性/业务规则），按规则只记录。
+
+4. **recorder 卡片 select 因 RecordingTask 无 `==` 而失效（进度写重建全部可见卡片）**
+   - 位置：`recorder_page.dart` `_TaskCard` 的 `select((state) => state.tasks.where(...))`。
+   - 未自动修改的原因：给核心数据类补 `==`/`hashCode` 是全仓行为面变更；select 投影 record 需
+     列全卡片关心的十几个字段。20 张卡片 × 10 秒一次的重建成本可控，属性能卫生，待实测确认
+     卡顿后再做。
+
+5. **room Escape 在聊天输入框聚焦时仍直接离开房间**
+   - 位置：`room_page.dart:805`（leave 不做 NotWhileEditingActivator 豁免，注释自述有意）。
+   - 未自动修改的原因：上一轮「快捷键白名单」口径明确有意保留 Escape 的离开通道；改为
+     Twitch/斗鱼式「Esc 失焦不退房」属交互决策（桌面端输入弹幕误触 Esc 会整页退出是真实
+     体验伤害），待产品口径定夺。
+
+6. **room_switcher 卡片封面三停渐变遮罩为裸色**（`room_switcher.dart:700`
+   `[0x28000000, 0x00000000, 0x8A000000]`）：OnVideoColors.shade 工厂是单边缘语义，无法
+   零视觉差表达「上下双边缘夹中间透明」形状；按「裸色换令牌零视觉差才换」既定口径留案。
+
+7. **multiview_wall 已分配格底 `0xFF0A0C10` 与 OnVideoColors.ground（纯黑）色值不一**：
+   与已记录的 `_paneGlass` 视觉调校案同性质（微蓝黑疑为刻意调校），并入该案待实测统一。
+   picker 直播点边框 `0xAA000000` 为「彩色点在任意底色上保持清晰」的物理色手法，按豁免
+   口径不换语义色。
+
+8. **iptv 搜索 `setQuery` 每击键全量重推导无防抖**（`iptv_controller.dart`）：大频道表 +
+   TV 盒子有每击键卡顿风险；防抖改变搜索响应感且 `_slotsOf` 限量涉行为取舍，待实测决定。
+
+9. **shield 面板滑杆逐 tick 写盘无防抖**（`danmaku_filter_settings.dart` `_write`）：虽只写
+   变更键，快速拖动仍是高频写盘；await 序交错理论上可让早调用晚完成覆盖终值（依赖存储层
+   写序）。属数据一致性敏感区，只记录；vod 音量先例为 500ms 防抖+静置值，可对齐。
+
+10. **danmaku_filter 类文档只列四种 warning 码之外的出码点**（size-cap/disk-low/canceled/
+    file-deleted）：本轮已补全注释（`recording_task.dart`），此条仅存档说明来源。

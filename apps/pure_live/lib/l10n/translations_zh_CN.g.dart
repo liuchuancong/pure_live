@@ -7076,6 +7076,9 @@ class Translations$recorder$zh_CN {
 	/// zh-CN: '只删除这条录制任务记录，已保存的视频文件不会被删除。'
 	String get deleteBody => '只删除这条录制任务记录，已保存的视频文件不会被删除。';
 
+	/// zh-CN: '删除失败'
+	String get deleteFailed => '删除失败';
+
 	/// zh-CN: '进行中'
 	String get runningTitle => '进行中';
 
@@ -7108,6 +7111,12 @@ class Translations$recorder$zh_CN {
 
 	/// zh-CN: '平台'
 	String get filterPlatformGroup => '平台';
+
+	/// zh-CN: '状态'
+	String get columnHeaderStatus => '状态';
+
+	/// zh-CN: '开播检测'
+	String get columnHeaderCheck => '开播检测';
 
 	/// zh-CN: '刷新'
 	String get refresh => '刷新';
@@ -8278,6 +8287,12 @@ class Translations$room$zh_CN {
 
 	/// zh-CN: '这条回放的格式暂不支持下载'
 	String get replayDownloadUnsupported => '这条回放的格式暂不支持下载';
+
+	/// zh-CN: '该站点没有房间或播放能力'
+	String get siteCapabilityMissing => '该站点没有房间或播放能力';
+
+	/// zh-CN: '该房间暂时没有可播放的内容'
+	String get roomUnplayable => '该房间暂时没有可播放的内容';
 }
 
 // Path: search
@@ -17405,6 +17420,7 @@ extension on Translations {
 			'recorder.delete' => '删除',
 			'recorder.deleteTitle' => ({required String name}) => '删除“${name}”？',
 			'recorder.deleteBody' => '只删除这条录制任务记录，已保存的视频文件不会被删除。',
+			'recorder.deleteFailed' => '删除失败',
 			'recorder.runningTitle' => '进行中',
 			'recorder.libraryTitle' => '录像库',
 			'recorder.librarySummary' => ({required int count, required String size}) => '${count} 条 · ${size}',
@@ -17416,6 +17432,8 @@ extension on Translations {
 			'recorder.emptySearchDescription' => '换个关键词，或把筛选清掉。',
 			'recorder.filterTitle' => '筛选录像',
 			'recorder.filterPlatformGroup' => '平台',
+			'recorder.columnHeaderStatus' => '状态',
+			'recorder.columnHeaderCheck' => '开播检测',
 			'recorder.refresh' => '刷新',
 			'recorder.reset' => '清空筛选',
 			'recorder.selectedCount' => ({required int count}) => '已选 ${count} 项',
@@ -17531,11 +17549,11 @@ extension on Translations {
 			'recorder.scheduleDaySat' => '六',
 			'recorder.scheduleDaySun' => '日',
 			'recorder.scheduleSaved' => '定时窗口已保存',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.startNowStarted' => '已开始录制',
 			'recorder.startNowOffline' => '直播间未开播',
 			'recorder.startNowNoStream' => '没有可录制的线路',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.startNowTimeout' => '读取直播流超时',
 			'recorder.startNowFailed' => ({required Object error}) => '无法开始录制：${error}',
 			'recorder.cacheBusy' => '有录制任务正在进行（可能在另一个窗口），缓存不会被清理或自动裁剪。',
@@ -17805,6 +17823,8 @@ extension on Translations {
 			'room.recordSegmentN' => ({required Object index}) => '第 ${index} 段',
 			'room.recordFilesPane' => '录制文件',
 			'room.replayDownloadUnsupported' => '这条回放的格式暂不支持下载',
+			'room.siteCapabilityMissing' => '该站点没有房间或播放能力',
+			'room.roomUnplayable' => '该房间暂时没有可播放的内容',
 			'search.idleTitle' => '搜索',
 			'search.idleDescription' => '输入关键词，搜索房间、主播或分区。',
 			'search.suggestionsTitle' => '搜索建议',
@@ -18043,13 +18063,13 @@ extension on Translations {
 			'settings.themeSeedDynamic' => '跟随系统动态取色',
 			'settings.themeSeedDynamicDescription' => '开启时由系统取色，关闭可自选。',
 			'settings.dynamicColor' => '动态取色',
+			_ => null,
+		} ?? switch (path) {
 			'settings.dynamicColorDescription' => '用系统壁纸或强调色生成主题。',
 			'settings.themeColorTitle' => '主题色',
 			'settings.themeColorPresets' => '预设颜色',
 			'settings.themeColorCustom' => '自定义颜色',
 			'settings.themeColorHex' => '十六进制颜色',
-			_ => null,
-		} ?? switch (path) {
 			'settings.themeColorHexInvalid' => '请输入 6 位或 8 位十六进制颜色，例如 #2196F3。',
 			'settings.themeColorHue' => '色相',
 			'settings.themeColorSaturation' => '饱和度与明度',
@@ -18557,13 +18577,13 @@ extension on Translations {
 			'settings.videoSyncAudio' => '音频时钟（mpv 默认）',
 			'settings.videoSyncDisplayResample' => '显示重采样（最平滑，吃 GPU）',
 			'settings.videoSyncDisplayResampleVdrop' => '显示重采样 + 视频丢帧',
+			_ => null,
+		} ?? switch (path) {
 			'settings.videoSyncDisplayResampleDrop' => '显示重采样 + 整帧丢弃',
 			'settings.videoSyncDisplayAdrop' => '显示时钟 + 音频丢样',
 			'settings.videoSyncDisplayVdrop' => '显示时钟 + 视频丢帧',
 			'settings.videoSyncDisplayDesync' => '显示时钟 + 不同步',
 			'settings.videoSyncDesync' => '完全不同步（调试）',
-			_ => null,
-		} ?? switch (path) {
 			'settings.interpolation' => '运动插帧',
 			'settings.interpolationDesc' => '配合显示重采样，画面平移更顺滑。',
 			'settings.scaleKernel' => '缩放算法',
@@ -19071,13 +19091,13 @@ extension on Translations {
 			'settings.storageFolderPermissionHint' => '所选目录无法写入：请授予存储权限，或改用默认目录。',
 			'settings.chatPanelWidth' => '栏宽',
 			'settings.twitchLanguages' => 'Twitch 目录语言',
+			_ => null,
+		} ?? switch (path) {
 			'settings.twitchLanguagesDesc' => '只显示所选语言的直播；不选则显示全部。',
 			'settings.twitchAllLanguages' => '全部语言',
 			'settings.twitchLegacyLanguages' => '中文 + 韩语',
 			'settings.twitchLanguagesHint' => '按主播语言过滤 Twitch 热门与分区目录。',
 			'settings.twitchLanguage_zh' => '中文',
-			_ => null,
-		} ?? switch (path) {
 			'settings.twitchLanguage_en' => '英语',
 			'settings.twitchLanguage_ko' => '韩语',
 			'settings.twitchLanguage_ja' => '日语',
@@ -19585,13 +19605,13 @@ extension on Translations {
 			'vod.pgcDocumentary' => '纪录片',
 			'vod.pgcGuochuang' => '国创',
 			'vod.pgcTv' => '电视剧',
+			_ => null,
+		} ?? switch (path) {
 			'vod.pgcVariety' => '综艺',
 			'vod.pgcEmptyDescription' => '这个分类暂时没有内容。',
 			'vod.episodes' => '选集',
 			'vod.following' => '已追',
 			'vod.pictureOnly' => '仅画面',
-			_ => null,
-		} ?? switch (path) {
 			'vod.sort' => '排序',
 			'vod.sortTotalrank' => '综合',
 			'vod.sortClick' => '播放多',

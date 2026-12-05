@@ -460,10 +460,13 @@ final class PlayerPanelChip extends StatelessWidget {
           padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, 0, DsSpace.s8, 0),
           alignment: Alignment.center,
           decoration: DsBoxDecoration(
+            // Hover sits one step under the selected ink: the current page
+            // must stay tellable from the one under the pointer, so the
+            // option row's own hover token would read as "selected" here.
             color: selected
                 ? OnVideoColors.inkHover
                 : hovered
-                ? const Color(0x14FFFFFF)
+                ? OnVideoColors.chipFill
                 : null,
             borderRadius: theme.radii.controlCorners(null, theme.sizes.xs),
           ),
