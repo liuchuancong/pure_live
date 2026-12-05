@@ -50,9 +50,7 @@ HeadVerb layoutHeadVerb(BuildContext context, WidgetRef ref) {
     icon: layout == CardLayout.grid ? DsIcons.layoutGrid : DsIcons.layoutList,
     label: context.t.common.layout,
     onPressed: () => unawaited(
-      ref
-          .read(browseLayoutProvider.notifier)
-          .set(layout == CardLayout.grid ? CardLayout.list : CardLayout.grid),
+      ref.read(browseLayoutProvider.notifier).set(layout == CardLayout.grid ? CardLayout.list : CardLayout.grid),
     ),
   );
 }

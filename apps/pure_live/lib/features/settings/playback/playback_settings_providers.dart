@@ -114,6 +114,8 @@ enum DanmakuDisplayMode {
   static DanmakuDisplayMode parse(String? value) => switch (value) {
     null => bottom,
     'bottom' => bottom,
+    // An unknown stored value keeps the overlay fallback: the pinned
+    // contract of the settings quality test.
     _ => overlay,
   };
 }

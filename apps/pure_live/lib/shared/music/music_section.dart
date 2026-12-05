@@ -42,9 +42,19 @@ final class MusicSectionHead extends StatelessWidget {
               runSpacing: DsSpace.s4,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.typography.title.copyWith(color: colors.text)),
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.typography.title.copyWith(color: colors.text),
+                ),
                 if (hint case final hint?)
-                  Text(hint, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.typography.caption.copyWith(color: colors.textMuted)),
+                  Text(
+                    hint,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.typography.caption.copyWith(color: colors.textMuted),
+                  ),
               ],
             ),
           ),

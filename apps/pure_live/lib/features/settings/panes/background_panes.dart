@@ -705,12 +705,17 @@ final class _BackgroundLibraryPaneState extends ConsumerState<BackgroundLibraryP
   Future<List<WallpaperItem>> _loadMore() async {
     final source = _selectedSource;
     if (source.isLocal || !_hasMore || _loading) return const [];
+    // The preview walks while the grid keeps owning the buffer: a source or
+    // category switch mid-fetch must not merge the old source's entries into
+    // the fresh buffer or release the loading gate early (the same
+    // generation rule _load answers to).
+    final generation = _generation;
     setState(() => _loading = true);
     try {
       final items = await ref
           .read(backgroundLibraryClientProvider)
           .fetch(source: source, category: _category, page: _serverPages + 1);
-      if (!mounted) return const [];
+      if (!mounted || generation != _generation) return const [];
       final seen = {for (final item in _buffer) item.url};
       final added = items.where((item) => seen.add(item.url)).toList();
       setState(() {
@@ -721,7 +726,7 @@ final class _BackgroundLibraryPaneState extends ConsumerState<BackgroundLibraryP
       });
       return added;
     } on Object {
-      if (!mounted) return const [];
+      if (!mounted || generation != _generation) return const [];
       setState(() => _loading = false);
       return const [];
     }
@@ -866,6 +871,13 @@ final class _BackgroundLibraryPaneState extends ConsumerState<BackgroundLibraryP
                         // fall back to the last one that has rows — otherwise
                         // a taller window would read the library as empty.
                         _page = (_buffer.length / pageSize).ceil().clamp(1, 1 << 20);
+                        // The pager bar was built from the stale page during
+                        // this layout pass: rebuild once so the highlighted
+                        // page follows the grid's fallback instead of
+                        // offering the page this branch just escaped.
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (mounted) setState(() {});
+                        });
                       }
                     }
                     final items = _slice(_page, pageSize);

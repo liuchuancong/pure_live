@@ -123,7 +123,9 @@ final class MusicCoverCard extends StatelessWidget {
           colors: [colors.accentTint, colors.control],
         ),
       ),
-      child: Center(child: DsIcon(DsIcons.music, size: iconSize, color: colors.accentText)),
+      child: Center(
+        child: DsIcon(DsIcons.music, size: iconSize, color: colors.accentText),
+      ),
     );
 
     return DsPressable(
@@ -166,7 +168,11 @@ final class MusicCoverCard extends StatelessWidget {
                           semanticLabel: title,
                           fallback: fallback,
                         ),
-                      const Positioned.fill(child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: kRoomCoverScrim)))),
+                      const Positioned.fill(
+                        child: IgnorePointer(
+                          child: DecoratedBox(decoration: BoxDecoration(gradient: kRoomCoverScrim)),
+                        ),
+                      ),
                       // The hover disc animates out as well as in, so a
                       // pointer leaving never snaps the card shut.
                       if (onPlay != null)
@@ -212,8 +218,7 @@ final class MusicCoverCard extends StatelessWidget {
                             ),
                           ),
                         ),
-                      if (badge != null)
-                        PositionedDirectional(top: DsSpace.s8, start: DsSpace.s8, child: badge!),
+                      if (badge != null) PositionedDirectional(top: DsSpace.s8, start: DsSpace.s8, child: badge!),
                       if (chips.isNotEmpty)
                         PositionedDirectional(
                           start: DsSpace.s8,
@@ -222,7 +227,11 @@ final class MusicCoverCard extends StatelessWidget {
                           child: Row(spacing: DsSpace.s4, children: chips),
                         ),
                       if (menuBuilder != null)
-                        PositionedDirectional(top: DsSpace.s8, end: DsSpace.s8, child: Builder(builder: menuBuilder!)),
+                        PositionedDirectional(
+                          top: DsSpace.s8,
+                          end: DsSpace.s8,
+                          child: Builder(builder: menuBuilder!),
+                        ),
                     ],
                   ),
                 ),

@@ -111,6 +111,7 @@
   "resizeWindow": "Resize the floating window",
   "previewSplitter": "Preview pane width",
   "clearSearchHistoryTitle": "Clear search history?",
+  "inlineFilterClear": "Clear filter",
   "clearSearchHistoryBody": "This removes every search from the history; it cannot be undone.",
   "previewFilesPane": "Files",
   "previewDanmakuListVisible": "Show danmaku list",

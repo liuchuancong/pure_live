@@ -17,10 +17,7 @@ import 'package:pure_live/shared/player/on_video_colors.dart';
 /// - `flutter_lyric` advances highlight on positive `offset` (`effective = pos + offset`).
 /// Negating `document.offset` keeps both timelines identical and ensures tap-to-seek
 /// returns the exact player timestamp.
-fl.LyricDocument toFlutterLyricDocument(
-  audio.LyricDocument document, {
-  required MusicLyricsSettings settings,
-}) {
+fl.LyricDocument toFlutterLyricDocument(audio.LyricDocument document, {required MusicLyricsSettings settings}) {
   final sourceLines = document.lines;
   final mapped = <fl.LyricLine>[];
 
@@ -69,11 +66,7 @@ fl.LyricDocument toFlutterLyricDocument(
     );
   }
 
-  return fl.LyricDocument(
-    lines: mapped,
-    tags: document.metadata,
-    offset: -document.offset,
-  );
+  return fl.LyricDocument(lines: mapped, tags: document.metadata, offset: -document.offset);
 }
 
 /// Converts synced BiliMusic subtitle lines ([VodSubtitleLine]) into a
@@ -86,13 +79,7 @@ fl.LyricDocument biliLyricsToFlutterDocument(List<VodSubtitleLine> lines) {
     if (text.isEmpty) continue;
     final nextStart = i + 1 < lines.length ? lines[i + 1].start : null;
     final end = line.end > line.start ? line.end : nextStart;
-    mapped.add(
-      fl.LyricLine(
-        start: line.start,
-        end: end != null && end > line.start ? end : null,
-        text: text,
-      ),
-    );
+    mapped.add(fl.LyricLine(start: line.start, end: end != null && end > line.start ? end : null, text: text));
   }
   return fl.LyricDocument(lines: mapped);
 }
@@ -216,7 +203,8 @@ fl.LyricPreset buildPureLyricPreset({
     color: activeTranslationInk,
   );
 
-  final allowBlur = settings.lyricBlur && !disableBlur && !disableAnimations && settings.lyricStyle != MusicLyricStyle.cinema;
+  final allowBlur =
+      settings.lyricBlur && !disableBlur && !disableAnimations && settings.lyricStyle != MusicLyricStyle.cinema;
   // Halved sigmas: full strength smeared every non-active line under the
   // blurred backdrop; the gentle end keeps the depth cue readable.
   final fl.LyricDistanceBlur distanceBlur;
@@ -277,9 +265,7 @@ fl.LyricPreset buildPureLyricPreset({
     ),
     selectionAnchor: const fl.LyricAnchor.fraction(0.42, target: fl.LyricAnchorTarget.mainText),
     highlight: highlight,
-    edgeFade: isCinema
-        ? const fl.LyricEdgeFade.none()
-        : const fl.LyricEdgeFade.fraction(top: 0.12, bottom: 0.16),
+    edgeFade: isCinema ? const fl.LyricEdgeFade.none() : const fl.LyricEdgeFade.fraction(top: 0.12, bottom: 0.16),
     countdown: countdown,
     wordEffects: wordEffects,
     distanceBlur: distanceBlur,
@@ -307,9 +293,7 @@ Widget buildPureLyricSelectionOverlay(
   final colors = DsTheme.colorsOf(context);
   final theme = DsTheme.of(context);
   final accent = onDarkStage ? OnVideoColors.foreground : colors.accent;
-  final chipBg = onDarkStage
-      ? OnVideoColors.ground.withValues(alpha: 0.72)
-      : colors.surface.withValues(alpha: 0.92);
+  final chipBg = onDarkStage ? OnVideoColors.ground.withValues(alpha: 0.72) : colors.surface.withValues(alpha: 0.92);
   final chipBorder = onDarkStage
       ? OnVideoColors.foreground.withValues(alpha: 0.24)
       : colors.accent.withValues(alpha: 0.45);

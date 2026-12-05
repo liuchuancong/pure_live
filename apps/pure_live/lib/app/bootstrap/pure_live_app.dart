@@ -103,7 +103,18 @@ final class _PureLiveAppState extends ConsumerState<PureLiveApp> {
       // A recording's toast names its take, but the path it carries is the one the
       // post-recording rename moves: the recorder centre is where the viewer can
       // still act on it, and it is one route away from wherever they are.
-      recordingTapHandler = () => ref.read(appRouterProvider).go(const RecorderRoute().location);
+      // The route alone is not the trip: the recorder centre is a live-module
+      // branch, so the module and the selection move with it (the tray's
+      // open-destination rule) — a non-live module renders its page in place
+      // and would not change the picture at all, and a live module would keep
+      // its highlight, breadcrumb and head search on the page left behind.
+      recordingTapHandler = () {
+        if (ref.read(selectedModuleProvider) != AppModule.iptv) {
+          ref.read(selectedModuleProvider.notifier).selected = AppModule.live;
+        }
+        ref.read(selectedNavItemProvider.notifier).selected = NavigationItem.record;
+        ref.read(appRouterProvider).go(const RecorderRoute().location);
+      };
     }
     // The dialog seam binds per window: on this window's TV form factor the
     // app's dialogs and panels take the TV dialog's shape (the remote lock,

@@ -7,6 +7,161 @@
 > 下方摘要表，第三/第二/第一循环均为文末摘要表
 > （明细见各自 commit 与 DEVIATIONS.md）。同窗口双执行器的记录按对账如实并档。
 
+## 轮次 F（第六循环）主修收口：layouts / settings / 公共组件 第六遍 — 2026-12-05
+
+提交：本条所在 commit（46 dart lib + 2 dart test 删 + 4 i18n json + translations*.g + 台账/留案）。
+审查方式：五只并行只读代理分片通读（layouts 全目录 / settings panes / settings pages+dialogs /
+settings surface+browse+general+room+danmaku+playback / 公共弹窗面板骨架+grids+layout+focus），
+主会话逐项以磁盘代码核实后动手；同窗口第二执行器 7ddd92743 先行旁路收口（其节在案，零分歧），
+本节全部修复在其提交之上落笔，其移交三项处置见对账节。
+
+### 修复（P1×2、P2×7、P3×~15、死代码簇×6）
+
+**layouts**
+
+- **P1** branch→selection 无对账：凡不经 `handleSelected` 的 `go()`（favorites 空态搜索钮
+  SearchRoute、录制 toast、深链）选中态/面包屑/头部搜索永久错位（app_layout.dart 自诺
+  "the highlight never lies about what is on screen"）→ `_scheduleBranchSync` 微任务对账
+  （防重入 + `_moduleGeneration` 代次门 + fallback 互斥：选中被 fallback 认领的 build 跳过，
+  微任务内重读 branch 复核再写）；触发点之一 pure_live_app.dart `recordingTapHandler` 补
+  模块+导航+路由三件套（tray `_openDestination` 同款——非 live 模块页面在位渲染，仅 `go()`
+  画面纹丝不动，toast 点击形同死链；iptv 保持本模块对齐 tray 口径）。
+- **P2** ⋮ 溢出面板 `_OverflowAction` `onPointerUp` 无位移门：面板可滚（AppPanel floor 280
+  + 滚动约束）后拖动结束在行上即整面板误关 → StatefulWidget + press origin + kTouchSlop 门
+  （滚动不误关，点按语义不变）。
+- P3 app_shell 头部搜索预算 logs 44px 条件（`widget.selected == logs`）与渲染条件
+  （`logsGear = live && selected == logs`）不一致，非 live 模块日志页白扣 44px → 对齐 logsGear。
+- 死代码：app_layout `_orderedMenuBlock` `rest` 恒空表 + 尾推导恒真半条件删（守卫已保证
+  block 全为 tools）；page_inline_search `showPageInlineSearch` 的 `initial` 恒 ''（两调用方
+  均不传）死参+回填分支删；page_layout_scope 四实例 getter narrow/paging/inset/contentWidth
+  死删（statics 全留）。
+
+**settings panes**
+
+- **P1** background_panes `_loadMore` 无代次守卫：预览在飞慢网 + 源/分类切换竞态，旧源条目
+  并入新源 buffer、`_serverPages`/`_hasMore` 错乱、`_loading` 闸门提前释放放行并发 `_goTo`
+  → 入口捕获 generation，两处 mounted 检查升格（对齐 `_load` 规则）。
+- **P2** background_panes LayoutBuilder 内 `_page` 回退分支改值不触发重建：变高窗口网格落在
+  修正页而 DsPagination 高亮越界旧页（pageCount 同旧值多出死页，点它导航回刚逃离的空白页）
+  → post-frame setState 重宣。
+- **P2** sites_display_pane `_save`/`_setAllShown`/`_reset` try/finally 无 on Object：写盘
+  抛出成未处理异步异常，`_save` 失败后 `_draft` 永卡编辑态 → 补 catch + danger toast（新键
+  `settings.sitesSaveFailed` 双语），`_save` 失败保留草稿。
+- **P2** data_cache_panes `_reset`/`_resetAll` 裸 await 无 catch（同文件 `_pick` 全程有）
+  → 补 catch + danger toast（新键 `settings.storageFoldersResetFailed` 双语）。
+- **P2** danmaku_panes `_resetAll` unawaited(persistBatch) 失败直达 zone（嵌套 StateError/
+  写库失败）→ onError 兜底（对齐第五循环 G 轮 unawaited 直达 zone 先例口径）。
+- **P2** playback_panes `_syncWindowsPipConfig` 及四处调用删：createPipDriver 的 ref.listen
+  同四字段原地重写 driver.config（presentation_providers.dart:183-195 在案），pane 手动同步
+  纯冗余且 ref.read 提前拉起 driver。
+- P2 存疑核实不改：network_pane DsTextField initialValue 跨窗脱节——playbackSettingsProvider
+  reload 生产零调用、无跨窗写入链路，场景不可达。
+
+**settings surface+browse+general+room+danmaku+playback**
+
+- **P2** clipboard_rooms 链接解析四处收紧：全角句读/曲引号黏进 roomId（"live.bilibili.com/
+  123。"→id "123。"）；twitch /videos/VOD 与 clips. 子域误当直播间、/directory 排除；douyu
+  /topic 族前置排除；bilibili /h5|/blanc 壳取下段 → 主正则排除全角区+ASCII 尾部断句 trim
+  + 四平台形态守卫（同文件 kuaishou/youtube 先例同型）。
+- **P2** danmaku_repeat 两键、pip_danmaku_scale 两键、floating_window setSize 三键各自独立
+  写盘非事务（第五循环 danmaku_style 33 键 setPrefs 先例同型漏网）→ setPrefs 单事务 ×3。
+- P3 auto_shutdown_section 预设钮+取消键 `_applying` 未门（window_size_row 先例；取消键系
+  第二执行器移交项）→ 两处补门。
+- P3 DanmakuDisplayMode.parse 未知值→overlay 与文件容错惯例相反：测试
+  playback_settings_quality_test.dart:91 测试名显式钉死该 fallback 契约 → 注释归实不改行为。
+- P3 settings_preview 裸色三处：舞台黑 0xFF000000→OnVideoColors.ground、样片 chip 底
+  0x8A000000→coverMark（0x8C 差 2/255 无觉）、卡片阴影物理色补注释豁免（recorder 先例同型）。
+- 死代码：window_breakpoints LiveWindow.wideContent/downloadWorkspace/downloadDetails 三常量
+  全仓零调用删（download 工作区改版遗留）；DisplayHinge/isPhoneLandscape 折叠屏接缝+测试在案
+  保留存档；InlineFilterController.page 字段系 family 契约收参非死码存档。
+
+**公共组件（shared）**
+
+- 死代码：paged_card_list.dart 整文件（lib 零调用，仅导出+自测试，其 `_goToPage` 还带未修的
+  endOfFrame 竞态——paged_card_grid 同位已修）→ 文件+导出行+测试成对删（sites_display
+  encode/decode 先例）。
+- **P2** 骨架与真实内容形状错位：archive_catalog 首建骨架（240px/16:13 通用块）vs 落地
+  PagedCardGrid@340+infoExtent → 骨架分支改同参数 `PagedCardGrid(items: const [],
+  isLoading: true)`（builders 提升共享局部闭包防漂移）；area_rooms 同口径（CardGrid 同参骨架，
+  browseLayout/listMatchesGridWidth/kRoomCardListDesignHeight/settings 间距全对齐）；multiview
+  槽位墙槽位数 ready 前未知无法复刻，通用骨架维持存档。
+- P3 card_grid `_SkeletonGrid.wideRows` 门与 `_listDelegate` 契约不一致（plain list 无
+  mainAxisExtent 时骨架落 browseSettings 测度，真实走 kListCardMinWidth pinned 列）→
+  `wideRows = !listFullWidth && !listMatchesGridWidth` 对齐；listMatchesGridWidth+cardExtent
+  路径经 `_extentFor` 对照已同序，无第二处错位。
+- P3 skeletons SkeletonGrid NeverScrollable vs SkeletonRows AlwaysScrollable 不一致（极矮
+  视口瓦片裁切不可滚）→ AlwaysScrollable 对齐。
+- P3 module_page_head 缺 Semantics(header:)（SectionHeader/FeedSectionHeader 同族均有）→ 补。
+- P3 detail_hero 动效硬编码 150ms 无 curve → theme.motion.toneDuration/toneCurve
+  （choice_dialog 先例）。
+- P3 chrome_icon_button BorderRadius.circular(6) → theme.radii.controlCorners(null,
+  iconSize+2×s4)。
+- P3 feed_section_header 注释宣称"说明拿完名字用剩空间"与 Flexible+Expanded 平分现实不符
+  （Flutter flex 模型所限，精确让位需自定义测量）→ 注释归实。
+- P3 inline_filter_bar 清除钮 tooltip/semanticLabel 用 t.common.cancel（与对话框取消同词）
+  → 新键 common.inlineFilterClear 双语。
+
+**settings pages+dialogs（wallpaper 族）**
+
+- **P2** wallpaper_preview_page `_selectShot` 不清 `_failure` 且 `index == _shotIndex` 早退：
+  随机源第二张拉取失败后条带永卡失败视图（`_canCommit` 仍 true，Apply 可用与失败舞台自相矛盾，
+  点当前张无效）→ 失败分支让位 `_bytes`+选择即清 `_failure`+重入条件放行
+  （`index == _shotIndex && _failure == null` 才早退）。
+- **P2** wallpaper_download_manager 详情 `_remove` mounted 门在 ref 使用之后（Riverpod 3
+  _assertNotDisposed 无条件抛非 assert）→ 前置门+notifier 预捕获（pane 侧 `_removeSelected`
+  先例）。
+- **P2** wallpaper_download_queue `_paint` 节流全局 `_lastPaint`：并发下载时快行 chunk 吞掉
+  慢行全部 paint（B 行进度/速度/ETA 冻结到 settle 才跳变）→ 按任务分键 Map，_settle/retry/
+  pause/done/failed 五路随清。
+- P3 `_apply` 首行 `_commitStyle` 先于媒体写入：导入失败样式已写穿（_PreviewSettings 自诺
+  "closed without applying leaves the app as it was"）→ 样式提交移至四分支各自成功点。
+- P3 详情路径拼接缺分隔符（directory 无尾分隔符，真实落盘 p.join）→ 显示同 join（import
+  path as p）；轮播 tick 注释"不重启保节奏"与三路径全 restart 相反 → 注释归实；
+  wallpaper_video_player 零延迟契约 `inSeconds <= 0` 把亚秒延迟当常显 → `<= Duration.zero`
+  对齐注释；预览条带空串 thumb 进图片管线（cachedImage('') 发空 URL 请求）→ 空 thumb 落
+  null provider 走 tile 空脸；live_alert_tags_dialog 整行不可点（触屏点区只剩小 checkbox，
+  search_scope 明文反例）→ 行 onPressed 对齐+toggle 收敛单函数。
+- 死代码：wallpaper_preview_page `_generation` 恒假代次（`_fetch` 首行 `_loading` 门天然
+  不可重入，唯一写点在门后）→ 字段+五处检查删，mounted 检查留。
+- 注记不改：player_guide mpv 外链 launchUrl 弃 bool 静默（低危）；wallpaper_download_queue
+  delete 与代次复查间 await 窗（极窄可恢复）。
+
+### 核实后不改的代理发现（附理由）
+
+- tvDialogLock 布尔锁嵌套提前释放：第五循环 F 留案无触发点，维持；代理密码清除无确认：第三
+  循环 F DEVIATIONS 在案待人工决策，不重复动；join 分隔符 `languageCode == 'zh'`：全仓三处
+  先例（twitch 对话框/live search localeListJoiner），标点非文案；danmakuDisplayMode 选项行
+  置于紧凑窗分区：overlay 系 pip scale 行显隐门，有意联动。
+- 各代理源码级核实成立：paged_card_grid 翻页边界与 endOfFrame、_columnsFor 框架公式逐项一致、
+  PageSurface opaque 截击、PageLayoutScope 静态注册、TvPageShell initState Dpad.maybeOf、
+  visibleHomeItem homeMenu.first 不可达、_kBranchOrder 与路由 branch 表零错位、
+  ClipboardRoomWatcher 并发去重、settings_order_list reorder 语义、audienceRankOf capability
+  内判、preferredSiteProvider first 不可达、clamp 类型特例化、choice_dialog 三级 fallback
+  边角不可达、card_grid _fillViewportIfShort 防线现调用方全传 error 循环被兜。
+
+### 命令结果
+
+- `dart run slang`：成功（sitesSaveFailed/storageFoldersResetFailed/inlineFilterClear 三新键
+  双语入 translations*.g.dart）
+- `dart format`：全量 lib 收敛（含收编 media_core_log_bridge/player_tuning/settings_search/
+  layout_toggle/paged_card_grid/music_cover_card/music_now_card/music_section/
+  pure_lyric_adapter 九文件既有 formatter 漂移，均经 diff 核验纯格式差异）
+- `dart analyze lib`：No issues found!
+
+### 双执行器对账
+
+第二执行器 7ddd92743（13 dart 旁路巡检）与本节同窗口交错：其开局即见本侧 21+ 在途文件并分工
+不碰同文件，13 文件修复全部落在本侧未触及文件，其对账节判「同题同解行级零接触」成立。其移交
+三项处置：auto_shutdown 取消键门 → 本节随修；`_sizeOf` 首见 lengthSync → 第五循环正向记忆化
+已裁决取舍维持；`_load` 全重复页不终止 → DEVIATIONS 留案（分页终止判据语义裁决）。其提交时点
+工作树仅含本侧在途文件；本节提交时点工作树仅含本侧文件集+九文件格式漂移，边界干净。
+
+未做运行时视觉验证，等用户构建后实测。头部搜索预算、骨架形状对齐、⋮面板拖动不误关、写盘失败
+toast、clipboard 句读截断为可见行为变化；branch 选中态对账影响深链与 toast 导航的高亮/面包屑/
+头部搜索归属，实测优先核对。
+
+---
+
 ## 轮次 F（第六循环）第二执行器旁路巡检：公共组件 + settings 未在途文件 — 2026-12-05
 
 提交：本条所在 commit（13 dart lib + DEVIATIONS + 本记录；无 i18n 键改动）。开局即见主执行器
@@ -1616,7 +1771,8 @@ episodeNo 系 episodeLabel 取代后的遗留），新键 `hongguo.loginSessionM
 | D | vod/huya 四审 | 19 dart+6 i18n 由 b7132da2c 复核收编（完播回拖解锁/0s 锚点/锁定键盘白名单/refresh inflight 等）+ 剩余页面巡检 21 项（1a982b371）+ 双执行器切片对账 |
 | E | hongguo/bilimusic 四审（26 文件） | 18 项（2×P2、7×P2 群组、9×P3）：hongguo_series_preview ref 泄漏、covers/dispose 面 |
 | F | layouts/settings/公共组件 四审 | 20 项（1×P1、5×P2、14×P3）+ 补记 3 项（P2×2、P3×1）：DsDialog 契约/OnVideoColors 令牌 |
-| G | 复检收口（11 文件） | 6 只读代理核对 A–F 六轮（37/30/33/83/17/23 处）全部在位；补修 9 项（room 快捷键锁定白名单 dispatch 时求值、vod_video 回拖 _cancelCountdown、follow_tags stripTag finally、follow_repository cancel、music_sync _port 括号感知、multiview_playback _sync ref.mounted、iptv toggleFavorite appLog、music_playlists _csvEscape 、hongguo_episode_shelf doc 归位） |
+| G | 复检收口（11 文件） | 6 只读代理核对 A–F 六轮（37/30/33/83/17/23 处）全部在位；补修 9 项（room 快捷键锁定白名单 dispatch 时求值、vod_video 回拖 _cancelCountdown、follow_tags stripTag finally、follow_repository cancel、music_sync _port 括号感知、multiview_playback _sync ref.mounted、iptv toggleFavorite appLog、music_playlists _csvEscape 
+、hongguo_episode_shelf doc 归位） |
 
 
 ## 第三循环摘要（A–G） — 2026-12-05

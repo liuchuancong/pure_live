@@ -1940,6 +1940,9 @@ class Translations$common$zh_CN {
 	/// zh-CN: '清空搜索历史？'
 	String get clearSearchHistoryTitle => '清空搜索历史？';
 
+	/// zh-CN: '清除筛选'
+	String get inlineFilterClear => '清除筛选';
+
 	/// zh-CN: '将删除全部搜索历史，删除后不可恢复。'
 	String get clearSearchHistoryBody => '将删除全部搜索历史，删除后不可恢复。';
 
@@ -11609,6 +11612,9 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '至少保留一个平台'
 	String get sitesKeepOne => '至少保留一个平台';
 
+	/// zh-CN: '保存失败，请稍后再试'
+	String get sitesSaveFailed => '保存失败，请稍后再试';
+
 	/// zh-CN: '离开应用时自动小窗'
 	String get autoPip => '离开应用时自动小窗';
 
@@ -12052,6 +12058,9 @@ class Translations$settings$zh_CN {
 
 	/// zh-CN: '无法选择下载目录'
 	String get storageFolderPickFailed => '无法选择下载目录';
+
+	/// zh-CN: '恢复默认目录失败'
+	String get storageFoldersResetFailed => '恢复默认目录失败';
 
 	/// zh-CN: '所选目录无法写入：请授予存储权限，或改用默认目录。'
 	String get storageFolderPermissionHint => '所选目录无法写入：请授予存储权限，或改用默认目录。';
@@ -15696,6 +15705,7 @@ extension on Translations {
 			'common.resizeWindow' => '调整浮窗大小',
 			'common.previewSplitter' => '预览分栏宽度',
 			'common.clearSearchHistoryTitle' => '清空搜索历史？',
+			'common.inlineFilterClear' => '清除筛选',
 			'common.clearSearchHistoryBody' => '将删除全部搜索历史，删除后不可恢复。',
 			'common.previewFilesPane' => '文件',
 			'common.previewDanmakuListVisible' => '显示弹幕列表',
@@ -15964,9 +15974,9 @@ extension on Translations {
 			'hongguo.decoderLessonsCount' => ({required Object count}) => '已记住 ${count} 条解码失败，选流时会跳过它们',
 			'hongguo.decoderLessonsEmpty' => '还没有解码失败记录，选流按平台声明',
 			'hongguo.decoderLessonsResetDesc' => ({required Object count}) => '将清除已记住的 ${count} 条解码失败记录，选流恢复按平台声明',
-			'hongguo.decoderResetDone' => ({required Object count}) => '已清除 ${count} 条设备解码记录',
 			_ => null,
 		} ?? switch (path) {
+			'hongguo.decoderResetDone' => ({required Object count}) => '已清除 ${count} 条设备解码记录',
 			'hongguo.favoriteCheck' => '检查更新',
 			'hongguo.favoriteChecking' => ({required Object done, required Object total}) => '检查更新 ${done}/${total}…',
 			'hongguo.favoriteChecked' => ({required Object done, required Object total}) => '已检查 ${done}/${total} 部 · 检查完成',
@@ -16478,9 +16488,9 @@ extension on Translations {
 			'music.spectrumStyleWave' => '波形',
 			'music.uiReset' => '恢复默认显示',
 			'music.uiResetDesc' => '重新显示上面关闭的全部界面元素',
-			'music.searchTypeGroup' => '搜索类型',
 			_ => null,
 		} ?? switch (path) {
+			'music.searchTypeGroup' => '搜索类型',
 			'music.searchTypeSongs' => '歌曲',
 			'music.searchTypeSonglists' => '歌单',
 			'music.searchSourceAll' => '全部音源',
@@ -16992,9 +17002,9 @@ extension on Translations {
 			'music.eqNodesTitle' => '参数均衡器',
 			'music.eqNodesAdd' => '添加节点',
 			'music.eqNodeFrequency' => '频率',
-			'music.eqNodeQ' => 'Q 值',
 			_ => null,
 		} ?? switch (path) {
+			'music.eqNodeQ' => 'Q 值',
 			'music.eqNodeEnabled' => '启用节点',
 			'music.eqNodeGain' => '增益',
 			'music.eqCompareTitle' => 'A/B 对比',
@@ -17506,9 +17516,9 @@ extension on Translations {
 			'recorder.addBodyOffline' => ({required String title}) => '「${title}」未开播，加入等待列表，开播后自动开始录制？',
 			'recorder.addStartNow' => '开始录制',
 			'recorder.addArm' => '加入等待',
-			'recorder.addArmed' => ({required int seconds}) => '已加入等待，每 ${seconds} 秒检查一次开播',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.addArmed' => ({required int seconds}) => '已加入等待，每 ${seconds} 秒检查一次开播',
 			'recorder.addAlreadyRecording' => '这个房间已在录制中',
 			'recorder.stateFileDeleted' => '文件已删除',
 			'recorder.warningFileDeleted' => '视频文件已在预览中删除；任务目录里的弹幕与分段仍保留',
@@ -18020,9 +18030,9 @@ extension on Translations {
 			'settings.seedGraphite' => '石墨',
 			'settings.seedOxblood' => '绛红',
 			'settings.seedForest' => '森绿',
-			'settings.seedIndigo' => '靛蓝',
 			_ => null,
 		} ?? switch (path) {
+			'settings.seedIndigo' => '靛蓝',
 			'settings.corners' => '圆角',
 			'settings.cornersStandard' => '标准',
 			'settings.cornersSharp' => '锐利',
@@ -18534,9 +18544,9 @@ extension on Translations {
 			'settings.scaleLanczos' => 'Lanczos（均衡推荐）',
 			'settings.scaleEwaLanczosSharp' => 'EWA Lanczos Sharp（锐利，吃 GPU）',
 			'settings.scaleEwaLanczos4Sharpest' => 'EWA Lanczos 4 Sharpest（配合插帧）',
-			'settings.scaleEwaLanczos' => 'EWA Lanczos',
 			_ => null,
 		} ?? switch (path) {
+			'settings.scaleEwaLanczos' => 'EWA Lanczos',
 			'settings.scaleSpline36' => 'Spline36',
 			'settings.scaleSpline16' => 'Spline16（快）',
 			'settings.scaleCatmullRom' => 'Catmull-Rom',
@@ -18886,6 +18896,7 @@ extension on Translations {
 			'settings.releaseKindPortable' => '便携版压缩包',
 			'settings.releaseKindOther' => '文件',
 			'settings.sitesKeepOne' => '至少保留一个平台',
+			'settings.sitesSaveFailed' => '保存失败，请稍后再试',
 			'settings.autoPip' => '离开应用时自动小窗',
 			'settings.autoPipDesc' => '离开应用时把画面留在系统小窗，需悬浮窗权限。',
 			'settings.floatPlay' => '直播间小窗播放',
@@ -19034,6 +19045,7 @@ extension on Translations {
 			'settings.storageFolderDefaultLabel' => '默认',
 			'settings.storageFolderCustomLabel' => '自定义',
 			'settings.storageFolderPickFailed' => '无法选择下载目录',
+			'settings.storageFoldersResetFailed' => '恢复默认目录失败',
 			'settings.storageFolderPermissionHint' => '所选目录无法写入：请授予存储权限，或改用默认目录。',
 			'settings.chatPanelWidth' => '栏宽',
 			'settings.twitchLanguages' => 'Twitch 目录语言',
@@ -19046,11 +19058,11 @@ extension on Translations {
 			'settings.twitchLanguage_ko' => '韩语',
 			'settings.twitchLanguage_ja' => '日语',
 			'settings.twitchLanguage_es' => '西班牙语',
+			_ => null,
+		} ?? switch (path) {
 			'settings.twitchLanguage_pt' => '葡萄牙语',
 			'settings.twitchLanguage_de' => '德语',
 			'settings.twitchLanguage_fr' => '法语',
-			_ => null,
-		} ?? switch (path) {
 			'settings.twitchLanguage_ru' => '俄语',
 			'settings.twitchLanguage_it' => '意大利语',
 			'settings.twitchLanguage_th' => '泰语',
@@ -19560,11 +19572,11 @@ extension on Translations {
 			'vod.sortClick' => '播放多',
 			'vod.sortPubdate' => '最新',
 			'vod.sortDm' => '弹幕多',
+			_ => null,
+		} ?? switch (path) {
 			'vod.sortStow' => '收藏多',
 			'vod.duration' => '时长',
 			'vod.durationAny' => '全部时长',
-			_ => null,
-		} ?? switch (path) {
 			'vod.durationUnder10' => '10 分钟以下',
 			'vod.duration10to30' => '10–30 分钟',
 			'vod.duration30to60' => '30–60 分钟',

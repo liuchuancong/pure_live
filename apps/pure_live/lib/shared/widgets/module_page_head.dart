@@ -29,37 +29,40 @@ final class ModulePageHead extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 44),
-      child: Row(
-        spacing: DsSpace.s8,
-        children: [
-          Expanded(
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(
-                    text: title,
-                    style: theme.typography.labelStrong.copyWith(color: colors.text),
-                  ),
-                  if (description != null) ...[
+    return Semantics(
+      header: true,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Row(
+          spacing: DsSpace.s8,
+          children: [
+            Expanded(
+              child: Text.rich(
+                TextSpan(
+                  children: [
                     TextSpan(
-                      text: '  ·  ',
-                      style: theme.typography.small.copyWith(color: colors.textSubtle),
+                      text: title,
+                      style: theme.typography.labelStrong.copyWith(color: colors.text),
                     ),
-                    TextSpan(
-                      text: description,
-                      style: theme.typography.small.copyWith(color: colors.textMuted),
-                    ),
+                    if (description != null) ...[
+                      TextSpan(
+                        text: '  ·  ',
+                        style: theme.typography.small.copyWith(color: colors.textSubtle),
+                      ),
+                      TextSpan(
+                        text: description,
+                        style: theme.typography.small.copyWith(color: colors.textMuted),
+                      ),
+                    ],
                   ],
-                ],
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
             ),
-          ),
-          ...actions,
-        ],
+            ...actions,
+          ],
+        ),
       ),
     );
   }

@@ -45,15 +45,28 @@ typedef ClipboardRoom = ({String platform, String roomId});
 
 /// Reads a supported live-room link out of [text]; null when it is not one.
 ClipboardRoom? clipboardRoomOf(String text) {
-  final match = RegExp(r'https?://[^\s]+').firstMatch(text);
+  // Plain `[^\s]` swallows the sentence punctuation a paragraph puts right
+  // after the link — the full-width 。！？，as well as curly quotes — and
+  // the tail would ride straight into the room id; stop the match there.
+  final match = RegExp(r'https?://[^\s\u3000-\u303f\uff01-\uff5e\u2018-\u201f\u2026]+').firstMatch(text);
   if (match == null) return null;
-  final uri = Uri.tryParse(match.group(0)!);
+  var url = match.group(0)!;
+  // ASCII sentence punctuation clings to a link the same way.
+  url = url.replaceAll(RegExp(r'''[.,;:!?)\]}'"]+$'''), '');
+  if (url.isEmpty) return null;
+  final uri = Uri.tryParse(url);
   if (uri == null) return null;
   final host = uri.host.toLowerCase();
   final segments = uri.pathSegments.where((segment) => segment.isNotEmpty).toList();
   String? first(String hostSuffix) => host == hostSuffix || host.endsWith('.$hostSuffix') ? segments.firstOrNull : null;
   if (host == 'live.bilibili.com') {
-    final id = segments.firstOrNull;
+    // The mobile web shells keep the room one segment deeper: /h5/123 and
+    // /blanc/123 are the same room as /123, not rooms named h5 or blanc.
+    final id = switch (segments) {
+      ['h5' || 'blanc', final id, ...] => id,
+      [final id, ...] => id,
+      _ => null,
+    };
     return id == null ? null : (platform: 'bilibili', roomId: id);
   }
   if (host == 'live.douyin.com') {
@@ -61,7 +74,10 @@ ClipboardRoom? clipboardRoomOf(String text) {
     return id == null ? null : (platform: 'douyin', roomId: id);
   }
   if (host == 'douyu.com' || host.endsWith('.douyu.com')) {
-    final id = first('douyu.com');
+    // Topic and event pages are campaigns, not rooms; the numeric id of a
+    // room never sits behind one of these prefixes.
+    const notRooms = {'topic', 'event', 'home', 'static', 'help', 'app', 'download'};
+    final id = notRooms.contains(segments.firstOrNull) ? null : first('douyu.com');
     return id == null ? null : (platform: 'douyu', roomId: id);
   }
   if (host == 'huya.com' || host.endsWith('.huya.com')) {
@@ -74,6 +90,10 @@ ClipboardRoom? clipboardRoomOf(String text) {
     return id == null ? null : (platform: 'kuaishou', roomId: id);
   }
   if (host == 'twitch.tv' || host.endsWith('.twitch.tv')) {
+    // Clip pages live on their own subdomain, and /videos/… (a VOD) plus
+    // /directory/… (browse) name no channel; only a plain path is one.
+    if (host.startsWith('clips.')) return null;
+    if (segments.isNotEmpty && (segments.first == 'videos' || segments.first == 'directory')) return null;
     final id = first('twitch.tv');
     return id == null ? null : (platform: 'twitch', roomId: id);
   }

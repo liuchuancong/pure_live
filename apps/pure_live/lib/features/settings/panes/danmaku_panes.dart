@@ -374,6 +374,10 @@ final class _DanmakuStyleSettingsState extends ConsumerState<DanmakuStyleSetting
         unawaited(ref.read(pipDanmakuScaleProvider.notifier).reset());
         unawaited(ref.read(playbackSettingsProvider.notifier).setMiniDanmakuVisible(value: true));
         unawaited(ref.read(playbackSettingsProvider.notifier).setDanmakuDisplayMode(DanmakuDisplayMode.bottom));
+      }).onError((_, _) {
+        // A closed store loses the batch; the knobs already show the defaults
+        // they were reset to, and a lost commit must not surface as an
+        // unhandled zone exception (the pane's other write paths catch).
       }),
     );
   }

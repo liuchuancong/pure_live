@@ -9,10 +9,7 @@ import 'package:pure_live/app/logging/app_log.dart' show appLog;
 /// shipping playback does not pay debug formatting or extra native property
 /// read-backs on every option apply.
 void installMediaCoreLogBridge() {
-  media.MediaCoreLog.configure(
-    level: kDebugMode ? media.LogLevel.info : media.LogLevel.warning,
-    sink: _forward,
-  );
+  media.MediaCoreLog.configure(level: kDebugMode ? media.LogLevel.info : media.LogLevel.warning, sink: _forward);
 }
 
 final Map<media.LogCategory, LiveLog> _views = {};

@@ -92,6 +92,7 @@ final class HeroPlayDisc extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = DsTheme.colorsOf(context);
+    final motion = DsTheme.of(context).motion;
     return Opacity(
       opacity: onPressed != null ? 1.0 : 0.45,
       child: DsPressable(
@@ -106,7 +107,8 @@ final class HeroPlayDisc extends StatelessWidget {
                 : hovered
                 ? 1.05
                 : 1.0,
-            duration: const Duration(milliseconds: 150),
+            duration: motion.toneDuration,
+            curve: motion.toneCurve,
             child: DecoratedBox(
               decoration: BoxDecoration(
                 shape: BoxShape.circle,

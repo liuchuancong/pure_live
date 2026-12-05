@@ -130,24 +130,22 @@ PageInlineSearch? pageInlineSearch(
 /// Asks for a word over the page in a panel: the title bar's field folded
 /// into a sheet, for a window (or a module bar) too narrow to hold it. The
 /// word goes where the page's own inline search would take it.
-Future<void> showPageInlineSearch(BuildContext context, {required PageInlineSearch search, String initial = ''}) =>
-    showAppPanel<void>(
-      context: context,
-      builder: (_) => _PageSearchPanel(search: search, initial: initial),
-    );
+Future<void> showPageInlineSearch(BuildContext context, {required PageInlineSearch search}) => showAppPanel<void>(
+  context: context,
+  builder: (_) => _PageSearchPanel(search: search),
+);
 
 final class _PageSearchPanel extends StatefulWidget {
-  const _PageSearchPanel({required this.search, required this.initial});
+  const _PageSearchPanel({required this.search});
 
   final PageInlineSearch search;
-  final String initial;
 
   @override
   State<_PageSearchPanel> createState() => _PageSearchPanelState();
 }
 
 final class _PageSearchPanelState extends State<_PageSearchPanel> {
-  late final TextEditingController _field = TextEditingController(text: widget.initial);
+  late final TextEditingController _field = TextEditingController();
 
   @override
   void dispose() {

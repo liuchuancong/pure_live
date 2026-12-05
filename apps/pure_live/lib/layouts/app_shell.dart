@@ -488,7 +488,10 @@ final class _AppShellState extends ConsumerState<AppShell> {
     final reserve =
         directVerbCount * 48.0 +
         (hasOverflow ? 48.0 : 0.0) +
-        (widget.selected == NavigationItem.logs ? 44.0 : 0.0) +
+        // The gear sits only in the live module's logs page; other modules
+        // render their own logs page without it, and the budget matches
+        // what the head actually draws (logsGear above).
+        (logsGear ? 44.0 : 0.0) +
         (WindowChromeState.drawsStrip ? 0.0 : 48.0);
     final searchFieldWidth = math.min(_kToolbarSearchWidth, headWidth - 32 - 180 - reserve);
     final showField =

@@ -35,7 +35,9 @@ final class SkeletonGrid extends StatelessWidget {
     final effective = padding ?? EdgeInsets.all(PageLayoutScope.insetOf(context));
     return GridView.builder(
       padding: effective,
-      physics: const NeverScrollableScrollPhysics(),
+      // Scrollable like [SkeletonRows]: an extremely short viewport (a
+      // landscape phone) would cut the lower tiles off otherwise.
+      physics: const AlwaysScrollableScrollPhysics(),
       gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: 240,
         mainAxisSpacing: mainAxisSpacing,

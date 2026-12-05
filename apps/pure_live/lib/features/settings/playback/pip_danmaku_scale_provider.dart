@@ -60,8 +60,10 @@ final class PipDanmakuScaleController extends Notifier<PipDanmakuScale> {
   Future<void> _write(PipDanmakuScale next) async {
     state = next;
     try {
-      await StoragePrefs.setBool('danmaku.pip.autoScale', next.auto);
-      await StoragePrefs.setDouble('danmaku.pip.scale', next.scale);
+      // The pair lands as one transaction: a crash or closed store between
+      // two separate writes would leave a half state (the style writer's
+      // setPrefs rule).
+      await StoragePrefs.setPrefs({'danmaku.pip.autoScale': next.auto, 'danmaku.pip.scale': next.scale});
     } on Object {
       // A preference; a closed store loses it.
     }

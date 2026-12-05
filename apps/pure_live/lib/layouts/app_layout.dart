@@ -88,6 +88,10 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
   /// to move off it.
   bool _selectionFallbackScheduled = false;
 
+  /// Guards the branch reconciliation below the same way: one queued sync,
+  /// not one per rebuild while the router and the provider disagree.
+  bool _branchSyncScheduled = false;
+
   /// Invalidates a fallback queued for an earlier module identity.
   int _moduleGeneration = 0;
 
@@ -119,6 +123,39 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
             ..add(target);
           _cursor = 0;
         });
+      }),
+    );
+  }
+
+  /// Brings the selection to the branch the shell is really showing, after
+  /// this frame (a provider write during build is rejected). A route can
+  /// land on a branch without the menu's write — a deep link, the favorites
+  /// empty state's search verb, the recording toast — and the branch is the
+  /// truth on screen: without this, the highlight, the breadcrumb and the
+  /// head search keep serving the page that was left.
+  void _scheduleBranchSync() {
+    if (_branchSyncScheduled || _selectionFallbackScheduled) return;
+    _branchSyncScheduled = true;
+    final generation = _moduleGeneration;
+    unawaited(
+      Future<void>.microtask(() {
+        _branchSyncScheduled = false;
+        if (!mounted || generation != _moduleGeneration) return;
+        if (widget.shell.currentIndex >= _kBranchOrder.length) return;
+        final current = _kBranchOrder[widget.shell.currentIndex];
+        // The fallback or the viewer may have moved on since the frame that
+        // scheduled this: only a branch still disagreeing with the
+        // selection names a route entry this frame did not make.
+        if (ref.read(selectedNavItemProvider) == current) return;
+        ref.read(selectedNavItemProvider.notifier).selected = current;
+        setState(() {
+          _trail.removeRange(_cursor + 1, _trail.length);
+          if (_trail[_cursor] != current) {
+            _trail.add(current);
+            _cursor = _trail.length - 1;
+          }
+        });
+        if (current != NavigationItem.settings) _lastAppItem = current;
       }),
     );
   }
@@ -256,6 +293,12 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
       _scheduleSelectionFallback(
         module == AppModule.live && !homeMenu.contains(landing) && homeMenu.isNotEmpty ? homeMenu.first : landing,
       );
+    } else if (module == AppModule.live && widget.shell.currentIndex < _kBranchOrder.length) {
+      // A selection the menu really shows only needs reconciling when the
+      // shell's branch disagrees — the sign of a route entry that skipped
+      // the menu (the fallback above owns the other mismatches).
+      final branchItem = _kBranchOrder[widget.shell.currentIndex];
+      if (branchItem != selected) _scheduleBranchSync();
     }
 
     // Settings is a destination of the same shell: while it is selected the
@@ -546,10 +589,6 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
     if (!block.every(toolSet.contains)) {
       return block;
     }
-    final rest = [
-      for (final item in block)
-        if (!toolSet.contains(item)) item,
-    ];
     final ordered = [
       for (final item in toolOrder)
         if (block.contains(item)) item,
@@ -558,10 +597,9 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
     // the ordered ones rather than disappearing.
     final orderedSet = ordered.toSet();
     return [
-      ...rest,
       ...ordered,
       for (final item in block)
-        if (toolSet.contains(item) && !orderedSet.contains(item)) item,
+        if (!orderedSet.contains(item)) item,
     ];
   }
 }

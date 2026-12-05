@@ -3,6 +3,18 @@
 > 规则：涉及金额、权限、数据一致性、数据迁移、业务规则变更的问题只记录、不自动修改；
 > 或经判断属刻意设计、改动收益低于风险的事项，留待人工决策。
 
+## 2026-12-05 轮次 F（第六循环）主修收口：移交注记一项
+
+1. **background_panes 壁纸图库翻页遇「整页全重复」永不终止（鲁棒性注记，第二执行器移交）**
+   - 位置：`apps/pure_live/lib/features/settings/panes/background_panes.dart`
+     `_load` 的 while 循环与 `_loadMore`（`if (items.isEmpty || items.length < source.pageSize) _hasMore = false;`）。
+   - 现象：去重按 url 集合进行——某服务器页返回的条目全部已在 buffer 时，`_hasMore` 不置
+     false：`_load` 的 while 会继续向后抓页，`_loadMore`（预览走图）每次点按都再抓一页，
+     循环只在服务器真正给短页/空页时才终止。
+   - 未自动修改的原因：修法是「一页零新增即视为到头」（`added.isEmpty` 并入终止条件），语义
+     变更是分页终止判据——部分源 API 可能返回高重叠页但后续页仍有新条目，提前终止会少给内容；
+     继续走则浪费请求。两向取舍属数据获取语义裁决（真实 API 罕见此形态），留人工定夺。
+
 ## 2026-12-05 轮次 F（第六循环）第二执行器：两项
 
 1. **player_tuning 不可用预设解码即擦除，窗格占位机制成死路（UI 与持久层自相矛盾）**

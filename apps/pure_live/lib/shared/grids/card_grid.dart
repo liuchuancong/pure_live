@@ -1069,7 +1069,10 @@ final class _SkeletonGrid extends StatelessWidget {
         final resolved = padding.resolve(Directionality.of(context));
         final content = math.max(0, constraints.maxWidth - resolved.horizontal).toDouble();
         final compactRow = oneColumnWhenCompact && content > 0 && content < LiveWindow.compact;
-        final wideRows = mainAxisExtent != null && !listMatchesGridWidth;
+        // The plain list's pinned columns do not depend on a row height: the
+        // real delegate lays them out with or without a [mainAxisExtent], so
+        // the placeholder branches the same way (the _listDelegate's rule).
+        final wideRows = !listFullWidth && !listMatchesGridWidth;
         final extent =
             cardExtent ??
             (compactRow

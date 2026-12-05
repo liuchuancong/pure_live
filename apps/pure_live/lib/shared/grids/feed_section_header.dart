@@ -38,8 +38,8 @@ final class FeedSectionHeader extends StatelessWidget {
               style: theme.typography.heading.copyWith(color: colors.text),
             ),
           ),
-          // The caption takes the room the name does not need, so the count
-          // ellipsizes before the name ever does; without one the spacer
+          // The row's free room splits between the name and the caption,
+          // each ellipsizing inside its own share; without one the spacer
           // still carries the trailing verb to the row's end.
           if (caption != null)
             Expanded(

@@ -485,11 +485,7 @@ List<SettingsSearchHit> settingsSearchCatalog(Translations t) {
       t.bilimusic.settingsQueueRestore,
       'bilimusic queue restore launch startup 恢复 播放队列 启动',
     ),
-    _hit(
-      SettingsSection.biliMusic,
-      t.bilimusic.settingsLyricFallback,
-      'bilimusic lrclib lyric fallback 歌词 兜底 匹配',
-    ),
+    _hit(SettingsSection.biliMusic, t.bilimusic.settingsLyricFallback, 'bilimusic lrclib lyric fallback 歌词 兜底 匹配'),
     _hit(
       SettingsSection.biliMusic,
       t.bilimusic.settingsFollowMusicEq,

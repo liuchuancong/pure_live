@@ -47,9 +47,15 @@ final class FloatingWindowController extends Notifier<FloatingWindowSettings> {
   Future<void> setSize(String size) async {
     final next = const {'small', 'medium', 'large'}.contains(size) ? size : _defaults.size;
     state = (size: next, landscapeScale: 1, portraitScale: 1);
-    await _writeSize(next);
-    await _writeScale(landscape: true, value: 1);
-    await _writeScale(landscape: false, value: 1);
+    try {
+      // The preset is a three-key transition (the size and both scales), so
+      // it lands as one transaction — a crash or closed store between
+      // separate writes would leave the size changed but the scales pulled
+      // (the style writer's setPrefs rule).
+      await StoragePrefs.setPrefs({_sizeKey: next, _landscapeKey: 1.0, _portraitKey: 1.0});
+    } on Object {
+      // A preference; a closed store loses it.
+    }
   }
 
   /// Stores the scale a resize drag ended at.
@@ -61,14 +67,6 @@ final class FloatingWindowController extends Notifier<FloatingWindowSettings> {
       portraitScale: portrait ? next : state.portraitScale,
     );
     await _writeScale(landscape: !portrait, value: next);
-  }
-
-  Future<void> _writeSize(String value) async {
-    try {
-      await StoragePrefs.setString(_sizeKey, value);
-    } on Object {
-      // A preference; a closed store loses it.
-    }
   }
 
   Future<void> _writeScale({required bool landscape, required double value}) async {

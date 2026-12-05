@@ -126,10 +126,14 @@ final class _AutoShutdownDurationDialogState extends ConsumerState<_AutoShutdown
                 DsButton(
                   variant: DsButtonVariant.secondary,
                   size: DsSize.sm,
-                  onPressed: () {
-                    _minutes.text = '$minutes';
-                    if (_error != null) setState(() => _error = null);
-                  },
+                  // Greyed while the choice lands, the same way the confirm
+                  // key and the window-size dialog's presets are.
+                  onPressed: _applying
+                      ? null
+                      : () {
+                          _minutes.text = '$minutes';
+                          if (_error != null) setState(() => _error = null);
+                        },
                   child: Text(t.settings.autoShutdownPreset(minutes: minutes)),
                 ),
             ],
@@ -160,7 +164,9 @@ final class _AutoShutdownDurationDialogState extends ConsumerState<_AutoShutdown
       actions: [
         DsButton(
           variant: DsButtonVariant.secondary,
-          onPressed: () => Navigator.of(context).pop(),
+          // The write may be in flight: popping mid-apply would leave the
+          // toast without a context to answer on (the confirm key's gate).
+          onPressed: _applying ? null : () => Navigator.of(context).pop(),
           child: Text(t.common.cancel),
         ),
         DsButton(

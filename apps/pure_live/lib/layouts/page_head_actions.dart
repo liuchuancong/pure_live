@@ -2,6 +2,7 @@ import 'dart:async' show unawaited;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -215,12 +216,20 @@ final class PageHeadActionsOverflow extends StatelessWidget {
   }
 }
 
-final class _OverflowAction extends StatelessWidget {
+final class _OverflowAction extends StatefulWidget {
   const _OverflowAction({required this.child});
 
   final Widget child;
 
-  bool get _enabled => child is! DsButton || (child as DsButton).onPressed != null;
+  @override
+  State<_OverflowAction> createState() => _OverflowActionState();
+}
+
+final class _OverflowActionState extends State<_OverflowAction> {
+  /// Where the current press started; null between presses.
+  Offset? _pressOrigin;
+
+  bool get _enabled => widget.child is! DsButton || (widget.child as DsButton).onPressed != null;
 
   void _dismiss(BuildContext context) {
     if (!_enabled) return;
@@ -239,7 +248,17 @@ final class _OverflowAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Listener(
-      onPointerUp: (_) => _dismiss(context),
+      onPointerDown: (event) => _pressOrigin = event.localPosition,
+      onPointerUp: (event) {
+        final origin = _pressOrigin;
+        _pressOrigin = null;
+        // A drag that ends over the row is the panel scrolling, not a pick:
+        // only a pointer that stayed within the tap slop closes the panel,
+        // so a scroll through the rows leaves it open.
+        if (origin != null && (event.localPosition - origin).distance <= kTouchSlop) {
+          _dismiss(context);
+        }
+      },
       child: Focus(
         canRequestFocus: false,
         onKeyEvent: (_, event) {
@@ -250,7 +269,7 @@ final class _OverflowAction extends StatelessWidget {
           }
           return KeyEventResult.ignored;
         },
-        child: SizedBox(width: double.infinity, child: child),
+        child: SizedBox(width: double.infinity, child: widget.child),
       ),
     );
   }

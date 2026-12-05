@@ -112,11 +112,32 @@ final class _ArchiveCatalogPageState extends ConsumerState<ArchiveCatalogPage> {
     final inset = PageLayoutScope.insetOf(context);
     final name = (widget.arguments.room?.anchor?.name ?? '').trim();
 
+    // One pair of builders for the wall and its first paint: the loading
+    // skeleton has to carry the loaded wall's own measure, so both branches
+    // build through the same lambdas and cannot drift apart.
+    Widget pickCard(BuildContext context, ArchivePick pick) =>
+        VodVideoCard(video: pick.display, onOpen: () => unawaited(_pick(pick)));
+    Widget pickRow(BuildContext context, ArchivePick pick) =>
+        VodVideoRow(video: pick.display, subtitle: _dayOf(pick), onOpen: () => unawaited(_pick(pick)));
+
     final Widget body;
     if (state.opening) {
-      // The wall the catalog settles into: cover blocks where the picks
-      // will stand, not a lone spinner on a dark page.
-      body = const SkeletonGrid();
+      // The wall the catalog settles into: the same grid the picks stand
+      // in, still empty and loading, so the skeleton keeps the real tiles'
+      // measure instead of a generic block the wall reflows away from.
+      body = PagedCardGrid<ArchivePick>(
+        items: const [],
+        itemBuilder: pickCard,
+        listItemBuilder: pickRow,
+        layout: ref.watch(browseLayoutProvider),
+        listMainAxisExtent: 104,
+        infoExtent: kVodCardInfoExtent,
+        isLoading: true,
+        // No pager on a first paint that has nothing to page yet; the
+        // handler is the real one, it just never fires with hasMore false.
+        hasMore: false,
+        onLoadMore: controller.loadMore,
+      );
     } else if (state.openingError != null) {
       body = Center(
         child: DsAlert(
@@ -156,11 +177,10 @@ final class _ArchiveCatalogPageState extends ConsumerState<ArchiveCatalogPage> {
     } else {
       body = PagedCardGrid<ArchivePick>(
         items: state.recordings,
-        itemBuilder: (context, pick) => VodVideoCard(video: pick.display, onOpen: () => unawaited(_pick(pick))),
+        itemBuilder: pickCard,
         layout: ref.watch(browseLayoutProvider),
         listMainAxisExtent: 104,
-        listItemBuilder: (context, pick) =>
-            VodVideoRow(video: pick.display, subtitle: _dayOf(pick), onOpen: () => unawaited(_pick(pick))),
+        listItemBuilder: pickRow,
         infoExtent: kVodCardInfoExtent,
         isLoading: state.loading || state.loadingMore,
         hasMore: state.hasMore,

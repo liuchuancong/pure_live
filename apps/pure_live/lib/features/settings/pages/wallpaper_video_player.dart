@@ -213,8 +213,9 @@ final class _WallpaperVideoPlayerState extends State<WallpaperVideoPlayer> {
     if (!mounted) return;
     _hideTimer?.cancel();
     final after = widget.barHideAfter;
-    // A zero delay is 常显: the bar stays while the clip plays.
-    if (after == null || after.inSeconds <= 0 || !_playing) return;
+    // A zero (or negative) delay is 常显: the bar stays while the clip
+    // plays. A fraction of a second is still a delay, not 常显.
+    if (after == null || after <= Duration.zero || !_playing) return;
     _hideTimer = Timer(after, () {
       if (mounted && _playing) setState(() => _barVisible = false);
       _notifyChrome();

@@ -720,6 +720,7 @@ class _Translations$common$en extends Translations$common$zh_CN {
 	@override String get resizeWindow => 'Resize the floating window';
 	@override String get previewSplitter => 'Preview pane width';
 	@override String get clearSearchHistoryTitle => 'Clear search history?';
+	@override String get inlineFilterClear => 'Clear filter';
 	@override String get clearSearchHistoryBody => 'This removes every search from the history; it cannot be undone.';
 	@override String get previewFilesPane => 'Files';
 	@override String get previewDanmakuListVisible => 'Show danmaku list';
@@ -4033,6 +4034,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get releaseKindPortable => 'Portable archive';
 	@override String get releaseKindOther => 'File';
 	@override String get sitesKeepOne => 'Keep at least one platform visible';
+	@override String get sitesSaveFailed => 'Save failed, please try again';
 	@override String get autoPip => 'Small window on app leave';
 	@override String get autoPipDesc => 'Keeps the picture in a small window when you leave; needs the overlay grant.';
 	@override String get floatPlay => 'Live room mini-window';
@@ -4181,6 +4183,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get storageFolderDefaultLabel => 'Default';
 	@override String get storageFolderCustomLabel => 'Custom';
 	@override String get storageFolderPickFailed => 'Could not select a download folder';
+	@override String get storageFoldersResetFailed => 'Restoring default folders failed';
 	@override String get storageFolderPermissionHint => 'The chosen folder is not writable. Grant storage access, or use the default folder.';
 	@override String get chatPanelWidth => 'Panel width';
 	@override String get twitchLanguages => 'Twitch directory languages';
@@ -5955,6 +5958,7 @@ extension on TranslationsEn {
 			'common.resizeWindow' => 'Resize the floating window',
 			'common.previewSplitter' => 'Preview pane width',
 			'common.clearSearchHistoryTitle' => 'Clear search history?',
+			'common.inlineFilterClear' => 'Clear filter',
 			'common.clearSearchHistoryBody' => 'This removes every search from the history; it cannot be undone.',
 			'common.previewFilesPane' => 'Files',
 			'common.previewDanmakuListVisible' => 'Show danmaku list',
@@ -6223,9 +6227,9 @@ extension on TranslationsEn {
 			'hongguo.decoderLessonsCount' => ({required Object count}) => '${count} decode failures remembered; those renditions are skipped',
 			'hongguo.decoderLessonsEmpty' => 'No decode failures yet; the ladder follows the platform\'s claims',
 			'hongguo.decoderLessonsResetDesc' => ({required Object count}) => 'Drops the ${count} decode failures remembered; the ladder follows the platform\'s claims again',
-			'hongguo.decoderResetDone' => ({required Object count}) => 'Cleared ${count} decoder notes',
 			_ => null,
 		} ?? switch (path) {
+			'hongguo.decoderResetDone' => ({required Object count}) => 'Cleared ${count} decoder notes',
 			'hongguo.favoriteCheck' => 'Check for updates',
 			'hongguo.favoriteChecking' => ({required Object done, required Object total}) => 'Checking ${done}/${total}…',
 			'hongguo.favoriteChecked' => ({required Object done, required Object total}) => 'Checked ${done}/${total} · done',
@@ -6737,9 +6741,9 @@ extension on TranslationsEn {
 			'music.spectrumStyleWave' => 'Wave',
 			'music.uiReset' => 'Reset display',
 			'music.uiResetDesc' => 'Show every interface element turned off above again',
-			'music.searchTypeGroup' => 'Search type',
 			_ => null,
 		} ?? switch (path) {
+			'music.searchTypeGroup' => 'Search type',
 			'music.searchTypeSongs' => 'Songs',
 			'music.searchTypeSonglists' => 'Songlists',
 			'music.searchSourceAll' => 'All sources',
@@ -7251,9 +7255,9 @@ extension on TranslationsEn {
 			'music.eqNodesTitle' => 'Parametric EQ',
 			'music.eqNodesAdd' => 'Add node',
 			'music.eqNodeFrequency' => 'Frequency',
-			'music.eqNodeQ' => 'Q',
 			_ => null,
 		} ?? switch (path) {
+			'music.eqNodeQ' => 'Q',
 			'music.eqNodeEnabled' => 'Enable node',
 			'music.eqNodeGain' => 'Gain',
 			'music.eqCompareTitle' => 'A/B compare',
@@ -7765,9 +7769,9 @@ extension on TranslationsEn {
 			'recorder.addBodyOffline' => ({required String title}) => '“${title}” is offline. Add it to the waiting list and record once it goes live?',
 			'recorder.addStartNow' => 'Start recording',
 			'recorder.addArm' => 'Add to waiting',
-			'recorder.addArmed' => ({required int seconds}) => 'Added to waiting; checked every ${seconds} seconds',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.addArmed' => ({required int seconds}) => 'Added to waiting; checked every ${seconds} seconds',
 			'recorder.addAlreadyRecording' => 'This room is already being recorded',
 			'recorder.stateFileDeleted' => 'File deleted',
 			'recorder.warningFileDeleted' => 'The video was deleted from the preview; the chat files and segments in the take folder remain',
@@ -8279,9 +8283,9 @@ extension on TranslationsEn {
 			'settings.seedGraphite' => 'Graphite',
 			'settings.seedOxblood' => 'Oxblood',
 			'settings.seedForest' => 'Forest',
-			'settings.seedIndigo' => 'Indigo',
 			_ => null,
 		} ?? switch (path) {
+			'settings.seedIndigo' => 'Indigo',
 			'settings.corners' => 'Corners',
 			'settings.cornersStandard' => 'Standard',
 			'settings.cornersSharp' => 'Sharp',
@@ -8793,9 +8797,9 @@ extension on TranslationsEn {
 			'settings.scaleLanczos' => 'Lanczos (balanced)',
 			'settings.scaleEwaLanczosSharp' => 'EWA Lanczos Sharp (sharpest, heavy)',
 			'settings.scaleEwaLanczos4Sharpest' => 'EWA Lanczos 4 Sharpest (with interpolation)',
-			'settings.scaleEwaLanczos' => 'EWA Lanczos',
 			_ => null,
 		} ?? switch (path) {
+			'settings.scaleEwaLanczos' => 'EWA Lanczos',
 			'settings.scaleSpline36' => 'Spline36',
 			'settings.scaleSpline16' => 'Spline16 (fast)',
 			'settings.scaleCatmullRom' => 'Catmull-Rom',
@@ -9145,6 +9149,7 @@ extension on TranslationsEn {
 			'settings.releaseKindPortable' => 'Portable archive',
 			'settings.releaseKindOther' => 'File',
 			'settings.sitesKeepOne' => 'Keep at least one platform visible',
+			'settings.sitesSaveFailed' => 'Save failed, please try again',
 			'settings.autoPip' => 'Small window on app leave',
 			'settings.autoPipDesc' => 'Keeps the picture in a small window when you leave; needs the overlay grant.',
 			'settings.floatPlay' => 'Live room mini-window',
@@ -9293,6 +9298,7 @@ extension on TranslationsEn {
 			'settings.storageFolderDefaultLabel' => 'Default',
 			'settings.storageFolderCustomLabel' => 'Custom',
 			'settings.storageFolderPickFailed' => 'Could not select a download folder',
+			'settings.storageFoldersResetFailed' => 'Restoring default folders failed',
 			'settings.storageFolderPermissionHint' => 'The chosen folder is not writable. Grant storage access, or use the default folder.',
 			'settings.chatPanelWidth' => 'Panel width',
 			'settings.twitchLanguages' => 'Twitch directory languages',
@@ -9305,11 +9311,11 @@ extension on TranslationsEn {
 			'settings.twitchLanguage_ko' => 'Korean',
 			'settings.twitchLanguage_ja' => 'Japanese',
 			'settings.twitchLanguage_es' => 'Spanish',
+			_ => null,
+		} ?? switch (path) {
 			'settings.twitchLanguage_pt' => 'Portuguese',
 			'settings.twitchLanguage_de' => 'German',
 			'settings.twitchLanguage_fr' => 'French',
-			_ => null,
-		} ?? switch (path) {
 			'settings.twitchLanguage_ru' => 'Russian',
 			'settings.twitchLanguage_it' => 'Italian',
 			'settings.twitchLanguage_th' => 'Thai',
@@ -9819,11 +9825,11 @@ extension on TranslationsEn {
 			'vod.sortClick' => 'Most played',
 			'vod.sortPubdate' => 'Newest',
 			'vod.sortDm' => 'Most danmaku',
+			_ => null,
+		} ?? switch (path) {
 			'vod.sortStow' => 'Most favourited',
 			'vod.duration' => 'Length',
 			'vod.durationAny' => 'Any length',
-			_ => null,
-		} ?? switch (path) {
 			'vod.durationUnder10' => 'Under 10 min',
 			'vod.duration10to30' => '10–30 min',
 			'vod.duration30to60' => '30–60 min',

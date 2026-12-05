@@ -63,17 +63,6 @@ abstract final class LiveWindow {
   /// never run the whole window.
   static const double content = 960;
 
-  /// The widest a full screen's body gets on a very wide window.
-  static const double wideContent = 1240;
-
-  /// The width at which a download manager carries the selected row's facts
-  /// beside its table. Below it the queue keeps the whole width and the row
-  /// menu's details sheet is the way to read one task.
-  static const double downloadWorkspace = 1040;
-
-  /// The wide download manager's facts column.
-  static const double downloadDetails = 340;
-
   /// Whether [width] is the compact class.
   static bool isCompact(double width) => width < compact;
 

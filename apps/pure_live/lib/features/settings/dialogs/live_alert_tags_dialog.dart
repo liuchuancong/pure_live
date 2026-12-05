@@ -25,6 +25,20 @@ final class _LiveAlertTagsDialog extends ConsumerWidget {
     final tags = ref.watch(followTagsProvider);
     final chosen = ref.watch(liveAlertSettingsProvider).tagIds.toSet();
     final controller = ref.read(liveAlertSettingsProvider.notifier);
+
+    void toggleTag(String tagId) {
+      unawaited(
+        controller.setTags(
+          chosen.contains(tagId)
+              ? [
+                  for (final id in chosen)
+                    if (id != tagId) id,
+                ]
+              : [...chosen, tagId],
+        ),
+      );
+    }
+
     return AppDialog(
       title: Text(t.settings.liveAlertTags),
       description: ConstrainedBox(
@@ -45,19 +59,15 @@ final class _LiveAlertTagsDialog extends ConsumerWidget {
                       DsListRow(
                         title: Text(tag.name),
                         description: tag.description.isEmpty ? null : Text(tag.description),
+                        // The whole row answers: the checkbox is the state,
+                        // the row is the tap target (the search scope's
+                        // rule) — on a touch panel the small box alone is
+                        // too fine a target.
+                        onPressed: () => toggleTag(tag.id),
                         trailing: DsCheckbox(
                           value: chosen.contains(tag.id),
                           semanticLabel: tag.name,
-                          onChanged: (value) => unawaited(
-                            controller.setTags(
-                              value == true
-                                  ? [...chosen, tag.id]
-                                  : [
-                                      for (final id in chosen)
-                                        if (id != tag.id) id,
-                                    ],
-                            ),
-                          ),
+                          onChanged: (value) => toggleTag(tag.id),
                         ),
                       ),
                   ],

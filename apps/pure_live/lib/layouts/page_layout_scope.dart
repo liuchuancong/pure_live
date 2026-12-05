@@ -21,19 +21,9 @@ final class PageLayoutScope extends StatelessWidget {
   /// The page below the published facts.
   final Widget child;
 
-  /// Whether the page's usable width is under the toolbar breakpoint.
-  bool get narrow => layout.toolbarStacked;
-
-  /// Whether the window clears the paging breakpoint. This deliberately uses
-  /// the window width: folding the sidebar must not turn a paged wall into an
-  /// endless one.
-  bool get paging => layout.paging;
-
-  /// The horizontal inset the shell and the page both use.
-  double get inset => layout.inset;
-
-  /// The page's usable width after its horizontal insets.
-  double get contentWidth => layout.contentWidth;
+  // A page reads the facts through the static readers below — [isNarrow],
+  // [isPaging], [insetOf], [contentWidthOf] — so the widget carries no
+  // instance surface beyond what it publishes.
 
   static PageLayoutFacts _layoutFor(BuildContext context) {
     final inherited = context.dependOnInheritedWidgetOfExactType<_PageLayoutData>();

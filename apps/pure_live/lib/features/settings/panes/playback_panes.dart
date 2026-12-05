@@ -111,11 +111,9 @@ Future<void> _setWindowsPipAlwaysOnTop(WidgetRef ref, bool value) async {
   await playback.setWindowsPipAlwaysOnTop(value: value);
 }
 
-/// Pushes the current PiP size policy into the driver; the next compact
-/// window uses it without a restart.
-void _syncWindowsPipConfig(WidgetRef ref) {
-  ref.read(pipDriverProvider).config = windowsPipConfigFor(ref.read(playbackSettingsProvider));
-}
+// The PiP size policy reaches the driver through the provider layer's own
+// listen (createPipDriver rewrites driver.config in place whenever the four
+// size-policy fields change), so the pane only stores the choice.
 
 /// Clears both remembered compact-window placements after a confirmation;
 /// the next PiP entry opens at the app window's own corner again.
@@ -613,7 +611,6 @@ final class FloatingWindowPane extends ConsumerWidget {
                 ],
                 onChanged: (value) {
                   unawaited(controller.setWindowsPipBaseSize(value));
-                  _syncWindowsPipConfig(ref);
                 },
               ),
               SettingsConfigRow(
@@ -629,7 +626,6 @@ final class FloatingWindowPane extends ConsumerWidget {
                   divisions: ((kWindowsPipMinWidthMax - kWindowsPipMinWidthMin) / 10).round(),
                   onChanged: (value) {
                     unawaited(controller.setWindowsPipMinWidth(value));
-                    _syncWindowsPipConfig(ref);
                   },
                   semanticLabel: t.settings.windowsPipMinWidth,
                   semanticFormatter: (value) => '${value.round()} px',
@@ -648,7 +644,6 @@ final class FloatingWindowPane extends ConsumerWidget {
                   divisions: ((kWindowsPipMinHeightMax - kWindowsPipMinHeightMin) / 10).round(),
                   onChanged: (value) {
                     unawaited(controller.setWindowsPipMinHeight(value));
-                    _syncWindowsPipConfig(ref);
                   },
                   semanticLabel: t.settings.windowsPipMinHeight,
                   semanticFormatter: (value) => '${value.round()} px',
@@ -662,7 +657,6 @@ final class FloatingWindowPane extends ConsumerWidget {
                   value: settings.windowsPipFreeAspect,
                   onChanged: (value) {
                     unawaited(controller.setWindowsPipFreeAspect(value: value));
-                    _syncWindowsPipConfig(ref);
                   },
                 ),
               ),

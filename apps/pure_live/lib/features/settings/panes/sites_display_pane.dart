@@ -69,6 +69,13 @@ final class SitesDisplayPaneState extends ConsumerState<SitesDisplayPane> {
     try {
       await order.setOrder(draft.order);
       await display.setHidden(draft.hidden);
+    } on Object {
+      // The write failed: keep the draft so the edit is not silently lost,
+      // and name the failure instead of leaving the row in the edit state.
+      if (mounted) {
+        showDsToast(context: context, title: t.settings.sitesSaveFailed, status: DsStatus.danger);
+      }
+      return;
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -134,6 +141,10 @@ final class SitesDisplayPaneState extends ConsumerState<SitesDisplayPane> {
       if (!changed && !value && mounted) {
         showDsToast(context: context, title: t.settings.sitesKeepOne);
       }
+    } on Object {
+      if (mounted) {
+        showDsToast(context: context, title: t.settings.sitesSaveFailed, status: DsStatus.danger);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -158,6 +169,10 @@ final class SitesDisplayPaneState extends ConsumerState<SitesDisplayPane> {
     try {
       await display.setAllShown(value: true);
       await order.reset();
+    } on Object {
+      if (mounted) {
+        showDsToast(context: context, title: t.settings.sitesSaveFailed, status: DsStatus.danger);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

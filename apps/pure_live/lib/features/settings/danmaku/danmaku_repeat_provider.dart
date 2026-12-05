@@ -38,8 +38,13 @@ final class DanmakuRepeatController extends Notifier<DanmakuRepeatSettings> {
   Future<void> _write(DanmakuRepeatSettings next) async {
     state = next;
     try {
-      await StoragePrefs.setBool('danmaku.repeat.collapse', next.enabled);
-      await StoragePrefs.setInt('danmaku.repeat.windowSeconds', next.windowSeconds);
+      // The pair lands as one transaction: a crash or closed store between
+      // two separate writes would leave a half state (the style writer's
+      // setPrefs rule).
+      await StoragePrefs.setPrefs({
+        'danmaku.repeat.collapse': next.enabled,
+        'danmaku.repeat.windowSeconds': next.windowSeconds,
+      });
     } on Object {
       // A preference; a closed store loses it.
     }

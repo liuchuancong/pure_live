@@ -258,7 +258,7 @@ final class WallpaperDownloadsController extends Notifier<List<WallpaperDownload
   final Map<String, Object> _generations = {};
   final Map<String, Future<void>> _workers = {};
   Timer? _persistTimer;
-  DateTime? _lastPaint;
+  final Map<String, DateTime> _lastPaint = {};
   int _serial = 0;
 
   /// The last pace sample per running row: bytes seen, when, and the speed
@@ -399,6 +399,7 @@ final class WallpaperDownloadsController extends Notifier<List<WallpaperDownload
     final restarted = task.restarted();
     _patch(id, (_) => restarted);
     _samples.remove(id);
+    _lastPaint.remove(id);
     await _startTransfer(restarted);
   }
 
@@ -409,6 +410,7 @@ final class WallpaperDownloadsController extends Notifier<List<WallpaperDownload
     if (task == null || !task.isRunning) return;
     _patch(id, (task) => task.withPhase(WallpaperDownloadPhase.paused));
     _samples.remove(id);
+    _lastPaint.remove(id);
     await _stopTransfers([id]);
     await _persist();
   }
@@ -596,6 +598,7 @@ final class WallpaperDownloadsController extends Notifier<List<WallpaperDownload
         return;
       }
       _samples.remove(task.id);
+      _lastPaint.remove(task.id);
       _settle(task.id, phase: WallpaperDownloadPhase.done, filePath: target.path, received: received, total: total);
     } on Object catch (error) {
       if (!identical(_generations[task.id], generation) || !_owns(task.id)) return;
@@ -605,6 +608,7 @@ final class WallpaperDownloadsController extends Notifier<List<WallpaperDownload
         // A leftover `.part` is invisible to the UI and harmless.
       }
       _samples.remove(task.id);
+      _lastPaint.remove(task.id);
       _settle(task.id, phase: WallpaperDownloadPhase.failed, error: '$error', received: received, total: total);
     } finally {
       if (identical(_transfers[task.id], response)) _transfers.remove(task.id);
@@ -613,9 +617,12 @@ final class WallpaperDownloadsController extends Notifier<List<WallpaperDownload
 
   void _paint(String id, {required int received, required int total}) {
     final now = DateTime.now();
-    final last = _lastPaint;
+    // The gap rides on the row, not the controller: one fast download's
+    // chunks must not swallow a slow row's paints, or that row freezes on
+    // its last frame until it settles.
+    final last = _lastPaint[id];
     if (last != null && now.difference(last) < _kPaintGap) return;
-    _lastPaint = now;
+    _lastPaint[id] = now;
     // The pace between paints, smoothed the way a speedometer rides out the
     // bursts: the new sample carries 40% of the reading.
     final sample = _samples[id];
@@ -644,7 +651,7 @@ final class WallpaperDownloadsController extends Notifier<List<WallpaperDownload
     int? received,
     int? total,
   }) {
-    _lastPaint = null;
+    _lastPaint.remove(id);
     _patch(id, (task) {
       return WallpaperDownloadTask(
         id: task.id,

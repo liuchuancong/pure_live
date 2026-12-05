@@ -202,7 +202,21 @@ final class _AreaRoomsPageState extends ConsumerState<AreaRoomsPage> {
                 description: Text(context.t.areas.openFailedDesc),
               ),
             )
-          : const SkeletonGrid();
+          // The first paint wears the loaded wall's own measure — same
+          // layout, list grammar and spacing — so the rooms' arrival only
+          // fills the tiles, it does not reflow them. The builders never
+          // run: an empty loading grid draws skeletons in their place.
+          : CardGrid<LiveRoom>(
+              items: const [],
+              isLoading: true,
+              itemBuilder: (_, _) => const SizedBox.shrink(),
+              listItemBuilder: (_, _) => const SizedBox.shrink(),
+              layout: ref.watch(browseLayoutProvider),
+              listMatchesGridWidth: true,
+              listMainAxisExtent: kRoomCardListDesignHeight,
+              crossSpacing: settings.crossSpacing,
+              mainSpacing: settings.mainSpacing,
+            );
     } else if (!wide) {
       body = withHiddenNote(state, grid(state, state.rooms, endless: true));
     } else {

@@ -48,16 +48,18 @@ final class MusicNowCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
-    final artwork = cover ?? DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: AlignmentDirectional.topStart,
-          end: AlignmentDirectional.bottomEnd,
-          colors: [colors.accentTint, colors.control],
-        ),
-      ),
-      child: Center(child: DsIcon(DsIcons.music, size: 20, color: colors.accentText)),
-    );
+    final artwork =
+        cover ??
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: AlignmentDirectional.topStart,
+              end: AlignmentDirectional.bottomEnd,
+              colors: [colors.accentTint, colors.control],
+            ),
+          ),
+          child: Center(child: DsIcon(DsIcons.music, size: 20, color: colors.accentText)),
+        );
     final body = Padding(
       padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s8),
       child: Row(
@@ -102,12 +104,8 @@ final class MusicNowCard extends StatelessWidget {
     return DsPressable(
       onPressed: onTap,
       semanticLabel: semanticLabel ?? title,
-      builder: (context, states, _) => _NowCardShell(
-        body: body,
-        colors: colors,
-        radius: radius,
-        hovered: states.contains(WidgetState.hovered),
-      ),
+      builder: (context, states, _) =>
+          _NowCardShell(body: body, colors: colors, radius: radius, hovered: states.contains(WidgetState.hovered)),
     );
   }
 }

@@ -209,12 +209,7 @@ final class _PagedCardGridState<T> extends State<PagedCardGrid<T>> {
     // a thumb never learned to aim a pager, and the page edges only break
     // the scroll. The rule lives here, so every feed that pages inherits it.
     if (PageLayoutScope.isNarrow(context)) {
-      return _grid(
-        items: widget.items,
-        hasMore: widget.hasMore,
-        onLoadMore: () => widget.onLoadMore(),
-        pages: false,
-      );
+      return _grid(items: widget.items, hasMore: widget.hasMore, onLoadMore: () => widget.onLoadMore(), pages: false);
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

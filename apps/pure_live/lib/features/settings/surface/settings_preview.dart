@@ -101,7 +101,7 @@ final class _SettingsPreviewPageState extends State<SettingsPreviewPage> {
 
   /// The sample on its stage: the same backdrop at any width, so a preview
   /// never inherits the shell's surface from the layout.
-  Widget _stage() => ColoredBox(color: widget.stageColor ?? const Color(0xFF000000), child: widget.stage);
+  Widget _stage() => ColoredBox(color: widget.stageColor ?? OnVideoColors.ground, child: widget.stage);
 
   /// The bar's back, answering exactly as the system gesture does: fold the
   /// narrow window's controls away first, then leave the preview.
@@ -160,6 +160,8 @@ final class _SettingsPreviewPageState extends State<SettingsPreviewPage> {
               color: colors.surface,
               borderRadius: BorderRadius.circular(20),
               border: Border.all(color: colors.border),
+              // A physical drop shade, not a theme role: the card floats the
+              // same dark shadow over canvas in either theme.
               boxShadow: const [BoxShadow(color: Color(0x99000000), blurRadius: 56, offset: Offset(0, 28))],
             ),
             child: ClipRRect(
@@ -366,7 +368,9 @@ final class SettingsPreviewChip extends StatelessWidget {
     final theme = DsTheme.of(context);
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: const Color(0x8A000000),
+        // The sample chip's soft fill: the feed-cover mark token, the same
+        // strength the simulated overlay chip carries on the artwork.
+        color: OnVideoColors.coverMark,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: OnVideoColors.chipFill),
       ),

@@ -132,7 +132,18 @@ final class _StorageFoldersSectionState extends ConsumerState<StorageFoldersSect
   }
 
   Future<void> _reset(BuildContext context, WidgetRef ref, StorageFolder folder) async {
-    await ref.read(storageFolderOverridesProvider.notifier).reset(folder);
+    final t = context.t;
+    try {
+      await ref.read(storageFolderOverridesProvider.notifier).reset(folder);
+    } on Object {
+      // A closed store loses the reset; the row keeps its override and the
+      // failure is named instead of vanishing into an unhandled exception
+      // (the pick path's catch rule).
+      if (context.mounted) {
+        showDsToast(context: context, title: t.settings.storageFoldersResetFailed, status: DsStatus.danger);
+      }
+      return;
+    }
     if (!context.mounted) return;
     showDsToast(context: context, title: context.t.settings.storageFoldersUpdated);
   }
@@ -161,7 +172,16 @@ final class _StorageFoldersSectionState extends ConsumerState<StorageFoldersSect
     // The cache override only lands on the next start, so dropping one says
     // so instead of promising an instant move.
     final restart = ref.read(storageFolderOverridesProvider).containsKey(StorageFolder.cache);
-    await ref.read(storageFolderOverridesProvider.notifier).resetAll();
+    try {
+      await ref.read(storageFolderOverridesProvider.notifier).resetAll();
+    } on Object {
+      // Same rule as the per-folder reset: name the failure, keep the
+      // overrides, no unhandled exception.
+      if (context.mounted) {
+        showDsToast(context: context, title: t.settings.storageFoldersResetFailed, status: DsStatus.danger);
+      }
+      return;
+    }
     if (!context.mounted) return;
     showDsToast(
       context: context,

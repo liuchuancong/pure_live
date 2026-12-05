@@ -60,8 +60,7 @@ enum PlayerPresetId {
       'demuxer-donate-buffer': 'no',
       'demuxer-readahead-secs': '2',
       'network-timeout': '15',
-      'stream-lavf-o':
-          'reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_on_http_error=4xx,5xx,reconnect_delay_max=5',
+      'stream-lavf-o': 'reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_on_http_error=4xx,5xx,reconnect_delay_max=5',
     },
     PlayerPresetId.lowEnd => const {
       'vd-lavc-threads': '2',

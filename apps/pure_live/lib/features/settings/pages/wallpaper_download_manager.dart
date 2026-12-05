@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:open_file/open_file.dart' show OpenFile, ResultType;
+import 'package:path/path.dart' as p;
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/pages/wallpaper_preview_page.dart' show showWallpaperPreview;
 import 'package:pure_live/features/settings/surface/settings_preview.dart' show SettingsPreviewTitleBar;
@@ -144,10 +145,13 @@ final class _WallpaperDownloadDetail extends ConsumerWidget {
       cancelLabel: t.common.cancel,
       destructive: true,
     );
-    if (!confirmed) return;
-    await ref.read(wallpaperDownloadsProvider.notifier).remove(task.id);
-    // The host may already be gone (popped during the await); its own
-    // departure is not this removal's to announce.
+    if (!confirmed || !context.mounted) return;
+    // The host may already be gone (popped during the confirm); its own
+    // departure is not this removal's to announce. The notifier comes off
+    // the ref before the await — a ref that outlived its widget throws
+    // instead of finishing the removal (the pane side's capture rule).
+    final downloads = ref.read(wallpaperDownloadsProvider.notifier);
+    await downloads.remove(task.id);
     if (!context.mounted) return;
     onGone();
   }
@@ -205,7 +209,9 @@ final class _WallpaperDownloadDetail extends ConsumerWidget {
       ),
     );
     final facts = [
-      (DsIcons.folderOpen, t.settings.downloadInfoPath, '${task.directory}${task.fileName}'),
+      // The stored directory carries no trailing separator; the file landed
+      // through p.join, so the display joins the same way.
+      (DsIcons.folderOpen, t.settings.downloadInfoPath, p.join(task.directory, task.fileName)),
       (
         DsIcons.file,
         t.settings.downloadInfoSize,

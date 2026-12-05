@@ -59,6 +59,7 @@ final class ChromeIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = DsTheme.colorsOf(context);
+    final theme = DsTheme.of(context);
     final button = SizedBox(
       width: size,
       height: size,
@@ -84,7 +85,10 @@ final class ChromeIconButton extends StatelessWidget {
           return Padding(
             padding: const EdgeInsets.all(DsSpace.s4),
             child: DecoratedBox(
-              decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(6)),
+              decoration: BoxDecoration(
+                color: background,
+                borderRadius: theme.radii.controlCorners(null, iconSize + DsSpace.s4 * 2),
+              ),
               child: Center(
                 child: DsIcon(icon, size: iconSize, color: glyph),
               ),
