@@ -186,7 +186,13 @@ final class IptvChannelsController extends Notifier<IptvChannelsState> {
     // kept by the `??=` that would quietly hold a dead stream.
     if (!identical(_listened, library) || _subscription == null) {
       unawaited(_subscription?.cancel() ?? Future<void>.value());
-      _subscription = library.changes.listen((_) => _mirror(library));
+      _subscription = library.changes.listen(
+        (_) => _mirror(library),
+        onError: (Object _) {
+          // A changes stream that dies leaves the mirror on its last read;
+          // an explicit reload or the page's own pull brings it back.
+        },
+      );
       _listened = library;
     }
     // The mirrored state is the build's result: assigning it and then

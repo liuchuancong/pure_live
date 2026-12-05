@@ -4185,7 +4185,6 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get storageFolderPickFailed => 'Could not select a download folder';
 	@override String get storageFoldersResetFailed => 'Restoring default folders failed';
 	@override String get storageFolderPermissionHint => 'The chosen folder is not writable. Grant storage access, or use the default folder.';
-	@override String get chatPanelWidth => 'Panel width';
 	@override String get twitchLanguages => 'Twitch directory languages';
 	@override String get twitchLanguagesDesc => 'Show only streams in the chosen languages; none selected shows every language.';
 	@override String get twitchAllLanguages => 'All languages';
@@ -9300,7 +9299,6 @@ extension on TranslationsEn {
 			'settings.storageFolderPickFailed' => 'Could not select a download folder',
 			'settings.storageFoldersResetFailed' => 'Restoring default folders failed',
 			'settings.storageFolderPermissionHint' => 'The chosen folder is not writable. Grant storage access, or use the default folder.',
-			'settings.chatPanelWidth' => 'Panel width',
 			'settings.twitchLanguages' => 'Twitch directory languages',
 			'settings.twitchLanguagesDesc' => 'Show only streams in the chosen languages; none selected shows every language.',
 			'settings.twitchAllLanguages' => 'All languages',
@@ -9311,9 +9309,9 @@ extension on TranslationsEn {
 			'settings.twitchLanguage_ko' => 'Korean',
 			'settings.twitchLanguage_ja' => 'Japanese',
 			'settings.twitchLanguage_es' => 'Spanish',
+			'settings.twitchLanguage_pt' => 'Portuguese',
 			_ => null,
 		} ?? switch (path) {
-			'settings.twitchLanguage_pt' => 'Portuguese',
 			'settings.twitchLanguage_de' => 'German',
 			'settings.twitchLanguage_fr' => 'French',
 			'settings.twitchLanguage_ru' => 'Russian',
@@ -9825,9 +9823,9 @@ extension on TranslationsEn {
 			'vod.sortClick' => 'Most played',
 			'vod.sortPubdate' => 'Newest',
 			'vod.sortDm' => 'Most danmaku',
+			'vod.sortStow' => 'Most favourited',
 			_ => null,
 		} ?? switch (path) {
-			'vod.sortStow' => 'Most favourited',
 			'vod.duration' => 'Length',
 			'vod.durationAny' => 'Any length',
 			'vod.durationUnder10' => 'Under 10 min',

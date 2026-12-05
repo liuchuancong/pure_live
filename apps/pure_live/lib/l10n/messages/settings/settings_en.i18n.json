@@ -1169,7 +1169,6 @@
   "storageFolderPickFailed": "Could not select a download folder",
   "storageFoldersResetFailed": "Restoring default folders failed",
   "storageFolderPermissionHint": "The chosen folder is not writable. Grant storage access, or use the default folder.",
-  "chatPanelWidth": "Panel width",
   "twitchLanguages": "Twitch directory languages",
   "twitchLanguagesDesc": "Show only streams in the chosen languages; none selected shows every language.",
   "twitchAllLanguages": "All languages",

@@ -12065,9 +12065,6 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '所选目录无法写入：请授予存储权限，或改用默认目录。'
 	String get storageFolderPermissionHint => '所选目录无法写入：请授予存储权限，或改用默认目录。';
 
-	/// zh-CN: '栏宽'
-	String get chatPanelWidth => '栏宽';
-
 	/// zh-CN: 'Twitch 目录语言'
 	String get twitchLanguages => 'Twitch 目录语言';
 
@@ -19047,7 +19044,6 @@ extension on Translations {
 			'settings.storageFolderPickFailed' => '无法选择下载目录',
 			'settings.storageFoldersResetFailed' => '恢复默认目录失败',
 			'settings.storageFolderPermissionHint' => '所选目录无法写入：请授予存储权限，或改用默认目录。',
-			'settings.chatPanelWidth' => '栏宽',
 			'settings.twitchLanguages' => 'Twitch 目录语言',
 			'settings.twitchLanguagesDesc' => '只显示所选语言的直播；不选则显示全部。',
 			'settings.twitchAllLanguages' => '全部语言',
@@ -19058,9 +19054,9 @@ extension on Translations {
 			'settings.twitchLanguage_ko' => '韩语',
 			'settings.twitchLanguage_ja' => '日语',
 			'settings.twitchLanguage_es' => '西班牙语',
+			'settings.twitchLanguage_pt' => '葡萄牙语',
 			_ => null,
 		} ?? switch (path) {
-			'settings.twitchLanguage_pt' => '葡萄牙语',
 			'settings.twitchLanguage_de' => '德语',
 			'settings.twitchLanguage_fr' => '法语',
 			'settings.twitchLanguage_ru' => '俄语',
@@ -19572,9 +19568,9 @@ extension on Translations {
 			'vod.sortClick' => '播放多',
 			'vod.sortPubdate' => '最新',
 			'vod.sortDm' => '弹幕多',
+			'vod.sortStow' => '收藏多',
 			_ => null,
 		} ?? switch (path) {
-			'vod.sortStow' => '收藏多',
 			'vod.duration' => '时长',
 			'vod.durationAny' => '全部时长',
 			'vod.durationUnder10' => '10 分钟以下',

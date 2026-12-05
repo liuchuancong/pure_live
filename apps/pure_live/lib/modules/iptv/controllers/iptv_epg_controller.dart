@@ -70,7 +70,13 @@ final class IptvEpgController extends Notifier<IptvEpgState> {
     }
     if (!identical(_listened, library) || _subscription == null) {
       unawaited(_subscription?.cancel() ?? Future<void>.value());
-      _subscription = library.changes.listen((_) => _mirror(library));
+      _subscription = library.changes.listen(
+        (_) => _mirror(library),
+        onError: (Object _) {
+          // A changes stream that dies leaves the guide mirror on its last
+          // read; the next source switch rebuilds the subscription.
+        },
+      );
       _listened = library;
     }
     // The mirror is the build's result; returning a blank state after it

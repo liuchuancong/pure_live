@@ -1169,7 +1169,6 @@
   "storageFolderPickFailed": "无法选择下载目录",
   "storageFoldersResetFailed": "恢复默认目录失败",
   "storageFolderPermissionHint": "所选目录无法写入：请授予存储权限，或改用默认目录。",
-  "chatPanelWidth": "栏宽",
   "twitchLanguages": "Twitch 目录语言",
   "twitchLanguagesDesc": "只显示所选语言的直播；不选则显示全部。",
   "twitchAllLanguages": "全部语言",

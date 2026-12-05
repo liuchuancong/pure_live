@@ -206,14 +206,20 @@ final class IptvGroupsController extends Notifier<List<IptvGroupRow>> {
     // rows until a switch of its own rebuilt them.
     if (!identical(_listened, library) || _changes == null) {
       unawaited(_changes?.cancel() ?? Future<void>.value());
-      _changes = library?.changes.listen((_) {
-        // An event can land between the dispose-time cancel and the
-        // subscription actually dropping (the same window the other
-        // mirrors guard): writing a closed notifier throws.
-        if (!ref.mounted) return;
-        final current = ref.read(iptvLibraryProvider).value;
-        if (current != null) state = _rows(current);
-      });
+      _changes = library?.changes.listen(
+        (_) {
+          // An event can land between the dispose-time cancel and the
+          // subscription actually dropping (the same window the other
+          // mirrors guard): writing a closed notifier throws.
+          if (!ref.mounted) return;
+          final current = ref.read(iptvLibraryProvider).value;
+          if (current != null) state = _rows(current);
+        },
+        onError: (Object _) {
+          // A changes stream that dies leaves the group rows on their last
+          // read; the next panel rebuild re-arms the subscription.
+        },
+      );
       _listened = library;
     }
     // Riverpod runs the previous build's onDispose listeners before every

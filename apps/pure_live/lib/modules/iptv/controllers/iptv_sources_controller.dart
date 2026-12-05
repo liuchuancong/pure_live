@@ -55,7 +55,13 @@ final class IptvSourcesController extends Notifier<IptvSourcesState> {
     // belongs to the old one and is cancelled rather than kept.
     if (!identical(_listened, library) || _subscription == null) {
       unawaited(_subscription?.cancel() ?? Future<void>.value());
-      _subscription = library.changes.listen((_) => _mirror(library));
+      _subscription = library.changes.listen(
+        (_) => _mirror(library),
+        onError: (Object _) {
+          // A changes stream that dies leaves the mirror on its last read;
+          // the sources page's own refresh path re-opens the library.
+        },
+      );
       _listened = library;
     }
     // The mirror is the build's result; returning a blank state after it

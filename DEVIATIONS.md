@@ -118,16 +118,17 @@
 
 ## 2026-12-05 轮次 E（第五循环）补遗：hongguo official 层
 
-1. **红果「相关作品/预约」端点是未替换的模板占位符（P1，留案待人工核对参考实现）**
+1. **【已于轮次 G（第六循环）销案】红果「相关作品/预约」端点是未替换的模板占位符（P1，留案待人工核对参考实现）**
    - 位置：`apps/pure_live/lib/modules/hongguo/official/hongguo_related.dart:78`
      `_signer.sign('https://$host/reading/bookapi/plan/v:version/', values)`。
-   - 现象：已核实 `HongguoSigner.sign` 只做 `'$base?$query'` 拼接、无任何路径模板替换（hongguo_signer.dart:660-691），
-     同模块其余端点全部是具体版本（`search/uncover_subscribe/v1/`、`bookshelf/v…`）；字面 `v:version` 上线必 404，
-     三个 host 逐个失败后被 `on Object` 吞掉——相关作品/预约功能自移植以来静默不可用（测试桩只按子串
-     `bookapi/plan` 匹配，从未校验完整 URL，故未暴露）。
-   - 未自动修改的原因：正确的版本段需对照参考仓库确认。参考仓库已定位为
-     github.com/N3urda/hongguoTV（React Native，API 层在 src/data 下），修复时点网络反复超时无法取源；
-     盲改版本号无法验证，会把「确定坏」换成「未验证的猜测」并冒充修复。人工对照参考实现确认版本段后替换即可。
+   - 原判词「字面 `v:version` 必 404、功能自移植以来静默不可用」经对照参考实现**撤销**：
+     参考仓库 N3urda/hongguoTV（本轮网络已可达，逐文件取源核实）的
+     `kotlin-tv/core/src/main/kotlin/com/hongguotv/core/ContentRepository.kt:814` 使用**完全相同的字面
+     `v:version` 路径**调用 plan 端点，其 `Signer.sign`（Signer.kt:484-536）同样只做 `"$base?$query"`
+     拼接、无任何路径模板替换；且该仓特性文档 `docs/features/producer-works.md` 记录 2026-11-11 实测：
+     公开只读接口样本 `7697459724635098174` 解析出 **35 部关联作品**、`:core:test` 347 项通过——
+     即该端点按字面量即可用（服务端网关按任意版本段路由），本仓移植与已验证参考逐字节一致。
+   - 处置：无需代码改动，原案关闭。若实测相关作品仍为空，优先排查 host 表/签名参数差异而非 URL 版本段。
 
 2. **X-Gorgon 尾字节与 signer 孪生实现对齐（服务端校验行为无法离线验证，记录观察）**
    - 位置：`hongguo_comments.dart:87`（弹幕流的 gorgon）。
@@ -428,6 +429,10 @@
    - 现象：与已修复的 bilimusic「每 tick N 次同步 stat」同型，但规模限于可见行/单文件，卡顿风险有限。
    - 未自动修改的原因：修法需按路径指纹跨 build 缓存并处理失效时机（任务移除、外部改文件），属数据层
      行为重构，无运行时验证手段；照 bilimusic 先例留待实测确认卡顿程度后决定。
+   - **✅ 已于轮次 F（第五循环）修复（605eff200），轮次 G（第六循环）复核销案**：`_sizeOf` 走
+     `_sizeCache` 命中先行、未命中才 `lengthSync()`（background_panes.dart:1376-1379）；`_posterOf`
+     走 `_stillOnDisk` 每路径一问、未命中不缓存（wallpaper_download_manager.dart:1193-1207）。
+     G 轮 F 组复检代理确认两处记忆化均在位，原案关闭。
 
 ## 2026-12-04 轮次 E（第二循环：hongguo / bilimusic）
 
@@ -482,6 +487,10 @@
    - 未自动修改的原因：接线（让 `_theaterChatWidth` 读偏好或接 ChatSplitter）是可见布局行为
      变更；删除则涉及备份 schema（用户已导出的备份文件含该键）与迁移口径，两条路都该由
      产品决策，不属 UI 微修。
+   - **✅ 已于轮次 F（第六循环）+ 轮次 G 收口**：F 轮第二执行器按「死链成对删」口径删除
+     controller/provider/default-key 与备份孤儿键四点（7ddd92743）；G 轮复核确认代码链 lib+test
+     零残留后，删除仅存的 l10n 孤儿键 `settings.chatPanelWidth`（zh/en 两枚）并重跑 slang——
+     全仓（含生成物）零残留，原案关闭。已持久化的旧存储值成为无人读取的惰性数据，无害。
 
 ## 2026-12-04 轮次 F（layouts / settings / 公共组件）
 
@@ -512,6 +521,8 @@
    - 未自动修改的原因：与轮次 A music「吊销设备」同类——属设备/凭证生命周期操作而非数据丢失，
      可自动恢复；同轮已按基线给「解码器教训重置」（缓存类）补了确认，设备类保持与 music 一致的
      豁免口径，待人工决定是否统一加确认。
+   - **✅ 已于轮次 E（第六循环）修复**：设备重置行已补 destructive `showAppConfirm`
+     （hongguo_settings_pane.dart:247-259，对齐同窗格解码器重置先例），原案关闭。
 
 2. **卡片悬浮阴影两种写法并存**
    - 位置：`hongguo_widgets.dart:317`、`vod_widgets.dart:391,727` 用字面量 `Color(0x28000000)`；
