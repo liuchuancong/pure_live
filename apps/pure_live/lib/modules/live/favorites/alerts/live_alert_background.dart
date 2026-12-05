@@ -71,8 +71,16 @@ Future<void> scheduleLiveAlertCheck({required bool on, required String filePath}
       existingWorkPolicy: ExistingPeriodicWorkPolicy.update,
       inputData: {kLiveAlertFileInput: filePath},
     );
-  } on Object {
-    // A schedule the system refused costs the background check only.
+  } on Object catch (error) {
+    // A schedule the system refused costs the background check only — but
+    // a viewer who threw the switch and got nothing deserves a trail, the
+    // way the init failure above leaves one.
+    appLog
+        .forCategory('alerts')
+        .warning(
+          'WorkManager schedule failed; the background check keeps its previous state',
+          fields: {'on': '$on', 'error': '$error'},
+        );
   }
 }
 

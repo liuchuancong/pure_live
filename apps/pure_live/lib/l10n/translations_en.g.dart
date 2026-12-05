@@ -812,6 +812,7 @@ class _Translations$history$en extends Translations$history$zh_CN {
 	@override String recordCount({required int count, required int limit}) => 'Recorded ${count} / limit ${limit}';
 	@override String recordCountUnlimited({required int count}) => 'Recorded ${count} · no limit';
 	@override String get filter => 'Filter';
+	@override String filterWithCount({required int count}) => 'Filter (${count})';
 	@override String get filterPanelTitle => 'Filter watch history';
 	@override String get filterKeyword => 'Keyword';
 	@override String get filterHint => 'Filter by title, streamer, room ID or platform';
@@ -6055,6 +6056,7 @@ extension on TranslationsEn {
 			'history.recordCount' => ({required int count, required int limit}) => 'Recorded ${count} / limit ${limit}',
 			'history.recordCountUnlimited' => ({required int count}) => 'Recorded ${count} · no limit',
 			'history.filter' => 'Filter',
+			'history.filterWithCount' => ({required int count}) => 'Filter (${count})',
 			'history.filterPanelTitle' => 'Filter watch history',
 			'history.filterKeyword' => 'Keyword',
 			'history.filterHint' => 'Filter by title, streamer, room ID or platform',
@@ -6249,9 +6251,9 @@ extension on TranslationsEn {
 			'hongguo.autoRetry' => ({required Object attempt, required Object seconds}) => 'Retrying ${attempt}/3 in ${seconds}s',
 			'hongguo.autoRetryStopped' => 'Auto-retry stopped. Retry by hand or pick a lower quality.',
 			'hongguo.retryExhausted' => 'Three automatic retries did not help. Retry by hand or pick a lower quality.',
-			'hongguo.waitingForNetwork' => 'No network right now · playback resumes where it stopped once it is back',
 			_ => null,
 		} ?? switch (path) {
+			'hongguo.waitingForNetwork' => 'No network right now · playback resumes where it stopped once it is back',
 			'hongguo.decoderLessons' => 'Decoder notes',
 			'hongguo.decoderLessonsCount' => ({required Object count}) => '${count} decode failures remembered; those renditions are skipped',
 			'hongguo.decoderLessonsEmpty' => 'No decode failures yet; the ladder follows the platform\'s claims',
@@ -6763,9 +6765,9 @@ extension on TranslationsEn {
 			'music.playerModeDesc' => 'How the player page opens: the cover card, or the words alone. The player page switches it any time.',
 			'music.playerModeSwitch' => 'Player mode',
 			'music.playerModeStandard' => 'Standard',
-			'music.playerModeCover' => 'Cover',
 			_ => null,
 		} ?? switch (path) {
+			'music.playerModeCover' => 'Cover',
 			'music.playerModeLyrics' => 'Lyrics',
 			'music.uiSpectrum' => 'Playback spectrum',
 			'music.uiSpectrumDesc' => 'The live spectrum on the player page\'s stage',
@@ -7277,9 +7279,9 @@ extension on TranslationsEn {
 			'music.eqFxDynamicsDesc' => 'acompressor evens the peaks, alimiter guards the output.',
 			'music.eqFxReverb' => 'Reverb',
 			'music.eqFxReverbDesc' => 'aecho echo layering lays down a room\'s reverb tail.',
-			'music.eqFxPanner' => '3D surround',
 			_ => null,
 		} ?? switch (path) {
+			'music.eqFxPanner' => '3D surround',
 			'music.eqFxPannerDesc' => 'apulsator orbits the stereo image around the room.',
 			'music.eqFxPannerSpeed' => 'Orbit speed',
 			'music.eqFxPitch' => 'Pitch shift',
@@ -7791,9 +7793,9 @@ extension on TranslationsEn {
 			'recorder.scheduleDayWed' => 'Wed',
 			'recorder.scheduleDayThu' => 'Thu',
 			'recorder.scheduleDayFri' => 'Fri',
-			'recorder.scheduleDaySat' => 'Sat',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.scheduleDaySat' => 'Sat',
 			'recorder.scheduleDaySun' => 'Sun',
 			'recorder.scheduleSaved' => 'Schedule window saved',
 			'recorder.startNowStarted' => 'Recording started',
@@ -8305,9 +8307,9 @@ extension on TranslationsEn {
 			'settings.themeSeed' => 'Accent colour',
 			'settings.themeSeedSystem' => 'Follow the system accent',
 			'settings.themeSeedDescription' => 'Drives buttons, selection and emphasis.',
-			'settings.themeSeedDynamic' => 'Follow the system\'s dynamic colour',
 			_ => null,
 		} ?? switch (path) {
+			'settings.themeSeedDynamic' => 'Follow the system\'s dynamic colour',
 			'settings.themeSeedDynamicDescription' => 'On, the system picks the seed; off, you do.',
 			'settings.dynamicColor' => 'Dynamic colour',
 			'settings.dynamicColorDescription' => 'Builds the theme from the wallpaper or accent colour.',
@@ -8819,9 +8821,9 @@ extension on TranslationsEn {
 			'settings.audioOutputPcm' => 'PCM (dump to file, debugging)',
 			'settings.audioOutputAlsa' => 'ALSA (Linux, may claim the card)',
 			'settings.audioOutputPipewire' => 'PipeWire (Linux new stack)',
-			'settings.audioOutputNull' => 'null (no audio, silent debugging)',
 			_ => null,
 		} ?? switch (path) {
+			'settings.audioOutputNull' => 'null (no audio, silent debugging)',
 			'settings.videoSync' => 'Video sync mode (--video-sync)',
 			'settings.videoSyncDesc' => 'Display resampling is smoothest; costs GPU.',
 			'settings.videoSyncAudio' => 'Audio clock (mpv default)',
@@ -9333,9 +9335,9 @@ extension on TranslationsEn {
 			'settings.roomCardResetConfirmBody' => 'Every detail goes back to its default; the current choices are lost.',
 			'settings.backgroundPreviewMedia' => 'Preview',
 			'settings.backgroundCopyColor' => 'Copy color value',
-			'settings.backgroundCopyGradient' => 'Copy gradient',
 			_ => null,
 		} ?? switch (path) {
+			'settings.backgroundCopyGradient' => 'Copy gradient',
 			'settings.backgroundCopyAddress' => 'Copy address',
 			'settings.backgroundDownloadFailed' => 'Download failed',
 			'settings.cacheRefreshThumbnails' => 'Refresh thumbnails',
@@ -9847,9 +9849,9 @@ extension on TranslationsEn {
 			'vod.searchKindVideo' => 'Videos',
 			'vod.searchKindBangumi' => 'Anime',
 			'vod.searchKindCinema' => 'Films',
-			'vod.searchKindUser' => 'Users',
 			_ => null,
 		} ?? switch (path) {
+			'vod.searchKindUser' => 'Users',
 			'vod.searchFilterTitle' => 'Filters',
 			'vod.fans' => 'Followers',
 			'vod.videoCount' => 'Videos',

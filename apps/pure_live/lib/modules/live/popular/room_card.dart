@@ -739,15 +739,19 @@ final class _ListRow extends StatelessWidget {
 }
 
 /// Lets a followed room go from the card's corner heart. A store write that
-/// refuses says so: the heart only draws on followed rooms, and silence
-/// after a press would read as success while the room stays followed.
+/// refuses — or a store that never opened, whose verb no-ops into a false
+/// without an exception — says so: the heart only draws on followed rooms,
+/// and silence after a press would read as success while the room stays
+/// followed.
 Future<void> _unfollow(BuildContext context, WidgetRef ref, LiveRoom room) async {
   final t = context.t;
+  var ok = false;
   try {
-    await ref.read(followsProvider.notifier).remove(room.ref.identityKey);
+    ok = await ref.read(followsProvider.notifier).remove(room.ref.identityKey);
   } on Object {
-    if (context.mounted) showDsToast(context: context, title: t.favorites.followFailed, status: DsStatus.danger);
+    ok = false;
   }
+  if (!ok && context.mounted) showDsToast(context: context, title: t.favorites.followFailed, status: DsStatus.danger);
 }
 
 /// The card's heart, drawn only while the room is followed: a filled heart

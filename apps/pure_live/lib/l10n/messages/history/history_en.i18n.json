@@ -10,6 +10,7 @@
   "recordCount": "Recorded {count: int} / limit {limit: int}",
   "recordCountUnlimited": "Recorded {count: int} · no limit",
   "filter": "Filter",
+  "filterWithCount": "Filter ({count: int})",
   "filterPanelTitle": "Filter watch history",
   "filterKeyword": "Keyword",
   "filterHint": "Filter by title, streamer, room ID or platform",

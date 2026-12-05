@@ -723,7 +723,7 @@ final class _Header extends ConsumerWidget {
       size: DsSize.sm,
       leading: const DsIcon(DsIcons.filter, size: 16),
       trailing: filterCount == 0 ? null : DsCount(filterCount),
-      semanticLabel: filterCount == 0 ? t.history.filter : '${t.history.filter}, $filterCount',
+      semanticLabel: filterCount == 0 ? t.history.filter : t.history.filterWithCount(count: filterCount),
       onPressed: total == 0 && !filtering ? null : onOpenFilter,
       child: Text(t.history.filter),
     );

@@ -53,6 +53,12 @@ final class HistoryLimitDialog extends StatefulWidget {
 final class _HistoryLimitDialogState extends State<HistoryLimitDialog> {
   late int _draft = widget.limit;
   final _custom = TextEditingController();
+
+  /// Whether the custom field holds text right now. While it does, the
+  /// field is what the viewer is aiming at, valid or not — an invalid
+  /// number leaves the draft undecided, and the old chip's count must not
+  /// speak for it.
+  bool _customLive = false;
   bool _invalid = false;
   bool _saving = false;
 
@@ -63,6 +69,7 @@ final class _HistoryLimitDialogState extends State<HistoryLimitDialog> {
     // field's starting text.
     if (widget.limit != HistoryLimitController.unlimited && !HistoryLimitDialog.presets.contains(widget.limit)) {
       _custom.text = '${widget.limit}';
+      _customLive = true;
     }
   }
 
@@ -77,6 +84,7 @@ final class _HistoryLimitDialogState extends State<HistoryLimitDialog> {
     _custom.clear();
     setState(() {
       _draft = value;
+      _customLive = false;
       _invalid = false;
     });
   }
@@ -85,14 +93,15 @@ final class _HistoryLimitDialogState extends State<HistoryLimitDialog> {
   /// nonsensical one waits for the save, which explains it.
   void _customChanged(String text) {
     final value = int.tryParse(text.trim());
-    if (value != null && value > 0) {
-      setState(() {
+    setState(() {
+      _customLive = text.trim().isNotEmpty;
+      if (value != null && value > 0) {
         _draft = value;
         _invalid = false;
-      });
-    } else if (_invalid) {
-      setState(() => _invalid = false);
-    }
+      } else if (_invalid) {
+        _invalid = false;
+      }
+    });
   }
 
   Future<void> _save() async {
@@ -125,8 +134,10 @@ final class _HistoryLimitDialogState extends State<HistoryLimitDialog> {
     final colors = DsTheme.colorsOf(context);
     // The save trims at once (the page's own rule), so a draft under the
     // held count deletes on confirm — said here, in the count, before it
-    // happens rather than only as the static "past the limit" line.
-    final drop = _draft == HistoryLimitController.unlimited ? 0 : widget.current - _draft;
+    // happens rather than only as the static "past the limit" line. While
+    // the custom field holds undecided text the count stays quiet: it
+    // would speak for the last chip, not for what the viewer is typing.
+    final drop = !_customLive && _draft != HistoryLimitController.unlimited ? widget.current - _draft : 0;
     return AppDialog(
       title: Text(t.history.limitTitle),
       description: Column(

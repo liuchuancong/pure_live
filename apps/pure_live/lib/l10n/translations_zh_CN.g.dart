@@ -2180,6 +2180,9 @@ class Translations$history$zh_CN {
 	/// zh-CN: '筛选'
 	String get filter => '筛选';
 
+	/// zh-CN: '筛选（{count: int}）'
+	String filterWithCount({required int count}) => '筛选（${count}）';
+
 	/// zh-CN: '筛选观看记录'
 	String get filterPanelTitle => '筛选观看记录';
 
@@ -15848,6 +15851,7 @@ extension on Translations {
 			'history.recordCount' => ({required int count, required int limit}) => '已记录 ${count} / 上限 ${limit} 条',
 			'history.recordCountUnlimited' => ({required int count}) => '已记录 ${count} 条 · 不设上限',
 			'history.filter' => '筛选',
+			'history.filterWithCount' => ({required int count}) => '筛选（${count}）',
 			'history.filterPanelTitle' => '筛选观看记录',
 			'history.filterKeyword' => '关键词',
 			'history.filterHint' => '按标题、主播、房间号或平台筛选',
@@ -16042,9 +16046,9 @@ extension on Translations {
 			'hongguo.autoRetry' => ({required Object attempt, required Object seconds}) => '即将重试 ${attempt}/3 · ${seconds} 秒后',
 			'hongguo.autoRetryStopped' => '已停止自动重试。可手动重试或切换清晰度。',
 			'hongguo.retryExhausted' => '已自动重试 3 次，仍无法播放。可手动重试或切换清晰度。',
-			'hongguo.waitingForNetwork' => '当前没有网络 · 联网后会自动接着播',
 			_ => null,
 		} ?? switch (path) {
+			'hongguo.waitingForNetwork' => '当前没有网络 · 联网后会自动接着播',
 			'hongguo.decoderLessons' => '设备解码记录',
 			'hongguo.decoderLessonsCount' => ({required Object count}) => '已记住 ${count} 条解码失败，选流时会跳过它们',
 			'hongguo.decoderLessonsEmpty' => '还没有解码失败记录，选流按平台声明',
@@ -16556,9 +16560,9 @@ extension on Translations {
 			'music.playerModeDesc' => '播放页打开时舞台的样子：封面卡片，或只让歌词占满舞台；播放页里可以随时切换。',
 			'music.playerModeSwitch' => '播放器模式',
 			'music.playerModeStandard' => '标准',
-			'music.playerModeCover' => '封面',
 			_ => null,
 		} ?? switch (path) {
+			'music.playerModeCover' => '封面',
 			'music.playerModeLyrics' => '歌词',
 			'music.uiSpectrum' => '播放频谱',
 			'music.uiSpectrumDesc' => '播放详情页舞台上的实时频谱',
@@ -17070,9 +17074,9 @@ extension on Translations {
 			'music.eqFxDynamicsDesc' => 'acompressor 平滑峰值，alimiter 守住输出上限。',
 			'music.eqFxReverb' => '混响',
 			'music.eqFxReverbDesc' => 'aecho 回声叠加，铺出房间混响尾音。',
-			'music.eqFxPanner' => '3D 环绕',
 			_ => null,
 		} ?? switch (path) {
+			'music.eqFxPanner' => '3D 环绕',
 			'music.eqFxPannerDesc' => 'apulsator 声像绕场旋转，模拟现场包围感。',
 			'music.eqFxPannerSpeed' => '环绕速度',
 			'music.eqFxPitch' => '升降调',
@@ -17584,9 +17588,9 @@ extension on Translations {
 			'recorder.scheduleDayWed' => '三',
 			'recorder.scheduleDayThu' => '四',
 			'recorder.scheduleDayFri' => '五',
-			'recorder.scheduleDaySat' => '六',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.scheduleDaySat' => '六',
 			'recorder.scheduleDaySun' => '日',
 			'recorder.scheduleSaved' => '定时窗口已保存',
 			'recorder.startNowStarted' => '已开始录制',
@@ -18098,9 +18102,9 @@ extension on Translations {
 			'settings.themeSeed' => '主题色',
 			'settings.themeSeedSystem' => '跟随系统取色',
 			'settings.themeSeedDescription' => '用于按钮、选中态和强调色。',
-			'settings.themeSeedDynamic' => '跟随系统动态取色',
 			_ => null,
 		} ?? switch (path) {
+			'settings.themeSeedDynamic' => '跟随系统动态取色',
 			'settings.themeSeedDynamicDescription' => '开启时由系统取色，关闭可自选。',
 			'settings.dynamicColor' => '动态取色',
 			'settings.dynamicColorDescription' => '用系统壁纸或强调色生成主题。',
@@ -18612,9 +18616,9 @@ extension on Translations {
 			'settings.audioOutputPcm' => 'PCM（原始数据转储到文件，调试用）',
 			'settings.audioOutputAlsa' => 'ALSA（Linux 直通，可能独占声卡）',
 			'settings.audioOutputPipewire' => 'PipeWire（Linux 新声音栈）',
-			'settings.audioOutputNull' => 'null（不输出声音，静音调试）',
 			_ => null,
 		} ?? switch (path) {
+			'settings.audioOutputNull' => 'null（不输出声音，静音调试）',
 			'settings.videoSync' => '视频同步模式 (--video-sync)',
 			'settings.videoSyncDesc' => '显示重采样最平滑，更吃 GPU。',
 			'settings.videoSyncAudio' => '音频时钟（mpv 默认）',
@@ -19126,9 +19130,9 @@ extension on Translations {
 			'settings.roomCardResetConfirmBody' => '所有显示项回到默认，当前选择会丢失。',
 			'settings.backgroundPreviewMedia' => '预览',
 			'settings.backgroundCopyColor' => '复制色值',
-			'settings.backgroundCopyGradient' => '复制渐变',
 			_ => null,
 		} ?? switch (path) {
+			'settings.backgroundCopyGradient' => '复制渐变',
 			'settings.backgroundCopyAddress' => '复制地址',
 			'settings.backgroundDownloadFailed' => '下载失败',
 			'settings.cacheRefreshThumbnails' => '刷新缩略图',
@@ -19640,9 +19644,9 @@ extension on Translations {
 			'vod.searchKindVideo' => '视频',
 			'vod.searchKindBangumi' => '番剧',
 			'vod.searchKindCinema' => '影视',
-			'vod.searchKindUser' => '用户',
 			_ => null,
 		} ?? switch (path) {
+			'vod.searchKindUser' => '用户',
 			'vod.searchFilterTitle' => '筛选',
 			'vod.fans' => '粉丝',
 			'vod.videoCount' => '视频',

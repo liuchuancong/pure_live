@@ -180,6 +180,12 @@ class FollowsController extends Notifier<FollowsState> {
         _subscription = null;
         return (ready: false, rooms: const [], error: error.toString());
       default:
+        // Loading mirrors the error branch: a retry that lands the open
+        // back in loading must drop the retired store's subscription, or
+        // its last writes would re-light `ready` over the skeleton the
+        // page is showing (the history mirror drops it the same way).
+        unawaited(_subscription?.cancel() ?? Future<void>.value());
+        _subscription = null;
         return (ready: false, rooms: const [], error: null);
     }
   }
@@ -188,20 +194,24 @@ class FollowsController extends Notifier<FollowsState> {
     state = (ready: true, rooms: repository.list(), error: null);
   }
 
-  /// Follows [room] (or refreshes its stored copy).
-  Future<void> add(LiveRoom room) async {
+  /// Follows [room] (or refreshes its stored copy). A store that never
+  /// opened answers false without an exception — the write simply did not
+  /// land, and the caller's failure word names it.
+  Future<bool> add(LiveRoom room) async {
     final repository = ref.read(followRepositoryProvider).value;
-    if (repository == null) return;
+    if (repository == null) return false;
     await repository.add(room);
     await _recordSyncFavorite(room.ref.identityKey, favoritePayload(room));
+    return true;
   }
 
-  /// Unfollows the room behind [identityKey].
-  Future<void> remove(String identityKey) async {
+  /// Unfollows the room behind [identityKey]. See [add] for the false.
+  Future<bool> remove(String identityKey) async {
     final repository = ref.read(followRepositoryProvider).value;
-    if (repository == null) return;
+    if (repository == null) return false;
     await repository.remove(identityKey);
     await _recordSyncDelete(identityKey);
+    return true;
   }
 
   /// Hands a local favorite edit to the sync runtime's log, when the
@@ -229,13 +239,15 @@ class FollowsController extends Notifier<FollowsState> {
   }
 
   /// Replaces the local tag ids of the followed room behind [identityKey];
-  /// a room no longer followed is a no-op.
-  Future<void> setTags(String identityKey, List<String> tagIds) async {
+  /// a room no longer followed answers the same false a closed store does —
+  /// neither write can land (see [add]). A refused store write throws.
+  Future<bool> setTags(String identityKey, List<String> tagIds) async {
     final repository = ref.read(followRepositoryProvider).value;
     final room = state.rooms.where((entry) => entry.ref.identityKey == identityKey).firstOrNull;
-    if (repository == null || room == null) return;
+    if (repository == null || room == null) return false;
     final updated = room.rebuild((b) => b..local.tagIds.replace(tagIds));
     await repository.add(updated);
+    return true;
   }
 
   /// Strips [tagId] from every followed room that carries it — one write

@@ -60,29 +60,34 @@ final class _FollowTagPickerState extends ConsumerState<_FollowTagPicker> {
     return {...(followed ?? widget.room).local.tagIds};
   }
 
-  /// Runs one store write inside the busy window; a failed write says so
-  /// here once, and the checkboxes snap back with the store. The guard
-  /// lives here, not at the entries: the remove row's confirm can resolve
-  /// while a toggle write is still in flight, and two writes interleaved
-  /// would write a removed tag back from a stale snapshot.
-  Future<void> _write(Future<void> Function() change) async {
+  /// Runs one store write inside the busy window; a write that throws —
+  /// or one that answers false, the word a never-opened store no-ops
+  /// into — says so here once, and the checkboxes snap back with the
+  /// store. The guard lives here, not at the entries: the remove row's
+  /// confirm can resolve while a toggle write is still in flight, and two
+  /// writes interleaved would write a removed tag back from a stale
+  /// snapshot.
+  Future<void> _write(Future<bool> Function() change) async {
     if (_busy) return;
     setState(() => _busy = true);
+    var ok = false;
     try {
-      await change();
+      ok = await change();
     } on Object {
-      if (mounted) showDsToast(context: context, title: context.t.settings.tagSaveFailed, status: DsStatus.danger);
+      ok = false;
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+    if (!ok && mounted) showDsToast(context: context, title: context.t.settings.tagSaveFailed, status: DsStatus.danger);
   }
 
   /// The write side of a toggle, for a caller already inside the busy
-  /// window (adding a tag joins the room to it in the same window).
-  Future<void> _join(String tagId) async {
+  /// window (adding a tag joins the room to it in the same window). The
+  /// verb's bool rides out to the busy window's speak.
+  Future<bool> _join(String tagId) async {
     final current = _selectedOf(ref.read(followsProvider).rooms);
     final next = current.contains(tagId) ? (current..remove(tagId)) : (current..add(tagId));
-    await ref.read(followsProvider.notifier).setTags(widget.room.ref.identityKey, next.toList());
+    return await ref.read(followsProvider.notifier).setTags(widget.room.ref.identityKey, next.toList());
   }
 
   Future<void> _toggle(String tagId) async {
@@ -100,13 +105,13 @@ final class _FollowTagPickerState extends ConsumerState<_FollowTagPicker> {
     if (_busy) return;
     await _write(() async {
       final tag = await ref.read(followTagsProvider.notifier).add(word);
-      if (!mounted) return;
+      if (!mounted) return true;
       if (tag == null) {
         showDsToast(context: context, title: t.favorites.tagExists);
-        return;
+        return true;
       }
       _field.clear();
-      await _join(tag.id);
+      return await _join(tag.id);
     });
   }
 
@@ -124,7 +129,10 @@ final class _FollowTagPickerState extends ConsumerState<_FollowTagPicker> {
       destructive: true,
     );
     if (!confirmed || !mounted) return;
-    await _write(() => ref.read(followTagsProvider.notifier).remove(tag.id));
+    await _write(() async {
+      await ref.read(followTagsProvider.notifier).remove(tag.id);
+      return true;
+    });
   }
 
   @override

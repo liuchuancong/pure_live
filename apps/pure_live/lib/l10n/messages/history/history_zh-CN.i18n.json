@@ -10,6 +10,7 @@
   "recordCount": "已记录 {count: int} / 上限 {limit: int} 条",
   "recordCountUnlimited": "已记录 {count: int} 条 · 不设上限",
   "filter": "筛选",
+  "filterWithCount": "筛选（{count: int}）",
   "filterPanelTitle": "筛选观看记录",
   "filterKeyword": "关键词",
   "filterHint": "按标题、主播、房间号或平台筛选",

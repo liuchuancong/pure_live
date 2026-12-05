@@ -96,14 +96,18 @@ final class RoomCardMenu extends ConsumerWidget {
   /// so once here — every feed's menu shares this one path.
   Future<void> _toggleFollow(BuildContext context, WidgetRef ref, bool followed) async {
     final t = context.t;
+    var ok = false;
     try {
-      if (followed) {
-        await ref.read(followsProvider.notifier).remove(room.ref.identityKey);
-      } else {
-        await ref.read(followsProvider.notifier).add(room);
-      }
+      ok = followed
+          ? await ref.read(followsProvider.notifier).remove(room.ref.identityKey)
+          : await ref.read(followsProvider.notifier).add(room);
     } on Object {
-      if (context.mounted) showDsToast(context: context, title: t.favorites.followFailed, status: DsStatus.danger);
+      ok = false;
+    }
+    if (!ok && context.mounted) {
+      // A store that never opened no-ops without an exception: its false
+      // speaks with the same word a refused write raises.
+      showDsToast(context: context, title: t.favorites.followFailed, status: DsStatus.danger);
     }
   }
 
@@ -122,9 +126,16 @@ final class RoomCardMenu extends ConsumerWidget {
       // The dialog's answer arrives past the host's possible disposal:
       // touching ref after that throws before the picker's guard ever runs.
       if (!follow || !context.mounted) return;
+      var ok = false;
       try {
-        await ref.read(followsProvider.notifier).add(room);
+        ok = await ref.read(followsProvider.notifier).add(room);
       } on Object {
+        ok = false;
+      }
+      // The false a closed store answers and the throw a refused write
+      // raises say the same thing here: the tags' host room never came to
+      // be, so the picker must not open over an unfollowed room.
+      if (!ok) {
         if (context.mounted) {
           showDsToast(context: context, title: t.favorites.followFailed, status: DsStatus.danger);
         }
