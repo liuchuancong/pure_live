@@ -4097,6 +4097,9 @@ class Translations$multiview$zh_CN {
 	/// zh-CN: '格子已满，先关闭一格再添加'
 	String get wallFull => '格子已满，先关闭一格再添加';
 
+	/// zh-CN: '墙的改动没有保存，请重试'
+	String get wallSaveFailed => '墙的改动没有保存，请重试';
+
 	/// zh-CN: '有声格子'
 	String get audibleFocus => '有声格子';
 
@@ -7108,6 +7111,9 @@ class Translations$recorder$zh_CN {
 
 	/// zh-CN: '删除失败，请重试'
 	String get deleteFailed => '删除失败，请重试';
+
+	/// zh-CN: '保存失败，请重试'
+	String get saveFailed => '保存失败，请重试';
 
 	/// zh-CN: '进行中'
 	String get runningTitle => '进行中';
@@ -16504,6 +16510,7 @@ extension on Translations {
 			'multiview.searchHint' => '搜索直播间添加到当前格子',
 			'multiview.addRoom' => '添加直播间',
 			'multiview.wallFull' => '格子已满，先关闭一格再添加',
+			'multiview.wallSaveFailed' => '墙的改动没有保存，请重试',
 			'multiview.audibleFocus' => '有声格子',
 			'multiview.setAudible' => '设为有声',
 			'multiview.danmakuHint' => '弹幕显示在有声的格子上',
@@ -16583,9 +16590,9 @@ extension on Translations {
 			'music.uiBlurredBackdropDesc' => '播放详情页以当前歌曲的封面放大模糊作为背景',
 			'music.playerMode' => '默认播放器模式',
 			'music.playerModeDesc' => '播放页打开时舞台的样子：封面卡片，或只让歌词占满舞台；播放页里可以随时切换。',
-			'music.playerModeSwitch' => '播放器模式',
 			_ => null,
 		} ?? switch (path) {
+			'music.playerModeSwitch' => '播放器模式',
 			'music.playerModeStandard' => '标准',
 			'music.playerModeCover' => '封面',
 			'music.playerModeLyrics' => '歌词',
@@ -17097,9 +17104,9 @@ extension on Translations {
 			'music.eqFxWidthDesc' => 'stereotools 抬高侧声道电平，中央声像不动。',
 			'music.eqFxSurround' => '环境声场',
 			'music.eqFxSurroundDesc' => 'haas 交叉延迟伪环绕。',
-			'music.eqFxDynamics' => '动态压缩与限幅',
 			_ => null,
 		} ?? switch (path) {
+			'music.eqFxDynamics' => '动态压缩与限幅',
 			'music.eqFxDynamicsDesc' => 'acompressor 平滑峰值，alimiter 守住输出上限。',
 			'music.eqFxReverb' => '混响',
 			'music.eqFxReverbDesc' => 'aecho 回声叠加，铺出房间混响尾音。',
@@ -17494,6 +17501,7 @@ extension on Translations {
 			'recorder.deleteTitle' => ({required String name}) => '删除“${name}”？',
 			'recorder.deleteBody' => '只删除这条录制任务记录，已保存的视频文件不会被删除。',
 			'recorder.deleteFailed' => '删除失败，请重试',
+			'recorder.saveFailed' => '保存失败，请重试',
 			'recorder.runningTitle' => '进行中',
 			'recorder.libraryTitle' => '录像库',
 			'recorder.librarySummary' => ({required int count, required String size}) => '${count} 条 · ${size}',
@@ -17610,10 +17618,10 @@ extension on Translations {
 			'recorder.scheduleEndTitle' => '结束时间',
 			'recorder.scheduleOvernightHint' => '结束早于开始时按跨午夜处理；开始与结束相同视为全天。',
 			'recorder.scheduleStopAtEnd' => '窗口结束时停止录制',
-			'recorder.scheduleStopAtEndDesc' => '关闭时，窗口结束仍在录制的任务会继续录到流结束。',
-			'recorder.scheduleEveryDay' => '每天',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.scheduleStopAtEndDesc' => '关闭时，窗口结束仍在录制的任务会继续录到流结束。',
+			'recorder.scheduleEveryDay' => '每天',
 			'recorder.scheduleWorkdays' => '工作日',
 			'recorder.scheduleWeekend' => '周末',
 			'recorder.scheduleDayMon' => '一',
@@ -18124,10 +18132,10 @@ extension on Translations {
 			'settings.sitesShowAll' => '全部打开',
 			'settings.sitesHideAll' => '全部关闭',
 			'settings.sitesReset' => '重置',
-			'settings.sitesResetDesc' => '显示、顺序与首选平台都回到应用自带的默认。',
-			'settings.sitesGroupList' => '平台',
 			_ => null,
 		} ?? switch (path) {
+			'settings.sitesResetDesc' => '显示、顺序与首选平台都回到应用自带的默认。',
+			'settings.sitesGroupList' => '平台',
 			'settings.aboutVersion' => '版本',
 			'settings.aboutProject' => '项目主页',
 			'settings.aboutLicense' => '开源许可',
@@ -18638,10 +18646,10 @@ extension on Translations {
 			'settings.audioOutput' => '音频输出驱动（--ao）',
 			'settings.audioOutputAuto' => '自动（引擎按平台挑选，推荐）',
 			'settings.audioOutputAudiotrack' => 'AudioTrack（Android 系统混音器，推荐）',
-			'settings.audioOutputAaudio' => 'AAudio（Android 8.0+，低延迟）',
-			'settings.audioOutputOpensles' => 'OpenSL ES（Android 旧通道，兼容用）',
 			_ => null,
 		} ?? switch (path) {
+			'settings.audioOutputAaudio' => 'AAudio（Android 8.0+，低延迟）',
+			'settings.audioOutputOpensles' => 'OpenSL ES（Android 旧通道，兼容用）',
 			'settings.audioOutputAudiounit' => 'AudioUnit（iOS / macOS）',
 			'settings.audioOutputWasapi' => 'WASAPI（Windows 默认通道，推荐）',
 			'settings.audioOutputWin32' => 'win32（waveOut 旧通道）',
@@ -19152,10 +19160,10 @@ extension on Translations {
 			'settings.roomCardShowCoverTitle' => '房间分区',
 			'settings.roomCardShowStatus' => '直播状态',
 			'settings.roomCardShowAvatar' => '主播头像',
-			'settings.roomCardShowAnchor' => '主播名称',
-			'settings.roomCardShowPlatform' => '平台显示',
 			_ => null,
 		} ?? switch (path) {
+			'settings.roomCardShowAnchor' => '主播名称',
+			'settings.roomCardShowPlatform' => '平台显示',
 			'settings.roomCardShowAudience' => '热度',
 			'settings.roomCardReplay' => '回放',
 			'settings.roomCardResetCurrent' => '恢复默认显示',
@@ -19666,10 +19674,10 @@ extension on Translations {
 			'vod.regionTech' => '科技数码',
 			'vod.regionNews' => '资讯',
 			'vod.regionFood' => '美食',
-			'vod.regionAutomotive' => '汽车',
-			'vod.regionFashion' => '时尚美妆',
 			_ => null,
 		} ?? switch (path) {
+			'vod.regionAutomotive' => '汽车',
+			'vod.regionFashion' => '时尚美妆',
 			'vod.regionSports' => '体育运动',
 			'vod.regionAnimals' => '动物',
 			'vod.search' => '搜索',

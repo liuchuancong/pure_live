@@ -450,6 +450,14 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
     if (_shouldFloatOnExit) _leaveToFloating = true;
   }
 
+  @override
+  void didPopNext() {
+    // Fully uncovered again: the player page that covered this one took the
+    // fire slot down with it, and this page owns the timer's fire from here
+    // (a callback registration only — no countdown rides on it).
+    if (mounted) _sleepTimerNotifier.onFire_ = _onSleepFire;
+  }
+
   /// Whether this leave should hand the live handle to the floating player.
   /// A room window's own close, a fullscreen/PiP exit and an already stopped
   /// room are not handoffs.
@@ -512,7 +520,12 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
     _slowTimer?.cancel();
     if (isCurrentOwner) {
       unawaited(_screenAwake.disable().catchError((Object _) {}));
-      _sleepTimerNotifier.onFire_ = null;
+      // The fire slot is one callback on the app-scope timer, and a room
+      // page this one was replaced by arms its own before this late dispose
+      // runs: only take the slot down when it still holds this page's word.
+      if (identical(_sleepTimerNotifier.onFire_, _onSleepFire)) {
+        _sleepTimerNotifier.onFire_ = null;
+      }
       _writeAfterFrame(() => _sleepTimerNotifier.start(null));
     }
     // The handoff needs a living room: a window closed a moment ago (its

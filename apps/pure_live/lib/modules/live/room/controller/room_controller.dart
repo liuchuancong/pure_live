@@ -1993,20 +1993,19 @@ final class RoomController extends Notifier<RoomState> {
     return await engine.start(task, recordLine, room: room, danmaku: danmaku, allowCreate: true);
   }
 
-  /// Follows or unfollows the room.
-  Future<void> toggleFollow() async {
+  /// Follows or unfollows the room. Answers whether the write landed: a
+  /// store that never opened no-ops with a false, and the follow faces'
+  /// shared door turns that false into the failure word.
+  Future<bool> toggleFollow() async {
     final room = state.room;
-    if (room == null) return;
+    if (room == null) return false;
     final key = room.ref.identityKey;
     final follows = ref.read(followsProvider.notifier);
-    if (followed) {
-      await follows.remove(key);
-    } else {
-      await follows.add(room);
-    }
+    final ok = followed ? await follows.remove(key) : await follows.add(room);
     // The follow state lives in another controller; wake a rebuild. A room
     // left mid-toggle must not write a closed notifier.
     if (ref.mounted) state = _with();
+    return ok;
   }
 
   /// The quality a room opens on: the viewer's preferred tier at an exact

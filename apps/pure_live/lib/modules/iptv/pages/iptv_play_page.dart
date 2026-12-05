@@ -20,6 +20,7 @@ import 'package:pure_live/app/windows/tray/tray_playback_binding.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/iptv/controllers/iptv_browse_settings.dart' show iptvBrowseSettingsProvider;
+import 'package:pure_live/modules/iptv/controllers/iptv_channel_selection.dart' show iptvChannelSelectionProvider;
 import 'package:pure_live/modules/iptv/controllers/iptv_controller.dart' show iptvChannelsProvider, iptvLibraryProvider;
 import 'package:pure_live/modules/iptv/controllers/iptv_now_playing.dart'
     show IptvNowPlayingController, iptvNowPlayingProvider;
@@ -454,6 +455,10 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
     if (_routeCoverDepth > 0) _routeCoverDepth--;
     if (_routeCoverDepth > 0) return;
     _routeCovered = false;
+    // Fully uncovered again: the player page that covered this one took the
+    // fire slot down with it, and this page owns the timer's fire from here
+    // (a callback registration only — no countdown rides on it).
+    _sleepTimerNotifier.onFire_ = _onSleepFire;
     // A reconnect attempt scheduled while covered died at the covered gate:
     // its timer fired blind (the waiting strip stays up with no timer behind
     // it) or its failure was swallowed (no strip and no card at all — the
@@ -598,7 +603,12 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
     _failures = null;
     _geometry = null;
     _audioNotifier.release(AudioOwner(AudioOwnerKind.iptv, _channel?.id ?? widget.channelId));
-    _sleepTimerNotifier.onFire_ = null;
+    // The fire slot is one callback on the app-scope timer, and a page this
+    // one replaced arms its own before this late dispose runs: only take
+    // the slot down when it still holds this page's word.
+    if (identical(_sleepTimerNotifier.onFire_, _onSleepFire)) {
+      _sleepTimerNotifier.onFire_ = null;
+    }
     Timer.run(() => _sleepTimerNotifier.start(null));
     WidgetsBinding.instance.removeObserver(this);
     _backgroundGate?.dispose();
@@ -1112,6 +1122,14 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
       _channel = channel;
       _skipInitialCatchup = true;
     });
+    // The embedded switch answers the host's now-playing follow in the
+    // selection's own words: the follow re-points the selection at whatever
+    // is on air, and one still naming the old channel is what turns that
+    // follow into a demotion that swaps this playing pane for the quiet
+    // door about a second in (see iptv_page's listenManual).
+    if (widget.embedded) {
+      ref.read(iptvChannelSelectionProvider.notifier).select(channel.id, play: true);
+    }
     unawaited(_open());
   }
 
@@ -1283,7 +1301,10 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
     if (widget.embedded) {
       // The embedded pane switches in place (see _switchTo): the host page
       // stays, and the named channel opens on its replay right here — a
-      // route replacement would throw the browser away.
+      // route replacement would throw the browser away. The selection sync
+      // rides along for the same reason: an on-air channel the selection
+      // does not name is a demotion waiting for the now-playing follow.
+      ref.read(iptvChannelSelectionProvider.notifier).select(channel.id, play: true);
       unawaited(_playCatchup(programme));
       return;
     }

@@ -3,6 +3,39 @@
 > 规则：涉及金额、权限、数据一致性、数据迁移、业务规则变更的问题只记录、不自动修改；
 > 或经判断属刻意设计、改动收益低于风险的事项，留待人工决策。
 
+## 2026-12-06 轮次 C（第十循环）：recorder 两条（存疑，只记录）
+
+1. **`acquireFinalizeLock` 在 `lock()` 成功后、return 前的写窗抛错会让句柄不关，该 take 的锁在本进程存续期内永久被占**
+   - 位置：`apps/pure_live/lib/modules/live/recorder/engine/recording_finalize_lock.dart:22-36`
+     （`lock()` 成功后的 `setPosition/truncate/writeString/flush` 四步若抛 FileSystemException，
+     外层 catch 返回 null 但不关闭已锁句柄）。
+   - 现象：该 take 的 `hasLiveFinalizeLock` 恒 true、后续 `acquire` 恒 null，行卡 postProcessing
+     直至应用重启；重试入口被隐藏（`retryFinalize` 首行 busy 门）、取消按钮点了零反馈
+     （`_cancelProcessing` 对 false 静默 return），清障只靠启动期一次 `_recoverStaleProcessing`。
+     触发需恰好 ENOSPC/EIO 落在这四步（概率低）。姊妹实现 `acquireRecordingClaim`
+     （recording_claim.dart:36-43）open 后仅一步锁、无此窗。
+   - 未自动修改的原因：修法是失败路径补 close（或先写后锁），属文件锁协议的错误路径设计，
+     涉与 `retryFinalize` busy 门、跨窗口锁语义的联动推演；盲改需核对 `hasLiveFinalizeLock`
+     两个消费方。留人工决策后再动。连带未动：`_cancelProcessing` 对 false 补 info toast
+     （治标——根因是上面的锁永占与跨窗口死锁行）。
+
+2. **`recording_repository._isWithin` 用大小写敏感的前缀比对判断 take 是否在录制根目录内（Windows 误判）**
+   - 位置：`apps/pure_live/lib/modules/live/recorder/data/recording_repository.dart:372-388`。
+   - 现象：Windows 不区分路径大小写；用户经存储页以不同大小写重选同一根目录（或盘符大小写
+     变化）时，全部 settled take 被误判 stranded，「并入」行出现并执行一次同目录改名——数据
+     无损（rename 到原位），但计数与行重写是纯噪音。
+   - 未自动修改的原因：按平台做大小写不敏感比对（Windows/`equalsIgnore_case` 前缀 + 归一）
+     改变 stranded 判定口径，涉跨平台路径语义；macOS/Linux 保留区分大小写。留人工裁决后再动。
+
+3. **room_chat_feed「以下为新消息」边界标记疑似差一行（观察记录，静态无法判定）**
+   - 位置：`apps/pure_live/lib/modules/live/room/chat/room_chat_feed.dart:326-348`（reversed
+     列表 index 0 是最底部的最新已持有行，标记以 `[mark, line]` 渲染在该行上方——紧贴标记下方
+     视觉上是最后一条已读行而非新到消息；对照 Telegram/B 站未读分割线惯例应画在最后已读行之下）。
+   - 现象：注释自述「everything below it is exactly what arrived」与渲染不符；缓解因素：标记
+     仅在滚回底部过渡瞬间可见（offset≤2 即恢复跟随清掉标记），机制历经多轮巡检未被打扰。
+   - 未自动修改的原因：无法静态判定是接缝代理的有意形状还是差一行；改 `[line, mark]` 需运行时
+     目验。留实测后再判。
+
 ## 2026-12-06 轮次 F（第八循环）：danmaku 一项
 
 1. **`danmakuShowGifts`（礼物飞行动画开关）偏好死链——有 provider、有持久化、有消费方、入备份，但全仓零写入 UI（用户不可达）**

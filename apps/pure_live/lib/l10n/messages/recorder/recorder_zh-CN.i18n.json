@@ -103,6 +103,7 @@
   "deleteTitle": "删除“{name: String}”？",
   "deleteBody": "只删除这条录制任务记录，已保存的视频文件不会被删除。",
   "deleteFailed": "删除失败",
+  "saveFailed": "保存失败，请重试",
   "runningTitle": "进行中",
   "libraryTitle": "录像库",
   "librarySummary": "{count: int} 条 · {size: String}",

@@ -107,6 +107,10 @@ final class _RoomChatPanelState extends ConsumerState<RoomChatPanel> {
   /// What the chat tab holds that the viewer has not seen, worn as its badge.
   int _unread = 0;
 
+  /// The room the mark and the badge were counted on, so an in-place room
+  /// switch resets them instead of carrying the old room's count over.
+  String? _unreadRoomKey;
+
   /// Arrivals while the viewer is on another tab. The panel counts them, not the
   /// list, which is disposed the moment another tab is picked — a count kept
   /// there would reset at exactly the moment it matters.
@@ -163,6 +167,19 @@ final class _RoomChatPanelState extends ConsumerState<RoomChatPanel> {
   Widget build(BuildContext context) {
     final t = context.t;
     final colors = DsTheme.colorsOf(context);
+    // The read mark and the badge belong to the room they were counted on:
+    // this panel is const in the layout, so an in-place room switch (the
+    // portrait swipe, the TV step) reuses this state — the old room's
+    // unread count would ride into the new room as the fallback the
+    // cleared feed cannot count past, and hang there. The record tab
+    // resets its pick the same way.
+    final room = ref.watch(roomProvider.select((state) => state.room));
+    final identity = room?.ref.identityKey;
+    if (identity != _unreadRoomKey) {
+      _unreadRoomKey = identity;
+      _lastReadId = null;
+      _unread = 0;
+    }
     // The super chat tab stays for every room, as the reference's chat
     // panel does, because a membership or a subscription can arrive where
     // the platform keeps no board.

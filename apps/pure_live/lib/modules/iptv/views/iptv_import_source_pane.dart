@@ -2,7 +2,10 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_iptv/live_iptv.dart' show XtreamAccount;
+import 'package:live_platform/live_platform.dart' show FormFactor;
+import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/modules/iptv/controllers/iptv_import_flow.dart';
 
 /// The inputs an import page owns: its text controllers, what the clipboard
@@ -173,6 +176,11 @@ final class _OriginInputs extends ConsumerWidget {
     final hint = theme.typography.small.copyWith(color: colors.textMuted);
     final guide = flow.kind == IptvImportKind.guide;
     final reading = flow.step == IptvImportStep.reading;
+    // A TV build reads these fields as text until OK: a live field under the
+    // focus eats the remote's arrows for caret moves, and an autofocus one
+    // grabs the walk the moment its origin strip is switched to (search_page's
+    // same split).
+    final tv = ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv;
     Widget previewButton({VoidCallback? onPressed}) => Align(
       alignment: AlignmentDirectional.centerEnd,
       child: DsButton(
@@ -187,16 +195,25 @@ final class _OriginInputs extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: DsSpace.s12,
         children: [
-          DsTextField(
-            controller: inputs.link,
-            enabled: !busy,
-            autofocus: true,
-            clearable: true,
-            keyboardType: TextInputType.url,
-            placeholder: guide ? t.iptv.epgSourceHint : t.iptv.playlistUrlHint,
-            semanticLabel: guide ? t.iptv.epgSourceHint : t.iptv.playlistUrl,
-            onSubmitted: (_) => inputs.onPreview(),
-          ),
+          if (tv)
+            TvInputField(
+              controller: inputs.link,
+              autofocus: true,
+              placeholder: guide ? t.iptv.epgSourceHint : t.iptv.playlistUrlHint,
+              semanticLabel: guide ? t.iptv.epgSourceHint : t.iptv.playlistUrl,
+              onSubmitted: (_) => inputs.onPreview(),
+            )
+          else
+            DsTextField(
+              controller: inputs.link,
+              enabled: !busy,
+              autofocus: true,
+              clearable: true,
+              keyboardType: TextInputType.url,
+              placeholder: guide ? t.iptv.epgSourceHint : t.iptv.playlistUrlHint,
+              semanticLabel: guide ? t.iptv.epgSourceHint : t.iptv.playlistUrl,
+              onSubmitted: (_) => inputs.onPreview(),
+            ),
           Text(t.iptv.importLinkHint, style: hint),
           previewButton(onPressed: inputs.onPreview),
         ],
@@ -243,27 +260,49 @@ final class _OriginInputs extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: DsSpace.s12,
         children: [
-          DsTextField(
-            controller: inputs.xtreamServer,
-            enabled: !busy,
-            autofocus: true,
-            keyboardType: TextInputType.url,
-            placeholder: t.iptv.importXtreamServerHint,
-            semanticLabel: t.iptv.importXtreamServer,
-          ),
-          DsTextField(
-            controller: inputs.xtreamUser,
-            enabled: !busy,
-            placeholder: t.iptv.importXtreamUser,
-            semanticLabel: t.iptv.importXtreamUser,
-          ),
-          DsTextField(
-            controller: inputs.xtreamPassword,
-            enabled: !busy,
-            obscureText: true,
-            placeholder: t.iptv.importXtreamPassword,
-            semanticLabel: t.iptv.importXtreamPassword,
-          ),
+          if (tv)
+            TvInputField(
+              controller: inputs.xtreamServer,
+              autofocus: true,
+              placeholder: t.iptv.importXtreamServerHint,
+              semanticLabel: t.iptv.importXtreamServer,
+            )
+          else
+            DsTextField(
+              controller: inputs.xtreamServer,
+              enabled: !busy,
+              autofocus: true,
+              keyboardType: TextInputType.url,
+              placeholder: t.iptv.importXtreamServerHint,
+              semanticLabel: t.iptv.importXtreamServer,
+            ),
+          if (tv)
+            TvInputField(
+              controller: inputs.xtreamUser,
+              placeholder: t.iptv.importXtreamUser,
+              semanticLabel: t.iptv.importXtreamUser,
+            )
+          else
+            DsTextField(
+              controller: inputs.xtreamUser,
+              enabled: !busy,
+              placeholder: t.iptv.importXtreamUser,
+              semanticLabel: t.iptv.importXtreamUser,
+            ),
+          if (tv)
+            TvInputField(
+              controller: inputs.xtreamPassword,
+              placeholder: t.iptv.importXtreamPassword,
+              semanticLabel: t.iptv.importXtreamPassword,
+            )
+          else
+            DsTextField(
+              controller: inputs.xtreamPassword,
+              enabled: !busy,
+              obscureText: true,
+              placeholder: t.iptv.importXtreamPassword,
+              semanticLabel: t.iptv.importXtreamPassword,
+            ),
           Text(t.iptv.importXtreamNote, style: hint),
           _XtreamStatus(flow: flow),
           Wrap(

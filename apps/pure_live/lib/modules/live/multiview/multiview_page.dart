@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart' show GoRouterHelper;
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
+import 'package:live_platform/live_platform.dart' show FormFactor;
 import 'package:live_sites/live_sites.dart'
     show LivePlayQuality, LiveRoom, LiveRoomRefIdentity, LiveSearchTarget, LiveSite, LiveSiteRegistry, RoomContent;
 import 'package:media_core/media_core.dart' show MediaPlayerView;
@@ -113,7 +114,13 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
       await _assignCapped(target, room);
       return;
     }
-    final result = await ref.read(multiviewProvider.notifier).addRoom(room, maxPanes: _deviceMaxPanes);
+    final MultiviewAddResult result;
+    try {
+      result = await ref.read(multiviewProvider.notifier).addRoom(room, maxPanes: _deviceMaxPanes);
+    } on Object catch (error) {
+      _wallWriteFailed('wall room add failed', error);
+      return;
+    }
     if (!mounted) return;
     if (result.slot == null) {
       showDsToast(context: context, title: context.t.multiview.wallFull, status: DsStatus.warning);
@@ -142,7 +149,31 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
       showDsToast(context: context, title: context.t.multiview.wallFull, status: DsStatus.warning);
       return;
     }
-    await ref.read(multiviewProvider.notifier).assign(slot, room);
+    try {
+      await ref.read(multiviewProvider.notifier).assign(slot, room);
+    } on Object catch (error) {
+      _wallWriteFailed('wall room assign failed', error);
+    }
+  }
+
+  /// A wall write that refused says so once here: the tap having no effect
+  /// at all says nothing, and the error would otherwise unhandled() into
+  /// the zone (the decline path's same word).
+  void _wallWriteFailed(String what, Object error) {
+    appLog.forCategory('multiview').warning(what, fields: {'error': '$error'});
+    if (mounted) {
+      showDsToast(context: context, title: context.t.multiview.wallSaveFailed, status: DsStatus.danger);
+    }
+  }
+
+  /// The fire-and-forget wall verbs' one door: the same word as
+  /// [_wallWriteFailed], for the writes nothing awaits.
+  Future<void> _wallWrite(String what, Future<void> Function() action) async {
+    try {
+      await action();
+    } on Object catch (error) {
+      _wallWriteFailed(what, error);
+    }
   }
 
   @override
@@ -301,7 +332,8 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
       onClearSlot: _clearSlot,
       onSwapStart: (slot) => setState(() => _swapSource = slot),
       onSwapTap: _handleSwapTap,
-      onSwapDrop: (from, to) => unawaited(ref.read(multiviewProvider.notifier).swapSlots(from, to)),
+      onSwapDrop: (from, to) =>
+          unawaited(_wallWrite('wall swap failed', () => ref.read(multiviewProvider.notifier).swapSlots(from, to))),
       onDropRoom: (slot, room) => unawaited(_dropRoomIntoSlot(slot, room)),
       onFillLiveFollows: () => unawaited(_fillLiveFollows()),
       onOpenPicker: _openMultiPicker,
@@ -350,7 +382,9 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
                       _pickingSlot = null;
                     }
                   });
-                  unawaited(ref.read(multiviewProvider.notifier).setLayout(arrangement));
+                  unawaited(
+                    _wallWrite('wall layout failed', () => ref.read(multiviewProvider.notifier).setLayout(arrangement)),
+                  );
                 },
                 onPickForSelected: () {
                   if (selected != null) _pickForSlot(selected);
@@ -482,7 +516,16 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
     if (at < 0) return;
     final platform = room?.ref.platform ?? key.substring(0, at);
     final roomId = room?.ref.roomId ?? key.substring(at + 1);
-    final playback = ref.read(multiviewPlaybackProvider.notifier)..setActive(active: false);
+    // A desktop room window (the shell's default) leaves this wall on
+    // screen and ticking — the opener returns without covering this page.
+    // Releasing the wall first tore every pane down and rebuilt it for
+    // nothing (per-pane quality, volume, mute all lost); only the in-app
+    // push actually covers the wall, and only that push releases first.
+    // The opener's own window decision, mirrored.
+    final desktop = ref.read(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.desktop;
+    final windowed = desktop && ref.read(roomWindowsProvider) && ref.read(secondaryWindowsProvider) != null;
+    final playback = ref.read(multiviewPlaybackProvider.notifier);
+    if (!windowed) playback.setActive(active: false);
     await openRoom(context, platform: platform, roomId: roomId, room: room);
     if (!mounted) return;
     playback.setActive(active: TickerMode.valuesOf(context).enabled);
@@ -492,14 +535,14 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
     setState(() {
       if (_swapSource == index) _swapSource = null;
     });
-    unawaited(ref.read(multiviewProvider.notifier).clearSlot(index));
+    unawaited(_wallWrite('wall slot clear failed', () => ref.read(multiviewProvider.notifier).clearSlot(index)));
   }
 
   void _handleSwapTap(int index) {
     final source = _swapSource;
     setState(() => _swapSource = null);
     if (source == null || source == index) return;
-    unawaited(ref.read(multiviewProvider.notifier).swapSlots(source, index));
+    unawaited(_wallWrite('wall swap failed', () => ref.read(multiviewProvider.notifier).swapSlots(source, index)));
   }
 
   Future<void> _dropRoomIntoSlot(int slot, LiveRoom room) async {
@@ -629,7 +672,7 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
     final slots = ref.read(multiviewProvider).slots;
     final key = room.ref.identityKey;
     if (slots.contains(key)) {
-      await controller.removeRoomByKey(key);
+      await _wallWrite('wall room remove failed', () => controller.removeRoomByKey(key));
       return;
     }
     _playbackNotifier.rememberRoom(room);
@@ -696,7 +739,7 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
       _swapSource = null;
       _immersive = false;
     });
-    await ref.read(multiviewProvider.notifier).clearAll();
+    await _wallWrite('wall clear-all failed', () => ref.read(multiviewProvider.notifier).clearAll());
   }
 
   int? _nextFreeSlot(int after) {

@@ -265,12 +265,15 @@ final class _MultiviewToolbar extends ConsumerWidget {
                   const Spacer(),
                   ?muteButton,
                   more,
-                  DsButton.icon(
-                    variant: DsButtonVariant.primary,
-                    size: DsSize.sm,
-                    semanticLabel: t.multiview.addRoom,
-                    onPressed: onTogglePicker,
-                    icon: const DsIcon(DsIcons.plus, size: 15),
+                  DsTooltip(
+                    message: t.multiview.addRoom,
+                    child: DsButton.icon(
+                      variant: DsButtonVariant.primary,
+                      size: DsSize.sm,
+                      semanticLabel: t.multiview.addRoom,
+                      onPressed: onTogglePicker,
+                      icon: const DsIcon(DsIcons.plus, size: 15),
+                    ),
                   ),
                 ],
               ),

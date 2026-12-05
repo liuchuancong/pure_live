@@ -64,7 +64,7 @@ final class ArchivePlayerPage extends ConsumerStatefulWidget {
   ConsumerState<ArchivePlayerPage> createState() => _ArchivePlayerPageState();
 }
 
-final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> with WidgetsBindingObserver {
+final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> with WidgetsBindingObserver, RouteAware {
   PlayerHandle? _handle;
 
   ArchivePlaybackController? _controller;
@@ -178,6 +178,11 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
   /// recording, and leaving disarms it.
   late final SleepTimerController _sleepTimerNotifier;
 
+  /// The route this page watches, so a covering player page popping off
+  /// hands the sleep timer's fire back ([_onSleepFire]).
+  RouteObserver<ModalRoute<void>>? _routeObserver;
+  ModalRoute<void>? _observedRoute;
+
   /// The presentation mode, followed through a manual listener for the same
   /// reason: the leaving page reads its own field, not `ref`.
   PresentationMode _presentationMode = PresentationMode.normal;
@@ -251,6 +256,29 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(_start());
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route is ModalRoute<void> && route != _observedRoute) {
+      // The field is not promoted by flow analysis, so name the type.
+      // ignore: omit_local_variable_types
+      final RouteObserver<ModalRoute<void>> observer = _routeObserver ?? ref.read(routeObserverProvider);
+      _routeObserver = observer;
+      observer.unsubscribe(this);
+      _observedRoute = route;
+      observer.subscribe(this, route);
+    }
+  }
+
+  @override
+  void didPopNext() {
+    // Fully uncovered again: the player page that covered this one took the
+    // fire slot down with it, and this page owns the timer's fire from here
+    // (a callback registration only — no countdown rides on it).
+    if (mounted && !_disposed) _sleepTimerNotifier.onFire_ = _onSleepFire;
   }
 
   /// Attaches the kernel's handle, builds the recording's own controller
@@ -519,7 +547,12 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
     // some other player happens to drop it.
     unawaited(_screenAwake.disable().catchError((Object _) {}));
     _screenHeld = false;
-    _sleepTimerNotifier.onFire_ = null;
+    // The fire slot is one callback on the app-scope timer, and a page this
+    // one replaced arms its own before this late dispose runs: only take
+    // the slot down when it still holds this page's word.
+    if (identical(_sleepTimerNotifier.onFire_, _onSleepFire)) {
+      _sleepTimerNotifier.onFire_ = null;
+    }
     Timer.run(() => _sleepTimerNotifier.start(null));
     // A page leaving while a mode owns the window takes the mode with it.
     final handle = _handle;
@@ -549,6 +582,7 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
       retirement = Future.wait<void>([retirement, kernel.release(handle.id)]).then((_) {});
     }
     widget.request?.arguments.onRetire?.call(retirement);
+    _routeObserver?.unsubscribe(this);
     WidgetsBinding.instance.removeObserver(this);
     _backgroundGate?.dispose();
     _backgroundGate = null;

@@ -1475,6 +1475,7 @@ class _Translations$multiview$en extends Translations$multiview$zh_CN {
 	@override String get searchHint => 'Search a room for the current cell';
 	@override String get addRoom => 'Add room';
 	@override String get wallFull => 'The wall is full — clear a pane first';
+	@override String get wallSaveFailed => 'The wall change was not saved. Please try again.';
 	@override String get audibleFocus => 'Audible pane';
 	@override String get setAudible => 'Make audible';
 	@override String get danmakuHint => 'Chat shows on the audible pane';
@@ -2515,6 +2516,7 @@ class _Translations$recorder$en extends Translations$recorder$zh_CN {
 	@override String deleteTitle({required String name}) => 'Delete “${name}”?';
 	@override String get deleteBody => 'This removes the task only; files already saved stay on disk.';
 	@override String get deleteFailed => 'Delete failed. Please try again.';
+	@override String get saveFailed => 'Saving failed. Please try again.';
 	@override String get runningTitle => 'In progress';
 	@override String get libraryTitle => 'Recording library';
 	@override String librarySummary({required int count, required String size}) => '${count} · ${size}';
@@ -6693,6 +6695,7 @@ extension on TranslationsEn {
 			'multiview.searchHint' => 'Search a room for the current cell',
 			'multiview.addRoom' => 'Add room',
 			'multiview.wallFull' => 'The wall is full — clear a pane first',
+			'multiview.wallSaveFailed' => 'The wall change was not saved. Please try again.',
 			'multiview.audibleFocus' => 'Audible pane',
 			'multiview.setAudible' => 'Make audible',
 			'multiview.danmakuHint' => 'Chat shows on the audible pane',
@@ -6772,9 +6775,9 @@ extension on TranslationsEn {
 			'music.uiBlurredBackdropDesc' => 'Paint the player page over the playing song\'s cover, blown up and blurred',
 			'music.playerMode' => 'Default player mode',
 			'music.playerModeDesc' => 'How the player page opens: the cover card, or the words alone. The player page switches it any time.',
-			'music.playerModeSwitch' => 'Player mode',
 			_ => null,
 		} ?? switch (path) {
+			'music.playerModeSwitch' => 'Player mode',
 			'music.playerModeStandard' => 'Standard',
 			'music.playerModeCover' => 'Cover',
 			'music.playerModeLyrics' => 'Lyrics',
@@ -7286,9 +7289,9 @@ extension on TranslationsEn {
 			'music.eqFxWidthDesc' => 'stereotools raises the side level, keeping the centre intact.',
 			'music.eqFxSurround' => 'Surround',
 			'music.eqFxSurroundDesc' => 'haas pseudo-surround from a small cross delay.',
-			'music.eqFxDynamics' => 'Compression & limiter',
 			_ => null,
 		} ?? switch (path) {
+			'music.eqFxDynamics' => 'Compression & limiter',
 			'music.eqFxDynamicsDesc' => 'acompressor evens the peaks, alimiter guards the output.',
 			'music.eqFxReverb' => 'Reverb',
 			'music.eqFxReverbDesc' => 'aecho echo layering lays down a room\'s reverb tail.',
@@ -7683,6 +7686,7 @@ extension on TranslationsEn {
 			'recorder.deleteTitle' => ({required String name}) => 'Delete “${name}”?',
 			'recorder.deleteBody' => 'This removes the task only; files already saved stay on disk.',
 			'recorder.deleteFailed' => 'Delete failed. Please try again.',
+			'recorder.saveFailed' => 'Saving failed. Please try again.',
 			'recorder.runningTitle' => 'In progress',
 			'recorder.libraryTitle' => 'Recording library',
 			'recorder.librarySummary' => ({required int count, required String size}) => '${count} · ${size}',
@@ -7799,10 +7803,10 @@ extension on TranslationsEn {
 			'recorder.scheduleEndTitle' => 'End',
 			'recorder.scheduleOvernightHint' => 'An end earlier than the start crosses midnight; equal start and end means the whole day.',
 			'recorder.scheduleStopAtEnd' => 'Stop recording at the window\'s end',
-			'recorder.scheduleStopAtEndDesc' => 'Off keeps a take running past the window until the stream ends.',
-			'recorder.scheduleEveryDay' => 'Every day',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.scheduleStopAtEndDesc' => 'Off keeps a take running past the window until the stream ends.',
+			'recorder.scheduleEveryDay' => 'Every day',
 			'recorder.scheduleWorkdays' => 'Weekdays',
 			'recorder.scheduleWeekend' => 'Weekends',
 			'recorder.scheduleDayMon' => 'Mon',
@@ -8313,10 +8317,10 @@ extension on TranslationsEn {
 			'settings.sitesShowAll' => 'Show all',
 			'settings.sitesHideAll' => 'Hide all',
 			'settings.sitesReset' => 'Reset',
-			'settings.sitesResetDesc' => 'Visibility, order and the preferred platform all return to what this build ships with.',
-			'settings.sitesGroupList' => 'Platforms',
 			_ => null,
 		} ?? switch (path) {
+			'settings.sitesResetDesc' => 'Visibility, order and the preferred platform all return to what this build ships with.',
+			'settings.sitesGroupList' => 'Platforms',
 			'settings.aboutVersion' => 'Version',
 			'settings.aboutProject' => 'Project home',
 			'settings.aboutLicense' => 'Licences',
@@ -8827,10 +8831,10 @@ extension on TranslationsEn {
 			'settings.audioOutput' => 'Audio Output Driver (--ao)',
 			'settings.audioOutputAuto' => 'Auto (engine picks per platform, recommended)',
 			'settings.audioOutputAudiotrack' => 'AudioTrack (Android mixer, recommended)',
-			'settings.audioOutputAaudio' => 'AAudio (Android 8.0+, low latency)',
-			'settings.audioOutputOpensles' => 'OpenSL ES (Android legacy)',
 			_ => null,
 		} ?? switch (path) {
+			'settings.audioOutputAaudio' => 'AAudio (Android 8.0+, low latency)',
+			'settings.audioOutputOpensles' => 'OpenSL ES (Android legacy)',
 			'settings.audioOutputAudiounit' => 'AudioUnit (iOS / macOS)',
 			'settings.audioOutputWasapi' => 'WASAPI (Windows default, recommended)',
 			'settings.audioOutputWin32' => 'win32 (waveOut, legacy)',
@@ -9341,10 +9345,10 @@ extension on TranslationsEn {
 			'settings.roomCardShowCoverTitle' => 'Room area',
 			'settings.roomCardShowStatus' => 'Live state',
 			'settings.roomCardShowAvatar' => 'Anchor avatar',
-			'settings.roomCardShowAnchor' => 'Anchor name',
-			'settings.roomCardShowPlatform' => 'Platform',
 			_ => null,
 		} ?? switch (path) {
+			'settings.roomCardShowAnchor' => 'Anchor name',
+			'settings.roomCardShowPlatform' => 'Platform',
 			'settings.roomCardShowAudience' => 'Heat',
 			'settings.roomCardReplay' => 'Replay',
 			'settings.roomCardResetCurrent' => 'Restore the default details',
@@ -9855,10 +9859,10 @@ extension on TranslationsEn {
 			'vod.regionTech' => 'Technology',
 			'vod.regionNews' => 'News',
 			'vod.regionFood' => 'Food',
-			'vod.regionAutomotive' => 'Automotive',
-			'vod.regionFashion' => 'Fashion & Beauty',
 			_ => null,
 		} ?? switch (path) {
+			'vod.regionAutomotive' => 'Automotive',
+			'vod.regionFashion' => 'Fashion & Beauty',
 			'vod.regionSports' => 'Sports',
 			'vod.regionAnimals' => 'Animals',
 			'vod.search' => 'Search',

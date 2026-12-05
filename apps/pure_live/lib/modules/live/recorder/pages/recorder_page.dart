@@ -338,7 +338,15 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
           state: RecordingTaskState.waiting,
           startedAt: now,
         );
-    await ref.read(recordingTasksProvider.notifier).add(waiting);
+    try {
+      await ref.read(recordingTasksProvider.notifier).add(waiting);
+    } on Object catch (error) {
+      // The arm never landed: it says so instead of vanishing into the
+      // zone (the delete path's same word).
+      appLog.forCategory('recorder').warning('task arm failed', fields: {'task': waiting.id, 'error': '$error'});
+      if (mounted) showDsToast(context: context, title: t.recorder.saveFailed, status: DsStatus.danger);
+      return;
+    }
     if (!mounted) return;
     showDsToast(
       context: context,
@@ -862,7 +870,14 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
       );
       return;
     }
-    await ref.read(recordingTasksProvider.notifier).add(row.copyWith(quality: picked));
+    try {
+      await ref.read(recordingTasksProvider.notifier).add(row.copyWith(quality: picked));
+    } on Object catch (error) {
+      // The pick never landed: it says so instead of vanishing into the
+      // zone (the delete path's same word).
+      appLog.forCategory('recorder').warning('quality edit failed', fields: {'task': row.id, 'error': '$error'});
+      if (mounted) showDsToast(context: context, title: t.recorder.saveFailed, status: DsStatus.danger);
+    }
   }
 
   /// Plays a library take through the entry every recording centre shares.
@@ -1215,21 +1230,29 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
       );
       return;
     }
-    await ref
-        .read(recordingTasksProvider.notifier)
-        .add(
-          current.copyWith(
-            enabled: draft.check,
-            scheduleEnabled: draft.enabled,
-            scheduleDays: days.isEmpty ? const [1, 2, 3, 4, 5, 6, 7] : days,
-            scheduleStartMinutes: draft.start,
-            scheduleEndMinutes: draft.end,
-            stopAtWindowEnd: draft.stopAtEnd,
-            checkSeconds: draft.checkSeconds,
-            checkBackoff: draft.checkBackoff,
-            maxCheckSeconds: draft.maxCheckSeconds,
-          ),
-        );
+    try {
+      await ref
+          .read(recordingTasksProvider.notifier)
+          .add(
+            current.copyWith(
+              enabled: draft.check,
+              scheduleEnabled: draft.enabled,
+              scheduleDays: days.isEmpty ? const [1, 2, 3, 4, 5, 6, 7] : days,
+              scheduleStartMinutes: draft.start,
+              scheduleEndMinutes: draft.end,
+              stopAtWindowEnd: draft.stopAtEnd,
+              checkSeconds: draft.checkSeconds,
+              checkBackoff: draft.checkBackoff,
+              maxCheckSeconds: draft.maxCheckSeconds,
+            ),
+          );
+    } on Object catch (error) {
+      // The schedule never landed: it says so instead of vanishing into
+      // the zone (the delete path's same word).
+      appLog.forCategory('recorder').warning('schedule edit failed', fields: {'task': current.id, 'error': '$error'});
+      if (mounted) showDsToast(context: context, title: context.t.recorder.saveFailed, status: DsStatus.danger);
+      return;
+    }
     if (!mounted) return;
     showDsToast(context: context, title: context.t.recorder.scheduleSaved, status: DsStatus.success);
   }
@@ -2045,20 +2068,23 @@ final class _BatchMenu extends StatelessWidget {
     return DsMenuAnchor(
       semanticLabel: t.recorder.batchMenu,
       align: DsAlign.end,
-      builder: (context, controller, child) => DsPressable(
-        semanticLabel: t.recorder.batchMenu,
-        onPressed: controller.toggle,
-        builder: (context, states, _) {
-          final hovered = states.contains(WidgetState.hovered);
-          return Padding(
-            padding: const EdgeInsets.all(DsSpace.s4),
-            child: DsIcon(
-              DsIcons.listChecks,
-              size: theme.sizes.iconSm,
-              color: hovered ? colors.text : colors.textSubtle,
-            ),
-          );
-        },
+      builder: (context, controller, child) => DsTooltip(
+        message: t.recorder.batchMenu,
+        child: DsPressable(
+          semanticLabel: t.recorder.batchMenu,
+          onPressed: controller.toggle,
+          builder: (context, states, _) {
+            final hovered = states.contains(WidgetState.hovered);
+            return Padding(
+              padding: const EdgeInsets.all(DsSpace.s4),
+              child: DsIcon(
+                DsIcons.listChecks,
+                size: theme.sizes.iconSm,
+                color: hovered ? colors.text : colors.textSubtle,
+              ),
+            );
+          },
+        ),
       ),
       items: [
         if (onStopAll case final stop?)

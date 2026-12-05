@@ -103,6 +103,7 @@
   "deleteTitle": "Delete “{name: String}”?",
   "deleteBody": "This removes the task only; files already saved stay on disk.",
   "deleteFailed": "Delete failed",
+  "saveFailed": "Saving failed. Please try again.",
   "runningTitle": "In progress",
   "libraryTitle": "Recording library",
   "librarySummary": "{count: int} · {size: String}",

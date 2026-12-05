@@ -1,3 +1,4 @@
+import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_sites/live_sites.dart';
@@ -34,5 +35,10 @@ Future<void> toggleRoomFollow(BuildContext context, WidgetRef ref) async {
   // up leaves this ref defunct, and the read would throw where the caller
   // only wanted the toggle.
   final notifier = ref.read(roomProvider.notifier);
-  await notifier.toggleFollow();
+  final ok = await notifier.toggleFollow();
+  // A store that never opened no-ops without an exception: its false speaks
+  // with the same word a refused write raises (the card menu's toggle).
+  if (!ok && context.mounted) {
+    showDsToast(context: context, title: context.t.favorites.followFailed, status: DsStatus.danger);
+  }
 }

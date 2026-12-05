@@ -34,6 +34,7 @@
   "searchHint": "搜索直播间添加到当前格子",
   "addRoom": "添加直播间",
   "wallFull": "格子已满，先关闭一格再添加",
+  "wallSaveFailed": "墙的改动没有保存，请重试",
   "audibleFocus": "有声格子",
   "setAudible": "设为有声",
   "danmakuHint": "弹幕显示在有声的格子上",

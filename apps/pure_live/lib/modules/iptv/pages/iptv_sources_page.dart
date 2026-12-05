@@ -4,10 +4,13 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_iptv/live_iptv.dart';
+import 'package:live_platform/live_platform.dart' show FormFactor;
+import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/surface/settings_widgets.dart' show SettingsChoiceRow, SettingsConfigRow;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_head_actions.dart' show PageHeadActionsScope;
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
+import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/modules/iptv/controllers/iptv_auto_update.dart';
 import 'package:pure_live/modules/iptv/controllers/iptv_controller.dart' show iptvLibraryProvider, iptvPlaylistIsRemote;
 import 'package:pure_live/modules/iptv/controllers/iptv_epg_controller.dart';
@@ -364,14 +367,27 @@ final class _IptvSourcesPageState extends ConsumerState<IptvSourcesPage> {
     ],
   );
 
-  Widget _searchField(Translations t) => DsTextField(
-    controller: _searchController,
-    clearable: true,
-    placeholder: t.iptv.sourcesSearch,
-    leading: const DsIcon(DsIcons.search, size: 16),
-    semanticLabel: t.iptv.sourcesSearch,
-    onChanged: (value) => setState(() => _query = value),
-  );
+  Widget _searchField(Translations t) {
+    // A TV build reads the field as text until OK: a live field eats the
+    // remote's arrows for caret moves and the viewer could not leave it
+    // (search_page's same split).
+    if (ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv) {
+      return TvInputField(
+        controller: _searchController,
+        placeholder: t.iptv.sourcesSearch,
+        semanticLabel: t.iptv.sourcesSearch,
+        onChanged: (value) => setState(() => _query = value),
+      );
+    }
+    return DsTextField(
+      controller: _searchController,
+      clearable: true,
+      placeholder: t.iptv.sourcesSearch,
+      leading: const DsIcon(DsIcons.search, size: 16),
+      semanticLabel: t.iptv.sourcesSearch,
+      onChanged: (value) => setState(() => _query = value),
+    );
+  }
 
   String _filterLabel(Translations t) => switch (_filter) {
     _SourceFilter.all => t.iptv.sourceFilterAll,

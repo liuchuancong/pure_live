@@ -297,12 +297,15 @@ final class _FollowPill extends ConsumerWidget {
       }),
     );
     if (iconOnly) {
-      return DsButton.icon(
-        variant: followed ? DsButtonVariant.secondary : DsButtonVariant.primary,
-        size: DsSize.sm,
-        semanticLabel: followed ? t.room.unfollow : t.room.follow,
-        onPressed: () => unawaited(toggleRoomFollow(context, ref)),
-        icon: DsIcon(followed ? DsIcons.heart : DsIcons.heartPlus, size: theme.sizes.iconSm),
+      return DsTooltip(
+        message: followed ? t.room.unfollow : t.room.follow,
+        child: DsButton.icon(
+          variant: followed ? DsButtonVariant.secondary : DsButtonVariant.primary,
+          size: DsSize.sm,
+          semanticLabel: followed ? t.room.unfollow : t.room.follow,
+          onPressed: () => unawaited(toggleRoomFollow(context, ref)),
+          icon: DsIcon(followed ? DsIcons.heart : DsIcons.heartPlus, size: theme.sizes.iconSm),
+        ),
       );
     }
     return Padding(
