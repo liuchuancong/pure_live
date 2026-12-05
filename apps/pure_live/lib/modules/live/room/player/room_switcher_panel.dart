@@ -47,7 +47,7 @@ final class RoomSwitcherPanel extends ConsumerWidget {
                 width: 6,
                 height: 6,
                 decoration: BoxDecoration(
-                  color: current.broadcast.isLiveNow ? colors.danger.fill : colors.textSubtle,
+                  color: current.broadcast.isLiveNow ? colors.danger.signal : colors.textSubtle,
                   shape: BoxShape.circle,
                 ),
               ),

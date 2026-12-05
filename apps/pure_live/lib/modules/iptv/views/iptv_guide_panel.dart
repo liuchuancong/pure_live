@@ -27,6 +27,9 @@ Future<void> showIptvGuide(
   context: context,
   builder: (context) => AppPanel(
     title: Text(context.t.iptv.guideTitle),
+    // The day's table scrolls itself (a day can hold hundreds of rows);
+    // a wrapping scroll view would eager-build all of them on open.
+    scrollable: false,
     child: IptvGuidePanel(channel: channel, catchup: catchup, onCatchup: onCatchup, onBackToLive: onBackToLive),
   ),
 );
@@ -132,9 +135,12 @@ final class _IptvGuidePanelState extends ConsumerState<IptvGuidePanel> {
       scheduleBody = Center(
         child: DsEmptyState(icon: const DsIcon(DsIcons.calendarDays), title: Text(t.iptv.guideEmpty)),
       );
-    } else if (widget.docked) {
-      // Docked hosts pin the panel to the surface's bottom edge; on phones the
-      // gesture bar would cover the last rows, so the list keeps it clear.
+    } else {
+      // Both hosts lazy-build: docked panels pin to the surface's bottom
+      // edge, dialog panels take the sheet's share — a day can hold
+      // hundreds of rows and eager-building them stalls the open. On phones
+      // the gesture bar would cover the last rows, so the list keeps the
+      // inset clear.
       scheduleBody = ListView.builder(
         padding: EdgeInsets.only(bottom: math.max(DsSpace.s12, MediaQuery.paddingOf(context).bottom)),
         itemCount: schedule.length,
@@ -145,19 +151,6 @@ final class _IptvGuidePanelState extends ConsumerState<IptvGuidePanel> {
           catchup: widget.catchup,
           onCatchup: _play,
         ),
-      );
-    } else {
-      scheduleBody = DsListSection(
-        children: [
-          for (final programme in schedule)
-            IptvGuideRow(
-              channel: widget.channel,
-              programme: programme,
-              now: now,
-              catchup: widget.catchup,
-              onCatchup: _play,
-            ),
-        ],
       );
     }
     return Column(
@@ -204,7 +197,7 @@ final class _IptvGuidePanelState extends ConsumerState<IptvGuidePanel> {
             onPressed: () => unawaited(_backToLive()),
             child: Text(t.iptv.backToLive),
           ),
-        if (widget.docked) Expanded(child: scheduleBody) else scheduleBody,
+        Expanded(child: scheduleBody),
       ],
     );
   }

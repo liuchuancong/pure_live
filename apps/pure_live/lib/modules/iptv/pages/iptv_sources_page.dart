@@ -247,7 +247,11 @@ final class _IptvSourcesPageState extends ConsumerState<IptvSourcesPage> {
                       failure: failures[source.key],
                       busy: busy.contains(source.key),
                       blocked: blocked,
-                      activeGuide: epg.activeId == source.guide?.id,
+                      // A playlist card has no guide of its own, and
+                      // `epg.activeId` is null while no guide is in use:
+                      // the plain comparison would mark every playlist
+                      // card "in use" on a lists-only library.
+                      activeGuide: source.guide != null && epg.activeId == source.guide!.id,
                       onSync: () => unawaited(_sync(source)),
                       onAutoUpdate: (value) => unawaited(_setAutoUpdate(source, value)),
                       onDelete: () => unawaited(_delete(source)),
@@ -590,11 +594,11 @@ final class _SourceCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: DsSpace.s6,
             children: [
-              DsIcon(DsIcons.circleAlert, size: 16, color: colors.danger.fill),
+              DsIcon(DsIcons.circleAlert, size: 16, color: colors.danger.signal),
               Expanded(
                 child: Text(
                   _failureLabel(t, failure),
-                  style: theme.typography.small.copyWith(color: colors.danger.fill),
+                  style: theme.typography.small.copyWith(color: colors.danger.text),
                 ),
               ),
             ],
@@ -633,7 +637,7 @@ final class _SourceCard extends StatelessWidget {
               ),
             DsMenuItem(
               leading: const DsIcon(DsIcons.trash2, size: 16),
-              label: Text(t.iptv.delete, style: TextStyle(color: colors.danger.fill)),
+              label: Text(t.iptv.delete, style: TextStyle(color: colors.danger.text)),
               onPressed: busy ? null : onDelete,
             ),
           ],

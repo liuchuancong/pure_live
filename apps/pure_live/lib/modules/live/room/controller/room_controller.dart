@@ -1284,9 +1284,12 @@ final class RoomController extends Notifier<RoomState> {
     ref.read(roomChatProvider.notifier).clear();
     ref.read(roomShieldCountProvider.notifier).reset();
     final site = ref.read(sitesProvider).getById(platform);
-    final roomProvider = site?.capability<LiveRoomProvider>();
+    // Not `roomProvider`: that name is this file's notifier provider at the
+    // bottom, and a shadow here would hand anyone adding a read below the
+    // site's capability object instead.
+    final roomCapability = site?.capability<LiveRoomProvider>();
     final playbackProvider = site?.capability<LivePlaybackProvider>();
-    if (site == null || roomProvider == null || playbackProvider == null) {
+    if (site == null || roomCapability == null || playbackProvider == null) {
       state = _with(error: l10n.t.room.siteCapabilityMissing);
       _reportOpenTiming(failed: true);
       return;
@@ -1301,7 +1304,7 @@ final class RoomController extends Notifier<RoomState> {
     // The card the viewer picked draws the first frame; the platform's
     // detail answer replaces it below.
     if (known != null) state = _with(room: known);
-    final roomAnswer = await roomProvider.getRoom(roomId);
+    final roomAnswer = await roomCapability.getRoom(roomId);
     unawaited(
       roomAnswer.match(
         (error) async {
@@ -1618,7 +1621,11 @@ final class RoomController extends Notifier<RoomState> {
     final clamped = value.clamp(0.0, 1.0);
     _volume = clamped;
     if ((clamped * 100).round() != (state.volume * 100).round()) state = _with();
-    await state.handle?.setVolume(clamped);
+    try {
+      await state.handle?.setVolume(clamped);
+    } on Object {
+      // A preference the engine refused is not a playback failure.
+    }
   }
 
   /// Stops the room: playback released, the danmaku session closed, the
@@ -1783,6 +1790,7 @@ final class RoomController extends Notifier<RoomState> {
     // Read before the await: a room that closes mid-send must not lose the
     // echo it already accepted, nor read a disposed ref after it.
     final identity = _localSender();
+    final platform = state.room?.ref.platform;
     try {
       await sending.send(word);
       // The local echo: what the viewer sent flies at once, in the theme's
@@ -1799,9 +1807,7 @@ final class RoomController extends Notifier<RoomState> {
       );
       return null;
     } on Object catch (error) {
-      appLog
-          .forCategory('room.chat')
-          .warning('danmaku send failed', fields: {'site': state.room?.ref.platform, 'error': '$error'});
+      appLog.forCategory('room.chat').warning('danmaku send failed', fields: {'site': platform, 'error': '$error'});
       // The platform's own verdict when the throw carries one; a stranger's
       // toString is a log line, not a toast, so it answers with the stable
       // code the composer says in words.
@@ -1885,6 +1891,9 @@ final class RoomController extends Notifier<RoomState> {
         : recordSettings.defaultQuality;
     LivePlayQuality? recordQuality;
     var recordLine = line;
+    // Read before the await below: the quality ask can wait on the network,
+    // and a room left while it runs must not read a disposed ref.
+    final danmaku = ref.read(sitesProvider).getById(room.ref.platform)?.capability<LiveDanmakuProvider>();
     if (wanted.isNotEmpty && state.qualities.isNotEmpty) {
       final needle = wanted.toLowerCase();
       for (final quality in state.qualities) {
@@ -1933,7 +1942,6 @@ final class RoomController extends Notifier<RoomState> {
       state: RecordingTaskState.stopped,
       startedAt: DateTime.now().toUtc(),
     );
-    final danmaku = ref.read(sitesProvider).getById(room.ref.platform)?.capability<LiveDanmakuProvider>();
     // The engine re-mints the room's address itself when the take drops, so the
     // recording does not depend on this page still holding the room.
     return await engine.start(task, recordLine, room: room, danmaku: danmaku, allowCreate: true);
@@ -1944,13 +1952,15 @@ final class RoomController extends Notifier<RoomState> {
     final room = state.room;
     if (room == null) return;
     final key = room.ref.identityKey;
+    final follows = ref.read(followsProvider.notifier);
     if (followed) {
-      await ref.read(followsProvider.notifier).remove(key);
+      await follows.remove(key);
     } else {
-      await ref.read(followsProvider.notifier).add(room);
+      await follows.add(room);
     }
-    // The follow state lives in another controller; wake a rebuild.
-    state = _with();
+    // The follow state lives in another controller; wake a rebuild. A room
+    // left mid-toggle must not write a closed notifier.
+    if (ref.mounted) state = _with();
   }
 
   /// The quality a room opens on: the viewer's preferred tier at an exact
@@ -2101,7 +2111,36 @@ final class RoomController extends Notifier<RoomState> {
     final epoch = _openEpoch;
     final planEpoch = ++_playbackPlanEpoch;
     bool isCurrent() => ref.mounted && epoch == _openEpoch && planEpoch == _playbackPlanEpoch;
-    final resolved = await _resolveLines(capability, room);
+    final ({List<LivePlayLine> lines, LivePlayQuality? served, LiveSiteError? error}) resolved;
+    try {
+      resolved = await _resolveLines(capability, room);
+    } on Object catch (error) {
+      // The plan read mostly answers through `error`, but a resolve that
+      // bypasses the Result (the same createSession family the file guards
+      // elsewhere) would otherwise ride the open's `unawaited` into the
+      // zone with no observation at all.
+      appLog
+          .forCategory('room.player')
+          .warning(
+            'plan read threw',
+            fields: {
+              'site': room.ref.platform,
+              'room': room.ref.roomId,
+              'quality': _wantedQuality?.label,
+              'committed': state.handle != null,
+              'message': '$error',
+            },
+          );
+      if (isCurrent()) {
+        if (state.handle != null) {
+          ref.read(roomHintProvider.notifier).show(networkFailureText(error));
+        } else {
+          state = _with(error: networkFailureText(error));
+        }
+        _reportOpenTiming(failed: true);
+      }
+      return;
+    }
     if (resolved.error case final error?) {
       if (isCurrent()) {
         // A plan read that failed while a stream is already committed (a
@@ -2186,6 +2225,11 @@ final class RoomController extends Notifier<RoomState> {
     state = _with(clearError: true, lines: lines);
     final playback = _playback ??= _openSession(capability, room);
     _states ??= playback.onStateChanged.listen((playback_) {
+      // An event dispatched as the module switch tears this notifier down
+      // can still land between the teardown's cancel and the subscription
+      // actually dropping (the same window the sibling streams guard):
+      // writing a closed notifier throws.
+      if (!ref.mounted) return;
       // A recovery that landed spends the open's failure verdict: the room
       // plays, so the follow-walking switch has nothing to act on — and the
       // wall's failed card has to go with it, not wait for some unrelated
@@ -2206,6 +2250,8 @@ final class RoomController extends Notifier<RoomState> {
       }
     });
     _failures ??= playback.onError.listen((failure) {
+      // Same tear-down window as the state stream above.
+      if (!ref.mounted) return;
       // The engine's own reading of what died: a network-kind failure keeps
       // probing in the playback session and never reaches the scheduler.
       _autoSwitchPlayerFailure = failure;
@@ -2225,6 +2271,8 @@ final class RoomController extends Notifier<RoomState> {
       _reportOpenTiming(failed: true);
     });
     _handles ??= playback.onHandleChanged.listen((handle) {
+      // Same tear-down window as the state stream above.
+      if (!ref.mounted) return;
       // The close of a parked room re-emits the handle it released, and a
       // session reused by this room delivers it to this fresh subscription.
       // A released engine is not a picture: this open's staged or committed

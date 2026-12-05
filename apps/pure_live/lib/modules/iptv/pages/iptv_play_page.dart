@@ -3395,78 +3395,86 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
         );
 
         final sidebarWidth = constraints.maxWidth >= 1200 ? 340.0 : 304.0;
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(child: videoPane),
-            AnimatedSize(
-              duration: const Duration(milliseconds: 240),
-              curve: Curves.easeOutCubic,
-              alignment: AlignmentDirectional.centerStart,
-              child: sidebarOpen
-                  ? Padding(
-                      padding: EdgeInsetsDirectional.only(start: widget.embedded ? DsSpace.s12 : 0),
-                      child: SizedBox(
-                        width: sidebarWidth,
-                        child: DecoratedBox(
-                          decoration: widget.embedded
-                              ? DsBoxDecoration(
-                                  color: colors.surface,
-                                  borderRadius: BorderRadius.circular(theme.radii.card),
-                                  shadows: [DsShadow.innerRing(colors.border)],
-                                )
-                              : BoxDecoration(
-                                  color: colors.surface,
-                                  border: Border(left: BorderSide(color: colors.border)),
-                                ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(DsSpace.s16, DsSpace.s12, DsSpace.s8, DsSpace.s8),
-                                child: Row(
-                                  spacing: DsSpace.s8,
-                                  children: [
-                                    DsIcon(DsIcons.calendarDays, size: 17, color: colors.accent),
-                                    Expanded(
-                                      child: Text(
-                                        t.iptv.guideTitle,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: theme.typography.bodyStrong.copyWith(color: colors.text),
+        // Same rule as the stacked mobile branch: the channel strip sits
+        // flush with the screen's bottom edge, and on a touch device wide
+        // enough to reach this branch (landscape phones, portrait tablets)
+        // the gesture bar would ride over it. Desktop insets are zero, so
+        // the wrapper is a no-op there.
+        return SafeArea(
+          top: false,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: videoPane),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 240),
+                curve: Curves.easeOutCubic,
+                alignment: AlignmentDirectional.centerStart,
+                child: sidebarOpen
+                    ? Padding(
+                        padding: EdgeInsetsDirectional.only(start: widget.embedded ? DsSpace.s12 : 0),
+                        child: SizedBox(
+                          width: sidebarWidth,
+                          child: DecoratedBox(
+                            decoration: widget.embedded
+                                ? DsBoxDecoration(
+                                    color: colors.surface,
+                                    borderRadius: BorderRadius.circular(theme.radii.card),
+                                    shadows: [DsShadow.innerRing(colors.border)],
+                                  )
+                                : BoxDecoration(
+                                    color: colors.surface,
+                                    border: Border(left: BorderSide(color: colors.border)),
+                                  ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(DsSpace.s16, DsSpace.s12, DsSpace.s8, DsSpace.s8),
+                                  child: Row(
+                                    spacing: DsSpace.s8,
+                                    children: [
+                                      DsIcon(DsIcons.calendarDays, size: 17, color: colors.accent),
+                                      Expanded(
+                                        child: Text(
+                                          t.iptv.guideTitle,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: theme.typography.bodyStrong.copyWith(color: colors.text),
+                                        ),
                                       ),
-                                    ),
-                                    DsButton.icon(
-                                      variant: DsButtonVariant.ghost,
-                                      size: DsSize.sm,
-                                      semanticLabel: t.common.close,
-                                      onPressed: () => setState(() => _guideSidebarOpen = false),
-                                      icon: const DsIcon(DsIcons.x, size: 16),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              DsLine(color: colors.border),
-                              Expanded(
-                                child: Padding(
-                                  padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s12, DsSpace.s12, 0),
-                                  child: IptvGuidePanel(
-                                    channel: channel,
-                                    catchup: _catchup,
-                                    onCatchup: _playCatchup,
-                                    onBackToLive: _open,
-                                    docked: true,
+                                      DsButton.icon(
+                                        variant: DsButtonVariant.ghost,
+                                        size: DsSize.sm,
+                                        semanticLabel: t.common.close,
+                                        onPressed: () => setState(() => _guideSidebarOpen = false),
+                                        icon: const DsIcon(DsIcons.x, size: 16),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                              ),
-                            ],
+                                DsLine(color: colors.border),
+                                Expanded(
+                                  child: Padding(
+                                    padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s12, DsSpace.s12, 0),
+                                    child: IptvGuidePanel(
+                                      channel: channel,
+                                      catchup: _catchup,
+                                      onCatchup: _playCatchup,
+                                      onBackToLive: _open,
+                                      docked: true,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                    )
-                  : const SizedBox.shrink(),
-            ),
-          ],
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ),
         );
       },
     );

@@ -84,8 +84,11 @@ final class _IptvPageState extends ConsumerState<IptvPage> {
   /// Moves the handed word into the channel search: the field reads it and
   /// the channels controller narrows to it.
   void _takeHandoff() {
+    // Same rule as the periodic tick above: a post-frame callback queued as
+    // the page leaves must not reach a defunct ref.
+    if (!mounted) return;
     final word = ref.read(iptvSearchHandoffProvider.notifier).take();
-    if (word == null || word.isEmpty || !mounted) return;
+    if (word == null || word.isEmpty) return;
     _channelSearch.value = TextEditingValue(
       text: word,
       selection: TextSelection.collapsed(offset: word.length),

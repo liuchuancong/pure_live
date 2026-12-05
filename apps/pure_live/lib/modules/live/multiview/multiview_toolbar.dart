@@ -723,16 +723,9 @@ final class _AudibleFocusButton extends StatelessWidget {
 
 /// A toolbar switch: an icon alone in the header, filled while its state is on.
 final class _ToolbarButton extends StatelessWidget {
-  const _ToolbarButton({
-    required this.semanticLabel,
-    required this.onPressed,
-    this.icon,
-    this.iconAsset,
-    this.active = false,
-  }) : assert((icon == null) != (iconAsset == null), 'give exactly one glyph source: icon or iconAsset');
+  const _ToolbarButton({required this.semanticLabel, required this.onPressed, required this.icon, this.active = false});
 
-  final DsIconData? icon;
-  final String? iconAsset;
+  final DsIconData icon;
   final String semanticLabel;
   final VoidCallback? onPressed;
   final bool active;
@@ -761,15 +754,7 @@ final class _ToolbarButton extends StatelessWidget {
               borderRadius: theme.radii.controlCorners(null, theme.sizes.sm),
             ),
             child: Center(
-              child: switch (iconAsset) {
-                final String asset => SvgPicture.asset(
-                  asset,
-                  width: theme.sizes.iconSm,
-                  height: theme.sizes.iconSm,
-                  colorFilter: ColorFilter.mode(active ? colors.accentText : colors.textMuted, BlendMode.srcIn),
-                ),
-                _ => DsIcon(icon!, size: theme.sizes.iconSm, color: active ? colors.accentText : colors.textMuted),
-              },
+              child: DsIcon(icon, size: theme.sizes.iconSm, color: active ? colors.accentText : colors.textMuted),
             ),
           );
         },

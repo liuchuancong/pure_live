@@ -7,6 +7,76 @@
 > 下方摘要表，第三/第二/第一循环均为文末摘要表
 > （明细见各自 commit 与 DEVIATIONS.md）。同窗口双执行器的记录按对账如实并档。
 
+## 轮次 C（第六循环）：multiview/recorder/room+iptv 第六遍 — 2026-12-05
+
+提交：本条所在 commit（18 dart，无 i18n 改动）。本节由主执行器与并行执行器同窗口合流：收编上一
+会话执行器在盘 14 文件（iptv×10 + multiview page/toolbar/wall + room_controller 三流 mounted 门），
+逐项以现行磁盘代码核实判定后并入；并行执行器同窗口在 room_controller.dart 追加 async-gap 前置捕获
+族（_sendDanmaku platform/danmaku、_toggleFollow follows+mounted 门、setVolume try、roomCapability
+改名防遮蔽、_play plan read 包 try 接 networkFailureText）与其 _resolveLines 完整块一并随本 commit
+落地（本节代记，判词为其自身注释所述）；iptv_play_page 的 140 行系 dart format 对 SafeArea 包裹
+块缩进的纯 reflow（`git diff -w` 实质 9 行）。
+
+### 修复（核实收编 14 文件 + 本会话新增 8 项）
+
+**iptv（收编在盘，逐项核实）**
+
+- 浏览设置/频道/EPG/源 四控制器订阅重挂（onDispose 在每次 rebuild 前执行使 cancel 后 `_changes/
+  _subscription` 残留死流，`identical` 门不再触发）→ cancel 后置 null 让门重臂；groups changes
+  回调补 `ref.mounted` 门（dispose 窗口事件落点写 closed notifier 抛）；setGroupHidden/
+  deleteGuide/deletePlaylist 的 await 后写补 mounted 门（删除本身完成不因模块关闭转失败路径）。
+- iptv_page `_takeHandoff` mounted 前置（post-frame 排队时页面已走的 defunct ref）。
+- iptv_play_page 宽分支侧栏布局补 `SafeArea(top:false)`（横屏手机/竖屏平板手势条压频道条，
+  桌面 inset 为零为 no-op，对齐 stacked mobile 分支）。
+- iptv_sources_page 播放列表卡 `activeGuide` 补 `source.guide != null` 门（纯列表库时 epg.activeId
+  为 null，裸等值使所有播放列表卡误标「使用中」）；失败图标/文字/删除菜单 danger.fill→signal/text
+  按令牌语义归位。
+- iptv_guide_panel 弹窗宿主 `scrollable:false` + 两宿主统一 ListView.builder 懒建（一天可数百行，
+  原 DsListSection 全量急建卡开面板）+恒 Expanded（有界约束由 DsPanel sheet/share 提供，
+  bilimusic_queue_panel 同款既有模式）；iptv_channel_board 复播点 warning/danger.fill→signal。
+- iptv_panels `IptvIconAction` destructive 图标 danger.fill→signal（signal=无文字承载的鲜色标记）。
+
+**multiview（收编在盘 + 本会话 3 项）**
+
+- toolbar `_ToolbarButton`/wall `_PaneIslandButton` 死 `iconAsset`/SvgPicture 分支删（全仓零调用方，
+  multiview_page 随删 flutter_svg import）。
+- 本会话：wall 两处/picker 两处状态点 success.fill→signal（8/6/7px 无文字实心点，令牌契约 signal
+  才是「无文字承载的状态点」）；picker 独播 6px 点/在播 7px 点同口径。
+
+**recorder（本会话 1 项）**
+
+- recorder_library_pane `playRecordingTake` 的 `onDeleted` 闭包 await 后裸 `ref.read` ×3 → 闭包入口
+  前置捕获 tasks/library 两 notifier（文件删除的 setStopped 可等数秒，预览或整页届时已关即抛，
+  对齐同文件族 recorder_page `_deleteTask` 既有先例）。
+
+**room（收编在盘 + 并行执行器追加随并）**
+
+- controller 三条 playback 流（state/error/handle）监听回调补 `ref.mounted` 门（模块切换拆除
+  notifier 的事件落点窗口，兄弟流守卫同款）。
+
+### 检查过但无需改动
+
+- recorder_page/recorder_card_parts：await 后 ref/context 全数有 mounted 门或前置捕获
+  （_stop/_cancelProcessing/_pickQuality/_resetAll/_confirmDeleteTake/_deleteSelectedTakes/
+  _resetFolder/_openRecordingSource 逐处核过）；REC 徽章 danger.fill+onFill 文字为正确组合不动。
+- room_chat_line 价格徽章 warning.fill+onFill 前景为正确组合不动；room_switcher 其余实心计数点
+  2 处 fill→signal（本会话改）。
+- multiview_picker 其余/wall 其余布局与溢出防护五轮已在位。
+
+### 命令结果
+
+- dart run slang：未执行（无 i18n 改动）。
+- dart format：42 文件 3 changed（iptv_play_page SafeArea reflow 归位 + toolbar/room_controller 归位）。
+- dart analyze lib：4 issues —— 全部系并行执行器在途 floating_room_player.dart（noop_primitive_
+  operations `.toDouble()`，其 5 文件在途未随本 commit 暂存，留其自行收口）；本 commit 18 文件零引入。
+
+### 双执行器对账
+
+本 commit 暂存集 = 14 收编在盘 + 4 本会话新增文件（multiview_picker/room_switcher/
+room_switcher_panel/recorder_library_pane）+ room_controller 合流块；并行执行器在途
+5+ 文件（floating_room_player/player_overlay/recording_indicator/room_chat_line/room_record_tab/
+recording_preview/player_surface/player_surface_pickers）未暂存，其 analyze 残留与本节如实分工。
+
 ## 轮次 B（第六循环）：live 五子模块第六遍 — 2026-12-05
 
 提交：本条所在 commit（20 dart + 2 i18n json + 3 生成 g.dart + 台账 + 留案；另收编 2 文件纯 formatter

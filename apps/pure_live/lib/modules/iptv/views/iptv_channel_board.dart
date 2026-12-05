@@ -138,7 +138,7 @@ final class _IptvCompactChannelBarState extends ConsumerState<IptvCompactChannel
                                 width: 6,
                                 height: 6,
                                 decoration: BoxDecoration(
-                                  color: replaying ? colors.warning.fill : colors.danger.fill,
+                                  color: replaying ? colors.warning.signal : colors.danger.signal,
                                   shape: BoxShape.circle,
                                 ),
                               ),

@@ -892,29 +892,33 @@ Future<void> playRecordingTake(
     items: items,
     initialIndex: index,
     onDeleted: (item) async {
+      // The deletion's writes wait on file work; the preview (or the whole
+      // pane) can be gone by the time they land, so both notifiers are
+      // captured while the ref is still alive — the same pre-capture the
+      // task card's delete uses.
+      final tasks = ref.read(recordingTasksProvider.notifier);
+      final library = ref.read(recordingLibraryProvider.notifier);
       final row = ref.read(recordingTasksProvider).tasks.where((task) => taskOwnsFile(task, item.path)).firstOrNull;
       // The library can hold several takes for one room. An older file going
       // from the player must not clear the newest take's path or warning.
       if (row != null) {
         if (row.state == RecordingTaskState.stopped) {
-          await ref
-              .read(recordingTasksProvider.notifier)
-              .setStopped(
-                row.id,
-                expectedStartedAt: row.startedAt,
-                filePath: row.takeDirectory,
-                bytes: 0,
-                warning: kRecordingFileDeletedWarning,
-              );
+          await tasks.setStopped(
+            row.id,
+            expectedStartedAt: row.startedAt,
+            filePath: row.takeDirectory,
+            bytes: 0,
+            warning: kRecordingFileDeletedWarning,
+          );
         } else {
           // A waiting or failed row keeps its own state — only the gone
           // file's record clears, the same verdict the task card's preview
           // gives: a file-deleted stamp here would read over a subscription
           // that is about to start.
-          await ref.read(recordingTasksProvider.notifier).add(row.copyWith(filePath: row.takeDirectory, bytes: 0));
+          await tasks.add(row.copyWith(filePath: row.takeDirectory, bytes: 0));
         }
       }
-      await ref.read(recordingLibraryProvider.notifier).refresh();
+      await library.refresh();
     },
   );
 }

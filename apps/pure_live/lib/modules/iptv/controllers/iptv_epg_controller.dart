@@ -58,11 +58,17 @@ final class IptvEpgController extends Notifier<IptvEpgState> {
   IptvEpgState build() {
     _active = _readActive();
     final library = ref.watch(iptvLibraryProvider).value;
-    ref.onDispose(() => unawaited(_subscription?.cancel() ?? Future<void>.value()));
+    // Riverpod runs the previous build's onDispose listeners before every
+    // rebuild, so the cancel also fires on a rebuild that keeps the same
+    // library instance; nulling the field lets the check below re-arm it.
+    ref.onDispose(() {
+      unawaited(_subscription?.cancel() ?? Future<void>.value());
+      _subscription = null;
+    });
     if (library == null) {
       return _initial(_active);
     }
-    if (!identical(_listened, library)) {
+    if (!identical(_listened, library) || _subscription == null) {
       unawaited(_subscription?.cancel() ?? Future<void>.value());
       _subscription = library.changes.listen((_) => _mirror(library));
       _listened = library;
@@ -219,8 +225,11 @@ final class IptvEpgController extends Notifier<IptvEpgState> {
     state = _with(busy: {...state.busy, key});
     try {
       final deleted = await importer.deleteGuide(expected);
-      if (deleted) ref.read(iptvSourceUpdatesProvider.notifier).forgot(key);
       if (!deleted) return false;
+      // The deletion itself is done; a closed module must not turn that
+      // success into the failure path below (same gate as syncSource).
+      if (!ref.mounted) return true;
+      ref.read(iptvSourceUpdatesProvider.notifier).forgot(key);
       if (_active == expected.id) {
         final remaining = _library()?.guideSources ?? const <EpgSource>[];
         await _choose(remaining.isEmpty ? null : remaining.first.id);

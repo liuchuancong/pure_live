@@ -338,7 +338,7 @@ final class IptvIconAction extends StatelessWidget {
                     size: theme.sizes.iconSm,
                     color: !enabled
                         ? colors.textSubtle
-                        : color ?? (destructive ? colors.danger.fill : colors.textMuted),
+                        : color ?? (destructive ? colors.danger.signal : colors.textMuted),
                     fill: filled ? true : null,
                   ),
           );

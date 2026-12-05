@@ -426,7 +426,7 @@ final class _MultiviewPickerBodyState extends ConsumerState<_MultiviewPickerBody
                         width: 6,
                         height: 6,
                         decoration: BoxDecoration(
-                          color: _liveOnly ? colors.accent : colors.success.fill,
+                          color: _liveOnly ? colors.accent : colors.success.signal,
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -825,7 +825,7 @@ final class _PickerRoomCard extends StatelessWidget {
                           width: 7,
                           height: 7,
                           decoration: BoxDecoration(
-                            color: isLive ? colors.success.fill : colors.textSubtle,
+                            color: isLive ? colors.success.signal : colors.textSubtle,
                             shape: BoxShape.circle,
                             border: Border.all(color: const Color(0xAA000000)),
                           ),

@@ -290,7 +290,7 @@ final class _QuickFillBanner extends StatelessWidget {
               Container(
                 width: 8,
                 height: 8,
-                decoration: BoxDecoration(color: colors.success.fill, shape: BoxShape.circle),
+                decoration: BoxDecoration(color: colors.success.signal, shape: BoxShape.circle),
               ),
               Text(
                 t.multiview.liveFollowsCount(count: liveFollowCount),
@@ -803,7 +803,7 @@ final class _PaneTile extends ConsumerWidget {
           Container(
             width: 6,
             height: 6,
-            decoration: BoxDecoration(color: audible ? colors.accent : colors.success.fill, shape: BoxShape.circle),
+            decoration: BoxDecoration(color: audible ? colors.accent : colors.success.signal, shape: BoxShape.circle),
           ),
           if (slot.platform.isNotEmpty)
             ConstrainedBox(
@@ -1009,13 +1009,11 @@ final class _PaneIslandButton extends StatelessWidget {
   const _PaneIslandButton({
     required this.semanticLabel,
     required this.onPressed,
-    this.icon,
-    this.iconAsset,
+    required this.icon,
     this.active = false,
-  }) : assert((icon == null) != (iconAsset == null), 'give exactly one glyph source');
+  });
 
-  final DsIconData? icon;
-  final String? iconAsset;
+  final DsIconData icon;
   final String semanticLabel;
   final VoidCallback onPressed;
   final bool active;
@@ -1046,17 +1044,7 @@ final class _PaneIslandButton extends StatelessWidget {
                 color: lit ? OnVideoColors.inkHover : null,
                 borderRadius: BorderRadius.circular(7),
               ),
-              child: Center(
-                child: switch (iconAsset) {
-                  final String asset => SvgPicture.asset(
-                    asset,
-                    width: 14,
-                    height: 14,
-                    colorFilter: ColorFilter.mode(ink, BlendMode.srcIn),
-                  ),
-                  _ => DsIcon(icon!, size: 14, color: ink),
-                },
-              ),
+              child: Center(child: DsIcon(icon, size: 14, color: ink)),
             ),
           );
         },

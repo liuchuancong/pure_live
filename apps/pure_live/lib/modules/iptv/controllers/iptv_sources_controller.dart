@@ -41,13 +41,19 @@ final class IptvSourcesController extends Notifier<IptvSourcesState> {
   @override
   IptvSourcesState build() {
     final library = ref.watch(iptvLibraryProvider).value;
-    ref.onDispose(() => unawaited(_subscription?.cancel() ?? Future<void>.value()));
+    // Riverpod runs the previous build's onDispose listeners before every
+    // rebuild, so the cancel also fires on a rebuild that keeps the same
+    // library instance; nulling the field lets the check below re-arm it.
+    ref.onDispose(() {
+      unawaited(_subscription?.cancel() ?? Future<void>.value());
+      _subscription = null;
+    });
     if (library == null) {
       return _initial();
     }
     // A retry hands back a different library; the old subscription
     // belongs to the old one and is cancelled rather than kept.
-    if (!identical(_listened, library)) {
+    if (!identical(_listened, library) || _subscription == null) {
       unawaited(_subscription?.cancel() ?? Future<void>.value());
       _subscription = library.changes.listen((_) => _mirror(library));
       _listened = library;
@@ -218,7 +224,7 @@ final class IptvSourcesController extends Notifier<IptvSourcesState> {
     state = _with(busy: {...state.busy, key});
     try {
       final deleted = await importer.deletePlaylist(playlist);
-      if (deleted) ref.read(iptvSourceUpdatesProvider.notifier).forgot(key);
+      if (deleted && ref.mounted) ref.read(iptvSourceUpdatesProvider.notifier).forgot(key);
       return deleted;
     } on Object catch (error) {
       appLog

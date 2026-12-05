@@ -204,15 +204,25 @@ final class IptvGroupsController extends Notifier<List<IptvGroupRow>> {
     // The library says so on its own stream, the way the channels and the
     // sources mirrors already listen; without it the panel sat on the old
     // rows until a switch of its own rebuilt them.
-    if (!identical(_listened, library)) {
+    if (!identical(_listened, library) || _changes == null) {
       unawaited(_changes?.cancel() ?? Future<void>.value());
       _changes = library?.changes.listen((_) {
+        // An event can land between the dispose-time cancel and the
+        // subscription actually dropping (the same window the other
+        // mirrors guard): writing a closed notifier throws.
+        if (!ref.mounted) return;
         final current = ref.read(iptvLibraryProvider).value;
         if (current != null) state = _rows(current);
       });
       _listened = library;
     }
-    ref.onDispose(() => unawaited(_changes?.cancel() ?? Future<void>.value()));
+    // Riverpod runs the previous build's onDispose listeners before every
+    // rebuild, so the cancel also fires on a rebuild that keeps the same
+    // library instance; nulling the field lets the check above re-arm it.
+    ref.onDispose(() {
+      unawaited(_changes?.cancel() ?? Future<void>.value());
+      _changes = null;
+    });
     return _rows(library);
   }
 
@@ -235,7 +245,9 @@ final class IptvGroupsController extends Notifier<List<IptvGroupRow>> {
     final library = ref.read(iptvLibraryProvider).value;
     if (library == null) return;
     await library.setGroupHidden(name, hidden: hidden);
-    state = _rows(library);
+    // The library's own changes callback already repaints the rows; this
+    // write is only the fast path for the panel that is still alive.
+    if (ref.mounted) state = _rows(library);
   }
 }
 

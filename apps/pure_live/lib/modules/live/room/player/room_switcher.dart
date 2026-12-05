@@ -268,7 +268,7 @@ final class RoomSwitcherHeader extends ConsumerWidget {
                       Container(
                         width: 6,
                         height: 6,
-                        decoration: BoxDecoration(color: colors.danger.fill, shape: BoxShape.circle),
+                        decoration: BoxDecoration(color: colors.danger.signal, shape: BoxShape.circle),
                       ),
                       Text(
                         '${onAir.length}',
@@ -931,7 +931,7 @@ final class _CoverGlassBadge extends StatelessWidget {
             Container(
               width: 6,
               height: 6,
-              decoration: BoxDecoration(color: colors.danger.fill, shape: BoxShape.circle),
+              decoration: BoxDecoration(color: colors.danger.signal, shape: BoxShape.circle),
             ),
           if (icon != null) DsIcon(icon!, size: 11, color: OnVideoColors.iconOnChip),
           Flexible(

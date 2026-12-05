@@ -169,14 +169,22 @@ final class IptvChannelsController extends Notifier<IptvChannelsState> {
     // The page's own order rides the browse settings: a change rebuilds this
     // mirror, the same way a library change does.
     ref.watch(iptvBrowseSettingsProvider.select((settings) => settings.order));
-    ref.onDispose(() => unawaited(_subscription?.cancel() ?? Future<void>.value()));
+    // Riverpod runs the previous build's onDispose listeners before every
+    // rebuild (`_performRebuild` opens with `runOnDispose`), so this cancel
+    // also fires when only the watched order flipped — the library instance
+    // stays the same and the subscription must be re-armed below. Nulling
+    // the field is what lets that check see the dead stream.
+    ref.onDispose(() {
+      unawaited(_subscription?.cancel() ?? Future<void>.value());
+      _subscription = null;
+    });
     if (library == null) {
       return _initial();
     }
     // A retry (or any rebuild) hands back a different library: the old
     // subscription belongs to the old one and is cancelled rather than
     // kept by the `??=` that would quietly hold a dead stream.
-    if (!identical(_listened, library)) {
+    if (!identical(_listened, library) || _subscription == null) {
       unawaited(_subscription?.cancel() ?? Future<void>.value());
       _subscription = library.changes.listen((_) => _mirror(library));
       _listened = library;
