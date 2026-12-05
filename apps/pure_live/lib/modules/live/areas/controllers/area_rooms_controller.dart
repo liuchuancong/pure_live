@@ -33,8 +33,8 @@ typedef AreaRoomsState = ({
 ///
 /// The walk asks the platform's own request window (`areaRequestSize`) with
 /// its cursor where it has one and dedupes across pages; the desktop pager
-/// slices the accumulated rooms locally, so fixed 120-room pages (Douyu)
-/// and 30-room ones page the same way.
+/// slices the accumulated rooms locally, so fixed 120-room pages (Huya)
+/// and 30-room ones (Douyu) page the same way.
 ///
 /// Rooms that cannot play here stay out of the shown list unless the
 /// viewer shows them (the reference's `showUnplayableInDiscover`), but they

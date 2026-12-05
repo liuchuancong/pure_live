@@ -85,7 +85,14 @@ final class AreaCard extends StatelessWidget {
           );
     return DsCard(
       onPressed: onPressed,
-      semanticLabel: area.areaName,
+      // A card label replaces the child subtree's semantics (DsPressable
+      // excludes the child when a label rides along), so a card carrying a
+      // trailing control — the follow heart — must name itself through its
+      // own texts instead and let the control keep its own node: with the
+      // label, a screen reader hears the name alone and can neither reach
+      // nor fire the heart (the bilimusic card's same verdict). A bare card
+      // keeps the one-word label.
+      semanticLabel: trailing == null ? area.areaName : null,
       style: DsCardStyle(padding: layout == AreaCardLayout.tile ? EdgeInsets.zero : const EdgeInsets.all(DsSpace.s12)),
       child: switch (layout) {
         AreaCardLayout.row => Row(
