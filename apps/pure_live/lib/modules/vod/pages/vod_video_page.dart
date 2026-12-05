@@ -72,7 +72,7 @@ import 'package:pure_live/shared/shared.dart';
 typedef _VideoMediaIdentity = ({String bvid, int aid, int cid, int page});
 
 /// The newest part request; a newer pick replaces an older pending one.
-typedef _VideoOpenIntent = ({VodPart part, int? qn, double? resume});
+typedef _VideoOpenIntent = ({VodPart part, int? qn, double? resume, bool resumeExplicit});
 
 final class VodVideoPage extends ConsumerStatefulWidget {
   /// The archive behind [bvid].
@@ -844,9 +844,9 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
 
   /// Opens [part] on the shared kernel, keeping only the newest request made
   /// while a source is still opening.
-  Future<void> _openPart(VodPart part, {int? qn, double? resume}) async {
+  Future<void> _openPart(VodPart part, {int? qn, double? resume, bool resumeExplicit = false}) async {
     if (!mounted || _disposed) return;
-    _pendingPart = (part: part, qn: qn, resume: resume);
+    _pendingPart = (part: part, qn: qn, resume: resume, resumeExplicit: resumeExplicit);
     if (_opening) return;
     await _drainPartOpens();
   }
@@ -856,6 +856,9 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       final intent = _pendingPart!;
       _pendingPart = null;
       final part = intent.part;
+      // Read before the open's awaits: the page can be gone by the time the
+      // source answers, and a read then throws on the defunct container.
+      final skipHeadTail = ref.read(vodPlaybackSettingsProvider).skipHeadTail;
       // The source that actually reported this transport owns the checkpoint.
       // It must read before the open generation steps: the save's own guard
       // (_openedGeneration != _openGeneration) would refuse a write issued
@@ -1026,14 +1029,19 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         final saved = intent.resume;
         // A saved position outranks the opening; a part watched for the first
         // time starts after it, when the viewer asked the player to step over.
-        final opening = ref.read(vodPlaybackSettingsProvider).skipHeadTail ? _headSeconds : null;
-        final seekTo = saved != null && saved > 5 ? saved : opening;
+        final opening = skipHeadTail ? _headSeconds : null;
+        // An explicit hand-over (the quality switch's captured clock) lands
+        // where the viewer was; a derived one under five seconds reads as a
+        // fresh watch and follows the opening instead — the season page's
+        // own rule.
+        final seekTo = saved != null && (saved > 5 || intent.resumeExplicit) ? saved : opening;
         if (seekTo != null && seekTo > 5) {
           await handle.seek(Duration(milliseconds: (seekTo * 1000).round()));
           if (saved != null && saved > 5) _noteResumed(saved);
         }
         if (!_isCurrentGeneration(generation)) return;
         await _settleRouteAutoplay(handle);
+        if (!_isCurrentGeneration(generation)) return;
         // Publish the exact opened identity only after every opening option
         // succeeded; controls and history both read this identity.
         _openedIdentity = _identityOf(part);
@@ -4347,7 +4355,16 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                   final current = _partOf(_openedIdentity);
                   if (current == null) return;
                   final resume = _transport?.position.inMilliseconds;
-                  unawaited(_openPart(current, qn: quality.qn, resume: resume == null ? null : resume / 1000));
+                  unawaited(
+                    _openPart(
+                      current,
+                      qn: quality.qn,
+                      resume: resume == null ? null : resume / 1000,
+                      // The viewer's own clock, not a history lookup: it
+                      // lands even inside the fresh-watch window.
+                      resumeExplicit: true,
+                    ),
+                  );
                 },
               ),
           ],

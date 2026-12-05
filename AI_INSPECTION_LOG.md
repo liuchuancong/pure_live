@@ -7,6 +7,103 @@
 > 下方摘要表，第三/第二/第一循环均为文末摘要表
 > （明细见各自 commit 与 DEVIATIONS.md）。同窗口双执行器的记录按对账如实并档。
 
+## 轮次 D（第六循环）：vod+huya 第六遍 — 2026-12-05
+
+提交：本条所在 commit（16 dart + 2 i18n json + 3 生成 g.dart + 台账/留案；另 2 文件系同病灶跨模块
+随迁：archive_player_page.dart 长按倍速字面量、room_more_menu.dart 自动隐藏秒数字面量）。
+审查方式：5 个并行只读代理分片通读 vod_video_page(5.5k)/vod_season_page+vod_pgc(4.3k)/huya
+player+三控制器(4.6k)/vod widgets+controllers(4.9k)/其余页面 18 文件(9.2k) 共 ~28.5k 行，主会话对
+全部报告逐项以现行磁盘代码核实后动手。
+
+### 修复（P1×1、P2×6、P3×14）
+
+**vod**
+
+- **P2** vod_season_page 完播自动续接两路径 `await _settleRouteAutoplay` 后裸 setState/身份写无
+  守卫（打开途中路由遮盖回来续播的窗口页面即走即抛）→ 两处补 `_isCurrentGeneration` 复查。
+- **P2** 选集浮层面板播放 tick 期间每帧全量重建全部行（500+ 话长季挂面板即 jank，第三循环留案的
+  「打开即卡」面）→ 子树按自身输入缓存（`_episodesCatalogue`+`_episodesPanelCache`，键
+  episodes/当前集恒等，didChangeDependencies 失效兜 locale 翻转）；行仍全量急建，
+  `ensureVisible` 语义零变化，DEVIATIONS 该条销案。
+- P2 vod_video_page `_drainPartOpens` 成功路径 4 连 await 后裸 `ref.read(skipHeadTail)`（dispose
+  窗口抛、被外层 catch 兜成失败面）→ 读提前到循环顶部无 await 段，与 apiType 同批。
+- P2 vod_video_page 画质切换 ≤5s 丢位置（第 5 轮 season 页同型修复的漏网孪生页）→ intent 增
+  `resumeExplicit`，画质面板显式传当前钟点，落位不受 fresh-watch 5s 窗口钳制。
+- P2 huya 换一批批次门只比 channelId 不比 setId（同 channel 双专区互串批次/页码续错，home shelves
+  解析对 aggregationList 不去重 channelId）→ `HuyaBatchState` 增 setId，页面门与 exchange 的
+  sameBatch/在飞守卫全部双比。
+- P2 huya `seek` 迟到 reject 可把已落位的 seek 报成失败（ack 清 `_pending` 后异常落进无门分支，
+  正常画面盖重试告警）→ catch 收敛为「代次/serial 门 → `_pending==null` 视为已落位早退，否则
+  走恢复」，误报分支随之消亡；`open()` 失败不清 `_pending`（失败面板停续播点）核过判「提示将从
+  哪续播」不修留档。
+- P3 vod_season_page `_togglePlay`/`_seekTo` 裸全局 `t` 切语言陈旧 → `context.t` 前置捕获（对齐
+  本文件 `_startDownload` 既有写法）。
+- P3 vod_pgc `_with` 的 seasons/cursor/hasMore/loaded 四参数全仓零实参删（收窄为 loading/error/
+  clearError 三参，正文 `??` 分支随删）。
+- P3 vod_library `VodSavedVideo.ofVideo` 死 factory 删（全仓零调用，入藏只走 ofDetail）；
+  **否决**同报告的 `VodDownloadItem.progress` 死代码判定——vod_season_page 三处真实使用
+  （`_episodeDownload`/下载 pill 标签），代理漏报留档。
+- P3 vod_personal_page `_drop` 与 vod_search_page 搜索历史 ✕ 补 DsTooltip（虎牙孪生两处均有，
+  semanticLabel 只进读屏不渲染悬停）。
+- P3 vod_uploader_page 0 投稿空态借搜索措辞（「未找到相关结果」答非所问）→ 新键
+  `vod.uploaderEmptyTitle/Description` 双语（虎牙 `t.huya.uploaderEmpty*` 同款口径）。
+
+**huya**
+
+- **P1** 下载完成行行尾动词是禁用态死「播放」钮（`playable: phase==done` 但 actions 无 onPlay，
+  共享卡 playable 分支抢先遮蔽真正可用的「打开文件」）→ 去 `playable`，done 行动词落回
+  onOpenFile（vod 孪生带 onPlay 是配平的，本模块无内置播放器）。
+- P2 见上：批次 setId 门、seek 迟到 reject 误报。
+- P3 `HuyaBrowseController.walkInto` 死方法删（首页货架改走 openListing 后全仓零调用）+ `open()`
+  里只由它产出的「货架先走进频道」反查分支随之不可达一并删。
+- P3 `HuyaDownloadsController.taskOf` 死方法删（播放页走顶层 `huyaDownloadOf`）。
+- P3 搜索页清空提交无路径回历史墙（vod 孪生空词回到 idle 墙）→ `_run` 空词分支置 `_word=''`。
+- P3 长按倍速气泡 `'3.0x'` 与共享 `playerRateLabel` 的 `3×` 同屏两种拼法 → 共享格式器（
+  archive_player_page.dart:688 同病灶随迁）。
+- P3 自动隐藏秒数 `'$seconds s'` 硬编码英文单位（设置面板走 `t.settings.controlsAutoHideValue`，
+  同语义两套拼法）→ 走既有键两处（room_more_menu.dart:268 同病灶随迁）。
+- P3 `maxHeight` 文档承诺不存在的「模块起始清晰度偏好」→ 按现实改写（固定出厂顶 +
+  HuyaVideoApi.defaultHeight，无 viewer-facing 设置）。
+
+**i18n 卫生**
+
+- 孤儿键清理 10 枚：vod 7（errorTitle/searchKindLiveRoom/living/likeNow/liked/description/
+  downloadCancelled）+ huya 3（browse/backToBrowse/noResultsDescription），全仓（含 test）零访问、
+  namespace 对象从未整体传递；**修正初判**：`huya.errorTitle` 首轮误判孤儿（grep -v l10n/ 在
+  Windows 反斜杠路径失效且 head 截断真实命中），实际在用于 2 处空态已恢复——孤儿判定以
+  dart analyze 为最终裁判。
+
+### 检查过但无需改动（代理报告核实后否决/留档）
+
+- `PlayerHandlePlayback`/`PlayerHandleLifecycle` 两处 show 导入「未使用」判定**否决**：media_core
+  扩展导入，成员调用点不写扩展名，裸标识符计数=1 是假象——曾误删后 analyze 16 错即证，已恢复。
+- vod_downloads `download()` 首个 await 后无 ref.mounted 门（非 autoDispose provider 恒活 + 整段
+  try 兜底返回 failed outcome，纯一致性存疑不修）。
+- vod_page.dart:426 过滤空分支进度条条件与主分支不一致（空态+进度叠置可能是刻意，存疑不动）。
+- huya_material `_stands` 无 loading 门（重复一发幂等请求，无数据错误）；huya follow 双击乐观写
+  互覆盖（favorites busy 门「注释言明取舍」同款先例）；huya_material_page initState 直触 provider
+  写（唯一 watch 且首帧前，postFrame 惯例对齐属改首帧时序）。
+- season 页暂停态回拖尾段 15s 内倒计时不复位（15s 容忍带系第 5 轮既定口径，是否含暂停态属产品
+  决策）；`_EpisodesSection` 空列表 clamp 理论抛（三处调用点均非空门控，加死防御违背本仓死防御
+  删除惯例）；跨 compact↔wide 断点丢页面滚动位（rail 已有控制器，桌面跨断点低频，共用
+  PageStorageKey 跨布局恢复语义存疑）；`_jump` 对话框后裸 `widget.onOpen`（State.widget 卸载仍可
+  读、落点自带 mounted 门）。
+- async-gap 全链、RenderFlex 四口径、竞态代次门、错误处理接缝、硬编码色/裸英文/tooltip/SafeArea
+  逐维度核过清单见各代理报告，第 5 轮 bfb2af096 修复项逐一在位无回归。
+
+### DEVIATIONS
+
+- 销案 2：第三循环「选集面板全量构建」（本轮缓存修复）；「vod_season_page.dart:3427 硬编码色」
+  （该行已不存在，留案范围收窄注记）。
+- 新留案 1：vod `clearFinished` 侧车等待与摘行的 rename→注册竞速窗（数据一致性，毫秒级窗口）。
+
+### 命令结果
+
+- dart run slang：成功（+2 新键 uploaderEmpty×2 双语；-10 孤儿键）。
+- dart format：49 文件 3 changed + 收尾 43 文件 0 changed（全量收敛）。
+- dart analyze lib：**No issues found!**
+- 未做运行时视觉验证，等用户构建后实测。
+
 ## 轮次 C（第六循环）：multiview/recorder/room+iptv 第六遍 — 2026-12-05
 
 提交：本条所在 commit（18 dart，无 i18n 改动）。本节由主执行器与并行执行器同窗口合流：收编上一

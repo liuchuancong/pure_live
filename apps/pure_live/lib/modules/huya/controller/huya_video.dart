@@ -187,16 +187,7 @@ final class HuyaBrowseController extends Notifier<HuyaBrowseState> {
     try {
       final groups = await ref.read(huyaVideoApiProvider).groups();
       if (!ref.mounted) return;
-      // A shelf may have walked into a channel before the strip was read:
-      // the group that holds it becomes the strip's own now.
-      final groupId = state.groupId == 0 && state.channelId != 'all'
-          ? groups
-                    .where((group) => group.channels.any((channel) => channel.id == state.channelId))
-                    .firstOrNull
-                    ?.setId ??
-                0
-          : state.groupId;
-      state = state.copyWith(groups: groups, groupsLoading: false, groupsLoaded: true, groupId: groupId);
+      state = state.copyWith(groups: groups, groupsLoading: false, groupsLoaded: true);
       await openList();
     } on Object catch (failure) {
       if (!ref.mounted) return;
@@ -217,15 +208,6 @@ final class HuyaBrowseController extends Notifier<HuyaBrowseState> {
     final setId = channelId == 'all' ? group.setId : 0;
     if (state.groupId == group.setId && state.channelId == channelId && state.setId == setId) return;
     state = state.copyWith(groupId: group.setId, channelId: channelId, setId: setId, clearError: true);
-    await openList();
-  }
-
-  /// Walks into [channelId] from outside the page (a home shelf): the group
-  /// that holds it becomes the strip's own, so the page opens where the
-  /// channel lives rather than on 全部.
-  Future<void> walkInto(String channelId) async {
-    final group = state.groups.where((group) => group.channels.any((channel) => channel.id == channelId)).firstOrNull;
-    state = state.copyWith(groupId: group?.setId ?? 0, channelId: channelId, setId: 0, clearError: true);
     await openList();
   }
 
@@ -968,10 +950,21 @@ final FutureProviderFamily<List<String>, String> huyaSearchSuggestProvider =
 /// listing, one page per batch, wrapping to the first page at the end.
 final class HuyaBatchState {
   /// A batch.
-  const new({this.channelId = '', this.videos = const <HuyaVideo>[], this.page = 0, this.loading = false, this.error});
+  const new({
+    this.channelId = '',
+    this.setId = 0,
+    this.videos = const <HuyaVideo>[],
+    this.page = 0,
+    this.loading = false,
+    this.error,
+  });
 
   /// The channel the batch belongs to.
   final String channelId;
+
+  /// The shelf (专区) the batch belongs to; two shelves can share a channel,
+  /// and their batches must not hand over to each other.
+  final int setId;
 
   /// The videos in the batch.
   final List<HuyaVideo> videos;
@@ -991,29 +984,37 @@ final class HuyaBatchController extends Notifier<HuyaBatchState> {
   @override
   HuyaBatchState build() => const HuyaBatchState();
 
-  /// Reads the next batch for [channelId]; another channel starts at page one.
+  /// Reads the next batch for [channelId]; another channel — or another
+  /// shelf of the same channel — starts at page one.
   Future<void> exchange({required String channelId, required int setId}) async {
     if (channelId.isEmpty || state.loading) return;
-    final sameChannel = state.channelId == channelId;
-    final kept = sameChannel ? state.videos : const <HuyaVideo>[];
-    final keptPage = sameChannel ? state.page : 0;
+    final sameBatch = state.channelId == channelId && state.setId == setId;
+    final kept = sameBatch ? state.videos : const <HuyaVideo>[];
+    final keptPage = sameBatch ? state.page : 0;
     final start = keptPage + 1;
-    state = HuyaBatchState(channelId: channelId, videos: kept, page: keptPage, loading: true);
+    state = HuyaBatchState(channelId: channelId, setId: setId, videos: kept, page: keptPage, loading: true);
     try {
       final api = ref.read(huyaVideoApiProvider);
       var answer = await api.list(channelId: channelId, setId: setId, page: start);
       if (answer.videos.isEmpty && start > 1) {
         answer = await api.list(channelId: channelId, setId: setId);
       }
-      if (!ref.mounted || state.channelId != channelId) return;
+      if (!ref.mounted || state.channelId != channelId || state.setId != setId) return;
       state = HuyaBatchState(
         channelId: channelId,
+        setId: setId,
         videos: List<HuyaVideo>.unmodifiable(answer.videos),
         page: answer.page,
       );
     } on Object catch (failure) {
-      if (!ref.mounted || state.channelId != channelId) return;
-      state = HuyaBatchState(channelId: channelId, videos: kept, page: keptPage, error: _failure(failure));
+      if (!ref.mounted || state.channelId != channelId || state.setId != setId) return;
+      state = HuyaBatchState(
+        channelId: channelId,
+        setId: setId,
+        videos: kept,
+        page: keptPage,
+        error: _failure(failure),
+      );
     }
   }
 }

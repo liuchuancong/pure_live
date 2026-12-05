@@ -342,9 +342,6 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
     return qualities.firstOrNull;
   }
 
-  /// The task for one video, when the queue has it.
-  HuyaDownloadItem? taskOf(String videoId) => _items.where((row) => row.videoId == videoId).firstOrNull;
-
   Future<void> pause(String videoId) async {
     final item = _items.where((row) => row.videoId == videoId).firstOrNull;
     if (item == null || _dropping.contains(videoId) || _stops[videoId] == _HuyaStop.drop) return;

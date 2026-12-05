@@ -148,12 +148,15 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
 
   /// The row-end action that drops one archive from the list it was read out
   /// of, named by [label].
-  Widget _drop(String label, Future<void> Function() onRemove) => DsButton.icon(
-    variant: DsButtonVariant.secondary,
-    size: DsSize.sm,
-    semanticLabel: label,
-    onPressed: () => unawaited(_remove(onRemove)),
-    icon: const DsIcon(DsIcons.trash2, size: 16),
+  Widget _drop(String label, Future<void> Function() onRemove) => DsTooltip(
+    message: label,
+    child: DsButton.icon(
+      variant: DsButtonVariant.secondary,
+      size: DsSize.sm,
+      semanticLabel: label,
+      onPressed: () => unawaited(_remove(onRemove)),
+      icon: const DsIcon(DsIcons.trash2, size: 16),
+    ),
   );
 
   /// Drops one archive after its confirmation — the same gate the batch

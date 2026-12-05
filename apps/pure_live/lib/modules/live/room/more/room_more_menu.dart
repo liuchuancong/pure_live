@@ -265,7 +265,7 @@ final class _RoomMoreContent extends ConsumerWidget {
               detail: Text(
                 settings.controlsAutoHideSeconds == 0
                     ? t.settings.controlsAutoHideAlways
-                    : '${settings.controlsAutoHideSeconds} s',
+                    : t.settings.controlsAutoHideValue(count: settings.controlsAutoHideSeconds),
               ),
               showChevron: true,
               onPressed: () => unawaited(

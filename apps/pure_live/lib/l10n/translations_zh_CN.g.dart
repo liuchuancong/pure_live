@@ -2906,9 +2906,6 @@ class Translations$huya$zh_CN {
 	/// zh-CN: '首页'
 	String get home => '首页';
 
-	/// zh-CN: '分类'
-	String get browse => '分类';
-
 	/// zh-CN: '频道'
 	String get channels => '频道';
 
@@ -2960,9 +2957,6 @@ class Translations$huya$zh_CN {
 	/// zh-CN: '换个关键词再试试。'
 	String get searchEmptyDescription => '换个关键词再试试。';
 
-	/// zh-CN: '返回浏览'
-	String get backToBrowse => '返回浏览';
-
 	/// zh-CN: '更新于 {time: String}'
 	String rankUpdated({required String time}) => '更新于 ${time}';
 
@@ -2971,9 +2965,6 @@ class Translations$huya$zh_CN {
 
 	/// zh-CN: '视频没有加载出来'
 	String get errorTitle => '视频没有加载出来';
-
-	/// zh-CN: '换个关键词再试试。'
-	String get noResultsDescription => '换个关键词再试试。';
 
 	/// zh-CN: '播放'
 	String get views => '播放';
@@ -13502,9 +13493,6 @@ class Translations$vod$zh_CN {
 	/// zh-CN: '换个关键词再试试。'
 	String get noResultsDescription => '换个关键词再试试。';
 
-	/// zh-CN: '视频没有加载出来'
-	String get errorTitle => '视频没有加载出来';
-
 	/// zh-CN: '重试'
 	String get retry => '重试';
 
@@ -13607,14 +13595,8 @@ class Translations$vod$zh_CN {
 	/// zh-CN: '用户'
 	String get searchKindUser => '用户';
 
-	/// zh-CN: '直播间'
-	String get searchKindLiveRoom => '直播间';
-
 	/// zh-CN: '筛选'
 	String get searchFilterTitle => '筛选';
-
-	/// zh-CN: '直播中'
-	String get living => '直播中';
 
 	/// zh-CN: '粉丝'
 	String get fans => '粉丝';
@@ -13727,12 +13709,6 @@ class Translations$vod$zh_CN {
 	/// zh-CN: '收藏'
 	String get favorites => '收藏';
 
-	/// zh-CN: '点赞'
-	String get likeNow => '点赞';
-
-	/// zh-CN: '已点赞'
-	String get liked => '已点赞';
-
 	/// zh-CN: '点赞失败'
 	String get likeFailed => '点赞失败';
 
@@ -13756,9 +13732,6 @@ class Translations$vod$zh_CN {
 
 	/// zh-CN: '追番操作失败'
 	String get seasonFollowFailed => '追番操作失败';
-
-	/// zh-CN: '简介'
-	String get description => '简介';
 
 	/// zh-CN: '这个视频没有简介。'
 	String get noDescription => '这个视频没有简介。';
@@ -14048,9 +14021,6 @@ class Translations$vod$zh_CN {
 	/// zh-CN: '收藏更改未保存，请重试'
 	String get saveFailed => '收藏更改未保存，请重试';
 
-	/// zh-CN: '已取消下载'
-	String get downloadCancelled => '已取消下载';
-
 	/// zh-CN: '下载预览'
 	String get previewTitle => '下载预览';
 
@@ -14149,6 +14119,12 @@ class Translations$vod$zh_CN {
 
 	/// zh-CN: '投稿视频'
 	String get uploads => '投稿视频';
+
+	/// zh-CN: '还没有投稿视频'
+	String get uploaderEmptyTitle => '还没有投稿视频';
+
+	/// zh-CN: 'TA 的视频会出现在这里。'
+	String get uploaderEmptyDescription => 'TA 的视频会出现在这里。';
 
 	/// zh-CN: '继续观看'
 	String get continueWatching => '继续观看';
@@ -16032,7 +16008,6 @@ extension on Translations {
 			'hongguo.searchSuggestions' => '搜索建议',
 			'hongguo.loginSessionMissing' => '登录态没有下发，请重试',
 			'huya.home' => '首页',
-			'huya.browse' => '分类',
 			'huya.channels' => '频道',
 			'huya.rank' => '排行榜',
 			'huya.searchHint' => '搜索虎牙视频',
@@ -16050,11 +16025,9 @@ extension on Translations {
 			'huya.searchHistoryClear' => '清空',
 			'huya.searchHistoryRemove' => ({required Object word}) => '删除「${word}」',
 			'huya.searchEmptyDescription' => '换个关键词再试试。',
-			'huya.backToBrowse' => '返回浏览',
 			'huya.rankUpdated' => ({required String time}) => '更新于 ${time}',
 			'huya.homeEmpty' => '首页暂时没有内容。',
 			'huya.errorTitle' => '视频没有加载出来',
-			'huya.noResultsDescription' => '换个关键词再试试。',
 			'huya.views' => '播放',
 			'huya.videoCount' => '视频',
 			'huya.fans' => '粉丝',
@@ -16503,11 +16476,11 @@ extension on Translations {
 			'music.spectrumStyleBars' => '柱状',
 			'music.spectrumStyleCircle' => '圆形',
 			'music.spectrumStyleWave' => '波形',
-			_ => null,
-		} ?? switch (path) {
 			'music.uiReset' => '恢复默认显示',
 			'music.uiResetDesc' => '重新显示上面关闭的全部界面元素',
 			'music.searchTypeGroup' => '搜索类型',
+			_ => null,
+		} ?? switch (path) {
 			'music.searchTypeSongs' => '歌曲',
 			'music.searchTypeSonglists' => '歌单',
 			'music.searchSourceAll' => '全部音源',
@@ -17017,11 +16990,11 @@ extension on Translations {
 			'music.eqAnalysis' => '响度探针',
 			'music.eqMeterNote' => '响度表（M=400ms 瞬时，S=3s 短期），不是 FFT 频谱——mpv 不提供原始频谱。',
 			'music.eqNodesTitle' => '参数均衡器',
-			_ => null,
-		} ?? switch (path) {
 			'music.eqNodesAdd' => '添加节点',
 			'music.eqNodeFrequency' => '频率',
 			'music.eqNodeQ' => 'Q 值',
+			_ => null,
+		} ?? switch (path) {
 			'music.eqNodeEnabled' => '启用节点',
 			'music.eqNodeGain' => '增益',
 			'music.eqCompareTitle' => 'A/B 对比',
@@ -17531,11 +17504,11 @@ extension on Translations {
 			'recorder.addTitle' => '添加录制',
 			'recorder.addBodyLive' => ({required String title}) => '「${title}」正在直播，立即开始录制？',
 			'recorder.addBodyOffline' => ({required String title}) => '「${title}」未开播，加入等待列表，开播后自动开始录制？',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.addStartNow' => '开始录制',
 			'recorder.addArm' => '加入等待',
 			'recorder.addArmed' => ({required int seconds}) => '已加入等待，每 ${seconds} 秒检查一次开播',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.addAlreadyRecording' => '这个房间已在录制中',
 			'recorder.stateFileDeleted' => '文件已删除',
 			'recorder.warningFileDeleted' => '视频文件已在预览中删除；任务目录里的弹幕与分段仍保留',
@@ -18045,11 +18018,11 @@ extension on Translations {
 			'settings.seedBlue' => '蓝',
 			'settings.seedNavy' => '藏青',
 			'settings.seedGraphite' => '石墨',
-			_ => null,
-		} ?? switch (path) {
 			'settings.seedOxblood' => '绛红',
 			'settings.seedForest' => '森绿',
 			'settings.seedIndigo' => '靛蓝',
+			_ => null,
+		} ?? switch (path) {
 			'settings.corners' => '圆角',
 			'settings.cornersStandard' => '标准',
 			'settings.cornersSharp' => '锐利',
@@ -18559,11 +18532,11 @@ extension on Translations {
 			'settings.scaleKernel' => '缩放算法',
 			'settings.scaleKernelDesc' => '放大画面时的重采样算法。',
 			'settings.scaleLanczos' => 'Lanczos（均衡推荐）',
-			_ => null,
-		} ?? switch (path) {
 			'settings.scaleEwaLanczosSharp' => 'EWA Lanczos Sharp（锐利，吃 GPU）',
 			'settings.scaleEwaLanczos4Sharpest' => 'EWA Lanczos 4 Sharpest（配合插帧）',
 			'settings.scaleEwaLanczos' => 'EWA Lanczos',
+			_ => null,
+		} ?? switch (path) {
 			'settings.scaleSpline36' => 'Spline36',
 			'settings.scaleSpline16' => 'Spline16（快）',
 			'settings.scaleCatmullRom' => 'Catmull-Rom',
@@ -19073,11 +19046,11 @@ extension on Translations {
 			'settings.twitchLanguage_ko' => '韩语',
 			'settings.twitchLanguage_ja' => '日语',
 			'settings.twitchLanguage_es' => '西班牙语',
-			_ => null,
-		} ?? switch (path) {
 			'settings.twitchLanguage_pt' => '葡萄牙语',
 			'settings.twitchLanguage_de' => '德语',
 			'settings.twitchLanguage_fr' => '法语',
+			_ => null,
+		} ?? switch (path) {
 			'settings.twitchLanguage_ru' => '俄语',
 			'settings.twitchLanguage_it' => '意大利语',
 			'settings.twitchLanguage_th' => '泰语',
@@ -19531,7 +19504,6 @@ extension on Translations {
 			'vod.idleDescription' => '输入关键词搜索 Bilibili 的视频。',
 			'vod.noResultsTitle' => '没有找到视频',
 			'vod.noResultsDescription' => '换个关键词再试试。',
-			'vod.errorTitle' => '视频没有加载出来',
 			'vod.retry' => '重试',
 			'vod.tabRecommend' => '推荐',
 			'vod.tabPopular' => '热门',
@@ -19566,9 +19538,7 @@ extension on Translations {
 			'vod.searchKindBangumi' => '番剧',
 			'vod.searchKindCinema' => '影视',
 			'vod.searchKindUser' => '用户',
-			'vod.searchKindLiveRoom' => '直播间',
 			'vod.searchFilterTitle' => '筛选',
-			'vod.living' => '直播中',
 			'vod.fans' => '粉丝',
 			'vod.videoCount' => '视频',
 			'vod.refresh' => '刷新',
@@ -19587,14 +19557,14 @@ extension on Translations {
 			'vod.pictureOnly' => '仅画面',
 			'vod.sort' => '排序',
 			'vod.sortTotalrank' => '综合',
-			_ => null,
-		} ?? switch (path) {
 			'vod.sortClick' => '播放多',
 			'vod.sortPubdate' => '最新',
 			'vod.sortDm' => '弹幕多',
 			'vod.sortStow' => '收藏多',
 			'vod.duration' => '时长',
 			'vod.durationAny' => '全部时长',
+			_ => null,
+		} ?? switch (path) {
 			'vod.durationUnder10' => '10 分钟以下',
 			'vod.duration10to30' => '10–30 分钟',
 			'vod.duration30to60' => '30–60 分钟',
@@ -19608,8 +19578,6 @@ extension on Translations {
 			'vod.likes' => '点赞',
 			'vod.coins' => '投币',
 			'vod.favorites' => '收藏',
-			'vod.likeNow' => '点赞',
-			'vod.liked' => '已点赞',
 			'vod.likeFailed' => '点赞失败',
 			'vod.followUp' => '关注',
 			'vod.followedUp' => '已关注',
@@ -19618,7 +19586,6 @@ extension on Translations {
 			'vod.seasonFollowOn' => '追番成功',
 			'vod.seasonFollowOff' => '已取消追番',
 			'vod.seasonFollowFailed' => '追番操作失败',
-			'vod.description' => '简介',
 			'vod.noDescription' => '这个视频没有简介。',
 			'vod.nextPart' => '下一P',
 			'vod.previousPart' => '上一P',
@@ -19715,7 +19682,6 @@ extension on Translations {
 			'vod.saveAdded' => '已加入收藏',
 			'vod.saveRemoved' => '已取消收藏',
 			'vod.saveFailed' => '收藏更改未保存，请重试',
-			'vod.downloadCancelled' => '已取消下载',
 			'vod.previewTitle' => '下载预览',
 			'vod.previewUnavailable' => '这个分P还没有下载完成的文件',
 			'vod.downloadFilterEmptyDesc' => '换一个筛选，或先去视频页添加下载。',
@@ -19749,6 +19715,8 @@ extension on Translations {
 			'vod.episodeNo' => ({required String index}) => '第 ${index} 话',
 			'vod.partsPlaylist' => '播放列表',
 			'vod.uploads' => '投稿视频',
+			'vod.uploaderEmptyTitle' => '还没有投稿视频',
+			'vod.uploaderEmptyDescription' => 'TA 的视频会出现在这里。',
 			'vod.continueWatching' => '继续观看',
 			'vod.seasonEpisodeProgress' => ({required int index, required int total}) => '第 ${index} 集，共 ${total} 集',
 			'vod.searchHistory' => '搜索历史',

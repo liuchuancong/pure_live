@@ -57,7 +57,13 @@ final class _HuyaSearchPageState extends ConsumerState<HuyaSearchPage> {
 
   void _run(String word) {
     final trimmed = word.trim();
-    if (trimmed.isEmpty) return;
+    // An emptied field walks back to the history wall — the vod search's
+    // own rule; leaving kept no way back short of leaving the page.
+    if (trimmed.isEmpty) {
+      if (_word.isEmpty) return;
+      setState(() => _word = '');
+      return;
+    }
     setState(() => _word = trimmed);
     unawaited(ref.read(huyaSearchProvider.notifier).search(trimmed));
     unawaited(ref.read(huyaSearchHistoryProvider.notifier).record(trimmed));

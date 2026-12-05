@@ -42,16 +42,6 @@ final class VodSavedVideo {
     updatedAt: at ?? DateTime.now(),
   );
 
-  /// The record for a feed [video].
-  factory VodSavedVideo.ofVideo(VodVideo video, {DateTime? at}) => VodSavedVideo(
-    bvid: video.bvid ?? video.id,
-    title: video.title,
-    coverUrl: video.coverUrl,
-    uploader: video.uploader,
-    durationSeconds: video.duration == null ? null : video.duration!.inMilliseconds / 1000,
-    updatedAt: at ?? DateTime.now(),
-  );
-
   /// The archive's bvid.
   final String bvid;
 

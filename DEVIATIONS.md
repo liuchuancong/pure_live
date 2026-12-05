@@ -457,6 +457,9 @@
    - 位置：`hongguo_widgets.dart:317`、`vod_widgets.dart:391,727` 用字面量 `Color(0x28000000)`；
      `bilimusic_playlist_page.dart:121`、`music_detail_hero.dart:110`、`vod_season_page.dart:3427` 用
      `colors.overlay`。两派各 3 处、数值不同。
+   - **✅ 注（轮次 D 第六循环核实）**：`vod_season_page.dart:3427` 已不在当前磁盘（该行现为
+     `VodEpisode?` 字段声明），overlay 派余下两处不变，留案范围收窄为字面量派 3 处 + overlay 派
+     2 处。
    - 未自动修改的原因：改语义色会随主题变值，无法离线验证观感；跨 vod/music/hongguo 三模块的统一
      方向（改值或上收 token）需人工决策。
 
@@ -520,6 +523,10 @@
    - 未自动修改的原因：全量构建是 `Scrollable.ensureVisible(_currentEpisodeKey)`（:916-926）
      定位当前集的前提，改懒加载/分组定位会改变面板行为，属布局架构取舍，无运行时验证手段，
      待实测确认卡顿程度后人工决定是否复用架上的分组方案。
+   - **✅ 已于轮次 D（第六循环）以行为零变化的方式修复**：选集面板子树按其自身输入（episodes
+     列表、当前集、locale）缓存（`_episodesCatalogue`/`_episodesPanelCache`，didChangeDependencies
+     失效）；行仍全量急建，`ensureVisible` 语义不变，消除的是播放 tick 期间每帧重建全部行的
+     重复成本（打开时的一次性构建保留）。
 
 ## 2026-12-05 轮次 D（第四循环：vod / huya）
 
@@ -673,3 +680,14 @@
    - 位置：`huya_video_playback.dart` `open`（resume）与 `selectQuality` 设 `_pending` 后仅依赖 `_changed` 容差 ack；同文件 `seek()`/`_recoverSeek` 有 `_seekDeadline` 10s 兜底。
    - 现象：若引擎对初始 seek/换档 seek 不回 ack，`_pending` 永不清、进度保存（`record()` 的 `_pending != null` 门）本会话停摆。
    - 未自动修改的原因：是否可达取决于 media_core 内核对 open 后首次 seek 的必答保证，属跨模块契约核实；盲目加 deadline 可能与引擎慢首帧正常路径冲突，留待内核口径确认。
+
+## 2026-12-05 轮次 D（第六循环：vod / huya）新增
+
+1. **vod `clearFinished` 的侧车等待与摘行之间有一次 rename→注册竞速窗口（数据一致性，低置信）**
+   - 位置：`apps/pure_live/lib/modules/vod/controller/vod_downloads.dart`（`clearFinished` 约 :670-689
+     与 `_saveDanmaku` 注册 :983-990、`_writeDanmaku` 的 `_isCurrent` 门 :992-1004）。
+   - 现象：clear 只等待扫描时刻已在 `_sidecarWrites` 的写；`await Future.wait` 窗口内恰有任务完成
+     rename 并注册新弹幕写时，`_generations.remove`/`removeWhere` 仍摘行，其 `_writeDanmaku` 在
+     `_isCurrent` 门处静默中止——该行的弹幕侧车不落盘（行是用户刚删的，媒体文件保留）。
+   - 未自动修改的原因：再补一轮 gather-await 只收窄不闭合 TOCTOU；「等写完再摘行」改的是删除
+     路径时序语义。触发窗口毫秒级、损失仅被删行的弹幕文件，属存储敏感区取舍，留人工裁决。

@@ -1,6 +1,5 @@
 {
   "home": "Home",
-  "browse": "Browse",
   "channels": "Channels",
   "rank": "Rankings",
   "searchHint": "Search Huya videos",
@@ -18,11 +17,9 @@
   "searchHistoryClear": "Clear",
   "searchHistoryRemove": "Remove \"{word}\"",
   "searchEmptyDescription": "Try another word.",
-  "backToBrowse": "Back to browse",
   "rankUpdated": "Updated {time: String}",
   "homeEmpty": "Nothing on the home page right now.",
   "errorTitle": "The videos did not load",
-  "noResultsDescription": "Try another keyword.",
   "views": "Views",
   "videoCount": "Videos",
   "fans": "Followers",

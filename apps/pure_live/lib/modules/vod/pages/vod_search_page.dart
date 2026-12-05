@@ -689,12 +689,15 @@ final class _SearchIdleHistory extends ConsumerWidget {
                                 onChanged: (_) => onPick(word),
                               ),
                             ),
-                            DsButton.icon(
-                              variant: DsButtonVariant.ghost,
-                              size: DsSize.sm,
-                              semanticLabel: t.vod.searchHistoryRemove(word: word),
-                              onPressed: () => ref.read(vodSearchHistoryProvider.notifier).remove(word),
-                              icon: const DsIcon(DsIcons.x, size: 14),
+                            DsTooltip(
+                              message: t.vod.searchHistoryRemove(word: word),
+                              child: DsButton.icon(
+                                variant: DsButtonVariant.ghost,
+                                size: DsSize.sm,
+                                semanticLabel: t.vod.searchHistoryRemove(word: word),
+                                onPressed: () => ref.read(vodSearchHistoryProvider.notifier).remove(word),
+                                icon: const DsIcon(DsIcons.x, size: 14),
+                              ),
                             ),
                           ],
                         ),

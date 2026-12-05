@@ -1,6 +1,5 @@
 {
   "home": "首页",
-  "browse": "分类",
   "channels": "频道",
   "rank": "排行榜",
   "searchHint": "搜索虎牙视频",
@@ -18,11 +17,9 @@
   "searchHistoryClear": "清空",
   "searchHistoryRemove": "删除「{word}」",
   "searchEmptyDescription": "换个关键词再试试。",
-  "backToBrowse": "返回浏览",
   "rankUpdated": "更新于 {time: String}",
   "homeEmpty": "首页暂时没有内容。",
   "errorTitle": "视频没有加载出来",
-  "noResultsDescription": "换个关键词再试试。",
   "views": "播放",
   "videoCount": "视频",
   "fans": "粉丝",

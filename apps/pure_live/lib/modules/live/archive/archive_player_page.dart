@@ -685,7 +685,7 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
     if (handle == null || controller == null) return;
     if (down) {
       unawaited(handle.setRate(3));
-      _holdTip(VodGestureKind.speed, '3.0x');
+      _holdTip(VodGestureKind.speed, playerRateLabel(3));
     } else {
       unawaited(handle.setRate(controller.rate));
       _clearTip();

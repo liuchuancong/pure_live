@@ -1066,7 +1066,6 @@ class _Translations$huya$en extends Translations$huya$zh_CN {
 
 	// Translations
 	@override String get home => 'Home';
-	@override String get browse => 'Browse';
 	@override String get channels => 'Channels';
 	@override String get rank => 'Rankings';
 	@override String get searchHint => 'Search Huya videos';
@@ -1084,11 +1083,9 @@ class _Translations$huya$en extends Translations$huya$zh_CN {
 	@override String get searchHistoryClear => 'Clear';
 	@override String searchHistoryRemove({required Object word}) => 'Remove "${word}"';
 	@override String get searchEmptyDescription => 'Try another word.';
-	@override String get backToBrowse => 'Back to browse';
 	@override String rankUpdated({required String time}) => 'Updated ${time}';
 	@override String get homeEmpty => 'Nothing on the home page right now.';
 	@override String get errorTitle => 'The videos did not load';
-	@override String get noResultsDescription => 'Try another keyword.';
 	@override String get views => 'Views';
 	@override String get videoCount => 'Videos';
 	@override String get fans => 'Followers';
@@ -4688,7 +4685,6 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 	@override String get idleDescription => 'Type a keyword to search Bilibili videos.';
 	@override String get noResultsTitle => 'No videos found';
 	@override String get noResultsDescription => 'Try another keyword.';
-	@override String get errorTitle => 'The videos did not load';
 	@override String get retry => 'Retry';
 	@override String get tabRecommend => 'Recommended';
 	@override String get tabPopular => 'Popular';
@@ -4723,9 +4719,7 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 	@override String get searchKindBangumi => 'Anime';
 	@override String get searchKindCinema => 'Films';
 	@override String get searchKindUser => 'Users';
-	@override String get searchKindLiveRoom => 'Live rooms';
 	@override String get searchFilterTitle => 'Filters';
-	@override String get living => 'Live';
 	@override String get fans => 'Followers';
 	@override String get videoCount => 'Videos';
 	@override String get refresh => 'Refresh';
@@ -4763,8 +4757,6 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 	@override String get likes => 'Likes';
 	@override String get coins => 'Coins';
 	@override String get favorites => 'Favourites';
-	@override String get likeNow => 'Like';
-	@override String get liked => 'Liked';
 	@override String get likeFailed => 'Like failed';
 	@override String get followUp => 'Follow';
 	@override String get followedUp => 'Following';
@@ -4773,7 +4765,6 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 	@override String get seasonFollowOn => 'Now following';
 	@override String get seasonFollowOff => 'Follow removed';
 	@override String get seasonFollowFailed => 'Follow action failed';
-	@override String get description => 'Description';
 	@override String get noDescription => 'This video has no description.';
 	@override String get nextPart => 'Next part';
 	@override String get previousPart => 'Previous part';
@@ -4870,7 +4861,6 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 	@override String get saveAdded => 'Added to favourites';
 	@override String get saveRemoved => 'Removed from favourites';
 	@override String get saveFailed => 'Favourite changes were not saved; please retry';
-	@override String get downloadCancelled => 'Download cancelled';
 	@override String get previewTitle => 'Download preview';
 	@override String get previewUnavailable => 'This part has no finished file yet';
 	@override String get downloadFilterEmptyDesc => 'Pick another filter, or add a download from a video page first.';
@@ -4904,6 +4894,8 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 	@override String episodeNo({required String index}) => 'EP ${index}';
 	@override String get partsPlaylist => 'Playlist';
 	@override String get uploads => 'Uploads';
+	@override String get uploaderEmptyTitle => 'No uploads yet';
+	@override String get uploaderEmptyDescription => 'Their videos will show up here.';
 	@override String get continueWatching => 'Continue watching';
 	@override String seasonEpisodeProgress({required int index, required int total}) => 'Episode ${index} of ${total}';
 	@override String get searchHistory => 'Search history';
@@ -6275,7 +6267,6 @@ extension on TranslationsEn {
 			'hongguo.searchSuggestions' => 'Suggestions',
 			'hongguo.loginSessionMissing' => 'The sign-in session did not come through, please try again',
 			'huya.home' => 'Home',
-			'huya.browse' => 'Browse',
 			'huya.channels' => 'Channels',
 			'huya.rank' => 'Rankings',
 			'huya.searchHint' => 'Search Huya videos',
@@ -6293,11 +6284,9 @@ extension on TranslationsEn {
 			'huya.searchHistoryClear' => 'Clear',
 			'huya.searchHistoryRemove' => ({required Object word}) => 'Remove "${word}"',
 			'huya.searchEmptyDescription' => 'Try another word.',
-			'huya.backToBrowse' => 'Back to browse',
 			'huya.rankUpdated' => ({required String time}) => 'Updated ${time}',
 			'huya.homeEmpty' => 'Nothing on the home page right now.',
 			'huya.errorTitle' => 'The videos did not load',
-			'huya.noResultsDescription' => 'Try another keyword.',
 			'huya.views' => 'Views',
 			'huya.videoCount' => 'Videos',
 			'huya.fans' => 'Followers',
@@ -6746,11 +6735,11 @@ extension on TranslationsEn {
 			'music.spectrumStyleBars' => 'Bars',
 			'music.spectrumStyleCircle' => 'Ring',
 			'music.spectrumStyleWave' => 'Wave',
-			_ => null,
-		} ?? switch (path) {
 			'music.uiReset' => 'Reset display',
 			'music.uiResetDesc' => 'Show every interface element turned off above again',
 			'music.searchTypeGroup' => 'Search type',
+			_ => null,
+		} ?? switch (path) {
 			'music.searchTypeSongs' => 'Songs',
 			'music.searchTypeSonglists' => 'Songlists',
 			'music.searchSourceAll' => 'All sources',
@@ -7260,11 +7249,11 @@ extension on TranslationsEn {
 			'music.eqAnalysis' => 'Loudness probe',
 			'music.eqMeterNote' => 'Loudness level meter (M = 400 ms momentary, S = 3 s short-term), not an FFT spectrum — mpv exposes no raw spectrum.',
 			'music.eqNodesTitle' => 'Parametric EQ',
-			_ => null,
-		} ?? switch (path) {
 			'music.eqNodesAdd' => 'Add node',
 			'music.eqNodeFrequency' => 'Frequency',
 			'music.eqNodeQ' => 'Q',
+			_ => null,
+		} ?? switch (path) {
 			'music.eqNodeEnabled' => 'Enable node',
 			'music.eqNodeGain' => 'Gain',
 			'music.eqCompareTitle' => 'A/B compare',
@@ -7774,11 +7763,11 @@ extension on TranslationsEn {
 			'recorder.addTitle' => 'Add recording',
 			'recorder.addBodyLive' => ({required String title}) => '“${title}” is live. Start recording now?',
 			'recorder.addBodyOffline' => ({required String title}) => '“${title}” is offline. Add it to the waiting list and record once it goes live?',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.addStartNow' => 'Start recording',
 			'recorder.addArm' => 'Add to waiting',
 			'recorder.addArmed' => ({required int seconds}) => 'Added to waiting; checked every ${seconds} seconds',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.addAlreadyRecording' => 'This room is already being recorded',
 			'recorder.stateFileDeleted' => 'File deleted',
 			'recorder.warningFileDeleted' => 'The video was deleted from the preview; the chat files and segments in the take folder remain',
@@ -8288,11 +8277,11 @@ extension on TranslationsEn {
 			'settings.seedBlue' => 'Blue',
 			'settings.seedNavy' => 'Navy',
 			'settings.seedGraphite' => 'Graphite',
-			_ => null,
-		} ?? switch (path) {
 			'settings.seedOxblood' => 'Oxblood',
 			'settings.seedForest' => 'Forest',
 			'settings.seedIndigo' => 'Indigo',
+			_ => null,
+		} ?? switch (path) {
 			'settings.corners' => 'Corners',
 			'settings.cornersStandard' => 'Standard',
 			'settings.cornersSharp' => 'Sharp',
@@ -8802,11 +8791,11 @@ extension on TranslationsEn {
 			'settings.scaleKernel' => 'Scale kernel',
 			'settings.scaleKernelDesc' => 'Resampler used when upscaling the picture.',
 			'settings.scaleLanczos' => 'Lanczos (balanced)',
-			_ => null,
-		} ?? switch (path) {
 			'settings.scaleEwaLanczosSharp' => 'EWA Lanczos Sharp (sharpest, heavy)',
 			'settings.scaleEwaLanczos4Sharpest' => 'EWA Lanczos 4 Sharpest (with interpolation)',
 			'settings.scaleEwaLanczos' => 'EWA Lanczos',
+			_ => null,
+		} ?? switch (path) {
 			'settings.scaleSpline36' => 'Spline36',
 			'settings.scaleSpline16' => 'Spline16 (fast)',
 			'settings.scaleCatmullRom' => 'Catmull-Rom',
@@ -9316,11 +9305,11 @@ extension on TranslationsEn {
 			'settings.twitchLanguage_ko' => 'Korean',
 			'settings.twitchLanguage_ja' => 'Japanese',
 			'settings.twitchLanguage_es' => 'Spanish',
-			_ => null,
-		} ?? switch (path) {
 			'settings.twitchLanguage_pt' => 'Portuguese',
 			'settings.twitchLanguage_de' => 'German',
 			'settings.twitchLanguage_fr' => 'French',
+			_ => null,
+		} ?? switch (path) {
 			'settings.twitchLanguage_ru' => 'Russian',
 			'settings.twitchLanguage_it' => 'Italian',
 			'settings.twitchLanguage_th' => 'Thai',
@@ -9774,7 +9763,6 @@ extension on TranslationsEn {
 			'vod.idleDescription' => 'Type a keyword to search Bilibili videos.',
 			'vod.noResultsTitle' => 'No videos found',
 			'vod.noResultsDescription' => 'Try another keyword.',
-			'vod.errorTitle' => 'The videos did not load',
 			'vod.retry' => 'Retry',
 			'vod.tabRecommend' => 'Recommended',
 			'vod.tabPopular' => 'Popular',
@@ -9809,9 +9797,7 @@ extension on TranslationsEn {
 			'vod.searchKindBangumi' => 'Anime',
 			'vod.searchKindCinema' => 'Films',
 			'vod.searchKindUser' => 'Users',
-			'vod.searchKindLiveRoom' => 'Live rooms',
 			'vod.searchFilterTitle' => 'Filters',
-			'vod.living' => 'Live',
 			'vod.fans' => 'Followers',
 			'vod.videoCount' => 'Videos',
 			'vod.refresh' => 'Refresh',
@@ -9830,14 +9816,14 @@ extension on TranslationsEn {
 			'vod.pictureOnly' => 'Picture only',
 			'vod.sort' => 'Sort',
 			'vod.sortTotalrank' => 'Relevance',
-			_ => null,
-		} ?? switch (path) {
 			'vod.sortClick' => 'Most played',
 			'vod.sortPubdate' => 'Newest',
 			'vod.sortDm' => 'Most danmaku',
 			'vod.sortStow' => 'Most favourited',
 			'vod.duration' => 'Length',
 			'vod.durationAny' => 'Any length',
+			_ => null,
+		} ?? switch (path) {
 			'vod.durationUnder10' => 'Under 10 min',
 			'vod.duration10to30' => '10–30 min',
 			'vod.duration30to60' => '30–60 min',
@@ -9851,8 +9837,6 @@ extension on TranslationsEn {
 			'vod.likes' => 'Likes',
 			'vod.coins' => 'Coins',
 			'vod.favorites' => 'Favourites',
-			'vod.likeNow' => 'Like',
-			'vod.liked' => 'Liked',
 			'vod.likeFailed' => 'Like failed',
 			'vod.followUp' => 'Follow',
 			'vod.followedUp' => 'Following',
@@ -9861,7 +9845,6 @@ extension on TranslationsEn {
 			'vod.seasonFollowOn' => 'Now following',
 			'vod.seasonFollowOff' => 'Follow removed',
 			'vod.seasonFollowFailed' => 'Follow action failed',
-			'vod.description' => 'Description',
 			'vod.noDescription' => 'This video has no description.',
 			'vod.nextPart' => 'Next part',
 			'vod.previousPart' => 'Previous part',
@@ -9958,7 +9941,6 @@ extension on TranslationsEn {
 			'vod.saveAdded' => 'Added to favourites',
 			'vod.saveRemoved' => 'Removed from favourites',
 			'vod.saveFailed' => 'Favourite changes were not saved; please retry',
-			'vod.downloadCancelled' => 'Download cancelled',
 			'vod.previewTitle' => 'Download preview',
 			'vod.previewUnavailable' => 'This part has no finished file yet',
 			'vod.downloadFilterEmptyDesc' => 'Pick another filter, or add a download from a video page first.',
@@ -9992,6 +9974,8 @@ extension on TranslationsEn {
 			'vod.episodeNo' => ({required String index}) => 'EP ${index}',
 			'vod.partsPlaylist' => 'Playlist',
 			'vod.uploads' => 'Uploads',
+			'vod.uploaderEmptyTitle' => 'No uploads yet',
+			'vod.uploaderEmptyDescription' => 'Their videos will show up here.',
 			'vod.continueWatching' => 'Continue watching',
 			'vod.seasonEpisodeProgress' => ({required int index, required int total}) => 'Episode ${index} of ${total}',
 			'vod.searchHistory' => 'Search history',

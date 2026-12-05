@@ -126,21 +126,12 @@ final class VodPgcController extends Notifier<Map<int, VodSeasonFeedState>> {
     }
   }
 
-  VodSeasonFeedState _with(
-    VodSeasonFeedState from, {
-    List<VodSeason>? seasons,
-    int? cursor,
-    bool? hasMore,
-    bool? loading,
-    bool? loaded,
-    VodFailure? error,
-    bool clearError = false,
-  }) => (
-    seasons: seasons ?? from.seasons,
-    cursor: cursor ?? from.cursor,
-    hasMore: hasMore ?? from.hasMore,
+  VodSeasonFeedState _with(VodSeasonFeedState from, {bool? loading, VodFailure? error, bool clearError = false}) => (
+    seasons: from.seasons,
+    cursor: from.cursor,
+    hasMore: from.hasMore,
     loading: loading ?? from.loading,
-    loaded: loaded ?? from.loaded,
+    loaded: from.loaded,
     error: clearError ? null : (error ?? from.error),
   );
 }

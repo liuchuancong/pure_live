@@ -720,7 +720,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     if (handle == null || controller == null) return;
     if (down) {
       unawaited(handle.setRate(3));
-      _holdTip(VodGestureKind.speed, '3.0x');
+      _holdTip(VodGestureKind.speed, playerRateLabel(3));
     } else {
       unawaited(handle.setRate(controller.rate));
       _clearTip();
@@ -2853,7 +2853,7 @@ final class _HuyaMoreContent extends ConsumerWidget {
               leading: DsIcons.clock,
               value: settings.controlsAutoHideSeconds == 0
                   ? t.settings.controlsAutoHideAlways
-                  : '${settings.controlsAutoHideSeconds} s',
+                  : t.settings.controlsAutoHideValue(count: settings.controlsAutoHideSeconds),
               onTap: () => unawaited(
                 showPlayerChoicePanel(
                   context,
@@ -2861,7 +2861,9 @@ final class _HuyaMoreContent extends ConsumerWidget {
                   options: [
                     for (final seconds in const [0, 2, 4, 6, 10])
                       PlayerChoiceOption(
-                        label: seconds == 0 ? t.settings.controlsAutoHideAlways : '$seconds s',
+                        label: seconds == 0
+                            ? t.settings.controlsAutoHideAlways
+                            : t.settings.controlsAutoHideValue(count: seconds),
                         selected: settings.controlsAutoHideSeconds == seconds,
                         onPick: () => unawaited(playback.setControlsAutoHideSeconds(seconds)),
                       ),

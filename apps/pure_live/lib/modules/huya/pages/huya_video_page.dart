@@ -335,7 +335,9 @@ final class _HomeViewState extends ConsumerState<_HomeView> {
     }
     if (request case final listing?) {
       final walked = browse.listingFor(listing);
-      if (batch.channelId == shelf.channelId && batch.videos.isNotEmpty) {
+      // Two shelves can share a channel: the batch identity includes the
+      // shelf, or one 专区 would show another's swapped feed.
+      if (batch.channelId == shelf.channelId && batch.setId == shelf.setId && batch.videos.isNotEmpty) {
         // 换一批 swapped the feed for one fresh page: a single-batch answer
         // has no walk behind it.
         return (videos: batch.videos, hasMore: false, onLoadMore: idle);

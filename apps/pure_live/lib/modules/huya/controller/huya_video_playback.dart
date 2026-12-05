@@ -59,8 +59,10 @@ final class HuyaVideoPlaybackController extends ArchivePlaybackController {
   /// The initial volume, the viewer's own preference.
   final double initialVolume;
 
-  /// The tallest rendition the player opens at, read from the module's own
-  /// starting-quality preference so both video sites obey one setting.
+  /// The tallest rendition the player opens at: the module's fixed ceiling
+  /// ([HuyaVideoApi.defaultHeight]); the opening ladder takes the highest
+  /// non-HDR tier at or under it. There is no viewer-facing starting-quality
+  /// setting in this module.
   final int maxHeight;
 
   /// False while another owner disposes the handle.
@@ -299,17 +301,17 @@ final class HuyaVideoPlaybackController extends ArchivePlaybackController {
     notifyListeners();
     try {
       await session.seek(target).timeout(_seekTimeout);
-    } on Object catch (failure) {
-      if (_current(generation) && serial == _seekSerial && _pending != null) {
+    } on Object {
+      if (!_current(generation) || serial != _seekSerial) return;
+      // A rejection while the ask still stands walks the recovery; one that
+      // arrives after the transport already acknowledged the position (the
+      // ack cleared [_pending]) must not paint a landed seek as failed.
+      if (_pending == null) {
         _seekDeadline?.cancel();
-        await _recoverSeek(target, generation, serial);
         return;
       }
-      if (_current(generation) && serial == _seekSerial) {
-        _pending = null;
-        error = failure;
-        notifyListeners();
-      }
+      _seekDeadline?.cancel();
+      await _recoverSeek(target, generation, serial);
     }
   }
 

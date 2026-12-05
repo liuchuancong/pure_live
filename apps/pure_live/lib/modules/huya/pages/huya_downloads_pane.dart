@@ -176,7 +176,8 @@ Widget huyaTaskCard(BuildContext context, WidgetRef ref, HuyaDownloadItem task, 
     fraction: fraction,
     showProgress: moving && (fraction != null || task.received > 0),
     progressLabel: task.fileName,
-    playable: task.phase == HuyaDownloadPhase.done,
+    // No `playable` here: with no onPlay the done row's verb would render
+    // a disabled play button; the system open below is the row's verb.
     actions: DownloadRowActions(
       onPause: task.phase == HuyaDownloadPhase.running || task.phase == HuyaDownloadPhase.queued
           ? () => unawaited(notifier.pause(task.videoId))

@@ -156,6 +156,15 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   /// The bar panel standing now; a tap anywhere else puts it away.
   String? _openPanel;
 
+  /// The episodes catalogue's cached subtree, keyed on the catalogue's own
+  /// inputs. The stage rebuilds on every transport tick, and a long season's
+  /// catalogue rebuilt per tick janks the very playback it lists over; the
+  /// rows read only the episodes list, the playing row and the locale, so
+  /// reusing the subtree across ticks changes nothing the panel shows.
+  PlayerOverlayPanel? _episodesPanelCache;
+  List<VodEpisode>? _episodesPanelCacheEpisodes;
+  VodEpisode? _episodesPanelCacheCurrent;
+
   /// The watching lock, the room's own rule: locked, the strip, the bar and
   /// the picture's gestures all stand down, and the unlock pill on the
   /// picture's right edge is the only thing left to press.
@@ -407,6 +416,8 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    // A locale flip re-reads the catalogue's strings; drop the cache.
+    _episodesPanelCache = null;
     final route = ModalRoute.of(context);
     if (route is! ModalRoute<void> || identical(route, _route)) return;
     if (_route != null) _routeObserver?.unsubscribe(this);
@@ -778,6 +789,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
         }
         if (!_isCurrentGeneration(generation)) return;
         await _settleRouteAutoplay(handle);
+        if (!_isCurrentGeneration(generation)) return;
         // The identity is published only after the source and its opening
         // options succeeded. Every control and checkpoint reads this identity.
         _openedIdentity = _identityOf(episode);
@@ -960,6 +972,54 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     if (_openPanel == null) return;
     setState(() => _openPanel = null);
     _scheduleHide();
+  }
+
+  /// The episodes catalogue's panel, cached across the stage's transport
+  /// ticks: a tick rebuilds the page, and a long season's catalogue rebuilt
+  /// per tick janks the very playback it lists over. Every row reads only
+  /// the catalogue's own inputs — the episodes list, the playing row, the
+  /// locale — so reusing the subtree changes nothing the panel shows, and
+  /// [_currentEpisodeKey] keeps pointing at the lit row for [_togglePanel]'s
+  /// scroll-to-playing.
+  PlayerOverlayPanel _episodesCatalogue() {
+    final episodes = _seasonDetail?.episodes ?? const <VodEpisode>[];
+    final current = _episode;
+    final cached = _episodesPanelCache;
+    if (cached != null &&
+        identical(_episodesPanelCacheEpisodes, episodes) &&
+        identical(_episodesPanelCacheCurrent, current)) {
+      return cached;
+    }
+    final t = context.t;
+    final panel = PlayerOverlayPanel(
+      title: t.vod.episodes,
+      children: [
+        if (episodes.length > 1)
+          PlayerPanelOption(
+            label: t.vod.episodesJump,
+            selected: false,
+            onPressed: () {
+              _closePanel();
+              unawaited(_jumpEpisode());
+            },
+          ),
+        for (final episode in episodes)
+          PlayerPanelOption(
+            key: current != null && episode.id == current.id ? _currentEpisodeKey : null,
+            label: episode.title.isEmpty ? t.vod.episodeNo(index: episode.index) : episode.title,
+            detail: episode.title.isEmpty ? null : t.vod.episodeNo(index: episode.index),
+            selected: current != null && episode.id == current.id,
+            onPressed: () {
+              _closePanel();
+              unawaited(_openEpisode(episode));
+            },
+          ),
+      ],
+    );
+    _episodesPanelCache = panel;
+    _episodesPanelCacheEpisodes = episodes;
+    _episodesPanelCacheCurrent = current;
+    return panel;
   }
 
   /// The watching lock: taking it puts the panels away first, and locked the
@@ -1391,6 +1451,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
       final info = await _openMuxedEpisode(handle, episode, generation, autoPlay: autoPlay, resume: position);
       if (info == null || !_isCurrentGeneration(generation) || !mounted) return;
       await _settleRouteAutoplay(handle);
+      if (!_isCurrentGeneration(generation) || !mounted) return;
       setState(() {
         _play = info;
         _silent = info.silent;
@@ -1548,6 +1609,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   Future<void> _togglePlay() async {
     final handle = _playableHandle;
     if (handle == null) return;
+    final t = context.t;
     try {
       final playing = _transport?.isPlaying ?? false;
       if (playing) {
@@ -1565,6 +1627,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   Future<void> _seekTo(double seconds) async {
     final handle = _playableHandle;
     if (handle == null) return;
+    final t = context.t;
     try {
       await handle.seek(Duration(milliseconds: (seconds * 1000).round()));
     } on Object catch (error) {
@@ -3056,37 +3119,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
                   anchorKey: _episodesAnchor,
                   barKey: _barAnchor,
                   width: 280,
-                  child: Builder(
-                    builder: (context) {
-                      final episodes = _seasonDetail?.episodes ?? const <VodEpisode>[];
-                      final current = _episode;
-                      return PlayerOverlayPanel(
-                        title: t.vod.episodes,
-                        children: [
-                          if (episodes.length > 1)
-                            PlayerPanelOption(
-                              label: t.vod.episodesJump,
-                              selected: false,
-                              onPressed: () {
-                                _closePanel();
-                                unawaited(_jumpEpisode());
-                              },
-                            ),
-                          for (final episode in episodes)
-                            PlayerPanelOption(
-                              key: current != null && episode.id == current.id ? _currentEpisodeKey : null,
-                              label: episode.title.isEmpty ? t.vod.episodeNo(index: episode.index) : episode.title,
-                              detail: episode.title.isEmpty ? null : t.vod.episodeNo(index: episode.index),
-                              selected: current != null && episode.id == current.id,
-                              onPressed: () {
-                                _closePanel();
-                                unawaited(_openEpisode(episode));
-                              },
-                            ),
-                        ],
-                      );
-                    },
-                  ),
+                  child: _episodesCatalogue(),
                 ),
               // The desktop's small window, its last layers: the band that
               // moves the window — the top 44 px, under the chrome, a double
