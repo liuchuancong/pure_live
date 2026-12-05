@@ -67,7 +67,11 @@ final class RoomIdentityBar extends ConsumerWidget {
         : DsTooltip(
             message: t.room.areaHint,
             child: DsPressable(
-              semanticLabel: t.room.areaEntry,
+              // The label must carry the line's own words: a plain verb
+              // label would exclude the subtree it stands for (see below)
+              // and the 「主播 · 平台 · 分区」 line is the information this
+              // entry opens onto.
+              semanticLabel: '${t.room.areaEntry} $where',
               onPressed: () => unawaited(openRoomArea(context, ref, detail)),
               builder: (context, states, _) => Row(
                 mainAxisSize: MainAxisSize.min,

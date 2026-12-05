@@ -91,7 +91,7 @@ const int kIptvReminderCap = 100;
 /// the toast — and the record leaves the list, because a reminder that has
 /// rung is not one the viewer still needs.
 final class IptvRemindersController extends Notifier<List<IptvReminder>> {
-  final StreamController<IptvReminder> _fired = StreamController<IptvReminder>.broadcast();
+  StreamController<IptvReminder> _fired = StreamController<IptvReminder>.broadcast();
   Timer? _timer;
   bool _disposed = false;
 
@@ -100,6 +100,19 @@ final class IptvRemindersController extends Notifier<List<IptvReminder>> {
 
   @override
   List<IptvReminder> build() {
+    // Riverpod keeps this notifier across invalidations and runs the
+    // previous build's onDispose before every rebuild (the sibling
+    // iptv_controller leans on the same semantics), so the latch the
+    // dispose set and the stream it closed must both come back here —
+    // otherwise the next reminder the viewer arms never rings (`_arm`
+    // sees the stale latch), the due sweep stops clearing the shelf, and
+    // `_fired.add` would throw into a closed controller. A play page
+    // opened before the rebuild still holds the old stream; it reacts
+    // again once reopened, while the toast below fires regardless.
+    _disposed = false;
+    if (_fired.isClosed) {
+      _fired = StreamController<IptvReminder>.broadcast();
+    }
     ref.onDispose(() {
       _disposed = true;
       _timer?.cancel();

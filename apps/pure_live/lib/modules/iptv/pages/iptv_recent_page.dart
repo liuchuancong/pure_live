@@ -319,12 +319,15 @@ final class _IptvRecentPageState extends ConsumerState<IptvRecentPage> {
         spacing: DsSpace.s3,
         children: [
           if (onAir) const IptvOnAirEqualizer(),
-          DsButton.icon(
-            variant: DsButtonVariant.ghost,
-            size: DsSize.sm,
-            semanticLabel: t.iptv.recentRemove,
-            onPressed: () => unawaited(_remove(context, ref, channel)),
-            icon: const DsIcon(DsIcons.x, size: 16),
+          DsTooltip(
+            message: t.iptv.recentRemove,
+            child: DsButton.icon(
+              variant: DsButtonVariant.ghost,
+              size: DsSize.sm,
+              semanticLabel: t.iptv.recentRemove,
+              onPressed: () => unawaited(_remove(context, ref, channel)),
+              icon: const DsIcon(DsIcons.x, size: 16),
+            ),
           ),
         ],
       ),

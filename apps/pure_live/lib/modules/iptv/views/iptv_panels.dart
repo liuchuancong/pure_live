@@ -81,7 +81,8 @@ final class IptvPlaylistMenu extends StatelessWidget {
       builder: (context, controller, _) => DsButton(
         variant: DsButtonVariant.secondary,
         size: DsSize.sm,
-        semanticLabel: t.iptv.sourceLabel,
+        // No button-level label: the line's own words carry the active
+        // source's name, and a label here would read 「来源」 on every source.
         loading: loading,
         leading: showLeadingIcon ? const DsIcon(DsIcons.rss, size: 14) : null,
         trailing: showLeadingIcon ? null : const DsIcon(DsIcons.chevronDown, size: 14),

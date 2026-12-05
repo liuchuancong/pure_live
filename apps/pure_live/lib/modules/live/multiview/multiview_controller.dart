@@ -215,7 +215,17 @@ final class MultiviewController extends Notifier<MultiviewState> {
 
   @override
   MultiviewState build() {
-    ref.onDispose(() => unawaited(_subscription?.cancel() ?? Future<void>.value()));
+    // Riverpod runs the previous build's onDispose listeners before every
+    // rebuild (this notifier survives an invalidate), so the cancel also
+    // fires when the repository instance is kept; nulling both fields lets
+    // the identical check below re-arm the stream instead of holding a
+    // cancelled one forever — the recording_repository twin carries the
+    // same fix with the same words.
+    ref.onDispose(() {
+      unawaited(_subscription?.cancel() ?? Future<void>.value());
+      _subscription = null;
+      _subscribed = null;
+    });
     final repository = ref.watch(multiviewRepositoryProvider);
     // Every state the open can be in lands here: loading keeps the page's
     // spinner, an error (a failed database open, a store that never
@@ -223,7 +233,7 @@ final class MultiviewController extends Notifier<MultiviewState> {
     // the stored wall.
     switch (repository) {
       case AsyncData(:final value):
-        if (!identical(_subscribed, value)) {
+        if (!identical(_subscribed, value) || _subscription == null) {
           unawaited(_subscription?.cancel() ?? Future<void>.value());
           _subscribed = value;
           _subscription = value.watch().listen((_) => _refresh(value));

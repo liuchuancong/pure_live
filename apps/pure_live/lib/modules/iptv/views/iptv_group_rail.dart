@@ -137,7 +137,8 @@ final class IptvGroupEntry extends StatelessWidget {
           variant: DsButtonVariant.secondary,
           size: DsSize.sm,
           leading: const DsIcon(DsIcons.layers, size: 14),
-          semanticLabel: t.iptv.groupsLabel,
+          // No card-level label: the line's own words name the open group, and
+          // a label here would read 「频道分组」 whatever group is on.
           onPressed: () => unawaited(
             showAppPanel<void>(
               context: context,

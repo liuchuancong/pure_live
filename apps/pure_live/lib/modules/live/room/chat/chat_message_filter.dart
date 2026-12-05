@@ -18,8 +18,11 @@ bool isStandaloneBadgeEcho(LiveMessage message) {
   final text = message.text.trim();
   if (text.isEmpty) return false;
   if (badgeName.isNotEmpty && badgeLevel.isNotEmpty) {
-    if (text == '$badgeName $badgeLevel' || text == badgeLevel) return true;
-    if (name == badgeName && text == badgeLevel) return true;
+    // The echo is the whole label — badge name and level together. A bare
+    // level is not an echo shape any platform documents, and matching it
+    // swallowed real chat: a level-6 fan saying 「6」 is a line viewers
+    // meant to send.
+    if (text == '$badgeName $badgeLevel') return true;
   }
   // An anonymous notice that is only a badge label: one short word and a
   // small number. A named sender is never treated this way.
