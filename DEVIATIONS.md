@@ -37,6 +37,13 @@
      涉与 `retryFinalize` busy 门、跨窗口锁语义的联动推演；盲改需核对 `hasLiveFinalizeLock`
      两个消费方。留人工决策后再动。连带未动：`_cancelProcessing` 对 false 补 info toast
      （治标——根因是上面的锁永占与跨窗口死锁行）。
+   - **✅ 已于轮次 G（第十循环）修复销案**：写窗四步包 try/on Object，失败关句柄归还锁后
+     返 null（镜像上方 lock 失败同款 give-up）。两消费方已核对：引擎 null 路径
+     （recorder_engine.dart:1407-1413）本就移出 `_finalizing` 并关 target，句柄归还后本进程
+     后续 `acquireFinalizeLock` 可再成功（`retryFinalize` 链路恢复可用）、monitor 探针
+     （recording_monitor.dart:187）如实报 false 走启动期 stale 清障；marker 内容全仓无消费方
+     （三消费方只测可锁性），成功路径零变化。连带项 `_cancelProcessing` info toast 仍留案
+     （跨窗口死锁行根因未动）。
 
 2. **`recording_repository._isWithin` 用大小写敏感的前缀比对判断 take 是否在录制根目录内（Windows 误判）**
    - 位置：`apps/pure_live/lib/modules/live/recorder/data/recording_repository.dart:372-388`。
@@ -473,6 +480,10 @@
    - 现象：写一半 crash/断电即音频文件损坏；编辑标签会丢 genre/track/TXXX 等既有帧。
    - 未自动修改的原因：临时文件+原子替换改变写盘路径行为，帧保留需解析/重组任意 ID3 帧，均属数据层
      重构且无运行时验证手段；另 Windows 文件被播放器占用时的写失败口径（上报 or 重试）待产品决策。
+   - **✅ 原子性半边已于轮次 A（第十循环）修复销案**：新增 `_writeAtomically`（temp+rename，
+     失败清 tmp 保原文件），`_writeMp3`/`_writeFlac` 两处写入改走该出口，原地覆盖不再存在
+     （music_tag_writer.dart:141-149，G 轮复检在位）。帧保留半边维持原判（注释声明 by design
+     的有损重建，涉任意 ID3 帧解析重构，留人工）。
 
 2. **music_sync MD5 基线序列化与 lx-music 桌面端不一致**
    - 位置：`apps/pure_live/lib/modules/music/controller/sync/music_sync_data.dart:151`（`musicSyncMd5Of`
@@ -738,6 +749,10 @@
    - 未自动修改的原因：多窗口收藏同步语义属产品决策——收藏是用户策展状态，watch 重读会与
      本窗口乐观更新在途写竞争（需先补 tombstone/合并语义才能安全接入）；待人工决定是否对齐
      history 的订阅模型。
+   - **✅ 已于轮次 D（第十循环）修复销案**：照同文件 history/season 模式补
+     `StoragePrefs.watch()` 订阅（单键 contains 门 + 800ms debounce 重读 + onDispose 取消，
+     vod_library.dart:126-139，G 轮复检在位）；备份恢复写回 vod.favourites 后已建 provider
+     不再持旧快照，toggle/removeMany 不再整表覆写冲掉恢复内容。
 
 ## 2026-12-05 轮次 E（第四循环：hongguo / bilimusic）
 

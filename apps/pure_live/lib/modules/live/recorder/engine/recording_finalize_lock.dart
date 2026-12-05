@@ -12,9 +12,10 @@ const String kFinalizeLockName = '.pure_live_finalizing.lock';
 
 /// Takes an exclusive lock on [root]'s finalize marker.
 ///
-/// Returns null when another process holds the lock. The handle must be kept
-/// open until [releaseFinalizeLock]; the marker stays on disk so another open
-/// always refers to the same locked file.
+/// Returns null when another process holds the lock, or when the marker could
+/// not be written after taking it. The handle must be kept open until
+/// [releaseFinalizeLock]; the marker stays on disk so another open always
+/// refers to the same locked file.
 Future<RandomAccessFile?> acquireFinalizeLock(Directory root) async {
   try {
     await root.create(recursive: true);
@@ -26,11 +27,24 @@ Future<RandomAccessFile?> acquireFinalizeLock(Directory root) async {
       await handle.close();
       return null;
     }
-    await handle.setPosition(0);
-    await handle.truncate(0);
-    await handle.writeString('${DateTime.now().toUtc().toIso8601String()}\n');
-    await handle.flush();
-    return handle;
+    try {
+      await handle.setPosition(0);
+      await handle.truncate(0);
+      await handle.writeString('${DateTime.now().toUtc().toIso8601String()}\n');
+      await handle.flush();
+      return handle;
+    } on Object {
+      // Locked but the marker window failed: hand the hold back instead of
+      // pinning this take's finalize for the rest of the process — the same
+      // give-up the lock failure above keeps, so a later attempt (this
+      // process's retry, or another window's probe) sees an unlocked marker.
+      try {
+        await handle.close();
+      } on Object {
+        // A handle that cannot close owns nothing else.
+      }
+      return null;
+    }
   } on FileSystemException {
     return null;
   }
