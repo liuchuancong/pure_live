@@ -184,7 +184,9 @@ final class _RegionFeedView extends ConsumerWidget {
     final t = context.t;
     final browse = ref.watch(browseSettingsProvider);
     final feed = ref.watch(vodFeedProvider.select((feeds) => feeds[feedKey]));
-    final state = feed ?? (videos: const <VodVideo>[], nextPage: 1, hasMore: true, loading: true, error: null);
+    // The first frame runs before `open`'s post-frame write lands: loading
+    // here skeletons the wall instead of flashing the empty state.
+    final state = feed ?? vodFeedInitial(loading: true);
     final controller = ref.read(vodFeedProvider.notifier);
     final filter = ref.watch(inlineFilterProvider(NavigationItem.vodRegions));
     final grid = PagedCardGrid<VodVideo>(

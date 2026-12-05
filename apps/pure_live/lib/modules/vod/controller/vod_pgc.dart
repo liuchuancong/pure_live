@@ -21,8 +21,13 @@ typedef VodSeasonFeedState = ({
   VodFailure? error,
 });
 
-VodSeasonFeedState _seasonFeedInitial() =>
-    (seasons: const [], cursor: 0, hasMore: true, loading: false, loaded: false, error: null);
+/// The empty page before a catalogue is read — the one shape both the
+/// controller's accessor and the page's own fallback answer from, so the
+/// two never drift. The accessor's gate answers with the idle default; the
+/// page's first frame (before `open`'s write lands) borrows it with
+/// [loading] set, so the wall skeletons instead of flashing its empty state.
+VodSeasonFeedState seasonFeedInitial({bool loading = false}) =>
+    (seasons: const [], cursor: 0, hasMore: true, loading: loading, loaded: false, error: null);
 
 /// The cinema's catalogues, cached per season type.
 ///
@@ -47,7 +52,7 @@ final class VodPgcController extends Notifier<Map<int, VodSeasonFeedState>> {
   }
 
   /// The catalogue of [type], or the empty page before it is read.
-  VodSeasonFeedState of(int type) => state[type] ?? _seasonFeedInitial();
+  VodSeasonFeedState of(int type) => state[type] ?? seasonFeedInitial();
 
   /// Reads [type]'s first page when it has none and nothing is in flight.
   Future<void> open(int type) async {

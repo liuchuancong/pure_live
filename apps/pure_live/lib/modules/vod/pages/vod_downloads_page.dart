@@ -148,7 +148,6 @@ Widget _vodTaskCard(
   final controller = ref.read(vodDownloadsProvider.notifier);
   final total = task.total;
   final fraction = total > 0 ? (task.received / total).clamp(0.0, 1.0) : null;
-  final moving = task.phase == VodDownloadPhase.running || task.phase == VodDownloadPhase.paused;
   final retryLimit = ref.watch(vodDownloadRetryProvider);
   final retryDelay = ref.watch(vodDownloadRetryDelayProvider);
   final retryPending = controller.hasPendingRetry(task.id);
@@ -164,6 +163,7 @@ Widget _vodTaskCard(
     retryPending: retryPending,
   ).status;
   final phase = _vodRowPhase(task.phase, missing: missing);
+  final moving = task.phase == VodDownloadPhase.running || task.phase == VodDownloadPhase.paused;
   // The row previews the title it downloaded: its own cover where the task
   // kept one, the part it is, and the rendition asked for. Inside a block the
   // archive's name and its cover belong to the header above it, so the row
@@ -198,7 +198,11 @@ Widget _vodTaskCard(
     phase: phase,
     caption: captionText,
     fraction: fraction,
-    showProgress: moving && (fraction != null || task.received > 0),
+    // The bar says motion: a paused row over a chunked body (no total, so
+    // no fraction) keeps its received bytes but shows no bar — a sweeping
+    // one would read as still downloading. Every other moving row keeps
+    // its bar (determinate when the total is known); settled rows keep none.
+    showProgress: moving && (fraction != null || (task.received > 0 && task.phase == VodDownloadPhase.running)),
     progressLabel: task.fileName,
     playable: task.phase == VodDownloadPhase.done && !missing,
     actions: DownloadRowActions(
@@ -657,13 +661,17 @@ final class _VodDownloadsPageState extends ConsumerState<VodDownloadsPage> {
                         ),
                       ),
                     ),
-                  DownloadQueueAction(
-                    label: t.settings.downloadRecheck,
-                    icon: DsIcons.refresh,
-                    // The recheck invalidates the cached file-presence answers;
-                    // progress ticks keep using the same queue shape.
-                    onPressed: () => setState(() => _recheck++),
-                  ),
+                  // The recheck re-stats the done rows' files: a queue with
+                  // none has nothing to answer for, and a verb the queue
+                  // cannot answer is left out rather than greyed.
+                  if (finished.isNotEmpty)
+                    DownloadQueueAction(
+                      label: t.settings.downloadRecheck,
+                      icon: DsIcons.refresh,
+                      // The recheck invalidates the cached file-presence answers;
+                      // progress ticks keep using the same queue shape.
+                      onPressed: () => setState(() => _recheck++),
+                    ),
                 ],
                 settingsLabel: t.settings.downloadSettings,
                 onSettings: () => openSettingsSectionStandalone(context, ref, SettingsSection.vodDownload),

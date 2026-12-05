@@ -782,13 +782,16 @@ final class HuyaUploaderController extends Notifier<HuyaUploaderState> {
       );
     } on Object catch (failure) {
       if (!ref.mounted || state.uid != uid) return;
+      // The walk keeps its future, the replay walk's rule: dropping hasMore
+      // would end the list at the last good page, and the only retry would
+      // be a refresh that trades the whole shelf for its first page.
       state = HuyaUploaderState(
         uid: uid,
         uploader: state.uploader,
         videos: state.videos,
         recommended: state.recommended,
         nextPage: state.nextPage,
-        hasMore: false,
+        hasMore: state.hasMore,
         error: _failure(failure),
       );
     }

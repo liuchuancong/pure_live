@@ -144,9 +144,9 @@ final class _PgcFeedView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
     final browse = ref.watch(browseSettingsProvider);
-    final feed =
-        ref.watch(vodPgcProvider.select((feeds) => feeds[type])) ??
-        (seasons: const <VodSeason>[], cursor: 0, hasMore: true, loading: true, loaded: false, error: null);
+    // The first frame runs before `open`'s write lands: loading here
+    // skeletons the wall instead of flashing the empty state.
+    final feed = ref.watch(vodPgcProvider.select((feeds) => feeds[type])) ?? seasonFeedInitial(loading: true);
     final controller = ref.read(vodPgcProvider.notifier);
     // The wall's own measure: the width the page's inset leaves, spent on
     // the poster shelf's narrow tiles instead of the browse feed's landscape

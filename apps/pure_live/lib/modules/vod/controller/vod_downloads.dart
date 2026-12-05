@@ -552,10 +552,6 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
     }
   }
 
-  /// The task for one part, when the queue has it.
-  VodDownloadItem? taskOf(String bvid, int cid) =>
-      _items.where((item) => item.bvid == bvid && item.cid == cid).firstOrNull;
-
   Future<void> pause(String id) async {
     final item = _items.where((row) => row.id == id).firstOrNull;
     if (item == null || _dropping.contains(id) || _stops[id] == _VodStop.drop) return;

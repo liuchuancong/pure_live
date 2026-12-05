@@ -85,6 +85,7 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
   late VodSearchKind _kind;
   late String _order;
   late int _duration;
+  late bool _autofocus;
 
   @override
   void initState() {
@@ -93,6 +94,10 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
     _kind = ref.read(vodProvider).kind;
     _order = controller.order;
     _duration = controller.duration;
+    // Only a blank visit lets the field take the first focus: a re-entry
+    // opens onto the last search's results and the deep link's word, and
+    // the popped-up keyboard would cover them (the huya search's rule).
+    _autofocus = ref.read(vodProvider).query.isEmpty && !(widget.initialWord?.isNotEmpty ?? false);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       // Re-entering the page shows the last search's results; the field then
       // names the words they answer to, instead of sitting empty under a
@@ -256,7 +261,7 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
                       Expanded(
                         child: DsSearchField(
                           controller: _search,
-                          autofocus: true,
+                          autofocus: _autofocus,
                           placeholder: t.vod.searchHint,
                           onChanged: _onQueryChanged,
                           onSubmitted: (_) => _run(),

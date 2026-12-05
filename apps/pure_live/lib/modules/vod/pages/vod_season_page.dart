@@ -90,6 +90,17 @@ import 'package:share_plus/share_plus.dart' show ShareParams, SharePlus;
 /// The season page's own slice of the app log tree.
 final LiveLog vodSeasonLog = appLog.forCategory('vod.season');
 
+/// The jump dialog's parse, shared by the page's strip verb and the shelf
+/// section's own: a typed number is an episode's index field first, a ladder
+/// position second — one body, so the next refinement changes both verbs.
+int? _parseEpisodeJump(List<VodEpisode> episodes, String typed) {
+  final number = int.tryParse(typed.trim());
+  if (number == null) return null;
+  final byIndex = episodes.where((entry) => int.tryParse(entry.index) == number);
+  if (byIndex.isNotEmpty) return episodes.indexOf(byIndex.first);
+  return number >= 1 && number <= episodes.length ? number - 1 : null;
+}
+
 /// One cinema title's page: the player over media_core, the season's blurb,
 /// and its episodes — the reference's PgcFeatureScreen, with the station's own
 /// player chrome.
@@ -1910,19 +1921,11 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     final detail = _seasonDetail;
     if (detail == null || detail.episodes.isEmpty) return;
     final episodes = detail.episodes;
-    int? parse(String typed) {
-      final number = int.tryParse(typed.trim());
-      if (number == null) return null;
-      final byIndex = episodes.where((entry) => int.tryParse(entry.index) == number);
-      if (byIndex.isNotEmpty) return episodes.indexOf(byIndex.first);
-      return number >= 1 && number <= episodes.length ? number - 1 : null;
-    }
-
     final position = await showVodJumpDialog(
       context,
       title: context.t.vod.episodesJump,
       count: episodes.length,
-      parse: parse,
+      parse: (typed) => _parseEpisodeJump(episodes, typed),
     );
     if (position == null || !mounted) return;
     // A refresh while the dialog stood open (a follow write invalidates the
@@ -3844,19 +3847,11 @@ final class _EpisodesSectionState extends ConsumerState<_EpisodesSection> {
   Future<void> _jump() async {
     final episodes = widget.episodes;
     if (episodes.isEmpty) return;
-    int? parse(String typed) {
-      final number = int.tryParse(typed.trim());
-      if (number == null) return null;
-      final byIndex = episodes.where((episode) => int.tryParse(episode.index) == number);
-      if (byIndex.isNotEmpty) return episodes.indexOf(byIndex.first);
-      return number >= 1 && number <= episodes.length ? number - 1 : null;
-    }
-
     final position = await showVodJumpDialog(
       context,
       title: context.t.vod.episodesJump,
       count: episodes.length,
-      parse: parse,
+      parse: (typed) => _parseEpisodeJump(episodes, typed),
     );
     if (position == null || !mounted) return;
     // Bound the pick against the ladder as it stands now: a rebuild while

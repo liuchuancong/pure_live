@@ -621,7 +621,10 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
 
   Future<void> _step(int seconds) async {
     final controller = _controller;
-    if (controller == null) return;
+    // The toggle's own gate: while a rendition switch or a seek recovery
+    // holds the engine, a refused seek would still tip the target time and
+    // read as landed — the keyboard's held arrow would repeat the lie.
+    if (controller == null || !_playerReady) return;
     final target = controller.position + Duration(seconds: seconds);
     await controller.seek(target);
     _tip(
@@ -719,10 +722,13 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     final controller = _controller;
     if (handle == null || controller == null) return;
     if (down) {
-      unawaited(handle.setRate(3));
+      // A rate the engine refuses (a rendition switch or a seek recovery in
+      // flight) is no reason to fail the hold — the vod page's hold guards
+      // the same writes, and this is the file's last bare one.
+      unawaited(handle.setRate(3).catchError((Object _) {}));
       _holdTip(VodGestureKind.speed, playerRateLabel(3));
     } else {
-      unawaited(handle.setRate(controller.rate));
+      unawaited(handle.setRate(controller.rate).catchError((Object _) {}));
       _clearTip();
     }
   }

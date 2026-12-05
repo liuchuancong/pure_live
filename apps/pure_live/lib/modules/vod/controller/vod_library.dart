@@ -246,11 +246,17 @@ final class VodHistoryController extends Notifier<List<VodHistoryEntry>> {
 
   @override
   List<VodHistoryEntry> build() {
-    _subscription = StoragePrefs.watch().listen((keys) {
-      if (!keys.any((key) => key.startsWith(kVodProgressPrefix))) return;
-      _reload?.cancel();
-      _reload = Timer(const Duration(milliseconds: 800), () => state = _read());
-    });
+    _subscription = StoragePrefs.watch().listen(
+      (keys) {
+        if (!keys.any((key) => key.startsWith(kVodProgressPrefix))) return;
+        _reload?.cancel();
+        _reload = Timer(const Duration(milliseconds: 800), () => state = _read());
+      },
+      onError: (Object _) {
+        // A watch stream that dies leaves the shelf on its last read; the
+        // page's own reload brings it back (the recording watch's rule).
+      },
+    );
     ref.onDispose(() {
       unawaited(_subscription?.cancel() ?? Future<void>.value());
       _reload?.cancel();
@@ -593,11 +599,17 @@ final class VodSeasonProgressController extends Notifier<List<VodSeasonProgress>
 
   @override
   List<VodSeasonProgress> build() {
-    _subscription = StoragePrefs.watch().listen((keys) {
-      if (!keys.any((key) => key.startsWith(kVodSeasonProgressPrefix))) return;
-      _reload?.cancel();
-      _reload = Timer(const Duration(milliseconds: 800), () => state = _read());
-    });
+    _subscription = StoragePrefs.watch().listen(
+      (keys) {
+        if (!keys.any((key) => key.startsWith(kVodSeasonProgressPrefix))) return;
+        _reload?.cancel();
+        _reload = Timer(const Duration(milliseconds: 800), () => state = _read());
+      },
+      onError: (Object _) {
+        // A watch stream that dies leaves the shelf on its last read; the
+        // season page's next open brings it back (the recording watch's rule).
+      },
+    );
     ref.onDispose(() {
       unawaited(_subscription?.cancel() ?? Future<void>.value());
       _reload?.cancel();

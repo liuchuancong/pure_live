@@ -266,7 +266,13 @@ enum VodFeedKind { recommend, popular, region }
 /// One feed's videos, the next page it asks, and its load state.
 typedef VodFeedState = ({List<VodVideo> videos, int nextPage, bool hasMore, bool loading, VodFailure? error});
 
-VodFeedState _feedInitial() => (videos: const [], nextPage: 1, hasMore: true, loading: false, error: null);
+/// The empty feed before it is read — the one shape both the controller's
+/// accessor and the pages' own fallbacks answer from, so the two never drift.
+/// The accessor's gate answers with the idle default; the pages' first frame
+/// (before `open`'s post-frame write lands) borrows it with [loading] set, so
+/// the wall skeletons instead of flashing its empty state.
+VodFeedState vodFeedInitial({bool loading = false}) =>
+    (videos: const [], nextPage: 1, hasMore: true, loading: loading, error: null);
 
 /// A feed's cache key: `recommend`, `popular` or `region:<tid>`.
 String vodFeedKey(VodFeedKind kind, {int id = 0}) => switch (kind) {
@@ -300,7 +306,7 @@ final class VodFeedController extends Notifier<Map<String, VodFeedState>> {
     return const {};
   }
 
-  VodFeedState feedOf(String key) => state[key] ?? _feedInitial();
+  VodFeedState feedOf(String key) => state[key] ?? vodFeedInitial();
 
   /// Loads the feed behind [key]'s first page when it is empty and idle.
   Future<void> open(String key) async {

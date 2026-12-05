@@ -1035,7 +1035,10 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         // fresh watch and follows the opening instead — the season page's
         // own rule.
         final seekTo = saved != null && (saved > 5 || intent.resumeExplicit) ? saved : opening;
-        if (seekTo != null && seekTo > 5) {
+        // The apply gate keeps a derived resume from nudging a fresh watch;
+        // an explicit hand-over lands however short the watch was — that is
+        // the promise its own call site states.
+        if (seekTo != null && (seekTo > 5 || (intent.resumeExplicit && seekTo > 0))) {
           await handle.seek(Duration(milliseconds: (seekTo * 1000).round()));
           if (saved != null && saved > 5) _noteResumed(saved);
         }

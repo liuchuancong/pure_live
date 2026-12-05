@@ -43,6 +43,7 @@ final class VodFollowingController extends Notifier<VodFollowingState> {
 
   int _generation = 0;
   int? _failedPage;
+  Future<void>? _flight;
 
   @override
   VodFollowingState build() {
@@ -64,14 +65,29 @@ final class VodFollowingController extends Notifier<VodFollowingState> {
     await _load(state.nextPage);
   }
 
-  /// Reads the shelf again from its first page.
-  Future<void> refresh() => _load(1);
+  /// Reads the shelf again from its first page. The pull always lands: an
+  /// in-flight page is waited out rather than dropped (the uploader's rule).
+  Future<void> refresh() async {
+    await _flight;
+    if (state.loading) return;
+    await _load(1);
+  }
 
   /// Retries the failed page without discarding seasons already in hand.
   Future<void> retry() => _load(_failedPage ?? state.nextPage);
 
   Future<void> _load(int page) async {
     final generation = ++_generation;
+    final flight = _runLoad(page, generation);
+    _flight = flight;
+    try {
+      await flight;
+    } finally {
+      if (identical(_flight, flight)) _flight = null;
+    }
+  }
+
+  Future<void> _runLoad(int page, int generation) async {
     state = (
       seasons: state.seasons,
       nextPage: state.nextPage,
@@ -144,6 +160,7 @@ VodDynamicsState _dynamicsInitial() =>
 final class VodDynamicsController extends Notifier<VodDynamicsState> {
   int _generation = 0;
   String? _failedOffset;
+  Future<void>? _flight;
 
   @override
   VodDynamicsState build() {
@@ -169,14 +186,29 @@ final class VodDynamicsController extends Notifier<VodDynamicsState> {
     await _load(state.offset);
   }
 
-  /// Reads the feed again from its first page.
-  Future<void> refresh() => _load(null);
+  /// Reads the feed again from its first page. The pull always lands: an
+  /// in-flight page is waited out rather than dropped (the uploader's rule).
+  Future<void> refresh() async {
+    await _flight;
+    if (state.loading) return;
+    await _load(null);
+  }
 
   /// Retries the failed head or cursor.
   Future<void> retry() => _load(_failedOffset);
 
   Future<void> _load(String? offset) async {
     final generation = ++_generation;
+    final flight = _runLoad(offset, generation);
+    _flight = flight;
+    try {
+      await flight;
+    } finally {
+      if (identical(_flight, flight)) _flight = null;
+    }
+  }
+
+  Future<void> _runLoad(String? offset, int generation) async {
     state = (
       items: state.items,
       offset: state.offset,
@@ -186,6 +218,16 @@ final class VodDynamicsController extends Notifier<VodDynamicsState> {
       error: null,
     );
     try {
+      // A guest has no dynamic feed: the ask would fail every time, so the
+      // shelf lands empty without it — the following shelf's own rule. The
+      // account watch in build restarts this controller when the viewer
+      // signs in, and the page's next ask reads the feed with the cookie.
+      final account = await ref.read(vodAccountProvider.future);
+      if (!account.isLogin) {
+        if (!ref.mounted || generation != _generation) return;
+        state = (items: const [], offset: null, hasMore: false, loading: false, loaded: true, error: null);
+        return;
+      }
       final page = await ref.read(vodClientProvider).dynamics(offset: offset);
       if (!ref.mounted || generation != _generation) return;
       _failedOffset = null;
