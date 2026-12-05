@@ -154,7 +154,10 @@ final class HongguoRelatedClient {
     } on FormatException catch (error) {
       throw HongguoAccountFailure('预约响应格式已变化（$error）');
     }
-    final code = decoded is Map<String, Object?> ? (decoded['code'] as num?)?.toInt() ?? -1 : -1;
+    // `_intOf`, not a bare cast: the reservation answer's `code` is a
+    // service field like any other, and a numeric-string cell would throw
+    // straight through this uncaught spot instead of the typed failure below.
+    final code = decoded is Map<String, Object?> ? _intOf(decoded['code'], -1) : -1;
     if (code != 0) {
       throw HongguoAccountFailure('预约未成功（错误码 $code），请稍后重试');
     }

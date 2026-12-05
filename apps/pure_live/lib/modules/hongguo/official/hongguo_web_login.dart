@@ -6,7 +6,7 @@
 // Set-Cookie on the chain is kept.
 import 'dart:async' show TimeoutException;
 import 'dart:convert' show base64Decode, jsonDecode, utf8;
-import 'dart:io' show Cookie, HttpClient, HttpClientResponse, HttpHeaders;
+import 'dart:io' show Cookie, HttpClient, HttpClientRequest, HttpClientResponse, HttpHeaders;
 import 'dart:typed_data' show Uint8List;
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
@@ -83,7 +83,10 @@ final class HongguoWebLogin {
     return client;
   }
 
-  Future<HttpClientResponse> _send(Uri url, {Map<String, String>? form}) async {
+  /// Sends the login call. The request rides along in the answer so a
+  /// caller whose body read times out can abort the transfer — an aborted
+  /// socket dies at once instead of hanging on the server's own schedule.
+  Future<(HttpClientRequest, HttpClientResponse)> _send(Uri url, {Map<String, String>? form}) async {
     {
       final request = await _client().openUrl(form == null ? 'GET' : 'POST', url);
       request
@@ -112,10 +115,14 @@ final class HongguoWebLogin {
       try {
         response = await request.close().timeout(const Duration(seconds: 15));
       } on TimeoutException {
+        // The timed-out ask must not keep its socket: abort tears the
+        // transfer down at once instead of leaving a half-open connection
+        // for the server or the platform to collect.
+        request.abort();
         throw const HongguoLoginFailure('连接官网超时，请重试');
       }
       _absorb(response.cookies.map((cookie) => _LoginCookie(cookie.name, cookie.value, _loginCookieExpiresAt(cookie))));
-      return response;
+      return (request, response);
     }
   }
 
@@ -148,11 +155,14 @@ final class HongguoWebLogin {
       ...params,
     };
     final uri = Uri.https('hongguoduanju.com', path, query);
-    final response = await _send(uri, form: data);
+    final (request, response) = await _send(uri, form: data);
     final String text;
     try {
       text = await response.transform(utf8.decoder).join().timeout(const Duration(seconds: 15));
     } on TimeoutException {
+      // Same rule as the connect timeout: the stalled read's socket goes
+      // down with the ask, not on the server's schedule.
+      request.abort();
       throw const HongguoLoginFailure('官网登录响应超时，请重试');
     }
     Object? decoded;
@@ -234,7 +244,7 @@ final class HongguoWebLogin {
       if (!url.isScheme('https') || url.host != 'hongguoduanju.com') {
         throw const HongguoLoginFailure('登录确认跳转到不支持的站点');
       }
-      final response = await _send(url);
+      final (_, response) = await _send(url);
       if (response.statusCode >= 300 && response.statusCode < 400) {
         final location = response.headers.value(HttpHeaders.locationHeader);
         await response.drain<void>();
