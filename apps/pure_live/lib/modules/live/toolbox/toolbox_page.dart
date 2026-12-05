@@ -594,12 +594,15 @@ final class LogsSettingsButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return DsButton.icon(
-      variant: DsButtonVariant.ghost,
-      size: DsSize.md,
-      semanticLabel: context.t.settings.navLogs,
-      onPressed: () => openSettingsSectionStandalone(context, ref, SettingsSection.logs),
-      icon: const DsIcon(DsIcons.settings, size: 18),
+    return DsTooltip(
+      message: context.t.settings.navLogs,
+      child: DsButton.icon(
+        variant: DsButtonVariant.ghost,
+        size: DsSize.md,
+        semanticLabel: context.t.settings.navLogs,
+        onPressed: () => openSettingsSectionStandalone(context, ref, SettingsSection.logs),
+        icon: const DsIcon(DsIcons.settings, size: 18),
+      ),
     );
   }
 }

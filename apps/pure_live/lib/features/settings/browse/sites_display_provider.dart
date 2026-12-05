@@ -1,5 +1,3 @@
-import 'dart:convert' show jsonDecode, jsonEncode;
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_sites/live_sites.dart';
 import 'package:live_storage/live_storage.dart';
@@ -248,21 +246,3 @@ final preferredSiteProvider = Provider<LiveSite>((ref) {
   final sites = ref.watch(sitesProvider);
   return sites.getById(ref.watch(sitesOrderProvider).preferred) ?? sites.all.first;
 });
-
-/// The follow list as one JSON document: an array of the rooms' own
-/// storage JSON. The export and the import share the shape.
-String encodeFollows(List<LiveRoom> rooms) => jsonEncode([for (final room in rooms) room.toJson()]);
-
-/// Parses an exported follows document; answers null when it is not one.
-List<LiveRoom>? decodeFollows(String raw) {
-  try {
-    final decoded = jsonDecode(raw);
-    if (decoded is! List) return null;
-    return [
-      for (final entry in decoded)
-        if (entry is Map) LiveRoom.fromJson(Map<String, Object?>.from(entry)),
-    ];
-  } on Object {
-    return null;
-  }
-}

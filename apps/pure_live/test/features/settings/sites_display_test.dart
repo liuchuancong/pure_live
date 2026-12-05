@@ -225,31 +225,4 @@ void main() {
       expect(container.read(sitesDisplayProvider.notifier).visibleIds(), ['bilibili', 'alpha']);
     });
   });
-
-  group('the follow document', () {
-    LiveRoom room(String platform, String roomId) => LiveRoom.normalized(platform: platform, roomId: roomId);
-
-    test('the document round trips its rooms', () {
-      final restored = decodeFollows(encodeFollows([room('douyin', '9'), room('Alpha', ' 42 ')]));
-
-      expect(restored, hasLength(2));
-      expect(restored?[0].ref.platform, 'douyin');
-      expect(restored?[0].ref.roomId, '9');
-      expect(restored?[1].ref.platform, 'alpha'); // the room's own normalization rides along
-      expect(restored?[1].ref.roomId, '42');
-    });
-
-    test('words that are not a document answer nothing', () {
-      expect(decodeFollows('not json'), isNull);
-      expect(decodeFollows('{"a": 1}'), isNull); // an object, not a list
-    });
-
-    test('entries that are not rooms pass silently', () {
-      expect(decodeFollows('[42, null, "junk"]'), isEmpty); // an empty document, not a failed one
-    });
-
-    test('a room the parser cannot read fails the whole document', () {
-      expect(decodeFollows('[{"ref": 7}]'), isNull);
-    });
-  });
 }

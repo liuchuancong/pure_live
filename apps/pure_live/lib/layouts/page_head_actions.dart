@@ -167,45 +167,48 @@ final class PageHeadActionsOverflow extends StatelessWidget {
             ),
           ),
         if (overflow.isNotEmpty)
-          DsButton.icon(
-            variant: DsButtonVariant.secondary,
-            size: DsSize.sm,
-            semanticLabel: t.common.more,
-            onPressed: () => unawaited(
-              showAppPanel<void>(
-                context: context,
-                builder: (_) => AppPanel(
-                  // No words in the header — the rows name themselves, and the
-                  // close button is the only chrome — the way the reference's
-                  // panel wears none. The content keeps the rows floor: two
-                  // rows never read as a sliver.
-                  title: const SizedBox.shrink(),
-                  semanticLabel: t.common.more,
-                  child: DsListSection(
-                    children: [
-                      for (final action in overflow)
-                        if (action is HeadVerb)
-                          DsListRow(
-                            leading: DsIcon(action.icon),
-                            title: Text(action.label),
-                            onPressed: action.onPressed == null
-                                ? null
-                                : () {
-                                    // The panel rides the root navigator; the
-                                    // page-side context sits in a shell branch,
-                                    // whose stack has nothing to pop.
-                                    Navigator.of(context, rootNavigator: true).pop();
-                                    action.onPressed!();
-                                  },
-                          )
-                        else
-                          _OverflowAction(child: action),
-                    ],
+          DsTooltip(
+            message: t.common.more,
+            child: DsButton.icon(
+              variant: DsButtonVariant.secondary,
+              size: DsSize.sm,
+              semanticLabel: t.common.more,
+              onPressed: () => unawaited(
+                showAppPanel<void>(
+                  context: context,
+                  builder: (_) => AppPanel(
+                    // No words in the header — the rows name themselves, and the
+                    // close button is the only chrome — the way the reference's
+                    // panel wears none. The content keeps the rows floor: two
+                    // rows never read as a sliver.
+                    title: const SizedBox.shrink(),
+                    semanticLabel: t.common.more,
+                    child: DsListSection(
+                      children: [
+                        for (final action in overflow)
+                          if (action is HeadVerb)
+                            DsListRow(
+                              leading: DsIcon(action.icon),
+                              title: Text(action.label),
+                              onPressed: action.onPressed == null
+                                  ? null
+                                  : () {
+                                      // The panel rides the root navigator; the
+                                      // page-side context sits in a shell branch,
+                                      // whose stack has nothing to pop.
+                                      Navigator.of(context, rootNavigator: true).pop();
+                                      action.onPressed!();
+                                    },
+                            )
+                          else
+                            _OverflowAction(child: action),
+                      ],
+                    ),
                   ),
                 ),
               ),
+              icon: const DsIcon(DsIcons.moreVert, size: 16),
             ),
-            icon: const DsIcon(DsIcons.moreVert, size: 16),
           ),
       ],
     );

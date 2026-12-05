@@ -231,8 +231,8 @@ abstract final class DanmakuStyleRange {
   static const int fpsDefault = 60;
   static const int fpsDivisions = fpsMax - fpsMin;
 
-  /// The shadow's blur radius (the engine's `shadowBlur`: 0–20, default 0 —
-  /// the shadow is off until its switch turns it on).
+  /// The shadow's blur radius (the engine's `shadowBlur`: 0–20, default 2 —
+  /// the soft shadow ships on; see `_defaults`).
   static const double shadowBlurMin = 0;
   static const double shadowBlurMax = 20;
 

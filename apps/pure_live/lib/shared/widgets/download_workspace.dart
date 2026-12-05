@@ -63,7 +63,7 @@ final class DownloadQueueAction {
 /// summary and the directory are what the manager can answer and this cannot
 /// read, so the page hands them in; [actions] that have nothing to act on are
 /// left out by the caller (see [DownloadQueueAction]).
-final class DownloadQueueHeader extends StatelessWidget {
+final class DownloadQueueHeader extends StatefulWidget {
   /// The head for [summary], searching with [query] and acting through
   /// [actions]; [onSettings] hangs the manager's own settings page off the
   /// wide head's end or the narrow head's 更多 panel, the way the recording
@@ -93,10 +93,14 @@ final class DownloadQueueHeader extends StatelessWidget {
   /// The search box's own name.
   final String searchHint;
 
-  /// What the search box holds.
+  /// What the search box holds; when the queue hands in no
+  /// [searchController] the head follows this across rebuilds, so a
+  /// queue-side reset clears the box along with the list.
   final String query;
 
-  /// The page-owned search controller when the queue can reset its query.
+  /// The page-owned search controller when the queue can reset its query;
+  /// null makes the head own one that tracks [query] instead of a seed that
+  /// only lands on the first frame.
   final TextEditingController? searchController;
 
   /// Takes the typed search to the queue.
@@ -106,23 +110,67 @@ final class DownloadQueueHeader extends StatelessWidget {
   final List<DownloadQueueAction> actions;
 
   @override
+  State<DownloadQueueHeader> createState() => _DownloadQueueHeaderState();
+}
+
+/// The head's search box: a queue that can reset its query hands in its own
+/// controller (DownloadQueueHeader.searchController) and keeps it in step
+/// itself; the rest get a head-owned controller that follows
+/// [DownloadQueueHeader.query] across rebuilds — the one-shot seed used to
+/// leave the box holding a stale word after 筛选重置 restored the full list.
+final class _DownloadQueueHeaderState extends State<DownloadQueueHeader> {
+  TextEditingController? _owned;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.searchController == null) {
+      _owned = TextEditingController(text: widget.query);
+    }
+  }
+
+  // Typing lands here as an equal-text no-op (onChanged → the page's setState
+  // → this compare), so the caret never jumps; only a queue-side reset or a
+  // programmatic seed rewrites the box.
+  @override
+  void didUpdateWidget(covariant DownloadQueueHeader oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.searchController != null) return;
+    final owned = _owned;
+    if (owned == null) {
+      _owned = TextEditingController(text: widget.query);
+    } else if (owned.text != widget.query) {
+      owned
+        ..text = widget.query
+        ..selection = TextSelection.collapsed(offset: widget.query.length);
+    }
+  }
+
+  @override
+  void dispose() {
+    _owned?.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final t = context.t;
     final theme = DsTheme.of(context);
     final colors = theme.colors;
-    final live = actions.where((action) => action.onPressed != null);
+    final live = widget.actions.where((action) => action.onPressed != null);
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < LiveWindow.toolbar;
-        final hasSettings = onSettings != null && settingsLabel != null;
+        final hasSettings = widget.onSettings != null && widget.settingsLabel != null;
+        final controller = widget.searchController ?? _owned;
         final search = SizedBox(
           width: compact ? 132 : 220,
           child: DsSearchField(
-            controller: searchController,
-            initialValue: searchController == null ? query : null,
-            onChanged: onQuery,
-            placeholder: searchHint,
-            semanticLabel: searchHint,
+            controller: controller,
+            initialValue: controller == null ? widget.query : null,
+            onChanged: widget.onQuery,
+            placeholder: widget.searchHint,
+            semanticLabel: widget.searchHint,
           ),
         );
         // The queue's whole-queue verbs, folded behind one glyph: a strip of
@@ -161,7 +209,7 @@ final class DownloadQueueHeader extends StatelessWidget {
                 // files land, the folder row in the menu answers.
                 Expanded(
                   child: Text(
-                    summary,
+                    widget.summary,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.typography.caption.copyWith(color: colors.textMuted),
@@ -172,9 +220,9 @@ final class DownloadQueueHeader extends StatelessWidget {
                   DsButton.icon(
                     variant: DsButtonVariant.ghost,
                     size: DsSize.sm,
-                    onPressed: onSettings,
+                    onPressed: widget.onSettings,
                     icon: const DsIcon(DsIcons.settings),
-                    semanticLabel: settingsLabel!,
+                    semanticLabel: widget.settingsLabel!,
                   ),
                 // Same rule the head declares and the narrow branch keeps: an
                 // idle queue has no verb to answer, so the anchor stays out.
@@ -210,10 +258,10 @@ final class DownloadQueueHeader extends StatelessWidget {
                           if (hasSettings)
                             DsListRow(
                               leading: const DsIcon(DsIcons.settings, size: 16),
-                              title: Text(settingsLabel!),
+                              title: Text(widget.settingsLabel!),
                               onPressed: () {
                                 Navigator.of(context).pop();
-                                onSettings!();
+                                widget.onSettings!();
                               },
                             ),
                         ],

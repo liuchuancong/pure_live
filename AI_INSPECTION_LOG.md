@@ -2,9 +2,49 @@
 
 > 每 20 分钟一轮、按 A–G 队列循环：A music · B live(popular/favorites/history/areas/search) ·
 > C live(multiview/recorder/room)+iptv · D vod+huya · E hongguo+bilimusic ·
-> F layouts/settings/公共组件 · G 复检收口。只保留最近有效记录：第五循环 B、C、D 在案，第四循环 A–D 在案，
+> F layouts/settings/公共组件 · G 复检收口。只保留最近有效记录：第五循环 B、C、D、E、F 在案，第四循环 A–D 在案，
 > 第三循环 A–G 七轮全文在案，第二循环 A–G 均已压缩为文末摘要表；第一循环 A–G 均已压缩为摘要表
 > （明细见各自 commit 与 DEVIATIONS.md）。
+
+## 轮次 F（第五循环）：layouts / settings / 公共组件 第五遍 — 2026-12-05
+
+### 审查范围
+
+`lib/layouts/`（19 文件）+ `lib/features/settings/`（63 文件）+ `lib/shared/widgets/`（28 文件）三只只读代理全文第五遍审计，主会话逐项核实修复；公共交互组件随代理核对：DsDialog 内容滚动（Flexible+SingleChildScrollView）、AppPanel floor 280 的 ConstrainedBox 落在其滚动容器内、ds 0.3.3 `DsSearchField` controller 契约（内部 controller 仅首建一次，didUpdateWidget 从不同步 initialValue）均经包源码复核。
+
+### 修复（P1×2、P2×1、P3×6）
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| data_cache_panes.dart `_refreshThumbnails`/`_run` | **P1×2** await 后 `ref.invalidate(cacheStatisticsProvider)` 落在 mounted 守卫之前：缩略图刷新/缓存清理可跑数秒，pane 换出（切 section）即 Riverpod `_assertNotDisposed` 抛 StateError（第四循环 F 轮守卫链的漏网两行）；而统计 provider 非 autoDispose，若反过来靠 mounted 门跳过 invalidate 则数字永久陈旧 → await 前捕获 `ProviderScope.containerOf(context)`（clipboard_rooms 先例），invalidate 恒落地且不触碰已释放 ref |
+| download_workspace.dart `DownloadQueueHeader` | **P2** `query` 是一次性种子：DsSearchField 内部 controller 仅首帧以 initialValue 建立（ds 0.3.3 text_field.dart 证实 didUpdateWidget 从不同步），无 searchController 的三个调用方（bilimusic/hongguo/music 下载页）点「筛选重置」后列表恢复全量而搜索框残留旧词（huya/vod 传了 controller 不受累）→ 转 StatefulWidget，无外部 controller 时自持并在 didUpdateWidget 按 `query` 差量同步（打字路径等值空操作不跳光标，仅重置/程序化种子改写；外部 controller 契约不变），三个调用方一次修复且不碰模块文件 |
+| page_head_actions.dart ⋮ 溢出钮 | P3 缺 DsTooltip（同文件 HeadVerb 有）：semanticLabel 只进 Semantics 不渲染悬停 → 包 `DsTooltip(message: t.common.more)` |
+| app_shell.dart searchButton | P3 放大镜缺 DsTooltip（同 head 行 ThemeModeToggle 走 ChromeIconButton 自带）→ 包 `DsTooltip(message: t.navigation.search)` |
+| toolbox_page.dart LogsSettingsButton | P3 同型（shell head 行唯一无 tooltip 的钮，代理附带提请）→ 包 `DsTooltip(message: t.settings.navLogs)` |
+| danmaku_style_providers.dart shadowBlur 注释 | P3 注释称「default 0，开关打开前阴影关闭」与同文件 `_defaults`（showShadow: true, shadowBlur: 2 出厂即开）相反 → 注释归实 |
+| twitch_languages_dialog.dart | P3 第四循环 F 轮把 await 后 ref 改调用方捕获后，本对话框 `ref` 零使用仍挂 ConsumerStatefulWidget → 降级 StatefulWidget、去 riverpod import |
+| sites_display_provider.dart `encodeFollows`/`decodeFollows` | P3 生产零调用（关注导出/导入已离开设置面，settings_search 注释佐证），仅 test 引用 → 连同其测试组成对删除 + `dart:convert` import 回收 |
+| settings_preview.dart `_kPreviewSettingsWidth` 注释 | P3 注释承诺「示例占面板较大半」在 expanded 阈值 960 处不成立（内容 912−500=412px 不足半，~1050px 窗宽才过半）→ 注释归实；不改行为（改阈值/列宽需视觉验证手段） |
+
+### 核实后不改的代理发现（附理由）
+
+- app_layout `homeMenu.first` 无空表守卫：`_visibleOf`/`normalizeNavMenuIds` 保证 provider 永不发空表，异常路径兜底 `kHomeMenuItems`——不可达。
+- `kModulePages[navigation.landing]!`：七模块 landing 全在映射内。
+- `downloadFilePresent` 每 build 逐行 `existsSync`：代码注释已声明「one stat per row build, never a folder scan」为刻意取舍；网络盘挂起场景 try/catch 本就接不住阻塞，维持现状。
+- 壁纸失败态三形态、GitHub 镜像删除无确认、代理密码清除无确认、`superChatIncludesMembership` 死链、wallpaper 两处 build 期同步 IO：DEVIATIONS 在案待人工决策，不重复动。
+- 头部宽 Row 溢出、手机底栏 SafeArea、tv_page_shell 重复 subscribe、async gap 全链（`_scheduleSelectionFallback`/`_rescueFocus`/TvDialogFocusGuard 等）、24 个跨目录 provider 引用：代理逐一源码级核实全部成立，无 P1/P2 布局坏点。
+
+### 命令结果
+
+- `dart run slang`：未执行（本轮无 i18n 键改动）
+- `dart format`（本轮 10 文件）：1 changed（download_workspace.dart）
+- `dart analyze lib`：**No issues found!**；test/features/settings/sites_display_test.dart 单独分析同样干净
+
+### 双执行器对账
+
+本轮窗口与同工作树并行执行器交错但其两笔提交（12:05 轮次E主修 43c88258e、12:17 hongguo official 补记 fd5080a1c）与本轮 F 范围零文件交集；本轮提交时点工作树仅含本轮 10 文件，边界干净。孤儿 i18n 键裸扫描（别名引用/嵌套对象部分引用大量误报，不可靠）留轮次G用正确方法核，本轮未动键表。
+
+未做运行时视觉验证，等用户构建后实测。缓存统计刷新不再随 pane 换出抛错、三个下载页筛选重置后搜索框同步清空、head 行三钮悬停提示为可见行为变化，实测时优先核对。
 
 ## 轮次 D（第五循环）收口补记（并行执行器侧） — 2026-12-05
 

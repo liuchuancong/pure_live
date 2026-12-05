@@ -503,12 +503,15 @@ final class _AppShellState extends ConsumerState<AppShell> {
         pageSearch != null &&
         searchFieldWidth >= _kToolbarSearchMinWidth;
 
-    Widget searchButton() => DsButton.icon(
-      variant: DsButtonVariant.secondary,
-      size: DsSize.sm,
-      semanticLabel: t.navigation.search,
-      onPressed: () => unawaited(showPageInlineSearch(context, search: pageSearch!)),
-      icon: const DsIcon(DsIcons.search, size: 16),
+    Widget searchButton() => DsTooltip(
+      message: t.navigation.search,
+      child: DsButton.icon(
+        variant: DsButtonVariant.secondary,
+        size: DsSize.sm,
+        semanticLabel: t.navigation.search,
+        onPressed: () => unawaited(showPageInlineSearch(context, search: pageSearch!)),
+        icon: const DsIcon(DsIcons.search, size: 16),
+      ),
     );
     final searchButtonShown = !widget.tv && widget.settingsSection == null && pageSearch != null && !showField;
     Widget withPageLayout(Widget child) => PageLayoutScope(layout: shellLayout.page, child: child);

@@ -329,10 +329,14 @@ final class CachePaneState extends ConsumerState<CachePane> {
   bool _showCategories = false;
 
   Future<void> _refreshThumbnails() async {
+    // The container outlives this pane: the refresh can run for seconds while
+    // the viewer switches sections, and the statistics still deserve the
+    // invalidate once the work lands.
+    final container = ProviderScope.containerOf(context);
     setState(() => _busy = true);
     try {
       await ref.read(thumbnailRefreshProvider.notifier).refreshNow();
-      ref.invalidate(cacheStatisticsProvider);
+      container.invalidate(cacheStatisticsProvider);
       if (mounted) {
         showDsToast(context: context, title: context.t.settings.cacheRefreshThumbnailsDone);
       }
@@ -345,10 +349,14 @@ final class CachePaneState extends ConsumerState<CachePane> {
 
   Future<void> _run(Future<CacheCleanupResult> Function(LiveCacheManager manager) work) async {
     final t = context.t;
+    // Same container capture as _refreshThumbnails: a clear can outlive the
+    // pane, and the stale cacheStatisticsProvider would otherwise keep
+    // answering with the pre-clear numbers.
+    final container = ProviderScope.containerOf(context);
     setState(() => _busy = true);
     try {
       final result = await work(ref.read(liveCacheManagerProvider));
-      ref.invalidate(cacheStatisticsProvider);
+      container.invalidate(cacheStatisticsProvider);
       if (!mounted) {
         return;
       }

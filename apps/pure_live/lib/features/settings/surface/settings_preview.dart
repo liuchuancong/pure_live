@@ -19,8 +19,10 @@ import 'package:pure_live/shared/shared.dart' show LiveWindow, OnVideoColors;
 /// controls, so the wallpaper, danmaku and room-card previews read as one
 /// feature without sharing a subject.
 /// The controls column's width on a wide window: wide enough for a
-/// segmented control and a labelled slider row, narrow enough that the
-/// sample keeps the larger half of the panel.
+/// segmented control and a labelled slider row. The stage's Expanded takes
+/// the rest, so the sample holds the larger half once the window has room
+/// past ~1050px; right at the expanded threshold the split sits near even
+/// and the stage still leads.
 const double _kPreviewSettingsWidth = 500;
 
 final class SettingsPreviewPage extends StatefulWidget {

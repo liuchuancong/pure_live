@@ -1,6 +1,5 @@
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:pure_live/features/settings/browse/twitch_languages_provider.dart'
     show kTwitchLanguageCodes, kTwitchLegacyLanguages;
@@ -42,16 +41,16 @@ Future<List<String>?> showTwitchLanguagesDialog(BuildContext context, {required 
       builder: (context) => _TwitchLanguagesDialog(initial: initial),
     );
 
-final class _TwitchLanguagesDialog extends ConsumerStatefulWidget {
+final class _TwitchLanguagesDialog extends StatefulWidget {
   const _TwitchLanguagesDialog({required this.initial});
 
   final List<String> initial;
 
   @override
-  ConsumerState<_TwitchLanguagesDialog> createState() => _TwitchLanguagesDialogState();
+  State<_TwitchLanguagesDialog> createState() => _TwitchLanguagesDialogState();
 }
 
-final class _TwitchLanguagesDialogState extends ConsumerState<_TwitchLanguagesDialog> {
+final class _TwitchLanguagesDialogState extends State<_TwitchLanguagesDialog> {
   late final Set<String> _selected = {...widget.initial};
 
   @override
