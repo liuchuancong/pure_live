@@ -293,6 +293,10 @@ final class _PlatformFeedState extends ConsumerState<_PlatformFeed> {
   /// refreshed catalogue restarts at its first page, so the scroll goes
   /// with it — the same reset the head button's refresh makes.
   Future<void> _refresh() async {
+    // A walk already running refuses the refresh and moves nothing: the
+    // same stand-down the page-level refresh keeps, so a rejected ask never
+    // yanks a viewer parked deep in the list back to page 1 for nothing.
+    if (ref.read(popularCatalogProvider.notifier).feedOf(widget.platform).loading) return;
     await ref.read(popularCatalogProvider.notifier).refresh(widget.platform);
     if (!mounted) return;
     final scroller = widget.scrollController;

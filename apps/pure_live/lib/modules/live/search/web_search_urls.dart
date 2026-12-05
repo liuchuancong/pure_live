@@ -18,7 +18,10 @@ Uri? webSearchUrl(String platform, String keyword) {
     'douyin' => 'https://www.douyin.com/search/$query?type=live',
     'kuaishou' => 'https://live.kuaishou.com/search?keyword=$query',
     'twitch' => 'https://www.twitch.tv/search?term=$query',
-    'soop' => 'https://www.sooplive.co.kr/?szKeyword=$query',
+    // The keyword rides on the search route, not the bare host: `/?szKeyword=`
+    // only lands on the homepage without searching (the platform's own
+    // parameter name, the same one its search API takes).
+    'soop' => 'https://www.sooplive.co.kr/search?szKeyword=$query',
     'yy' => 'https://www.yy.com/search-$query',
     'acfun' => 'https://www.acfun.cn/search?keyword=$query&type=user',
     'picarto' => 'https://picarto.tv/search?q=$query',

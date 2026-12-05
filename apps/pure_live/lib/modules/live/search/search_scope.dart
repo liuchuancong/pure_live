@@ -29,6 +29,8 @@ const Set<String> overseasSearchPlatforms = {
   'fc2live',
   'steambroadcast',
   '17live',
+  'kick',
+  'sixroom',
 };
 
 /// The platforms the viewer leaves out of the search's "all", persisted as a

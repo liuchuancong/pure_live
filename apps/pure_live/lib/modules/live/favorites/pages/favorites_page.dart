@@ -270,17 +270,17 @@ final class _FavoritesPageState extends ConsumerState<FavoritesPage> with Widget
           ),
         );
       }
-      return LayoutBuilder(
-        builder: (context, constraints) => CardGrid<LiveRoom>(
-          items: const [],
-          layout: layout,
-          listMatchesGridWidth: true,
-          // The follows rows carry their tags, so the list is a line taller
-          // than a plain room row.
-          listMainAxisExtent: kRoomCardListTagsHeight,
-          isLoading: true,
-          itemBuilder: (_, _) => const SizedBox.shrink(),
-        ),
+      // The feed's own skeleton: the same measure the real wall takes, so
+      // the rooms' arrival only fills the tiles (the grid measures itself).
+      return CardGrid<LiveRoom>(
+        items: const [],
+        layout: layout,
+        listMatchesGridWidth: true,
+        // The follows rows carry their tags, so the list is a line taller
+        // than a plain room row.
+        listMainAxisExtent: kRoomCardListTagsHeight,
+        isLoading: true,
+        itemBuilder: (_, _) => const SizedBox.shrink(),
       );
     }
     if (follows.rooms.isEmpty) {
@@ -436,7 +436,12 @@ final class _FavoritesPageState extends ConsumerState<FavoritesPage> with Widget
                       nameOf: _platformName,
                       iconOf: (id) => id == kAllPlatforms
                           ? null
-                          : localizedSiteIcon(ref.watch(sitesProvider).getById(id), size: 32),
+                          // A read, not a watch: the callback runs inside the
+                          // wall button's own build, where a registration
+                          // would land outside this page's build bookkeeping
+                          // (the narrow actions' twin below reads too). The
+                          // page rebuilds re-run it regardless.
+                          : localizedSiteIcon(ref.read(sitesProvider).getById(id), size: 32),
                       onChanged: _selectPlatform,
                       onManagePlatforms: () =>
                           openSettingsSectionStandalone(context, ref, SettingsSection.sitesDisplay),

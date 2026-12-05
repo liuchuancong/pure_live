@@ -121,13 +121,9 @@ final class HistoryLimitController extends Notifier<int> {
   /// The choice that keeps every record: nothing is ever trimmed.
   static const int unlimited = 0;
 
-  /// The smallest and largest caps the presets offer.
-  static const int min = 100;
-  static const int max = 1000;
+  /// The cap a store without a stored answer opens on. The limit dialog
+  /// keeps its own preset list beside it — the only one offered anywhere.
   static const int fallback = 500;
-
-  /// The caps the limit select offers, [min] through [max].
-  static const List<int> choices = [min, 200, 300, fallback, 800, max];
 
   @override
   int build() {

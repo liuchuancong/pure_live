@@ -39,9 +39,13 @@ final class AreaRoomsPage extends ConsumerStatefulWidget {
   ConsumerState<AreaRoomsPage> createState() => _AreaRoomsPageState();
 }
 
-final class _AreaRoomsPageState extends ConsumerState<AreaRoomsPage> {
+final class _AreaRoomsPageState extends ConsumerState<AreaRoomsPage> with RouteAware {
   /// The grid's scroll position across page changes and layout switches.
   final ScrollController _scroll = ScrollController();
+
+  /// Cached while the state is alive: the observer is gone from `ref` by the
+  /// time dispose runs (the tv shell's rule).
+  RouteObserver<ModalRoute<void>>? _observer;
 
   /// The page the viewer asked the pager for. The stored page still names
   /// what the grid holds until the rooms arrive, so the pager would
@@ -56,6 +60,7 @@ final class _AreaRoomsPageState extends ConsumerState<AreaRoomsPage> {
 
   @override
   void dispose() {
+    _observer?.unsubscribe(this);
     _scroll.dispose();
     super.dispose();
   }
@@ -63,22 +68,45 @@ final class _AreaRoomsPageState extends ConsumerState<AreaRoomsPage> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final area = widget.area;
-      final sites = ref.read(sitesProvider);
-      final site = area == null ? null : sites.getById(area.platform) ?? sites.getById(widget.platform);
-      if (area == null || site == null) {
-        // A deep link without the object cannot load; say so instead of
-        // spinning.
-        setState(() => _opened = true);
-        return;
-      }
-      _opened = true;
-      // The area names its own platform; the preferred site is the viewer's
-      // home platform and may be another one entirely.
-      unawaited(ref.read(areaRoomsProvider.notifier).init(site: site, area: area));
-    });
+    _observer = ref.read(routeObserverProvider);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _open());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route != null) _observer?.subscribe(this, route);
+  }
+
+  @override
+  void didPopNext() {
+    // The room over this page can push another area's page (the identity
+    // bar's `平台 · 分区`), and that page hands the one shared rooms feed
+    // its own area — leaving this page, still underneath and watching the
+    // same provider, dressed in the other area's rooms. The comeback takes
+    // the feed back; for an area nobody touched, `init` is its own no-op.
+    _open();
+  }
+
+  /// Asks the shared feed for this page's area. A repeat for the area
+  /// already open is the controller's no-op — a hot reload, or the return
+  /// above, must not restart the feed.
+  void _open() {
+    if (!mounted) return;
+    final area = widget.area;
+    final sites = ref.read(sitesProvider);
+    final site = area == null ? null : sites.getById(area.platform) ?? sites.getById(widget.platform);
+    if (area == null || site == null) {
+      // A deep link without the object cannot load; say so instead of
+      // spinning.
+      setState(() => _opened = true);
+      return;
+    }
+    _opened = true;
+    // The area names its own platform; the preferred site is the viewer's
+    // home platform and may be another one entirely.
+    unawaited(ref.read(areaRoomsProvider.notifier).init(site: site, area: area));
   }
 
   @override

@@ -762,11 +762,9 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
     return word.isNotEmpty && word != search.query && search.suggestions.isNotEmpty;
   }
 
-  /// Whether the history panel shows: an empty field and a committed search
-  /// that is not showing results — the moments the history is useful.
-  /// The history wall shows while the field is empty and nothing has been
-  /// searched yet — an empty page over a committed search keeps its own
-  /// empty state instead of the history jumping back in.
+  /// Whether the history panel shows: the field is empty and nothing has
+  /// been searched yet — an empty page over a committed search keeps its
+  /// own empty state instead of the history jumping back in.
   bool _showHistory(SearchState search) {
     return _draft.isEmpty && search.query.isEmpty;
   }
@@ -962,6 +960,10 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
         for (final id in platformIds)
           if (!excluded.contains(id) && SearchCapabilities.of(id).anchors) _platformName(id),
       ];
+      // Every platform that could answer the anchors target is hidden or
+      // excluded: the named sentence would carry an empty list ("anchors:
+      // ."), so the count summary stands in — it reads true at zero.
+      if (names.isEmpty) return t.search.scopeSummary(count: '0');
       return t.search.anchorPlatforms(sites: names.join(localeListJoiner));
     }
     final chosen = [
@@ -1578,10 +1580,26 @@ final class _AnchorCard extends StatelessWidget {
                             ),
                           )
                         else
-                          Text(context.t.search.offlineBadge, style: caption),
+                          Flexible(
+                            child: Text(
+                              context.t.search.offlineBadge,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: caption,
+                            ),
+                          ),
+                        // The words yield before the narrow column does — the
+                        // room card's meta row keeps its flex the same way.
                         if (followers.isNotEmpty) ...[
                           DsIcon(DsIcons.users, size: 12, color: colors.textSubtle),
-                          Text(followers, style: theme.typography.numeric(caption)),
+                          Flexible(
+                            child: Text(
+                              followers,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.typography.numeric(caption),
+                            ),
+                          ),
                         ],
                       ],
                     ),

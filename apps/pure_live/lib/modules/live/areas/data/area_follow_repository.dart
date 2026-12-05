@@ -100,7 +100,13 @@ final class FollowedAreasController extends Notifier<FollowedAreasState> {
           try {
             _subscription = value.watch().listen(
               (_) => _refresh(value),
-              onError: (Object error, StackTrace _) => _fail(error),
+              onError: (Object error, StackTrace _) {
+                // The cancel of a retired store's stream is unawaited: its
+                // last words can land after the new subscription exists —
+                // the same identical rule _refresh keeps, so the old store's
+                // failure must not fault the new mirror either.
+                if (identical(value, _subscribed)) _fail(error);
+              },
             );
           } on Object catch (error) {
             _cancelSubscription();
@@ -129,6 +135,11 @@ final class FollowedAreasController extends Notifier<FollowedAreasState> {
   }
 
   void _refresh(AreaFollowRepository repository) {
+    // A store swap cancels the old stream without awaiting it, so its last
+    // event can land after the new subscription exists: only the store this
+    // state is subscribed to may write the mirror — a retired store's
+    // in-flight event must not overwrite the new one's answer.
+    if (!identical(repository, _subscribed)) return;
     if (!ref.mounted) return;
     try {
       state = (ready: true, areas: repository.list(), error: null);

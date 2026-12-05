@@ -230,19 +230,14 @@ final class _HistoryPageState extends ConsumerState<HistoryPage> {
     final records = LayoutBuilder(
       builder: (context, constraints) {
         final crossSpacing = settings.crossSpacing;
-        // The feed's own measure — the viewer's column cap included — so a
-        // history tile is the feed's tile and a list row is a card's width.
-        // The width is the one the grid really gets: the page's inset is the
-        // grid's padding, and counting it twice used to ask for one column
-        // more than the delegate drew, which squeezed the rows.
-        final content = math.max(0, constraints.maxWidth - 2 * inset).toDouble();
-        final listRow = layout == CardLayout.list;
         // The feed's own measure — the viewer's settings: phone columns on a
         // phone, their column cap, else the window's own count — so a history
         // tile is the feed's tile and a list row is a card's width. The width
         // is the one the grid really gets: the page's inset is the grid's
         // padding, and counting it twice used to ask for one column more than
         // the delegate drew, which squeezed the rows.
+        final content = math.max(0, constraints.maxWidth - 2 * inset).toDouble();
+        final listRow = layout == CardLayout.list;
         final extent = browseSettingsExtentForWidth(content, settings, crossSpacing: crossSpacing);
         final columns = math.max(1, (content / (extent + crossSpacing)).ceil());
         final tileWidth = content > 0 ? (content - crossSpacing * (columns - 1)) / columns : 0.0;
@@ -665,98 +660,97 @@ final class _Header extends ConsumerWidget {
     final t = context.t;
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // The shell's one width decision, never a local measure.
-        final narrow = PageLayoutScope.isNarrow(context) || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
-        final inset = PageLayoutScope.insetOf(context);
-        final count = Text.rich(
+    // The shell's one width decision, never a local measure: the narrow
+    // fold and the inset both come from the scope, which rebuilds this
+    // header when the width class changes — a LayoutBuilder here would
+    // carry a constraint nothing reads.
+    final narrow = PageLayoutScope.isNarrow(context) || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
+    final inset = PageLayoutScope.insetOf(context);
+    final count = Text.rich(
+      TextSpan(
+        children: [
           TextSpan(
-            children: [
-              TextSpan(
-                text: limit == HistoryLimitController.unlimited
-                    ? t.history.recordCountUnlimited(count: total)
-                    : t.history.recordCount(count: total, limit: limit),
-                style: theme.typography.small.copyWith(color: colors.textMuted),
-              ),
-              if (filtering) ...[
-                TextSpan(
-                  text: ' · ',
-                  style: theme.typography.small.copyWith(color: colors.textSubtle),
-                ),
-                TextSpan(
-                  text: t.history.filterMatches(count: matches),
-                  style: theme.typography.small.copyWith(color: colors.accentText, fontWeight: FontWeight.w600),
-                ),
-              ],
-            ],
+            text: limit == HistoryLimitController.unlimited
+                ? t.history.recordCountUnlimited(count: total)
+                : t.history.recordCount(count: total, limit: limit),
+            style: theme.typography.small.copyWith(color: colors.textMuted),
           ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        );
-        final filter = DsButton(
-          variant: filtering ? DsButtonVariant.tinted : DsButtonVariant.secondary,
-          size: DsSize.sm,
-          leading: const DsIcon(DsIcons.filter, size: 16),
-          trailing: filterCount == 0 ? null : DsCount(filterCount),
-          semanticLabel: filterCount == 0 ? t.history.filter : '${t.history.filter}, $filterCount',
-          onPressed: total == 0 && !filtering ? null : onOpenFilter,
-          child: Text(t.history.filter),
-        );
-        final narrowActions = <Widget>[
-          HeadVerb(icon: DsIcons.refreshCw, label: t.history.refresh, onPressed: busy || total == 0 ? null : onRefresh),
-          HeadVerb(
-            icon: DsIcons.filter,
-            label: t.history.filter,
-            onPressed: total == 0 && !filtering ? null : onOpenFilter,
-          ),
-          HeadVerb(icon: DsIcons.slidersHorizontal, label: t.navigation.settings, onPressed: busy ? null : onEditLimit),
-          layoutHeadVerb(context, ref),
-          HeadVerb(icon: DsIcons.trash2, label: t.history.clear, onPressed: busy || !canClear ? null : onClear),
-        ];
-        // A stacked toolbar hands the filter and the rest to the shell's head
-        // line; this row keeps the count alone.
-        final toolbar = Padding(
-          padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s4),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44),
-            child: Row(
-              spacing: DsSpace.s8,
-              children: [
-                Expanded(child: count),
-                if (!narrow) ...[
-                  const LayoutToggle(),
-                  DsButton.icon(
-                    variant: DsButtonVariant.secondary,
-                    size: DsSize.sm,
-                    semanticLabel: t.history.refresh,
-                    onPressed: busy || total == 0 ? null : onRefresh,
-                    icon: const DsIcon(DsIcons.refreshCw, size: 16),
-                  ),
-                  filter,
-                  DsButton(
-                    variant: DsButtonVariant.secondary,
-                    size: DsSize.sm,
-                    leading: const DsIcon(DsIcons.slidersHorizontal, size: 16),
-                    onPressed: busy ? null : onEditLimit,
-                    child: Text(t.navigation.settings),
-                  ),
-                  DsButton(
-                    variant: DsButtonVariant.dangerSoft,
-                    size: DsSize.sm,
-                    leading: const DsIcon(DsIcons.trash2, size: 16),
-                    onPressed: busy || !canClear ? null : onClear,
-                    child: Text(t.history.clear),
-                  ),
-                ],
-              ],
+          if (filtering) ...[
+            TextSpan(
+              text: ' · ',
+              style: theme.typography.small.copyWith(color: colors.textSubtle),
             ),
-          ),
-        );
-        if (!narrow) return toolbar;
-        return PageHeadActionsScope(owner: NavigationItem.history, actions: narrowActions, child: toolbar);
-      },
+            TextSpan(
+              text: t.history.filterMatches(count: matches),
+              style: theme.typography.small.copyWith(color: colors.accentText, fontWeight: FontWeight.w600),
+            ),
+          ],
+        ],
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
     );
+    final filter = DsButton(
+      variant: filtering ? DsButtonVariant.tinted : DsButtonVariant.secondary,
+      size: DsSize.sm,
+      leading: const DsIcon(DsIcons.filter, size: 16),
+      trailing: filterCount == 0 ? null : DsCount(filterCount),
+      semanticLabel: filterCount == 0 ? t.history.filter : '${t.history.filter}, $filterCount',
+      onPressed: total == 0 && !filtering ? null : onOpenFilter,
+      child: Text(t.history.filter),
+    );
+    final narrowActions = <Widget>[
+      HeadVerb(icon: DsIcons.refreshCw, label: t.history.refresh, onPressed: busy || total == 0 ? null : onRefresh),
+      HeadVerb(
+        icon: DsIcons.filter,
+        label: t.history.filter,
+        onPressed: total == 0 && !filtering ? null : onOpenFilter,
+      ),
+      HeadVerb(icon: DsIcons.slidersHorizontal, label: t.navigation.settings, onPressed: busy ? null : onEditLimit),
+      layoutHeadVerb(context, ref),
+      HeadVerb(icon: DsIcons.trash2, label: t.history.clear, onPressed: busy || !canClear ? null : onClear),
+    ];
+    // A stacked toolbar hands the filter and the rest to the shell's head
+    // line; this row keeps the count alone.
+    final toolbar = Padding(
+      padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s4),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Row(
+          spacing: DsSpace.s8,
+          children: [
+            Expanded(child: count),
+            if (!narrow) ...[
+              const LayoutToggle(),
+              DsButton.icon(
+                variant: DsButtonVariant.secondary,
+                size: DsSize.sm,
+                semanticLabel: t.history.refresh,
+                onPressed: busy || total == 0 ? null : onRefresh,
+                icon: const DsIcon(DsIcons.refreshCw, size: 16),
+              ),
+              filter,
+              DsButton(
+                variant: DsButtonVariant.secondary,
+                size: DsSize.sm,
+                leading: const DsIcon(DsIcons.slidersHorizontal, size: 16),
+                onPressed: busy ? null : onEditLimit,
+                child: Text(t.navigation.settings),
+              ),
+              DsButton(
+                variant: DsButtonVariant.dangerSoft,
+                size: DsSize.sm,
+                leading: const DsIcon(DsIcons.trash2, size: 16),
+                onPressed: busy || !canClear ? null : onClear,
+                child: Text(t.history.clear),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+    if (!narrow) return toolbar;
+    return PageHeadActionsScope(owner: NavigationItem.history, actions: narrowActions, child: toolbar);
   }
 }
 

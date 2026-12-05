@@ -183,12 +183,11 @@ final class _WebSearchPageState extends ConsumerState<WebSearchPage> {
   }
 
   Future<void> _reload() async {
-    final controller = _controller;
+    // Both entries stand over a live controller (the head button is gated on
+    // it, the failure pane renders inside its branch — the same invariant
+    // the WebViewWidget's own bang keeps): no null path to soften.
+    final controller = _controller!;
     setState(() => _error = null);
-    if (controller == null) {
-      setState(() => _loading = false);
-      return;
-    }
     await controller.reload();
   }
 

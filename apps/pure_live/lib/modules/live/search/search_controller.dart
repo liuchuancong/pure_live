@@ -231,10 +231,14 @@ final class SearchController extends Notifier<SearchState> {
   }
 
   /// Runs the current query again from its first page (the retry button).
-  Future<void> retry() {
+  ///
+  /// [target] pins the target for embedders whose surface shows one target's
+  /// results only — the same rule [search]'s pin follows: a retry must not
+  /// resurrect a remembered tab the embedded surface cannot show.
+  Future<void> retry({LiveSearchTarget? target}) {
     _ensureToken++;
     if (state.query.isEmpty) return Future.value();
-    return _load(query: state.query, target: state.target, page: 1);
+    return _load(query: state.query, target: target ?? state.target, page: 1);
   }
 
   /// Moves the search to [target]; a committed query is searched there

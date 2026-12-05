@@ -25,8 +25,12 @@ final class FollowRepository {
   /// Emits after every committed change.
   Stream<void> watch() => store.watch();
 
-  /// The followed rooms, in storage order (insertion).
-  List<LiveRoom> list() => [for (final value in store.values) LiveRoom.fromJson(_jsonOf(value))];
+  /// The followed rooms, in storage order (insertion). A row whose shape is
+  /// not a room's (an out-of-store writer, a damaged line) is skipped, the
+  /// way the history store skips undecodable lines — one bad row must not
+  /// turn the whole page into an error widget the retry cannot heal (a
+  /// retry reopens the store; the row comes back with it).
+  List<LiveRoom> list() => [for (final value in store.values) ?_roomOf(value)];
 
   /// Whether the room behind [identityKey] is followed.
   bool contains(String identityKey) => store.contains(identityKey);
@@ -36,24 +40,28 @@ final class FollowRepository {
 
   /// Merges what a refresh learned into the stored entry, keeping the
   /// stored copy when the refresh carries nothing new. A room never
-  /// followed is stored as given.
+  /// followed is stored as given; a stored row that no longer parses is
+  /// replaced whole rather than merged (the history record's rule).
   Future<void> merge(LiveRoom incoming) {
     final key = incoming.ref.identityKey;
     final stored = store.get(key);
-    final merged = stored == null ? incoming : LiveRoom.fromJson(_jsonOf(stored)).mergedWith(incoming);
+    final previous = stored == null ? null : _roomOf(stored);
+    final merged = previous == null ? incoming : previous.mergedWith(incoming);
     return store.put(key, merged.toJson());
   }
 
   /// Merges every room of [incoming] into the stored copies in one write:
   /// a whole refresh pass is one broadcast and one re-sort, not one per
-  /// card arriving.
+  /// card arriving. A stored row that no longer parses takes its room's
+  /// fresh read whole — the same heal `merge` gives one row.
   Future<void> mergeAll(Iterable<LiveRoom> incoming, {bool onlyExisting = false}) async {
     final updates = <String, Map<String, Object?>>{};
     for (final room in incoming) {
       final key = room.ref.identityKey;
       final stored = store.get(key);
       if (stored == null && onlyExisting) continue;
-      final merged = stored == null ? room : LiveRoom.fromJson(_jsonOf(stored)).mergedWith(room);
+      final previous = stored == null ? null : _roomOf(stored);
+      final merged = previous == null ? room : previous.mergedWith(room);
       updates[key] = merged.toJson();
     }
     if (updates.isNotEmpty) await store.putAll(updates);
@@ -67,7 +75,8 @@ final class FollowRepository {
     for (final key in identityKeys) {
       final stored = store.get(key);
       if (stored == null) continue;
-      final room = LiveRoom.fromJson(_jsonOf(stored));
+      final room = _roomOf(stored);
+      if (room == null) continue;
       if (room.broadcast.liveStatus == LiveStatus.unknown) continue;
       updates[key] = room
           .rebuild((b) => b..broadcast.replace(room.broadcast.rebuild((bb) => bb..liveStatus = LiveStatus.unknown)))
@@ -76,13 +85,28 @@ final class FollowRepository {
     if (updates.isNotEmpty) await store.putAll(updates);
   }
 
-  /// Unfollows the room behind [identityKey]; a room never followed is a
+  /// Unfollows the room behind [identityKey]; a room never watched is a
   /// no-op.
   Future<void> remove(String identityKey) => store.delete(identityKey);
 
-  /// The storage value as the JSON the room serializer reads.
-  static Map<String, Object?> _jsonOf(Object? value) =>
-      value is Map<String, Object?> ? value : Map<String, Object?>.from(value! as Map);
+  /// The stored row as a room, or null when it no longer parses.
+  static LiveRoom? _roomOf(Object? value) {
+    try {
+      return LiveRoom.fromJson(_jsonOf(value));
+    } on Object {
+      return null;
+    }
+  }
+
+  /// The storage value as the JSON the room serializer reads; a value that
+  /// is no map at all (null, a list) reads as an empty row, so the parser
+  /// answers null instead of throwing past the page's own error handling
+  /// (the history store's rule).
+  static Map<String, Object?> _jsonOf(Object? value) => switch (value) {
+    final Map<String, Object?> value => value,
+    final Map<dynamic, dynamic> value => Map<String, Object?>.from(value),
+    _ => const {},
+  };
 }
 
 /// How long a namespace may take to open before the wait is declared: the

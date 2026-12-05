@@ -65,7 +65,11 @@ final class _RoomSearchPickerPanelState extends ConsumerState<_RoomSearchPickerP
       // Transient, per the panel's own rule: a picker passing by must not
       // write the viewer's persisted scope over.
       ref.read(searchSiteIdProvider.notifier).showTransient(kSearchAllPlatforms);
-      unawaited(ref.read(searchProvider.notifier).search(widget.query));
+      // The panel shows room cards only, so the target is pinned like the
+      // popular inline search's: the viewer's remembered tab on the search
+      // page must not leave this panel searching anchors or areas — a feed
+      // of rooms that can never fill.
+      unawaited(ref.read(searchProvider.notifier).search(widget.query, target: LiveSearchTarget.rooms));
     });
   }
 
@@ -88,9 +92,10 @@ final class _RoomSearchPickerPanelState extends ConsumerState<_RoomSearchPickerP
   void _chooseScope(String id) {
     if (id == ref.read(searchSiteIdProvider)) return;
     // The picker's scope is this session's choice: transient, like the
-    // forced "all" on arrival.
+    // forced "all" on arrival. The room pin rides along (the opening ask's
+    // rule).
     ref.read(searchSiteIdProvider.notifier).showTransient(id);
-    unawaited(ref.read(searchProvider.notifier).search(_field.text));
+    unawaited(ref.read(searchProvider.notifier).search(_field.text, target: LiveSearchTarget.rooms));
   }
 
   String _platformName(String id) {
@@ -145,7 +150,8 @@ final class _RoomSearchPickerPanelState extends ConsumerState<_RoomSearchPickerP
             controller: _field,
             autofocus: true,
             placeholder: t.common.searchHint,
-            onSubmitted: (word) => unawaited(ref.read(searchProvider.notifier).search(word)),
+            onSubmitted: (word) =>
+                unawaited(ref.read(searchProvider.notifier).search(word, target: LiveSearchTarget.rooms)),
           ),
           PlatformTabRow(
             platforms: platforms,
@@ -173,7 +179,7 @@ final class _RoomSearchPickerPanelState extends ConsumerState<_RoomSearchPickerP
               mainSpacing: settings.mainSpacing,
               padding: const EdgeInsets.fromLTRB(DsSpace.s4, DsSpace.s4, DsSpace.s4, DsSpace.s16),
               error: failureText,
-              onRetry: () => unawaited(ref.read(searchProvider.notifier).retry()),
+              onRetry: () => unawaited(ref.read(searchProvider.notifier).retry(target: LiveSearchTarget.rooms)),
               emptyIcon: DsIcons.searchX,
               emptyTitle: t.search.noResultsTitle,
               itemBuilder: cardFor,
