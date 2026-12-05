@@ -111,7 +111,10 @@ final class IptvImportPreviewFooter extends ConsumerWidget {
         ];
       case IptvImportStep.preview:
         final readable = guide ? (flow.guide?.isReadable ?? false) : (flow.playlist?.isReadable ?? false);
-        final clash = guide ? null : controller.nameClash();
+        // The guide asks the same name question the playlist does: a stored
+        // guide of another address under the typed name is a clash, not a
+        // silent overwrite.
+        final clash = guide ? controller.guideNameClash() : controller.nameClash();
         final canWrite = readable && flow.name.trim().isNotEmpty && (clash == null || flow.replaceNamed);
         actions = [
           DsButton(
@@ -303,6 +306,8 @@ final class _GuidePreview extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
     final preview = flow.guide!;
+    final controller = ref.read(iptvImportFlowProvider.notifier);
+    final clash = controller.guideNameClash();
     final libraryChannels = ref.watch(iptvLibraryProvider).value?.channels.length ?? 0;
     final start = preview.firstStart;
     final stop = preview.lastStop;
@@ -311,6 +316,31 @@ final class _GuidePreview extends ConsumerWidget {
       spacing: DsSpace.s20,
       children: [
         _NameField(flow: flow),
+        // The playlist pane's own name question, asked the same way here: a
+        // stored guide of another address under this name answers replace or
+        // rename — the write never overwrites one silently.
+        if (clash != null)
+          DsAlert(
+            status: DsStatus.warning,
+            title: Text(t.iptv.previewNameTaken(name: clash.name)),
+            description: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: DsSpace.s8,
+              children: [
+                DsCheckbox(
+                  value: flow.replaceNamed,
+                  onChanged: (value) => controller.setReplaceNamed(value: value ?? false),
+                  label: Text(t.iptv.nameClashReplace(name: clash.name)),
+                ),
+                DsButton(
+                  variant: DsButtonVariant.ghost,
+                  size: DsSize.sm,
+                  onPressed: () => controller.setName(controller.freeGuideNameFor(clash.name)),
+                  child: Text(t.iptv.nameClashRename(name: controller.freeGuideNameFor(clash.name))),
+                ),
+              ],
+            ),
+          ),
         _StatStrip(
           stats: [
             (label: t.iptv.previewChannels, value: '${preview.channels}'),

@@ -54,7 +54,11 @@ final class _PresentationCluster extends ConsumerWidget {
     // Casting needs a stream to cast at, and the narrow tier has no room for
     // the verb: the line is what the picker is aimed at.
     final castLine = narrow ? null : line;
-    if (!showRecord && !showPip && castLine == null) return const SizedBox.shrink();
+    // A capture (or a take finishing) runs on the narrow tier too, where this
+    // indicator is the only recording state — and stop control — the surface
+    // carries (Android phones have no PiP verb to keep the cluster alive).
+    final hasCapture = recording || pendingWord != null;
+    if (!showRecord && !showPip && castLine == null && !hasCapture) return const SizedBox.shrink();
     final tv = PlayerBarTier.tvOf(context);
     return PlayerGlassPill(
       child: Row(
@@ -301,8 +305,24 @@ final class _CompactChrome extends ConsumerWidget {
       },
     );
     // Record rides the top-right cluster: the toggle when idle, the take's
-    // clock (dot only on a tiny window) while writing. On an ultra-narrow
-    // window the record verb stands down so the cluster never overflows.
+    // clock (dot only on a tiny window) while writing. A take that is not
+    // writing shows the word the recorder centre shows — a join in flight
+    // has nothing to press, and starting over a waiting one says so — the
+    // same mapping _PresentationCluster carries, so the window cannot call
+    // the room's task something the strip does not. On an ultra-narrow
+    // window the record verb stands down so the cluster never overflows, and
+    // without room for the word a joining take at least stops inviting the
+    // press that would answer "busy".
+    final pending = recording ? null : task;
+    final pendingDisplay = pending == null ? null : RecordingDisplayState.of(pending);
+    final pendingWord = pendingDisplay == null || !pendingDisplay.showsOnBar
+        ? null
+        : pendingDisplay.word(
+            context,
+            joinPercent: pendingDisplay == RecordingDisplayState.joining && pending!.postProcessingProgress >= 0
+                ? (pending.postProcessingProgress.clamp(0.0, 1.0) * 100).round()
+                : null,
+          );
     final recordControl = width < 200
         ? null
         : recording
@@ -315,14 +335,28 @@ final class _CompactChrome extends ConsumerWidget {
               unawaited(toggleRoomRecording(context, ref));
             },
           )
+        : pendingWord != null && width >= 320
+        ? RecordingIndicator(
+            startedAt: null,
+            word: pendingWord,
+            label: t.room.record,
+            onStop: pending?.postProcessing ?? false
+                ? null
+                : () {
+                    onWake();
+                    unawaited(toggleRoomRecording(context, ref));
+                  },
+          )
         : PlayerBarButton(
             icon: DsIcons.disc,
-            label: t.room.record,
+            label: pendingWord ?? t.room.record,
             size: topControl,
-            onPressed: () {
-              onWake();
-              unawaited(toggleRoomRecording(context, ref));
-            },
+            onPressed: pending?.postProcessing ?? false
+                ? null
+                : () {
+                    onWake();
+                    unawaited(toggleRoomRecording(context, ref));
+                  },
           );
 
     return PlayerPipChrome(

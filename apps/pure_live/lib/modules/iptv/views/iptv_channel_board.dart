@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_iptv/live_iptv.dart';
 
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/modules/iptv/controllers/iptv_browse_settings.dart' show iptvBrowseSettingsProvider;
 import 'package:pure_live/modules/iptv/controllers/iptv_controller.dart' show iptvLibraryProvider;
 import 'package:pure_live/modules/iptv/views/iptv_guide_panel.dart' show iptvClockLabel;
 import 'package:pure_live/modules/iptv/views/iptv_panels.dart' show IptvChannelLogo;
@@ -72,9 +73,14 @@ final class _IptvCompactChannelBarState extends ConsumerState<IptvCompactChannel
     final replaying = widget.catchup != null;
     final programme = replaying ? widget.catchup : onAir;
     final progress = replaying ? widget.catchupProgress : slot?.progress;
+    final showNumber = ref.watch(iptvBrowseSettingsProvider.select((settings) => settings.showChannelNumber));
     final facts = [
-      ?entry.channelNumber?.toString(),
-      ?entry.group?.toString(),
+      // The library's own display number — the figure the list, the zapper
+      // and the top capsule all show — not the playlist's raw tvg-chno hint
+      // (the two differ under any numbering mode), and only when the viewer
+      // asked for numbers at all.
+      if (showNumber && channel.number != null) '${channel.number}',
+      iptvGroupKeyOf(channel),
       t.player.lineNumber(n: '${widget.lineCount}'),
     ].where((fact) => fact.trim().isNotEmpty).join(' · ');
 

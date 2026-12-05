@@ -340,8 +340,9 @@ final class RecorderEngine {
   /// Cancels the join/transcode currently running for [taskId].
   ///
   /// Returns false when that phase already ended; the next tick shows the
-  /// normal result. A cancelled run keeps whatever file it had produced and
-  /// finishes the task with the `canceled` warning.
+  /// normal result. A cancelled join discards the half-joined file it had
+  /// produced (unplayable anyway — the segments themselves stay) and the
+  /// task finishes with the `canceled` warning.
   Future<bool> cancelFinalize(String taskId) async {
     final execution = _finalizeExecutions[taskId];
     if (execution == null || !execution.isRunning) return false;
@@ -500,6 +501,10 @@ final class RecorderEngine {
   /// answer nothing, and the next tick tries again up to a handful of times.
   Future<void> _probeVideo(_LiveRecording session, Directory? directory) async {
     if (directory == null) return;
+    // The claim has to precede the async walk: the progress tick fires every
+    // second, and a slow directory could let two overlapping ticks both pass
+    // the caller's `videoProbing` guard and run two probes.
+    session.videoProbing = true;
     String? path;
     try {
       await for (final entity in directory.list(followLinks: false)) {
@@ -510,12 +515,14 @@ final class RecorderEngine {
         break;
       }
     } on FileSystemException {
+      session.videoProbing = false;
       return;
     }
-    if (path == null) return;
-    session
-      ..videoProbing = true
-      ..videoTries += 1;
+    if (path == null) {
+      session.videoProbing = false;
+      return;
+    }
+    session.videoTries += 1;
     try {
       final info = await const FFprobeKitFfmpegProbe().infoOf(path);
       final video = info?.video;
@@ -1795,7 +1802,19 @@ final class RecorderEngine {
     bool Function()? cancelled,
   }) async {
     final source = _takeDirectoryOf(task.filePath);
-    if (source == null || !source.existsSync()) return false;
+    if (source == null) return false;
+    if (!source.existsSync()) {
+      // A previous round's rename landed while its re-point failed: the row
+      // still names the old path, and the take now lives under [root] under
+      // its own name (or the `_N` suffix `_uniqueDirectory` picked on a
+      // collision), holding the row's own file. Re-point instead of reporting
+      // the same move failed every round; without that file the honest
+      // failure stands.
+      final migrated = _migratedTakeOf(root, p.basename(source.path), task.filePath);
+      if (migrated == null) return false;
+      await _repointTask(task, repo, from: source.path, to: migrated.path);
+      return true;
+    }
     final destination = _uniqueDirectory(root, p.basename(source.path));
     if (p.equals(destination.path, source.path)) return false;
     // First choice: a rename. Same volume it is instant and moves nothing.
@@ -1839,6 +1858,24 @@ final class RecorderEngine {
   }) async {
     final rebased = rebaseTakePath(task.filePath ?? '', from: from, to: to);
     await repo?.setFinalPath(task.id, expectedStartedAt: task.startedAt, filePath: rebased);
+  }
+
+  /// The folder a previous round's rename left the take in when its re-point
+  /// failed: under [root], the take's own name (or the `_N` suffix
+  /// `_uniqueDirectory` appends on a collision), holding the row's own file.
+  /// Answering null keeps the honest "move failed" report instead of
+  /// guessing — a folder of the same name that does not hold the row's file
+  /// might be someone else's take.
+  static Directory? _migratedTakeOf(Directory root, String folderName, String? filePath) {
+    final name = (filePath ?? '').trim();
+    if (name.isEmpty) return null;
+    final file = p.basename(name);
+    for (var suffix = 1; suffix < 1000; suffix++) {
+      final candidate = Directory(p.join(root.path, suffix == 1 ? folderName : '${folderName}_$suffix'));
+      if (!candidate.existsSync()) continue;
+      if (File(p.join(candidate.path, file)).existsSync()) return candidate;
+    }
+    return null;
   }
 
   /// The name the merge progress line shows for a task.

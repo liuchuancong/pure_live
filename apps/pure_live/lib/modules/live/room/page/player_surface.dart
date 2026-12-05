@@ -244,6 +244,7 @@ final class PlayerSurface extends ConsumerStatefulWidget {
     this.controlBarShade = true,
     this.controlBarStartInset = 0,
     this.topInset = 0,
+    this.topBandInset = 0,
     this.liftsOverKeyboard = false,
     this.overlay,
     this.bottomInset = 0,
@@ -338,6 +339,13 @@ final class PlayerSurface extends ConsumerStatefulWidget {
   /// it, exactly as the page's `SafeArea` would put them where the surface
   /// fills a safe-area-less page.
   final double topInset;
+
+  /// How much of the picture's top edge a layout's *own* permanently drawn
+  /// band covers on top of [topInset] — the portrait immersive layout's info
+  /// row (back, identity, follow, tools) never hides with the bars, so the
+  /// floating overlays that answer taps (the recording pill, the stats
+  /// panel) stand below it, or the row drawn over them takes their taps.
+  final double topBandInset;
 
   /// Whether the bottom bar and the strip that wakes it rise above the soft
   /// keyboard while it is up (the immersive phone's composer input lives
@@ -1227,10 +1235,12 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                   if (ref.watch(playerStatsVisibleProvider) && handle != null)
                     PositionedDirectional(
                       // Under the notch like the top band: desktop's topInset is
-                      // zero, immersive phones pass the safe area's top. The end
-                      // dodges a docked chat column the same way the control bar
-                      // does — the overlay sits above that layer here.
-                      top: widget.topInset + DsSpace.s8,
+                      // zero, immersive phones pass the safe area's top, and a
+                      // layout that keeps its own band above the picture adds
+                      // its height. The end dodges a docked chat column the
+                      // same way the control bar does — the overlay sits above
+                      // that layer here.
+                      top: widget.topInset + widget.topBandInset + DsSpace.s8,
                       end: widget.controlBarEndInset > 0 ? widget.controlBarEndInset + DsSpace.s12 : DsSpace.s12,
                       child: PlayerStatsOverlay(handle: handle),
                     ),
@@ -1388,9 +1398,12 @@ final class _PlayerSurfaceState extends ConsumerState<PlayerSurface> {
                     PositionedDirectional(
                       // The left corner: the right one belongs to the stats panel
                       // when that is open, and two glass pills stacked in one
-                      // corner read as a bug. With the bar away, nothing else
-                      // lives here — the strip that would is hidden with the bar.
-                      top: widget.topInset + DsSpace.s8,
+                      // corner read as a bug. With the bar away, nothing drawn by
+                      // the surface lives here — but a layout that keeps its own
+                      // band above the picture (the portrait immersive info row)
+                      // does, so [topBandInset] puts the pill below it instead of
+                      // under the row's own back button.
+                      top: widget.topInset + widget.topBandInset + DsSpace.s8,
                       start: DsSpace.s12,
                       child: PlayerGlassPill(
                         child: RecordingIndicator(

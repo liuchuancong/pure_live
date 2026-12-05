@@ -215,7 +215,7 @@ final class _RoomShieldHeader extends StatelessWidget {
               ],
             ),
           ),
-          DsSwitch(value: enabled, onChanged: onToggle),
+          DsSwitch(value: enabled, onChanged: onToggle, semanticLabel: t.shield.title),
           DsTooltip(
             message: t.shield.openSettings,
             child: DsButton.icon(
@@ -480,7 +480,7 @@ final class _CompactSwitchRow extends StatelessWidget {
               ],
             ),
           ),
-          DsSwitch(value: value, onChanged: onChanged),
+          DsSwitch(value: value, onChanged: onChanged, semanticLabel: title),
         ],
       ),
     );

@@ -38,7 +38,13 @@ enum RecordingDisplayState {
     if (task.postProcessing) return RecordingDisplayState.joining;
     if (task.state == RecordingTaskState.recording) return RecordingDisplayState.recording;
     if (task.state == RecordingTaskState.failed) return RecordingDisplayState.failed;
-    if (task.warning == kRecordingFileDeletedWarning) return RecordingDisplayState.fileDeleted;
+    // "The file is gone" describes a saved session only: the delete flow
+    // writes the warning on a stopped row, and a re-armed subscription
+    // (waiting) must not wear the badge — the card's own getter requires
+    // the same stopped state.
+    if (task.state == RecordingTaskState.stopped && task.warning == kRecordingFileDeletedWarning) {
+      return RecordingDisplayState.fileDeleted;
+    }
     if (task.isIptv) return RecordingDisplayState.saved;
     if (!task.enabled) return RecordingDisplayState.paused;
     return RecordingDisplayState.waiting;

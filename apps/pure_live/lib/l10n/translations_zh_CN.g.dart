@@ -4196,6 +4196,15 @@ class Translations$multiview$zh_CN {
 	/// zh-CN: '将关闭当前 {count: int} 个画面，可随时重新添加。'
 	String clearAllBody({required int count}) => '将关闭当前 ${count} 个画面，可随时重新添加。';
 
+	/// zh-CN: '缩小布局将关闭画面？'
+	String get shrinkLayoutTitle => '缩小布局将关闭画面？';
+
+	/// zh-CN: '新布局放不下的 {count: int} 路直播会被关闭，并从保存的画墙中移除。'
+	String shrinkLayoutBody({required int count}) => '新布局放不下的 ${count} 路直播会被关闭，并从保存的画墙中移除。';
+
+	/// zh-CN: '缩小并关闭'
+	String get shrinkLayoutConfirm => '缩小并关闭';
+
 	/// zh-CN: '重载全部'
 	String get retryAll => '重载全部';
 
@@ -16465,6 +16474,9 @@ extension on Translations {
 			'multiview.clearAll' => '清空全部',
 			'multiview.clearAllTitle' => '清空全部画面？',
 			'multiview.clearAllBody' => ({required int count}) => '将关闭当前 ${count} 个画面，可随时重新添加。',
+			'multiview.shrinkLayoutTitle' => '缩小布局将关闭画面？',
+			'multiview.shrinkLayoutBody' => ({required int count}) => '新布局放不下的 ${count} 路直播会被关闭，并从保存的画墙中移除。',
+			'multiview.shrinkLayoutConfirm' => '缩小并关闭',
 			'multiview.retryAll' => '重载全部',
 			'multiview.immersiveEnter' => '沉浸画墙',
 			'multiview.immersiveExit' => '退出沉浸',
@@ -16509,11 +16521,11 @@ extension on Translations {
 			'music.playerModeCover' => '封面',
 			'music.playerModeLyrics' => '歌词',
 			'music.uiSpectrum' => '播放频谱',
+			_ => null,
+		} ?? switch (path) {
 			'music.uiSpectrumDesc' => '播放详情页舞台上的实时频谱',
 			'music.uiSpectrumStyle' => '频谱样式',
 			'music.uiSpectrumStyleDesc' => '柱状、圆形或波形；暂停、静音或没有声音时静止',
-			_ => null,
-		} ?? switch (path) {
 			'music.spectrumStyleBars' => '柱状',
 			'music.spectrumStyleCircle' => '圆形',
 			'music.spectrumStyleWave' => '波形',
@@ -17023,11 +17035,11 @@ extension on Translations {
 			'music.eqFxPanner' => '3D 环绕',
 			'music.eqFxPannerDesc' => 'apulsator 声像绕场旋转，模拟现场包围感。',
 			'music.eqFxPannerSpeed' => '环绕速度',
+			_ => null,
+		} ?? switch (path) {
 			'music.eqFxPitch' => '升降调',
 			'music.eqFxPitchDesc' => 'asetrate 升降音高，atempo 补回节奏。',
 			'music.eqMeterTitle' => '响度电平表',
-			_ => null,
-		} ?? switch (path) {
 			'music.eqAnalysis' => '响度探针',
 			'music.eqMeterNote' => '响度表（M=400ms 瞬时，S=3s 短期），不是 FFT 频谱——mpv 不提供原始频谱。',
 			'music.eqNodesTitle' => '参数均衡器',
@@ -17537,11 +17549,11 @@ extension on Translations {
 			'recorder.startNowNoStream' => '没有可录制的线路',
 			'recorder.startNowTimeout' => '读取直播流超时',
 			'recorder.startNowFailed' => ({required Object error}) => '无法开始录制：${error}',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.cacheBusy' => '有录制任务正在进行（可能在另一个窗口），缓存不会被清理或自动裁剪。',
 			'recorder.cacheOtherRoot' => '另有录制正在旧目录进行；本页的统计、清理与自动裁剪只针对当前目录。',
 			'recorder.searchHint' => '搜索任务与直播间',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.addTitle' => '添加录制',
 			'recorder.addBodyLive' => ({required String title}) => '「${title}」正在直播，立即开始录制？',
 			'recorder.addBodyOffline' => ({required String title}) => '「${title}」未开播，加入等待列表，开播后自动开始录制？',
@@ -18051,11 +18063,11 @@ extension on Translations {
 			'settings.themeColorPresets' => '预设颜色',
 			'settings.themeColorCustom' => '自定义颜色',
 			'settings.themeColorHex' => '十六进制颜色',
+			_ => null,
+		} ?? switch (path) {
 			'settings.themeColorHexInvalid' => '请输入 6 位或 8 位十六进制颜色，例如 #2196F3。',
 			'settings.themeColorHue' => '色相',
 			'settings.themeColorSaturation' => '饱和度与明度',
-			_ => null,
-		} ?? switch (path) {
 			'settings.seedBlue' => '蓝',
 			'settings.seedNavy' => '藏青',
 			'settings.seedGraphite' => '石墨',
@@ -18565,11 +18577,11 @@ extension on Translations {
 			'settings.videoSyncDisplayResampleVdrop' => '显示重采样 + 视频丢帧',
 			'settings.videoSyncDisplayResampleDrop' => '显示重采样 + 整帧丢弃',
 			'settings.videoSyncDisplayAdrop' => '显示时钟 + 音频丢样',
+			_ => null,
+		} ?? switch (path) {
 			'settings.videoSyncDisplayVdrop' => '显示时钟 + 视频丢帧',
 			'settings.videoSyncDisplayDesync' => '显示时钟 + 不同步',
 			'settings.videoSyncDesync' => '完全不同步（调试）',
-			_ => null,
-		} ?? switch (path) {
 			'settings.interpolation' => '运动插帧',
 			'settings.interpolationDesc' => '配合显示重采样，画面平移更顺滑。',
 			'settings.scaleKernel' => '缩放算法',
@@ -19079,11 +19091,11 @@ extension on Translations {
 			'settings.storageFoldersResetFailed' => '恢复默认目录失败',
 			'settings.storageFolderPermissionHint' => '所选目录无法写入：请授予存储权限，或改用默认目录。',
 			'settings.twitchLanguages' => 'Twitch 目录语言',
+			_ => null,
+		} ?? switch (path) {
 			'settings.twitchLanguagesDesc' => '只显示所选语言的直播；不选则显示全部。',
 			'settings.twitchAllLanguages' => '全部语言',
 			'settings.twitchLegacyLanguages' => '中文 + 韩语',
-			_ => null,
-		} ?? switch (path) {
 			'settings.twitchLanguagesHint' => '按主播语言过滤 Twitch 热门与分区目录。',
 			'settings.twitchLanguage_zh' => '中文',
 			'settings.twitchLanguage_en' => '英语',
@@ -19593,11 +19605,11 @@ extension on Translations {
 			'vod.pgcDocumentary' => '纪录片',
 			'vod.pgcGuochuang' => '国创',
 			'vod.pgcTv' => '电视剧',
+			_ => null,
+		} ?? switch (path) {
 			'vod.pgcVariety' => '综艺',
 			'vod.pgcEmptyDescription' => '这个分类暂时没有内容。',
 			'vod.feedEmptyDescription' => '这里暂时没有视频，稍后再来看看。',
-			_ => null,
-		} ?? switch (path) {
 			'vod.episodes' => '选集',
 			'vod.following' => '已追',
 			'vod.pictureOnly' => '仅画面',

@@ -208,6 +208,7 @@ extension _RoomPageLayouts on _RoomPageState {
       required EdgeInsetsDirectional danmakuPadding,
       bool controlBarShade,
       double controlBarStartInset,
+      double topBandInset,
     })
     buildPlayer,
     required bool canSwipeRooms,
@@ -256,6 +257,9 @@ extension _RoomPageLayouts on _RoomPageState {
                 child: buildPlayer(
                   danmakuPadding: danmakuPadding,
                   controlBarStartInset: chatDoorAtBar ? _kChatDoorBarSlot : 0,
+                  // The floating overlays the surface hangs (the recording
+                  // pill, the stats panel) must clear the info row below.
+                  topBandInset: captionHeight + _kPortraitImmersiveOverlayBand,
                 ),
               ),
               if (!_cleanScreen)
@@ -749,6 +753,13 @@ final class _ReferenceRoomInfo extends ConsumerWidget {
 
 const double _kControlBarFloor = 64;
 const double _kStackedComposerFloor = 76;
+
+/// How far above the safe area the portrait immersive layout's own top band
+/// reaches — the permanent info row (back, identity, follow, tools) plus its
+/// margins, the same figure the flying danmaku keeps below. Floating picture
+/// overlays (the recording pill, the stats panel) take it as their extra top
+/// inset, or they land under that row and its taps.
+const double _kPortraitImmersiveOverlayBand = 60;
 
 /// The stage width above which the portrait top bar's follow pill keeps its
 /// word (关注 / 已关注) beside the heart — below it the glyph alone.

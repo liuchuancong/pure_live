@@ -312,7 +312,24 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
                 audibleName: audibleName,
                 pickerOpen: _pickerOpen && _docksBesideWall,
                 immersive: _immersive,
-                onSelectLayout: (arrangement) {
+                onSelectLayout: (arrangement) async {
+                  // A layout smaller than the wall's occupancy gives rooms up,
+                  // and setLayout writes that drop to storage at once — the
+                  // same first-asking every destructive put-a-stored-value-away
+                  // gets, so a mis-pick cannot silently empty the saved wall.
+                  final dropped = wall.slots.skip(arrangement.panes).where((slot) => slot != null).length;
+                  if (dropped > 0) {
+                    final t = context.t;
+                    final confirmed = await showAppConfirm(
+                      context: context,
+                      title: t.multiview.shrinkLayoutTitle,
+                      description: t.multiview.shrinkLayoutBody(count: dropped),
+                      confirmLabel: t.multiview.shrinkLayoutConfirm,
+                      cancelLabel: t.common.cancel,
+                      destructive: true,
+                    );
+                    if (!confirmed || !mounted) return;
+                  }
                   setState(() {
                     _swapSource = null;
                     if (_pickingSlot != null && _pickingSlot! >= arrangement.panes) {
@@ -545,7 +562,6 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
             : Text(title),
         scrollable: false,
         child: _MultiviewPickerBody(
-          slotIndex: slotIndex,
           onPickRoom: (room) {
             if (slotIndex != null) {
               Navigator.of(sheetContext).pop();

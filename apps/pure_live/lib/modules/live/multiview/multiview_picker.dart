@@ -99,11 +99,7 @@ final class _MultiviewPickerDock extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: _MultiviewPickerBody(
-              slotIndex: slotIndex,
-              onPickRoom: onPickRoom,
-              onFillLiveFollows: onFillLiveFollows,
-            ),
+            child: _MultiviewPickerBody(onPickRoom: onPickRoom, onFillLiveFollows: onFillLiveFollows),
           ),
         ],
       ),
@@ -115,9 +111,8 @@ final class _MultiviewPickerDock extends StatelessWidget {
 /// Follows (with live-only filter, refresh & one-tap fill), Popular by site,
 /// Global Search across all platforms, History, and Paste Link / `site:id` direct add.
 final class _MultiviewPickerBody extends ConsumerStatefulWidget {
-  const _MultiviewPickerBody({required this.slotIndex, required this.onPickRoom, required this.onFillLiveFollows});
+  const _MultiviewPickerBody({required this.onPickRoom, required this.onFillLiveFollows});
 
-  final int? slotIndex;
   final void Function(LiveRoom room) onPickRoom;
   final VoidCallback onFillLiveFollows;
 
@@ -696,7 +691,6 @@ final class _MultiviewPickerBodyState extends ConsumerState<_MultiviewPickerBody
           room: room,
           platformLabel: platformLabel,
           assignedSlot: assignedSlot,
-          targetSlot: widget.slotIndex,
           onPressed: () => widget.onPickRoom(room),
         );
       },
@@ -757,14 +751,12 @@ final class _PickerRoomCard extends StatelessWidget {
     required this.room,
     required this.platformLabel,
     required this.assignedSlot,
-    required this.targetSlot,
     required this.onPressed,
   });
 
   final LiveRoom room;
   final String platformLabel;
   final int? assignedSlot;
-  final int? targetSlot;
   final VoidCallback onPressed;
 
   @override

@@ -177,6 +177,37 @@ final class IptvImportFlow extends Notifier<IptvImportFlowState> {
     }
   }
 
+  /// The stored guide — other than the one this preview would update — that
+  /// carries the name typed, or null. The playlist twin of [nameClash]: the
+  /// page asks before it writes, replace that one or keep both under another
+  /// name; never a silent overwrite, never two sources one name.
+  EpgSource? guideNameClash() {
+    if (state.kind != IptvImportKind.guide) return null;
+    final library = ref.read(iptvLibraryProvider).value;
+    final name = state.name.trim().toLowerCase();
+    if (library == null || name.isEmpty) return null;
+    final source = state.guide?.source;
+    for (final stored in library.guideSources) {
+      if (stored.name.trim().toLowerCase() != name) continue;
+      // The same name from the same address is the preview's own stored
+      // self (_guideNameIsOurs): a sync in all but name, not a clash.
+      if (source != null && stored.source.trim() == source.trim()) continue;
+      return stored;
+    }
+    return null;
+  }
+
+  /// A free guide name beside [taken]: `name (2)`, `name (3)`, …
+  String freeGuideNameFor(String taken) {
+    final library = ref.read(iptvLibraryProvider).value;
+    for (var n = 2; ; n++) {
+      final candidate = '$taken ($n)';
+      final lower = candidate.trim().toLowerCase();
+      final taken0 = library?.guideSources.any((stored) => stored.name.trim().toLowerCase() == lower) ?? false;
+      if (!taken0) return candidate;
+    }
+  }
+
   /// Shows or hides [group] once the import is in.
   void toggleGroup(String group, {required bool shown}) {
     final hidden = {...state.hiddenGroups};
@@ -264,10 +295,16 @@ final class IptvImportFlow extends Notifier<IptvImportFlowState> {
     // first write (its echo reads as a misleading "failed" toast).
     if (state.step == IptvImportStep.writing) return;
     if (state.kind == IptvImportKind.guide && guide != null) {
+      // The footer gates the verb on the same question; this bounce is its
+      // same-frame second-tap defense, word for word the playlist's.
+      if (guideNameClash() != null && !state.replaceNamed) {
+        state = _with(step: IptvImportStep.preview);
+        return;
+      }
       state = _with(step: IptvImportStep.writing);
       final result = await ref
           .read(iptvEpgProvider.notifier)
-          .commitPreview(guide, name: name, replace: _guideNameIsOurs(name));
+          .commitPreview(guide, name: name, replace: state.replaceNamed || _guideNameIsOurs(name));
       if (!ref.mounted) return;
       state = _with(step: result.isImported ? IptvImportStep.done : IptvImportStep.preview, result: result);
       return;

@@ -30,5 +30,9 @@ Future<void> toggleRoomFollow(BuildContext context, WidgetRef ref) async {
     );
     if (!confirmed) return;
   }
-  await ref.read(roomProvider.notifier).toggleFollow();
+  // Captured before the confirm above: a page torn down while its dialog was
+  // up leaves this ref defunct, and the read would throw where the caller
+  // only wanted the toggle.
+  final notifier = ref.read(roomProvider.notifier);
+  await notifier.toggleFollow();
 }

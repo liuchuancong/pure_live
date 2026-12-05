@@ -289,6 +289,19 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
       showDsToast(context: context, title: t.recorder.stateProcessing, status: DsStatus.info);
       return;
     }
+    // The store is shared across windows: a row whose persisted state says
+    // recording or post-processing is owned elsewhere — the repository's own
+    // beginSession guard rejects the same rows, and overwriting it here
+    // would strand the other window's take (every later write is keyed on
+    // the startedAt this branch would replace).
+    if (existing != null && (existing.state == RecordingTaskState.recording || existing.postProcessing)) {
+      showDsToast(
+        context: context,
+        title: existing.postProcessing ? t.recorder.stateProcessing : t.recorder.addAlreadyRecording,
+        status: DsStatus.info,
+      );
+      return;
+    }
     final waiting =
         existing?.copyWith(
           roomTitle: room.content.title,

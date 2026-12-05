@@ -464,8 +464,11 @@ final class RecordingLiveMonitor {
           // A room that is simply not live, a read that timed out and a read
           // that failed all stretch that room's own interval when its backoff is
           // on; a platform the registry no longer serves is not a failure of the
-          // room and stays on its normal cadence.
-          if (check.countsAsFailure && settings.schedule.checkBackoffEnabled) {
+          // room and stays on its normal cadence. The stretch gates on the
+          // room's own switch (like _delayFor below) — the global
+          // `checkBackoffEnabled` is only the default new tasks are created
+          // with, and counting against it here left the room switch dead.
+          if (check.countsAsFailure && task.checkBackoff) {
             _failures.update(task.id, (value) => value + 1, ifAbsent: () => 1);
           }
           continue;
@@ -479,7 +482,11 @@ final class RecordingLiveMonitor {
         if (!recordingStreamRequestMatches(current, task)) continue;
         if (current.state != RecordingTaskState.waiting) {
           if (current.state != RecordingTaskState.stopped && current.state != RecordingTaskState.failed) continue;
-          await notifier.add(current.copyWith(state: RecordingTaskState.waiting));
+          // copyWith keeps the old warning; a row re-armed from "the saved
+          // file is gone" would wear that badge (the display reads it before
+          // the waiting state) and drop out of the waiting filter, same as
+          // _addFromSearch's re-arm clears it.
+          await notifier.add(current.copyWith(state: RecordingTaskState.waiting, warning: ''));
         }
         // A force tick (a manual refresh) starts the room it answered for
         // even with polling off — only the scheduled sweep bows out early.

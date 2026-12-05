@@ -572,6 +572,13 @@ final class _IptvZapperState extends ConsumerState<IptvZapper> {
           );
         }
         _syncGroup(library, groups[_groupIndex]);
+        // The neighbour columns follow the group's lead in the wide layout:
+        // moving the group moves the channel (and its live programme) too,
+        // and a highlight left off-screen until the keys enter that column
+        // reads as the list having lost its place. Narrow, the column is not
+        // in the tree and _reveal no-ops on an unattached controller.
+        _reveal(_channelScroll, _channelIndex);
+        _reveal(_programmeScroll, _programmeIndex, height: _programmeRowHeight);
         setState(() {});
       case 1:
         final library = ref.read(iptvLibraryProvider).value;
@@ -583,6 +590,10 @@ final class _IptvZapperState extends ConsumerState<IptvZapper> {
         _channelIndex = _step(_channelIndex, delta, channels.length);
         _programmeIndex = _liveProgramme(library, channels[_channelIndex], DateTime.now());
         _reveal(_channelScroll, _channelIndex);
+        // The programme column rides the channel: its highlight follows the
+        // now-selected channel's own row, the way the group step above moves
+        // both of its neighbours.
+        _reveal(_programmeScroll, _programmeIndex, height: _programmeRowHeight);
         setState(() {});
       case 2:
         final channel = _selectedChannel();

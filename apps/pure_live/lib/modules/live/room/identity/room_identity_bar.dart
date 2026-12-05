@@ -93,8 +93,11 @@ final class RoomIdentityBar extends ConsumerWidget {
             ),
           );
 
+    // No card-level semanticLabel here: a label makes DsPressable exclude the
+    // whole subtree, which would erase the two pressables inside (anchor
+    // videos, area entry) from the semantics tree. The container merges the
+    // title and the where-line as-is instead.
     return DsPressable(
-      semanticLabel: primaryTitle,
       onPressed: () => unawaited(showRoomDetails(context)),
       builder: (context, states, _) => Padding(
         padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s4),

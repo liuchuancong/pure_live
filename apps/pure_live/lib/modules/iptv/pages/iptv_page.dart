@@ -280,13 +280,18 @@ final class _ChannelsViewState extends ConsumerState<_ChannelsView> {
     final selection = ref.watch(iptvChannelSelectionProvider);
     final id = selection.channelId;
     final channel = id == null ? null : ref.watch(iptvLibraryProvider).value?.channelById(id);
-    if (channel == null) {
-      final firstChannel = widget.channels.channels.firstOrNull;
+    // A selection without the play ask is a link from another surface (the
+    // now-playing follow), not a playback here: mounting the player with
+    // autoPlay off would idle in a spinner that never ends, reading as stuck
+    // loading. The pane stays the quiet door instead, pointed at the linked
+    // channel when there is one.
+    final quickTarget = channel ?? widget.channels.channels.firstOrNull;
+    if (channel == null || !selection.play) {
       return _PlayerIdle(
-        broken: id != null,
-        onQuickPlay: firstChannel == null
+        broken: channel == null && id != null,
+        onQuickPlay: quickTarget == null
             ? null
-            : () => ref.read(iptvChannelSelectionProvider.notifier).select(firstChannel.id, play: true),
+            : () => ref.read(iptvChannelSelectionProvider.notifier).select(quickTarget.id, play: true),
       );
     }
     return IptvPlayPage(

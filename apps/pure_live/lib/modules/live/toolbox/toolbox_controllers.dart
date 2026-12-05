@@ -230,9 +230,13 @@ final class PlatformProbeController extends Notifier<PlatformProbeState> {
   /// Tests [siteId] alone; a check already running for it is left alone.
   Future<void> probe(String siteId) async {
     if (state.nodes[siteId]?.probing ?? false) return;
+    // The lone probe rides the same generation the sweep does: a sweep (or a
+    // clear) starting mid-measure resets the wall, and an unguarded answer
+    // would plant one stale node back on the empty one.
+    final generation = _generation;
     _set(siteId, (probing: true, outcome: null));
     final outcome = await _measure(siteId);
-    if (!ref.mounted) return;
+    if (!ref.mounted || generation != _generation) return;
     _set(siteId, (probing: false, outcome: outcome));
   }
 

@@ -233,10 +233,12 @@ final class SoopArchiveController extends ArchivePlaybackController {
     _ready = false;
     qualityId = id;
     notifyListeners();
+    var swapped = false;
     try {
       final source = await _refresh(generation);
       if (!_current(generation)) return;
       await session.open(source, autoPlay: true);
+      swapped = true;
       if (!_current(generation)) return;
       await session.setVolume(volume);
       if (at > Duration.zero) await session.seek(at);
@@ -249,6 +251,11 @@ final class SoopArchiveController extends ArchivePlaybackController {
         qualityId = previous;
         error = failure;
         _pending = at;
+        // A failure before the open left the old source playing untouched:
+        // the session is as ready as it was, and leaving _ready down locked
+        // seek, the next quality switch and the record tick out until the
+        // page was left and re-entered.
+        if (!swapped) _ready = true;
       }
     } finally {
       if (_current(generation)) {

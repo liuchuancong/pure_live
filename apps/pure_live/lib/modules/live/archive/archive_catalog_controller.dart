@@ -171,7 +171,25 @@ final class ArchiveCatalogController extends Notifier<ArchiveCatalogState> {
       await _load(collections.first, 1);
     } on Object catch (failure) {
       if (epoch != _epoch) return;
-      state = _with(opening: false, openingError: failure, loading: false, loadingMore: false);
+      // The identity fields go down with the failure: start's own guard
+      // skips a call whose site and creator both match the state, and a
+      // failed open keeps both — so the retry button's start, and a page
+      // reopened on the same room, would be swallowed forever and the
+      // catalog would never open again. Cleared, the same start runs again.
+      state = (
+        siteId: null,
+        creator: null,
+        collections: const [],
+        selectedKey: null,
+        opening: false,
+        openingError: failure,
+        recordings: const [],
+        page: 1,
+        hasMore: true,
+        loading: false,
+        loadingMore: false,
+        error: null,
+      );
     }
   }
 
@@ -211,16 +229,27 @@ final class ArchiveCatalogController extends Notifier<ArchiveCatalogState> {
     final epoch = _epoch;
     final page = state.page + 1;
     final siteId = state.siteId;
+    // The cheap guards run before the claim below: claiming first and
+    // returning under it would pin the flag (and the page's appending
+    // spinner) on with no ask in flight.
+    if (siteId == SiteIds.douyu) {
+      if (_authorId == null) return;
+    } else if (siteId != SiteIds.soop && siteId != SiteIds.huya) {
+      final key = state.selectedKey;
+      if (state.collections.where((item) => item.key == key).firstOrNull == null) return;
+    }
+    // Claimed before the ask: the flag is this controller's own re-entry
+    // guard (and the page's appending indicator), and an unclaimed window
+    // let a second caller send the same page twice.
+    state = _with(loadingMore: true);
     try {
       List<ArchivePick> next;
       var more = false;
       if (siteId == SiteIds.douyu) {
-        final authorId = _authorId;
-        if (authorId == null) return;
         final answer = await DouyuVodApi(
           ref.read(networkFactoryProvider).create(profile: ClientProfile.api),
           cookie: _cookie ?? '',
-        ).replays(authorId, page: page);
+        ).replays(_authorId!, page: page);
         next = _douyuPicks(answer.videos);
         more = answer.hasMore;
       } else if (siteId == SiteIds.soop) {

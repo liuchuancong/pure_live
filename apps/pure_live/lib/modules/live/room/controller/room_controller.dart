@@ -1915,6 +1915,9 @@ final class RoomController extends Notifier<RoomState> {
     // Read before the await below: the quality ask can wait on the network,
     // and a room left while it runs must not read a disposed ref.
     final danmaku = ref.read(sitesProvider).getById(room.ref.platform)?.capability<LiveDanmakuProvider>();
+    // Same window: the fallback quality label below names the room's current
+    // one, captured here so the lines ask leaving the room cannot read state.
+    final liveQualityLabel = state.quality?.label;
     if (wanted.isNotEmpty && state.qualities.isNotEmpty) {
       final needle = wanted.toLowerCase();
       for (final quality in state.qualities) {
@@ -1947,7 +1950,7 @@ final class RoomController extends Notifier<RoomState> {
         );
       }
     }
-    final chosenQuality = recordQuality?.label ?? (explicit.isNotEmpty ? explicit : state.quality?.label ?? wanted);
+    final chosenQuality = recordQuality?.label ?? (explicit.isNotEmpty ? explicit : liveQualityLabel ?? wanted);
     final task = RecordingTask(
       id: id,
       platform: room.ref.platform,
@@ -2690,6 +2693,21 @@ final class RoomController extends Notifier<RoomState> {
         }
         await session.dispose();
       }
+      return;
+    }
+    // The epoch check cannot see a same-epoch double open, so the fields are
+    // gated on identity here, like the lost-install branch above: a sibling
+    // open that took them left this session retired, and subscribing to it
+    // would hang the column on a dead socket and orphan the winner's
+    // subscription.
+    if (!identical(_pipeline, pipeline) || !identical(_danmaku, session)) {
+      await pipeline.dispose();
+      try {
+        await session.disconnect();
+      } on Object {
+        // A connection that is already gone needs no goodbye.
+      }
+      await session.dispose();
       return;
     }
     _chat = session.events.listen(_onSiteMessage, onDone: () => _onChatClosed(from: session));

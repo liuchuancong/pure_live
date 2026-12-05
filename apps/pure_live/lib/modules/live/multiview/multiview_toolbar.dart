@@ -179,7 +179,13 @@ final class _MultiviewToolbar extends ConsumerWidget {
         final width = constraints.maxWidth;
         final compact = width < 640;
         final showInlineFocus = selected != null && width >= 880;
-        final showVolumeSlider = width >= 1120;
+        // Same threshold as the inline bar itself: the slider only lives
+        // there (the stacked second row below is the alternative host), and
+        // gating it higher left 880–1119px — a common desktop window width —
+        // with no volume control at all. The bar's catalogue chips are
+        // Flexible and ellipsize, so the fixed slider fits from the bar's
+        // own floor up.
+        final showVolumeSlider = width >= 880;
 
         if (compact) {
           final more = DsMenuAnchor(
@@ -268,7 +274,7 @@ final class _MultiviewToolbar extends ConsumerWidget {
                   ),
                 ],
               ),
-              if (selected != null) _SelectedPaneControls(slot: selected, compact: true),
+              if (selected != null) _SelectedPaneControls(slot: selected),
             ],
           );
         }
@@ -318,7 +324,7 @@ final class _MultiviewToolbar extends ConsumerWidget {
                 ],
               ),
             ),
-            if (selected != null && !showInlineFocus) _SelectedPaneControls(slot: selected, compact: false),
+            if (selected != null && !showInlineFocus) _SelectedPaneControls(slot: selected),
           ],
         );
       },
@@ -766,10 +772,9 @@ final class _ToolbarButton extends StatelessWidget {
 /// Subscribes only the selected pane's controls when shown on a second line
 /// (compact/medium widths where the inline bar does not fit).
 final class _SelectedPaneControls extends ConsumerWidget {
-  const _SelectedPaneControls({required this.slot, required this.compact});
+  const _SelectedPaneControls({required this.slot});
 
   final int slot;
-  final bool compact;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

@@ -1508,6 +1508,9 @@ class _Translations$multiview$en extends Translations$multiview$zh_CN {
 	@override String get clearAll => 'Clear all';
 	@override String get clearAllTitle => 'Clear all panes?';
 	@override String clearAllBody({required int count}) => 'This closes all ${count} active panes. You can add rooms back anytime.';
+	@override String get shrinkLayoutTitle => 'Shrink the layout and close panes?';
+	@override String shrinkLayoutBody({required int count}) => 'The ${count} pane(s) the smaller layout cannot hold will be closed and removed from the saved wall.';
+	@override String get shrinkLayoutConfirm => 'Shrink and close';
 	@override String get retryAll => 'Reload all';
 	@override String get immersiveEnter => 'Immersive wall';
 	@override String get immersiveExit => 'Exit immersive';
@@ -6702,6 +6705,9 @@ extension on TranslationsEn {
 			'multiview.clearAll' => 'Clear all',
 			'multiview.clearAllTitle' => 'Clear all panes?',
 			'multiview.clearAllBody' => ({required int count}) => 'This closes all ${count} active panes. You can add rooms back anytime.',
+			'multiview.shrinkLayoutTitle' => 'Shrink the layout and close panes?',
+			'multiview.shrinkLayoutBody' => ({required int count}) => 'The ${count} pane(s) the smaller layout cannot hold will be closed and removed from the saved wall.',
+			'multiview.shrinkLayoutConfirm' => 'Shrink and close',
 			'multiview.retryAll' => 'Reload all',
 			'multiview.immersiveEnter' => 'Immersive wall',
 			'multiview.immersiveExit' => 'Exit immersive',
@@ -6746,11 +6752,11 @@ extension on TranslationsEn {
 			'music.playerModeCover' => 'Cover',
 			'music.playerModeLyrics' => 'Lyrics',
 			'music.uiSpectrum' => 'Playback spectrum',
+			_ => null,
+		} ?? switch (path) {
 			'music.uiSpectrumDesc' => 'The live spectrum on the player page\'s stage',
 			'music.uiSpectrumStyle' => 'Spectrum style',
 			'music.uiSpectrumStyleDesc' => 'Bars, a ring, or a wave; still while paused, muted, or silent',
-			_ => null,
-		} ?? switch (path) {
 			'music.spectrumStyleBars' => 'Bars',
 			'music.spectrumStyleCircle' => 'Ring',
 			'music.spectrumStyleWave' => 'Wave',
@@ -7260,11 +7266,11 @@ extension on TranslationsEn {
 			'music.eqFxPanner' => '3D surround',
 			'music.eqFxPannerDesc' => 'apulsator orbits the stereo image around the room.',
 			'music.eqFxPannerSpeed' => 'Orbit speed',
+			_ => null,
+		} ?? switch (path) {
 			'music.eqFxPitch' => 'Pitch shift',
 			'music.eqFxPitchDesc' => 'asetrate shifts the pitch, atempo pays the tempo back.',
 			'music.eqMeterTitle' => 'Loudness meter',
-			_ => null,
-		} ?? switch (path) {
 			'music.eqAnalysis' => 'Loudness probe',
 			'music.eqMeterNote' => 'Loudness level meter (M = 400 ms momentary, S = 3 s short-term), not an FFT spectrum — mpv exposes no raw spectrum.',
 			'music.eqNodesTitle' => 'Parametric EQ',
@@ -7774,11 +7780,11 @@ extension on TranslationsEn {
 			'recorder.startNowNoStream' => 'No recordable line',
 			'recorder.startNowTimeout' => 'Reading the stream timed out',
 			'recorder.startNowFailed' => ({required Object error}) => 'Could not start recording: ${error}',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.cacheBusy' => 'A recording is in progress (possibly in another window); the cache will not be cleared or trimmed now.',
 			'recorder.cacheOtherRoot' => 'A take is still writing to the old folder; this page\'s size, clear and automatic trimming cover the current folder only.',
 			'recorder.searchHint' => 'Search tasks and rooms',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.addTitle' => 'Add recording',
 			'recorder.addBodyLive' => ({required String title}) => '“${title}” is live. Start recording now?',
 			'recorder.addBodyOffline' => ({required String title}) => '“${title}” is offline. Add it to the waiting list and record once it goes live?',
@@ -8288,11 +8294,11 @@ extension on TranslationsEn {
 			'settings.themeColorPresets' => 'Presets',
 			'settings.themeColorCustom' => 'Custom colour',
 			'settings.themeColorHex' => 'Hex colour',
+			_ => null,
+		} ?? switch (path) {
 			'settings.themeColorHexInvalid' => 'Enter a 6- or 8-digit hex colour, such as #2196F3.',
 			'settings.themeColorHue' => 'Hue',
 			'settings.themeColorSaturation' => 'Saturation and brightness',
-			_ => null,
-		} ?? switch (path) {
 			'settings.seedBlue' => 'Blue',
 			'settings.seedNavy' => 'Navy',
 			'settings.seedGraphite' => 'Graphite',
@@ -8802,11 +8808,11 @@ extension on TranslationsEn {
 			'settings.videoSyncDisplayResampleVdrop' => 'Display resample + vdrop',
 			'settings.videoSyncDisplayResampleDrop' => 'Display resample + drop',
 			'settings.videoSyncDisplayAdrop' => 'Display clock + adrop',
+			_ => null,
+		} ?? switch (path) {
 			'settings.videoSyncDisplayVdrop' => 'Display clock + vdrop',
 			'settings.videoSyncDisplayDesync' => 'Display clock + desync',
 			'settings.videoSyncDesync' => 'Desync (debug)',
-			_ => null,
-		} ?? switch (path) {
 			'settings.interpolation' => 'Motion interpolation',
 			'settings.interpolationDesc' => 'With display resampling, pans look smoother.',
 			'settings.scaleKernel' => 'Scale kernel',
@@ -9316,11 +9322,11 @@ extension on TranslationsEn {
 			'settings.storageFoldersResetFailed' => 'Restoring default folders failed',
 			'settings.storageFolderPermissionHint' => 'The chosen folder is not writable. Grant storage access, or use the default folder.',
 			'settings.twitchLanguages' => 'Twitch directory languages',
+			_ => null,
+		} ?? switch (path) {
 			'settings.twitchLanguagesDesc' => 'Show only streams in the chosen languages; none selected shows every language.',
 			'settings.twitchAllLanguages' => 'All languages',
 			'settings.twitchLegacyLanguages' => 'Chinese + Korean',
-			_ => null,
-		} ?? switch (path) {
 			'settings.twitchLanguagesHint' => 'Filter the Twitch popular and category directories by broadcaster language.',
 			'settings.twitchLanguage_zh' => 'Chinese',
 			'settings.twitchLanguage_en' => 'English',
@@ -9830,11 +9836,11 @@ extension on TranslationsEn {
 			'vod.pgcDocumentary' => 'Documentaries',
 			'vod.pgcGuochuang' => 'Guochuang',
 			'vod.pgcTv' => 'TV series',
+			_ => null,
+		} ?? switch (path) {
 			'vod.pgcVariety' => 'Variety',
 			'vod.pgcEmptyDescription' => 'Nothing in this catalogue right now.',
 			'vod.feedEmptyDescription' => 'Nothing here right now; check back later.',
-			_ => null,
-		} ?? switch (path) {
 			'vod.episodes' => 'Episodes',
 			'vod.following' => 'Following',
 			'vod.pictureOnly' => 'Picture only',

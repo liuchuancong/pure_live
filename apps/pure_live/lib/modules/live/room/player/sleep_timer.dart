@@ -28,6 +28,13 @@ final class SleepTimerController extends Notifier<SleepTimerState> {
     _cancel();
     final length = minutes;
     if (length == null || length <= 0) {
+      // Off is a state of its own: `_cancel` clears the private fields, but
+      // every reader — the countdown row, the more menu's detail, the
+      // background-playback gate that lets a sleep session keep the room
+      // playing — watches `state`, and a stale end left there kept the
+      // countdown (and the unpausable room) alive after the viewer turned
+      // the timer off.
+      state = (minutes: null, endsAt: null);
       return;
     }
     _endsAt = DateTime.now().toUtc().add(Duration(minutes: length));
