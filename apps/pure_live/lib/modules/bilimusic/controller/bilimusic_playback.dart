@@ -710,7 +710,25 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
       queue: next,
       index: playingKey == null ? -1 : next.indexWhere((entry) => entry.key == playingKey),
     );
-    _syncShuffle();
+    // In shuffle the walk's permutation travels with the rows it names:
+    // remapping every entry through the move keeps the visit order — and
+    // the played history behind the cursor — intact, where rebuilding the
+    // table would declare every already-played song unplayed again (the
+    // same throwaway play()'s own note warns about). Without a table —
+    // sequential mode, or one already out of step — the rebuild is the
+    // no-op or the fresh draw it always was.
+    if (_shuffle.isNotEmpty && _shuffle.length == next.length) {
+      int moved(int position) {
+        if (position == from) return to;
+        if (from < to) return position > from && position <= to ? position - 1 : position;
+        return position >= to && position < from ? position + 1 : position;
+      }
+
+      _shuffle = [for (final position in _shuffle) moved(position)];
+      _shufflePos = _shuffle.indexOf(state.index);
+    } else {
+      _syncShuffle();
+    }
     _persistQueueSoon();
   }
 

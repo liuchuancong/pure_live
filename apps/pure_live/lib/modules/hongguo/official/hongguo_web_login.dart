@@ -244,23 +244,37 @@ final class HongguoWebLogin {
       if (!url.isScheme('https') || url.host != 'hongguoduanju.com') {
         throw const HongguoLoginFailure('登录确认跳转到不支持的站点');
       }
-      final (_, response) = await _send(url);
+      final (request, response) = await _send(url);
       if (response.statusCode >= 300 && response.statusCode < 400) {
         final location = response.headers.value(HttpHeaders.locationHeader);
-        await response.drain<void>();
+        await _drain(request, response);
         if (location == null) {
           throw const HongguoLoginFailure('登录确认地址无效');
         }
         url = url.resolve(location);
         continue;
       }
-      await response.drain<void>();
+      await _drain(request, response);
       if (response.statusCode ~/ 100 != 2) {
         throw HongguoLoginFailure('登录确认失败（HTTP ${response.statusCode}）');
       }
       return;
     }
     throw const HongguoLoginFailure('登录确认跳转次数过多');
+  }
+
+  /// Empties a redirect hop's body so the connection can be reused, under the
+  /// same read timeout `_call` keeps: the connect timeout only covers the
+  /// headers, and a stalled body here would hang `poll()` with the QR's two
+  /// second loop politely skipping forever — the stalled read's socket goes
+  /// down with the ask, not on the server's schedule.
+  static Future<void> _drain(HttpClientRequest request, HttpClientResponse response) async {
+    try {
+      await response.drain<void>().timeout(const Duration(seconds: 15));
+    } on TimeoutException {
+      request.abort();
+      throw const HongguoLoginFailure('官网登录响应超时，请重试');
+    }
   }
 
   /// Mixes a field the way the web passport expects: each UTF-8 byte

@@ -433,12 +433,15 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
               onPressed: () => unawaited(biliShowAddToPlaylistDialog(context, ref, [song])),
             ),
           ],
-          builder: (context, menu, _) => DsButton.icon(
-            variant: DsButtonVariant.ghost,
-            size: DsSize.sm,
-            semanticLabel: t.common.more,
-            icon: const DsIcon(DsIcons.ellipsisVertical, size: 16),
-            onPressed: menu.toggle,
+          builder: (context, menu, _) => DsTooltip(
+            message: t.common.more,
+            child: DsButton.icon(
+              variant: DsButtonVariant.ghost,
+              size: DsSize.sm,
+              semanticLabel: t.common.more,
+              icon: const DsIcon(DsIcons.ellipsisVertical, size: 16),
+              onPressed: menu.toggle,
+            ),
           ),
         );
 

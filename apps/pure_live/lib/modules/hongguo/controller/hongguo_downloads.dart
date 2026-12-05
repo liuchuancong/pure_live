@@ -428,6 +428,12 @@ final class HongguoDownloadsController extends Notifier<List<HongguoDownloadItem
     _deleteFiles.clear();
     _dropping.clear();
     _pendingDrops.clear();
+    // Stop markers name runs of past generations, and a rebuilt generation
+    // table has already stranded every one of them; a survivor here would
+    // drop a future re-download of the same episode the moment it starts —
+    // the same reset the huya queue's rebuild carries.
+    _stops.clear();
+    _enqueuing.clear();
     // A run the previous session left mid-flight keeps its bytes, paused.
     for (var index = 0; index < _items.length; index++) {
       if (_items[index].phase == HongguoDownloadPhase.running) {
@@ -478,7 +484,18 @@ final class HongguoDownloadsController extends Notifier<List<HongguoDownloadItem
       // write inside the sink instead of failing the enqueue honestly.
       await directory.create(recursive: true);
       final name = hongguoDownloadFileName(title: title, part: part, index: index, parts: parts);
-      final target = hongguoFreeDownloadFile(directory, name);
+      // A re-queued failed row keeps the name its earlier run fixed: the
+      // free-name walk would see that run's leftover `.part` and jump the
+      // target to `EP3_2.mp4`, renaming the row mid-story and orphaning
+      // the part it just walked away from — the huya queue's same-target
+      // reuse. A row whose stored name no longer matches (the plain name
+      // has been taken by another file since) falls back to the free walk
+      // and clears the obsolete part first, so its bytes never linger.
+      final sameTarget = existing != null && existing.fileName == name;
+      final target = sameTarget ? File(existing.filePath) : hongguoFreeDownloadFile(directory, name);
+      if (!sameTarget && existing != null && !await _delete(File('${existing.filePath}.part'))) {
+        throw FileSystemException('Cannot remove obsolete download part', existing.filePath);
+      }
       final item = HongguoDownloadItem(
         id: vid,
         seriesId: seriesId,

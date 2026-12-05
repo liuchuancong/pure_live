@@ -322,7 +322,15 @@ base class HongguoOfficialClient {
       } else if (code == 0x7D || code == 0x5D) {
         depth--;
         if (depth == 0) {
-          final decoded = jsonDecode(html.substring(first, i + 1));
+          // Brace balance is not well-formedness: a bare `jsonDecode` lets a
+          // `FormatException` reach the player as engine words over an error
+          // card — `_jsonBody`'s own note, on the third 200-but-not-JSON path.
+          final Object? decoded;
+          try {
+            decoded = jsonDecode(html.substring(first, i + 1));
+          } on FormatException {
+            throw const HongguoOfficialFailure('页面数据格式错误');
+          }
           if (decoded is Map<String, Object?>) return decoded;
           throw const HongguoOfficialFailure('页面数据格式错误');
         }
@@ -713,7 +721,14 @@ base class HongguoOfficialClient {
     final offsetOverride = cursor?.offset;
     if (offsetOverride != null && offsetOverride >= 0) values['offset'] = '$offsetOverride';
     final signed = _signer.sign('$_kSearchHost/reading/bookapi/search/tab/v', values);
-    final raw = await _text(Uri.parse(signed.url), headers: signed.headers, userAgent: HongguoVendor.appUa);
+    // The CDN soft-blocks a page now and then, and every sibling read here
+    // retries once — this signed ask is the only one that skipped it.
+    final raw = await _text(
+      Uri.parse(signed.url),
+      headers: signed.headers,
+      userAgent: HongguoVendor.appUa,
+      retry: true,
+    );
     final data = _jsonBody(raw, emptyMessage: '搜索接口暂不可用');
     if ((data['code'] is num ? (data['code']! as num).toInt() : -1) != 0) {
       throw const HongguoOfficialFailure('搜索接口暂不可用');
@@ -841,8 +856,11 @@ base class HongguoOfficialClient {
       if (current == null) rethrow;
       // A session refused for this episode is refused for the two queued
       // behind it too; hand them their address now so the next episode starts
-      // from the cache.
-      for (final next in ids) {
+      // from the cache. This episode's own address goes back uncached — an
+      // ahead entry is taken once so a failed retry reads fresh, and caching
+      // the very address that just failed would replay the failure for a
+      // whole TTL (`_modelLadder`'s loop skips the current vid the same way).
+      for (final next in ids.skip(1)) {
         final rendition = fallback[next];
         if (rendition != null) _rememberAhead(next, [rendition]);
       }

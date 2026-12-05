@@ -169,7 +169,11 @@ final class _BiliMusicPageState extends ConsumerState<BiliMusicPage> {
             switchInCurve: Curves.easeOutCubic,
             switchOutCurve: Curves.easeInCubic,
             child: KeyedSubtree(
-              key: ValueKey(_view),
+              // PageStorageKey is a ValueKey, so the switcher animates on
+              // the same identities — and each view's kept scroll offset
+              // finds its bucket again instead of every tab reopening at
+              // the top (hongguo_page's switcher carries the same note).
+              key: PageStorageKey(_view),
               child: switch (_view) {
                 BiliMusicView.search => const BiliMusicDiscoverView(),
                 BiliMusicView.charts => const BiliMusicChartsView(),

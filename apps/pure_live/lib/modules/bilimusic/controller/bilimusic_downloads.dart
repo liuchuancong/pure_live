@@ -294,8 +294,12 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
     // same stop → drain → drop order.
     _cancel(id);
     if (deleteFile) {
-      await _sinkCloses.remove(id)?.catchError((Object _) {});
+      // The drain is stored by the winding-down run's finally, so the worker
+      // has to be waited out first — removing before that would collect the
+      // previous generation's drain and leave the freshly stored one
+      // unawaited, deleting a part file the writer still holds open.
       await _workers[id]?.catchError((Object _) {});
+      await _sinkCloses.remove(id)?.catchError((Object _) {});
       final task = taskOf(id);
       if (task != null) {
         final file = File(task.filePath(_baseDir));

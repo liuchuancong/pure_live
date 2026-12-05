@@ -2117,15 +2117,20 @@ final class _AccountViewState extends ConsumerState<_AccountView> {
                         semanticLabel: t.hongguo.accountQrLabel,
                       ),
                     )
-                  else if (session.error != null)
-                    Padding(
-                      padding: const EdgeInsets.all(DsSpace.s12),
-                      child: Text(session.error!, style: theme.typography.caption.copyWith(color: colors.danger.text)),
-                    )
                   else
                     // The QR's own footprint, waiting as a block — a bare
                     // spinner inside a 240px slot reads as a stalled layout.
                     const Center(child: DsSkeleton.block(width: 240, height: 240)),
+                  // A poll that failed while the code is still on screen —
+                  // an expired code is exactly that — names itself here,
+                  // not in an else-if the surviving code never lets reach:
+                  // scanning the dead code just does nothing (the shared
+                  // QR card below keeps its error line unconditional too).
+                  if (session.error != null)
+                    Padding(
+                      padding: const EdgeInsets.all(DsSpace.s12),
+                      child: Text(session.error!, style: theme.typography.caption.copyWith(color: colors.danger.text)),
+                    ),
                   DsButton(
                     variant: DsButtonVariant.secondary,
                     onPressed: () {

@@ -201,6 +201,10 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
         }
         _remoteHasMore = hasMore;
         _remoteLoading = false;
+        // A retry that lands clears the failure it is recovering from —
+        // the discover search page does the same — so the footer's stale
+        // error row goes away and the tail's auto-ask re-arms.
+        _remoteError = null;
       });
     } on Object catch (error) {
       if (!mounted || !identical(_openRemote, source)) return;
@@ -301,6 +305,18 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
     final t = context.t;
     final inset = PageLayoutScope.insetOf(context);
     final hasCred = ref.watch(accountsProvider.select((a) => a.credentials[SiteIds.bilibili] != null));
+
+    // Logging in from the standalone settings pane leaves this view alive
+    // beneath it: the tab click already loaded nothing back then, so the
+    // credential's arrival is the load's trigger — without it the Bilibili
+    // tab comes back to a blank grid (or to the login prompt it just
+    // fulfilled). force refetches a stale mid==null or previous-account
+    // read too; the loading flag closes the door on a double ask.
+    ref.listen(accountsProvider.select((a) => a.credentials[SiteIds.bilibili] != null), (previous, next) {
+      if (previous != next && next && _tab == _SonglistsTab.bilibili) {
+        unawaited(_loadBilibili(force: true));
+      }
+    });
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -476,12 +492,16 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
                     ),
                   ),
                   if (playlist.songs.isNotEmpty)
-                    DsButton.icon(
-                      variant: DsButtonVariant.ghost,
-                      size: DsSize.sm,
-                      semanticLabel: t.bilimusic.playAll,
-                      icon: const DsIcon(DsIcons.play, size: 15),
-                      onPressed: () => unawaited(ref.read(biliMusicPlaybackProvider.notifier).playAll(playlist.songs)),
+                    DsTooltip(
+                      message: t.bilimusic.playAll,
+                      child: DsButton.icon(
+                        variant: DsButtonVariant.ghost,
+                        size: DsSize.sm,
+                        semanticLabel: t.bilimusic.playAll,
+                        icon: const DsIcon(DsIcons.play, size: 15),
+                        onPressed: () =>
+                            unawaited(ref.read(biliMusicPlaybackProvider.notifier).playAll(playlist.songs)),
+                      ),
                     ),
                   DsMenuAnchor(
                     semanticLabel: t.common.more,
@@ -507,12 +527,15 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
                           onPressed: () => unawaited(_deletePlaylist(playlist)),
                         ),
                     ],
-                    builder: (context, menu, _) => DsButton.icon(
-                      variant: DsButtonVariant.ghost,
-                      size: DsSize.sm,
-                      semanticLabel: t.common.more,
-                      icon: const DsIcon(DsIcons.ellipsisVertical, size: 15),
-                      onPressed: menu.toggle,
+                    builder: (context, menu, _) => DsTooltip(
+                      message: t.common.more,
+                      child: DsButton.icon(
+                        variant: DsButtonVariant.ghost,
+                        size: DsSize.sm,
+                        semanticLabel: t.common.more,
+                        icon: const DsIcon(DsIcons.ellipsisVertical, size: 15),
+                        onPressed: menu.toggle,
+                      ),
                     ),
                   ),
                 ],

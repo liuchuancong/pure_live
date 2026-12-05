@@ -75,10 +75,14 @@ final class HongguoBrowseController extends Notifier<Map<String, HongguoBrowseFe
   /// only stands in when no 类型 was picked.
   Future<void> select(HongguoGenre genre, String rowType, String? id) {
     final selection = Map<String, String>.of(feedOf(genre).selection);
+    // A 类型 row rewritten — chosen or dropped back to 全部 — replaces the
+    // shelf kind either way, so the other kinds' dimensions drop both ways;
+    // clearing only on the select let a deselect carry the old kind's
+    // conditions (an old kind's 连载中 filter) into the new kind's ask.
+    if (rowType == 'genre') selection.clear();
     if (id == null || id.isEmpty) {
       selection.remove(rowType);
     } else {
-      if (rowType == 'genre') selection.clear();
       selection[rowType] = id;
     }
     return _load(genre, selection);

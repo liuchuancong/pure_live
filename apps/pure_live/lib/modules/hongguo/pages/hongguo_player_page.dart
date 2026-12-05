@@ -3082,7 +3082,16 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                   thumbColor: OnVideoColors.foreground,
                   thumbSize: 12,
                 ),
-                onChanged: !ready ? null : (value) => unawaited(_setVolume(value)),
+                onChanged: !ready
+                    ? null
+                    : (value) async {
+                        await _setVolume(value);
+                        // Same drag-out-of-a-mute unmute as the control
+                        // bar's slider — the pip chrome speaks for the
+                        // same engine, silence otherwise.
+                        if (_effectivelyMuted && value > 0) await _setMuted(muted: false);
+                      },
+                semanticFormatter: (value) => '${(value * 100).round()}%',
                 semanticLabel: t.player.volume,
               ),
             ),
@@ -3579,7 +3588,21 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                             thumbColor: OnVideoColors.foreground,
                             thumbSize: 12,
                           ),
-                          onChanged: !ready ? null : (value) => unawaited(_setVolume(value)),
+                          onChanged: !ready
+                              ? null
+                              : (value) async {
+                                  await _setVolume(value);
+                                  // Dragging out of a mute says "I want to
+                                  // hear it": the engine mutes by sending
+                                  // zero, so without the unmute the whole
+                                  // drag is audibly dead — bilimusic's same
+                                  // slider carries this note.
+                                  if (_effectivelyMuted && value > 0) await _setMuted(muted: false);
+                                },
+                          // Spoken as the percentage, not the raw 0..1 the
+                          // default announces — the volume HUD and the mute
+                          // button beside it speak the same words.
+                          semanticFormatter: (value) => '${(value * 100).round()}%',
                           semanticLabel: t.player.volume,
                         ),
                       ),
@@ -3907,6 +3930,10 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                     current: danmaku.fontSize,
                     min: 14,
                     max: 40,
+                    // The readout's own words, not a bare number, for the
+                    // reader — the shared quick controls' sliders all
+                    // carry one.
+                    formatter: (value) => '${value.round()}',
                     onChanged: (value) => unawaited(controller.setFontSize(value)),
                   ),
                   PlayerPanelSlider(
@@ -3915,6 +3942,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                     current: danmaku.opacity,
                     min: 0.2,
                     max: 1,
+                    formatter: (value) => '${(value * 100).round()}%',
                     onChanged: (value) => unawaited(controller.setOpacity(value)),
                   ),
                   PlayerPanelSlider(
@@ -3924,6 +3952,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                     min: 0.5,
                     max: 2,
                     divisions: 3,
+                    formatter: playerRateLabel,
                     onChanged: (value) => unawaited(controller.setSpeed(value)),
                   ),
                 ],
