@@ -159,10 +159,14 @@ final class _IptvCompactChannelBarState extends ConsumerState<IptvCompactChannel
                                   ),
                                 ),
                               ),
-                              Text(
-                                '${iptvClockLabel(programme.start)}–${iptvClockLabel(programme.stop)}',
-                                style: theme.typography.numeric(
-                                  theme.typography.caption.copyWith(color: colors.textSubtle),
+                              Flexible(
+                                child: Text(
+                                  '${iptvClockLabel(programme.start)}–${iptvClockLabel(programme.stop)}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.typography.numeric(
+                                    theme.typography.caption.copyWith(color: colors.textSubtle),
+                                  ),
                                 ),
                               ),
                             ],
@@ -201,25 +205,31 @@ final class _IptvCompactChannelBarState extends ConsumerState<IptvCompactChannel
                       ),
                     // The live room card's heart pair: heart-plus invites the
                     // first favouriting, the heart solid and red holds it.
-                    DsButton.icon(
-                      variant: channel.favorite ? DsButtonVariant.secondary : DsButtonVariant.ghost,
-                      size: DsSize.sm,
-                      semanticLabel: channel.favorite ? t.iptv.unfavouriteAction : t.iptv.favouriteAction,
-                      onPressed: widget.onToggleFavourite,
-                      icon: DsIcon(
-                        channel.favorite ? DsIcons.heart : DsIcons.heartPlus,
-                        size: 16,
-                        fill: channel.favorite ? true : null,
-                        color: channel.favorite ? colors.danger.signal : colors.textMuted,
+                    DsTooltip(
+                      message: channel.favorite ? t.iptv.unfavouriteAction : t.iptv.favouriteAction,
+                      child: DsButton.icon(
+                        variant: channel.favorite ? DsButtonVariant.secondary : DsButtonVariant.ghost,
+                        size: DsSize.sm,
+                        semanticLabel: channel.favorite ? t.iptv.unfavouriteAction : t.iptv.favouriteAction,
+                        onPressed: widget.onToggleFavourite,
+                        icon: DsIcon(
+                          channel.favorite ? DsIcons.heart : DsIcons.heartPlus,
+                          size: 16,
+                          fill: channel.favorite ? true : null,
+                          color: channel.favorite ? colors.danger.signal : colors.textMuted,
+                        ),
                       ),
                     ),
                     if (compactActions)
-                      DsButton.icon(
-                        variant: widget.guideOpen ? DsButtonVariant.primary : DsButtonVariant.secondary,
-                        size: DsSize.sm,
-                        semanticLabel: t.iptv.guideTitle,
-                        onPressed: widget.onToggleGuide,
-                        icon: DsIcon(widget.guideOpen ? DsIcons.panelRightClose : DsIcons.calendarDays, size: 16),
+                      DsTooltip(
+                        message: t.iptv.guideTitle,
+                        child: DsButton.icon(
+                          variant: widget.guideOpen ? DsButtonVariant.primary : DsButtonVariant.secondary,
+                          size: DsSize.sm,
+                          semanticLabel: t.iptv.guideTitle,
+                          onPressed: widget.onToggleGuide,
+                          icon: DsIcon(widget.guideOpen ? DsIcons.panelRightClose : DsIcons.calendarDays, size: 16),
+                        ),
                       )
                     else
                       DsButton(

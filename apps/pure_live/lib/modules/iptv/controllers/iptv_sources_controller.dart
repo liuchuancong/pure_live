@@ -269,7 +269,10 @@ final class IptvSourcesController extends Notifier<IptvSourcesState> {
     for (final playlist in playlists) {
       if (!ref.mounted) return (total: total, failed: failed);
       final result = await syncPlaylist(playlist);
-      if (result?.isImported != true) failed++;
+      // A null result is a skipped entry — that source already had a sync of
+      // its own running when the round reached it — not a failure; the
+      // background round reads null the same way.
+      if (result != null && !result.isImported) failed++;
       done++;
       if (ref.mounted) state = _with(syncAll: (done: done, total: total));
     }
@@ -280,7 +283,8 @@ final class IptvSourcesController extends Notifier<IptvSourcesState> {
     for (final source in guides) {
       if (!ref.mounted) return (total: total, failed: failed);
       try {
-        if ((await epg.syncSource(source))?.isImported != true) failed++;
+        final result = await epg.syncSource(source);
+        if (result != null && !result.isImported) failed++;
       } on Object {
         failed++;
       }

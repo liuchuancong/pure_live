@@ -54,9 +54,18 @@ final class IptvEpgController extends Notifier<IptvEpgState> {
   /// longer names a source, in which case the first source stands in).
   String? _active;
 
+  /// Whether [_active] has been read from the stored preference. Only the
+  /// first build hydrates: a rebuild that lands while `_choose`'s write is
+  /// still in flight (or after a closed store silently lost it) would
+  /// otherwise roll the live selection back to the stale stored id.
+  bool _hydrated = false;
+
   @override
   IptvEpgState build() {
-    _active = _readActive();
+    if (!_hydrated) {
+      _active = _readActive();
+      _hydrated = true;
+    }
     final library = ref.watch(iptvLibraryProvider).value;
     // Riverpod runs the previous build's onDispose listeners before every
     // rebuild, so the cancel also fires on a rebuild that keeps the same

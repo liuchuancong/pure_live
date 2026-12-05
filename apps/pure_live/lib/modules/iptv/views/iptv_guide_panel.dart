@@ -166,12 +166,15 @@ final class _IptvGuidePanelState extends ConsumerState<IptvGuidePanel> {
           child: Row(
             spacing: DsSpace.s4,
             children: [
-              DsButton.icon(
-                variant: DsButtonVariant.ghost,
-                size: DsSize.sm,
-                semanticLabel: t.iptv.previousDay,
-                onPressed: () => setState(() => _day = DateTime(_day.year, _day.month, _day.day - 1)),
-                icon: const DsIcon(DsIcons.chevronLeft, size: 16),
+              DsTooltip(
+                message: t.iptv.previousDay,
+                child: DsButton.icon(
+                  variant: DsButtonVariant.ghost,
+                  size: DsSize.sm,
+                  semanticLabel: t.iptv.previousDay,
+                  onPressed: () => setState(() => _day = DateTime(_day.year, _day.month, _day.day - 1)),
+                  icon: const DsIcon(DsIcons.chevronLeft, size: 16),
+                ),
               ),
               Expanded(
                 child: Text(
@@ -180,12 +183,15 @@ final class _IptvGuidePanelState extends ConsumerState<IptvGuidePanel> {
                   style: theme.typography.bodyStrong.copyWith(color: colors.text),
                 ),
               ),
-              DsButton.icon(
-                variant: DsButtonVariant.ghost,
-                size: DsSize.sm,
-                semanticLabel: t.iptv.nextDay,
-                onPressed: () => setState(() => _day = nextDay),
-                icon: const DsIcon(DsIcons.chevronRight, size: 16),
+              DsTooltip(
+                message: t.iptv.nextDay,
+                child: DsButton.icon(
+                  variant: DsButtonVariant.ghost,
+                  size: DsSize.sm,
+                  semanticLabel: t.iptv.nextDay,
+                  onPressed: () => setState(() => _day = nextDay),
+                  icon: const DsIcon(DsIcons.chevronRight, size: 16),
+                ),
               ),
             ],
           ),

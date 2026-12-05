@@ -832,7 +832,12 @@ final class _ChannelListPane extends ConsumerWidget {
               focusNode: listFocus,
               child: ListView.separated(
                 controller: scrollController,
-                padding: const EdgeInsets.symmetric(vertical: DsSpace.s4),
+                // The glass tab shell floats its nav bar over the page in the
+                // width band where the three-pane still shows (600–768); the
+                // compact list below keeps that strip clear the same way, so
+                // the last channel scrolls out from behind the capsule here
+                // too.
+                padding: EdgeInsets.fromLTRB(0, DsSpace.s4, 0, DsSpace.s4 + MediaQuery.paddingOf(context).bottom),
                 itemCount: rows.length,
                 separatorBuilder: (context, _) => const DsDivider(indent: 60),
                 itemBuilder: (context, index) {
@@ -883,7 +888,10 @@ final class _PlayerIdle extends StatelessWidget {
         border: Border.all(color: colors.border),
       ),
       child: Center(
-        child: Padding(
+        // The card's texts wrap and grow with the text scale; a short embed
+        // (phone landscape pane, small window) needs the scroll to keep the
+        // centered look without striping the bottom edge.
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(DsSpace.s24),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 360),

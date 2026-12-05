@@ -187,6 +187,13 @@ final class _IptvImportPageState extends ConsumerState<IptvImportPage> {
       _lastFile = (name: picked.name, path: picked.path);
       final flow = ref.read(iptvImportFlowProvider.notifier);
       await _read(() => flow.previewFile(picked.bytes, fileName: picked.name, path: picked.path));
+      // The read above has run; repoint the retry at the disk re-read so the
+      // bytes-capturing closure does not stay reachable for the page's life —
+      // the same on-demand re-read the _lastFile contract describes. When the
+      // picker gave no path, the re-read fails with the same toast a fresh
+      // pick would show.
+      if (!mounted) return;
+      _lastRead = () => _rereadAsGuide((name: picked.name, path: picked.path));
     } on Object {
       if (mounted) _toast(t.iptv.importFailed);
     }
@@ -269,6 +276,14 @@ final class _IptvImportPageState extends ConsumerState<IptvImportPage> {
     final flow = ref.read(iptvImportFlowProvider.notifier);
     final origin = ref.read(iptvImportFlowProvider).origin;
     flow.setKind(IptvImportKind.guide);
+    // An xtream read that parsed as markup re-reads the same built URL under
+    // the guide tab: the xtream form never writes _link, and setKind has
+    // already remapped this origin to link, so the link fall-through below
+    // would land on an empty field and say nothing.
+    if (origin == IptvImportOrigin.xtream) {
+      _previewXtream();
+      return;
+    }
     final file = _lastFile;
     if (origin == IptvImportOrigin.file && file != null) {
       flow.setOrigin(IptvImportOrigin.file);
@@ -297,6 +312,10 @@ final class _IptvImportPageState extends ConsumerState<IptvImportPage> {
       final bytes = await File(file.path).readAsBytes();
       if (!mounted) return;
       await _read(() => flow.previewFile(bytes, fileName: file.name, path: file.path));
+      // Same retention trade as the pick path: the retry goes back to this
+      // disk re-read, not to the bytes this read just held.
+      if (!mounted) return;
+      _lastRead = () => _rereadAsGuide(file);
     } on Object {
       if (mounted) _toast(context.t.iptv.importFailed);
     }

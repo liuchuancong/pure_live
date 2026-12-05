@@ -454,6 +454,24 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
     if (_routeCoverDepth > 0) _routeCoverDepth--;
     if (_routeCoverDepth > 0) return;
     _routeCovered = false;
+    // A reconnect attempt scheduled while covered died at the covered gate:
+    // its timer fired blind (the waiting strip stays up with no timer behind
+    // it) or its failure was swallowed (no strip and no card at all — the
+    // gate sits before both). Nothing paused-and-playing waits to resume
+    // here; pick the ladder back up instead of leaving the picture frozen
+    // on return.
+    if (_routePausedChannel == null &&
+        mounted &&
+        !_disposed &&
+        _reconnectTimer == null &&
+        _catchup == null &&
+        _hadPlayed &&
+        _reconnectAttempts > 0 &&
+        _reconnectAttempts < _kReconnectMaxAttempts &&
+        !_playbackState.playing) {
+      setState(() {});
+      _scheduleLiveReconnect(immediate: true);
+    }
     final generation = ++_routePauseGeneration;
     final channel = _routePausedChannel;
     final requestEpoch = _routePausedRequestEpoch;
@@ -676,6 +694,10 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
     setState(() {
       _catchup = null;
       _error = null;
+      // A fresh dial puts an open picker away: the panel belongs to the
+      // channel it was opened on, and a zap that re-aims the picture must
+      // not leave the next channel's lines hanging over it unasked.
+      _openPanel = null;
     });
     await _play(urls, channel);
   }
@@ -1229,38 +1251,43 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
   }
 
   /// Replays [programme] on [channel]: on this page's own channel the player
-  /// switches source, on another one the route is replaced with the programme
-  /// to replay so the new channel opens on it.
+  /// switches source, on another one the replay starts here in place and the
+  /// route's address is re-pointed without the props — the play route's
+  /// stable key hands a replaced route's props to didUpdateWidget, whose
+  /// switch spends the catch-up (see _switchTo) and would open the new
+  /// channel live under the programme's name.
   Future<void> _replayOn(IptvChannel channel, EpgProgramme programme) async {
     if (channel.id == _channel?.id) {
       await _playCatchup(programme);
       return;
     }
+    // The catch-up address is decided before the identity moves: a
+    // programme that just slid out of the replay window must not leave
+    // the header naming a channel whose picture never came. Both branches
+    // below say so instead of silently falling back to the live stream.
+    final catchupReady = catchupUrlOf(channel, programme) != null;
+    if (!mounted) return;
+    if (!catchupReady) {
+      showDsToast(context: context, title: context.t.iptv.catchupFailed, status: DsStatus.danger);
+      return;
+    }
+    setState(() => _channel = channel);
+    _favourite = channel.favorite;
+    _wake();
+    unawaited(ref.read(iptvRecentProvider.notifier).record(channel.id));
     if (widget.embedded) {
       // The embedded pane switches in place (see _switchTo): the host page
       // stays, and the named channel opens on its replay right here — a
       // route replacement would throw the browser away.
-      // The catch-up address is decided before the identity moves: a
-      // programme that just slid out of the replay window must not leave
-      // the header naming a channel whose picture never came.
-      final catchupReady = catchupUrlOf(channel, programme) != null;
-      if (!mounted) return;
-      if (!catchupReady) {
-        showDsToast(context: context, title: context.t.iptv.catchupFailed, status: DsStatus.danger);
-        return;
-      }
-      setState(() => _channel = channel);
-      _favourite = channel.favorite;
-      _wake();
-      unawaited(ref.read(iptvRecentProvider.notifier).record(channel.id));
       unawaited(_playCatchup(programme));
       return;
     }
-    if (!mounted) return;
-    context.pushReplacement(
-      RouteNames.iptvPlay.replaceFirst(':channelId', channel.id),
-      extra: (channel: channel, catchupProgramme: programme),
-    );
+    // The standalone page runs the same in-place replay; the replace lands
+    // on the stable key this state already holds, so didUpdateWidget sees
+    // the channel it carries and stays out of the way, and the empty extra
+    // keeps the spent catch-up out of the props.
+    context.replace(RouteNames.iptvPlay.replaceFirst(':channelId', channel.id));
+    unawaited(_playCatchup(programme));
   }
 
   /// The heart as the library holds it now: the zapper and the channel page
@@ -2259,27 +2286,53 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
           // TV surface answers them. Left opens the panel it walks: groups,
           // channels and the guide — not while the panel is open, where it
           // walks the rows and the back key closes it.
+          //
+          // The lock mutes the keyboard the way it mutes the wheel, the drag
+          // and the double-tap: locked, the picture answers nothing but its
+          // own unlock pill and leaving. The check sits inside each verb —
+          // the map is built once per build, and only Escape (the leave path,
+          // like the room's) stays live under the lock.
           if (!tv || !_barVisible) ...{
-            const SingleActivator(LogicalKeyboardKey.arrowUp): () => _switchChannel(-1),
-            const SingleActivator(LogicalKeyboardKey.arrowDown): () => _switchChannel(1),
+            const SingleActivator(LogicalKeyboardKey.arrowUp): () {
+              if (_locked) return;
+              _switchChannel(-1);
+            },
+            const SingleActivator(LogicalKeyboardKey.arrowDown): () {
+              if (_locked) return;
+              _switchChannel(1);
+            },
           },
-          if (!_zapperOpen) const SingleActivator(LogicalKeyboardKey.arrowLeft): _openZapper,
+          if (!_zapperOpen)
+            const SingleActivator(LogicalKeyboardKey.arrowLeft): () {
+              if (_locked) return;
+              _openZapper();
+            },
           if (!_zapperOpen) const SingleActivator(LogicalKeyboardKey.escape): () => unawaited(_leave()),
           // Space plays and pauses, the baseline the other players already
           // bind — through the button's own verb, so a not-yet-open playback
           // opens instead of dropping the key.
-          const SingleActivator(LogicalKeyboardKey.space): () => unawaited(_togglePlayPause()),
+          const SingleActivator(LogicalKeyboardKey.space): () {
+            if (_locked) return;
+            unawaited(_togglePlayPause());
+          },
           // The stream's own figures: the key every player answers to.
           if (!tv)
-            const SingleActivator(LogicalKeyboardKey.keyI): () =>
-                ref.read(playerStatsVisibleProvider.notifier).toggle(),
+            const SingleActivator(LogicalKeyboardKey.keyI): () {
+              if (_locked) return;
+              ref.read(playerStatsVisibleProvider.notifier).toggle();
+            },
           // The reference's number keys: four digits at most, two seconds
           // between the last key and the switch — silenced while the zapper
           // holds the keys, whose field reads the digits; the OSD must not
           // race it.
           if (!_zapperOpen)
-            for (final (key, digit) in _kDigitKeys) SingleActivator(key): () => _typeDigit(digit),
+            for (final (key, digit) in _kDigitKeys)
+              SingleActivator(key): () {
+                if (_locked) return;
+                _typeDigit(digit);
+              },
           const SingleActivator(LogicalKeyboardKey.keyF): () {
+            if (_locked) return;
             if (handle == null) return;
             final controller = ref.read(roomPresentationProvider.notifier);
             unawaited(
@@ -2289,6 +2342,7 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
             );
           },
           const SingleActivator(LogicalKeyboardKey.f11): () {
+            if (_locked) return;
             if (handle == null) return;
             final controller = ref.read(roomPresentationProvider.notifier);
             unawaited(

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_iptv/live_iptv.dart' show IptvLibrary, iptvGroupKeyOf;
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 
+import 'package:pure_live/app/logging/app_log.dart' show appLog;
 import 'package:pure_live/modules/iptv/controllers/iptv_controller.dart' show iptvLibraryProvider;
 
 /// The order the channels page lists under: the library's own ranking
@@ -250,7 +251,18 @@ final class IptvGroupsController extends Notifier<List<IptvGroupRow>> {
   Future<void> setHidden(String name, {required bool hidden}) async {
     final library = ref.read(iptvLibraryProvider).value;
     if (library == null) return;
-    await library.setGroupHidden(name, hidden: hidden);
+    try {
+      await library.setGroupHidden(name, hidden: hidden);
+    } on Object catch (error, stack) {
+      // A store write failing is rare; the row stays as the panel drew it
+      // rather than throwing through the gesture — the settings pane fires
+      // this unawaited. The failure lands in the log like the favorite and
+      // the epg/sources write paths.
+      appLog
+          .forCategory('iptv.library')
+          .error('group visibility toggle threw', fields: {'group': name}, error: error, stackTrace: stack);
+      return;
+    }
     // The library's own changes callback already repaints the rows; this
     // write is only the fast path for the panel that is still alive.
     if (ref.mounted) state = _rows(library);

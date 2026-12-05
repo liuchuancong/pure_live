@@ -16,7 +16,13 @@ import 'package:pure_live/shared/widgets/app_panel.dart';
 /// be answered without walking back to the day it was made on.
 Future<void> showIptvReminders(BuildContext context) => showAppPanel<void>(
   context: context,
-  builder: (context) => AppPanel(title: Text(context.t.iptv.remindersTitle), child: const _IptvRemindersList()),
+  builder: (context) => AppPanel(
+    title: Text(context.t.iptv.remindersTitle),
+    // The list scrolls itself; a wrapping second scroll would eagerly build
+    // every booked row on each change, the way the guide panel used to.
+    scrollable: false,
+    child: const _IptvRemindersList(),
+  ),
 );
 
 final class _IptvRemindersList extends ConsumerWidget {
@@ -39,7 +45,6 @@ final class _IptvRemindersList extends ConsumerWidget {
     final library = ref.watch(iptvLibraryProvider).value;
     String two(int value) => value.toString().padLeft(2, '0');
     return ListView.builder(
-      shrinkWrap: true,
       itemCount: reminders.length,
       itemBuilder: (context, index) {
         final reminder = reminders[index];
@@ -58,12 +63,15 @@ final class _IptvRemindersList extends ConsumerWidget {
                   Navigator.of(context).pop();
                   unawaited(context.push(RouteNames.iptvPlay.replaceFirst(':channelId', channel.id), extra: channel));
                 },
-          trailing: DsButton.icon(
-            variant: DsButtonVariant.secondary,
-            size: DsSize.sm,
-            semanticLabel: t.iptv.reminderCancelAction,
-            onPressed: () => unawaited(ref.read(iptvRemindersProvider.notifier).toggle(reminder)),
-            icon: const DsIcon(DsIcons.x, size: 16),
+          trailing: DsTooltip(
+            message: t.iptv.reminderCancelAction,
+            child: DsButton.icon(
+              variant: DsButtonVariant.secondary,
+              size: DsSize.sm,
+              semanticLabel: t.iptv.reminderCancelAction,
+              onPressed: () => unawaited(ref.read(iptvRemindersProvider.notifier).toggle(reminder)),
+              icon: const DsIcon(DsIcons.x, size: 16),
+            ),
           ),
         );
       },
