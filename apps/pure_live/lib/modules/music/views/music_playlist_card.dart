@@ -1,5 +1,6 @@
 import 'dart:async' show unawaited;
 
+import 'package:custom_refresh_indicator/custom_refresh_indicator.dart';
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -285,7 +286,8 @@ final class _MusicPlaylistGridState<T> extends ConsumerState<MusicPlaylistGrid<T
   }
 
   Widget _grid(List<T> items, {required bool paged, bool hasMore = false}) {
-    return NotificationListener<ScrollNotification>(
+    final refresh = widget.onRefresh;
+    final collection = NotificationListener<ScrollNotification>(
       onNotification: (notification) {
         _onScroll(notification);
         return false;
@@ -349,6 +351,9 @@ final class _MusicPlaylistGridState<T> extends ConsumerState<MusicPlaylistGrid<T
           }
           return GridView.builder(
             padding: padding,
+            // With the gesture on, a short grid still scrolls far enough to
+            // pull (the home feed's always-scrollable cards).
+            physics: refresh == null ? null : const AlwaysScrollableScrollPhysics(),
             gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
               maxCrossAxisExtent: columnExtentForWidth(content, columns, spacing),
               mainAxisSpacing: browse.mainSpacing,
@@ -366,6 +371,11 @@ final class _MusicPlaylistGridState<T> extends ConsumerState<MusicPlaylistGrid<T
         },
       ),
     );
+    // The house pull-to-refresh wraps the collection from outside, so the
+    // scroll notifications still reach the listener at depth zero.
+    return refresh == null
+        ? collection
+        : CustomRefreshIndicator(onRefresh: refresh, builder: buildDsRefreshIndicator, child: collection);
   }
 
   @override
@@ -422,19 +432,22 @@ final class MusicCardMenuButton extends StatelessWidget {
     return DsMenuAnchor(
       semanticLabel: semanticLabel,
       items: items,
-      builder: (context, controller, _) => DsButton.icon(
-        onPressed: controller.toggle,
-        semanticLabel: semanticLabel,
-        size: DsSize.xs,
-        variant: DsButtonVariant.ghost,
-        icon: const DsIcon(DsIcons.ellipsisVertical),
-        style: const DsButtonStyle(
-          height: 28,
-          padding: EdgeInsets.zero,
-          background: OnVideoColors.dimLight,
-          foreground: OnVideoColors.foreground,
-          borderColor: OnVideoColors.edge,
-          borderWidth: 1,
+      builder: (context, controller, _) => DsTooltip(
+        message: semanticLabel,
+        child: DsButton.icon(
+          onPressed: controller.toggle,
+          semanticLabel: semanticLabel,
+          size: DsSize.xs,
+          variant: DsButtonVariant.ghost,
+          icon: const DsIcon(DsIcons.ellipsisVertical),
+          style: const DsButtonStyle(
+            height: 28,
+            padding: EdgeInsets.zero,
+            background: OnVideoColors.dimLight,
+            foreground: OnVideoColors.foreground,
+            borderColor: OnVideoColors.edge,
+            borderWidth: 1,
+          ),
         ),
       ),
     );

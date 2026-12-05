@@ -17,6 +17,7 @@ import 'package:pure_live/app/providers/boot/environment_providers.dart' show ad
 import 'package:pure_live/app/providers/boot/storage_providers.dart' show appPathsProvider;
 import 'package:pure_live/app/providers/window/presentation_providers.dart'
     show RoomPresentationController, fullscreenDriverProvider, roomPresentationProvider;
+import 'package:pure_live/app/routing/navigation/route_names.dart' show RouteNames;
 import 'package:pure_live/app/windows/chrome/window_chrome.dart'
     show WindowCaptionControls, WindowChromeState, WindowDragArea;
 import 'package:pure_live/l10n/translations.dart';
@@ -79,13 +80,20 @@ final class _MusicPlayerPageState extends ConsumerState<MusicPlayerPage> {
   /// page's own line chooses otherwise.
   MusicPlayerMode _stageMode() => ref.watch(musicStageOverrideProvider) ?? ref.watch(musicPlayerModeProvider);
 
-  /// The way out: the lyrics' fullscreen first, the page itself next.
+  /// The way out: the lyrics' fullscreen first, the page itself next. A
+  /// cold deep link (or the tray's `show`) can make this page the router's
+  /// only entry — popping then throws, so the way out walks into the app's
+  /// home module instead.
   void _leave() {
     if (ref.read(fullscreenDriverProvider).isAnyFullscreen) {
       unawaited(_presentation.exitBareFullscreen());
       return;
     }
-    context.pop();
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(RouteNames.popular);
+    }
   }
 
   @override
@@ -263,7 +271,13 @@ final class _MusicPlayerPageState extends ConsumerState<MusicPlayerPage> {
                 const Expanded(child: WindowDragArea(child: SizedBox(height: 40)))
               else
                 const Spacer(),
-              if (withMode) modeSwitch(),
+              // A magnified font pushes the fixed pills past a narrow
+              // window's width; the switch shrinks before it overflows, the
+              // same ScaleDown rule the readouts follow.
+              if (withMode)
+                Flexible(
+                  child: FittedBox(fit: BoxFit.scaleDown, child: modeSwitch()),
+                ),
               glassPill(
                 Row(
                   mainAxisSize: MainAxisSize.min,
@@ -575,9 +589,7 @@ final class _PlayerMenuState extends ConsumerState<_PlayerMenu> {
       // throws, so take the exit before touching the providers again.
       if (!mounted) return;
       if (document.isEmpty) {
-        if (mounted) {
-          showDsToast(context: context, title: t.music.lyricsEmpty, status: DsStatus.warning);
-        }
+        showDsToast(context: context, title: t.music.lyricsEmpty, status: DsStatus.warning);
         return;
       }
       final settings = ref.read(musicLyricsSettingsProvider);

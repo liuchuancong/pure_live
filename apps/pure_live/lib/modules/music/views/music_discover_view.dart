@@ -178,9 +178,19 @@ final class _DiscoverHero extends StatelessWidget {
                     Text(t.music.discoverSubtitle, style: theme.typography.body.copyWith(color: colors.textMuted)),
                   ],
                 ),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 620),
-                  child: DsSearchField(controller: controller, placeholder: t.music.searchHint, onSubmitted: onSubmit),
+                // The stretch above hands every child a tight width, which
+                // would ignore this cap: an Align relaxes it, so the hero
+                // search stays a hand-width measure on a wide window.
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 620),
+                    child: DsSearchField(
+                      controller: controller,
+                      placeholder: t.music.searchHint,
+                      onSubmitted: onSubmit,
+                    ),
+                  ),
                 ),
                 if (tags.isNotEmpty)
                   Wrap(

@@ -153,7 +153,9 @@ final class MusicLocalViewState extends ConsumerState<MusicLocalView> {
     final favourites = ref.watch(musicFavouritesProvider);
     final favouritesController = ref.read(musicFavouritesProvider.notifier);
     final actions = <Widget>[
-      if (state.tracks.isNotEmpty)
+      // The escape verb survives an empty library: a selection opened while
+      // tracks existed must still be leaveable after the last folder goes.
+      if (state.tracks.isNotEmpty || _selecting)
         MusicToolAction(
           label: _selecting ? t.music.selectionCancel : t.music.selectionStart,
           icon: _selecting ? DsIcons.x : DsIcons.listChecks,
@@ -302,12 +304,15 @@ final class MusicLocalViewState extends ConsumerState<MusicLocalView> {
                         ),
                       ),
                       if (!isDownloadRoot)
-                        DsButton.icon(
-                          variant: DsButtonVariant.ghost,
-                          size: DsSize.xs,
-                          semanticLabel: t.music.localRemoveFolder,
-                          onPressed: () => unawaited(controller.removeRoot(root)),
-                          icon: const DsIcon(DsIcons.x, size: 14),
+                        DsTooltip(
+                          message: t.music.localRemoveFolder,
+                          child: DsButton.icon(
+                            variant: DsButtonVariant.ghost,
+                            size: DsSize.xs,
+                            semanticLabel: t.music.localRemoveFolder,
+                            onPressed: () => unawaited(controller.removeRoot(root)),
+                            icon: const DsIcon(DsIcons.x, size: 14),
+                          ),
                         ),
                     ],
                   ),

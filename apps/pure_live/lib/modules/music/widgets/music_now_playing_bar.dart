@@ -235,7 +235,16 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
       case TrayPlaybackAction.openQueue:
         ref.read(musicQueueOpenRequestProvider.notifier).request();
       case TrayPlaybackAction.close:
-        if (_onPlayerPage) GoRouter.of(context).pop();
+        // The player can be the router's only entry (the tray's own `show`
+        // puts it there); popping then throws, so the walk-out lands on the
+        // app's home module instead.
+        if (_onPlayerPage) {
+          if (GoRouter.of(context).canPop()) {
+            GoRouter.of(context).pop();
+          } else {
+            GoRouter.of(context).go(RouteNames.popular);
+          }
+        }
         await controller.clearQueue();
       case TrayPlaybackAction.screenshot:
       case TrayPlaybackAction.previousPart:
@@ -524,30 +533,40 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
       spacing: DsSpace.s8,
       children: [
         // A phone's bar leaves the mode step to its 更多: the mode is the
-        // first verb the narrow bar gives up.
+        // first verb the narrow bar gives up. Each glyph gets a hover name
+        // like the rest of the bar's icon-only buttons.
         if (regular)
-          DsButton.icon(
-            variant: DsButtonVariant.ghost,
-            size: DsSize.sm,
-            semanticLabel: musicPlayModeLabel(t, state.mode),
-            onPressed: controller.cycleMode,
-            icon: DsIcon(musicPlayModeIcon(state.mode)),
+          DsTooltip(
+            message: musicPlayModeLabel(t, state.mode),
+            child: DsButton.icon(
+              variant: DsButtonVariant.ghost,
+              size: DsSize.sm,
+              semanticLabel: musicPlayModeLabel(t, state.mode),
+              onPressed: controller.cycleMode,
+              icon: DsIcon(musicPlayModeIcon(state.mode)),
+            ),
           ),
         if (withPrevious)
-          DsButton.icon(
-            variant: DsButtonVariant.ghost,
-            size: DsSize.sm,
-            semanticLabel: t.music.previous,
-            onPressed: () => unawaited(controller.previous()),
-            icon: const DsIcon(DsIcons.skipBack),
+          DsTooltip(
+            message: t.music.previous,
+            child: DsButton.icon(
+              variant: DsButtonVariant.ghost,
+              size: DsSize.sm,
+              semanticLabel: t.music.previous,
+              onPressed: () => unawaited(controller.previous()),
+              icon: const DsIcon(DsIcons.skipBack),
+            ),
           ),
         _PlayPill(playing: state.playing, compact: !regular, onPressed: () => unawaited(controller.toggle())),
-        DsButton.icon(
-          variant: DsButtonVariant.ghost,
-          size: DsSize.sm,
-          semanticLabel: t.music.next,
-          onPressed: () => unawaited(controller.next()),
-          icon: const DsIcon(DsIcons.skipForward),
+        DsTooltip(
+          message: t.music.next,
+          child: DsButton.icon(
+            variant: DsButtonVariant.ghost,
+            size: DsSize.sm,
+            semanticLabel: t.music.next,
+            onPressed: () => unawaited(controller.next()),
+            icon: const DsIcon(DsIcons.skipForward),
+          ),
         ),
       ],
     );
@@ -1038,11 +1057,21 @@ final class _BarSeekState extends ConsumerState<_BarSeek> {
 /// carries its own gesture layer — tap to jump, drag to scrub — twenty
 /// pixels tall, so the seek is reachable without the dead band a full tap
 /// target used to stack above the song.
-final class _BarProgress extends ConsumerWidget {
+final class _BarProgress extends ConsumerStatefulWidget {
   const _BarProgress();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_BarProgress> createState() => _BarProgressState();
+}
+
+final class _BarProgressState extends ConsumerState<_BarProgress> {
+  /// The dragged share while a scrub lasts; null hands the line back to the
+  /// engine. A drag previews only — each update seeking would fire a seek a
+  /// frame, and a stream re-buffers for every one of them.
+  double? _drag;
+
+  @override
+  Widget build(BuildContext context) {
     final t = context.t;
     final colors = DsTheme.colorsOf(context);
     final controller = ref.read(musicPlayerProvider.notifier);
@@ -1056,8 +1085,10 @@ final class _BarProgress extends ConsumerWidget {
         unawaited(controller.seek(Duration(milliseconds: (share.clamp(0.0, 1.0) * total).round())));
     return Semantics(
       // The hairline is the mini bar's only seek: a reader walks it as an
-      // adjustable, a nudge a second either way.
+      // adjustable, a nudge a second either way. The value names where the
+      // line stands, the seek bar's own reader value.
       label: t.player.progress,
+      value: total <= 0 ? null : '${musicDurationText(state.position)} / ${musicDurationText(state.duration)}',
       onIncrease: total <= 0
           ? null
           : () => unawaited(controller.seek(Duration(milliseconds: (progress * total).round() + 1000))),
@@ -1070,7 +1101,15 @@ final class _BarProgress extends ConsumerWidget {
           onTapDown: total <= 0 ? null : (details) => seekTo(details.localPosition.dx / constraints.maxWidth),
           onHorizontalDragUpdate: total <= 0
               ? null
-              : (details) => seekTo(details.localPosition.dx / constraints.maxWidth),
+              : (details) => setState(() => _drag = (details.localPosition.dx / constraints.maxWidth).clamp(0.0, 1.0)),
+          onHorizontalDragEnd: total <= 0
+              ? null
+              : (details) {
+                  final share = _drag;
+                  setState(() => _drag = null);
+                  if (share != null) seekTo(share);
+                },
+          onHorizontalDragCancel: () => setState(() => _drag = null),
           child: SizedBox(
             height: 20,
             child: Align(
@@ -1084,7 +1123,7 @@ final class _BarProgress extends ConsumerWidget {
                     // fill, and an invisible track read as a floating line.
                     ColoredBox(color: colors.border),
                     FractionallySizedBox(
-                      widthFactor: progress,
+                      widthFactor: _drag ?? progress,
                       alignment: AlignmentDirectional.centerStart,
                       child: ColoredBox(color: colors.accent),
                     ),

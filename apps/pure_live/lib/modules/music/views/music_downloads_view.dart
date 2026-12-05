@@ -264,6 +264,10 @@ class MusicDownloadsViewState extends ConsumerState<MusicDownloadsView> {
                         confirmClearFinished(
                           context,
                           title: t.settings.downloadClearFinished,
+                          // This queue's clear takes every ended row — failed
+                          // and cancelled included — so the promise says so
+                          // instead of the finished-only default.
+                          description: t.music.downloadClearEndedBody,
                           clear: controller.clearFinished,
                         ),
                       ),
@@ -505,8 +509,6 @@ DownloadRowPhase _musicRowPhase(audio.MusicDownloadStatus status, {required bool
   audio.MusicDownloadStatus.completed ||
   audio.MusicDownloadStatus.skipped => missing ? DownloadRowPhase.missing : DownloadRowPhase.done,
 };
-
-/// The state tab's word — the shared status words, with 全部 at its head.
 
 /// The track a download row previews: the platform's cover and names before
 /// the file exists, the file itself (path, embedded art, tags) once it does —

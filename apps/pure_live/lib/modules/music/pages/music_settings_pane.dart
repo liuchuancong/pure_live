@@ -3,7 +3,14 @@ import 'dart:async' show unawaited;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:file_picker/file_picker.dart' show FilePicker;
 import 'package:flutter/services.dart'
-    show Clipboard, ClipboardData, HardwareKeyboard, KeyDownEvent, LogicalKeyboardKey;
+    show
+        Clipboard,
+        ClipboardData,
+        FilteringTextInputFormatter,
+        HardwareKeyboard,
+        KeyDownEvent,
+        LogicalKeyboardKey,
+        TextInputFormatter;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart' show GoRouterHelper;
@@ -517,7 +524,7 @@ final class _MusicSettingsPaneState extends ConsumerState<MusicSettingsPane> {
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (confirmed != true || !context.mounted) return;
     await ref.read(musicLyricOverridesProvider.notifier).clear();
     if (!context.mounted) return;
     showDsToast(context: context, title: t.music.cacheCleared, status: DsStatus.success);
@@ -1781,7 +1788,9 @@ final class MusicEqPane extends ConsumerWidget {
         if (applyFailed)
           Padding(
             padding: const EdgeInsets.fromLTRB(DsSpace.s20, 0, DsSpace.s20, 0),
-            child: Text(t.music.eqApplyFailed, style: theme.typography.caption.copyWith(color: colors.danger.fill)),
+            // The text role of danger, not the fill: the fill is a surface
+            // paint and its contrast as body ink falls short of the floor.
+            child: Text(t.music.eqApplyFailed, style: theme.typography.caption.copyWith(color: colors.danger.text)),
           ),
         // The work itself — the bands, the enhancement chain, the nodes, the
         // loudness meter and the curve editor — lives on the module's own
@@ -1903,7 +1912,11 @@ final class MusicFxRow extends ConsumerWidget {
     final colors = DsTheme.colorsOf(context);
     final theme = DsTheme.of(context);
     final node = eq.effectOf(id);
-    final on = eq.effectOn(id);
+    // The row's own switch decides visibility, not `effectOn` (which folds
+    // the amount in): a slider dragged to zero would otherwise delete
+    // itself, and with the switch still reading on there is no way back
+    // from this row. A switched-off effect keeps its slider, dimmed.
+    final on = node.enabled;
     final live = eq.enabled && node.enabled;
     final hasAmount = !_kFixedAmount.contains(id);
 
@@ -2416,7 +2429,7 @@ final class MusicSyncPane extends ConsumerWidget {
               title: t.music.syncServerDevices,
               description: serverStatus.devices.isEmpty
                   ? t.music.syncServerDevicesEmpty
-                  : serverStatus.devices.map((device) => device.deviceName).join('、'),
+                  : serverStatus.devices.map((device) => device.deviceName).join(' · '),
               control: DsButton(
                 variant: DsButtonVariant.secondary,
                 size: DsSize.sm,
@@ -2487,7 +2500,15 @@ final class MusicSyncPane extends ConsumerWidget {
   Future<void> _editPort(BuildContext context, WidgetRef ref) async {
     final t = context.t;
     final current = '${ref.read(musicOpenApiPortProvider)}';
-    final value = await _editField(context, t.music.openApiPort, t.music.openApiPortHint, current);
+    // Digits only, so the parser's silent keep-old fallback is left for the
+    // empty field alone (which reads as cancel).
+    final value = await _editField(
+      context,
+      t.music.openApiPort,
+      t.music.openApiPortHint,
+      current,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+    );
     if (value == null || !context.mounted) return;
     final port = int.tryParse(value.trim());
     if (port != null) await ref.read(musicOpenApiPortProvider.notifier).set(port);
@@ -2496,7 +2517,13 @@ final class MusicSyncPane extends ConsumerWidget {
   Future<void> _editServerPort(BuildContext context, WidgetRef ref) async {
     final t = context.t;
     final current = '${ref.read(musicSyncServerPortProvider)}';
-    final value = await _editField(context, t.music.syncServerPort, t.music.syncServerPortHint, current);
+    final value = await _editField(
+      context,
+      t.music.syncServerPort,
+      t.music.syncServerPortHint,
+      current,
+      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+    );
     if (value == null || !context.mounted) return;
     final port = int.tryParse(value.trim());
     if (port != null) await ref.read(musicSyncServerPortProvider.notifier).set(port);
@@ -2508,6 +2535,8 @@ final class MusicSyncPane extends ConsumerWidget {
     final t = context.t;
     final provider = ref.read(musicSyncServerAuthCodeProvider.notifier);
     final field = TextEditingController(text: ref.read(musicSyncServerAuthCodeProvider));
+    // The field's own lifetime, checked by the refresh callback below.
+    var fieldLive = true;
     final edited = await showAppDialog<String>(
       context: context,
       builder: (dialogContext) => AppDialog(
@@ -2523,11 +2552,14 @@ final class MusicSyncPane extends ConsumerWidget {
         actions: [
           DsButton(
             variant: DsButtonVariant.secondary,
-            // The refresh may land after the dialog is gone — a dead field;
-            // the new code rides back on the future, no provider read.
+            // The refresh may land after the dialog is gone — a dead field.
+            // `dialogContext.mounted` stays true through the pop's exit
+            // animation, so the field's own lifetime flag is the real gate:
+            // `dispose` runs synchronously when the future returns, and any
+            // then-callback after it sees the closed flag.
             onPressed: () => unawaited(
               provider.refresh().then((code) {
-                if (!dialogContext.mounted) return;
+                if (!fieldLive || !dialogContext.mounted) return;
                 field.text = code;
               }),
             ),
@@ -2542,6 +2574,7 @@ final class MusicSyncPane extends ConsumerWidget {
         ],
       ),
     );
+    fieldLive = false;
     field.dispose();
     if (edited != null && edited.trim().isNotEmpty) await provider.set(edited);
   }
@@ -2716,7 +2749,13 @@ final class MusicSyncPane extends ConsumerWidget {
     await ref.read(musicSyncProvider.notifier).setAuthCode(value);
   }
 
-  Future<String?> _editField(BuildContext context, String title, String hint, String initial) async {
+  Future<String?> _editField(
+    BuildContext context,
+    String title,
+    String hint,
+    String initial, {
+    List<TextInputFormatter>? inputFormatters,
+  }) async {
     final t = context.t;
     final field = TextEditingController(text: initial);
     final value = await showAppDialog<String>(
@@ -2728,7 +2767,13 @@ final class MusicSyncPane extends ConsumerWidget {
           spacing: DsSpace.s8,
           children: [
             Text(hint),
-            DsTextField(controller: field, autofocus: true, clearable: initial.isEmpty, semanticLabel: title),
+            DsTextField(
+              controller: field,
+              autofocus: true,
+              clearable: initial.isEmpty,
+              semanticLabel: title,
+              inputFormatters: inputFormatters,
+            ),
           ],
         ),
         actions: [

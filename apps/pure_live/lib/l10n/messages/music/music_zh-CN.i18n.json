@@ -623,6 +623,8 @@
   "cacheOverrideClear": "清理关联歌词",
   "cacheOverrideConfirm": "这将清理所有歌曲已关联的歌词，是否确认清理？",
   "cacheCleared": "已清理",
+  "libraryClearFailed": "清除未能保存，请重试。",
+  "downloadClearEndedBody": "将移除所有已结束任务（含失败与已取消）的记录，已下载的文件不受影响。",
   "openApi": "开放 API",
   "openApiEnable": "启用开放 API 服务",
   "openApiPort": "服务端口",

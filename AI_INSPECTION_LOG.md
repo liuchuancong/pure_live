@@ -2,9 +2,79 @@
 
 > 每 20 分钟一轮、按 A–G 队列循环：A music · B live(popular/favorites/history/areas/search) ·
 > C live(multiview/recorder/room)+iptv · D vod+huya · E hongguo+bilimusic ·
-> F layouts/settings/公共组件 · G 复检收口。只保留最近有效记录：第五循环 A–G 七轮全文在案，
-> 第四循环 A–G 已压缩为下方摘要表，第三/第二/第一循环均为文末摘要表
+> F layouts/settings/公共组件 · G 复检收口。只保留最近有效记录：第六循环进行中（轮次全文在案），
+> 第五循环 A–G 七轮全文暂按原状保留（待第六循环 G 轮压缩为摘要表），第四循环 A–G 已压缩为
+> 下方摘要表，第三/第二/第一循环均为文末摘要表
 > （明细见各自 commit 与 DEVIATIONS.md）。同窗口双执行器的记录按对账如实并档。
+
+## 轮次 A（第六循环）：music 第六遍 — 2026-12-05
+
+提交：本条所在 commit（本会话实修 6 文件 + 收编上会话在途 8 文件 + 同窗口第二执行器 7 文件与
+其 2 新键 i18n，对账见下）。
+审查方式：4 只只读代理全文通读其余 28 个 UI 文件（widgets×15/views×6/pages×4/music_page），
+主会话对全部报告逐项以现行磁盘代码 + desen_ui 0.3.3 与本机 Flutter SDK 源码核实后动手。
+
+### 本会话实修（6 项）
+
+- **charts 榜单切换滚动残留**（music_charts_view.dart）：头部 `SingleChildScrollView` 与
+  `MusicChartItems` 调用点均无 key，切换榜单时子树类型位置不变 Element 复用，已缓存榜单 data
+  直返不走路骨架，滚到 #300 再切回仍从中段开始；补 `ValueKey('chart-head-<id>')` /
+  `ValueKey('chart-items-<id>')`，切榜重建回顶。
+- **搜索结果 loadMore 错误行双重水平缩进**（music_library_view.dart）：窄屏列表 padding 已含
+  `inset`，错误行 Padding 再加一层，比表格头/歌曲行多一倍缩进；改垂直 padding（宽屏分页路径
+  单层包裹，是对齐的对照）。
+- **榜单前三序号墨色用状态色 fill**（music_widgets.dart）：#1/#2 用 `danger.fill`/`warning.fill`
+  作正文墨色——desen_ui colors.dart 令牌语义 fill 是实底背景涂料、text 才是表面状态色文字且
+  承诺对比度；改 `danger.text`/`warning.text`（#3 accent 既有用法不动）。
+- **播放页导出歌词恒真嵌套守卫**（music_player_page.dart）：`if (!mounted) return;` 之后
+  `if (mounted)` 恒真死防御，删（同文件其余 await 段无此模式）。
+- **悬挂死注释两处**：music_downloads_view.dart 状态页签文案辅助已移交 shared
+  `downloadStatusTabLabel`，旧 doc 悬挂在 `_previewTrack` 上方删；music_library_view.dart 文件尾
+  `/// 歌单:` 系 MusicPlaylistsView 迁往 songlists 后遗留死注释删。
+- 检查过无需改动：music_page（handoff 生命周期）、music_local_view（区间锚点/守卫）、
+  music_mine_view、music_album/artist_page、music_eq_editor（FittedBox/Semantics/painter 常量
+  相符）、lyric_panel/lyric_quick_settings/stage_panels/tag_edit（守卫与滚动约束完备）、
+  music_actions/browse_links/browse_widgets/detail_hero/quality_pill/spectrum、lyric_preview
+  硬编码色属悬浮窗桌面壁纸预览豁免。
+
+### 上会话在途改动收编（8 文件，逐项核实完整后并入）
+
+eq_center 节点行受主旁路门控（`live = eq.enabled`，删除钮保留）；settings_pane 效果行开关语义
+改 `on = node.enabled`（`effectOn` 折算 amount>0.01 会令拖零即自删且开关仍读开无路可回）+
+两端口弹窗 digitsOnly 输入限制 + 授权码刷新字段 `fieldLive` 生命周期门 + 设备名单 `·` 分隔 +
+eqApplyFailed 归 danger.text；discover hero 搜索框 620 上限在 stretch 下经 Align 生效；
+online_playlists 返回钮 DsTooltip + 收藏满 `playlistLimitReached` toast（原 null 静默读作死钮）；
+playlist_card 接入房屋下拉刷新（CustomRefreshIndicator+buildDsRefreshIndicator 包 NotificationListener
+外层，短列表 AlwaysScrollable）；songlists 文件导入 ref 前置捕获（逐文件 decode await 后 ref 不可问）；
+eq_quick_sheet 预设 chip 省略号（自定义名不设上限）+ 两开关补 semanticLabel + bass/vocal 快捷滑杆
+live 门改 `eq.enabled`（setEffect 契约 enabled:true 写回，拖动即启用免绕中心）+ 读数 FittedBox
+scaleDown；now_playing_bar 传输四钮补 DsTooltip。
+
+### 双执行器对账（同窗口第二执行器 7 文件 + i18n 2 新键，逐项核实后并入本 commit）
+
+music_page 深链词入页即 `take()` 掉 handoff 存储（post-frame 二次接力不再覆盖 initialSearch）；
+music_local_view 空库后仍可退出多选态（`|| _selecting` 门，选区开着库被清空不能困住）+ 移除文件夹
+钮 DsTooltip；music_mine_view 收藏/最近清空失败 danger toast；music_actions 歌单创建 ref 前置捕获；
+music_lyric_preview ticker 归一 `_syncTicker`（didChangeDependencies 响应 reduce-motion 变化，
+启停收敛单一守卫）；music_tag_edit rescan ref 前置捕获；wallpaper_download_manager
+`confirmClearFinished` 增可选 `description`（队列语义各异，承诺跟队列走）+ downloads_view 接线
+`downloadClearEndedBody`（该队列清空含失败与已取消行，确认文案如实）+ `libraryClearFailed`/
+`downloadClearEndedBody` 两新键双语。全部通过键/方法签名/slang/analyze 核验。
+
+### 代理误报否决（留档）
+
+- 队列面板 `_saveQueueAsPlaylist` 弹窗 field.dispose「过早 dispose debug 必现断言」——本机
+  Flutter SDK change_notifier.dart removeListener 注释原文：「This method is allowed to be called
+  on disposed instances…owner of this instance would be disposed a frame earlier than the
+  listeners」，正是此模式；同型先例（music_actions/github_mirror/cloud_backup）一致，不修。
+- 歌词预览 `_togglePlaying` 绕过 reduce-motion——第二执行器同窗口已把该文件重构成 `_syncTicker`
+  归一守卫，代理读到的是改前旧版（工具缓存偏差，与播放页代理同类教训：动手前必对现行磁盘）。
+
+### 命令结果
+
+- dart format：5 文件 2 changed（charts/library 即合规）；收编全部 dart 复跑 0 changed。
+- dart run slang：成功（第二执行器 2 新键双语，生成物同步）。
+- dart analyze lib：No issues found!
 
 ## 轮次 G（第五循环）：复检收口 — 2026-12-05
 

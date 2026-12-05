@@ -82,10 +82,15 @@ final class MusicChartsView extends ConsumerWidget {
                   tabs: [for (final board in boards) DsTab(value: board.id, label: Text(board.name))],
                 ),
               ),
+              // Both keys live on the selected board: switching tabs swaps
+              // the subtrees instead of reusing them, so a board the listener
+              // has scrolled (a cached one especially, where data returns
+              // without ever showing the skeleton) never opens mid-list.
               Flexible(
                 child: ConstrainedBox(
                   constraints: BoxConstraints(maxHeight: constraints.maxHeight * 0.45),
                   child: SingleChildScrollView(
+                    key: ValueKey('chart-head-${selected.id}'),
                     child: MusicChartBoardHead(
                       catalog: page?.catalog ?? selected,
                       songs: songs,
@@ -94,7 +99,9 @@ final class MusicChartsView extends ConsumerWidget {
                   ),
                 ),
               ),
-              Expanded(child: MusicChartItems(catalog: selected)),
+              Expanded(
+                child: MusicChartItems(catalog: selected, key: ValueKey('chart-items-${selected.id}')),
+              ),
             ],
           ),
         );

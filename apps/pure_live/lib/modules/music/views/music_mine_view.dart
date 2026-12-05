@@ -60,7 +60,12 @@ final class MusicMineView extends ConsumerWidget {
         cancelLabel: t.common.cancel,
         destructive: true,
       );
-      if (confirmed) await favouriteController.clear();
+      if (!confirmed) return;
+      // A wipe that cannot be written must not read as done — the shelf
+      // stays and the viewer gets the reason.
+      final cleared = await favouriteController.clear();
+      if (cleared || !context.mounted) return;
+      showDsToast(context: context, title: t.music.libraryClearFailed, status: DsStatus.danger);
     }
 
     /// The recent shelf's own 清空 with the guard the favourites' wipe has —
@@ -76,7 +81,10 @@ final class MusicMineView extends ConsumerWidget {
         cancelLabel: t.common.cancel,
         destructive: true,
       );
-      if (confirmed) await recentController.clear();
+      if (!confirmed) return;
+      final cleared = await recentController.clear();
+      if (cleared || !context.mounted) return;
+      showDsToast(context: context, title: t.music.libraryClearFailed, status: DsStatus.danger);
     }
 
     // One section as slivers: the caption over a card whose top carries the

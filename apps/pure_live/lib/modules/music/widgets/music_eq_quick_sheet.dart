@@ -52,7 +52,9 @@ final class MusicEqQuickSheet extends ConsumerWidget {
         spacing: DsSpace.s4,
         children: [
           DsIcon(icon, size: 13, color: selected ? colors.accentText : colors.textMuted),
-          Text(label),
+          // A saved custom name can be long (the save dialog does not cap
+          // it); the chip shrinks the text, it never overflows.
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
         ],
       ),
       selected: selected,
@@ -73,13 +75,14 @@ final class MusicEqQuickSheet extends ConsumerWidget {
               description: applyFailed ? Text(t.music.eqApplyFailed) : Text(t.music.eqEnabledDesc),
               trailing: DsSwitch(
                 value: eq.enabled,
+                semanticLabel: t.music.eqEnabled,
                 onChanged: (value) => unawaited(controller.update(eq.copyWith(enabled: value))),
               ),
             ),
           ],
         ),
         if (applyFailed)
-          Text(t.music.eqApplyFailed, style: theme.typography.caption.copyWith(color: colors.danger.fill)),
+          Text(t.music.eqApplyFailed, style: theme.typography.caption.copyWith(color: colors.danger.text)),
 
         // The presets as one wrapping row of chips: the curve a listener
         // wants is usually a named one, not a hand-tuned board.
@@ -111,7 +114,10 @@ final class MusicEqQuickSheet extends ConsumerWidget {
         ),
 
         // The two strengths the ear reaches for mid-song, with their figures.
-        // The master bypass dims them along with everything else.
+        // The master bypass dims them along with everything else; the effect
+        // switch itself is not a gate — the write below re-enables it, so a
+        // dimmed-but-live slider is how the drag turns the effect on without
+        // the detour through the effects centre.
         DsListSection(
           children: [
             _quickSliderRow(
@@ -120,7 +126,7 @@ final class MusicEqQuickSheet extends ConsumerWidget {
               title: t.music.eqFxBass,
               value: eq.effectOf('bass').amount,
               readout: '+${(eq.effectOf('bass').amount * 8).toStringAsFixed(1)} dB',
-              live: eq.enabled && eq.effectOn('bass'),
+              live: eq.enabled,
               onChanged: (value) => unawaited(controller.setEffect('bass', enabled: true, amount: value)),
             ),
             _quickSliderRow(
@@ -129,7 +135,7 @@ final class MusicEqQuickSheet extends ConsumerWidget {
               title: t.music.eqFxVocal,
               value: eq.effectOf('vocal').amount,
               readout: '+${(eq.effectOf('vocal').amount * 4).toStringAsFixed(1)} dB',
-              live: eq.enabled && eq.effectOn('vocal'),
+              live: eq.enabled,
               onChanged: (value) => unawaited(controller.setEffect('vocal', enabled: true, amount: value)),
             ),
           ],
@@ -156,6 +162,7 @@ final class MusicEqQuickSheet extends ConsumerWidget {
               title: Text(t.music.preservesPitch),
               trailing: DsSwitch(
                 value: playback.preservesPitch,
+                semanticLabel: t.music.preservesPitch,
                 onChanged: (value) =>
                     unawaited(ref.read(musicPlaybackSettingsProvider.notifier).setPreservesPitch(value: value)),
               ),
@@ -199,11 +206,19 @@ final class MusicEqQuickSheet extends ConsumerWidget {
           ),
           SizedBox(
             width: 68,
-            child: Text(
-              readout,
-              textAlign: TextAlign.end,
-              style: theme.typography.numeric(
-                theme.typography.caption.copyWith(color: live ? colors.text : colors.textSubtle),
+            // ScaleDown like the effects centre's readouts: the figure must
+            // shrink rather than wrap, or a magnified font folds the dB value
+            // onto a second line inside the fixed-width slot.
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerEnd,
+              child: Text(
+                readout,
+                maxLines: 1,
+                textAlign: TextAlign.end,
+                style: theme.typography.numeric(
+                  theme.typography.caption.copyWith(color: live ? colors.text : colors.textSubtle),
+                ),
               ),
             ),
           ),

@@ -107,11 +107,14 @@ final class MusicDetailBackRow extends StatelessWidget {
         child: Row(
           spacing: DsSpace.s8,
           children: [
-            DsButton.icon(
-              variant: DsButtonVariant.ghost,
-              semanticLabel: t.common.back,
-              onPressed: onBack,
-              icon: const DsIcon(DsIcons.chevronLeft),
+            DsTooltip(
+              message: t.common.back,
+              child: DsButton.icon(
+                variant: DsButtonVariant.ghost,
+                semanticLabel: t.common.back,
+                onPressed: onBack,
+                icon: const DsIcon(DsIcons.chevronLeft),
+              ),
             ),
 
             Flexible(
@@ -648,7 +651,14 @@ final class MusicOnlinePlaylistDetail extends ConsumerWidget {
         return;
       }
       final playlist = await controller.create(info.name);
-      if (playlist == null) return;
+      if (playlist == null) {
+        // The shelf is full: silence reads as a dead verb, so the real
+        // reason gets its own word (the playlist chooser's toast).
+        if (context.mounted) {
+          showDsToast(context: context, title: t.music.playlistLimitReached, status: DsStatus.warning);
+        }
+        return;
+      }
       // The reference's collected list carries its origin (`source` +
       // `sourceListId`) so a later pass can pull the online list afresh.
       await controller.linkSource(playlist.id, source: sourceId, sourceListId: info.id);

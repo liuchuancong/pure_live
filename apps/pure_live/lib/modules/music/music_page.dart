@@ -123,8 +123,11 @@ final class _MusicPageState extends ConsumerState<MusicPage> {
     // post-frame take catches one handed as the page arrives.
     ref.listenManual(musicSearchHandoffProvider, (_, _) => _takeHandoff());
     WidgetsBinding.instance.addPostFrameCallback((_) => _takeHandoff());
-    // The deep link's word outranks the toolbar's.
-    if (widget.initialSearch case final word? when word.isNotEmpty && _pendingSearch == null) {
+    // The deep link's word outranks the toolbar's: a word handed in before
+    // arrival is taken off the one-shot store now, so the post-frame take
+    // below finds nothing and cannot overwrite this one.
+    if (widget.initialSearch case final word? when word.isNotEmpty) {
+      ref.read(musicSearchHandoffProvider.notifier).take();
       _pendingSearch = word;
       _view = MusicView.library;
     }

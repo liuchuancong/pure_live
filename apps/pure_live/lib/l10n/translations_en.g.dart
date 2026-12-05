@@ -2149,6 +2149,8 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get cacheOverrideClear => 'Clear associated lyrics';
 	@override String get cacheOverrideConfirm => 'This clears every song\'s associated lyric. Continue?';
 	@override String get cacheCleared => 'Cleared';
+	@override String get libraryClearFailed => 'The clear could not be saved; try again.';
+	@override String get downloadClearEndedBody => 'Removes every ended task\'s entry — completed, failed or cancelled; the downloaded files are not touched.';
 	@override String get openApi => 'Open API';
 	@override String get openApiEnable => 'Enable Open API service';
 	@override String get openApiPort => 'Service Port';
@@ -7331,6 +7333,8 @@ extension on TranslationsEn {
 			'music.cacheOverrideClear' => 'Clear associated lyrics',
 			'music.cacheOverrideConfirm' => 'This clears every song\'s associated lyric. Continue?',
 			'music.cacheCleared' => 'Cleared',
+			'music.libraryClearFailed' => 'The clear could not be saved; try again.',
+			'music.downloadClearEndedBody' => 'Removes every ended task\'s entry — completed, failed or cancelled; the downloaded files are not touched.',
 			'music.openApi' => 'Open API',
 			'music.openApiEnable' => 'Enable Open API service',
 			'music.openApiPort' => 'Service Port',
@@ -7768,10 +7772,10 @@ extension on TranslationsEn {
 			'recorder.addBodyOffline' => ({required String title}) => '“${title}” is offline. Add it to the waiting list and record once it goes live?',
 			'recorder.addStartNow' => 'Start recording',
 			'recorder.addArm' => 'Add to waiting',
-			'recorder.addArmed' => ({required int seconds}) => 'Added to waiting; checked every ${seconds} seconds',
-			'recorder.addAlreadyRecording' => 'This room is already being recorded',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.addArmed' => ({required int seconds}) => 'Added to waiting; checked every ${seconds} seconds',
+			'recorder.addAlreadyRecording' => 'This room is already being recorded',
 			'recorder.stateFileDeleted' => 'File deleted',
 			'recorder.warningFileDeleted' => 'The video was deleted from the preview; the chat files and segments in the take folder remain',
 			'recorder.filterPaused' => 'Paused',
@@ -8282,10 +8286,10 @@ extension on TranslationsEn {
 			'settings.seedGraphite' => 'Graphite',
 			'settings.seedOxblood' => 'Oxblood',
 			'settings.seedForest' => 'Forest',
-			'settings.seedIndigo' => 'Indigo',
-			'settings.corners' => 'Corners',
 			_ => null,
 		} ?? switch (path) {
+			'settings.seedIndigo' => 'Indigo',
+			'settings.corners' => 'Corners',
 			'settings.cornersStandard' => 'Standard',
 			'settings.cornersSharp' => 'Sharp',
 			'settings.cornersSoft' => 'Soft',
@@ -8796,10 +8800,10 @@ extension on TranslationsEn {
 			'settings.scaleLanczos' => 'Lanczos (balanced)',
 			'settings.scaleEwaLanczosSharp' => 'EWA Lanczos Sharp (sharpest, heavy)',
 			'settings.scaleEwaLanczos4Sharpest' => 'EWA Lanczos 4 Sharpest (with interpolation)',
-			'settings.scaleEwaLanczos' => 'EWA Lanczos',
-			'settings.scaleSpline36' => 'Spline36',
 			_ => null,
 		} ?? switch (path) {
+			'settings.scaleEwaLanczos' => 'EWA Lanczos',
+			'settings.scaleSpline36' => 'Spline36',
 			'settings.scaleSpline16' => 'Spline16 (fast)',
 			'settings.scaleCatmullRom' => 'Catmull-Rom',
 			'settings.scaleMitchell' => 'Mitchell',
@@ -9310,10 +9314,10 @@ extension on TranslationsEn {
 			'settings.twitchLanguage_es' => 'Spanish',
 			'settings.twitchLanguage_pt' => 'Portuguese',
 			'settings.twitchLanguage_de' => 'German',
-			'settings.twitchLanguage_fr' => 'French',
-			'settings.twitchLanguage_ru' => 'Russian',
 			_ => null,
 		} ?? switch (path) {
+			'settings.twitchLanguage_fr' => 'French',
+			'settings.twitchLanguage_ru' => 'Russian',
 			'settings.twitchLanguage_it' => 'Italian',
 			'settings.twitchLanguage_th' => 'Thai',
 			'settings.twitchLanguage_vi' => 'Vietnamese',
@@ -9824,10 +9828,10 @@ extension on TranslationsEn {
 			'vod.sortTotalrank' => 'Relevance',
 			'vod.sortClick' => 'Most played',
 			'vod.sortPubdate' => 'Newest',
-			'vod.sortDm' => 'Most danmaku',
-			'vod.sortStow' => 'Most favourited',
 			_ => null,
 		} ?? switch (path) {
+			'vod.sortDm' => 'Most danmaku',
+			'vod.sortStow' => 'Most favourited',
 			'vod.duration' => 'Length',
 			'vod.durationAny' => 'Any length',
 			'vod.durationUnder10' => 'Under 10 min',

@@ -453,8 +453,12 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
                     final item = index - 1;
                     if (item < state.songs.length) return songAt(item);
                     if (state.error != null) {
+                      // No horizontal inset here: the list's own gutter above
+                      // already pays it, and a second one strands the retry
+                      // row twice-indented from the rows it follows (the
+                      // paged path pads its single wrap exactly once).
                       return Padding(
-                        padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s8),
+                        padding: const EdgeInsets.fromLTRB(0, DsSpace.s12, 0, DsSpace.s8),
                         child: loadMoreError(),
                       );
                     }
@@ -787,5 +791,3 @@ final class _SonglistResultsState extends ConsumerState<_SonglistResults> {
     );
   }
 }
-
-/// 歌单: the viewer's own playlists and the songs in the one that is open.

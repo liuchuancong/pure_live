@@ -106,10 +106,11 @@ final class MusicArtwork extends ConsumerWidget {
 /// for the row whose song is playing, where the old rows read a static glyph.
 /// The bars are fixed pixels measured off the pulse, never fractions of the
 /// incoming constraints, so a narrow leading column cannot pinch them into an
-/// unbounded factor.
+/// unbounded factor. A paused tally settles to a still mark: bars dancing to
+/// no sound would be a picture of a playback that is not happening.
 final class MusicOnAirEqualizer extends StatefulWidget {
   /// A tally for the song on air.
-  const MusicOnAirEqualizer({this.size = 16, this.color, super.key});
+  const MusicOnAirEqualizer({this.size = 16, this.color, this.paused = false, super.key});
 
   /// The dance box's edge.
   final double size;
@@ -117,13 +118,37 @@ final class MusicOnAirEqualizer extends StatefulWidget {
   /// The bars' ink; the theme's accent by default.
   final Color? color;
 
+  /// Whether the on-air song is paused: the bars hold a still mark then.
+  final bool paused;
+
   @override
   State<MusicOnAirEqualizer> createState() => _MusicOnAirEqualizerState();
 }
 
 final class _MusicOnAirEqualizerState extends State<MusicOnAirEqualizer> with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))
-    ..repeat();
+  late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+
+  @override
+  void initState() {
+    super.initState();
+    _syncPulse();
+  }
+
+  @override
+  void didUpdateWidget(MusicOnAirEqualizer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.paused != widget.paused) _syncPulse();
+  }
+
+  /// A running ticker keeps the frame pipeline alive at refresh rate; a
+  /// paused tally stops it instead of ticking through an unchanged frame.
+  void _syncPulse() {
+    if (widget.paused) {
+      _pulse.stop();
+    } else {
+      _pulse.repeat();
+    }
+  }
 
   @override
   void dispose() {
@@ -138,7 +163,10 @@ final class _MusicOnAirEqualizerState extends State<MusicOnAirEqualizer> with Si
     return AnimatedBuilder(
       animation: _pulse,
       builder: (context, _) {
-        final t = _pulse.value;
+        // Zero while paused: the middle bar reads tall, the pair beside it
+        // mid — a still tally that marks the row without pretending the
+        // song is sounding.
+        final t = widget.paused ? 0.0 : _pulse.value;
         return SizedBox(
           width: widget.size,
           height: widget.size,
@@ -390,18 +418,24 @@ final class MusicSongRow extends ConsumerWidget {
     // The state is the persisted key set; the controller's own contains()
     // is a method on the notifier, which a watch can never rebuild on.
     final disliked = ref.watch(musicDislikesProvider).contains(musicTrackKey(track));
+    // A paused on-air row keeps its tally but holds it still: the bars
+    // dance only while sound is actually coming out.
+    final sounding = ref.watch(musicPlayerProvider.select((state) => state.playing));
     final duration = _durationText(track.duration);
     // The leading numeral's ink: a ranked list medals its top three — red,
     // orange, accent, all at the heaviest weight — the same grammar the
     // BiliMusic rows read, so a chart learned in either module reads the
     // same in the other. Every place after keeps the subtle ink any number
-    // is read in. The song on air keeps its bars over any of it.
+    // is read in. The song on air keeps its bars over any of it. The medals
+    // take the text role of each status, not the fill: the fill is a
+    // surface paint, and as ink on the row it misses the contrast floor
+    // the text role carries.
     TextStyle indexStyle() => switch (ranked ? number : null) {
       1 => theme.typography.numeric(
-        theme.typography.caption.copyWith(color: colors.danger.fill, fontWeight: FontWeight.w800),
+        theme.typography.caption.copyWith(color: colors.danger.text, fontWeight: FontWeight.w800),
       ),
       2 => theme.typography.numeric(
-        theme.typography.caption.copyWith(color: colors.warning.fill, fontWeight: FontWeight.w800),
+        theme.typography.caption.copyWith(color: colors.warning.text, fontWeight: FontWeight.w800),
       ),
       3 => theme.typography.numeric(
         theme.typography.caption.copyWith(color: colors.accent, fontWeight: FontWeight.w800),
@@ -425,7 +459,7 @@ final class MusicSongRow extends ConsumerWidget {
                   width: _kSongIndexWidth,
                   child: Center(
                     child: playing
-                        ? const MusicOnAirEqualizer()
+                        ? MusicOnAirEqualizer(paused: !sounding)
                         : Text('${number ?? ''}', textAlign: TextAlign.center, style: indexStyle()),
                   ),
                 ),

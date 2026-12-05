@@ -18,6 +18,9 @@ import 'package:pure_live/shared/widgets/app_dialog.dart';
 /// Asks for a playlist name and makes one; null when cancelled or blank.
 Future<MusicPlaylist?> showCreatePlaylistDialog(BuildContext context, WidgetRef ref) async {
   final t = context.t;
+  // Captured before the dialog: the caller may be gone when it closes, and
+  // a disposed WidgetRef cannot be asked again.
+  final playlists = ref.read(musicPlaylistsProvider.notifier);
   final field = TextEditingController();
   final name = await showAppDialog<String>(
     context: context,
@@ -42,7 +45,7 @@ Future<MusicPlaylist?> showCreatePlaylistDialog(BuildContext context, WidgetRef 
   );
   field.dispose();
   if (name == null || name.trim().isEmpty) return null;
-  final playlist = await ref.read(musicPlaylistsProvider.notifier).create(name);
+  final playlist = await playlists.create(name);
   if (playlist == null && context.mounted) {
     // The shelf is full: the dialog's null used to read as "cancelled", so
     // the real reason gets its own word.

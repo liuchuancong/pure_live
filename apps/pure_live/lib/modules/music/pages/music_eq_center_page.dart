@@ -1003,6 +1003,12 @@ final class _EqNodeRow extends ConsumerWidget {
     final t = context.t;
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
+    // The master bypass gates the node's own controls, exactly as it gates
+    // the preamp and the band handles: editing through a bypassed chain has
+    // no sound behind it, and the two editors on this page must agree on
+    // what is editable. The delete verb stays — clearing a node needs no
+    // audio to make sense.
+    final live = eq.enabled;
     return Padding(
       padding: const EdgeInsets.fromLTRB(DsSpace.s20, DsSpace.s8, DsSpace.s20, DsSpace.s12),
       child: Column(
@@ -1015,7 +1021,7 @@ final class _EqNodeRow extends ConsumerWidget {
               DsSwitch(
                 value: node.enabled,
                 semanticLabel: t.music.eqNodeEnabled,
-                onChanged: (value) => unawaited(controller.updateNode(node.id, enabled: value)),
+                onChanged: live ? (value) => unawaited(controller.updateNode(node.id, enabled: value)) : null,
               ),
               Expanded(
                 child: Text(
@@ -1038,10 +1044,12 @@ final class _EqNodeRow extends ConsumerWidget {
           DsSlider(
             value: ((math.log(node.frequency / 20) / math.ln10) / 3).clamp(0.0, 1.0),
             semanticLabel: t.music.eqNodeFrequency,
-            onChanged: (value) {
-              final frequency = 20 * math.pow(10, value * 3).toDouble();
-              unawaited(controller.updateNode(node.id, frequency: frequency));
-            },
+            onChanged: live
+                ? (value) {
+                    final frequency = 20 * math.pow(10, value * 3).toDouble();
+                    unawaited(controller.updateNode(node.id, frequency: frequency));
+                  }
+                : null,
           ),
           Row(
             spacing: DsSpace.s8,
@@ -1050,10 +1058,12 @@ final class _EqNodeRow extends ConsumerWidget {
                 child: DsSlider(
                   value: ((math.log(node.q / kMusicEqNodeMinQ) / math.ln10) / 2).clamp(0.0, 1.0),
                   semanticLabel: t.music.eqNodeQ,
-                  onChanged: (value) {
-                    final q = kMusicEqNodeMinQ * math.pow(10, value * 2).toDouble();
-                    unawaited(controller.updateNode(node.id, q: q));
-                  },
+                  onChanged: live
+                      ? (value) {
+                          final q = kMusicEqNodeMinQ * math.pow(10, value * 2).toDouble();
+                          unawaited(controller.updateNode(node.id, q: q));
+                        }
+                      : null,
                 ),
               ),
               SizedBox(
@@ -1079,7 +1089,7 @@ final class _EqNodeRow extends ConsumerWidget {
                   max: kMusicEqMaxGain,
                   value: node.gainDb,
                   semanticLabel: t.music.eqNodeGain,
-                  onChanged: (value) => unawaited(controller.updateNode(node.id, gainDb: value)),
+                  onChanged: live ? (value) => unawaited(controller.updateNode(node.id, gainDb: value)) : null,
                 ),
               ),
               SizedBox(

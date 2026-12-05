@@ -1326,17 +1326,21 @@ Future<void> openDownloadedPath(BuildContext context, String path, {String? fail
 
 /// Asks before dropping every finished entry of a download list: the batch
 /// is as destructive as a single remove, and the files stay either way.
-/// [title] names the action in the page's own wording.
+/// [title] names the action in the page's own wording; [description] states
+/// what the clear really drops — queues differ (some keep failed rows, the
+/// music queue's clear takes every ended one), so the promise must follow
+/// the queue.
 Future<void> confirmClearFinished(
   BuildContext context, {
   required String title,
   required Future<void> Function() clear,
+  String? description,
 }) async {
   final t = context.t;
   final confirmed = await showAppConfirm(
     context: context,
     title: title,
-    description: t.settings.downloadClearFinishedBody,
+    description: description ?? t.settings.downloadClearFinishedBody,
     confirmLabel: title,
     cancelLabel: t.common.cancel,
     destructive: true,

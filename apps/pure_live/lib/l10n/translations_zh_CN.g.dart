@@ -6101,6 +6101,12 @@ class Translations$music$zh_CN {
 	/// zh-CN: '已清理'
 	String get cacheCleared => '已清理';
 
+	/// zh-CN: '清除未能保存，请重试。'
+	String get libraryClearFailed => '清除未能保存，请重试。';
+
+	/// zh-CN: '将移除所有已结束任务（含失败与已取消）的记录，已下载的文件不受影响。'
+	String get downloadClearEndedBody => '将移除所有已结束任务（含失败与已取消）的记录，已下载的文件不受影响。';
+
 	/// zh-CN: '开放 API'
 	String get openApi => '开放 API';
 
@@ -17080,6 +17086,8 @@ extension on Translations {
 			'music.cacheOverrideClear' => '清理关联歌词',
 			'music.cacheOverrideConfirm' => '这将清理所有歌曲已关联的歌词，是否确认清理？',
 			'music.cacheCleared' => '已清理',
+			'music.libraryClearFailed' => '清除未能保存，请重试。',
+			'music.downloadClearEndedBody' => '将移除所有已结束任务（含失败与已取消）的记录，已下载的文件不受影响。',
 			'music.openApi' => '开放 API',
 			'music.openApiEnable' => '启用开放 API 服务',
 			'music.openApiPort' => '服务端口',
@@ -17517,10 +17525,10 @@ extension on Translations {
 			'recorder.addBodyOffline' => ({required String title}) => '「${title}」未开播，加入等待列表，开播后自动开始录制？',
 			'recorder.addStartNow' => '开始录制',
 			'recorder.addArm' => '加入等待',
-			'recorder.addArmed' => ({required int seconds}) => '已加入等待，每 ${seconds} 秒检查一次开播',
-			'recorder.addAlreadyRecording' => '这个房间已在录制中',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.addArmed' => ({required int seconds}) => '已加入等待，每 ${seconds} 秒检查一次开播',
+			'recorder.addAlreadyRecording' => '这个房间已在录制中',
 			'recorder.stateFileDeleted' => '文件已删除',
 			'recorder.warningFileDeleted' => '视频文件已在预览中删除；任务目录里的弹幕与分段仍保留',
 			'recorder.filterPaused' => '已暂停',
@@ -18031,10 +18039,10 @@ extension on Translations {
 			'settings.seedGraphite' => '石墨',
 			'settings.seedOxblood' => '绛红',
 			'settings.seedForest' => '森绿',
-			'settings.seedIndigo' => '靛蓝',
-			'settings.corners' => '圆角',
 			_ => null,
 		} ?? switch (path) {
+			'settings.seedIndigo' => '靛蓝',
+			'settings.corners' => '圆角',
 			'settings.cornersStandard' => '标准',
 			'settings.cornersSharp' => '锐利',
 			'settings.cornersSoft' => '柔和',
@@ -18545,10 +18553,10 @@ extension on Translations {
 			'settings.scaleLanczos' => 'Lanczos（均衡推荐）',
 			'settings.scaleEwaLanczosSharp' => 'EWA Lanczos Sharp（锐利，吃 GPU）',
 			'settings.scaleEwaLanczos4Sharpest' => 'EWA Lanczos 4 Sharpest（配合插帧）',
-			'settings.scaleEwaLanczos' => 'EWA Lanczos',
-			'settings.scaleSpline36' => 'Spline36',
 			_ => null,
 		} ?? switch (path) {
+			'settings.scaleEwaLanczos' => 'EWA Lanczos',
+			'settings.scaleSpline36' => 'Spline36',
 			'settings.scaleSpline16' => 'Spline16（快）',
 			'settings.scaleCatmullRom' => 'Catmull-Rom',
 			'settings.scaleMitchell' => 'Mitchell',
@@ -19059,10 +19067,10 @@ extension on Translations {
 			'settings.twitchLanguage_es' => '西班牙语',
 			'settings.twitchLanguage_pt' => '葡萄牙语',
 			'settings.twitchLanguage_de' => '德语',
-			'settings.twitchLanguage_fr' => '法语',
-			'settings.twitchLanguage_ru' => '俄语',
 			_ => null,
 		} ?? switch (path) {
+			'settings.twitchLanguage_fr' => '法语',
+			'settings.twitchLanguage_ru' => '俄语',
 			'settings.twitchLanguage_it' => '意大利语',
 			'settings.twitchLanguage_th' => '泰语',
 			'settings.twitchLanguage_vi' => '越南语',
@@ -19573,10 +19581,10 @@ extension on Translations {
 			'vod.sortTotalrank' => '综合',
 			'vod.sortClick' => '播放多',
 			'vod.sortPubdate' => '最新',
-			'vod.sortDm' => '弹幕多',
-			'vod.sortStow' => '收藏多',
 			_ => null,
 		} ?? switch (path) {
+			'vod.sortDm' => '弹幕多',
+			'vod.sortStow' => '收藏多',
 			'vod.duration' => '时长',
 			'vod.durationAny' => '全部时长',
 			'vod.durationUnder10' => '10 分钟以下',

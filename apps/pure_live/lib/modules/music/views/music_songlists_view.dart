@@ -386,8 +386,11 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
       );
       final paths = [for (final file in picked) ?file.path];
       if (paths.isEmpty || !mounted) return;
+      // Captured before the tag reads: each file's decode awaits below may
+      // outlive this page, and a disposed WidgetRef cannot be asked again.
+      final playlists = ref.read(musicPlaylistsProvider.notifier);
       final tracks = [for (final path in paths) await _localTrackFromFile(path)];
-      final added = await ref.read(musicPlaylistsProvider.notifier).addTracks(playlist.id, tracks);
+      final added = await playlists.addTracks(playlist.id, tracks);
       if (!mounted) return;
       if (added > 0) {
         showDsToast(

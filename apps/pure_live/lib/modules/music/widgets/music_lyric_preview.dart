@@ -41,15 +41,34 @@ final class _MusicLyricPreviewState extends ConsumerState<MusicLyricPreview> wit
   @override
   void initState() {
     super.initState();
-    _ticker = createTicker(_onTick)..start();
+    _ticker = createTicker(_onTick);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncTicker();
+  }
+
+  /// The reduce-motion setting is dependencies-scoped: the ticker only runs
+  /// while motion is allowed and the sample is playing. A running ticker
+  /// keeps the frame pipeline alive at refresh rate, so an accessibility
+  /// switch must actually stop it, not tick through an unchanged frame.
+  void _syncTicker() {
+    final disableAnim = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final shouldRun = !disableAnim && _playing;
+    if (shouldRun && !_ticker.isActive) {
+      _lastTick = Duration.zero;
+      _ticker.start();
+    } else if (!shouldRun && _ticker.isActive) {
+      _ticker.stop();
+    }
   }
 
   void _onTick(Duration elapsed) {
     final delta = elapsed - _lastTick;
     _lastTick = elapsed;
     if (delta <= Duration.zero) return;
-    final disableAnim = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    if (disableAnim) return;
     var next = _position + delta;
     if (next >= _loopDuration) {
       next = Duration(milliseconds: next.inMilliseconds % _loopDuration.inMilliseconds);
@@ -58,19 +77,12 @@ final class _MusicLyricPreviewState extends ConsumerState<MusicLyricPreview> wit
     _controller.setPosition(next);
   }
 
-  /// Pauses the ticker, not just the advance: a running ticker keeps the
-  /// frame pipeline alive at refresh rate even while nothing moves. The
-  /// last-tick stamp resets with the restart — a fresh ticker reports a
-  /// fresh elapsed, and a stale stamp would swallow every delta after it.
+  /// Pauses the ticker, not just the advance — routed through the same
+  /// sync as the reduce-motion switch, so one rule owns the ticker's life.
   void _togglePlaying() {
     setState(() {
       _playing = !_playing;
-      if (_playing) {
-        _lastTick = Duration.zero;
-        _ticker.start();
-      } else {
-        _ticker.stop();
-      }
+      _syncTicker();
     });
   }
 

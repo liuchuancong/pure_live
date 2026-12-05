@@ -24,12 +24,15 @@ import 'package:pure_live/shared/widgets/app_dialog.dart';
 /// viewer actually changed are written back; a saved edit rescans the local
 /// library so the row follows the file.
 Future<void> showEditTrackTagsDialog(BuildContext context, WidgetRef ref, audio.MusicTrack track) async {
+  // Captured before the dialog: the caller may be gone when it closes, and
+  // a disposed WidgetRef cannot be asked again — the rescan must still run.
+  final local = ref.read(musicLocalProvider.notifier);
   final saved = await showAppDialog<bool>(
     context: context,
     builder: (context) => _EditTagsDialog(track: track),
   );
   if (saved != true) return;
-  unawaited(ref.read(musicLocalProvider.notifier).rescan());
+  unawaited(local.rescan());
   if (!context.mounted) return;
   showDsToast(context: context, title: context.t.music.tagEditSaved, status: DsStatus.success);
 }
