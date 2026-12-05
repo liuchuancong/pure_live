@@ -142,9 +142,11 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
         // the platforms are still being asked.
         ref.read(linkToolProvider.notifier).reset();
         unawaited(
-          ref.read(linkToolProvider.notifier).resolve(link).then((_) {
+          ref.read(linkToolProvider.notifier).resolve(link).then((room) {
+            // The run's own answer: a concurrent resolve from another
+            // surface must not stand in for this link.
             if (!mounted || link != _checkedLink) return;
-            _resolvedLinkRoom = ref.read(linkToolProvider).resolved;
+            _resolvedLinkRoom = room;
           }),
         );
       }
@@ -260,6 +262,9 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
     final platforms = [kSearchAllPlatforms, ...allPlatformIds];
     void chooseScope(String id) {
       if (id == scope) return;
+      // A scope move re-runs the word — another search, so the platforms it
+      // loses speak again about their failures (the submit rule).
+      setState(() => _dismissedFailures = null);
       // The reference re-runs the field's text on the new scope instead of
       // discarding what the viewer typed.
       final word = _draft.trim().isEmpty ? search.query.trim() : _draft.trim();
@@ -274,7 +279,18 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
       });
     }
 
+    void switchTarget(LiveSearchTarget target) {
+      if (target == search.target) return;
+      // A target move re-runs the word too: the same speaking-again rule.
+      setState(() => _dismissedFailures = null);
+      unawaited(ref.read(searchProvider.notifier).switchTarget(target));
+    }
+
     void managePlatforms() => openSettingsSectionStandalone(context, ref, SettingsSection.sitesDisplay);
+    // The shell's one width decision, never a local measure — one narrow
+    // answer shared by the head row and the results' target row, so a large
+    // text scale cannot leave the switch rendered by neither.
+    final narrow = PageLayoutScope.isNarrow(context) || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -282,11 +298,8 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
           padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s8),
           // A small screen keeps the scope tabs alone; the layout and the
           // platform wall move behind the page's more icon.
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              // The shell's one width decision, never a local measure.
-              final narrow =
-                  PageLayoutScope.isNarrow(context) || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
+          child: Builder(
+            builder: (context) {
               final tabs = PlatformTabRow(
                 platforms: platforms,
                 current: scope,
@@ -304,11 +317,7 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
               // areas page's own head: its view switch opens the 44 px row
               // and the platform tabs follow.
               final targetSwitch = targets.length >= 2
-                  ? _TargetSegments(
-                      targets: targets,
-                      selected: search.target,
-                      onChanged: (target) => unawaited(ref.read(searchProvider.notifier).switchTarget(target)),
-                    )
+                  ? _TargetSegments(targets: targets, selected: search.target, onChanged: switchTarget)
                   : null;
               if (narrow) {
                 return PageHeadActionsScope(
@@ -457,14 +466,10 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
           ),
         // The narrow page keeps the target switch beside the results: its
         // head row is the scope tabs alone, the areas head's own answer.
-        if (PageLayoutScope.isNarrow(context) && targets.length >= 2)
+        if (narrow && targets.length >= 2)
           Padding(
             padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s8),
-            child: _TargetSegments(
-              targets: targets,
-              selected: search.target,
-              onChanged: (target) => unawaited(ref.read(searchProvider.notifier).switchTarget(target)),
-            ),
+            child: _TargetSegments(targets: targets, selected: search.target, onChanged: switchTarget),
           ),
         if (scope != kSearchAllPlatforms && targets.isNotEmpty)
           Padding(
@@ -729,6 +734,9 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
 
   /// Whether the history panel shows: an empty field and a committed search
   /// that is not showing results — the moments the history is useful.
+  /// The history wall shows while the field is empty and nothing has been
+  /// searched yet — an empty page over a committed search keeps its own
+  /// empty state instead of the history jumping back in.
   bool _showHistory(SearchState search) {
     return _draft.isEmpty && search.query.isEmpty;
   }
@@ -863,20 +871,22 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
     int state(LiveAnchor anchor) => anchor.liveStatus == LiveStatus.live ? 1 : 0;
     final sorted = [...anchors]
       ..sort((a, b) {
+        // Live first under every sort (the view's own promise, the rooms'
+        // order): the modes rank inside each state, never across — an
+        // offline giant does not bury an on-air newcomer.
+        final byState = state(b).compareTo(state(a));
+        if (byState != 0) return byState;
         final comparisons = switch (_sort) {
           _SearchSort.smart => <int Function()>[
-            () => state(b).compareTo(state(a)),
             () => followers(b).compareTo(followers(a)),
             () => platform(a).compareTo(platform(b)),
           ],
           _SearchSort.platform => <int Function()>[
             () => platform(a).compareTo(platform(b)),
-            () => state(b).compareTo(state(a)),
             () => followers(b).compareTo(followers(a)),
           ],
           _SearchSort.audience || _SearchSort.followers => <int Function()>[
             () => followers(b).compareTo(followers(a)),
-            () => state(b).compareTo(state(a)),
             () => platform(a).compareTo(platform(b)),
           ],
         };
@@ -1242,9 +1252,11 @@ final class _SearchResults extends ConsumerWidget {
         child: DsEmptyState(
           icon: const DsIcon(DsIcons.cloudOff),
           // A failure names itself; the empty title here used to say "nothing
-          // yet" over a cloud-off icon and a retry button.
+          // yet" over a cloud-off icon and a retry button. The app's own
+          // verdicts read as sentences (the shared mapping), the platforms'
+          // answers stay as they came.
           title: Text(t.search.searchFailed),
-          description: Text(search.error!.message),
+          description: Text(searchFailureText(t, search.error) ?? ''),
           actions: [DsButton(onPressed: ref.read(searchProvider.notifier).retry, child: Text(t.common.retry))],
         ),
       );

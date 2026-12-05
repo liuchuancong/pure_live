@@ -481,6 +481,20 @@ final class _FavoritesPageState extends ConsumerState<FavoritesPage> with Widget
                     child: Text(t.favorites.inlineReset),
                   ),
                 ),
+              // The tag filter's word, worded like the inline search's: what
+              // is being narrowed, and the one control that widens it again
+              // (a tag filtered to zero reads as a broken page otherwise).
+              if (selectedTag case final tag?)
+                DsAlert(
+                  title: Text(t.favorites.tagMatches(name: tagNames[tag] ?? tag, count: rooms.length)),
+                  action: DsButton(
+                    variant: DsButtonVariant.secondary,
+                    size: DsSize.sm,
+                    leading: const DsIcon(DsIcons.x, size: 14),
+                    onPressed: () => ref.read(favoritesViewProvider.notifier).selectTag(null),
+                    child: Text(t.favorites.tagReset),
+                  ),
+                ),
               if (_progress case final progress?)
                 DsProgressBar(
                   value: progress,
@@ -504,6 +518,25 @@ final class _FavoritesPageState extends ConsumerState<FavoritesPage> with Widget
                               size: DsSize.sm,
                               onPressed: () => ref.read(favoritesInlineSearchProvider.notifier).clear(),
                               child: Text(t.favorites.inlineReset),
+                            ),
+                          ],
+                        ),
+                      )
+                    : selectedTag != null
+                    ? Center(
+                        // A tag that no room on this slice carries: the
+                        // refresh cannot change that, so the way out is the
+                        // same reset the word above carries.
+                        child: DsEmptyState(
+                          icon: const DsIcon(DsIcons.tag),
+                          title: Text(t.favorites.tagEmptyTitle),
+                          description: Text(t.favorites.tagEmptyHint),
+                          actions: [
+                            DsButton(
+                              variant: DsButtonVariant.primary,
+                              size: DsSize.sm,
+                              onPressed: () => ref.read(favoritesViewProvider.notifier).selectTag(null),
+                              child: Text(t.favorites.tagReset),
                             ),
                           ],
                         ),

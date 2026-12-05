@@ -38,8 +38,9 @@ final class _PopularPageState extends ConsumerState<PopularPage> with WidgetsBin
   /// reference's TabBarView behaviour).
   final Map<String, ScrollController> _scrolls = {};
 
-  /// Platform display names, built once per build from the registry
-  /// instead of a linear lookup per tab.
+  /// Platform display names from the registry, rebuilt per call: the tab
+  /// row's `nameOf` asks a handful of ids per build, so the map costs less
+  /// than keeping a field in step with the registry's changes.
   Map<String, String> get _names => {
     for (final site in ref.watch(sitesProvider).all) site.manifest.id: localizedSiteName(site),
   };
@@ -78,6 +79,18 @@ final class _PopularPageState extends ConsumerState<PopularPage> with WidgetsBin
 
   ScrollController _scrollOf(String platform) => _scrolls[platform] ??= ScrollController();
 
+  /// The shown platform's reload: the refreshed catalogue restarts at its
+  /// first page, so the scroll goes with it — the same reset a pager move
+  /// makes. The resume path and the head button share this one shape, so a
+  /// viewer parked deep in the old catalogue never stays there over page 1.
+  Future<void> _refreshPlatform(String platform) async {
+    await ref.read(popularCatalogProvider.notifier).refresh(platform);
+    if (!mounted) return;
+    final scroller = _scrolls[platform];
+    if (scroller == null || !scroller.hasClients) return;
+    scroller.jumpTo(0);
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) {
@@ -93,7 +106,7 @@ final class _PopularPageState extends ConsumerState<PopularPage> with WidgetsBin
             // The state's own mounted: the microtask lands after the frame, and a
             // page already gone has nothing left to sync.
             if (!mounted) return;
-            unawaited(ref.read(popularCatalogProvider.notifier).refresh(ref.read(popularSiteProvider)));
+            unawaited(_refreshPlatform(ref.read(popularSiteProvider)));
           }),
         );
       }
@@ -113,7 +126,7 @@ final class _PopularPageState extends ConsumerState<PopularPage> with WidgetsBin
       final visible = ref.read(popularCatalogProvider.notifier).platformIds();
       if (visible.isEmpty || visible.contains(current)) return;
       final next = visible.first;
-      ref.read(popularSiteProvider.notifier).selected = next;
+      ref.read(popularSiteProvider.notifier).select(next);
       unawaited(ref.read(popularCatalogProvider.notifier).open(next));
     });
   }
@@ -162,7 +175,7 @@ final class _PopularPageState extends ConsumerState<PopularPage> with WidgetsBin
     }
 
     void choosePlatform(String id) {
-      ref.read(popularSiteProvider.notifier).selected = id;
+      ref.read(popularSiteProvider.notifier).select(id);
       unawaited(ref.read(popularCatalogProvider.notifier).open(id));
     }
 
@@ -171,13 +184,7 @@ final class _PopularPageState extends ConsumerState<PopularPage> with WidgetsBin
     // The refreshed catalogue restarts at its first page, so the scroll goes
     // with it — the same reset a pager move makes.
     final loadingFeed = ref.watch(popularCatalogProvider.select((catalog) => catalog[platform]?.loading ?? false));
-    Future<void> refreshFeed() async {
-      await ref.read(popularCatalogProvider.notifier).refresh(platform);
-      if (!mounted) return;
-      final scroller = _scrolls[platform];
-      if (scroller == null || !scroller.hasClients) return;
-      scroller.jumpTo(0);
-    }
+    Future<void> refreshFeed() => _refreshPlatform(platform);
 
     final narrow = PageLayoutScope.isNarrow(context) || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
     final refresh = DsTooltip(
@@ -272,6 +279,17 @@ final class _PlatformFeedState extends ConsumerState<_PlatformFeed> {
   /// otherwise sit on the old number for the whole load.
   int? _askedPage;
 
+  /// The feed's reload (the error bar's retry, the web fallback's): the
+  /// refreshed catalogue restarts at its first page, so the scroll goes
+  /// with it — the same reset the head button's refresh makes.
+  Future<void> _refresh() async {
+    await ref.read(popularCatalogProvider.notifier).refresh(widget.platform);
+    if (!mounted) return;
+    final scroller = widget.scrollController;
+    if (scroller == null || !scroller.hasClients) return;
+    scroller.jumpTo(0);
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.t;
@@ -310,7 +328,7 @@ final class _PlatformFeedState extends ConsumerState<_PlatformFeed> {
             if (state.error != null)
               DsButton(
                 variant: DsButtonVariant.secondary,
-                onPressed: () => unawaited(controller.refresh(platform)),
+                onPressed: () => unawaited(_refresh()),
                 leading: const DsIcon(DsIcons.refreshCw, size: 16),
                 child: Text(t.common.retry),
               ),
@@ -369,7 +387,7 @@ final class _PlatformFeedState extends ConsumerState<_PlatformFeed> {
               await controller.loadMore(platform);
             },
       error: _feedFailureText(t, state.error),
-      onRetry: () => controller.refresh(platform),
+      onRetry: _refresh,
       // A pull reloads the first page; a failure keeps the rooms and is
       // explained in the bar over them.
       onRefresh: () => controller.refresh(platform),
@@ -537,9 +555,12 @@ final class _InlineSearchFeedState extends ConsumerState<_InlineSearchFeed> {
     if (!mounted) return;
     final epoch = ++_epoch;
     // The browsed platform names the scope for this word only: a passing
-    // feed must not rewrite the viewer's own stored search scope.
+    // feed must not rewrite the viewer's own stored search scope. Rooms are
+    // pinned the same way — the grid below shows room cards, so the search
+    // page's remembered tab (streamers, areas) must not decide what an
+    // embedded feed runs.
     ref.read(searchSiteIdProvider.notifier).showTransient(widget.platform);
-    await ref.read(searchProvider.notifier).search(widget.query);
+    await ref.read(searchProvider.notifier).search(widget.query, target: LiveSearchTarget.rooms);
     if (!mounted || epoch != _epoch) return;
     await _ensurePage(epoch);
   }
@@ -636,7 +657,7 @@ final class _InlineSearchFeedState extends ConsumerState<_InlineSearchFeed> {
           : () async {
               await ref.read(searchProvider.notifier).loadMore();
             },
-      error: search.error?.message,
+      error: searchFailureText(t, search.error),
       // The retry restarts the search at page 1, so the feed's cursor must
       // follow: left on a page the fresh results never reach, the grid
       // would slice page 1's rooms into an empty "no results" page.

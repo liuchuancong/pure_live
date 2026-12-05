@@ -42,6 +42,10 @@
   "inlineReset": "Clear search",
   "inlineEmptyTitle": "No follows match",
   "inlineEmptyHint": "Try another word, or clear the search to see every follow.",
+  "tagMatches": "Filtering by tag “{name: String}”: {count: int} follows",
+  "tagReset": "Clear tag filter",
+  "tagEmptyTitle": "No follows carry this tag",
+  "tagEmptyHint": "Pick another tag, or clear the filter to see every follow.",
   "refreshPassFailed": "Couldn't refresh follows. Try again later.",
   "followFailed": "Couldn't update the follow"
 }

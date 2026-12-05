@@ -159,7 +159,11 @@ final class SearchController extends Notifier<SearchState> {
   }
 
   /// Searches [query] from its first page; a blank query clears the search.
-  Future<void> search(String query) {
+  ///
+  /// [target] pins the target for embedders whose surface shows one target's
+  /// results only (the popular page's inline search shows room cards): the
+  /// viewer's remembered tab must not decide what an embedded feed runs.
+  Future<void> search(String query, {LiveSearchTarget? target}) {
     _ensureToken++;
     final word = query.trim();
     if (word.isEmpty) {
@@ -169,7 +173,7 @@ final class SearchController extends Notifier<SearchState> {
       state = _initial(state.target);
       return Future.value();
     }
-    return _load(query: word, target: state.target, page: 1);
+    return _load(query: word, target: target ?? state.target, page: 1);
   }
 
   /// Loads the next page of the current query when one is left.
@@ -691,6 +695,23 @@ const String kSearchAllPlatforms = 'all';
 final class SearchSiteController extends Notifier<String> {
   @override
   String build() {
+    try {
+      final stored = StoragePrefs.getString('browse.search.site');
+      if (stored != null &&
+          (stored == kSearchAllPlatforms || ref.read(sitesProvider).all.any((site) => site.manifest.id == stored))) {
+        return stored;
+      }
+    } on Object {
+      // Storage never opened: the default stands.
+    }
+    return kSearchAllPlatforms;
+  }
+
+  /// The scope the stored preference names — the value a restart opens on,
+  /// validated like the build reads it. A passing surface's exit restores
+  /// the display to this without writing, so a transient another passing
+  /// surface left showing never gets persisted by the exit path.
+  String get persisted {
     try {
       final stored = StoragePrefs.getString('browse.search.site');
       if (stored != null &&

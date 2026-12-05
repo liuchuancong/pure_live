@@ -790,6 +790,10 @@ class _Translations$favorites$en extends Translations$favorites$zh_CN {
 	@override String get inlineReset => 'Clear search';
 	@override String get inlineEmptyTitle => 'No follows match';
 	@override String get inlineEmptyHint => 'Try another word, or clear the search to see every follow.';
+	@override String tagMatches({required String name, required int count}) => 'Filtering by tag “${name}”: ${count} follows';
+	@override String get tagReset => 'Clear tag filter';
+	@override String get tagEmptyTitle => 'No follows carry this tag';
+	@override String get tagEmptyHint => 'Pick another tag, or clear the filter to see every follow.';
 	@override String get refreshPassFailed => 'Couldn\'t refresh follows. Try again later.';
 	@override String get followFailed => 'Couldn\'t update the follow';
 }
@@ -2944,6 +2948,10 @@ class _Translations$search$en extends Translations$search$zh_CN {
 	@override String get webSearchExternalFailed => 'Could not open the system browser';
 	@override String get webSearchFailed => 'The page failed to load';
 	@override String get searchFailed => 'Search failed';
+	@override String get noCapability => 'This platform has no native search';
+	@override String get targetUnsupported => 'This platform does not offer this result type';
+	@override String get timedOut => 'The search timed out. Try again later.';
+	@override String get everyPlatformFailed => 'Every platform failed. Check your network and try again.';
 	@override String get sort => 'Sort';
 	@override String get sortSmart => 'Smart: live → audience → followers';
 	@override String get sortPlatform => 'Platform order first';
@@ -6017,6 +6025,10 @@ extension on TranslationsEn {
 			'favorites.inlineReset' => 'Clear search',
 			'favorites.inlineEmptyTitle' => 'No follows match',
 			'favorites.inlineEmptyHint' => 'Try another word, or clear the search to see every follow.',
+			'favorites.tagMatches' => ({required String name, required int count}) => 'Filtering by tag “${name}”: ${count} follows',
+			'favorites.tagReset' => 'Clear tag filter',
+			'favorites.tagEmptyTitle' => 'No follows carry this tag',
+			'favorites.tagEmptyHint' => 'Pick another tag, or clear the filter to see every follow.',
 			'favorites.refreshPassFailed' => 'Couldn\'t refresh follows. Try again later.',
 			'favorites.followFailed' => 'Couldn\'t update the follow',
 			'history.emptyTitle' => 'No watch history yet',
@@ -6221,12 +6233,12 @@ extension on TranslationsEn {
 			'hongguo.sleepAfter' => ({required Object minutes}) => 'In ${minutes} min',
 			'hongguo.sleepMinutes' => ({required Object count}) => '${count} min left',
 			'hongguo.sleepThisEpisode' => 'After this episode',
+			_ => null,
+		} ?? switch (path) {
 			'hongguo.sleepAfterEpisodes' => ({required Object count}) => 'After ${count} more',
 			'hongguo.sleepEpisodes' => ({required Object count}) => '${count} episodes left',
 			'hongguo.sleepStopped' => 'Sleep timer stopped playback · position saved · press play to continue',
 			'hongguo.retryNow' => 'Retry now',
-			_ => null,
-		} ?? switch (path) {
 			'hongguo.retryLower' => ({required Object height}) => 'Try ${height}P',
 			'hongguo.backToEpisodes' => 'Back to episodes',
 			'hongguo.stopAutoRetry' => 'Stop auto-retry',
@@ -6735,12 +6747,12 @@ extension on TranslationsEn {
 			'music.settingsPlayback' => 'Source and playback',
 			'music.settingsList' => 'Lists',
 			'music.settingsInterface' => 'Interface',
+			_ => null,
+		} ?? switch (path) {
 			'music.uiBlurredBackdrop' => 'Blurred backdrop',
 			'music.uiBlurredBackdropDesc' => 'Paint the player page over the playing song\'s cover, blown up and blurred',
 			'music.playerMode' => 'Default player mode',
 			'music.playerModeDesc' => 'How the player page opens: the cover card, or the words alone. The player page switches it any time.',
-			_ => null,
-		} ?? switch (path) {
 			'music.playerModeSwitch' => 'Player mode',
 			'music.playerModeStandard' => 'Standard',
 			'music.playerModeCover' => 'Cover',
@@ -7249,12 +7261,12 @@ extension on TranslationsEn {
 			'music.eqFxVocalDesc' => 'presence lift at 3 kHz with a mud cut at 300 Hz.',
 			'music.eqFxWidth' => 'Stereo width',
 			'music.eqFxWidthDesc' => 'stereotools raises the side level, keeping the centre intact.',
+			_ => null,
+		} ?? switch (path) {
 			'music.eqFxSurround' => 'Surround',
 			'music.eqFxSurroundDesc' => 'haas pseudo-surround from a small cross delay.',
 			'music.eqFxDynamics' => 'Compression & limiter',
 			'music.eqFxDynamicsDesc' => 'acompressor evens the peaks, alimiter guards the output.',
-			_ => null,
-		} ?? switch (path) {
 			'music.eqFxReverb' => 'Reverb',
 			'music.eqFxReverbDesc' => 'aecho echo layering lays down a room\'s reverb tail.',
 			'music.eqFxPanner' => '3D surround',
@@ -7763,12 +7775,12 @@ extension on TranslationsEn {
 			'recorder.startNowStarted' => 'Recording started',
 			'recorder.startNowOffline' => 'The room is not live',
 			'recorder.startNowNoStream' => 'No recordable line',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.startNowTimeout' => 'Reading the stream timed out',
 			'recorder.startNowFailed' => ({required Object error}) => 'Could not start recording: ${error}',
 			'recorder.cacheBusy' => 'A recording is in progress (possibly in another window); the cache will not be cleared or trimmed now.',
 			'recorder.cacheOtherRoot' => 'A take is still writing to the old folder; this page\'s size, clear and automatic trimming cover the current folder only.',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.searchHint' => 'Search tasks and rooms',
 			'recorder.addTitle' => 'Add recording',
 			'recorder.addBodyLive' => ({required String title}) => '“${title}” is live. Start recording now?',
@@ -8062,6 +8074,10 @@ extension on TranslationsEn {
 			'search.webSearchExternalFailed' => 'Could not open the system browser',
 			'search.webSearchFailed' => 'The page failed to load',
 			'search.searchFailed' => 'Search failed',
+			'search.noCapability' => 'This platform has no native search',
+			'search.targetUnsupported' => 'This platform does not offer this result type',
+			'search.timedOut' => 'The search timed out. Try again later.',
+			'search.everyPlatformFailed' => 'Every platform failed. Check your network and try again.',
 			'search.sort' => 'Sort',
 			'search.sortSmart' => 'Smart: live → audience → followers',
 			'search.sortPlatform' => 'Platform order first',
@@ -8273,6 +8289,8 @@ extension on TranslationsEn {
 			'settings.themeColorPresets' => 'Presets',
 			'settings.themeColorCustom' => 'Custom colour',
 			'settings.themeColorHex' => 'Hex colour',
+			_ => null,
+		} ?? switch (path) {
 			'settings.themeColorHexInvalid' => 'Enter a 6- or 8-digit hex colour, such as #2196F3.',
 			'settings.themeColorHue' => 'Hue',
 			'settings.themeColorSaturation' => 'Saturation and brightness',
@@ -8281,8 +8299,6 @@ extension on TranslationsEn {
 			'settings.seedGraphite' => 'Graphite',
 			'settings.seedOxblood' => 'Oxblood',
 			'settings.seedForest' => 'Forest',
-			_ => null,
-		} ?? switch (path) {
 			'settings.seedIndigo' => 'Indigo',
 			'settings.corners' => 'Corners',
 			'settings.cornersStandard' => 'Standard',
@@ -8787,6 +8803,8 @@ extension on TranslationsEn {
 			'settings.videoSyncDisplayVdrop' => 'Display clock + vdrop',
 			'settings.videoSyncDisplayDesync' => 'Display clock + desync',
 			'settings.videoSyncDesync' => 'Desync (debug)',
+			_ => null,
+		} ?? switch (path) {
 			'settings.interpolation' => 'Motion interpolation',
 			'settings.interpolationDesc' => 'With display resampling, pans look smoother.',
 			'settings.scaleKernel' => 'Scale kernel',
@@ -8795,8 +8813,6 @@ extension on TranslationsEn {
 			'settings.scaleEwaLanczosSharp' => 'EWA Lanczos Sharp (sharpest, heavy)',
 			'settings.scaleEwaLanczos4Sharpest' => 'EWA Lanczos 4 Sharpest (with interpolation)',
 			'settings.scaleEwaLanczos' => 'EWA Lanczos',
-			_ => null,
-		} ?? switch (path) {
 			'settings.scaleSpline36' => 'Spline36',
 			'settings.scaleSpline16' => 'Spline16 (fast)',
 			'settings.scaleCatmullRom' => 'Catmull-Rom',
@@ -9301,6 +9317,8 @@ extension on TranslationsEn {
 			'settings.twitchLegacyLanguages' => 'Chinese + Korean',
 			'settings.twitchLanguagesHint' => 'Filter the Twitch popular and category directories by broadcaster language.',
 			'settings.twitchLanguage_zh' => 'Chinese',
+			_ => null,
+		} ?? switch (path) {
 			'settings.twitchLanguage_en' => 'English',
 			'settings.twitchLanguage_ko' => 'Korean',
 			'settings.twitchLanguage_ja' => 'Japanese',
@@ -9309,8 +9327,6 @@ extension on TranslationsEn {
 			'settings.twitchLanguage_de' => 'German',
 			'settings.twitchLanguage_fr' => 'French',
 			'settings.twitchLanguage_ru' => 'Russian',
-			_ => null,
-		} ?? switch (path) {
 			'settings.twitchLanguage_it' => 'Italian',
 			'settings.twitchLanguage_th' => 'Thai',
 			'settings.twitchLanguage_vi' => 'Vietnamese',
@@ -9815,6 +9831,8 @@ extension on TranslationsEn {
 			'vod.episodes' => 'Episodes',
 			'vod.following' => 'Following',
 			'vod.pictureOnly' => 'Picture only',
+			_ => null,
+		} ?? switch (path) {
 			'vod.sort' => 'Sort',
 			'vod.sortTotalrank' => 'Relevance',
 			'vod.sortClick' => 'Most played',
@@ -9823,8 +9841,6 @@ extension on TranslationsEn {
 			'vod.sortStow' => 'Most favourited',
 			'vod.duration' => 'Length',
 			'vod.durationAny' => 'Any length',
-			_ => null,
-		} ?? switch (path) {
 			'vod.durationUnder10' => 'Under 10 min',
 			'vod.duration10to30' => '10–30 min',
 			'vod.duration30to60' => '30–60 min',

@@ -2132,6 +2132,18 @@ class Translations$favorites$zh_CN {
 	/// zh-CN: '换个关键词试试，或清除搜索查看全部关注。'
 	String get inlineEmptyHint => '换个关键词试试，或清除搜索查看全部关注。';
 
+	/// zh-CN: '按标签「{name: String}」筛选：{count: int} 个关注'
+	String tagMatches({required String name, required int count}) => '按标签「${name}」筛选：${count} 个关注';
+
+	/// zh-CN: '清除标签筛选'
+	String get tagReset => '清除标签筛选';
+
+	/// zh-CN: '该标签下没有关注'
+	String get tagEmptyTitle => '该标签下没有关注';
+
+	/// zh-CN: '换一个标签，或清除标签筛选查看全部关注。'
+	String get tagEmptyHint => '换一个标签，或清除标签筛选查看全部关注。';
+
 	/// zh-CN: '关注刷新失败，请稍后重试'
 	String get refreshPassFailed => '关注刷新失败，请稍后重试';
 
@@ -8359,6 +8371,18 @@ class Translations$search$zh_CN {
 
 	/// zh-CN: '搜索失败'
 	String get searchFailed => '搜索失败';
+
+	/// zh-CN: '该平台不支持站内搜索'
+	String get noCapability => '该平台不支持站内搜索';
+
+	/// zh-CN: '该平台不支持这类搜索结果'
+	String get targetUnsupported => '该平台不支持这类搜索结果';
+
+	/// zh-CN: '搜索超时，请稍后重试'
+	String get timedOut => '搜索超时，请稍后重试';
+
+	/// zh-CN: '所有平台都搜索失败，请检查网络后重试'
+	String get everyPlatformFailed => '所有平台都搜索失败，请检查网络后重试';
 
 	/// zh-CN: '排序'
 	String get sort => '排序';
@@ -15760,6 +15784,10 @@ extension on Translations {
 			'favorites.inlineReset' => '清除搜索',
 			'favorites.inlineEmptyTitle' => '没有匹配的关注',
 			'favorites.inlineEmptyHint' => '换个关键词试试，或清除搜索查看全部关注。',
+			'favorites.tagMatches' => ({required String name, required int count}) => '按标签「${name}」筛选：${count} 个关注',
+			'favorites.tagReset' => '清除标签筛选',
+			'favorites.tagEmptyTitle' => '该标签下没有关注',
+			'favorites.tagEmptyHint' => '换一个标签，或清除标签筛选查看全部关注。',
 			'favorites.refreshPassFailed' => '关注刷新失败，请稍后重试',
 			'favorites.followFailed' => '关注操作失败',
 			'history.emptyTitle' => '还没有观看记录',
@@ -15964,12 +15992,12 @@ extension on Translations {
 			'hongguo.sleepAfter' => ({required Object minutes}) => '${minutes} 分钟后',
 			'hongguo.sleepMinutes' => ({required Object count}) => '${count} 分钟后',
 			'hongguo.sleepThisEpisode' => '本集播完',
+			_ => null,
+		} ?? switch (path) {
 			'hongguo.sleepAfterEpisodes' => ({required Object count}) => '再播完 ${count} 集',
 			'hongguo.sleepEpisodes' => ({required Object count}) => '再播完 ${count} 集',
 			'hongguo.sleepStopped' => '定时停止已生效 · 观看位置已保存 · 按播放可继续',
 			'hongguo.retryNow' => '立即重试',
-			_ => null,
-		} ?? switch (path) {
 			'hongguo.retryLower' => ({required Object height}) => '尝试 ${height}P',
 			'hongguo.backToEpisodes' => '返回选集',
 			'hongguo.stopAutoRetry' => '停止自动重试',
@@ -16478,12 +16506,12 @@ extension on Translations {
 			'music.settingsPlayback' => '音源与播放',
 			'music.settingsList' => '列表',
 			'music.settingsInterface' => '界面设置',
+			_ => null,
+		} ?? switch (path) {
 			'music.uiBlurredBackdrop' => '播放页模糊背景',
 			'music.uiBlurredBackdropDesc' => '播放详情页以当前歌曲的封面放大模糊作为背景',
 			'music.playerMode' => '默认播放器模式',
 			'music.playerModeDesc' => '播放页打开时舞台的样子：封面卡片，或只让歌词占满舞台；播放页里可以随时切换。',
-			_ => null,
-		} ?? switch (path) {
 			'music.playerModeSwitch' => '播放器模式',
 			'music.playerModeStandard' => '标准',
 			'music.playerModeCover' => '封面',
@@ -16992,12 +17020,12 @@ extension on Translations {
 			'music.eqFxVocalDesc' => '3 kHz 人声凸起，同时收 300 Hz 浑浊段。',
 			'music.eqFxWidth' => '立体声拓宽',
 			'music.eqFxWidthDesc' => 'stereotools 抬高侧声道电平，中央声像不动。',
+			_ => null,
+		} ?? switch (path) {
 			'music.eqFxSurround' => '环境声场',
 			'music.eqFxSurroundDesc' => 'haas 交叉延迟伪环绕。',
 			'music.eqFxDynamics' => '动态压缩与限幅',
 			'music.eqFxDynamicsDesc' => 'acompressor 平滑峰值，alimiter 守住输出上限。',
-			_ => null,
-		} ?? switch (path) {
 			'music.eqFxReverb' => '混响',
 			'music.eqFxReverbDesc' => 'aecho 回声叠加，铺出房间混响尾音。',
 			'music.eqFxPanner' => '3D 环绕',
@@ -17506,12 +17534,12 @@ extension on Translations {
 			'recorder.startNowStarted' => '已开始录制',
 			'recorder.startNowOffline' => '直播间未开播',
 			'recorder.startNowNoStream' => '没有可录制的线路',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.startNowTimeout' => '读取直播流超时',
 			'recorder.startNowFailed' => ({required Object error}) => '无法开始录制：${error}',
 			'recorder.cacheBusy' => '有录制任务正在进行（可能在另一个窗口），缓存不会被清理或自动裁剪。',
 			'recorder.cacheOtherRoot' => '另有录制正在旧目录进行；本页的统计、清理与自动裁剪只针对当前目录。',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.searchHint' => '搜索任务与直播间',
 			'recorder.addTitle' => '添加录制',
 			'recorder.addBodyLive' => ({required String title}) => '「${title}」正在直播，立即开始录制？',
@@ -17805,6 +17833,10 @@ extension on Translations {
 			'search.webSearchExternalFailed' => '无法打开系统浏览器',
 			'search.webSearchFailed' => '页面加载失败',
 			'search.searchFailed' => '搜索失败',
+			'search.noCapability' => '该平台不支持站内搜索',
+			'search.targetUnsupported' => '该平台不支持这类搜索结果',
+			'search.timedOut' => '搜索超时，请稍后重试',
+			'search.everyPlatformFailed' => '所有平台都搜索失败，请检查网络后重试',
 			'search.sort' => '排序',
 			'search.sortSmart' => '综合：直播→观众→粉丝',
 			'search.sortPlatform' => '平台优先：按主页顺序',
@@ -18016,6 +18048,8 @@ extension on Translations {
 			'settings.themeColorPresets' => '预设颜色',
 			'settings.themeColorCustom' => '自定义颜色',
 			'settings.themeColorHex' => '十六进制颜色',
+			_ => null,
+		} ?? switch (path) {
 			'settings.themeColorHexInvalid' => '请输入 6 位或 8 位十六进制颜色，例如 #2196F3。',
 			'settings.themeColorHue' => '色相',
 			'settings.themeColorSaturation' => '饱和度与明度',
@@ -18024,8 +18058,6 @@ extension on Translations {
 			'settings.seedGraphite' => '石墨',
 			'settings.seedOxblood' => '绛红',
 			'settings.seedForest' => '森绿',
-			_ => null,
-		} ?? switch (path) {
 			'settings.seedIndigo' => '靛蓝',
 			'settings.corners' => '圆角',
 			'settings.cornersStandard' => '标准',
@@ -18530,6 +18562,8 @@ extension on Translations {
 			'settings.videoSyncDisplayVdrop' => '显示时钟 + 视频丢帧',
 			'settings.videoSyncDisplayDesync' => '显示时钟 + 不同步',
 			'settings.videoSyncDesync' => '完全不同步（调试）',
+			_ => null,
+		} ?? switch (path) {
 			'settings.interpolation' => '运动插帧',
 			'settings.interpolationDesc' => '配合显示重采样，画面平移更顺滑。',
 			'settings.scaleKernel' => '缩放算法',
@@ -18538,8 +18572,6 @@ extension on Translations {
 			'settings.scaleEwaLanczosSharp' => 'EWA Lanczos Sharp（锐利，吃 GPU）',
 			'settings.scaleEwaLanczos4Sharpest' => 'EWA Lanczos 4 Sharpest（配合插帧）',
 			'settings.scaleEwaLanczos' => 'EWA Lanczos',
-			_ => null,
-		} ?? switch (path) {
 			'settings.scaleSpline36' => 'Spline36',
 			'settings.scaleSpline16' => 'Spline16（快）',
 			'settings.scaleCatmullRom' => 'Catmull-Rom',
@@ -19044,6 +19076,8 @@ extension on Translations {
 			'settings.twitchLegacyLanguages' => '中文 + 韩语',
 			'settings.twitchLanguagesHint' => '按主播语言过滤 Twitch 热门与分区目录。',
 			'settings.twitchLanguage_zh' => '中文',
+			_ => null,
+		} ?? switch (path) {
 			'settings.twitchLanguage_en' => '英语',
 			'settings.twitchLanguage_ko' => '韩语',
 			'settings.twitchLanguage_ja' => '日语',
@@ -19052,8 +19086,6 @@ extension on Translations {
 			'settings.twitchLanguage_de' => '德语',
 			'settings.twitchLanguage_fr' => '法语',
 			'settings.twitchLanguage_ru' => '俄语',
-			_ => null,
-		} ?? switch (path) {
 			'settings.twitchLanguage_it' => '意大利语',
 			'settings.twitchLanguage_th' => '泰语',
 			'settings.twitchLanguage_vi' => '越南语',
@@ -19558,6 +19590,8 @@ extension on Translations {
 			'vod.episodes' => '选集',
 			'vod.following' => '已追',
 			'vod.pictureOnly' => '仅画面',
+			_ => null,
+		} ?? switch (path) {
 			'vod.sort' => '排序',
 			'vod.sortTotalrank' => '综合',
 			'vod.sortClick' => '播放多',
@@ -19566,8 +19600,6 @@ extension on Translations {
 			'vod.sortStow' => '收藏多',
 			'vod.duration' => '时长',
 			'vod.durationAny' => '全部时长',
-			_ => null,
-		} ?? switch (path) {
 			'vod.durationUnder10' => '10 分钟以下',
 			'vod.duration10to30' => '10–30 分钟',
 			'vod.duration30to60' => '30–60 分钟',

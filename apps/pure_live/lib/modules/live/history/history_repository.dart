@@ -25,42 +25,38 @@ final class HistoryRepository {
   /// Emits after every committed change.
   Stream<void> watch() => store.watch();
 
-  /// The watched rooms, newest watch first.
-  List<LiveRoom> list() => [for (final (room, _) in entries()) room];
-
   /// The watched rooms with their watch moments, newest watch first — the
   /// page groups them by day (the reference's history sections). The
   /// moments answer in the viewer's own timezone: the stored text is UTC,
   /// and a day cut from the UTC fields puts the after-midnight watches of
-  /// a Shanghai evening under yesterday.
+  /// a Shanghai evening under yesterday. A row whose shape is not a room's
+  /// (an out-of-store writer, a damaged line) is skipped, the way the
+  /// storage layer skips undecodable lines — one bad row must not turn the
+  /// whole page into an error widget.
   List<(LiveRoom, DateTime)> entries() {
     final ordered = _newestFirst(store.entries.entries.toList());
     return [
-      for (final (entry, _) in ordered) (LiveRoom.fromJson(_jsonOf(entry.value)), _watchedAt(entry.value).toLocal()),
+      for (final (entry, _) in ordered)
+        if (_roomOf(entry.value) case final room?) (room, _watchedAt(entry.value).toLocal()),
     ];
   }
 
   /// Records a viewing of [room] that ended [at], trimming past [limit]:
   /// the stored entry moves to the top with the room as it was last seen
-  /// and the new moment.
+  /// and the new moment. A stored row that no longer parses is replaced
+  /// whole rather than merged.
   Future<void> record(LiveRoom room, DateTime at, {int limit = kHistoryLimit}) {
     final key = room.ref.identityKey;
     final stored = store.get(key);
-    final merged = stored == null ? room : LiveRoom.fromJson(_jsonOf(stored)).mergedWith(room);
+    final previous = stored == null ? null : _roomOf(stored);
+    final merged = previous == null ? room : previous.mergedWith(room);
     final json = {...merged.toJson(), 'lastWatchedAt': at.toIso8601String()};
     return store.put(key, json).then((_) => _trim(limit));
   }
 
-  /// Replaces a stored record's room with a fresher read, keeping the
-  /// moment it was watched (a refresh must not reorder the list).
-  Future<void> updateRoom(LiveRoom room) async {
-    final key = room.ref.identityKey;
-    final stored = store.get(key);
-    if (stored == null) return;
-    final watchedAt = _watchedAt(stored);
-    final merged = LiveRoom.fromJson(_jsonOf(stored)).mergedWith(room);
-    await store.put(key, {...merged.toJson(), 'lastWatchedAt': watchedAt.toIso8601String()});
-  }
+  /// Applies the cap now: a lowered limit takes effect on save, not on the
+  /// next watch.
+  Future<void> trim({int? limit}) => _trim(limit ?? kHistoryLimit);
 
   /// Replaces every stored record [rooms] carries with its fresher read,
   /// in one write: a refresh pass is one broadcast, not one per record.
@@ -71,16 +67,31 @@ final class HistoryRepository {
       final key = room.ref.identityKey;
       final stored = store.get(key);
       if (stored == null) continue;
+      final previous = _roomOf(stored);
+      if (previous == null) continue;
       final watchedAt = _watchedAt(stored);
-      final merged = LiveRoom.fromJson(_jsonOf(stored)).mergedWith(room);
+      final merged = previous.mergedWith(room);
       updates[key] = {...merged.toJson(), 'lastWatchedAt': watchedAt.toIso8601String()};
     }
     if (updates.isNotEmpty) await store.putAll(updates);
   }
 
   /// Drops the record behind [identityKey]; a room never watched is a
-  /// no-op.
-  Future<void> remove(String identityKey) => store.delete(identityKey);
+  /// no-op. [watchedShown] is the moment the card the viewer confirmed on
+  /// carried: a record watched again since then has moved on, and the
+  /// version the viewer was looking at is not theirs to delete (the clear
+  /// rule below; another window's write lands between the render and the
+  /// confirm).
+  Future<void> remove(String identityKey, {DateTime? watchedShown}) async {
+    if (watchedShown == null) {
+      await store.delete(identityKey);
+      return;
+    }
+    final stored = store.get(identityKey);
+    if (stored == null) return;
+    if (_watchedAt(stored).toUtc() != watchedShown.toUtc()) return;
+    await store.delete(identityKey);
+  }
 
   /// Drops the records of [shown] — what the page displayed when the user
   /// chose clear, moments included: an entry watched again since then has
@@ -126,9 +137,26 @@ final class HistoryRepository {
   static DateTime _watchedAt(Object? value) =>
       DateTime.tryParse(_jsonOf(value)['lastWatchedAt'] as String? ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0);
 
-  /// The storage value as the JSON the room serializer reads.
-  static Map<String, Object?> _jsonOf(Object? value) =>
-      value is Map<String, Object?> ? value : Map<String, Object?>.from(value! as Map);
+  /// The stored room, or null when the row's shape is not a room's (an
+  /// out-of-store writer, a damaged line): callers skip it, the way the
+  /// storage layer skips undecodable lines.
+  static LiveRoom? _roomOf(Object? value) {
+    try {
+      return LiveRoom.fromJson(_jsonOf(value));
+    } on Object {
+      return null;
+    }
+  }
+
+  /// The storage value as the JSON the room serializer reads; a value that
+  /// is no map at all (null, a list) reads as an empty row, so the room
+  /// parser and the watch moment fall back instead of throwing past the
+  /// page's own error handling.
+  static Map<String, Object?> _jsonOf(Object? value) => switch (value) {
+    final Map<String, Object?> value => value,
+    final Map<dynamic, dynamic> value => Map<String, Object?>.from(value),
+    _ => const {},
+  };
 }
 
 /// The history repository (one namespace, one process).
@@ -186,6 +214,14 @@ class HistoryController extends Notifier<HistoryState> {
     await repository.record(room, DateTime.now().toUtc(), limit: ref.read(historyLimitProvider));
   }
 
+  /// Applies the cap the settings chose right away (the limit dialog's
+  /// save): a lowered cap must not wait for the next watch to take effect.
+  Future<void> trimTo(int limit) async {
+    final repository = ref.read(historyRepositoryProvider).value;
+    if (repository == null) return;
+    await repository.trim(limit: limit);
+  }
+
   /// Re-reads [rooms] through each platform's refresh capability, keeping
   /// the watch moments; answers how many could not be refreshed. The pass
   /// runs a worker pool — one slow platform occupies its slot, not the
@@ -233,11 +269,12 @@ class HistoryController extends Notifier<HistoryState> {
     return failed;
   }
 
-  /// Drops one record.
-  Future<void> remove(String identityKey) async {
+  /// Drops one record: [watchedShown] is the moment the confirmed card
+  /// carried; a record watched again since then stays (the clear rule).
+  Future<void> remove(String identityKey, {DateTime? watchedShown}) async {
     final repository = ref.read(historyRepositoryProvider).value;
     if (repository == null) return;
-    await repository.remove(identityKey);
+    await repository.remove(identityKey, watchedShown: watchedShown);
   }
 
   /// Drops the records the page showed, moments included: a record watched

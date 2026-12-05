@@ -3,7 +3,7 @@ import 'dart:convert' show jsonDecode, jsonEncode;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:live_sites/live_sites.dart' show LiveSite;
+import 'package:live_sites/live_sites.dart' show LiveSite, LiveSiteError, LiveSiteUnsupported;
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 
 import 'package:pure_live/l10n/translations.dart';
@@ -74,6 +74,21 @@ final class SearchExcludedController extends Notifier<Set<String>> {
 
 /// The platforms left out of "all".
 final searchExcludedProvider = NotifierProvider<SearchExcludedController, Set<String>>(SearchExcludedController.new);
+
+/// The search's failure words. This app's own verdicts — the capability
+/// refusal, the request window, the "all" scope's empty answer — read as
+/// sentences; the platform's own answers stay as they came (the same rule
+/// the popular feed's `_feedFailureText` runs under). Every surface that
+/// shows `search.error` shares this one mapping.
+String? searchFailureText(Translations t, LiveSiteError? error) {
+  if (error == null) return null;
+  final message = error.message;
+  if (error is LiveSiteUnsupported && message == 'no search capability') return t.search.noCapability;
+  if (error is LiveSiteUnsupported && message.startsWith('search target ')) return t.search.targetUnsupported;
+  if (message == 'search timed out') return t.search.timedOut;
+  if (message == 'every platform failed') return t.search.everyPlatformFailed;
+  return message;
+}
 
 /// Opens the search-scope panel: what every platform finds, and which ones
 /// "all" searches, domestic and overseas apart, with "domestic only" and

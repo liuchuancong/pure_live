@@ -127,7 +127,16 @@ final class _WebSearchPageState extends ConsumerState<WebSearchPage> {
           },
           onUrlChange: (change) {
             final url = change.url;
-            if (mounted && url != null) setState(() => _currentUrl = url);
+            if (!mounted || url == null) return;
+            // An SPA hop never fires the page callbacks: the recognized-room
+            // bar left up would point at a page the viewer has already left,
+            // and the next back press would spend itself dismissing it.
+            final stale = _found != null && url != _currentUrl;
+            setState(() {
+              _currentUrl = url;
+              if (stale) _found = null;
+            });
+            if (stale) _detect++;
           },
           onWebResourceError: (error) {
             if (!mounted || !(error.isForMainFrame ?? true)) return;
@@ -308,9 +317,11 @@ final class _WebSearchPageState extends ConsumerState<WebSearchPage> {
     final initial = widget.request?.uri.toString();
     if (url == initial || !url.startsWith('http')) return;
     final generation = ++_detect;
-    await ref.read(linkToolProvider.notifier).resolve(url);
+    // This run's own answer, not the shared state after the await: another
+    // surface's resolve (a search page's debounce still pending under this
+    // route) would otherwise stand in for the page the viewer is on.
+    final room = await ref.read(linkToolProvider.notifier).resolve(url);
     if (!mounted || generation != _detect || _currentUrl != url) return;
-    final room = ref.read(linkToolProvider).resolved;
     if (room == null || _dismissedRooms.contains('${room.platform}/${room.roomId}')) return;
     // A host with no native TLS channel cannot open this platform's room
     // natively; the web page itself is where the viewer watches it.

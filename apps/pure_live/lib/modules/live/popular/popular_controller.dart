@@ -28,9 +28,6 @@ typedef PopularFeedState = ({
   LiveSiteError? error,
 });
 
-/// The page a feed is showing — the desktop pager's number.
-int pageOf(PopularFeedState feed) => feed.page;
-
 /// The pages the pager may offer: every locally available slice, plus one
 /// while the platform may still have more.
 int pageCountOf(PopularFeedState feed) =>
@@ -93,7 +90,10 @@ final class PopularCatalogController extends Notifier<Map<String, PopularFeedSta
       // A catalogue that shrank cannot strand the viewer past its last
       // page: the pager clamps its own number, but the slice is taken from
       // the rooms here, and an unclamped page would land on an empty one.
-      final page = math.min(feed.page, pageCountOf(_with(feed, rooms: visible, hidden: full.length - visible.length)));
+      // The clamp measures the visible list, not the pager's offer —
+      // `roomPageCount` pads with the walk's `hasMore`, which would leave
+      // the number where it stood.
+      final page = math.min(feed.page, roomLastPage(visible.length, feed.pageSize));
       state = {...state, platform: _with(feed, rooms: visible, hidden: full.length - visible.length, page: page)};
     }
   }
@@ -155,7 +155,10 @@ final class PopularCatalogController extends Notifier<Map<String, PopularFeedSta
   Future<void> loadPage(String platform, int page) async {
     final feed = feedOf(platform);
     if (page < 1 || feed.loading) return;
-    final held = _accumulated(platform).length;
+    // The screen slices the visible list, so the ask is measured in it too:
+    // a page the catalogue covers only with hidden rooms must clamp, not
+    // sit on an empty slice.
+    final held = feed.rooms.length;
     final target = page * feed.pageSize;
     if (held >= target || !feed.hasMore) {
       final last = roomLastPage(held, feed.pageSize);
@@ -171,7 +174,9 @@ final class PopularCatalogController extends Notifier<Map<String, PopularFeedSta
   Future<void> resize(String platform, int pageSize) async {
     final feed = feedOf(platform);
     if (pageSize < 1 || feed.pageSize == pageSize || feed.loading) return;
-    final held = _accumulated(platform).length;
+    // Measured in the visible list, like the slice the screen takes: hidden
+    // rooms must not keep the keep-first-room page on an empty grid.
+    final held = feed.rooms.length;
     final first = (feed.page - 1) * feed.pageSize;
     final requested = first ~/ pageSize + 1;
     final last = roomLastPage(held, pageSize);
@@ -323,7 +328,11 @@ final class PopularCatalogController extends Notifier<Map<String, PopularFeedSta
         if (_playable(room)) room,
     ];
     final last = roomLastPage(visible.length, pageSize);
-    final shown = walk.hasMore ? page : math.min(page, last);
+    // The screen slices the visible list: a page it cannot fill stays out
+    // of the number even when the walk may have more — the progress steps
+    // already clamp this way, and the terminal publish must not lift the
+    // number back over an empty slice.
+    final shown = math.min(page, last);
     state = {
       ...state,
       platform: (
@@ -391,11 +400,8 @@ final class PopularSiteController extends Notifier<String> {
     }
   }
 
-  /// The shown platform.
-  String get selected => state;
-
   /// Moves the shown platform, writing the choice through.
-  set selected(String id) {
+  void select(String id) {
     state = id;
     unawaited(_persist(id));
   }

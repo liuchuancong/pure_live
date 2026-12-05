@@ -41,7 +41,6 @@ import 'package:pure_live/modules/live/areas/controllers/areas_controller.dart' 
 import 'package:pure_live/modules/live/favorites/favorites.dart';
 import 'package:pure_live/modules/live/recorder/recorder.dart';
 import 'package:pure_live/modules/live/search/search.dart';
-import 'package:pure_live/modules/live/search/search_scope.dart' show searchExcludedProvider;
 import 'package:pure_live/modules/live/shield/shield.dart';
 import 'package:pure_live/modules/music/controller/browse/music_source_swaps.dart' show musicSourceSwapsProvider;
 import 'package:pure_live/modules/music/controller/playback/eq/music_eq_config.dart' show musicEqProvider;

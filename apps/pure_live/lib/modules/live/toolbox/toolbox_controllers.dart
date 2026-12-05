@@ -57,18 +57,21 @@ final class LinkToolController extends Notifier<LinkToolState> {
   LinkToolState build() => (resolving: false, resolved: null, failure: null);
 
   /// Resolves [text] into a room: the first platform whose resolver owns
-  /// the link wins; when none does, the state names why.
-  Future<void> resolve(String text) async {
+  /// the link wins; when none does, the state names why. Answers the room
+  /// this run found (null when none, or when a newer run replaced this one) —
+  /// a caller that reads the shared state after awaiting would otherwise
+  /// take a later run's answer for its own.
+  Future<ResolvedRoom?> resolve(String text) async {
     final generation = ++_generation;
     final link = text.trim();
     if (link.isEmpty) {
       state = (resolving: false, resolved: null, failure: LinkToolFailure.empty);
-      return;
+      return null;
     }
     final uri = linkUriOf(link);
     if (uri == null) {
       state = (resolving: false, resolved: null, failure: LinkToolFailure.unsupported);
-      return;
+      return null;
     }
     state = (resolving: true, resolved: null, failure: null);
     var sawTrouble = false;
@@ -76,7 +79,7 @@ final class LinkToolController extends Notifier<LinkToolState> {
     ResolvedRoom? found;
     final budget = Stopwatch()..start();
     for (final site in ref.read(sitesProvider).all) {
-      if (generation != _generation) return;
+      if (generation != _generation) return null;
       if (budget.elapsed >= _parseBudget) {
         sawTimeout = true;
         break;
@@ -107,10 +110,10 @@ final class LinkToolController extends Notifier<LinkToolState> {
       }
       if (found != null) break;
     }
-    if (generation != _generation) return;
+    if (generation != _generation) return null;
     if (found != null) {
       state = (resolving: false, resolved: found, failure: null);
-      return;
+      return found;
     }
     state = (
       resolving: false,
@@ -121,6 +124,7 @@ final class LinkToolController extends Notifier<LinkToolState> {
           ? LinkToolFailure.failed
           : LinkToolFailure.unsupported,
     );
+    return null;
   }
 
   /// Forgets the last result, keeping the field's text the page owns.

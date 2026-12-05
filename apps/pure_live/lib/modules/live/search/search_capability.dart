@@ -60,12 +60,6 @@ final class SearchCapability {
 
   /// Whether the app can search the platform itself.
   bool get native => coverage != SearchCoverage.webOnly && coverage != SearchCoverage.unavailable;
-
-  /// Whether results can include offline rooms.
-  bool get mayIncludeOffline =>
-      coverage == SearchCoverage.liveAndOffline ||
-      coverage == SearchCoverage.channelLookup ||
-      coverage == SearchCoverage.roomLookup;
 }
 
 /// The abilities of every platform, ported from the reference's table; a

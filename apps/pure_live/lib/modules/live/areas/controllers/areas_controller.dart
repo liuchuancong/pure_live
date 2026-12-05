@@ -72,7 +72,7 @@ final class AreasCatalogController extends Notifier<Map<String, PlatformAreasSta
     final api = ref.read(liveCacheManagerProvider).api;
     if (useCache) {
       final cached = api.get('areas:$platform');
-      if (cached is List<LiveArea> && state.containsKey(platform)) {
+      if (cached is List<LiveArea>) {
         _answered.add(platform);
         state = {...state, platform: (areas: cached, loading: false, error: null)};
         return;
@@ -185,8 +185,8 @@ final areasInlineSearchProvider = NotifierProvider<AreasInlineSearchController, 
   AreasInlineSearchController.new,
 );
 
-/// The areas page's two views: the platform catalogue, or the followed rooms
-/// grouped by area.
+/// The areas page's two views: the platform catalogue, or the followed
+/// areas' own wall.
 enum AreasView { platform, followed }
 
 /// The areas view, readable above the page: a phone's top bar offers the more

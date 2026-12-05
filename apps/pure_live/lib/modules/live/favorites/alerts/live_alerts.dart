@@ -229,14 +229,32 @@ final class _LiveAlertWatcherState extends ConsumerState<LiveAlertWatcher> with 
     final settings = container.read(liveAlertSettingsProvider);
     if (!settings.enabled) return;
     final follows = container.read(followsProvider);
-    if (!follows.ready || follows.rooms.isEmpty) return;
+    if (!follows.ready) return;
+    if (follows.rooms.isEmpty) {
+      // The store is open and holds nothing: an empty watch file is what
+      // stops the background check from reminding rooms the viewer just
+      // unfollowed. A store still loading must not clear the file, so only
+      // the empty case writes.
+      unawaited(_writeWatch(covered: const []));
+      return;
+    }
     final covered = liveAlertRooms(follows.rooms, chosen: settings.tagIds, tags: container.read(followTagsProvider));
     if (covered.isEmpty) {
       _seeded = true;
+      // The scope narrowed to nothing (a chosen tag no room carries any
+      // more): the same empty file, for the same reason the quiet branch
+      // below lays one down.
+      unawaited(_writeWatch(covered: const []));
       return;
     }
     _checking = true;
     try {
+      // A pass the background check ran while the app was frozen left its
+      // findings in the file: take them in before asking, so a broadcast it
+      // already told of is not told again here (the adopt takes the newer
+      // states only, so this never walks the tracker back).
+      final watch = await _watchFile()?.read();
+      if (watch != null) _tracker.adopt(watch.states);
       final fresh = await container.read(followsProvider.notifier).fetchLiveStates(covered);
       if (!mounted || !container.read(liveAlertSettingsProvider).enabled) return;
       final started = _tracker.observe(fresh, quiet: quiet || !_seeded);
@@ -341,8 +359,13 @@ final class _LiveAlertWatcherState extends ConsumerState<LiveAlertWatcher> with 
     }
     final started = _tracker.observe(rooms, quiet: quiet || !_seeded);
     _seeded = true;
-    if (quiet || started.isEmpty) return;
     final covered = liveAlertRooms(rooms, chosen: settings.tagIds, tags: container.read(followTagsProvider));
+    // The pass's findings go to the file at once, announced or not: frozen
+    // before the next timed check, the background would otherwise adopt
+    // states that predate what this pass already told of (or that the
+    // viewer just watched land in the list).
+    unawaited(_writeWatch(covered: covered));
+    if (quiet || started.isEmpty) return;
     final keys = {for (final room in covered) room.ref.identityKey};
     for (final room in started) {
       if (keys.contains(room.ref.identityKey)) unawaited(_post(room));

@@ -2795,7 +2795,12 @@ final class RoomController extends Notifier<RoomState> {
   }
 
   Future<void> _recordHistory(LiveRoom room) async {
-    await ref.read(historyProvider.notifier).record(room);
+    try {
+      await ref.read(historyProvider.notifier).record(room);
+    } on Object {
+      // Best-effort persistence beside [_mergeFollowDetail]: a closed store
+      // costs the record, not the viewing.
+    }
   }
 
   /// A fresh detail also lands in the follow store: watching a room is the

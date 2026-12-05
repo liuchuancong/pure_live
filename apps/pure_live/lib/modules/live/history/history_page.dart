@@ -83,8 +83,9 @@ final class _HistoryPageState extends ConsumerState<HistoryPage> {
 
   /// Moves the handed word into the filter (the days stay as they are).
   void _takeHandoff() {
+    if (!mounted) return;
     final word = ref.read(historySearchHandoffProvider.notifier).take();
-    if (word == null || word.isEmpty || !mounted) return;
+    if (word == null || word.isEmpty) return;
     _setFilter((query: word, from: _filter.from, to: _filter.to));
   }
 
@@ -363,7 +364,7 @@ final class _HistoryPageState extends ConsumerState<HistoryPage> {
   Widget _historyCard(BuildContext context, LiveRoom room, {required DateTime watchedAt, bool listRow = false}) {
     final t = context.t;
     void open() => unawaited(openRoom(context, platform: room.ref.platform, roomId: room.ref.roomId, room: room));
-    final remove = _busy ? null : () => unawaited(_remove(room));
+    final remove = _busy ? null : () => unawaited(_remove(room, watchedAt));
     return RoomCardMenu(
       room: room,
       onOpen: open,
@@ -494,8 +495,10 @@ final class _HistoryPageState extends ConsumerState<HistoryPage> {
     }
   }
 
-  /// Removes [room] after asking; a record watched again since stays.
-  Future<void> _remove(LiveRoom room) async {
+  /// Removes [room]'s record after asking; [watchedAt] is the moment the
+  /// confirmed card carried, so a record watched again since stays — the
+  /// same guard the clear-all runs.
+  Future<void> _remove(LiveRoom room, DateTime watchedAt) async {
     if (_busy) return;
     final t = context.t;
     final confirmed = await showAppConfirm(
@@ -507,7 +510,10 @@ final class _HistoryPageState extends ConsumerState<HistoryPage> {
       destructive: true,
     );
     if (!confirmed || !mounted) return;
-    await _runChange(() => ref.read(historyProvider.notifier).remove(room.ref.identityKey), done: t.history.deleteDone);
+    await _runChange(
+      () => ref.read(historyProvider.notifier).remove(room.ref.identityKey, watchedShown: watchedAt),
+      done: t.history.deleteDone,
+    );
   }
 
   /// Removes the records the page shows — all of them, or the filter's
@@ -543,7 +549,13 @@ final class _HistoryPageState extends ConsumerState<HistoryPage> {
     final saved = await showHistoryLimitDialog(
       context,
       limit: ref.read(historyLimitProvider),
-      save: (limit) => ref.read(historyLimitProvider.notifier).setLimit(limit),
+      // The cap applies on save: the records past it leave now, not on the
+      // next watch — a lowered limit that keeps showing 1000 entries reads
+      // as if the save failed.
+      save: (limit) async {
+        await ref.read(historyLimitProvider.notifier).setLimit(limit);
+        await ref.read(historyProvider.notifier).trimTo(limit);
+      },
     );
     if (!mounted || saved == null) return;
     showDsToast(

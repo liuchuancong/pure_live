@@ -9,6 +9,7 @@ import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/live/popular/room_card.dart' show RoomCard;
 import 'package:pure_live/modules/live/search/search_controller.dart';
+import 'package:pure_live/modules/live/search/search_scope.dart';
 import 'package:pure_live/shared/shared.dart';
 
 /// Opens the room search picker: the toolbar's word searched across every
@@ -50,13 +51,9 @@ final class _RoomSearchPickerPanelState extends ConsumerState<_RoomSearchPickerP
   late final TextEditingController _field = TextEditingController(text: widget.query);
   final ScrollController _scroll = ScrollController();
 
-  /// The scope the app was showing before the picker forced "all": the
-  /// picker's scope is this session's choice, and a picker passing by must
-  /// not write the persisted preference over the viewer's own. The writer
-  /// and the viewer's own scope are captured while the panel is alive;
-  /// `ref` is refused by the time dispose runs.
+  /// The scope writer the panel talks to; `ref` is refused by the time
+  /// dispose runs, so the notifier is captured while the panel is alive.
   late final SearchSiteController _scopeNotifier = ref.read(searchSiteIdProvider.notifier);
-  late final String _savedScope = _scopeNotifier.selected;
 
   @override
   void initState() {
@@ -74,10 +71,14 @@ final class _RoomSearchPickerPanelState extends ConsumerState<_RoomSearchPickerP
 
   @override
   void dispose() {
-    // The restore writes provider state, refused during teardown; the
-    // write re-checks the scope after the frame instead.
+    // The restore moves provider state, refused during teardown; it runs
+    // after the frame. It puts back the *persisted* choice transiently —
+    // restoring the value another surface happened to be showing (the
+    // popular page's inline search leaves transients too) would write that
+    // transient through on exit, and this panel must not persist anything.
     Timer.run(() {
-      if (_savedScope != _scopeNotifier.selected) _scopeNotifier.selected = _savedScope;
+      final stored = _scopeNotifier.persisted;
+      if (_scopeNotifier.selected != stored) _scopeNotifier.showTransient(stored);
     });
     _field.dispose();
     _scroll.dispose();
@@ -103,6 +104,9 @@ final class _RoomSearchPickerPanelState extends ConsumerState<_RoomSearchPickerP
     final t = context.t;
     final search = ref.watch(searchProvider);
     final scope = ref.watch(searchSiteIdProvider);
+    // The app's own verdicts read as sentences; the platforms' answers stay
+    // as they came (the search page's empty state runs the same mapping).
+    final failureText = searchFailureText(t, search.error);
     final settings = ref.watch(browseSettingsProvider);
     // The platform-display choice is a browse-wide choice: a switched-off
     // platform is not offered as a scope here either. The search page's own
@@ -168,7 +172,7 @@ final class _RoomSearchPickerPanelState extends ConsumerState<_RoomSearchPickerP
               crossSpacing: settings.crossSpacing,
               mainSpacing: settings.mainSpacing,
               padding: const EdgeInsets.fromLTRB(DsSpace.s4, DsSpace.s4, DsSpace.s4, DsSpace.s16),
-              error: search.error?.message,
+              error: failureText,
               onRetry: () => unawaited(ref.read(searchProvider.notifier).retry()),
               emptyIcon: DsIcons.searchX,
               emptyTitle: t.search.noResultsTitle,

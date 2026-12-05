@@ -2,9 +2,118 @@
 
 > 每 20 分钟一轮、按 A–G 队列循环：A music · B live(popular/favorites/history/areas/search) ·
 > C live(multiview/recorder/room)+iptv · D vod+huya · E hongguo+bilimusic ·
-> F layouts/settings/公共组件 · G 复检收口。只保留最近有效记录：第四循环 A–D 在案，
+> F layouts/settings/公共组件 · G 复检收口。只保留最近有效记录：第五循环 B 在案，第四循环 A–D 在案，
 > 第三循环 A–G 七轮全文在案，第二循环 A–G 均已压缩为文末摘要表；第一循环 A–G 均已压缩为摘要表
 > （明细见各自 commit 与 DEVIATIONS.md）。
+
+## 轮次 B（第五循环）：live 五子模块第五遍 — 2026-12-05
+
+提交：本条所在 commit（27 文件：20 dart + 4 i18n json + 3 生成 g.dart；favorites×4、search×4 共 8 新键
+与生成物系上一中断进程已落盘未提交的遗留，本轮逐键核对文案、补跑 `dart run slang` 同步后收编接线）；
+`dart analyze lib`：**No issues found!**（首轮报 5 项本轮引入 lint 当场清零：`_jsonOf` switch 显式泛型
++final、settings_refresh 冗余 import、popular setter 无 getter 改 `select()` 方法）；`dart format`
+22 文件 0 changed。
+审查方式：5 个并行只读代理分片通读 popular(2.2k)/favorites(2.7k)/history(1.4k)/areas(1.9k)/search(3.6k)
+共 ~11.8k 行 + 主会话逐项核实全部报告后实施。
+
+### 修复（P1×1、P2×8、P3×16）
+
+**popular**
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| popular_page.dart `_InlineSearchFeed._run` | **P1** 内联搜索只钉 scope 不钉 target：`search()` 透传搜索页记忆的持久化 target，选过「主播」tab 后（含重启）热门页内联搜索实际搜主播，网格只渲染 rooms → 恒「无结果」或裸英文 `'search target … not supported'` → `search()` 增可选 `target` 参数，内联传 `LiveSearchTarget.rooms`（retry/loadMore/_fillTo 沿 `state.target` 自然一致；持久偏好不写） |
+| popular_controller.dart `refreshVisibility` | **P2** 第四轮的页码钳制在 hasMore 时恒等空操作（`roomPageCount` hasMore 时 ≥page+1，min 恒等于原页码）：过滤翻转后深页码仍落空网格 → 改钳 `roomLastPage(visible.length, pageSize)`（与 _fill 进度发布同口径） |
+| popular_controller.dart `loadPage`/`resize`/`_fill` 终态 | **P2** 分页算术对全量目录度量、显示切片对可见列表度量：hidden 房间多时 `held≥target` 判「已够」→ 切空页；_fill 终态 `walk.hasMore ? page : min` 把进度发布钳下的页码又抬回去 → 三处统一按 `feed.rooms.length`（可见数）度量，终态 `shown = min(page, last)` |
+| popular_page.dart resume/retry | P3 恢复前台刷新与错误条重试不回卷滚动（目录已归 1，滚动停在旧页深处）→ 回顶收敛为 `_refreshPlatform`/`_refresh`，resume、头部刷新、错误重试、web 兜底重试四路同型 |
+| popular_controller.dart `pageOf`/`selected` getter | P3 死代码删除；setter 改 `select()` 方法（消 setter-without-getter，两调用点随迁） |
+| popular_page.dart `_names` | P3 注释与实现矛盾（「once per build」实为每调用重建）→ 注释如实 |
+
+**favorites**
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| live_alerts.dart `_check` | **P2** 空 covered/空关注两早退分支不落 watch 文件，后台按旧清单继续播报已取关/已排除房间（与 quiet 分支注释自相矛盾）→ ready 且空库、covered 空 两分支落空 watch（后台 rooms 空即停）；未 ready 不写（防半开库清好文件） |
+| live_alerts.dart `_check` | **P2** resume 后 app 端 tracker 从不 adopt watch 文件：冻结期后台已播报的开播，回前台按陈旧内存态再报一次（违反自身 once-per-broadcast 契约）→ fetch 前 `adopt(watch.states)`（新者胜不回退） |
+| live_alerts.dart `_observeRefresh` | **P2** 刷新 pass 的观察不落盘，冻结窗口内后台对前台已播报的同一次开播再报 → observe 后一律落盘（含 quiet 分支），对齐 `_check` quiet 分支口径 |
+| follow_tags_pane.dart `_refuse` | P3 死参数 `t` 删除（5 调用点随迁） |
+| favorites_page.dart 标签筛选 | P3 标签筛到零房间落通用空态（刷新不可达、无出口；内联搜索空态已有清除钮先例）→ 头部补 `tagMatches` DsAlert + `tagEmptyTitle/Hint` 空态带 `tagReset` 动作（4 键早已在 json 为孤儿键，本轮接线零新增） |
+
+**history**
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| history_repository.dart `remove` | **P2** 单删注释承诺「重看过则保留」但实现无条件 delete：确认框打开期间另一窗重看，确认即把最新记录整体删掉（批删 `clear` 有 instant 比较守卫，单删没有）→ `remove` 带 `watchedShown` 同款守卫，页面 `_remove` 传卡片承载的 watchedAt |
+| history_repository.dart trim | P3 上限调低不立即生效（`_trim` 只挂在 record 后，1000→100 头部长期显示超限计数）→ 限栏对话框 save 即 `trimTo(limit)` |
+| history_repository.dart `entries`/`_jsonOf` | P3 坏行零容错（可解码但形状不对的行在 build/监听里抛穿页面三态成 ErrorWidget；备份导入/手改库可达）→ per-entry try 跳过 + `_jsonOf` 非表值回退空行（与存储层同策略） |
+| history_page.dart `_takeHandoff` | P3 `!mounted` 检查晚于 `ref.read`（守卫永远到不了）→ 提到首行 |
+| history_repository.dart `list`/`updateRoom` | P3 死代码删除（全仓零调用） |
+| room_controller.dart `_recordHistory` | P3 历史写入唯一入口裸 unawaited 无 catch（store 已 dispose 时未处理异步异常；紧邻 `_mergeFollowDetail` 同性质有 try）→ 补 on Object 静默对齐 |
+
+**search**
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| search_page.dart `chooseScope`/target 分段 | **P2** scope tab 与 target 切换不重置 `_dismissedFailures`：已 ✕ 关闭的失败横幅在新搜索中被错误压制（违背 `_submit` 的 fresh-word 既有约定）→ 两回调发起新查询时置空 |
+| search_page.dart narrow 谓词 | **P2** 头部 narrow 含 textScaler 条件、正文补放分段只判 isNarrow：宽窗+大字号（无障碍）下切换控件两处都不渲染 → 谓词提升单一 `narrow` 变量共用（顺带移除 constraints 未读的 LayoutBuilder 包装） |
+| search_scope.dart `searchFailureText` | **P2** 搜索自身判词裸英文直达 UI（`'no search capability'`/`'search target … not supported'`/`'search timed out'`/`'every platform failed'`）→ 共享映射函数，popular 内联网格/搜索页空态/picker 三处接线（4 键早已在 json 为孤儿键，本轮接线零新增） |
+| room_search_picker.dart dispose | P3 恢复走持久 setter 且 `_savedScope` 捕获显示值（含他人 transient）：popular 内联的临时 scope 会被本面板退出写进持久偏好 → 恢复改读新 `persisted` getter（复用 build 校验）+ `showTransient`，面板全程零持久写 |
+| web_search_page.dart `_detectRoom` | P3 await 后读共享 `.resolved`：底层搜索页防抖的并发 resolve 张冠李戴 → `resolve()` 返回值化（toolbox 控制器，全部调用点兼容），web 页/搜索页防抖改用本次运行答案 |
+| web_search_page.dart `onUrlChange` | P3 SPA 跳转不清陈旧房间条，返回键第一击浪费在关条 → url 变化即清 `_found` + `_detect++` |
+| search_page.dart `_sortAnchors` | P3 audience/followers 档粉丝先于 live 状态，违反自身文档「live 优先于一切排序」且与 rooms 口径不一 → state 比较提为全局前缀 |
+| search_page.dart `_showHistory` | P3 注释与实现矛盾（「已提交搜索未显示结果」实为「无已提交查询」）→ 注释如实 |
+| search_capability.dart `mayIncludeOffline` | P3 死 getter 删除（全仓零调用） |
+
+**areas**
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| areas_page.dart 平台目录 | **P2** per-platform 滚动保持机制无效：keepScrollOffset 恢复需祖先链 PageStorageKey，全树无 → 每次切平台 tab 回顶，注释承诺落空 → 网格外包 `KeyedSubtree(PageStorageKey('areas-$platform'))`（music_discover 先例）；chips 换分类补 `jumpTo(0)`（`_stepCategory` 已有——防恢复机制把旧分类偏移带进新分类） |
+| areas_page.dart 两处关注/取关 | P3 写失败零反馈且异常逃逸 unawaited（rooms 页第四轮已加 toast，分区页两入口漏）→ 同款 try + `followFailed` toast |
+| area_rooms_page.dart `_AreaFollowButton` | P3 store 打开失败（AsyncError 但镜像谎 ready）时点击静默 no-op → null 分支也 toast |
+| areas_page.dart `_viewLabel` | P3 followed 死分支删除（调用点只收 platform 视图），注释归实 |
+| areas_controller.dart `_load` | P3 恒真死条件 `&& state.containsKey(platform)` 删除 |
+| areas_controller.dart `AreasView` | P3 注释描述旧设计（followed 是分区卡片墙非按分区分组的房间）→ 注释如实 |
+
+### 核实后不改的代理发现（附理由）
+
+- history 筛选钮 semanticLabel 字面逗号拼接、popular/areas 英文复数（`1 categories`/`1 streams`）：全仓无
+  plural 机制属项目级风格，收益低于风险，记录备查。
+- favorites `_checking` 静默丢弃 quiet 重扫（秒级窗口一次 fetch）、确认后删除遇 busy 静默（模态确认数百 ms
+  vs store 写毫秒级，注释已言明取舍）、tracker 与文件不清理已取关房间（无正确性问题，缓慢增长）：均不修。
+- areas U1 重进同分区显示陈旧目录无刷新指示（initState 守卫吞掉重推；省流量 vs 新鲜度属产品口径，需实测）→ 备查。
+- search U2 覆盖句静态表 vs 适配器真实能力失配的潜在空态（依赖站点数据佐证）；U4 `_fillTo` 以 rooms 度量
+  （当前唯一调用方只跑 rooms，潜伏）→ 备查。
+
+### DEVIATIONS 新增（2）
+
+1. favorites `setTags`/`stripTag` 用镜像快照整条 `repository.add` 覆写（数据一致性，只记录）。
+2. search `room:` 前缀直达未实现（对照参考应用惯例，属功能新增非 UI 修正，只记录）。
+
+### 检查过、无需改动
+
+popular：RoomWalk/fillRoomFeed 失败语义、`_seen`/`_walks`/`_fullRooms` 三方一致性、loading 单飞守卫、
+room_card 布局/令牌/tooltips、room_card_menu 守卫链、CardGrid 三态；favorites：DsReorderableList 索引语义
+（desen_ui 文档「counted after the move」与 move 实现精确匹配）、riverpod 3.4.3 build 内写 state 合法性、
+自动刷新钳制、DsTabs 徽标窄容器、AppPanel scrollable 默认、alerts tracker 判定全档（unknown 跳过/replay
+算下播/15 分钟重连窗/±2 分钟容差/adopt 新者胜）、后台逐条 post、watch 文件原子写；history：订阅重订链、
+日期分组稳定排序、去重键、游标钳制、骨架同构、handoff 重放；areas：世代贯穿五处、缓存 TTL、store 重开
+重订阅、追页 stagnation、`_stepCategory` 取模自愈、三态与防溢出全档；search：generation+CancelToken+
+stagnant 三重防护复核在位、三态完备、生命周期卫生（dispose/mounted 全数在位）、历史去重与上限、建议词
+防抖、web 页返回键三段链。公共交互组件顺带核查：showAppConfirm（清空历史 destructive:true）、showAppPanel
+（scope/picker 滚动约束）、PageLayoutScope.insetOf/isNarrow 口径、DsTooltip/DsPressable 语义标签。
+
+### 命令结果
+
+- `dart run slang`：成功（0.33s；8 新键与生成物系上进程遗留，本轮核对收编，生成物与 json 同步复核）
+- `dart format`（本轮 19 dart + 3 生成物 + 1 settings_refresh）：0 changed
+- `dart analyze lib`：**No issues found!**
+
+未做运行时视觉验证，等用户构建后实测。内联搜索钉 rooms、失败横幅在 scope/target 切换后重新亮起、主播
+排序 live 优先、分区页平台切换滚动恢复、历史单删守卫与上限即时裁剪、watch 文件三处落盘、分区页关注失败
+toast 为可见行为变化，实测时优先核对。
+
+---
 
 ## 轮次 D（第四循环）：vod / huya 四审 — 2026-12-05
 

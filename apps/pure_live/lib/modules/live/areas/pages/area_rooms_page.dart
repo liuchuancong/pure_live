@@ -310,11 +310,15 @@ final class _AreaFollowButton extends ConsumerWidget {
   final LiveArea area;
 
   /// Follows or unfollows. A store write that refuses says so instead of
-  /// leaving the heart to pretend the press did nothing.
+  /// leaving the heart to pretend the press did nothing — a store that
+  /// never opened (the mirror still says ready) refuses the same way.
   Future<void> _toggle(BuildContext context, WidgetRef ref) async {
     final t = context.t;
     final repository = ref.read(areaFollowRepositoryProvider).value;
-    if (repository == null) return;
+    if (repository == null) {
+      if (context.mounted) showDsToast(context: context, title: t.areas.followFailed, status: DsStatus.danger);
+      return;
+    }
     try {
       await repository.toggle(area);
     } on Object {

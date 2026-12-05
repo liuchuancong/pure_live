@@ -249,7 +249,7 @@ final class _FollowTagEditorDialogState extends ConsumerState<_FollowTagEditorDi
     super.dispose();
   }
 
-  void _refuse(Translations t, String message) {
+  void _refuse(String message) {
     setState(() {
       _saving = false;
       _error = message;
@@ -262,16 +262,16 @@ final class _FollowTagEditorDialogState extends ConsumerState<_FollowTagEditorDi
     final controller = ref.read(followTagsProvider.notifier);
     final name = _name.text.trim();
     if (name.isEmpty) {
-      _refuse(t, t.settings.tagNameEmpty);
+      _refuse(t.settings.tagNameEmpty);
       return;
     }
     if (widget.tag != null && controller.byId(widget.tag!.id) == null) {
       // The tag went away in another window while this dialog was open.
-      _refuse(t, t.settings.tagStale);
+      _refuse(t.settings.tagStale);
       return;
     }
     if (!controller.nameUsable(name, excludingId: widget.tag?.id)) {
-      _refuse(t, t.settings.tagNameDuplicate);
+      _refuse(t.settings.tagNameDuplicate);
       return;
     }
     setState(() {
@@ -291,12 +291,12 @@ final class _FollowTagEditorDialogState extends ConsumerState<_FollowTagEditorDi
     } on Object {
       // The store write behind the save refused; the dialog stays open and
       // names it, the same as a refused name would.
-      if (mounted) _refuse(t, t.settings.tagSaveFailed);
+      if (mounted) _refuse(t.settings.tagSaveFailed);
       return;
     }
     if (!mounted) return;
     if (saved == null) {
-      _refuse(t, t.settings.tagSaveFailed);
+      _refuse(t.settings.tagSaveFailed);
       return;
     }
     Navigator.of(context).pop(saved);

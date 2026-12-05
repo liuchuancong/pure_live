@@ -333,14 +333,14 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
   }
 
   /// What the narrow toolbar names when it has no platform tabs to show —
-  /// the followed view, or a catalogue with no visible platform.
+  /// only the platform catalogue reaches here: the followed view names
+  /// itself in its own section header.
   Widget _viewLabel(BuildContext context) {
     final t = context.t;
-    final view = ref.watch(areasViewProvider);
     return Align(
       alignment: AlignmentDirectional.centerStart,
       child: Text(
-        view == AreasView.followed ? t.areas.viewFollowed : t.areas.viewPlatform,
+        t.areas.viewPlatform,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: DsTheme.of(context).typography.body.copyWith(color: DsTheme.colorsOf(context).text),
@@ -444,10 +444,20 @@ final class _PlatformAreasState extends ConsumerState<_PlatformAreas> {
           extra: area,
         ),
       );
-      void toggle() => unawaited(ref.read(followedAreasProvider.notifier).toggle(area));
+      // A store write that refuses says so (the rooms page's heart rule):
+      // the heart must not pretend a press did nothing.
+      Future<void> toggle() async {
+        try {
+          await ref.read(followedAreasProvider.notifier).toggle(area);
+        } on Object {
+          if (!context.mounted) return;
+          showDsToast(context: context, title: context.t.areas.followFailed, status: DsStatus.danger);
+        }
+      }
+
       return DsContextMenuRegion(
         semanticLabel: context.t.common.more,
-        items: _areaMenuItems(context, followed: followed, onOpen: open, onToggle: toggle),
+        items: _areaMenuItems(context, followed: followed, onOpen: open, onToggle: () => unawaited(toggle())),
         child: AreaCard(
           area: area,
           layout: tileLayout,
@@ -458,7 +468,7 @@ final class _PlatformAreasState extends ConsumerState<_PlatformAreas> {
           trailing: followed
               ? DsTooltip(
                   message: context.t.areas.unfollow,
-                  child: AreaFollowButton(followed: true, onPressed: toggle),
+                  child: AreaFollowButton(followed: true, onPressed: () => unawaited(toggle())),
                 )
               : null,
         ),
@@ -508,7 +518,13 @@ final class _PlatformAreasState extends ConsumerState<_PlatformAreas> {
                   child: DsChoiceChips<String>(
                     value: category,
                     semanticLabel: context.t.areas.allAreas,
-                    onChanged: (value) => setState(() => _category = value),
+                    onChanged: (value) {
+                      setState(() => _category = value);
+                      // A new category starts at its head, as the swipe's
+                      // _stepCategory does — the storage-key restore would
+                      // otherwise hand the new feed the old one's offset.
+                      if (widget.scrollController?.hasClients ?? false) widget.scrollController!.jumpTo(0);
+                    },
                     options: [
                       DsChipOption(value: '', label: Text(context.t.areas.categoryAll)),
                       for (final (id, name) in categories) DsChipOption(value: id, label: Text(name)),
@@ -537,35 +553,41 @@ final class _PlatformAreasState extends ConsumerState<_PlatformAreas> {
             // The catalogue is whole in hand; the feed pages it the popular
             // page's way — a wide window by number, a narrow one appending
             // as the viewer reaches the end. A new category or word is a new
-            // feed, starting on its first page.
-            child: PagedCardGrid<LiveArea>(
-              key: ValueKey('areas-${widget.platform}-$category-${searching ? query : ''}'),
-              scrollController: widget.scrollController,
-              items: items,
-              pageSize: _areaPageSize,
-              hasMore: false,
-              showRefreshProgress: false,
-              isLoading: state.loading,
-              onLoadMore: () async {},
-              crossSpacing: settings.crossSpacing,
-              mainSpacing: settings.mainSpacing,
-              aspectRatio: areaCardAspectRatio(tileLayout),
-              // Poster tiles are small: their own measure fits several
-              // across a window, while the row keeps the feed's card width.
-              cardExtent: tileLayout == AreaCardLayout.tile ? kAreaTileDesignWidth : null,
-              // A row card's icon and two lines need a phone's whole width;
-              // two columns would overflow its own 3.4 ratio.
-              oneColumnWhenCompact: tileLayout == AreaCardLayout.row,
-              compactMainAxisExtent: tileLayout == AreaCardLayout.row ? kAreaRowDesignHeight : null,
-              error: state.error?.message,
-              onRetry: () => controller.refresh(widget.platform),
-              // A pull reloads the catalogue; a failure keeps the areas and
-              // is explained in the bar over them.
-              onRefresh: () => controller.refresh(widget.platform),
-              refreshError: state.error?.message,
-              emptyIcon: searching ? DsIcons.searchX : DsIcons.grid2x2,
-              emptyTitle: searching ? context.t.areas.searchEmpty : context.t.areas.noAreas,
-              itemBuilder: cardBuilder,
+            // feed, starting on its first page. The storage key around the
+            // grid is what makes the kept controller honest: keepScrollOffset
+            // restores only through a PageStorageKey on the attach path, and
+            // without one every platform switch lands back at the top.
+            child: KeyedSubtree(
+              key: PageStorageKey('areas-${widget.platform}'),
+              child: PagedCardGrid<LiveArea>(
+                key: ValueKey('areas-${widget.platform}-$category-${searching ? query : ''}'),
+                scrollController: widget.scrollController,
+                items: items,
+                pageSize: _areaPageSize,
+                hasMore: false,
+                showRefreshProgress: false,
+                isLoading: state.loading,
+                onLoadMore: () async {},
+                crossSpacing: settings.crossSpacing,
+                mainSpacing: settings.mainSpacing,
+                aspectRatio: areaCardAspectRatio(tileLayout),
+                // Poster tiles are small: their own measure fits several
+                // across a window, while the row keeps the feed's card width.
+                cardExtent: tileLayout == AreaCardLayout.tile ? kAreaTileDesignWidth : null,
+                // A row card's icon and two lines need a phone's whole width;
+                // two columns would overflow its own 3.4 ratio.
+                oneColumnWhenCompact: tileLayout == AreaCardLayout.row,
+                compactMainAxisExtent: tileLayout == AreaCardLayout.row ? kAreaRowDesignHeight : null,
+                error: state.error?.message,
+                onRetry: () => controller.refresh(widget.platform),
+                // A pull reloads the catalogue; a failure keeps the areas and
+                // is explained in the bar over them.
+                onRefresh: () => controller.refresh(widget.platform),
+                refreshError: state.error?.message,
+                emptyIcon: searching ? DsIcons.searchX : DsIcons.grid2x2,
+                emptyTitle: searching ? context.t.areas.searchEmpty : context.t.areas.noAreas,
+                itemBuilder: cardBuilder,
+              ),
             ),
           ),
         ),
@@ -626,10 +648,20 @@ final class _FollowedAreas extends ConsumerWidget {
         ),
       );
     }
+    // A store write that refuses says so (the catalogue's heart rule).
+    Future<void> unfollow(LiveArea area) async {
+      try {
+        await ref.read(followedAreasProvider.notifier).remove(area.identityKey);
+      } on Object {
+        if (!context.mounted) return;
+        showDsToast(context: context, title: context.t.areas.followFailed, status: DsStatus.danger);
+      }
+    }
+
     Widget cardBuilder(BuildContext context, LiveArea area) => _FollowedAreaCard(
       area: area,
       layout: tileLayout,
-      onUnfollow: () => unawaited(ref.read(followedAreasProvider.notifier).remove(area.identityKey)),
+      onUnfollow: () => unawaited(unfollow(area)),
       onSelect: () => unawaited(
         context.push(
           AreaRoomsRoute(platform: area.platform, areaId: area.areaId).location,

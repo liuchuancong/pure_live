@@ -3,6 +3,24 @@
 > 规则：涉及金额、权限、数据一致性、数据迁移、业务规则变更的问题只记录、不自动修改；
 > 或经判断属刻意设计、改动收益低于风险的事项，留待人工决策。
 
+## 2026-12-05 轮次 B（第五循环）新增
+
+1. **favorites `setTags`/`stripTag` 用镜像快照整条 `repository.add` 覆写（数据一致性）**
+   - 位置：`apps/pure_live/lib/modules/live/favorites/data/follow_repository.dart`（`setTags` 约
+     :197-203、`stripTag` 约 :206-223：写标签时以 `state.rooms` 镜像快照为底整条 add）。
+   - 现象：镜像经 store watch 流（微任务级）送达；标签写入恰逢一次 `mergeAll` 已提交但镜像未送达的
+     窗口时，旧 broadcast/title 整条覆盖刚合并的新数据，自愈于下次刷新。
+   - 未自动修改的原因：修法需写前从 repository 现读 stored copy 再合 tagIds，属数据层写入语义变更
+     （`stripTag` 的 contains 守卫只防取关复活，不防新鲜度）；无运行时验证手段，待人工决策。
+
+2. **search `room:` 前缀直达未实现（对照参考应用惯例）**
+   - 位置：`apps/pure_live/lib/modules/live/search/search_page.dart` `_submit`（只识别 `https?://`
+     链接）；`DEVIATIONS.md` 此前亦无记录。
+   - 现象：输入 `room:12345` 会当作普通关键词发给全平台，产出噪声结果；参考应用的 `room:` 前缀
+     直达未移植。
+   - 未自动修改的原因：补前缀分支属功能新增（直达语义、平台归属解析、错误文案一套），非「保持功能
+     不变的 UI 克制优化」范围；若是有意裁剪请补充记录，否则在后续功能轮补齐。
+
 ## 2026-12-05 轮次 G（第四循环）复检新增
 
 1. **music 歌曲行「不喜欢」视觉态不反映 LX 远端规则 dislike（轮次 A 修复的既定取舍留下的缺口）**
