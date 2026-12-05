@@ -177,6 +177,10 @@ final class _HuyaSearchPageState extends ConsumerState<HuyaSearchPage> {
                 hasMore: false,
                 onLoadMore: () async {},
                 onOpen: _open,
+                // The pull re-asks the word on screen (the controller's
+                // refresh path, past the same-word guard the typed search
+                // keeps).
+                onRefresh: controller.refresh,
                 error: vodFailureText(state.error),
                 onRetry: () => unawaited(controller.search(_word)),
                 emptyTitle: t.huya.searchEmpty,

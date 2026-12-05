@@ -29,6 +29,7 @@
   "followedUp": "已关注",
   "sort": "排序",
   "emptyDescription": "这个频道暂时没有视频。",
+  "rankEmpty": "该榜单暂时没有视频。",
   "tabVideos": "视频",
   "tabReplays": "直播录像",
   "replayEmpty": "TA 还没有直播回放",

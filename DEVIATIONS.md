@@ -794,3 +794,10 @@
      `_isCurrent` 门处静默中止——该行的弹幕侧车不落盘（行是用户刚删的，媒体文件保留）。
    - 未自动修改的原因：再补一轮 gather-await 只收窄不闭合 TOCTOU；「等写完再摘行」改的是删除
      路径时序语义。触发窗口毫秒级、损失仅被删行的弹幕文件，属存储敏感区取舍，留人工裁决。
+
+## 2026-12-05 轮次 D（第八循环：vod / huya）新增
+
+1. **vod 下载分组批量动词逐行 `await _persist()`（写放大，数据持久化敏感区）**
+   - 位置：`apps/pure_live/lib/modules/vod/pages/vod_downloads_page.dart` `_VodArchiveHead._apply` 配合 `controller/vod_downloads.dart` `pause`/`resume`（每行 `await _persist()`，页面注释自认「the ids go one after another」）。
+   - 现象：对 N 个分 P 批量暂停/继续 = N 次串行全队 JSON 落盘 + N 次队列发布，大批量下菜单点击有可感知卡顿；功能正确（每行动词自带 phase 守卫）。
+   - 未自动修改的原因：`_readTasks` 对队文件零容错（见本文件早前在案条目），任何改写持久化时序/合并写帧的方案都动下载存储语义，属数据一致性敏感区，按本轮边界留人工裁决（批量接口 `pauseMany/resumeMany` 收尾一次 persist + 一次 pump 为建议形状）。

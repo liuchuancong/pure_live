@@ -972,6 +972,7 @@
   "downloadFilterPlayable": "只看还能打开的文件",
   "downloadFilterReset": "清空筛选",
   "downloadRecheck": "重新检查文件",
+  "downloadRecheckDone": "已重新检查文件",
   "downloadMerge": "并入当前目录",
   "downloadMergeDesc": "另有 {count} 个已完成文件在其他目录",
   "downloadMergeTitle": "把其他目录的已完成文件并入当前目录？",

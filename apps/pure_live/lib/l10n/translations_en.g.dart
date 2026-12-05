@@ -1100,6 +1100,7 @@ class _Translations$huya$en extends Translations$huya$zh_CN {
 	@override String get followedUp => 'Following';
 	@override String get sort => 'Sort';
 	@override String get emptyDescription => 'This channel has no videos right now.';
+	@override String get rankEmpty => 'No videos on this board yet.';
 	@override String get tabVideos => 'Videos';
 	@override String get tabReplays => 'Live replays';
 	@override String get replayEmpty => 'No live replays yet';
@@ -3996,6 +3997,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get downloadFilterPlayable => 'Only files still on disk';
 	@override String get downloadFilterReset => 'Clear filters';
 	@override String get downloadRecheck => 'Re-check files';
+	@override String get downloadRecheckDone => 'Files re-checked';
 	@override String get downloadMerge => 'Merge into this folder';
 	@override String downloadMergeDesc({required Object count}) => '${count} finished files live in another folder';
 	@override String get downloadMergeTitle => 'Merge the other folder\'s finished files into this one?';
@@ -4853,6 +4855,7 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 	@override String get commentsNew => 'Newest';
 	@override String get commentsEmpty => 'No comments yet.';
 	@override String get commentsFailed => 'The comments did not load';
+	@override String get relatedFailed => 'Related videos didn\'t load';
 	@override String commentsReplies({required Object count}) => '${count} replies';
 	@override String get historyEmptyTitle => 'Nothing watched yet';
 	@override String get historyEmptyDescription => 'Videos you watch appear here with the position you stopped at.';
@@ -6315,6 +6318,7 @@ extension on TranslationsEn {
 			'huya.followedUp' => 'Following',
 			'huya.sort' => 'Sort',
 			'huya.emptyDescription' => 'This channel has no videos right now.',
+			'huya.rankEmpty' => 'No videos on this board yet.',
 			'huya.tabVideos' => 'Videos',
 			'huya.tabReplays' => 'Live replays',
 			'huya.replayEmpty' => 'No live replays yet',
@@ -6751,9 +6755,9 @@ extension on TranslationsEn {
 			'music.playerModeStandard' => 'Standard',
 			'music.playerModeCover' => 'Cover',
 			'music.playerModeLyrics' => 'Lyrics',
-			'music.uiSpectrum' => 'Playback spectrum',
 			_ => null,
 		} ?? switch (path) {
+			'music.uiSpectrum' => 'Playback spectrum',
 			'music.uiSpectrumDesc' => 'The live spectrum on the player page\'s stage',
 			'music.uiSpectrumStyle' => 'Spectrum style',
 			'music.uiSpectrumStyleDesc' => 'Bars, a ring, or a wave; still while paused, muted, or silent',
@@ -7265,9 +7269,9 @@ extension on TranslationsEn {
 			'music.eqFxReverbDesc' => 'aecho echo layering lays down a room\'s reverb tail.',
 			'music.eqFxPanner' => '3D surround',
 			'music.eqFxPannerDesc' => 'apulsator orbits the stereo image around the room.',
-			'music.eqFxPannerSpeed' => 'Orbit speed',
 			_ => null,
 		} ?? switch (path) {
+			'music.eqFxPannerSpeed' => 'Orbit speed',
 			'music.eqFxPitch' => 'Pitch shift',
 			'music.eqFxPitchDesc' => 'asetrate shifts the pitch, atempo pays the tempo back.',
 			'music.eqMeterTitle' => 'Loudness meter',
@@ -7779,9 +7783,9 @@ extension on TranslationsEn {
 			'recorder.startNowOffline' => 'The room is not live',
 			'recorder.startNowNoStream' => 'No recordable line',
 			'recorder.startNowTimeout' => 'Reading the stream timed out',
-			'recorder.startNowFailed' => ({required Object error}) => 'Could not start recording: ${error}',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.startNowFailed' => ({required Object error}) => 'Could not start recording: ${error}',
 			'recorder.cacheBusy' => 'A recording is in progress (possibly in another window); the cache will not be cleared or trimmed now.',
 			'recorder.cacheOtherRoot' => 'A take is still writing to the old folder; this page\'s size, clear and automatic trimming cover the current folder only.',
 			'recorder.searchHint' => 'Search tasks and rooms',
@@ -8293,9 +8297,9 @@ extension on TranslationsEn {
 			'settings.themeColorTitle' => 'Accent colour',
 			'settings.themeColorPresets' => 'Presets',
 			'settings.themeColorCustom' => 'Custom colour',
-			'settings.themeColorHex' => 'Hex colour',
 			_ => null,
 		} ?? switch (path) {
+			'settings.themeColorHex' => 'Hex colour',
 			'settings.themeColorHexInvalid' => 'Enter a 6- or 8-digit hex colour, such as #2196F3.',
 			'settings.themeColorHue' => 'Hue',
 			'settings.themeColorSaturation' => 'Saturation and brightness',
@@ -8807,9 +8811,9 @@ extension on TranslationsEn {
 			'settings.videoSyncDisplayResample' => 'Display resample (smoothest, GPU heavy)',
 			'settings.videoSyncDisplayResampleVdrop' => 'Display resample + vdrop',
 			'settings.videoSyncDisplayResampleDrop' => 'Display resample + drop',
-			'settings.videoSyncDisplayAdrop' => 'Display clock + adrop',
 			_ => null,
 		} ?? switch (path) {
+			'settings.videoSyncDisplayAdrop' => 'Display clock + adrop',
 			'settings.videoSyncDisplayVdrop' => 'Display clock + vdrop',
 			'settings.videoSyncDisplayDesync' => 'Display clock + desync',
 			'settings.videoSyncDesync' => 'Desync (debug)',
@@ -9122,6 +9126,7 @@ extension on TranslationsEn {
 			'settings.downloadFilterPlayable' => 'Only files still on disk',
 			'settings.downloadFilterReset' => 'Clear filters',
 			'settings.downloadRecheck' => 'Re-check files',
+			'settings.downloadRecheckDone' => 'Files re-checked',
 			'settings.downloadMerge' => 'Merge into this folder',
 			'settings.downloadMergeDesc' => ({required Object count}) => '${count} finished files live in another folder',
 			'settings.downloadMergeTitle' => 'Merge the other folder\'s finished files into this one?',
@@ -9320,10 +9325,10 @@ extension on TranslationsEn {
 			'settings.storageFolderCustomLabel' => 'Custom',
 			'settings.storageFolderPickFailed' => 'Could not select a download folder',
 			'settings.storageFoldersResetFailed' => 'Restoring default folders failed',
-			'settings.storageFolderPermissionHint' => 'The chosen folder is not writable. Grant storage access, or use the default folder.',
-			'settings.twitchLanguages' => 'Twitch directory languages',
 			_ => null,
 		} ?? switch (path) {
+			'settings.storageFolderPermissionHint' => 'The chosen folder is not writable. Grant storage access, or use the default folder.',
+			'settings.twitchLanguages' => 'Twitch directory languages',
 			'settings.twitchLanguagesDesc' => 'Show only streams in the chosen languages; none selected shows every language.',
 			'settings.twitchAllLanguages' => 'All languages',
 			'settings.twitchLegacyLanguages' => 'Chinese + Korean',
@@ -9834,10 +9839,10 @@ extension on TranslationsEn {
 			'vod.pgcAnime' => 'Anime',
 			'vod.pgcMovie' => 'Movies',
 			'vod.pgcDocumentary' => 'Documentaries',
-			'vod.pgcGuochuang' => 'Guochuang',
-			'vod.pgcTv' => 'TV series',
 			_ => null,
 		} ?? switch (path) {
+			'vod.pgcGuochuang' => 'Guochuang',
+			'vod.pgcTv' => 'TV series',
 			'vod.pgcVariety' => 'Variety',
 			'vod.pgcEmptyDescription' => 'Nothing in this catalogue right now.',
 			'vod.feedEmptyDescription' => 'Nothing here right now; check back later.',
@@ -9947,6 +9952,7 @@ extension on TranslationsEn {
 			'vod.commentsNew' => 'Newest',
 			'vod.commentsEmpty' => 'No comments yet.',
 			'vod.commentsFailed' => 'The comments did not load',
+			'vod.relatedFailed' => 'Related videos didn\'t load',
 			'vod.commentsReplies' => ({required Object count}) => '${count} replies',
 			'vod.historyEmptyTitle' => 'Nothing watched yet',
 			'vod.historyEmptyDescription' => 'Videos you watch appear here with the position you stopped at.',

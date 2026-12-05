@@ -158,16 +158,23 @@ final class _VodAppLoginDialogState extends ConsumerState<_VodAppLoginDialog> {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final side = constraints.maxWidth.clamp(0.0, 184.0);
-                return SizedBox.square(
-                  dimension: side,
-                  child: DecoratedBox(
-                    decoration: DsBoxDecoration(
-                      color: const Color(0xFFFFFFFF),
-                      borderRadius: theme.radii.controlCorners(null, 16),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(DsSpace.s8),
-                      child: Center(child: _qrState(context, t)),
+                // The code is a picture to a reader that cannot paint it:
+                // the square speaks its purpose so the dialog is not just a
+                // title and two buttons to them.
+                return Semantics(
+                  image: true,
+                  label: t.vod.appLoginHint,
+                  child: SizedBox.square(
+                    dimension: side,
+                    child: DecoratedBox(
+                      decoration: DsBoxDecoration(
+                        color: const Color(0xFFFFFFFF),
+                        borderRadius: theme.radii.controlCorners(null, 16),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(DsSpace.s8),
+                        child: Center(child: _qrState(context, t)),
+                      ),
                     ),
                   ),
                 );
@@ -211,19 +218,25 @@ final class _VodAppLoginDialogState extends ConsumerState<_VodAppLoginDialog> {
           PrettyQrView.data(data: url),
           DecoratedBox(
             decoration: BoxDecoration(color: const Color(0xCCFFFFFF), borderRadius: BorderRadius.circular(12)),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              spacing: DsSpace.s8,
-              children: [
-                DsIcon(DsIcons.circleCheck, size: 40, color: colors.success.signal),
-                Text(
-                  t.vod.appLoginScanned,
-                  textAlign: TextAlign.center,
-                  // The veil is always white — the code's field — so its ink
-                  // is fixed dark, the theme's never reaching this square.
-                  style: DsTheme.of(context).typography.caption.copyWith(color: InkOnColor.ink),
-                ),
-              ],
+            // The veil's words stand at the square's middle, not its top:
+            // StackFit.expand hands the box the square's full height, and a
+            // min Column under tight constraints would pin the pair to the
+            // top edge with all the rest left blank.
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: DsSpace.s8,
+                children: [
+                  DsIcon(DsIcons.circleCheck, size: 40, color: colors.success.signal),
+                  Text(
+                    t.vod.appLoginScanned,
+                    textAlign: TextAlign.center,
+                    // The veil is always white — the code's field — so its ink
+                    // is fixed dark, the theme's never reaching this square.
+                    style: DsTheme.of(context).typography.caption.copyWith(color: InkOnColor.ink),
+                  ),
+                ],
+              ),
             ),
           ),
         ],
@@ -267,22 +280,26 @@ final class _VodAppLoginDialogState extends ConsumerState<_VodAppLoginDialog> {
           PrettyQrView.data(data: url),
           DecoratedBox(
             decoration: BoxDecoration(color: const Color(0xCCFFFFFF), borderRadius: BorderRadius.circular(12)),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              spacing: DsSpace.s8,
-              children: [
-                if (expired || failure == null)
-                  const DsIcon(DsIcons.clock, size: 40, color: InkOnColor.inkMuted)
-                else
-                  const DsIcon(DsIcons.cloudOff, size: 40, color: InkOnColor.inkMuted),
-                Text(
-                  expired || failure == null ? t.vod.appLoginExpired : t.vod.appLoginFailed(message: failure),
-                  textAlign: TextAlign.center,
-                  maxLines: 4,
-                  overflow: TextOverflow.ellipsis,
-                  style: DsTheme.of(context).typography.caption.copyWith(color: InkOnColor.ink),
-                ),
-              ],
+            // Centered for the same reason the scanned veil is: the tight
+            // square would otherwise read the pair from its top edge.
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: DsSpace.s8,
+                children: [
+                  if (expired || failure == null)
+                    const DsIcon(DsIcons.clock, size: 40, color: InkOnColor.inkMuted)
+                  else
+                    const DsIcon(DsIcons.cloudOff, size: 40, color: InkOnColor.inkMuted),
+                  Text(
+                    expired || failure == null ? t.vod.appLoginExpired : t.vod.appLoginFailed(message: failure),
+                    textAlign: TextAlign.center,
+                    maxLines: 4,
+                    overflow: TextOverflow.ellipsis,
+                    style: DsTheme.of(context).typography.caption.copyWith(color: InkOnColor.ink),
+                  ),
+                ],
+              ),
             ),
           ),
         ],

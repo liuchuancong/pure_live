@@ -158,6 +158,7 @@
   "commentsNew": "Newest",
   "commentsEmpty": "No comments yet.",
   "commentsFailed": "The comments did not load",
+  "relatedFailed": "Related videos didn't load",
   "commentsReplies": "{count} replies",
   "historyEmptyTitle": "Nothing watched yet",
   "historyEmptyDescription": "Videos you watch appear here with the position you stopped at.",

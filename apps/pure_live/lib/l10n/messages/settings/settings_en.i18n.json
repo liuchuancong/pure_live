@@ -972,6 +972,7 @@
   "downloadFilterPlayable": "Only files still on disk",
   "downloadFilterReset": "Clear filters",
   "downloadRecheck": "Re-check files",
+  "downloadRecheckDone": "Files re-checked",
   "downloadMerge": "Merge into this folder",
   "downloadMergeDesc": "{count} finished files live in another folder",
   "downloadMergeTitle": "Merge the other folder's finished files into this one?",

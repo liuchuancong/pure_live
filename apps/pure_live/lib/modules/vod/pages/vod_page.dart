@@ -237,10 +237,11 @@ final class _VodFeedView extends ConsumerWidget {
       onRefresh: () => controller.refresh(feedKey),
       refreshError: state.error?.message,
       emptyIcon: DsIcons.film,
-      // A search miss and an empty browse feed are different answers: the
-      // keyword wording belongs to the filter, a settled feed with nothing
-      // in it says so on its own (the pgc/regions pages' own split).
-      emptyTitle: filter != null ? t.vod.noResultsTitle : t.common.empty,
+      // A search miss and an empty browse feed are different answers, and
+      // the split lives in the description like the pgc/regions/personal
+      // pages': the keyword wording belongs to the description, the title
+      // stays the module's plain empty word.
+      emptyTitle: t.common.empty,
       emptyDescription: filter != null ? t.vod.noResultsDescription : t.vod.feedEmptyDescription,
       itemBuilder: (context, video) => VodVideoCard(
         video: video,

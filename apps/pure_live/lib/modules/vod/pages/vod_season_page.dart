@@ -20,6 +20,7 @@ import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/live/room/page/chat_splitter.dart' show ChatSplitter;
+import 'package:pure_live/modules/live/room/player/sleep_timer.dart' show SleepTimerController, sleepTimerProvider;
 import 'package:pure_live/modules/vod/controller/vod_app_login.dart' show vodAppClientProvider;
 import 'package:pure_live/modules/vod/controller/vod_controller.dart' show vodClientProvider;
 import 'package:pure_live/modules/vod/controller/vod_downloads.dart';
@@ -67,6 +68,7 @@ import 'package:pure_live/shared/shared.dart'
         PlaybackLayout,
         PlaybackWindowClass,
         PlayerCapsuleHead,
+        PlayerChoiceOption,
         PlayerIdleProgress,
         PlayerMoreHues,
         PlayerMoreRow,
@@ -83,6 +85,7 @@ import 'package:pure_live/shared/shared.dart'
         kRoomCoverScrim,
         playerBarLine,
         playerStatsVisibleProvider,
+        showPlayerChoicePanel,
         showPlayerMoreContainer,
         silencePlayer;
 import 'package:share_plus/share_plus.dart' show ShareParams, SharePlus;
@@ -296,6 +299,15 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   Future<void>? _routePause;
   int _routePauseGeneration = 0;
 
+  /// The sleep timer's word once it has fired: every re-open of the
+  /// picture stays silent until the viewer's own play press lifts it
+  /// (the video page's same flag).
+  bool _sleepStopped = false;
+
+  /// This page's handle on the window-level timer, captured for the
+  /// dispose that must outrun `ref` (the video page's same capture).
+  late final SleepTimerController _sleepTimerNotifier;
+
   // Captured while the page is alive; `ref` is refused by the time dispose
   // runs, and the leaving page must still exit its presentation mode and
   // release its handle.
@@ -376,6 +388,12 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     super.initState();
     _presentationNotifier = ref.read(roomPresentationProvider.notifier);
     _audioArbiter = ref.read(audioArbiterProvider.notifier);
+    // The sleep timer must stop this cinema, not some global notion of one:
+    // a timer armed with no player alive (the settings' ASMR dialog) dies
+    // here — this page owns the fire now and inherits no leftover.
+    _sleepTimerNotifier = ref.read(sleepTimerProvider.notifier);
+    Timer.run(() => _sleepTimerNotifier.start(null));
+    _sleepTimerNotifier.onFire_ = _onSleepFire;
     _kernel = ref.read(playerKernelProvider);
     _progressNotifier = ref.read(vodSeasonProgressProvider.notifier);
     ref.listenManual(roomPresentationProvider, (_, next) => _presentationMode = next, fireImmediately: true);
@@ -469,7 +487,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     final handle = _playableHandle;
     final opening = pausedHandleId == null && (_opening || handle == null);
     _routeCovered = false;
-    _routeResumeWhenReady = opening && _routeAutoplayRequested;
+    _routeResumeWhenReady = opening && _routeAutoplayRequested && !_sleepStopped;
     _routePausedHandleId = null;
     _routePause = null;
     if (_routeResumeWhenReady) return;
@@ -493,7 +511,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   }
 
   Future<void> _settleRouteAutoplay(PlayerHandle handle) async {
-    if (!_routeAutoplayRequested) {
+    if (_sleepStopped || !_routeAutoplayRequested) {
       _routeResumeWhenReady = false;
       return;
     }
@@ -529,6 +547,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
         _disposed ||
         generation != _routePauseGeneration ||
         !identical(handle, _playableHandle) ||
+        _sleepStopped ||
         (_transport?.isPlaying ?? false)) {
       return;
     }
@@ -557,6 +576,10 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   @override
   void dispose() {
     _disposed = true;
+    // The timer's fire belongs to the page that armed it: detach the
+    // callback and stand the countdown down before the release sequence.
+    _sleepTimerNotifier.onFire_ = null;
+    Timer.run(() => _sleepTimerNotifier.start(null));
     // 返回时悬浮播放，the video pages' share of the live room's rule: a
     // playing episode leaves into the in-app mini window instead of dying,
     // and this page's engine is torn down right behind the handoff.
@@ -686,7 +709,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
       _adapterAttempt = 0;
       _dashAudioActive = false;
       _backgroundPausedHandle = null;
-      _routeAutoplayRequested = true;
+      _routeAutoplayRequested = !_sleepStopped;
       _routePauseGeneration++;
       _routePausedHandleId = null;
       _routePause = null;
@@ -766,7 +789,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
           _dashAudioActive = true;
           _beginAdapterAttempt(handle, generation);
           try {
-            await handle.openMedia(dash, autoPlay: !_routeCovered);
+            await handle.openMedia(dash, autoPlay: !_sleepStopped && !_routeCovered);
           } on Object catch (error) {
             final videoUrls = vodDashVideoUrls(info, maxQuality: want);
             final audioUrls = vodDashAudioUrls(info);
@@ -782,7 +805,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
                 if (backup == null) break;
                 _beginAdapterAttempt(handle, generation);
                 try {
-                  await handle.openMedia(backup, autoPlay: !_routeCovered);
+                  await handle.openMedia(backup, autoPlay: !_sleepStopped && !_routeCovered);
                   openedBackup = true;
                   break;
                 } on Object {
@@ -791,13 +814,18 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
               }
             }
             if (!openedBackup) {
-              final muxed = await _openMuxedEpisode(handle, episode, generation, autoPlay: !_routeCovered);
+              final muxed = await _openMuxedEpisode(
+                handle,
+                episode,
+                generation,
+                autoPlay: !_sleepStopped && !_routeCovered,
+              );
               if (muxed == null || !_isCurrentGeneration(generation)) return;
               info = muxed;
             }
           }
         } else {
-          await handle.open(_episodeSource(info, episode), autoPlay: !_routeCovered);
+          await handle.open(_episodeSource(info, episode), autoPlay: !_sleepStopped && !_routeCovered);
         }
         if (!_isCurrentGeneration(generation)) return;
         await handle.setVolume(_volume);
@@ -1685,6 +1713,12 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     final t = context.t;
     try {
       final playing = _transport?.isPlaying ?? false;
+      // The viewer's own play press lifts the sleep's stop (the video
+      // page's same rule): a manual play after the fire resumes sound.
+      if (!playing && _sleepStopped) {
+        _sleepStopped = false;
+        if (mounted) setState(() {});
+      }
       if (playing) {
         await handle.pause();
       } else {
@@ -1695,6 +1729,22 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
       vodSeasonLog.warning('play toggle failed', fields: {'error': '$error'});
       if (mounted) setState(() => _error = t.vod.playerActionFailed);
     }
+  }
+
+  /// The timer's word: this cinema stops and stays stopped — the open
+  /// pipeline's autoPlay gate reads [_sleepStopped] so a source switch
+  /// cannot blast the sound back on, and the viewer's own play press lifts
+  /// the stop (the video page's same shape).
+  void _onSleepFire() {
+    _sleepStopped = true;
+    _backgroundPausedHandle = null;
+    _routePauseGeneration++;
+    _routePausedHandleId = null;
+    _routePause = null;
+    _routeResumeWhenReady = false;
+    _routeAutoplayRequested = false;
+    unawaited(_playableHandle?.pause().catchError((Object _) {}) ?? Future<void>.value());
+    if (mounted) showDsToast(context: context, title: context.t.player.sleepDone);
   }
 
   Future<void> _seekTo(double seconds) async {
@@ -2065,6 +2115,8 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
             download != null &&
             (download.phase == VodDownloadPhase.running || download.phase == VodDownloadPhase.queued);
         final stats = ref.read(playerStatsVisibleProvider);
+        final sleepMinutes = ref.read(sleepTimerProvider).minutes;
+        final sleep = ref.read(sleepTimerProvider.notifier);
         final pictureActions = <Widget>[
           if (includePictureActions &&
               _playableHandle != null &&
@@ -2136,10 +2188,36 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
                         },
                   trailing: DsSwitch(
                     value: stats,
-                    onChanged: (_) {
-                      ref.read(playerStatsVisibleProvider.notifier).toggle();
-                      setPanel(() {});
-                    },
+                    semanticLabel: t.player.statsToggle,
+                    // The switch answers by the same gate the row does: a
+                    // pane with no engine playing has no stats to show.
+                    onChanged: handle == null
+                        ? null
+                        : (_) {
+                            ref.read(playerStatsVisibleProvider.notifier).toggle();
+                            setPanel(() {});
+                          },
+                  ),
+                ),
+                // A long cinema ends itself; the choices stand on a panel of
+                // their own — the video page's sleep row says the same.
+                PlayerMoreRow(
+                  label: t.player.sleep,
+                  leading: DsIcons.timer,
+                  value: sleepMinutes == null ? t.player.sleepOff : asmrSleepDurationLabel(t, sleepMinutes),
+                  onTap: () => unawaited(
+                    showPlayerChoicePanel(
+                      context,
+                      title: t.player.sleep,
+                      options: [
+                        for (final minutes in const [0, 15, 30, 60, 90])
+                          PlayerChoiceOption(
+                            label: minutes == 0 ? t.player.sleepOff : asmrSleepDurationLabel(t, minutes),
+                            selected: (sleepMinutes ?? 0) == minutes,
+                            onPick: () => sleep.start(minutes == 0 ? null : minutes),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ],

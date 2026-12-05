@@ -221,13 +221,23 @@ final class _HomeViewState extends ConsumerState<_HomeView> {
         if (inlineFilterKeeps(filter, [video.title, video.uploaderName])) video,
     ];
 
+    // The pull and the head verb move the feed on screen: a 专区's rows
+    // walk the browse listing, so its first page reloads beside the home
+    // merge — a refresh that only re-reads the home answer would leave the
+    // walked feed exactly as it stood.
+    Future<void> refreshFeed() async {
+      await controller.refresh();
+      final listing = request;
+      if (listing != null) await browseController.refreshListing(listing);
+    }
+
     final refresh = DsTooltip(
       message: t.common.refresh,
       child: DsButton.icon(
         variant: DsButtonVariant.secondary,
         size: DsSize.sm,
         semanticLabel: t.common.refresh,
-        onPressed: () => unawaited(controller.refresh()),
+        onPressed: () => unawaited(refreshFeed()),
         icon: const DsIcon(DsIcons.refreshCw, size: 16),
       ),
     );
@@ -305,7 +315,7 @@ final class _HomeViewState extends ConsumerState<_HomeView> {
             onOpen: widget.onOpen,
             error: vodFailureText(state.error),
             onRetry: () => unawaited(controller.refresh()),
-            onRefresh: controller.refresh,
+            onRefresh: refreshFeed,
             // The word splits: a feed with rows the filter removed is not
             // an empty home — that difference is the whole sentence.
             emptyTitle: filter != null && videos.isNotEmpty && shown.isEmpty ? t.huya.filterNoMatch : t.huya.homeEmpty,
@@ -625,6 +635,9 @@ final class _RankView extends ConsumerWidget {
             onRetry: () => unawaited(controller.refresh()),
             onRefresh: controller.refresh,
             ranked: true,
+            // The board is the feed's own answer: the plain empty word
+            // alone reads as the page having no rows to give.
+            emptyDescription: t.huya.rankEmpty,
           ),
         ),
       ],

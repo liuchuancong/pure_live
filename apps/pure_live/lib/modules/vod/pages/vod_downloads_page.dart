@@ -669,8 +669,13 @@ final class _VodDownloadsPageState extends ConsumerState<VodDownloadsPage> {
                       label: t.settings.downloadRecheck,
                       icon: DsIcons.refresh,
                       // The recheck invalidates the cached file-presence answers;
-                      // progress ticks keep using the same queue shape.
-                      onPressed: () => setState(() => _recheck++),
+                      // progress ticks keep using the same queue shape. The word
+                      // after it says the run happened: a recheck that flips no
+                      // row must not read as a button that does nothing.
+                      onPressed: () {
+                        setState(() => _recheck++);
+                        showDsToast(context: context, title: t.settings.downloadRecheckDone, status: DsStatus.success);
+                      },
                     ),
                 ],
                 settingsLabel: t.settings.downloadSettings,

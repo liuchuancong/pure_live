@@ -158,6 +158,7 @@
   "commentsNew": "最新",
   "commentsEmpty": "还没有评论。",
   "commentsFailed": "评论没有加载出来",
+  "relatedFailed": "相关视频没有加载出来",
   "commentsReplies": "{count} 条回复",
   "historyEmptyTitle": "还没有观看记录",
   "historyEmptyDescription": "看过的视频会出现在这里，并保留上次的播放位置。",

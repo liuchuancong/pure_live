@@ -169,6 +169,11 @@ final class _HuyaUploaderPageState extends ConsumerState<HuyaUploaderPage> with 
                           error: vodFailureText(state.error),
                           onRetry: () => unawaited(controller.refresh()),
                           onRefresh: controller.refresh,
+                          // The tab's own words, the replays tab's way: the
+                          // plain empty word alone reads as the page having
+                          // nothing to give.
+                          emptyTitle: t.huya.uploaderEmptyTitle,
+                          emptyDescription: t.huya.uploaderEmptyDesc,
                         ),
                 _UploaderTab.replays => HuyaVideoGrid(
                   scrollController: _replays,
@@ -338,16 +343,17 @@ final class _HomeTab extends ConsumerWidget {
 
 /// The uploader's own block: the picture, the name, what they say about
 /// themselves and the counts the station prints.
-final class _Head extends StatelessWidget {
+final class _Head extends ConsumerWidget {
   const _Head({required this.uploader});
 
   final HuyaUploader uploader;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
+    final followed = ref.watch(huyaFollowedUploadersProvider).contains(uploader.id);
     final lines = [
       if (uploader.videoCount > 0) '${AudienceFormat.format(uploader.videoCount)} ${t.huya.videoCount}',
       if (uploader.playCount > 0) '${AudienceFormat.format(uploader.playCount)} ${t.huya.views}',
@@ -393,6 +399,22 @@ final class _Head extends StatelessWidget {
                 Text(lines.join(' · '), style: theme.typography.caption.copyWith(color: colors.textMuted)),
             ],
           ),
+        ),
+        // The page's own verb, the player page's info row saying the same:
+        // an uploader page without a way to follow reads as the library
+        // having none, and the viewer who came here to follow has nowhere
+        // to land.
+        DsButton(
+          variant: followed ? DsButtonVariant.secondary : DsButtonVariant.primary,
+          size: DsSize.sm,
+          onPressed: () => unawaited(
+            ref.read(huyaFollowedUploadersProvider.notifier).toggle(uploader.id).catchError((Object _) {
+              if (context.mounted) {
+                showDsToast(context: context, title: t.favorites.followFailed, status: DsStatus.danger);
+              }
+            }),
+          ),
+          child: Text(followed ? t.huya.followedUp : t.huya.followUp),
         ),
       ],
     );

@@ -80,6 +80,11 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
   bool _locked = false;
   bool _disposed = false;
   bool _startFailed = false;
+
+  /// The start's own exception — an engine create or first open that failed
+  /// past the detail's answer, which carries its own words in
+  /// controller.error. Cleared where the flag is.
+  Object? _startFailure;
   bool _starting = false;
 
   /// Whether the wide layout's information column stands; closing it hands
@@ -373,7 +378,10 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     // the first handle unbound: the guard keeps the retry to one open.
     _starting = true;
     try {
-      setState(() => _startFailed = false);
+      setState(() {
+        _startFailed = false;
+        _startFailure = null;
+      });
       final detail = await ref.read(huyaVideoDetailProvider(widget.id).future);
       if (_disposed) return;
       final volume = ref.read(modulePlaybackSettingsProvider(PlayerModule.huya)).volume;
@@ -424,8 +432,17 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
       _beginRouteOpen();
       await _controller!.open(widget.id, autoPlay: !_routeCovered && !_sleepStopped);
       if (!_disposed && _handle != null) await _settleRouteAutoplay(_handle!);
-    } on Object {
-      if (!_disposed) setState(() => _startFailed = true);
+    } on Object catch (error) {
+      // The detail's own failure has its words (controller.error); a start
+      // that fails past it — the engine create, the first open — used to
+      // leave only the generic word on the picture. Keep the exception's
+      // own verdict.
+      if (!_disposed) {
+        setState(() {
+          _startFailed = true;
+          _startFailure = error;
+        });
+      }
     } finally {
       _starting = false;
     }
@@ -1002,7 +1019,13 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
       unawaited(ref.read(roomPresentationProvider.notifier).exit(handle.id));
       return;
     }
-    if (Navigator.of(context).canPop()) Navigator.of(context).pop();
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    } else {
+      // A cold start at this route has nothing to pop: the leave still has
+      // to land somewhere (the room page's own fallback).
+      context.go(RouteNames.popular);
+    }
   }
 
   TrayPlaybackSnapshot? _traySnapshot(WidgetRef ref) {
@@ -1277,7 +1300,10 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
             body: SafeArea(
               bottom: false,
               child: failed && _controller == null && video == null
-                  ? _Failure(error: detail.error, onRetry: _retry)
+                  ? // The start's own verdict stands in when the detail
+                    // itself never failed (the alert over the picture keeps
+                    // the same rule).
+                    _Failure(error: detail.error ?? _startFailure, onRetry: _retry)
                   : _page(context, detail.value),
             ),
           ),
@@ -1499,7 +1525,12 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
                       child: DsAlert(
                         status: DsStatus.danger,
                         title: Text(t.room.replayFailed),
-                        description: controller?.error == null ? null : Text(vodFailureText(controller?.error)),
+                        // The start's own exception speaks when the detail
+                        // never failed: a bare "replay failed" with no
+                        // description reads as the page not knowing.
+                        description: controller?.error == null && _startFailure == null
+                            ? null
+                            : Text(vodFailureText(controller?.error ?? _startFailure)),
                         action: DsButton(
                           variant: DsButtonVariant.secondary,
                           size: DsSize.sm,
@@ -1992,9 +2023,15 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
                 children: [
                   PlayerCapsuleHead(
                     title: detail?.video.title ?? t.common.moduleHuya,
+                    // A cold start at this route has nothing to pop (the
+                    // room page's own rule): the back still has to leave.
                     onBack: () {
                       _wake();
-                      if (Navigator.of(context).canPop()) Navigator.of(context).pop();
+                      if (Navigator.of(context).canPop()) {
+                        Navigator.of(context).pop();
+                      } else {
+                        context.go(RouteNames.popular);
+                      }
                     },
                   ),
                   const Spacer(),
@@ -2009,9 +2046,14 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
               children: [
                 PlayerCapsuleHead(
                   title: detail?.video.title ?? t.common.moduleHuya,
+                  // The capsule head's same cold-start leave.
                   onBack: () {
                     _wake();
-                    if (Navigator.of(context).canPop()) Navigator.of(context).pop();
+                    if (Navigator.of(context).canPop()) {
+                      Navigator.of(context).pop();
+                    } else {
+                      context.go(RouteNames.popular);
+                    }
                   },
                 ),
                 Align(alignment: AlignmentDirectional.centerEnd, child: clusterPill),

@@ -115,6 +115,23 @@ final class _HuyaMaterialPageState extends ConsumerState<HuyaMaterialPage> {
                       },
                     ),
                   ],
+                  // The stands' first read can fail quietly (the page keeps
+                  // its shelf): while no stand ever landed, a way back rides
+                  // the strip's tail — an empty strip alone reads as the
+                  // library having no stands at all.
+                  if (state.channels.isEmpty) ...[
+                    const SizedBox(width: DsSpace.s8),
+                    DsTooltip(
+                      message: t.common.retry,
+                      child: DsButton.icon(
+                        variant: DsButtonVariant.secondary,
+                        size: DsSize.sm,
+                        semanticLabel: t.common.retry,
+                        onPressed: () => unawaited(controller.open()),
+                        icon: const DsIcon(DsIcons.refreshCw, size: 15),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -141,6 +158,9 @@ final class _HuyaMaterialPageState extends ConsumerState<HuyaMaterialPage> {
               hasMore: false,
               onLoadMore: () async {},
               onOpen: _open,
+              // The shelf re-reads whole; the pull is the grid's own way to
+              // re-ask it (the retry button and this ride one path).
+              onRefresh: controller.retry,
               error: vodFailureText(state.error),
               onRetry: () => unawaited(controller.retry()),
               emptyTitle: searching ? t.huya.searchEmpty : t.huya.materialEmpty,

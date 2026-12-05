@@ -29,6 +29,7 @@
   "followedUp": "Following",
   "sort": "Sort",
   "emptyDescription": "This channel has no videos right now.",
+  "rankEmpty": "No videos on this board yet.",
   "tabVideos": "Videos",
   "tabReplays": "Live replays",
   "replayEmpty": "No live replays yet",

@@ -105,8 +105,10 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
     ref.read(inlineFilterProvider(NavigationItem.vodPersonal).notifier).clear();
   }
 
-  Widget _inlineFilterBar() =>
-      InlineFilterBar(word: ref.watch(inlineFilterProvider(NavigationItem.vodPersonal))!, onClear: _clearInlineFilter);
+  /// The bar for the word the caller has already watched and guarded: taking
+  /// it as a parameter keeps this helper honest about the null contract — the
+  /// word arrives non-null or the bar is not built at all.
+  Widget _inlineFilterBar(String word) => InlineFilterBar(word: word, onClear: _clearInlineFilter);
 
   void _open(String bvid) {
     if (bvid.isEmpty) return;
@@ -380,7 +382,7 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
         if (filter != null)
           SliverPadding(
             padding: const EdgeInsets.only(top: DsSpace.s12),
-            sliver: SliverToBoxAdapter(child: _inlineFilterBar()),
+            sliver: SliverToBoxAdapter(child: _inlineFilterBar(filter)),
           ),
         if (filter != null && sections.isEmpty)
           SliverFillRemaining(
@@ -585,7 +587,7 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
               : switch (_tab) {
                   VodPersonalTab.toView => Column(
                     children: [
-                      if (personalFilter != null) _inlineFilterBar(),
+                      if (personalFilter != null) _inlineFilterBar(personalFilter),
                       Expanded(
                         child: _RemoteVideoList(
                           videos: shownToView,
@@ -621,7 +623,7 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
                           ),
                   VodPersonalTab.favourites => Column(
                     children: [
-                      if (personalFilter != null) _inlineFilterBar(),
+                      if (personalFilter != null) _inlineFilterBar(personalFilter),
                       Expanded(
                         child: PagedCardGrid<VodSavedVideo>(
                           items: favourites,
@@ -681,7 +683,7 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
                   ),
                   VodPersonalTab.following => Column(
                     children: [
-                      if (personalFilter != null) _inlineFilterBar(),
+                      if (personalFilter != null) _inlineFilterBar(personalFilter),
                       Expanded(
                         child: PagedCardGrid<VodSeason>(
                           key: ValueKey(_seasonType),

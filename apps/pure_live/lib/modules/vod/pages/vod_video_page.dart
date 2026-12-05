@@ -3,7 +3,7 @@ import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flame_barrage/flame_barrage.dart' show BarrageController, EmojiAtlas, FlameBarrageWidget;
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart' show Scaffold;
 import 'package:flutter/services.dart' show Clipboard, ClipboardData, LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
@@ -58,6 +58,7 @@ import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
 import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/player/player_danmaku_list_panel.dart';
 import 'package:pure_live/shared/shared.dart';
+import 'package:share_plus/share_plus.dart' show ShareParams, SharePlus;
 
 /// One Bilibili archive's page: the player over media_core, the archive's
 /// metadata, its parts, and related archives — Bilibili's own video page,
@@ -98,6 +99,10 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   /// The related archives read so far and the window of twenty the rail
   /// shows; 换一换 walks the rest and folds in what a fresh read adds.
   List<VodVideo> _relatedPool = const [];
+
+  /// The first ask never landed: the rail says so and offers the way
+  /// back instead of standing silent for the whole session.
+  bool _relatedFailed = false;
   int _relatedStart = 0;
   bool _relatedBusy = false;
   VodPlayInfo? _play;
@@ -794,15 +799,19 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       setState(() {
         _relatedPool = related;
         _relatedStart = 0;
+        _relatedFailed = false;
       });
     } on Object catch (error) {
       // Related videos are a bonus; the page stands without them. The log
-      // keeps the refusal visible — a rail that never fills should say why
-      // somewhere.
+      // keeps the refusal visible, and the rail's place says the section
+      // exists with a way back — a silent empty slot would read as the page
+      // having no related rail at all.
       vodLog.warning(
         'related load failed',
         fields: {'bvid': widget.bvid, 'error': error is VodFailure ? error.message : '$error'},
       );
+      if (!mounted) return;
+      setState(() => _relatedFailed = true);
     }
   }
 
@@ -2314,17 +2323,35 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     context.pop();
   }
 
-  /// Passes the archive on: the share panel's shape here is the clipboard,
-  /// the way the hongguo page passes a series on — a link and a word that it
-  /// is on the clipboard.
+  /// Passes the archive on: the season page's same shape — the system
+  /// sheet where the platform has one, the clipboard where it doesn't. One
+  /// action wearing one form across the two pages.
   Future<void> _share() async {
     final detail = _detail;
     if (detail == null) return;
     final part = _partOf(_openedIdentity);
     final suffix = part != null && part.page > 1 ? '?p=${part.page}' : '';
-    await Clipboard.setData(ClipboardData(text: 'https://www.bilibili.com/video/${detail.bvid}$suffix'));
+    final link = 'https://www.bilibili.com/video/${detail.bvid}$suffix';
+    final title = detail.title.trim();
+    final platform = defaultTargetPlatform;
+    final sheet =
+        !kIsWeb &&
+        (platform == TargetPlatform.android ||
+            platform == TargetPlatform.iOS ||
+            platform == TargetPlatform.macOS ||
+            platform == TargetPlatform.windows);
+    if (sheet) {
+      try {
+        final text = title.isEmpty ? link : '$title\n$link';
+        await SharePlus.instance.share(ShareParams(text: text, subject: title.isEmpty ? null : title));
+        return;
+      } on Object {
+        // A platform without a usable sheet falls through to the clipboard.
+      }
+    }
     if (!mounted) return;
-    showDsToast(context: context, title: context.t.common.copied, status: DsStatus.success);
+    await Clipboard.setData(ClipboardData(text: link));
+    if (mounted) showDsToast(context: context, title: context.t.common.copied, status: DsStatus.success);
   }
 
   /// Collects the archive, or drops it; the station's 个人 page lists what
@@ -2578,9 +2605,15 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         tv: tv,
         child: Scaffold(
           backgroundColor: colors.canvas,
-          body: CallbackShortcuts(
-            bindings: shortcuts,
-            child: Focus(autofocus: true, child: _playerSurface(context, immersive: true)),
+          // The season page's immersive body wears the same guard: the
+          // notch and the gesture strip keep the return pill and the lock
+          // column clear of the display's edges.
+          body: SafeArea(
+            bottom: false,
+            child: CallbackShortcuts(
+              bindings: shortcuts,
+              child: Focus(autofocus: true, child: _playerSurface(context, immersive: true)),
+            ),
           ),
         ),
       );
@@ -2655,7 +2688,19 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     );
 
     Widget related({required bool compact}) => window.isEmpty
-        ? const SizedBox.shrink()
+        ? _relatedFailed
+              // The ask never landed: a word and a way back instead of a
+              // section that quietly does not exist (the comments' own
+              // failure row says the same).
+              ? Padding(
+                  padding: const EdgeInsets.only(top: DsSpace.s8),
+                  child: _RetryAlert(
+                    title: t.vod.relatedFailed,
+                    description: t.common.networkFailed,
+                    onRetry: () => unawaited(_loadRelated(ref.read(vodClientProvider))),
+                  ),
+                )
+              : const SizedBox.shrink()
         : Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: DsSpace.s12,
@@ -3756,10 +3801,14 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                         },
                   trailing: DsSwitch(
                     value: stats,
-                    onChanged: (_) {
-                      ref.read(playerStatsVisibleProvider.notifier).toggle();
-                      setPanel(() {});
-                    },
+                    semanticLabel: t.player.statsToggle,
+                    // The switch answers by the same gate the row does.
+                    onChanged: handle == null
+                        ? null
+                        : (_) {
+                            ref.read(playerStatsVisibleProvider.notifier).toggle();
+                            setPanel(() {});
+                          },
                   ),
                 ),
                 PlayerMoreRow(
@@ -3821,6 +3870,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                   },
                   trailing: DsSwitch(
                     value: skip,
+                    semanticLabel: t.vod.autoSkipHeadTail,
                     onChanged: (value) {
                       unawaited(ref.read(vodPlaybackSettingsProvider.notifier).setSkipHeadTail(value: value));
                       setPanel(() {});
@@ -4931,12 +4981,15 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                           : null,
                     ),
                   if (writable && detail.aid > 0 && liked == null && !likeLoading)
-                    DsButton.icon(
-                      variant: DsButtonVariant.secondary,
-                      size: DsSize.sm,
-                      semanticLabel: t.common.retry,
-                      onPressed: () => unawaited(ref.read(vodLikeProvider(detail.aid).notifier).reload()),
-                      icon: const DsIcon(DsIcons.refreshCw, size: 16),
+                    DsTooltip(
+                      message: t.common.retry,
+                      child: DsButton.icon(
+                        variant: DsButtonVariant.secondary,
+                        size: DsSize.sm,
+                        semanticLabel: t.common.retry,
+                        onPressed: () => unawaited(ref.read(vodLikeProvider(detail.aid).notifier).reload()),
+                        icon: const DsIcon(DsIcons.refreshCw, size: 16),
+                      ),
                     ),
                   if (detail.coinCount case final count?)
                     VodStatPill(icon: DsIcons.coins, label: t.vod.coins, value: AudienceFormat.format(count)),
@@ -5548,9 +5601,11 @@ final class _VideoSkeleton extends StatelessWidget {
               ],
             ),
           ),
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: DsSpace.s12),
-            child: Align(
+          Padding(
+            // The spinner sits in the skeleton's own gutter, the blocks
+            // above it read from.
+            padding: EdgeInsets.symmetric(horizontal: PageLayoutScope.insetOf(context)),
+            child: const Align(
               alignment: AlignmentDirectional.center,
               child: DsSpinner(style: DsSpinnerStyle(size: 24)),
             ),

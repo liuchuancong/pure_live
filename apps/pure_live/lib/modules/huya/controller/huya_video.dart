@@ -248,6 +248,13 @@ final class HuyaBrowseController extends Notifier<HuyaBrowseState> {
     await _load(request, current.nextPage);
   }
 
+  /// Reloads [request]'s listing from its first page, whoever is asking —
+  /// the home shelf's pull and head verb, which must move the feed on
+  /// screen (the walk's loaded flag keeps [openListing] still, and a
+  /// pull that only re-reads the home answer would leave a walked feed
+  /// exactly as it stood).
+  Future<void> refreshListing(HuyaListRequest request) => _load(request, 1);
+
   /// Reloads the listing on screen from its first page.
   Future<void> refresh() => _load(state.request, 1);
 
@@ -552,6 +559,19 @@ final class HuyaSearchController extends Notifier<HuyaSearchState> {
     if (trimmed.isEmpty) return;
     final current = state;
     if (current.query == trimmed && (current.loading || current.videos.isNotEmpty || current.error == null)) return;
+    await _ask(trimmed);
+  }
+
+  /// Re-asks the word on screen — the grid's pull, which must move a feed
+  /// the same-word guard would otherwise hold still. No word on screen and
+  /// there is nothing to re-ask.
+  Future<void> refresh() async {
+    final query = state.query.trim();
+    if (query.isEmpty) return;
+    await _ask(query);
+  }
+
+  Future<void> _ask(String trimmed) async {
     state = HuyaSearchState(query: trimmed, loading: true);
     try {
       final answer = await ref.read(huyaVideoApiProvider).search(trimmed);

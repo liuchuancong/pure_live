@@ -311,8 +311,11 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
           // the result kinds at its start, and on a wide window the
           // conditions the results stand under at its end — a narrow page
           // keeps the kinds alone. The toolbar's reload rides at its end
-          // while a query is on the screen, and on a narrow page publishes
-          // itself to the shell's head line.
+          // while a query is on the screen. The page draws its narrow verbs
+          // below this bar rather than publishing them to the shell's head
+          // line: it also opens as a standalone route, where no shell head
+          // exists to host them, and one rendering keeps the two hosts
+          // looking the same.
           child: VodFeedToolbar(
             owner: NavigationItem.vodSearch,
             tabs: Row(
