@@ -2,9 +2,133 @@
 
 > 每 20 分钟一轮、按 A–G 队列循环：A music · B live(popular/favorites/history/areas/search) ·
 > C live(multiview/recorder/room)+iptv · D vod+huya · E hongguo+bilimusic ·
-> F layouts/settings/公共组件 · G 复检收口。只保留最近有效记录：第五循环 B 在案，第四循环 A–D 在案，
+> F layouts/settings/公共组件 · G 复检收口。只保留最近有效记录：第五循环 B、C 在案，第四循环 A–D 在案，
 > 第三循环 A–G 七轮全文在案，第二循环 A–G 均已压缩为文末摘要表；第一循环 A–G 均已压缩为摘要表
 > （明细见各自 commit 与 DEVIATIONS.md）。
+
+## 轮次 C（第五循环）：multiview / recorder / room + iptv 第五遍 — 2026-12-05
+
+提交：分两笔——ef855b675（并行执行器 10:29 先行落地：其同窗口独立审查的修复与本会话彼时已在盘的
+改动一并收编）与本条所在 commit（收口：主会话后段修复 + 路由稳定键/换台反转等 P1 + 双台账合并）。
+本模块出现双执行器同窗口竞速：同一 20 分钟调度在另一会话也跑了轮次 C，双方各自派代理落盘修复，
+其提交信息中的"折行预算补 next/mute 两 control"即主会话曾误判为待修的 `fixed:` 列表——实为该宽度
+档的真实修复；台账以本条为准（两套 DEVIATIONS 留案已合并为 19 条，重叠归并、已收口注记）。
+`dart analyze lib`：**No issues found!**（过程中清零：遗留进程的 `commit()` 合并守卫丢失空提升
+2 错误、`recorder.deleteFailed` 缺键、`_zapSequenceOf` 改型后的重复声明与 2 处 List 残留用法、
+`IptvZapSequence.new` 冗余命名构造）；`dart run slang` 已跑（recorder.deleteFailed 新键接线）。
+审查方式：8 个并行只读代理分片通读 iptv play+zapper(4.6k)/iptv pages+views(5.1k)/iptv controllers+
+multiview(7.4k)/recorder pages(5.7k)/recorder engine+data(5.9k)/room controller+player(4.9k)/room
+surfaces(5.7k)/room rest+chat(7.6k) 共 ~49k 行 + 主会话逐项核实全部报告后实施；多个 iptv/recorder
+代理违反只读约定经 Bash 边审边修，其落盘成果逐 hunk 核实后收编（自修含大量报告未提及的修复，
+质量普遍过关）。
+
+### 修复（P1×3、P2×14、P3×24，另代理自修 8 项）
+
+**iptv play_page / 路由**
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| app_router.dart iptvPlay 路由 | **P1** 路由换台"原位切换"机制不成立：默认 pageKey 含频道 id，`context.replace` 整页重挂——旧页拨号后即被销毁、新页二次拨号（双重拨号+画面重启+`_lastSwitchAt` 节流随 state 丢失）→ `pageBuilder` + `NoTransitionPage(key: ValueKey('iptv-play'))`，replace 走 didUpdateWidget 原位更新 |
+| iptv_play_page.dart `_switchChannel` | **P1** 换台反转开关全程无效：`IptvZapSequence.reversed` 从不作用于 `.channels`，页面按显示序裸索引步进，设置面板暴露的死开关 → `_zapSequenceOf` 改返序列对象，`order.step(delta, fromId:)` 承载反转与回绕；`_channelByNumber` 顺带改 `byNumber`；托盘 disabled 口径取 `.channels` 不变 |
+| iptv_play_page.dart `_floatOnExit`/`_enterMiniWindow` | **P2** 迷你窗重开传路由启动参数而非当前回放节目（换过节目回落旧节目、直播进入选回放后重开回落直播）→ 两处改传 `_catchup` |
+| iptv_play_page.dart `_scheduleLiveReconnect` | **P2** 重连梯子不查 `_routeCovered`：路由被覆盖期间内核报失败照样后台重拨再被暂停（无人的拨号+两次状态抖动）→ 入口与定时器回调补 `_routeCovered` 门 |
+| iptv_play_page.dart `stackedMobile` 分支 | P3 底部频道条与节目单贴屏幕底缘无 SafeArea（手势条压最后一行，对齐房间页 theater 先例）→ `SafeArea(top: false)` 包 Column |
+| iptv_play_page.dart `_kReconnectMaxAttempts` | P3 常量文档"five more times, 8s at most"与实现（8 次、30s 尾）矛盾 → 如实改写 |
+
+**iptv 控制器 / multiview**
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| iptv_epg_controller.dart `syncSource`/`syncOne`/`_afterImport`、iptv_sources_controller.dart `commitPreview`/`syncPlaylist`/`syncAll`、iptv_controller.dart `_mirror` | **P2** importer 等待可跑数秒，closed notifier 读 state/ref.read 抛错；模块关闭中 verdict 记账与 `_afterImport` 裸奔 → 全链补 `!ref.mounted` 门（代理修） |
+| iptv_browse_settings.dart `IptvGroupsController` | **P2** 不听 `library.changes`：导入改分组事实（隐藏+增删频道）后设置页分组列表永久失真，与 zapper 直读相矛盾 → 仿 channels 镜像补订阅（对齐 iptv_controller.dart:179 先例） |
+| multiview_playback.dart `setActive(false)` | **P2** 无条件重置 `_restoreDecided`：接受过恢复的用户每次切回都被同一份已存文档再问一遍（拒绝者因文档被清反而不再问）→ 重置删除，应答管整个会话 |
+| iptv_controller.dart `loadMore` | P3 一帧延迟后旧库闭包覆写新库镜像（备份恢复/LAN 同步 invalidate 窗口）→ 守卫补 `!identical(library, _library())` |
+| multiview_controller.dart 旧文档升级 | P3（代理修）预字符串文档可存六/九格墙，quad 静默丢格 → `>=9→nine, >=6→six` |
+| multiview_controller.dart `_save` | P3（代理修）引擎驱动的重排与观众槽位编辑同帧交错双双基于陈旧镜像、后写整块覆写前写 → 写入队列串行化 |
+| multiview_playback.dart dispose/decideRestore | P3（代理修）延迟 deactivate 定时器可跨 notifier 存活；clearSlot 抛错留半清状态 → dispose 补 cancel，错误路径补 `_publish()+_sync()` |
+| multiview_toolbar.dart `_InlineFocusBar` | P3（代理修）窄端长画质/线路标签+固定滑杆溢出固定高 bar → 两目录 `Flexible` 化 |
+| multiview_page.dart `_openPickerSheet` | P3 `.then` 无 onError：sheet Future 带错完成时 `_sheetOpen` 永久卡死、窄屏再也弹不出选择 sheet → `whenComplete` |
+| multiview_wall.dart 3 格竖屏 rail / `_buildAutoWall` | P3 竖屏 rail 纵切三份成 ~1/9 高细条 → `wide ? Column : Row` 对偶（代理修）；死 `context` 形参与实参删除（主会话补刀） |
+
+**recorder 引擎与数据层**
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| recording_repository.dart `finishPostProcessing`/`setFinalPath` | **P1** 守卫要求恰好 `stopped`：启动恢复先把行改回 `waiting` 再起后台 finalize，join 结束双守卫被拒——`postProcessing` 永久卡死、单文件路径永不写回，任务永久无法再录且无自愈路径（默认 autoStartOnBoot 必现）→ 守卫放宽为 `isRunning`+`startedAt` 同刻（对齐 `beginPostProcessing` 既有口径，文档写明"any ended take"）（代理修） |
+| recorder_engine.dart transcode 失败分支 | **P2** 不清理半成品 `.transcoded.mp4`（join 失败有对称清理），崩溃窗口内 `_joinedFileOf` 盲目优先 transcoded 会把废片当成品 → 镜像 join 的删除清理 |
+| recording_library.dart `deleteTake` | **P2** FFmpeg 启动窗口（行仍 `stopped`）删除可拆掉正在写的目录 → 补引擎忙查询 `isRecording/isPostProcessing` |
+| recording_settings.dart `restartBackoffSeconds` | P3 写入 `clamp(1,120)` vs 读回 `clamp(5,120)`：1–4 秒持久化后下次启动静默漂移到 5 → 写侧统一 5..120（UI 滑杆口径） |
+| recorder_engine.dart `videoStartedAt` | P3 `late` 字段在"会话入表但未赋值"的启动窗口被 `setChatRecording` 读取抛 LateInitializationError（被吞，弹幕侧车静默缺失）→ `late ... = DateTime.now()` 回退初始化 |
+| recorder_engine.dart `_writeProgress`/`_probeVideo`/探针写/flush/lease/后端流 | P3 tick 驱动的仓库写无保护（磁盘满每秒一个未捕获 zone 错误）；各事件流 onError 静默 → 逐处 try/catch+日志（多数代理修）；聊天 onError 从裸空函数改 `_dropChatSession(retry: true)`+日志（代理修） |
+| recorder_engine.dart 停止续延/`_renameTake` | P3 关店续延里裸 `ref.read`（provider teardown 竞态跳过 claim 释放）；改名后 `_finalizing` 只护旧路径，rename→finish 窗口内 trim 可删新 take → closed-store 守卫（代理修）+ 双路径 rename 后补挂新路径、finally 双删 |
+| recorder_engine.dart fallback 线路 | P3（代理修）fallback 线路不重臂 lease 预取，URL-ahead 每次掉线重付 resolve 往返 → `_armLeasePrefetch` 补挂 |
+| recording_monitor.dart `_recoverInterrupted` | P3（代理修）单 try 包全循环，一行失败中断余行恢复；外层日志措辞误导 → 逐行 try 收编为 `_recoverInterruptedRow`，外层只剩 store-open 类错误、措辞自然准确 |
+| recording_covers.dart `_known` | P3 按 path 键控，类文档承诺"path+last write 键控、re-join 重新采样"在同一会话内失效 → 改 `Map<path,stamp>`，stamp 变化重新采样 |
+| recording_library.dart `_scan` | P3（代理修）树遍历对并发 trim/清缓存删目录零容忍，一个消失目录把整个刷新变错误页 → 各层 `list` 补 `handleError` |
+| recorder_page.dart `_deleteTask`/`_setWatched`/retry join | P3 长停的 await 后死 ref read；store 写失败无痕 → await 前捕获 notifier + try/catch/日志/toast（代理修，deleteFailed 键随迁） |
+| recorder_page.dart `_takeHandoff` | P2 post-frame 回调先读 `widget`/`ref` 后查 `mounted`（dispose 后 Riverpod 3 抛）→ 守卫提前到首行 |
+| recorder_card_parts.dart `recorderPlatformsOf` | P2 名为 unique 实不去重：同站 N 个订阅在平台墙出现 N 次 → `toSet()` |
+| recorder_page.dart 死代码 | P3 三 provider（live/scopedListed/listed）+`_RecorderFilter.icon`+`_TaskDetailsPanel.platformName`+`_warningLabel`（共享 `recorderWarningText` 已有，重复映射必漂移）删除；`'file-deleted'` 字面量改 `kRecordingFileDeletedWarning`（多为代理修，主会话收尾） |
+| recorder_page/pane 分页 | P3 钳制不回写：列表缩短再变长静默跳回旧高页 → 两处 `if (page != _x) _x = page`；任务页单页也渲染分页条（pane 有 `pageCount > 1` 守卫）→ 同口径补守卫 |
+| recorder_library_pane.dart `formatRecordingBitrate` | P3 定义挂 pane 顶层、唯一调用方在 page（room_record_tab 经 barrel 间接用）→ 移入 `recording_preview.dart` 与同族团聚（barrel 导出不变，调用方解析不变） |
+| recorder_library_filter.dart `reset()` | P3 死方法删除；`_play` 注释"everything on screen"实为全库 → 如实改写 |
+
+**room 控制器 / 播放器 / 页面**
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| room_page.dart `withShortcuts` | **P1** 快捷键包裹层嵌套反了：`Focus(_shortcutFocus)` 在 `CallbackShortcuts` 外，而按键从焦点向上冒泡——holder 持焦时（桌面 autofocus、`_keepPageFocus` 的"修复"恰恰再挂上去）内部节点永收不到，Space/F/Esc/±/M/I/R/S/? 全死 → 嵌套交换（对齐 vod_video/archive_player/app_shell/multiview 全部先例），`_keepPageFocus` 重挂自此真正生效 |
+| room_page.dart initState | **P2** 睡眠定时器跨房间泄漏：pushReplacement 换房新页 claim 所有权、旧页 dispose 跳过取消，A 房倒计时到期在 B 房触发暂停+弹 toast+chip 显示残留 → initState 清场（ASMR 武装在其后不受影响）；同房悬浮窗重开不清（身份门控语义） |
+| room_page.dart dispose 悬浮交接 | **P2** 悬浮窗 ✕ 的 close 同步前缀已清 state，pop 引发的 dispose 仍见 `canShow==true` 而照常交接，`show()` 对僵尸 entry 返回假成功——房间在页面背后无人可见地播到下一页 initState 才清 → 交接条件补 `_roomNotifier.state.handle != null` 活性门 |
+| player_surface.dart/top_bar/pip 录制指示 | **P2** 锁屏态左上 pill（onStop=null，注释明言"mark not a switch"）与右上 cluster chip（可点停止）双重绘制且行为相反，TV 同现 → `locked` 穿入 `_PlayerTopBar`→`_PresentationCluster`/`_NarrowRecordingUnderMenu`/`_TopToolCluster` 三处 onStop 同口径置 null |
+| room_links.dart `_openReplayCatalog` | **P2** 回放目录走完强制恢复一个观众亲手暂停的房间（`walk.parked` 无法区分暂停来源，两处注释承诺失效）→ walk 前捕获 `playback.playing`，仅"走前在播且被走暂停"才恢复 |
+| room_links.dart `openRoomArea` | P3 trim 后判空却把未 trim 的原始 id 传路由 → 路由参数取 `areaId.trim()` |
+| room_controller.dart `_onSiteMessage` | **P2** 站点消息入口守卫不对称（`_retract`/`_countShielded` 有 `ref.mounted`，`_applyAudience`/`_collectSuperChat`/shape/attributes 判定裸奔）→ 入口统一补门 |
+| room_controller.dart `replayOldest` | P3 死方法（零调用方，且内部礼物计数先减后加会错位）删除；sleep_timer `ticker` getter（暴露内部 Timer 绕过状态机）与 floating_room_player `isShowing`（零调用，僵尸场景下恒真不可用）删除 |
+| room_switcher.dart 封面渐变 / room_switcher_panel.dart 兜底 | P3 同一封底渐变三种拼法（0x28/0x8A 裸字面量 vs OnVideoColors 家族）→ 收敛 `veil/clear/coverMark`（α 差 2/255 不可感知）；anchor 空时兜底显示裸平台 id（其余换房面均 `localizedSiteName`）→ panel 改 ConsumerWidget 走本地化站名 |
+| room_open_timing.dart `_took` | P3 `mark == at` 按时间值排除自己：同刻的两阶段标记互相排除致段起点回退、诊断时长虚高 → `identical(mark, at)`（调用方传字段引用本身） |
+| room_layout_mode.dart `resolveCompactLandscapeBudget` | **P2** 移动端超矮分支漏算 fallback 深色 chrome 38px（`!hasDesktopChrome && !showInfoBar` 时 Column 必 RenderFlex overflow；次级 chat 下限被击穿）→ `mobileChrome` 计入相关分支扣减与门槛 |
+| player_surface.dart/control_bar 死参数、part 文件 | P3 `canEnterPortraitFullscreen`/`onPortraitFullscreen` 全链路死参数（唯一构造点从不传）删除；`player_surface_danmaku.dart` 整文件仅剩引不存在 `_BarChip` 的陈旧注释 → 删文件删 part 指令 |
+| player_overlay.dart `PlayerPanelChip` | P3 hover 墨色裸 `0x14FFFFFF` 绕开令牌体系 → `OnVideoColors.chipFill`（保留 hover<selected 亮度层级，Option 行的 inkHover 会让当前页与悬停页不可分） |
+
+**room 聊天层**
+
+| 位置 | 问题 → 动作 |
+|---|---|
+| room_chat_feed.dart 边界标记 | **P2** 「以下为新消息」恒不可渲染：boundary 指向到达消息，暂停态渲染的持有列表永不追加到达 → 标记改挂持有列表最新行（reversed index 0），"下方皆新"语义由列表结构保证 |
+| room_chat_composer.dart 瞬断 | **P2** 状态短暂回退整个 composer 卸载、`_field.dispose()` 静默清掉草稿 → connecting/failed 保留挂载：`AbsorbPointer` 封输入、onSubmitted/sendable 门、overline 等待文案（chatConnecting/chatFailedTitle 既有键），仅 unsupported 才移除 |
+| room_chat.dart `_after` | P3 mark 行被屏蔽/撤回/挤出时未读徽章按整个 feed 重计（高估）→ 回退保持 `_unread`（与长度收缩分支同口径） |
+| room_record_tab.dart `_pickedQuality` | P3 面板 const 复用 state，A 房手选画质残留进 B 房 picker 并作为 label 传引擎（匹配不到静默忽略）→ build 里按身份键切换清空 |
+| room_chat_composer.dart 双 Column | P3 三元两分支逐字相同（修复残留）→ 合并（代理修） |
+| user_level_badge.dart | P3 `onVideo` 死参数（两调用点随迁删除）；10 档硬编码渐变补"平台色阶物理色豁免"头注 |
+| room_danmaku_strip.dart / feed 阈值 | P3 strip 上翻阅读位漂移、2–40px 阈值缝隙 → 各补取舍注记（行为属已接受的简化，与 feed 的 hold 机制成本不对称） |
+
+### DEVIATIONS 新增 19 条（本会话 9 + 并行执行器 10 合并，重叠归并、已收口注记）
+
+recorder moveStrandedTakes 回滚（存储敏感区）· beginSession 抹掉上一 session 事实 · 聊天 XML 部分写
+窗口 · createSession timeout 泄漏（低置信）· multiview _paneGlass/格底双色（视觉取舍，并入玻璃案）·
+iptv 预约面板整文件不可达（未完成功能）· room 嵌套 PopScope 双层剥壳（pop 语义重构）· TV 折叠聊天
+展开钮与顶栏重叠（布局归属重排）· 聊天 `_unseen` 计 superChat/徽章回声（计数口径）· multiview 跨
+窗口写串行（存储设计）· recorder 并发 start 竞态（POSIX claim 按进程）· `_addFromSearch` 跨窗口半
+缺口 · 卡片 select 无 `==`（性能卫生）· room Escape 聚焦仍离开（有意口径待产品定夺）· switcher 三停
+渐变（已收敛收口）· iptv setQuery 无防抖 · shield 滑杆逐 tick 写盘 · warning 码文档（已补全存档）。
+
+### 检查过但无需改动（要点）
+
+iptv_zapper 全文干净（生命周期/索引算术/三档布局/收藏即时刷新）· iptv play 的 epoch/generation、
+`_skipInitialCatchup`、dispose 链 · epg/sources busy/importing 经 `previous?` 保留不丢进行中标志 ·
+recording_schedule 全天/overnight/backoff 溢出防护 · recording_task JSON 钳制与设置层一致 · engine
+`quiet()/settle()` 终态可证、claim/finalize lock 配对完整、`enforceCacheLimit` 并发去重 · room 清晰
+度/线路切换 epoch 串行化、dispose 顺序、`closeFromPage` 三重防串房、FloatingRoomPlayer show/hide
+generation 状态机、RoomPlaylist 环绕算术 · 聊天滚动锚定主链路、composer 发送竞态、chat_splitter 边
+界、room_details/status/bar_plan 算术 · iptv_page/panels 资源 dispose、对话框守卫、导入流 clash 语义。
+
+### 命令结果
+
+- `dart run slang`：已执行，recorder.deleteFailed 双语接线成功。
+- `dart format`：本轮全部改动文件。
+- `dart analyze lib`：**No issues found!**
+- 未做运行时视觉验证，等用户构建后实测。
 
 ## 轮次 B（第五循环）：live 五子模块第五遍 — 2026-12-05
 

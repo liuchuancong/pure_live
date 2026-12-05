@@ -3,6 +3,125 @@
 > 规则：涉及金额、权限、数据一致性、数据迁移、业务规则变更的问题只记录、不自动修改；
 > 或经判断属刻意设计、改动收益低于风险的事项，留待人工决策。
 
+## 2026-12-05 轮次 C（第五循环）新增
+
+1. **recorder `moveStrandedTakes` 同卷移动 rename 成功后 `setFinalPath` 抛错会让行指向旧路径（数据一致性）**
+   - 位置：`recorder_engine.dart` `_moveOneTake`（先 rename 后 repoint）、`_repointTask`（无错误处理）、
+     `moveStrandedTakes`（不捕获）。
+   - 现象：文件已搬到新位置、行仍指旧路径——该 take 从任务流消失，`strandedTasksOf` 因旧路径
+     `existsSync()==false` 永远无法自愈（库树仍列出，任务卡片打不开）。
+   - 未自动修改的原因：最小修法是 catch repoint 失败并尝试 rename 回滚，回滚失败仅记日志——但回滚
+     本身也是磁盘写操作（搬回失败则两侧路径都不对），属存储敏感区的错误路径设计，待人工定夺。
+
+2. **recorder `beginSession` 在捕获真正开始前就抹掉上一 session 的事实（数据一致性语义）**
+   - 位置：`recording_repository.dart:116-136`（构造全新 task，不带 `filePath/bytes/durationMs`）。
+   - 现象：随后 `manager.start` 失败时 `setEnded(failed)` 落在被清空的行上，上一成功 take 的路径从
+     任务行消失（文件仍在、库树仍列出）。与 `setRunning` 文档"新会话开始时清除上一会话事实"的时点
+     语义存在偏差——是否有意为之待确认。
+   - 未自动修改的原因：改构造保留旧事实属数据层写入语义变更，涉失败恢复路径的完整推演。
+
+3. **recorder 聊天 XML 侧车的部分写窗口（数据一致性，触发需 IO 故障）**
+   - 位置：`recording_chat_writer.dart:163-167`（body 写入与 `</i>` 闭合之间崩溃留无闭合标签的
+     XML）；`:149-191`（某格式 append 中途抛错时 `_ends` 已推进而 `_flushed` 未推进，下一次 flush
+     对已写格式重写同一批 entry 造成重复行）。
+   - 未自动修改的原因：均需磁盘满/IO 故障触发；修法（预写闭合占位、失败回退计数）涉写序设计，
+     属存储敏感区。
+
+4. **recorder `_connectChat` 对 `createSession` 加 `.timeout` 后底层仍可能完成创建（低置信泄漏）**
+   - 位置：`recorder_engine.dart` `_connectChat`（`:966` 一带的 `.timeout(_kChatTimeout)`）。
+   - 现象：超时后若底层最终成功，产生的 `LiveDanmakuSession` 无人 dispose（是否泄漏取决于
+     provider 内部实现）。置信度低，无运行时验证手段。
+
+5. **multiview `_paneGlass` 与 `OnVideoColors.paneGlass` 同名双色（视觉取舍）**
+   - 位置：`multiview_wall.dart` 局部 `Color(0xAA0C1018)`（蓝灰）vs `on_video_colors.dart:67`
+     `Color(0x99000000)`（纯黑）；同一 pane 内顶部渐变用后者、island/标题签/流信息徽标用前者。
+   - 未自动修改的原因：两个值都能自圆其说（蓝灰贴 multiview 冷色调、纯黑是 OnVideo 家族标准），
+     收敛方向是视觉设计决策，收敛必然改变其一侧的观感，待设计定夺。
+
+6. **iptv 预约列表面板 `showIptvReminders` 全程不可达（整文件死代码/未完成功能）**
+   - 位置：`iptv_reminders_panel.dart:17-20`；全仓零调用方。
+   - 现象：预约目前只能逐条回到 guide 行取消，无总览/批量管理入口——面板写完了但没接线。
+   - 未自动修改的原因：接线（入口放哪）属功能面设计；删除属功能裁剪。两者都超出"保持功能不变的
+     UI 克制优化"，待人工确认是补入口还是删文件。
+
+7. **room 竖屏全屏 + 面板开态下按一次返回同时"关面板 + 退竖屏全屏"（嵌套 PopScope 语义）**
+   - 位置：`player_surface.dart` PopScope（`canPop: !_panelOpen && !_danmakuSettingsOpen`）与
+     `room_page.dart` PopScope（`canPop: !_portraitFullscreen`）：Flutter 的 pop 阻断会把
+     `onPopInvokedWithResult(false)` 通知给路由上所有 PopEntry，两层拦截器同时各自剥一层。
+   - 未自动修改的原因：修法需要把 surface 的面板开态暴露给 page（notifier/回调一套接线，仿
+     controlsLock 模式），跨两个文件的 pop 语义重构；无运行时验证手段，待专项处理。
+
+8. **room TV 折叠聊天列的展开按钮与顶栏右上 cluster/more pill 重叠（TV 布局取舍）**
+   - 位置：`room_page_layouts.dart` 折叠分支 `PositionedDirectional(top: s8, end: s8)` vs
+     `player_surface` TV 顶栏 `endInset: s12`（右上 cluster + more pill，`keepControls` 恒可见）。
+   - 现象：两个可点控件压在同一角落，展开按钮作为后绘兄弟节点盖住 more pill 起始段。
+   - 未自动修改的原因：cinemaLandscape 的 `chatToggle` 走 `topTrailingExtra` 融入同一行是现成
+     正确做法，但 TV 折叠分支改挂顶栏行涉布局归属重排（按钮高度/边距、与 endInset 的协调），
+     属布局设计决策。
+
+9. **room 聊天暂停态 `_unseen` 把 superChat/徽章回声计入未读（计数口径）**
+   - 位置：`room_chat_feed.dart` `_onChat`（`arrivals = _chat.added - _seen` 含全部类型）与
+     `_toBottom` 清零口径。
+   - 现象：礼物卡与徽章回声不算"新消息"却推高「N 条新消息」角标（本项目渲染层已把两类滤出列表）。
+   - 未自动修改的原因：修法需 controller 侧区分类型计数（`added` 的口径改动会波及 feed 的
+     `_seen` 记账），涉聊天流账本语义；待与边界标记的后续打磨一并处理。
+
+> 以下 10 条系并行执行器同窗口独立审查的留案（其先行提交 ef855b675 的台账），本轮合并归档；
+> 两条与本会话留案同性质者已并入上面对应条目，一条已被本会话实际收口。
+
+10. **multiview 墙写并发丢失更新已加串行队列，墙文档外仍有进程级写者未串行化**
+   - 位置：`multiview_controller.dart`（并行执行器已把 `_save` 改为进程内串行队列；多窗口场景由
+     store 的 watch 流与各自窗口队列承担，跨窗口仍可能交错）。
+   - 未自动修改的原因：跨窗口串行化需仓库层文件锁语义（跨进程），属存储层设计决策；单窗口内
+     已修复，跨窗口竞争窗口极小，待实测后再议。
+
+11. **recorder 引擎同任务并发 start 竞态（POSIX 下 claim 按进程持有）**
+   - 位置：`recorder_engine.dart` start 入口查重与 `_sessions` 插入之间有多个 await；同进程
+     第二次 start（双击「立即录制」/monitor tick 与手动并发）会在插入点覆盖第一会话，其
+     FFmpeg manager 出表失控、claim 泄漏。
+   - 未自动修改的原因：根治需引擎侧可重入 start 或 beginSession 回滚 API，改动面大且无运行时
+     验证手段；触发窗口毫秒级，后果是一路失控录制（进程退出即停），待设计配套 API 后一并修。
+
+12. **recorder `_addFromSearch` 等待分支直写任务行，绕过引擎/仓库守卫（跨窗口半缺口）**
+   - 位置：`recorder_page.dart`（并行执行器已补 isPostProcessing 拒绝，堵住本窗口卡死）；跨窗口
+     claim 在别处时此处 `copyWith(state: waiting, startedAt: now)` 仍会令对方 setProgress/
+     setEnded 全部失配，磁盘 take 与行脱节。
+   - 未自动修改的原因：需要仓库层带 postProcessing+claim 检查的 armWaiting API（属状态迁移
+     一致性/业务规则），按规则只记录。
+
+13. **recorder 卡片 select 因 RecordingTask 无 `==` 而失效（进度写重建全部可见卡片）**
+   - 位置：`recorder_page.dart` `_TaskCard` 的 `select((state) => state.tasks.where(...))`。
+   - 未自动修改的原因：给核心数据类补 `==`/`hashCode` 是全仓行为面变更；20 张卡片 × 每秒重建
+     成本可控，属性能卫生，待实测确认卡顿后再做。
+
+14. **room Escape 在聊天输入框聚焦时仍直接离开房间**
+   - 位置：`room_page.dart` leave 不做 NotWhileEditingActivator 豁免（注释自述有意）。
+   - 未自动修改的原因：上一轮「快捷键白名单」口径明确有意保留 Escape 的离开通道；改为
+     Twitch/斗鱼式「Esc 失焦不退房」属交互决策（桌面端输入弹幕误触 Esc 会整页退出是真实
+     体验伤害），待产品口径定夺。
+
+15. **【已收口】room_switcher 卡片封面三停渐变遮罩为裸色**
+   - 并行执行器按「裸色换令牌零视觉差才换」既定口径留案；本会话已实际收敛到
+     `OnVideoColors.veil/clear/coverMark`（α 差各 2/255，不可感知），同一渐变的三种拼法归一，
+     此案以收敛收口，留档说明口径分歧。
+
+16. **multiview_wall 已分配格底 `0xFF0A0C10` 与 OnVideoColors.ground（纯黑）色值不一**
+   - 与上文第 5 条 `_paneGlass` 同性质（微蓝黑疑为刻意调校），并入该案待实测统一。picker 直播点
+     边框 `0xAA000000` 为「彩色点在任意底色上保持清晰」的物理色手法，按豁免口径不换语义色。
+
+17. **iptv 搜索 `setQuery` 每击键全量重推导无防抖**
+   - 位置：`iptv_controller.dart`。大频道表 + TV 盒子有每击键卡顿风险；防抖改变搜索响应感且
+     `_slotsOf` 限量涉行为取舍，待实测决定。
+
+18. **shield 面板滑杆逐 tick 写盘无防抖**
+   - 位置：`danmaku_filter_settings.dart` `_write`。虽只写变更键，快速拖动仍是高频写盘；await 序
+     交错理论上可让早调用晚完成覆盖终值（依赖存储层写序）。属数据一致性敏感区，只记录；
+     vod 音量先例为 500ms 防抖+静置值，可对齐。
+
+19. **【已补全】danmaku_filter 类文档 warning 码清单**
+   - `recording_task.dart` 的 warning 文档本轮已补全（size-cap/disk-low/canceled/file-deleted），
+     此条仅存档说明来源，非未决事项。
+
 ## 2026-12-05 轮次 B（第五循环）新增
 
 1. **favorites `setTags`/`stripTag` 用镜像快照整条 `repository.add` 覆写（数据一致性）**
@@ -408,3 +527,20 @@
 
 10. **danmaku_filter 类文档只列四种 warning 码之外的出码点**（size-cap/disk-low/canceled/
     file-deleted）：本轮已补全注释（`recording_task.dart`），此条仅存档说明来源。
+
+## 2026-12-05 轮次 C（第五循环）并行执行器复查遗留（room 模块代理报告三项，因文件当时被另一执行器占用未改）
+
+1. **`RoomController._startPlayback` 的 `playback.play()` 异常经 unawaited 缝隙零观测逃逸**
+   - 位置：`apps/pure_live/lib/modules/live/room/controller/room_controller.dart` 约 2219 行（`selectLine` 约 1411、`retry` 约 1423 同族）。
+   - 现象：`play()`/`switchLine()`/`retry()` 全部经 `unawaited(...)` 到达 UI 与租约定时器，内核管线 `_drain` 在快速换房/换画质竞态时会 completeError+rethrow（'Staged engine was abandoned mid-open.' 等）；异常直达 zone，无 appLog、无 `state.error`、`_openTiming` 不 fail 上报。同文件 ingest 路径（约 2103–2118）已有本口径的 try + 日志 + networkFailureText 先例。
+   - 未自动修改的原因：发现时该文件正被另一执行器大规模改写（错误句化/Either 重构），避让未改；下轮 room 巡检时按 ingest 先例补 try/on Object + isCurrent() 门即可。
+
+2. **`RoomChatController`（实际为 RoomDanmakuPipeline 侧）`_paidShown` 上限淘汰按插入序而非最近使用，长会话仍可能重复卡片**
+   - 位置：同文件约 374 行（`if (_paidShown.length > 500) _paidShown.remove(_paidShown.first)`）。
+   - 现象：LinkedHashSet 重复 add 不刷新位置；付费卡片多的长会话 (>500 张) 中仍被平台轮询的卡片 id 可被挤出，下次轮询走 seen==false 分支再上一条重复行。注释承诺「不堆积」只在 ≤500 时成立。
+   - 未自动修改的原因：同上避让；修法极小（命中即 remove+add 刷位），下轮顺手改。
+
+3. **`RoomBottomPanel` 整文件（408 行）为死生产代码，且文档自称是窄房间竖排面板的现行实现**
+   - 位置：`apps/pure_live/lib/modules/live/room/page/room_bottom_panel.dart`；唯一构造调用在 `test/live/room_bottom_panel_test.dart`。
+   - 现象：现行竖屏沉浸布局（room_page_layouts.dart）自带 strip/composer 覆盖层，不走该类；其文档承诺的 onPortraitFullscreen 句柄行也不存在。属删文件+删测试或重新接线的取舍，非本轮 UI 修正可单方决定。
+   - 未自动修改的原因：删除涉及测试与产品意图确认（是未来功能的半成品还是遗留），留人工/后续轮次裁决。

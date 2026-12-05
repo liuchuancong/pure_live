@@ -122,6 +122,7 @@
   "deleteTakeTitle": "删除「{name: String}」？",
   "deleteTakeBody": "删除 {count: int} 个录像：文件与同目录的分段、弹幕一起删掉；录制任务记录保留，会标成文件已删除。",
   "deleteBlocked": "正在录制或合并的录像不能删",
+  "deleteFailed": "删除失败，请重试",
   "deletedToast": "已删除 {count: int} 个录像",
   "columnCount": "数量",
   "columnDuration": "时长",

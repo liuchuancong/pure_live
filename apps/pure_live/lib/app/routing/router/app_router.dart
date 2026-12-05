@@ -573,20 +573,30 @@ GoRouter buildAppRouter({
       ),
       GoRoute(
         path: RouteNames.iptvPlay,
-        builder: (context, state) => _PlayerWindowChrome(
-          child: IptvPlayPage(
-            channelId: state.pathParameters['channelId']!,
-            // A channel row hands over the channel; the programme guide hands
-            // over the channel with the programme to replay.
-            channel: switch (state.extra) {
-              final IptvPlayLaunch launch => launch.channel,
-              final IptvChannel channel => channel,
-              _ => null,
-            },
-            catchupProgramme: switch (state.extra) {
-              final IptvPlayLaunch launch => launch.catchupProgramme,
-              _ => null,
-            },
+        // One page for the whole play route. A zap replaces the address in
+        // place — the page re-aims its one engine at the next channel — and
+        // a path-derived key would make every channel a new Page: the swap
+        // would remount the whole player, dialing the channel twice (once
+        // from the dying page, once from the fresh one) and throwing the
+        // zap throttle away with the old state. The stable key keeps the
+        // route and lets the props flow through didUpdateWidget.
+        pageBuilder: (context, state) => NoTransitionPage(
+          key: const ValueKey('iptv-play'),
+          child: _PlayerWindowChrome(
+            child: IptvPlayPage(
+              channelId: state.pathParameters['channelId']!,
+              // A channel row hands over the channel; the programme guide hands
+              // over the channel with the programme to replay.
+              channel: switch (state.extra) {
+                final IptvPlayLaunch launch => launch.channel,
+                final IptvChannel channel => channel,
+                _ => null,
+              },
+              catchupProgramme: switch (state.extra) {
+                final IptvPlayLaunch launch => launch.catchupProgramme,
+                _ => null,
+              },
+            ),
           ),
         ),
       ),

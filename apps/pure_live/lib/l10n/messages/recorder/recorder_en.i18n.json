@@ -122,6 +122,7 @@
   "deleteTakeTitle": "Delete “{name: String}”?",
   "deleteTakeBody": "Removes {count: int} recording: the file with its segments and chat log beside it. The task row stays and reads file deleted.",
   "deleteBlocked": "A recording still being captured or joined cannot be deleted",
+  "deleteFailed": "Delete failed. Please try again.",
   "deletedToast": "Deleted {count: int} recordings",
   "columnCount": "Count",
   "columnDuration": "Length",

@@ -2504,7 +2504,7 @@ class _Translations$recorder$en extends Translations$recorder$zh_CN {
 	@override String get delete => 'Delete';
 	@override String deleteTitle({required String name}) => 'Delete “${name}”?';
 	@override String get deleteBody => 'This removes the task only; files already saved stay on disk.';
-	@override String get deleteFailed => 'Delete failed';
+	@override String get deleteFailed => 'Delete failed. Please try again.';
 	@override String get runningTitle => 'In progress';
 	@override String get libraryTitle => 'Recording library';
 	@override String librarySummary({required int count, required String size}) => '${count} · ${size}';
@@ -7651,7 +7651,7 @@ extension on TranslationsEn {
 			'recorder.delete' => 'Delete',
 			'recorder.deleteTitle' => ({required String name}) => 'Delete “${name}”?',
 			'recorder.deleteBody' => 'This removes the task only; files already saved stay on disk.',
-			'recorder.deleteFailed' => 'Delete failed',
+			'recorder.deleteFailed' => 'Delete failed. Please try again.',
 			'recorder.runningTitle' => 'In progress',
 			'recorder.libraryTitle' => 'Recording library',
 			'recorder.librarySummary' => ({required int count, required String size}) => '${count} · ${size}',

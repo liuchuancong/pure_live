@@ -7076,8 +7076,8 @@ class Translations$recorder$zh_CN {
 	/// zh-CN: '只删除这条录制任务记录，已保存的视频文件不会被删除。'
 	String get deleteBody => '只删除这条录制任务记录，已保存的视频文件不会被删除。';
 
-	/// zh-CN: '删除失败'
-	String get deleteFailed => '删除失败';
+	/// zh-CN: '删除失败，请重试'
+	String get deleteFailed => '删除失败，请重试';
 
 	/// zh-CN: '进行中'
 	String get runningTitle => '进行中';
@@ -17420,7 +17420,7 @@ extension on Translations {
 			'recorder.delete' => '删除',
 			'recorder.deleteTitle' => ({required String name}) => '删除“${name}”？',
 			'recorder.deleteBody' => '只删除这条录制任务记录，已保存的视频文件不会被删除。',
-			'recorder.deleteFailed' => '删除失败',
+			'recorder.deleteFailed' => '删除失败，请重试',
 			'recorder.runningTitle' => '进行中',
 			'recorder.libraryTitle' => '录像库',
 			'recorder.librarySummary' => ({required int count, required String size}) => '${count} 条 · ${size}',

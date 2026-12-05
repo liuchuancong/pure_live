@@ -265,11 +265,13 @@ final class MultiviewController extends Notifier<MultiviewState> {
     await _save(repository, layout: layout, slots: slots);
   }
 
-  /// The writes themselves run through one queue: an engine-driven
-  /// reassignment (a room switch firing mid-edit) interleaving with the
-  /// viewer's slot edit would otherwise both compute from the same stale
-  /// mirror and the later full overwrite silently drop the earlier change.
-  /// The watch stream stays for writers this process cannot see coming.
+  /// The writes themselves run through one queue: a save and its refresh
+  /// travel as one unit, so an engine-driven reassignment (a room switch
+  /// firing mid-edit) can never interleave between them and leave the next
+  /// writer a mirror caught mid-write. Overlapping slot edits still resolve
+  /// last write wins — the queue serializes store traffic, not the slot
+  /// arithmetic. The watch stream stays for writers this process cannot
+  /// see coming.
   Future<void> _queue = Future<void>.value();
 
   /// Writes the wall and re-reads it before returning: every mutation

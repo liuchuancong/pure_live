@@ -97,9 +97,9 @@ const List<(LogicalKeyboardKey, int)> _kDigitKeys = [
 ];
 
 /// The auto-reconnect ladder after the controller has given up: the
-/// reference retries a channel that was on air five more times, waiting
-/// 1s then doubling, 8s at most, and forgets the count once the channel
-/// held twenty steady seconds.
+/// reference retries a channel that was on air eight more times, waiting
+/// 1s then backing off to a half-minute tail, and forgets the count once
+/// the channel held twenty steady seconds.
 const int _kReconnectMaxAttempts = 8;
 const Duration _kReconnectStableWindow = Duration(seconds: 20);
 
@@ -319,22 +319,22 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
   /// library's own changes stream drops the cache, and the next ask re-sorts.
   IptvLibrary? _zapLibrary;
   bool? _zapReverse;
-  List<IptvChannel>? _zapOrder;
+  IptvZapSequence? _zapOrder;
   StreamSubscription<void>? _zapChanges;
   IptvLibrary? _zapChangesLibrary;
 
-  List<IptvChannel> _zapSequenceOf(IptvLibrary library, bool reverse) {
+  IptvZapSequence _zapSequenceOf(IptvLibrary library, bool reverse) {
     if (!identical(_zapChangesLibrary, library)) {
       unawaited(_zapChanges?.cancel() ?? Future<void>.value());
       _zapChangesLibrary = library;
       _zapChanges = library.changes.listen((_) => _zapOrder = null);
     }
     if (!identical(_zapLibrary, library) || _zapReverse != reverse || _zapOrder == null) {
-      _zapOrder = library.zapSequence(reverse: reverse).channels;
+      _zapOrder = library.zapSequence(reverse: reverse);
       _zapLibrary = library;
       _zapReverse = reverse;
     }
-    return _zapOrder ?? const [];
+    return _zapOrder ?? IptvZapSequence(channels: const []);
   }
 
   /// The auto-reconnect state: how many times in a row the controller has
@@ -909,6 +909,10 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
 
   void _scheduleLiveReconnect({bool immediate = false}) {
     if (!mounted || _disposed || !_hadPlayed || _reconnectAttempts >= _kReconnectMaxAttempts) return;
+    // Another page holds the route: its pause was the point, and a retry
+    // here would dial a channel nobody is watching, only to be paused
+    // again the moment it connects.
+    if (_routeCovered) return;
     _reconnectAttempts += 1;
     final attempt = _reconnectAttempts;
     const steps = [1, 2, 4, 8, 15, 30, 30, 30];
@@ -918,8 +922,8 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
     _reconnectTimer?.cancel();
     _reconnectTimer = Timer(delay, () {
       _reconnectTimer = null;
-      if (!mounted || _disposed) return;
-      setState(() {});
+      if (!mounted || _disposed || _routeCovered) return;
+      setState(() => _error = null);
       if (!immediate && (_playbackState.playing || _playbackState.buffering || _playbackState.opening)) return;
       if (_playbackState.playing) return;
       unawaited(_playback?.retry() ?? Future<void>.value());
@@ -1027,13 +1031,16 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
     final library = ref.read(iptvLibraryProvider).value;
     if (channel == null || library == null) return;
     // The viewer's reversal applies here too: the reference's up key walks
-    // down the list when 换台反转 is on. The order comes off the page's own
-    // memo — a keypress re-sorts nothing.
+    // down the list when 换台反转 is on, and the step is what carries it —
+    // the channels keep their display order either way. The order comes off
+    // the page's own memo; a keypress re-sorts nothing.
     final order = _zapSequenceOf(library, ref.read(iptvBrowseSettingsProvider).reverseChannels);
-    final from = order.indexWhere((candidate) => candidate.id == channel.id);
-    // A list of one, or a channel outside the order, has nowhere to step.
-    if (from < 0 || order.length <= 1) return;
-    _openChannel(order[(from + delta) % order.length]);
+    // A list of one has nowhere to step; the step itself answers a channel
+    // outside the order by starting from its ends.
+    if (order.length <= 1) return;
+    final target = order.step(delta, fromId: channel.id).channel;
+    if (target == null || target.id == channel.id) return;
+    _openChannel(target);
   }
 
   /// The moment of the last switch: a burst of presses lands one switch a
@@ -1116,11 +1123,7 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
   IptvChannel? _channelByNumber(int number) {
     final library = ref.read(iptvLibraryProvider).value;
     if (library == null) return null;
-    final order = _zapSequenceOf(library, false);
-    for (final channel in order) {
-      if (channel.number == number) return channel;
-    }
-    return null;
+    return _zapSequenceOf(library, false).byNumber(number);
   }
 
   /// The channel the typed digits name so far, for the on-screen display.
@@ -1463,7 +1466,11 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
     final source = handle?.source;
     final channel = _channel;
     if (handle == null || source == null || channel == null) return;
-    final catchup = widget.catchupProgramme;
+    // The replay the page is on now — not the one the route was launched
+    // with: the viewer may have switched programmes (or arrived live and
+    // chosen a replay since), and the reopening window must say the same
+    // picture the page held.
+    final catchup = _catchup;
     final route = RouteNames.iptvPlay.replaceFirst(':channelId', channel.id);
     final ok = await FloatingVideoWindow.show(
       FloatingVideoHandoff(
@@ -1514,10 +1521,12 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
           if (reopen) {
             final root = rootNavigatorKey.currentContext;
             if (root != null && root.mounted) {
+              // The page's current replay, not the launch's: the same reason
+              // _floatOnExit hands its own _catchup over.
               unawaited(
                 root.push(
                   RouteNames.iptvPlay.replaceFirst(':channelId', channel.id),
-                  extra: (channel: channel, catchupProgramme: widget.catchupProgramme),
+                  extra: (channel: channel, catchupProgramme: _catchup),
                 ),
               );
             }
@@ -3184,7 +3193,7 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
         // discrete revision that invalidates the cached zap order.
         ref.watch(iptvChannelsProvider.select((state) => state.channels));
         final reverse = ref.watch(iptvBrowseSettingsProvider.select((settings) => settings.reverseChannels));
-        final order = library == null ? const <IptvChannel>[] : _zapSequenceOf(library, reverse);
+        final order = library == null ? const <IptvChannel>[] : _zapSequenceOf(library, reverse).channels;
         final index = order.indexWhere((candidate) => candidate.id == channel.id);
         final recording = ref.watch(
           recordingTasksProvider.select(
@@ -3314,36 +3323,42 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
           // (short viewports), so the ceiling must never drop below 180.
           final ceiling = math.max<double>(180, constraints.maxHeight * 0.48);
           final picture = (constraints.maxWidth * 9 / 16).clamp(180.0, ceiling);
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SizedBox(height: picture, child: stage),
-              IptvCompactChannelBar(
-                channel: channel,
-                lineCount: _urls.length,
-                catchup: _catchup,
-                catchupProgress: catchupProgress,
-                onBackToLive: _open,
-                onToggleFavourite: () => unawaited(_toggleFavourite(channel)),
-                guideOpen: false,
-                onToggleGuide: toggleGuide,
-              ),
-              Expanded(
-                child: ColoredBox(
-                  color: colors.canvas,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s12, DsSpace.s12, 0),
-                    child: IptvGuidePanel(
-                      channel: channel,
-                      catchup: _catchup,
-                      onCatchup: _playCatchup,
-                      onBackToLive: _open,
-                      docked: true,
+          // The board sits under the stage, flush with the screen's bottom
+          // edge: the gesture bar would ride over the last row of both the
+          // channel strip and the guide, so the column keeps the inset.
+          return SafeArea(
+            top: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(height: picture, child: stage),
+                IptvCompactChannelBar(
+                  channel: channel,
+                  lineCount: _urls.length,
+                  catchup: _catchup,
+                  catchupProgress: catchupProgress,
+                  onBackToLive: _open,
+                  onToggleFavourite: () => unawaited(_toggleFavourite(channel)),
+                  guideOpen: false,
+                  onToggleGuide: toggleGuide,
+                ),
+                Expanded(
+                  child: ColoredBox(
+                    color: colors.canvas,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s12, DsSpace.s12, 0),
+                      child: IptvGuidePanel(
+                        channel: channel,
+                        catchup: _catchup,
+                        onCatchup: _playCatchup,
+                        onBackToLive: _open,
+                        docked: true,
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           );
         }
 
