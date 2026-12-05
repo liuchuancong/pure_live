@@ -169,19 +169,29 @@ final class RecordingLiveMonitor {
     try {
       final repository = await _ref.read(recordingRepositoryProvider.future);
       for (final task in repository.list()) {
-        if (!task.postProcessing) continue;
-        // This process's own finalize counts as live, whatever the probe
-        // says: the lock is per-process on POSIX, so a probe from here
-        // cannot see the hold a retry this boot just started — only the
-        // engine's registry knows it.
-        if (_ref.read(recorderEngineProvider).isPostProcessing(task.id)) continue;
-        // The take's own folder, read from the row: whether the path it names
-        // is a file or the directory, and whether anything is there at all.
-        final take = task.takeDirectory;
-        final directory = take.isEmpty ? null : Directory(take);
-        final live = directory != null && directory.existsSync() && await hasLiveFinalizeLock(directory);
-        if (live) continue;
-        await repository.finishPostProcessing(task.id, expectedStartedAt: task.startedAt, warning: 'stale');
+        // One row's write failing leaves the rest of the stale sweep
+        // intact — the same per-row tolerance the boot recovery keeps;
+        // without it a single row's store hiccup strands every later
+        // row's 合并中 badge for the whole session.
+        try {
+          if (!task.postProcessing) continue;
+          // This process's own finalize counts as live, whatever the probe
+          // says: the lock is per-process on POSIX, so a probe from here
+          // cannot see the hold a retry this boot just started — only the
+          // engine's registry knows it.
+          if (_ref.read(recorderEngineProvider).isPostProcessing(task.id)) continue;
+          // The take's own folder, read from the row: whether the path it names
+          // is a file or the directory, and whether anything is there at all.
+          final take = task.takeDirectory;
+          final directory = take.isEmpty ? null : Directory(take);
+          final live = directory != null && directory.existsSync() && await hasLiveFinalizeLock(directory);
+          if (live) continue;
+          await repository.finishPostProcessing(task.id, expectedStartedAt: task.startedAt, warning: 'stale');
+        } on Object catch (error) {
+          appLog
+              .forCategory('recorder.monitor')
+              .warning('stale post-processing row recovery failed', fields: {'task': task.id, 'error': '$error'});
+        }
       }
     } on Object catch (error) {
       // A store that cannot open leaves the flags for the next start.

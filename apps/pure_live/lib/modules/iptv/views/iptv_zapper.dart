@@ -163,6 +163,16 @@ final class _IptvZapperState extends ConsumerState<IptvZapper> {
   void initState() {
     super.initState();
     _open();
+    // `_open` picks the rows but the lists are not in the tree yet, so the
+    // scroll to them waits one frame — the same beat `_showColumn` keeps —
+    // and the panel opens where the picture already is instead of at every
+    // column's first row.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _reveal(_groupScroll, _groupIndex);
+      _reveal(_channelScroll, _channelIndex);
+      _reveal(_programmeScroll, _programmeIndex, height: _programmeRowHeight);
+    });
   }
 
   @override

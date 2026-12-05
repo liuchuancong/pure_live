@@ -47,9 +47,6 @@ final class RecorderLibrarySearchController extends Notifier<String> {
 
   /// Narrows the library to [word]; an empty word returns to every take.
   void search(String word) => state = word.trim();
-
-  /// Returns to every take.
-  void clear() => state = '';
 }
 
 /// Whether a take answers the search by facts already in the model: its title,
@@ -800,6 +797,10 @@ final class _RecorderLibraryPaneState extends ConsumerState<RecorderLibraryPane>
     final store = ref.read(recordingTasksProvider.notifier);
     var removed = 0;
     for (final take in takes) {
+      // Deleting a large folder can take seconds: the pane may be gone by
+      // the next take, and a bare ref read after the await would throw
+      // (the same async-gap the play path's onDeleted captures ahead).
+      if (!mounted) return removed;
       if (!await controller.deleteTake(take, refreshTree: false)) continue;
       removed++;
       final original = take.task;

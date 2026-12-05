@@ -61,42 +61,36 @@ final class _IptvSourcesPageState extends ConsumerState<IptvSourcesPage> {
     final sources = ref.watch(iptvSourcesProvider);
     final epg = ref.watch(iptvEpgProvider);
     final failures = ref.watch(iptvSourceUpdatesProvider);
-    final order = ref.watch(iptvSourceOrderProvider);
     final autoSync = ref.watch(iptvAutoSyncProvider);
     final interval = ref.watch(iptvUpdateIntervalProvider);
     final loading = libraryAsync.isLoading && libraryAsync.value == null;
     final failed = libraryAsync.hasError && libraryAsync.value == null;
-    final ranks = {for (final (index, key) in order.indexed) key: index};
-    final all =
-        <_ManagedSource>[
-          for (final playlist in sources.playlists)
-            (
-              key: 'p:${playlist.id}',
-              name: playlist.name,
-              address: playlist.url ?? '',
-              remote: iptvPlaylistIsRemote(playlist),
-              autoUpdate: playlist.autoUpdate,
-              updatedAt: playlist.importedAt,
-              count: playlist.channelCount,
-              playlist: playlist,
-              guide: null,
-            ),
-          for (final guide in epg.sources)
-            (
-              key: 'g:${guide.id}',
-              name: guide.name,
-              address: guide.source,
-              remote: guide.isRemote,
-              autoUpdate: guide.autoUpdate,
-              updatedAt: guide.lastRefresh,
-              count: epg.channelCounts[guide.id] ?? 0,
-              playlist: null,
-              guide: guide,
-            ),
-        ]..sort((a, b) {
-          final rank = (ranks[a.key] ?? order.length).compareTo(ranks[b.key] ?? order.length);
-          return rank != 0 ? rank : a.key.compareTo(b.key);
-        });
+    final all = <_ManagedSource>[
+      for (final playlist in sources.playlists)
+        (
+          key: 'p:${playlist.id}',
+          name: playlist.name,
+          address: playlist.url ?? '',
+          remote: iptvPlaylistIsRemote(playlist),
+          autoUpdate: playlist.autoUpdate,
+          updatedAt: playlist.importedAt,
+          count: playlist.channelCount,
+          playlist: playlist,
+          guide: null,
+        ),
+      for (final guide in epg.sources)
+        (
+          key: 'g:${guide.id}',
+          name: guide.name,
+          address: guide.source,
+          remote: guide.isRemote,
+          autoUpdate: guide.autoUpdate,
+          updatedAt: guide.lastRefresh,
+          count: epg.channelCounts[guide.id] ?? 0,
+          playlist: null,
+          guide: guide,
+        ),
+    ]..sort((a, b) => a.key.compareTo(b.key));
     final query = _query.trim().toLowerCase();
     final shown = [
       for (final source in all)
@@ -483,12 +477,23 @@ final class _IptvSourcesPageState extends ConsumerState<IptvSourcesPage> {
     final t = context.t;
     final playlist = source.playlist;
     final guide = source.guide;
+    String description;
+    if (playlist != null) {
+      // The confirmation states what the deletion really takes: the channels
+      // only this playlist lists (shared ones survive), and — like the
+      // history limit's drop hint — the favourited ones among them.
+      final impact = ref.read(iptvSourcesProvider.notifier).deletionImpact(playlist);
+      description = t.iptv.sourcesDeletePlaylistDesc(name: source.name, channels: impact.channels);
+      if (impact.favourites > 0) {
+        description += ' ${t.iptv.sourcesDeleteFavourites(count: impact.favourites)}';
+      }
+    } else {
+      description = t.iptv.sourcesDeleteGuideDesc(name: source.name);
+    }
     final confirmed = await showAppConfirm(
       context: context,
       title: t.iptv.delete,
-      description: playlist != null
-          ? t.iptv.sourcesDeletePlaylistDesc(name: source.name, channels: source.count)
-          : t.iptv.sourcesDeleteGuideDesc(name: source.name),
+      description: description,
       confirmLabel: t.common.delete,
       cancelLabel: t.common.cancel,
       destructive: true,

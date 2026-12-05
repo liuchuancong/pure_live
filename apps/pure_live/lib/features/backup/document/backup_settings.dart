@@ -292,11 +292,10 @@ const List<BackupPrefEntry> kBackedUpPrefs = [
   ('cache.images.enabled', BackupPrefKind.boolean),
   ('cache.images.freshness', BackupPrefKind.string),
   ('cache.images.autoClean', BackupPrefKind.boolean),
-  // IPTV: the schedule, the active guide and the source order.
+  // IPTV: the schedule and the active guide.
   ('iptv.update.hours', BackupPrefKind.integer),
   ('iptv.autoSync', BackupPrefKind.boolean),
   ('iptv.guide.active', BackupPrefKind.string),
-  ('iptv.sources.order', BackupPrefKind.stringList),
   ('iptv.userAgent', BackupPrefKind.string),
   ('iptv.browse.channelNumber', BackupPrefKind.boolean),
   ('iptv.browse.channelReversal', BackupPrefKind.boolean),

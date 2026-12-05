@@ -61,9 +61,6 @@ final class RecordingCovers extends Notifier<Map<String, String>> {
     return const {};
   }
 
-  /// The cover already cut for [filePath], or null while there is none.
-  String? pathFor(String filePath) => state[filePath];
-
   /// Cuts and keeps the frame of [filePath], asking for it whenever a row shows
   /// the take. A repeat ask costs nothing; the first one queues a process.
   void request(String filePath) {

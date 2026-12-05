@@ -378,15 +378,4 @@ void main() {
     flow.setKind(IptvImportKind.guide);
     expect(container.read(iptvImportFlowProvider).kind, IptvImportKind.guide);
   });
-
-  test('the source order mirrors its preference', () async {
-    final order = container.read(iptvSourceOrderProvider.notifier);
-    expect(container.read(iptvSourceOrderProvider), isEmpty);
-    expect(await order.save(['b', 'a']), isTrue);
-    expect(container.read(iptvSourceOrderProvider), ['b', 'a']);
-
-    final next = ProviderContainer();
-    addTearDown(next.dispose);
-    expect(next.read(iptvSourceOrderProvider), ['b', 'a']);
-  });
 }

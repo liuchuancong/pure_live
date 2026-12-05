@@ -3218,6 +3218,9 @@ class Translations$iptv$zh_CN {
 	/// zh-CN: '删除“{name}”？其中的 {channels: int} 个频道也会一并移除。'
 	String sourcesDeletePlaylistDesc({required Object name, required int channels}) => '删除“${name}”？其中的 ${channels} 个频道也会一并移除。';
 
+	/// zh-CN: '其中 {count: int} 个已收藏的频道也会一并移除。'
+	String sourcesDeleteFavourites({required int count}) => '其中 ${count} 个已收藏的频道也会一并移除。';
+
 	/// zh-CN: '删除节目单“{name}”？频道和播放列表会保留。'
 	String sourcesDeleteGuideDesc({required Object name}) => '删除节目单“${name}”？频道和播放列表会保留。';
 
@@ -16121,6 +16124,7 @@ extension on Translations {
 			'iptv.sourceUseGuide' => '使用此节目单',
 			'iptv.sourceUpdateFailed' => '更新失败，请重试',
 			'iptv.sourcesDeletePlaylistDesc' => ({required Object name, required int channels}) => '删除“${name}”？其中的 ${channels} 个频道也会一并移除。',
+			'iptv.sourcesDeleteFavourites' => ({required int count}) => '其中 ${count} 个已收藏的频道也会一并移除。',
 			'iptv.sourcesDeleteGuideDesc' => ({required Object name}) => '删除节目单“${name}”？频道和播放列表会保留。',
 			'iptv.customUserAgent' => 'User-Agent',
 			'iptv.customUserAgentDesc' => '导入与播放请求使用的 UA；留空用默认，播放列表自带优先。',
@@ -16490,9 +16494,9 @@ extension on Translations {
 			'music.uiSpectrumStyleDesc' => '柱状、圆形或波形；暂停、静音或没有声音时静止',
 			'music.spectrumStyleBars' => '柱状',
 			'music.spectrumStyleCircle' => '圆形',
-			'music.spectrumStyleWave' => '波形',
 			_ => null,
 		} ?? switch (path) {
+			'music.spectrumStyleWave' => '波形',
 			'music.uiReset' => '恢复默认显示',
 			'music.uiResetDesc' => '重新显示上面关闭的全部界面元素',
 			'music.searchTypeGroup' => '搜索类型',
@@ -17004,9 +17008,9 @@ extension on Translations {
 			'music.eqMeterTitle' => '响度电平表',
 			'music.eqAnalysis' => '响度探针',
 			'music.eqMeterNote' => '响度表（M=400ms 瞬时，S=3s 短期），不是 FFT 频谱——mpv 不提供原始频谱。',
-			'music.eqNodesTitle' => '参数均衡器',
 			_ => null,
 		} ?? switch (path) {
+			'music.eqNodesTitle' => '参数均衡器',
 			'music.eqNodesAdd' => '添加节点',
 			'music.eqNodeFrequency' => '频率',
 			'music.eqNodeQ' => 'Q 值',
@@ -17518,9 +17522,9 @@ extension on Translations {
 			'recorder.searchHint' => '搜索任务与直播间',
 			'recorder.addTitle' => '添加录制',
 			'recorder.addBodyLive' => ({required String title}) => '「${title}」正在直播，立即开始录制？',
-			'recorder.addBodyOffline' => ({required String title}) => '「${title}」未开播，加入等待列表，开播后自动开始录制？',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.addBodyOffline' => ({required String title}) => '「${title}」未开播，加入等待列表，开播后自动开始录制？',
 			'recorder.addStartNow' => '开始录制',
 			'recorder.addArm' => '加入等待',
 			'recorder.addArmed' => ({required int seconds}) => '已加入等待，每 ${seconds} 秒检查一次开播',
@@ -18032,9 +18036,9 @@ extension on Translations {
 			'settings.themeColorSaturation' => '饱和度与明度',
 			'settings.seedBlue' => '蓝',
 			'settings.seedNavy' => '藏青',
-			'settings.seedGraphite' => '石墨',
 			_ => null,
 		} ?? switch (path) {
+			'settings.seedGraphite' => '石墨',
 			'settings.seedOxblood' => '绛红',
 			'settings.seedForest' => '森绿',
 			'settings.seedIndigo' => '靛蓝',
@@ -18546,9 +18550,9 @@ extension on Translations {
 			'settings.interpolationDesc' => '配合显示重采样，画面平移更顺滑。',
 			'settings.scaleKernel' => '缩放算法',
 			'settings.scaleKernelDesc' => '放大画面时的重采样算法。',
-			'settings.scaleLanczos' => 'Lanczos（均衡推荐）',
 			_ => null,
 		} ?? switch (path) {
+			'settings.scaleLanczos' => 'Lanczos（均衡推荐）',
 			'settings.scaleEwaLanczosSharp' => 'EWA Lanczos Sharp（锐利，吃 GPU）',
 			'settings.scaleEwaLanczos4Sharpest' => 'EWA Lanczos 4 Sharpest（配合插帧）',
 			'settings.scaleEwaLanczos' => 'EWA Lanczos',
@@ -19060,9 +19064,9 @@ extension on Translations {
 			'settings.twitchLanguage_zh' => '中文',
 			'settings.twitchLanguage_en' => '英语',
 			'settings.twitchLanguage_ko' => '韩语',
-			'settings.twitchLanguage_ja' => '日语',
 			_ => null,
 		} ?? switch (path) {
+			'settings.twitchLanguage_ja' => '日语',
 			'settings.twitchLanguage_es' => '西班牙语',
 			'settings.twitchLanguage_pt' => '葡萄牙语',
 			'settings.twitchLanguage_de' => '德语',
@@ -19574,9 +19578,9 @@ extension on Translations {
 			'vod.sort' => '排序',
 			'vod.sortTotalrank' => '综合',
 			'vod.sortClick' => '播放多',
-			'vod.sortPubdate' => '最新',
 			_ => null,
 		} ?? switch (path) {
+			'vod.sortPubdate' => '最新',
 			'vod.sortDm' => '弹幕多',
 			'vod.sortStow' => '收藏多',
 			'vod.duration' => '时长',

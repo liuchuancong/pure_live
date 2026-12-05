@@ -336,6 +336,11 @@ class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
       final ready = target != null && !target.switching && target.stage == MultiviewPaneStage.playing;
       if (!ready || !await selectQuality(to, raised)) return;
     }
+    // The donor's seat may have changed hands while the raise dialled (an
+    // auto switch, a manual replace): the downgrade belongs to the leaving
+    // session's picture — applying it to whoever plays the slot now would
+    // pin a stranger's room at a catalogue it never chose.
+    if (leaving.disposed || _sessionOf(from) != leaving) return;
     final qualities = leaving.qualities;
     if (qualities.isEmpty) return;
     final lowest =
@@ -378,11 +383,6 @@ class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
       final lines = await _linesOf(session, quality);
       if (session.disposed || epoch != session.epoch) return true;
       if (lines.isEmpty) return false;
-      session
-        ..quality = quality
-        ..lines = lines
-        ..lineIndex = 0
-        ..paused = false;
       await playback.play(
         LiveSourceRequest(
           sources: roomSourcesOf(
@@ -397,6 +397,15 @@ class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
         ),
         preferredBackend: ref.read(playerKernelBackendProvider).id,
       );
+      // The plan commits only once the engine took it: a play that threw
+      // leaves the old quality on the badge, the menu and the pane's mark —
+      // the old picture they name is still the one playing.
+      if (session.disposed || epoch != session.epoch) return true;
+      session
+        ..quality = quality
+        ..lines = lines
+        ..lineIndex = 0
+        ..paused = false;
       return true;
     } on Object {
       return false;

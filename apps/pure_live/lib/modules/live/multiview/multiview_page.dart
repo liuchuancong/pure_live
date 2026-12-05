@@ -390,8 +390,14 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
                   fit: StackFit.expand,
                   children: [
                     content,
+                    // Bottom-end, not top: every pane's control island rides
+                    // the pane's own top band (unconditionally rendered), so
+                    // a bar over the same corner would swallow the top-right
+                    // pane's clear/more buttons. The bottom-end corner only
+                    // meets a pane's bottom-start stream badge, and the safe
+                    // area keeps the gesture bar clear of it.
                     PositionedDirectional(
-                      top: DsSpace.s12,
+                      bottom: DsSpace.s12 + MediaQuery.paddingOf(context).bottom,
                       end: DsSpace.s12,
                       child: _ImmersiveWallBar(
                         wallMuted: wallMuted,

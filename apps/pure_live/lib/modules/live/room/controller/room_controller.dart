@@ -1415,6 +1415,10 @@ final class RoomController extends Notifier<RoomState> {
     // index over the line just chosen.
     _playbackPlanEpoch++;
     final planEpoch = _playbackPlanEpoch;
+    // The room this pick belongs to: teardown re-epochs the room without
+    // touching the plan, so the plan gate alone cannot tell that the switch
+    // was answered into a room that is already gone.
+    final epoch = _openEpoch;
     state = _with(lineIndex: index);
     // A line switch over no committed handle — the picker's way out of a
     // failed open — stages a fresh sweep, whose staged player carries the
@@ -1434,7 +1438,7 @@ final class RoomController extends Notifier<RoomState> {
             error: error,
             stackTrace: stack,
           );
-      if (ref.mounted && planEpoch == _playbackPlanEpoch) {
+      if (ref.mounted && epoch == _openEpoch && planEpoch == _playbackPlanEpoch) {
         if (state.handle != null) {
           ref.read(roomHintProvider.notifier).show(networkFailureText(error));
         } else {
@@ -1442,8 +1446,9 @@ final class RoomController extends Notifier<RoomState> {
         }
       }
     }
-    // Each line carries its own lease, so the timer is the new line's.
-    if (ref.mounted) _armLeaseRenewal();
+    // Each line carries its own lease, so the timer is the new line's — the
+    // room this switch belonged to, not a room that replaced it mid-flight.
+    if (ref.mounted && epoch == _openEpoch) _armLeaseRenewal();
   }
 
   /// The recovery button: the live controller's retry.
@@ -1515,7 +1520,17 @@ final class RoomController extends Notifier<RoomState> {
               'refresh read failed',
               fields: {'site': platform, 'room': roomId, 'manual': manual, 'message': error.message},
             );
-        if (manual) state = _with(error: error.message);
+        // The viewer's own press still bows to the hint-not-verdict
+        // contract (the plan read's rule above): a failure over a
+        // committed stream is a hint — the picture keeps playing — and
+        // only a room with nothing playing wears the full-screen verdict.
+        if (manual) {
+          if (state.handle != null) {
+            ref.read(roomHintProvider.notifier).show(error.message);
+          } else {
+            state = _with(error: error.message);
+          }
+        }
       },
       (fresh) {
         // The merge runs against the state's current room, not the snapshot
@@ -1788,7 +1803,11 @@ final class RoomController extends Notifier<RoomState> {
     }
     final sending = session as LiveDanmakuSending;
     // Read before the await: a room that closes mid-send must not lose the
-    // echo it already accepted, nor read a disposed ref after it.
+    // echo it already accepted, nor read a disposed ref after it. The echo
+    // rides the pipeline it was issued against — after the await a switched
+    // room's fresh pipeline would otherwise present the old room's line as
+    // the new room's own, and a torn-down pipeline must not be touched.
+    final pipeline = _pipeline;
     final identity = _localSender();
     final platform = state.room?.ref.platform;
     try {
@@ -1797,14 +1816,16 @@ final class RoomController extends Notifier<RoomState> {
       // own voice rather than waiting for a platform round trip. It carries
       // the signed-in name, so the viewer's own line reads like any other
       // rather than as an anonymous one.
-      _pipeline?.accept(
-        LiveMessage.normalized(
-          messageId: 'local-${DateTime.now().microsecondsSinceEpoch}',
-          text: word,
-          sender: identity,
-          isLocal: true,
-        ),
-      );
+      if (identical(_pipeline, pipeline)) {
+        pipeline?.accept(
+          LiveMessage.normalized(
+            messageId: 'local-${DateTime.now().microsecondsSinceEpoch}',
+            text: word,
+            sender: identity,
+            isLocal: true,
+          ),
+        );
+      }
       return null;
     } on Object catch (error) {
       appLog.forCategory('room.chat').warning('danmaku send failed', fields: {'site': platform, 'error': '$error'});

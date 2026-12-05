@@ -1176,6 +1176,7 @@ class _Translations$iptv$en extends Translations$iptv$zh_CN {
 	@override String get sourceUseGuide => 'Use this guide';
 	@override String get sourceUpdateFailed => 'Update failed; try again';
 	@override String sourcesDeletePlaylistDesc({required Object name, required int channels}) => 'Delete “${name}”? Its ${channels} channels will also be removed.';
+	@override String sourcesDeleteFavourites({required int count}) => 'Its ${count} favourited channels will also be removed.';
 	@override String sourcesDeleteGuideDesc({required Object name}) => 'Delete the guide “${name}”? Channels and playlists will be kept.';
 	@override String get customUserAgent => 'User-Agent';
 	@override String get customUserAgentDesc => 'User-Agent for imports and playback; blank means the app default.';
@@ -6372,6 +6373,7 @@ extension on TranslationsEn {
 			'iptv.sourceUseGuide' => 'Use this guide',
 			'iptv.sourceUpdateFailed' => 'Update failed; try again',
 			'iptv.sourcesDeletePlaylistDesc' => ({required Object name, required int channels}) => 'Delete “${name}”? Its ${channels} channels will also be removed.',
+			'iptv.sourcesDeleteFavourites' => ({required int count}) => 'Its ${count} favourited channels will also be removed.',
 			'iptv.sourcesDeleteGuideDesc' => ({required Object name}) => 'Delete the guide “${name}”? Channels and playlists will be kept.',
 			'iptv.customUserAgent' => 'User-Agent',
 			'iptv.customUserAgentDesc' => 'User-Agent for imports and playback; blank means the app default.',
@@ -6741,9 +6743,9 @@ extension on TranslationsEn {
 			'music.uiSpectrumStyleDesc' => 'Bars, a ring, or a wave; still while paused, muted, or silent',
 			'music.spectrumStyleBars' => 'Bars',
 			'music.spectrumStyleCircle' => 'Ring',
-			'music.spectrumStyleWave' => 'Wave',
 			_ => null,
 		} ?? switch (path) {
+			'music.spectrumStyleWave' => 'Wave',
 			'music.uiReset' => 'Reset display',
 			'music.uiResetDesc' => 'Show every interface element turned off above again',
 			'music.searchTypeGroup' => 'Search type',
@@ -7255,9 +7257,9 @@ extension on TranslationsEn {
 			'music.eqMeterTitle' => 'Loudness meter',
 			'music.eqAnalysis' => 'Loudness probe',
 			'music.eqMeterNote' => 'Loudness level meter (M = 400 ms momentary, S = 3 s short-term), not an FFT spectrum — mpv exposes no raw spectrum.',
-			'music.eqNodesTitle' => 'Parametric EQ',
 			_ => null,
 		} ?? switch (path) {
+			'music.eqNodesTitle' => 'Parametric EQ',
 			'music.eqNodesAdd' => 'Add node',
 			'music.eqNodeFrequency' => 'Frequency',
 			'music.eqNodeQ' => 'Q',
@@ -7769,9 +7771,9 @@ extension on TranslationsEn {
 			'recorder.searchHint' => 'Search tasks and rooms',
 			'recorder.addTitle' => 'Add recording',
 			'recorder.addBodyLive' => ({required String title}) => '“${title}” is live. Start recording now?',
-			'recorder.addBodyOffline' => ({required String title}) => '“${title}” is offline. Add it to the waiting list and record once it goes live?',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.addBodyOffline' => ({required String title}) => '“${title}” is offline. Add it to the waiting list and record once it goes live?',
 			'recorder.addStartNow' => 'Start recording',
 			'recorder.addArm' => 'Add to waiting',
 			'recorder.addArmed' => ({required int seconds}) => 'Added to waiting; checked every ${seconds} seconds',
@@ -8283,9 +8285,9 @@ extension on TranslationsEn {
 			'settings.themeColorSaturation' => 'Saturation and brightness',
 			'settings.seedBlue' => 'Blue',
 			'settings.seedNavy' => 'Navy',
-			'settings.seedGraphite' => 'Graphite',
 			_ => null,
 		} ?? switch (path) {
+			'settings.seedGraphite' => 'Graphite',
 			'settings.seedOxblood' => 'Oxblood',
 			'settings.seedForest' => 'Forest',
 			'settings.seedIndigo' => 'Indigo',
@@ -8797,9 +8799,9 @@ extension on TranslationsEn {
 			'settings.interpolationDesc' => 'With display resampling, pans look smoother.',
 			'settings.scaleKernel' => 'Scale kernel',
 			'settings.scaleKernelDesc' => 'Resampler used when upscaling the picture.',
-			'settings.scaleLanczos' => 'Lanczos (balanced)',
 			_ => null,
 		} ?? switch (path) {
+			'settings.scaleLanczos' => 'Lanczos (balanced)',
 			'settings.scaleEwaLanczosSharp' => 'EWA Lanczos Sharp (sharpest, heavy)',
 			'settings.scaleEwaLanczos4Sharpest' => 'EWA Lanczos 4 Sharpest (with interpolation)',
 			'settings.scaleEwaLanczos' => 'EWA Lanczos',
@@ -9311,9 +9313,9 @@ extension on TranslationsEn {
 			'settings.twitchLanguage_zh' => 'Chinese',
 			'settings.twitchLanguage_en' => 'English',
 			'settings.twitchLanguage_ko' => 'Korean',
-			'settings.twitchLanguage_ja' => 'Japanese',
 			_ => null,
 		} ?? switch (path) {
+			'settings.twitchLanguage_ja' => 'Japanese',
 			'settings.twitchLanguage_es' => 'Spanish',
 			'settings.twitchLanguage_pt' => 'Portuguese',
 			'settings.twitchLanguage_de' => 'German',
@@ -9825,9 +9827,9 @@ extension on TranslationsEn {
 			'vod.sort' => 'Sort',
 			'vod.sortTotalrank' => 'Relevance',
 			'vod.sortClick' => 'Most played',
-			'vod.sortPubdate' => 'Newest',
 			_ => null,
 		} ?? switch (path) {
+			'vod.sortPubdate' => 'Newest',
 			'vod.sortDm' => 'Most danmaku',
 			'vod.sortStow' => 'Most favourited',
 			'vod.duration' => 'Length',

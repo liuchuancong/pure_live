@@ -275,7 +275,11 @@ final class _RoomMoreContent extends ConsumerWidget {
                   options: [
                     for (final seconds in const [0, 2, 4, 6])
                       PlayerChoiceOption(
-                        label: seconds == 0 ? t.settings.controlsAutoHideAlways : '$seconds s',
+                        // The detail row's own phrasing, so the menu's picks
+                        // read "4 秒" like the row above them, not "4 s".
+                        label: seconds == 0
+                            ? t.settings.controlsAutoHideAlways
+                            : t.settings.controlsAutoHideValue(count: seconds),
                         selected: settings.controlsAutoHideSeconds == seconds,
                         onPick: () => unawaited(playbackSettingsController.setControlsAutoHideSeconds(seconds)),
                       ),

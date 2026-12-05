@@ -267,6 +267,11 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
   /// embedded beside the channel browser).
   bool? _guideSidebarOpen;
 
+  /// User override for the phone's under-stage guide board. Null keeps the
+  /// board open — it is the phone layout's only guide, unlike the desktop
+  /// sidebar whose smart default depends on how the page is hosted.
+  bool? _stackedGuideOpen;
+
   /// Whether the picture is locked against adjustment (the reference's
   /// LockButton): locked, the bars and the capsule are gone and the picture
   /// answers nothing but its own unlock — the room's rule, on the channel
@@ -3306,10 +3311,16 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
         final canDockSidebar = !bare && constraints.maxWidth >= 720;
         final stackedMobile = !bare && !widget.embedded && constraints.maxWidth < 680;
         final sidebarOpen = canDockSidebar && (_guideSidebarOpen ?? (!widget.embedded && constraints.maxWidth >= 1040));
+        // The stacked phone layout keeps its guide docked under the stage —
+        // the toggle folds that board instead of stacking a modal on top of
+        // the very panel it already shows.
+        final stackedGuideOpen = _stackedGuideOpen ?? true;
 
         void toggleGuide() {
           if (channel == null) return;
-          if (canDockSidebar) {
+          if (stackedMobile) {
+            setState(() => _stackedGuideOpen = !stackedGuideOpen);
+          } else if (canDockSidebar) {
             setState(() => _guideSidebarOpen = !sidebarOpen);
           } else {
             unawaited(
@@ -3339,7 +3350,7 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
                   catchupProgress: catchupProgress,
                   onBackToLive: _open,
                   onToggleFavourite: () => unawaited(_toggleFavourite(channel)),
-                  guideOpen: false,
+                  guideOpen: stackedGuideOpen,
                   onToggleGuide: toggleGuide,
                 ),
                 Expanded(
@@ -3347,13 +3358,18 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
                     color: colors.canvas,
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s12, DsSpace.s12, 0),
-                      child: IptvGuidePanel(
-                        channel: channel,
-                        catchup: _catchup,
-                        onCatchup: _playCatchup,
-                        onBackToLive: _open,
-                        docked: true,
-                      ),
+                      // Folded, the board leaves the canvas to itself; the
+                      // bar's button (its icon follows `guideOpen`) brings
+                      // it back.
+                      child: stackedGuideOpen
+                          ? IptvGuidePanel(
+                              channel: channel,
+                              catchup: _catchup,
+                              onCatchup: _playCatchup,
+                              onBackToLive: _open,
+                              docked: true,
+                            )
+                          : null,
                     ),
                   ),
                 ),

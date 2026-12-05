@@ -117,7 +117,6 @@ final List<ProviderOrFamily> kSettingsProviders = [
   followTagsProvider,
   iptvUpdateIntervalProvider,
   iptvBrowseSettingsProvider,
-  iptvSourceOrderProvider,
   iptvRecentProvider,
   iptvRemindersProvider,
   iptvAutoSyncProvider,

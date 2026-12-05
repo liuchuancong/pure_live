@@ -164,14 +164,10 @@ const double _capsuleDense = 420;
 final class RoomCapsulePlan {
   const RoomCapsulePlan({required this.dense});
 
-  /// The follow verb is a glyph alone and the facts' chevron is off.
+  /// The follow verb is a glyph alone and the facts' chevron is off — both
+  /// follow from `dense` where the capsule reads it; the plan carries no
+  /// derived flags of its own.
   final bool dense;
-
-  /// Whether the worded follow pill rides the capsule.
-  bool get followLabel => !dense;
-
-  /// Whether the facts' chevron rides the capsule.
-  bool get chevron => !dense;
 }
 
 /// The identity capsule on a stage [stageWidth] wide.

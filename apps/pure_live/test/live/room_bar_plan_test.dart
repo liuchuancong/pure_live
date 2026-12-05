@@ -163,13 +163,9 @@ void main() {
       expect(roomCapsulePlan(stageWidth: 419).dense, isTrue);
       expect(roomCapsulePlan(stageWidth: 420).dense, isFalse);
       expect(roomCapsulePlan(stageWidth: 1920).dense, isFalse);
-    });
-
-    test('the dense form keeps the follow and loses its word and the chevron', () {
-      final dense = roomCapsulePlan(stageWidth: 360);
-      final full = roomCapsulePlan(stageWidth: 452);
-      expect((dense.followLabel, dense.chevron), (false, false));
-      expect((full.followLabel, full.chevron), (true, true));
+      // A phone's width and a small desktop window: the same dense split.
+      expect(roomCapsulePlan(stageWidth: 360).dense, isTrue);
+      expect(roomCapsulePlan(stageWidth: 452).dense, isFalse);
     });
   });
 

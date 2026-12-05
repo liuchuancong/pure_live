@@ -42,6 +42,7 @@
   "sourceUseGuide": "使用此节目单",
   "sourceUpdateFailed": "更新失败，请重试",
   "sourcesDeletePlaylistDesc": "删除“{name}”？其中的 {channels: int} 个频道也会一并移除。",
+  "sourcesDeleteFavourites": "其中 {count: int} 个已收藏的频道也会一并移除。",
   "sourcesDeleteGuideDesc": "删除节目单“{name}”？频道和播放列表会保留。",
   "customUserAgent": "User-Agent",
   "customUserAgentDesc": "导入与播放请求使用的 UA；留空用默认，播放列表自带优先。",

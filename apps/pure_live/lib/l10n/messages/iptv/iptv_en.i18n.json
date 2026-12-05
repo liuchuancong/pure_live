@@ -42,6 +42,7 @@
   "sourceUseGuide": "Use this guide",
   "sourceUpdateFailed": "Update failed; try again",
   "sourcesDeletePlaylistDesc": "Delete “{name}”? Its {channels: int} channels will also be removed.",
+  "sourcesDeleteFavourites": "Its {count: int} favourited channels will also be removed.",
   "sourcesDeleteGuideDesc": "Delete the guide “{name}”? Channels and playlists will be kept.",
   "customUserAgent": "User-Agent",
   "customUserAgentDesc": "User-Agent for imports and playback; blank means the app default.",

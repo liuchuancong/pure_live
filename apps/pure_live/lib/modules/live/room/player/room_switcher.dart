@@ -357,7 +357,10 @@ final class _RoomSwitcherBodyState extends ConsumerState<RoomSwitcherBody> {
       setState(() => _group = RoomSwitchGroup.search);
     }
     ref.read(searchSiteIdProvider.notifier).selected = kSearchAllPlatforms;
-    unawaited(ref.read(searchProvider.notifier).search(query));
+    // This surface reads `search.rooms` only, so the target is pinned: the
+    // viewer's remembered anchors/areas tab must not empty the picker
+    // (room_search_picker's rule for its own embedded face).
+    unawaited(ref.read(searchProvider.notifier).search(query, target: LiveSearchTarget.rooms));
   }
 
   bool _matchesFilter(LiveRoom room, String needle, LiveSiteRegistry sites) {
@@ -479,7 +482,7 @@ final class _RoomSwitcherBodyState extends ConsumerState<RoomSwitcherBody> {
           mainSpacing: DsSpace.s12,
           padding: const EdgeInsets.all(DsSpace.s4),
           error: search.error?.message,
-          onRetry: () => unawaited(ref.read(searchProvider.notifier).retry()),
+          onRetry: () => unawaited(ref.read(searchProvider.notifier).retry(target: LiveSearchTarget.rooms)),
           emptyIcon: DsIcons.searchX,
           emptyTitle: t.search.noResultsTitle,
           itemBuilder: (context, room) => _SwitcherCard(room: room, onPressed: () => widget.onOpen(context, ref, room)),

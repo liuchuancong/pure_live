@@ -34,9 +34,10 @@ final NotifierProviderFamily<RecorderCenterTabController, RecorderCenterTab, Str
     NotifierProvider.family<RecorderCenterTabController, RecorderCenterTab, String>(RecorderCenterTabController.new);
 
 final class RecorderCenterTabController extends Notifier<RecorderCenterTab> {
-  RecorderCenterTabController(this.scope);
-
-  final String scope;
+  // The family arg keys the provider's state per recorder scope; the tab
+  // itself starts at `tasks` for every scope, so the arg is accepted but
+  // not read — the provider's own key does the isolation.
+  RecorderCenterTabController(String _);
 
   @override
   RecorderCenterTab build() => RecorderCenterTab.tasks;

@@ -39,11 +39,6 @@ final class RecordingTaskRepository {
   /// Drops the task behind [id]; a task never stored is a no-op.
   Future<void> remove(String id) => store.delete(id);
 
-  /// Drops every task.
-  Future<void> clear() async {
-    await store.deleteAll(store.keys);
-  }
-
   /// Turns the watch switch of the task behind [id].
   ///
   /// The session in flight is not touched: pausing a room stops future live
@@ -473,14 +468,6 @@ class RecordingTasksController extends Notifier<RecordingTasksState> {
     final repository = ref.read(recordingRepositoryProvider).value;
     if (repository == null) return;
     await repository.remove(id);
-    _refresh(repository);
-  }
-
-  /// Drops every task.
-  Future<void> clear() async {
-    final repository = ref.read(recordingRepositoryProvider).value;
-    if (repository == null) return;
-    await repository.clear();
     _refresh(repository);
   }
 
