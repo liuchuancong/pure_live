@@ -3,6 +3,19 @@
 > 规则：涉及金额、权限、数据一致性、数据迁移、业务规则变更的问题只记录、不自动修改；
 > 或经判断属刻意设计、改动收益低于风险的事项，留待人工决策。
 
+## 2026-12-05 轮次 F（第七循环）旁路巡检：一项
+
+1. **superChatIncludesMembership 偏好写盘、入刷新清单、入备份文档，但全仓零消费方（功能接线缺失）**
+   - 位置：`apps/pure_live/lib/features/settings/danmaku/super_chat_settings.dart`
+     （provider 与持久化齐全）；`lib/app/providers/settings/settings_refresh.dart:85`；
+     `lib/features/backup/backup_settings.dart:241`；l10n 键「Memberships as cards」无任何窗格消费。
+   - 现象：房间控制器无条件创建舰长会员卡片（`room_controller.dart:2923`）；本应兑现该偏好的
+     `room_super_chats.dart:52 removeMembershipCards()` 全仓零调用。备份恢复会把键写回存储，
+     provider 重建为无人观察的值；设置里也没有可翻转它的行。
+   - 未自动修改的原因：两条出路均涉业务行为裁决——(a) 端到端接线（加设置行 + 房间控制器按偏好
+     门控建卡 + 关闭时清卡）是给会员消息可隐藏化，属产品行为变更；(b) 删除 provider/键/译文/死方法
+     是放弃半成品。与 RoomBottomPanel 死文件同型取舍，留人工决策。
+
 ## 2026-12-05 轮次 F（第六循环）主修收口：移交注记一项
 
 1. **background_panes 壁纸图库翻页遇「整页全重复」永不终止（鲁棒性注记，第二执行器移交）**

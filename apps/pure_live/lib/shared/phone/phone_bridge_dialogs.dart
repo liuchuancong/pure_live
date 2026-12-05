@@ -38,15 +38,20 @@ Future<void> showTvPhoneView(BuildContext context, {required String title, requi
           htmlTitle: context.t.phone.htmlTitle,
         ),
         steps: [context.t.phone.stepScan, context.t.phone.stepRead],
+        actionLabel: context.t.common.close,
       ),
     );
 
 final class _PhoneServerDialog extends StatefulWidget {
-  const _PhoneServerDialog({required this.title, required this.start, required this.steps});
+  const _PhoneServerDialog({required this.title, required this.start, required this.steps, this.actionLabel});
 
   final String title;
   final Future<TvPhoneServer> Function() start;
   final List<String> steps;
+
+  /// The single button's word. The input flow cancels a pending form; the
+  /// read-only flow has nothing to cancel — it only closes.
+  final String? actionLabel;
 
   @override
   State<_PhoneServerDialog> createState() => _PhoneServerDialogState();
@@ -136,7 +141,7 @@ class _PhoneServerDialogState extends State<_PhoneServerDialog> {
           variant: DsButtonVariant.secondary,
           autofocus: true,
           onPressed: () => Navigator.of(context).pop(),
-          child: Text(t.common.cancel),
+          child: Text(widget.actionLabel ?? t.common.cancel),
         ),
       ],
     );

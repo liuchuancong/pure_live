@@ -271,6 +271,12 @@ final class _WallpaperVideoPlayerState extends State<WallpaperVideoPlayer> {
   }
 
   Future<void> _start() async {
+    // One open at a time: the failure view — and its retry button — stay up
+    // until the first state event arrives, so a double-tap would run two
+    // opens and the first handle would leak past dispose. _kernel is set
+    // before the await and cleared only by the failure path below, so retry
+    // stays possible exactly when the last open failed.
+    if (_kernel != null) return;
     // The same kernel shape the app's own players build (player_providers'
     // factory): the same options and the same media_kit backend, so a preview
     // decodes a take exactly the way a live room decodes a stream — a bare

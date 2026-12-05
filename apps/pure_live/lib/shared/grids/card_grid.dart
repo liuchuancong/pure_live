@@ -72,6 +72,10 @@ double coverCardTileHeight(
 const double kBrowseCardMaxWidth = 340;
 const double kBrowseCardMinWidth = 220;
 
+/// How close to the feed's end the next page may be asked for — the grid
+/// and the list share one measure so neither grows a different lead.
+const double kCardFeedLoadMoreThreshold = 600;
+
 /// The most columns a feed takes, however wide its window.
 const int kBrowseCardMaxColumns = 12;
 
@@ -350,9 +354,6 @@ final class _CardGridState<T> extends ConsumerState<CardGrid<T>> {
   /// The gutter the cards sit in, and the measure their widths come out of.
   EdgeInsets get _gutter => feedGutter(context, custom: widget.padding);
 
-  /// How close to the end the next page may be asked for.
-  static const double _loadMoreThreshold = 600;
-
   /// How much room a focused card keeps from the viewport's edge when the
   /// D-pad scrolls it into view.
   static const double _focusMargin = 12;
@@ -488,7 +489,7 @@ final class _CardGridState<T> extends ConsumerState<CardGrid<T>> {
     // viewer turns the page themselves.
     if (widget.paged) return;
     final offset = notification.metrics.pixels;
-    if (offset < notification.metrics.maxScrollExtent - _loadMoreThreshold) return;
+    if (offset < notification.metrics.maxScrollExtent - kCardFeedLoadMoreThreshold) return;
     _askForMore();
   }
 
@@ -1308,7 +1309,9 @@ final class _CardListState<T> extends State<CardList<T>> {
   bool _endReached(ScrollNotification notification) {
     final onLoadMore = widget.onLoadMore;
     if (_asking || onLoadMore == null || !widget.hasMore || widget.isLoading) return false;
-    if (notification.metrics.pixels < notification.metrics.maxScrollExtent - 600) return false;
+    if (notification.metrics.pixels < notification.metrics.maxScrollExtent - kCardFeedLoadMoreThreshold) {
+      return false;
+    }
     _asking = true;
     unawaited(
       onLoadMore().whenComplete(() {

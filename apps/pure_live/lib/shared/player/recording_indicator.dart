@@ -191,21 +191,21 @@ final class _RecordingIndicatorState extends State<RecordingIndicator> with Sing
     final onStop = widget.onStop;
     if (onStop == null) return content;
     final label = widget.label;
-    return DsTooltip(
-      message: label ?? '',
-      child: DsPressable(
-        semanticLabel: label,
-        // The dot alone is 8 px; a press needs the app's desktop floor of 24,
-        // or the only way to stop a recording from the small window is to miss.
-        builder: (context, states, _) => ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-          child: ColoredBox(
-            color: states.contains(WidgetState.hovered) ? OnVideoColors.inkHover : OnVideoColors.clear,
-            child: Align(child: content),
-          ),
+    final pressable = DsPressable(
+      semanticLabel: label,
+      // The dot alone is 8 px; a press needs the app's desktop floor of 24,
+      // or the only way to stop a recording from the small window is to miss.
+      builder: (context, states, _) => ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+        child: ColoredBox(
+          color: states.contains(WidgetState.hovered) ? OnVideoColors.inkHover : OnVideoColors.clear,
+          child: Align(child: content),
         ),
-        onPressed: onStop,
       ),
+      onPressed: onStop,
     );
+    // A dot with no name yet would turn the tooltip into an empty bubble;
+    // let the unnamed press stand bare until a caller names it.
+    return label == null ? pressable : DsTooltip(message: label, child: pressable);
   }
 }

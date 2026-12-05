@@ -4240,6 +4240,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get backgroundPreviewSettingsTitle => 'Playback settings';
 	@override String get backgroundMoreImages => 'More images';
 	@override String get backgroundMoreVideos => 'More videos';
+	@override String get backgroundMoreLoadFailed => 'Could not load more';
 	@override String get backgroundAutoPlay => 'Autoplay';
 	@override String get backgroundPlayInterval => 'Play interval';
 	@override String backgroundIntervalSeconds({required Object count}) => '${count}s';
@@ -4443,6 +4444,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get backgroundGuideDescription => 'The system\'s background limits, and switches.';
 	@override String get backgroundGuideUnavailable => 'No background guide for this device.';
 	@override String get backgroundGuideOpenFailed => 'No system page opened';
+	@override String get externalLinkOpenFailed => 'The link did not open';
 	@override String get backgroundGuidePowerSave => 'Battery saver is on: it may stop background playback.';
 	@override String backgroundGuideManualNote({required Object rom}) => 'The ${rom} switches are not reported to apps — check them yourself in the system.';
 	@override String get backgroundGuideStateOk => 'OK';
@@ -9362,6 +9364,7 @@ extension on TranslationsEn {
 			'settings.backgroundPreviewSettingsTitle' => 'Playback settings',
 			'settings.backgroundMoreImages' => 'More images',
 			'settings.backgroundMoreVideos' => 'More videos',
+			'settings.backgroundMoreLoadFailed' => 'Could not load more',
 			'settings.backgroundAutoPlay' => 'Autoplay',
 			'settings.backgroundPlayInterval' => 'Play interval',
 			'settings.backgroundIntervalSeconds' => ({required Object count}) => '${count}s',
@@ -9565,6 +9568,7 @@ extension on TranslationsEn {
 			'settings.backgroundGuideDescription' => 'The system\'s background limits, and switches.',
 			'settings.backgroundGuideUnavailable' => 'No background guide for this device.',
 			'settings.backgroundGuideOpenFailed' => 'No system page opened',
+			'settings.externalLinkOpenFailed' => 'The link did not open',
 			'settings.backgroundGuidePowerSave' => 'Battery saver is on: it may stop background playback.',
 			'settings.backgroundGuideManualNote' => ({required Object rom}) => 'The ${rom} switches are not reported to apps — check them yourself in the system.',
 			'settings.backgroundGuideStateOk' => 'OK',
@@ -9828,10 +9832,10 @@ extension on TranslationsEn {
 			'vod.pgcEmptyDescription' => 'Nothing in this catalogue right now.',
 			'vod.feedEmptyDescription' => 'Nothing here right now; check back later.',
 			'vod.episodes' => 'Episodes',
-			'vod.following' => 'Following',
-			'vod.pictureOnly' => 'Picture only',
 			_ => null,
 		} ?? switch (path) {
+			'vod.following' => 'Following',
+			'vod.pictureOnly' => 'Picture only',
 			'vod.sort' => 'Sort',
 			'vod.sortTotalrank' => 'Relevance',
 			'vod.sortClick' => 'Most played',

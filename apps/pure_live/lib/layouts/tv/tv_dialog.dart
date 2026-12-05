@@ -18,6 +18,11 @@ import 'package:pure_live/shared/focus/tv_dialog_lock.dart';
 /// guard early.
 Timer? _tvDialogUnlock;
 
+/// How many `showTvDialog` futures are in flight. The lock is one boolean,
+/// so a nested dialog's close must not free what the outer one still
+/// holds: the beat only unlocks when this is back to zero.
+int _tvDialogsOpen = 0;
+
 Future<T?> showTvDialog<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -28,6 +33,7 @@ Future<T?> showTvDialog<T>({
   // window cancels it, so a stale timer never frees the lock early.
   _tvDialogUnlock?.cancel();
   tvDialogLock.lock();
+  _tvDialogsOpen++;
   try {
     return await showDsDialog<T>(
       context: context,
@@ -35,7 +41,13 @@ Future<T?> showTvDialog<T>({
       builder: (context) => TvDialogFocusGuard(child: builder(context)),
     );
   } finally {
-    _tvDialogUnlock = Timer(const Duration(milliseconds: 350), tvDialogLock.unlock);
+    _tvDialogsOpen--;
+    _tvDialogUnlock = Timer(const Duration(milliseconds: 350), () {
+      // A confirm opened inside a panel closes first, and its beat runs
+      // out while the panel is still up; only the last close frees the
+      // remote.
+      if (_tvDialogsOpen == 0) tvDialogLock.unlock();
+    });
     _restoreInvokingFocus(invoking);
   }
 }

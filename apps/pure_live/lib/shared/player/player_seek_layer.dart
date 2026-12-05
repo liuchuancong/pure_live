@@ -108,6 +108,7 @@ final class PlayerSeekLayer extends StatelessWidget {
                 duration: duration,
                 onSeek: onSeek,
                 skipTraversal: true,
+                callerOwnsSemantics: true,
                 child: seekBar!,
               );
         if (!stacked) {
@@ -292,6 +293,7 @@ final class _SeekKeyboard extends StatefulWidget {
     required this.onSeek,
     required this.child,
     this.skipTraversal = false,
+    this.callerOwnsSemantics = false,
   });
 
   final Duration position;
@@ -299,6 +301,10 @@ final class _SeekKeyboard extends StatefulWidget {
   final ValueChanged<double>? onSeek;
   final Widget child;
   final bool skipTraversal;
+
+  /// Whether [child] is a caller's seek bar with its own richer semantics,
+  /// which this shell must not erase when it cannot act itself.
+  final bool callerOwnsSemantics;
 
   @override
   State<_SeekKeyboard> createState() => _SeekKeyboardState();
@@ -346,31 +352,38 @@ class _SeekKeyboardState extends State<_SeekKeyboard> {
   Widget build(BuildContext context) {
     final seekable = widget.duration > Duration.zero && widget.onSeek != null;
     final corners = BorderRadius.circular(DsRadii.pill);
+    final line = Focus(
+      focusNode: _focusNode,
+      skipTraversal: widget.skipTraversal,
+      canRequestFocus: seekable,
+      onFocusChange: (focused) {
+        if (_focused == focused) return;
+        setState(() => _focused = focused);
+      },
+      onKeyEvent: _onKey,
+      child: Container(
+        foregroundDecoration: _focused
+            ? BoxDecoration(
+                border: Border.all(color: OnVideoColors.foreground, width: 2),
+                borderRadius: corners,
+              )
+            : null,
+        child: widget.child,
+      ),
+    );
+    // A caller's bar carries its own richer words — value, increase/decrease
+    // seek actions — and this shell cannot act when no [onSeek] reached it,
+    // so erasing the child there would leave a bare clock a screen reader
+    // cannot move. Only a shell that speaks for the line (the built-in hair,
+    // or a caller bar it can drive) may exclude what is under it.
+    if (widget.callerOwnsSemantics && !seekable) return line;
     return Semantics(
       excludeSemantics: true,
       label: context.t.player.progress,
       value: playerClockText(widget.position),
       onIncrease: seekable ? () => _nudge(5) : null,
       onDecrease: seekable ? () => _nudge(-5) : null,
-      child: Focus(
-        focusNode: _focusNode,
-        skipTraversal: widget.skipTraversal,
-        canRequestFocus: seekable,
-        onFocusChange: (focused) {
-          if (_focused == focused) return;
-          setState(() => _focused = focused);
-        },
-        onKeyEvent: _onKey,
-        child: Container(
-          foregroundDecoration: _focused
-              ? BoxDecoration(
-                  border: Border.all(color: OnVideoColors.foreground, width: 2),
-                  borderRadius: corners,
-                )
-              : null,
-          child: widget.child,
-        ),
-      ),
+      child: line,
     );
   }
 }

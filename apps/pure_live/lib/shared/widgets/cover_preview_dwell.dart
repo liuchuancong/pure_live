@@ -31,7 +31,7 @@ mixin CoverPreviewDwell<T extends StatefulWidget> on State<T> {
   /// Feeds the card's pressable states in; call from the states controller's
   /// listener.
   void syncCoverPreview(Set<WidgetState> states) {
-    if (!coverPreviewEnabled) return;
+    if (!coverPreviewEnabled) return _end();
     if (states.contains(WidgetState.pressed)) return _end();
     if (!states.contains(WidgetState.hovered) || !coverPreviewAllowed) return _end();
     _dwell ??= Timer(dwell, () {

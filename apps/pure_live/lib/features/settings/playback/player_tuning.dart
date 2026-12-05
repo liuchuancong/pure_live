@@ -356,20 +356,22 @@ bool playerOutputChanged(PlayerTuning previous, PlayerTuning next) =>
 /// The options a playback surface stores for its next open: the output
 /// drivers (with the custom-output gate and the hardware-decoding switch),
 /// the live input's seekable and protocol declarations, the codec mask,
-/// interpolation, the scale kernel, the Windows exclusive-audio
-/// switch, the active preset's engine properties and the app's proxy endpoint.
-/// The live room layers its full [playerTuningOptions] over them when the
-/// tuning changes.
+/// the display's sync and deinterlace modes, interpolation, the scale
+/// kernel, the Windows exclusive-audio switch, the active preset's engine
+/// properties and the app's proxy endpoint. The live room layers its full
+/// [playerTuningOptions] over them when the tuning changes.
 List<EngineOption> playerStoredEngineOptions({
   required bool hardwareDecoding,
   required PlayerTuning tuning,
   required PlayerProxyEndpoint? proxy,
 }) => [
   ...playerOutputEngineOptions(hardwareDecoding: hardwareDecoding, tuning: tuning),
+  EngineOption('video-sync', tuning.videoSync),
   if (playerHardwareDecodingActive(hardwareDecoding: hardwareDecoding, tuning: tuning) && tuning.hwdecCodecs != 'all')
     EngineOption('hwdec-codecs', tuning.hwdecCodecs),
   EngineOption('interpolation', tuning.interpolation ? 'yes' : 'no'),
   EngineOption('scale', tuning.scale),
+  EngineOption('deinterlace', tuning.deinterlace),
   if (playerAudioExclusiveOptions(defaultTargetPlatform).isNotEmpty)
     EngineOption('audio-exclusive', tuning.audioExclusive ? 'yes' : 'no'),
   for (final entry in tuning.preset.extraProperties.entries) EngineOption(entry.key, entry.value),

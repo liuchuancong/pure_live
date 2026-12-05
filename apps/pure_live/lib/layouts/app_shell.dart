@@ -170,8 +170,8 @@ final class _AppShellState extends ConsumerState<AppShell> {
   /// pointer at once instead of chasing it on the theme's motion.
   bool _resizing = false;
 
-  /// The toolbar search's field, so the title bar's magnifier and Ctrl+K can
-  /// put the caret in it from anywhere.
+  /// The toolbar search's field, so Ctrl+K can put the caret in it from
+  /// anywhere (the head's own magnifier opens the inline search instead).
   final FocusNode _searchFocus = FocusNode();
 
   /// The current menu row, the shell's rescue stop. It follows the selection
@@ -456,6 +456,11 @@ final class _AppShellState extends ConsumerState<AppShell> {
       requestedSidebarWidth: widget.sidebarWidth,
     );
     final narrow = shellLayout.narrow;
+    // The resizer lives in the wide build only: a narrow frame cannot have a
+    // live drag, and a drag that died with the wide branch never reported its
+    // end — drop the flag here so the next wide frame does not come back with
+    // the sidebar stuck on reduced motion.
+    if (narrow && _resizing) _resizing = false;
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
     final wallpaper = BackgroundActiveScope.isActiveOf(context);

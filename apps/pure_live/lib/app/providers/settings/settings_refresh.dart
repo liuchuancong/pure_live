@@ -71,6 +71,9 @@ import 'package:pure_live/shared/shared.dart';
 /// `window.height` lands on the next start rather than resizing mid-session.
 final List<ProviderOrFamily> kSettingsProviders = [
   playbackSettingsProvider,
+  // The per-module players' auto-hide delay and volume: reads its prefs once
+  // in build(), so a restore or another window's write needs this rebuild.
+  modulePlaybackSettingsProvider,
   danmakuStyleProvider,
   danmakuFrameRateProvider,
   danmakuFixedTopProvider,

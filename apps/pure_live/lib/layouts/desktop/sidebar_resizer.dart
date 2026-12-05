@@ -86,6 +86,9 @@ final class _SidebarResizerState extends State<SidebarResizer> {
 
   KeyEventResult _keyed(KeyEvent event) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) return KeyEventResult.ignored;
+    // Alt+arrows are the shell's back/forward chords; the focused strip must
+    // let them through instead of nudging its width.
+    if (HardwareKeyboard.instance.isAltPressed) return KeyEventResult.ignored;
     final step = HardwareKeyboard.instance.isShiftPressed ? 32.0 : 8.0;
     // The sidebar sits left of the seam: right widens it, left narrows.
     if (event.logicalKey == LogicalKeyboardKey.arrowRight) {

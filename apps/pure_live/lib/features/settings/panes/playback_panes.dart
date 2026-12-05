@@ -412,7 +412,6 @@ final class PicturePane extends ConsumerWidget {
                 for (final (index, option) in PlaybackFit.values.indexed)
                   DsSelectOption(value: option, label: fitLabels(t)[index]),
               ],
-              placeholder: t.settings.fit,
               onChanged: (value) => unawaited(controller.setFit(value)),
             ),
             // The room rows: the picture page hosts them because the live

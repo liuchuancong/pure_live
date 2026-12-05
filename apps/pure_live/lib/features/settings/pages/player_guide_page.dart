@@ -28,7 +28,7 @@ final class PlayerGuidePage extends StatelessWidget {
               title: Text(t.settings.playerGuideManualTitle),
               description: Text(t.settings.playerGuideManualHint),
               trailing: const DsIcon(DsIcons.externalLink, size: 16),
-              onPressed: () => unawaited(launchUrl(_mpvManual, mode: LaunchMode.externalApplication)),
+              onPressed: () => unawaited(_openManual(context)),
             ),
           ],
         ),
@@ -153,6 +153,15 @@ final class PlayerGuidePage extends StatelessWidget {
 
 /// mpv's official manual, the external link at the top of the guide.
 final Uri _mpvManual = Uri.parse('https://mpv.io/manual/');
+
+/// Opens the manual outside the app; a viewer with no browser (a leanback
+/// box, a blocked handler) hears about it instead of a row that does
+/// nothing (the background guide's open-failed toast rule).
+Future<void> _openManual(BuildContext context) async {
+  final ok = await launchUrl(_mpvManual, mode: LaunchMode.externalApplication);
+  if (ok || !context.mounted) return;
+  showDsToast(context: context, title: context.t.settings.externalLinkOpenFailed, status: DsStatus.danger);
+}
 
 final class _GuideEntry {
   const _GuideEntry({required this.title, required this.body, this.badge, this.onlyOn, this.mono = false});

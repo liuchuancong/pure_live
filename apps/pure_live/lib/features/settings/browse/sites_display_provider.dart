@@ -239,9 +239,9 @@ final sitesOrderProvider = NotifierProvider<SitesOrderController, SitesOrder>(Si
 /// another build — falls back to the first one, the same way the old
 /// per-surface default did.
 ///
-/// This is the single answer to "which platform do I mostly watch": the
-/// areas' room list opens on it, and the desktop search box hands it to the
-/// search page as the starting scope.
+/// A convenience read over [sitesOrderProvider] plus [sitesProvider]; the
+/// areas page and the popular grid read the order directly and resolve the
+/// id against their own registry access.
 final preferredSiteProvider = Provider<LiveSite>((ref) {
   final sites = ref.watch(sitesProvider);
   return sites.getById(ref.watch(sitesOrderProvider).preferred) ?? sites.all.first;

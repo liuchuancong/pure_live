@@ -12230,6 +12230,9 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '更多视频'
 	String get backgroundMoreVideos => '更多视频';
 
+	/// zh-CN: '更多内容加载失败'
+	String get backgroundMoreLoadFailed => '更多内容加载失败';
+
 	/// zh-CN: '自动播放'
 	String get backgroundAutoPlay => '自动播放';
 
@@ -12838,6 +12841,9 @@ class Translations$settings$zh_CN {
 
 	/// zh-CN: '没有打开任何系统页面'
 	String get backgroundGuideOpenFailed => '没有打开任何系统页面';
+
+	/// zh-CN: '未能打开外部链接'
+	String get externalLinkOpenFailed => '未能打开外部链接';
 
 	/// zh-CN: '省电模式开着：它可能在后台停掉播放。'
 	String get backgroundGuidePowerSave => '省电模式开着：它可能在后台停掉播放。';
@@ -19119,6 +19125,7 @@ extension on Translations {
 			'settings.backgroundPreviewSettingsTitle' => '播放设置',
 			'settings.backgroundMoreImages' => '更多图片',
 			'settings.backgroundMoreVideos' => '更多视频',
+			'settings.backgroundMoreLoadFailed' => '更多内容加载失败',
 			'settings.backgroundAutoPlay' => '自动播放',
 			'settings.backgroundPlayInterval' => '播放间隔',
 			'settings.backgroundIntervalSeconds' => ({required Object count}) => '${count} 秒',
@@ -19322,6 +19329,7 @@ extension on Translations {
 			'settings.backgroundGuideDescription' => '系统对应用的后台限制与开关。',
 			'settings.backgroundGuideUnavailable' => '这台设备没有后台引导可看。',
 			'settings.backgroundGuideOpenFailed' => '没有打开任何系统页面',
+			'settings.externalLinkOpenFailed' => '未能打开外部链接',
 			'settings.backgroundGuidePowerSave' => '省电模式开着：它可能在后台停掉播放。',
 			'settings.backgroundGuideManualNote' => ({required Object rom}) => '${rom} 不向应用报告这些开关，请在系统里自行确认。',
 			'settings.backgroundGuideStateOk' => '正常',
@@ -19585,10 +19593,10 @@ extension on Translations {
 			'vod.pgcEmptyDescription' => '这个分类暂时没有内容。',
 			'vod.feedEmptyDescription' => '这里暂时没有视频，稍后再来看看。',
 			'vod.episodes' => '选集',
-			'vod.following' => '已追',
-			'vod.pictureOnly' => '仅画面',
 			_ => null,
 		} ?? switch (path) {
+			'vod.following' => '已追',
+			'vod.pictureOnly' => '仅画面',
 			'vod.sort' => '排序',
 			'vod.sortTotalrank' => '综合',
 			'vod.sortClick' => '播放多',

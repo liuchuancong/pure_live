@@ -482,6 +482,10 @@ final class _WallpaperPreviewPageState extends ConsumerState<WallpaperPreviewPag
     } on Object {
       if (!mounted) return;
       setState(() => _loadingMore = false);
+      // A network failure is not the end of the walk: name it, so the strip
+      // stopping is not read as "the source gave all it had" (the pane's
+      // other failed verbs toast).
+      showDsToast(context: context, title: context.t.settings.backgroundMoreLoadFailed, status: DsStatus.danger);
     }
   }
 
