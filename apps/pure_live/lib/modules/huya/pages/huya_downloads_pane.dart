@@ -5,7 +5,8 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pure_live/app/providers/boot/storage_providers.dart' show appPathsProvider;
-import 'package:pure_live/features/settings/pages/wallpaper_download_manager.dart' show openDownloadedPath;
+import 'package:pure_live/features/settings/pages/wallpaper_download_manager.dart'
+    show downloadStampOf, openDownloadedPath;
 import 'package:pure_live/features/settings/surface/settings_navigation.dart' show openModuleItem;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/huya/controller/huya_downloads.dart';
@@ -253,11 +254,19 @@ DownloadDetails huyaDetailsOf(BuildContext context, WidgetRef ref, HuyaDownloadI
       HuyaDownloadPhase.done => missing ? t.common.previewFileMissing : t.settings.downloadStatusDone,
     },
     savePath: task.filePath,
+    queuedAt: downloadStampOf(DateTime.fromMillisecondsSinceEpoch(task.stamp)),
     // Only a task that failed has an error to say: the fallback caption is
     // the failed row's words, and handing it to a healthy task would draw
     // the sheet's failure alert over a queue that did nothing wrong.
     error: task.error == null ? '' : huyaDownloadError(t, task.error),
     fileMissing: missing,
+    // The sheet carries the row's own verbs: a done download's facts panel
+    // opens the file and its folder the way the row's menu does (the vod
+    // manager's details mapping passes the same pair).
+    onOpenFile: task.phase == HuyaDownloadPhase.done && !missing
+        ? () => unawaited(openDownloadedPath(context, task.filePath))
+        : null,
+    onOpenFolder: () => unawaited(openDownloadedPath(context, File(task.filePath).parent.path)),
     onRemove: () => unawaited(_removeRecord(context, ref, task.videoId)),
   );
 }

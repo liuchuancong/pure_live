@@ -30,6 +30,7 @@ import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/huya/controller/huya_downloads.dart';
 import 'package:pure_live/modules/huya/controller/huya_video.dart';
 import 'package:pure_live/modules/huya/controller/huya_video_playback.dart';
+import 'package:pure_live/modules/huya/pages/huya_downloads_pane.dart' show huyaDownloadError;
 import 'package:pure_live/modules/live/archive/archive_progress.dart';
 import 'package:pure_live/modules/live/room/page/chat_splitter.dart' show ChatSplitter;
 import 'package:pure_live/modules/live/room/player/sleep_timer.dart' show SleepTimerController, sleepTimerProvider;
@@ -493,7 +494,10 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     unawaited(
       ref
           .read(audioArbiterProvider.notifier)
-          .claim(AudioOwner(AudioOwnerKind.vod, 'huya-video:${widget.id}'), () => Future<void>.value(_handle?.pause())),
+          .claim(
+            AudioOwner(AudioOwnerKind.vod, huyaVideoProgressKey(widget.id)),
+            () => Future<void>.value(_handle?.pause()),
+          ),
     );
   }
 
@@ -572,7 +576,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     // The arbiter's table is bookkeeping, and its entry goes last: the
     // engine's silence above is the step a leaving page must never lose to
     // whatever a provider decides to refuse mid-dispose.
-    _audioArbiter.release(AudioOwner(AudioOwnerKind.vod, 'huya-video:${widget.id}'));
+    _audioArbiter.release(AudioOwner(AudioOwnerKind.vod, huyaVideoProgressKey(widget.id)));
     unawaited(_transportSub?.cancel() ?? Future<void>.value());
     unawaited(_geometrySub?.cancel() ?? Future<void>.value());
     _routeObserver?.unsubscribe(this);
@@ -943,7 +947,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
         onClose: (position, {required reopen, duration = Duration.zero, completed = false}) {
           // The page is gone by then, so the walk's own store takes the
           // position the same way the controller would have.
-          unawaited(ArchiveProgress().save('huya-video:$videoId', position));
+          unawaited(ArchiveProgress().save(huyaVideoProgressKey(videoId), position));
           if (reopen) {
             final root = rootNavigatorKey.currentContext;
             if (root != null && root.mounted) {
@@ -998,7 +1002,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
           preferredBackend: _kernelBackendId,
         ),
         onClose: (position, {required reopen, duration = Duration.zero, completed = false}) {
-          unawaited(ArchiveProgress().save('huya-video:$videoId', position));
+          unawaited(ArchiveProgress().save(huyaVideoProgressKey(videoId), position));
           if (reopen) {
             final root = rootNavigatorKey.currentContext;
             if (root != null && root.mounted) unawaited(root.push(route));
@@ -1082,7 +1086,7 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
   }
 
   Widget _withTrayPlayback(Widget child) => TrayPlaybackBinding(
-    sessionId: 'huya-video:${widget.id}',
+    sessionId: huyaVideoProgressKey(widget.id),
     module: AppModule.huya,
     snapshot: _traySnapshot,
     execute: _trayExecutor,
@@ -1833,13 +1837,13 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
           },
         );
       case HuyaDownloadEnqueue.failed:
-        // The sentence, not the raw diagnostic line — the stable shapes the
-        // queue names (a refused status, an unwritable part file) read as
-        // themselves.
+        // The sentence, not the raw diagnostic line — the queue's stable
+        // codes read as themselves (the pane's mapper knows them; the shared
+        // fallback alone would print `NO_DOWNLOAD_QUALITY` verbatim).
         showDsToast(
           context: context,
           title: t.settings.downloadStatusFailed,
-          description: downloadFailureText(result.error),
+          description: huyaDownloadError(t, result.error),
           status: DsStatus.danger,
         );
       case HuyaDownloadEnqueue.unsupported:

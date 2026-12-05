@@ -537,6 +537,10 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   void didPopNext() {
     if (_routeCoverDepth > 0) _routeCoverDepth--;
     if (_routeCoverDepth > 0) return;
+    // Fully uncovered again: the player page that covered this one took the
+    // fire slot down with it, and this page owns the timer's fire from here
+    // (a callback registration only — no countdown rides on it).
+    _sleepTimerNotifier.onFire_ = _onSleepFire;
     final generation = ++_routePauseGeneration;
     final pausedHandleId = _routePausedHandleId;
     final pause = _routePause;
@@ -713,7 +717,12 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       WidgetsBinding.instance.removeObserver(this);
       _backgroundGate?.dispose();
       _backgroundGate = null;
-      _sleepTimerNotifier.onFire_ = null;
+      // The fire slot is one callback on the app-scope timer, and a page
+      // this one replaced arms its own before this late dispose runs: only
+      // take the slot down when it still holds this page's word.
+      if (identical(_sleepTimerNotifier.onFire_, _onSleepFire)) {
+        _sleepTimerNotifier.onFire_ = null;
+      }
       Timer.run(() => _sleepTimerNotifier.start(null));
       _clearTransportSubscriptions();
       // Detach already retired the binding and nulled the field

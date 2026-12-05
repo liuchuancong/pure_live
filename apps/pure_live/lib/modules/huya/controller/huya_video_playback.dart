@@ -18,6 +18,12 @@ import 'package:pure_live/modules/live/archive/archive_progress.dart';
 import 'package:pure_live/shared/network/failure_text.dart'
     show kVodFailureNoRendition, kVodFailureRenditionGone, kVodFailureVideoReplaced, kVodSeekRecoveryStuck;
 
+/// The progress key one video's playback saves and resumes under — the
+/// arbiter owner, the float window's close-save and the tray session share
+/// the one wording with this controller's own reads, so a rename in either
+/// half cannot strand the other's checkpoints.
+String huyaVideoProgressKey(String id) => 'huya-video:$id';
+
 /// One video of the Huya station, opened on the page's own kernel handle:
 /// every rendition is a progressive mp4 (or its HLS twin) on the station's
 /// CDN, so the ladder is the whole state a rendition switch needs. Only the
@@ -106,7 +112,7 @@ final class HuyaVideoPlaybackController extends ArchivePlaybackController {
 
   /// The progress key: the station's video id, namespaced away from the
   /// replay archive's own part ids.
-  String get _progressKey => 'huya-video:${video.id}';
+  String get _progressKey => huyaVideoProgressKey(video.id);
 
   bool _current(int generation) => !_disposed && generation == _generation;
 

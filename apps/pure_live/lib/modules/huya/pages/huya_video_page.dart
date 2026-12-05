@@ -433,7 +433,7 @@ final class _ChannelsView extends ConsumerWidget {
     final list = state.current;
     final facts = [
       group.title,
-      if (channel != null && channel.id != 'all') channel.name,
+      if (channel != null && channel.id != kHuyaAllChannelId) channel.name,
       huyaOrderLabel(t, state.order),
     ].join(' · ');
     final refresh = DsTooltip(
@@ -475,7 +475,8 @@ final class _ChannelsView extends ConsumerWidget {
             for (final channel in group.channels)
               DsChip(
                 label: Text(channel.name),
-                selected: channel.id == state.channelId && (channel.id != 'all' || state.setId == group.setId),
+                selected:
+                    channel.id == state.channelId && (channel.id != kHuyaAllChannelId || state.setId == group.setId),
                 onChanged: (on) {
                   if (on) unawaited(controller.selectChannel(group, channel));
                 },
@@ -580,7 +581,11 @@ final class _RankView extends ConsumerWidget {
           _viewHead(context, ref, entry: entry, title: t.huya.rank, actions: const []),
           Expanded(
             child: HuyaLoadPanes(
-              loading: state.loading,
+              // The boards' ask waits out the first frame (`open()` runs
+              // post-frame), so "never asked yet" rides the loading term —
+              // the settled-empty pane would flash for one frame otherwise
+              // (_ChannelsView's `groupsLoaded` shares the shape).
+              loading: state.loading || !state.boardsLoaded,
               error: vodFailureText(state.error),
               onRetry: () => unawaited(controller.open()),
             ),

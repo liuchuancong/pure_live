@@ -54,6 +54,10 @@ final class HuyaVideoHomeController extends Notifier<HuyaHomeState> {
 /// The station's home shelves.
 final huyaVideoHomeProvider = NotifierProvider<HuyaVideoHomeController, HuyaHomeState>(HuyaVideoHomeController.new);
 
+/// The channel id the station's browse answers read as "the group itself" —
+/// the wire's own word, shared by the page's selection tests.
+const String kHuyaAllChannelId = 'all';
+
 /// One listing the page may walk: a channel inside a group, in one order.
 final class HuyaListRequest {
   /// A listing request.
@@ -100,7 +104,7 @@ final class HuyaBrowseState {
     this.groupsLoading = false,
     this.groupsLoaded = false,
     this.groupId = 0,
-    this.channelId = 'all',
+    this.channelId = kHuyaAllChannelId,
     this.setId = 0,
     this.order = HuyaVideoOrder.hot,
     this.lists = const <String, HuyaListState>{},
@@ -197,15 +201,15 @@ final class HuyaBrowseController extends Notifier<HuyaBrowseState> {
 
   /// Walks into [group] as a whole.
   Future<void> selectGroup(HuyaChannelGroup group) async {
-    if (state.groupId == group.setId && state.channelId == 'all' && state.setId == group.setId) return;
-    state = state.copyWith(groupId: group.setId, channelId: 'all', setId: group.setId, clearError: true);
+    if (state.groupId == group.setId && state.channelId == kHuyaAllChannelId && state.setId == group.setId) return;
+    state = state.copyWith(groupId: group.setId, channelId: kHuyaAllChannelId, setId: group.setId, clearError: true);
     await openList();
   }
 
   /// Walks into [channel] of [group]; the group's own 全部 keeps its id.
   Future<void> selectChannel(HuyaChannelGroup group, HuyaChannel channel) async {
     final channelId = channel.id;
-    final setId = channelId == 'all' ? group.setId : 0;
+    final setId = channelId == kHuyaAllChannelId ? group.setId : 0;
     if (state.groupId == group.setId && state.channelId == channelId && state.setId == setId) return;
     state = state.copyWith(groupId: group.setId, channelId: channelId, setId: setId, clearError: true);
     await openList();

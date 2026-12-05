@@ -39,14 +39,35 @@ final class _HuyaSearchPageState extends ConsumerState<HuyaSearchPage> {
   @override
   void initState() {
     super.initState();
-    // A deep link's word opens this page already searching.
+    // A deep link's word opens this page already searching — through the
+    // same entry a typed word takes, so the trim and the history record
+    // apply to it too (the vod search's own funnel).
     if (widget.initialWord case final word? when word.isNotEmpty) {
-      _word = word;
-      _field.text = word;
+      _field.value = TextEditingValue(
+        text: word,
+        selection: TextSelection.collapsed(offset: word.length),
+      );
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(ref.read(huyaSearchProvider.notifier).search(word));
+        if (mounted) _run(word);
       });
     }
+  }
+
+  @override
+  void didUpdateWidget(HuyaSearchPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The route can hand a new `?q=` to the page already on the screen:
+    // initState ran once, so the new word reaches the field and the ask
+    // here (the vod search's own override).
+    final word = widget.initialWord;
+    if (word == null || word == oldWidget.initialWord) return;
+    _field.value = TextEditingValue(
+      text: word,
+      selection: TextSelection.collapsed(offset: word.length),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _run(word);
+    });
   }
 
   @override
