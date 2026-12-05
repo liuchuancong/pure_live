@@ -433,6 +433,9 @@ class Translations$areas$zh_CN {
 	/// zh-CN: '全部分类'
 	String get categoryAll => '全部分类';
 
+	/// zh-CN: '分区分类'
+	String get categoriesFilter => '分区分类';
+
 	/// zh-CN: '图标在上'
 	String get iconTop => '图标在上';
 
@@ -15073,6 +15076,7 @@ extension on Translations {
 			'areas.noPlatforms' => '没有可浏览的平台',
 			'areas.unfollow' => '取消关注',
 			'areas.categoryAll' => '全部分类',
+			'areas.categoriesFilter' => '分区分类',
 			'areas.iconTop' => '图标在上',
 			'areas.iconLeft' => '图标在左',
 			'areas.open' => '进入分区',
@@ -15468,9 +15472,9 @@ extension on Translations {
 			'bilimusic.opening' => '正在加载音频流…',
 			'bilimusic.previous' => '上一首',
 			'bilimusic.next' => '下一首',
-			'bilimusic.modeSequential' => '顺序播放',
 			_ => null,
 		} ?? switch (path) {
+			'bilimusic.modeSequential' => '顺序播放',
 			'bilimusic.modeRepeatAll' => '列表循环',
 			'bilimusic.modeRepeatOne' => '单曲循环',
 			'bilimusic.modeShuffle' => '随机播放',
@@ -15982,9 +15986,9 @@ extension on Translations {
 			'hongguo.decoderLessonsEmpty' => '还没有解码失败记录，选流按平台声明',
 			'hongguo.decoderLessonsResetDesc' => ({required Object count}) => '将清除已记住的 ${count} 条解码失败记录，选流恢复按平台声明',
 			'hongguo.decoderResetDone' => ({required Object count}) => '已清除 ${count} 条设备解码记录',
-			'hongguo.favoriteCheck' => '检查更新',
 			_ => null,
 		} ?? switch (path) {
+			'hongguo.favoriteCheck' => '检查更新',
 			'hongguo.favoriteChecking' => ({required Object done, required Object total}) => '检查更新 ${done}/${total}…',
 			'hongguo.favoriteChecked' => ({required Object done, required Object total}) => '已检查 ${done}/${total} 部 · 检查完成',
 			'hongguo.favoriteCheckedSome' => ({required Object done, required Object total, required Object failures}) => '已检查 ${done}/${total} 部 · ${failures} 部失败，稍后可重试',
@@ -16496,9 +16500,9 @@ extension on Translations {
 			'music.spectrumStyleBars' => '柱状',
 			'music.spectrumStyleCircle' => '圆形',
 			'music.spectrumStyleWave' => '波形',
-			'music.uiReset' => '恢复默认显示',
 			_ => null,
 		} ?? switch (path) {
+			'music.uiReset' => '恢复默认显示',
 			'music.uiResetDesc' => '重新显示上面关闭的全部界面元素',
 			'music.searchTypeGroup' => '搜索类型',
 			'music.searchTypeSongs' => '歌曲',
@@ -17010,9 +17014,9 @@ extension on Translations {
 			'music.eqAnalysis' => '响度探针',
 			'music.eqMeterNote' => '响度表（M=400ms 瞬时，S=3s 短期），不是 FFT 频谱——mpv 不提供原始频谱。',
 			'music.eqNodesTitle' => '参数均衡器',
-			'music.eqNodesAdd' => '添加节点',
 			_ => null,
 		} ?? switch (path) {
+			'music.eqNodesAdd' => '添加节点',
 			'music.eqNodeFrequency' => '频率',
 			'music.eqNodeQ' => 'Q 值',
 			'music.eqNodeEnabled' => '启用节点',
@@ -17524,9 +17528,9 @@ extension on Translations {
 			'recorder.addBodyLive' => ({required String title}) => '「${title}」正在直播，立即开始录制？',
 			'recorder.addBodyOffline' => ({required String title}) => '「${title}」未开播，加入等待列表，开播后自动开始录制？',
 			'recorder.addStartNow' => '开始录制',
-			'recorder.addArm' => '加入等待',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.addArm' => '加入等待',
 			'recorder.addArmed' => ({required int seconds}) => '已加入等待，每 ${seconds} 秒检查一次开播',
 			'recorder.addAlreadyRecording' => '这个房间已在录制中',
 			'recorder.stateFileDeleted' => '文件已删除',
@@ -18038,9 +18042,9 @@ extension on Translations {
 			'settings.seedNavy' => '藏青',
 			'settings.seedGraphite' => '石墨',
 			'settings.seedOxblood' => '绛红',
-			'settings.seedForest' => '森绿',
 			_ => null,
 		} ?? switch (path) {
+			'settings.seedForest' => '森绿',
 			'settings.seedIndigo' => '靛蓝',
 			'settings.corners' => '圆角',
 			'settings.cornersStandard' => '标准',
@@ -18552,9 +18556,9 @@ extension on Translations {
 			'settings.scaleKernelDesc' => '放大画面时的重采样算法。',
 			'settings.scaleLanczos' => 'Lanczos（均衡推荐）',
 			'settings.scaleEwaLanczosSharp' => 'EWA Lanczos Sharp（锐利，吃 GPU）',
-			'settings.scaleEwaLanczos4Sharpest' => 'EWA Lanczos 4 Sharpest（配合插帧）',
 			_ => null,
 		} ?? switch (path) {
+			'settings.scaleEwaLanczos4Sharpest' => 'EWA Lanczos 4 Sharpest（配合插帧）',
 			'settings.scaleEwaLanczos' => 'EWA Lanczos',
 			'settings.scaleSpline36' => 'Spline36',
 			'settings.scaleSpline16' => 'Spline16（快）',
@@ -19066,9 +19070,9 @@ extension on Translations {
 			'settings.twitchLanguage_ja' => '日语',
 			'settings.twitchLanguage_es' => '西班牙语',
 			'settings.twitchLanguage_pt' => '葡萄牙语',
-			'settings.twitchLanguage_de' => '德语',
 			_ => null,
 		} ?? switch (path) {
+			'settings.twitchLanguage_de' => '德语',
 			'settings.twitchLanguage_fr' => '法语',
 			'settings.twitchLanguage_ru' => '俄语',
 			'settings.twitchLanguage_it' => '意大利语',
@@ -19580,9 +19584,9 @@ extension on Translations {
 			'vod.sort' => '排序',
 			'vod.sortTotalrank' => '综合',
 			'vod.sortClick' => '播放多',
-			'vod.sortPubdate' => '最新',
 			_ => null,
 		} ?? switch (path) {
+			'vod.sortPubdate' => '最新',
 			'vod.sortDm' => '弹幕多',
 			'vod.sortStow' => '收藏多',
 			'vod.duration' => '时长',

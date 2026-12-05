@@ -7,6 +7,144 @@
 > 下方摘要表，第三/第二/第一循环均为文末摘要表
 > （明细见各自 commit 与 DEVIATIONS.md）。同窗口双执行器的记录按对账如实并档。
 
+## 轮次 B（第六循环）：live 五子模块第六遍 — 2026-12-05
+
+提交：本条所在 commit（20 dart + 2 i18n json + 3 生成 g.dart + 台账 + 留案；另收编 2 文件纯 formatter
+换行归位——multiview_wall.dart `_buildAutoWall` 签名、log_settings_section.dart import 行，系在库
+既有漂移，本轮 `dart format lib/modules/live` 顺带归零）。
+审查方式：6 个并行只读代理分片通读 popular(2.4k)/favorites(2.8k)/history(1.4k)/areas(2.1k)/
+search_page(1.7k)+search其余(1.9k) 共 ~12.3k 行，主会话对全部报告逐项以现行磁盘代码核实后动手。
+
+### 修复（P1×2、P2×14、P3×19，另 popular 生命周期同口径 1 项）
+
+**areas（8 项）**
+
+- **P1** follow store 未打开时关注/取关被静默丢弃（area_follow_repository.dart `FollowedAreasController`
+  toggle/remove null 分支裸返回，页面两调用方 try+toast 永不触发，注释自称「heart 不得假装按了没反应」）
+  → null 时 `throw StateError`，toast 接住（第五轮 `_AreaFollowButton` 同款缺陷的分区页两入口）。
+- **P1** `_refreshVisibility` 可见性收缩后 hasMore 分支不钳页码（area_rooms_controller.dart:307，
+  停在深页时网格切出「暂无直播间」空态而 pager 仍高亮空页）→ 无条件 `math.min(current.page, last)`
+  （popular 第五轮同款修复平移）。
+- P2 areas_top_bar_actions.dart 整文件死代码（两导出函数全仓零调用，内联搜索语义已与在用
+  page_inline_search 路径分叉）→ 删文件+barrel export 行（areas_inline_search provider 在
+  controller，不受累）。
+- P2 15 秒回前台刷新只听 paused/resumed，桌面端最小化走 hidden 永不触发（areas_page.dart:55）
+  → paused||hidden（hidden 在移动端先于 paused，重复赋值无害）。
+- P3 areas_controller._load await 后 `state[platform]` 判空死防御删（表项只 spread 写入永不移除、
+  provider 非 autoDispose 全程存活），错误分支改用 await 前 `current.areas`（即 loading 态展示的
+  同一列表，行为不变）。
+- P3 `_stepCategory` 用未消毒 `_category` 求索引（目录刷新删分类后 indexOf=-1，后滑 `(−2)%n`
+  落任意第三项）→ 步进前消毒回 ''，与 build 的消毒同口径。
+- P3 宽屏关注视图无刷新按钮与注释「一个刷新动词服务两个视图」矛盾（窄屏无条件、宽屏
+  `if (inPlatformView)`）→ 宽屏同删门，与窄屏对齐。
+- P3 分类 chips 语义组标签借用平台页签的 `t.areas.allAreas`（同屏两个同名 radio 组，读屏不可分）
+  → 新键 `categoriesFilter`（分区分类/Area categories）双语+slang。
+
+**history（5 项）**
+
+- P2 冷启动首看不入库：`HistoryController.record` 只读 `.value`，null 即静默放弃（repositoryProvider
+  无启动预热，首看恰逢 openStore 在途，room_controller 的 catch 捕不到丢弃）→ null 改
+  `await …Provider.future`（打开失败沿 future 抛出，正好落进现有 catch），limit 提前捕获。
+- P2 限栏弹窗 save 闭包第一个 await 后裸 `ref.read`（页面销毁则上限已写而 trimTo 永不执行，恰是
+  注释要避免的）→ 两个 notifier await 前捕获。
+- P3 `_refreshAll` 进度回调 `total == 0` 恒假死分支删（records.isEmpty 已提前返回，total 恒
+  rooms.length>0）。
+- P3 `updateAll` 快照读与批量写之间毫秒级竞争可回滚刚写入的观看时刻（队列中 record 的 put 排在
+  本 putAll 前）→ 开头 `await store.flush()`（注释言明只覆盖本 isolate 写链，跨窗竞争留 store 层）。
+- P3 限栏弹窗保存期间 scrim/Escape 仍可关闭（上限已生效却无成功反馈，读作「没保存」）→
+  `showAppDialog(dismissible: false)`，出口收敛到做了 `_saving` 门的取消/确认两钮。
+
+**popular（7 项）**
+
+- P2 `resize` 死代码删（全仓零调用，页大小已固化 `roomFeedRequestSize`；第五轮删 pageOf/selected
+  的漏网，14 行独立页码换算随钳制规则演化只会失真）。
+- P2 resume 在刷新被拒（feed loading 中）时仍无条件回卷滚动（深滚用户被拽回页 1，头钮 loading 禁用、
+  错误态与 loading 互斥，唯 resume 可达）→ `_refreshPlatform` 先查 `feedOf(platform).loading` 短路。
+- P3 错误/骨架面板接管网格时桌面分页条仍渲染可按（rooms 空+hasMore 初始 true→pages=2，按下即再败
+  且闪换骨架）→ 浏览与内联搜索两处分页条补 `rooms.isNotEmpty` 门（重试是唯一出口）。
+- P3 封面右上角红心 `danger.signal` 裸 glyph（signal 只对画布/表面承诺 3:1，不对图像；红色封面即融）
+  → `_CornerButton` 增 `backdrop` 参数，红心铺 `OnVideoColors.coverMark` 软底（同文件
+  _PlatformMark/_StatePill 既有口径），✕ 默认 clear 行为不变。
+- P3 `_names` 的 `ref.watch` 被 picker 面板 build 期外调用（`nameOf` 经面板 build 走出本 widget，
+  页面卸载面板重建即 _assertNotDisposed）→ 改 `ref.read`（sitesProvider 静态注册表，实时性由
+  sitesDisplay/sitesOrder 的 watch 承担）。
+- P3 `refreshVisibility` 对带隐藏房间的 feed 每次规则翻转都重发等值状态（长度判断第二式恒假）
+  → skip 条件改 `listEquals(visible, feed.rooms) && visible.length == full.length`（值比较拦重发，
+  保留 hidden 计数检查防新增隐藏房间不刷新角注）。
+- 生命周期同口径：popular_page.dart:96 与 areas 同款只听 paused/resumed，桌面端永不触发 →
+  paused||hidden（本项由 areas 报告平移，popular 代理未报但磁盘代码同型）。
+
+**favorites（8 修 + 1 留案）**
+
+- P2 `_observeRefresh` 把 watch 文件覆盖面收窄成手动刷新的可见切片（后台检查对切片外关注失明，
+  标签过滤空切片则后台完全停摆）→ covered 改从完整关注列表计算，store 未 ready 不写文件保留旧档
+  （与 `_check` 的 ready 门同口径），tracker states 仍只含本次 pass。
+- P3 `follow_tags` add/rename/move 先改内存再落盘，写失败不回滚（本会话困在幽灵标签里，重试被
+  nameUsable 拒「已存在」）→ 三处 try/回滚/rethrow（remove 的 finally stripTag 既定取舍不动）。
+- P3 `_delete` 确认框 await 后无 mounted 门（窗格销毁 setState 未处理异常）→
+  `if (!confirmed || !mounted) return;`（同文件 _edit 与 picker _removeTag 都有门）。
+- P3 `_check` try 只有 finally，store 写失败成未处理异步错误 → 补 on Object + appLog warning
+  （页面侧同型失败有 toast，此处后台静默记行）。
+- P3 `_check` 的 keys 过滤恒真死分支删（started ⊆ fetchLiveStates(covered)，过滤只对
+  _observeRefresh 有意义，保留注释）。
+- P3 `namesOf` 死方法删（全仓零调用，页面自建 tagNames map 承担同职责）。
+- P3 tooltip×3：_RefreshButton、follow_tag_picker 删标签钮、_TagMenu ⋮ 触发器（semanticLabel 只进
+  读屏不渲染悬停，前两者有 popular/areas 同款对照，后者对齐 recorder_library_pane 先例）。
+- 留案 DEVIATIONS：setTags/stripTag 不记 LAN 同步日志（数据一致性，不自动修改）。
+
+**search（14 项）**
+
+- P2 提交竞态：链接 A 的 resolve 在途（预算 12s）时改搜关键词 B，A 迟到的房间顶开 B 的搜索页
+  → `_submitSeq` 代次令牌，`_submit`/`_openLink` 在 resolve 返回后、openRoom/commit/search 前均验
+  `seq == _submitSeq`（retry action 沿旧 seq）。
+- P2 `ref.onDispose(_searchCancel.cancel)` tear-off 钉死构建期旧 token（_load 每次 ask 换新 token，
+  关页时在途请求跑满 12s 超时，与注释承诺相反）→ 闭包 `() => _searchCancel.cancel()`。
+- P2 `_targetOf` 的 `StoragePrefs.getString` 全文件唯一未包 try 的读（闭店时整个 searchProvider
+  build 抛错而非退默认 target）→ 包 try/on Object（四处兄弟读同款）。
+- P2 web_search onUrlChange 只清陈旧房间条不重识别（twitch/kick/tiktok/douyin 的 SPA pushState
+  搜索结果点击永不出现「检测到直播间」条）→ stale 分支 `_detect++` 后补 `_detectRoom(url)`。
+- P2 `_detectRoom` 经共享 `linkToolProvider.resolve` 发布状态污染其它页面（toolbox 结果卡空字段凭空
+  出卡、search 链接 chip 被无关房间满足，违背 toolbox_controllers 自己写下的「一个面的 resolve
+  不得顶替另一个面」）→ LinkToolController 抽 `_walk` 共用走查，新增零发布 `peek()`，web 页改调
+  （toolbox 两处仍走 resolve，行为不变）。
+- P3 链接横幅「打开直播间」重复解析已解析链接且 loading/禁用分支恒不可达（showLink 门在点击瞬间
+  翻假横幅闪隐）→ 门改读本页自己的 `_resolvedLinkRoom`（并堵住共享态被无关 resolve 满足的缺口，
+  resolve.then 补 setState 撑横幅出现），按钮直开房间不再二次走平台。
+- P3 `_viewOf` 缓存键缺平台显示顺序（设置里重排/启停平台后排序陈旧到下次搜索状态变化）→
+  visibleIds() 入键（listEquals）。
+- P3 筛选钮分档绕过本文件单一 narrow 变量（大字号下头部切窄、此处仍渲染 popover 带字钮）→
+  `if (narrow)`。
+- P3 返回本页程序化预填触发一次多余 suggest 请求（字段 onChanged 回声）→ postFrame 先种
+  `_draft = query` 让回声读作无变化。
+- P3 chzzk 两表口径矛盾（URL 表有网页搜索、能力表缺 webSearch:true，scope 面板网页标签不显示）
+  → 能力表补 `webSearch: true`。
+- P3 scope 面板把 excluded 先滤进当前 sites，保存即永久丢失隐藏平台的排除偏好（重显示后悄然回到
+  all 搜索）→ 保存时 `dropped = excluded.difference(offeredIds)` 随 result 并回。
+- P3 `selected` setter 全文件唯一未包 try 的写（闭店时未处理异步异常）→ 包 try/on Object。
+- P3 tooltip×3：历史行 ✕、窄屏筛选钮、listChecks/globe 两图标钮（本文件与 HeadVerb 先例同款
+  DsTooltip 双覆盖）。
+
+### 核实后不改（代理发现，附理由）
+
+- areas `ref.listenManual` 不显式 close（riverpod 3 unmount 统一关，全仓 36 处惯例）；areas_page
+  `_platformName` build 期外 `ref.watch`（3.4.3 watch 无断言，推演自洽——与 search `_names` 不同，
+  其调用方 _PlatformAreas 自身随页面 build 重建）；裸 `Color(0x00000000)` 壁纸透明哨兵（三处同款）；
+  follow 持久化不存 parentAreaId/position（identityKey 派生，展示用已存字段）。
+- history `_matches` build 路径 `ref.read(sitesProvider)`（registry 稳定 id，无过期后果）。
+- popular `roomCardSummary` 空标题前导 `\n`（实际房间均带标题，理论边角）；`_epoch`/血统保持/
+  Web 兜底真值表等 12 项复核在位。
+- favorites busy 窗口静默丢弃（注释言明取舍，第五轮已裁决）；remove 的 finally stripTag（既定设计）。
+- search scope 面板 footer `_chosen == 0` 非死代码（sites 空边界）；twitcasting/soop/kilakila URL 表
+  按参考清单保留不猜改；`_SearchLayoutToggle` anchors 恒 list 系有意设计。
+
+### 命令结果
+
+- dart run slang：成功（areas 新键 categoriesFilter 双语）。
+- dart format：156 文件 3 changed（本轮 20 dart 改动文件归一 + 收编 2 既有漂移文件，见提交说明）。
+- dart analyze lib：**No issues found!**
+
+### 未做运行时视觉验证，等用户构建后实测。
+
 ## 轮次 A（第六循环）：music 第六遍 — 2026-12-05
 
 提交：本条所在 commit（本会话实修 6 文件 + 收编上会话在途 8 文件 + 同窗口第二执行器 7 文件与

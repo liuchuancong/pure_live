@@ -113,9 +113,11 @@ final class SearchController extends Notifier<SearchState> {
     _searchCancel.cancel();
     _searchCancel = CancelToken();
     _resetWalks();
-    // The notifier going away ends whatever this scope's search still
-    // had in flight.
-    ref.onDispose(_searchCancel.cancel);
+    // The notifier going away ends whatever this scope's search still had
+    // in flight — through the field, not the build's own token: `_load`
+    // swaps `_searchCancel` for every ask, and the tear-off would only
+    // ever cancel the token this build seeded.
+    ref.onDispose(() => _searchCancel.cancel());
     return _initial(_targetOf(scope));
   }
 
@@ -150,10 +152,16 @@ final class SearchController extends Notifier<SearchState> {
   /// is kept under [searchTargetKey], so a restart opens on it too.
   LiveSearchTarget _targetOf(String scope) {
     final supported = supportedTargetsOf(scope);
-    final saved = [
-      for (final target in LiveSearchTarget.values)
-        if (target.name == StoragePrefs.getString(searchTargetKey)) target,
-    ].firstOrNull;
+    LiveSearchTarget? saved;
+    try {
+      saved = [
+        for (final target in LiveSearchTarget.values)
+          if (target.name == StoragePrefs.getString(searchTargetKey)) target,
+      ].firstOrNull;
+    } on Object {
+      // A store not open yet answers nothing (every sibling read wraps the
+      // same way): the scope's default target, not a broken search page.
+    }
     if (saved != null && supported.contains(saved)) return saved;
     return supported.isEmpty ? LiveSearchTarget.rooms : supported.first;
   }
@@ -730,7 +738,14 @@ final class SearchSiteController extends Notifier<String> {
   /// Moves the scope, writing the choice through.
   set selected(String id) {
     state = id;
-    unawaited(StoragePrefs.setString('browse.search.site', id));
+    unawaited(() async {
+      try {
+        await StoragePrefs.setString('browse.search.site', id);
+      } on Object {
+        // A preference; a closed store loses it (every sibling write wraps
+        // the same way).
+      }
+    }());
   }
 
   /// Moves the shown scope without persisting it: a passing surface's word

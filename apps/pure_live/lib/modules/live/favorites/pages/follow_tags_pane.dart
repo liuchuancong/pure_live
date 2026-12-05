@@ -65,7 +65,7 @@ final class _FollowTagsPaneState extends ConsumerState<FollowTagsPane> {
       cancelLabel: t.common.cancel,
       destructive: true,
     );
-    if (!confirmed) return;
+    if (!confirmed || !mounted) return;
     // A failed removal already said so inside _run; a success toast after it
     // would contradict the danger toast point for point.
     final removed = await _run(() => ref.read(followTagsProvider.notifier).remove(tag.id));
@@ -188,20 +188,25 @@ final class _TagMenu extends StatelessWidget {
     return DsMenuAnchor(
       semanticLabel: t.recorder.menuMore,
       align: DsAlign.end,
-      builder: (context, controller, child) => DsPressable(
-        semanticLabel: t.recorder.menuMore,
-        onPressed: controller.toggle,
-        builder: (context, states, _) {
-          final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
-          return Padding(
-            padding: const EdgeInsets.all(DsSpace.s4),
-            child: DsIcon(
-              DsIcons.ellipsisVertical,
-              size: theme.sizes.iconSm,
-              color: lit ? colors.text : colors.textSubtle,
-            ),
-          );
-        },
+      builder: (context, controller, child) => DsTooltip(
+        // Hover-reveal: the semantic label alone never reaches a pointer
+        // (the recorder library's pane dresses its twin the same way).
+        message: t.recorder.menuMore,
+        child: DsPressable(
+          semanticLabel: t.recorder.menuMore,
+          onPressed: controller.toggle,
+          builder: (context, states, _) {
+            final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+            return Padding(
+              padding: const EdgeInsets.all(DsSpace.s4),
+              child: DsIcon(
+                DsIcons.ellipsisVertical,
+                size: theme.sizes.iconSm,
+                color: lit ? colors.text : colors.textSubtle,
+              ),
+            );
+          },
+        ),
       ),
       items: [
         DsMenuItem(leading: const DsIcon(DsIcons.pin), label: Text(t.settings.tagPin), onPressed: onPin),

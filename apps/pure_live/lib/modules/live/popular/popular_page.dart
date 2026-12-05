@@ -40,9 +40,11 @@ final class _PopularPageState extends ConsumerState<PopularPage> with WidgetsBin
 
   /// Platform display names from the registry, rebuilt per call: the tab
   /// row's `nameOf` asks a handful of ids per build, so the map costs less
-  /// than keeping a field in step with the registry's changes.
+  /// than keeping a field in step with the registry's changes. A read, not
+  /// a watch: the picker panel's builds call `nameOf` outside this widget's
+  /// build, and a static registry has nothing to subscribe to anyway.
   Map<String, String> get _names => {
-    for (final site in ref.watch(sitesProvider).all) site.manifest.id: localizedSiteName(site),
+    for (final site in ref.read(sitesProvider).all) site.manifest.id: localizedSiteName(site),
   };
 
   /// A return from the background after this long refreshes the shown
@@ -84,6 +86,11 @@ final class _PopularPageState extends ConsumerState<PopularPage> with WidgetsBin
   /// makes. The resume path and the head button share this one shape, so a
   /// viewer parked deep in the old catalogue never stays there over page 1.
   Future<void> _refreshPlatform(String platform) async {
+    // A walk already running refuses the refresh and moves nothing: no
+    // catalogue restart, no yanking a viewer parked deep in the endless
+    // list back to page 1 for nothing (the head button disables itself on
+    // loading; only the resume path can hit this).
+    if (ref.read(popularCatalogProvider.notifier).feedOf(platform).loading) return;
     await ref.read(popularCatalogProvider.notifier).refresh(platform);
     if (!mounted) return;
     final scroller = _scrolls[platform];
@@ -93,7 +100,10 @@ final class _PopularPageState extends ConsumerState<PopularPage> with WidgetsBin
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused) {
+    // A desktop window that minimizes or is fully covered never reaches
+    // `paused` — that is `hidden` there (and `hidden` precedes `paused` on
+    // mobile, so the double stamp is harmless).
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
       _backgroundedAt = DateTime.now();
     } else if (state == AppLifecycleState.resumed) {
       final away = _backgroundedAt == null ? Duration.zero : DateTime.now().difference(_backgroundedAt!);
@@ -450,8 +460,10 @@ final class _PlatformFeedState extends ConsumerState<_PlatformFeed> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(child: feedView),
-        // A single page with nothing behind it has nothing to turn.
-        if (pages > 1)
+        // Rooms own the pager: a failure or first-load skeleton pane
+        // replaces the grid and its retry is the one exit — a pager beneath
+        // it would offer empty pages to turn.
+        if (pages > 1 && state.rooms.isNotEmpty)
           Padding(
             padding: EdgeInsets.fromLTRB(
               inset,
@@ -682,8 +694,9 @@ final class _InlineSearchFeedState extends ConsumerState<_InlineSearchFeed> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(child: grid),
-        // A single page with nothing behind it has nothing to turn.
-        if (pages > 1)
+        // Rooms own the pager, as the browse feed's pager does: a failure
+        // or skeleton pane's retry is the one exit under the grid.
+        if (pages > 1 && search.rooms.isNotEmpty)
           Padding(
             padding: EdgeInsets.fromLTRB(
               inset,

@@ -2,6 +2,7 @@ import 'dart:async' show Timer, unawaited;
 import 'dart:io' show Platform;
 
 import 'package:desen_ui/desen_ui.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart' show GoRouterHelper;
@@ -79,6 +80,10 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
   /// loses or gains a platform) speaks again.
   String? _dismissedFailures;
 
+  /// The submits' order: only the newest one's late answers (a room a
+  /// resolve just found, its failure words) may reach the viewer.
+  int _submitSeq = 0;
+
   @override
   void initState() {
     super.initState();
@@ -92,6 +97,10 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
       if (_field.text.isNotEmpty) return;
       final query = ref.read(searchProvider).query;
       if (query.isEmpty) return;
+      // The field echoes programmatic text back through onChanged: seed the
+      // draft first, so the echo reads as no change and doesn't fire a
+      // suggest ask for a word that is already searched.
+      _draft = query;
       _field.value = TextEditingValue(
         text: query,
         selection: TextSelection.collapsed(offset: query.length),
@@ -144,9 +153,11 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
         unawaited(
           ref.read(linkToolProvider.notifier).resolve(link).then((room) {
             // The run's own answer: a concurrent resolve from another
-            // surface must not stand in for this link.
+            // surface must not stand in for this link. The setState paints
+            // the banner — the shared tool's state change no longer does,
+            // now that the gate reads the run's own answer.
             if (!mounted || link != _checkedLink) return;
-            _resolvedLinkRoom = room;
+            setState(() => _resolvedLinkRoom = room);
           }),
         );
       }
@@ -159,10 +170,11 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
   void _onSubmitted(String draft) {
     _suggestDebounce?.cancel();
     setState(() => _draft = draft.trim());
-    unawaited(_submit(draft));
+    final seq = ++_submitSeq;
+    unawaited(_submit(draft, seq));
   }
 
-  Future<void> _submit(String draft) async {
+  Future<void> _submit(String draft, int seq) async {
     final word = draft.trim();
     if (word.isEmpty) {
       showDsToast(context: context, title: context.t.search.inputRequired);
@@ -174,12 +186,15 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
     if (link != null && link == _checkedLink) {
       final room = _resolvedLinkRoom;
       if (room != null) {
+        // A newer submit owns the page now: a slow resolve from this one
+        // must not open its room over the newer word's search.
+        if (seq != _submitSeq) return;
         await openRoom(context, platform: room.platform, roomId: room.roomId);
         return;
       }
     }
-    if (link != null && await _openLink(link)) return;
-    if (!mounted) return;
+    if (link != null && await _openLink(link, seq)) return;
+    if (!mounted || seq != _submitSeq) return;
     unawaited(ref.read(searchHistoryProvider.notifier).commit(word));
     // A fresh word speaks again about the platforms it loses, even when the
     // failure set matches one the viewer closed earlier.
@@ -245,10 +260,11 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
     // offering a dead control. "All" offers the platform picker.
     final canWebSearch = scope == kSearchAllPlatforms ? allPlatformIds.any(hasWebSearch) : hasWebSearch(scope);
     final link = _linkIn(word);
-    final linkState = ref.watch(linkToolProvider);
-    // Only a link a platform actually resolved is offered; an ordinary URL
-    // in the field is just text until the search runs.
-    final showLink = link != null && link == _checkedLink && linkState.resolved != null;
+    // Only a link this page's own ask resolved is offered; an ordinary URL
+    // in the field is just text until the search runs — and another
+    // surface's answer sitting in the shared tool must not vouch for this
+    // link.
+    final showLink = link != null && link == _checkedLink && _resolvedLinkRoom != null;
     final failed = ref.watch(searchFailuresProvider);
     final failureNames = [for (final id in failed) _platformName(id)].join(localeListJoiner);
     final failureKey = ([...failed]..sort()).join('|');
@@ -388,13 +404,16 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
               // The result's own conditions sit behind one button, the kit's
               // filter-button pattern, so the field row stays two controls.
               if (_showFilters(search))
-                if (PageLayoutScope.isNarrow(context))
-                  DsButton.icon(
-                    variant: DsButtonVariant.secondary,
-                    size: DsSize.sm,
-                    semanticLabel: context.t.search.filterTitle,
-                    onPressed: _openFilterPanel,
-                    icon: const DsIcon(DsIcons.slidersHorizontal, size: 16),
+                if (narrow)
+                  DsTooltip(
+                    message: context.t.search.filterTitle,
+                    child: DsButton.icon(
+                      variant: DsButtonVariant.secondary,
+                      size: DsSize.sm,
+                      semanticLabel: context.t.search.filterTitle,
+                      onPressed: _openFilterPanel,
+                      icon: const DsIcon(DsIcons.slidersHorizontal, size: 16),
+                    ),
                   )
                 else
                   DsPopover(
@@ -434,19 +453,25 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
                     },
                   ),
               if (scope == kSearchAllPlatforms)
-                DsButton.icon(
+                DsTooltip(
+                  message: context.t.search.scopeTitle,
+                  child: DsButton.icon(
+                    variant: DsButtonVariant.secondary,
+                    size: DsSize.sm,
+                    semanticLabel: context.t.search.scopeTitle,
+                    onPressed: () => unawaited(_openScope()),
+                    icon: const DsIcon(DsIcons.listChecks, size: 16),
+                  ),
+                ),
+              DsTooltip(
+                message: context.t.search.webSearch,
+                child: DsButton.icon(
                   variant: DsButtonVariant.secondary,
                   size: DsSize.sm,
-                  semanticLabel: context.t.search.scopeTitle,
-                  onPressed: () => unawaited(_openScope()),
-                  icon: const DsIcon(DsIcons.listChecks, size: 16),
+                  semanticLabel: context.t.search.webSearch,
+                  onPressed: canWebSearch ? () => unawaited(_openWebSearch()) : null,
+                  icon: const DsIcon(DsIcons.globe, size: 16),
                 ),
-              DsButton.icon(
-                variant: DsButtonVariant.secondary,
-                size: DsSize.sm,
-                semanticLabel: context.t.search.webSearch,
-                onPressed: canWebSearch ? () => unawaited(_openWebSearch()) : null,
-                icon: const DsIcon(DsIcons.globe, size: 16),
               ),
             ],
           ),
@@ -534,8 +559,13 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
               action: DsButton(
                 variant: DsButtonVariant.secondary,
                 size: DsSize.sm,
-                loading: linkState.resolving,
-                onPressed: linkState.resolving ? null : () => unawaited(_openLink(link)),
+                // The room is already resolved: the button opens it, it
+                // does not walk the platforms a second time.
+                onPressed: () {
+                  final room = _resolvedLinkRoom;
+                  if (room == null) return;
+                  unawaited(openRoom(context, platform: room.platform, roomId: room.roomId));
+                },
                 child: Text(context.t.search.linkOpen),
               ),
             ),
@@ -751,6 +781,7 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
   bool? _viewCacheOffline;
   AudienceMetricChoice? _viewCacheMetric;
   AudiencePolicy? _viewCachePolicy;
+  List<String>? _viewCacheOrder;
 
   /// The filtered/ordered copy of [search] the page draws: the controller
   /// keeps the raw platform pages, so a new sort or the offline toggle is
@@ -764,13 +795,18 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
   /// refreshes with the setting live, so the order it ranks by must too.
   SearchState _viewOf(SearchState search, {required AudienceMetricChoice metric, required AudiencePolicy policy}) {
     if (search.target == LiveSearchTarget.areas) return search;
+    // The sorts rank by the platform display order too: a reorder or
+    // show/hide in the settings must not leave the cached view in the old
+    // order until the next search state change repaints it.
+    final order = ref.read(sitesDisplayProvider.notifier).visibleIds();
     final cached = _viewCache;
     if (cached != null &&
         search == _viewCacheInput &&
         _viewCacheSort == _sort &&
         _viewCacheOffline == _includeOffline &&
         _viewCacheMetric == metric &&
-        _viewCachePolicy == policy) {
+        _viewCachePolicy == policy &&
+        listEquals(_viewCacheOrder, order)) {
       return cached;
     }
     final rooms = [
@@ -798,6 +834,7 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
     _viewCacheOffline = _includeOffline;
     _viewCacheMetric = metric;
     _viewCachePolicy = policy;
+    _viewCacheOrder = order;
     _viewCache = view;
     return view;
   }
@@ -976,16 +1013,18 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
     }
   }
 
-  Future<bool> _openLink(String text) async {
+  Future<bool> _openLink(String text, int seq) async {
     await ref.read(linkToolProvider.notifier).resolve(text);
-    if (!mounted) return false;
+    // A newer submit owns the page: this run's answer (room or failure
+    // words) is not the viewer's business any more.
+    if (!mounted || seq != _submitSeq) return false;
     final link = ref.read(linkToolProvider);
     if (link.resolved case final room?) {
       await openRoom(context, platform: room.platform, roomId: room.roomId);
       return true;
     }
     final failure = link.failure;
-    final action = failure != null && failure.isTransient ? () => unawaited(_openLink(text)) : null;
+    final action = failure != null && failure.isTransient ? () => unawaited(_openLink(text, seq)) : null;
     showDsToast(
       context: context,
       title: context.t.search.linkFailed,
@@ -1040,15 +1079,20 @@ final class _SearchHistory extends ConsumerWidget {
             leading: const DsIcon(DsIcons.history),
             title: Text(word),
             onPressed: () => onPicked(word),
-            trailing: DsPressable(
-              // The row's own ✕ removes this one word; the header's link is
-              // the one that clears everything.
-              semanticLabel: context.t.history.remove,
-              onPressed: () => unawaited(ref.read(searchHistoryProvider.notifier).remove(word)),
-              builder: (context, states, _) => DsIcon(
-                DsIcons.x,
-                size: 14,
-                color: states.contains(WidgetState.hovered) ? colors.text : colors.textSubtle,
+            trailing: DsTooltip(
+              // Hover-reveal: the semantic label alone never reaches a
+              // pointer.
+              message: context.t.history.remove,
+              child: DsPressable(
+                // The row's own ✕ removes this one word; the header's link is
+                // the one that clears everything.
+                semanticLabel: context.t.history.remove,
+                onPressed: () => unawaited(ref.read(searchHistoryProvider.notifier).remove(word)),
+                builder: (context, states, _) => DsIcon(
+                  DsIcons.x,
+                  size: 14,
+                  color: states.contains(WidgetState.hovered) ? colors.text : colors.textSubtle,
+                ),
               ),
             ),
           ),

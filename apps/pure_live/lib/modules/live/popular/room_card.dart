@@ -744,8 +744,8 @@ Future<void> _unfollow(BuildContext context, WidgetRef ref, LiveRoom room) async
 }
 
 /// The card's heart, drawn only while the room is followed: a filled heart
-/// in the theme's vivid status red over the cover, and the press lets the
-/// room go.
+/// in the theme's vivid status red on the cover's mark veil (a bare red
+/// glyph melts into same-hued cover art), and the press lets the room go.
 final class _FollowButton extends StatelessWidget {
   const _FollowButton({required this.onPressed});
 
@@ -760,6 +760,7 @@ final class _FollowButton extends StatelessWidget {
       icon: DsIcons.heart,
       fill: true,
       color: DsTheme.colorsOf(context).danger.signal,
+      backdrop: OnVideoColors.coverMark,
       semanticLabel: context.t.favorites.unfollow,
       onPressed: onPressed,
     ),
@@ -790,13 +791,15 @@ final class _RemoveButton extends StatelessWidget {
 }
 
 /// One control at a row's end or over a cover's top-right corner: a bare
-/// glyph at the caller's colour, with no fill or edge of its own.
+/// glyph at the caller's colour, with no fill or edge of its own unless
+/// the caller lays a backdrop under it.
 final class _CornerButton extends StatelessWidget {
   const _CornerButton({
     required this.icon,
     required this.semanticLabel,
     required this.onPressed,
     this.color = OnVideoColors.foreground,
+    this.backdrop = OnVideoColors.clear,
     this.fill = false,
   });
 
@@ -804,6 +807,11 @@ final class _CornerButton extends StatelessWidget {
   final String semanticLabel;
   final VoidCallback? onPressed;
   final Color color;
+
+  /// The button's own ground. A bare glyph reads on any cover as white ink,
+  /// but a coloured one (the heart) melts into same-hued cover art — the
+  /// mark veil under it, as the pills on the cover wear.
+  final Color backdrop;
 
   /// Whether the glyph draws solid — a heart holding the followed state is,
   /// an ✕ is not.
@@ -821,14 +829,14 @@ final class _CornerButton extends StatelessWidget {
       style: DsButtonStyle(
         height: theme.sizes.xs,
         padding: EdgeInsets.zero,
-        background: OnVideoColors.clear,
+        background: backdrop,
         foreground: color,
         borderWidth: 0,
         borderRadius: BorderRadius.circular(DsRadii.pill),
         iconSize: theme.sizes.iconXs,
         shadows: const [],
-        hovered: const DsButtonStyle(background: OnVideoColors.clear),
-        pressed: const DsButtonStyle(background: OnVideoColors.clear),
+        hovered: DsButtonStyle(background: backdrop),
+        pressed: DsButtonStyle(background: backdrop),
       ),
     );
   }

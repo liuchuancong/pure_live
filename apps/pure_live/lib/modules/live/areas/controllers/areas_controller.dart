@@ -79,9 +79,11 @@ final class AreasCatalogController extends Notifier<Map<String, PlatformAreasSta
       }
     }
     final answer = await capability.getAreas();
-    final open = state[platform];
-    if (open == null) return;
-    answer.match((error) => state = {...state, platform: (areas: open.areas, loading: false, error: error)}, (areas) {
+    // The catalogue entries are only ever spread-written (never removed),
+    // so the pre-await list `current.areas` is what the loading state shows.
+    answer.match((error) => state = {...state, platform: (areas: current.areas, loading: false, error: error)}, (
+      areas,
+    ) {
       _answered.add(platform);
       api.set('areas:$platform', areas.toList(), ttl: _areasTtl);
       state = {...state, platform: (areas: areas.toList(), loading: false, error: null)};

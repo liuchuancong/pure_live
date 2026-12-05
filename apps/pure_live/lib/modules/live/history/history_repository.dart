@@ -62,6 +62,11 @@ final class HistoryRepository {
   /// in one write: a refresh pass is one broadcast, not one per record.
   /// Watch moments stay, and records no longer stored are skipped.
   Future<void> updateAll(Iterable<LiveRoom> rooms) async {
+    // A record queued behind this pass commits first: the snapshot below
+    // would otherwise read its old moment and the bulk write roll the
+    // fresh one back. Covers this isolate's writes; another window's race
+    // stays with the store's own write chain.
+    await store.flush();
     final updates = <String, Map<String, Object?>>{};
     for (final room in rooms) {
       final key = room.ref.identityKey;
@@ -207,11 +212,17 @@ class HistoryController extends Notifier<HistoryState> {
   }
 
   /// Records a viewing of [room] ending now, at the history cap the
-  /// settings surface chose.
+  /// settings surface chose. A store still opening on this session's first
+  /// watch is waited for, not skipped — nothing else has opened this
+  /// provider yet, and a silently dropped record reads as a lost one; a
+  /// store that never opens throws, and the room side's catch says so.
   Future<void> record(LiveRoom room) async {
-    final repository = ref.read(historyRepositoryProvider).value;
-    if (repository == null) return;
-    await repository.record(room, DateTime.now().toUtc(), limit: ref.read(historyLimitProvider));
+    final limit = ref.read(historyLimitProvider);
+    // Reading `future` waits for the open this session's first watch starts;
+    // a completed provider answers at once. A store that never opens throws
+    // here, and the room side's catch says so.
+    final repository = await ref.read(historyRepositoryProvider.future);
+    await repository.record(room, DateTime.now().toUtc(), limit: limit);
   }
 
   /// Applies the cap the settings chose right away (the limit dialog's

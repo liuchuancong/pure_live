@@ -198,6 +198,7 @@ class _Translations$areas$en extends Translations$areas$zh_CN {
 	@override String get noPlatforms => 'No platform to browse';
 	@override String get unfollow => 'Unfollow';
 	@override String get categoryAll => 'All categories';
+	@override String get categoriesFilter => 'Area categories';
 	@override String get iconTop => 'Icon on top';
 	@override String get iconLeft => 'Icon at left';
 	@override String get open => 'Open the area';
@@ -5320,6 +5321,7 @@ extension on TranslationsEn {
 			'areas.noPlatforms' => 'No platform to browse',
 			'areas.unfollow' => 'Unfollow',
 			'areas.categoryAll' => 'All categories',
+			'areas.categoriesFilter' => 'Area categories',
 			'areas.iconTop' => 'Icon on top',
 			'areas.iconLeft' => 'Icon at left',
 			'areas.open' => 'Open the area',
@@ -5715,9 +5717,9 @@ extension on TranslationsEn {
 			'bilimusic.opening' => 'Loading audio stream…',
 			'bilimusic.previous' => 'Previous',
 			'bilimusic.next' => 'Next',
-			'bilimusic.modeSequential' => 'Sequential',
 			_ => null,
 		} ?? switch (path) {
+			'bilimusic.modeSequential' => 'Sequential',
 			'bilimusic.modeRepeatAll' => 'Repeat all',
 			'bilimusic.modeRepeatOne' => 'Repeat one',
 			'bilimusic.modeShuffle' => 'Shuffle',
@@ -6229,9 +6231,9 @@ extension on TranslationsEn {
 			'hongguo.decoderLessonsEmpty' => 'No decode failures yet; the ladder follows the platform\'s claims',
 			'hongguo.decoderLessonsResetDesc' => ({required Object count}) => 'Drops the ${count} decode failures remembered; the ladder follows the platform\'s claims again',
 			'hongguo.decoderResetDone' => ({required Object count}) => 'Cleared ${count} decoder notes',
-			'hongguo.favoriteCheck' => 'Check for updates',
 			_ => null,
 		} ?? switch (path) {
+			'hongguo.favoriteCheck' => 'Check for updates',
 			'hongguo.favoriteChecking' => ({required Object done, required Object total}) => 'Checking ${done}/${total}…',
 			'hongguo.favoriteChecked' => ({required Object done, required Object total}) => 'Checked ${done}/${total} · done',
 			'hongguo.favoriteCheckedSome' => ({required Object done, required Object total, required Object failures}) => 'Checked ${done}/${total} · ${failures} failed, retry later',
@@ -6743,9 +6745,9 @@ extension on TranslationsEn {
 			'music.spectrumStyleBars' => 'Bars',
 			'music.spectrumStyleCircle' => 'Ring',
 			'music.spectrumStyleWave' => 'Wave',
-			'music.uiReset' => 'Reset display',
 			_ => null,
 		} ?? switch (path) {
+			'music.uiReset' => 'Reset display',
 			'music.uiResetDesc' => 'Show every interface element turned off above again',
 			'music.searchTypeGroup' => 'Search type',
 			'music.searchTypeSongs' => 'Songs',
@@ -7257,9 +7259,9 @@ extension on TranslationsEn {
 			'music.eqAnalysis' => 'Loudness probe',
 			'music.eqMeterNote' => 'Loudness level meter (M = 400 ms momentary, S = 3 s short-term), not an FFT spectrum — mpv exposes no raw spectrum.',
 			'music.eqNodesTitle' => 'Parametric EQ',
-			'music.eqNodesAdd' => 'Add node',
 			_ => null,
 		} ?? switch (path) {
+			'music.eqNodesAdd' => 'Add node',
 			'music.eqNodeFrequency' => 'Frequency',
 			'music.eqNodeQ' => 'Q',
 			'music.eqNodeEnabled' => 'Enable node',
@@ -7771,9 +7773,9 @@ extension on TranslationsEn {
 			'recorder.addBodyLive' => ({required String title}) => '“${title}” is live. Start recording now?',
 			'recorder.addBodyOffline' => ({required String title}) => '“${title}” is offline. Add it to the waiting list and record once it goes live?',
 			'recorder.addStartNow' => 'Start recording',
-			'recorder.addArm' => 'Add to waiting',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.addArm' => 'Add to waiting',
 			'recorder.addArmed' => ({required int seconds}) => 'Added to waiting; checked every ${seconds} seconds',
 			'recorder.addAlreadyRecording' => 'This room is already being recorded',
 			'recorder.stateFileDeleted' => 'File deleted',
@@ -8285,9 +8287,9 @@ extension on TranslationsEn {
 			'settings.seedNavy' => 'Navy',
 			'settings.seedGraphite' => 'Graphite',
 			'settings.seedOxblood' => 'Oxblood',
-			'settings.seedForest' => 'Forest',
 			_ => null,
 		} ?? switch (path) {
+			'settings.seedForest' => 'Forest',
 			'settings.seedIndigo' => 'Indigo',
 			'settings.corners' => 'Corners',
 			'settings.cornersStandard' => 'Standard',
@@ -8799,9 +8801,9 @@ extension on TranslationsEn {
 			'settings.scaleKernelDesc' => 'Resampler used when upscaling the picture.',
 			'settings.scaleLanczos' => 'Lanczos (balanced)',
 			'settings.scaleEwaLanczosSharp' => 'EWA Lanczos Sharp (sharpest, heavy)',
-			'settings.scaleEwaLanczos4Sharpest' => 'EWA Lanczos 4 Sharpest (with interpolation)',
 			_ => null,
 		} ?? switch (path) {
+			'settings.scaleEwaLanczos4Sharpest' => 'EWA Lanczos 4 Sharpest (with interpolation)',
 			'settings.scaleEwaLanczos' => 'EWA Lanczos',
 			'settings.scaleSpline36' => 'Spline36',
 			'settings.scaleSpline16' => 'Spline16 (fast)',
@@ -9313,9 +9315,9 @@ extension on TranslationsEn {
 			'settings.twitchLanguage_ja' => 'Japanese',
 			'settings.twitchLanguage_es' => 'Spanish',
 			'settings.twitchLanguage_pt' => 'Portuguese',
-			'settings.twitchLanguage_de' => 'German',
 			_ => null,
 		} ?? switch (path) {
+			'settings.twitchLanguage_de' => 'German',
 			'settings.twitchLanguage_fr' => 'French',
 			'settings.twitchLanguage_ru' => 'Russian',
 			'settings.twitchLanguage_it' => 'Italian',
@@ -9827,9 +9829,9 @@ extension on TranslationsEn {
 			'vod.sort' => 'Sort',
 			'vod.sortTotalrank' => 'Relevance',
 			'vod.sortClick' => 'Most played',
-			'vod.sortPubdate' => 'Newest',
 			_ => null,
 		} ?? switch (path) {
+			'vod.sortPubdate' => 'Newest',
 			'vod.sortDm' => 'Most danmaku',
 			'vod.sortStow' => 'Most favourited',
 			'vod.duration' => 'Length',

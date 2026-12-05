@@ -3,6 +3,16 @@
 > 规则：涉及金额、权限、数据一致性、数据迁移、业务规则变更的问题只记录、不自动修改；
 > 或经判断属刻意设计、改动收益低于风险的事项，留待人工决策。
 
+## 2026-12-05 轮次 B（第六循环）：favorites 一项
+
+1. **`setTags`/`stripTag` 改收藏不记 LAN 同步日志，标签编辑单向丢失且可被远端旧数据覆盖（数据一致性）**
+   - 位置：`apps/pure_live/lib/modules/live/favorites/data/follow_repository.dart`
+     （`setTags`/`stripTag` 只写存储不调 `recordFavoriteUpsert`；同步日志仅在 `add` 落盘时补记）。
+   - 现象：同步 payload 是整房间 JSON（含 `tagIds`），远端按整 JSON 应用——本机标签赋值/批量剥离
+     既不外发，还会在远端任意一次旧 upsert 到达时被旧 `tagIds` 整体覆盖；重新关注同一房间才自愈。
+   - 未自动修改的原因：修法是两方法落盘后逐房间补 `_recordSyncFavorite`，属同步协议写入语义变更
+     （补记量、去重口径、与 `add` 日志的合并规则需一并设计），无运行时验证手段，待人工决策。
+
 ## 2026-12-05 轮次 A（第六循环）：music 两项
 
 1. **歌词偏移滑杆 ±2000ms 与 provider 钳制 ±60000ms 两界不一致（存量超界值的 UI 失真）**

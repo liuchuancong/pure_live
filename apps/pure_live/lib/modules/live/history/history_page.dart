@@ -470,7 +470,7 @@ final class _HistoryPageState extends ConsumerState<HistoryPage> {
           .refreshRooms(
             [for (final (room, _) in records) room],
             onProgress: (done, total) {
-              if (mounted) setState(() => _progress = total == 0 ? null : done / total);
+              if (mounted) setState(() => _progress = done / total);
             },
           );
       if (failed > 0 && mounted) {
@@ -553,8 +553,12 @@ final class _HistoryPageState extends ConsumerState<HistoryPage> {
       // next watch — a lowered limit that keeps showing 1000 entries reads
       // as if the save failed.
       save: (limit) async {
-        await ref.read(historyLimitProvider.notifier).setLimit(limit);
-        await ref.read(historyProvider.notifier).trimTo(limit);
+        // The notifiers are taken before the first await: a page torn down
+        // mid-save must not leave the cap written and the trim skipped.
+        final limits = ref.read(historyLimitProvider.notifier);
+        final history = ref.read(historyProvider.notifier);
+        await limits.setLimit(limit);
+        await history.trimTo(limit);
       },
     );
     if (!mounted || saved == null) return;

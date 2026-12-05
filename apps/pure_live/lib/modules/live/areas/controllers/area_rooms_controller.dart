@@ -304,7 +304,11 @@ final class AreaRoomsController extends Notifier<AreaRoomsState?> {
     if (current == null) return;
     final visible = _visibleOf(_fullRooms);
     final last = roomLastPage(visible.length, current.pageSize);
-    final page = current.hasMore ? current.page : math.min(current.page, last);
+    // A catalogue that shrank cannot strand the viewer on an empty page —
+    // the clamp measures the visible list even while the walk still has
+    // more (the popular feed's rule), or the pager would keep highlighting
+    // a page past the rooms.
+    final page = math.min(current.page, last);
     state = _with(current, rooms: List.unmodifiable(visible), hidden: _fullRooms.length - visible.length, page: page);
   }
 

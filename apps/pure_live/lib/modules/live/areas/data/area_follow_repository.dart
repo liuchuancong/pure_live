@@ -143,15 +143,20 @@ final class FollowedAreasController extends Notifier<FollowedAreasState> {
   }
 
   /// Unfollows the area behind [identityKey].
+  ///
+  /// A closed store throws (the heart rule): the callers' toasts are the
+  /// press's only feedback, and a silent return pretends the press worked.
   Future<void> remove(String identityKey) async {
     final repository = ref.read(areaFollowRepositoryProvider).value;
-    if (repository != null) await repository.remove(identityKey);
+    if (repository == null) throw StateError('follow store not open');
+    await repository.remove(identityKey);
   }
 
   /// Follows the area when it is not, unfollows it when it is.
   Future<void> toggle(LiveArea area) async {
     final repository = ref.read(areaFollowRepositoryProvider).value;
-    if (repository != null) await repository.toggle(area);
+    if (repository == null) throw StateError('follow store not open');
+    await repository.toggle(area);
   }
 }
 

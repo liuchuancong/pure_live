@@ -52,7 +52,10 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused) {
+    // A desktop window that minimizes or is fully covered never reaches
+    // `paused` — that is `hidden` there (and `hidden` precedes `paused` on
+    // mobile, so the double stamp is harmless).
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
       _backgroundedAt = DateTime.now();
     } else if (state == AppLifecycleState.resumed) {
       final away = _backgroundedAt == null ? Duration.zero : DateTime.now().difference(_backgroundedAt!);
@@ -289,7 +292,7 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
                     views,
                     if (tabs != null) Expanded(child: tabs) else const Spacer(),
                     layoutSwitch,
-                    if (inPlatformView) refreshButton,
+                    refreshButton,
                   ],
                 ),
               );
@@ -381,9 +384,13 @@ final class _PlatformAreasState extends ConsumerState<_PlatformAreas> {
   /// goes forward, a swipe right back.
   void _stepCategory(List<(String, String)> categories, int delta) {
     final order = ['', for (final (id, _) in categories) id];
-    final index = order.indexOf(_category);
+    // A refresh can retire the stored category: step from '' then, as the
+    // build's sanitize does — an unsanitized id indexes as -1 and the wrap
+    // lands on an arbitrary chip.
+    final current = order.contains(_category) ? _category : '';
+    final index = order.indexOf(current);
     final next = order[(index + delta) % order.length];
-    if (next == _category) return;
+    if (next == current) return;
     setState(() => _category = next);
     if (widget.scrollController?.hasClients ?? false) widget.scrollController!.jumpTo(0);
   }
@@ -517,7 +524,7 @@ final class _PlatformAreasState extends ConsumerState<_PlatformAreas> {
                 Expanded(
                   child: DsChoiceChips<String>(
                     value: category,
-                    semanticLabel: context.t.areas.allAreas,
+                    semanticLabel: context.t.areas.categoriesFilter,
                     onChanged: (value) {
                       setState(() => _category = value);
                       // A new category starts at its head, as the swipe's

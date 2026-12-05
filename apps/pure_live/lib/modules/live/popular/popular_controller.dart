@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_sites/live_sites.dart';
 import 'package:live_storage/live_storage.dart';
@@ -86,7 +87,11 @@ final class PopularCatalogController extends Notifier<Map<String, PopularFeedSta
         for (final room in full)
           if (_playable(room)) room,
       ];
-      if (visible.length == feed.rooms.length && visible.length == full.length) continue;
+      // A feed with hidden rooms failed the old length-only check forever
+      // and republished an identical answer on every rule flip — compare
+      // the visible lists by value, and keep the hidden-count check so a
+      // newly hidden room still updates the note.
+      if (listEquals(visible, feed.rooms) && visible.length == full.length) continue;
       // A catalogue that shrank cannot strand the viewer past its last
       // page: the pager clamps its own number, but the slice is taken from
       // the rooms here, and an unclamped page would land on an empty one.
@@ -167,23 +172,6 @@ final class PopularCatalogController extends Notifier<Map<String, PopularFeedSta
       return;
     }
     await _fill(platform, target: target, page: page, pageSize: feed.pageSize);
-  }
-
-  /// Re-measures the catalogue in [pageSize] rooms per page, keeping the
-  /// first room of the shown page in view (the reference's page-size change).
-  Future<void> resize(String platform, int pageSize) async {
-    final feed = feedOf(platform);
-    if (pageSize < 1 || feed.pageSize == pageSize || feed.loading) return;
-    // Measured in the visible list, like the slice the screen takes: hidden
-    // rooms must not keep the keep-first-room page on an empty grid.
-    final held = feed.rooms.length;
-    final first = (feed.page - 1) * feed.pageSize;
-    final requested = first ~/ pageSize + 1;
-    final last = roomLastPage(held, pageSize);
-    final page = feed.hasMore ? requested : math.min(requested, last);
-    state = {...state, platform: _with(feed, page: page, pageSize: pageSize)};
-    if (held >= page * pageSize || !feed.hasMore) return;
-    await _fill(platform, target: page * pageSize, page: page, pageSize: pageSize);
   }
 
   /// Builds a fresh catalogue from page 1. A failure keeps whatever the

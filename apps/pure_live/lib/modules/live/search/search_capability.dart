@@ -106,7 +106,7 @@ abstract final class SearchCapabilities {
     'niconico': SearchCapability(coverage: SearchCoverage.liveOnly, paged: true, webSearch: true),
     'weibo': SearchCapability(coverage: SearchCoverage.roomLookup, paged: false, note: SearchCoverageNote.weibo),
     'showroom': SearchCapability(coverage: SearchCoverage.liveOnly, paged: true),
-    'chzzk': SearchCapability(coverage: SearchCoverage.liveAndOffline, paged: true),
+    'chzzk': SearchCapability(coverage: SearchCoverage.liveAndOffline, paged: true, webSearch: true),
     'kick': SearchCapability(coverage: SearchCoverage.liveAndOffline, paged: false, webSearch: true),
     'liveme': SearchCapability(coverage: SearchCoverage.liveAndOffline, paged: true),
     'tiktok': SearchCapability(coverage: SearchCoverage.channelLookup, paged: false, webSearch: true),

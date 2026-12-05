@@ -7,7 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_log/live_log.dart' show LogLevel;
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/pages/wallpaper_download_manager.dart' show openDownloadedPath;
-import 'package:pure_live/features/settings/surface/settings_widgets.dart' show SettingsChoiceRow, SettingsConfigRow, SettingsHint;
+import 'package:pure_live/features/settings/surface/settings_widgets.dart'
+    show SettingsChoiceRow, SettingsConfigRow, SettingsHint;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 import 'package:pure_live/shared/widgets/choice_dialog.dart' show AdaptiveChoiceField;

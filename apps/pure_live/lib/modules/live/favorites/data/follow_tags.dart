@@ -63,8 +63,17 @@ final class FollowTagsController extends Notifier<List<FollowTag>> {
       name: name,
       description: _clip(description.trim(), kFollowTagDescriptionMaxLength),
     );
+    final previous = state;
     state = [...state, tag];
-    await _write();
+    try {
+      await _write();
+    } on Object {
+      // A write that threw did not take the tag: the list reverts, or the
+      // session would go on showing (and refusing to re-add) a tag the
+      // next launch will not have.
+      state = previous;
+      rethrow;
+    }
     return tag;
   }
 
@@ -74,6 +83,7 @@ final class FollowTagsController extends Notifier<List<FollowTag>> {
     final clean = _clip(name.trim(), kFollowTagNameMaxLength);
     if (clean.isEmpty || !nameUsable(clean, excludingId: id)) return false;
     if (!state.any((tag) => tag.id == id)) return false;
+    final previous = state;
     state = [
       for (final tag in state)
         if (tag.id == id)
@@ -81,7 +91,13 @@ final class FollowTagsController extends Notifier<List<FollowTag>> {
         else
           tag,
     ];
-    await _write();
+    try {
+      await _write();
+    } on Object {
+      // The rename reverts with the failed write, like add's does.
+      state = previous;
+      rethrow;
+    }
     return true;
   }
 
@@ -107,10 +123,17 @@ final class FollowTagsController extends Notifier<List<FollowTag>> {
   /// tag strip follows it).
   Future<void> move(int from, int to) async {
     if (from == to || from < 0 || to < 0 || from >= state.length || to >= state.length) return;
+    final previous = state;
     final next = [...state];
     next.insert(to, next.removeAt(from));
     state = next;
-    await _write();
+    try {
+      await _write();
+    } on Object {
+      // The order reverts with the failed write, like add's does.
+      state = previous;
+      rethrow;
+    }
   }
 
   /// Puts the tag behind [id] first (the reference's `pinToTop`).
@@ -126,15 +149,6 @@ final class FollowTagsController extends Notifier<List<FollowTag>> {
       if (tag.id == id) return tag;
     }
     return null;
-  }
-
-  /// The names of [ids], in the tag list's order, with unknown ids left out.
-  List<String> namesOf(Iterable<String> ids) {
-    final wanted = ids.toSet();
-    return [
-      for (final tag in state)
-        if (wanted.contains(tag.id)) tag.name,
-    ];
   }
 
   /// Drops a tag name that is too long, rather than refusing a paste.

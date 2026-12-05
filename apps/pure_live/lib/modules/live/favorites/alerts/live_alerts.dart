@@ -267,12 +267,18 @@ final class _LiveAlertWatcherState extends ConsumerState<LiveAlertWatcher> with 
         unawaited(_writeWatch(covered: covered));
         return;
       }
-      final keys = {for (final room in covered) room.ref.identityKey};
+      // `started` comes from `fetchLiveStates(covered)`, so every entry is
+      // inside the covered set already — the keys filter the refresh pass's
+      // observer needs has nothing to do here.
       for (final room in started) {
-        if (!keys.contains(room.ref.identityKey)) continue;
         await _post(room);
       }
       unawaited(_writeWatch(covered: covered));
+    } on Object catch (error) {
+      // Riding in unawaited, a death whole (the store write refused) would
+      // vanish into the zone with no line at all — the refresh pass's
+      // counterpart toasts; this one just logs.
+      appLog.forCategory('live-alerts').warning('live alert check failed', fields: {'error': '$error'});
     } finally {
       _checking = false;
     }
@@ -359,12 +365,20 @@ final class _LiveAlertWatcherState extends ConsumerState<LiveAlertWatcher> with 
     }
     final started = _tracker.observe(rooms, quiet: quiet || !_seeded);
     _seeded = true;
-    final covered = liveAlertRooms(rooms, chosen: settings.tagIds, tags: container.read(followTagsProvider));
-    // The pass's findings go to the file at once, announced or not: frozen
-    // before the next timed check, the background would otherwise adopt
-    // states that predate what this pass already told of (or that the
-    // viewer just watched land in the list).
-    unawaited(_writeWatch(covered: covered));
+    // The file's coverage is the whole follow shelf, not the pass's slice:
+    // a manual refresh hands the page's visible group and platform over
+    // only, and a file narrowed to them leaves the background check blind
+    // to the rest — a tag-filtered empty slice would stop it altogether.
+    // The tracker's states stay the pass's; the background re-asks whatever
+    // rooms it checks. A store not ready keeps the file it has (the timed
+    // check's rule) and the scope falls back to the pass's rooms.
+    final follows = container.read(followsProvider);
+    final covered = liveAlertRooms(
+      follows.ready ? follows.rooms : rooms,
+      chosen: settings.tagIds,
+      tags: container.read(followTagsProvider),
+    );
+    if (follows.ready) unawaited(_writeWatch(covered: covered));
     if (quiet || started.isEmpty) return;
     final keys = {for (final room in covered) room.ref.identityKey};
     for (final room in started) {

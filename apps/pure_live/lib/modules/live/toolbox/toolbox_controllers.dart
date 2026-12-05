@@ -74,12 +74,45 @@ final class LinkToolController extends Notifier<LinkToolState> {
       return null;
     }
     state = (resolving: true, resolved: null, failure: null);
+    final (found, sawTimeout, sawTrouble) = await _walk(uri, cancelled: () => generation != _generation);
+    if (generation != _generation) return null;
+    if (found != null) {
+      state = (resolving: false, resolved: found, failure: null);
+      return found;
+    }
+    state = (
+      resolving: false,
+      resolved: null,
+      failure: sawTimeout
+          ? LinkToolFailure.timeout
+          : sawTrouble
+          ? LinkToolFailure.failed
+          : LinkToolFailure.unsupported,
+    );
+    return null;
+  }
+
+  /// Resolves [text] without touching the shared state: a background
+  /// detector's walk (the web search's room bar) must not replace the
+  /// answer a visible surface is showing or waiting on — the toolbox's
+  /// card and the search page's chip read this state. Answers the room
+  /// found, or null.
+  Future<ResolvedRoom?> peek(String text) async {
+    final uri = linkUriOf(text.trim());
+    if (uri == null) return null;
+    final (found, _, _) = await _walk(uri);
+    return found;
+  }
+
+  /// One walk over every resolver, answering the room found and the
+  /// trouble seen; writes nothing and supersedes nothing.
+  Future<(ResolvedRoom?, bool, bool)> _walk(Uri uri, {bool Function()? cancelled}) async {
     var sawTrouble = false;
     var sawTimeout = false;
     ResolvedRoom? found;
     final budget = Stopwatch()..start();
     for (final site in ref.read(sitesProvider).all) {
-      if (generation != _generation) return null;
+      if (cancelled != null && cancelled()) return (null, false, false);
       if (budget.elapsed >= _parseBudget) {
         sawTimeout = true;
         break;
@@ -110,21 +143,7 @@ final class LinkToolController extends Notifier<LinkToolState> {
       }
       if (found != null) break;
     }
-    if (generation != _generation) return null;
-    if (found != null) {
-      state = (resolving: false, resolved: found, failure: null);
-      return found;
-    }
-    state = (
-      resolving: false,
-      resolved: null,
-      failure: sawTimeout
-          ? LinkToolFailure.timeout
-          : sawTrouble
-          ? LinkToolFailure.failed
-          : LinkToolFailure.unsupported,
-    );
-    return null;
+    return (found, sawTimeout, sawTrouble);
   }
 
   /// Forgets the last result, keeping the field's text the page owns.

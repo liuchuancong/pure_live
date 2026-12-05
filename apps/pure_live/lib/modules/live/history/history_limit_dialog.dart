@@ -16,6 +16,10 @@ Future<int?> showHistoryLimitDialog(
   required Future<void> Function(int limit) save,
 }) => showAppDialog<int>(
   context: context,
+  // The save's await must not be escaped by the scrim or system back: a
+  // dialog that vanishes mid-save reads as "nothing saved" while the cap
+  // has already taken effect.
+  dismissible: false,
   builder: (_) => HistoryLimitDialog(limit: limit, save: save),
 );
 

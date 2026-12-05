@@ -354,7 +354,10 @@ final class _FavoritesPageState extends ConsumerState<FavoritesPage> with Widget
     }
 
     // The shell decides how the page's width reads (see PageLayoutScope).
-    final narrow = PageLayoutScope.isNarrow(context);
+    // The text-scale clause is the other pages' rule: a line scaled past
+    // 21 reads narrow too, so the head's verbs fold the same way and the
+    // toolbar row keeps its one-line shape.
+    final narrow = PageLayoutScope.isNarrow(context) || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
     final narrowActions = narrow
         ? <Widget>[
             _RefreshButton(refreshing: _refreshing, onRefresh: _runRefresh),
@@ -644,13 +647,17 @@ final class _RefreshButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DsButton.icon(
-      variant: DsButtonVariant.secondary,
-      size: DsSize.sm,
-      semanticLabel: context.t.favorites.refresh,
-      loading: refreshing,
-      onPressed: refreshing ? null : () => unawaited(onRefresh()),
-      icon: const DsIcon(DsIcons.refreshCw, size: 16),
+    return DsTooltip(
+      // Hover-reveal: the semantic label alone never reaches a pointer.
+      message: context.t.favorites.refresh,
+      child: DsButton.icon(
+        variant: DsButtonVariant.secondary,
+        size: DsSize.sm,
+        semanticLabel: context.t.favorites.refresh,
+        loading: refreshing,
+        onPressed: refreshing ? null : () => unawaited(onRefresh()),
+        icon: const DsIcon(DsIcons.refreshCw, size: 16),
+      ),
     );
   }
 }

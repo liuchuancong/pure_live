@@ -109,12 +109,7 @@ final class _MultiviewWall extends ConsumerWidget {
     );
   }
 
-  Widget _buildAutoWall(
-    List<_Slot> activeSlots,
-    double gap,
-    PlaybackLayout layoutFacts, {
-    required bool wide,
-  }) {
+  Widget _buildAutoWall(List<_Slot> activeSlots, double gap, PlaybackLayout layoutFacts, {required bool wide}) {
     if (activeSlots.isEmpty) {
       return _EmptyAutoWallHero(
         liveFollowCount: liveFollowCount,

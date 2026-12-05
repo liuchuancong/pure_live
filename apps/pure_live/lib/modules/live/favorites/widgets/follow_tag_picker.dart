@@ -156,12 +156,17 @@ final class _FollowTagPickerState extends ConsumerState<_FollowTagPicker> {
                         label: Text(tag.name),
                       ),
                     ),
-                    DsButton.icon(
-                      variant: DsButtonVariant.ghost,
-                      size: DsSize.sm,
-                      semanticLabel: t.favorites.deleteTagTitle(name: tag.name),
-                      onPressed: () => unawaited(_removeTag(tag)),
-                      icon: const DsIcon(DsIcons.trash2, size: 16),
+                    DsTooltip(
+                      // Hover-reveal: the semantic label alone never
+                      // reaches a pointer.
+                      message: t.favorites.deleteTagTitle(name: tag.name),
+                      child: DsButton.icon(
+                        variant: DsButtonVariant.ghost,
+                        size: DsSize.sm,
+                        semanticLabel: t.favorites.deleteTagTitle(name: tag.name),
+                        onPressed: () => unawaited(_removeTag(tag)),
+                        icon: const DsIcon(DsIcons.trash2, size: 16),
+                      ),
                     ),
                   ],
                 ),

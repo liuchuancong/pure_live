@@ -108,7 +108,13 @@ Future<Set<String>> showSearchScopePanel(
       },
     ),
   );
-  return result ?? excluded;
+  if (result == null) return excluded;
+  // The panel only offers the shown platforms: an exclusion a hidden
+  // platform carries would silently vanish on save — and the platform
+  // would sneak back into "all" once shown again. The dropped ones ride
+  // through with the panel's answer.
+  final offered = {for (final site in sites) site.manifest.id};
+  return {...result, ...excluded.difference(offered)};
 }
 
 final class _SearchScopePanel extends StatefulWidget {
