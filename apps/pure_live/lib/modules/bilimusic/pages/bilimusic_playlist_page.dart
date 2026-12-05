@@ -79,28 +79,34 @@ final class BiliMusicPlaylistPage extends ConsumerWidget {
             : 116.0;
         final headerActions = <Widget>[
           if (!builtIn && compact)
-            DsMenuAnchor(
-              semanticLabel: t.common.more,
-              align: DsAlign.end,
-              items: [
-                DsMenuItem(
-                  leading: const DsIcon(DsIcons.pencil),
-                  label: Text(t.bilimusic.renamePlaylist),
-                  onPressed: () => unawaited(_rename(context, ref, playlist.id, playlist.name)),
-                ),
-                DsMenuItem(
-                  leading: const DsIcon(DsIcons.trash2),
-                  label: Text(t.bilimusic.deletePlaylist),
-                  destructive: true,
-                  onPressed: () => unawaited(_delete(context, ref, playlist.id)),
-                ),
-              ],
-              builder: (context, menu, _) => DsButton.icon(
-                variant: DsButtonVariant.ghost,
-                size: DsSize.sm,
+            // Icon-only buttons carry their own hover word: the icon button
+            // ships no tooltip of its own (the queue panel's anchor, music
+            // bar's same-shaped anchor — both read this way).
+            DsTooltip(
+              message: t.common.more,
+              child: DsMenuAnchor(
                 semanticLabel: t.common.more,
-                onPressed: menu.toggle,
-                icon: const DsIcon(DsIcons.ellipsisVertical),
+                align: DsAlign.end,
+                items: [
+                  DsMenuItem(
+                    leading: const DsIcon(DsIcons.pencil),
+                    label: Text(t.bilimusic.renamePlaylist),
+                    onPressed: () => unawaited(_rename(context, ref, playlist.id, playlist.name)),
+                  ),
+                  DsMenuItem(
+                    leading: const DsIcon(DsIcons.trash2),
+                    label: Text(t.bilimusic.deletePlaylist),
+                    destructive: true,
+                    onPressed: () => unawaited(_delete(context, ref, playlist.id)),
+                  ),
+                ],
+                builder: (context, menu, _) => DsButton.icon(
+                  variant: DsButtonVariant.ghost,
+                  size: DsSize.sm,
+                  semanticLabel: t.common.more,
+                  onPressed: menu.toggle,
+                  icon: const DsIcon(DsIcons.ellipsisVertical),
+                ),
               ),
             ),
         ];
