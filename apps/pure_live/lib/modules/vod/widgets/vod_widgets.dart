@@ -1125,6 +1125,10 @@ final class VodVideoRow extends ConsumerWidget {
     // A page's own line under the title is what that list is read for, so it
     // stays; only the uploader this row falls back to answers to the switch.
     final note = (subtitle ?? (visibility.shows(VodCardElement.uploader) ? video.uploader ?? '' : '')).trim();
+    // The rail cut drops the row action as its doc promises: a 280–380px
+    // side column spends its width on the words, and the card-level
+    // semanticLabel below is synthesized for the actionless row.
+    final rowTrailing = compact ? null : trailing;
     final length = visibility.shows(VodCardElement.duration) ? video.duration : null;
     final stampLabel = switch (stamp) {
       final value? when value.isNotEmpty => Text(
@@ -1138,7 +1142,7 @@ final class VodVideoRow extends ConsumerWidget {
     };
     return DsCard(
       onPressed: onOpen,
-      semanticLabel: trailing == null
+      semanticLabel: rowTrailing == null
           ? [
               video.title,
               if (note.isNotEmpty) note,
@@ -1261,7 +1265,7 @@ final class VodVideoRow extends ConsumerWidget {
                   ),
                 ),
               ),
-              ?trailing,
+              ?rowTrailing,
             ],
           );
         },

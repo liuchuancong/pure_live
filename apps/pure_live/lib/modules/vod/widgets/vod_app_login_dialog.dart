@@ -113,6 +113,11 @@ final class _VodAppLoginDialogState extends ConsumerState<_VodAppLoginDialog> {
           if (!mounted || attempt != _attempt) return;
           setState(() {
             _completing = false;
+            // The scan did land, but the session is not stored: the green
+            // veil claims success over a failing square. Dropping the flag
+            // hands the field to the failure veil — the step back the words
+            // above promise.
+            _scanned = false;
             _failure = _login.failureText(error);
           });
           return;

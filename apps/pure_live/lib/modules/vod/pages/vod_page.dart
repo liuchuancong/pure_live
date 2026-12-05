@@ -242,7 +242,9 @@ final class _VodFeedView extends ConsumerWidget {
       // pages': the keyword wording belongs to the description, the title
       // stays the module's plain empty word.
       emptyTitle: t.common.empty,
-      emptyDescription: filter != null ? t.vod.noResultsDescription : t.vod.feedEmptyDescription,
+      emptyDescription: filter != null && state.videos.isNotEmpty
+          ? t.vod.noResultsDescription
+          : t.vod.feedEmptyDescription,
       itemBuilder: (context, video) => VodVideoCard(
         video: video,
         onOpen: () => onOpen(video),
@@ -455,6 +457,9 @@ final class _VodDynamicsViewState extends ConsumerState<_VodDynamicsView> {
         return VodDynamicRow(post: post, onOpen: post.bvid == null ? null : () => _openPost(context, post));
       },
     );
-    return framed(posts);
+    // Same-page tabs keep their scroll only through a PageStorageKey (the
+    // feed view above :265): without one dynamics ↔ feed ↔ dynamics lands
+    // the viewer back at the top while the other tabs hold their place.
+    return framed(KeyedSubtree(key: const PageStorageKey('vod-dynamics'), child: posts));
   }
 }

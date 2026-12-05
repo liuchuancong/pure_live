@@ -104,15 +104,46 @@ final class VodSavedVideo {
 }
 
 /// The archives the viewer collected, newest first.
+///
+/// The shelf follows the store's change stream like the history below it:
+/// a restored backup writes this key straight into the preference store,
+/// and a shelf still holding its pre-restore snapshot would stamp the
+/// restored list flat on the next toggle.
 final class VodFavouritesController extends Notifier<List<VodSavedVideo>> {
   VodFavouritesController({Future<void> Function(String key, String value)? write})
     : _write = write ?? StoragePrefs.setString;
 
   final Future<void> Function(String key, String value) _write;
   Future<void> _pending = Future<void>.value();
+  StreamSubscription<Set<String>>? _subscription;
+
+  /// The read after a write, settled like the history's — one read shortly
+  /// after a burst of writes instead of one per broadcast.
+  Timer? _reload;
 
   @override
   List<VodSavedVideo> build() {
+    _subscription = StoragePrefs.watch().listen(
+      (keys) {
+        if (!keys.contains(kVodFavouritesKey)) return;
+        _reload?.cancel();
+        _reload = Timer(const Duration(milliseconds: 800), () {
+          if (ref.mounted) state = _read();
+        });
+      },
+      onError: (Object _) {
+        // A watch stream that dies leaves the shelf on its last read; the
+        // page's own reload brings it back (the recording watch's rule).
+      },
+    );
+    ref.onDispose(() {
+      unawaited(_subscription?.cancel() ?? Future<void>.value());
+      _reload?.cancel();
+    });
+    return _read();
+  }
+
+  List<VodSavedVideo> _read() {
     try {
       final raw = StoragePrefs.getString(kVodFavouritesKey);
       if (raw == null || raw.isEmpty) return const [];

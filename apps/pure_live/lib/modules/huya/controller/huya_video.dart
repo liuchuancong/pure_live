@@ -1022,6 +1022,14 @@ final class HuyaBatchController extends Notifier<HuyaBatchState> {
   @override
   HuyaBatchState build() => const HuyaBatchState();
 
+  /// Stands the batch down: the feed falls back to the walked listing or
+  /// the shelf's own rows again. Without it a refresh after 换一批 re-reads
+  /// home and listing yet redraws the same batch — the feed picker's batch
+  /// branch would pin the shelf to this one page for the whole session.
+  void reset() {
+    state = const HuyaBatchState();
+  }
+
   /// Reads the next batch for [channelId]; another channel — or another
   /// shelf of the same channel — starts at page one. [skipShownPage] says
   /// the shelf's feed already stands on the listing's primed first page,

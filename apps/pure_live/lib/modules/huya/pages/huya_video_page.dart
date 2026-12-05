@@ -226,6 +226,11 @@ final class _HomeViewState extends ConsumerState<_HomeView> {
     // merge — a refresh that only re-reads the home answer would leave the
     // walked feed exactly as it stood.
     Future<void> refreshFeed() async {
+      // 换一批 pins the feed to its one batch (no walk behind it): left
+      // standing, the re-read below would redraw the very same page. The
+      // refresh hands the feed back to the listing it re-walks; an exchange
+      // still in flight discards itself against the emptied keys.
+      batchController.reset();
       await controller.refresh();
       final listing = request;
       if (listing != null) await browseController.refreshListing(listing);
@@ -587,7 +592,10 @@ final class _RankView extends ConsumerWidget {
               // (_ChannelsView's `groupsLoaded` shares the shape).
               loading: state.loading || !state.boardsLoaded,
               error: vodFailureText(state.error),
-              onRetry: () => unawaited(controller.open()),
+              // Settled-empty boards with a failed rank ask under them leave
+              // open() nothing to do — both asks stand answered — so the way
+              // back is the rank retry's own refresh() (the :456 rule).
+              onRetry: () => unawaited(state.boardsLoaded ? controller.refresh() : controller.open()),
             ),
           ),
         ],

@@ -341,11 +341,13 @@ final class HuyaVideoPlaybackController extends ArchivePlaybackController {
     error = null;
     _ready = false;
     notifyListeners();
+    var opened = false;
     try {
       final source = await _refresh(generation);
       if (!current()) return;
       await session.setVolume(volume);
       await session.open(source, autoPlay: true);
+      opened = true;
       if (!current()) return;
       await session.setVolume(volume);
       if (target > Duration.zero) await session.seek(target);
@@ -365,6 +367,15 @@ final class HuyaVideoPlaybackController extends ArchivePlaybackController {
       if (current()) {
         _pending = null;
         error = failure;
+        // The same asymmetry selectQuality guards above: once the open
+        // landed the fresh source is what plays, so the controls come back
+        // and the save anchor re-bases on the new open's start — a recovery
+        // that died after the open must not strand the viewer with a seek
+        // bar that silently refuses every ask.
+        if (opened) {
+          _lastSaved = session.playbackStream.value.position;
+          _ready = true;
+        }
       }
     } finally {
       if (current()) {
@@ -379,7 +390,12 @@ final class HuyaVideoPlaybackController extends ArchivePlaybackController {
     // The acknowledgement window widens with the speed.
     final tolerance = Duration(milliseconds: 1000 + (rate * 1000).round());
     if (_pending case final target?) {
-      final acked = _atEnd(state) || (state.position - target).abs() <= tolerance;
+      // The end-of-stream position acknowledges only a target that itself
+      // sits at the end: a retreat from the end the engine has not applied
+      // yet must keep its ask standing, or a seek the engine drops would
+      // never reach the recovery walk.
+      final acked =
+          (state.position - target).abs() <= tolerance || (_atEnd(state) && target >= state.duration - tolerance);
       if (acked) {
         _pending = null;
         _seekDeadline?.cancel();

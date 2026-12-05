@@ -377,7 +377,11 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
         if (inlineFilterKeeps(filter, [entry.video.video.title, ?entry.video.video.uploader])) entry,
     ];
     final sections = _daySections(context.t, shown, DateTime.now());
+    // Tabs swap whole subtrees, so the offset only survives through a
+    // PageStorageKey (the module pages' rule): the record is the longest
+    // list here and re-reading it from the top loses the day being scanned.
     return CustomScrollView(
+      key: const PageStorageKey('vod-personal-history'),
       slivers: [
         if (filter != null)
           SliverPadding(
@@ -590,6 +594,7 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
                       if (personalFilter != null) _inlineFilterBar(personalFilter),
                       Expanded(
                         child: _RemoteVideoList(
+                          storageKey: const PageStorageKey('vod-personal-toview'),
                           videos: shownToView,
                           loading: watchLater?.isLoading ?? false,
                           error: watchLater?.error,
@@ -811,6 +816,7 @@ final class _RemoteVideoList extends StatelessWidget {
     required this.emptyIcon,
     required this.emptyTitle,
     required this.emptyDescription,
+    this.storageKey,
   });
 
   final List<VodVideo> videos;
@@ -821,6 +827,9 @@ final class _RemoteVideoList extends StatelessWidget {
   final DsIconData emptyIcon;
   final String emptyTitle;
   final String emptyDescription;
+
+  /// Restores the list's offset across tab swaps (the module pages' rule).
+  final Key? storageKey;
 
   @override
   Widget build(BuildContext context) {
@@ -845,6 +854,7 @@ final class _RemoteVideoList extends StatelessWidget {
       );
     }
     final list = ListView.builder(
+      key: storageKey,
       padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
       itemCount: videos.length,
       itemBuilder: (context, index) {

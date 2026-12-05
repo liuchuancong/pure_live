@@ -1392,7 +1392,10 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     _saveProgress(force: true, markDone: _archiveCompleted);
     if (next != null) {
       final detail = _detail;
-      final duration = _transport?.duration ?? next.duration ?? Duration.zero;
+      // The checkpoint is next part's: its own duration answers first — the
+      // transport still holds the part that just finished, and multi-part
+      // archives rarely share one length across parts.
+      final duration = next.duration ?? _transport?.duration ?? Duration.zero;
       // A zero-second stamp must not wash away a place the viewer already
       // holds in the next part: rewatching an earlier part would otherwise
       // hand the archive back to the very start of the part they stopped in.
@@ -1775,6 +1778,9 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     } on Object {
       // A rate the engine refused is not a reason to fail the hold.
     }
+    // The ask can outlive the page (pop during the hold); every other
+    // _showGesture call stands before an await, this one is the exception.
+    if (!mounted) return;
     _showGesture(VodGestureKind.speed, boosted.label, note: note);
   }
 
