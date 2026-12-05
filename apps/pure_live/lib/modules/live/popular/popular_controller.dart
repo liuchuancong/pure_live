@@ -10,6 +10,12 @@ import 'package:pure_live/features/account/account.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/shared/shared.dart';
 
+/// The unsupported error a platform without recommendations carries. One
+/// const for the writer here and the page's translator: the verdict is
+/// matched by message today, so a rewording on either side must move both
+/// — change the two together or give the error a typed reason.
+const String kNoDiscoveryCapability = 'no discovery capability';
+
 /// What one platform's popular feed holds: every room fetched so far, the
 /// desktop page shown over them, the size that page is measured in, and how
 /// many of the fetched rooms the viewer's discovery filter hides.
@@ -89,9 +95,11 @@ final class PopularCatalogController extends Notifier<Map<String, PopularFeedSta
       ];
       // A feed with hidden rooms failed the old length-only check forever
       // and republished an identical answer on every rule flip — compare
-      // the visible lists by value, and keep the hidden-count check so a
-      // newly hidden room still updates the note.
-      if (listEquals(visible, feed.rooms) && visible.length == full.length) continue;
+      // the visible lists by value. The hidden note rides along by
+      // itself: a newly hidden room changes the visible list, so the
+      // comparison fails and the record (count included) republishes;
+      // when the lists are equal the count cannot have moved.
+      if (listEquals(visible, feed.rooms)) continue;
       // A catalogue that shrank cannot strand the viewer past its last
       // page: the pager clamps its own number, but the slice is taken from
       // the rooms here, and an unclamped page would land on an empty one.
@@ -135,16 +143,30 @@ final class PopularCatalogController extends Notifier<Map<String, PopularFeedSta
   PopularFeedState feedOf(String platform) => state[platform] ?? _initial(roomFeedRequestSize(platform));
 
   /// Opens [platform]: its first rooms load when the feed is still empty
-  /// and idle. Re-selecting a loaded tab is a no-op.
+  /// and idle. Re-selecting a loaded tab is a no-op — an exhausted empty
+  /// one too (asked and answered, no error): re-hitting page 1 on every
+  /// tab revisit would turn "this platform has nothing" into a request
+  /// per click; a failed feed does ask again, the retry is the point.
   Future<void> open(String platform) async {
     final feed = feedOf(platform);
     if (_accumulated(platform).isNotEmpty || feed.loading) return;
+    if (!feed.hasMore && feed.error == null) return;
     await _refresh(platform);
   }
 
   /// Loads [platform]'s catalogue again from its first page (pull to
   /// refresh, resume, retry). A failure keeps the old catalogue on screen.
   Future<void> refresh(String platform) => _refresh(platform);
+
+  /// [refresh] behind the running-walk refusal, answering whether the
+  /// reload went out — the head button, the resume path and the feed's
+  /// retry share this one guard, so a refusal added here cannot be
+  /// forgotten on any of them. The caller resets its scroll only on true.
+  Future<bool> refreshIfIdle(String platform) async {
+    if (feedOf(platform).loading) return false;
+    await refresh(platform);
+    return true;
+  }
 
   /// Loads at least one more room for the phone's endless list. A chunk is
   /// shown whole: the platform's own window decides its size.
@@ -190,7 +212,7 @@ final class PopularCatalogController extends Notifier<Map<String, PopularFeedSta
           current,
           loading: false,
           hasMore: false,
-          error: LiveSiteError.unsupported(siteId: platform, message: 'no discovery capability'),
+          error: LiveSiteError.unsupported(siteId: platform, message: kNoDiscoveryCapability),
         ),
       };
       return;
@@ -233,7 +255,8 @@ final class PopularCatalogController extends Notifier<Map<String, PopularFeedSta
       target: pageSize,
       onProgress: () => publish(loading: true, hasMore: walk.hasMore),
     );
-    if (state[platform] == null) return;
+    // The entry went in before the ask (the loading step above) and no
+    // path removes one, so it is there when the answer lands.
     if (failure != null) {
       // A failure keeps the feed standing. When pages had arrived they were
       // already published by the progress steps (catalogue and screen
@@ -260,7 +283,7 @@ final class PopularCatalogController extends Notifier<Map<String, PopularFeedSta
           current,
           loading: false,
           hasMore: false,
-          error: LiveSiteError.unsupported(siteId: platform, message: 'no discovery capability'),
+          error: LiveSiteError.unsupported(siteId: platform, message: kNoDiscoveryCapability),
         ),
       };
       return;
@@ -302,11 +325,13 @@ final class PopularCatalogController extends Notifier<Map<String, PopularFeedSta
       target: target,
       onProgress: publishProgress,
     );
-    final open = state[platform];
-    if (open == null) return;
+    // The entry went in before the ask (the loading step above) and no
+    // path removes one, so it is there when the answer lands — the
+    // progress steps may have republished it, and the failure must land
+    // on that newest record.
     if (failure != null) {
       _fullRooms[platform] = List<LiveRoom>.unmodifiable(rooms);
-      state = {...state, platform: _with(open, loading: false, error: failure)};
+      state = {...state, platform: _with(state[platform]!, loading: false, error: failure)};
       return;
     }
     _seen[platform] = seen;

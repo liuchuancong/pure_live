@@ -29,6 +29,7 @@
   "clearConfirmDesc": "清空这 {count: int} 条观看记录？不可撤销。",
   "clearFilteredConfirmDesc": "删除筛选出的 {count: int} 条观看记录？不可撤销。",
   "clearDone": "已清空 {count: int} 条观看记录",
+  "staleKept": "该记录刚被重新观看，已保留",
   "changeFailed": "观看记录更改未保存，请重试。",
   "limitSaved": "上限已设为 {limit: int} 条",
   "limitSavedUnlimited": "观看记录已设为不设上限",

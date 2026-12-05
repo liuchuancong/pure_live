@@ -275,12 +275,15 @@ final class _WebSearchPageState extends ConsumerState<WebSearchPage> {
                           onPressed: () => unawaited(_openRecognizedRoom(found)),
                           child: Text(t.search.linkOpen),
                         ),
-                        DsButton.icon(
-                          variant: DsButtonVariant.ghost,
-                          size: DsSize.sm,
-                          semanticLabel: t.common.close,
-                          onPressed: _dismissRoomLink,
-                          icon: const DsIcon(DsIcons.x, size: 16),
+                        DsTooltip(
+                          message: t.common.close,
+                          child: DsButton.icon(
+                            variant: DsButtonVariant.ghost,
+                            size: DsSize.sm,
+                            semanticLabel: t.common.close,
+                            onPressed: _dismissRoomLink,
+                            icon: const DsIcon(DsIcons.x, size: 16),
+                          ),
                         ),
                       ],
                     ),

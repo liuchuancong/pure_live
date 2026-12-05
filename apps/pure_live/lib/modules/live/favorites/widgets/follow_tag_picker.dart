@@ -112,10 +112,14 @@ final class _FollowTagPickerState extends ConsumerState<_FollowTagPicker> {
 
   Future<void> _removeTag(FollowTag tag) async {
     final t = context.t;
+    // The same count the management pane's confirm carries: deleting a tag
+    // is global, and the picker is where rooms are being tagged — the
+    // wording says what the removal does to the room in hand.
+    final rooms = ref.read(followsProvider).rooms.where((room) => room.local.tagIds.contains(tag.id)).length;
     final confirmed = await showAppConfirm(
       context: context,
       title: t.favorites.deleteTagTitle(name: tag.name),
-      description: t.favorites.deleteTagBody,
+      description: rooms > 0 ? t.settings.tagDeleteRoomsHint(count: rooms) : t.favorites.deleteTagBody,
       confirmLabel: t.favorites.deleteTag,
       destructive: true,
     );

@@ -5,6 +5,12 @@ import 'package:live_sites/live_sites.dart';
 import 'package:pure_live/features/account/account.dart';
 import 'package:pure_live/shared/shared.dart';
 
+/// The unsupported error a platform without area rooms carries. One const
+/// for the writer here and the page's translator: the verdict is matched
+/// by message today, so a rewording on either side must move both —
+/// change the two together or give the error a typed reason.
+const String kNoAreaCapability = 'no area capability';
+
 /// What an area-rooms page holds: the open area, every room fetched so far,
 /// the desktop page shown over them, its size, and how many of the fetched
 /// rooms the viewer's discovery filter hides.
@@ -141,7 +147,7 @@ final class AreaRoomsController extends Notifier<AreaRoomsState?> {
       state = _with(
         current,
         hasMore: false,
-        error: LiveSiteError.unsupported(siteId: current.site.manifest.id, message: 'no area capability'),
+        error: LiveSiteError.unsupported(siteId: current.site.manifest.id, message: kNoAreaCapability),
       );
       return;
     }
@@ -196,7 +202,7 @@ final class AreaRoomsController extends Notifier<AreaRoomsState?> {
       state = _with(
         current,
         hasMore: false,
-        error: LiveSiteError.unsupported(siteId: current.site.manifest.id, message: 'no area capability'),
+        error: LiveSiteError.unsupported(siteId: current.site.manifest.id, message: kNoAreaCapability),
       );
       return;
     }

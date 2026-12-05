@@ -127,6 +127,17 @@ final class SearchController extends Notifier<SearchState> {
     _everywhereStagnant.clear();
   }
 
+  /// Clears the pass's side ledgers with the results: the failure set and
+  /// the anchor rooms a previous word learned belong to that word, not to
+  /// the blank state a reset lays down. The replace path in [_load] does
+  /// the same before its answers land.
+  void _resetFindings() {
+    ref.read(searchFailuresProvider.notifier).clear();
+    _everywhereFailed.clear();
+    _anchorRooms.clear();
+    ref.read(anchorRoomsProvider.notifier).set(const <String, String>{});
+  }
+
   /// The targets [scope] actually searches, in the canonical rooms,
   /// anchors, areas order; "all" keeps all three targets whatever the
   /// viewer has excluded — a chip that vanishes because every platform
@@ -178,6 +189,7 @@ final class SearchController extends Notifier<SearchState> {
       _searchGeneration++;
       _searchCancel.cancel();
       _resetWalks();
+      _resetFindings();
       state = _initial(state.target);
       return Future.value();
     }
@@ -253,6 +265,7 @@ final class SearchController extends Notifier<SearchState> {
     unawaited(_rememberTarget(target));
     if (state.query.isEmpty) {
       _resetWalks();
+      _resetFindings();
       state = _initial(target);
       return Future.value();
     }

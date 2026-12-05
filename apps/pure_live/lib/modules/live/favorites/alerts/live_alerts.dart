@@ -84,7 +84,7 @@ final class LiveAlertTracker {
   /// check, which carries on from it and hands its own back.
   Map<String, LiveAlertSeen> get states => {
     for (final MapEntry(:key, :value) in _seen.entries)
-      key: (live: value.live, startedAt: value.startedAt, endedAt: value.endedAt, seenAt: value.seenAt ?? _now()),
+      key: (live: value.live, startedAt: value.startedAt, endedAt: value.endedAt, seenAt: value.seenAt),
   };
 
   /// Takes [states] where they are newer than what is known: a broadcast
@@ -92,7 +92,7 @@ final class LiveAlertTracker {
   void adopt(Map<String, LiveAlertSeen> states) {
     for (final MapEntry(:key, :value) in states.entries) {
       final known = _seen[key];
-      if (known != null && !value.seenAt.isAfter(known.seenAt ?? DateTime.fromMillisecondsSinceEpoch(0))) continue;
+      if (known != null && !value.seenAt.isAfter(known.seenAt)) continue;
       _seen[key] = _Seen(live: value.live, startedAt: value.startedAt, seenAt: value.seenAt)..endedAt = value.endedAt;
     }
   }
@@ -115,7 +115,11 @@ final class _Seen {
   bool live;
   DateTime? startedAt;
   DateTime? endedAt;
-  DateTime? seenAt;
+
+  /// Never null in fact: every construction passes a real moment (the
+  /// field only answers "when did we see this"), so the newer-than check
+  /// compares moments, not presence.
+  DateTime seenAt;
 }
 
 /// One room's last known state, shared with the background check
@@ -197,6 +201,10 @@ final class _LiveAlertWatcherState extends ConsumerState<LiveAlertWatcher> with 
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Only resume re-arms; paused/hidden leave the clock running on
+    // purpose: a window parked in the tray is exactly who these alerts
+    // are for, and on a phone the frozen process hands over to the
+    // Workmanager check (the watch file de-duplicates the two).
     if (state == AppLifecycleState.resumed) _arm(checkNow: _seeded);
   }
 

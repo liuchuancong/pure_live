@@ -318,13 +318,16 @@ final class _AreaRoomsPageState extends ConsumerState<AreaRoomsPage> with RouteA
             actions: [
               if (state != null) _AreaFollowButton(area: state.area),
               const LayoutToggle(),
-              DsButton.icon(
-                variant: DsButtonVariant.secondary,
-                size: DsSize.sm,
-                semanticLabel: context.t.common.refresh,
-                loading: state?.loading ?? false,
-                onPressed: state == null || state.loading ? null : () => unawaited(controller.reload()),
-                icon: const DsIcon(DsIcons.refreshCw, size: 16),
+              DsTooltip(
+                message: context.t.common.refresh,
+                child: DsButton.icon(
+                  variant: DsButtonVariant.secondary,
+                  size: DsSize.sm,
+                  semanticLabel: context.t.common.refresh,
+                  loading: state?.loading ?? false,
+                  onPressed: state == null || state.loading ? null : () => unawaited(controller.reload()),
+                  icon: const DsIcon(DsIcons.refreshCw, size: 16),
+                ),
               ),
             ],
           ),
@@ -340,7 +343,7 @@ final class _AreaRoomsPageState extends ConsumerState<AreaRoomsPage> with RouteA
 /// stay as they came, like the multiview pane's rule.
 String? _areaFailureText(Translations t, LiveSiteError? error) {
   if (error == null) return null;
-  if (error is LiveSiteUnsupported && error.message == 'no area capability') return t.areas.areaNoCapability;
+  if (error is LiveSiteUnsupported && error.message == kNoAreaCapability) return t.areas.areaNoCapability;
   return error.message;
 }
 

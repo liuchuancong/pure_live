@@ -62,10 +62,14 @@ final class _PopularPageState extends ConsumerState<PopularPage> with WidgetsBin
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     // The feed never loads from inside its own build; the page asks, and
-    // only for the platform the viewer is looking at.
+    // only for the platform the viewer is looking at. An empty registry
+    // (every platform lacks discovery) answers '' — opening that would
+    // file a garbage error entry under an id no tab ever shows.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      unawaited(ref.read(popularCatalogProvider.notifier).open(ref.read(popularSiteProvider)));
+      final platform = ref.read(popularSiteProvider);
+      if (platform.isEmpty) return;
+      unawaited(ref.read(popularCatalogProvider.notifier).open(platform));
     });
   }
 
@@ -89,10 +93,10 @@ final class _PopularPageState extends ConsumerState<PopularPage> with WidgetsBin
     // A walk already running refuses the refresh and moves nothing: no
     // catalogue restart, no yanking a viewer parked deep in the endless
     // list back to page 1 for nothing (the head button disables itself on
-    // loading; only the resume path can hit this).
-    if (ref.read(popularCatalogProvider.notifier).feedOf(platform).loading) return;
-    await ref.read(popularCatalogProvider.notifier).refresh(platform);
-    if (!mounted) return;
+    // loading; only the resume path can hit this) — the guard is the
+    // controller's refreshIfIdle, shared with the feed's retry.
+    final refreshed = await ref.read(popularCatalogProvider.notifier).refreshIfIdle(platform);
+    if (!refreshed || !mounted) return;
     final scroller = _scrolls[platform];
     if (scroller == null || !scroller.hasClients) return;
     scroller.jumpTo(0);
@@ -294,11 +298,11 @@ final class _PlatformFeedState extends ConsumerState<_PlatformFeed> {
   /// with it — the same reset the head button's refresh makes.
   Future<void> _refresh() async {
     // A walk already running refuses the refresh and moves nothing: the
-    // same stand-down the page-level refresh keeps, so a rejected ask never
-    // yanks a viewer parked deep in the list back to page 1 for nothing.
-    if (ref.read(popularCatalogProvider.notifier).feedOf(widget.platform).loading) return;
-    await ref.read(popularCatalogProvider.notifier).refresh(widget.platform);
-    if (!mounted) return;
+    // same stand-down the page-level refresh keeps (one shared
+    // refreshIfIdle guard), so a rejected ask never yanks a viewer parked
+    // deep in the list back to page 1 for nothing.
+    final refreshed = await ref.read(popularCatalogProvider.notifier).refreshIfIdle(widget.platform);
+    if (!refreshed || !mounted) return;
     final scroller = widget.scrollController;
     if (scroller == null || !scroller.hasClients) return;
     scroller.jumpTo(0);
@@ -505,7 +509,7 @@ final class _PlatformFeedState extends ConsumerState<_PlatformFeed> {
 /// they came, like the multiview pane's rule.
 String? _feedFailureText(Translations t, LiveSiteError? error) {
   if (error == null) return null;
-  if (error is LiveSiteUnsupported && error.message == 'no discovery capability') return t.popular.feedNoCapability;
+  if (error is LiveSiteUnsupported && error.message == kNoDiscoveryCapability) return t.popular.feedNoCapability;
   return error.message;
 }
 
@@ -681,6 +685,10 @@ final class _InlineSearchFeedState extends ConsumerState<_InlineSearchFeed> {
         if (_page != 1) setState(() => _page = 1);
         unawaited(ref.read(searchProvider.notifier).retry());
       },
+      // The endless list says when the next page failed over rooms still
+      // standing, like the browse feed above does — silence there reads as
+      // the list's end.
+      refreshError: searchFailureText(t, search.error),
       emptyIcon: DsIcons.searchX,
       emptyTitle: t.search.noResultsTitle,
       itemBuilder: cardFor,

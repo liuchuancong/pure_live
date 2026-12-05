@@ -40,6 +40,18 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
   /// platform's place across tab switches); released with the page.
   final Map<String, ScrollController> _scrolls = {};
 
+  /// The chosen parent category per platform — beside the scrolls, not
+  /// inside the platform view's own state: the grid's storage bucket is
+  /// keyed by platform *and* category, so the restored offset and the
+  /// shown category must come back together when the tab does (a category
+  /// kept here survives the view's rebuild; one kept there resets while
+  /// the bucket hands the old offset to the "all" feed).
+  final Map<String, String> _categories = {};
+
+  String _categoryOf(String platform) => _categories[platform] ?? '';
+
+  void _setCategory(String platform, String category) => _categories[platform] = category;
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -195,21 +207,24 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
     void refreshCatalog() => unawaited(ref.read(areasCatalogProvider.notifier).refresh(ref.read(areasSiteProvider)));
     // One refresh verb for both views: the catalogue reloads its platform's
     // areas, the follow shelf re-reads the store.
-    final refreshButton = DsButton.icon(
-      variant: DsButtonVariant.secondary,
-      size: DsSize.sm,
-      semanticLabel: t.common.refresh,
-      loading: loadingCatalog,
-      onPressed: loadingCatalog
-          ? null
-          : () {
-              if (inPlatformView) {
-                refreshCatalog();
-              } else {
-                ref.invalidate(followedAreasProvider);
-              }
-            },
-      icon: const DsIcon(DsIcons.refreshCw, size: 16),
+    final refreshButton = DsTooltip(
+      message: t.common.refresh,
+      child: DsButton.icon(
+        variant: DsButtonVariant.secondary,
+        size: DsSize.sm,
+        semanticLabel: t.common.refresh,
+        loading: loadingCatalog,
+        onPressed: loadingCatalog
+            ? null
+            : () {
+                if (inPlatformView) {
+                  refreshCatalog();
+                } else {
+                  ref.invalidate(followedAreasProvider);
+                }
+              },
+        icon: const DsIcon(DsIcons.refreshCw, size: 16),
+      ),
     );
     // The view verb: a square wearing the current view (antenna = platform,
     // heart = followed), a tap flipping to the other one — the head budgets
@@ -323,6 +338,8 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
                         platform: platform,
                         scrollController: _scrollOf(platform),
                         query: query,
+                        category: _categoryOf(platform),
+                        onCategoryChanged: (category) => setState(() => _setCategory(platform, category)),
                       ))
               : const _FollowedAreas(),
         ),
@@ -360,7 +377,14 @@ const int _areaPageSize = 60;
 /// (the reference's category row) over the card grid. A category the
 /// platform does not nest leaves the row away.
 final class _PlatformAreas extends ConsumerStatefulWidget {
-  const _PlatformAreas({required this.platform, this.scrollController, this.query, super.key});
+  const _PlatformAreas({
+    required this.platform,
+    required this.category,
+    required this.onCategoryChanged,
+    this.scrollController,
+    this.query,
+    super.key,
+  });
 
   /// The platform whose areas show.
   final String platform;
@@ -372,14 +396,18 @@ final class _PlatformAreas extends ConsumerStatefulWidget {
   /// the catalogue by category.
   final String? query;
 
+  /// The chosen parent category id, '' for every area — held by the page
+  /// (one memory per platform), reported back through [onCategoryChanged].
+  final String category;
+
+  /// Reports a category the swipe or the chips chose.
+  final ValueChanged<String> onCategoryChanged;
+
   @override
   ConsumerState<_PlatformAreas> createState() => _PlatformAreasState();
 }
 
 final class _PlatformAreasState extends ConsumerState<_PlatformAreas> {
-  /// The chosen parent category id, '' for every area.
-  String _category = '';
-
   /// Moves the category tab one step, wrapping at both ends; a swipe left
   /// goes forward, a swipe right back.
   void _stepCategory(List<(String, String)> categories, int delta) {
@@ -387,11 +415,11 @@ final class _PlatformAreasState extends ConsumerState<_PlatformAreas> {
     // A refresh can retire the stored category: step from '' then, as the
     // build's sanitize does — an unsanitized id indexes as -1 and the wrap
     // lands on an arbitrary chip.
-    final current = order.contains(_category) ? _category : '';
+    final current = order.contains(widget.category) ? widget.category : '';
     final index = order.indexOf(current);
     final next = order[(index + delta) % order.length];
     if (next == current) return;
-    setState(() => _category = next);
+    widget.onCategoryChanged(next);
     if (widget.scrollController?.hasClients ?? false) widget.scrollController!.jumpTo(0);
   }
 
@@ -431,7 +459,7 @@ final class _PlatformAreasState extends ConsumerState<_PlatformAreas> {
     final site = ref.watch(sitesProvider).getById(widget.platform);
     final platformName = site == null ? widget.platform : localizedSiteName(site);
     final inset = PageLayoutScope.insetOf(context);
-    final category = categories.any((entry) => entry.$1 == _category) ? _category : '';
+    final category = categories.any((entry) => entry.$1 == widget.category) ? widget.category : '';
     // A search reads the whole platform catalogue, not only the shown
     // category: the word names the area the viewer wants, wherever the
     // platform nests it.
@@ -526,7 +554,7 @@ final class _PlatformAreasState extends ConsumerState<_PlatformAreas> {
                     value: category,
                     semanticLabel: context.t.areas.categoriesFilter,
                     onChanged: (value) {
-                      setState(() => _category = value);
+                      widget.onCategoryChanged(value);
                       // A new category starts at its head, as the swipe's
                       // _stepCategory does — the storage-key restore would
                       // otherwise hand the new feed the old one's offset.
@@ -563,9 +591,12 @@ final class _PlatformAreasState extends ConsumerState<_PlatformAreas> {
             // feed, starting on its first page. The storage key around the
             // grid is what makes the kept controller honest: keepScrollOffset
             // restores only through a PageStorageKey on the attach path, and
-            // without one every platform switch lands back at the top.
+            // without one every platform switch lands back at the top. The
+            // category rides in the key, so a feed's offset answers to its
+            // own category — a jump the chips or the swipe made cannot
+            // overwrite the "all" feed's remembered place.
             child: KeyedSubtree(
-              key: PageStorageKey('areas-${widget.platform}'),
+              key: PageStorageKey('areas-${widget.platform}-$category'),
               child: PagedCardGrid<LiveArea>(
                 key: ValueKey('areas-${widget.platform}-$category-${searching ? query : ''}'),
                 scrollController: widget.scrollController,
@@ -691,19 +722,25 @@ final class _FollowedAreas extends ConsumerWidget {
           ),
         ),
         Expanded(
-          child: PagedCardGrid<LiveArea>(
-            items: followed.areas,
-            pageSize: _areaPageSize,
-            hasMore: false,
-            isLoading: false,
-            onLoadMore: () async {},
-            crossSpacing: settings.crossSpacing,
-            mainSpacing: settings.mainSpacing,
-            aspectRatio: areaCardAspectRatio(tileLayout),
-            cardExtent: tileLayout == AreaCardLayout.tile ? kAreaTileDesignWidth : null,
-            oneColumnWhenCompact: tileLayout == AreaCardLayout.row,
-            compactMainAxisExtent: tileLayout == AreaCardLayout.row ? kAreaRowDesignHeight : null,
-            itemBuilder: cardBuilder,
+          // The same storage key the catalogue grid keeps: flipping to the
+          // platform view and back restores the shelf's own place instead
+          // of always relanding on page 1.
+          child: KeyedSubtree(
+            key: const PageStorageKey('areas-followed'),
+            child: PagedCardGrid<LiveArea>(
+              items: followed.areas,
+              pageSize: _areaPageSize,
+              hasMore: false,
+              isLoading: false,
+              onLoadMore: () async {},
+              crossSpacing: settings.crossSpacing,
+              mainSpacing: settings.mainSpacing,
+              aspectRatio: areaCardAspectRatio(tileLayout),
+              cardExtent: tileLayout == AreaCardLayout.tile ? kAreaTileDesignWidth : null,
+              oneColumnWhenCompact: tileLayout == AreaCardLayout.row,
+              compactMainAxisExtent: tileLayout == AreaCardLayout.row ? kAreaRowDesignHeight : null,
+              itemBuilder: cardBuilder,
+            ),
           ),
         ),
       ],

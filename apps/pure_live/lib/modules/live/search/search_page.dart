@@ -94,7 +94,6 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
       // Re-entering the page shows the last search's results; the field then
       // names the words they answer to, instead of sitting empty under a
       // full screen of answers.
-      if (_field.text.isNotEmpty) return;
       final query = ref.read(searchProvider).query;
       if (query.isEmpty) return;
       // The field echoes programmatic text back through onChanged: seed the
@@ -195,6 +194,11 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
     }
     if (link != null && await _openLink(link, seq)) return;
     if (!mounted || seq != _submitSeq) return;
+    // A link the tools could not read (the ask failed, not "not a room")
+    // stops here: committing the address as a keyword would file it into
+    // the history and send every platform hunting for a literal URL. Only
+    // a resolution that answered falls through to the keyword search.
+    if (link != null && ref.read(linkToolProvider).failure != null) return;
     unawaited(ref.read(searchHistoryProvider.notifier).commit(word));
     // A fresh word speaks again about the platforms it loses, even when the
     // failure set matches one the viewer closed earlier.
@@ -537,12 +541,15 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
                           onPressed: () => unawaited(_openScope()),
                           child: Text(context.t.search.partialFailureScope),
                         ),
-                      DsButton.icon(
-                        variant: DsButtonVariant.ghost,
-                        size: DsSize.sm,
-                        semanticLabel: context.t.common.close,
-                        onPressed: () => setState(() => _dismissedFailures = failureKey),
-                        icon: const DsIcon(DsIcons.x, size: 16),
+                      DsTooltip(
+                        message: context.t.common.close,
+                        child: DsButton.icon(
+                          variant: DsButtonVariant.ghost,
+                          size: DsSize.sm,
+                          semanticLabel: context.t.common.close,
+                          onPressed: () => setState(() => _dismissedFailures = failureKey),
+                          icon: const DsIcon(DsIcons.x, size: 16),
+                        ),
                       ),
                     ],
                   ),
@@ -595,7 +602,17 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
             padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s4),
             child: DsPressable(
               onPressed: () => unawaited(_openScope()),
-              semanticLabel: context.t.search.scopeTitle,
+              // The label carries the sentence itself: a DsPressable label
+              // replaces the row's text for the reader, and this line's
+              // whole point is the words it holds — how many platforms
+              // still answer, who stays out.
+              semanticLabel: _scopeSentence(
+                context,
+                search,
+                scope: scope,
+                platformIds: allPlatformIds,
+                excluded: excluded,
+              ),
               builder: (context, states, _) {
                 final colors = DsTheme.colorsOf(context);
                 return Row(
@@ -1016,6 +1033,10 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
   }
 
   Future<bool> _openLink(String text, int seq) async {
+    // The failure toast's retry action outlives the page (the toast is the
+    // root overlay's): a tap after the search page left must not touch a
+    // disposed State's ref.
+    if (!mounted) return false;
     await ref.read(linkToolProvider.notifier).resolve(text);
     // A newer submit owns the page: this run's answer (room or failure
     // words) is not the viewer's business any more.
@@ -1516,9 +1537,18 @@ final class _AnchorCard extends StatelessWidget {
     final followers = AudienceFormat.format(anchor.followerCount);
     final introduction = (anchor.introduction ?? '').trim();
     final caption = theme.typography.caption.copyWith(color: colors.textSubtle);
+    // The card's label is the row read whole — name, live state, followers:
+    // a card-level label replaces the children's semantics (DsCard's label
+    // channel excludes the subtree), and whether the streamer is live is
+    // the one fact a results row exists to tell.
+    final label = [
+      anchor.name,
+      if (live) context.t.search.liveBadge else context.t.search.offlineBadge,
+      if (followers.isNotEmpty) followers,
+    ].join('，');
     return DsCard(
       onPressed: onOpen,
-      semanticLabel: anchor.name,
+      semanticLabel: label,
       style: const DsCardStyle(padding: EdgeInsets.zero),
       child: Align(
         alignment: AlignmentDirectional.centerStart,
@@ -1533,7 +1563,6 @@ final class _AnchorCard extends StatelessWidget {
                     ? null
                     : cachedImage(anchor.avatarUrl!, policy: ImageCachePolicies.avatar),
                 size: DsSize.lg,
-                semanticLabel: anchor.name,
               ),
               Expanded(
                 child: Column(
@@ -1566,17 +1595,23 @@ final class _AnchorCard extends StatelessWidget {
                     Row(
                       spacing: DsSpace.s6,
                       children: [
+                        // Both states flex the same way: a wide localized
+                        // word at huge text cannot push the follower count
+                        // off the row's edge (the room card's meta row keeps
+                        // its flex the same way).
                         if (live)
-                          DsBadge(
-                            status: DsStatus.danger,
-                            label: Text(context.t.search.liveBadge),
-                            // The offline word beside it wears the caption, so
-                            // the two states read at one size; the badge's own
-                            // height is a minimum and grows with large text.
-                            style: DsBadgeStyle(
-                              height: 18,
-                              padding: const EdgeInsets.symmetric(horizontal: 6),
-                              textStyle: theme.typography.caption.copyWith(fontWeight: FontWeight.w600),
+                          Flexible(
+                            child: DsBadge(
+                              status: DsStatus.danger,
+                              label: Text(context.t.search.liveBadge, maxLines: 1, overflow: TextOverflow.ellipsis),
+                              // The offline word beside it wears the caption, so
+                              // the two states read at one size; the badge's own
+                              // height is a minimum and grows with large text.
+                              style: DsBadgeStyle(
+                                height: 18,
+                                padding: const EdgeInsets.symmetric(horizontal: 6),
+                                textStyle: theme.typography.caption.copyWith(fontWeight: FontWeight.w600),
+                              ),
                             ),
                           )
                         else

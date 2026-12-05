@@ -2237,6 +2237,9 @@ class Translations$history$zh_CN {
 	/// zh-CN: '已清空 {count: int} 条观看记录'
 	String clearDone({required int count}) => '已清空 ${count} 条观看记录';
 
+	/// zh-CN: '该记录刚被重新观看，已保留'
+	String get staleKept => '该记录刚被重新观看，已保留';
+
 	/// zh-CN: '观看记录更改未保存，请重试。'
 	String get changeFailed => '观看记录更改未保存，请重试。';
 
@@ -15819,6 +15822,7 @@ extension on Translations {
 			'history.clearConfirmDesc' => ({required int count}) => '清空这 ${count} 条观看记录？不可撤销。',
 			'history.clearFilteredConfirmDesc' => ({required int count}) => '删除筛选出的 ${count} 条观看记录？不可撤销。',
 			'history.clearDone' => ({required int count}) => '已清空 ${count} 条观看记录',
+			'history.staleKept' => '该记录刚被重新观看，已保留',
 			'history.changeFailed' => '观看记录更改未保存，请重试。',
 			'history.limitSaved' => ({required int limit}) => '上限已设为 ${limit} 条',
 			'history.limitSavedUnlimited' => '观看记录已设为不设上限',
@@ -15994,9 +15998,9 @@ extension on Translations {
 			'hongguo.autoRetryStopped' => '已停止自动重试。可手动重试或切换清晰度。',
 			'hongguo.retryExhausted' => '已自动重试 3 次，仍无法播放。可手动重试或切换清晰度。',
 			'hongguo.waitingForNetwork' => '当前没有网络 · 联网后会自动接着播',
-			'hongguo.decoderLessons' => '设备解码记录',
 			_ => null,
 		} ?? switch (path) {
+			'hongguo.decoderLessons' => '设备解码记录',
 			'hongguo.decoderLessonsCount' => ({required Object count}) => '已记住 ${count} 条解码失败，选流时会跳过它们',
 			'hongguo.decoderLessonsEmpty' => '还没有解码失败记录，选流按平台声明',
 			'hongguo.decoderLessonsResetDesc' => ({required Object count}) => '将清除已记住的 ${count} 条解码失败记录，选流恢复按平台声明',
@@ -16508,9 +16512,9 @@ extension on Translations {
 			'music.uiSpectrumDesc' => '播放详情页舞台上的实时频谱',
 			'music.uiSpectrumStyle' => '频谱样式',
 			'music.uiSpectrumStyleDesc' => '柱状、圆形或波形；暂停、静音或没有声音时静止',
-			'music.spectrumStyleBars' => '柱状',
 			_ => null,
 		} ?? switch (path) {
+			'music.spectrumStyleBars' => '柱状',
 			'music.spectrumStyleCircle' => '圆形',
 			'music.spectrumStyleWave' => '波形',
 			'music.uiReset' => '恢复默认显示',
@@ -17022,9 +17026,9 @@ extension on Translations {
 			'music.eqFxPitch' => '升降调',
 			'music.eqFxPitchDesc' => 'asetrate 升降音高，atempo 补回节奏。',
 			'music.eqMeterTitle' => '响度电平表',
-			'music.eqAnalysis' => '响度探针',
 			_ => null,
 		} ?? switch (path) {
+			'music.eqAnalysis' => '响度探针',
 			'music.eqMeterNote' => '响度表（M=400ms 瞬时，S=3s 短期），不是 FFT 频谱——mpv 不提供原始频谱。',
 			'music.eqNodesTitle' => '参数均衡器',
 			'music.eqNodesAdd' => '添加节点',
@@ -17536,9 +17540,9 @@ extension on Translations {
 			'recorder.cacheBusy' => '有录制任务正在进行（可能在另一个窗口），缓存不会被清理或自动裁剪。',
 			'recorder.cacheOtherRoot' => '另有录制正在旧目录进行；本页的统计、清理与自动裁剪只针对当前目录。',
 			'recorder.searchHint' => '搜索任务与直播间',
-			'recorder.addTitle' => '添加录制',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.addTitle' => '添加录制',
 			'recorder.addBodyLive' => ({required String title}) => '「${title}」正在直播，立即开始录制？',
 			'recorder.addBodyOffline' => ({required String title}) => '「${title}」未开播，加入等待列表，开播后自动开始录制？',
 			'recorder.addStartNow' => '开始录制',
@@ -18050,9 +18054,9 @@ extension on Translations {
 			'settings.themeColorHexInvalid' => '请输入 6 位或 8 位十六进制颜色，例如 #2196F3。',
 			'settings.themeColorHue' => '色相',
 			'settings.themeColorSaturation' => '饱和度与明度',
-			'settings.seedBlue' => '蓝',
 			_ => null,
 		} ?? switch (path) {
+			'settings.seedBlue' => '蓝',
 			'settings.seedNavy' => '藏青',
 			'settings.seedGraphite' => '石墨',
 			'settings.seedOxblood' => '绛红',
@@ -18564,9 +18568,9 @@ extension on Translations {
 			'settings.videoSyncDisplayVdrop' => '显示时钟 + 视频丢帧',
 			'settings.videoSyncDisplayDesync' => '显示时钟 + 不同步',
 			'settings.videoSyncDesync' => '完全不同步（调试）',
-			'settings.interpolation' => '运动插帧',
 			_ => null,
 		} ?? switch (path) {
+			'settings.interpolation' => '运动插帧',
 			'settings.interpolationDesc' => '配合显示重采样，画面平移更顺滑。',
 			'settings.scaleKernel' => '缩放算法',
 			'settings.scaleKernelDesc' => '放大画面时的重采样算法。',
@@ -19078,9 +19082,9 @@ extension on Translations {
 			'settings.twitchLanguagesDesc' => '只显示所选语言的直播；不选则显示全部。',
 			'settings.twitchAllLanguages' => '全部语言',
 			'settings.twitchLegacyLanguages' => '中文 + 韩语',
-			'settings.twitchLanguagesHint' => '按主播语言过滤 Twitch 热门与分区目录。',
 			_ => null,
 		} ?? switch (path) {
+			'settings.twitchLanguagesHint' => '按主播语言过滤 Twitch 热门与分区目录。',
 			'settings.twitchLanguage_zh' => '中文',
 			'settings.twitchLanguage_en' => '英语',
 			'settings.twitchLanguage_ko' => '韩语',
@@ -19592,9 +19596,9 @@ extension on Translations {
 			'vod.pgcVariety' => '综艺',
 			'vod.pgcEmptyDescription' => '这个分类暂时没有内容。',
 			'vod.feedEmptyDescription' => '这里暂时没有视频，稍后再来看看。',
-			'vod.episodes' => '选集',
 			_ => null,
 		} ?? switch (path) {
+			'vod.episodes' => '选集',
 			'vod.following' => '已追',
 			'vod.pictureOnly' => '仅画面',
 			'vod.sort' => '排序',

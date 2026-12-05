@@ -286,14 +286,29 @@ final class _HistoryPageState extends ConsumerState<HistoryPage> {
                 ),
               ),
             ],
-            // The next block's placeholder: a row of the tile the block will
-            // show, so the end never reads as the list's end.
+            // The next block's placeholder: a row of the tiles the block
+            // will show — the grid's own measure, so the shapes line up
+            // with the rows above and the end never reads as the list's
+            // end (a full-width slab would not).
             if (moreInHand)
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, 0),
                 sliver: SliverToBoxAdapter(
                   child: DsShimmer(
-                    child: DsSkeleton(width: double.infinity, height: tileExtent),
+                    child: listRow || columns <= 1
+                        ? DsSkeleton(width: double.infinity, height: tileExtent)
+                        : SizedBox(
+                            height: tileExtent,
+                            child: Row(
+                              spacing: crossSpacing,
+                              children: [
+                                for (var i = 0; i < columns; i++)
+                                  const Expanded(
+                                    child: DsSkeleton(width: double.infinity, height: double.infinity),
+                                  ),
+                              ],
+                            ),
+                          ),
                   ),
                 ),
               ),
@@ -492,7 +507,7 @@ final class _HistoryPageState extends ConsumerState<HistoryPage> {
 
   /// Removes [room]'s record after asking; [watchedAt] is the moment the
   /// confirmed card carried, so a record watched again since stays — the
-  /// same guard the clear-all runs.
+  /// same guard the clear-all runs, and the toast says kept, not deleted.
   Future<void> _remove(LiveRoom room, DateTime watchedAt) async {
     if (_busy) return;
     final t = context.t;
@@ -505,15 +520,17 @@ final class _HistoryPageState extends ConsumerState<HistoryPage> {
       destructive: true,
     );
     if (!confirmed || !mounted) return;
-    await _runChange(
-      () => ref.read(historyProvider.notifier).remove(room.ref.identityKey, watchedShown: watchedAt),
-      done: t.history.deleteDone,
-    );
+    await _runChange(() async {
+      final removed = await ref.read(historyProvider.notifier).remove(room.ref.identityKey, watchedShown: watchedAt);
+      return removed ? (t.history.deleteDone, DsStatus.success) : (t.history.staleKept, DsStatus.warning);
+    });
   }
 
   /// Removes the records the page shows — all of them, or the filter's
   /// matches — after asking; the wording says which when a filter is
-  /// active.
+  /// active, and counts what actually left: a record watched again since
+  /// the page rendered stays (the moment guard), so the ask's count can
+  /// overshoot the truth.
   Future<void> _clear() async {
     if (_busy) return;
     final t = context.t;
@@ -533,7 +550,12 @@ final class _HistoryPageState extends ConsumerState<HistoryPage> {
       destructive: true,
     );
     if (!confirmed || !mounted) return;
-    await _runChange(() => ref.read(historyProvider.notifier).clear(shown), done: t.history.clearDone(count: count));
+    await _runChange(() async {
+      final removed = await ref.read(historyProvider.notifier).clear(shown);
+      if (removed == 0) return (t.history.staleKept, DsStatus.warning);
+      if (removed == count) return (t.history.clearDone(count: count), DsStatus.success);
+      return (t.history.clearDone(count: removed), DsStatus.warning);
+    });
   }
 
   /// The settings button opens the cap's dialog — how many records the
@@ -569,14 +591,17 @@ final class _HistoryPageState extends ConsumerState<HistoryPage> {
     );
   }
 
-  /// Runs [change] once at a time, then says it worked or that it failed.
-  Future<void> _runChange(Future<void> Function() change, {required String done}) async {
+  /// Runs [change] once at a time, then says how it landed: [change]
+  /// answers the toast's own words and status, so a guard that skipped the
+  /// write (the record moved on in another window) does not read as a
+  /// success over a record still standing.
+  Future<void> _runChange(Future<(String, DsStatus)> Function() change) async {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      await change();
+      final (title, status) = await change();
       if (!mounted) return;
-      showDsToast(context: context, title: done, status: DsStatus.success);
+      showDsToast(context: context, title: title, status: status);
     } on Object {
       if (!mounted) return;
       showDsToast(context: context, title: context.t.history.changeFailed, status: DsStatus.danger);
@@ -725,12 +750,15 @@ final class _Header extends ConsumerWidget {
             Expanded(child: count),
             if (!narrow) ...[
               const LayoutToggle(),
-              DsButton.icon(
-                variant: DsButtonVariant.secondary,
-                size: DsSize.sm,
-                semanticLabel: t.history.refresh,
-                onPressed: busy || total == 0 ? null : onRefresh,
-                icon: const DsIcon(DsIcons.refreshCw, size: 16),
+              DsTooltip(
+                message: t.history.refresh,
+                child: DsButton.icon(
+                  variant: DsButtonVariant.secondary,
+                  size: DsSize.sm,
+                  semanticLabel: t.history.refresh,
+                  onPressed: busy || total == 0 ? null : onRefresh,
+                  icon: const DsIcon(DsIcons.refreshCw, size: 16),
+                ),
               ),
               filter,
               DsButton(
@@ -772,7 +800,16 @@ final class _DayHeader extends StatelessWidget {
     return Row(
       spacing: DsSpace.s8,
       children: [
-        Text(label, style: theme.typography.labelStrong.copyWith(color: colors.text)),
+        // Flexed so a long localized day name (or very large text) cannot
+        // push the count badge off the row's edge.
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.typography.labelStrong.copyWith(color: colors.text),
+          ),
+        ),
         DsBadge(label: Text('$count'), dot: false),
       ],
     );
@@ -909,15 +946,18 @@ final class _FilterPanelState extends State<_FilterPanel> {
   }
 }
 
-/// The moment a record was watched, as a clock on today's records and a
-/// short date otherwise.
+/// The moment a record was watched, as a clock on today's records, a short
+/// date on this year's, and the year on an older one — last December's
+/// row must not read as if it were last week's.
 String _watchClock(DateTime time) {
   final local = time.toLocal();
   final now = DateTime.now();
   String two(int value) => value.toString().padLeft(2, '0');
   final clock = '${two(local.hour)}:${two(local.minute)}';
   final sameDay = local.year == now.year && local.month == now.month && local.day == now.day;
-  return sameDay ? clock : '${two(local.month)}-${two(local.day)}';
+  if (sameDay) return clock;
+  if (local.year != now.year) return '${local.year}-${two(local.month)}-${two(local.day)}';
+  return '${two(local.month)}-${two(local.day)}';
 }
 
 /// A word handed to the history page's filter from outside (the toolbar's

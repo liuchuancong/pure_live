@@ -5,11 +5,10 @@ import 'package:live_sites/live_sites.dart';
 import 'package:live_storage/live_storage.dart';
 import 'package:pure_live/app/app.dart';
 
-/// How many watch records the history keeps; the oldest leave first.
-const int kHistoryLimit = 500;
-
-/// The rooms the viewer watched, newest first, capped at
-/// [kHistoryLimit].
+/// The rooms the viewer watched, newest first, capped at the settings
+/// surface's choice ([HistoryLimitController.fallback] before one is
+/// stored) — one fact, one constant: the cap the repository trims to and
+/// the cap the settings page opens on read from the same place.
 ///
 /// A watch record is the room as it was last seen plus the moment the
 /// viewing ended; watching again moves the record to the top (it does not
@@ -45,7 +44,7 @@ final class HistoryRepository {
   /// the stored entry moves to the top with the room as it was last seen
   /// and the new moment. A stored row that no longer parses is replaced
   /// whole rather than merged.
-  Future<void> record(LiveRoom room, DateTime at, {int limit = kHistoryLimit}) {
+  Future<void> record(LiveRoom room, DateTime at, {int limit = HistoryLimitController.fallback}) {
     final key = room.ref.identityKey;
     final stored = store.get(key);
     final previous = stored == null ? null : _roomOf(stored);
@@ -56,7 +55,7 @@ final class HistoryRepository {
 
   /// Applies the cap now: a lowered limit takes effect on save, not on the
   /// next watch.
-  Future<void> trim({int? limit}) => _trim(limit ?? kHistoryLimit);
+  Future<void> trim({int? limit}) => _trim(limit ?? HistoryLimitController.fallback);
 
   /// Replaces every stored record [rooms] carries with its fresher read,
   /// in one write: a refresh pass is one broadcast, not one per record.
@@ -81,31 +80,30 @@ final class HistoryRepository {
     if (updates.isNotEmpty) await store.putAll(updates);
   }
 
-  /// Drops the record behind [identityKey]; a room never watched is a
-  /// no-op. [watchedShown] is the moment the card the viewer confirmed on
-  /// carried: a record watched again since then has moved on, and the
-  /// version the viewer was looking at is not theirs to delete (the clear
-  /// rule below; another window's write lands between the render and the
-  /// confirm).
-  Future<void> remove(String identityKey, {DateTime? watchedShown}) async {
-    if (watchedShown == null) {
-      await store.delete(identityKey);
-      return;
-    }
+  /// Drops the record behind [identityKey]; answers whether it left.
+  /// A room never watched is a no-op. [watchedShown] is the moment the
+  /// card the viewer confirmed on carried: a record watched again since
+  /// then has moved on, and the version the viewer was looking at is not
+  /// theirs to delete (the clear rule below; another window's write lands
+  /// between the render and the confirm) — the guard answers false and
+  /// the page's toast says the record stays, not that it left.
+  Future<bool> remove(String identityKey, {required DateTime watchedShown}) async {
     final stored = store.get(identityKey);
-    if (stored == null) return;
-    if (_watchedAt(stored).toUtc() != watchedShown.toUtc()) return;
+    if (stored == null) return false;
+    if (_watchedAt(stored).toUtc() != watchedShown.toUtc()) return false;
     await store.delete(identityKey);
+    return true;
   }
 
   /// Drops the records of [shown] — what the page displayed when the user
   /// chose clear, moments included: an entry watched again since then has
   /// moved on, and the version the viewer was looking at is not theirs to
   /// delete (another window's RPC write lands between the render and the
-  /// confirm). The moments compare as instants: the page holds them in the
-  /// viewer's timezone, the store keeps UTC, and the same moment answers
-  /// both.
-  Future<void> clear(Iterable<(LiveRoom, DateTime)> shown) async {
+  /// confirm). Answers how many actually left, so the toast counts the
+  /// removal, not the ask. The moments compare as instants: the page
+  /// holds them in the viewer's timezone, the store keeps UTC, and the
+  /// same moment answers both.
+  Future<int> clear(Iterable<(LiveRoom, DateTime)> shown) async {
     final stale = <String>[];
     for (final (room, watchedAt) in shown) {
       final key = room.ref.identityKey;
@@ -115,6 +113,7 @@ final class HistoryRepository {
       stale.add(key);
     }
     if (stale.isNotEmpty) await store.deleteAll(stale);
+    return stale.length;
   }
 
   /// Keeps the newest [limit] records; a cap of zero or less is the 不设上限
@@ -309,18 +308,19 @@ class HistoryController extends Notifier<HistoryState> {
 
   /// Drops one record: [watchedShown] is the moment the confirmed card
   /// carried; a record watched again since then stays (the clear rule).
-  Future<void> remove(String identityKey, {DateTime? watchedShown}) async {
+  /// Answers whether it left, so the page can say so.
+  Future<bool> remove(String identityKey, {required DateTime watchedShown}) {
     final repository = ref.read(historyRepositoryProvider).value;
-    if (repository == null) return;
-    await repository.remove(identityKey, watchedShown: watchedShown);
+    if (repository == null) return Future<bool>.value(false);
+    return repository.remove(identityKey, watchedShown: watchedShown);
   }
 
   /// Drops the records the page showed, moments included: a record watched
-  /// again since the page rendered stays.
-  Future<void> clear(Iterable<(LiveRoom, DateTime)> shown) async {
+  /// again since the page rendered stays. Answers how many left.
+  Future<int> clear(Iterable<(LiveRoom, DateTime)> shown) {
     final repository = ref.read(historyRepositoryProvider).value;
-    if (repository == null) return;
-    await repository.clear(shown);
+    if (repository == null) return Future<int>.value(0);
+    return repository.clear(shown);
   }
 }
 
