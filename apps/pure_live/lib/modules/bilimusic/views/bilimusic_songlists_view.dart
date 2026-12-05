@@ -213,12 +213,18 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
 
   /// A row built near the list's tail is the ask for the next page: it
   /// loads under the thumb, and the footer button keeps only the wait.
+  /// A failed append keeps its door open for the footer's manual retry,
+  /// but must not re-arm this ask — the tail rows rebuild right after the
+  /// failure lands, and an ungated ask would turn one bad page into an
+  /// unattended retry loop (the footer button is how it comes back).
   /// The ask defers past the frame — a build may not mark itself dirty.
   void _askForNextRemotePage(_RemoteSource source, int index) {
-    if (!_remoteHasMore || _remoteLoading || !identical(_openRemote, source)) return;
+    if (!_remoteHasMore || _remoteLoading || _remoteError != null || !identical(_openRemote, source)) return;
     if (index < _remoteItems.length - 4) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_remoteHasMore || _remoteLoading || !identical(_openRemote, source)) return;
+      if (!mounted || !_remoteHasMore || _remoteLoading || _remoteError != null || !identical(_openRemote, source)) {
+        return;
+      }
       unawaited(_loadRemotePage(source, _remotePage + 1, fresh: false));
     });
   }
@@ -907,16 +913,38 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
                         final idx = i - 1;
                         _askForNextRemotePage(source, idx);
                         if (idx >= _remoteItems.length) {
+                          // A mid-scroll page that failed says so where the
+                          // next page would have appeared, with the retry in
+                          // the same button — the discover search footer's
+                          // grammar; an idle "load more" would read as
+                          // nothing having happened.
+                          final failed = !_remoteLoading && _remoteError != null;
                           return Padding(
                             padding: const EdgeInsets.symmetric(vertical: DsSpace.s16),
                             child: Center(
-                              child: DsButton(
-                                variant: DsButtonVariant.secondary,
-                                size: DsSize.sm,
-                                onPressed: _remoteLoading
-                                    ? null
-                                    : () => unawaited(_loadRemotePage(source, _remotePage + 1, fresh: false)),
-                                child: _remoteLoading ? const DsSpinner() : Text(t.bilimusic.loadMore),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                spacing: DsSpace.s8,
+                                children: [
+                                  if (failed)
+                                    Text(
+                                      _remoteError!,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.center,
+                                      style: DsTheme.of(context).typography.caption.copyWith(color: colors.textMuted),
+                                    ),
+                                  DsButton(
+                                    variant: DsButtonVariant.secondary,
+                                    size: DsSize.sm,
+                                    onPressed: _remoteLoading
+                                        ? null
+                                        : () => unawaited(_loadRemotePage(source, _remotePage + 1, fresh: false)),
+                                    child: _remoteLoading
+                                        ? const DsSpinner()
+                                        : Text(failed ? t.common.retry : t.bilimusic.loadMore),
+                                  ),
+                                ],
                               ),
                             ),
                           );

@@ -1012,6 +1012,7 @@ class _Translations$hongguo$en extends Translations$hongguo$zh_CN {
 	@override String get backToEpisodes => 'Back to episodes';
 	@override String get stopAutoRetry => 'Stop auto-retry';
 	@override String autoRetry({required Object attempt, required Object seconds}) => 'Retrying ${attempt}/3 in ${seconds}s';
+	@override String get autoRetryStopped => 'Auto-retry stopped. Retry by hand or pick a lower quality.';
 	@override String get retryExhausted => 'Three automatic retries did not help. Retry by hand or pick a lower quality.';
 	@override String get waitingForNetwork => 'No network right now · playback resumes where it stopped once it is back';
 	@override String get decoderLessons => 'Decoder notes';
@@ -6225,12 +6226,13 @@ extension on TranslationsEn {
 			'hongguo.backToEpisodes' => 'Back to episodes',
 			'hongguo.stopAutoRetry' => 'Stop auto-retry',
 			'hongguo.autoRetry' => ({required Object attempt, required Object seconds}) => 'Retrying ${attempt}/3 in ${seconds}s',
+			'hongguo.autoRetryStopped' => 'Auto-retry stopped. Retry by hand or pick a lower quality.',
 			'hongguo.retryExhausted' => 'Three automatic retries did not help. Retry by hand or pick a lower quality.',
 			'hongguo.waitingForNetwork' => 'No network right now · playback resumes where it stopped once it is back',
 			'hongguo.decoderLessons' => 'Decoder notes',
-			'hongguo.decoderLessonsCount' => ({required Object count}) => '${count} decode failures remembered; those renditions are skipped',
 			_ => null,
 		} ?? switch (path) {
+			'hongguo.decoderLessonsCount' => ({required Object count}) => '${count} decode failures remembered; those renditions are skipped',
 			'hongguo.decoderLessonsEmpty' => 'No decode failures yet; the ladder follows the platform\'s claims',
 			'hongguo.decoderLessonsResetDesc' => ({required Object count}) => 'Drops the ${count} decode failures remembered; the ladder follows the platform\'s claims again',
 			'hongguo.decoderResetDone' => ({required Object count}) => 'Cleared ${count} decoder notes',
@@ -6742,9 +6744,9 @@ extension on TranslationsEn {
 			'music.uiSpectrumStyle' => 'Spectrum style',
 			'music.uiSpectrumStyleDesc' => 'Bars, a ring, or a wave; still while paused, muted, or silent',
 			'music.spectrumStyleBars' => 'Bars',
-			'music.spectrumStyleCircle' => 'Ring',
 			_ => null,
 		} ?? switch (path) {
+			'music.spectrumStyleCircle' => 'Ring',
 			'music.spectrumStyleWave' => 'Wave',
 			'music.uiReset' => 'Reset display',
 			'music.uiResetDesc' => 'Show every interface element turned off above again',
@@ -7256,9 +7258,9 @@ extension on TranslationsEn {
 			'music.eqFxPitchDesc' => 'asetrate shifts the pitch, atempo pays the tempo back.',
 			'music.eqMeterTitle' => 'Loudness meter',
 			'music.eqAnalysis' => 'Loudness probe',
-			'music.eqMeterNote' => 'Loudness level meter (M = 400 ms momentary, S = 3 s short-term), not an FFT spectrum — mpv exposes no raw spectrum.',
 			_ => null,
 		} ?? switch (path) {
+			'music.eqMeterNote' => 'Loudness level meter (M = 400 ms momentary, S = 3 s short-term), not an FFT spectrum — mpv exposes no raw spectrum.',
 			'music.eqNodesTitle' => 'Parametric EQ',
 			'music.eqNodesAdd' => 'Add node',
 			'music.eqNodeFrequency' => 'Frequency',
@@ -7770,9 +7772,9 @@ extension on TranslationsEn {
 			'recorder.cacheOtherRoot' => 'A take is still writing to the old folder; this page\'s size, clear and automatic trimming cover the current folder only.',
 			'recorder.searchHint' => 'Search tasks and rooms',
 			'recorder.addTitle' => 'Add recording',
-			'recorder.addBodyLive' => ({required String title}) => '“${title}” is live. Start recording now?',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.addBodyLive' => ({required String title}) => '“${title}” is live. Start recording now?',
 			'recorder.addBodyOffline' => ({required String title}) => '“${title}” is offline. Add it to the waiting list and record once it goes live?',
 			'recorder.addStartNow' => 'Start recording',
 			'recorder.addArm' => 'Add to waiting',
@@ -8284,9 +8286,9 @@ extension on TranslationsEn {
 			'settings.themeColorHue' => 'Hue',
 			'settings.themeColorSaturation' => 'Saturation and brightness',
 			'settings.seedBlue' => 'Blue',
-			'settings.seedNavy' => 'Navy',
 			_ => null,
 		} ?? switch (path) {
+			'settings.seedNavy' => 'Navy',
 			'settings.seedGraphite' => 'Graphite',
 			'settings.seedOxblood' => 'Oxblood',
 			'settings.seedForest' => 'Forest',
@@ -8798,9 +8800,9 @@ extension on TranslationsEn {
 			'settings.interpolation' => 'Motion interpolation',
 			'settings.interpolationDesc' => 'With display resampling, pans look smoother.',
 			'settings.scaleKernel' => 'Scale kernel',
-			'settings.scaleKernelDesc' => 'Resampler used when upscaling the picture.',
 			_ => null,
 		} ?? switch (path) {
+			'settings.scaleKernelDesc' => 'Resampler used when upscaling the picture.',
 			'settings.scaleLanczos' => 'Lanczos (balanced)',
 			'settings.scaleEwaLanczosSharp' => 'EWA Lanczos Sharp (sharpest, heavy)',
 			'settings.scaleEwaLanczos4Sharpest' => 'EWA Lanczos 4 Sharpest (with interpolation)',
@@ -9312,9 +9314,9 @@ extension on TranslationsEn {
 			'settings.twitchLanguagesHint' => 'Filter the Twitch popular and category directories by broadcaster language.',
 			'settings.twitchLanguage_zh' => 'Chinese',
 			'settings.twitchLanguage_en' => 'English',
-			'settings.twitchLanguage_ko' => 'Korean',
 			_ => null,
 		} ?? switch (path) {
+			'settings.twitchLanguage_ko' => 'Korean',
 			'settings.twitchLanguage_ja' => 'Japanese',
 			'settings.twitchLanguage_es' => 'Spanish',
 			'settings.twitchLanguage_pt' => 'Portuguese',
@@ -9826,9 +9828,9 @@ extension on TranslationsEn {
 			'vod.pictureOnly' => 'Picture only',
 			'vod.sort' => 'Sort',
 			'vod.sortTotalrank' => 'Relevance',
-			'vod.sortClick' => 'Most played',
 			_ => null,
 		} ?? switch (path) {
+			'vod.sortClick' => 'Most played',
 			'vod.sortPubdate' => 'Newest',
 			'vod.sortDm' => 'Most danmaku',
 			'vod.sortStow' => 'Most favourited',

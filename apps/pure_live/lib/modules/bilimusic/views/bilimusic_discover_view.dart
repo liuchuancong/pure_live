@@ -230,11 +230,15 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
 
   /// A row built near the list's tail is the ask for the next page: it
   /// loads under the thumb, and the footer button keeps only the wait.
+  /// A failed append keeps its door open for the footer's manual retry,
+  /// but must not re-arm this ask — the tail rows rebuild right after the
+  /// failure lands, and an ungated ask would turn one bad page into an
+  /// unattended retry loop (the footer button is how it comes back).
   /// The ask defers past the frame — a build may not mark itself dirty.
   void _askForNextSearchPage(int hitIndex) {
-    if (!_hasMore || _searching || hitIndex < _hits.length - 4) return;
+    if (!_hasMore || _searching || _searchError != null || hitIndex < _hits.length - 4) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_hasMore || _searching) return;
+      if (!mounted || !_hasMore || _searching || _searchError != null) return;
       unawaited(_loadSearchPage(_searchPage + 1, fresh: false, gen: _searchGen));
     });
   }
@@ -350,12 +354,29 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
             DsButton(
               variant: DsButtonVariant.ghost,
               size: DsSize.sm,
-              leading: const DsIcon(DsIcons.refresh, size: 14),
+              // The skeleton only covers an empty wall; a refresh over the
+              // loaded one still has to say it is running.
+              leading: _picksLoading
+                  ? const SizedBox(width: 14, height: 14, child: DsSpinner())
+                  : const DsIcon(DsIcons.refresh, size: 14),
               onPressed: _picksLoading ? null : () => unawaited(_loadPicks(page: _feedPage >= 10 ? 1 : _feedPage + 1)),
               child: Text(t.bilimusic.discoverRefresh),
             ),
           ],
         ),
+        // A refresh that failed over a loaded wall must not pass for a dead
+        // tap: the caption names the failure and the refresh button above
+        // doubles as the retry (it re-asks the page that failed).
+        if (_picksError != null && _picks.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: DsSpace.s8),
+            child: Text(
+              _picksError!,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: DsTheme.of(context).typography.caption.copyWith(color: DsTheme.colorsOf(context).textMuted),
+            ),
+          ),
         const SizedBox(height: DsSpace.s12),
         if (_picksLoading && _picks.isEmpty)
           const Padding(

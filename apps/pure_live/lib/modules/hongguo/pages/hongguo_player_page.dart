@@ -163,6 +163,12 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
   /// rather than at its first; a range button takes the page over.
   int? _episodesGroup;
   bool _loading = true;
+
+  /// Whether a detail read is already out: the in-flight gate the double-
+  /// tapped retry needs. It cannot be `_loading` itself — that field starts
+  /// true so the first paint is the skeleton, and a gate on it would turn
+  /// the first (and only automatic) load away forever.
+  bool _loadInFlight = false;
   bool _opening = false;
   bool _disposed = false;
   bool _finished = false;
@@ -573,7 +579,8 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     // One detail read at a time: a double-tapped retry would run two reads
     // whose state writes interleave (the same guard `_openEpisode` keeps
     // with `_opening`, this one just arrives earlier in the chain).
-    if (_loading) return;
+    if (_loadInFlight) return;
+    _loadInFlight = true;
     _stopWaiting();
     setState(() {
       _loading = true;
@@ -586,6 +593,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
       setState(() {
         _detail = detail;
         _loading = false;
+        _loadInFlight = false;
       });
       final episodes = detail.episodes;
       if (episodes.isEmpty) return;
@@ -600,6 +608,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
       if (!mounted || _disposed) return;
       setState(() {
         _loading = false;
+        _loadInFlight = false;
         _error = hongguoFailureText(error);
       });
     }
@@ -962,6 +971,11 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
   /// label once a minute and stops playback when its turn comes.
   void _setSleep({int? minutes, int? episodes}) {
     _cancelRecovery();
+    // The cancelled retry must stop advertising itself: the failure overlay
+    // reads `_autoRecovery`'s countdown, and with the timer gone a kept flag
+    // would show a count that never counts down (the sleep stop's own
+    // `_autoRecovery = false`, applied here at arming time).
+    _autoRecovery = false;
     if (minutes == null && episodes == null) {
       _sleep.cancel();
     } else if (minutes != null) {
@@ -1085,7 +1099,11 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
   /// A finished episode leads to the next one; the last one stands on its
   /// final frame with its progress marked complete.
   Future<void> _handleFinished() async {
-    if (_finished) return;
+    // The handle is reused across episodes, so a `completed` that lands
+    // inside a switch belongs to the outgoing source: `_episode` already
+    // names the one the viewer asked for, and acting here would advance
+    // past the pick instead of it. The switch's own completion re-fires.
+    if (_finished || _opening || _pendingEpisode != null) return;
     _finished = true;
     _saveProgress(force: true, completed: true);
     // An episode's end is the sleep timer's turn to count: one that asks to
@@ -2757,6 +2775,10 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                                     style: theme.typography.body.copyWith(color: colors.text),
                                   ),
                                   Text(
+                                    // Three states, three truths: the wait,
+                                    // the live countdown — and a stop the
+                                    // viewer asked for is not the exhausted
+                                    // budget the third line used to claim.
                                     _waitingForNetwork
                                         ? t.hongguo.waitingForNetwork
                                         : _autoRecovery
@@ -2764,6 +2786,8 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                                             attempt: _recovery.attempts + 1,
                                             seconds: (_recovery.delay?.inMilliseconds ?? 0) ~/ 1000,
                                           )
+                                        : _recovery.remaining
+                                        ? t.hongguo.autoRetryStopped
                                         : t.hongguo.retryExhausted,
                                     textAlign: TextAlign.center,
                                     style: theme.typography.caption.copyWith(color: colors.textMuted),
@@ -2794,7 +2818,13 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                                         variant: DsButtonVariant.ghost,
                                         onPressed: () {
                                           if (!immersive) {
-                                            if (Navigator.of(context).canPop()) Navigator.of(context).pop();
+                                            // `_leave` over the non-window
+                                            // modes is pop-or-home: a
+                                            // cold-start deep link can land
+                                            // on the player as the router's
+                                            // only entry, and a stranded
+                                            // viewer must still get out.
+                                            _leave();
                                             return;
                                           }
                                           unawaited(
@@ -3978,7 +4008,18 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
   void _toggleControls() {
     if (_controlsVisible) {
       _hideTimer?.cancel();
-      setState(() => _controlsVisible = false);
+      // Taking the chrome down takes the catalogue with it: the panel has no
+      // dismiss scrim and the pointer never leaves it on touch/TV, so a kept
+      // `_openPanel` would resurrect the stale catalogue on the next wake and
+      // pin `_scheduleHide` forever (the lock's own stand-down rule).
+      if (_openPanel != null) {
+        _hoverTimer?.cancel();
+        _leaveTimer?.cancel();
+      }
+      setState(() {
+        _controlsVisible = false;
+        _openPanel = null;
+      });
     } else {
       _wake();
     }

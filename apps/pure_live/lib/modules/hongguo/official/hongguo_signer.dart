@@ -3,7 +3,7 @@
 // is adjusted until the branch lands there, exactly as the reference does.
 // 32-bit integer arithmetic is kept in the unsigned 0x00000000–0xFFFFFFFF
 // domain; every operation masks back into it.
-import 'dart:convert' show base64Decode, base64Encode, utf8;
+import 'dart:convert' show base64Encode, utf8;
 import 'dart:math' as math;
 import 'dart:typed_data' show ByteData, Endian, Uint8List;
 import 'dart:typed_data' show BytesBuilder;
@@ -713,10 +713,8 @@ Uint8List hongguoAesCbc(Uint8List key, Uint8List iv, Uint8List data, {required b
 }
 
 /// Decodes the reference's base64 (URL-safe tolerated).
-Uint8List hongguoDecode64(String value) {
-  final buffer = StringBuffer(value.replaceAll('-', '+').replaceAll('_', '/'));
-  while (buffer.length % 4 != 0) {
-    buffer.write('=');
-  }
-  return base64Decode(buffer.toString());
-}
+///
+/// One spelling of the rule lives in the vendor, which this signer already
+/// imports — the copy here had drifted nothing yet, but two byte-identical
+/// decoders were two chances to.
+Uint8List hongguoDecode64(String value) => HongguoVendor.decode64(value);

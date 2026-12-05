@@ -144,7 +144,13 @@ final class _HongguoPageState extends ConsumerState<HongguoPage> {
               switchInCurve: Curves.easeOutCubic,
               switchOutCurve: Curves.easeInCubic,
               child: KeyedSubtree(
-                key: ValueKey(_view),
+                // PageStorageKey is a ValueKey, so the switcher animates on
+                // the same identities — and the kept scroll offset finds its
+                // bucket again: a home→find→home round-trip comes back where
+                // it left, the way the vod feed and the areas page hold
+                // theirs (a genre switch re-asks from an empty feed, whose
+                // clamp lands the grid back at its head).
+                key: PageStorageKey(_view),
                 child: switch (_view) {
                   HongguoView.home => const _HomeView(),
                   HongguoView.find => const _FindView(),
@@ -1385,7 +1391,10 @@ final class _HistoryViewState extends ConsumerState<_HistoryView> {
                       _managing = false;
                       _selected.clear();
                     });
-                    if (account && ref.read(hongguoAccountProvider).signedIn && cloud.items.isEmpty && !cloud.loading) {
+                    // A read that answered empty does not ask again on every
+                    // visit back — the favorites tab's same gate, via the
+                    // shelf's own read flag.
+                    if (account && ref.read(hongguoAccountProvider).signedIn && !cloud.read && !cloud.loading) {
                       unawaited(ref.read(hongguoAccountHistoryProvider.notifier).refresh());
                     }
                   },
@@ -1664,12 +1673,13 @@ final class _ReservationsViewState extends ConsumerState<_ReservationsView> {
     });
   }
 
-  /// Reads the account's reservations when nothing is in hand and no read is
-  /// running; the provider keeps what a rebuilt page would re-ask.
+  /// Reads the account's reservations when no read has answered and none is
+  /// running; the provider keeps what a rebuilt page would re-ask, and a
+  /// read that answered empty does not ask again (the shelves' read flag).
   void _readIfNeeded() {
     if (!ref.read(hongguoAccountProvider).signedIn) return;
     final state = ref.read(hongguoReservationsProvider);
-    if (state.loading || state.online.isNotEmpty || state.upcoming.isNotEmpty) return;
+    if (state.loading || state.read) return;
     unawaited(ref.read(hongguoReservationsProvider.notifier).refresh());
   }
 

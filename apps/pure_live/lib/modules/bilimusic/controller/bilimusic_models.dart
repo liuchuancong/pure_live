@@ -64,18 +64,6 @@ final class BiliSong {
   /// The row's name: `P2 · 后半` when the archive has several parts.
   String get displayTitle => partCount > 1 ? 'P$partIndex · $title' : title;
 
-  /// A copy with the named fields replaced.
-  BiliSong copyWith({int? cid, String? title, String? up, String? cover, int? durationMs}) => BiliSong(
-    bvid: bvid,
-    cid: cid ?? this.cid,
-    partIndex: partIndex,
-    partCount: partCount,
-    title: title ?? this.title,
-    up: up ?? this.up,
-    cover: cover ?? this.cover,
-    durationMs: durationMs ?? this.durationMs,
-  );
-
   Map<String, Object?> toJson() => {
     'bvid': bvid,
     'cid': cid,
@@ -150,10 +138,6 @@ final class BiliRecord {
 
   /// When it was last played (epoch milliseconds).
   final int atMs;
-
-  /// A copy with the named fields replaced.
-  BiliRecord copyWith({int? positionMs, int? atMs}) =>
-      BiliRecord(song: song, positionMs: positionMs ?? this.positionMs, atMs: atMs ?? this.atMs);
 
   Map<String, Object?> toJson() => {'song': song.toJson(), 'positionMs': positionMs, 'atMs': atMs};
 }

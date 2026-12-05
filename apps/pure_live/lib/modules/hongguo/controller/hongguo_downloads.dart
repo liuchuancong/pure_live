@@ -496,8 +496,13 @@ final class HongguoDownloadsController extends Notifier<List<HongguoDownloadItem
       if (_dropping.contains(vid) || _pendingDrops.contains(vid)) {
         return (outcome: HongguoDownloadEnqueue.duplicate, error: null);
       }
-      if (existing != null) {
-        _items[_items.indexOf(existing)] = item;
+      // The row may have been replaced while the create ran (a retry timer
+      // or a resume swaps failed rows out); look it up again by id — a stale
+      // identity would make indexOf miss and turn this enqueue into a bogus
+      // "failed" verdict.
+      final at = _items.indexWhere((row) => row.id == vid);
+      if (at >= 0) {
+        _items[at] = item;
       } else {
         _items.add(item);
       }
@@ -1075,6 +1080,9 @@ final class HongguoDownloadsController extends Notifier<List<HongguoDownloadItem
   /// row still has automatic retries left. A hand retry starts the budget
   /// over: that is a new instruction, not a continuation.
   void _scheduleRetry(String id) {
+    // Reached from the run's error unwind too; a container that died there
+    // must not turn the retry arming into an UnmountedRefException.
+    if (!ref.mounted) return;
     final limit = ref.read(hongguoDownloadRetryProvider);
     if (limit <= 0) return;
     final current = _items.where((row) => row.id == id).firstOrNull;

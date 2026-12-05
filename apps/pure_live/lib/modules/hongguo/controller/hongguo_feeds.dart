@@ -432,6 +432,9 @@ final class HongguoSearchController extends Notifier<HongguoSearchState> {
   Future<void> search(String query, {HongguoGenre genre = HongguoGenre.shortPlay}) {
     final word = query.trim();
     _suggestTimer?.cancel();
+    // A suggestion ask already in flight belongs to the old typing; its late
+    // answer must not land its words under the query now being committed.
+    _suggestGeneration++;
     if (word.isEmpty) {
       _generation++;
       state = _searchState(history: state.history);

@@ -415,6 +415,10 @@ final class BiliMusicEqQuickSheet extends ConsumerWidget {
           DsSlider(
             value: amount.clamp(0.0, 1.0),
             semanticLabel: label,
+            // The readout beside the row speaks dB; so must the slider —
+            // without it a reader hears a bare 0..1 fraction (music EQ's
+            // semanticFormatter convention).
+            semanticFormatter: (value) => '+${(value * 6).toStringAsFixed(1)} dB',
             onChanged: eq.enabled && enabled ? onAmount : null,
           ),
         ],

@@ -55,6 +55,10 @@ final class HongguoAccountState {
 /// Base, not final: a test substitutes a memory state, since neither the
 /// store nor the transport runs under the widget test's clock.
 base class HongguoAccountController extends Notifier<HongguoAccountState> {
+  /// Monotonic session token: every sign-in and sign-out bumps it, so a
+  /// session write that was in flight when the session moved stays dead.
+  int _sessionEpoch = 0;
+
   @override
   HongguoAccountState build() {
     final stored = _readStored();
@@ -102,11 +106,16 @@ base class HongguoAccountController extends Notifier<HongguoAccountState> {
   /// A fresh QR confirmation to settle: the website login's cookie becomes
   /// the account credentials, on a device identity of its own.
   Future<void> signIn(HongguoWebLogin login) async {
+    final epoch = ++_sessionEpoch;
     state = const HongguoAccountState(loading: true);
     try {
       final cookie = await login.credentials();
       final credentials = HongguoCredentials(cookie: cookie);
       final profile = await ref.read(hongguoAccountClientProvider).profile(credentials);
+      // A sign-out (or another sign-in) settling while this one ran owns the
+      // state and the storage; the late answer must not sign the viewer back
+      // in — the same rule refreshProfile's identity checks enforce for reads.
+      if (!ref.mounted || epoch != _sessionEpoch) return;
       state = HongguoAccountState(credentials: credentials, profile: profile);
       try {
         unawaited(StoragePrefs.setString(_kCredentialsKey, credentials.toJson()).catchError((Object _) => false));
@@ -115,12 +124,16 @@ base class HongguoAccountController extends Notifier<HongguoAccountState> {
       }
     } on Object catch (error) {
       appLog.forCategory('hongguo.account').warning('account operation failed', fields: {'error': '$error'});
+      if (!ref.mounted || epoch != _sessionEpoch) return;
       state = HongguoAccountState(error: hongguoFailureText(error));
     }
   }
 
   /// Signs out; the local shelves stay untouched.
   Future<void> signOut() async {
+    // An in-flight sign-in that lands after this must stay dead, or the
+    // explicit walk-out would be silently reverted by its own late answer.
+    _sessionEpoch++;
     state = const HongguoAccountState();
     try {
       unawaited(StoragePrefs.remove(_kCredentialsKey).catchError((Object _) => false));
@@ -199,6 +212,10 @@ base class HongguoLoginSessionController extends Notifier<({HongguoQrCode? qr, b
   /// Verifies [code]; a settled session signs the account in.
   Future<void> verifyCode(String code) async {
     final login = _ensureLogin();
+    // A tap that lands while the last verify still runs skips its turn —
+    // two concurrent verifies would drive two sign-ins whose settles
+    // interleave (poll() below runs the same gate for the same reason).
+    if (state.polling) return;
     state = (qr: null, polling: true, error: null);
     try {
       final settled = await login.verifyCode(code);

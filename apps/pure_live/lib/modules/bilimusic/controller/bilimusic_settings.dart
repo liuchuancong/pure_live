@@ -69,6 +69,19 @@ enum BiliAudioQuality {
   };
 }
 
+/// Reads a DASH answer's track back to the tier it actually carries.
+extension BiliDashTierOf on VodDashAudio {
+  /// The tier whose id the answer's track carries, or [BiliAudioQuality.auto]
+  /// when none names it — the fallback path must never claim a tier the
+  /// answer did not hand over.
+  BiliAudioQuality tierOfDash() {
+    for (final tier in BiliAudioQuality.values) {
+      if (tier.dashId != null && tier.dashId == id) return tier;
+    }
+    return BiliAudioQuality.auto;
+  }
+}
+
 /// Where a lyric sheet came from — the archive's own subtitles, the public
 /// LRCLIB fallback, or nowhere yet.
 enum BiliLyricSource {
@@ -220,7 +233,11 @@ final class BiliMusicSettingsController extends Notifier<BiliMusicSettings> {
 
   void _commit(BiliMusicSettings next) {
     state = next;
-    unawaited(StoragePrefs.setString(_kBiliMusicSettingsKey, jsonEncode(next.toJson())));
+    // The session's switches stay the truth; a closed store loses the write
+    // and the next change rewrites it — caught, not an unhandled future.
+    unawaited(
+      StoragePrefs.setString(_kBiliMusicSettingsKey, jsonEncode(next.toJson())).catchError((Object _) => false),
+    );
   }
 
   void setPreferDashAudio({required bool value}) => _commit(state.copyWith(preferDashAudio: value));

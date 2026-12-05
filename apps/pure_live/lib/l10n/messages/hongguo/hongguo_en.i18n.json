@@ -158,6 +158,7 @@
   "backToEpisodes": "Back to episodes",
   "stopAutoRetry": "Stop auto-retry",
   "autoRetry": "Retrying {attempt}/3 in {seconds}s",
+  "autoRetryStopped": "Auto-retry stopped. Retry by hand or pick a lower quality.",
   "retryExhausted": "Three automatic retries did not help. Retry by hand or pick a lower quality.",
   "waitingForNetwork": "No network right now · playback resumes where it stopped once it is back",
   "decoderLessons": "Decoder notes",

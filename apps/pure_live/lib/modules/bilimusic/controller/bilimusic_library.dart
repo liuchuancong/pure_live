@@ -32,8 +32,15 @@ final class BiliMusicLibraryController extends Notifier<BiliMusicLibrary> {
 
   void _commit(BiliMusicLibrary library) {
     state = library;
+    unawaited(_write(library));
+  }
+
+  /// The write itself waits on the store, so a failure at the bridge lands
+  /// in the catch instead of escaping as an uncaught zone error — every
+  /// sibling persist in this module keeps the same shape.
+  Future<void> _write(BiliMusicLibrary library) async {
     try {
-      unawaited(StoragePrefs.setString(_storeKey, jsonEncode(library.toJson())));
+      await StoragePrefs.setString(_storeKey, jsonEncode(library.toJson()));
     } on Object {
       // A closed store loses the write, not the session's state.
     }

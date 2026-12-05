@@ -2762,6 +2762,9 @@ class Translations$hongguo$zh_CN {
 	/// zh-CN: '即将重试 {attempt}/3 · {seconds} 秒后'
 	String autoRetry({required Object attempt, required Object seconds}) => '即将重试 ${attempt}/3 · ${seconds} 秒后';
 
+	/// zh-CN: '已停止自动重试。可手动重试或切换清晰度。'
+	String get autoRetryStopped => '已停止自动重试。可手动重试或切换清晰度。';
+
 	/// zh-CN: '已自动重试 3 次，仍无法播放。可手动重试或切换清晰度。'
 	String get retryExhausted => '已自动重试 3 次，仍无法播放。可手动重试或切换清晰度。';
 
@@ -15976,12 +15979,13 @@ extension on Translations {
 			'hongguo.backToEpisodes' => '返回选集',
 			'hongguo.stopAutoRetry' => '停止自动重试',
 			'hongguo.autoRetry' => ({required Object attempt, required Object seconds}) => '即将重试 ${attempt}/3 · ${seconds} 秒后',
+			'hongguo.autoRetryStopped' => '已停止自动重试。可手动重试或切换清晰度。',
 			'hongguo.retryExhausted' => '已自动重试 3 次，仍无法播放。可手动重试或切换清晰度。',
 			'hongguo.waitingForNetwork' => '当前没有网络 · 联网后会自动接着播',
 			'hongguo.decoderLessons' => '设备解码记录',
-			'hongguo.decoderLessonsCount' => ({required Object count}) => '已记住 ${count} 条解码失败，选流时会跳过它们',
 			_ => null,
 		} ?? switch (path) {
+			'hongguo.decoderLessonsCount' => ({required Object count}) => '已记住 ${count} 条解码失败，选流时会跳过它们',
 			'hongguo.decoderLessonsEmpty' => '还没有解码失败记录，选流按平台声明',
 			'hongguo.decoderLessonsResetDesc' => ({required Object count}) => '将清除已记住的 ${count} 条解码失败记录，选流恢复按平台声明',
 			'hongguo.decoderResetDone' => ({required Object count}) => '已清除 ${count} 条设备解码记录',
@@ -16493,9 +16497,9 @@ extension on Translations {
 			'music.uiSpectrumStyle' => '频谱样式',
 			'music.uiSpectrumStyleDesc' => '柱状、圆形或波形；暂停、静音或没有声音时静止',
 			'music.spectrumStyleBars' => '柱状',
-			'music.spectrumStyleCircle' => '圆形',
 			_ => null,
 		} ?? switch (path) {
+			'music.spectrumStyleCircle' => '圆形',
 			'music.spectrumStyleWave' => '波形',
 			'music.uiReset' => '恢复默认显示',
 			'music.uiResetDesc' => '重新显示上面关闭的全部界面元素',
@@ -17007,9 +17011,9 @@ extension on Translations {
 			'music.eqFxPitchDesc' => 'asetrate 升降音高，atempo 补回节奏。',
 			'music.eqMeterTitle' => '响度电平表',
 			'music.eqAnalysis' => '响度探针',
-			'music.eqMeterNote' => '响度表（M=400ms 瞬时，S=3s 短期），不是 FFT 频谱——mpv 不提供原始频谱。',
 			_ => null,
 		} ?? switch (path) {
+			'music.eqMeterNote' => '响度表（M=400ms 瞬时，S=3s 短期），不是 FFT 频谱——mpv 不提供原始频谱。',
 			'music.eqNodesTitle' => '参数均衡器',
 			'music.eqNodesAdd' => '添加节点',
 			'music.eqNodeFrequency' => '频率',
@@ -17521,9 +17525,9 @@ extension on Translations {
 			'recorder.cacheOtherRoot' => '另有录制正在旧目录进行；本页的统计、清理与自动裁剪只针对当前目录。',
 			'recorder.searchHint' => '搜索任务与直播间',
 			'recorder.addTitle' => '添加录制',
-			'recorder.addBodyLive' => ({required String title}) => '「${title}」正在直播，立即开始录制？',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.addBodyLive' => ({required String title}) => '「${title}」正在直播，立即开始录制？',
 			'recorder.addBodyOffline' => ({required String title}) => '「${title}」未开播，加入等待列表，开播后自动开始录制？',
 			'recorder.addStartNow' => '开始录制',
 			'recorder.addArm' => '加入等待',
@@ -18035,9 +18039,9 @@ extension on Translations {
 			'settings.themeColorHue' => '色相',
 			'settings.themeColorSaturation' => '饱和度与明度',
 			'settings.seedBlue' => '蓝',
-			'settings.seedNavy' => '藏青',
 			_ => null,
 		} ?? switch (path) {
+			'settings.seedNavy' => '藏青',
 			'settings.seedGraphite' => '石墨',
 			'settings.seedOxblood' => '绛红',
 			'settings.seedForest' => '森绿',
@@ -18549,9 +18553,9 @@ extension on Translations {
 			'settings.interpolation' => '运动插帧',
 			'settings.interpolationDesc' => '配合显示重采样，画面平移更顺滑。',
 			'settings.scaleKernel' => '缩放算法',
-			'settings.scaleKernelDesc' => '放大画面时的重采样算法。',
 			_ => null,
 		} ?? switch (path) {
+			'settings.scaleKernelDesc' => '放大画面时的重采样算法。',
 			'settings.scaleLanczos' => 'Lanczos（均衡推荐）',
 			'settings.scaleEwaLanczosSharp' => 'EWA Lanczos Sharp（锐利，吃 GPU）',
 			'settings.scaleEwaLanczos4Sharpest' => 'EWA Lanczos 4 Sharpest（配合插帧）',
@@ -19063,9 +19067,9 @@ extension on Translations {
 			'settings.twitchLanguagesHint' => '按主播语言过滤 Twitch 热门与分区目录。',
 			'settings.twitchLanguage_zh' => '中文',
 			'settings.twitchLanguage_en' => '英语',
-			'settings.twitchLanguage_ko' => '韩语',
 			_ => null,
 		} ?? switch (path) {
+			'settings.twitchLanguage_ko' => '韩语',
 			'settings.twitchLanguage_ja' => '日语',
 			'settings.twitchLanguage_es' => '西班牙语',
 			'settings.twitchLanguage_pt' => '葡萄牙语',
@@ -19577,9 +19581,9 @@ extension on Translations {
 			'vod.pictureOnly' => '仅画面',
 			'vod.sort' => '排序',
 			'vod.sortTotalrank' => '综合',
-			'vod.sortClick' => '播放多',
 			_ => null,
 		} ?? switch (path) {
+			'vod.sortClick' => '播放多',
 			'vod.sortPubdate' => '最新',
 			'vod.sortDm' => '弹幕多',
 			'vod.sortStow' => '收藏多',

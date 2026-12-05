@@ -3,7 +3,6 @@
 // account surface: profile, cloud history, video-shelf favorites with
 // add/remove, reservations, and progress upload.
 import 'dart:convert' show jsonDecode, jsonEncode, utf8;
-import 'dart:io' show gzip;
 import 'dart:typed_data' show Uint8List;
 
 import 'package:live_net/live_net.dart' show LiveHttp, LiveRequest;
@@ -154,7 +153,6 @@ final class HongguoAccountClient {
     String path, {
     Map<String, String> params = const {},
     Uint8List? body,
-    bool gzipBody = false,
   }) async {
     final device = {
       ...HongguoVendor.device,
@@ -165,15 +163,17 @@ final class HongguoAccountClient {
         key: body == null ? '72232' : '73932',
       'version_name': body == null ? '7.2.2.32' : '7.3.9.32',
     };
-    final wireBody = gzipBody && body != null ? Uint8List.fromList(gzip.encode(body)) : body;
-    final signed = HongguoSigner(device: device).sign('$_kAccountHost$path', {...device, ...params}, body: wireBody);
+    // The body goes out as it comes in: the gzip branch was switched off at
+    // birth (no caller ever passed it) and a never-exercised encoding would
+    // have posted versioned bodies nothing had verified.
+    final signed = HongguoSigner(device: device).sign('$_kAccountHost$path', {...device, ...params}, body: body);
     final response = await _http.send(
       LiveRequest.custom(
         method: body == null ? 'GET' : 'POST',
         url: Uri.parse(signed.url),
-        bodyBytes: wireBody,
+        bodyBytes: body,
         contentType: body == null ? null : 'application/json; charset=utf-8',
-        headers: {...signed.headers, 'Cookie': credentials.cookie, if (gzipBody) 'Content-Encoding': 'gzip'},
+        headers: {...signed.headers, 'Cookie': credentials.cookie},
         timeout: const Duration(seconds: 30),
       ),
     );
@@ -580,10 +580,15 @@ String _pick4(
   String k3,
   String k4,
 ) {
+  // The favorites picker's rules, not a looser twin: reservation titles and
+  // intros come off the same platform text, so a raw URL or an unescaped
+  // ampersand rides just as badly here.
   for (final source in [a, b, c, d]) {
     for (final key in [k1, k2, k3, k4]) {
       final value = _str(source, key);
-      if (value.isNotEmpty) return value;
+      if (value.isNotEmpty && _looksLikeText(value)) {
+        return _clean(value);
+      }
     }
   }
   return '';

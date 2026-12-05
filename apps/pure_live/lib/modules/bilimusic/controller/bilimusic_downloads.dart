@@ -102,6 +102,7 @@ final class BiliDownloadTask {
   double? get progress => total > 0 ? (received / total).clamp(0.0, 1.0) : null;
 
   BiliDownloadTask copyWith({
+    BiliAudioQuality? quality,
     BiliDownloadPhase? phase,
     int? received,
     int? total,
@@ -111,7 +112,7 @@ final class BiliDownloadTask {
   }) => BiliDownloadTask(
     id: id,
     song: song,
-    quality: quality,
+    quality: quality ?? this.quality,
     phase: phase ?? this.phase,
     received: received ?? this.received,
     total: total ?? this.total,
@@ -178,6 +179,10 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
     // A raised concurrency must pull the queued rows it just made room for,
     // not wait for the running worker to finish first.
     ref.listen(biliMusicSettingsProvider.select((s) => s.downloadConcurrent), (_, _) => _pump());
+    // Tasks read back as `queued` (a restart restored a `running` row) have
+    // no enqueue behind them — without this first kick they would sit there
+    // until some unrelated action pumped (the vod pipeline's same rule).
+    Timer.run(_pump);
     return _lastSnapshot = _readTasks();
   }
 
@@ -282,7 +287,15 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
 
   /// Takes the record out, deleting the file when [deleteFile] says so.
   Future<void> remove(String id, {bool deleteFile = false}) async {
+    // Stop the transfer before the delete: on Windows a file whose writer
+    // still holds it open cannot be unlinked, and the delete's own catch
+    // would swallow that as "gone all the same" — leaving a removed row
+    // whose file `localPathFor` keeps finding. The vod sibling takes the
+    // same stop → drain → drop order.
+    _cancel(id);
     if (deleteFile) {
+      await _sinkCloses.remove(id)?.catchError((Object _) {});
+      await _workers[id]?.catchError((Object _) {});
       final task = taskOf(id);
       if (task != null) {
         final file = File(task.filePath(_baseDir));
@@ -296,7 +309,6 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
         }
       }
     }
-    _cancel(id);
     _publish([
       for (final task in state)
         if (task.id != id) task,
@@ -316,6 +328,11 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
   Future<void> _setPhase(String id, BiliDownloadPhase phase) async {
     final task = taskOf(id);
     if (task == null) return;
+    // The view gates its verbs, but the controller holds the rule: a
+    // `paused` stamped on a done row would read as a resumable transfer at
+    // full progress, and a `resume` on it would queue a whole re-download
+    // over the finished file (the vod sibling's terminal-phase break).
+    if (task.phase.isTerminal) return;
     if (phase == BiliDownloadPhase.paused) _cancel(id);
     _replace(task.copyWith(phase: phase));
     _persistSoon();
@@ -367,8 +384,15 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
     HttpClient? client;
     IOSink? sink;
     try {
-      final info = await _resolve(found);
-      final file = File(found.filePath(_baseDir));
+      final (info, served) = await _resolve(found);
+      // The row speaks the tier the answer handed over: a fallback download
+      // names its file — and its badge — by what it got, not what it asked
+      // for, so offline playback's extension inference stays truthful.
+      if (served != task.quality) {
+        task = task.copyWith(quality: served);
+        _replace(task);
+      }
+      final file = File(task.filePath(_baseDir));
       await Directory(file.parent.path).create(recursive: true);
       final scratch = File('${file.path}.part');
       // A paused run's sink may still be draining its last buffered bytes;
@@ -432,7 +456,7 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
       if (task.total > 0 && task.received < task.total) {
         throw HttpException('transfer ended at ${task.received} of ${task.total} bytes');
       }
-      final target = File(found.filePath(_baseDir));
+      final target = File(task.filePath(_baseDir));
       await _delete(target);
       if (_isStopped(id, cancellation)) return;
       await scratch.rename(target.path);
@@ -468,8 +492,10 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
 
   /// Resolves the task's audio address: the DASH ladder at the task's tier,
   /// falling back down the ladder when the session lacks the tier it asked
-  /// for — the shared picker, so the player and the downloads agree.
-  Future<VodPlayInfo> _resolve(BiliDownloadTask task) async {
+  /// for — the shared picker, so the player and the downloads agree. The
+  /// second answer is the tier the track actually carries, which names the
+  /// file: AAC bytes under a `.flac` name would read as FLAC offline too.
+  Future<(VodPlayInfo, BiliAudioQuality)> _resolve(BiliDownloadTask task) async {
     final client = ref.read(vodClientProvider);
     final info = await client.playPart(bvid: task.song.bvid, cid: task.song.cid);
     final audio = task.quality.pickFrom(info);
@@ -478,10 +504,13 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
       // resolve), so a failed row and a failed play speak alike.
       throw VodFailure(t.bilimusic.partNoAudioTrack);
     }
-    return VodPlayInfo(
-      url: audio.url,
-      headers: info.headers,
-      format: task.quality == BiliAudioQuality.flac ? 'flac' : 'm4s',
+    return (
+      VodPlayInfo(
+        url: audio.url,
+        headers: info.headers,
+        format: audio.id == BiliAudioQuality.flac.dashId ? 'flac' : 'm4s',
+      ),
+      audio.tierOfDash(),
     );
   }
 

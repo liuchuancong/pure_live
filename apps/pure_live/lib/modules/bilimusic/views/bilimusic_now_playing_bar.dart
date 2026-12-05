@@ -39,6 +39,11 @@ final class BiliMusicNowPlayingBar extends ConsumerStatefulWidget {
 }
 
 final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayingBar> {
+  /// Seek preview while a drag is moving along the hairline rail; null
+  /// whenever no drag is in flight. The drag only moves the drawn line —
+  /// the seek itself commits once, on release, the way the music bar does.
+  double? _drag;
+
   TrayPlaybackSnapshot? _traySnapshot(WidgetRef ref) {
     final playback = ref.watch(
       biliMusicPlaybackProvider.select((s) => (song: s.song, playing: s.playing, muted: s.muted)),
@@ -135,6 +140,9 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
     final controller = ref.read(biliMusicPlaybackProvider.notifier);
     final totalMs = playback.duration.inMilliseconds;
     final progress = totalMs > 0 ? (playback.position.inMilliseconds / totalMs).clamp(0.0, 1.0) : 0.0;
+    // While a drag previews along the rail the drawn line follows the finger,
+    // not the decoder (whose position has not caught up yet).
+    final shownProgress = _drag ?? progress;
     final cover = song.cover.trim().isEmpty ? null : cachedImage(song.cover, policy: ImageCachePolicies.videoCover);
     final subtitle = playback.activeLyricText ?? (song.up.isEmpty ? 'Bilibili' : song.up);
     final hasLiveLyric = playback.activeLyricText != null;
@@ -553,7 +561,7 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
                             alignment: AlignmentDirectional.centerStart,
                             child: ColoredBox(
                               color: colors.accent,
-                              child: SizedBox(width: width * progress, height: 3),
+                              child: SizedBox(width: width * shownProgress, height: 3),
                             ),
                           ),
                         ],
@@ -662,16 +670,35 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
                     right: 0,
                     top: 0,
                     height: 20,
-                    child: GestureDetector(
-                      behavior: HitTestBehavior.translucent,
-                      onTapDown: (details) {
-                        final ratio = (details.localPosition.dx / width).clamp(0.0, 1.0);
-                        unawaited(controller.seek(Duration(milliseconds: (totalMs * ratio).round())));
-                      },
-                      onHorizontalDragUpdate: (details) {
-                        final ratio = (details.localPosition.dx / width).clamp(0.0, 1.0);
-                        unawaited(controller.seek(Duration(milliseconds: (totalMs * ratio).round())));
-                      },
+                    // The hairline is the mini bar's only seek: a drag previews
+                    // with the drawn line and commits exactly one seek on
+                    // release (a seek per update tick would restart the audio
+                    // pipeline dozens of times per gesture), and a reader walks
+                    // the rail as an adjustable — the music bar's grammar.
+                    child: Semantics(
+                      label: t.player.progress,
+                      value: '${biliFormatClock(playback.position.inMilliseconds)} / ${biliFormatClock(totalMs)}',
+                      onIncrease: () =>
+                          unawaited(controller.seek(Duration(milliseconds: (progress * totalMs).round() + 1000))),
+                      onDecrease: () =>
+                          unawaited(controller.seek(Duration(milliseconds: (progress * totalMs).round() - 1000))),
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.translucent,
+                        onTapDown: (details) {
+                          final ratio = (details.localPosition.dx / width).clamp(0.0, 1.0);
+                          unawaited(controller.seek(Duration(milliseconds: (totalMs * ratio).round())));
+                        },
+                        onHorizontalDragUpdate: (details) =>
+                            setState(() => _drag = (details.localPosition.dx / width).clamp(0.0, 1.0)),
+                        onHorizontalDragEnd: (details) {
+                          final ratio = _drag;
+                          setState(() => _drag = null);
+                          if (ratio != null) {
+                            unawaited(controller.seek(Duration(milliseconds: (totalMs * ratio).round())));
+                          }
+                        },
+                        onHorizontalDragCancel: () => setState(() => _drag = null),
+                      ),
                     ),
                   ),
               ],

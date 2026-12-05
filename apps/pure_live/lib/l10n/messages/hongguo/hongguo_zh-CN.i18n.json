@@ -158,6 +158,7 @@
   "backToEpisodes": "返回选集",
   "stopAutoRetry": "停止自动重试",
   "autoRetry": "即将重试 {attempt}/3 · {seconds} 秒后",
+  "autoRetryStopped": "已停止自动重试。可手动重试或切换清晰度。",
   "retryExhausted": "已自动重试 3 次，仍无法播放。可手动重试或切换清晰度。",
   "waitingForNetwork": "当前没有网络 · 联网后会自动接着播",
   "decoderLessons": "设备解码记录",

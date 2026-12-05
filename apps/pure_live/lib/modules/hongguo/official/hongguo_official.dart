@@ -207,12 +207,18 @@ base class HongguoOfficialClient {
       final name = pair.substring(0, at).trim();
       final value = pair.substring(at + 1).trim();
       int? expiresAtMs;
+      // RFC 6265 §5.3: when a header carries both, Max-Age wins and the
+      // Expires attribute is ignored — reading them in attribute order would
+      // let a later Expires (e.g. a future date next to Max-Age=0) keep a
+      // cookie the server deleted alive for the whole process.
+      var sawMaxAge = false;
       for (final attribute in attributes.skip(1)) {
         final parts = attribute.split('=');
         final key = parts.first.trim().toLowerCase();
         if (key == 'max-age' && parts.length > 1) {
+          sawMaxAge = true;
           expiresAtMs = DateTime.now().millisecondsSinceEpoch + (int.tryParse(parts[1].trim()) ?? 0);
-        } else if (key == 'expires' && parts.length > 1) {
+        } else if (key == 'expires' && parts.length > 1 && !sawMaxAge) {
           expiresAtMs = _httpDateMs(parts.skip(1).join('=').trim());
         }
       }

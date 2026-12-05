@@ -10,7 +10,6 @@ import 'package:live_vod/live_vod.dart'
         BilibiliVodClient,
         LyricLookup,
         LyricQuery,
-        VodDashAudio,
         VodFailure,
         VodLyric,
         VodPlayInfo,
@@ -41,7 +40,13 @@ import 'package:pure_live/modules/bilimusic/controller/bilimusic_eq.dart' show b
 import 'package:pure_live/modules/bilimusic/controller/bilimusic_library.dart' show biliMusicLibraryProvider;
 import 'package:pure_live/modules/bilimusic/controller/bilimusic_models.dart';
 import 'package:pure_live/modules/bilimusic/controller/bilimusic_settings.dart'
-    show BiliAudioQuality, BiliAudioQualityPick, BiliLyricSource, BiliSubtitlePreference, biliMusicSettingsProvider;
+    show
+        BiliAudioQuality,
+        BiliAudioQualityPick,
+        BiliDashTierOf,
+        BiliLyricSource,
+        BiliSubtitlePreference,
+        biliMusicSettingsProvider;
 import 'package:pure_live/modules/music/controller/playback/eq/music_eq_config.dart';
 import 'package:pure_live/modules/music/controller/playback/eq/music_eq_engine_effects.dart';
 import 'package:pure_live/modules/vod/controller/vod_controller.dart' show vodClientProvider;
@@ -286,6 +291,14 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
   StreamSubscription<PlayerAdapterEvent>? _events;
   AudioOwner? _soundOwner;
   int _generation = 0;
+
+  /// The generation the currently open source belongs to. The handle is
+  /// reused across songs, so `adapterEvents`' only identity check cannot
+  /// tell an outgoing song's `completed` from the current one's — a song
+  /// switch bumps `_generation`, and a completion from the old open must
+  /// stand down until the new open re-arms this (the vod page's
+  /// `_openedGeneration` rule).
+  int _openGeneration = -1;
   final Random _random = Random();
 
   // -- Shuffle: a permutation the walk advances, not dice per step ----------
@@ -308,6 +321,14 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
 
   // -- Queue persistence ----------------------------------------------------
   Timer? _queueSave;
+
+  /// The playback the last scheduled persist saw. The teardown flush writes
+  /// this, not `state` — by the time onDispose runs the state getter is
+  /// already off-limits (the downloads controller's same mirror), and a bare
+  /// cancel of the debounced write would drop the trailing change's whole
+  /// persist: a seek or an auto-next inside the 500 ms window would restore
+  /// an older place on the next cold start.
+  BiliMusicPlayback? _lastQueueSnapshot;
 
   @override
   BiliMusicPlayback build() {
@@ -387,6 +408,7 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
   /// Persists the queue debounced — every mutation lands one write, not one
   /// per row.
   void _persistQueueSoon() {
+    _lastQueueSnapshot = state;
     _queueSave?.cancel();
     _queueSave = Timer(const Duration(milliseconds: 500), () {
       _queueSave = null;
@@ -396,7 +418,7 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
 
   Future<void> _persistQueue() async {
     try {
-      final playback = state;
+      final playback = _lastQueueSnapshot ?? state;
       if (playback.queue.isEmpty) {
         await StoragePrefs.setString(_kQueueKey, '');
         return;
@@ -407,7 +429,9 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
           'songs': [for (final song in playback.queue) song.toJson()],
           'index': playback.index,
           'positionMs': playback.position.inMilliseconds,
-          'mode': playback.mode.name,
+          // The play mode is NOT here: it persists under its own key and the
+          // restore reads that one — a second source in this document would
+          // only invite a reader to trust a value nobody maintains.
         }),
       );
     } on Object {
@@ -433,7 +457,8 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
     if (state.mode == mode) return;
     state = state.copyWith(mode: mode);
     _syncShuffle();
-    unawaited(StoragePrefs.setString(_kPlayModeKey, mode.name));
+    // Same contract as _persistQueue: a closed store loses the write.
+    unawaited(StoragePrefs.setString(_kPlayModeKey, mode.name).catchError((Object _) => false));
     _persistQueueSoon();
   }
 
@@ -788,7 +813,15 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
         ? state.index - 1
         : state.mode == BiliPlayMode.repeatAll
         ? queue.length - 1
-        : 0;
+        : -1;
+    if (targetIndex < 0) {
+      // The sequential head stands, like the tail does: `canStepPrevious`
+      // keeps the buttons disabled there, and a forced reload of the song
+      // already playing — the tray menu's ungated call — must not sneak a
+      // replay in under a verb the UI refuses.
+      state = state.copyWith(playing: false, position: Duration.zero);
+      return;
+    }
     await play(queue[targetIndex], queue: queue, index: targetIndex, forceReload: true);
   }
 
@@ -1007,7 +1040,7 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
       uri: Uri.parse(url),
       headers: info.headers,
       generation: generation,
-      served: picked == null ? BiliAudioQuality.auto : _servedTierOf(picked),
+      served: picked == null ? BiliAudioQuality.auto : picked.tierOfDash(),
       offline: false,
       resumeAt: resumeAt,
     );
@@ -1015,13 +1048,6 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
 
   /// Names the tier the answer served: the picked track's own audio id read
   /// back through the ladder — the honesty rule the quality pill reads.
-  BiliAudioQuality _servedTierOf(VodDashAudio picked) {
-    for (final tier in BiliAudioQuality.values) {
-      if (tier.dashId != null && tier.dashId == picked.id) return tier;
-    }
-    return BiliAudioQuality.auto;
-  }
-
   Future<void> _openUri({
     required BiliSong song,
     required Uri uri,
@@ -1073,9 +1099,17 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
         autoPlay: true,
       );
       if (generation != _generation) return;
+      // From here the handle's completion events speak for this song; the
+      // switch window's stale ones stay silent until the next open re-arms.
+      _openGeneration = generation;
       state = state.copyWith(loading: false, clearError: true, servedQuality: served, offline: offline);
       if (resume > Duration.zero) {
         await handle.seek(resume);
+        // A newer open took the handle while this seek ran: its song owns
+        // the state and the recent-plays line — this answer's resume stamp
+        // must not land on the other song (every neighbor await here keeps
+        // the same gate).
+        if (generation != _generation) return;
         state = state.copyWith(position: resume);
       }
       ref.read(biliMusicLibraryProvider.notifier).recordPlay(song, positionMs: resume.inMilliseconds);
@@ -1205,6 +1239,10 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
     _events = handle.adapterEvents.listen((event) {
       if (!identical(_handle, handle)) return;
       if (event is! PlayerAdapterCompleted) return;
+      // A completion from the open before the one in flight belongs to the
+      // outgoing song: the state names the new song, and acting here would
+      // record it played unheard and walk the queue past it.
+      if (_openGeneration != _generation) return;
       final song = state.song;
       if (state.pauseAfterCurrent) {
         setPauseAfterCurrentTrack(enabled: false);
@@ -1259,7 +1297,11 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
     _generation++;
     _sleepTicker?.cancel();
     _eqDebounce?.cancel();
+    // The debounced queue write dies with its timer; the trailing change
+    // still lands — through the mirror, since `state` is off-limits here.
     _queueSave?.cancel();
+    _queueSave = null;
+    if (_lastQueueSnapshot != null) unawaited(_persistQueue());
     unawaited(_transport?.cancel() ?? Future<void>.value());
     unawaited(_events?.cancel() ?? Future<void>.value());
     _transport = null;

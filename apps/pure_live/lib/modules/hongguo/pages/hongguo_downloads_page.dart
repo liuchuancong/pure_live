@@ -76,8 +76,10 @@ Future<void> _removeRecord(BuildContext context, WidgetRef ref, String id) async
   try {
     await ref.read(hongguoDownloadsProvider.notifier).remove(id);
   } on Object {
+    // The record failed to leave the queue — the file itself was never
+    // touched, so the plain delete-file wording would say the opposite.
     if (context.mounted) {
-      showDsToast(context: context, title: t.common.previewDeleteFailed, status: DsStatus.danger);
+      showDsToast(context: context, title: t.settings.downloadRecordRemoveFailed, status: DsStatus.danger);
     }
   }
 }
@@ -108,7 +110,7 @@ Future<void> _openHongguoPreview(BuildContext context, WidgetRef ref, HongguoDow
         await ref.read(hongguoDownloadsProvider.notifier).remove(item.id);
       } on Object {
         if (context.mounted) {
-          showDsToast(context: context, title: t.common.previewDeleteFailed, status: DsStatus.danger);
+          showDsToast(context: context, title: t.settings.downloadRecordRemoveFailed, status: DsStatus.danger);
         }
       }
     },
@@ -804,7 +806,7 @@ final class _HongguoSeriesHead extends ConsumerWidget {
       await _apply(ref, ids, (controller, id) => controller.remove(id));
     } on Object {
       if (context.mounted) {
-        showDsToast(context: context, title: t.common.previewDeleteFailed, status: DsStatus.danger);
+        showDsToast(context: context, title: t.settings.downloadRecordRemoveFailed, status: DsStatus.danger);
       }
     }
   }

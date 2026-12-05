@@ -8,7 +8,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart' show GoRouterHelper;
 import 'package:pure_live/app/app.dart' show RouteNames;
+import 'package:pure_live/app/routing/navigation/route_observer.dart' show routeObserverProvider;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
 import 'package:pure_live/modules/hongguo/controller/hongguo_account_state.dart'
     show hongguoAccountFavoritesProvider, hongguoAccountProvider, hongguoReservationsProvider;
 import 'package:pure_live/modules/hongguo/controller/hongguo_client.dart'
@@ -177,11 +179,12 @@ final class _HongguoSeriesPageState extends ConsumerState<HongguoSeriesPage> {
         // place in the flow at every width. The column itself ends where the
         // season page's ends, the family's reading width, so a wide window
         // does not stretch the words past what a head can hold.
-        // The detail page keeps one wider margin than a list at reading
-        // width; below that it is the app's own page inset, not this module's
-        // number — a phone must not see two different left edges under one
-        // menu.
-        final side = constraints.maxWidth >= 1000 ? DsSpace.s24 : LiveWindow.pageInset(constraints.maxWidth);
+        // The detail page reads the app's own page inset — the shell's
+        // published gutter, not a local guess: the 1000-wide s24 tier lived
+        // nowhere else in the app, and a page that answers one gutter while
+        // every other page at the same window answers another is exactly the
+        // two-left-edges problem the module norm exists to prevent.
+        final side = PageLayoutScope.insetOf(context);
         return SingleChildScrollView(
           // The bottom padding pays the gesture bar's own inset: a pushed
           // route gets no shell bottom safety, so the last comment row would
@@ -533,10 +536,34 @@ final class _RelatedSection extends ConsumerStatefulWidget {
   ConsumerState<_RelatedSection> createState() => _RelatedSectionState();
 }
 
-final class _RelatedSectionState extends ConsumerState<_RelatedSection> {
+final class _RelatedSectionState extends ConsumerState<_RelatedSection> with RouteAware {
+  ModalRoute<void>? _route;
+  RouteObserver<ModalRoute<void>>? _routeObserver;
+
   @override
   void initState() {
     super.initState();
+    _open();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route is! ModalRoute<void> || identical(route, _route)) return;
+    if (_route != null) _routeObserver?.unsubscribe(this);
+    _route = route;
+    _routeObserver = ref.read(routeObserverProvider);
+    _routeObserver!.subscribe(this, route);
+  }
+
+  /// The provider holds one series' related works at a time, and a series
+  /// opened from this row overwrote it with theirs — uncovered again, this
+  /// page asks its own list back (`open` keeps a held answer without
+  /// re-asking), so the shelf never wears another series' works. The comment
+  /// panel runs the same round-trip for the same reason.
+  @override
+  void didPopNext() {
     _open();
   }
 
@@ -546,10 +573,16 @@ final class _RelatedSectionState extends ConsumerState<_RelatedSection> {
     if (oldWidget.seriesId != widget.seriesId) _open();
   }
 
-  /// Reads the series once per mount or series change — never from `build`:
-  /// a build-time postFrame re-asks on every rebuild, and two mounted series
-  /// pages watching this provider would trade overwrites (and network asks)
-  /// until one of them left, each build answering the other's id.
+  @override
+  void dispose() {
+    if (_route != null) _routeObserver?.unsubscribe(this);
+    super.dispose();
+  }
+
+  /// Reads the series once per mount, route return or series change — never
+  /// from `build`: a build-time postFrame re-asks on every rebuild, and two
+  /// mounted series pages watching this provider would trade overwrites (and
+  /// network asks) until one of them left, each build answering the other's id.
   void _open() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(ref.read(hongguoRelatedProvider.notifier).open(widget.seriesId));
@@ -576,6 +609,11 @@ final class _RelatedSectionState extends ConsumerState<_RelatedSection> {
           ].where((line) => line.isNotEmpty).join(' · '),
         ),
     };
+    // The shelf hands each card its own `series` instance back, so the work
+    // is found by identity — two works resolving to the same series id (the
+    // platform can repeat a title with different tags) would both match a
+    // by-id lookup and the second card would wear the first one's verbs.
+    final workOfSeries = {for (final entry in works.entries) entry.value: entry.key};
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s8,
@@ -585,9 +623,12 @@ final class _RelatedSectionState extends ConsumerState<_RelatedSection> {
           items: works.values.toList(),
           loading: state.loading,
           error: state.error,
-          onRetry: () => unawaited(ref.read(hongguoRelatedProvider.notifier).open(widget.seriesId)),
+          // A failed load is the held series' failure: `open` would early-
+          // return on the matching id and the retry would click dead —
+          // `retry` runs the held ask again, the way the home/find views do.
+          onRetry: () => unawaited(ref.read(hongguoRelatedProvider.notifier).retry()),
           cardBuilder: (context, series) {
-            final work = works.entries.where((entry) => entry.value.seriesId == series.seriesId).first.key;
+            final work = workOfSeries[series]!;
             return _relatedCard(context, series, work, reservable: work.upcoming && account.signedIn);
           },
         ),

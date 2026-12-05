@@ -73,6 +73,12 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
   /// never offer a way back.
   String? _relatedError;
 
+  /// Where a live drag on the stage's progress slider stands, as a share of
+  /// the song; null when none is. The drag only moves the thumb and the
+  /// clock — the seek commits once, on release, the way the music bar does
+  /// (a seek per onChanged tick would restart the decoder under the finger).
+  double? _drag;
+
   @override
   void initState() {
     super.initState();
@@ -926,12 +932,18 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
           spacing: DsSpace.s12,
           children: [
             Text(
-              _clock(position),
+              // While a drag is out the clock follows the finger, not the
+              // decoder whose position has not caught up yet. Idle (the null
+              // drag) it keeps the decoder's own position — `total * 0.0`
+              // would pin the clock at the zero time.
+              _clock(_drag == null ? position : total * _drag!),
               style: theme.typography.numeric(theme.typography.caption.copyWith(color: OnVideoColors.inkMuted)),
             ),
             Expanded(
               child: DsSlider(
-                value: total == Duration.zero ? 0 : (position.inMilliseconds / total.inMilliseconds).clamp(0.0, 1.0),
+                value:
+                    _drag ??
+                    (total == Duration.zero ? 0 : (position.inMilliseconds / total.inMilliseconds).clamp(0.0, 1.0)),
                 semanticLabel: t.player.progress,
                 style: const DsSliderStyle(
                   height: 24,
@@ -941,9 +953,13 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
                   thumbColor: OnVideoColors.foreground,
                   thumbSize: 12,
                 ),
-                onChanged: total == Duration.zero
+                onChanged: total == Duration.zero ? null : (value) => setState(() => _drag = value),
+                onChangeEnd: total == Duration.zero
                     ? null
-                    : (value) => unawaited(ref.read(biliMusicPlaybackProvider.notifier).seek(total * value)),
+                    : (value) {
+                        setState(() => _drag = null);
+                        unawaited(ref.read(biliMusicPlaybackProvider.notifier).seek(total * value));
+                      },
               ),
             ),
             Text(
