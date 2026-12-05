@@ -49,6 +49,12 @@ final class _TvPageShellState extends ConsumerState<TvPageShell> with RouteAware
   final GlobalKey<DpadRegionState> _contentRegionKey = GlobalKey<DpadRegionState>();
 
   RouteObserver<ModalRoute<void>>? _observer;
+
+  /// The route this shell is subscribed for: [RouteObserver.subscribe]
+  /// appends without dedup, so a dependency change (theme, media query)
+  /// re-running the subscription used to stack entries for the same route
+  /// while dispose's single unsubscribe removed only the first.
+  ModalRoute<void>? _subscribedRoute;
   DpadController? _dpad;
 
   /// Whether this page is the route on top. A covered page keeps its widgets
@@ -86,7 +92,10 @@ final class _TvPageShellState extends ConsumerState<TvPageShell> with RouteAware
   void didChangeDependencies() {
     super.didChangeDependencies();
     final route = ModalRoute.of(context);
-    if (route != null) _observer?.subscribe(this, route);
+    if (route == null || identical(route, _subscribedRoute)) return;
+    _observer?.unsubscribe(this);
+    _observer?.subscribe(this, route);
+    _subscribedRoute = route;
   }
 
   @override

@@ -9272,6 +9272,12 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '没有可用的镜像地址。'
 	String get githubMirrorEmpty => '没有可用的镜像地址。';
 
+	/// zh-CN: '删除镜像地址'
+	String get githubMirrorRemoveTitle => '删除镜像地址';
+
+	/// zh-CN: '把 {url} 从列表移除。内置地址可从「恢复内置镜像」找回，自定义地址需要重新添加。'
+	String githubMirrorRemoveDesc({required Object url}) => '把 ${url} 从列表移除。内置地址可从「恢复内置镜像」找回，自定义地址需要重新添加。';
+
 	/// zh-CN: '恢复内置镜像'
 	String get githubMirrorRestore => '恢复内置镜像';
 
@@ -18123,6 +18129,8 @@ extension on Translations {
 			'settings.githubMirrorAddDesc' => '镜像域名，拼在原始地址前。',
 			'settings.githubMirrorAddInvalid' => '地址无效：需要以 https:// 开头',
 			'settings.githubMirrorEmpty' => '没有可用的镜像地址。',
+			'settings.githubMirrorRemoveTitle' => '删除镜像地址',
+			'settings.githubMirrorRemoveDesc' => ({required Object url}) => '把 ${url} 从列表移除。内置地址可从「恢复内置镜像」找回，自定义地址需要重新添加。',
 			'settings.githubMirrorRestore' => '恢复内置镜像',
 			'settings.githubMirrorSourceBuiltin' => '内置',
 			'settings.githubMirrorSourceRemote' => '远程',
@@ -18551,10 +18559,10 @@ extension on Translations {
 			'settings.videoSyncDisplayDesync' => '显示时钟 + 不同步',
 			'settings.videoSyncDesync' => '完全不同步（调试）',
 			'settings.interpolation' => '运动插帧',
-			'settings.interpolationDesc' => '配合显示重采样，画面平移更顺滑。',
-			'settings.scaleKernel' => '缩放算法',
 			_ => null,
 		} ?? switch (path) {
+			'settings.interpolationDesc' => '配合显示重采样，画面平移更顺滑。',
+			'settings.scaleKernel' => '缩放算法',
 			'settings.scaleKernelDesc' => '放大画面时的重采样算法。',
 			'settings.scaleLanczos' => 'Lanczos（均衡推荐）',
 			'settings.scaleEwaLanczosSharp' => 'EWA Lanczos Sharp（锐利，吃 GPU）',
@@ -19065,10 +19073,10 @@ extension on Translations {
 			'settings.twitchAllLanguages' => '全部语言',
 			'settings.twitchLegacyLanguages' => '中文 + 韩语',
 			'settings.twitchLanguagesHint' => '按主播语言过滤 Twitch 热门与分区目录。',
-			'settings.twitchLanguage_zh' => '中文',
-			'settings.twitchLanguage_en' => '英语',
 			_ => null,
 		} ?? switch (path) {
+			'settings.twitchLanguage_zh' => '中文',
+			'settings.twitchLanguage_en' => '英语',
 			'settings.twitchLanguage_ko' => '韩语',
 			'settings.twitchLanguage_ja' => '日语',
 			'settings.twitchLanguage_es' => '西班牙语',
@@ -19579,10 +19587,10 @@ extension on Translations {
 			'vod.episodes' => '选集',
 			'vod.following' => '已追',
 			'vod.pictureOnly' => '仅画面',
-			'vod.sort' => '排序',
-			'vod.sortTotalrank' => '综合',
 			_ => null,
 		} ?? switch (path) {
+			'vod.sort' => '排序',
+			'vod.sortTotalrank' => '综合',
 			'vod.sortClick' => '播放多',
 			'vod.sortPubdate' => '最新',
 			'vod.sortDm' => '弹幕多',

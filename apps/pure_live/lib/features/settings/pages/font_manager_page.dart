@@ -10,6 +10,7 @@ import 'package:pure_live/features/settings/danmaku/danmaku_style_providers.dart
 import 'package:pure_live/features/settings/surface/settings_navigation.dart' show openSettingsChild;
 import 'package:pure_live/features/settings/surface/settings_sections.dart' show SettingsSection;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 import 'package:pure_live/shared/widgets/app_panel.dart';
 
@@ -345,7 +346,10 @@ final class _FontManagerPageState extends ConsumerState<FontManagerPage> {
         : googleCatalog.value?.length ?? 0;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final stacked = constraints.maxWidth < 760;
+        // A big system font widens the toolbar's fixed children too: past the
+        // same threshold every other settings row uses, the toolbar stacks
+        // instead of outgrowing the row.
+        final stacked = constraints.maxWidth < 760 || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: DsSpace.s12,
@@ -559,7 +563,13 @@ final class _FontManagerPageState extends ConsumerState<FontManagerPage> {
             spacing: DsSpace.s8,
             children: [
               Flexible(
-                child: Align(alignment: AlignmentDirectional.centerStart, child: script),
+                // The names do not always fit the row: the control scrolls
+                // sideways instead of squeezing its own segments (the
+                // danmaku pane's own rule).
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: script),
+                ),
               ),
               count,
             ],

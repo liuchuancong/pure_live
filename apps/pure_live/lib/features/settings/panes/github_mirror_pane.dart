@@ -120,7 +120,22 @@ final class _GithubMirrorSectionState extends ConsumerState<GithubMirrorSection>
                   variant: DsButtonVariant.ghost,
                   size: DsSize.sm,
                   leading: const DsIcon(DsIcons.trash2, size: 14),
-                  onPressed: () => controller.removeMirror(mirror.url),
+                  // Removing a mirror is the one destructive verb here: the
+                  // address leaves the list for good — a custom one has to be
+                  // typed again — so it asks first, like every other "put a
+                  // stored value away" row.
+                  onPressed: () async {
+                    final confirmed = await showAppConfirm(
+                      context: context,
+                      title: t.settings.githubMirrorRemoveTitle,
+                      description: t.settings.githubMirrorRemoveDesc(url: mirror.url),
+                      confirmLabel: t.common.delete,
+                      cancelLabel: t.common.cancel,
+                      destructive: true,
+                    );
+                    if (!confirmed || !context.mounted) return;
+                    controller.removeMirror(mirror.url);
+                  },
                   child: Text(t.common.delete),
                 ),
               ),

@@ -3254,6 +3254,8 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get githubMirrorAddDesc => 'A mirror domain prefixed onto the original address.';
 	@override String get githubMirrorAddInvalid => 'Invalid address: it must start with https://';
 	@override String get githubMirrorEmpty => 'No usable mirror addresses.';
+	@override String get githubMirrorRemoveTitle => 'Remove mirror address';
+	@override String githubMirrorRemoveDesc({required Object url}) => 'Removes ${url} from the list. Built-in mirrors can be brought back with Restore the built-in mirrors; a custom one has to be added again.';
 	@override String get githubMirrorRestore => 'Restore the built-in mirrors';
 	@override String get githubMirrorSourceBuiltin => 'Built-in';
 	@override String get githubMirrorSourceRemote => 'Remote';
@@ -8370,6 +8372,8 @@ extension on TranslationsEn {
 			'settings.githubMirrorAddDesc' => 'A mirror domain prefixed onto the original address.',
 			'settings.githubMirrorAddInvalid' => 'Invalid address: it must start with https://',
 			'settings.githubMirrorEmpty' => 'No usable mirror addresses.',
+			'settings.githubMirrorRemoveTitle' => 'Remove mirror address',
+			'settings.githubMirrorRemoveDesc' => ({required Object url}) => 'Removes ${url} from the list. Built-in mirrors can be brought back with Restore the built-in mirrors; a custom one has to be added again.',
 			'settings.githubMirrorRestore' => 'Restore the built-in mirrors',
 			'settings.githubMirrorSourceBuiltin' => 'Built-in',
 			'settings.githubMirrorSourceRemote' => 'Remote',
@@ -8798,10 +8802,10 @@ extension on TranslationsEn {
 			'settings.videoSyncDisplayDesync' => 'Display clock + desync',
 			'settings.videoSyncDesync' => 'Desync (debug)',
 			'settings.interpolation' => 'Motion interpolation',
-			'settings.interpolationDesc' => 'With display resampling, pans look smoother.',
-			'settings.scaleKernel' => 'Scale kernel',
 			_ => null,
 		} ?? switch (path) {
+			'settings.interpolationDesc' => 'With display resampling, pans look smoother.',
+			'settings.scaleKernel' => 'Scale kernel',
 			'settings.scaleKernelDesc' => 'Resampler used when upscaling the picture.',
 			'settings.scaleLanczos' => 'Lanczos (balanced)',
 			'settings.scaleEwaLanczosSharp' => 'EWA Lanczos Sharp (sharpest, heavy)',
@@ -9312,10 +9316,10 @@ extension on TranslationsEn {
 			'settings.twitchAllLanguages' => 'All languages',
 			'settings.twitchLegacyLanguages' => 'Chinese + Korean',
 			'settings.twitchLanguagesHint' => 'Filter the Twitch popular and category directories by broadcaster language.',
-			'settings.twitchLanguage_zh' => 'Chinese',
-			'settings.twitchLanguage_en' => 'English',
 			_ => null,
 		} ?? switch (path) {
+			'settings.twitchLanguage_zh' => 'Chinese',
+			'settings.twitchLanguage_en' => 'English',
 			'settings.twitchLanguage_ko' => 'Korean',
 			'settings.twitchLanguage_ja' => 'Japanese',
 			'settings.twitchLanguage_es' => 'Spanish',
@@ -9826,10 +9830,10 @@ extension on TranslationsEn {
 			'vod.episodes' => 'Episodes',
 			'vod.following' => 'Following',
 			'vod.pictureOnly' => 'Picture only',
-			'vod.sort' => 'Sort',
-			'vod.sortTotalrank' => 'Relevance',
 			_ => null,
 		} ?? switch (path) {
+			'vod.sort' => 'Sort',
+			'vod.sortTotalrank' => 'Relevance',
 			'vod.sortClick' => 'Most played',
 			'vod.sortPubdate' => 'Newest',
 			'vod.sortDm' => 'Most danmaku',

@@ -171,6 +171,17 @@ final class ThemeWindow extends StatelessWidget {
       height: height,
       decoration: BoxDecoration(color: color ?? colors.border, borderRadius: BorderRadius.circular(3)),
     );
+    // The content's text lines are fractions of the mock window's own width:
+    // fixed pixel widths outgrew the tiny column — the wide line was a
+    // constant 14px overflow inside every tile (16px on the selected one).
+    Widget line(double widthFactor, {double height = 5, Color? color}) => FractionallySizedBox(
+      alignment: AlignmentDirectional.centerStart,
+      widthFactor: widthFactor,
+      child: Container(
+        height: height,
+        decoration: BoxDecoration(color: color ?? colors.border, borderRadius: BorderRadius.circular(3)),
+      ),
+    );
     return AspectRatio(
       aspectRatio: 16 / 10,
       child: Container(
@@ -208,9 +219,9 @@ final class ThemeWindow extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         spacing: 6,
                         children: [
-                          bar(58, height: 6, color: colors.textMuted.withValues(alpha: 0.6)),
-                          bar(96, height: 4),
-                          bar(72, height: 4),
+                          line(0.6, height: 6, color: colors.textMuted.withValues(alpha: 0.6)),
+                          line(1, height: 4),
+                          line(0.75, height: 4),
                           const Spacer(),
                           Container(
                             width: 44,

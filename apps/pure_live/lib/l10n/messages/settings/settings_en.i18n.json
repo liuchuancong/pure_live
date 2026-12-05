@@ -234,6 +234,8 @@
   "githubMirrorAddDesc": "A mirror domain prefixed onto the original address.",
   "githubMirrorAddInvalid": "Invalid address: it must start with https://",
   "githubMirrorEmpty": "No usable mirror addresses.",
+  "githubMirrorRemoveTitle": "Remove mirror address",
+  "githubMirrorRemoveDesc": "Removes {url} from the list. Built-in mirrors can be brought back with Restore the built-in mirrors; a custom one has to be added again.",
   "githubMirrorRestore": "Restore the built-in mirrors",
   "githubMirrorSourceBuiltin": "Built-in",
   "githubMirrorSourceRemote": "Remote",

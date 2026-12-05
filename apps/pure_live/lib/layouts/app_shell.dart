@@ -730,7 +730,11 @@ final class _AppShellState extends ConsumerState<AppShell> {
                         ),
                       ),
                     if (!widget.fullscreenContent)
-                      if (widget.expanded)
+                      // The resizer is a pointer's verb: on the TV the rail
+                      // folds by preference alone, and the strip would sit
+                      // between the two dpad regions as a focus stop whose
+                      // arrow-key resize eats the remote's left/right.
+                      if (widget.expanded && !widget.tv)
                         SidebarResizer(
                           width: sidebarWidth,
                           onWidthChanged: widget.onSidebarWidthChanged,

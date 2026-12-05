@@ -234,6 +234,8 @@
   "githubMirrorAddDesc": "镜像域名，拼在原始地址前。",
   "githubMirrorAddInvalid": "地址无效：需要以 https:// 开头",
   "githubMirrorEmpty": "没有可用的镜像地址。",
+  "githubMirrorRemoveTitle": "删除镜像地址",
+  "githubMirrorRemoveDesc": "把 {url} 从列表移除。内置地址可从「恢复内置镜像」找回，自定义地址需要重新添加。",
   "githubMirrorRestore": "恢复内置镜像",
   "githubMirrorSourceBuiltin": "内置",
   "githubMirrorSourceRemote": "远程",

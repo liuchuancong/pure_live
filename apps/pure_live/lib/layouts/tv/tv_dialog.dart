@@ -50,12 +50,35 @@ void _restoreInvokingFocus(FocusNode? node) {
   void attempt() {
     if (FocusManager.instance.primaryFocus == node) return; // Settled.
     if (DateTime.now().isAfter(deadline)) return;
+    // A dialog opened inside this window holds the keyboard through its own
+    // guard on purpose; asserting the invoking node from here would fight
+    // that guard frame for frame until the deadline. Stand down while the
+    // focus sits on another route, and resume once it comes back.
+    if (_heldByAnotherRoute(node)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => attempt());
+      return;
+    }
     final usable = node.parent != null && node.context?.mounted == true && node.canRequestFocus;
     if (usable) node.requestFocus();
     WidgetsBinding.instance.addPostFrameCallback((_) => attempt());
   }
 
   WidgetsBinding.instance.addPostFrameCallback((_) => attempt());
+}
+
+/// Whether the focus is currently held by a route other than [node]'s — a
+/// dialog opened over the page the invoking node lives on. `null` or a bare
+/// scope (a focus crossing scopes mid-traversal) waits like the guard's own
+/// frame of grace does.
+bool _heldByAnotherRoute(FocusNode node) {
+  final primary = FocusManager.instance.primaryFocus;
+  if (primary == null || primary is FocusScopeNode) return false;
+  final primaryContext = primary.context;
+  final nodeContext = node.context;
+  if (primaryContext == null || nodeContext == null) return false;
+  final primaryRoute = ModalRoute.of(primaryContext);
+  final nodeRoute = ModalRoute.of(nodeContext);
+  return primaryRoute != null && !identical(primaryRoute, nodeRoute);
 }
 
 /// Keeps the focus inside the dialog it wraps.

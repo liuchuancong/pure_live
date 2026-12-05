@@ -154,27 +154,33 @@ final class _TvInputFieldState extends ConsumerState<TvInputField> {
     final colors = DsTheme.colorsOf(context);
     final theme = DsTheme.of(context);
     if (!_editing) {
-      return Focus(
-        focusNode: widget.focusNode ?? _displayNode,
-        autofocus: widget.autofocus,
-        onKeyEvent: _onDisplayKey,
-        child: GestureDetector(
-          onTap: () => setState(() => _editing = true),
-          child: Container(
-            constraints: BoxConstraints(minHeight: widget.minLines * 24 + DsSpace.s16),
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s8),
-            decoration: BoxDecoration(
-              color: colors.surface,
-              border: Border.all(color: colors.border),
-              borderRadius: theme.radii.controlCorners(null, 40),
-            ),
-            alignment: Alignment.centerLeft,
-            child: Text(
-              _own.text.isEmpty ? (widget.placeholder ?? '') : _own.text,
-              maxLines: widget.maxLines,
-              overflow: TextOverflow.ellipsis,
-              style: theme.typography.body.copyWith(color: _own.text.isEmpty ? colors.textSubtle : colors.text),
+      // The display reads as one run of text to the screen reader too: the
+      // label rides a Semantics over the focus stop, since the Container and
+      // Text under it say the value but never the field's name.
+      return Semantics(
+        label: widget.semanticLabel,
+        child: Focus(
+          focusNode: widget.focusNode ?? _displayNode,
+          autofocus: widget.autofocus,
+          onKeyEvent: _onDisplayKey,
+          child: GestureDetector(
+            onTap: () => setState(() => _editing = true),
+            child: Container(
+              constraints: BoxConstraints(minHeight: widget.minLines * 24 + DsSpace.s16),
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s8),
+              decoration: BoxDecoration(
+                color: colors.surface,
+                border: Border.all(color: colors.border),
+                borderRadius: theme.radii.controlCorners(null, 40),
+              ),
+              alignment: Alignment.centerLeft,
+              child: Text(
+                _own.text.isEmpty ? (widget.placeholder ?? '') : _own.text,
+                maxLines: widget.maxLines,
+                overflow: TextOverflow.ellipsis,
+                style: theme.typography.body.copyWith(color: _own.text.isEmpty ? colors.textSubtle : colors.text),
+              ),
             ),
           ),
         ),
