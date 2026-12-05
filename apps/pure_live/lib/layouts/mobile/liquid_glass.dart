@@ -41,10 +41,13 @@ final class LiquidGlassPane extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = DsTheme.colorsOf(context);
     final dark = DsTheme.of(context).brightness == Brightness.dark;
-    final media = MediaQuery.maybeOf(context);
-    final policy = ref
-        .watch(liveGlassPolicyProvider)
-        .demoted(reduceVisualEffects: media?.disableAnimations == true || media?.highContrast == true);
+    // Scoped aspect reads, not the whole MediaQuery: `maybeOf` subscribes the
+    // pane to every inset and metric, so the soft keyboard's open and close
+    // alone would rebuild this BackdropFilter subtree — the lyric adapter's
+    // own rule (`MediaQuery.maybeDisableAnimationsOf(context) ?? false`).
+    final reduceVisualEffects =
+        (MediaQuery.maybeDisableAnimationsOf(context) ?? false) || (MediaQuery.maybeHighContrastOf(context) ?? false);
+    final policy = ref.watch(liveGlassPolicyProvider).demoted(reduceVisualEffects: reduceVisualEffects);
     final settings = ref.watch(backgroundSettingsProvider);
     final raise = liveGlassReadabilityRaise(settings: settings, tone: ref.watch(backgroundToneProvider), dark: dark);
     final material = policy.floatingMaterial(opacity: settings.glassFloatingOpacity, readabilityRaise: raise);

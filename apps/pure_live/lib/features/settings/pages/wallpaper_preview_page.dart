@@ -417,6 +417,9 @@ final class _WallpaperPreviewPageState extends ConsumerState<WallpaperPreviewPag
       });
       _refreshMediaSize();
       _revealCurrentThumb();
+      // A random walk is a tick's advance too: the new picture restarts the
+      // timer, so it gets the full interval from its own first paint.
+      _restartSlideshow();
     } on RandomWallpaperFailure catch (failure) {
       if (!mounted) return;
       setState(() {
@@ -561,11 +564,10 @@ final class _WallpaperPreviewPageState extends ConsumerState<WallpaperPreviewPag
       unawaited(_advance());
       return;
     }
-    final next = (_index + 1) % count;
-    setState(() => _index = next);
-    _refreshMediaSize();
-    _revealCurrentThumb();
-    if (next >= count - 3) unawaited(_loadMore());
+    // The advance goes through _selectItem like every other item walk: the
+    // tick must end in a restart of the timer too, or the picture in view
+    // gets less than the full interval the tick promises.
+    _selectItem((_index + 1) % count);
   }
 
   void _setAutoPlay(bool value) {

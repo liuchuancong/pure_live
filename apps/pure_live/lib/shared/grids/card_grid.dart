@@ -1307,6 +1307,10 @@ final class _CardListState<T> extends State<CardList<T>> {
 
   /// Asks for the next page once the viewer nears the end.
   bool _endReached(ScrollNotification notification) {
+    // The collection's own scroll only: a horizontal strip inside a row
+    // bubbles through here too, and its metrics say nothing about this
+    // list's head or end (the grid's rule in [_onScroll]).
+    if (notification.depth != 0) return false;
     final onLoadMore = widget.onLoadMore;
     if (_asking || onLoadMore == null || !widget.hasMore || widget.isLoading) return false;
     if (notification.metrics.pixels < notification.metrics.maxScrollExtent - kCardFeedLoadMoreThreshold) {

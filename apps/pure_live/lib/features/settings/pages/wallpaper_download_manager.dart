@@ -686,7 +686,10 @@ final class _WallpaperDownloadsPaneState extends ConsumerState<WallpaperDownload
     ]);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final stacked = constraints.maxWidth < 760;
+        // A big system font widens the toolbar's fixed children too: past the
+        // same threshold every other settings row uses, the toolbar stacks
+        // instead of outgrowing the row (the font manager toolbar's own rule).
+        final stacked = constraints.maxWidth < 760 || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
         // A narrow row keeps no multi-select: the tick column would push the
         // name out of the width, and a row can still be dropped from its own
         // menu.
