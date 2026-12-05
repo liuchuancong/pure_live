@@ -104,6 +104,10 @@
    - 复核注记：`download()` 对 failed 行重入队仍走 `hongguoFreeDownloadFile` 取空闲名，旧
      `.part` 无回收路径、字节不续传——与本轮发现的表述一致，原案维持待人工决策（续传 vs
      换名重下的口径）。
+   - **✅ 已于轮次 E（第九循环）修复销案**：`download()` 对 failed 行改 `sameTarget` 判定——
+     `existing.fileName == name` 时复用原 `filePath`（`.part` 原地续传已下字节），
+     `hongguo_downloads.dart:494-496`；真不同名才取空闲名并先删旧 `.part`（对齐 huya
+     sameTarget 先例）。孤儿与弃字节两向同时消除，与下文 2026-12-04 E-1 同案并闭。
 
 ## 2026-12-05 轮次 C（第六循环）：room 聊天一项
 
@@ -488,6 +492,10 @@
    - 位置：`apps/pure_live/lib/modules/hongguo/controller/hongguo_downloads.dart:481`（`download()` 对 failed 行重新入队时仍走 `hongguoFreeDownloadFile` 计算新文件名）+ `:1187-1195`（自由名循环跳过已存在的 `.part`）。
    - 现象：失败重下会落到 `X_2.mp4`，旧的 `X.mp4.part` 全仓无回收逻辑，磁盘只漏不收；已下载字节也不续传。
    - 未自动修改的原因：涉及下载重试语义（复用原文件名=续传 vs 换名重下）与文件清理策略，属数据/磁盘一致性口径，待人工决策。
+   - **✅ 已于轮次 E（第九循环）修复销案**：failed 行重下改 `sameTarget` 判定——
+     `existing.fileName == name` 时复用原 `filePath`（`.part` 原地续传已下字节），
+     `hongguo_downloads.dart:494-497`；真不同名才取空闲名并先删旧 `.part`（对齐 huya
+     sameTarget 先例）。孤儿与从零重下两向同时消除，与上文 2026-12-05 E 复核注记同案并闭。
 
 2. **红果沉浸顶栏（`_topStrip`）在极窄窗口下按钮簇可横向溢出**
    - 位置：`apps/pure_live/lib/modules/hongguo/pages/hongguo_player_page.dart:3026-3103`。
