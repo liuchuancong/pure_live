@@ -131,8 +131,17 @@ final class _MultiviewPickerBodyState extends ConsumerState<_MultiviewPickerBody
   int _refreshTotal = 0;
 
   /// The scope writer the body talks to; `ref` is refused by the time
-  /// dispose runs, so the notifier is captured while the body is alive.
-  late final SearchSiteController _scopeNotifier = ref.read(searchSiteIdProvider.notifier);
+  /// dispose runs, so the notifier is captured while the body is alive —
+  /// at open: a body closed without ever running the global search would
+  /// otherwise leave the restore in dispose as the initializer's first
+  /// reader, and `ref` answers it with a StateError.
+  late final SearchSiteController _scopeNotifier;
+
+  @override
+  void initState() {
+    super.initState();
+    _scopeNotifier = ref.read(searchSiteIdProvider.notifier);
+  }
 
   @override
   void dispose() {
@@ -651,11 +660,47 @@ final class _MultiviewPickerBodyState extends ConsumerState<_MultiviewPickerBody
           ),
         );
       }
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(DsSpace.s16),
-          child: DsEmptyState(icon: const DsIcon(DsIcons.search), title: Text(t.multiview.pickerNoMatch)),
-        ),
+      // A zero-hit answer with some platforms merely partial says so: the
+      // no-match verdict alone would read the failures as searched-and-empty
+      // (the search page keeps the same banner-over-empty rule).
+      if (failed.isEmpty) {
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.all(DsSpace.s16),
+            child: DsEmptyState(icon: const DsIcon(DsIcons.search), title: Text(t.multiview.pickerNoMatch)),
+          ),
+        );
+      }
+      return Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(DsSpace.s12, DsSpace.s8, DsSpace.s12, 0),
+            child: DsAlert(
+              title: Text(t.search.partialFailureTitle),
+              description: Text(
+                t.search.partialFailureDescription(
+                  platforms: [for (final id in failed) _siteShort(sites, id)].join(localeListJoiner),
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              action: DsButton(
+                variant: DsButtonVariant.secondary,
+                size: DsSize.sm,
+                onPressed: () => unawaited(ref.read(searchProvider.notifier).retry(target: LiveSearchTarget.rooms)),
+                child: Text(t.search.partialFailureRetry),
+              ),
+            ),
+          ),
+          Expanded(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(DsSpace.s16),
+                child: DsEmptyState(icon: const DsIcon(DsIcons.search), title: Text(t.multiview.pickerNoMatch)),
+              ),
+            ),
+          ),
+        ],
       );
     }
     final results = _roomListView(search.rooms, sites, onWall);

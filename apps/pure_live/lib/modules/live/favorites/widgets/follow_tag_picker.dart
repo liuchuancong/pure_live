@@ -99,13 +99,20 @@ final class _FollowTagPickerState extends ConsumerState<_FollowTagPicker> {
     final t = context.t;
     final word = _field.text.trim();
     if (word.isEmpty) {
-      showDsToast(context: context, title: t.favorites.tagInvalid);
+      showDsToast(context: context, title: t.favorites.tagInvalid, status: DsStatus.danger);
       return;
     }
     if (_busy) return;
     await _write(() async {
-      final tag = await ref.read(followTagsProvider.notifier).add(word);
+      var tag = await ref.read(followTagsProvider.notifier).add(word);
       if (!mounted) return true;
+      // The name is taken: this picker is the join surface, so the room
+      // lands on the existing tag instead — refusing with words only would
+      // break the block's own one-step promise (name it, room follows it).
+      tag ??= [
+        for (final candidate in ref.read(followTagsProvider))
+          if (candidate.name.toLowerCase() == word.toLowerCase()) candidate,
+      ].firstOrNull;
       if (tag == null) {
         showDsToast(context: context, title: t.favorites.tagExists);
         return true;

@@ -201,9 +201,15 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
     // popular page's head button, this page's own.
     final inPlatformView = view == AreasView.platform;
     // The followed view keeps its own empty/loading shapes, so only the
-    // platform view's catalogue load greys this button.
+    // platform view's catalogue load greys this button. A missing catalogue
+    // entry is not a load in progress: with every platform hidden the
+    // selected id is the empty sentinel and no catalogue will ever answer —
+    // `!= false` read that null as loading forever and disabled the one
+    // button the empty state offers.
     final loadingCatalog =
-        inPlatformView && ref.watch(areasCatalogProvider.select((catalog) => catalog[platform]?.loading != false));
+        inPlatformView &&
+        ids.isNotEmpty &&
+        ref.watch(areasCatalogProvider.select((catalog) => catalog[platform]?.loading == true));
     void refreshCatalog() => unawaited(ref.read(areasCatalogProvider.notifier).refresh(ref.read(areasSiteProvider)));
     // One refresh verb for both views: the catalogue reloads its platform's
     // areas, the follow shelf re-reads the store.

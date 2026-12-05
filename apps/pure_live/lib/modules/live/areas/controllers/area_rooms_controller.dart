@@ -264,7 +264,11 @@ final class AreaRoomsController extends Notifier<AreaRoomsState?> {
     _fullRooms = List.unmodifiable(rooms);
     final visible = _visibleOf(rooms);
     final last = roomLastPage(visible.length, open.pageSize);
-    final shown = walk.hasMore ? page : math.min(page, last);
+    // `walk.hasMore` alone does not vouch for the asked page: a walk cut off
+    // by the twenty-request ceiling can still sit short of it, and paging
+    // there would land on an empty slice with the pager reporting pages the
+    // grid does not hold — clamp to the last page the visible rooms fill.
+    final shown = visible.length >= target ? page : math.min(page, math.max(1, last));
     state = (
       site: open.site,
       area: open.area,

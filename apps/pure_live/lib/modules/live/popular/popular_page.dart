@@ -345,7 +345,11 @@ final class _PlatformFeedState extends ConsumerState<_PlatformFeed> {
         child: DsEmptyState(
           icon: const DsIcon(DsIcons.globe),
           title: Text(t.search.webVersionTitle),
-          description: Text(_feedFailureText(t, state.error) ?? t.search.webVersionDescription),
+          description: Text(
+            state.error == null && state.hidden > 0
+                ? t.popular.hiddenUnplayable(count: state.hidden)
+                : (_feedFailureText(t, state.error) ?? t.search.webVersionDescription),
+          ),
           actions: [
             if (state.error != null)
               DsButton(
@@ -353,6 +357,16 @@ final class _PlatformFeedState extends ConsumerState<_PlatformFeed> {
                 onPressed: () => unawaited(_refresh()),
                 leading: const DsIcon(DsIcons.refreshCw, size: 16),
                 child: Text(t.common.retry),
+              ),
+            // The filter hid every fetched room: the grid's hidden note is
+            // the way out, and it never builds in this branch — the same
+            // one-tap turn stands in here, or a fully gated platform
+            // dead-ends behind the web detour.
+            if (state.hidden > 0 && !ref.watch(showUnplayableProvider))
+              DsButton(
+                variant: DsButtonVariant.secondary,
+                onPressed: () => ref.read(showUnplayableProvider.notifier).setShow(value: true),
+                child: Text(t.common.show),
               ),
             DsButton(
               onPressed: () => unawaited(
@@ -409,7 +423,15 @@ final class _PlatformFeedState extends ConsumerState<_PlatformFeed> {
               await controller.loadMore(platform);
             },
       error: _feedFailureText(t, state.error),
-      onRetry: _refresh,
+      // The bar's retry matches where the failure sat: an empty catalogue
+      // restarts whole, but a failure under rooms continues where the walk
+      // stopped — the same in-place ask the scroll's own retry makes —
+      // instead of throwing the accumulated wall and the reading position
+      // away for one failed page.
+      onRetry: state.rooms.isEmpty
+          ? _refresh
+          : () =>
+                wide ? unawaited(controller.loadPage(platform, state.page)) : unawaited(controller.loadMore(platform)),
       // A pull reloads the first page; a failure keeps the rooms and is
       // explained in the bar over them.
       onRefresh: () => controller.refresh(platform),
@@ -498,7 +520,10 @@ final class _PlatformFeedState extends ConsumerState<_PlatformFeed> {
                 onChanged: (next) {
                   // A page already in flight drops the press: the pager keeps
                   // its normal ink instead of greying out under the viewer.
-                  if (state.loading) return;
+                  // The build's snapshot can be a frame stale (a resume fill
+                  // starting in between), so the live state answers here — a
+                  // refused ask must not pin the old page's grid to its head.
+                  if (ref.read(popularCatalogProvider)[platform]?.loading ?? true) return;
                   setState(() => _askedPage = next);
                   // A new page starts at its head, as desktop pagers do.
                   if (widget.scrollController?.hasClients ?? false) widget.scrollController!.jumpTo(0);
@@ -753,7 +778,10 @@ final class _InlineSearchFeedState extends ConsumerState<_InlineSearchFeed> {
                 onChanged: (next) {
                   // A page already in flight drops the press; the pager keeps
                   // its normal ink instead of greying out under the viewer.
-                  if (search.loading) return;
+                  // The build's snapshot can be a frame stale (a fill starting
+                  // in between): the live state answers here, so a refused ask
+                  // does not pin the old page's grid to its head.
+                  if (ref.read(searchProvider).loading) return;
                   if (_scroll.hasClients) _scroll.jumpTo(0);
                   unawaited(_showPage(next, pageSize));
                 },

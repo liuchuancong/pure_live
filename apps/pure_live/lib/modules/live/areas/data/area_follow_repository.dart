@@ -18,6 +18,12 @@ final class AreaFollowRepository {
   /// The follows store: identity key → the area's stored fields.
   final JsonStore store;
 
+  /// One toggle per area at a time: the decision reads a snapshot that a
+  /// clone window's IPC commit can lag behind, so two quick presses (the
+  /// heart plus its menu, or a double tap) must queue — otherwise both
+  /// read "unfollowed", both add, and the undo press loses its word.
+  final Map<String, Future<bool>> _toggling = {};
+
   /// Emits after every committed change.
   Stream<void> watch() => store.watch();
 
@@ -41,6 +47,21 @@ final class AreaFollowRepository {
 
   /// Toggles [area]; answers whether it is followed afterwards.
   Future<bool> toggle(LiveArea area) async {
+    // A press inside another toggle of the same area chains after it, then
+    // decides on the settled state — each press keeps its meaning without
+    // the snapshot race.
+    final inFlight = _toggling[area.identityKey];
+    if (inFlight != null) await inFlight;
+    final task = _toggle(area);
+    _toggling[area.identityKey] = task;
+    try {
+      return await task;
+    } finally {
+      if (identical(_toggling[area.identityKey], task)) unawaited(_toggling.remove(area.identityKey));
+    }
+  }
+
+  Future<bool> _toggle(LiveArea area) async {
     if (contains(area.identityKey)) {
       await remove(area.identityKey);
       return false;

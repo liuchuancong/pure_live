@@ -80,6 +80,13 @@ final class LiveAlertTracker {
   /// Forgets every room (the switch turned off: turning it on starts over).
   void forget() => _seen.clear();
 
+  /// Drops every room outside [keys]: a room the viewer unfollowed (or one
+  /// a narrowed tag scope excludes) must not ride the shared watch file —
+  /// and every later [adopt] that reads it — forever.
+  void retain(Set<String> keys) {
+    _seen.removeWhere((key, _) => !keys.contains(key));
+  }
+
   /// What is known of each room (identity key → state), for the background
   /// check, which carries on from it and hands its own back.
   Map<String, LiveAlertSeen> get states => {
@@ -163,6 +170,11 @@ final class _LiveAlertWatcherState extends ConsumerState<LiveAlertWatcher> with 
   Timer? _timer;
   bool _seeded = false;
   bool _checking = false;
+
+  /// A quiet pass asked while another check ran: the tag change behind it
+  /// must reach the watch file, not sit stale until the next interval, so
+  /// the in-flight pass's finally re-arms it once.
+  bool _pendingQuietCheck = false;
   late final LiveAlertTapHandler _tapHandler = _openAlertedRoom;
   late final LiveAlertObserver _refreshObserver = _observeRefresh;
 
@@ -240,7 +252,14 @@ final class _LiveAlertWatcherState extends ConsumerState<LiveAlertWatcher> with 
 
   Future<void> _check({required bool quiet}) async {
     final container = _container;
-    if (!mounted || container == null || _checking || !_primary) return;
+    if (!mounted || container == null || !_primary) return;
+    if (_checking) {
+      // A timed pass skipped under an in-flight one costs nothing — the next
+      // tick covers it. A scope-only pass does not: its tag change would sit
+      // out a whole interval on the shared file, so the finally re-arms it.
+      if (quiet) _pendingQuietCheck = true;
+      return;
+    }
     final settings = container.read(liveAlertSettingsProvider);
     if (!settings.enabled) return;
     final follows = container.read(followsProvider);
@@ -296,6 +315,10 @@ final class _LiveAlertWatcherState extends ConsumerState<LiveAlertWatcher> with 
       appLog.forCategory('live-alerts').warning('live alert check failed', fields: {'error': '$error'});
     } finally {
       _checking = false;
+      if (_pendingQuietCheck) {
+        _pendingQuietCheck = false;
+        unawaited(_check(quiet: true));
+      }
     }
   }
 
@@ -342,6 +365,10 @@ final class _LiveAlertWatcherState extends ConsumerState<LiveAlertWatcher> with 
     final file = _watchFile();
     final texts = _texts();
     if (file == null || texts == null) return;
+    // The tracker prunes to the coverage the write carries: an unfollowed
+    // room's state line would otherwise ride every later write and adopt
+    // for good (the file's own rooms are the only record of what lives).
+    _tracker.retain({for (final room in covered) room.ref.identityKey});
     final sites = _container?.read(sitesProvider);
     final rows = [
       for (final room in covered)
@@ -411,7 +438,7 @@ final class _LiveAlertWatcherState extends ConsumerState<LiveAlertWatcher> with 
       final site = _container?.read(sitesProvider).getById(room.ref.platform);
       final platform = site == null ? room.ref.platform : localizedSiteName(site);
       final title = room.content.title.trim();
-      await postLiveAlert(
+      final posted = await postLiveAlert(
         identityKey: room.ref.identityKey,
         title: title.isEmpty
             ? _translations.settings.liveAlertFallbackTitle(platform: platform, roomId: room.ref.roomId)
@@ -424,6 +451,12 @@ final class _LiveAlertWatcherState extends ConsumerState<LiveAlertWatcher> with 
           platformLabel: platform,
         ),
       );
+      // A `false` is a refusal too (the plug-in disabled): the tracker has
+      // already seen this broadcast, so without the line the lost alert has
+      // nothing left to say why.
+      if (!posted) {
+        appLog.forCategory('live-alerts').warning('live alert post refused', fields: {'room': room.ref.identityKey});
+      }
     } on Object catch (error) {
       appLog
           .forCategory('live-alerts')

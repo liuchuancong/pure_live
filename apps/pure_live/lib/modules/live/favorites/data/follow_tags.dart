@@ -37,7 +37,11 @@ final class FollowTagsController extends Notifier<List<FollowTag>> {
             (
               id: entry['id'] as String,
               name: (entry['name'] as String).trim(),
-              description: (entry['description'] as String?)?.trim() ?? '',
+              // A typed field gate, not a cast: a corrupted description (a
+              // hand edit, a restored backup) must drop one optional string,
+              // not fault the whole read into an empty library that the
+              // next write then persists over the originals.
+              description: entry['description'] is String ? (entry['description'] as String).trim() : '',
             ),
       ].where((tag) => tag.name.isNotEmpty).toList(growable: false);
     } on Object {

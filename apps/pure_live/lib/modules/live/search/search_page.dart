@@ -509,10 +509,10 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
               style: DsTheme.of(context).typography.caption.copyWith(color: DsTheme.colorsOf(context).textMuted),
             ),
           ),
-        if (search.query.isNotEmpty &&
-            failed.isNotEmpty &&
-            _dismissedFailures != failureKey &&
-            (search.rooms.isNotEmpty || search.anchors.isNotEmpty || search.areas.isNotEmpty))
+        // The banner rides above the empty state too: a zero-hit answer with
+        // platforms still unanswered is exactly the one that would misread
+        // as the full answer.
+        if (search.query.isNotEmpty && failed.isNotEmpty && _dismissedFailures != failureKey)
           Padding(
             padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
             child: LayoutBuilder(

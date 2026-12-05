@@ -139,6 +139,10 @@ typedef FollowsState = ({bool ready, List<LiveRoom> rooms, String? error});
 class FollowsController extends Notifier<FollowsState> {
   StreamSubscription<void>? _subscription;
 
+  /// The store whose watch stream the mirror currently listens to — a
+  /// retired store's late error must not fault the mirror that moved on.
+  FollowRepository? _subscribed;
+
   /// When a room's last refresh ask failed, per identity: the room sits
   /// the cooldown out of later passes (the reference's 5-minute skip), so
   /// a platform that is down is not hammered by every check.
@@ -153,6 +157,7 @@ class FollowsController extends Notifier<FollowsState> {
     ref.onDispose(() {
       final subscription = _subscription;
       _subscription = null;
+      _subscribed = null;
       unawaited(subscription?.cancel() ?? Future<void>.value());
     });
     final repository = ref.watch(followRepositoryProvider);
@@ -166,7 +171,16 @@ class FollowsController extends Notifier<FollowsState> {
         // stream must not keep speaking for the old one: re-subscribe every
         // build, not only when the field is still empty.
         unawaited(_subscription?.cancel() ?? Future<void>.value());
-        _subscription = value.watch().listen((_) => _refresh(value));
+        _subscribed = value;
+        _subscription = value.watch().listen(
+          (_) => _refresh(value),
+          onError: (Object error, StackTrace _) {
+            // The plain watch stream adds no errors today, but a retired
+            // store's last words must not fault the mirror at all — the
+            // guard answers before the event is even looked at.
+            if (identical(value, _subscribed)) _fail(value, error);
+          },
+        );
         _refresh(value);
         // The open store's own list, spelled out rather than read back off
         // `state` — the read only answers because [_refresh] happened to
@@ -178,6 +192,7 @@ class FollowsController extends Notifier<FollowsState> {
         // more than it outlives a handed-over store.
         unawaited(_subscription?.cancel() ?? Future<void>.value());
         _subscription = null;
+        _subscribed = null;
         return (ready: false, rooms: const [], error: error.toString());
       default:
         // Loading mirrors the error branch: a retry that lands the open
@@ -186,12 +201,18 @@ class FollowsController extends Notifier<FollowsState> {
         // page is showing (the history mirror drops it the same way).
         unawaited(_subscription?.cancel() ?? Future<void>.value());
         _subscription = null;
+        _subscribed = null;
         return (ready: false, rooms: const [], error: null);
     }
   }
 
   void _refresh(FollowRepository repository) {
     state = (ready: true, rooms: repository.list(), error: null);
+  }
+
+  void _fail(FollowRepository repository, Object error) {
+    if (!identical(repository, _subscribed)) return;
+    state = (ready: false, rooms: const [], error: error.toString());
   }
 
   /// Follows [room] (or refreshes its stored copy). A store that never
@@ -244,7 +265,10 @@ class FollowsController extends Notifier<FollowsState> {
   Future<bool> setTags(String identityKey, List<String> tagIds) async {
     final repository = ref.read(followRepositoryProvider).value;
     final room = state.rooms.where((entry) => entry.ref.identityKey == identityKey).firstOrNull;
-    if (repository == null || room == null) return false;
+    // The mirror snapshot can lag a concurrent unfollow (another window's
+    // write rides the watch stream): the store decides, the same rule
+    // [stripTag] keeps — a stale copy must not ride the room back in.
+    if (repository == null || room == null || !repository.contains(identityKey)) return false;
     final updated = room.rebuild((b) => b..local.tagIds.replace(tagIds));
     await repository.add(updated);
     return true;
@@ -271,19 +295,6 @@ class FollowsController extends Notifier<FollowsState> {
       );
     }
     await repository.replaceAll(updates);
-  }
-
-  /// Refreshes every followed room against its platform (the reference's
-  /// `FollowRefresher`): the room provider asks each site for the room as
-  /// it is now, and what comes back merges into the stored copy — a stale
-  /// title or audience figure never erases a fresh one.
-  ///
-  /// A platform without the room capability (or a failed ask) keeps the
-  /// stored copy: the refresh reports no error, it just learns nothing.
-  /// This is the whole-list scope; the page calls [refreshRooms] with its
-  /// visible slice.
-  Future<void> refresh() async {
-    await refreshRooms(state.rooms);
   }
 
   /// Refreshes [rooms] and answers how many asks failed; [onProgress] gets

@@ -168,6 +168,9 @@ final class _WebSearchPageState extends ConsumerState<WebSearchPage> {
     }
     final controller = _controller;
     if (controller != null && await controller.canGoBack()) {
+      // canGoBack awaited: the page may have popped in the meantime and taken
+      // the platform view with it, so re-check before touching history.
+      if (!mounted) return;
       await controller.goBack();
       return;
     }

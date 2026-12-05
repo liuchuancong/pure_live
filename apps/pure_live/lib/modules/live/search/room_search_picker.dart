@@ -7,6 +7,7 @@ import 'package:live_sites/live_sites.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/modules/live/popular/room_card.dart' show RoomCard;
 import 'package:pure_live/modules/live/search/search_controller.dart';
 import 'package:pure_live/modules/live/search/search_scope.dart';
@@ -52,12 +53,15 @@ final class _RoomSearchPickerPanelState extends ConsumerState<_RoomSearchPickerP
   final ScrollController _scroll = ScrollController();
 
   /// The scope writer the panel talks to; `ref` is refused by the time
-  /// dispose runs, so the notifier is captured while the panel is alive.
-  late final SearchSiteController _scopeNotifier = ref.read(searchSiteIdProvider.notifier);
+  /// dispose runs, so the notifier is captured while the panel is alive —
+  /// here, at open: the restore in dispose is this field's first and only
+  /// reader, and a `late` initializer would wait for it.
+  late final SearchSiteController _scopeNotifier;
 
   @override
   void initState() {
     super.initState();
+    _scopeNotifier = ref.read(searchSiteIdProvider.notifier);
     // The search starts on arrival, every platform at once: a word handed
     // from the toolbar is a room to find, not a platform to browse.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -114,7 +118,9 @@ final class _RoomSearchPickerPanelState extends ConsumerState<_RoomSearchPickerP
     final failureText = searchFailureText(t, search.error);
     // The "all" ask's partially failed platforms speak here too: the search
     // page shows the same banner over its results, and a picker that
-    // silently drops those platforms' hits reads as the full answer.
+    // silently drops those platforms' hits reads as the full answer — the
+    // banner rides above the empty state as well, since a zero-hit answer
+    // with failures pending is exactly the one that misreads.
     final failed = ref.watch(searchFailuresProvider);
     final failureNames = [for (final id in failed) _platformName(id)].join(localeListJoiner);
     final settings = ref.watch(browseSettingsProvider);
@@ -151,13 +157,26 @@ final class _RoomSearchPickerPanelState extends ConsumerState<_RoomSearchPickerP
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: DsSpace.s12,
         children: [
-          DsSearchField(
-            controller: _field,
-            autofocus: true,
-            placeholder: t.common.searchHint,
-            onSubmitted: (word) =>
-                unawaited(ref.read(searchProvider.notifier).search(word, target: LiveSearchTarget.rooms)),
-          ),
+          // A TV build reads the field as text until OK: a live search field
+          // would eat the remote's arrows for caret moves (the search page's
+          // own field keeps the same split).
+          if (ref.watch(adaptiveDeviceProvider).isTv)
+            TvInputField(
+              controller: _field,
+              autofocus: true,
+              placeholder: t.common.searchHint,
+              semanticLabel: t.common.searchHint,
+              onSubmitted: (word) =>
+                  unawaited(ref.read(searchProvider.notifier).search(word, target: LiveSearchTarget.rooms)),
+            )
+          else
+            DsSearchField(
+              controller: _field,
+              autofocus: true,
+              placeholder: t.common.searchHint,
+              onSubmitted: (word) =>
+                  unawaited(ref.read(searchProvider.notifier).search(word, target: LiveSearchTarget.rooms)),
+            ),
           PlatformTabRow(
             platforms: platforms,
             current: scope,
@@ -167,7 +186,7 @@ final class _RoomSearchPickerPanelState extends ConsumerState<_RoomSearchPickerP
             showLayoutToggle: false,
             onChanged: _chooseScope,
           ),
-          if (failed.isNotEmpty && search.rooms.isNotEmpty)
+          if (failed.isNotEmpty)
             DsAlert(
               title: Text(t.search.partialFailureTitle),
               description: Text(

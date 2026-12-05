@@ -109,11 +109,19 @@ Future<void> runLiveAlertBackgroundCheck({
     if (row == null) continue;
     final content = row.contentOf(watch.texts, liveTitle: room.content.title);
     try {
-      await postLiveAlert(
+      final posted = await postLiveAlert(
         identityKey: '${room.ref.platform}:${room.ref.roomId}',
         title: content.title,
         body: content.body,
       );
+      // A `false` is a refusal too (the plug-in disabled): the tracker has
+      // already seen this broadcast, so the line is the only trace the lost
+      // alert leaves.
+      if (!posted) {
+        appLog
+            .forCategory('live-alerts')
+            .warning('live alert post refused', fields: {'room': '${room.ref.platform}:${room.ref.roomId}'});
+      }
     } on Object {
       // One room's refusal does not stop the walk; the tracker has already
       // seen the broadcast, so this check does not repeat it.

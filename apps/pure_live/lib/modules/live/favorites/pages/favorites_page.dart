@@ -326,9 +326,12 @@ final class _FavoritesPageState extends ConsumerState<FavoritesPage> with Widget
     // refresh. The page is measured in the shown platform's own feed window
     // (see [roomFeedRequestSize]), so a page is one refresh's worth of rooms
     // rather than a number the viewer sets. A new slice (group, platform,
-    // tag or word) is a new feed, starting on its first page.
+    // tag or word) is a new feed, starting on its first page. The key rides
+    // in storage (the popular page's rule): a PageStorageKey is the only
+    // thing keepScrollOffset restores through, and a ValueKey would drop
+    // the wall back to its head on every page remount.
     final pageSize = roomFeedRequestSize(platform);
-    final sliceKey = ValueKey('follows-$platform-${group?.name}-$selectedTag-$query');
+    final sliceKey = PageStorageKey('follows-$platform-${group?.name}-$selectedTag-$query');
 
     Widget cardFor(LiveRoom room, {bool listRow = false}) {
       final names = [for (final id in room.local.tagIds) ?tagNames[id]];

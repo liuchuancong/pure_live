@@ -623,7 +623,11 @@ final class _HistoryPageState extends ConsumerState<HistoryPage> {
     DateTime now,
   ) {
     final today = DateTime(now.year, now.month, now.day);
-    final yesterday = today.subtract(const Duration(days: 1));
+    // Day-overflow construction, not a 24h subtraction: subtracting a
+    // Duration walks absolute time, so a DST shift lands the "yesterday"
+    // mark off the wall-clock midnight the records are bucketed by and the
+    // whole day slips into Earlier.
+    final yesterday = DateTime(today.year, today.month, today.day - 1);
     final sections = <(String, List<(LiveRoom, DateTime)>)>[
       (t.history.today, []),
       (t.history.yesterday, []),

@@ -60,8 +60,24 @@ const int _twitcastingKeywordLimit = 100;
 /// page — and a fresh launch — opens on it instead of the first target.
 const String searchTargetKey = 'search.target';
 
+/// Cuts [s] to at most [max] UTF-16 code units without splitting a surrogate
+/// pair: a lone half both garbles the outgoing query and breaks JSON encoding
+/// when the history controller writes the word back to storage.
+String _cutCodeUnits(String s, int max) {
+  if (s.length <= max) return s;
+  final buffer = StringBuffer();
+  var units = 0;
+  for (final rune in s.runes) {
+    final width = rune > 0xFFFF ? 2 : 1;
+    if (units + width > max) break;
+    buffer.writeCharCode(rune);
+    units += width;
+  }
+  return buffer.toString();
+}
+
 String _queryFor(String siteId, String query) => siteId == 'twitcasting' && query.length > _twitcastingKeywordLimit
-    ? query.substring(0, _twitcastingKeywordLimit)
+    ? _cutCodeUnits(query, _twitcastingKeywordLimit)
     : query;
 
 /// The search page's state and requests, paged by scroll like the home feed.
@@ -302,7 +318,10 @@ final class SearchController extends Notifier<SearchState> {
       if (capability != null) {
         try {
           completions = await capability.suggestions(word);
-        } on Object {
+        } on Object catch (error) {
+          // Still never an error state, but a persistently failing suggest
+          // round trip is otherwise unobservable.
+          appLog.forCategory('search.suggest').warning('suggest failed', fields: {'error': '$error'});
           completions = const [];
         }
       }
@@ -873,7 +892,7 @@ final class SearchHistoryController extends Notifier<List<String>> {
     return cleaned;
   }
 
-  static String _cut(String word) => word.length <= maxLength ? word : word.substring(0, maxLength);
+  static String _cut(String word) => _cutCodeUnits(word, maxLength);
 }
 
 /// The search history.

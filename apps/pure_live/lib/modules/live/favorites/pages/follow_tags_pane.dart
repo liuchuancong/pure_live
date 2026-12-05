@@ -139,7 +139,13 @@ final class _FollowTagsPaneState extends ConsumerState<FollowTagsPane> {
               final tag = tags[index];
               return DsListRow(
                 key: ValueKey(tag.id),
-                leading: const DsReorderableHandle(),
+                // The handle stands down with the pane's other verbs while
+                // a write runs: the kit's list has no enabled flag, so the
+                // busy window greys and blocks it here — a drag the busy
+                // gate would refuse used to snap back with no word at all.
+                leading: _busy
+                    ? const Opacity(opacity: 0.4, child: IgnorePointer(child: DsReorderableHandle()))
+                    : const DsReorderableHandle(),
                 title: Text(tag.name),
                 description: Text(
                   [
