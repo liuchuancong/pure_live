@@ -12,6 +12,7 @@ import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
 import 'package:pure_live/app/providers/network/network_providers.dart' show networkFactoryProvider;
+import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/music/controller/library/music_dislikes.dart' show musicDislikesProvider;
 import 'package:pure_live/modules/music/controller/library/music_library.dart'
     show
@@ -24,6 +25,7 @@ import 'package:pure_live/modules/music/controller/library/music_playlists.dart'
     show musicPlaylistsProvider, replaceMusicLibraryLists;
 import 'package:pure_live/modules/music/controller/sync/music_sync_client.dart';
 import 'package:pure_live/modules/music/controller/sync/music_sync_data.dart';
+import 'package:pure_live/shared/network/failure_text.dart' show networkFailureText;
 
 export 'package:pure_live/modules/music/controller/sync/music_sync_client.dart' show MusicSyncStatus;
 export 'package:pure_live/modules/music/controller/sync/music_sync_data.dart' show kMusicSyncModes;
@@ -456,7 +458,7 @@ final class MusicSyncController extends Notifier<MusicSyncState> {
       }
     } on Object catch (error) {
       if (isCurrent()) {
-        state = state.copyWith(status: MusicSyncStatus.failed, message: error.toString());
+        state = state.copyWith(status: MusicSyncStatus.failed, message: musicSyncFailureText(error));
         await _teardown();
       } else {
         await client.dispose();
@@ -614,7 +616,7 @@ final class MusicSyncController extends Notifier<MusicSyncState> {
     final client = _client;
     final generation = _connectionGeneration;
     if (!_canPushForGeneration(generation) || client == null) {
-      throw Exception('同步连接已断开');
+      throw Exception(t.music.syncErrorDisconnected);
     }
     if (lists != null) {
       await client.call('onListSyncAction', [
@@ -654,4 +656,16 @@ List<String> musicSyncNextHostHistory(List<String> history, String host) {
   if (host.isEmpty || history.contains(host)) return history;
   final next = [host, ...history];
   return next.length > kMusicSyncHostHistoryLimit ? next.sublist(0, kMusicSyncHostHistoryLimit) : next;
+}
+
+/// The line the settings row shows for a failed connect. Our own throws
+/// carry localized sentences under the "Exception: " prefix — strip the
+/// prefix and keep the sentence. Anything else is a transport diagnostic,
+/// so the shared network mapper translates the shapes it knows and keeps
+/// the raw line as the fallback.
+String musicSyncFailureText(Object error) {
+  final line = error.toString();
+  const prefix = 'Exception: ';
+  if (line.startsWith(prefix)) return line.substring(prefix.length);
+  return networkFailureText(error);
 }

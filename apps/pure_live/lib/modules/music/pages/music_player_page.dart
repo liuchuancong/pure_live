@@ -21,9 +21,11 @@ import 'package:pure_live/app/routing/navigation/route_names.dart' show RouteNam
 import 'package:pure_live/app/windows/chrome/window_chrome.dart'
     show WindowCaptionControls, WindowChromeState, WindowDragArea;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/tv/tv_input_field.dart';
 import 'package:pure_live/modules/music/controller/library/music_library.dart';
 import 'package:pure_live/modules/music/controller/lyric/music_lyric_overrides.dart' show musicLyricOverridesProvider;
 import 'package:pure_live/modules/music/controller/lyric/music_lyric_settings.dart' show musicLyricsSettingsProvider;
+import 'package:pure_live/modules/music/controller/playback/music_hotkeys.dart' show musicHotkeyBindings;
 import 'package:pure_live/modules/music/controller/playback/music_playback.dart'
     show musicAudioDevicesProvider, musicPlayerProvider;
 import 'package:pure_live/modules/music/controller/settings/music_ui_settings.dart'
@@ -112,6 +114,11 @@ final class _MusicPlayerPageState extends ConsumerState<MusicPlayerPage> {
     listenPlaybackErrors(context, ref);
     final page = CallbackShortcuts(
       bindings: <SingleActivator, VoidCallback>{
+        // The configured in-app combos ride along: the player is its own
+        // top route, so the shell's table (music_page's CallbackShortcuts)
+        // is not an ancestor here. The page's own bare keys come last —
+        // on a face built around them they outrank a coincidental combo.
+        ...musicHotkeyBindings(ref),
         const SingleActivator(LogicalKeyboardKey.space): () => unawaited(controller.toggle()),
         const SingleActivator(LogicalKeyboardKey.arrowLeft): () {
           final current = ref.read(musicPlayerProvider).position;
@@ -150,9 +157,12 @@ final class _MusicPlayerPageState extends ConsumerState<MusicPlayerPage> {
                               ),
                               child: Transform.scale(
                                 scale: 1.5,
+                                // The backdrop's failure is a clean exit: the
+                                // canvas under it already holds the stage.
                                 child: Image(
                                   image: cachedImage(track.coverUri.toString(), policy: ImageCachePolicies.albumCover),
                                   fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => const SizedBox.expand(),
                                 ),
                               ),
                             ),
@@ -923,7 +933,7 @@ final class _LyricSearchDialogState extends ConsumerState<_LyricSearchDialog> {
             spacing: DsSpace.s8,
             children: [
               Expanded(
-                child: DsTextField(
+                child: TvInputField(
                   controller: _field,
                   autofocus: true,
                   clearable: true,

@@ -8,7 +8,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart' show GoRouterHelper;
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 import 'package:pure_live/app/app.dart' show RouteNames;
+import 'package:pure_live/app/providers/boot/environment_providers.dart' show adaptiveDeviceProvider;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/modules/music/controller/library/music_library.dart';
 import 'package:pure_live/modules/music/controller/library/music_playlists.dart' show musicPlaylistsProvider;
 import 'package:pure_live/modules/music/controller/playback/music_playback.dart';
@@ -77,6 +79,7 @@ final class MusicQueuePanelState extends ConsumerState<MusicQueuePanel> {
     final t = context.t;
     final colors = DsTheme.colorsOf(context);
     final theme = DsTheme.of(context);
+    final tv = ref.watch(adaptiveDeviceProvider).isTv;
     final (track, queueLength, index, mode) = ref.watch(
       musicPlayerProvider.select((state) => (state.track, state.queueLength, state.index, state.mode)),
     );
@@ -367,16 +370,29 @@ final class MusicQueuePanelState extends ConsumerState<MusicQueuePanel> {
           ),
           Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s4, 0, DsSpace.s8, 0),
-            child: DsSearchField(
-              controller: _filter,
-              semanticLabel: t.music.queueFilter,
-              placeholder: t.music.queueFilterHint,
-              onChanged: (value) => setState(() {
-                _query = value;
-                _upNextShown = _kGroupPage;
-                _playedShown = _kGroupPage;
-              }),
-            ),
+            // The TV shape off a remote: a live search field would eat the
+            // remote's arrows for caret moves (the bilimusic queue's rule).
+            child: tv
+                ? TvInputField(
+                    controller: _filter,
+                    semanticLabel: t.music.queueFilter,
+                    placeholder: t.music.queueFilterHint,
+                    onChanged: (value) => setState(() {
+                      _query = value;
+                      _upNextShown = _kGroupPage;
+                      _playedShown = _kGroupPage;
+                    }),
+                  )
+                : DsSearchField(
+                    controller: _filter,
+                    semanticLabel: t.music.queueFilter,
+                    placeholder: t.music.queueFilterHint,
+                    onChanged: (value) => setState(() {
+                      _query = value;
+                      _upNextShown = _kGroupPage;
+                      _playedShown = _kGroupPage;
+                    }),
+                  ),
           ),
           Expanded(
             child: filtered && shownPlayed.isEmpty && shownUpNext.isEmpty
@@ -494,7 +510,7 @@ final class MusicQueuePanelState extends ConsumerState<MusicQueuePanel> {
           spacing: DsSpace.s8,
           children: [
             Text(t.music.queueSaveAsPlaylistDesc(count: queue.length), style: DsTheme.of(context).typography.caption),
-            DsTextField(controller: field, autofocus: true, semanticLabel: t.music.playlistName),
+            TvInputField(controller: field, autofocus: true, semanticLabel: t.music.playlistName),
           ],
         ),
         actions: [
@@ -503,7 +519,15 @@ final class MusicQueuePanelState extends ConsumerState<MusicQueuePanel> {
             onPressed: () => Navigator.of(context).pop(),
             child: Text(t.common.cancel),
           ),
-          DsButton(onPressed: () => Navigator.of(context).pop(field.text.trim()), child: Text(t.common.confirm)),
+          // Confirm waits for a name: a blank confirm closes the dialog
+          // without saving anything (the tag editor's empty-name rule).
+          ListenableBuilder(
+            listenable: field,
+            builder: (context, _) => DsButton(
+              onPressed: field.text.trim().isEmpty ? null : () => Navigator.of(context).pop(field.text.trim()),
+              child: Text(t.common.confirm),
+            ),
+          ),
         ],
       ),
     );

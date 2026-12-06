@@ -15,6 +15,7 @@ import 'package:live_net/live_net.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:live_websocket/live_websocket.dart' show LiveWebSocketClient, WebSocketConnectionState;
 
+import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/music/controller/sync/music_sync_codec.dart';
 import 'package:pure_live/modules/music/controller/sync/music_sync_wire.dart';
 
@@ -189,7 +190,7 @@ final class MusicSyncClient {
       headers: {'i': keyInfo.clientId, 'm': message},
       timeout: const Duration(seconds: 10),
     );
-    if (musicSyncAesDecrypt(text, keyInfo.key) != kMusicSyncHelloMsg) throw Exception('认证失败');
+    if (musicSyncAesDecrypt(text, keyInfo.key) != kMusicSyncHelloMsg) throw Exception(t.music.syncErrorAuth);
     return keyInfo;
   }
 
@@ -240,8 +241,8 @@ final class MusicSyncClient {
       }
     });
     await socket.connect();
-    if (!identical(_socket, socket)) throw Exception('同步连接已关闭');
-    if (!socket.isConnected) throw Exception('同步服务连接失败');
+    if (!identical(_socket, socket)) throw Exception(t.music.syncErrorClosed);
+    if (!socket.isConnected) throw Exception(t.music.syncErrorConnect);
     _emit(MusicSyncStatus.connected);
     _armIdleWatch();
   }
@@ -511,7 +512,7 @@ final class MusicSyncClient {
     _callCallbacks.keys.toList(growable: false).forEach(_releaseCallbacks);
     _pending.clear();
     for (final completer in pending) {
-      if (!completer.isCompleted) completer.completeError(Exception('同步连接已断开'));
+      if (!completer.isCompleted) completer.completeError(Exception(t.music.syncErrorDisconnected));
     }
   }
 

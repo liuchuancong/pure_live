@@ -9,6 +9,7 @@ import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 import 'package:path/path.dart' as p;
 
+import 'package:pure_live/l10n/translations.dart' show t;
 import 'package:pure_live/modules/music/controller/library/music_library.dart'
     show
         kMusicFavouritesKey,
@@ -673,7 +674,7 @@ final class MusicPlaylistsController extends Notifier<List<MusicPlaylist>> {
       final base = name.isNotEmpty ? name : _nameOf(path);
       final playlist = MusicPlaylist(
         id: _freshPlaylistId(),
-        name: _uniqueName(base.isEmpty ? '歌单' : base),
+        name: _uniqueName(base.isEmpty ? t.music.playlistImportDefaultName : base),
         tracks: tracks,
         createdAt: DateTime.now(),
       );

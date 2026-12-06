@@ -11,6 +11,7 @@ import 'package:media_core_audio/media_core_audio.dart' as audio;
 
 import 'package:pure_live/app/providers/network/network_providers.dart' show networkFactoryProvider;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/tv/tv_input_field.dart';
 import 'package:pure_live/modules/music/controller/library/music_local.dart' show musicLocalProvider;
 import 'package:pure_live/modules/music/controller/library/music_tag_writer.dart';
 import 'package:pure_live/modules/music/controller/music_source.dart' show musicSourceListProvider;
@@ -289,6 +290,8 @@ final class _EditTagsDialogState extends ConsumerState<_EditTagsDialog> {
           ),
         ),
         if (child is DsTextField) Semantics(label: label, child: child) else child,
+        // A TvInputField names itself through its own `semanticLabel`; the
+        // wrapper's label is there for a bare field the caller handed in.
       ],
     ),
   );
@@ -340,7 +343,13 @@ final class _EditTagsDialogState extends ConsumerState<_EditTagsDialog> {
                 ),
                 _field(
                   t.music.tagEditName,
-                  DsTextField(controller: _name, clearable: true, maxLength: 150, placeholder: t.music.tagEditName),
+                  TvInputField(
+                    controller: _name,
+                    clearable: true,
+                    maxLength: 150,
+                    placeholder: t.music.tagEditName,
+                    semanticLabel: t.music.tagEditName,
+                  ),
                 ),
                 _field(
                   t.music.tagEditParseName,
@@ -365,11 +374,23 @@ final class _EditTagsDialogState extends ConsumerState<_EditTagsDialog> {
                 ),
                 _field(
                   t.music.tagEditSinger,
-                  DsTextField(controller: _singer, clearable: true, maxLength: 150, placeholder: t.music.tagEditSinger),
+                  TvInputField(
+                    controller: _singer,
+                    clearable: true,
+                    maxLength: 150,
+                    placeholder: t.music.tagEditSinger,
+                    semanticLabel: t.music.tagEditSinger,
+                  ),
                 ),
                 _field(
                   t.music.tagEditAlbum,
-                  DsTextField(controller: _album, clearable: true, maxLength: 150, placeholder: t.music.tagEditAlbum),
+                  TvInputField(
+                    controller: _album,
+                    clearable: true,
+                    maxLength: 150,
+                    placeholder: t.music.tagEditAlbum,
+                    semanticLabel: t.music.tagEditAlbum,
+                  ),
                 ),
                 _field(
                   t.music.tagEditPic,
@@ -426,10 +447,10 @@ final class _EditTagsDialogState extends ConsumerState<_EditTagsDialog> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: DsSpace.s4,
                     children: [
-                      // The `_field` labelling only reaches a bare
-                      // `DsTextField`; inside its button Column the lyric box
-                      // names itself, or a reader lands on a nameless field.
-                      DsTextField.multiline(controller: _lyric, minLines: 4, semanticLabel: t.music.tagEditLyric),
+                      // The `_field` labelling only reaches a bare field;
+                      // inside its button Column the lyric box names itself,
+                      // or a reader lands on a nameless field.
+                      TvInputField(controller: _lyric, minLines: 4, maxLines: 8, semanticLabel: t.music.tagEditLyric),
                       Wrap(
                         alignment: WrapAlignment.end,
                         spacing: DsSpace.s8,

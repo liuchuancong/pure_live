@@ -8,6 +8,7 @@ import 'package:media_core_audio/media_core_audio.dart' as audio;
 
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
+import 'package:pure_live/layouts/tv/tv_input_field.dart';
 import 'package:pure_live/modules/music/controller/library/music_library.dart'
     show musicFavouritesProvider, musicTrackKey;
 import 'package:pure_live/modules/music/controller/library/music_online_playlists.dart'
@@ -200,7 +201,7 @@ final class MusicOnlinePlaylistBrowseState extends ConsumerState<MusicOnlinePlay
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            DsTextField(
+            TvInputField(
               controller: field,
               autofocus: true,
               clearable: true,
@@ -219,7 +220,15 @@ final class MusicOnlinePlaylistBrowseState extends ConsumerState<MusicOnlinePlay
             onPressed: () => Navigator.of(context).pop(),
             child: Text(t.common.cancel),
           ),
-          DsButton(onPressed: () => Navigator.of(context).pop(field.text), child: Text(t.common.confirm)),
+          // Confirm waits for a link: a blank confirm opens nothing yet
+          // closes the dialog (the `_rename` empty-value rule).
+          ListenableBuilder(
+            listenable: field,
+            builder: (context, _) => DsButton(
+              onPressed: field.text.trim().isEmpty ? null : () => Navigator.of(context).pop(field.text),
+              child: Text(t.common.confirm),
+            ),
+          ),
         ],
       ),
     );
@@ -474,7 +483,7 @@ final class MusicOnlinePlaylistBrowseState extends ConsumerState<MusicOnlinePlay
                 child: DsEmptyState(
                   icon: DsIcon(MusicView.songlists.icon),
                   title: Text(pageError != null ? t.music.onlineLoadFailed : t.music.onlineEmpty),
-                  description: pageError != null ? Text('$pageError') : Text(t.music.onlineEmptyDesc),
+                  description: pageError != null ? Text('${pageError.error}') : Text(t.music.onlineEmptyDesc),
                   actions: [
                     if (pageError != null)
                       DsButton(

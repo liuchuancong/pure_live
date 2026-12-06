@@ -22,6 +22,7 @@ import 'dart:math' show Random;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 
+import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/music/controller/library/music_dislikes.dart' show kMusicDislikeRemoteRulesKey;
 import 'package:pure_live/modules/music/controller/library/music_library.dart'
     show musicFavouritesProvider, musicRecentProvider;
@@ -139,7 +140,7 @@ final class MusicSyncServerSocket {
 
   /// Calls one of the client's exposed methods.
   Future<Object?> call(String name, List<Object?> args, {Duration timeout = const Duration(seconds: 120)}) {
-    if (_closed) return Future.error(Exception('同步连接已断开'));
+    if (_closed) return Future.error(Exception(t.music.syncErrorDisconnected));
     final callName = '${name}_${DateTime.now().microsecondsSinceEpoch}_$_callId';
     _callId++;
     final completer = Completer<Object?>();
@@ -149,7 +150,7 @@ final class MusicSyncServerSocket {
       timeout,
       onTimeout: () {
         _pending.remove(callName);
-        throw Exception('同步调用超时: $name');
+        throw Exception(t.music.syncErrorCallTimeout(name: name));
       },
     );
   }
@@ -170,7 +171,7 @@ final class MusicSyncServerSocket {
     _closed = true;
     _pinger?.cancel();
     for (final completer in _pending.values) {
-      completer.completeError(Exception('同步连接已断开'));
+      completer.completeError(Exception(t.music.syncErrorDisconnected));
     }
     _pending.clear();
     onClosed?.call();

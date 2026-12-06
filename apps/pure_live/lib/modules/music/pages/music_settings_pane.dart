@@ -24,6 +24,7 @@ import 'package:pure_live/features/settings/dialogs/danmaku_color_dialog.dart' s
 import 'package:pure_live/features/settings/surface/settings_sections.dart' show SettingsSection, settingsChildrenOf;
 import 'package:pure_live/features/settings/surface/settings_widgets.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/tv/tv_input_field.dart';
 import 'package:pure_live/modules/music/controller/browse/music_source_catalog.dart'
     show MusicCatalogEntry, fetchCatalogScript, kMusicSourceCatalog;
 import 'package:pure_live/modules/music/controller/browse/music_source_swaps.dart' show musicSourceSwapsProvider;
@@ -573,7 +574,7 @@ final class MusicSourcesPane extends ConsumerWidget {
           spacing: DsSpace.s8,
           children: [
             Text(t.music.sourcesImportTextDesc),
-            DsTextField.multiline(
+            TvInputField(
               controller: field,
               autofocus: true,
               minLines: 6,
@@ -623,7 +624,7 @@ final class MusicSourcesPane extends ConsumerWidget {
           spacing: DsSpace.s8,
           children: [
             Text(t.music.sourcesImportUrlDesc),
-            DsTextField(
+            TvInputField(
               controller: field,
               autofocus: true,
               clearable: true,
@@ -957,26 +958,41 @@ final class MusicDownloadPane extends ConsumerWidget {
     final t = context.t;
     final settings = ref.read(musicDownloadSettingsProvider);
     final field = TextEditingController(text: settings.downloadPattern);
+    var filled = field.text.trim().isNotEmpty;
     final pattern = await showAppDialog<String>(
       context: context,
-      builder: (context) => AppDialog(
-        title: Text(t.music.downloadPattern),
-        description: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: DsSpace.s8,
-          children: [
-            Text(t.music.downloadPatternHint),
-            DsTextField(controller: field, autofocus: true, clearable: true, semanticLabel: t.music.downloadPattern),
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AppDialog(
+          title: Text(t.music.downloadPattern),
+          description: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: DsSpace.s8,
+            children: [
+              Text(t.music.downloadPatternHint),
+              TvInputField(
+                controller: field,
+                autofocus: true,
+                clearable: true,
+                semanticLabel: t.music.downloadPattern,
+                onChanged: (_) => setDialogState(() => filled = field.text.trim().isNotEmpty),
+              ),
+            ],
+          ),
+          actions: [
+            DsButton(
+              variant: DsButtonVariant.secondary,
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(t.common.cancel),
+            ),
+            // Confirm waits for a pattern: a blank confirm quietly reset the
+            // template to the default — a dialog that saved not-what-was-on-
+            // screen (the `_editField` empty-value rule).
+            DsButton(
+              onPressed: filled ? () => Navigator.of(context).pop(field.text) : null,
+              child: Text(t.common.confirm),
+            ),
           ],
         ),
-        actions: [
-          DsButton(
-            variant: DsButtonVariant.secondary,
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(t.common.cancel),
-          ),
-          DsButton(onPressed: () => Navigator.of(context).pop(field.text), child: Text(t.common.confirm)),
-        ],
       ),
     );
     field.dispose();
@@ -2631,7 +2647,7 @@ final class MusicSyncPane extends ConsumerWidget {
             spacing: DsSpace.s8,
             children: [
               Text(t.music.syncServerAuthCodeHint),
-              DsTextField(
+              TvInputField(
                 controller: field,
                 autofocus: true,
                 semanticLabel: t.music.syncServerAuthCode,
@@ -2882,7 +2898,7 @@ final class MusicSyncPane extends ConsumerWidget {
             spacing: DsSpace.s8,
             children: [
               Text(hint),
-              DsTextField(
+              TvInputField(
                 controller: field,
                 autofocus: true,
                 // The clear button exists for a field that already holds a

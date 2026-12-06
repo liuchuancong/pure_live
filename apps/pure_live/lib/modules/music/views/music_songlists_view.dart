@@ -11,6 +11,7 @@ import 'package:pure_live/app/providers/boot/storage_providers.dart' show appPat
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_head_actions.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart';
+import 'package:pure_live/layouts/tv/tv_input_field.dart';
 import 'package:pure_live/modules/music/controller/library/music_downloads.dart' show musicDownloadsProvider;
 import 'package:pure_live/modules/music/controller/library/music_library.dart'
     show musicFavouritesProvider, musicTrackKey;
@@ -210,7 +211,7 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
       context: context,
       builder: (context) => AppDialog(
         title: Text(t.music.playlistRenameTitle),
-        description: DsTextField(
+        description: TvInputField(
           controller: field,
           autofocus: true,
           clearable: true,
@@ -222,7 +223,15 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
             onPressed: () => Navigator.of(context).pop(),
             child: Text(t.common.cancel),
           ),
-          DsButton(onPressed: () => Navigator.of(context).pop(field.text), child: Text(t.common.confirm)),
+          // Confirm waits for a name: a blank confirm closes the dialog
+          // without renaming (the tag editor's empty-name rule).
+          ListenableBuilder(
+            listenable: field,
+            builder: (context, _) => DsButton(
+              onPressed: field.text.trim().isEmpty ? null : () => Navigator.of(context).pop(field.text),
+              child: Text(t.common.confirm),
+            ),
+          ),
         ],
       ),
     );
@@ -588,7 +597,7 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
       context: context,
       builder: (context) => AppDialog(
         title: Text(t.music.repositionTitle(count: tracks.length)),
-        description: DsTextField(
+        description: TvInputField(
           controller: field,
           autofocus: true,
           clearable: true,
@@ -1046,7 +1055,7 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
                     if (_searching)
                       Padding(
                         padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
-                        child: DsTextField(
+                        child: TvInputField(
                           controller: _searchField,
                           autofocus: true,
                           clearable: true,

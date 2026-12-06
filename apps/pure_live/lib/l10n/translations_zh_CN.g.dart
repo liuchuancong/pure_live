@@ -5345,6 +5345,9 @@ class Translations$music$zh_CN {
 	/// zh-CN: '新建歌单'
 	String get playlistCreateTitle => '新建歌单';
 
+	/// zh-CN: '导入歌单'
+	String get playlistImportDefaultName => '导入歌单';
+
 	/// zh-CN: '添加本地歌曲'
 	String get playlistAddLocal => '添加本地歌曲';
 
@@ -6472,6 +6475,21 @@ class Translations$music$zh_CN {
 
 	/// zh-CN: '连接后拉取服务端歌单并推送本地改动。'
 	String get syncStatusHint => '连接后拉取服务端歌单并推送本地改动。';
+
+	/// zh-CN: '认证失败'
+	String get syncErrorAuth => '认证失败';
+
+	/// zh-CN: '同步服务连接失败'
+	String get syncErrorConnect => '同步服务连接失败';
+
+	/// zh-CN: '同步连接已关闭'
+	String get syncErrorClosed => '同步连接已关闭';
+
+	/// zh-CN: '同步连接已断开'
+	String get syncErrorDisconnected => '同步连接已断开';
+
+	/// zh-CN: '同步调用超时：{name}'
+	String syncErrorCallTimeout({required Object name}) => '同步调用超时：${name}';
 
 	/// zh-CN: '已清除服务器授权'
 	String get syncForgetCleared => '已清除服务器授权';
@@ -17372,6 +17390,7 @@ extension on Translations {
 			'music.searchHotDesc' => '搜索页为空时显示音源提供的热门搜索词。',
 			'music.playlistCreate' => '新建歌单',
 			'music.playlistCreateTitle' => '新建歌单',
+			'music.playlistImportDefaultName' => '导入歌单',
 			'music.playlistAddLocal' => '添加本地歌曲',
 			'music.playlistAddLocalDesc' => '选择歌曲文件',
 			'music.playlistAddLocalDone' => ({required Object count}) => '已添加 ${count} 首歌曲',
@@ -17550,9 +17569,9 @@ extension on Translations {
 			'music.desktopLyricFontSizeDesc' => '桌面歌词的字体大小。',
 			'music.desktopLyricOpacity' => '不透明度',
 			'music.desktopLyricOpacityDesc' => '桌面歌词窗口的整体不透明度。',
-			'music.desktopLyricTextColor' => '文字颜色',
 			_ => null,
 		} ?? switch (path) {
+			'music.desktopLyricTextColor' => '文字颜色',
 			'music.desktopLyricTextColorDesc' => '桌面歌词的主文字颜色。',
 			'music.desktopLyricStrokeColor' => '描边颜色',
 			'music.desktopLyricStrokeColorDesc' => '文字描边的颜色；描边宽度为 0 时不起作用。',
@@ -17750,6 +17769,11 @@ extension on Translations {
 			'music.syncStatusFailed' => '连接失败',
 			'music.syncStatusIdle' => '未连接',
 			'music.syncStatusHint' => '连接后拉取服务端歌单并推送本地改动。',
+			'music.syncErrorAuth' => '认证失败',
+			'music.syncErrorConnect' => '同步服务连接失败',
+			'music.syncErrorClosed' => '同步连接已关闭',
+			'music.syncErrorDisconnected' => '同步连接已断开',
+			'music.syncErrorCallTimeout' => ({required Object name}) => '同步调用超时：${name}',
 			'music.syncForgetCleared' => '已清除服务器授权',
 			'music.syncInvalidAddress' => '服务器地址不合法',
 			'music.syncForgetKey' => '清除授权',
@@ -18059,14 +18083,14 @@ extension on Translations {
 			'recorder.retryJoinBusy' => '这个录像正在录制或处理中',
 			'recorder.retryJoinGone' => '找不到这个录像的目录',
 			'recorder.retryJoinNothing' => '目录里没有可合并的分段（可能已经合并过了）',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.retryJoinFailed' => ({required Object error}) => '无法开始合并：${error}',
 			'recorder.batchMenu' => '批量操作',
 			'recorder.stopRecording' => '停止录制',
 			'recorder.stopAll' => '停止全部录制',
 			'recorder.stopAllTitle' => '停止全部录制？',
 			'recorder.stopAllBody' => ({required int count}) => '${count} 个正在录制的房间将结束保存；已写入的分段保留，收尾照常进行。',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.stopAllDone' => ({required int count}) => '已停止 ${count} 个录制',
 			'recorder.stopAllPartial' => ({required int count, required Object error}) => '已停止 ${count} 个，另有失败：${error}',
 			'recorder.merge' => '并入当前目录',
@@ -18573,14 +18597,14 @@ extension on Translations {
 			'search.coverageShortShowcase' => '只在平台当前推荐的直播里按昵称筛选',
 			'search.coverageShortLocal' => '搜索本机已导入的频道',
 			'search.coverageShortUnavailable' => '暂不支持搜索',
+			_ => null,
+		} ?? switch (path) {
 			'search.noteKuaishou' => '快手：游客搜索可能受限；可在平台账号中登录后重试，或粘贴官方分享链接直接打开直播间。',
 			'search.noteKuaishouShort' => '游客搜索可能受限；支持官方分享短链，可登录后重试',
 			'search.noteAcfun' => 'AcFun：搜索作者，包含直播中和未开播作者；进入房间时重新确认开播状态，粉丝数不代表在线人数。',
 			'search.noteAcfunShort' => '能搜到直播中和未开播的作者',
 			'search.noteTwitcasting' => 'TwitCasting：关键词只能搜到正在直播的频道；粘贴频道链接可查到未开播的频道。',
 			'search.noteTwitcastingShort' => '关键词只能搜到正在直播的频道',
-			_ => null,
-		} ?? switch (path) {
 			'search.noteKilakila' => '克拉克拉：可按昵称搜索主播，也可输入主播 UID 或粘贴主页、直播分享链接；开播状态进入直播间后确认。',
 			'search.noteKilakilaShort' => '可按昵称、UID 或链接查找主播',
 			'search.noteWeibo' => '微博：输入场次号或粘贴直播链接可精确查找；其他关键词只在当前推荐的直播里按昵称筛选，开播状态进入后确认。',
@@ -19087,14 +19111,14 @@ extension on Translations {
 			'settings.cacheDiskEnabledDesc' => '关闭后图片只走内存。',
 			'settings.cacheFreshness' => '缓存策略',
 			'settings.cacheFreshnessDesc' => '更新优先换新封面，省流量。',
+			_ => null,
+		} ?? switch (path) {
 			'settings.cacheFreshnessFresh' => '更新优先',
 			'settings.cacheFreshnessBalanced' => '均衡',
 			'settings.cacheFreshnessThrifty' => '省流量',
 			'settings.cacheAutoClean' => '过期缓存自动清理',
 			'settings.cacheAutoCleanDesc' => '启动与空闲时删除已超过可回退期的缓存。',
 			'settings.cacheClearExpired' => '清理过期缓存',
-			_ => null,
-		} ?? switch (path) {
 			'settings.cacheClearExpiredDesc' => '删除已过期的图片；未过期的封面和头像保留。',
 			'settings.cacheClearImages' => '清理图片缓存',
 			'settings.cacheClearImagesDesc' => '删除所有临时图片；不影响下载、录制和收藏。',
@@ -19601,14 +19625,14 @@ extension on Translations {
 			'settings.downloadDeleteAll' => '全部删除',
 			'settings.downloadPause' => '暂停',
 			'settings.downloadResume' => '继续下载',
+			_ => null,
+		} ?? switch (path) {
 			'settings.downloadSummary' => ({required Object total}) => '共 ${total} 项',
 			'settings.downloadSummaryMoving' => ({required Object total, required Object running}) => '共 ${total} 个任务 · ${running} 个正在下载',
 			'settings.openReleasePage' => '发布页',
 			'settings.releaseExpand' => '展开更新内容',
 			'settings.releaseCollapse' => '收起更新内容',
 			'settings.releaseOsAndroid' => '安卓',
-			_ => null,
-		} ?? switch (path) {
 			'settings.releaseOsIos' => 'iOS',
 			'settings.releaseOsWindows' => 'Windows',
 			'settings.releaseOsMacos' => 'macOS',
@@ -20115,14 +20139,14 @@ extension on Translations {
 			'shield.similaritySeconds' => ({required Object seconds}) => '${seconds} 秒',
 			'shield.repeatTitle' => '重复弹幕过滤',
 			'shield.repeatEnabled' => '合并重复弹幕',
+			_ => null,
+		} ?? switch (path) {
 			'shield.repeatEnabledDescription' => '相同内容只保留第一条。',
 			'shield.repeatWindow' => '合并时间',
 			'shield.keywordsTitle' => '关键词',
 			'shield.usersTitle' => '用户',
 			'shield.keywordFieldHint' => '输入要屏蔽的关键词，/…/ 是正则',
 			'shield.userFieldHint' => '输入要屏蔽的用户名',
-			_ => null,
-		} ?? switch (path) {
 			'shield.add' => '添加',
 			'shield.keywordsEmpty' => '还没有屏蔽关键词',
 			'shield.usersEmpty' => '还没有屏蔽的用户',

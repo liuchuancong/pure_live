@@ -245,6 +245,28 @@ final class _MusicPlaylistGridState<T> extends ConsumerState<MusicPlaylistGrid<T
   /// The page the viewer asked for; a shorter list reads as its first.
   int _asked = 1;
 
+  /// The page the viewer asked past the hand, and the hand's size at the
+  /// ask: the caller's onLoadMore only flips its page counter — the fetch
+  /// starts on the rebuild that counter schedules — so the pager moves
+  /// when the parent hands back a longer list, not on the ask itself.
+  int? _pendingAsk;
+  int _handAtAsk = 0;
+
+  @override
+  void didUpdateWidget(MusicPlaylistGrid<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final pending = _pendingAsk;
+    if (pending == null) return;
+    if (widget.items.length > _handAtAsk) {
+      _pendingAsk = null;
+      if (mounted) setState(() => _asked = pending);
+    } else if (widget.items.length < _handAtAsk || !widget.hasMore) {
+      // A refresh shrank the hand or the walk ended in failure: the ask
+      // has gone stale and must not jump on some later growth.
+      _pendingAsk = null;
+    }
+  }
+
   /// How many display pages the accumulated list fills — a partial tail is
   /// its own page, or the few songs past the last whole page would have no
   /// page to live on (and a list of 31–59 would never grow a pager at all).
@@ -272,7 +294,7 @@ final class _MusicPlaylistGridState<T> extends ConsumerState<MusicPlaylistGrid<T
 
   /// Moves the pager to [next]: a page already in hand moves without a
   /// request, one past the hand asks the source and only moves when the
-  /// page arrived.
+  /// page arrived (the arrival lands through [didUpdateWidget]).
   Future<void> _goToPage(int next) async {
     final onLoadMore = widget.onLoadMore;
     // Pages the pager can reach are at most one past the hand, so anything
@@ -281,9 +303,10 @@ final class _MusicPlaylistGridState<T> extends ConsumerState<MusicPlaylistGrid<T
     if (next > _inHandPages + 1) return;
     if (next > _inHandPages) {
       if (onLoadMore == null) return;
-      final before = widget.items.length;
-      await onLoadMore();
-      if (!mounted || widget.items.length <= before) return;
+      _pendingAsk = next;
+      _handAtAsk = widget.items.length;
+      unawaited(onLoadMore());
+      return;
     }
     if (!mounted) return;
     setState(() => _asked = next);

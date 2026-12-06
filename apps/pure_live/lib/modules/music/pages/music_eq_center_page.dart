@@ -12,6 +12,7 @@ import 'package:media_core_audio/media_core_audio.dart' as audio;
 import 'package:pure_live/app/background/glass/live_glass.dart' show kLiveGlassCoverFrostSigma;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
+import 'package:pure_live/layouts/tv/tv_input_field.dart';
 import 'package:pure_live/modules/music/controller/playback/eq/music_eq_config.dart';
 import 'package:pure_live/modules/music/controller/playback/eq/music_eq_custom_presets.dart';
 import 'package:pure_live/modules/music/controller/playback/music_playback.dart'
@@ -391,9 +392,12 @@ final class _Hero extends ConsumerWidget {
                     // to the edges instead of pulling in transparency.
                     child: Transform.scale(
                       scale: 1.5,
+                      // The bleed's failure is a clean exit: the canvas under
+                      // it already holds the page.
                       child: Image(
                         image: cachedImage(cover.toString(), policy: ImageCachePolicies.albumCover),
                         fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const SizedBox.expand(),
                       ),
                     ),
                   ),
@@ -825,7 +829,7 @@ Future<void> _saveCurrent(BuildContext context, WidgetRef ref) async {
           spacing: DsSpace.s8,
           children: [
             Text(t.music.eqPresetNameHint, style: DsTheme.of(dialogContext).typography.caption),
-            DsTextField(
+            TvInputField(
               controller: field,
               autofocus: true,
               semanticLabel: t.music.eqPresetNameLabel,
@@ -935,9 +939,19 @@ final class _LoudnessMeterState extends ConsumerState<_LoudnessMeter> {
       if (mounted) setState(() => _levels = null);
       return;
     }
-    _sub = ref.read(musicPlayerProvider.notifier).audioEngine.loudnessStream.listen((levels) {
-      if (mounted) setState(() => _levels = levels);
-    });
+    _sub = ref
+        .read(musicPlayerProvider.notifier)
+        .audioEngine
+        .loudnessStream
+        .listen(
+          (levels) {
+            if (mounted) setState(() => _levels = levels);
+          },
+          onError: (Object _) {
+            // A dead engine stream hushes the meter; the idle bar reads that.
+            if (mounted) setState(() => _levels = null);
+          },
+        );
   }
 
   @override

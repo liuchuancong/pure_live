@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/tv/tv_input_field.dart';
 import 'package:pure_live/modules/music/controller/browse/music_source_swaps.dart' show musicSourceSwapsProvider;
 import 'package:pure_live/modules/music/controller/library/music_downloads.dart';
 import 'package:pure_live/modules/music/controller/library/music_playlists.dart';
@@ -26,7 +27,9 @@ Future<MusicPlaylist?> showCreatePlaylistDialog(BuildContext context, WidgetRef 
     context: context,
     builder: (context) => AppDialog(
       title: Text(t.music.playlistCreateTitle),
-      description: DsTextField(
+      // The TV shape off a remote: a live field would eat the remote's
+      // arrows for caret moves; off TV it is the plain clearable field.
+      description: TvInputField(
         controller: field,
         autofocus: true,
         clearable: true,
@@ -39,7 +42,16 @@ Future<MusicPlaylist?> showCreatePlaylistDialog(BuildContext context, WidgetRef 
           onPressed: () => Navigator.of(context).pop(),
           child: Text(t.common.cancel),
         ),
-        DsButton(onPressed: () => Navigator.of(context).pop(field.text), child: Text(t.common.confirm)),
+        // Confirm waits for a name: a blank confirm closes the dialog
+        // without creating anything, which reads as the app ignoring the
+        // tap (the tag editor's empty-name rule).
+        ListenableBuilder(
+          listenable: field,
+          builder: (context, _) => DsButton(
+            onPressed: field.text.trim().isEmpty ? null : () => Navigator.of(context).pop(field.text.trim()),
+            child: Text(t.common.confirm),
+          ),
+        ),
       ],
     ),
   );

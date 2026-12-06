@@ -35,8 +35,10 @@ final class TvInputField extends ConsumerStatefulWidget {
     this.focusNode,
     this.autofocus = false,
     this.enabled = true,
+    this.clearable = false,
     this.keyboardType,
     this.inputFormatters,
+    this.maxLength,
     super.key,
   });
 
@@ -81,6 +83,15 @@ final class TvInputField extends ConsumerStatefulWidget {
 
   /// The editing field's character gate (digits only, say).
   final List<TextInputFormatter>? inputFormatters;
+
+  /// Whether the ordinary (off-TV) field carries the clear button, the way
+  /// [DsTextField.clearable] does. The TV display shape has no such button
+  /// to hand the flag to.
+  final bool clearable;
+
+  /// The length ceiling and its counter, the way [DsTextField.maxLength]
+  /// draws one.
+  final int? maxLength;
 
   @override
   ConsumerState<TvInputField> createState() => _TvInputFieldState();
@@ -155,12 +166,14 @@ final class _TvInputFieldState extends ConsumerState<TvInputField> {
           placeholder: widget.placeholder,
           semanticLabel: widget.semanticLabel,
           focusNode: widget.focusNode,
+          clearable: widget.clearable,
           // The kit takes the keyboard itself; the TV branch's display claim
           // below is the same promise.
           autofocus: widget.autofocus,
           enabled: widget.enabled,
           keyboardType: widget.keyboardType,
           inputFormatters: widget.inputFormatters,
+          maxLength: widget.maxLength,
         );
       }
       return DsTextField.multiline(
@@ -175,6 +188,7 @@ final class _TvInputFieldState extends ConsumerState<TvInputField> {
         enabled: widget.enabled,
         keyboardType: widget.keyboardType,
         inputFormatters: widget.inputFormatters,
+        maxLength: widget.maxLength,
       );
     }
     final colors = DsTheme.colorsOf(context);
@@ -257,6 +271,7 @@ final class _TvInputFieldState extends ConsumerState<TvInputField> {
               enabled: widget.enabled,
               keyboardType: widget.keyboardType,
               inputFormatters: widget.inputFormatters,
+              maxLength: widget.maxLength,
             ),
     );
   }

@@ -1897,6 +1897,7 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get searchHotDesc => 'Show the source\'s top searches while the search page is empty.';
 	@override String get playlistCreate => 'New playlist';
 	@override String get playlistCreateTitle => 'New playlist';
+	@override String get playlistImportDefaultName => 'Imported playlist';
 	@override String get playlistAddLocal => 'Add local songs';
 	@override String get playlistAddLocalDesc => 'Choose song files';
 	@override String playlistAddLocalDone({required Object count}) => 'Added ${count} songs';
@@ -2273,6 +2274,11 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get syncStatusFailed => 'Failed';
 	@override String get syncStatusIdle => 'Not connected';
 	@override String get syncStatusHint => 'Connect to pull the server\'s lists and push local changes back.';
+	@override String get syncErrorAuth => 'Authentication failed';
+	@override String get syncErrorConnect => 'Could not reach the sync server';
+	@override String get syncErrorClosed => 'Sync connection closed';
+	@override String get syncErrorDisconnected => 'Sync connection lost';
+	@override String syncErrorCallTimeout({required Object name}) => 'Sync call timed out: ${name}';
 	@override String get syncForgetCleared => 'Server authorization cleared';
 	@override String get syncInvalidAddress => 'Invalid server address';
 	@override String get syncForgetKey => 'Forget authorization';
@@ -7259,6 +7265,7 @@ extension on TranslationsEn {
 			'music.searchHotDesc' => 'Show the source\'s top searches while the search page is empty.',
 			'music.playlistCreate' => 'New playlist',
 			'music.playlistCreateTitle' => 'New playlist',
+			'music.playlistImportDefaultName' => 'Imported playlist',
 			'music.playlistAddLocal' => 'Add local songs',
 			'music.playlistAddLocalDesc' => 'Choose song files',
 			'music.playlistAddLocalDone' => ({required Object count}) => 'Added ${count} songs',
@@ -7437,9 +7444,9 @@ extension on TranslationsEn {
 			'music.desktopLyricFontSizeDesc' => 'The overlay’s text size.',
 			'music.desktopLyricOpacity' => 'Opacity',
 			'music.desktopLyricOpacityDesc' => 'The opacity of the whole overlay window.',
-			'music.desktopLyricTextColor' => 'Text colour',
 			_ => null,
 		} ?? switch (path) {
+			'music.desktopLyricTextColor' => 'Text colour',
 			'music.desktopLyricTextColorDesc' => 'The overlay’s main text colour.',
 			'music.desktopLyricStrokeColor' => 'Outline colour',
 			'music.desktopLyricStrokeColorDesc' => 'The text outline’s colour; unused when the outline width is 0.',
@@ -7637,6 +7644,11 @@ extension on TranslationsEn {
 			'music.syncStatusFailed' => 'Failed',
 			'music.syncStatusIdle' => 'Not connected',
 			'music.syncStatusHint' => 'Connect to pull the server\'s lists and push local changes back.',
+			'music.syncErrorAuth' => 'Authentication failed',
+			'music.syncErrorConnect' => 'Could not reach the sync server',
+			'music.syncErrorClosed' => 'Sync connection closed',
+			'music.syncErrorDisconnected' => 'Sync connection lost',
+			'music.syncErrorCallTimeout' => ({required Object name}) => 'Sync call timed out: ${name}',
 			'music.syncForgetCleared' => 'Server authorization cleared',
 			'music.syncInvalidAddress' => 'Invalid server address',
 			'music.syncForgetKey' => 'Forget authorization',
@@ -7946,14 +7958,14 @@ extension on TranslationsEn {
 			'recorder.retryJoinGone' => 'This recording\'s folder cannot be found',
 			'recorder.retryJoinNothing' => 'No joinable segments left in that folder — it may already be merged',
 			'recorder.retryJoinFailed' => ({required Object error}) => 'Could not start the merge: ${error}',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.batchMenu' => 'Batch actions',
 			'recorder.stopRecording' => 'Stop recording',
 			'recorder.stopAll' => 'Stop every recording',
 			'recorder.stopAllTitle' => 'Stop every recording?',
 			'recorder.stopAllBody' => ({required int count}) => '${count} room(s) now recording end and save; segments already written stay and post-processing runs as usual.',
 			'recorder.stopAllDone' => ({required int count}) => 'Stopped ${count} recording(s)',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.stopAllPartial' => ({required int count, required Object error}) => 'Stopped ${count}; one failed: ${error}',
 			'recorder.merge' => 'Merge into this folder',
 			'recorder.mergeTitle' => 'Merge the other folder\'s recordings here?',
@@ -8460,14 +8472,14 @@ extension on TranslationsEn {
 			'search.coverageShortShowcase' => 'A nickname filter over the current showcase',
 			'search.coverageShortLocal' => 'Searches imported channels',
 			'search.coverageShortUnavailable' => 'Search is unavailable',
+			_ => null,
+		} ?? switch (path) {
 			'search.noteKuaishou' => 'Kuaishou: guest searches may be limited; sign in to a platform account and retry, or paste an official share link to open the room directly.',
 			'search.noteKuaishouShort' => 'Guest searches may be limited; official share links work — sign in and retry',
 			'search.noteAcfun' => 'AcFun: searches creators, live and offline; the live state is confirmed on entering the room, and follower counts are not viewers.',
 			'search.noteAcfunShort' => 'Finds creators live and offline',
 			'search.noteTwitcasting' => 'TwitCasting: keywords find live channels only; a channel link finds an offline channel too.',
 			'search.noteTwitcastingShort' => 'Keywords find live channels only',
-			_ => null,
-		} ?? switch (path) {
 			'search.noteKilakila' => 'KilaKila: search anchors by nickname, or enter a UID or paste a profile or share link; the live state is confirmed in the room.',
 			'search.noteKilakilaShort' => 'Find anchors by nickname, UID or link',
 			'search.noteWeibo' => 'Weibo: a session id or live link finds the room exactly; other words filter the current showcase by nickname, and the live state is confirmed on entering.',
@@ -8974,14 +8986,14 @@ extension on TranslationsEn {
 			'settings.cacheDiskEnabledDesc' => 'Off, images stay in memory only.',
 			'settings.cacheFreshness' => 'Freshness',
 			'settings.cacheFreshnessDesc' => 'Refreshes favour new covers; data saved.',
+			_ => null,
+		} ?? switch (path) {
 			'settings.cacheFreshnessFresh' => 'Update first',
 			'settings.cacheFreshnessBalanced' => 'Balanced',
 			'settings.cacheFreshnessThrifty' => 'Save data',
 			'settings.cacheAutoClean' => 'Automatic expired cleanup',
 			'settings.cacheAutoCleanDesc' => 'Removes copies past their fallback window at startup and while idle.',
 			'settings.cacheClearExpired' => 'Clear expired',
-			_ => null,
-		} ?? switch (path) {
 			'settings.cacheClearExpiredDesc' => 'Deletes expired images; fresh covers and avatars stay.',
 			'settings.cacheClearImages' => 'Clear image cache',
 			'settings.cacheClearImagesDesc' => 'Deletes every temporary image; downloads, recordings and favourites stay.',
@@ -9488,14 +9500,14 @@ extension on TranslationsEn {
 			'settings.downloadDeleteAll' => 'Delete all',
 			'settings.downloadPause' => 'Pause',
 			'settings.downloadResume' => 'Resume',
+			_ => null,
+		} ?? switch (path) {
 			'settings.downloadSummary' => ({required Object total}) => '${total} items',
 			'settings.downloadSummaryMoving' => ({required Object total, required Object running}) => '${total} tasks · ${running} downloading',
 			'settings.openReleasePage' => 'Release page',
 			'settings.releaseExpand' => 'Show the notes',
 			'settings.releaseCollapse' => 'Hide the notes',
 			'settings.releaseOsAndroid' => 'Android',
-			_ => null,
-		} ?? switch (path) {
 			'settings.releaseOsIos' => 'iOS',
 			'settings.releaseOsWindows' => 'Windows',
 			'settings.releaseOsMacos' => 'macOS',
@@ -10002,14 +10014,14 @@ extension on TranslationsEn {
 			'shield.similaritySeconds' => ({required Object seconds}) => '${seconds} seconds',
 			'shield.repeatTitle' => 'Repeated danmaku filter',
 			'shield.repeatEnabled' => 'Collapse repeats',
+			_ => null,
+		} ?? switch (path) {
 			'shield.repeatEnabledDescription' => 'Keep only the first copy.',
 			'shield.repeatWindow' => 'Merge window',
 			'shield.keywordsTitle' => 'Keywords',
 			'shield.usersTitle' => 'Users',
 			'shield.keywordFieldHint' => 'Type a keyword to block — /…/ is a regular expression',
 			'shield.userFieldHint' => 'Type a user name to block',
-			_ => null,
-		} ?? switch (path) {
 			'shield.add' => 'Add',
 			'shield.keywordsEmpty' => 'No blocked keywords yet',
 			'shield.usersEmpty' => 'No blocked users yet',
