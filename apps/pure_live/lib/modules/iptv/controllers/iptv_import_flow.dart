@@ -3,6 +3,7 @@ import 'dart:async' show unawaited;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_iptv/live_iptv.dart';
 import 'package:live_net/live_net.dart' show ClientProfile;
+import 'package:pure_live/app/logging/app_log.dart' show appLog;
 import 'package:pure_live/app/providers/network/network_providers.dart' show networkFactoryProvider;
 import 'package:pure_live/modules/iptv/controllers/iptv_controller.dart' show iptvLibraryProvider;
 import 'package:pure_live/modules/iptv/controllers/iptv_epg_controller.dart';
@@ -112,6 +113,13 @@ final class IptvImportFlow extends Notifier<IptvImportFlowState> {
   /// preview with stale content (commit's same-frame step gate is the
   /// writing-side twin of this pin).
   int _previewGen = 0;
+
+  /// The flow generation the committed attach belongs to. Every reset
+  /// bumps it: the attach runs unawaited past the Done page (its downloads
+  /// retry per mirror candidate and can take the better part of a minute),
+  /// and an older attach landing after "import another" must not pin its
+  /// guide badge on a flow that has moved on to a different import.
+  int _flowGen = 0;
 
   /// The flow's starting state.
   @override
@@ -244,12 +252,38 @@ final class IptvImportFlow extends Notifier<IptvImportFlowState> {
     }
     final gen = ++_previewGen;
     state = _with(step: IptvImportStep.reading);
+    // The previewers answer failures as failed previews, not throws; the
+    // net below is for whatever slips past that contract, because a throw
+    // here would park the flow on `reading` with every control disabled —
+    // the page would be dead with no spinner showing why.
     if (state.kind == IptvImportKind.guide) {
-      final preview = await ref.read(iptvEpgProvider.notifier).previewUrl(uri);
+      final IptvGuidePreview preview;
+      try {
+        preview = await ref.read(iptvEpgProvider.notifier).previewUrl(uri);
+      } on Object catch (error) {
+        appLog.forCategory('iptv.epg').warning('guide preview threw', fields: {'error': '$error'});
+        _showGuide(
+          IptvGuidePreview.failed(IptvImportResult(IptvImportStatus.failed), source: '$uri'),
+          fallbackName: uri.host,
+          gen: gen,
+        );
+        return;
+      }
       _showGuide(preview, fallbackName: uri.host, gen: gen);
       return;
     }
-    final preview = await ref.read(iptvSourcesProvider.notifier).previewUrl(uri);
+    final IptvPlaylistPreview preview;
+    try {
+      preview = await ref.read(iptvSourcesProvider.notifier).previewUrl(uri);
+    } on Object catch (error) {
+      appLog.forCategory('iptv.playlist').warning('playlist preview threw', fields: {'error': '$error'});
+      _showPlaylist(
+        IptvPlaylistPreview.failed(IptvImportResult(IptvImportStatus.failed)),
+        fallbackName: uri.host,
+        gen: gen,
+      );
+      return;
+    }
     _showPlaylist(preview, fallbackName: preview.urlClash?.name ?? preview.suggestedName ?? uri.host, gen: gen);
   }
 
@@ -258,7 +292,20 @@ final class IptvImportFlow extends Notifier<IptvImportFlowState> {
     if (text.trim().isEmpty) return;
     final gen = ++_previewGen;
     state = _with(step: IptvImportStep.reading);
-    final preview = await ref.read(iptvSourcesProvider.notifier).previewText(text);
+    final IptvPlaylistPreview preview;
+    try {
+      preview = await ref.read(iptvSourcesProvider.notifier).previewText(text);
+    } on Object catch (error) {
+      // Same net as the link preview above: a throw must still leave
+      // `reading`.
+      appLog.forCategory('iptv.playlist').warning('playlist preview threw', fields: {'error': '$error'});
+      _showPlaylist(
+        IptvPlaylistPreview.failed(IptvImportResult(IptvImportStatus.failed)),
+        fallbackName: fallbackName,
+        gen: gen,
+      );
+      return;
+    }
     _showPlaylist(preview, fallbackName: preview.suggestedName ?? fallbackName, gen: gen);
   }
 
@@ -267,12 +314,36 @@ final class IptvImportFlow extends Notifier<IptvImportFlowState> {
     final gen = ++_previewGen;
     state = _with(step: IptvImportStep.reading);
     final base = _baseName(fileName);
+    // Same net as the link preview above: a throw must still leave
+    // `reading`.
     if (state.kind == IptvImportKind.guide) {
-      final preview = await ref.read(iptvEpgProvider.notifier).previewBytes(bytes, source: path);
+      final IptvGuidePreview preview;
+      try {
+        preview = await ref.read(iptvEpgProvider.notifier).previewBytes(bytes, source: path);
+      } on Object catch (error) {
+        appLog.forCategory('iptv.epg').warning('guide preview threw', fields: {'error': '$error'});
+        _showGuide(
+          IptvGuidePreview.failed(IptvImportResult(IptvImportStatus.failed), source: path),
+          fallbackName: base,
+          gen: gen,
+        );
+        return;
+      }
       _showGuide(preview, fallbackName: base, gen: gen);
       return;
     }
-    final preview = await ref.read(iptvSourcesProvider.notifier).previewBytes(bytes);
+    final IptvPlaylistPreview preview;
+    try {
+      preview = await ref.read(iptvSourcesProvider.notifier).previewBytes(bytes);
+    } on Object catch (error) {
+      appLog.forCategory('iptv.playlist').warning('playlist preview threw', fields: {'error': '$error'});
+      _showPlaylist(
+        IptvPlaylistPreview.failed(IptvImportResult(IptvImportStatus.failed)),
+        fallbackName: base,
+        gen: gen,
+      );
+      return;
+    }
     _showPlaylist(preview, fallbackName: preview.suggestedName ?? base, gen: gen);
   }
 
@@ -348,13 +419,18 @@ final class IptvImportFlow extends Notifier<IptvImportFlowState> {
     state = _with(step: result.isImported ? IptvImportStep.done : IptvImportStep.preview, result: result);
     if (!result.isImported || result.id == null) return;
     if (state.attachGuide) {
-      unawaited(_attach(result.id!));
+      final gen = _flowGen;
+      unawaited(_attach(result.id!, gen: gen));
     }
   }
 
-  Future<void> _attach(String playlistId) async {
+  Future<void> _attach(String playlistId, {required int gen}) async {
     final guideId = await ref.read(iptvEpgProvider.notifier).attachPlaylistGuide(playlistId, force: state.attachGuide);
-    if (!ref.mounted) return;
+    // A reset moved the flow on ("import another", a kind or origin change):
+    // the guide this attach was fetching belongs to the import that is gone,
+    // and pinning its badge on the current one would show a Done page
+    // naming a guide this import never asked for.
+    if (!ref.mounted || gen != _flowGen) return;
     // The id answers "ours landed" whether the guide was net-new or a
     // same-named replace: the commit replaces in place, so a count
     // comparison only ever saw the net-new case and left the Done page
@@ -407,24 +483,30 @@ final class IptvImportFlow extends Notifier<IptvImportFlowState> {
     return base.isEmpty ? fileName : base;
   }
 
-  IptvImportFlowState _reset({required IptvImportKind kind, required IptvImportOrigin origin, String? name}) => (
-    kind: kind,
-    origin: origin,
-    step: IptvImportStep.source,
-    playlist: null,
-    guide: null,
-    name: name ?? state.name,
-    hiddenGroups: const {},
-    attachGuide: false,
-    replaceNamed: false,
-    guideCandidate: null,
-    result: null,
-    guideResult: null,
-    account: state.account,
-    accountError: state.accountError,
-    accountRejected: state.accountRejected,
-    checkingAccount: false,
-  );
+  IptvImportFlowState _reset({required IptvImportKind kind, required IptvImportOrigin origin, String? name}) {
+    // The flow has moved on: an attach still flying for the import that was
+    // just cleared must not write its guide into this one (the twin of the
+    // preview pin above).
+    _flowGen++;
+    return (
+      kind: kind,
+      origin: origin,
+      step: IptvImportStep.source,
+      playlist: null,
+      guide: null,
+      name: name ?? state.name,
+      hiddenGroups: const {},
+      attachGuide: false,
+      replaceNamed: false,
+      guideCandidate: null,
+      result: null,
+      guideResult: null,
+      account: state.account,
+      accountError: state.accountError,
+      accountRejected: state.accountRejected,
+      checkingAccount: false,
+    );
+  }
 
   IptvImportFlowState _with({
     IptvImportStep? step,

@@ -714,6 +714,11 @@ final class _ChannelsList extends ConsumerWidget {
     if (rows.isEmpty) return _channelsEmptyView(context, channels);
     return ListView.separated(
       controller: scrollController,
+      // A new group, scope, source or search owns a new list: the key
+      // remounts the scroll body, so the depth the old content was read at
+      // never opens as the new content's position — the controller's own
+      // "never opens half-scrolled" rule, kept on the pixel axis too.
+      key: ValueKey('${channels.scope}|${channels.playlistId}|${channels.selectedGroup}|${channels.query}'),
       // The glass tab shell floats its nav bar over the page and names the
       // covered strip in MediaQuery; the list keeps that strip clear so the
       // last channel scrolls out from behind the capsule.
@@ -838,6 +843,10 @@ final class _ChannelListPane extends ConsumerWidget {
               focusNode: listFocus,
               child: ListView.separated(
                 controller: scrollController,
+                // The stacked list's identity key: a switch of group, scope,
+                // source or search remounts the body and opens at the top,
+                // exactly where the pane's own comment says it should.
+                key: ValueKey('${channels.scope}|${channels.playlistId}|${channels.selectedGroup}|${channels.query}'),
                 // The glass tab shell floats its nav bar over the page in the
                 // width band where the three-pane still shows (600–768); the
                 // compact list below keeps that strip clear the same way, so

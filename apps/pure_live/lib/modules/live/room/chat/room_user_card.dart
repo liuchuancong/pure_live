@@ -48,12 +48,16 @@ Future<void> showChatUserCard(BuildContext context, WidgetRef ref, MessageSender
           Row(
             spacing: DsSpace.s12,
             children: [
-              DsAvatar(
-                image: avatar.isEmpty ? null : cachedImage(avatar, policy: ImageCachePolicies.userAvatar),
-                initials: avatarInitials(name),
-                toneIndex: DsAvatar.toneFor(name),
-                semanticLabel: name,
-                style: const DsAvatarStyle(diameter: 48),
+              // The name text right beside it speaks the name; the avatar's
+              // own label would read the same word twice.
+              ExcludeSemantics(
+                child: DsAvatar(
+                  image: avatar.isEmpty ? null : cachedImage(avatar, policy: ImageCachePolicies.userAvatar),
+                  initials: avatarInitials(name),
+                  toneIndex: DsAvatar.toneFor(name),
+                  semanticLabel: name,
+                  style: const DsAvatarStyle(diameter: 48),
+                ),
               ),
               Expanded(
                 child: Column(
@@ -94,10 +98,11 @@ Future<void> showChatUserCard(BuildContext context, WidgetRef ref, MessageSender
           variant: DsButtonVariant.secondary,
           onPressed: () async {
             await Clipboard.setData(ClipboardData(text: name));
-            if (dialogContext.mounted) {
-              Navigator.of(dialogContext).pop();
-              showDsToast(context: context, title: t.room.copied);
-            }
+            if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+            // The chat line that opened the card may be gone by the time the
+            // clipboard answers (a room switch while the dialog sat open);
+            // its context can host no toast then (the message actions' rule).
+            if (context.mounted) showDsToast(context: context, title: t.room.copied);
           },
           child: Text(t.room.copyName),
         ),
@@ -106,6 +111,7 @@ Future<void> showChatUserCard(BuildContext context, WidgetRef ref, MessageSender
             variant: DsButtonVariant.dangerSoft,
             onPressed: () async {
               Navigator.of(dialogContext).pop();
+              if (!context.mounted) return;
               await blockRoomMessageSender(context, ref, name);
             },
             child: Text(t.room.blockUser),

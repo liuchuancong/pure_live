@@ -41,6 +41,9 @@ final class UserLevelBadge extends StatelessWidget {
     final fontSize = (height * 0.56).clamp(9.5, 13.5);
     return Semantics(
       label: context.t.room.levelBadge(level: level),
+      // The label carries the full word ("等级 9"); the visible digits would
+      // read as a bare "9" beside it without this.
+      excludeSemantics: true,
       child: Container(
         height: height,
         padding: EdgeInsets.symmetric(horizontal: (height * 0.28).clamp(4.5, 7.0)),

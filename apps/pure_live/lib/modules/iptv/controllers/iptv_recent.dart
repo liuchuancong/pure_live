@@ -63,7 +63,10 @@ final class IptvRecentController extends Notifier<List<IptvRecentEntry>> {
       if (raw == null || raw.isEmpty) return const [];
       final json = jsonDecode(raw);
       if (json is! List) return const [];
-      return [for (final entry in json) ?_parse(entry)];
+      // The limit is the list's invariant, not just a write-side trim: a
+      // backup restored straight into the store can carry more, and the
+      // newest-first order the writer keeps says which to keep.
+      return [for (final entry in json) ?_parse(entry)].take(kIptvRecentLimit).toList(growable: false);
     } on Object {
       return const [];
     }
@@ -111,9 +114,16 @@ final class IptvRecentController extends Notifier<List<IptvRecentEntry>> {
   static IptvRecentEntry? _parse(Object? json) {
     if (json is! Map) return null;
     final id = json['id'];
-    final at = (json['at'] as num?)?.toInt();
-    if (id is! String || id.isEmpty || at == null) return null;
-    return IptvRecentEntry(channelId: id, watchedAt: DateTime.fromMillisecondsSinceEpoch(at));
+    final at = json['at'];
+    // A wrong-typed field is this row's fault, not the file's: the row is
+    // skipped and the rest of the history survives (the outer read's
+    // catch-all would drop every row for one bad line).
+    if (id is! String || id.isEmpty || at is! num) return null;
+    try {
+      return IptvRecentEntry(channelId: id, watchedAt: DateTime.fromMillisecondsSinceEpoch(at.toInt()));
+    } on Object {
+      return null;
+    }
   }
 }
 

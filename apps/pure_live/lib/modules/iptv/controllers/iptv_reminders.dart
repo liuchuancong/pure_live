@@ -49,15 +49,22 @@ final class IptvReminder {
     if (json is! Map) return null;
     final channelId = json['channelId'];
     final title = json['title'];
-    final start = (json['start'] as num?)?.toInt();
-    final stop = (json['stop'] as num?)?.toInt();
-    if (channelId is! String || channelId.isEmpty || start == null || stop == null) return null;
-    return IptvReminder(
-      channelId: channelId,
-      title: title is String ? title : '',
-      start: DateTime.fromMillisecondsSinceEpoch(start),
-      stop: DateTime.fromMillisecondsSinceEpoch(stop),
-    );
+    final start = json['start'];
+    final stop = json['stop'];
+    // A wrong-typed field is this row's fault, not the file's: the row is
+    // skipped and the rest of the shelf survives (the outer read's
+    // catch-all would drop every reminder for one bad line).
+    if (channelId is! String || channelId.isEmpty || start is! num || stop is! num) return null;
+    try {
+      return IptvReminder(
+        channelId: channelId,
+        title: title is String ? title : '',
+        start: DateTime.fromMillisecondsSinceEpoch(start.toInt()),
+        stop: DateTime.fromMillisecondsSinceEpoch(stop.toInt()),
+      );
+    } on Object {
+      return null;
+    }
   }
 }
 
@@ -278,7 +285,13 @@ final class IptvRemindersController extends Notifier<List<IptvReminder>> {
       if (raw == null || raw.isEmpty) return const [];
       final json = jsonDecode(raw);
       if (json is! List) return const [];
-      return [for (final entry in json) ?IptvReminder.fromJson(entry)];
+      // The cap is the shelf's invariant, not just a write-side refusal: a
+      // backup restored straight into the store can carry more, and a shelf
+      // over the cap would refuse every new reminder for good. The soonest
+      // starts are the ones worth keeping.
+      final reminders = [for (final entry in json) ?IptvReminder.fromJson(entry)]
+        ..sort((a, b) => a.start.compareTo(b.start));
+      return reminders.length > kIptvReminderCap ? reminders.sublist(0, kIptvReminderCap) : reminders;
     } on Object {
       return const [];
     }

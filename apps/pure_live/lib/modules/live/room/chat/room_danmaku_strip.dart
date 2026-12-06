@@ -42,12 +42,16 @@ final class RoomDanmakuStrip extends ConsumerWidget {
                 onPressed: () => unawaited(ref.read(roomProvider.notifier).retryChat()),
               )
             else
-              DsButton.icon(
-                variant: DsButtonVariant.ghost,
-                size: DsSize.sm,
-                onPressed: () => unawaited(ref.read(roomProvider.notifier).retryChat()),
-                icon: const DsIcon(DsIcons.rotateCcw),
-                semanticLabel: context.t.common.retry,
+              DsTooltip(
+                message: context.t.common.retry,
+                excludeFromSemantics: true,
+                child: DsButton.icon(
+                  variant: DsButtonVariant.ghost,
+                  size: DsSize.sm,
+                  onPressed: () => unawaited(ref.read(roomProvider.notifier).retryChat()),
+                  icon: const DsIcon(DsIcons.rotateCcw),
+                  semanticLabel: context.t.common.retry,
+                ),
               ),
           ],
         ),

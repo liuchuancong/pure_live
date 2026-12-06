@@ -646,6 +646,57 @@ final class _ReferenceRoomInfo extends ConsumerWidget {
             semanticLabel: t.common.back,
             onPressed: onLeave,
           );
+    // The word is the invitation: a bare heart reads as a bookmark whether
+    // it is kept or not, and the two characters cost less room than the
+    // confusion. Only a truly tiny stage folds back to the glyph alone —
+    // and the fold is where the pointer needs the tip.
+    final worded = stageWidth >= _kFollowWordFloor;
+    final followControl = DsPressable(
+      semanticLabel: followed ? t.room.unfollow : t.room.follow,
+      onPressed: () => unawaited(toggleRoomFollow(context, ref)),
+      builder: (context, states, _) {
+        final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+        return Container(
+          height: theme.sizes.sm,
+          alignment: AlignmentDirectional.center,
+          padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s8),
+          decoration: BoxDecoration(
+            // An open invitation wears the accent; a kept one steps
+            // back onto the glass the other tools share, a hairline
+            // holding its shape on a bright frame.
+            color: followed ? OnVideoColors.inkHover : colors.accent,
+            borderRadius: BorderRadius.circular(DsRadii.pill),
+            border: Border.all(
+              color: lit
+                  ? OnVideoColors.foreground.withValues(alpha: 0.6)
+                  : followed
+                  ? OnVideoColors.edge
+                  : OnVideoColors.clear,
+              width: 1.5,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: DsSpace.s4,
+            children: [
+              DsIcon(
+                followed ? DsIcons.heart : DsIcons.heartPlus,
+                size: theme.sizes.iconXs,
+                color: OnVideoColors.foreground,
+              ),
+              if (worded)
+                Text(
+                  followed ? t.room.unfollow : t.room.follow,
+                  style: theme.typography.caption.copyWith(
+                    color: OnVideoColors.foreground,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s8, DsSpace.s4, DsSpace.s8, DsSpace.s6),
       child: Row(
@@ -654,7 +705,10 @@ final class _ReferenceRoomInfo extends ConsumerWidget {
           back,
           Expanded(
             child: DsPressable(
-              semanticLabel: t.room.detailsHint,
+              // No label here: a label makes DsPressable exclude the whole
+              // subtree (the identity bar's rule), and the anchor name and
+              // title are exactly what this caption is for — they merge
+              // into the press and speak for it.
               onPressed: detail == null ? null : () => unawaited(showRoomDetails(context)),
               builder: (context, _, _) => Row(
                 mainAxisSize: MainAxisSize.min,
@@ -692,58 +746,16 @@ final class _ReferenceRoomInfo extends ConsumerWidget {
               ),
             ),
           ),
-          if (detail != null)
-            DsPressable(
-              semanticLabel: followed ? t.room.unfollow : t.room.follow,
-              onPressed: () => unawaited(toggleRoomFollow(context, ref)),
-              builder: (context, states, _) {
-                final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
-                // The word is the invitation: a bare heart reads as a
-                // bookmark whether it is kept or not, and the two
-                // characters cost less room than the confusion. Only a
-                // truly tiny stage folds back to the glyph alone.
-                final worded = stageWidth >= _kFollowWordFloor;
-                return Container(
-                  height: theme.sizes.sm,
-                  alignment: AlignmentDirectional.center,
-                  padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s8),
-                  decoration: BoxDecoration(
-                    // An open invitation wears the accent; a kept one steps
-                    // back onto the glass the other tools share, a hairline
-                    // holding its shape on a bright frame.
-                    color: followed ? OnVideoColors.inkHover : colors.accent,
-                    borderRadius: BorderRadius.circular(DsRadii.pill),
-                    border: Border.all(
-                      color: lit
-                          ? OnVideoColors.foreground.withValues(alpha: 0.6)
-                          : followed
-                          ? OnVideoColors.edge
-                          : OnVideoColors.clear,
-                      width: 1.5,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: DsSpace.s4,
-                    children: [
-                      DsIcon(
-                        followed ? DsIcons.heart : DsIcons.heartPlus,
-                        size: theme.sizes.iconXs,
-                        color: OnVideoColors.foreground,
-                      ),
-                      if (worded)
-                        Text(
-                          followed ? t.room.unfollow : t.room.follow,
-                          style: theme.typography.caption.copyWith(
-                            color: OnVideoColors.foreground,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                    ],
-                  ),
-                );
-              },
-            ),
+          if (detail != null && !worded)
+            // The folded glyph's only name is its semantic label; the tip is
+            // for the pointer beside the other hovered tools.
+            DsTooltip(
+              message: followed ? t.room.unfollow : t.room.follow,
+              excludeFromSemantics: true,
+              child: followControl,
+            )
+          else if (detail != null)
+            followControl,
           PlayerTopTools(onMore: onMore, narrow: narrow),
         ],
       ),

@@ -14,7 +14,7 @@ import 'package:pure_live/modules/live/room/chat/gift_text.dart';
 import 'package:pure_live/modules/live/room/chat/membership_cards.dart' show isMembershipCard;
 import 'package:pure_live/modules/live/room/chat/paid_banner.dart';
 import 'package:pure_live/modules/live/room/chat/room_chat_memory.dart'
-    show RoomChatListMemory, roomChatListMemoryProvider;
+    show RoomChatListMemory, roomChatDraftMemoryProvider, roomChatListMemoryProvider;
 import 'package:pure_live/modules/live/room/chat/room_emotes.dart';
 import 'package:pure_live/modules/live/room/chat/room_message_actions.dart'
     show blockRoomMessageKeyword, blockRoomMessageSender, copyRoomMessageText, showRoomMessageActions;

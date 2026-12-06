@@ -1,8 +1,8 @@
 part of 'multiview_page.dart';
 
-/// Dark translucent glass backing floating over live video tiles.
-const Color _paneGlass = Color(0xAA0C1018);
-const Color _paneGlassEdge = Color(0x28FFFFFF);
+/// The wall's glass reads its roles from the one palette every over-video
+/// surface shares ([OnVideoColors]) — the same backing the hover fade on the
+/// pane uses, so an island and the gradient above it never disagree.
 
 /// One pane's place in the wall: the slot index, room identity key (null while
 /// empty), resolved room metadata, display title, and short platform name.
@@ -501,7 +501,7 @@ final class _PaneTile extends ConsumerWidget {
         borderRadius: BorderRadius.circular(theme.radii.card),
         child: Container(
           decoration: DsBoxDecoration(
-            color: const Color(0xFF0A0C10),
+            color: OnVideoColors.ground,
             borderRadius: BorderRadius.circular(theme.radii.card),
             shadows: [DsShadow.innerRing(ring, width: ringWidth)],
           ),
@@ -792,9 +792,9 @@ final class _PaneTile extends ConsumerWidget {
       constraints: const BoxConstraints(minHeight: 26),
       padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s8, vertical: 3),
       decoration: BoxDecoration(
-        color: _paneGlass,
+        color: OnVideoColors.paneGlass,
         borderRadius: BorderRadius.circular(DsRadii.pill),
-        border: Border.all(color: audible ? colors.accent.withValues(alpha: 0.7) : _paneGlassEdge),
+        border: Border.all(color: audible ? colors.accent.withValues(alpha: 0.7) : OnVideoColors.edge),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -996,9 +996,9 @@ final class _PaneIsland extends StatelessWidget {
     return Container(
       padding: touch ? EdgeInsets.zero : const EdgeInsets.all(DsSpace.s3),
       decoration: BoxDecoration(
-        color: _paneGlass,
+        color: OnVideoColors.paneGlass,
         borderRadius: BorderRadius.circular(9),
-        border: Border.all(color: _paneGlassEdge),
+        border: Border.all(color: OnVideoColors.edge),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, spacing: touch ? 0 : DsSpace.s3, children: buttons),
     );
@@ -1143,9 +1143,9 @@ final class _PaneStreamBadge extends StatelessWidget {
       padding: const EdgeInsetsDirectional.only(start: DsSpace.s6, end: DsSpace.s8),
       alignment: AlignmentDirectional.center,
       decoration: BoxDecoration(
-        color: _paneGlass,
+        color: OnVideoColors.paneGlass,
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: _paneGlassEdge),
+        border: Border.all(color: OnVideoColors.edge),
       ),
       child: Text(
         text,

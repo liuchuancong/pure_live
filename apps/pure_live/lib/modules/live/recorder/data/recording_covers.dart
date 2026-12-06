@@ -72,7 +72,18 @@ final class RecordingCovers extends Notifier<Map<String, String>> {
     // nothing. A new stamp under the same path falls through and is sampled
     // again, into a cover file of its own.
     if (_known[filePath] == stamp) return;
-    final kept = _coverFile(filePath, stamp);
+    final File kept;
+    try {
+      kept = _coverFile(filePath, stamp);
+    } on Object {
+      // A covers folder that cannot be created (a read-only drive) cannot
+      // answer this run: the ask is booked so the row keeps its placeholder
+      // instead of re-throwing every frame, and a refreshed library tries
+      // again (resetAttempts clears the failed asks).
+      _known[filePath] = stamp;
+      _failed.add(filePath);
+      return;
+    }
     if (kept.existsSync()) {
       _known[filePath] = stamp;
       state = {...state, filePath: kept.path};
@@ -113,8 +124,11 @@ final class RecordingCovers extends Notifier<Map<String, String>> {
       _failed.add(filePath);
       return;
     }
-    final out = _coverFile(filePath, stamp);
     try {
+      // The cover file (and the folder under it) is inside the net: a throw
+      // before it would escape both the failure bookkeeping and the queue's
+      // drain, leaving the ask known-but-unrecorded.
+      final out = _coverFile(filePath, stamp);
       await _executor.initialize();
       final directory = out.parent;
       if (!directory.existsSync()) await directory.create(recursive: true);

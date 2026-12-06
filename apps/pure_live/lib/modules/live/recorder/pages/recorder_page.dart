@@ -442,11 +442,15 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
                 DsSegment(value: RecorderCenterTab.files, label: Text(t.recorder.tabFiles)),
               ],
             );
-            final toolbar = RecorderLibraryToolbar(
+            Widget toolbar(double maxWidth) => RecorderLibraryToolbar(
               scopeKey: widget.scope.name,
               platforms: filePlatforms,
               nameOf: _platformName,
               showPlatformFilter: live,
+              // The row's own width decides the verbs' dress: the toolbar
+              // lands in an Expanded+Align gutter whose measure is not this
+              // width, and measuring the gutter folded the verbs twice.
+              compact: LiveWindow.isCompact(maxWidth),
             );
             final settingsButton = DsButton(
               variant: DsButtonVariant.secondary,
@@ -483,12 +487,13 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
             }
             return LayoutBuilder(
               builder: (context, constraints) {
+                final dressed = toolbar(constraints.maxWidth);
                 if (files && constraints.maxWidth < 720) {
                   return Wrap(
                     spacing: DsSpace.s8,
                     runSpacing: DsSpace.s8,
                     crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [switchRow, toolbar, settingsButton],
+                    children: [switchRow, dressed, settingsButton],
                   );
                 }
                 return Row(
@@ -497,7 +502,7 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
                     switchRow,
                     if (files)
                       Expanded(
-                        child: Align(alignment: AlignmentDirectional.centerEnd, child: toolbar),
+                        child: Align(alignment: AlignmentDirectional.centerEnd, child: dressed),
                       )
                     else
                       const Spacer(),
@@ -1101,28 +1106,28 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
         final row = ref.read(recordingTasksProvider).tasks.where((task) => task.id == item.id).firstOrNull;
         if (row == null || !taskOwnsFile(row, item.path)) return;
         // The row keeps naming the take's folder, so 打开文件夹 still works
-        // on what is left in it.
-        if (row.state == RecordingTaskState.stopped) {
-          await tasks.setStopped(
-            item.id,
-            expectedStartedAt: row.startedAt,
-            filePath: row.takeDirectory,
-            bytes: 0,
-            warning: kRecordingFileDeletedWarning,
-          );
-        } else {
-          // A waiting or failed row keeps its own state — only the gone
-          // file's record clears. A file-deleted verdict here would read
-          // over a subscription that is about to start. The write says so
-          // to the log if the store refuses it (a closed store throws now;
-          // the preview covering the page leaves no toast surface).
-          try {
+        // on what is left in it. Both writes sit behind the same net: a
+        // closed store throws now, and the preview covering the page leaves
+        // no toast surface — the log line is the word.
+        try {
+          if (row.state == RecordingTaskState.stopped) {
+            await tasks.setStopped(
+              item.id,
+              expectedStartedAt: row.startedAt,
+              filePath: row.takeDirectory,
+              bytes: 0,
+              warning: kRecordingFileDeletedWarning,
+            );
+          } else {
+            // A waiting or failed row keeps its own state — only the gone
+            // file's record clears. A file-deleted verdict here would read
+            // over a subscription that is about to start.
             await tasks.add(row.copyWith(filePath: row.takeDirectory, bytes: 0));
-          } on Object catch (error) {
-            appLog
-                .forCategory('recorder')
-                .warning('preview delete record failed', fields: {'task': item.id, 'error': '$error'});
           }
+        } on Object catch (error) {
+          appLog
+              .forCategory('recorder')
+              .warning('preview delete record failed', fields: {'task': item.id, 'error': '$error'});
         }
       },
     );
@@ -1378,12 +1383,16 @@ final class _TaskDetailsPanel extends ConsumerWidget {
 
   /// The guarded verb the card's switch uses: a store write failing here
   /// says so in the log instead of vanishing into the zone while the
-  /// switch reverts.
-  Future<void> _setWatched(WidgetRef ref, RecordingTask row, {required bool watched}) async {
+  /// switch reverts — and to the viewer too, the page's own twin of the
+  /// verb toasts the same word, not just the log.
+  Future<void> _setWatched(BuildContext context, WidgetRef ref, RecordingTask row, {required bool watched}) async {
     try {
       await ref.read(recordingTasksProvider.notifier).setEnabled(row.id, enabled: watched);
     } on Object catch (error) {
       appLog.forCategory('recorder').warning('watch toggle failed', fields: {'task': row.id, 'error': '$error'});
+      if (context.mounted) {
+        showDsToast(context: context, title: context.t.recorder.saveFailed, status: DsStatus.danger);
+      }
     }
   }
 
@@ -1490,7 +1499,7 @@ final class _TaskDetailsPanel extends ConsumerWidget {
                     title: Text(t.recorder.roomCheckTitle),
                     trailing: DsSwitch(
                       value: task.enabled,
-                      onChanged: (value) => unawaited(_setWatched(ref, task, watched: value)),
+                      onChanged: (value) => unawaited(_setWatched(context, ref, task, watched: value)),
                       semanticLabel: t.recorder.roomCheckTitle,
                     ),
                   ),

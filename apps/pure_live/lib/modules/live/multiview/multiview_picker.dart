@@ -78,6 +78,7 @@ final class _MultiviewPickerDock extends StatelessWidget {
                 ),
                 DsTooltip(
                   message: t.common.close,
+                  excludeFromSemantics: true,
                   child: DsButton.icon(
                     variant: DsButtonVariant.ghost,
                     size: DsSize.sm,

@@ -4,10 +4,13 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/services.dart' show TextInputAction;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:live_platform/live_platform.dart' show FormFactor;
+import 'package:pure_live/app/app.dart' show platformRuntimeProvider;
 import 'package:pure_live/features/settings/surface/settings_child_entry.dart' show SettingsChildEntry;
 import 'package:pure_live/features/settings/surface/settings_sections.dart';
 import 'package:pure_live/features/settings/surface/settings_widgets.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/modules/iptv/controllers/iptv_browse_settings.dart';
 import 'package:pure_live/modules/iptv/controllers/iptv_user_agent.dart' show iptvUserAgentProvider;
 import 'package:pure_live/modules/iptv/views/iptv_group_rail.dart' show iptvGroupLabel, iptvGroupsListed;
@@ -16,14 +19,59 @@ import 'package:pure_live/shared/widgets/app_dialog.dart';
 /// The IPTV module's own settings: the network identity its imports and
 /// playback use, and the subpages for channel display and group visibility.
 /// Subscription imports and update policy live in the source manager.
-final class IptvSettingsPane extends ConsumerWidget {
+final class IptvSettingsPane extends ConsumerStatefulWidget {
   /// The pane shown under Settings → IPTV.
   const IptvSettingsPane({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<IptvSettingsPane> createState() => _IptvSettingsPaneState();
+}
+
+final class _IptvSettingsPaneState extends ConsumerState<IptvSettingsPane> {
+  late final TextEditingController _userAgent = TextEditingController(text: ref.read(iptvUserAgentProvider));
+
+  @override
+  void dispose() {
+    _userAgent.dispose();
+    super.dispose();
+  }
+
+  /// The agent is saved on submission, not per keystroke: a half-typed
+  /// string must not ride the module's next fetch, and the store does not
+  /// need a write per key. Only the emptied field commits at once — the ✕
+  /// and a delete-all both land here, and there is nothing left to mistype.
+  void _changed(String value) {
+    if (value.isEmpty) unawaited(ref.read(iptvUserAgentProvider.notifier).set(''));
+  }
+
+  Widget _userAgentField(Translations t) {
+    // A TV build reads the field as text until OK: a live field eats the
+    // remote's arrows for caret moves and the viewer could not leave it
+    // (the sources search's same split).
+    if (ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv) {
+      return TvInputField(
+        controller: _userAgent,
+        clearable: true,
+        placeholder: t.iptv.customUserAgent,
+        semanticLabel: t.iptv.customUserAgent,
+        onChanged: _changed,
+        onSubmitted: (value) => unawaited(ref.read(iptvUserAgentProvider.notifier).set(value)),
+      );
+    }
+    return DsTextField(
+      controller: _userAgent,
+      clearable: true,
+      placeholder: t.iptv.customUserAgent,
+      onChanged: _changed,
+      onSubmitted: (value) => unawaited(ref.read(iptvUserAgentProvider.notifier).set(value)),
+      textInputAction: TextInputAction.done,
+      semanticLabel: t.iptv.customUserAgent,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final t = context.t;
-    final userAgent = ref.watch(iptvUserAgentProvider);
     // The user agent travels with every remote fetch the module makes —
     // playlists as much as guides — so it stands apart from the schedule.
     final networkSection = DsListSection(
@@ -34,22 +82,7 @@ final class IptvSettingsPane extends ConsumerWidget {
           title: t.iptv.customUserAgent,
           description: t.iptv.customUserAgentDesc,
           controlWidth: 280,
-          control: DsTextField(
-            initialValue: userAgent,
-            clearable: true,
-            placeholder: t.iptv.customUserAgent,
-            // The agent is saved on submission, not per keystroke: a
-            // half-typed string must not ride the module's next fetch, and
-            // the store does not need a write per key. Only the emptied
-            // field commits at once — the ✕ and a delete-all both land
-            // here, and there is nothing left to mistype.
-            onChanged: (value) {
-              if (value.isEmpty) unawaited(ref.read(iptvUserAgentProvider.notifier).set(''));
-            },
-            onSubmitted: (value) => unawaited(ref.read(iptvUserAgentProvider.notifier).set(value)),
-            textInputAction: TextInputAction.done,
-            semanticLabel: t.iptv.customUserAgent,
-          ),
+          control: _userAgentField(t),
         ),
       ],
     );

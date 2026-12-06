@@ -37,3 +37,22 @@ final class RoomChatListMemory {
 /// Where the chat list leaves its place between the layout's rebuilds; one
 /// per window's scope, like the room and its chat themselves.
 final roomChatListMemoryProvider = Provider<RoomChatListMemory>((ref) => RoomChatListMemory());
+
+/// The composer's half-typed line, parked between the chat tab switches:
+/// only one tab can host the field, so picking another rebuilds the
+/// composer's whole subtree, and a draft the viewer was halfway through
+/// must survive the trip — the talk feed keeps its place the same way.
+final class RoomChatDraftMemory {
+  /// The room the draft is from; another room's is not taken (a sentence
+  /// typed for one room must not ride into the next room's send key).
+  String roomKey = '';
+
+  /// What the field held when its composer went away.
+  String text = '';
+
+  /// Whether the emote panel was open.
+  bool emotesOpen = false;
+}
+
+/// One per window's scope, like the list memory above.
+final roomChatDraftMemoryProvider = Provider<RoomChatDraftMemory>((ref) => RoomChatDraftMemory());

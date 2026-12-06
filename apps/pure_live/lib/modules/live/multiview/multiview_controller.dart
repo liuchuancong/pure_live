@@ -4,6 +4,7 @@ import 'dart:convert' show jsonDecode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_sites/live_sites.dart' show LiveRoom, LiveRoomRefIdentity;
 import 'package:live_storage/live_storage.dart';
+import 'package:pure_live/app/logging/app_log.dart' show appLog;
 
 /// Maximum number of concurrent panes supported on a multiview wall.
 const int kMultiviewMaxPanes = 9;
@@ -250,6 +251,9 @@ final class MultiviewController extends Notifier<MultiviewState> {
         unawaited(_subscription?.cancel() ?? Future<void>.value());
         _subscription = null;
         _subscribed = null;
+        // The wall's empty state shows the store's own words; the log keeps
+        // the full record so a repeated failure is diagnosable afterwards.
+        appLog.forCategory('multiview').warning('the wall store failed to open', fields: {'error': '$error'});
         return pendingMultiview(error: error.toString());
       default:
         return pendingMultiview();

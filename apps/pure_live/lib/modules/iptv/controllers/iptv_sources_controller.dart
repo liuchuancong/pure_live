@@ -106,8 +106,14 @@ final class IptvSourcesController extends Notifier<IptvSourcesState> {
   }) async {
     final importer = await readyIptvImporter(ref);
     // The importer wait can run for seconds; a closed notifier reads no state.
-    if (!ref.mounted || importer == null || state.importing) {
+    // A busy answer is not a failed one: another face is already writing, and
+    // the flow's Done-page read of this verdict must not call it a failure —
+    // `cancelled` is the word the pane stays quiet on.
+    if (!ref.mounted || importer == null) {
       return IptvImportResult(IptvImportStatus.failed);
+    }
+    if (state.importing) {
+      return IptvImportResult(IptvImportStatus.cancelled);
     }
     state = _with(importing: true);
     try {

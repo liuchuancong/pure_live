@@ -352,7 +352,12 @@ final class _IptvZapperState extends ConsumerState<IptvZapper> {
                                 final entry = channels[index];
                                 return _ZapperRow(
                                   height: _rowHeight,
-                                  leading: IptvChannelLogo(channel: entry, size: DsSize.xs),
+                                  // The row's own title already speaks the
+                                  // channel's name; the logo's label beside it
+                                  // would read the same word twice.
+                                  leading: ExcludeSemantics(
+                                    child: IptvChannelLogo(channel: entry, size: DsSize.xs),
+                                  ),
                                   title: Text(
                                     // The same switch every other channel row
                                     // answers to; this rail used to print the

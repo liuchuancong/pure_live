@@ -1104,3 +1104,30 @@
    - 现象：三处调用点（room_record_tab take 卡/actions 面板、backup_actions、media_preview）均为 fire-and-forget，抛出即落 zone 零反馈。B 轮已为 launchUrl 补同款网；OpenFile.open 是否实际抛出取决于平台实现，未实测不能断言。
    - 未自动修改的原因：修复点在本轮范围外的共享文件，且需先实测平台抛面；建议 F 轮公共组件巡检时一处包网三点同受益。
 3. **轮次 C 同窗观察（不改，留案备查）**：①multiview_picker 封面直播点描边 `Color(0xAA000000)`（约 :950）——本循环 `_paneGlass` 统一案已落地 wall+toolbar 迁移，此点为视觉近似值差异（最近令牌 scrim 0xB3000000），留原案待实测统一；②floating_room_player `_close` 对 root navigator 栈顶的假设在特定导航路径（房间页被 go() 替换后开悬浮窗）下不成立，需实机导航路径验证；③recorder_page 预约确认弹窗存活期关掉轮询、arm 落地后仍按弹窗前快照重开轮询（微竞态，后果轻）；④iptv_import_preview_pane 失败面板原始诊断串直出（旁有复制详情按钮，有意为之的诊断位）。
+
+## 2026-12-06 轮次 C（第十三循环）第二执行器新增（只记录）
+
+1. **iptv `attachPlaylistGuide` 自动附指南对同名已存指南无条件 `replace: true`（跨窗口竞态下静默接管他窗指南）**
+   - 位置：`apps/pure_live/lib/modules/iptv/controllers/iptv_epg_controller.dart:257`（`commitPreview(preview, name: t.iptv.guideNameOf(name: playlist.name), replace: true)`，force 路径 :248 门只看「已有指南且非 force」）；importer 侧 `_storeGuide(force: true)` 静默接管同名已存指南（iptv_importer.dart:645-647）。
+   - 现象：手动导入流程刚补了重名预询+commit 防御弹回（同循环已修），但这条自动路径的提交发生在多个指南地址逐一下载之后（死镜像可达数十秒）——此间另一窗口/并发面若植入同名指南，会被连同数据静默清掉。
+   - 未自动修改的原因：修法（attach 提交前重查 `library.guideSources` 仍空/派生名无碰撞，不满足即放弃 attach 返回 null）改变 attach 的完成语义（「试了但没附上」与「附上了」在 Done 页的呈现不同），且触发需跨面时序，属数据一致性裁决；置信度低-中，留实测后定。
+2. **recorder monitor `stopAtWindowEnd` 对克隆窗口（clone）正在录的 take 静默失效（跨窗口停止协议缺失）**
+   - 位置：`apps/pure_live/lib/modules/live/recorder/engine/recording_monitor.dart:342-343`（`if (!engine.isRecording(task.id)) continue;`——monitor 全进程仅主窗口一份，`engine.isRecording` 只查本窗口 `_sessions`）。
+   - 现象：clone 窗口经 claim 协议手动开出的 take（recording_claim.dart:7-9 注释自证跨窗口同录是被支持场景），到窗口末端后主窗口 monitor 因引擎表查不到而跳过，clone 自己又没有 monitor，行上 `stopAtWindowEnd: true` 的承诺无人执行，录制悄悄越过窗口末端。
+   - 未自动修改的原因：修法（store/claim 侧 stop-request 标记，monitor 写、持 claim 的引擎在 progress tick 读并执行）是跨窗口写协议扩展，与「claim 探测全闭口」同族敏感区，按规只记录。
+3. **recorder `deleteTake` 返回 bool 把「拒绝（录制中/合并中/claim 被占）」与「删除失败」混为一谈**
+   - 位置：`apps/pure_live/lib/modules/live/recorder/data/recording_library.dart:173-206`（四个不同失败原因全部 `return false`）；批量侧 recorder_library_pane.dart `if (!await ...) continue;` 静默跳过。
+   - 现象：批量删除后用户无从知道哪些没删、为什么没删（占用/失败/跳过三态并成一态）；文件管理器惯例是分栏逐项汇报。
+   - 未自动修改的原因：返回判词枚举（recording/busy/failed）是 API 契约变更，波及批量汇总 UI 与两处单删调用，属接口/文案联动改造，留人工定档。
+4. **recorder 跨窗口库列表陈旧：树扫描没有跨窗口触发源（文件夹层删除/移动不写任何行）**
+   - 位置：`apps/pure_live/lib/modules/live/recorder/data/recording_library.dart:147-159`（build 只 watch `recordingSettledSignalProvider` 行级写入与 `appPathsProvider`）。
+   - 现象：窗口 A 在库里删 take（只删文件夹）后，窗口 B 的 keepAlive 库不重扫，继续展示幽灵行直到某次无关行变更或手动刷新——与 repo/settings 已修的「旧快照跨窗口」同类，但发生在文件夹层。
+   - 未自动修改的原因：修法（删除/移动时顺带写 store 侧 library-touched 戳，或根目录挂轻量 watcher）与 #2 同属跨窗口信号协议，统一留案。
+5. **iptv guide 面板把 EPG 加载失败显示成「节目单为空」，面板内无重试入口**
+   - 位置：`apps/pure_live/lib/modules/iptv/views/iptv_guide_panel.dart:124-155`（只读 `library?.schedule(...)`，从不 watch `iptvEpgProvider` 的 `error` 字段）。
+   - 现象：EPG 源同步失败/首次拉取失败时，观众看到的是数据事实句「暂无节目单」——故障被说成数据，恢复入口在来源管理→同步两层之外；对照 TiviMate 对 EPG 载入失败显式报错并提供刷新。
+   - 未自动修改的原因：面板层是否兜底失败态属产品口径（错误面加在 docked 侧栏与 modal 两个宿主，且「同步中」与「失败」的呈现档位需要实测定夺）；留产品裁决后一并落。
+6. **recorder `chatEntries` 计数语义是「已入队」而非「已落盘」（休眠 API，当前无消费者）**
+   - 位置：`apps/pure_live/lib/modules/live/recorder/engine/recording_chat_writer.dart:87-88`（`count => _entries.length`，注释却宣称 written）与 recorder_engine.dart:335（"How many chat lines the take has written"）。
+   - 现象：flush 失败只按第 1 次/每第 10 次记日志，close 的最终 flush 若抛出条目丢失但计数不减；全仓 grep 确认无页面消费此 API，一旦被卡片采用即成「谎报」。
+   - 未自动修改的原因：改暴露 `_flushed` 是 API 语义修正，但无现消费者、无现行危害，留该 API 接入 UI 时一并修正（避免为休眠代码单独开批）。

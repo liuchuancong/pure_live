@@ -25,9 +25,49 @@ final class _RoomChatComposerState extends ConsumerState<RoomChatComposer> {
   /// the same danmaku twice.
   bool _sending = false;
 
+  /// The room the draft belongs to, tracked so a room switch parks the old
+  /// room's line under its own key instead of carrying it toward the wrong
+  /// send key (the same identity mark the panel's unread badge keeps).
+  String _draftRoomKey = '';
+
+  /// Parks [key]'s draft and loads the one parked for the room now showing:
+  /// a tab switch rebuilds this state (dispose → initState), and a room
+  /// switch runs through the build check below — both hand the viewer back
+  /// the line they were typing.
+  void _swapDraft(String key) {
+    final memory = ref.read(roomChatDraftMemoryProvider);
+    if (_draftRoomKey.isNotEmpty) {
+      memory
+        ..roomKey = _draftRoomKey
+        ..text = _field.text
+        ..emotesOpen = _emotesOpen;
+    }
+    _draftRoomKey = key;
+    bool openChanged;
+    if (memory.roomKey == key) {
+      final hadText = memory.text;
+      _field.text = hadText;
+      if (hadText.isNotEmpty) _field.selection = TextSelection.collapsed(offset: hadText.length);
+      openChanged = _emotesOpen != memory.emotesOpen;
+      _emotesOpen = memory.emotesOpen;
+    } else {
+      _field.clear();
+      openChanged = _emotesOpen;
+      _emotesOpen = false;
+    }
+    if (openChanged && widget.onEmotesChanged != null) {
+      // The host's reserved-height bookkeeping is a setState away: the word
+      // goes out after the frame, never mid-build.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onEmotesChanged?.call(_emotesOpen);
+      });
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    _swapDraft(ref.read(roomProvider).room?.ref.identityKey ?? '');
     final onEmotesChanged = widget.onEmotesChanged;
     if (onEmotesChanged != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -43,6 +83,12 @@ final class _RoomChatComposerState extends ConsumerState<RoomChatComposer> {
 
   @override
   void dispose() {
+    // Leaving the tab (or the column) parks the draft; the next composer
+    // for the same room picks it up in its initState.
+    ref.read(roomChatDraftMemoryProvider)
+      ..roomKey = _draftRoomKey
+      ..text = _field.text
+      ..emotesOpen = _emotesOpen;
     _field.dispose();
     super.dispose();
   }
@@ -57,6 +103,11 @@ final class _RoomChatComposerState extends ConsumerState<RoomChatComposer> {
     // sit the whole visit out. Connected means the sending session is in —
     // the session lands before the status is published.
     final chat = ref.watch(roomProvider.select((room) => room.chat));
+    // A room switch while this composer is alive (the panel is const, so the
+    // state survives it) hands the draft over per room — the sentence typed
+    // for the room that left must not sit in front of this room's send key.
+    final roomKey = ref.watch(roomProvider.select((room) => room.room?.ref.identityKey)) ?? '';
+    if (roomKey != _draftRoomKey) _swapDraft(roomKey);
     final connected = chat.status == RoomChatStatus.connected;
     final canSend = connected && ref.read(roomProvider.notifier).canSendDanmaku;
     // A platform without chat at all has no composer. A transient handshake
@@ -98,12 +149,16 @@ final class _RoomChatComposerState extends ConsumerState<RoomChatComposer> {
             size: DsTheme.sizesOf(context).minTapTarget,
             onPressed: _toggleEmotes,
           )
-        : DsButton.icon(
-            variant: _emotesOpen ? DsButtonVariant.secondary : DsButtonVariant.ghost,
-            size: DsSize.sm,
-            semanticLabel: t.room.emotes,
-            onPressed: _toggleEmotes,
-            icon: const DsIcon(DsIcons.smile, size: 16),
+        : DsTooltip(
+            message: t.room.emotes,
+            excludeFromSemantics: true,
+            child: DsButton.icon(
+              variant: _emotesOpen ? DsButtonVariant.secondary : DsButtonVariant.ghost,
+              size: DsSize.sm,
+              semanticLabel: t.room.emotes,
+              onPressed: _toggleEmotes,
+              icon: const DsIcon(DsIcons.smile, size: 16),
+            ),
           );
     // The send key answers the field: blank text leaves it disabled instead
     // of taking a tap that silently does nothing.

@@ -845,6 +845,10 @@ final class _RecorderLibraryPaneState extends ConsumerState<RecorderLibraryPane>
       if (!mounted) return removed;
       if (!await controller.deleteTake(take, refreshTree: false)) continue;
       removed++;
+      // The delete itself is the seconds-long wait; the state read below
+      // has no bus off this loop, so the pane's absence is checked here
+      // again rather than only at the loop's top.
+      if (!mounted) return removed;
       final original = take.task;
       final file = take.filePath;
       if (original == null || file == null) continue;
@@ -950,28 +954,29 @@ Future<void> playRecordingTake(
       // The library can hold several takes for one room. An older file going
       // from the player must not clear the newest take's path or warning.
       if (row != null) {
-        if (row.state == RecordingTaskState.stopped) {
-          await tasks.setStopped(
-            row.id,
-            expectedStartedAt: row.startedAt,
-            filePath: row.takeDirectory,
-            bytes: 0,
-            warning: kRecordingFileDeletedWarning,
-          );
-        } else {
-          // A waiting or failed row keeps its own state — only the gone
-          // file's record clears, the same verdict the task card's preview
-          // gives: a file-deleted stamp here would read over a subscription
-          // that is about to start. The write says so to the log if the
-          // store refuses it (a closed store throws now; the preview
-          // covering the pane leaves no toast surface).
-          try {
+        // Both writes sit behind the same net: a closed store throws now,
+        // and the preview covering the pane leaves no toast surface — the
+        // log line is the word (the task card's twin keeps the same one).
+        try {
+          if (row.state == RecordingTaskState.stopped) {
+            await tasks.setStopped(
+              row.id,
+              expectedStartedAt: row.startedAt,
+              filePath: row.takeDirectory,
+              bytes: 0,
+              warning: kRecordingFileDeletedWarning,
+            );
+          } else {
+            // A waiting or failed row keeps its own state — only the gone
+            // file's record clears, the same verdict the task card's
+            // preview gives: a file-deleted stamp here would read over a
+            // subscription that is about to start.
             await tasks.add(row.copyWith(filePath: row.takeDirectory, bytes: 0));
-          } on Object catch (error) {
-            appLog
-                .forCategory('recorder')
-                .warning('preview delete record failed', fields: {'take': item.id, 'error': '$error'});
           }
+        } on Object catch (error) {
+          appLog
+              .forCategory('recorder')
+              .warning('preview delete record failed', fields: {'take': item.id, 'error': '$error'});
         }
       }
       await library.refresh();
@@ -992,8 +997,18 @@ final class RecorderLibraryToolbar extends ConsumerWidget {
     required this.platforms,
     required this.nameOf,
     this.showPlatformFilter = true,
+    this.compact,
     super.key,
   });
+
+  /// The host's own width decision, when it has one. The library pane's
+  /// toolbar measures its own pane (this build's LayoutBuilder bounds are
+  /// the pane), but the recorder centre's host aligns this toolbar into a
+  /// gutter whose width is not the page's — measuring there made the verbs'
+  /// dress flip twice (wide page wraps and shows the verb, a narrower page
+  /// rows into a gutter that hides it, a wider one shows it again). The
+  /// host that knows the page width passes it; null measures as before.
+  final bool? compact;
 
   /// The recorder scope the search word is keyed by (see
   /// [RecorderLibraryPane.scopeKey]).
@@ -1017,8 +1032,9 @@ final class RecorderLibraryToolbar extends ConsumerWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         // The pane's own width decides the verbs' dress — the window's width
-        // includes a sidebar the pane does not get.
-        final compact = LiveWindow.isCompact(constraints.maxWidth);
+        // includes a sidebar the pane does not get. A host that knows better
+        // (the centre's gutter is not the page) hands its word in.
+        final compact = this.compact ?? LiveWindow.isCompact(constraints.maxWidth);
         return Row(
           mainAxisSize: MainAxisSize.min,
           spacing: DsSpace.s8,
@@ -1429,7 +1445,10 @@ final class _TakeGridCardState extends State<_TakeGridCard> {
         if (mounted) setState(() => _hovered = false);
       },
       child: DsCard(
-        onPressed: take.playable ? widget.onPlay : null,
+        // Selection mode keeps every row tappable: a tap toggles
+        // the pick (the onPlay closure reads the mode), playable or not —
+        // a dead tap on an unplayable row would read as an ignored press.
+        onPressed: take.playable || widget.selectionMode ? widget.onPlay : null,
         style: DsCardStyle(
           padding: EdgeInsets.zero,
           borderRadius: BorderRadius.circular(theme.radii.card),
@@ -1504,7 +1523,7 @@ final class _TakeGridCardState extends State<_TakeGridCard> {
                         ),
                         _TakeRowMenu(
                           take: take,
-                          onPlay: take.playable ? widget.onPlay : null,
+                          onPlay: take.playable || widget.selectionMode ? widget.onPlay : null,
                           onOpenRoom: widget.onOpenRoom,
                           onDelete: widget.onDelete,
                           openRoomLabel: widget.openRoomLabel,
@@ -1583,7 +1602,9 @@ final class _FileManagerRowState extends ConsumerState<_FileManagerRow> {
 
     return DsPressable(
       semanticLabel: name,
-      onPressed: take.playable ? widget.onPlay : null,
+      // Selection mode keeps every row tappable (see the grid card's
+      // word): the closure toggles the pick instead.
+      onPressed: take.playable || widget.selected ? widget.onPlay : null,
       builder: (context, states, _) {
         // The row answers to the keyboard as well as the mouse: a focused
         // row lights like a hovered one (every other row in the pane's
@@ -1750,7 +1771,7 @@ final class _FileManagerRowState extends ConsumerState<_FileManagerRow> {
                       ),
                     _TakeRowMenu(
                       take: take,
-                      onPlay: take.playable ? widget.onPlay : null,
+                      onPlay: take.playable || widget.selected ? widget.onPlay : null,
                       onOpenRoom: widget.onOpenRoom,
                       onDelete: widget.onDelete,
                       openRoomLabel: widget.openRoomLabel,
@@ -1809,7 +1830,10 @@ final class _TakeRow extends StatelessWidget {
 
     return DsPressable(
       semanticLabel: name,
-      onPressed: take.playable ? onPlay : null,
+      // Selection mode keeps every row tappable: the tap toggles the pick
+      // (the onPlay closure reads the mode), playable or not — a dead tap
+      // on an unplayable row would read as an ignored press.
+      onPressed: take.playable || selected.isNotEmpty ? onPlay : null,
       builder: (context, states, _) {
         final hovered = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
         return Container(
@@ -1850,7 +1874,7 @@ final class _TakeRow extends StatelessWidget {
               ),
               _TakeRowMenu(
                 take: take,
-                onPlay: take.playable ? onPlay : null,
+                onPlay: take.playable || selected.isNotEmpty ? onPlay : null,
                 onOpenRoom: onOpenRoom,
                 onDelete: onDelete,
                 openRoomLabel: openRoomLabel,

@@ -34,12 +34,16 @@ final class _ChatNoticeBar extends ConsumerWidget {
               ),
               child: Text(t.account.cookieLogin),
             ),
-            DsButton.icon(
-              variant: DsButtonVariant.ghost,
-              size: DsSize.xs,
-              icon: const DsIcon(DsIcons.close, size: 14),
-              semanticLabel: t.common.close,
-              onPressed: () => ref.read(roomChatNoticeProvider.notifier).clear(),
+            DsTooltip(
+              message: t.common.close,
+              excludeFromSemantics: true,
+              child: DsButton.icon(
+                variant: DsButtonVariant.ghost,
+                size: DsSize.xs,
+                icon: const DsIcon(DsIcons.close, size: 14),
+                semanticLabel: t.common.close,
+                onPressed: () => ref.read(roomChatNoticeProvider.notifier).clear(),
+              ),
             ),
           ],
         ),
@@ -169,13 +173,16 @@ final class _SuperChatCard extends StatelessWidget {
         spacing: DsSpace.s8,
         children: [
           // A membership card has no avatar of its own (the reference's
-          // D07.2 cards), only the buyer's name.
+          // D07.2 cards), only the buyer's name — which the row already
+          // speaks, so the avatar stays out of the semantics tree.
           if (!membership)
-            DsAvatar(
-              initials: avatarInitials(name),
-              image: face.isEmpty ? null : cachedImage(face, policy: ImageCachePolicies.userAvatar),
-              size: DsSize.sm,
-              semanticLabel: name,
+            ExcludeSemantics(
+              child: DsAvatar(
+                initials: avatarInitials(name),
+                image: face.isEmpty ? null : cachedImage(face, policy: ImageCachePolicies.userAvatar),
+                size: DsSize.sm,
+                semanticLabel: name,
+              ),
             ),
           Expanded(
             child: Column(

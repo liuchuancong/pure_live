@@ -1,5 +1,9 @@
 import 'package:live_sites/live_sites.dart';
 
+/// The anonymous echo's shape, compiled once: the filter runs on every chat
+/// line of every rebuild, and a guest-room Huya feed can be mostly these.
+final RegExp _anonBadgeEcho = RegExp(r'^\S{1,24}\s+\d{1,3}$');
+
 /// Whether [message] is a platform's standalone fan-badge echo rather than
 /// something a viewer said.
 ///
@@ -27,7 +31,7 @@ bool isStandaloneBadgeEcho(LiveMessage message) {
   // An anonymous notice that is only a badge label: one short word and a
   // small number. A named sender is never treated this way.
   if (name.isEmpty && badgeName.isEmpty) {
-    return RegExp(r'^\S{1,24}\s+\d{1,3}$').hasMatch(text);
+    return _anonBadgeEcho.hasMatch(text);
   }
   return false;
 }

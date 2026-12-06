@@ -205,6 +205,7 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
     final t = context.t;
     return DsTooltip(
       message: t.recorder.settingsOpen,
+      excludeFromSemantics: true,
       child: DsButton.icon(
         variant: DsButtonVariant.ghost,
         size: DsSize.sm,
@@ -481,7 +482,16 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
     return Row(
       spacing: DsSpace.s8,
       children: [
-        Text(t.room.recordLabelQuality, style: theme.typography.small.copyWith(color: colors.textMuted)),
+        // Flexible: this row lives in the app's narrowest column, and a
+        // longer locale's word must not push the select out.
+        Flexible(
+          child: Text(
+            t.room.recordLabelQuality,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.typography.small.copyWith(color: colors.textMuted),
+          ),
+        ),
         Expanded(
           child: DsSelect<String>(
             value: effective,
@@ -551,6 +561,7 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
                 ),
               DsTooltip(
                 message: t.recorder.refresh,
+                excludeFromSemantics: true,
                 child: DsButton.icon(
                   variant: DsButtonVariant.ghost,
                   size: DsSize.xs,
@@ -622,7 +633,10 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
       onSecondaryTapUp: (_) => unawaited(_takeActions(take)),
       onLongPress: () => unawaited(_takeActions(take)),
       child: DsPressable(
-        semanticLabel: take.roomTitle,
+        // No label here: a label makes DsPressable exclude the whole subtree
+        // (the identity bar's rule), and this row's own actions — folder,
+        // delete, more — must stay reachable for a screen reader. The title
+        // and meta texts inside merge into the press and speak for it.
         onPressed: () =>
             unawaited(playRecordingTake(context, ref, around: around, take: take, platformName: _platformName)),
         builder: (context, states, _) {
@@ -663,6 +677,7 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
                 if (hovered) ...[
                   DsTooltip(
                     message: t.recorder.openFolder,
+                    excludeFromSemantics: true,
                     child: _cardAction(
                       icon: DsIcons.folderOpen,
                       semanticLabel: t.recorder.openFolder,
@@ -671,6 +686,7 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
                   ),
                   DsTooltip(
                     message: t.recorder.delete,
+                    excludeFromSemantics: true,
                     child: _cardAction(
                       icon: DsIcons.trash2,
                       semanticLabel: t.recorder.delete,
@@ -680,6 +696,7 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
                 ] else
                   DsTooltip(
                     message: t.common.more,
+                    excludeFromSemantics: true,
                     child: _cardAction(
                       icon: DsIcons.ellipsis,
                       semanticLabel: t.common.more,

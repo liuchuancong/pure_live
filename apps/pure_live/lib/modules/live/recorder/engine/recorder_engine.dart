@@ -390,8 +390,17 @@ final class RecorderEngine {
       _retries.remove(task.id);
       return 'the recordings store is not open';
     }
-    if (!await repo.beginPostProcessing(task.id, expectedStartedAt: task.startedAt)) {
-      _retries.remove(task.id);
+    var began = false;
+    try {
+      began = await repo.beginPostProcessing(task.id, expectedStartedAt: task.startedAt);
+    } finally {
+      // The store can throw under the begin (a closed store does): the guard
+      // is only a double-tap gate, so a take whose begin blew up must get its
+      // seat back — a leak here would have every later press read 'busy'
+      // until restart, with nothing running at all.
+      if (!began) _retries.remove(task.id);
+    }
+    if (!began) {
       return 'gone';
     }
     // Exactly one of the two is there: the manifest names the closed segments,
@@ -555,6 +564,14 @@ final class RecorderEngine {
             .forCategory('recorder')
             .warning('the video probe write failed', fields: {'task': session.task.id, 'error': '$error'});
       }
+    } on Object catch (error) {
+      // The probe itself is best-effort: a backend that throws (a binary
+      // that will not launch, a dying transport) must not ride the caller's
+      // `unawaited` into the zone every tick it retries — the recording
+      // itself is untouched, so this stays a log line.
+      appLog
+          .forCategory('recorder')
+          .warning('the video probe threw', fields: {'task': session.task.id, 'error': '$error'});
     } finally {
       session.videoProbing = false;
     }
@@ -642,8 +659,18 @@ final class RecorderEngine {
     }
     // Trim completed takes before the new one lands, so the cap accounts for
     // the recording about to start and never touches an active session.
-    if (settings.cacheLimitEnabled) await enforceCacheLimit();
-    final directory = await _outputDirectory();
+    // The output directory's own reads sit in the same net: every other
+    // start answer is an engine verdict, and a read-only or missing drive
+    // must come back as one instead of riding the caller's `unawaited` into
+    // the zone.
+    String directory;
+    try {
+      if (settings.cacheLimitEnabled) await enforceCacheLimit();
+      directory = await _outputDirectory();
+    } on Object catch (error) {
+      appLog.forCategory('recorder').warning('the recording folder failed', fields: {'error': '$error'});
+      return 'cannot write the recording folder: $error';
+    }
     final desiredTake = _desiredTakeName(task);
     // The capture never sees the viewer's title: FFmpeg's path handling is not
     // trustworthy for every script on every platform, and a broken prefix
@@ -855,6 +882,10 @@ final class RecorderEngine {
   /// line's lease ends. A line without a lease (an address that does not
   /// expire) needs no prefetch.
   void _armLeasePrefetch(_LiveRecording session, {required String sourceUrl, required LivePlayLine line}) {
+    // A quieted session is being stopped: re-arming here would set a timer
+    // the stop's own settlement never cancels (quiet already cleared the
+    // last one).
+    if (session._quieted) return;
     final lease = line.lease;
     session.leaseTimer?.cancel();
     session.leaseTimer = null;
@@ -874,6 +905,9 @@ final class RecorderEngine {
   /// minted stream waits on the session for the re-open that needs it.
   Future<void> _prefetchLease(_LiveRecording session, String sourceUrl) async {
     session.leaseTimer = null;
+    // A stop landed while this fire was in flight: the settlement cleared
+    // the timers, and a quieted session must not mint addresses or re-arm.
+    if (session._quieted) return;
     bool owns() => identical(_sessions[session.task.id], session) && session.leasedFromUrl == sourceUrl;
     if (!owns()) return;
     final site = _ref.read(sitesProvider).getById(session.task.platform);
@@ -902,11 +936,13 @@ final class RecorderEngine {
       // trip later. Try again on a stretching clock — a platform answering
       // nothing must not take a full resolve every lead interval. The
       // failures stay visible: a platform gone stale should be diagnosable.
-      if (session.leaseFailures == 0) {
+      // A stop landing mid-resolve leaves the quieting session alone.
+      if (session.leaseFailures == 0 && !session._quieted) {
         appLog
             .forCategory('recorder')
             .warning('the lease prefetch failed', fields: {'task': session.task.id, 'error': '$error'});
       }
+      if (session._quieted) return;
       session.leaseFailures += 1;
       final wait = _kLeasePrefetchLead * (1 << min(session.leaseFailures - 1, 6));
       session.leaseTimer = Timer(wait, () => unawaited(_prefetchLease(session, sourceUrl)));
