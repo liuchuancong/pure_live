@@ -1430,13 +1430,27 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         // The more container rides a dialog route over this page: popping
         // whatever is topmost would close the panel and leave the page —
         // the configured "leave on finish" quietly doing nothing. Exit
-        // only when this page's own route is the one on top.
-        if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) context.pop();
+        // only when this page's own route is the one on top, and a cold
+        // deep link with nothing to pop walks to the feed (the _leave
+        // rule; pop without it throws on an empty stack).
+        if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go(RouteNames.popular);
+          }
+        }
       case VodFinishAction.playRelated:
         // The pool sometimes quotes the video now playing; playing it
         // again would open this same page over itself.
         final next = _relatedPool.where((video) => (video.bvid ?? video.id) != widget.bvid).firstOrNull;
-        if (next == null) return;
+        // An empty pool (first read failed, or nothing related) stays put
+        // and says so: a configured action that silently does nothing
+        // reads as a broken button.
+        if (next == null) {
+          if (mounted) showDsToast(context: context, title: context.t.vod.relatedEmpty);
+          return;
+        }
         final bvid = next.bvid ?? next.id;
         if (bvid.isEmpty) return;
         unawaited(context.push('/vod/$bvid'));

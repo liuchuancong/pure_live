@@ -676,6 +676,18 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
         if (item.phase == VodDownloadPhase.done && !_dropping.contains(item.id)) ?_sidecarWrites[item.id],
     ];
     if (sidecars.isNotEmpty) await Future.wait(sidecars);
+    // A row that crossed into done while the first wait ran holds a
+    // sidecar write of its own: wait it out too, or the generation
+    // retirement below aborts it mid-flight (the same promise the first
+    // wait keeps). Finished writes leave the map, so the walk settles.
+    while (true) {
+      final latecomers = <Future<void>>[
+        for (final item in _items)
+          if (item.phase == VodDownloadPhase.done && !_dropping.contains(item.id)) ?_sidecarWrites[item.id],
+      ];
+      if (latecomers.isEmpty) break;
+      await Future.wait(latecomers);
+    }
     for (final item in _items) {
       if (item.phase == VodDownloadPhase.done && !_dropping.contains(item.id)) {
         _generations.remove(item.id);
@@ -781,6 +793,7 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
 
     HttpClient? client;
     IOSink? sink;
+    Timer? watchdog;
     var received = item.received;
     var stopped = false;
     try {
@@ -820,6 +833,18 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
       }
       client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
       _clients[id] = client;
+      // connectionTimeout only covers the dial: a source that accepts the
+      // connection and then goes quiet would hold this lane forever, the
+      // row stuck running with no error and no retry. The watchdog closes
+      // the socket when no byte has moved for a while; the dead body reads
+      // as a failure here and the queue's retry takes it from there. This
+      // also covers a server that never finishes sending the headers.
+      var lastByte = DateTime.now();
+      watchdog = Timer.periodic(const Duration(seconds: 15), (_) {
+        if (DateTime.now().difference(lastByte) > const Duration(seconds: 60)) {
+          client?.close(force: true);
+        }
+      });
       final request = await client.getUrl(Uri.parse(info.url));
       for (final entry in info.headers.entries) {
         request.headers.set(entry.key, entry.value);
@@ -869,6 +894,7 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
           stopped = true;
           break;
         }
+        lastByte = DateTime.now();
         sink.add(chunk);
         received += chunk.length;
         windowBytes += chunk.length;
@@ -917,6 +943,7 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
         _scheduleRetry(item.id);
       }
     } finally {
+      watchdog?.cancel();
       if (identical(_cancellations[id], cancellation)) _cancellations.remove(id);
       client?.close(force: true);
       if (sink != null) {
@@ -990,6 +1017,10 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
       _retryTimers.remove(id)?.cancel();
     }
     pending.forEach(_scheduleRetry);
+    // A shrunk or zeroed retry budget cancels waits without scheduling a
+    // replacement; publish so the rows' captions stop promising a retry
+    // that will never come (hasPendingRetry flipped under a quiet queue).
+    _publish();
   }
 
   /// Whether [id] is waiting out an automatic retry.

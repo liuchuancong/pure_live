@@ -157,6 +157,9 @@ final class _HuyaDownloadsPageState extends ConsumerState<HuyaDownloadsPage> {
           )
         : Expanded(
             child: ListView(
+              // The queue files its scroll under a key like every sibling
+              // download page's list (the vod queue's same-shaped body).
+              key: const PageStorageKey('huya-downloads'),
               padding: EdgeInsets.only(
                 left: _inset,
                 right: _inset,

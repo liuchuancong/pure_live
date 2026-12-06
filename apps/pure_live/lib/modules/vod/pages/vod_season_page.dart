@@ -787,13 +787,17 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
           ),
         );
         await handle.setMute(muted: _effectivelyMuted);
+        // The gate stands before the next _holdSound, not after it: a page
+        // closed mid-open has no ref left, and _holdSound's read would
+        // turn the page's own departure into a misleading "episode open
+        // failed" verdict.
+        if (!_isCurrentGeneration(generation)) return;
         final picture = vodDashVideoOf(info, maxQuality: want);
         _openedQn = picture?.quality ?? info.servedQuality ?? want;
         _openedLabel = vodQualityLabel(info, _openedQn) ?? info.quality;
         final dash = vodDashSourceOf(info, maxQuality: want);
         _holdSound();
         await handle.setMute(muted: _effectivelyMuted);
-        if (!_isCurrentGeneration(generation)) return;
         if (dash != null) {
           _dashAudioActive = true;
           _beginAdapterAttempt(handle, generation);
@@ -2496,15 +2500,22 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
       mediaAspectRatio: _aspectRatio,
     );
     if (episodes.isEmpty || localLayout.containerClass != PlaybackWindowClass.wide) {
-      return SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1100),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: DsSpace.s20,
-              children: [stage(), if (episodes.isNotEmpty) shelf()],
+      // The body files its scroll under a key: the fullscreen swap tears
+      // the whole tree down and the breakpoint branches swap it too, and
+      // both walks should land the viewer where they left them (the video
+      // page's 'vod-video-body' rule).
+      return KeyedSubtree(
+        key: const PageStorageKey('vod-season-body'),
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1100),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: DsSpace.s20,
+                children: [stage(), if (episodes.isNotEmpty) shelf()],
+              ),
             ),
           ),
         ),
@@ -2518,17 +2529,20 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
         Expanded(
           child: Stack(
             children: [
-              SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(
-                  DsSpace.s24,
-                  DsSpace.s12,
-                  DsSpace.s24,
-                  DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
-                ),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1100),
-                    child: stage(availableWidth: pageSize.width - railWidth - DsSpace.s24 * 2),
+              KeyedSubtree(
+                key: const PageStorageKey('vod-season-body'),
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(
+                    DsSpace.s24,
+                    DsSpace.s12,
+                    DsSpace.s24,
+                    DsSpace.s24 + MediaQuery.paddingOf(context).bottom,
+                  ),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1100),
+                      child: stage(availableWidth: pageSize.width - railWidth - DsSpace.s24 * 2),
+                    ),
                   ),
                 ),
               ),
@@ -3209,7 +3223,13 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
                             );
                           },
                         ),
-                        if (_error case final error?) _barError(theme, error),
+                        // An open failure belongs to the alert alone — the
+                        // stage is covered by it and the same sentence in
+                        // the bar would read twice. The bar's line carries
+                        // the post-open failures only (a seek the engine
+                        // refused); the small window's chrome, which has
+                        // no alert, keeps its own ungated line.
+                        if (handle != null && _error != null) _barError(theme, _error!),
                       ],
                     ),
                   ),

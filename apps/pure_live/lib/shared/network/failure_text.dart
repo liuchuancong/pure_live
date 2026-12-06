@@ -58,5 +58,8 @@ String downloadFailureText(String? raw) {
   if (line == 'the download source separated video and audio') return t.vod.downloadSourceSeparated;
   if (line.startsWith('FileSystemException')) return t.common.downloadFileFailed;
   if (RegExp(r'\bHTTP \d+\b').hasMatch(line)) return t.common.networkFailed;
+  // A polite early close reads as the transport dropping the transfer
+  // mid-way, not as the diagnostic byte counts the details pane keeps.
+  if (line.startsWith('transfer ended at ')) return t.common.networkFailed;
   return line;
 }

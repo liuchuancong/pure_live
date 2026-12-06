@@ -218,6 +218,12 @@ final class _VodFeedView extends ConsumerWidget {
           }
         : const <String, int>{};
     final grid = PagedCardGrid<VodVideo>(
+      // The key rides the grid itself, not an outer subtree: the pager's
+      // seeding and keep-page both read a PageStorageKey off the grid's own
+      // `widget.key`, so a key on the wrapper restores the scroll but never
+      // the page number — page-3 pixels under a page-1 pager (the
+      // pgc/regions pages' shape).
+      key: PageStorageKey('vod-feed-$feedKey'),
       scrollController: scrollController,
       items: state.videos,
       itemFilter: (video) => inlineFilterKeeps(filter, [video.title, ?video.uploader]),
@@ -262,10 +268,8 @@ final class _VodFeedView extends ConsumerWidget {
         // keepScrollOffset restores only through a PageStorageKey on the
         // attach path (the areas page's own rule): without one the kept
         // controller re-attaches at zero and every tab switch lands the
-        // viewer back at the top.
-        Expanded(
-          child: KeyedSubtree(key: PageStorageKey('vod-feed-$feedKey'), child: grid),
-        ),
+        // viewer back at the top. The key lives on the grid above.
+        Expanded(child: grid),
       ],
     );
   }

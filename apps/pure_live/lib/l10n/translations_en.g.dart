@@ -4556,6 +4556,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get downloadDeleteFileBody => 'The video file is deleted with it; this cannot be undone.';
 	@override String get downloadDeleteFailed => 'Couldn\'t delete the file';
 	@override String get downloadRecordRemoveFailed => 'Couldn\'t remove the download record';
+	@override String downloadRecordRemovePartial({required int removed, required int failed}) => 'Removed ${removed}, ${failed} failed';
 	@override String get downloadPauseAll => 'Pause all';
 	@override String get downloadResumeAll => 'Resume all';
 	@override String get downloadQueuedNotice => 'Added to the download queue';
@@ -4819,6 +4820,7 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 	@override String get duration30to60 => '30–60 min';
 	@override String get durationOver60 => 'Over 60 min';
 	@override String get related => 'Related';
+	@override String get relatedEmpty => 'No related videos to play next';
 	@override String get changeRelated => 'Shuffle';
 	@override String get parts => 'Parts';
 	@override String get views => 'Views';
@@ -9741,6 +9743,7 @@ extension on TranslationsEn {
 			'settings.downloadDeleteFileBody' => 'The video file is deleted with it; this cannot be undone.',
 			'settings.downloadDeleteFailed' => 'Couldn\'t delete the file',
 			'settings.downloadRecordRemoveFailed' => 'Couldn\'t remove the download record',
+			'settings.downloadRecordRemovePartial' => ({required int removed, required int failed}) => 'Removed ${removed}, ${failed} failed',
 			'settings.downloadPauseAll' => 'Pause all',
 			'settings.downloadResumeAll' => 'Resume all',
 			'settings.downloadQueuedNotice' => 'Added to the download queue',
@@ -9892,9 +9895,9 @@ extension on TranslationsEn {
 			'toolbox.logsLines' => ({required int count}) => '${count} lines',
 			'toolbox.logsScrollBottom' => 'Scroll to bottom',
 			'toolbox.logsCopied' => 'Log copied',
-			'toolbox.logsCopyEmpty' => 'No logs to copy',
 			_ => null,
 		} ?? switch (path) {
+			'toolbox.logsCopyEmpty' => 'No logs to copy',
 			'toolbox.logsOpenFolder' => 'Open the folder',
 			'toolbox.logsLevelLabel' => 'Level',
 			'toolbox.logsSave' => 'Save to file',
@@ -9970,6 +9973,7 @@ extension on TranslationsEn {
 			'vod.duration30to60' => '30–60 min',
 			'vod.durationOver60' => 'Over 60 min',
 			'vod.related' => 'Related',
+			'vod.relatedEmpty' => 'No related videos to play next',
 			'vod.changeRelated' => 'Shuffle',
 			'vod.parts' => 'Parts',
 			'vod.views' => 'Views',

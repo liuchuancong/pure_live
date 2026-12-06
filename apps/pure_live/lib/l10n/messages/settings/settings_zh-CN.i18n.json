@@ -1482,6 +1482,7 @@
   "downloadDeleteFileBody": "视频文件会被一并删除，此操作无法撤销。",
   "downloadDeleteFailed": "文件未能删除",
   "downloadRecordRemoveFailed": "下载记录未能移除",
+  "downloadRecordRemovePartial": "已移除 {removed: int} 项，{failed: int} 项失败",
   "downloadPauseAll": "全部暂停",
   "downloadResumeAll": "全部继续",
   "downloadQueuedNotice": "已加入下载队列",

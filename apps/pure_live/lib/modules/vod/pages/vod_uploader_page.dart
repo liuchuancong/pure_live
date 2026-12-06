@@ -188,6 +188,11 @@ final class _VodUploaderPageState extends ConsumerState<VodUploaderPage> with Ro
               ),
               Expanded(
                 child: PagedCardGrid<VodVideo>(
+                  // The wall rides its own storage slot keyed by mid: this
+                  // route hosts another uploader in place (didUpdateWidget
+                  // reopens it), and each mid's depth must stay its own
+                  // (the huya uploader's home-uid rule).
+                  key: PageStorageKey('vod-uploader-uploads-${widget.mid}'),
                   items: state.videos,
                   layout: layout,
                   listMainAxisExtent: vodVideoRowExtent(context),

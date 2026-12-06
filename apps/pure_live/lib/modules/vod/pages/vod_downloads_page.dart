@@ -715,6 +715,9 @@ final class _VodDownloadsPageState extends ConsumerState<VodDownloadsPage> {
   /// The queue as the row cards: one block per archive, its head carrying the
   /// verbs for the parts it holds.
   Widget _cards(List<VodDownloadItem> shown, Map<String, bool> missing) => ListView(
+    // The sibling download pages file their scroll under a key (the music
+    // and hongguo queues' rule); this one was the only keyless body.
+    key: const PageStorageKey('vod-downloads'),
     padding: EdgeInsets.only(left: _inset, right: _inset, bottom: DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
     children: _vodQueueBlocks(
       shown,
@@ -846,16 +849,26 @@ final class _VodArchiveHead extends ConsumerWidget {
   final _VodDownloadGroup group;
 
   /// Runs [verb] over every id it was handed. The store writes per task, so
-  /// the ids go one after another rather than all at once.
-  Future<void> _apply(
+  /// the ids go one after another rather than all at once — and one id's
+  /// failure (a part file the system would not remove) must not strand the
+  /// rest: the ids after it still get their turn, and the count comes back
+  /// so the caller can say how much went wrong instead of reading the batch
+  /// as one.
+  Future<int> _apply(
     WidgetRef ref,
     List<String> ids,
     Future<void> Function(VodDownloadsController controller, String id) verb,
   ) async {
     final controller = ref.read(vodDownloadsProvider.notifier);
+    var failed = 0;
     for (final id in ids) {
-      await verb(controller, id);
+      try {
+        await verb(controller, id);
+      } on Object {
+        failed++;
+      }
     }
+    return failed;
   }
 
   /// The painted snapshot's phases: this reads the group's tasks the block
@@ -890,12 +903,19 @@ final class _VodArchiveHead extends ConsumerWidget {
     // The tap can land after the dialog's host is gone (the queue rebuilt
     // under it); a dead context must not reach the page's store.
     if (!confirmed || !context.mounted) return;
-    try {
-      await _apply(ref, ids, (controller, id) => controller.remove(id));
-    } on Object {
-      if (context.mounted) {
-        showDsToast(context: context, title: t.settings.downloadRecordRemoveFailed, status: DsStatus.danger);
-      }
+    final failed = await _apply(ref, ids, (controller, id) => controller.remove(id));
+    if (failed == 0) return;
+    if (context.mounted) {
+      showDsToast(
+        context: context,
+        // A batch where some rows landed is a different answer from a batch
+        // where none did: the partial line says which, the all-failed line
+        // keeps its own word.
+        title: failed == ids.length
+            ? t.settings.downloadRecordRemoveFailed
+            : t.settings.downloadRecordRemovePartial(removed: ids.length - failed, failed: failed),
+        status: DsStatus.danger,
+      );
     }
   }
 

@@ -656,6 +656,12 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
                       if (personalFilter != null) _inlineFilterBar(personalFilter),
                       Expanded(
                         child: PagedCardGrid<VodSavedVideo>(
+                          // Tabs swap whole subtrees, so the pager's page
+                          // rides its own PageStorageKey (the module
+                          // pages' rule) — the history and to-view grids
+                          // hold theirs, this one and the season ladder
+                          // below were the leaks.
+                          key: const PageStorageKey('vod-personal-favourites'),
                           items: favourites,
                           itemFilter: (saved) =>
                               inlineFilterKeeps(personalFilter, [saved.video.title, ?saved.video.uploader]),
@@ -716,7 +722,12 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
                       if (personalFilter != null) _inlineFilterBar(personalFilter),
                       Expanded(
                         child: PagedCardGrid<VodSeason>(
-                          key: ValueKey(_seasonType),
+                          // Per season type its own storage slot: the key
+                          // switch both resets the pager on a type change
+                          // (what the ValueKey did) and files the page per
+                          // type so a tab round trip keeps it (the pgc
+                          // page's 'vod-pgc-$type' shape).
+                          key: PageStorageKey('vod-personal-following-$_seasonType'),
                           items: followingSeasons,
                           itemFilter: (season) => inlineFilterKeeps(personalFilter, [season.title, season.subtitle]),
                           layout: layout,

@@ -186,7 +186,16 @@ final class HuyaBrowseController extends Notifier<HuyaBrowseState> {
       await openList();
       return;
     }
-    if (state.groupsLoading || state.groupsLoaded) return;
+    // The groups ask is in flight: its answer calls openList itself.
+    if (state.groupsLoading) return;
+    // An empty groups answer is still an answer (the rank page's rule): a
+    // station that serves zero groups must not pin the listing shut with
+    // no error and no first page — openList runs on, a retry goes through
+    // refresh().
+    if (state.groupsLoaded) {
+      await openList();
+      return;
+    }
     state = state.copyWith(groupsLoading: true, clearError: true);
     try {
       final groups = await ref.read(huyaVideoApiProvider).groups();
@@ -768,6 +777,8 @@ final class HuyaUploaderState {
 
 /// One uploader's videos, paged.
 final class HuyaUploaderController extends Notifier<HuyaUploaderState> {
+  /// Pages in a row that brought nothing new, per uploader.
+  final Map<String, int> _stagnant = {};
   @override
   HuyaUploaderState build() => const HuyaUploaderState();
 
@@ -807,13 +818,19 @@ final class HuyaUploaderController extends Notifier<HuyaUploaderState> {
         final seen = {for (final video in merged) video.id};
         merged.addAll(answer.videos.where((video) => seen.add(video.id)));
       }
+      // The walk ends after two unchanged pages even if the station still
+      // claims more, so a listing that ignores its page argument cannot
+      // spin the grid's load-more (the browse walk's rule).
+      final fresh = page == 1 || merged.length > state.videos.length;
+      final stagnant = fresh ? 0 : (_stagnant[uid] ?? 0) + 1;
+      _stagnant[uid] = stagnant;
       state = HuyaUploaderState(
         uid: uid,
         uploader: answer.uploader,
         videos: List<HuyaVideo>.unmodifiable(merged),
         recommended: page == 1 ? List<HuyaVideo>.unmodifiable(answer.recommended) : state.recommended,
         nextPage: answer.page + 1,
-        hasMore: answer.hasMore,
+        hasMore: answer.hasMore && stagnant < 2,
       );
     } on Object catch (failure) {
       if (!ref.mounted || state.uid != uid) return;
@@ -895,6 +912,8 @@ final class HuyaReplayState {
 
 /// One uploader's live replays.
 final class HuyaReplayController extends Notifier<HuyaReplayState> {
+  /// Pages in a row that brought nothing new, per uid.
+  final Map<String, int> _stagnant = {};
   @override
   HuyaReplayState build() => const HuyaReplayState();
 
@@ -952,11 +971,17 @@ final class HuyaReplayController extends Notifier<HuyaReplayState> {
         final seen = {for (final video in merged) video.id};
         merged.addAll(answer.videos.where((video) => seen.add(video.id)));
       }
+      // The walk ends after two unchanged pages even if the station still
+      // claims more, so a listing that ignores its page argument cannot
+      // spin the grid's load-more (the browse walk's rule).
+      final fresh = page == 1 || merged.length > state.videos.length;
+      final stagnant = fresh ? 0 : (_stagnant[uid] ?? 0) + 1;
+      _stagnant[uid] = stagnant;
       state = HuyaReplayState(
         uid: uid,
         videos: List<HuyaArchiveVideo>.unmodifiable(merged),
         page: page,
-        hasMore: answer.hasMore,
+        hasMore: answer.hasMore && stagnant < 2,
         loaded: true,
       );
     } on Object catch (failure) {

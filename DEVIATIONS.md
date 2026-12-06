@@ -3,6 +3,30 @@
 > 规则：涉及金额、权限、数据一致性、数据迁移、业务规则变更的问题只记录、不自动修改；
 > 或经判断属刻意设计、改动收益低于风险的事项，留待人工决策。
 
+## 2026-12-06 轮次 D（第十二循环）：huya 两条（只记录）
+
+1. **huya 下载换清晰度重试同扩展名时 `.part` 跨 rendition 续拼，无完整性闸**
+   - 位置：`apps/pure_live/lib/modules/huya/controller/huya_downloads.dart`（`download()` 的
+     `sameTarget` 只比扩展名；`_run` 按已写字节发 range 续传）。
+   - 现象：失败任务（清晰度 A，mp4）以清晰度 B（mp4）重下时复用旧 `.part`，两种编码字节
+     拼接成一个文件。**这精确镜像 vod 队列现行写法**（`vod_downloads.dart` 同型 `sameTarget`
+     判定），属全 app 既有取舍而非 huya 独有回归。根治（把 qn 纳入目标身份判断或换画质时清
+     `.part`）涉两队列同步改与旧 `.part` 处置策略（丢已下字节还是续拼），数据一致性敏感，
+     留人工统一裁决。
+   - 未自动修改的原因：需与 vod 队列对称改才不产生模块间行为分叉；单改 huya 侧会让两队列
+     语义不一致，属业务规则统一问题。
+
+2. **huya 三个 prefs 托管控制器（followedUploaders / search.history / videoColumnWidth）无 StoragePrefs.watch 自愈层**
+   - 位置：`apps/pure_live/lib/modules/huya/controller/huya_video.dart`（三 provider build()
+     一次性读，无 watch+debounce+onDispose）。
+   - 现状核对：三键均在备份清单（backup_settings.dart:345-347）、四 provider 均在
+     `kSettingsProviders`，备份还原与 LAN 同步都经 `refreshSettings` 失效重建，一致性链路成立。
+     残余缺口仅「同进程第二窗口不经 refreshSettings 直写这些键」一条路，而 huya 搜索/关注/
+     列宽 UI 当前只存在于主窗。对照 bilimusic 先例注释（settings_refresh.dart「each also
+     watches its own key」）尚差一层 watch。
+   - 未自动修改的原因：照 bilimusic 三快照控制器加 watch 是纯增益，但 watch 层涉控制器生命
+     周期改造（debounce/onDispose/_rawSeen），留后续轮次批量处理同类时统一落法，避免单轮膨胀。
+
 ## 2026-12-06 轮次 C（第十一循环）：multiview / iptv 两条（存疑，只记录）
 
 1. **multiview 静音墙下对「已选中格」调「设为有声」是 no-op（按钮动词与行为不符）**

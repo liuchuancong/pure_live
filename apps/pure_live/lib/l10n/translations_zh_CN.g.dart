@@ -13178,6 +13178,9 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '下载记录未能移除'
 	String get downloadRecordRemoveFailed => '下载记录未能移除';
 
+	/// zh-CN: '已移除 {removed: int} 项，{failed: int} 项失败'
+	String downloadRecordRemovePartial({required int removed, required int failed}) => '已移除 ${removed} 项，${failed} 项失败';
+
 	/// zh-CN: '全部暂停'
 	String get downloadPauseAll => '全部暂停';
 
@@ -13894,6 +13897,9 @@ class Translations$vod$zh_CN {
 
 	/// zh-CN: '相关推荐'
 	String get related => '相关推荐';
+
+	/// zh-CN: '没有可连播的相关视频'
+	String get relatedEmpty => '没有可连播的相关视频';
 
 	/// zh-CN: '换一换'
 	String get changeRelated => '换一换';
@@ -19624,6 +19630,7 @@ extension on Translations {
 			'settings.downloadDeleteFileBody' => '视频文件会被一并删除，此操作无法撤销。',
 			'settings.downloadDeleteFailed' => '文件未能删除',
 			'settings.downloadRecordRemoveFailed' => '下载记录未能移除',
+			'settings.downloadRecordRemovePartial' => ({required int removed, required int failed}) => '已移除 ${removed} 项，${failed} 项失败',
 			'settings.downloadPauseAll' => '全部暂停',
 			'settings.downloadResumeAll' => '全部继续',
 			'settings.downloadQueuedNotice' => '已加入下载队列',
@@ -19775,9 +19782,9 @@ extension on Translations {
 			'toolbox.logsLines' => ({required int count}) => '${count} 行',
 			'toolbox.logsScrollBottom' => '滚动到底部',
 			'toolbox.logsCopied' => '日志已复制',
-			'toolbox.logsCopyEmpty' => '没有可复制的日志',
 			_ => null,
 		} ?? switch (path) {
+			'toolbox.logsCopyEmpty' => '没有可复制的日志',
 			'toolbox.logsOpenFolder' => '打开所在文件夹',
 			'toolbox.logsLevelLabel' => '级别',
 			'toolbox.logsSave' => '保存到本地',
@@ -19853,6 +19860,7 @@ extension on Translations {
 			'vod.duration30to60' => '30–60 分钟',
 			'vod.durationOver60' => '60 分钟以上',
 			'vod.related' => '相关推荐',
+			'vod.relatedEmpty' => '没有可连播的相关视频',
 			'vod.changeRelated' => '换一换',
 			'vod.parts' => '分P',
 			'vod.views' => '播放',

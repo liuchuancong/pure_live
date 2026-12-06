@@ -390,6 +390,8 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
               ? _SearchResults(
                   key: ValueKey((vod.query, vod.kind, _order, _duration)),
                   state: vod,
+                  sort: _order,
+                  duration: _duration,
                   controller: ref.read(vodProvider.notifier),
                   settings: settings,
                   layout: layout,
@@ -517,6 +519,12 @@ final class _SearchResults extends StatelessWidget {
   final VodController controller;
   final BrowseSettings settings;
 
+  /// The sort and duration the results were asked under: both ride the
+  /// grids' storage keys, so a changed ask lands on a fresh slot instead of
+  /// restoring the old answer's scroll and page.
+  final String sort;
+  final int duration;
+
   /// The viewer's card/row layout; the video hits take it, the kinds without
   /// a second form keep their own.
   final CardLayout layout;
@@ -541,9 +549,16 @@ final class _SearchResults extends StatelessWidget {
       );
     }
     void retry() => unawaited(controller.retry());
+    // The kind tabs swap the whole grid out, so its scroll and page ride a
+    // PageStorageKey on the grid itself; every discriminator of the outer
+    // ValueKey rides along, so a re-ask under a new query, kind or sort
+    // lands on a fresh slot instead of the old answer's depth (the pgc
+    // page's 'vod-pgc-$type' shape).
+    final storage = 'vod-search-${state.kind.name}-${state.query}-$sort-$duration';
     switch (state.kind) {
       case VodSearchKind.video:
         return PagedCardGrid<VodVideo>(
+          key: PageStorageKey(storage),
           items: state.videos,
           layout: layout,
           // The row card is a cover beside two text lines, the same fixed
@@ -570,6 +585,7 @@ final class _SearchResults extends StatelessWidget {
         // The poster wall has no row form, so the layout choice does not
         // reach this kind; the viewer's spacing and the paging still do.
         return PagedCardGrid<VodSeason>(
+          key: PageStorageKey(storage),
           items: state.seasons,
           aspectRatio: kVodSeasonTileAspect,
           infoExtent: kVodSeasonCardInfoExtent,
@@ -590,6 +606,7 @@ final class _SearchResults extends StatelessWidget {
         );
       case VodSearchKind.user:
         return PagedCardGrid<VodUser>(
+          key: PageStorageKey(storage),
           items: state.users,
           layout: CardLayout.list,
           listMainAxisExtent: vodUserRowExtent(context),

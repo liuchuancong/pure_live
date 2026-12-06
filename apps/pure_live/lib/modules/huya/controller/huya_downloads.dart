@@ -270,6 +270,11 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
     }
     _enqueuing.add(videoId);
     try {
+      // The folder row is known before the ask: the network answer can
+      // outlive this controller (the downloads pane closed mid-flight), and
+      // a ref.read after that wait would turn a lost race into a "Bad
+      // state" verdict (the vod queue's rule).
+      final directory = ref.read(appPathsProvider).videos;
       final detail = await ref.read(huyaVideoDetailResolverProvider)(videoId);
       final quality = _qualityOf(detail.qualities, qualityId);
       // A detail with no rendition at all has nothing to fetch; the code is
@@ -288,7 +293,6 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
       }
       // A missing directory must fail here where the queue can report it,
       // not later inside the download sink.
-      final directory = ref.read(appPathsProvider).videos;
       await directory.create(recursive: true);
       final safeExtension = format == 'mp4' ? format : extension;
       final name = vodDownloadFileName(title: title, part: '', extension: safeExtension);

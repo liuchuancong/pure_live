@@ -1197,7 +1197,9 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
           body: CallbackShortcuts(
             bindings: {
               const SingleActivator(LogicalKeyboardKey.escape): _leave,
-              if (!tv)
+              // A lock a keyboard could still drive would not be one (the
+              // non-immersive map's rule); only the way out stays.
+              if (!tv && !_locked)
                 const SingleActivator(LogicalKeyboardKey.keyI): () =>
                     ref.read(playerStatsVisibleProvider.notifier).toggle(),
             },
@@ -2811,35 +2813,46 @@ final class _ColumnDoor extends StatelessWidget {
       end: 0,
       child: DsTooltip(
         message: t.huya.infoColumnShow,
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onOpen,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: colors.surface.withValues(alpha: 0.92),
-                border: BorderDirectional(start: BorderSide(color: colors.border)),
-              ),
-              child: SizedBox(
-                width: 28,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  spacing: DsSpace.s8,
-                  children: [
-                    DsIcon(DsIcons.chevronLeft, size: theme.sizes.iconSm, color: colors.textMuted),
-                    RotatedBox(
-                      quarterTurns: 1,
-                      child: Text(
-                        t.huya.infoColumn,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.typography.small.copyWith(color: colors.textMuted),
-                      ),
-                    ),
-                  ],
+        // Pressable, not a bare tap detector: after the viewer closes the
+        // column with the focusable bar button, the remote and the Tab key
+        // have to reach this door again — a door a keyboard cannot open
+        // loses the column for good (the vod rail's door rule).
+        child: DsPressable(
+          onPressed: onOpen,
+          semanticLabel: t.huya.infoColumnShow,
+          expanded: false,
+          builder: (context, states, child) {
+            final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+            return DsFocusRing(
+              focused: states.contains(WidgetState.focused),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: (lit ? colors.hover : colors.surface).withValues(alpha: 0.92),
+                  border: BorderDirectional(
+                    start: BorderSide(color: lit ? colors.accent.withValues(alpha: 0.45) : colors.border),
+                  ),
                 ),
+                child: child,
               ),
+            );
+          },
+          child: SizedBox(
+            width: 28,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              spacing: DsSpace.s8,
+              children: [
+                DsIcon(DsIcons.chevronLeft, size: theme.sizes.iconSm, color: colors.textMuted),
+                RotatedBox(
+                  quarterTurns: 1,
+                  child: Text(
+                    t.huya.infoColumn,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.typography.small.copyWith(color: colors.textMuted),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
