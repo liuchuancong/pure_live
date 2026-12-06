@@ -274,7 +274,10 @@ final class _HomeViewState extends ConsumerState<_HomeView> {
                 // Per genre, the rank board's rule: a genre switch lands in
                 // its own bucket instead of inheriting the last genre's
                 // deep page.
-                key: PageStorageKey('hongguo-home-${_genre?.name ?? 'all'}'),
+                // The toolbar's word is part of the slot: it re-slices every
+                // display page in place, and a deep offset under one word is
+                // not a position under the next (the vod feed's slot rule).
+                key: PageStorageKey('hongguo-home-${_genre?.name ?? 'all'}-${filter ?? ''}'),
                 // The toolbar's word narrows each display page after the
                 // source's blocks are paged, so an empty filtered page can
                 // still advance to the next source block.
@@ -489,7 +492,9 @@ final class _FindViewState extends ConsumerState<_FindView> {
                 // alone never restores the pager's page. Per genre, the rank
                 // board's rule: a genre switch lands in its own bucket
                 // instead of inheriting the last genre's deep page.
-                key: PageStorageKey('hongguo-find-${_genre.name}'),
+                // The toolbar's word is part of the slot (the vod feed's
+                // slot rule): it re-slices every display page in place.
+                key: PageStorageKey('hongguo-find-${_genre.name}-${filter ?? ''}'),
                 itemFilter: (series) => inlineFilterKeeps(filter, [series.title]),
                 items: state.items,
                 layout: ref.watch(browseLayoutProvider),
@@ -616,6 +621,16 @@ final class _RankViewState extends ConsumerState<_RankView> {
   HongguoWebsiteBoard _board = HongguoWebsiteBoard.all;
   String _topic = '';
 
+  /// The board wall's own scroll position: the head verb's reload replaces
+  /// the ranking in front of the viewer, and the scroll goes with it.
+  final ScrollController _wall = ScrollController();
+
+  @override
+  void dispose() {
+    _wall.dispose();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -633,6 +648,21 @@ final class _RankViewState extends ConsumerState<_RankView> {
     builder: (context) =>
         _RankFilterPanel(topics: topics, topic: _topic, onSelect: (topic) => setState(() => _topic = topic ?? '')),
   );
+
+  /// The head verb's reload: a re-read board is a new ranking, so the scroll
+  /// goes with it — a viewer parked at place 80 must not find different
+  /// titles under them. A refused ask keeps the old rows and moves nothing
+  /// (the vod pgc head verb's own wait-and-jump; the grid's pull keeps the
+  /// plain precedent that only acts from the top).
+  Future<void> _readAgain() async {
+    await ref.read(hongguoRankProvider.notifier).refresh(_board);
+    if (!mounted) return;
+    final after = ref.read(hongguoRankProvider)[_board.name];
+    if (after == null || after.error != null) return;
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || !_wall.hasClients) return;
+    _wall.jumpTo(0);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -691,7 +721,7 @@ final class _RankViewState extends ConsumerState<_RankView> {
                     );
                     final openTopicsEntry = topics.isEmpty ? null : () => unawaited(_openTopics(_board, topics));
                     final reading = held.loading || held.renewing;
-                    void readAgain() => unawaited(controller.refresh(_board));
+                    void readAgain() => unawaited(_readAgain());
                     final filter = DsButton(
                       size: DsSize.sm,
                       variant: DsButtonVariant.secondary,
@@ -760,7 +790,11 @@ final class _RankViewState extends ConsumerState<_RankView> {
                 // The grid's own key, per board and topic: a board switch
                 // lands in its own bucket instead of inheriting the last
                 // board's deep page.
-                key: PageStorageKey('hongguo-rank-${_board.name}-$_topic'),
+                // The toolbar's word is part of the slot (the vod feed's
+                // slot rule): the word thins the board in place, and a deep
+                // offset under one word is not a position under the next.
+                key: PageStorageKey('hongguo-rank-${_board.name}-$_topic-${filter ?? ''}'),
+                scrollController: _wall,
                 items: shown,
                 layout: ref.watch(browseLayoutProvider),
                 cardExtent: hongguoPosterExtentForWidth(
@@ -1184,8 +1218,14 @@ final class _FavoritesViewState extends ConsumerState<_FavoritesView> {
                       ];
                       final grid = PagedCardGrid<HongguoSeries>(
                         // The grid's own key, per shelf: the local wall and
-                        // the account shelf keep their pages apart.
-                        key: PageStorageKey(local ? 'hongguo-favorites-local' : 'hongguo-favorites-account'),
+                        // the account shelf keep their pages apart. The
+                        // toolbar's word is part of the slot (the vod feed's
+                        // slot rule): it thins the shelf in place.
+                        key: PageStorageKey(
+                          local
+                              ? 'hongguo-favorites-local-${filter ?? ''}'
+                              : 'hongguo-favorites-account-${filter ?? ''}',
+                        ),
                         items: shown,
                         // The tick lives on the row's end, so the batch mode draws
                         // the list cut whatever the viewer's wall says.
@@ -1601,8 +1641,14 @@ final class _HistoryViewState extends ConsumerState<_HistoryView> {
                 ];
                 final grid = PagedCardGrid<HongguoWatchProgress>(
                   // The grid's own key, per shelf: local and cloud history
-                  // keep their pages apart.
-                  key: PageStorageKey(_account ? 'hongguo-history-account' : 'hongguo-history-local-$_watched'),
+                  // keep their pages apart. The toolbar's word is part of the
+                  // slot (the vod feed's slot rule): it thins the shelf in
+                  // place, as the `_watched` cut already is.
+                  key: PageStorageKey(
+                    _account
+                        ? 'hongguo-history-account-${filter ?? ''}'
+                        : 'hongguo-history-local-$_watched-${filter ?? ''}',
+                  ),
                   items: shown,
                   // The tick lives on the row's end, so the batch mode draws the
                   // list cut whatever the viewer's wall says — the favorites
@@ -2633,7 +2679,7 @@ final class _SeriesList extends StatelessWidget {
         child: DsEmptyState(icon: const DsIcon(DsIcons.history), title: Text(emptyText ?? t.common.empty)),
       );
     }
-    return ListView.separated(
+    final list = ListView.separated(
       // The rows' own slot: the hosting view's bucket is shared with the
       // other faces this page swaps in, and one face's depth must not
       // surface on another (the search head's one-path-one-slot rule).
@@ -2655,6 +2701,18 @@ final class _SeriesList extends StatelessWidget {
         );
       },
     );
+    // A failed re-read keeps its rows: the failure still says so above them,
+    // or the head refresh button would re-enable with no sign anything
+    // failed (the rank wall's same hint behind held rows).
+    if (error != null) {
+      return Column(
+        children: [
+          const _ServiceHint(),
+          Expanded(child: list),
+        ],
+      );
+    }
+    return list;
   }
 }
 

@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_net/live_net.dart' show ClientProfile;
 
 import 'package:pure_live/app/app.dart' show networkFactoryProvider;
+import 'package:pure_live/app/logging/app_log.dart' show appLog;
 import 'package:pure_live/modules/hongguo/controller/hongguo_client.dart' show hongguoFailureText;
+import 'package:pure_live/modules/hongguo/controller/hongguo_comfort.dart' show HongguoRecoveryBudget;
 import 'package:pure_live/modules/hongguo/official/hongguo_comments.dart' show HongguoComment, HongguoCommentClient;
 import 'package:pure_live/modules/hongguo/official/hongguo_public_reviews.dart'
     show HongguoPublicReviews, HongguoPublicReviewsClient;
@@ -159,6 +161,14 @@ final class HongguoDanmakuController extends Notifier<HongguoDanmakuState> {
   /// current run is the only one allowed to write.
   int _generation = 0;
 
+  /// Consecutive window failures of the standing chain: the tick treats a
+  /// failed window as its own retry, so a host that refuses this episode's
+  /// windows deterministically was re-asked every five seconds for the rest
+  /// of the episode (~12 dead requests a minute) with no trace of why. The
+  /// walk stands down once the recovery budget's tries are spent; a landed
+  /// window starts the count over (the comfort layer's same budget).
+  int _failures = 0;
+
   @override
   HongguoDanmakuState build() => const HongguoDanmakuState();
 
@@ -182,8 +192,15 @@ final class HongguoDanmakuController extends Notifier<HongguoDanmakuState> {
       }
       // A first window that failed leaves the chain at zero: the tick
       // itself is its retry — a running ask skips its turn, and the chain
-      // complete above ends the walk.
+      // complete above ends the walk. A spent budget stands the walk down:
+      // the host keeps refusing this episode's windows, and re-asking is
+      // the dead request again (a fresh episode's start() begins a new
+      // chain and a fresh count).
       if (state.loading) return;
+      if (_failures >= HongguoRecoveryBudget.delays.length) {
+        timer.cancel();
+        return;
+      }
       // Fetch the next window when playback is within a minute of it.
       if (positionMs() >= state.nextMs - 60000) {
         unawaited(_fetch(seriesId, episodeVid, durationMs, run));
@@ -196,6 +213,7 @@ final class HongguoDanmakuController extends Notifier<HongguoDanmakuState> {
     _poll?.cancel();
     _poll = null;
     _key = '';
+    _failures = 0;
     _generation++;
     state = const HongguoDanmakuState();
   }
@@ -212,9 +230,15 @@ final class HongguoDanmakuController extends Notifier<HongguoDanmakuState> {
       // start, or the episode's own duration); the walk ends when the tick
       // sees the chain run past the episode — a `nextMs <= 0` stop here had
       // nothing it could fire on.
+      _failures = 0;
       state = HongguoDanmakuState(items: merged, nextMs: window.nextMs);
     } on Object catch (error) {
       if (!ref.mounted || run != _generation) return;
+      _failures++;
+      // Nothing renders this error word — the layer keeps it for the
+      // transport's bookkeeping — so an unlogged refusal would be invisible
+      // for the whole episode (the feed's same warning on a failed ask).
+      appLog.forCategory('hongguo.danmaku').warning('danmaku window failed', fields: {'error': '$error'});
       state = HongguoDanmakuState(items: state.items, nextMs: start, error: hongguoFailureText(error));
     }
   }

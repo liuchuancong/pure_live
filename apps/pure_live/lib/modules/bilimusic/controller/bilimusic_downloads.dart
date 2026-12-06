@@ -311,6 +311,14 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
     // whose file `localPathFor` keeps finding. The vod sibling takes the
     // same stop → drain → drop order.
     _cancel(id);
+    // The row this removal names, taken before the drains: the same
+    // song+tier can be re-enqueued while they run (a terminal row re-joins
+    // as a fresh queued one), and the re-read below would then name — and
+    // the publish drop — the new generation: its record and freshly-started
+    // file deleted under a removal that never targeted them (the hongguo
+    // twin's token-before-each-destructive-step rule). A swapped or vanished
+    // row leaves the removal with nothing of its own to do.
+    final captured = taskOf(id);
     if (deleteFile) {
       // The drain is stored by the winding-down run's finally, so the worker
       // has to be waited out first — removing before that would collect the
@@ -319,7 +327,10 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
       await _workers[id]?.catchError((Object _) {});
       await _sinkCloses.remove(id)?.catchError((Object _) {});
       final task = taskOf(id);
-      if (task != null) {
+      if (task == null || !identical(task, captured)) {
+        return;
+      }
+      {
         final file = File(task.filePath(_baseDir));
         final scratch = File('${file.path}.part');
         final sidecar = File(task.lyricPath(_baseDir));

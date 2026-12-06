@@ -75,6 +75,17 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
   List<ReplayCollection> _collections = const [];
   bool _biliLoaded = false;
 
+  /// The collections index wall's own scroll position: the header's force
+  /// refresh rides above the scrollable, pressable from any depth, so the
+  /// replaced reading takes the scroll back to its top.
+  final ScrollController _indexScroll = ScrollController();
+
+  @override
+  void dispose() {
+    _indexScroll.dispose();
+    super.dispose();
+  }
+
   // -- Open remote folder / collection detail --
   _RemoteSource? _openRemote;
   final List<VodVideo> _remoteItems = [];
@@ -143,6 +154,16 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
         _biliLoading = false;
         _biliLoaded = true;
       });
+      // A forced refresh replaces the shelves under the viewer: the scroll
+      // goes with the new reading, or the offset parked in a deep section
+      // lands inside shelves it never chose (the vod search re-ask's same
+      // wait-and-jump; a refused ask keeps the old shelves and moves
+      // nothing).
+      if (force) {
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted || !_indexScroll.hasClients) return;
+        _indexScroll.jumpTo(0);
+      }
     } on Object catch (error) {
       if (!mounted) return;
       setState(() {
@@ -722,6 +743,7 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
     }
 
     return ListView(
+      controller: _indexScroll,
       key: const PageStorageKey('bili-songlists-index'),
       padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
       children: [

@@ -68,6 +68,12 @@ const String _kPlayModeKey = 'bilimusic.playMode.v1';
 /// had run — the state a restart resumes silently.
 const String _kQueueKey = 'bilimusic.queue.v1';
 
+/// The loudness the last run left: the slider's place and the mute, one
+/// write per settled gesture — a launch that lost the volume every start
+/// was a preference silently dropped on all four platforms (the play mode
+/// key's same naming; the music module persists its own the same way).
+const String _kVolumeKey = 'bilimusic.volume.v1';
+
 /// The restore-only ceiling on a read-back queue: corruption guards trim, not
 /// the session's own queue, which stays uncapped.
 const int kBiliQueueRestoreCap = 500;
@@ -335,6 +341,17 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
   /// an older place on the next cold start.
   BiliMusicPlayback? _lastQueueSnapshot;
 
+  // -- Volume persistence ---------------------------------------------------
+  /// The volume write trails the gesture: the engine hears every step at
+  /// once, and the store lands one write when it settles — a slider or a
+  /// wheel answers per tick, and a preference write per tick is housekeeping
+  /// a tick must not carry (the music module's own 300 ms rule).
+  Timer? _volumeSave;
+
+  /// The write the pending timer carries, for the teardown flush — `state`
+  /// is off-limits there (the queue snapshot's same mirror).
+  ({double volume, bool muted})? _pendingVolume;
+
   /// How far apart the transport's own progress writes sit: a kill mid-song
   /// resumes where listening stopped, not where the queue was last touched.
   /// While playing the store takes a beat at most every ten seconds; a pause
@@ -385,14 +402,33 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
     } on Object {
       // The default mode stands.
     }
+    // The loudness rides the same boot contract: a store that is not up yet
+    // costs this line, not the provider build (the play mode read's same
+    // guard). A document that does not parse reads as the defaults, and a
+    // field past its range clamps back into it.
+    var savedVolume = 1.0;
+    var savedMuted = false;
+    try {
+      final raw = StoragePrefs.getString(_kVolumeKey);
+      if (raw != null) {
+        final separator = raw.indexOf(':');
+        if (separator > 0) {
+          final volume = double.tryParse(raw.substring(0, separator));
+          if (volume != null) savedVolume = volume.clamp(0.0, 1.0);
+          savedMuted = raw.substring(separator + 1) == '1';
+        }
+      }
+    } on Object {
+      // The defaults stand.
+    }
     if (settings.queueRestore) {
       final restored = _restoredQueue(savedMode);
       if (restored != null) {
         if (savedMode == BiliPlayMode.shuffle) _initShuffleFor(restored.queue.length, restored.index);
-        return restored;
+        return restored.copyWith(volume: savedVolume, muted: savedMuted);
       }
     }
-    return BiliMusicPlayback(mode: savedMode, quality: settings.audioQuality);
+    return BiliMusicPlayback(mode: savedMode, quality: settings.audioQuality, volume: savedVolume, muted: savedMuted);
   }
 
   /// The queue the last run left, read back silently — the song named, its
@@ -443,6 +479,30 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
       );
     } on Object {
       return null;
+    }
+  }
+
+  /// Persists the loudness debounced — a settled gesture lands one write,
+  /// and the mute rides beside the slider's place (the queue save's same
+  /// shape; the play mode write's same closed-store contract).
+  void _persistVolumeSoon() {
+    _pendingVolume = (volume: state.volume, muted: state.muted);
+    _volumeSave?.cancel();
+    _volumeSave = Timer(const Duration(milliseconds: 300), () {
+      _volumeSave = null;
+      unawaited(_persistVolume());
+    });
+  }
+
+  Future<void> _persistVolume() async {
+    final write = _pendingVolume;
+    if (write == null) return;
+    try {
+      await StoragePrefs.setString(_kVolumeKey, '${write.volume}:${write.muted ? 1 : 0}');
+    } on Object catch (error) {
+      // A closed store loses the write, not the session's state — and the
+      // loss speaks (the queue persist's same line).
+      appLog.forCategory('bilimusic.playback').warning('the volume failed to persist', fields: {'error': '$error'});
     }
   }
 
@@ -974,6 +1034,7 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
   Future<void> setVolume(double volume) async {
     final clamped = volume.clamp(0.0, 1.0);
     state = state.copyWith(volume: clamped, muted: clamped <= 0 && state.muted);
+    _persistVolumeSoon();
     final handle = _handle;
     if (handle != null) await _safeEngine(handle.setVolume(state.muted ? 0 : clamped));
   }
@@ -981,6 +1042,7 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
   /// Mutes or unmutes without forgetting the slider's place.
   Future<void> setMuted({required bool muted}) async {
     state = state.copyWith(muted: muted);
+    _persistVolumeSoon();
     final handle = _handle;
     if (handle != null) await _safeEngine(handle.setVolume(muted ? 0 : state.volume));
   }
@@ -1469,6 +1531,11 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
     _queueSave?.cancel();
     _queueSave = null;
     if (_lastQueueSnapshot != null) unawaited(_persistQueue());
+    // A gesture that settled inside the write window still lands (the queue
+    // snapshot's same flush).
+    _volumeSave?.cancel();
+    _volumeSave = null;
+    if (_pendingVolume != null) unawaited(_persistVolume());
     unawaited(_transport?.cancel() ?? Future<void>.value());
     unawaited(_events?.cancel() ?? Future<void>.value());
     _transport = null;

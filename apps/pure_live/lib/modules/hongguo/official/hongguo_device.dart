@@ -294,6 +294,19 @@ final class HongguoDeviceSession {
 
   /// Forgets the stored identity so the next playback registers a new one.
   Future<void> reset() async {
+    // A registration still in flight belongs to the old identity: it ends
+    // by caching its profile and re-storing the very row this forget is
+    // removing. The drain waits it out so the clears below land after the
+    // writer — a reset landing during a first play no longer silently
+    // hands the identity back.
+    final inflight = _registering;
+    if (inflight != null) {
+      try {
+        await inflight;
+      } on Object {
+        // A failed register cached nothing; the forget below stands.
+      }
+    }
     _profile = null;
     try {
       await StoragePrefs.remove(_kStoreKey);

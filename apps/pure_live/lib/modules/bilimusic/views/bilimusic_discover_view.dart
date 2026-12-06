@@ -275,12 +275,17 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
             child: Row(
               spacing: DsSpace.s8,
               children: [
-                DsButton(
-                  variant: DsButtonVariant.secondary,
-                  size: DsSize.sm,
-                  leading: const DsIcon(DsIcons.arrowLeft, size: 15),
-                  onPressed: _resetSearch,
-                  child: Text(t.bilimusic.backToDiscover),
+                // The back word can outgrow a narrow pane at scaled text;
+                // the button bends and ellipsizes instead of pushing the
+                // field out (the queue toolbar's same bend).
+                Flexible(
+                  child: DsButton(
+                    variant: DsButtonVariant.secondary,
+                    size: DsSize.sm,
+                    leading: const DsIcon(DsIcons.arrowLeft, size: 15),
+                    onPressed: _resetSearch,
+                    child: Text(t.bilimusic.backToDiscover, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ),
                 ),
                 Expanded(
                   child: tv
