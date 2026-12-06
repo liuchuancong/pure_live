@@ -69,8 +69,14 @@ final class IptvUserAgentController extends Notifier<String> {
 final iptvUserAgentProvider = NotifierProvider<IptvUserAgentController, String>(IptvUserAgentController.new);
 
 /// The header value to send, or null when the viewer left the field empty.
+/// The value rides every request's headers verbatim, and the adapters refuse
+/// a header it cannot carry only at send time — a pasted line break or a
+/// non-ASCII byte would then fail every playlist/guide download and every
+/// playback with an opaque error until the field is cleared by hand. What a
+/// header cannot carry is dropped here, so a stray paste degrades to its
+/// usable ASCII spine instead of taking the module's networking down.
 String? normalizedIptvUserAgent(String value) {
-  final agent = value.trim();
+  final agent = String.fromCharCodes(value.runes.where((code) => code >= 0x20 && code <= 0x7E)).trim();
   return agent.isEmpty ? null : agent;
 }
 

@@ -742,6 +742,7 @@ final class _RecorderLibraryPaneState extends ConsumerState<RecorderLibraryPane>
                       key: ValueKey(key),
                       take: take,
                       selected: _selected.contains(key),
+                      selectionMode: _selected.isNotEmpty,
                       showPlatform: showPlatform,
                       showFormat: showFormat,
                       onSelect: () => _toggle(take),
@@ -1567,6 +1568,7 @@ final class _FileManagerRow extends ConsumerStatefulWidget {
   const _FileManagerRow({
     required this.take,
     required this.selected,
+    required this.selectionMode,
     required this.showPlatform,
     required this.showFormat,
     required this.onSelect,
@@ -1581,6 +1583,7 @@ final class _FileManagerRow extends ConsumerStatefulWidget {
 
   final RecordingTake take;
   final bool selected;
+  final bool selectionMode;
   final bool showPlatform;
   final bool showFormat;
   final VoidCallback onSelect;
@@ -1621,7 +1624,7 @@ final class _FileManagerRowState extends ConsumerState<_FileManagerRow> {
       semanticLabel: name,
       // Selection mode keeps every row tappable (see the grid card's
       // word): the closure toggles the pick instead.
-      onPressed: take.playable || widget.selected ? widget.onPlay : null,
+      onPressed: take.playable || widget.selected || widget.selectionMode ? widget.onPlay : null,
       builder: (context, states, _) {
         // The row answers to the keyboard as well as the mouse: a focused
         // row lights like a hovered one (every other row in the pane's

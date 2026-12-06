@@ -89,11 +89,14 @@ final class _StreamPickerRow extends ConsumerWidget {
       key: anchors[picker],
       child: MouseRegion(
         // The whole current value rides the tooltip: the words beside the
-        // glyph truncate, and the glyph-only pass carries none of it.
+        // glyph truncate, and the glyph-only pass carries none of it. The
+        // label speaks verb and value together and the tip stays pointer-only
+        // (the multiview toolbar's layout picker is the sibling shape).
         child: DsTooltip(
           message: label,
+          excludeFromSemantics: true,
           child: DsPressable(
-            semanticLabel: semanticLabel,
+            semanticLabel: label.isEmpty || label == semanticLabel ? semanticLabel : '$semanticLabel: $label',
             onPressed: () => onToggle(picker),
             builder: (context, states, _) {
               final focused = states.contains(WidgetState.focused);

@@ -288,10 +288,19 @@ final class IptvRemindersController extends Notifier<List<IptvReminder>> {
       // The cap is the shelf's invariant, not just a write-side refusal: a
       // backup restored straight into the store can carry more, and a shelf
       // over the cap would refuse every new reminder for good. The soonest
-      // starts are the ones worth keeping.
-      final reminders = [for (final entry in json) ?IptvReminder.fromJson(entry)]
+      // future starts are the ones worth keeping — an expired entry sorts
+      // before every future one, so a plain soonest-first cap would let a
+      // backup's stale tail crowd the viewer's own restored asks out before
+      // the launch-time announcement ever saw them. Past entries only feed
+      // that announcement, so they fill the slots the future ones leave open.
+      final reminders = [for (final entry in json) ?IptvReminder.fromJson(entry)];
+      final now = DateTime.now();
+      final future = reminders.where((reminder) => reminder.start.isAfter(now)).toList()
         ..sort((a, b) => a.start.compareTo(b.start));
-      return reminders.length > kIptvReminderCap ? reminders.sublist(0, kIptvReminderCap) : reminders;
+      if (future.length >= kIptvReminderCap) return future.sublist(0, kIptvReminderCap);
+      final past = reminders.where((reminder) => !reminder.start.isAfter(now)).toList()
+        ..sort((a, b) => a.start.compareTo(b.start));
+      return [...future, ...past.take(kIptvReminderCap - future.length)];
     } on Object {
       return const [];
     }

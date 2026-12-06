@@ -66,6 +66,9 @@ final class RoomIdentityBar extends ConsumerWidget {
           )
         : DsTooltip(
             message: t.room.areaHint,
+            // The tip is for the pointer only: the label below already speaks
+            // the line's own words (same rule as the title tip further down).
+            excludeFromSemantics: true,
             child: DsPressable(
               // The label must carry the line's own words: a plain verb
               // label would exclude the subtree it stands for (see below)
@@ -110,6 +113,9 @@ final class RoomIdentityBar extends ConsumerWidget {
           children: [
             DsTooltip(
               message: t.room.anchorVideosHint,
+              // Pointer-only tip: the avatar pressable's semanticLabel already
+              // names the action (same rule as the title tip below).
+              excludeFromSemantics: true,
               child: DsPressable(
                 semanticLabel: t.room.anchorVideos,
                 onPressed: () => unawaited(openAnchorVideos(context, ref, detail)),

@@ -234,6 +234,10 @@ final class IptvAutoUpdater {
     }
     final interval = _ref.read(iptvUpdateIntervalProvider).duration;
     final now = DateTime.now();
+    // The scheduler lives for the whole process and sources come and go:
+    // entries older than two intervals can never again affect a due call
+    // (one interval already re-arms), so they only pile up here.
+    _attempted.removeWhere((_, at) => now.difference(at) >= interval * 2);
     final duePlaylists = [
       for (final playlist in sources.playlists)
         if (iptvPlaylistIsRemote(playlist) &&

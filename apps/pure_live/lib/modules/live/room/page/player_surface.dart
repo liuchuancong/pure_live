@@ -140,6 +140,12 @@ final class PictureActionButton extends ConsumerWidget {
             // A clone starts at the room route, so there is nothing to pop;
             // the picture's back still has to leave the room.
             if (context.canPop()) {
+              // A double press (or Enter repeat) while the first pop's
+              // transition is still on screen would pop the route below the
+              // room too (the page leave's own double-guard's rule); a
+              // route that is no longer current is already going away.
+              final route = ModalRoute.of(context);
+              if (route != null && !route.isCurrent) return;
               context.pop();
             } else {
               context.go(RouteNames.popular);

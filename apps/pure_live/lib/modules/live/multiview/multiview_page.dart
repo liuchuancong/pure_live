@@ -137,11 +137,7 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
     }
   }
 
-  int get _deviceMaxPanes {
-    final device = ref.read(adaptiveDeviceProvider);
-    if (device.isTv) return 6;
-    return kMultiviewMaxPanes;
-  }
+  int get _deviceMaxPanes => multiviewPaneCapOf(isTv: ref.read(adaptiveDeviceProvider).isTv);
 
   /// The targeted-cell paths' assign, under the same pane cap the free-add
   /// ones keep: a document restored with more slots than this device runs

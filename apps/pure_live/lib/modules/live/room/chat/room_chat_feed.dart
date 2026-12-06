@@ -232,7 +232,10 @@ final class _ChatFeedState extends ConsumerState<_ChatFeed> {
         _unseen += arrivals;
         // The feed is capped, so a burst can push the oldest talk out; the
         // count is of what arrived, not of what still has a row to read.
-        _boundaryId ??= next.last.messageId;
+        // A shield sweep or a retraction can also have emptied the feed
+        // under this listener (the cap's `added` is not their counter), so
+        // the boundary line simply waits for a row to sit above.
+        if (_boundaryId == null && next.isNotEmpty) _boundaryId = next.last.messageId;
       }
     });
   }

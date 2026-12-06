@@ -11,7 +11,7 @@ import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart' show Translations, t;
 import 'package:pure_live/modules/live/favorites/favorites.dart';
-import 'package:pure_live/modules/live/multiview/multiview_controller.dart' show multiviewProvider;
+import 'package:pure_live/modules/live/multiview/multiview_controller.dart' show multiviewPaneCapOf, multiviewProvider;
 import 'package:pure_live/shared/player/player_teardown.dart' show silencePlayer;
 import 'package:pure_live/shared/rooms/auto_room_switch.dart';
 
@@ -562,9 +562,13 @@ class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
     // at once is the reference's own courtesy, and the ask costs nothing —
     // a wall built by hand this visit is not the document's, so it opens
     // straight away, and a decline's remaining slots are going away and
-    // never open.
+    // never open. The restore honors the same device pane cap the page's
+    // assign keeps: a document saved where more panes run would otherwise
+    // open engines past what this device answers for — the pile-up the cap
+    // exists to prevent. Slots past the cap stay empty (its word).
+    final cap = multiviewPaneCapOf(isTv: ref.read(adaptiveDeviceProvider).isTv);
     final saved = [
-      for (var slot = 0; slot < wall.slots.length; slot++)
+      for (var slot = 0; slot < wall.slots.length && slot < cap; slot++)
         if (wall.slots[slot] != null && !_sessions.any((session) => session.slot == slot)) slot,
     ];
     if (saved.isNotEmpty && _declining) {

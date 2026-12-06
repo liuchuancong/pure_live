@@ -1240,7 +1240,13 @@ final class RecorderEngine {
       durationMs: state.duration.inMilliseconds,
       errorText: state.error == null ? '' : _errorOf(state.error!),
     );
-    return null;
+    // The page's stop verb answers the engine's word with a toast, green for
+    // null and danger otherwise: a self-ended take that came out unusable
+    // must not answer the viewer's stop with the saved word while the card
+    // is already flipping to failed (the persist above). The word is no
+    // key of the failure-text switch, so it lands on the generic failure
+    // line — the take did not save, not the stop failing.
+    return usable ? null : 'capture ended unusable';
   }
 
   /// The size cap: a recording that reached it is ended by the engine and

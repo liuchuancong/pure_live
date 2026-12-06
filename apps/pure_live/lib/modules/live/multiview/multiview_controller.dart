@@ -9,6 +9,12 @@ import 'package:pure_live/app/logging/app_log.dart' show appLog;
 /// Maximum number of concurrent panes supported on a multiview wall.
 const int kMultiviewMaxPanes = 9;
 
+/// The pane cap a device answers for: a TV holds fewer live engines than
+/// the desktop cap above. The page's assign and the playback shell's
+/// restore both read this one number, so a wall document saved on a
+/// bigger device cannot grow either path past what this one runs.
+int multiviewPaneCapOf({required bool isTv}) => isTv ? 6 : kMultiviewMaxPanes;
+
 /// The arrangements of the wall: adaptive auto grid plus explicit 1–9 pane
 /// layouts, including focus (1+3 / 1+5) and strip shapes.
 enum MultiviewLayout {
