@@ -103,6 +103,13 @@ final class _RoomSearchPickerPanelState extends ConsumerState<_RoomSearchPickerP
 
   void _chooseScope(String id) {
     if (id == ref.read(searchSiteIdProvider)) return;
+    // A cleared field has no word to re-ask: switching the scope alone
+    // would run `search('')` — the controller's "clear everything" — and
+    // judge "no results" over an ask that never ran (the submit's gate).
+    if (_field.text.trim().isEmpty) {
+      showDsToast(context: context, title: context.t.search.inputRequired);
+      return;
+    }
     // The picker's scope is this session's choice: transient, like the
     // forced "all" on arrival. The room pin rides along (the opening ask's
     // rule).
@@ -228,7 +235,10 @@ final class _RoomSearchPickerPanelState extends ConsumerState<_RoomSearchPickerP
               // isLoading keeps the grid's skeleton.
               items: mine ? search.rooms : const [],
               hasMore: mine && search.hasMore,
-              isLoading: mine && search.loading,
+              // Before this panel's own ask went out (`mine` false), the
+              // skeleton must hold: an unloaded feed is not a "no results"
+              // verdict — that verdict is the ask's to give.
+              isLoading: search.loading || !mine,
               onLoadMore: ref.read(searchProvider.notifier).loadMore,
               // The panel is narrower than a page: the rows read as list
               // cards, one room a line.

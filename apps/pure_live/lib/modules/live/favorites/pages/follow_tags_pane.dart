@@ -4,6 +4,7 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/modules/live/favorites/data/follow_repository.dart' show followsProvider;
 import 'package:pure_live/modules/live/favorites/data/follow_tags.dart';
 import 'package:pure_live/shared/widgets/app_dialog.dart';
@@ -209,6 +210,9 @@ final class _TagMenu extends StatelessWidget {
       builder: (context, controller, child) => DsTooltip(
         // Hover-reveal: the semantic label alone never reaches a pointer
         // (the recorder library's pane dresses its twin the same way).
+        // The pressable already speaks its own label; the tip is for the
+        // pointer, not a second thing to hear.
+        excludeFromSemantics: true,
         message: t.common.more,
         child: DsPressable(
           semanticLabel: t.common.more,
@@ -345,7 +349,7 @@ final class _FollowTagEditorDialogState extends ConsumerState<_FollowTagEditorDi
         spacing: DsSpace.s6,
         children: [
           Text(t.settings.tagNameLabel, style: theme.typography.caption.copyWith(color: colors.textMuted)),
-          DsTextField(
+          TvInputField(
             controller: _name,
             autofocus: widget.tag == null,
             clearable: true,
@@ -357,7 +361,7 @@ final class _FollowTagEditorDialogState extends ConsumerState<_FollowTagEditorDi
           ),
           const SizedBox(height: DsSpace.s6),
           Text(t.settings.tagNoteLabel, style: theme.typography.caption.copyWith(color: colors.textMuted)),
-          DsTextField.multiline(
+          TvInputField(
             controller: _description,
             minLines: 2,
             maxLines: 3,

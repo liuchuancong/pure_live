@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_sites/live_sites.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/modules/live/favorites/data/follow_repository.dart' show followsProvider;
 import 'package:pure_live/modules/live/favorites/data/follow_tags.dart';
 import 'package:pure_live/shared/widgets/app_dialog.dart';
@@ -194,7 +195,9 @@ final class _FollowTagPickerState extends ConsumerState<_FollowTagPicker> {
                     DsTooltip(
                       // Hover-reveal: the semantic label alone never
                       // reaches a pointer. The tip reads as the verb's
-                      // name, not the confirm dialog's question.
+                      // name, not the confirm dialog's question, and the
+                      // button already says it — no second thing to hear.
+                      excludeFromSemantics: true,
                       message: t.favorites.deleteTagTip(name: tag.name),
                       child: DsButton.icon(
                         variant: DsButtonVariant.ghost,
@@ -224,7 +227,7 @@ final class _FollowTagPickerState extends ConsumerState<_FollowTagPicker> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: DsTextField(
+                  child: TvInputField(
                     controller: _field,
                     clearable: true,
                     maxLength: kFollowTagNameMaxLength,

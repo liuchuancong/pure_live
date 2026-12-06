@@ -46,13 +46,22 @@ final class HistoryRepository {
   /// the stored entry moves to the top with the room as it was last seen
   /// and the new moment. A stored row that no longer parses is replaced
   /// whole rather than merged.
-  Future<void> record(LiveRoom room, DateTime at, {int limit = HistoryLimitController.fallback}) {
+  Future<void> record(LiveRoom room, DateTime at, {int limit = HistoryLimitController.fallback}) async {
     final key = room.ref.identityKey;
     final stored = store.get(key);
     final previous = stored == null ? null : _roomOf(stored);
     final merged = previous == null ? room : previous.mergedWith(room);
     final json = {...merged.toJson(), 'lastWatchedAt': at.toIso8601String()};
-    return store.put(key, json).then((_) => _trim(limit));
+    await store.put(key, json);
+    // The record is in — committed, visible to the watch stream and the
+    // next launch alike. A trim that trips must not say "record failed"
+    // over it (the follow tags' partial-commit rule): the failure lands in
+    // the log, and the next record re-attempts the cap.
+    try {
+      await _trim(limit);
+    } on Object catch (error) {
+      appLog.forCategory('history.trim').warning('history trim failed', fields: {'error': '$error'});
+    }
   }
 
   /// Applies the cap now: a lowered limit takes effect on save, not on the
@@ -144,8 +153,14 @@ final class HistoryRepository {
 
   /// The entry's watch moment; entries without one (from a future writer)
   /// sort oldest.
-  static DateTime _watchedAt(Object? value) =>
-      DateTime.tryParse(_jsonOf(value)['lastWatchedAt'] as String? ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0);
+  static DateTime _watchedAt(Object? value) {
+    // A typed field gate, not a cast (the follow tags' read rule): a stored
+    // moment that is not a string (a damaged line, a foreign writer) reads
+    // as no moment — oldest — instead of throwing past the row-skip
+    // promise every caller leans on.
+    final raw = _jsonOf(value)['lastWatchedAt'];
+    return DateTime.tryParse(raw is String ? raw : '') ?? DateTime.fromMillisecondsSinceEpoch(0);
+  }
 
   /// The stored room, or null when the row's shape is not a room's (an
   /// out-of-store writer, a damaged line): callers skip it, the way the

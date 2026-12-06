@@ -146,10 +146,14 @@ final class _HistoryLimitDialogState extends State<HistoryLimitDialog> {
     final colors = DsTheme.colorsOf(context);
     // The save trims at once (the page's own rule), so a draft under the
     // held count deletes on confirm — said here, in the count, before it
-    // happens rather than only as the static "past the limit" line. While
-    // the custom field holds undecided text the count stays quiet: it
-    // would speak for the last chip, not for what the viewer is typing.
-    final drop = !_customLive && _draft != HistoryLimitController.unlimited ? widget.current - _draft : 0;
+    // happens rather than only as the static "past the limit" line. The
+    // count stays quiet only while the field holds undecided text (a
+    // partial or nonsensical one): a parsed number is the draft — a valid
+    // custom value speaks its own deletion, and staying quiet there would
+    // hide the biggest delete behind the one field with no selected chip.
+    final custom = int.tryParse(_custom.text.trim());
+    final decided = !_customLive || (custom != null && custom > 0);
+    final drop = decided && _draft != HistoryLimitController.unlimited ? widget.current - _draft : 0;
     return AppDialog(
       title: Text(t.history.limitTitle),
       description: Column(

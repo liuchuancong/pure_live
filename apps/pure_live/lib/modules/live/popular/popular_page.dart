@@ -97,6 +97,12 @@ final class _PopularPageState extends ConsumerState<PopularPage> with WidgetsBin
     // controller's refreshIfIdle, shared with the feed's retry.
     final refreshed = await ref.read(popularCatalogProvider.notifier).refreshIfIdle(platform);
     if (!refreshed || !mounted) return;
+    // The jump waits out the frame the refreshed catalogue rebuilds in: a
+    // pane that held no grid (an error, an empty note) kept the scroller
+    // detached, and the re-attached grid would otherwise restore the old
+    // catalogue's stored offset over page 1 (the inline search's rule).
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
     final scroller = _scrolls[platform];
     if (scroller == null || !scroller.hasClients) return;
     scroller.jumpTo(0);
@@ -302,6 +308,11 @@ final class _PlatformFeedState extends ConsumerState<_PlatformFeed> {
   Future<void> _retryError({required bool wide}) async {
     final reloaded = await ref.read(popularCatalogProvider.notifier).retryError(widget.platform, wide: wide);
     if (!reloaded || !mounted) return;
+    // The same wait the refresh keeps: a pane that held no grid kept the
+    // scroller detached, and the re-attached grid would restore the
+    // pre-failure offset over the re-presented first page.
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
     final scroller = widget.scrollController;
     if (scroller == null || !scroller.hasClients) return;
     scroller.jumpTo(0);
@@ -317,6 +328,11 @@ final class _PlatformFeedState extends ConsumerState<_PlatformFeed> {
     // deep in the list back to page 1 for nothing.
     final refreshed = await ref.read(popularCatalogProvider.notifier).refreshIfIdle(widget.platform);
     if (!refreshed || !mounted) return;
+    // The head jump waits out the rebuild frame (the page-level refresh's
+    // rule): a pane that held no grid kept the scroller detached, and the
+    // re-attached grid would restore the old catalogue's stored offset.
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
     final scroller = widget.scrollController;
     if (scroller == null || !scroller.hasClients) return;
     scroller.jumpTo(0);
@@ -663,6 +679,15 @@ final class _InlineSearchFeedState extends ConsumerState<_InlineSearchFeed> {
       final last = roomLastPage(search.rooms.length, _pageSize);
       if (_page > last) setState(() => _page = last);
     }
+    // The head jump waits out the frame the results rebuild in: the state
+    // write lands in this microtask cascade while the grid re-attaches its
+    // scrollable next frame — jumping now would skip (no clients), and the
+    // re-attached grid would restore the stored offset of the previous
+    // word over brand-new results. One frame later the jump both lands
+    // and overwrites that stored offset: fresh results read from their
+    // head, as the retry path's rule already says.
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || epoch != _epoch) return;
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 

@@ -671,6 +671,9 @@ final class _RefreshButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return DsTooltip(
       // Hover-reveal: the semantic label alone never reaches a pointer.
+      // The button already speaks its own label; the tip is for the
+      // pointer, not a second thing to hear.
+      excludeFromSemantics: true,
       message: context.t.favorites.refresh,
       child: DsButton.icon(
         variant: DsButtonVariant.secondary,

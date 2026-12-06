@@ -181,7 +181,15 @@ final class _WebSearchPageState extends ConsumerState<WebSearchPage> {
     final current = _currentUrl;
     final uri = target ?? (current == null ? null : Uri.tryParse(current)) ?? widget.request?.uri;
     if (uri == null) return;
-    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    // A platform with no handler throws instead of answering false (the
+    // search page's profile-hop rule): the throw lands in the same honest
+    // toast, not in an unhandled zone error.
+    var opened = false;
+    try {
+      opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } on Object {
+      opened = false;
+    }
     if (!opened && mounted) {
       showDsToast(context: context, title: context.t.search.webSearchExternalFailed, status: DsStatus.danger);
     }

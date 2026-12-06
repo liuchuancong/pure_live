@@ -290,7 +290,11 @@ final class _AreaRoomsPageState extends ConsumerState<AreaRoomsPage> with RouteA
                   onChanged: (next) {
                     // A page already in flight drops the press; the pager keeps
                     // its normal ink instead of greying out under the viewer.
-                    if (state.loading) return;
+                    // The build's snapshot can be a frame stale (a head
+                    // refresh starting in between), so the live state answers
+                    // here — a refused ask must not pin the old page's grid
+                    // to its head (the popular page's pager rule).
+                    if (ref.read(areaRoomsProvider)?.loading ?? true) return;
                     setState(() => _askedPage = next);
                     // A new page starts at its head, as desktop pagers do.
                     if (_scroll.hasClients) _scroll.jumpTo(0);
@@ -324,6 +328,9 @@ final class _AreaRoomsPageState extends ConsumerState<AreaRoomsPage> with RouteA
               if (state != null) _AreaFollowButton(area: state.area),
               const LayoutToggle(),
               DsTooltip(
+                // The button already speaks its own label; the tip is for
+                // the pointer, not a second thing to hear.
+                excludeFromSemantics: true,
                 message: context.t.common.refresh,
                 child: DsButton.icon(
                   variant: DsButtonVariant.secondary,
@@ -383,6 +390,9 @@ final class _AreaFollowButton extends ConsumerWidget {
     return DsTooltip(
       // The tooltip names the press, as the card menu and the heart's own
       // label do — "followed areas" is the view's name, not this action.
+      // The heart already speaks its own label; the tip is for the
+      // pointer, not a second thing to hear.
+      excludeFromSemantics: true,
       message: isFollowed ? context.t.areas.unfollow : context.t.areas.follow,
       // The heart shows and acts on the mirror's answer. Before the mirror
       // has one (the store still opening, or open failed) a press would ask

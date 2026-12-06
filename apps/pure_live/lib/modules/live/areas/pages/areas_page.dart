@@ -158,6 +158,9 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
     // under a tooltip, the popular page's LayoutToggle look — the areas
     // pair of layouts bound to the areas preference.
     final layoutSwitch = DsTooltip(
+      // The control already speaks its own label; the tip is for the
+      // pointer, not a second thing to hear.
+      excludeFromSemantics: true,
       message: t.common.layout,
       child: DsSegmentedControl<AreaCardLayout>(
         value: tileLayout,
@@ -214,6 +217,9 @@ final class _AreasPageState extends ConsumerState<AreasPage> with WidgetsBinding
     // One refresh verb for both views: the catalogue reloads its platform's
     // areas, the follow shelf re-reads the store.
     final refreshButton = DsTooltip(
+      // The button already speaks its own label; the tip is for the
+      // pointer, not a second thing to hear.
+      excludeFromSemantics: true,
       message: t.common.refresh,
       child: DsButton.icon(
         variant: DsButtonVariant.secondary,
@@ -518,6 +524,9 @@ final class _PlatformAreasState extends ConsumerState<_PlatformAreas> {
           // is followed from the card's menu instead.
           trailing: followed
               ? DsTooltip(
+                  // The heart already speaks its own label; the tip is for
+                  // the pointer, not a second thing to hear.
+                  excludeFromSemantics: true,
                   message: context.t.areas.unfollow,
                   child: AreaFollowButton(followed: true, onPressed: () => unawaited(toggle())),
                 )
@@ -812,6 +821,9 @@ final class _FollowedAreaCard extends StatelessWidget {
         layout: layout,
         onPressed: onSelect,
         trailing: DsTooltip(
+          // The heart already speaks its own label; the tip is for the
+          // pointer, not a second thing to hear.
+          excludeFromSemantics: true,
           message: context.t.areas.unfollow,
           child: AreaFollowButton(followed: true, onPressed: onUnfollow),
         ),

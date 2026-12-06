@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:fpdart/fpdart.dart' show Either;
 import 'package:live_sites/live_sites.dart';
 import 'package:live_storage/live_storage.dart';
 import 'package:pure_live/app/app.dart';
@@ -78,7 +79,26 @@ final class AreasCatalogController extends Notifier<Map<String, PlatformAreasSta
         return;
       }
     }
-    final answer = await capability.getAreas();
+    // A throw here would fly over every caller's Either handling and leave
+    // this platform's loading flag lit forever — open, resume and refresh
+    // all gate on it (the room walk's same defense): the adapters'
+    // contract is "errors come back left", and one that breaks it (an
+    // unguarded adapter body) lands here as a verdict like any other.
+    final Either<LiveSiteError, List<LiveArea>> answer;
+    try {
+      answer = await capability.getAreas();
+    } on Object catch (error) {
+      if (!ref.mounted) return;
+      state = {
+        ...state,
+        platform: (
+          areas: current.areas,
+          loading: false,
+          error: LiveSiteError.unexpected(siteId: platform, message: '$error', cause: error),
+        ),
+      };
+      return;
+    }
     if (!ref.mounted) return;
     // The catalogue entries are only ever spread-written (never removed),
     // so the pre-await list `current.areas` is what the loading state shows.

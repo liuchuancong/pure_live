@@ -801,10 +801,17 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
       ),
     );
     if (choice == 'download') {
-      final opened = await launchUrl(
-        Uri.parse('https://developer.microsoft.com/microsoft-edge/webview2/'),
-        mode: LaunchMode.externalApplication,
-      );
+      // A platform with no handler throws instead of answering false (the
+      // profile-hop's rule): the throw lands in the same honest toast.
+      var opened = false;
+      try {
+        opened = await launchUrl(
+          Uri.parse('https://developer.microsoft.com/microsoft-edge/webview2/'),
+          mode: LaunchMode.externalApplication,
+        );
+      } on Object {
+        opened = false;
+      }
       // The web search page's own open says when the system browser did not
       // take the address; this branch stays just as honest.
       if (!opened && mounted) {
@@ -1360,6 +1367,11 @@ final class _SearchResults extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
     final anchorRooms = ref.watch(anchorRoomsProvider);
+    // The grids file their page numbers under this slot: target, scope and
+    // word together — a new word or scope lays a fresh slot, so a view
+    // returned to never inherits another result set's page (the vod
+    // search's slot rule). A keyless grid stays anonymous.
+    final scope = ref.watch(searchSiteIdProvider);
     final empty = search.rooms.isEmpty && search.anchors.isEmpty && search.areas.isEmpty;
     if (search.query.isEmpty) {
       if (targets.isEmpty) {
@@ -1420,8 +1432,12 @@ final class _SearchResults extends ConsumerWidget {
       );
     }
     return switch (search.target) {
-      LiveSearchTarget.rooms => _RoomResults(search: search),
+      LiveSearchTarget.rooms => _RoomResults(
+        search: search,
+        storageKey: PageStorageKey('search-rooms-$scope-${search.query}'),
+      ),
       LiveSearchTarget.anchors => _ListResults(
+        storageKey: PageStorageKey('search-anchors-$scope-${search.query}'),
         items: search.anchors,
         itemBuilder: (context, item) {
           final anchor = item as LiveAnchor;
@@ -1443,7 +1459,10 @@ final class _SearchResults extends ConsumerWidget {
         // room row's own height and slices into the rooms list's columns.
         listMainAxisExtent: kRoomCardListDesignHeight,
       ),
-      LiveSearchTarget.areas => _AreaResults(search: search),
+      LiveSearchTarget.areas => _AreaResults(
+        search: search,
+        storageKey: PageStorageKey('search-areas-$scope-${search.query}'),
+      ),
     };
   }
 }
@@ -1474,10 +1493,14 @@ Future<void> _openAnchorProfile(BuildContext context, String profile) async {
 /// The rooms target's grid: the home feed's own cards in the same masonry,
 /// paging in as the view nears its end.
 final class _RoomResults extends ConsumerWidget {
-  const _RoomResults({required this.search});
+  const _RoomResults({required this.search, required this.storageKey});
 
   /// The search whose rooms are shown.
   final SearchState search;
+
+  /// The page-number slot the grid files under (the results switch builds
+  /// it from target, scope and word).
+  final PageStorageKey<Object> storageKey;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1494,6 +1517,7 @@ final class _RoomResults extends ConsumerWidget {
 
     final browse = ref.watch(browseSettingsProvider);
     return PagedCardGrid<LiveRoom>(
+      key: storageKey,
       items: search.rooms,
       layout: ref.watch(browseLayoutProvider),
       crossSpacing: browse.crossSpacing,
@@ -1518,10 +1542,14 @@ final class _RoomResults extends ConsumerWidget {
 /// or row preference, paging in like the rooms grid — the catalogue's own
 /// measure, so a hit reads exactly as it does on the areas page.
 final class _AreaResults extends ConsumerWidget {
-  const _AreaResults({required this.search});
+  const _AreaResults({required this.search, required this.storageKey});
 
   /// The search whose areas are shown.
   final SearchState search;
+
+  /// The page-number slot the grid files under (the results switch builds
+  /// it from target, scope and word).
+  final PageStorageKey<Object> storageKey;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1529,6 +1557,7 @@ final class _AreaResults extends ConsumerWidget {
     final browse = ref.watch(browseSettingsProvider);
     final tileLayout = ref.watch(areaLayoutProvider);
     return PagedCardGrid<LiveArea>(
+      key: storageKey,
       items: search.areas,
       crossSpacing: browse.crossSpacing,
       mainSpacing: browse.mainSpacing,
@@ -1565,6 +1594,7 @@ final class _AreaResults extends ConsumerWidget {
 /// same columns the rooms' list does and paging in exactly like the grid.
 final class _ListResults extends ConsumerWidget {
   const _ListResults({
+    required this.storageKey,
     required this.items,
     required this.itemBuilder,
     required this.hasMore,
@@ -1572,6 +1602,10 @@ final class _ListResults extends ConsumerWidget {
     this.refreshError,
     this.listMainAxisExtent,
   });
+
+  /// The page-number slot the grid files under (the results switch builds
+  /// it from target, scope and word).
+  final PageStorageKey<Object> storageKey;
 
   /// The hits shown, in order.
   final List<Object> items;
@@ -1600,6 +1634,7 @@ final class _ListResults extends ConsumerWidget {
     // The rows page like the rooms grid: a wide window slices them into
     // columns under the pager, a narrow one appends.
     return PagedCardGrid<Object>(
+      key: storageKey,
       items: items,
       layout: CardLayout.list,
       crossSpacing: browse.crossSpacing,
