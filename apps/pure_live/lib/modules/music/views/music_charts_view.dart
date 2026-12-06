@@ -163,7 +163,9 @@ final class MusicChartsView extends ConsumerWidget {
         }
         return;
       }
-      if (!context.mounted) return;
+      // No mounted check here: link and fill run on the captured controller,
+      // and stopping between them would strand a half-made list the viewer
+      // never hears about — the online import's own shape.
       await controller.linkSource(playlist.id, source: sourceId, sourceListId: sourceListId);
       final added = await controller.addTracks(playlist.id, tracks);
       if (!context.mounted) return;
@@ -330,7 +332,11 @@ final class MusicChartItems extends ConsumerWidget {
                 ),
               )
             : ListView.builder(
-                key: const PageStorageKey('music-charts'),
+                // The key rides the board: one constant string made every
+                // board read and write the same storage bucket, so board B
+                // opened at board A's offset — exactly what the subtree
+                // swap above means to prevent.
+                key: PageStorageKey('music-charts-${catalog.id}'),
                 padding: EdgeInsets.fromLTRB(
                   PageLayoutScope.insetOf(context),
                   0,

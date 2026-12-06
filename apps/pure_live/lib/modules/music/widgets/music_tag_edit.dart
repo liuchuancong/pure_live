@@ -426,7 +426,10 @@ final class _EditTagsDialogState extends ConsumerState<_EditTagsDialog> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: DsSpace.s4,
                     children: [
-                      DsTextField.multiline(controller: _lyric, minLines: 4),
+                      // The `_field` labelling only reaches a bare
+                      // `DsTextField`; inside its button Column the lyric box
+                      // names itself, or a reader lands on a nameless field.
+                      DsTextField.multiline(controller: _lyric, minLines: 4, semanticLabel: t.music.tagEditLyric),
                       Wrap(
                         alignment: WrapAlignment.end,
                         spacing: DsSpace.s8,

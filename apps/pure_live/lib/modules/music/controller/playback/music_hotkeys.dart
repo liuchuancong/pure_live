@@ -365,7 +365,17 @@ final class MusicHotkeysController extends Notifier<MusicHotkeyConfig> {
     // already torn the transport down, and listening on it now would write
     // into a disposed notifier.
     if (!ref.mounted || !_globalSupported) return;
-    _globalEvents ??= transport.events.listen((event) => unawaited(_dispatchGlobal(event)));
+    _globalEvents ??= transport.events.listen(
+      (event) => unawaited(_dispatchGlobal(event)),
+      // The deeplink's own stream answers its errors the same way: an
+      // unhandled one cancels the subscription and the OS hotkeys die
+      // quietly for the rest of the run. Nulling the slot lets the next
+      // bind re-arm it.
+      onError: (Object error) {
+        appLog.forCategory('music.hotkeys').warning('global hotkey stream failed', fields: {'error': '$error'});
+        _globalEvents = null;
+      },
+    );
     // The table as it stands now, not the snapshot bind was handed: an
     // assign that landed during the support probe must not be overwritten
     // by the stale one.

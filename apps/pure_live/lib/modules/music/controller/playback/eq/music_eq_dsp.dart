@@ -109,7 +109,10 @@ List<MusicEqResponsePoint> musicEqResponseCurve(MusicEqConfig config, {int point
     if (config.effectOn('vocal')) {
       final amount = config.effectOf('vocal').amount;
       gain += musicEqBandGainAt(frequency: frequency, centre: 300, gainDb: -amount * 2.5);
-      gain += musicEqBandGainAt(frequency: frequency, centre: 3000, gainDb: amount * 4, q: 1.0 / 1.4);
+      // The same Q the engine's EqualizerEffect and the lavfi graph both
+      // apply — inverting the width here drew a narrower ridge than the
+      // ears ever heard.
+      gain += musicEqBandGainAt(frequency: frequency, centre: 3000, gainDb: amount * 4, q: 1.4);
     }
     curve.add(MusicEqResponsePoint(frequency: frequency, gainDb: gain));
   }

@@ -379,6 +379,23 @@ final class MusicPlaylistsController extends Notifier<List<MusicPlaylist>> {
     ]);
   });
 
+  /// Drops the rows at [indexes] — occurrence-addressed, so a list holding
+  /// the same song twice can shed one copy without the other.
+  Future<bool> removeTracksAt(String id, Iterable<int> indexes) => serializeMusicLibraryWrite(() async {
+    final playlist = find(id);
+    final drops = indexes.where((index) => index >= 0 && index < (playlist?.tracks.length ?? 0)).toSet();
+    if (playlist == null || drops.isEmpty) return false;
+    final tracks = [...playlist.tracks];
+    // Highest first: a removed row never shifts the positions still ahead.
+    drops.toList()
+      ..sort((a, b) => b.compareTo(a))
+      ..forEach(tracks.removeAt);
+    return await _save([
+      for (final item in state)
+        if (item.id == id) item.copyWith(tracks: tracks) else item,
+    ]);
+  });
+
   /// Swaps [from] for [to] where it stands — the reference's manual 换源
   /// inside a list keeps the song's position.
   Future<bool> replaceTrack(String id, audio.MusicTrack from, audio.MusicTrack to) =>

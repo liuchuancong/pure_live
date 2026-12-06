@@ -55,7 +55,11 @@ final class MusicPlaylistsView extends ConsumerStatefulWidget {
 final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
   String? _openId;
   bool _selecting = false;
-  final Set<audio.MusicTrack> _selected = <audio.MusicTrack>{};
+
+  /// The picked rows by position, not by song: a list holding the same song
+  /// twice picks each copy on its own — the duplicate dialog's whole reason
+  /// to exist — and value-keyed toggles made the copies light each other up.
+  final Set<int> _selected = <int>{};
 
   /// Whether a tap picks the span up to it — the reference's 区间 — instead
   /// of toggling one row (单选).
@@ -494,7 +498,7 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
 
   void _toggleSelected(audio.MusicTrack track, int index) {
     setState(() {
-      if (!_selected.remove(track)) _selected.add(track);
+      if (!_selected.remove(index)) _selected.add(index);
       _anchor = index;
     });
   }
@@ -511,7 +515,7 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
       if (anchor == null || anchor >= tracks.length || _selected.isEmpty) {
         _selected
           ..clear()
-          ..add(tracks[index]);
+          ..add(index);
         _anchor = index;
       } else if (anchor == index) {
         _selected.clear();
@@ -520,27 +524,54 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
         final end = (anchor < index ? index : anchor).clamp(0, tracks.length - 1);
         _selected
           ..clear()
-          ..addAll(tracks.sublist(start, end + 1));
+          ..addAll([for (var i = start; i <= end; i++) i]);
       }
     });
   }
 
   /// The reference's 全选 toggle: with everything picked, the tap clears.
-  void _toggleSelectAll(MusicPlaylist playlist) {
+  /// A list search in force scopes both ways to the hits — the rows the
+  /// viewer can see are the rows the verbs may touch, the same gate the
+  /// move verbs already bow to.
+  void _toggleSelectAll(MusicPlaylist playlist, List<int>? hits) {
     setState(() {
+      if (hits != null) {
+        if (hits.isNotEmpty && hits.every(_selected.contains)) {
+          _selected.removeAll(hits);
+        } else {
+          _selected.addAll(hits);
+        }
+        return;
+      }
       if (_selected.length == playlist.tracks.length) {
         _selected.clear();
       } else {
-        _selected
-          ..clear()
-          ..addAll(playlist.tracks);
+        _selected.addAll([for (var i = 0; i < playlist.tracks.length; i++) i]);
       }
     });
   }
 
+  /// The selection's songs, in pick order — positions validated against the
+  /// list as it stands now, so a stale selection never reads past it.
+  List<audio.MusicTrack> _selectedTracks(MusicPlaylist playlist) {
+    final tracks = playlist.tracks;
+    return [
+      for (final index in _selected)
+        if (index >= 0 && index < tracks.length) tracks[index],
+    ];
+  }
+
+  /// One write verb's refused answer, spoken the way the batch verbs speak
+  /// theirs: a tap that changed nothing must not read as done.
+  Future<void> _writeOr(Future<bool> write) async {
+    if (await write) return;
+    if (!mounted) return;
+    showDsToast(context: context, title: context.t.music.playlistWriteFailed, status: DsStatus.danger);
+  }
+
   /// The reference's 调整位置: a position number moves the selection there.
   Future<void> _moveSelected(MusicPlaylist playlist) async {
-    final tracks = List<audio.MusicTrack>.of(_selected);
+    final tracks = _selectedTracks(playlist);
     if (tracks.isEmpty) return;
     final t = context.t;
     final field = TextEditingController();
@@ -588,21 +619,23 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
   }
 
   Future<void> _removeSelected(MusicPlaylist playlist) async {
-    final tracks = List<audio.MusicTrack>.of(_selected);
-    if (tracks.isEmpty) return;
+    final count = _selected.length;
+    if (count == 0) return;
     // Asks before the batch goes: one tap moving tens of rows out sits beside
     // the clear and delete that both ask, and the act is as hard to undo.
     final t = context.t;
     final confirmed = await showAppConfirm(
       context: context,
-      title: t.music.selectionRemoveConfirmTitle(count: tracks.length),
+      title: t.music.selectionRemoveConfirmTitle(count: count),
       description: t.music.selectionRemoveConfirmDesc,
       confirmLabel: t.music.selectionRemove,
       cancelLabel: t.common.cancel,
       destructive: true,
     );
     if (!confirmed || !mounted) return;
-    final removed = await ref.read(musicPlaylistsProvider.notifier).removeTracks(playlist.id, tracks);
+    // Occurrence-addressed: picking one of two equal copies removes that
+    // copy, the way the rows present themselves.
+    final removed = await ref.read(musicPlaylistsProvider.notifier).removeTracksAt(playlist.id, _selected);
     if (!mounted) return;
     if (!removed) {
       // The write failed, so the rows are still there — the selection stays
@@ -612,14 +645,14 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
     }
     showDsToast(
       context: context,
-      title: t.music.selectionRemoveDone(count: tracks.length),
+      title: t.music.selectionRemoveDone(count: count),
       status: DsStatus.success,
     );
     _setSelecting(selecting: false);
   }
 
   Future<void> _downloadSelected(MusicPlaylist playlist) async {
-    final tracks = List<audio.MusicTrack>.of(_selected);
+    final tracks = _selectedTracks(playlist);
     if (tracks.isEmpty) return;
     final t = context.t;
     final queued = await ref.read(musicDownloadsProvider.notifier).downloadAll(tracks, listName: playlist.name);
@@ -828,6 +861,21 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
     final controller = ref.read(musicPlaylistsProvider.notifier);
     final first = playlist.tracks.firstOrNull;
     final total = playlist.tracks.fold<Duration>(Duration.zero, (sum, song) => sum + (song.duration ?? Duration.zero));
+    // The list search's hits, computed once for the detail body: the
+    // selection's toolbar scopes 全选 to them, the table renders them. The
+    // memo keeps a large list from walking for the same query every playing
+    // tick, as it always has.
+    final query = _searching ? (_searchField?.text.trim() ?? '') : '';
+    final List<int>? hits;
+    if (query.isEmpty) {
+      hits = null;
+    } else if (identical(_searchMemoKey?.$1, playlist.tracks) && _searchMemoKey!.$2 == query) {
+      hits = _searchMemoHits;
+    } else {
+      hits = searchPlaylistTrackIndexes(playlist.tracks, query);
+      _searchMemoKey = (playlist.tracks, query);
+      _searchMemoHits = hits;
+    }
     return LayoutBuilder(
       builder: (context, constraints) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -877,25 +925,40 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
                       leading: const DsIcon(DsIcons.arrowUpDown),
                       label: Text(t.music.playlistSort),
                       submenu: [
+                        // One row has nothing to order: the verbs stand down
+                        // the way 清空 does on an empty list, so a refusal
+                        // below can only be a failed write.
                         DsMenuItem(
                           label: Text(t.music.sortByTitle),
-                          onPressed: () => unawaited(controller.sortTracks(playlist.id, MusicPlaylistSort.title)),
+                          onPressed: playlist.tracks.length < 2
+                              ? null
+                              : () => unawaited(_writeOr(controller.sortTracks(playlist.id, MusicPlaylistSort.title))),
                         ),
                         DsMenuItem(
                           label: Text(t.music.sortByArtist),
-                          onPressed: () => unawaited(controller.sortTracks(playlist.id, MusicPlaylistSort.artist)),
+                          onPressed: playlist.tracks.length < 2
+                              ? null
+                              : () => unawaited(_writeOr(controller.sortTracks(playlist.id, MusicPlaylistSort.artist))),
                         ),
                         DsMenuItem(
                           label: Text(t.music.sortByAlbum),
-                          onPressed: () => unawaited(controller.sortTracks(playlist.id, MusicPlaylistSort.album)),
+                          onPressed: playlist.tracks.length < 2
+                              ? null
+                              : () => unawaited(_writeOr(controller.sortTracks(playlist.id, MusicPlaylistSort.album))),
                         ),
                         DsMenuItem(
                           label: Text(t.music.sortByDuration),
-                          onPressed: () => unawaited(controller.sortTracks(playlist.id, MusicPlaylistSort.duration)),
+                          onPressed: playlist.tracks.length < 2
+                              ? null
+                              : () =>
+                                    unawaited(_writeOr(controller.sortTracks(playlist.id, MusicPlaylistSort.duration))),
                         ),
                         DsMenuItem(
                           label: Text(t.music.sortByShuffle),
-                          onPressed: () => unawaited(controller.sortTracks(playlist.id, MusicPlaylistSort.shuffle)),
+                          onPressed: playlist.tracks.length < 2
+                              ? null
+                              : () =>
+                                    unawaited(_writeOr(controller.sortTracks(playlist.id, MusicPlaylistSort.shuffle))),
                         ),
                       ],
                     ),
@@ -1007,11 +1070,15 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
                             DsButton(
                               variant: DsButtonVariant.secondary,
                               size: DsSize.sm,
-                              onPressed: () => _toggleSelectAll(playlist),
+                              onPressed: () => _toggleSelectAll(playlist, hits),
                               child: Text(
-                                _selected.length == playlist.tracks.length
-                                    ? t.music.selectionClear
-                                    : t.music.selectionAll,
+                                hits == null
+                                    ? (_selected.length == playlist.tracks.length
+                                          ? t.music.selectionClear
+                                          : t.music.selectionAll)
+                                    : (hits.isNotEmpty && hits.every(_selected.contains)
+                                          ? t.music.selectionClear
+                                          : t.music.selectionAll),
                               ),
                             ),
                             DsButton(
@@ -1020,7 +1087,9 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
                               leading: const DsIcon(DsIcons.listMusic, size: 16),
                               onPressed: _selected.isEmpty
                                   ? null
-                                  : () => unawaited(showAddTracksToPlaylistDialog(context, ref, _selected.toList())),
+                                  : () => unawaited(
+                                      showAddTracksToPlaylistDialog(context, ref, _selectedTracks(playlist)),
+                                    ),
                               child: Text(t.music.addToPlaylist),
                             ),
                             DsButton(
@@ -1037,7 +1106,12 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
                               onPressed: _selected.isEmpty
                                   ? null
                                   : () => unawaited(
-                                      showMoveTracksToPlaylistDialog(context, ref, playlist.id, _selected.toList()),
+                                      showMoveTracksToPlaylistDialog(
+                                        context,
+                                        ref,
+                                        playlist.id,
+                                        _selectedTracks(playlist),
+                                      ),
                                     ),
                               child: Text(t.music.selectionMoveTo),
                             ),
@@ -1064,17 +1138,6 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
           Expanded(
             child: Builder(
               builder: (context) {
-                final query = _searching ? (_searchField?.text.trim() ?? '') : '';
-                final List<int>? hits;
-                if (query.isEmpty) {
-                  hits = null;
-                } else if (identical(_searchMemoKey?.$1, playlist.tracks) && _searchMemoKey!.$2 == query) {
-                  hits = _searchMemoHits;
-                } else {
-                  hits = searchPlaylistTrackIndexes(playlist.tracks, query);
-                  _searchMemoKey = (playlist.tracks, query);
-                  _searchMemoHits = hits;
-                }
                 if (playlist.tracks.isEmpty) {
                   return Center(
                     child: DsEmptyState(
@@ -1110,13 +1173,16 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
                       playing: playingKey == musicTrackKey(song),
                       favourite: favourites.contains(song),
                       selecting: _selecting,
-                      selected: _selected.contains(song),
+                      selected: _selected.contains(index),
                       onSelected: _rangeMode
                           ? () => _selectRange(playlist.tracks, index)
                           : () => _toggleSelected(song, index),
                       onPlay: () => unawaited(player.playAll(playlist.tracks, index: index)),
                       onFavourite: () => unawaited(favouritesController.toggle(song)),
-                      onRemove: () => unawaited(controller.removeTrack(playlist.id, song)),
+                      // The row owns its position: removing one of two equal
+                      // copies sheds that copy, and a refused write speaks
+                      // instead of doing nothing.
+                      onRemove: () => unawaited(_writeOr(controller.removeTracksAt(playlist.id, [index]))),
                       onPlayNext: () => unawaited(player.playNext(song)),
                       onAddToPlaylist: () => unawaited(showAddToPlaylistDialog(context, ref, song)),
                       onDownload: () => unawaited(downloadTrackWithToast(context, ref, song, listName: playlist.name)),
@@ -1130,10 +1196,10 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
                       ),
                       onMoveUp: searching || index == 0
                           ? null
-                          : () => unawaited(controller.moveTrack(playlist.id, index, index - 1)),
+                          : () => unawaited(_writeOr(controller.moveTrack(playlist.id, index, index - 1))),
                       onMoveDown: searching || index == playlist.tracks.length - 1
                           ? null
-                          : () => unawaited(controller.moveTrack(playlist.id, index, index + 1)),
+                          : () => unawaited(_writeOr(controller.moveTrack(playlist.id, index, index + 1))),
                     );
                   },
                 );
@@ -1158,15 +1224,18 @@ final class _DuplicateTracksDialog extends ConsumerStatefulWidget {
 }
 
 final class _DuplicateTracksDialogState extends ConsumerState<_DuplicateTracksDialog> {
-  Future<void> _remove(List<audio.MusicTrack> tracks) async {
-    final count = tracks.length;
+  /// Removes the picked occurrences: each row is one copy, and a list can
+  /// hold the same song twice — the value-equal remove of old took every
+  /// copy down at once and toasted one.
+  Future<void> _remove(List<(audio.MusicTrack, int)> occurrences) async {
+    final count = occurrences.length;
     if (count == 0) return;
     // 「移除全部重复」一步删掉几十行，与选区批量移除同一个量级——同一句确认。
-    if (tracks.length > 1) {
+    if (count > 1) {
       final t = context.t;
       final confirmed = await showAppConfirm(
         context: context,
-        title: t.music.selectionRemoveConfirmTitle(count: tracks.length),
+        title: t.music.selectionRemoveConfirmTitle(count: count),
         description: t.music.selectionRemoveConfirmDesc,
         confirmLabel: t.music.selectionRemove,
         cancelLabel: t.common.cancel,
@@ -1174,7 +1243,9 @@ final class _DuplicateTracksDialogState extends ConsumerState<_DuplicateTracksDi
       );
       if (!confirmed || !mounted) return;
     }
-    final removed = await ref.read(musicPlaylistsProvider.notifier).removeTracks(widget.playlistId, tracks);
+    final removed = await ref.read(musicPlaylistsProvider.notifier).removeTracksAt(widget.playlistId, [
+      for (final (_, index) in occurrences) index,
+    ]);
     if (!mounted) return;
     // The write can refuse — report it like the selection batch does instead
     // of telling the user rows are gone while they are still on screen.
@@ -1205,8 +1276,21 @@ final class _DuplicateTracksDialogState extends ConsumerState<_DuplicateTracksDi
     }
     final tracks = playlist?.tracks ?? const <audio.MusicTrack>[];
     final groups = duplicateTrackGroups(tracks);
-    final duplicates = [for (final group in groups) ...group];
-    final extras = [for (final group in groups) ...group.skip(1)];
+    // Each row is one occurrence with its position in the list, not one song
+    // value — the sweep keeps the first copy of every group because the
+    // others are the ones it names, not because their values differ.
+    final duplicates = <(audio.MusicTrack, int)>[];
+    final extras = <(audio.MusicTrack, int)>[];
+    for (final group in groups) {
+      var from = 0;
+      for (var i = 0; i < group.length; i++) {
+        final at = tracks.indexOf(group[i], from);
+        if (at < 0) continue;
+        duplicates.add((group[i], at));
+        if (i > 0) extras.add((group[i], at));
+        from = at + 1;
+      }
+    }
     final settings = ref.watch(musicPlaybackSettingsProvider);
     final sourceNames = {
       for (final source in ref.watch(musicSourceListProvider))
@@ -1235,7 +1319,7 @@ final class _DuplicateTracksDialogState extends ConsumerState<_DuplicateTracksDi
                 : ListView.builder(
                     itemCount: duplicates.length,
                     itemBuilder: (context, index) {
-                      final track = duplicates[index];
+                      final (track, at) = duplicates[index];
                       final source = sourceNames[track.sourceId] ?? '';
                       final subtitle = [
                         track.artist,
@@ -1249,7 +1333,7 @@ final class _DuplicateTracksDialogState extends ConsumerState<_DuplicateTracksDi
                         subtitle: subtitle.isEmpty ? null : subtitle,
                         onPlay: () => _play(track, tracks),
                         onFavourite: () => unawaited(ref.read(musicFavouritesProvider.notifier).toggle(track)),
-                        onRemove: () => unawaited(_remove([track])),
+                        onRemove: () => unawaited(_remove([(track, at)])),
                       );
                     },
                   ),

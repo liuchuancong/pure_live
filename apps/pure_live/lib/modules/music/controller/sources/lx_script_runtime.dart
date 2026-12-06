@@ -250,7 +250,18 @@ final class LxScriptRuntime {
   }
 
   static Future<void>? _lib;
-  static Future<void> _ensureLib() => _lib ??= LibFjs.init();
+  static Future<void> _ensureLib() {
+    final attempt = _lib ??= LibFjs.init();
+    // A failed boot must not pin the runtime dead for the session: the
+    // in-flight dedup only covers the attempt running now, and a failed one
+    // hands its slot back so the next load asks again.
+    unawaited(
+      attempt.catchError((Object _) {
+        if (identical(_lib, attempt)) _lib = null;
+      }),
+    );
+    return attempt;
+  }
 
   Future<LxScriptInstance> _create(MusicCustomSource source) async {
     final engine = await JsEngine.create(

@@ -2185,6 +2185,7 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get cacheOverrideConfirm => 'This clears every song\'s associated lyric. Continue?';
 	@override String get cacheCleared => 'Cleared';
 	@override String get libraryClearFailed => 'The clear could not be saved; try again.';
+	@override String get libraryWriteFailed => 'The removal could not be saved; try again.';
 	@override String get playlistWriteFailed => 'The playlist could not be saved; try again.';
 	@override String get downloadClearEndedBody => 'Removes every ended task\'s entry — completed, failed or cancelled; the downloaded files are not touched.';
 	@override String get openApi => 'Open API';
@@ -7419,6 +7420,7 @@ extension on TranslationsEn {
 			'music.cacheOverrideConfirm' => 'This clears every song\'s associated lyric. Continue?',
 			'music.cacheCleared' => 'Cleared',
 			'music.libraryClearFailed' => 'The clear could not be saved; try again.',
+			'music.libraryWriteFailed' => 'The removal could not be saved; try again.',
 			'music.playlistWriteFailed' => 'The playlist could not be saved; try again.',
 			'music.downloadClearEndedBody' => 'Removes every ended task\'s entry — completed, failed or cancelled; the downloaded files are not touched.',
 			'music.openApi' => 'Open API',
@@ -7821,9 +7823,9 @@ extension on TranslationsEn {
 			'recorder.cacheSizeDesc' => 'Total bytes of finished and active files in the managed folder.',
 			'recorder.cacheRefresh' => 'Refresh',
 			'recorder.cacheClear' => 'Clear the recording cache',
-			'recorder.cacheClearDesc' => 'Delete every finished take and its danmaku XML; active recordings stay.',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.cacheClearDesc' => 'Delete every finished take and its danmaku XML; active recordings stay.',
 			'recorder.cacheClearConfirm' => 'Clear all finished recordings?',
 			'recorder.cacheClearConfirmDesc' => 'This deletes finished videos, segments and danmaku files in the managed folder and cannot be undone; active recordings are skipped.',
 			'recorder.cacheCleared' => 'Recording cache cleared',
@@ -8335,9 +8337,9 @@ extension on TranslationsEn {
 			'settings.configPreviewCopied' => 'Configuration copied',
 			'settings.autoShutdownGroup' => 'Scheduled shutdown',
 			'settings.autoShutdown' => 'Enable scheduled shutdown',
-			'settings.autoShutdownDesc' => 'Quits when the countdown ends.',
 			_ => null,
 		} ?? switch (path) {
+			'settings.autoShutdownDesc' => 'Quits when the countdown ends.',
 			'settings.autoShutdownDuration' => 'Shutdown countdown',
 			'settings.autoShutdownRemaining' => ({required Object time}) => '${time} left',
 			'settings.autoShutdownMinutes' => ({required Object count}) => '${count} minutes',
@@ -8849,9 +8851,9 @@ extension on TranslationsEn {
 			'settings.hardwareDecoderVideotoolbox' => 'videotoolbox (Apple, recommended)',
 			'settings.hardwareDecoderVideotoolboxCopy' => 'videotoolbox-copy (Apple + copy-back)',
 			'settings.hardwareDecoderVaapi' => 'vaapi (Intel/AMD Linux, zero-copy)',
-			'settings.hardwareDecoderVaapiCopy' => 'vaapi-copy (vaapi + copy-back)',
 			_ => null,
 		} ?? switch (path) {
+			'settings.hardwareDecoderVaapiCopy' => 'vaapi-copy (vaapi + copy-back)',
 			'settings.hardwareDecoderVdpau' => 'vdpau (NVIDIA Linux legacy)',
 			'settings.hardwareDecoderVdpauCopy' => 'vdpau-copy (VDPAU + copy-back)',
 			'settings.hardwareDecoderMediacodec' => 'mediacodec (Android, recommended)',
@@ -9363,9 +9365,9 @@ extension on TranslationsEn {
 			'settings.windowsPipResetPosition' => 'Reset PiP position and size',
 			'settings.windowsPipResetPositionDesc' => 'Forgets the saved size and position.',
 			'settings.windowsPipResetPositionConfirm' => 'Clear the saved PiP position and size?',
-			'settings.windowsPipResetAction' => 'Reset',
 			_ => null,
 		} ?? switch (path) {
+			'settings.windowsPipResetAction' => 'Reset',
 			'settings.windowsPipResetPositionSuccess' => 'Saved PiP position and size cleared',
 			'settings.fitHeight' => 'Fit Height',
 			'settings.fitWidth' => 'Fit Width',
@@ -9877,9 +9879,9 @@ extension on TranslationsEn {
 			'vod.retry' => 'Retry',
 			'vod.tabRecommend' => 'Recommended',
 			'vod.tabPopular' => 'Popular',
-			'vod.tabDynamics' => 'Dynamics',
 			_ => null,
 		} ?? switch (path) {
+			'vod.tabDynamics' => 'Dynamics',
 			'vod.dynamicsLoginTitle' => 'Sign in to see your dynamics',
 			'vod.dynamicsLoginDescription' => 'The feed comes from the uploaders you follow and needs a Bilibili sign-in.',
 			'vod.signIn' => 'Sign in to Bilibili',

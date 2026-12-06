@@ -312,13 +312,54 @@ final class KwMusicSource extends LxPlatformSource
   /// non-space is a structural mark (`: , } ]`) or the text stops — so an
   /// apostrophe inside a name survives. The reference does the same with
   /// look-behind patterns, which Dart's RegExp cannot express.
+  ///
+  /// The repr quotes a value with `"` itself when the value carries `'`, and
+  /// escapes a quote as `\'` / `\"` when both ride — a playlist named for
+  /// either shape used to decode as broken JSON and take the whole keyword
+  /// answer down with it. A `"`-run already reads as JSON; a `'`-run loses
+  /// its escapes and escapes its interior quotes.
   static String _reprToJson(String text) {
     final out = StringBuffer();
     var inString = false;
+    var inQuoted = false;
     for (var index = 0; index < text.length; index++) {
       final char = text[index];
-      if (char != "'") {
+      if (inQuoted) {
+        // A `"`-run passes through, its own escapes tracked so a closing
+        // `\"` does not end the run early.
+        if (char == r'\' && index + 1 < text.length) {
+          out
+            ..write(char)
+            ..write(text[index + 1]);
+          index++;
+          continue;
+        }
+        if (char == '"') inQuoted = false;
         out.write(char);
+        continue;
+      }
+      if (!inString && char == '"') {
+        inQuoted = true;
+        out.write(char);
+        continue;
+      }
+      if (char == r'\' && inString && index + 1 < text.length) {
+        final next = text[index + 1];
+        // The repr's `\'` is a content apostrophe; JSON wants it bare. Any
+        // other escape (`\\`, `\n`, …) JSON shares — both go through.
+        if (next == "'") {
+          out.write("'");
+        } else {
+          out
+            ..write(char)
+            ..write(next);
+        }
+        index++;
+        continue;
+      }
+      if (char != "'") {
+        // A bare `"` inside a `'`-run is content; JSON wants it escaped.
+        out.write(inString && char == '"' ? r'\"' : char);
         continue;
       }
       if (!inString) {
@@ -429,7 +470,10 @@ final class KwMusicSource extends LxPlatformSource
     var page = 0;
     var total = 1;
     MusicPlaylistInfo? info;
-    while (rows.length < total) {
+    // A count the platform carried wrong (the family's 4294967295 sentinel
+    // among them) must not walk forever: forty windows bounds the road the
+    // way the migu album walk bounds its own.
+    while (rows.length < total && page < 40) {
       page += 1;
       final json = jsonDecode(
         await getText(
@@ -746,7 +790,9 @@ final class KwMusicSource extends LxPlatformSource
     final rows = <Map<String, Object?>>[];
     var page = 0;
     var total = 1;
-    while (rows.length < total) {
+    // The same wrong-count bound the pl.svc walk carries: a sentinel total
+    // never walks forty windows.
+    while (rows.length < total && page < 40) {
       page += 1;
       final json = await getJson(
         Uri.https('bd-api.kuwo.cn', '/api/service/playlist/$listId/musicList', {

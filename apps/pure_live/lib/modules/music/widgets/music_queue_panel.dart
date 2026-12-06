@@ -564,7 +564,10 @@ final class MusicQueuePanelState extends ConsumerState<MusicQueuePanel> {
 
   Future<void> _measureFiles(List<audio.MusicTrack> queue, String signature) async {
     final missing = <String>{};
-    for (final song in queue) {
+    // A snapshot, not the engine's live queue view: the walk suspends per
+    // file, and a row removed (or a sweep) mid-walk would throw the
+    // iterator's ConcurrentModificationError out of an unawaited future.
+    for (final song in List<audio.MusicTrack>.of(queue)) {
       final path = song.localPath;
       if (path == null) continue;
       try {

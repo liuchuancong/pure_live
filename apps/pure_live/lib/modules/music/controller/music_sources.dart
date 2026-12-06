@@ -208,7 +208,6 @@ final class MusicSourcesController extends Notifier<List<MusicCustomSource>> {
   /// Adds [script], or replaces the source it names.
   Future<MusicSourceImport> importScript(String script) async {
     if (script.trim().isEmpty) throw const MusicSourceFailure(MusicSourceFailureReason.empty);
-    if (state.length >= kMusicSourceLimit) throw const MusicSourceFailure(MusicSourceFailureReason.limit);
     final parsed = MusicCustomSource.parse(script, id: '');
     if (parsed == null) throw const MusicSourceFailure(MusicSourceFailureReason.notASource);
     if (state.any((source) => source.script == script)) {
@@ -220,6 +219,11 @@ final class MusicSourcesController extends Notifier<List<MusicCustomSource>> {
         existing = source;
         break;
       }
+    }
+    // The cap counts new entries: a same-name re-import replaces in place
+    // and must not be refused for a full shelf.
+    if (existing == null && state.length >= kMusicSourceLimit) {
+      throw const MusicSourceFailure(MusicSourceFailureReason.limit);
     }
     final source = parsed.copyWith(
       id: existing?.id ?? '${DateTime.now().microsecondsSinceEpoch}',

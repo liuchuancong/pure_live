@@ -209,13 +209,24 @@ final class MusicOpenApi {
     await stop();
     _server = await HttpServer.bind(lan ? InternetAddress.anyIPv4 : InternetAddress.loopbackIPv4, port);
     _lanHost = lan ? await _resolveLanHost() : null;
-    _server!.listen((request) async {
-      try {
-        await _serve(request);
-      } on Object {
-        // A bad request still gets an answer below.
-      }
-    });
+    _server!.listen(
+      (request) async {
+        try {
+          await _serve(request);
+        } on Object {
+          // A bad request still gets an answer below.
+        }
+      },
+      onError: (Object error) {
+        // An accept-level failure cancels the listener out from under
+        // `running`; the dead socket is torn down so the gate's status follows
+        // it instead of reporting an endpoint nothing answers.
+        appLog.forCategory('music.open_api').warning('the endpoint listener failed', fields: {'error': '$error'});
+        final server = _server;
+        _server = null;
+        unawaited(server?.close(force: true));
+      },
+    );
   }
 
   /// Stops answering and drops every subscription.
@@ -286,7 +297,11 @@ final class MusicOpenApi {
         await _playerOf().previous();
       case '/seek':
         final seconds = double.tryParse(query['offset'] ?? query['t'] ?? query['time'] ?? '');
-        if (seconds == null || seconds < 0 || seconds > state.duration.inMilliseconds / 1000) {
+        // A track still probing answers no duration; the upper bound stands
+        // down for it and the player's own clamp takes the offset — the
+        // reference's seek verb accepts and clamps.
+        final known = state.duration > Duration.zero;
+        if (seconds == null || seconds < 0 || (known && seconds > state.duration.inMilliseconds / 1000)) {
           return const _ApiAnswer(400, 'Invalid offset');
         }
         await _playerOf().seek(Duration(milliseconds: (seconds * 1000).round()));
@@ -541,6 +556,11 @@ final musicOpenApiProvider = Provider<MusicOpenApi>((ref) {
     isFavourite: (track) => ref.read(musicFavouritesProvider).contains(track),
   );
   var syncing = Future<void>.value();
+  // The deferred retry after a failed bind, cancelled on rebuild so a
+  // disposed ref never runs it. It is armed only by the failure path: a
+  // healthy endpoint must not be stopped and rebound — that would drop
+  // every subscriber that connected in the meantime for nothing.
+  Timer? retry;
   Future<void> sync() async {
     if (!ref.mounted) return;
     final latch = ref.read(musicOpenApiStartFailedProvider.notifier);
@@ -553,9 +573,9 @@ final musicOpenApiProvider = Provider<MusicOpenApi>((ref) {
         latch.failed = false;
       }
     } on Object catch (error) {
-      // A port can be occupied temporarily; the deferred retry below gets
-      // another attempt without taking the player down with the endpoint.
-      // The failure is not silent, though: the gate stays on while nothing
+      // A port can be occupied temporarily; the deferred retry gets another
+      // attempt without taking the player down with the endpoint. The
+      // failure is not silent, though: the gate stays on while nothing
       // answers, so the settings page is told and the log keeps the reason.
       latch.failed = true;
       appLog
@@ -564,6 +584,12 @@ final musicOpenApiProvider = Provider<MusicOpenApi>((ref) {
             'the endpoint could not bind',
             fields: {'port': ref.read(musicOpenApiPortProvider), 'error': '$error'},
           );
+      retry?.cancel();
+      // The same serialized lane a scheduleSync walks — never a parallel
+      // bind racing the config-change path.
+      retry = Timer(const Duration(seconds: 2), () {
+        syncing = syncing.then((_) => sync());
+      });
     }
   }
 
@@ -573,9 +599,6 @@ final musicOpenApiProvider = Provider<MusicOpenApi>((ref) {
 
   scheduleSync();
   api.resync = scheduleSync;
-  // The one deferred retry: cancelled on rebuild so a disposed ref never
-  // runs it.
-  final retry = Timer(const Duration(seconds: 2), scheduleSync);
   ref
     ..listen(musicOpenApiGateProvider, (_, _) => scheduleSync())
     ..listen(musicOpenApiPortProvider, (_, _) => scheduleSync())
@@ -583,7 +606,7 @@ final musicOpenApiProvider = Provider<MusicOpenApi>((ref) {
     ..listen(musicPlayerProvider, (_, _) => api.pushPlayerStatus())
     ..listen(musicFavouritesProvider, (_, _) => api.pushPlayerStatus())
     ..onDispose(() {
-      retry.cancel();
+      retry?.cancel();
       api.resync = null;
       unawaited(api.stop());
     });

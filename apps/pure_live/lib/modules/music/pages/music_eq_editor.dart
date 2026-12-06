@@ -267,6 +267,13 @@ final class _EqBandHandleState extends State<_EqBandHandle> {
   /// unit implied.
   String get _label => '${widget.gain > 0 ? '+' : ''}${widget.gain.toStringAsFixed(1)}';
 
+  /// The knob's current y — refreshed by every build. The drag recognizer
+  /// is constructed once and reused across rebuilds, so a claim zone
+  /// captured at first build would stay centred on a position the band has
+  /// since left (a preset, a drag, a tap); reading the live field keeps the
+  /// claim on the knob.
+  double _y = 0;
+
   /// A single step of the increase/decrease ladder.
   static const double _step = 0.5;
 
@@ -290,7 +297,7 @@ final class _EqBandHandleState extends State<_EqBandHandle> {
   @override
   Widget build(BuildContext context) {
     final theme = DsTheme.of(context);
-    final y = _yOf(widget.gain, widget.size.height);
+    final y = _y = _yOf(widget.gain, widget.size.height);
     // A drag-only knob is a wall to a reader: the band reads as an
     // adjustable whose steps walk the same ladder a drag does.
     return Semantics(
@@ -318,7 +325,9 @@ final class _EqBandHandleState extends State<_EqBandHandle> {
           gestures: <Type, GestureRecognizerFactory>{
             if (widget.enabled)
               _KnobZoneVerticalDrag: GestureRecognizerFactoryWithHandlers<_KnobZoneVerticalDrag>(
-                () => _KnobZoneVerticalDrag(claims: (position) => (position.dy - y).abs() <= _knobGrabRadius),
+                // The closure reads the live `_y`, not the first build's: the
+                // framework reuses this recognizer across rebuilds.
+                () => _KnobZoneVerticalDrag(claims: (position) => (position.dy - _y).abs() <= _knobGrabRadius),
                 (recognizer) {
                   recognizer
                     ..onStart = (details) {

@@ -6209,6 +6209,9 @@ class Translations$music$zh_CN {
 	/// zh-CN: '清除未能保存，请重试。'
 	String get libraryClearFailed => '清除未能保存，请重试。';
 
+	/// zh-CN: '删除未能保存，请重试。'
+	String get libraryWriteFailed => '删除未能保存，请重试。';
+
 	/// zh-CN: '歌单未能保存，请重试。'
 	String get playlistWriteFailed => '歌单未能保存，请重试。';
 
@@ -17272,6 +17275,7 @@ extension on Translations {
 			'music.cacheOverrideConfirm' => '这将清理所有歌曲已关联的歌词，是否确认清理？',
 			'music.cacheCleared' => '已清理',
 			'music.libraryClearFailed' => '清除未能保存，请重试。',
+			'music.libraryWriteFailed' => '删除未能保存，请重试。',
 			'music.playlistWriteFailed' => '歌单未能保存，请重试。',
 			'music.downloadClearEndedBody' => '将移除所有已结束任务（含失败与已取消）的记录，已下载的文件不受影响。',
 			'music.openApi' => '开放 API',
@@ -17674,9 +17678,9 @@ extension on Translations {
 			'recorder.cacheSizeDesc' => '录制目录中已完成与正在录制的文件总大小。',
 			'recorder.cacheRefresh' => '刷新',
 			'recorder.cacheClear' => '清理录制缓存',
-			'recorder.cacheClearDesc' => '删除全部已完成的录制文件与弹幕 XML，正在录制的保留。',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.cacheClearDesc' => '删除全部已完成的录制文件与弹幕 XML，正在录制的保留。',
 			'recorder.cacheClearConfirm' => '清理全部已完成录制？',
 			'recorder.cacheClearConfirmDesc' => '删除目录中已完成的视频、分段与弹幕文件，无法恢复；正在录制的跳过。',
 			'recorder.cacheCleared' => '录制缓存已清理',
@@ -18188,9 +18192,9 @@ extension on Translations {
 			'settings.configPreviewCopied' => '配置已复制',
 			'settings.autoShutdownGroup' => '定时关机',
 			'settings.autoShutdown' => '启用定时关机',
-			'settings.autoShutdownDesc' => '倒计时结束自动退出。',
 			_ => null,
 		} ?? switch (path) {
+			'settings.autoShutdownDesc' => '倒计时结束自动退出。',
 			'settings.autoShutdownDuration' => '关机倒计时',
 			'settings.autoShutdownRemaining' => ({required Object time}) => '剩余 ${time}',
 			'settings.autoShutdownMinutes' => ({required Object count}) => '${count} 分钟',
@@ -18702,9 +18706,9 @@ extension on Translations {
 			'settings.hardwareDecoderVideotoolbox' => 'videotoolbox（Apple 直通，推荐）',
 			'settings.hardwareDecoderVideotoolboxCopy' => 'videotoolbox-copy（Apple + 拷回内存）',
 			'settings.hardwareDecoderVaapi' => 'vaapi（Intel/AMD Linux 直通）',
-			'settings.hardwareDecoderVaapiCopy' => 'vaapi-copy（vaapi + 拷回内存）',
 			_ => null,
 		} ?? switch (path) {
+			'settings.hardwareDecoderVaapiCopy' => 'vaapi-copy（vaapi + 拷回内存）',
 			'settings.hardwareDecoderVdpau' => 'vdpau（NVIDIA Linux 旧接口）',
 			'settings.hardwareDecoderVdpauCopy' => 'vdpau-copy（VDPAU + 拷回内存）',
 			'settings.hardwareDecoderMediacodec' => 'mediacodec（Android 直通，推荐）',
@@ -19216,9 +19220,9 @@ extension on Translations {
 			'settings.windowsPipResetPosition' => '重置小窗位置和大小',
 			'settings.windowsPipResetPositionDesc' => '清除记住的尺寸与位置。',
 			'settings.windowsPipResetPositionConfirm' => '确定要清除已保存的小窗位置和大小吗？',
-			'settings.windowsPipResetAction' => '重置',
 			_ => null,
 		} ?? switch (path) {
+			'settings.windowsPipResetAction' => '重置',
 			'settings.windowsPipResetPositionSuccess' => '已清除保存的小窗位置和大小',
 			'settings.fitHeight' => '适应高度',
 			'settings.fitWidth' => '适应宽度',
@@ -19730,9 +19734,9 @@ extension on Translations {
 			'vod.retry' => '重试',
 			'vod.tabRecommend' => '推荐',
 			'vod.tabPopular' => '热门',
-			'vod.tabDynamics' => '动态',
 			_ => null,
 		} ?? switch (path) {
+			'vod.tabDynamics' => '动态',
 			'vod.dynamicsLoginTitle' => '登录后查看动态',
 			'vod.dynamicsLoginDescription' => '动态来自你关注的 UP 主，需要一个 Bilibili 登录。',
 			'vod.signIn' => '登录 Bilibili',

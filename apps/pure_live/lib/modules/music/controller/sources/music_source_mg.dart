@@ -604,8 +604,12 @@ final class MgMusicSource extends LxPlatformSource
     if (parts.length < 2) return null;
     final seconds = int.tryParse(parts.last);
     final minutes = int.tryParse(parts[parts.length - 2]);
-    if (seconds == null || minutes == null) return null;
-    return minutes * 60 + seconds;
+    if (seconds == null || minutes == null || seconds < 0 || minutes < 0) return null;
+    // The three-part shape carries its hour in front — dropping it left
+    // every hour-long track an hour short (and off the ±5 s match gate).
+    final hours = parts.length > 2 ? int.tryParse(parts[parts.length - 3]) ?? 0 : 0;
+    if (hours < 0) return null;
+    return hours * 3600 + minutes * 60 + seconds;
   }
 
   static audio.MusicTrack? _trackOf(Map<String, Object?> raw, Object? copyrightId, Object? songId) {

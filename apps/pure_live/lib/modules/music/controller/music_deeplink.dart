@@ -242,7 +242,11 @@ audio.MusicTrack _trackFromDeeplinkJson(Object? decoded) {
   }
 
   final interval = '${decoded['interval'] ?? ''}';
-  final minutes = int.tryParse(interval.split(':').firstOrNull ?? '');
+  // The reference's `mm:ss`: the seconds half rode in on every play link and
+  // dropping it left each duration short by its remainder.
+  final intervalParts = interval.split(':');
+  final minutes = int.tryParse(intervalParts.firstOrNull ?? '');
+  final seconds = (intervalParts.length > 1 ? int.tryParse(intervalParts[1]) ?? 0 : 0).clamp(0, 59);
 
   return audio.MusicTrack(
     id: id,
@@ -252,7 +256,7 @@ audio.MusicTrack _trackFromDeeplinkJson(Object? decoded) {
     album: '${decoded['albumName'] ?? ''}',
     albumId: decoded['albumId'] == null || '${decoded['albumId']}'.isEmpty ? null : '${decoded['albumId']}',
     coverUri: decoded['img'] == null || '${decoded['img']}'.isEmpty ? null : Uri.tryParse('${decoded['img']}'),
-    duration: minutes == null ? null : Duration(minutes: minutes),
+    duration: minutes == null ? null : Duration(minutes: minutes, seconds: seconds),
     qualities: qualities,
     metadata: {
       'strMediaMid': decoded['strMediaMid'],

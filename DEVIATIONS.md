@@ -3,6 +3,23 @@
 > 规则：涉及金额、权限、数据一致性、数据迁移、业务规则变更的问题只记录、不自动修改；
 > 或经判断属刻意设计、改动收益低于风险的事项，留待人工决策。
 
+## 2026-12-06 轮次 A（第十一循环）：music sync 合并一处（只记录）
+
+1. **`_mergeUserLists` 的 `locationUpdateTime` 比较方向与自书文档/行内注释相悖——歌单排序合并收敛到旧侧且盖旧时间戳**
+   - 位置：`apps/pure_live/lib/modules/music/controller/sync/music_sync_data.dart:304-308`
+     （`if (targetTime >= _updateTimeOf(sourceList)) continue;` 后注释写「The target moved the
+     list more recently: take its position and time」）。
+   - 现象：文档（:222「user lists fold by id with the later `locationUpdateTime` winning the
+     position」）与行内注释都声明「较新移动方赢位置」，但实现是 `targetTime >= sourceTime` 时
+     `continue`（保留 source 位置），只有 `targetTime < sourceTime`（source 较新）时才换到 target
+     位置并把 `locationUpdateTime` 盖成**较旧的** targetTime——方向与盖戳双双倒置，错误选择
+     随每次同步固化（一侧移动歌单会被弹回另一侧的旧位置且时间戳回退）。
+   - 未自动修改的原因：这是跨设备同步合并语义（模块全程锚定 lx-music 桌面端参照实现
+     `mergeList`），属数据一致性敏感区；文档注释本身也可能源自对参照 JS 的误读，盲改一行
+     `>=`→`<=` 需先对照 lx-music-desktop 真实源码裁决「参照行为 vs 文档意图」孰真。若裁决
+     文档为真，修法为 `if (targetTime <= _updateTimeOf(sourceList)) continue;`（此时盖戳
+     `targetTime` 恰为较新值，注释自然成立）。留人工对照参照实现后再动。
+
 ## 2026-12-06 轮次 E（第十循环）：hongguo 两条（只记录）
 
 1. **`hongguo_downloads._under` 路径前缀比对大小写敏感（Windows 误判 stranded）——与 recorder `_isWithin` 完全同案**

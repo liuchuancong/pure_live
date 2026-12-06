@@ -764,7 +764,9 @@ final class KgMusicSource extends LxPlatformSource
     final rows = <Map<String, Object?>>[];
     var page = 0;
     var total = 1;
-    while (rows.length < total) {
+    // A wrong count (the family's 4294967295 sentinel among them) must not
+    // walk forever — forty 300-row windows bound the road.
+    while (rows.length < total && page < 40) {
       page += 1;
       const now = '1586163263991';
       final params =

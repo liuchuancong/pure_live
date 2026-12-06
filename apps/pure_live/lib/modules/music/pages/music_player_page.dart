@@ -786,7 +786,12 @@ final class _PlayerMenuState extends ConsumerState<_PlayerMenu> {
             DsMenuItem(
               label: Text(t.music.sleepOff),
               checked: sleepRemaining == null && !pauseAfter,
-              onPressed: () => controller.setSleepTimer(null),
+              // The bar's own「关闭」clears both arms: this item claims
+              // checked only when both are off, so a timer-less「播完当前曲
+              // 暂停」would else leave a dead control under its own name.
+              onPressed: () => controller
+                ..setSleepTimer(null)
+                ..setPauseAfterCurrentTrack(enabled: false),
             ),
             for (final minutes in kMusicSleepMinutes)
               DsMenuItem(

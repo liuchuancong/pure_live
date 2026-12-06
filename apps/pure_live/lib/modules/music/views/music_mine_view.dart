@@ -97,7 +97,7 @@ final class MusicMineView extends ConsumerWidget {
     List<Widget> songSection(
       String title,
       List<audio.MusicTrack> songs, {
-      required Future<void> Function(audio.MusicTrack track) remove,
+      required Future<bool> Function(audio.MusicTrack track) remove,
       Widget? trailing,
       bool caption = true,
     }) => [
@@ -153,7 +153,13 @@ final class MusicMineView extends ConsumerWidget {
                     favourite: favourites.contains(song),
                     onPlay: () => unawaited(playerController.playAll(songs, index: index)),
                     onFavourite: () => unawaited(favouriteController.toggle(song)),
-                    onRemove: () => unawaited(remove(song)),
+                    // A removal the store refuses reads as refused, the way
+                    // the shelf's own 清空 speaks its failed write.
+                    onRemove: () async {
+                      if (await remove(song)) return;
+                      if (!context.mounted) return;
+                      showDsToast(context: context, title: t.music.libraryWriteFailed, status: DsStatus.danger);
+                    },
                     onPlayNext: () => unawaited(playerController.playNext(song)),
                     onAddToPlaylist: () => unawaited(showAddToPlaylistDialog(context, ref, song)),
                     onDownload: () => unawaited(downloadTrackWithToast(context, ref, song, listName: title)),

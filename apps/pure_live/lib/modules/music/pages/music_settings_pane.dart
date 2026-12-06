@@ -1714,11 +1714,14 @@ final class _DesktopColorSwatchStrip extends StatelessWidget {
 
 /// The preset id the dropdown reads as the configuration in force: a
 /// built-in's own id, a saved preset's `custom:<id>`, `custom` for a
-/// hand-tuned curve, `flat` for all-zero bands.
-String _presetValueOf(MusicEqConfig eq) {
+/// hand-tuned curve, `flat` for all-zero bands. A `custom:<id>` whose shelf
+/// entry is gone reads as the hand-tuned state it now is — the centre
+/// page's own fallback — so the value never renders against an option that
+/// no longer exists.
+String _presetValueOf(MusicEqConfig eq, Set<String> presetIds) {
   final presetId = eq.presetId;
-  if (presetId != null) return presetId;
-  return eq.isFlat ? 'flat' : 'custom';
+  if (presetId == null) return eq.isFlat ? 'flat' : 'custom';
+  return presetIds.contains(presetId) ? presetId : 'custom';
 }
 
 /// The sound-effect page: the master bypass, the built-in presets, the
@@ -1739,6 +1742,9 @@ final class MusicEqPane extends ConsumerWidget {
     final eq = ref.watch(musicEqProvider);
     final applyFailed = ref.watch(musicEqApplyFailedProvider);
     final controller = ref.read(musicEqProvider.notifier);
+    final customPresetIds = {
+      for (final mine in ref.watch(musicCustomPresetsProvider)) '$kMusicCustomPresetPrefix${mine.id}',
+    };
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1760,12 +1766,13 @@ final class MusicEqPane extends ConsumerWidget {
               leading: const DsIcon(DsIcons.waves),
               title: t.music.eqPreset,
               description: t.music.eqPresetDesc,
-              value: _presetValueOf(eq),
+              value: _presetValueOf(eq, customPresetIds),
               options: [
                 for (final preset in kMusicEqPresets) DsSelectOption(value: preset.id, label: presetLabel(t, preset)),
                 // 「自定义」是手工调出的状态而非可选目标：只在当前值确为自定义时
                 // 作为回显项出现，选它才有意义，否则是一个点了没反应的死选项。
-                if (_presetValueOf(eq) == 'custom') DsSelectOption(value: 'custom', label: t.music.eqPresetCustom),
+                if (_presetValueOf(eq, customPresetIds) == 'custom')
+                  DsSelectOption(value: 'custom', label: t.music.eqPresetCustom),
                 for (final mine in ref.watch(musicCustomPresetsProvider))
                   DsSelectOption(value: '$kMusicCustomPresetPrefix${mine.id}', label: mine.name),
               ],

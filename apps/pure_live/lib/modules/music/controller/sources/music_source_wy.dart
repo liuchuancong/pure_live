@@ -345,7 +345,9 @@ final class WyMusicSource extends LxPlatformSource
     }
   }
 
-  /// Netease stamps two-digit milliseconds; the player wants three.
+  /// Netease stamps colon-milliseconds (`[mm:ss:cc]`); the decoder reads the
+  /// dot form and scales a fraction of any width, so only the separator
+  /// changes.
   static String _fixTimeLabel(String lyric) =>
       lyric.replaceAllMapped(RegExp(r'\[(\d{2}:\d{2}):(\d{2})]'), (match) => '[${match[1]}.${match[2]}]');
 
@@ -613,6 +615,9 @@ final class WyMusicSource extends LxPlatformSource
       cursor = cached.cursor;
       orderType = page > cached.page ? 1 : 0;
       offset = page > cached.page ? (page - cached.page - 1) * pageSize : (cached.page - page - 1) * pageSize;
+      // Re-asking the page in hand (a retry) walks the formula negative —
+      // no offset below zero goes on the wire.
+      if (offset < 0) offset = 0;
     }
     final json = await _weapi('/weapi/comment/resource/comments/get', {
       'cursor': cursor,

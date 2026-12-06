@@ -355,6 +355,10 @@ final class MusicSongRow extends ConsumerWidget {
                 onPressed: track.artist.isEmpty
                     ? null
                     : () {
+                        // The sheet rides a row that keeps mutating under it
+                        // (a rescan, the queue ticking); a dead row's context
+                        // cannot be asked for a navigator any more.
+                        if (!page.mounted) return;
                         Navigator.of(page).pop();
                         openMusicArtist(
                           page,
@@ -370,6 +374,7 @@ final class MusicSongRow extends ConsumerWidget {
                 onPressed: (track.albumId ?? '').isEmpty
                     ? null
                     : () {
+                        if (!page.mounted) return;
                         Navigator.of(page).pop();
                         openMusicAlbum(page, sourceId: track.sourceId, albumId: track.albumId!);
                       },
@@ -545,7 +550,14 @@ final class MusicSongRow extends ConsumerWidget {
                       if (selecting) {
                         return Align(
                           alignment: AlignmentDirectional.centerEnd,
-                          child: DsCheckbox(value: selected, onChanged: (_) => onSelected?.call()),
+                          // The row is a bare pressable, not a list row that
+                          // merges semantics — the checkbox names itself the
+                          // song it picks.
+                          child: DsCheckbox(
+                            value: selected,
+                            semanticLabel: track.displayName,
+                            onChanged: (_) => onSelected?.call(),
+                          ),
                         );
                       }
                       return Stack(
