@@ -3,9 +3,11 @@ import 'dart:convert' show jsonDecode, jsonEncode;
 import 'dart:io' show Directory, File, FileMode, FileSystemException, HttpClient, HttpException, IOSink, Platform;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:live_net/live_net.dart' show ClientProfile;
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
-import 'package:live_vod/live_vod.dart' show VodFailure, VodPlayInfo;
+import 'package:live_vod/live_vod.dart' show LyricLookup, LyricQuery, VodFailure, VodPlayInfo;
 
+import 'package:pure_live/app/app.dart' show networkFactoryProvider;
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
 import 'package:pure_live/app/providers/boot/storage_providers.dart' show appPathsProvider;
 import 'package:pure_live/l10n/translations.dart';
@@ -98,6 +100,10 @@ final class BiliDownloadTask {
   /// Where the finished file lives — the module's own folder, one file per
   /// song, named after the song's identity so a re-download replaces it.
   String filePath(String baseDir) => '$baseDir/${_safeName(song)}.${quality == BiliAudioQuality.flac ? 'flac' : 'm4a'}';
+
+  /// Where the sidecar `.lrc` lives — the audio's own stem with the lyric
+  /// suffix, the shape the player's local-file lyric lookup asks for.
+  String lyricPath(String baseDir) => '$baseDir/${_safeName(song)}.lrc';
 
   double? get progress => total > 0 ? (received / total).clamp(0.0, 1.0) : null;
 
@@ -316,12 +322,34 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
       if (task != null) {
         final file = File(task.filePath(_baseDir));
         final scratch = File('${file.path}.part');
-        for (final target in [file, scratch]) {
+        final sidecar = File(task.lyricPath(_baseDir));
+        for (final target in [file, scratch, sidecar]) {
           try {
             if (target.existsSync()) await target.delete();
           } on Object {
             // A file another hand already took is gone all the same.
           }
+        }
+        // A tier the task fell back from keeps its own part under the same
+        // stem: the row only names the tier it ended at, so the siblings are
+        // swept here by that shared prefix or they outlive the record that
+        // owned them forever.
+        final stem = BiliDownloadTask._safeName(task.song);
+        try {
+          await for (final entry in Directory(_baseDir).list()) {
+            if (entry is! File) continue;
+            final name = entry.uri.pathSegments.last;
+            if (!name.startsWith('$stem.') || !name.endsWith('.part')) continue;
+            if (entry.path == scratch.path) continue;
+            try {
+              await entry.delete();
+            } on Object {
+              // The same "gone all the same" rule.
+            }
+          }
+        } on Object {
+          // A folder that refuses the listing keeps its orphans; the record
+          // is gone either way.
         }
       }
     }
@@ -429,6 +457,7 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
         await scratch.rename(file.path);
         _replace(task.copyWith(phase: BiliDownloadPhase.done, speed: 0));
         _persistSoon();
+        unawaited(_writeSidecarLyric(task));
         return;
       }
       if (_isStopped(id, cancellation)) return;
@@ -520,6 +549,7 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
       await scratch.rename(target.path);
       _replace(task.copyWith(phase: BiliDownloadPhase.done, speed: 0));
       _persistSoon();
+      unawaited(_writeSidecarLyric(task));
     } on Object catch (error) {
       if (_isStopped(id, cancellation)) return;
       final message = error is VodFailure ? error.message : '$error';
@@ -547,6 +577,72 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
       if (identical(_cancellations[id], cancellation)) _cancellations.remove(id);
       if (identical(_clients[id], client)) _clients.remove(id)?.close(force: true);
     }
+  }
+
+  /// Writes the sidecar `.lrc` the settings pane promises beside a landed
+  /// audio file. The download's completion is never this method's to report:
+  /// every failure here is a log line, an existing sheet stands, and a song
+  /// the sources say nothing about simply lands without one.
+  Future<void> _writeSidecarLyric(BiliDownloadTask task) async {
+    try {
+      if (!ref.mounted) return;
+      final sidecar = File(task.lyricPath(_baseDir));
+      if (sidecar.existsSync()) return;
+      final text = await _sidecarLyricText(task);
+      if (text == null || text.isEmpty) return;
+      if (!ref.mounted) return;
+      // A re-download of the same song may have raced its own sidecar; the
+      // first sheet on disk stands.
+      if (sidecar.existsSync()) return;
+      await sidecar.writeAsString('$text\n');
+    } on Object catch (error) {
+      // The audio is done and named done; a lyric that could not be asked
+      // for or written speaks here and nowhere else.
+      appLog
+          .forCategory('bilimusic.download')
+          .warning('the sidecar lyric failed', fields: {'id': task.id, 'error': '$error'});
+    }
+  }
+
+  /// The lyric text for [task]: the archive's own subtitle sheet first — the
+  /// same picker and the same asks the player's sheet runs, down to the part
+  /// resolution a list-born song needs — and the LRCLIB sheet second, taken
+  /// as the platform wrote it.
+  Future<String?> _sidecarLyricText(BiliDownloadTask task) async {
+    final client = ref.read(vodClientProvider);
+    try {
+      var cid = task.song.cid;
+      if (cid <= 0) {
+        final detail = await client.detail(task.song.bvid);
+        cid = detail.parts.isEmpty ? 0 : detail.parts.first.cid;
+      }
+      if (cid > 0) {
+        final extra = await client.playerExtra(bvid: task.song.bvid, cid: cid);
+        final tracks = extra.subtitles;
+        if (tracks.isNotEmpty) {
+          final track = biliPickSubtitleTrack(tracks, ref.read(biliMusicSettingsProvider).subtitlePreference);
+          final lines = await client.subtitleLines(track.url);
+          final sheet = StringBuffer();
+          for (final line in lines) {
+            final words = line.text.trim();
+            if (words.isEmpty) continue;
+            sheet.writeln('${_lrcStamp(line.start)}$words');
+          }
+          final written = sheet.toString().trim();
+          if (written.isNotEmpty) return written;
+        }
+      }
+    } on Object {
+      // The archive said nothing usable; the lookup is next.
+    }
+    final lookup = LyricLookup(ref.read(networkFactoryProvider).create(profile: ClientProfile.api));
+    final query = LyricQuery.fromVideoTitle(task.song.title, uploader: task.song.up.isEmpty ? null : task.song.up);
+    final lyric = await lookup.search(
+      query,
+      duration: task.song.durationMs > 0 ? Duration(milliseconds: task.song.durationMs) : null,
+    );
+    final raw = lyric?.lyric.trim() ?? '';
+    return raw.isEmpty ? null : raw;
   }
 
   /// Resolves the task's audio address: the DASH ladder at the task's tier,
@@ -659,4 +755,14 @@ Future<bool> _delete(File file) async {
   } on FileSystemException {
     return false;
   }
+}
+
+/// The `[mm:ss.cs]` stamp an LRC line opens with — hundredths, the shape
+/// LRCLIB's own sheets carry.
+String _lrcStamp(Duration at) {
+  final total = at.inMilliseconds.clamp(0, 359999999);
+  final minutes = total ~/ 60000;
+  final seconds = (total % 60000) ~/ 1000;
+  final hundredths = (total % 1000) ~/ 10;
+  return '[${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}.${hundredths.toString().padLeft(2, '0')}]';
 }

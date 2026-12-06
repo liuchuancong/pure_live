@@ -2546,7 +2546,10 @@ final class _MediaPreviewPageState extends ConsumerState<MediaPreviewPage> {
           onPressed: () {
             final next = !ref.read(playbackSettingsProvider).windowsPipAlwaysOnTop;
             unawaited(ref.read(playbackSettingsProvider.notifier).setWindowsPipAlwaysOnTop(value: next));
-            unawaited(ref.read(desktopWindowHostProvider).setAlwaysOnTop(value: next));
+            // The window may be on its way down when the toggle lands: a
+            // rejected platform verb must not fall into the zone unheard (the
+            // huya player's own net).
+            unawaited(ref.read(desktopWindowHostProvider).setAlwaysOnTop(value: next).catchError((Object _) {}));
           },
         ),
       ];

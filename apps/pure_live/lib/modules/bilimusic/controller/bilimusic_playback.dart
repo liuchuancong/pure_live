@@ -48,7 +48,8 @@ import 'package:pure_live/modules/bilimusic/controller/bilimusic_settings.dart'
         BiliDashTierOf,
         BiliLyricSource,
         BiliSubtitlePreference,
-        biliMusicSettingsProvider;
+        biliMusicSettingsProvider,
+        biliPickSubtitleTrack;
 import 'package:pure_live/modules/music/controller/playback/eq/music_eq_config.dart';
 import 'package:pure_live/modules/music/controller/playback/eq/music_eq_engine_effects.dart';
 import 'package:pure_live/modules/vod/controller/vod_controller.dart' show vodClientProvider;
@@ -670,15 +671,18 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
     return true;
   }
 
-  /// Adds [songs] to the queue's tail.
-  Future<void> enqueue(List<BiliSong> songs) async {
-    if (songs.isEmpty) return;
+  /// Adds [songs] to the queue's tail, answering how many actually joined:
+  /// a song the queue already holds is a silent skip, and the caller's toast
+  /// counts what landed, not what was asked (the video actions' rule, the
+  /// playNextFromQueue bool's plural).
+  Future<int> enqueue(List<BiliSong> songs) async {
+    if (songs.isEmpty) return 0;
     final existingKeys = {for (final entry in state.queue) entry.key};
     final fresh = [
       for (final song in songs)
         if (existingKeys.add(song.key)) song,
     ];
-    if (fresh.isEmpty) return;
+    if (fresh.isEmpty) return 0;
     final oldLen = state.queue.length;
     if (state.mode == BiliPlayMode.shuffle && _shuffle.length == oldLen && oldLen > 0) {
       final added = [for (var i = 0; i < fresh.length; i++) oldLen + i]..shuffle(_random);
@@ -686,6 +690,7 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
     }
     state = state.copyWith(queue: [...state.queue, ...fresh]);
     _persistQueueSoon();
+    return fresh.length;
   }
 
   /// Takes the queue entry at [index] out. The song on air keeps playing;
@@ -1312,28 +1317,8 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
     }
   }
 
-  VodSubtitleTrack _pickTrack(List<VodSubtitleTrack> tracks, BiliSubtitlePreference pref) {
-    switch (pref) {
-      case BiliSubtitlePreference.humanZhFirst:
-        for (final track in tracks) {
-          if (!track.auto && track.language.startsWith('zh')) return track;
-        }
-        for (final track in tracks) {
-          if (track.language.startsWith('zh')) return track;
-        }
-        return tracks.first;
-      case BiliSubtitlePreference.autoZhFirst:
-        for (final track in tracks) {
-          if (track.auto && track.language.startsWith('zh')) return track;
-        }
-        for (final track in tracks) {
-          if (track.language.startsWith('zh')) return track;
-        }
-        return tracks.first;
-      case BiliSubtitlePreference.firstAvailable:
-        return tracks.first;
-    }
-  }
+  VodSubtitleTrack _pickTrack(List<VodSubtitleTrack> tracks, BiliSubtitlePreference pref) =>
+      biliPickSubtitleTrack(tracks, pref);
 
   void _bind(PlayerHandle handle) {
     unawaited(_transport?.cancel() ?? Future<void>.value());

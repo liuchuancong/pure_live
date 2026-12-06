@@ -75,13 +75,16 @@ Future<void> biliPlayNextVideo(BuildContext context, WidgetRef ref, VodVideo vid
   if (context.mounted) showDsToast(context: context, title: context.t.bilimusic.queuedNext);
 }
 
-/// Appends [video] to the queue's tail.
+/// Appends [video] to the queue's tail. A video whose songs all sit in the
+/// queue already joins nothing, so the toast stays quiet instead of claiming
+/// an insert that never happened (the play-next verb's own gate).
 Future<void> biliEnqueueVideo(BuildContext context, WidgetRef ref, VodVideo video) async {
   final client = ref.read(vodClientProvider);
   final songs = await biliExpandVideoToSongs(client, video);
   if (!context.mounted || songs.isEmpty) return;
-  await ref.read(biliMusicPlaybackProvider.notifier).enqueue(songs);
-  if (context.mounted) showDsToast(context: context, title: context.t.bilimusic.queuedTail);
+  final added = await ref.read(biliMusicPlaybackProvider.notifier).enqueue(songs);
+  if (!context.mounted || added == 0) return;
+  showDsToast(context: context, title: context.t.bilimusic.queuedTail);
 }
 
 /// Queues [video] for download, with the result toast.

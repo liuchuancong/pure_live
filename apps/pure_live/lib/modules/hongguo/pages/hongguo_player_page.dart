@@ -3243,7 +3243,10 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
       onTogglePin: () {
         final next = !ref.read(playbackSettingsProvider).windowsPipAlwaysOnTop;
         unawaited(ref.read(playbackSettingsProvider.notifier).setWindowsPipAlwaysOnTop(value: next));
-        unawaited(ref.read(desktopWindowHostProvider).setAlwaysOnTop(value: next));
+        // The window may be on its way down when the toggle lands: a rejected
+        // platform verb must not fall into the zone unheard (the huya and vod
+        // players' own nets).
+        unawaited(ref.read(desktopWindowHostProvider).setAlwaysOnTop(value: next).catchError((Object _) {}));
       },
       pinned: pinTop,
     );

@@ -316,16 +316,6 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
                           : LayoutBuilder(
                               builder: (context, constraints) {
                                 final wide = constraints.maxWidth >= 760 && constraints.maxHeight >= 400;
-                                final coverSize = wide
-                                    ? math.min<double>(310, math.max<double>(180, constraints.maxHeight * 0.54))
-                                    : math.min<double>(
-                                        200,
-                                        math.min<double>(
-                                          constraints.maxWidth * 0.54,
-                                          math.max<double>(104, constraints.maxHeight * 0.28),
-                                        ),
-                                      );
-                                final coverWidget = _cover(song, cover, size: coverSize, playing: playback.playing);
                                 final stagePanel = Column(
                                   crossAxisAlignment: CrossAxisAlignment.stretch,
                                   spacing: DsSpace.s12,
@@ -401,9 +391,52 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
                                               crossAxisAlignment: CrossAxisAlignment.stretch,
                                               spacing: DsSpace.s8,
                                               children: [
-                                                Center(child: coverWidget),
-                                                _titles(song, wide: false),
-                                                Expanded(child: stagePanel),
+                                                Expanded(
+                                                  child: LayoutBuilder(
+                                                    builder: (context, body) {
+                                                      // The head and the sheet share one
+                                                      // measured body: the facts and the
+                                                      // transport sit outside it, so the
+                                                      // body's own height is the true
+                                                      // budget — a pane-level guess had to
+                                                      // bet what they take and lost to the
+                                                      // three-line error banner, which
+                                                      // overflowed a short landscape stage
+                                                      // (the wide branch's measured-row
+                                                      // rule). 72 covers the two title
+                                                      // lines, 140 keeps the tab bar and a
+                                                      // readable sheet, 16 the spacings;
+                                                      // the artwork shrinks with what is
+                                                      // left and steps aside once nothing
+                                                      // fit — the words and the sheet
+                                                      // outlast it.
+                                                      final room = body.maxHeight - 228;
+                                                      final size = room <= 0
+                                                          ? 0.0
+                                                          : math.min<double>(
+                                                              200,
+                                                              math.min<double>(constraints.maxWidth * 0.54, room),
+                                                            );
+                                                      return Column(
+                                                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                                                        spacing: DsSpace.s8,
+                                                        children: [
+                                                          if (size > 0)
+                                                            Center(
+                                                              child: _cover(
+                                                                song,
+                                                                cover,
+                                                                size: size,
+                                                                playing: playback.playing,
+                                                              ),
+                                                            ),
+                                                          _titles(song, wide: false),
+                                                          Expanded(child: stagePanel),
+                                                        ],
+                                                      );
+                                                    },
+                                                  ),
+                                                ),
                                                 facts,
                                                 transport,
                                               ],

@@ -4,7 +4,7 @@ import 'dart:convert' show jsonDecode, jsonEncode;
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
-import 'package:live_vod/live_vod.dart' show VodDashAudio, VodPlayInfo;
+import 'package:live_vod/live_vod.dart' show VodDashAudio, VodPlayInfo, VodSubtitleTrack;
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
 
 /// Preferred subtitle track picking strategy for BiliMusic lyrics.
@@ -23,6 +23,32 @@ enum BiliSubtitlePreference {
       if (value.name == raw) return value;
     }
     return BiliSubtitlePreference.humanZhFirst;
+  }
+}
+
+/// The track [pref] asks for among [tracks] — the module's one picker, so the
+/// player's sheet and a download's sidecar `.lrc` read the same words for the
+/// same song (the shared musicQualityMenuItems rule: one choice, one reader).
+VodSubtitleTrack biliPickSubtitleTrack(List<VodSubtitleTrack> tracks, BiliSubtitlePreference pref) {
+  switch (pref) {
+    case BiliSubtitlePreference.humanZhFirst:
+      for (final track in tracks) {
+        if (!track.auto && track.language.startsWith('zh')) return track;
+      }
+      for (final track in tracks) {
+        if (track.language.startsWith('zh')) return track;
+      }
+      return tracks.first;
+    case BiliSubtitlePreference.autoZhFirst:
+      for (final track in tracks) {
+        if (track.auto && track.language.startsWith('zh')) return track;
+      }
+      for (final track in tracks) {
+        if (track.language.startsWith('zh')) return track;
+      }
+      return tracks.first;
+    case BiliSubtitlePreference.firstAvailable:
+      return tracks.first;
   }
 }
 
