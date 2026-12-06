@@ -1819,6 +1819,9 @@ final class _TaskCard extends ConsumerWidget {
     );
 
     Widget detailsButton() => DsTooltip(
+      // The button already speaks its own label; the tip is for the
+      // pointer, not a second thing to hear.
+      excludeFromSemantics: true,
       message: t.recorder.details,
       child: DsButton.icon(
         variant: DsButtonVariant.ghost,
@@ -2118,6 +2121,9 @@ final class _BatchMenu extends StatelessWidget {
       semanticLabel: t.recorder.batchMenu,
       align: DsAlign.end,
       builder: (context, controller, child) => DsTooltip(
+        // The pressable already speaks its own label; the tip is for the
+        // pointer, not a second thing to hear.
+        excludeFromSemantics: true,
         message: t.recorder.batchMenu,
         child: DsPressable(
           semanticLabel: t.recorder.batchMenu,
@@ -2185,6 +2191,9 @@ final class _TaskMenu extends StatelessWidget {
       semanticLabel: t.recorder.menuMore,
       align: DsAlign.end,
       builder: (context, controller, child) => DsTooltip(
+        // The button already speaks its own label; the tip is for the
+        // pointer, not a second thing to hear.
+        excludeFromSemantics: true,
         message: t.recorder.menuMore,
         child: DsButton.icon(
           variant: DsButtonVariant.ghost,

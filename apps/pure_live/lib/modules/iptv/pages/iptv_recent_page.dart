@@ -320,6 +320,9 @@ final class _IptvRecentPageState extends ConsumerState<IptvRecentPage> {
         children: [
           if (onAir) const IptvOnAirEqualizer(),
           DsTooltip(
+            // The button already speaks its own label; the tip is for the
+            // pointer, not a second thing to hear.
+            excludeFromSemantics: true,
             message: t.iptv.recentRemove,
             child: DsButton.icon(
               variant: DsButtonVariant.ghost,

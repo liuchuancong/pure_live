@@ -318,6 +318,9 @@ final class IptvIconAction extends StatelessWidget {
     final theme = DsTheme.of(context);
     final enabled = onPressed != null && !busy;
     return DsTooltip(
+      // The pressable already speaks its own label; the tip is for the
+      // pointer, not a second thing to hear.
+      excludeFromSemantics: true,
       message: label,
       child: DsPressable(
         semanticLabel: label,

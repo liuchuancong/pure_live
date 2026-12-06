@@ -42,17 +42,15 @@ PreferredSizeWidget _roomAppBar(
       (ownChrome ? DsSpace.s4 + 1.0 + 3 * 36.0 : 0.0) + // inset, divider, min/max/close
       DsSpace.s4; // the row's own trailing inset
   final followGap = math.max(0, chatColumnWidth - trailingAfterFollow).toDouble();
-  final leading = DsTooltip(
-    message: t.common.back,
-    side: DsSide.bottom,
-    child: Center(
-      child: ChromeIconButton(
-        icon: DsIcons.arrowLeft,
-        semanticLabel: t.common.back,
-        tooltip: t.common.back,
-        size: 36,
-        onPressed: leave,
-      ),
+  // No outer tooltip: ChromeIconButton carries its own (same side), and a
+  // second wrapper would read the word twice and pop two overlays.
+  final leading = Center(
+    child: ChromeIconButton(
+      icon: DsIcons.arrowLeft,
+      semanticLabel: t.common.back,
+      tooltip: t.common.back,
+      size: 36,
+      onPressed: leave,
     ),
   );
   return AppBar(
@@ -77,6 +75,9 @@ PreferredSizeWidget _roomAppBar(
         const _SwitchRoomButton(),
         const _ShareButton(),
         DsTooltip(
+          // The button already speaks its own label; the tip is for the
+          // pointer, not a second thing to hear.
+          excludeFromSemantics: true,
           message: t.room.detailsHint,
           side: DsSide.bottom,
           child: ChromeIconButton(
@@ -243,6 +244,9 @@ final class _SwitchRoomButton extends ConsumerWidget {
     final t = context.t;
     final detail = ref.watch(roomProvider.select((room) => room.room));
     return DsTooltip(
+      // The button already speaks its own label; the tip is for the
+      // pointer, not a second thing to hear.
+      excludeFromSemantics: true,
       message: t.room.switchRoom,
       side: DsSide.bottom,
       child: ChromeIconButton(
@@ -265,6 +269,9 @@ final class _ShareButton extends ConsumerWidget {
     final t = context.t;
     final detail = ref.watch(roomProvider.select((room) => room.room));
     return DsTooltip(
+      // The button already speaks its own label; the tip is for the
+      // pointer, not a second thing to hear.
+      excludeFromSemantics: true,
       message: t.room.share,
       side: DsSide.bottom,
       child: ChromeIconButton(
@@ -298,6 +305,9 @@ final class _FollowPill extends ConsumerWidget {
     );
     if (iconOnly) {
       return DsTooltip(
+        // The heart already speaks its own label; the tip is for the
+        // pointer, not a second thing to hear.
+        excludeFromSemantics: true,
         message: followed ? t.room.unfollow : t.room.follow,
         child: DsButton.icon(
           variant: followed ? DsButtonVariant.secondary : DsButtonVariant.primary,

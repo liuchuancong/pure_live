@@ -64,6 +64,9 @@ final class _IptvRemindersList extends ConsumerWidget {
                   unawaited(context.push(RouteNames.iptvPlay.replaceFirst(':channelId', channel.id), extra: channel));
                 },
           trailing: DsTooltip(
+            // The button already speaks its own label; the tip is for the
+            // pointer, not a second thing to hear.
+            excludeFromSemantics: true,
             message: t.iptv.reminderCancelAction,
             child: DsButton.icon(
               variant: DsButtonVariant.secondary,

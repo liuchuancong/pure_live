@@ -5,6 +5,9 @@ import 'package:flame_barrage/flame_barrage.dart';
 import 'package:flutter/foundation.dart' show BindingBase, TargetPlatform, defaultTargetPlatform, kDebugMode, kIsWeb;
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+// The adapters' verdict type: the open's reads return it, so a violating
+// throw can be caught into the same shape.
+import 'package:fpdart/fpdart.dart' show Either;
 import 'package:live_log/live_log.dart' as live_log show LogLevel;
 import 'package:live_sites/live_sites.dart';
 import 'package:media_core/media_core.dart';
@@ -1311,7 +1314,23 @@ final class RoomController extends Notifier<RoomState> {
     // The card the viewer picked draws the first frame; the platform's
     // detail answer replaces it below.
     if (known != null) state = _with(room: known);
-    final roomAnswer = await roomCapability.getRoom(roomId);
+    // The adapters' contract is "errors come back left"; a read that breaks
+    // it (an unguarded adapter body) would ride the open's `unawaited` into
+    // the zone with the room parked on connecting forever — the areas
+    // catalog's same defense. It lands here as a verdict like any other.
+    final Either<LiveSiteError, LiveRoom> roomAnswer;
+    try {
+      roomAnswer = await roomCapability.getRoom(roomId);
+    } on Object catch (error) {
+      appLog
+          .forCategory('room')
+          .warning('room read threw', fields: {'site': platform, 'room': roomId, 'message': '$error'});
+      if (ref.mounted && epoch == _openEpoch) {
+        state = _with(error: networkFailureText(error));
+        _reportOpenTiming(failed: true);
+      }
+      return;
+    }
     unawaited(
       roomAnswer.match(
         (error) async {
@@ -1345,7 +1364,25 @@ final class RoomController extends Notifier<RoomState> {
             // that instead of showing an empty list that reads as a quiet room.
             state = _with(chat: (status: RoomChatStatus.unsupported, error: null));
           }
-          final qualitiesAnswer = await playbackProvider.getQualities(room: room);
+          // The same adapter-contract net as the room read above: a
+          // violating throw here would leave the room on its detail card
+          // with no qualities and no plan read at all.
+          final Either<LiveSiteError, List<LivePlayQuality>> qualitiesAnswer;
+          try {
+            qualitiesAnswer = await playbackProvider.getQualities(room: room);
+          } on Object catch (error) {
+            appLog
+                .forCategory('room')
+                .warning(
+                  'qualities read threw',
+                  fields: {'site': room.ref.platform, 'room': room.ref.roomId, 'message': '$error'},
+                );
+            if (epoch == _openEpoch) {
+              state = _with(error: networkFailureText(error));
+              _reportOpenTiming(failed: true);
+            }
+            return;
+          }
           unawaited(
             qualitiesAnswer.match(
               (error) async {
@@ -1421,6 +1458,11 @@ final class RoomController extends Notifier<RoomState> {
     state = _with(quality: quality, lineIndex: 0);
     final landed = await _startPlayback(playbackProvider, room, keepPlayingWhenUnchanged: true);
     if (!landed && ref.mounted && epoch == _openEpoch) {
+      // The refused ask's own word comes off the plan too: the line resolver
+      // and the lease rebuild read it, so a record still naming the refused
+      // tier would re-ask it on its own — the very disagreement the rollback
+      // exists to avoid.
+      _wantedQuality = previousQuality;
       state = _with(quality: previousQuality, lineIndex: previousLine);
     }
   }
@@ -1536,7 +1578,32 @@ final class RoomController extends Notifier<RoomState> {
       return;
     }
     final epoch = _openEpoch;
-    final answer = await capability.getRoomForRefresh(roomId: roomId);
+    // The same adapter-contract net as the open's room read: the refresh
+    // timer hands this through `unawaited`, so a violating throw would land
+    // in the zone once a minute for the whole visit.
+    final Either<LiveSiteError, LiveRoom> answer;
+    try {
+      answer = await capability.getRoomForRefresh(roomId: roomId);
+    } on Object catch (error) {
+      appLog
+          .forCategory('room')
+          .log(
+            manual ? live_log.LogLevel.warning : live_log.LogLevel.debug,
+            'refresh read threw',
+            fields: {'site': platform, 'room': roomId, 'manual': manual, 'message': '$error'},
+          );
+      if (!ref.mounted || epoch != _openEpoch || state.room?.ref != room.ref) return;
+      // The manual hand bows to the hint-not-verdict contract, word for word
+      // the left branch below keeps.
+      if (manual) {
+        if (state.handle != null) {
+          ref.read(roomHintProvider.notifier).show(networkFailureText(error));
+        } else {
+          state = _with(error: networkFailureText(error));
+        }
+      }
+      return;
+    }
     // The room this refresh was asked for: a switch landing mid-flight must
     // not merge the old room into the new room's state.
     if (!ref.mounted || epoch != _openEpoch || state.room?.ref != room.ref) return;
@@ -1593,7 +1660,14 @@ final class RoomController extends Notifier<RoomState> {
   /// Pauses (the sleep timer's stop; never resumes a paused room).
   Future<void> pause() async {
     _syncSoundHold(playing: false);
-    await _playback?.pause();
+    try {
+      await _playback?.pause();
+    } on Object catch (error) {
+      // An engine that refuses the verb is not a playback failure; the
+      // transport state keeps its own word (the volume verbs' rule), so
+      // this stays a log line.
+      appLog.forCategory('room.player').warning('pause refused', fields: {'message': '$error'});
+    }
   }
 
   /// The room's entry in the app's sound table. Playing holds it — a claim
@@ -1612,7 +1686,13 @@ final class RoomController extends Notifier<RoomState> {
 
   /// Pauses or resumes.
   Future<void> togglePlayPause() async {
-    await _playback?.togglePlayPause();
+    try {
+      await _playback?.togglePlayPause();
+    } on Object catch (error) {
+      // An engine that refuses the verb is not a playback failure (the
+      // volume verbs' rule); the transport state keeps its own word.
+      appLog.forCategory('room.player').warning('play-pause refused', fields: {'message': '$error'});
+    }
   }
 
   /// Mutes or unmutes, remembering the choice for the next engine.
@@ -2203,8 +2283,12 @@ final class RoomController extends Notifier<RoomState> {
           state = _with(error: networkFailureText(error));
         }
         _reportOpenTiming(failed: true);
+        return false;
       }
-      return false;
+      // A newer plan took the ask over: nothing was observed into the record
+      // while current, so the caller's optimistic chip stays and the plan
+      // that won owns the surface — the doc's word for `false`.
+      return true;
     }
     if (resolved.error case final error?) {
       if (isCurrent()) {
@@ -2235,8 +2319,11 @@ final class RoomController extends Notifier<RoomState> {
           state = _with(error: error.message);
         }
         _reportOpenTiming(failed: true);
+        return false;
       }
-      return false;
+      // Same superseded word as the thrown read above: the plan that won
+      // owns the surface, so the caller's chip stays.
+      return true;
     }
     if (!isCurrent()) return true;
     final resolvedLines = resolved.lines;
@@ -2274,8 +2361,11 @@ final class RoomController extends Notifier<RoomState> {
       if (isCurrent()) {
         state = _with(error: networkFailureText(error));
         _reportOpenTiming(failed: true);
+        return false;
       }
-      return false;
+      // Same superseded word as the two reads above: the plan that won owns
+      // the surface, so the caller's chip stays.
+      return true;
     }
     if (!isCurrent()) return true;
     // A tier the platform cannot serve comes back as the media already
@@ -2295,88 +2385,108 @@ final class RoomController extends Notifier<RoomState> {
     _openTiming?.markLines();
     state = _with(clearError: true, lines: lines);
     final playback = _playback ??= _openSession(capability, room);
-    _states ??= playback.onStateChanged.listen((playback_) {
-      // An event dispatched as the module switch tears this notifier down
-      // can still land between the teardown's cancel and the subscription
-      // actually dropping (the same window the sibling streams guard):
-      // writing a closed notifier throws.
-      if (!ref.mounted) return;
-      // A recovery that landed spends the open's failure verdict: the room
-      // plays, so the follow-walking switch has nothing to act on — and the
-      // wall's failed card has to go with it, not wait for some unrelated
-      // write to sweep the error away.
-      state = _with(playback: playback_, clearError: playback_.playing);
-      // The room's hold on the sound follows its own playing state: starting
-      // claims it (hushing the other kinds' holders), stopping lets go.
-      _syncSoundHold(playing: playback_.playing);
-      if (playback_.playing) {
-        _autoSwitchUnavailable = false;
-        _autoSwitchPlayerFailure = null;
-      }
-      // Keep the entry open until playback and a frame have both been
-      // reported; either signal can arrive first on a reused or candidate
-      // player, and `playing` alone does not prove a picture reached the view.
-      if (playback_.playing && (_openTiming?.markPlaying() ?? false) && (_openTiming?.hasFirstFrame ?? false)) {
-        _reportOpenTiming();
-      }
-    });
-    _failures ??= playback.onError.listen((failure) {
-      // Same tear-down window as the state stream above.
-      if (!ref.mounted) return;
-      // The engine's own reading of what died: a network-kind failure keeps
-      // probing in the playback session and never reaches the scheduler.
-      _autoSwitchPlayerFailure = failure;
-      appLog
-          .forCategory('room.player')
-          .warning(
-            'playback failure',
-            fields: {
-              'code': failure.code.name,
-              'message': failure.message,
-              'site': state.room?.ref.platform,
-              'room': state.room?.ref.roomId,
-              'line': state.lineIndex,
-            },
-          );
-      state = _with(error: failure.message ?? failure.code.name);
-      _reportOpenTiming(failed: true);
-    });
-    _handles ??= playback.onHandleChanged.listen((handle) {
-      // Same tear-down window as the state stream above.
-      if (!ref.mounted) return;
-      // The close of a parked room re-emits the handle it released, and a
-      // session reused by this room delivers it to this fresh subscription.
-      // A released engine is not a picture: this open's staged or committed
-      // player is.
-      if (handle.disposed) return;
-      _lastHandle = handle;
-      // A committed stream is a new thing to watch: the visit's clock starts
-      // over, whether the reload was the viewer's own hand (a line or a
-      // quality) or the room's (a lease rebuild, a recovery).
-      state = _with(
-        handle: handle,
-        player: handle,
-        lineIndex: _playback?.sourceIndex ?? state.lineIndex,
-        watchStartedAt: DateTime.now(),
-        resetMediaAspectRatio: true,
-      );
-      _watchVideoSize(handle);
-      _watchOpenSignals(handle, isCurrent: () => ref.mounted && identical(_playback, playback));
-      // The player's pause and seek carry into the flying layer; the
-      // viewer's current audio follows every engine, the decoder choice
-      // goes to the first one.
-      _pipeline?.bind(handle);
-      unawaited(_applyAudioPreferences(handle));
-      unawaited(_applyEnginePreferences(handle));
-      // A replay's recording runs to its end and starts over: the live
-      // pipeline reports no completed state of its own (a finished VOD would
-      // sit frozen until the stall watchdog re-opened the line), so the loop
-      // is what turns its end into a clean restart from zero.
-      if (state.room?.broadcast.isRecord ?? false) unawaited(_loopReplay(handle));
-      // The line the engine actually took may not be the one asked for;
-      // its lease is the one that has to be watched.
-      _armLeaseRenewal();
-    });
+    _states ??= playback.onStateChanged.listen(
+      (playback_) {
+        // An event dispatched as the module switch tears this notifier down
+        // can still land between the teardown's cancel and the subscription
+        // actually dropping (the same window the sibling streams guard):
+        // writing a closed notifier throws.
+        if (!ref.mounted) return;
+        // A recovery that landed spends the open's failure verdict: the room
+        // plays, so the follow-walking switch has nothing to act on — and the
+        // wall's failed card has to go with it, not wait for some unrelated
+        // write to sweep the error away.
+        state = _with(playback: playback_, clearError: playback_.playing);
+        // The room's hold on the sound follows its own playing state: starting
+        // claims it (hushing the other kinds' holders), stopping lets go.
+        _syncSoundHold(playing: playback_.playing);
+        if (playback_.playing) {
+          _autoSwitchUnavailable = false;
+          _autoSwitchPlayerFailure = null;
+        }
+        // Keep the entry open until playback and a frame have both been
+        // reported; either signal can arrive first on a reused or candidate
+        // player, and `playing` alone does not prove a picture reached the view.
+        if (playback_.playing && (_openTiming?.markPlaying() ?? false) && (_openTiming?.hasFirstFrame ?? false)) {
+          _reportOpenTiming();
+        }
+      },
+      onError: (Object _) {
+        // A state stream that dies would freeze the transport row and the
+        // sound hold on their last word for the rest of the room (the pip
+        // mirror's rule).
+      },
+    );
+    _failures ??= playback.onError.listen(
+      (failure) {
+        // Same tear-down window as the state stream above.
+        if (!ref.mounted) return;
+        // The engine's own reading of what died: a network-kind failure keeps
+        // probing in the playback session and never reaches the scheduler.
+        _autoSwitchPlayerFailure = failure;
+        appLog
+            .forCategory('room.player')
+            .warning(
+              'playback failure',
+              fields: {
+                'code': failure.code.name,
+                'message': failure.message,
+                'site': state.room?.ref.platform,
+                'room': state.room?.ref.roomId,
+                'line': state.lineIndex,
+              },
+            );
+        state = _with(error: failure.message ?? failure.code.name);
+        _reportOpenTiming(failed: true);
+      },
+      onError: (Object _) {
+        // A failure stream that dies would retire the engine's own failure
+        // voice for the rest of the room (the pip mirror's rule).
+      },
+    );
+    _handles ??= playback.onHandleChanged.listen(
+      (handle) {
+        // Same tear-down window as the state stream above.
+        if (!ref.mounted) return;
+        // The close of a parked room re-emits the handle it released, and a
+        // session reused by this room delivers it to this fresh subscription.
+        // A released engine is not a picture: this open's staged or committed
+        // player is.
+        if (handle.disposed) return;
+        _lastHandle = handle;
+        // A committed stream is a new thing to watch: the visit's clock starts
+        // over, whether the reload was the viewer's own hand (a line or a
+        // quality) or the room's (a lease rebuild, a recovery).
+        state = _with(
+          handle: handle,
+          player: handle,
+          lineIndex: _playback?.sourceIndex ?? state.lineIndex,
+          watchStartedAt: DateTime.now(),
+          resetMediaAspectRatio: true,
+        );
+        _watchVideoSize(handle);
+        _watchOpenSignals(handle, isCurrent: () => ref.mounted && identical(_playback, playback));
+        // The player's pause and seek carry into the flying layer; the
+        // viewer's current audio follows every engine, the decoder choice
+        // goes to the first one.
+        _pipeline?.bind(handle);
+        unawaited(_applyAudioPreferences(handle));
+        unawaited(_applyEnginePreferences(handle));
+        // A replay's recording runs to its end and starts over: the live
+        // pipeline reports no completed state of its own (a finished VOD would
+        // sit frozen until the stall watchdog re-opened the line), so the loop
+        // is what turns its end into a clean restart from zero.
+        if (state.room?.broadcast.isRecord ?? false) unawaited(_loopReplay(handle));
+        // The line the engine actually took may not be the one asked for;
+        // its lease is the one that has to be watched.
+        _armLeaseRenewal();
+      },
+      onError: (Object _) {
+        // A handle stream that dies would leave the room's last engine
+        // unwatched — no video size, no open signals, no recording loop
+        // (the pip mirror's rule).
+      },
+    );
     // Marked before the wait: the adapter's opened event and this hand-off are
     // the two ends of the segment `opened` then splits.
     _openTiming?.markRequested();
@@ -2588,8 +2698,10 @@ final class RoomController extends Notifier<RoomState> {
       // A throw past the Result arms (a transport or store blowing up under
       // createSession) must not leave the column stuck on "connecting" —
       // it says failed and arms the same retry the refused logins take.
+      // The sentence is the shared failure text: a raw toString is a log
+      // line, not a column row (the background reconnect's rule).
       if (_danmakuCurrent(epoch, room)) {
-        _setChat(RoomChatStatus.failed, error: '$error');
+        _setChat(RoomChatStatus.failed, error: networkFailureText(error));
         _armChatRetry(error, provider, room);
       }
     } finally {
@@ -2681,7 +2793,7 @@ final class RoomController extends Notifier<RoomState> {
             'danmaku reconnect threw',
             fields: {'site': room.ref.platform, 'room': room.ref.roomId, 'error': '$error'},
           );
-      if (_danmakuCurrent(epoch, room)) _setChat(RoomChatStatus.failed, error: '$error');
+      if (_danmakuCurrent(epoch, room)) _setChat(RoomChatStatus.failed, error: networkFailureText(error));
       return;
     }
     if (session == null) return;
@@ -2699,7 +2811,7 @@ final class RoomController extends Notifier<RoomState> {
       appLog
           .forCategory('room.chat')
           .warning('danmaku reconnect install threw', fields: {'site': room.ref.platform, 'error': '$error'});
-      if (_danmakuCurrent(epoch, room)) _setChat(RoomChatStatus.failed, error: '$error');
+      if (_danmakuCurrent(epoch, room)) _setChat(RoomChatStatus.failed, error: networkFailureText(error));
     }
   }
 
@@ -2794,9 +2906,24 @@ final class RoomController extends Notifier<RoomState> {
       await session.dispose();
       return;
     }
-    _chat = session.events.listen(_onSiteMessage, onDone: () => _onChatClosed(from: session));
+    _chat = session.events.listen(
+      _onSiteMessage,
+      onDone: () => _onChatClosed(from: session),
+      onError: (Object _) {
+        // A message stream that dies would leave the column saying connected
+        // over a socket nobody reads (the pip mirror's rule); the session's
+        // own state stream is the voice that names what happened.
+      },
+    );
     if (session case final DanmakuSessionBase sessionBase) {
-      _chatStates = sessionBase.states.listen((event) => _onChatState(event, from: sessionBase));
+      _chatStates = sessionBase.states.listen(
+        (event) => _onChatState(event, from: sessionBase),
+        onError: (Object _) {
+          // A state stream that dies would freeze the column's connection
+          // word on its last event for the rest of the room (the pip
+          // mirror's rule).
+        },
+      );
     }
     _setChat(RoomChatStatus.connected);
     final handle = state.handle;

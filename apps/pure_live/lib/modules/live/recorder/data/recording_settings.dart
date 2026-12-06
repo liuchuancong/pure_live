@@ -2,6 +2,7 @@ import 'dart:async' show StreamSubscription, Timer, unawaited;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
+import 'package:pure_live/app/logging/app_log.dart' show appLog;
 
 /// The file naming the recorder will use: a template with the placeholders
 /// the engine fills in — the date, the time, the platform, the room id and
@@ -573,8 +574,11 @@ final class RecordingSettingsController extends Notifier<RecordingSettings> {
       if (value is String) await StoragePrefs.setString(key, value);
       if (value is int) await StoragePrefs.setInt(key, value);
       if (value is bool) await StoragePrefs.setBool(key, value);
-    } on Object {
+    } on Object catch (error) {
       // The recorder settings are preferences; a closed store loses them.
+      // The session keeps the new value, but the loss is at least said out
+      // loud (the record tab's save-failed toast's quieter sibling).
+      appLog.forCategory('recorder').warning('recorder setting write failed', fields: {'key': key, 'error': '$error'});
     }
   }
 

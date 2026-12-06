@@ -1092,3 +1092,15 @@
    - 位置：`apps/pure_live/lib/modules/music/controller/library/music_playlists.dart` 约 :713-714 `result[index].copyWith(tracks: tracks, locationUpdateTime: locatedAt)`；`copyWith` 的 null 语义（:133 `locationUpdateTime ?? this.locationUpdateTime`）使 `locatedAt == null` 时保留本地旧值。
    - 现象：旧备份导入覆盖新列表后，LAN sync 按 `locationUpdateTime` 判新旧的合并会把本地旧排序当作更新，覆盖远端较新的排序。
    - 未自动修改的原因：「备份缺字段 = 保留本地」还是「缺字段 = 置零/取 now」是同步业务规则的选择，动它影响所有旧备份的合并行为，属业务规则变更敏感区，留人工裁决。
+
+## 2026-12-06 轮次 C（第十三循环：live room/recorder/multiview + iptv）新增
+
+1. **录制库 `remove`/`setEnabled` 在 repository 未开时静默无操作，解除自动录制路径仍无条件弹成功 toast（数据一致性诚实性，低概率毫秒窗）**
+   - 位置：`apps/pure_live/lib/modules/live/recorder/data/recording_repository.dart`（`remove`/`setEnabled` 在 `repository == null` 时静默 return）配合 `apps/pure_live/lib/modules/live/room/chat/room_record_tab.dart` 解除分支 await 后无条件弹 `t.room.autoRecordRemoved`。
+   - 现象：task 行能出现在 state 即证明 store 曾开；仅 store 失效重开失败与 tap 之间的毫秒窗会谎报成功。同族 `add`（十二轮）已改为抛 `StateError`，理由正是「静默无操作会谎报成功」——本路径是同一理由的另一半。
+   - 未自动修改的原因：改写动词的失败语义（静默→抛出）动数据层契约，属数据一致性敏感区；调用方 toggleRoomAutoRecord 的 try/catch 虽已在位，仍留人工裁决（对齐 add() 抛 StateError 即一行收口）。
+2. **共享 `openDownloadedPath` 内 `OpenFile.open` 无 try/on Object（平台抛面需实测，修复点在 F 轮公共组件射程）**
+   - 位置：`apps/pure_live/lib/features/settings/pages/wallpaper_download_manager.dart`（约 :1359）。失败 toast 只盖 `result.type != done`；平台通道抛出（未实现平台的 MissingPluginException 等）会逃逸。
+   - 现象：三处调用点（room_record_tab take 卡/actions 面板、backup_actions、media_preview）均为 fire-and-forget，抛出即落 zone 零反馈。B 轮已为 launchUrl 补同款网；OpenFile.open 是否实际抛出取决于平台实现，未实测不能断言。
+   - 未自动修改的原因：修复点在本轮范围外的共享文件，且需先实测平台抛面；建议 F 轮公共组件巡检时一处包网三点同受益。
+3. **轮次 C 同窗观察（不改，留案备查）**：①multiview_picker 封面直播点描边 `Color(0xAA000000)`（约 :950）——本循环 `_paneGlass` 统一案已落地 wall+toolbar 迁移，此点为视觉近似值差异（最近令牌 scrim 0xB3000000），留原案待实测统一；②floating_room_player `_close` 对 root navigator 栈顶的假设在特定导航路径（房间页被 go() 替换后开悬浮窗）下不成立，需实机导航路径验证；③recorder_page 预约确认弹窗存活期关掉轮询、arm 落地后仍按弹窗前快照重开轮询（微竞态，后果轻）；④iptv_import_preview_pane 失败面板原始诊断串直出（旁有复制详情按钮，有意为之的诊断位）。

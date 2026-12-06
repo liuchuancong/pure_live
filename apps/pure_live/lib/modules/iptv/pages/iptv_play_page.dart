@@ -416,7 +416,16 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
     _nowPlaying = ref.read(iptvNowPlayingProvider.notifier);
     _channel = widget.channel ?? ref.read(iptvLibraryProvider).value?.channelById(widget.channelId);
     _favourite = _channel?.favorite ?? false;
-    _reminders = ref.read(iptvRemindersProvider.notifier).fired.listen(_onReminder);
+    _reminders = ref
+        .read(iptvRemindersProvider.notifier)
+        .fired
+        .listen(
+          _onReminder,
+          onError: (Object _) {
+            // A fired stream that dies would retire the on-air toasts for the
+            // rest of the visit (the zap changes' rule).
+          },
+        );
     _tick = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted) setState(() {});
     });
@@ -560,11 +569,20 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
     }
     if (_playbackState.isTransitioning) return;
     if (_playbackState.canPause) {
-      await playback.pause();
+      try {
+        await playback.pause();
+      } on Object {
+        // Same word as _retry: the engine reports its own failures through
+        // onError; the verb's job is only to not throw through the gesture.
+      }
       return;
     }
     if (_playbackState.canPlay) {
-      await playback.resume();
+      try {
+        await playback.resume();
+      } on Object {
+        // Same word as _retry (see the pause branch above).
+      }
       return;
     }
     await _open();
@@ -727,6 +745,16 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
     final url = catchupUrlOf(channel, programme);
     if (url == null) {
       if (mounted) showDsToast(context: context, title: context.t.iptv.catchupFailed, status: DsStatus.danger);
+      // The open this replay belongs to may have nothing on screen yet — a
+      // fresh entry, or a floating-window reopen whose programme has since
+      // slid out of the catch-up window. A toast alone would leave that
+      // page on the spinner forever, so with no picture committed the open
+      // falls back to the live stream; the flag keeps it from re-entering
+      // the replay branch.
+      if (_handle == null && mounted && !_disposed) {
+        _skipInitialCatchup = true;
+        unawaited(_open());
+      }
       return;
     }
     setState(() {
@@ -783,30 +811,50 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
     unawaited(_states?.cancel() ?? Future<void>.value());
     unawaited(_handles?.cancel() ?? Future<void>.value());
     unawaited(_failures?.cancel() ?? Future<void>.value());
-    _states = playback.onStateChanged.listen((state) {
-      if (isCurrent()) _onPlaybackState(state);
-    });
-    _handles = playback.onHandleChanged.listen((handle) {
-      // A teardown announcement binds nothing: the handle it names is
-      // already gone. The audio and engine options below read the stored
-      // settings off `ref`; an event in flight past dispose or a newer play
-      // request must not reach them either.
-      if (!isCurrent() || handle.disposed) return;
-      // A playing mini window belongs to the channel the viewer just left;
-      // a new one here supersedes it (its close path checkpoints the old).
-      FloatingVideoWindow.dismiss();
-      setState(() {
-        _handle = handle;
-        _aspectRatio = 0;
-      });
-      _holdSound();
-      unawaited(_applyAudio(handle));
-      unawaited(_applyEngineOptions(handle));
-      _bindGeometry(handle);
-    });
-    _failures = playback.onError.listen((failure) {
-      if (isCurrent()) _onPlaybackFailure(failure);
-    });
+    _states = playback.onStateChanged.listen(
+      (state) {
+        if (isCurrent()) _onPlaybackState(state);
+      },
+      onError: (Object _) {
+        // A state stream that dies would freeze the transport word for the
+        // rest of the channel (the zap changes' rule); the next _play rebinds.
+      },
+    );
+    _handles = playback.onHandleChanged.listen(
+      (handle) {
+        // A teardown announcement binds nothing: the handle it names is
+        // already gone. The audio and engine options below read the stored
+        // settings off `ref`; an event in flight past dispose or a newer play
+        // request must not reach them either.
+        if (!isCurrent() || handle.disposed) return;
+        // A playing mini window belongs to the channel the viewer just left;
+        // a new one here supersedes it (its close path checkpoints the old).
+        FloatingVideoWindow.dismiss();
+        setState(() {
+          _handle = handle;
+          _aspectRatio = 0;
+        });
+        _holdSound();
+        unawaited(_applyAudio(handle));
+        unawaited(_applyEngineOptions(handle));
+        _bindGeometry(handle);
+      },
+      onError: (Object _) {
+        // A handle stream that dies would strand the page on its last staged
+        // word for the rest of the channel (the zap changes' rule); the next
+        // _play rebinds.
+      },
+    );
+    _failures = playback.onError.listen(
+      (failure) {
+        if (isCurrent()) _onPlaybackFailure(failure);
+      },
+      onError: (Object _) {
+        // A failure stream that dies would retire the channel's failure voice
+        // for the rest of the visit (the zap changes' rule); the next _play
+        // rebinds.
+      },
+    );
     final request = LiveSourceRequest(
       sources: sources,
       title: replay?.title ?? channel.entry.name,
@@ -1046,7 +1094,9 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
     _routePausedChannel = null;
     _routePausedRequestEpoch = null;
     _routePause = null;
-    unawaited(_handle?.pause() ?? Future<void>.value());
+    // The refused pause is the engine's own event to report, not the sleep
+    // timer's: the toast says the timer fired either way (_retry's rule).
+    unawaited((_handle?.pause() ?? Future<void>.value()).catchError((Object _) {}));
     if (mounted) showDsToast(context: context, title: context.t.player.sleepDone);
   }
 
@@ -1068,7 +1118,13 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
       _lineIndex = index;
       _error = null;
     });
-    await _playback?.switchLine(index);
+    try {
+      await _playback?.switchLine(index);
+    } on Object {
+      // Same word as _retry: an engine that refuses the switch answers
+      // through onError; the pick's job is only to not throw through the
+      // gesture (the room's line switch logs its twin).
+    }
   }
 
   /// Steps through the visible channels in zap order, wrapping at the ends;
@@ -1469,16 +1525,23 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
   /// stream's shape, and a landscape channel turns the phone sideways.
   void _bindGeometry(PlayerHandle handle) {
     unawaited(_geometry?.cancel() ?? Future<void>.value());
-    _geometry = handle.geometryController.state.listen((state) {
-      if (!mounted || _disposed || !identical(_handle, handle)) return;
-      final size = state.geometry.videoSize;
-      if (size.width <= 0 || size.height <= 0) return;
-      final ratio = size.width / size.height;
-      if (!ratio.isFinite || (ratio - _aspectRatio).abs() < 0.01) return;
-      setState(() => _aspectRatio = ratio);
-      ref.read(fullscreenDriverProvider).onVideoSize(size.width, size.height);
-      ref.read(pipDriverProvider).onVideoSize(size.width, size.height);
-    });
+    _geometry = handle.geometryController.state.listen(
+      (state) {
+        if (!mounted || _disposed || !identical(_handle, handle)) return;
+        final size = state.geometry.videoSize;
+        if (size.width <= 0 || size.height <= 0) return;
+        final ratio = size.width / size.height;
+        if (!ratio.isFinite || (ratio - _aspectRatio).abs() < 0.01) return;
+        setState(() => _aspectRatio = ratio);
+        ref.read(fullscreenDriverProvider).onVideoSize(size.width, size.height);
+        ref.read(pipDriverProvider).onVideoSize(size.width, size.height);
+      },
+      onError: (Object _) {
+        // A geometry stream that dies would freeze the aspect ratio and the
+        // fullscreen/PiP drivers on their last size for the rest of the
+        // channel (the room's own wiring's rule).
+      },
+    );
   }
 
   /// Enters or leaves picture-in-picture; a host that refuses (iOS without

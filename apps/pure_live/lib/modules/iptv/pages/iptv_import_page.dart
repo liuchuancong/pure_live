@@ -248,7 +248,13 @@ final class _IptvImportPageState extends ConsumerState<IptvImportPage> {
     );
     if (values == null || !mounted) return;
     final url = values['url']?.trim() ?? '';
-    if (url.isEmpty) return;
+    // An empty confirm is said, not swallowed: the dialog just closed and a
+    // silent return would read as the press being ignored (the link field's
+    // own empty ask toasts the same word).
+    if (url.isEmpty) {
+      _toast(t.iptv.importAddressRequired);
+      return;
+    }
     // The phone's answer meets the same bar the link field does: a bad
     // address is said so, not swallowed after the received toast — the flow's
     // previewLink returns silently for one, and the page would sit still.

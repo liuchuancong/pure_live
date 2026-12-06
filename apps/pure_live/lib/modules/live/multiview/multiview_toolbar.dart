@@ -267,6 +267,7 @@ final class _MultiviewToolbar extends ConsumerWidget {
                   more,
                   DsTooltip(
                     message: t.multiview.addRoom,
+                    excludeFromSemantics: true,
                     child: DsButton.icon(
                       variant: DsButtonVariant.primary,
                       size: DsSize.sm,
@@ -654,9 +655,9 @@ final class _ImmersiveWallBar extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(DsSpace.s4),
       decoration: BoxDecoration(
-        color: _paneGlass,
+        color: OnVideoColors.paneGlass,
         borderRadius: BorderRadius.circular(DsRadii.pill),
-        border: Border.all(color: _paneGlassEdge),
+        border: Border.all(color: OnVideoColors.edge),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

@@ -706,33 +706,52 @@ class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
   }
 
   void _wire(_PaneSession session, LivePlaybackController playback) {
-    session.handles = playback.onHandleChanged.listen((handle) {
-      if (session.disposed) return;
-      session
-        ..handle = handle
-        ..stage = MultiviewPaneStage.playing
-        ..error = null
-        // A pane that plays again has spent whatever verdict its failure
-        // carried; the engine's recovery owns the next word.
-        ..failure = null
-        ..siteError = null;
-      unawaited(_applyAudio(session));
-      unawaited(_applyEngineOptions(session));
-      _publish();
-    });
-    session.states = playback.onStateChanged.listen((state) {
-      if (session.disposed) return;
-      session
-        ..coreState = state
-        ..paused = state.playback == PlayerPlaybackState.paused
-        ..lineIndex = playback.sourceIndex;
-      _publish();
-    });
-    session.failures = playback.onError.listen((failure) {
-      if (session.disposed) return;
-      session.failure = failure;
-      _fail(session, failure.message ?? failure.code.name);
-    });
+    session.handles = playback.onHandleChanged.listen(
+      (handle) {
+        if (session.disposed) return;
+        session
+          ..handle = handle
+          ..stage = MultiviewPaneStage.playing
+          ..error = null
+          // A pane that plays again has spent whatever verdict its failure
+          // carried; the engine's recovery owns the next word.
+          ..failure = null
+          ..siteError = null;
+        unawaited(_applyAudio(session));
+        unawaited(_applyEngineOptions(session));
+        _publish();
+      },
+      onError: (Object _) {
+        // A handle stream that dies would strand the pane on its last staged
+        // word for the rest of the wall (the room's own wiring's rule).
+      },
+    );
+    session.states = playback.onStateChanged.listen(
+      (state) {
+        if (session.disposed) return;
+        session
+          ..coreState = state
+          ..paused = state.playback == PlayerPlaybackState.paused
+          ..lineIndex = playback.sourceIndex;
+        _publish();
+      },
+      onError: (Object _) {
+        // A state stream that dies would freeze the pane's transport word and
+        // line chip on their last read for the rest of the wall (the room's
+        // own wiring's rule).
+      },
+    );
+    session.failures = playback.onError.listen(
+      (failure) {
+        if (session.disposed) return;
+        session.failure = failure;
+        _fail(session, failure.message ?? failure.code.name);
+      },
+      onError: (Object _) {
+        // A failure stream that dies would retire the pane's failure voice
+        // for the rest of the wall (the room's own wiring's rule).
+      },
+    );
   }
 
   /// The room behind [identity], fetched from its site when the follows do

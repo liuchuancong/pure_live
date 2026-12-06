@@ -78,6 +78,15 @@ Future<void> refreshSwitcherFollows(BuildContext context, WidgetRef ref) async {
     failed = await ref
         .read(followsProvider.notifier)
         .refreshRooms(rooms, quiet: true, bypassCooldown: true, onProgress: controller._progress);
+  } on Object catch (error) {
+    // The per-room asks swallow their own errors, but the sweep's closing
+    // writes (merge/mark) sit outside that net: one throwing would ride the
+    // caller's `unawaited` into the zone with the progress bar already
+    // cleared — the picker's twin catch, word for word.
+    appLog.forCategory('room.switcher').warning('follow refresh threw', fields: {'error': '$error'});
+    if (!context.mounted) return;
+    showDsToast(context: context, title: context.t.favorites.refreshPassFailed, status: DsStatus.danger);
+    return;
   } finally {
     controller._finish();
   }
@@ -209,6 +218,9 @@ final class RoomSwitcherHeader extends ConsumerWidget {
 
     final refreshButton = compact
         ? DsTooltip(
+            // The button already speaks its own label; the tip is for the
+            // pointer, not a second thing to hear.
+            excludeFromSemantics: true,
             message: t.room.switchRefreshFollows,
             child: DsButton.icon(
               variant: DsButtonVariant.secondary,
@@ -284,6 +296,9 @@ final class RoomSwitcherHeader extends ConsumerWidget {
         ),
         refreshButton,
         DsTooltip(
+          // The button already speaks its own label; the tip is for the
+          // pointer, not a second thing to hear.
+          excludeFromSemantics: true,
           message: layout == RoomSwitcherLayout.grid ? t.room.switchShowList : t.room.switchShowGrid,
           child: DsButton.icon(
             variant: DsButtonVariant.secondary,
@@ -299,6 +314,9 @@ final class RoomSwitcherHeader extends ConsumerWidget {
         ),
         if (onClose != null)
           DsTooltip(
+            // The button already speaks its own label; the tip is for the
+            // pointer, not a second thing to hear.
+            excludeFromSemantics: true,
             message: t.common.close,
             child: DsButton.icon(
               variant: DsButtonVariant.ghost,
@@ -584,6 +602,9 @@ final class _RoomSwitcherBodyState extends ConsumerState<RoomSwitcherBody> {
             ),
             if (widget.compact)
               DsTooltip(
+                // The button already speaks its own label; the tip is for
+                // the pointer, not a second thing to hear.
+                excludeFromSemantics: true,
                 message: t.room.switchSearch,
                 child: DsButton.icon(
                   variant: searchActive ? DsButtonVariant.primary : DsButtonVariant.secondary,

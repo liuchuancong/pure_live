@@ -167,6 +167,9 @@ final class _IptvGuidePanelState extends ConsumerState<IptvGuidePanel> {
             spacing: DsSpace.s4,
             children: [
               DsTooltip(
+                // The button already speaks its own label; the tip is for
+                // the pointer, not a second thing to hear.
+                excludeFromSemantics: true,
                 message: t.iptv.previousDay,
                 child: DsButton.icon(
                   variant: DsButtonVariant.ghost,
@@ -184,6 +187,9 @@ final class _IptvGuidePanelState extends ConsumerState<IptvGuidePanel> {
                 ),
               ),
               DsTooltip(
+                // The button already speaks its own label; the tip is for
+                // the pointer, not a second thing to hear.
+                excludeFromSemantics: true,
                 message: t.iptv.nextDay,
                 child: DsButton.icon(
                   variant: DsButtonVariant.ghost,

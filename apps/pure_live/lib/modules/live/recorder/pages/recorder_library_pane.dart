@@ -378,6 +378,9 @@ final class _RecorderLibraryPaneState extends ConsumerState<RecorderLibraryPane>
                   spacing: 2,
                   children: [
                     DsTooltip(
+                      // The button already speaks its own label; the tip is
+                      // for the pointer, not a second thing to hear.
+                      excludeFromSemantics: true,
                       message: t.recorder.listView,
                       child: DsButton.icon(
                         variant: !_gridMode ? DsButtonVariant.secondary : DsButtonVariant.ghost,
@@ -388,6 +391,9 @@ final class _RecorderLibraryPaneState extends ConsumerState<RecorderLibraryPane>
                       ),
                     ),
                     DsTooltip(
+                      // The button already speaks its own label; the tip is
+                      // for the pointer, not a second thing to hear.
+                      excludeFromSemantics: true,
                       message: t.recorder.gridView,
                       child: DsButton.icon(
                         variant: _gridMode ? DsButtonVariant.secondary : DsButtonVariant.ghost,
@@ -1018,6 +1024,9 @@ final class RecorderLibraryToolbar extends ConsumerWidget {
           spacing: DsSpace.s8,
           children: [
             DsTooltip(
+              // The button already speaks its own label; the tip is for the
+              // pointer, not a second thing to hear.
+              excludeFromSemantics: true,
               message: t.recorder.searchHint,
               child: DsButton.icon(
                 variant: query.isEmpty ? DsButtonVariant.secondary : DsButtonVariant.primary,
@@ -1037,6 +1046,9 @@ final class RecorderLibraryToolbar extends ConsumerWidget {
               items: _sortItems(context, ref),
               builder: (context, menu, _) => compact
                   ? DsTooltip(
+                      // The button already speaks its own label; the tip is
+                      // for the pointer, not a second thing to hear.
+                      excludeFromSemantics: true,
                       message: t.recorder.filterLabel,
                       child: DsButton.icon(
                         variant: DsButtonVariant.secondary,
@@ -1056,6 +1068,9 @@ final class RecorderLibraryToolbar extends ConsumerWidget {
             ),
             if (!compact)
               DsTooltip(
+                // The button already speaks its own label; the tip is for
+                // the pointer, not a second thing to hear.
+                excludeFromSemantics: true,
                 message: t.recorder.openFolder,
                 child: DsButton.icon(
                   variant: DsButtonVariant.secondary,
@@ -1066,6 +1081,9 @@ final class RecorderLibraryToolbar extends ConsumerWidget {
                 ),
               ),
             DsTooltip(
+              // The button already speaks its own label; the tip is for the
+              // pointer, not a second thing to hear.
+              excludeFromSemantics: true,
               message: t.recorder.refresh,
               child: DsButton.icon(
                 variant: DsButtonVariant.secondary,
@@ -1173,6 +1191,10 @@ List<Widget> recorderLibraryToolbarActions(
   final controller = ref.read(recorderLibraryFilterProvider.notifier);
   return [
     DsTooltip(
+      // The label already speaks for both (it carries the current word when
+      // there is one); the tip is for the pointer, not a second thing to
+      // hear.
+      excludeFromSemantics: true,
       message: t.recorder.searchHint,
       child: DsButton.icon(
         variant: DsButtonVariant.secondary,
@@ -1221,6 +1243,9 @@ List<Widget> recorderLibraryToolbarActions(
       child: Text(recorderLibrarySortLabel(t, filter.sort)),
     ),
     DsTooltip(
+      // The button already speaks its own label; the tip is for the
+      // pointer, not a second thing to hear.
+      excludeFromSemantics: true,
       message: t.recorder.openFolder,
       child: DsButton.icon(
         variant: DsButtonVariant.secondary,
@@ -1231,6 +1256,9 @@ List<Widget> recorderLibraryToolbarActions(
       ),
     ),
     DsTooltip(
+      // The button already speaks its own label; the tip is for the
+      // pointer, not a second thing to hear.
+      excludeFromSemantics: true,
       message: t.recorder.refresh,
       child: DsButton.icon(
         variant: DsButtonVariant.secondary,
@@ -1694,6 +1722,9 @@ final class _FileManagerRowState extends ConsumerState<_FileManagerRow> {
                   children: [
                     if (lit && take.playable)
                       DsTooltip(
+                        // The button already speaks its own label; the tip
+                        // is for the pointer, not a second thing to hear.
+                        excludeFromSemantics: true,
                         message: t.recorder.playRecording,
                         child: DsButton.icon(
                           variant: DsButtonVariant.ghost,
@@ -1705,6 +1736,9 @@ final class _FileManagerRowState extends ConsumerState<_FileManagerRow> {
                       ),
                     if (lit)
                       DsTooltip(
+                        // The button already speaks its own label; the tip
+                        // is for the pointer, not a second thing to hear.
+                        excludeFromSemantics: true,
                         message: t.recorder.openFolder,
                         child: DsButton.icon(
                           variant: DsButtonVariant.ghost,
@@ -1857,6 +1891,9 @@ final class _TakeRowMenu extends StatelessWidget {
       semanticLabel: t.common.more,
       align: DsAlign.end,
       builder: (context, controller, _) => DsTooltip(
+        // The pressable already speaks its own label; the tip is for the
+        // pointer, not a second thing to hear.
+        excludeFromSemantics: true,
         message: t.common.more,
         child: DsPressable(
           semanticLabel: t.common.more,

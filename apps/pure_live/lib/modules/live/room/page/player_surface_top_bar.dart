@@ -13,14 +13,14 @@ final class _RoomTitleCaption extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = DsTheme.of(context);
-    final t = context.t;
     final detail = ref.watch(roomProvider.select((room) => room.room));
     if (detail == null) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s12, DsSpace.s8, DsSpace.s12, DsSpace.s8),
       child: PlayerGlassPill(
         child: DsPressable(
-          semanticLabel: t.room.detailsHint,
+          // No label: the title text is the caption's whole point and merges
+          // into the press (the identity bar's rule about card labels).
           onPressed: () => unawaited(showRoomDetails(context)),
           builder: (context, states, _) => Container(
             constraints: const BoxConstraints(maxWidth: 420),
@@ -283,7 +283,9 @@ final class _AnchorFollowChip extends ConsumerWidget {
           spacing: DsSpace.s6,
           children: [
             DsPressable(
-              semanticLabel: t.room.detailsHint,
+              // No label here: a label makes DsPressable exclude the whole
+              // subtree (the identity bar's rule), and the anchor name this
+              // chip shows is the very thing a screen reader should say.
               onPressed: () {
                 onWake();
                 unawaited(showRoomDetails(context));
@@ -418,6 +420,21 @@ final class _TopToolCluster extends ConsumerWidget {
     final tv = PlayerBarTier.tvOf(context);
     final task = roomRecordingTaskOf(ref.watch(recordingTasksProvider).tasks, room.room);
     final recording = task?.state == RecordingTaskState.recording;
+    // A take that is queued or finishing is not "nothing running": the word
+    // the recorder centre shows travels here too, and a joining take takes
+    // the press away — starting again now would answer a question the
+    // viewer did not ask (the mini window's same rule, so no form of the
+    // chrome invites a second take mid-join).
+    final pending = recording ? null : task;
+    final pendingDisplay = pending == null ? null : RecordingDisplayState.of(pending);
+    final pendingWord = pendingDisplay == null || !pendingDisplay.showsOnBar
+        ? null
+        : pendingDisplay.word(
+            context,
+            joinPercent: pendingDisplay == RecordingDisplayState.joining && pending!.postProcessingProgress >= 0
+                ? (pending.postProcessingProgress.clamp(0.0, 1.0) * 100).round()
+                : null,
+          );
     final presentation = ref.watch(roomPresentationProvider);
     final pipInWindow = presentation == PresentationMode.pip;
     final pipAvailable = room.handle != null && ref.read(roomPresentationProvider.notifier).pipAvailable;
@@ -467,7 +484,9 @@ final class _TopToolCluster extends ConsumerWidget {
           );
         },
       );
-      return DsTooltip(message: label, child: pressable);
+      // The pressable already speaks its own label; the tip is for the
+      // pointer, not a second thing to hear.
+      return DsTooltip(excludeFromSemantics: true, message: label, child: pressable);
     }
 
     return PlayerGlassPill(
@@ -499,6 +518,15 @@ final class _TopToolCluster extends ConsumerWidget {
               // Locked, the mark is all this chip is: the stop lives behind
               // the unlock, the same word the picture's own pill keeps.
               onStop: locked ? null : () => unawaited(toggleRoomRecording(context, ref)),
+            )
+          else if (pendingWord != null)
+            RecordingIndicator(
+              startedAt: null,
+              showTimer: !narrow,
+              word: pendingWord,
+              label: context.t.room.record,
+              // A take mid-join has nothing to press (the mini window's
+              // rule): no stop verb is passed, so the word alone shows.
             )
           else
             chip(
@@ -689,25 +717,29 @@ final class _ImmersiveCapsuleState extends ConsumerState<_ImmersiveCapsule> {
                   // The window fullscreen keeps none: its caption above is
                   // the door.
                   if (widget.showBack)
-                    DsPressable(
-                      semanticLabel: t.common.back,
-                      onPressed: () {
-                        widget.onWake();
-                        widget.onBack();
-                      },
-                      builder: (context, states, _) {
-                        final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
-                        return Container(
-                          width: 28,
-                          height: 28,
-                          alignment: Alignment.center,
-                          decoration: DsBoxDecoration(
-                            color: lit ? _onVideoHover : null,
-                            borderRadius: BorderRadius.circular(DsRadii.pill),
-                          ),
-                          child: const DsIcon(DsIcons.arrowLeft, size: 16, color: _onVideo),
-                        );
-                      },
+                    DsTooltip(
+                      message: t.common.back,
+                      excludeFromSemantics: true,
+                      child: DsPressable(
+                        semanticLabel: t.common.back,
+                        onPressed: () {
+                          widget.onWake();
+                          widget.onBack();
+                        },
+                        builder: (context, states, _) {
+                          final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+                          return Container(
+                            width: 28,
+                            height: 28,
+                            alignment: Alignment.center,
+                            decoration: DsBoxDecoration(
+                              color: lit ? _onVideoHover : null,
+                              borderRadius: BorderRadius.circular(DsRadii.pill),
+                            ),
+                            child: const DsIcon(DsIcons.arrowLeft, size: 16, color: _onVideo),
+                          );
+                        },
+                      ),
                     ),
                   // The identity half is a label, not a door: no tap, no
                   // details sheet — the anchor's facts stay where they are.
@@ -719,70 +751,84 @@ final class _ImmersiveCapsuleState extends ConsumerState<_ImmersiveCapsule> {
                   ),
                   // The follow verb rides the capsule: in the immersive shapes
                   // it is the only follow surface, the column being gone.
-                  DsPressable(
-                    semanticLabel: followed ? t.room.unfollow : t.room.follow,
-                    onPressed: () {
-                      widget.onWake();
-                      unawaited(toggleRoomFollow(context, ref));
-                    },
-                    builder: (context, states, _) {
-                      final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
-                      const ink = OnVideoColors.foreground;
-                      return Container(
-                        padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: DsSpace.s4),
-                        decoration: BoxDecoration(
-                          // The shared follow language: accent and the
-                          // heart-plus for the invitation, glass and a
-                          // hairline once kept.
-                          color: followed ? OnVideoColors.inkHover : colors.accent,
-                          borderRadius: BorderRadius.circular(DsRadii.pill),
-                          border: Border.all(
-                            color: lit
-                                ? OnVideoColors.foreground.withValues(alpha: 0.6)
-                                : followed
-                                ? OnVideoColors.edge
-                                : OnVideoColors.clear,
-                            width: 1.5,
+                  // Dense folds the word away, and the fold is where the
+                  // pointer needs the tip.
+                  DsTooltip(
+                    message: followed ? t.room.unfollow : t.room.follow,
+                    excludeFromSemantics: true,
+                    child: DsPressable(
+                      semanticLabel: followed ? t.room.unfollow : t.room.follow,
+                      onPressed: () {
+                        widget.onWake();
+                        unawaited(toggleRoomFollow(context, ref));
+                      },
+                      builder: (context, states, _) {
+                        final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+                        const ink = OnVideoColors.foreground;
+                        return Container(
+                          padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: DsSpace.s4),
+                          decoration: BoxDecoration(
+                            // The shared follow language: accent and the
+                            // heart-plus for the invitation, glass and a
+                            // hairline once kept.
+                            color: followed ? OnVideoColors.inkHover : colors.accent,
+                            borderRadius: BorderRadius.circular(DsRadii.pill),
+                            border: Border.all(
+                              color: lit
+                                  ? OnVideoColors.foreground.withValues(alpha: 0.6)
+                                  : followed
+                                  ? OnVideoColors.edge
+                                  : OnVideoColors.clear,
+                              width: 1.5,
+                            ),
                           ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: DsSpace.s4,
-                          children: [
-                            DsIcon(followed ? DsIcons.heart : DsIcons.heartPlus, size: theme.sizes.iconXs, color: ink),
-                            if (!widget.dense)
-                              Text(
-                                followed ? t.room.unfollow : t.room.follow,
-                                style: theme.typography.caption.copyWith(color: ink, fontWeight: FontWeight.w600),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: DsSpace.s4,
+                            children: [
+                              DsIcon(
+                                followed ? DsIcons.heart : DsIcons.heartPlus,
+                                size: theme.sizes.iconXs,
+                                color: ink,
                               ),
-                          ],
-                        ),
-                      );
-                    },
+                              if (!widget.dense)
+                                Text(
+                                  followed ? t.room.unfollow : t.room.follow,
+                                  style: theme.typography.caption.copyWith(color: ink, fontWeight: FontWeight.w600),
+                                ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
                   ),
                   // The facts' door: one press opens the room's details
                   // sheet outright — the viewer asked for the room, not for
                   // a second layer to read first.
                   if (!widget.dense)
-                    DsPressable(
-                      semanticLabel: t.room.detailsHint,
-                      onPressed: () {
-                        widget.onWake();
-                        unawaited(showRoomDetails(context));
-                      },
-                      builder: (context, states, _) {
-                        final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
-                        return Container(
-                          width: theme.sizes.sm,
-                          height: theme.sizes.sm,
-                          alignment: Alignment.center,
-                          decoration: DsBoxDecoration(
-                            color: lit ? _onVideoHover : null,
-                            borderRadius: theme.radii.controlCorners(null, theme.sizes.sm),
-                          ),
-                          child: const DsIcon(DsIcons.info, size: 14, color: _onVideoMuted),
-                        );
-                      },
+                    DsTooltip(
+                      message: t.room.detailsHint,
+                      excludeFromSemantics: true,
+                      child: DsPressable(
+                        semanticLabel: t.room.detailsHint,
+                        onPressed: () {
+                          widget.onWake();
+                          unawaited(showRoomDetails(context));
+                        },
+                        builder: (context, states, _) {
+                          final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+                          return Container(
+                            width: theme.sizes.sm,
+                            height: theme.sizes.sm,
+                            alignment: Alignment.center,
+                            decoration: DsBoxDecoration(
+                              color: lit ? _onVideoHover : null,
+                              borderRadius: theme.radii.controlCorners(null, theme.sizes.sm),
+                            ),
+                            child: const DsIcon(DsIcons.info, size: 14, color: _onVideoMuted),
+                          );
+                        },
+                      ),
                     ),
                 ],
               ),

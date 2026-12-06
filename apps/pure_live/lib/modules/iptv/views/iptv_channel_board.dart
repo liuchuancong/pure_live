@@ -225,6 +225,9 @@ final class _IptvCompactChannelBarState extends ConsumerState<IptvCompactChannel
                     ),
                     if (compactActions)
                       DsTooltip(
+                        // The button already speaks its own label; the tip
+                        // is for the pointer, not a second thing to hear.
+                        excludeFromSemantics: true,
                         message: t.iptv.guideTitle,
                         child: DsButton.icon(
                           variant: widget.guideOpen ? DsButtonVariant.primary : DsButtonVariant.secondary,

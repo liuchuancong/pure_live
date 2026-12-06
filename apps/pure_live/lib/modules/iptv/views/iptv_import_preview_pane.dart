@@ -808,7 +808,9 @@ final class _Busy extends StatelessWidget {
         children: [
           const DsSpinner(style: DsSpinnerStyle(size: 28)),
           Text(label, style: theme.typography.body.copyWith(color: colors.textMuted)),
-          const SizedBox(width: 240, child: DsProgressBar()),
+          // Capped, not fixed: a desktop window narrower than the cap must
+          // shrink the bar, not overflow the column.
+          ConstrainedBox(constraints: const BoxConstraints(maxWidth: 240), child: const DsProgressBar()),
         ],
       ),
     );

@@ -139,6 +139,9 @@ final class RoomIdentityBar extends ConsumerWidget {
                 spacing: 1,
                 children: [
                   DsTooltip(
+                    // The text already speaks its own label; the tip is for
+                    // the pointer, not a second thing to hear.
+                    excludeFromSemantics: true,
                     message: primaryTitle,
                     child: Text(
                       primaryTitle,
