@@ -154,11 +154,37 @@ final class _PagedCardGridState<T> extends State<PagedCardGrid<T>> {
   /// The page the wide pager was asked for.
   int _asked = 1;
 
+  /// Whether the kept page has been read back from the storage bucket: the
+  /// first dependencies pass seeds [_asked] from the feed's slot, so a tab
+  /// switch away and back lands on the page the viewer left, not page 1
+  /// under a restored mid-page scroll offset (a mixed state — pixels of
+  /// page 3, pager of page 1).
+  bool _seededPage = false;
+
   /// The grid's controller while the caller passes none: a fresh page starts
   /// at its head whatever controller the grid ends up on.
   final ScrollController _ownScroll = ScrollController();
 
   bool _turningPage = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_seededPage || widget.key == null) return;
+    _seededPage = true;
+    final saved = PageStorage.maybeOf(context)?.readState(context, identifier: widget.key);
+    if (saved is int && saved >= 1) _asked = saved;
+  }
+
+  /// Files the shown page under the grid's own key in the same bucket the
+  /// kept scroll offset rides: one slot per feed, restored on the next
+  /// mount. A keyless grid stays anonymous — nothing to file under, and a
+  /// shared slot would leak one feed's page into another.
+  void _keepPage() {
+    final key = widget.key;
+    if (key == null) return;
+    PageStorage.maybeOf(context)?.writeState(context, _asked, identifier: key);
+  }
 
   @override
   void dispose() {
@@ -199,6 +225,7 @@ final class _PagedCardGridState<T> extends State<PagedCardGrid<T>> {
     }
     if (!mounted) return;
     setState(() => _asked = next);
+    _keepPage();
     _jumpToTop();
   }
 

@@ -120,8 +120,12 @@ final class _FollowTagPickerState extends ConsumerState<_FollowTagPicker> {
         showDsToast(context: context, title: t.favorites.tagExists);
         return true;
       }
-      _field.clear();
-      return await _join(tag.id);
+      // The typed name survives a failed join: the danger toast tells the
+      // viewer the join refused, so emptying the field would make them retype
+      // what never landed.
+      final joined = await _join(tag.id);
+      if (joined) _field.clear();
+      return joined;
     });
   }
 

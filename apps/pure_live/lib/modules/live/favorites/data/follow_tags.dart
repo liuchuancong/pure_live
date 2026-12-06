@@ -155,12 +155,11 @@ final class FollowTagsController extends Notifier<List<FollowTag>> {
       // the next launch's list against the session's.
       state = previous;
       rethrow;
-    } finally {
-      // The in-memory follows lose the dead id even when the write threw:
-      // skipping the strip would leave the orphan id riding in the snapshot,
-      // and a later successful setTags would write it back to disk.
-      await ref.read(followsProvider.notifier).stripTag(id);
     }
+    // The rooms lose the dead id only once the removal landed: on the
+    // reverted path the tag survived, so its membership is still the rooms'
+    // own record — stripping there would empty a tag that never left.
+    await ref.read(followsProvider.notifier).stripTag(id);
   }
 
   /// Moves the item at [from] to [to] in the list's order (the favorites'

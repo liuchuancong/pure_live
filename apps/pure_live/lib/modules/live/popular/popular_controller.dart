@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show StreamSubscription, Timer, unawaited;
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show listEquals;
@@ -165,13 +165,15 @@ final class PopularCatalogController extends Notifier<Map<String, PopularFeedSta
   Future<void> refresh(String platform) => _refresh(platform);
 
   /// [refresh] behind the running-walk refusal, answering whether the
-  /// reload went out — the head button, the resume path and the feed's
-  /// retry share this one guard, so a refusal added here cannot be
-  /// forgotten on any of them. The caller resets its scroll only on true.
+  /// reload went out and landed — the head button, the resume path and the
+  /// feed's retry share this one guard, so a refusal added here cannot be
+  /// forgotten on any of them. The caller resets its scroll only on true:
+  /// a failed refresh kept the old catalogue, and a yank to its head would
+  /// move the viewer for nothing (the failure path's own promise).
   Future<bool> refreshIfIdle(String platform) async {
     if (feedOf(platform).loading) return false;
-    await refresh(platform);
-    return true;
+    final failure = await _refresh(platform);
+    return failure == null;
   }
 
   /// The platforms whose error bar's failure came from a refresh (a pull,
@@ -235,9 +237,13 @@ final class PopularCatalogController extends Notifier<Map<String, PopularFeedSta
 
   /// Builds a fresh catalogue from page 1. A failure keeps whatever the
   /// feed showed before; an empty feed then shows the error itself.
-  Future<void> _refresh(String platform) async {
+  /// Answers that verdict — null when the catalogue was rebuilt whole, so
+  /// the caller knows the jump-to-head is over new content, not the same
+  /// rooms re-shown (a yank for nothing).
+  Future<LiveSiteError?> _refresh(String platform) async {
     final current = feedOf(platform);
-    if (current.loading) return;
+    // A refused refresh moved nothing: no verdict, no jump owed.
+    if (current.loading) return null;
     // One display page is one of the platform's own windows, so the pager
     // and the walk agree on the size without a viewer setting it.
     final pageSize = roomFeedRequestSize(platform);
@@ -254,7 +260,7 @@ final class PopularCatalogController extends Notifier<Map<String, PopularFeedSta
           error: LiveSiteError.unsupported(siteId: platform, message: kNoDiscoveryCapability),
         ),
       };
-      return;
+      return LiveSiteError.unsupported(siteId: platform, message: kNoDiscoveryCapability);
     }
     final walk = RoomWalk(
       fetch: (request) => discovery.getRecommendedRooms(request: request),
@@ -298,7 +304,7 @@ final class PopularCatalogController extends Notifier<Map<String, PopularFeedSta
       target: pageSize,
       onProgress: () => publish(loading: true, hasMore: walk.hasMore),
     );
-    if (!ref.mounted) return;
+    if (!ref.mounted) return null;
     // The entry went in before the ask (the loading step above) and no
     // path removes one, so it is there when the answer lands.
     if (failure != null) {
@@ -310,9 +316,10 @@ final class PopularCatalogController extends Notifier<Map<String, PopularFeedSta
       // the rooms still on screen. The bar's retry re-asks the refresh.
       _refreshFailures.add(platform);
       state = {...state, platform: _with(state[platform]!, loading: false, error: failure)};
-      return;
+      return failure;
     }
     publish(loading: false, hasMore: walk.hasMore);
+    return null;
   }
 
   /// Fetches from the platform's walk until [target] rooms are held, then
@@ -444,8 +451,44 @@ final popularCatalogProvider = NotifierProvider<PopularCatalogController, Map<St
 /// The popular page's shown platform, remembered across visits under
 /// `browse.popular.site`; the first platform when never chosen.
 final class PopularSiteController extends Notifier<String> {
+  /// The key the shown platform lives under.
+  static const String key = 'browse.popular.site';
+
+  StreamSubscription<Set<String>>? _subscription;
+
+  /// The read after a restore, settled like the vod shelf's — one read
+  /// shortly after a burst of writes instead of one per broadcast.
+  Timer? _reload;
+
   @override
   String build() {
+    // A restored backup writes the key straight into the preference store;
+    // a controller still holding its pre-restore platform would stamp that
+    // back on the next select (the vod shelf's own rule).
+    _subscription = StoragePrefs.watch().listen(
+      (keys) {
+        if (!keys.contains(key)) return;
+        _reload?.cancel();
+        _reload = Timer(const Duration(milliseconds: 800), () {
+          if (ref.mounted) state = _resolve();
+        });
+      },
+      onError: (Object _) {
+        // A watch stream that dies leaves the choice on its last read; the
+        // next select rewrites it whole.
+      },
+    );
+    ref.onDispose(() {
+      unawaited(_subscription?.cancel() ?? Future<void>.value());
+      _reload?.cancel();
+    });
+    return _resolve();
+  }
+
+  /// The platform a fresh controller opens on, and the one a restored
+  /// backup puts back: the stored choice when the catalogue can still show
+  /// it, else the settings' preferred platform, else the first.
+  String _resolve() {
     final stored = _readStored();
     final ids = ref.read(popularCatalogProvider.notifier).platformIds();
     if (stored != null && ids.contains(stored)) return stored;
@@ -457,7 +500,7 @@ final class PopularSiteController extends Notifier<String> {
 
   static String? _readStored() {
     try {
-      return StoragePrefs.getString('browse.popular.site');
+      return StoragePrefs.getString(key);
     } on Object {
       return null;
     }
@@ -472,7 +515,7 @@ final class PopularSiteController extends Notifier<String> {
   /// Writes the choice through; a preference, a closed store loses it.
   static Future<void> _persist(String id) async {
     try {
-      await StoragePrefs.setString('browse.popular.site', id);
+      await StoragePrefs.setString(key, id);
     } on Object {
       // The page still shows the choice; only the memory of it is lost.
     }

@@ -734,6 +734,10 @@ final class _FollowedAreas extends ConsumerWidget {
           child: KeyedSubtree(
             key: const PageStorageKey('areas-followed'),
             child: PagedCardGrid<LiveArea>(
+              // The shelf's own slot: the grid files its pager page under it
+              // next to the kept scroll offset, so flipping views restores
+              // page and place together (the catalogue grid's same rule).
+              key: const ValueKey('areas-followed'),
               items: followed.areas,
               pageSize: _areaPageSize,
               hasMore: false,

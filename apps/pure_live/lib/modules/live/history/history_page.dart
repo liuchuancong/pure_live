@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show Timer, unawaited;
 import 'dart:math' as math;
 
 import 'package:custom_refresh_indicator/custom_refresh_indicator.dart' show CustomRefreshIndicator;
@@ -79,6 +79,7 @@ final class _HistoryPageState extends ConsumerState<HistoryPage> {
     // post-frame take catches one handed as the page arrives.
     ref.listenManual(historySearchHandoffProvider, (_, _) => _takeHandoff());
     WidgetsBinding.instance.addPostFrameCallback((_) => _takeHandoff());
+    _armMidnightTick();
   }
 
   /// Moves the handed word into the filter (the days stay as they are).
@@ -461,8 +462,27 @@ final class _HistoryPageState extends ConsumerState<HistoryPage> {
   /// Clears every condition; every record shows again.
   void _resetFilter() => _setFilter((query: '', from: null, to: null));
 
+  /// Fires when the local day turns: the day sections and the corner
+  /// clock cut against a fresh `now`, so a window parked on the page over
+  /// midnight stops calling last night's records "today" (a page whose
+  /// organizing idea is the day cannot read a day behind).
+  Timer? _midnightTick;
+
+  /// Arms the next day-turn tick.
+  void _armMidnightTick() {
+    _midnightTick?.cancel();
+    final now = DateTime.now();
+    final next = DateTime(now.year, now.month, now.day + 1);
+    _midnightTick = Timer(next.difference(now), () {
+      if (!mounted) return;
+      setState(() {});
+      _armMidnightTick();
+    });
+  }
+
   @override
   void dispose() {
+    _midnightTick?.cancel();
     _scroll.dispose();
     super.dispose();
   }
@@ -579,7 +599,14 @@ final class _HistoryPageState extends ConsumerState<HistoryPage> {
         final limits = ref.read(historyLimitProvider.notifier);
         final history = ref.read(historyProvider.notifier);
         await limits.setLimit(limit);
-        await history.trimTo(limit);
+        // A skipped trim is a failed save's visible half: a repository that
+        // never opened writes nothing, and a success toast over that reads
+        // as the save landing — so the skip throws into the dialog's own
+        // failure path (the cap preference still rides; the next watch
+        // record re-trims).
+        if (!await history.trimTo(limit)) {
+          throw StateError('history repository never opened');
+        }
       },
     );
     if (!mounted || saved == null) return;

@@ -1,3 +1,4 @@
+import 'dart:async' show StreamSubscription, Timer, unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
 
 import 'package:desen_ui/desen_ui.dart';
@@ -40,8 +41,38 @@ final class SearchExcludedController extends Notifier<Set<String>> {
   /// The stored key.
   static const String key = 'search.allExcluded';
 
+  StreamSubscription<Set<String>>? _subscription;
+
+  /// The read after a restore, settled like the vod shelf's — one read
+  /// shortly after a burst of writes instead of one per broadcast.
+  Timer? _reload;
+
   @override
   Set<String> build() {
+    // A restored backup writes the key straight into the preference store;
+    // a controller still holding its pre-restore set would stamp that back
+    // flat on the next scope save (the vod shelf's own rule).
+    _subscription = StoragePrefs.watch().listen(
+      (keys) {
+        if (!keys.contains(key)) return;
+        _reload?.cancel();
+        _reload = Timer(const Duration(milliseconds: 800), () {
+          if (ref.mounted) state = _read();
+        });
+      },
+      onError: (Object _) {
+        // A watch stream that dies leaves the set on its last read; the
+        // next save rewrites it whole.
+      },
+    );
+    ref.onDispose(() {
+      unawaited(_subscription?.cancel() ?? Future<void>.value());
+      _reload?.cancel();
+    });
+    return _read();
+  }
+
+  Set<String> _read() {
     try {
       final raw = StoragePrefs.getString(key);
       if (raw == null || raw.isEmpty) return const <String>{};
@@ -223,6 +254,10 @@ final class _SearchScopePanelState extends State<_SearchScopePanel> {
               description: Text(searchCoverageShortText(t, SearchCapabilities.of(site.manifest.id))),
               trailing: DsCheckbox(
                 value: !_excluded.contains(site.manifest.id),
+                // The row's title is a sibling node, not the checkbox's: a
+                // screen reader on the checkbox announces only the state
+                // unless the platform's name rides along.
+                semanticLabel: localizedSiteName(site),
                 // The last chosen platform cannot be left out.
                 onChanged: _chosen == 1 && !_excluded.contains(site.manifest.id)
                     ? null

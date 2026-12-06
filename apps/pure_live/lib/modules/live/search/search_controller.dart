@@ -1,4 +1,4 @@
-import 'dart:async' show TimeoutException, unawaited;
+import 'dart:async' show StreamSubscription, TimeoutException, Timer, unawaited;
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -776,18 +776,38 @@ const String kSearchAllPlatforms = 'all';
 /// The search page's shown scope, remembered under `browse.search.site`;
 /// every platform ("all") until the viewer narrows it.
 final class SearchSiteController extends Notifier<String> {
+  /// The key the scope lives under.
+  static const String key = 'browse.search.site';
+
+  StreamSubscription<Set<String>>? _subscription;
+
+  /// The read after a restore, settled like the vod shelf's — one read
+  /// shortly after a burst of writes instead of one per broadcast.
+  Timer? _reload;
+
   @override
   String build() {
-    try {
-      final stored = StoragePrefs.getString('browse.search.site');
-      if (stored != null &&
-          (stored == kSearchAllPlatforms || ref.read(sitesProvider).all.any((site) => site.manifest.id == stored))) {
-        return stored;
-      }
-    } on Object {
-      // Storage never opened: the default stands.
-    }
-    return kSearchAllPlatforms;
+    // A restored backup writes the key straight into the preference store;
+    // a controller still holding its pre-restore scope would stamp that
+    // back flat on the next scope move (the vod shelf's own rule).
+    _subscription = StoragePrefs.watch().listen(
+      (keys) {
+        if (!keys.contains(key)) return;
+        _reload?.cancel();
+        _reload = Timer(const Duration(milliseconds: 800), () {
+          if (ref.mounted) state = persisted;
+        });
+      },
+      onError: (Object _) {
+        // A watch stream that dies leaves the scope on its last read; the
+        // next move rewrites it whole.
+      },
+    );
+    ref.onDispose(() {
+      unawaited(_subscription?.cancel() ?? Future<void>.value());
+      _reload?.cancel();
+    });
+    return persisted;
   }
 
   /// The scope the stored preference names — the value a restart opens on,
@@ -845,10 +865,43 @@ final class SearchHistoryController extends Notifier<List<String>> {
   /// The longest word kept; longer share texts are cut, not refused.
   static const int maxLength = 200;
 
+  /// The key the history lives under.
+  static const String key = 'search.history';
+
+  StreamSubscription<Set<String>>? _subscription;
+
+  /// The read after a restore, settled like the vod shelf's — one read
+  /// shortly after a burst of writes instead of one per broadcast.
+  Timer? _reload;
+
   @override
   List<String> build() {
+    // A restored backup writes the key straight into the preference store;
+    // a controller still holding its pre-restore list would stamp that
+    // back flat on the next commit (the vod shelf's own rule).
+    _subscription = StoragePrefs.watch().listen(
+      (keys) {
+        if (!keys.contains(key)) return;
+        _reload?.cancel();
+        _reload = Timer(const Duration(milliseconds: 800), () {
+          if (ref.mounted) state = _read();
+        });
+      },
+      onError: (Object _) {
+        // A watch stream that dies leaves the history on its last read;
+        // the next commit rewrites it whole.
+      },
+    );
+    ref.onDispose(() {
+      unawaited(_subscription?.cancel() ?? Future<void>.value());
+      _reload?.cancel();
+    });
+    return _read();
+  }
+
+  List<String> _read() {
     try {
-      return _clean(StoragePrefs.getStringList('search.history') ?? const <String>[]);
+      return _clean(StoragePrefs.getStringList(key) ?? const <String>[]);
     } on Object {
       return const [];
     }

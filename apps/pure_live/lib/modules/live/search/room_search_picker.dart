@@ -102,6 +102,18 @@ final class _RoomSearchPickerPanelState extends ConsumerState<_RoomSearchPickerP
     unawaited(ref.read(searchProvider.notifier).search(_field.text, target: LiveSearchTarget.rooms));
   }
 
+  /// The field's submit: a blank word refuses here, not in the controller —
+  /// `search('')` is the controller's "clear everything", so an OK on an
+  /// empty field would wipe the live hits and paint "no results" over an
+  /// ask that never ran (the search page's own submit runs the same gate).
+  void _submit(String word) {
+    if (word.trim().isEmpty) {
+      showDsToast(context: context, title: context.t.search.inputRequired);
+      return;
+    }
+    unawaited(ref.read(searchProvider.notifier).search(word, target: LiveSearchTarget.rooms));
+  }
+
   String _platformName(String id) {
     if (id == kSearchAllPlatforms) return context.t.search.scopeAll;
     final site = ref.read(sitesProvider).getById(id);
@@ -166,16 +178,14 @@ final class _RoomSearchPickerPanelState extends ConsumerState<_RoomSearchPickerP
               autofocus: true,
               placeholder: t.common.searchHint,
               semanticLabel: t.common.searchHint,
-              onSubmitted: (word) =>
-                  unawaited(ref.read(searchProvider.notifier).search(word, target: LiveSearchTarget.rooms)),
+              onSubmitted: _submit,
             )
           else
             DsSearchField(
               controller: _field,
               autofocus: true,
               placeholder: t.common.searchHint,
-              onSubmitted: (word) =>
-                  unawaited(ref.read(searchProvider.notifier).search(word, target: LiveSearchTarget.rooms)),
+              onSubmitted: _submit,
             ),
           PlatformTabRow(
             platforms: platforms,

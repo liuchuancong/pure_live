@@ -35,8 +35,10 @@ final class HistoryRepository {
   List<(LiveRoom, DateTime)> entries() {
     final ordered = _newestFirst(store.entries.entries.toList());
     return [
-      for (final (entry, _) in ordered)
-        if (_roomOf(entry.value) case final room?) (room, _watchedAt(entry.value).toLocal()),
+      // The sort already parsed each row's moment; re-reading it here would
+      // decode the same JSON a second time for nothing.
+      for (final (entry, _, watchedAt) in ordered)
+        if (_roomOf(entry.value) case final room?) (room, watchedAt.toLocal()),
     ];
   }
 
@@ -121,7 +123,7 @@ final class HistoryRepository {
   Future<void> _trim(int limit) async {
     if (limit <= 0) return;
     final ordered = _newestFirst(store.entries.entries.toList());
-    final excess = [for (final (entry, _) in ordered.skip(limit)) entry.key];
+    final excess = [for (final (entry, _, _) in ordered.skip(limit)) entry.key];
     if (excess.isNotEmpty) await store.deleteAll(excess);
   }
 
@@ -129,10 +131,14 @@ final class HistoryRepository {
   /// insertion order. `List.sort` is not stable — two records written
   /// inside one clock tick would otherwise trade places between reads,
   /// and the page would shuffle them on every rebuild — so the insertion
-  /// index rides along as the tie-break and the order is a fact.
-  static List<(MapEntry<String, Object?>, int)> _newestFirst(List<MapEntry<String, Object?>> records) =>
-      [for (final (index, entry) in records.indexed) (entry, index)]..sort((a, b) {
-        final byTime = _watchedAt(b.$1.value).compareTo(_watchedAt(a.$1.value));
+  /// index rides along as the tie-break and the order is a fact. Each
+  /// row's moment is parsed once before the sort: a comparator that
+  /// decoded both sides on every comparison would re-read the whole file
+  /// n·log n times per call (and this runs on every store event, on the
+  /// UI isolate).
+  static List<(MapEntry<String, Object?>, int, DateTime)> _newestFirst(List<MapEntry<String, Object?>> records) =>
+      [for (final (index, entry) in records.indexed) (entry, index, _watchedAt(entry.value))]..sort((a, b) {
+        final byTime = b.$3.compareTo(a.$3);
         return byTime != 0 ? byTime : a.$2.compareTo(b.$2);
       });
 
@@ -260,10 +266,14 @@ class HistoryController extends Notifier<HistoryState> {
 
   /// Applies the cap the settings chose right away (the limit dialog's
   /// save): a lowered cap must not wait for the next watch to take effect.
-  Future<void> trimTo(int limit) async {
+  /// Answers whether the trim wrote: a repository that never opened skips
+  /// it silently, and the dialog's save must speak of that skip instead of
+  /// letting the page toast a success over nothing written.
+  Future<bool> trimTo(int limit) async {
     final repository = ref.read(historyRepositoryProvider).value;
-    if (repository == null) return;
+    if (repository == null) return false;
     await repository.trim(limit: limit);
+    return true;
   }
 
   /// Re-reads [rooms] through each platform's refresh capability, keeping

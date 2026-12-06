@@ -583,6 +583,11 @@ final class _InlineSearchFeedState extends ConsumerState<_InlineSearchFeed> {
   /// The desktop page shown, a local slice of the accumulated results.
   int _page = 1;
 
+  /// The page just asked for while its fill runs (the browse feed's
+  /// `_askedPage`): the pill would otherwise sit on the old number for the
+  /// whole request. Nulled when the turn lands or the search re-runs.
+  int? _askedPage;
+
   /// The size the page number is measured in: search stays on the server's
   /// own window, so a display page is one request's worth of rooms.
   final int _pageSize = searchRequestSize;
@@ -614,6 +619,7 @@ final class _InlineSearchFeedState extends ConsumerState<_InlineSearchFeed> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.query != widget.query || oldWidget.platform != widget.platform) {
       _page = 1;
+      _askedPage = null;
       _epoch++;
       WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_run()));
     }
@@ -623,6 +629,9 @@ final class _InlineSearchFeedState extends ConsumerState<_InlineSearchFeed> {
   Future<void> _run() async {
     if (!mounted) return;
     final epoch = ++_epoch;
+    // A fresh search restarts at page 1: an in-flight turn's optimism must
+    // not pin the pill on a page the new results never reach.
+    if (_askedPage != null) setState(() => _askedPage = null);
     // The browsed platform names the scope for this word only: a passing
     // feed must not rewrite the viewer's own stored search scope. Rooms are
     // pinned the same way — the grid below shows room cards, so the search
@@ -747,15 +756,21 @@ final class _InlineSearchFeedState extends ConsumerState<_InlineSearchFeed> {
       error: searchFailureText(t, search.error),
       // The retry restarts the search at page 1, so the feed's cursor must
       // follow: left on a page the fresh results never reach, the grid
-      // would slice page 1's rooms into an empty "no results" page.
+      // would slice page 1's rooms into an empty "no results" page. The
+      // jump also overwrites the stored offset, or the skeleton's detach
+      // would hand the re-attached grid the pre-retry position back — the
+      // fresh results must read from their head (the browse feed's
+      // _ensurePage lands the same way).
       onRetry: () {
         if (_page != 1) setState(() => _page = 1);
+        if (_scroll.hasClients) _scroll.jumpTo(0);
         unawaited(ref.read(searchProvider.notifier).retry());
       },
       // The pull runs the same ask as the retry (the browse feed above
       // pulls to refresh; without it the results had no re-ask at all).
       onRefresh: () async {
         if (_page != 1) setState(() => _page = 1);
+        if (_scroll.hasClients) _scroll.jumpTo(0);
         await ref.read(searchProvider.notifier).retry();
       },
       // The endless list says when the next page failed over rooms still
@@ -768,7 +783,10 @@ final class _InlineSearchFeedState extends ConsumerState<_InlineSearchFeed> {
     );
     if (!wide) return grid;
     final last = roomLastPage(search.rooms.length, pageSize);
-    final shown = search.hasMore ? page : math.min(page, last);
+    // The pill moves to the page just asked for while it loads (the browse
+    // feed's rule above): the stored page still names what the grid holds,
+    // and a fill can take several requests.
+    final shown = _askedPage ?? (search.hasMore ? page : math.min(page, last));
     final pages = roomPageCount(
       page: shown,
       roomCount: search.rooms.length,
@@ -800,8 +818,13 @@ final class _InlineSearchFeedState extends ConsumerState<_InlineSearchFeed> {
                   // in between): the live state answers here, so a refused ask
                   // does not pin the old page's grid to its head.
                   if (ref.read(searchProvider).loading) return;
+                  setState(() => _askedPage = next);
                   if (_scroll.hasClients) _scroll.jumpTo(0);
-                  unawaited(_showPage(next, pageSize));
+                  unawaited(
+                    _showPage(next, pageSize).whenComplete(() {
+                      if (mounted) setState(() => _askedPage = null);
+                    }),
+                  );
                 },
               ),
             ),

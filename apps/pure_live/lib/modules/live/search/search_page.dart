@@ -195,14 +195,17 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
     // instead of walking every resolver again — the second walk costs up
     // to the parse budget before the word's own results start. An ask
     // still running, or a transient verdict that may turn around next
-    // time, keeps the re-ask below.
+    // time, keeps the re-ask below. A blank shared state (a reset from
+    // another surface, a run superseded mid-walk) is no verdict at all —
+    // only the walk's own unsupported answer counts, or a transient ask
+    // would be skipped and the address filed into the history unheard.
     final tool = ref.read(linkToolProvider);
     final settledNoRoom =
         link != null &&
         link == _checkedLink &&
         !tool.resolving &&
         _resolvedLinkRoom == null &&
-        (tool.failure == null || tool.failure == LinkToolFailure.unsupported);
+        tool.failure == LinkToolFailure.unsupported;
     if (!settledNoRoom && link != null && await _openLink(link, seq)) return;
     if (!mounted || seq != _submitSeq) return;
     // A link whose ask failed (timeout, network trouble — the tools could
@@ -356,10 +359,26 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
                   ? _TargetSegments(targets: targets, selected: search.target, onChanged: switchTarget)
                   : null;
               if (narrow) {
+                // The verb flips the shown target's own shapes: the areas
+                // results answer to the areas tile/row preference, not the
+                // rooms one, so a narrow window keeps its own entry (the
+                // areas page's narrow head carries the same verb).
+                final areaLayout = search.target == LiveSearchTarget.areas ? ref.watch(areaLayoutProvider) : null;
                 return PageHeadActionsScope(
                   owner: NavigationItem.search,
                   actions: [
-                    layoutHeadVerb(context, ref),
+                    if (areaLayout == null)
+                      layoutHeadVerb(context, ref)
+                    else
+                      HeadVerb(
+                        icon: areaLayout == AreaCardLayout.tile ? DsIcons.layoutGrid : DsIcons.layoutList,
+                        label: context.t.common.layout,
+                        onPressed: () => unawaited(
+                          ref
+                              .read(areaLayoutProvider.notifier)
+                              .set(areaLayout == AreaCardLayout.tile ? AreaCardLayout.row : AreaCardLayout.tile),
+                        ),
+                      ),
                     if (platforms.isNotEmpty)
                       HeadVerb(
                         icon: DsIcons.earth,
