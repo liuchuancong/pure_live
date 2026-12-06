@@ -286,6 +286,9 @@ final class _FavoritesPageState extends ConsumerState<FavoritesPage> with Widget
       }
       // The feed's own skeleton: the same measure the real wall takes, so
       // the rooms' arrival only fills the tiles (the grid measures itself).
+      // The wall's browse spacing included — a skeleton at the grid's own
+      // defaults would lay different gaps and reflow every tile on arrival
+      // (the history page's skeleton keeps the same parity).
       return CardGrid<LiveRoom>(
         items: const [],
         layout: layout,
@@ -293,6 +296,8 @@ final class _FavoritesPageState extends ConsumerState<FavoritesPage> with Widget
         // The follows rows carry their tags, so the list is a line taller
         // than a plain room row.
         listMainAxisExtent: kRoomCardListTagsHeight,
+        crossSpacing: browse.crossSpacing,
+        mainSpacing: browse.mainSpacing,
         isLoading: true,
         itemBuilder: (_, _) => const SizedBox.shrink(),
       );

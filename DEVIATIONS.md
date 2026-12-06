@@ -3,6 +3,20 @@
 > 规则：涉及金额、权限、数据一致性、数据迁移、业务规则变更的问题只记录、不自动修改；
 > 或经判断属刻意设计、改动收益低于风险的事项，留待人工决策。
 
+## 2026-12-07 轮次 B（第十五循环）：开播提醒正文无名字变体缺一条（只记录）
+
+1. **`liveAlertBodyOf` 的空名字清洗只认 `{name} · `、`{name} `、`{name}` 三种形状——中文模板 `{name} 正在 {platform} 直播` 走 `{name} ` 臂剥出「正在 huya 直播」：主播名未知时通知正文以动词开头、无主语，不成句（标题有 `liveAlertFallbackTitle` 兜底，正文没有对应兜底）**
+   - 位置：`apps/pure_live/lib/modules/live/favorites/alerts/live_alert_watch.dart:18-23`
+     （`liveAlertBodyOf`；消费点 `contentOf` :76 与应用内海报 `live_alerts.dart:467`）；模板源
+     `t.settings.liveAlertNotificationBody`（zh-CN 生成件 :9663 形状 `{name} 正在 {platform} 直播`）。
+   - 现象：关注行的 `name` 未知（抓取失败/平台不给）时，开播提醒正文缺主语；英文模板同理剥成
+     「is live on huya」。功能不坏，文案破损。
+   - 未自动修改的原因：正修=给 `LiveAlertTexts` 增加「无名字正文模板」变体（新 slang 键 zh+en +
+     选择逻辑镜像标题的 fallback 路径），但该 typedef 经 `LiveAlertWatch.toJson` 的
+     `texts:{body, fallback}` **序列化进跨表面共享的 watch 文件**（`live_alert_watch.json`，应用侧与
+     后台检查 isolate 双读双写）——改形状属持久化状态文件 schema 变更，需容错读端（旧文件缺新字段）、
+     双写端同步与版本判定，涉数据一致性敏感区，留人工裁决。
+
 ## 2026-12-06 轮次 E（第十四循环）：bilimusic 下载文件命名无身份键一条（只记录）
 
 1. **下载文件名 = `UP - 标题`（多 P 加 P 序号），不含 bvid/cid——两个不同稿件的同名词干共享同一路径：后完成的覆盖先完成的成品，且 `offlineFirst` 默认开时 `localPathFor` 按「词干+后缀」匹配把 B 稿的文件静默当成 A 歌播出**

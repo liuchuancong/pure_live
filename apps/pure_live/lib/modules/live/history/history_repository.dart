@@ -184,9 +184,16 @@ final class HistoryRepository {
   };
 }
 
+/// How long a namespace may take to open before the wait is declared: the
+/// open is normally a few milliseconds. A failure surfaces as the future's
+/// error instead of hanging the page forever (the follows repository's own
+/// timeout — this file's own "a store that never opens throws" comments
+/// need the wait to be bounded to hold).
+const Duration _storeOpenTimeout = Duration(seconds: 8);
+
 /// The history repository (one namespace, one process).
 final historyRepositoryProvider = FutureProvider<HistoryRepository>((ref) async {
-  final store = await StorageStores.instance.openStore('history');
+  final store = await StorageStores.instance.openStore('history').timeout(_storeOpenTimeout);
   return HistoryRepository(store);
 });
 

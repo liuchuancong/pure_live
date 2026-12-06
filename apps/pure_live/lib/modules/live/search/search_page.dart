@@ -687,6 +687,8 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
           child: _SearchResults(
             search: view,
             targets: targets,
+            sort: _sort,
+            includeOffline: _includeOffline,
             unsupportedCoverage: scope == kSearchAllPlatforms
                 ? null
                 : searchCoverageText(context.t, SearchCapabilities.of(scope), _platformName(scope)),
@@ -1347,6 +1349,8 @@ final class _SearchResults extends ConsumerWidget {
   const _SearchResults({
     required this.search,
     required this.targets,
+    required this.sort,
+    required this.includeOffline,
     required this.hasHiddenOffline,
     required this.onShowOffline,
     this.unsupportedCoverage,
@@ -1357,6 +1361,15 @@ final class _SearchResults extends ConsumerWidget {
 
   /// The targets the site searches; empty when it cannot search at all.
   final List<LiveSearchTarget> targets;
+
+  /// The sort the results are re-ranked by (part of the storage slot: it
+  /// reorders the same answers, so a change lays a fresh slot instead of
+  /// holding an offset into a list that now reads differently).
+  final _SearchSort sort;
+
+  /// Whether offline hits stay in the list (part of the storage slot with
+  /// [sort] for the same reason — turning it off shrinks the answers).
+  final bool includeOffline;
 
   /// What the chosen platform finds, said in its own words; the generic
   /// sentence when null (the "all" scope cannot be unsupported).
@@ -1372,10 +1385,11 @@ final class _SearchResults extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
     final anchorRooms = ref.watch(anchorRoomsProvider);
-    // The grids file their page numbers under this slot: target, scope and
-    // word together — a new word or scope lays a fresh slot, so a view
-    // returned to never inherits another result set's page (the vod
-    // search's slot rule). A keyless grid stays anonymous.
+    // The grids file their page numbers under this slot: target, scope,
+    // word, sort and offline filter together — any of them laying a fresh
+    // reading of the same answers lays a fresh slot, so a view returned to
+    // never inherits another result set's page (the vod search's slot
+    // rule). A keyless grid stays anonymous.
     final scope = ref.watch(searchSiteIdProvider);
     final empty = search.rooms.isEmpty && search.anchors.isEmpty && search.areas.isEmpty;
     if (search.query.isEmpty) {
@@ -1445,10 +1459,10 @@ final class _SearchResults extends ConsumerWidget {
     return switch (search.target) {
       LiveSearchTarget.rooms => _RoomResults(
         search: search,
-        storageKey: PageStorageKey('search-rooms-$scope-${search.query}'),
+        storageKey: PageStorageKey('search-rooms-$scope-${search.query}-${sort.name}-$includeOffline'),
       ),
       LiveSearchTarget.anchors => _ListResults(
-        storageKey: PageStorageKey('search-anchors-$scope-${search.query}'),
+        storageKey: PageStorageKey('search-anchors-$scope-${search.query}-${sort.name}-$includeOffline'),
         items: search.anchors,
         itemBuilder: (context, item) {
           final anchor = item as LiveAnchor;
@@ -1472,7 +1486,7 @@ final class _SearchResults extends ConsumerWidget {
       ),
       LiveSearchTarget.areas => _AreaResults(
         search: search,
-        storageKey: PageStorageKey('search-areas-$scope-${search.query}'),
+        storageKey: PageStorageKey('search-areas-$scope-${search.query}-${sort.name}-$includeOffline'),
       ),
     };
   }

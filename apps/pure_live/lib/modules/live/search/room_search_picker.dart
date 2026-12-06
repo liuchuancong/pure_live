@@ -258,7 +258,13 @@ final class _RoomSearchPickerPanelState extends ConsumerState<_RoomSearchPickerP
               mainSpacing: settings.mainSpacing,
               padding: const EdgeInsets.fromLTRB(DsSpace.s4, DsSpace.s4, DsSpace.s4, DsSpace.s16),
               error: mine ? failureText : null,
-              onRetry: () => unawaited(ref.read(searchProvider.notifier).retry(target: LiveSearchTarget.rooms)),
+              // An unsupported verdict is deterministic — nothing left
+              // capable answers this scope — so a retry would just re-run
+              // the ask into the same sentence (the search results' own
+              // error card keeps the same rule).
+              onRetry: search.error is LiveSiteUnsupported
+                  ? null
+                  : () => unawaited(ref.read(searchProvider.notifier).retry(target: LiveSearchTarget.rooms)),
               emptyIcon: DsIcons.searchX,
               emptyTitle: t.search.noResultsTitle,
               itemBuilder: cardFor,

@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show Timer, unawaited;
 import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
@@ -626,6 +626,10 @@ final class _InlineSearchFeedState extends ConsumerState<_InlineSearchFeed> {
   /// lands: the stale turn must not move the new search's page number.
   int _epoch = 0;
 
+  /// The scope controller this feed pinned (captured while alive: the
+  /// dispose restore cannot read a notifier through a torn-down ref).
+  SearchSiteController? _scopeNotifier;
+
   @override
   void initState() {
     super.initState();
@@ -636,6 +640,18 @@ final class _InlineSearchFeedState extends ConsumerState<_InlineSearchFeed> {
 
   @override
   void dispose() {
+    // The pinned scope goes back to the viewer's stored choice, the room
+    // picker's own restore: moving provider state is refused during
+    // teardown, so the restore waits for the next frame. It puts back the
+    // *persisted* choice — a transient another passing surface left
+    // showing must not be what the search page opens on.
+    final scope = _scopeNotifier;
+    if (scope != null) {
+      Timer.run(() {
+        final stored = scope.persisted;
+        if (scope.selected != stored) scope.showTransient(stored);
+      });
+    }
     _scroll.dispose();
     super.dispose();
   }
@@ -663,7 +679,9 @@ final class _InlineSearchFeedState extends ConsumerState<_InlineSearchFeed> {
     // pinned the same way — the grid below shows room cards, so the search
     // page's remembered tab (streamers, areas) must not decide what an
     // embedded feed runs.
-    ref.read(searchSiteIdProvider.notifier).showTransient(widget.platform);
+    final scope = ref.read(searchSiteIdProvider.notifier);
+    _scopeNotifier = scope;
+    scope.showTransient(widget.platform);
     await ref.read(searchProvider.notifier).search(widget.query, target: LiveSearchTarget.rooms);
     if (!mounted || epoch != _epoch) return;
     await _ensurePage(epoch);
