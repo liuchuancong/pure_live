@@ -174,6 +174,29 @@ final class PopularCatalogController extends Notifier<Map<String, PopularFeedSta
     return true;
   }
 
+  /// The platforms whose error bar's failure came from a refresh (a pull,
+  /// the head button, a resume) rather than a continuation: the bar's retry
+  /// routes each to its own ask — a refresh can always re-run, while a
+  /// continuation continues or re-presents the page (the exhausted feed's
+  /// loadMore refuses outright, and the wide page's early exit only clears).
+  final Set<String> _refreshFailures = {};
+
+  /// The error bar's retry over kept rooms. Answers true when it re-ran
+  /// the refresh — the caller resets its scroll, like [refreshIfIdle]'s
+  /// callers do. A refresh failure re-runs the refresh (the pull's own
+  /// ask; a walk always answers, however the feed ended); a continuation
+  /// failure keeps the in-place ask the load failure was built for: the
+  /// narrow walk appends, the wide page re-presents its page.
+  Future<bool> retryError(String platform, {required bool wide}) async {
+    if (_refreshFailures.remove(platform)) return await refreshIfIdle(platform);
+    if (wide) {
+      await loadPage(platform, feedOf(platform).page);
+    } else {
+      await loadMore(platform);
+    }
+    return false;
+  }
+
   /// Loads at least one more room for the phone's endless list. A chunk is
   /// shown whole: the platform's own window decides its size.
   Future<void> loadMore(String platform) async {
@@ -202,6 +225,9 @@ final class PopularCatalogController extends Notifier<Map<String, PopularFeedSta
       // hang under a retry that can never answer (the narrow layout's retry
       // clears through [_fill] already).
       state = {...state, platform: _with(feed, page: shown, clearError: true)};
+      // The banner is gone; its origin (refresh or continuation) is no
+      // longer on the books either.
+      _refreshFailures.remove(platform);
       return;
     }
     await _fill(platform, target: target, page: page, pageSize: feed.pageSize);
@@ -217,6 +243,8 @@ final class PopularCatalogController extends Notifier<Map<String, PopularFeedSta
     final pageSize = roomFeedRequestSize(platform);
     final discovery = ref.read(sitesProvider).getById(platform)?.capability<LiveDiscoveryProvider>();
     if (discovery == null) {
+      // The refresh's own verdict: the bar's retry re-asks the refresh.
+      _refreshFailures.add(platform);
       state = {
         ...state,
         platform: _with(
@@ -231,10 +259,14 @@ final class PopularCatalogController extends Notifier<Map<String, PopularFeedSta
     final walk = RoomWalk(
       fetch: (request) => discovery.getRecommendedRooms(request: request),
       pageSize: roomFeedRequestSize(platform),
+      siteId: platform,
     );
     final rooms = <LiveRoom>[];
     final seen = <String>{};
     state = {...state, platform: _with(current, loading: true, clearError: true)};
+    // A refresh is running: whatever the bar showed belongs to the past
+    // ask. A failure below re-books the refresh origin itself.
+    _refreshFailures.remove(platform);
     // The whole fetched catalogue publishes through the discovery filter,
     // so a settings change re-shows hidden rooms without another request.
     void publish({required bool loading, required bool hasMore}) {
@@ -275,7 +307,8 @@ final class PopularCatalogController extends Notifier<Map<String, PopularFeedSta
       // together); when none did, the old catalogue, its walk and its dedupe
       // set stay untouched — writing the empty fresh list over them would
       // kill the endless list's continuation and desync the catalogue from
-      // the rooms still on screen.
+      // the rooms still on screen. The bar's retry re-asks the refresh.
+      _refreshFailures.add(platform);
       state = {...state, platform: _with(state[platform]!, loading: false, error: failure)};
       return;
     }
@@ -303,10 +336,14 @@ final class PopularCatalogController extends Notifier<Map<String, PopularFeedSta
     final walk = _walks[platform] ??= RoomWalk(
       fetch: (request) => discovery.getRecommendedRooms(request: request),
       pageSize: roomFeedRequestSize(platform),
+      siteId: platform,
     );
     final seen = _seen[platform] ??= {for (final room in _accumulated(platform)) room.identityKey};
     final rooms = [..._accumulated(platform)];
     state = {...state, platform: _with(current, loading: true, clearError: true, pageSize: pageSize)};
+    // A continuation is running: the bar's next verdict belongs to the
+    // fill, whatever it is (the refresh marker stops here).
+    _refreshFailures.remove(platform);
     // Each fetched page lands at once: a later failure keeps the rooms and
     // the walk stays on the page that failed, so nothing is stranded.
     void publishProgress() {

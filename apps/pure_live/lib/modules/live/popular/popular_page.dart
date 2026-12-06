@@ -293,6 +293,20 @@ final class _PlatformFeedState extends ConsumerState<_PlatformFeed> {
   /// otherwise sit on the old number for the whole load.
   int? _askedPage;
 
+  /// The error bar's retry over kept rooms, routed by the failure's origin
+  /// (the controller's marker): a refresh failure re-runs the refresh and
+  /// its scroll reset — a walk always answers, however the feed ended —
+  /// while a continuation failure keeps the in-place ask (the narrow walk
+  /// appends, the wide page re-presents), the shape the load-failure retry
+  /// was built for.
+  Future<void> _retryError({required bool wide}) async {
+    final reloaded = await ref.read(popularCatalogProvider.notifier).retryError(widget.platform, wide: wide);
+    if (!reloaded || !mounted) return;
+    final scroller = widget.scrollController;
+    if (scroller == null || !scroller.hasClients) return;
+    scroller.jumpTo(0);
+  }
+
   /// The feed's reload (the error bar's retry, the web fallback's): the
   /// refreshed catalogue restarts at its first page, so the scroll goes
   /// with it — the same reset the head button's refresh makes.
@@ -424,14 +438,12 @@ final class _PlatformFeedState extends ConsumerState<_PlatformFeed> {
             },
       error: _feedFailureText(t, state.error),
       // The bar's retry matches where the failure sat: an empty catalogue
-      // restarts whole, but a failure under rooms continues where the walk
-      // stopped — the same in-place ask the scroll's own retry makes —
-      // instead of throwing the accumulated wall and the reading position
-      // away for one failed page.
-      onRetry: state.rooms.isEmpty
-          ? _refresh
-          : () =>
-                wide ? unawaited(controller.loadPage(platform, state.page)) : unawaited(controller.loadMore(platform)),
+      // restarts whole; a failure under rooms routes by its origin — a
+      // refresh failure re-runs the refresh (loadMore would refuse an
+      // exhausted walk; the wide pager's early exit would only clear the
+      // banner), a continuation failure continues where the walk stopped —
+      // the same in-place ask the scroll's own retry makes.
+      onRetry: state.rooms.isEmpty ? _refresh : () => unawaited(_retryError(wide: wide)),
       // A pull reloads the first page; a failure keeps the rooms and is
       // explained in the bar over them.
       onRefresh: () => controller.refresh(platform),
@@ -739,6 +751,12 @@ final class _InlineSearchFeedState extends ConsumerState<_InlineSearchFeed> {
       onRetry: () {
         if (_page != 1) setState(() => _page = 1);
         unawaited(ref.read(searchProvider.notifier).retry());
+      },
+      // The pull runs the same ask as the retry (the browse feed above
+      // pulls to refresh; without it the results had no re-ask at all).
+      onRefresh: () async {
+        if (_page != 1) setState(() => _page = 1);
+        await ref.read(searchProvider.notifier).retry();
       },
       // The endless list says when the next page failed over rooms still
       // standing, like the browse feed above does — silence there reads as

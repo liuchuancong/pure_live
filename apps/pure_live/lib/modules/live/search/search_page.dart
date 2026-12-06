@@ -31,9 +31,10 @@ import 'package:webview_all/webview_all.dart' show WebViewPlatform;
 /// reach honest while bounding the panel's height in a short window.
 const int _maxSuggestionsShown = 5;
 
-/// The order the room/anchor results show in. [smart] keeps the platforms'
-/// merged order; the others sort the received pages locally, so paging
-/// keeps asking the same server pages.
+/// The order the room/anchor results show in. [smart] re-ranks the merged
+/// hits by audience, then followers, then the platforms' own order (live
+/// first under every mode); the others sort the received pages locally, so
+/// paging keeps asking the same server pages.
 enum _SearchSort { smart, platform, audience, followers }
 
 /// The search page (the reference's `SearchPage`): a platform scope above
@@ -188,7 +189,21 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
         return;
       }
     }
-    if (link != null && await _openLink(link, seq)) return;
+    // The typing ask already settled a "not a room" verdict for this very
+    // link (the walk finished without a room, and the verdict names the
+    // link, not the network): submit falls through to the keyword search
+    // instead of walking every resolver again — the second walk costs up
+    // to the parse budget before the word's own results start. An ask
+    // still running, or a transient verdict that may turn around next
+    // time, keeps the re-ask below.
+    final tool = ref.read(linkToolProvider);
+    final settledNoRoom =
+        link != null &&
+        link == _checkedLink &&
+        !tool.resolving &&
+        _resolvedLinkRoom == null &&
+        (tool.failure == null || tool.failure == LinkToolFailure.unsupported);
+    if (!settledNoRoom && link != null && await _openLink(link, seq)) return;
     if (!mounted || seq != _submitSeq) return;
     // A link whose ask failed (timeout, network trouble — the tools could
     // not read it) stops here: committing the address as a keyword would
@@ -616,6 +631,7 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
               ),
               builder: (context, states, _) {
                 final colors = DsTheme.colorsOf(context);
+                final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
                 return Row(
                   children: [
                     DsIcon(DsIcons.info, size: 14, color: colors.accent),
@@ -625,7 +641,8 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
                         _scopeSentence(context, search, scope: scope, platformIds: allPlatformIds, excluded: excluded),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: DsTheme.of(context).typography.caption.copyWith(color: colors.textMuted),
+                        style: DsTheme.of(context).typography.caption
+                            .copyWith(color: lit ? colors.text : colors.textMuted),
                       ),
                     ),
                   ],
@@ -986,7 +1003,15 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
     }
     final chosen = [
       for (final id in platformIds)
-        if (!excluded.contains(id) && SearchCapabilities.of(id).native) id,
+        // The sentence counts what the ask will ask: the adapter's own
+        // target support, the same source the fan-out reads — a target only
+        // some platforms answer (anchors aside, areas most loudly) would
+        // otherwise quote the whole wall while three adapters carry it.
+        if (!excluded.contains(id) &&
+            (search.target == LiveSearchTarget.anchors
+                ? SearchCapabilities.of(id).anchors
+                : ref.read(searchProvider.notifier).supportedTargetsOf(id).contains(search.target)))
+          id,
     ];
     final left = platformIds.length - chosen.length;
     return left > 0
@@ -1057,7 +1082,10 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
       title: context.t.search.linkFailed,
       status: DsStatus.danger,
       actionLabel: context.t.common.retry,
-      onAction: () => unawaited(_openLink(text, seq)),
+      // The retry asks under the live submit seq: a seq captured here would
+      // run a real resolve and then drop the answer at the gate below — a
+      // tap with no visible effect.
+      onAction: () => unawaited(_openLink(text, _submitSeq)),
     );
     return false;
   }
@@ -1094,8 +1122,11 @@ final class _SearchHistory extends ConsumerWidget {
             onPressed: onCleared,
             builder: (context, states, _) => Text(
               context.t.search.clearHistory,
-              style: DsTheme.of(context).typography.caption
-                  .copyWith(color: states.contains(WidgetState.hovered) ? colors.text : colors.textMuted),
+              style: DsTheme.of(context).typography.caption.copyWith(
+                color: states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)
+                    ? colors.text
+                    : colors.textMuted,
+              ),
             ),
           ),
         ],
@@ -1118,7 +1149,9 @@ final class _SearchHistory extends ConsumerWidget {
                 builder: (context, states, _) => DsIcon(
                   DsIcons.x,
                   size: 14,
-                  color: states.contains(WidgetState.hovered) ? colors.text : colors.textSubtle,
+                  color: states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)
+                      ? colors.text
+                      : colors.textSubtle,
                 ),
               ),
             ),
@@ -1374,6 +1407,7 @@ final class _SearchResults extends ConsumerWidget {
         },
         hasMore: search.hasMore,
         loading: search.loading,
+        refreshError: search.anchors.isEmpty ? null : searchFailureText(context.t, search.error),
         // The streamer row is the room card's small row, so it keeps the
         // room row's own height and slices into the rooms list's columns.
         listMainAxisExtent: kRoomCardListDesignHeight,
@@ -1417,6 +1451,10 @@ final class _RoomResults extends ConsumerWidget {
       hasMore: search.hasMore,
       onLoadMore: controller.loadMore,
       onRefresh: controller.retry,
+      // A page that failed over kept rooms explains itself at the grid —
+      // the failure sets hasMore false, so without these words the list
+      // reads as its own end (the inline search's grid runs the same bar).
+      refreshError: search.rooms.isEmpty ? null : searchFailureText(context.t, search.error),
       itemBuilder: cardFor,
     );
   }
@@ -1448,6 +1486,8 @@ final class _AreaResults extends ConsumerWidget {
       hasMore: search.hasMore,
       onLoadMore: controller.loadMore,
       onRefresh: controller.retry,
+      // The rooms grid's rule: a failed page over kept areas speaks.
+      refreshError: search.areas.isEmpty ? null : searchFailureText(context.t, search.error),
       itemBuilder: (context, area) {
         final openable = area.platform.trim().isNotEmpty && area.areaId.trim().isNotEmpty;
         return AreaCard(
@@ -1475,6 +1515,7 @@ final class _ListResults extends ConsumerWidget {
     required this.itemBuilder,
     required this.hasMore,
     required this.loading,
+    this.refreshError,
     this.listMainAxisExtent,
   });
 
@@ -1489,6 +1530,11 @@ final class _ListResults extends ConsumerWidget {
 
   /// Whether a page is loading now.
   final bool loading;
+
+  /// The failure words for a page that died over these kept rows; null
+  /// leaves the list silent, the way an empty list's own error pane speaks
+  /// instead.
+  final String? refreshError;
 
   /// The rows' fixed height; null lets a row measure itself.
   final double? listMainAxisExtent;
@@ -1513,6 +1559,7 @@ final class _ListResults extends ConsumerWidget {
       isLoading: loading,
       onLoadMore: controller.loadMore,
       onRefresh: controller.retry,
+      refreshError: refreshError,
       itemBuilder: itemBuilder,
     );
   }

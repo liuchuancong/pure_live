@@ -3,6 +3,21 @@
 > 规则：涉及金额、权限、数据一致性、数据迁移、业务规则变更的问题只记录、不自动修改；
 > 或经判断属刻意设计、改动收益低于风险的事项，留待人工决策。
 
+## 2026-12-06 轮次 B（第十一循环）：favorites 标签写回竞态一处（只记录）
+
+1. **`setTags`/`stripTag` 以 watch 流镜像快照整行写回，可回滚并发 refresh 刚合并进店的新状态**
+   - 位置：`apps/pure_live/lib/modules/live/favorites/data/follow_repository.dart:265-298`
+     （`setTags` 取 `state.rooms` 镜像行 `repository.add(updated)` 整行替换；`stripTag` 同型；
+     `LiveRoom.mergedWith` 不合并 local 以外的字段）。
+   - 现象：自动刷新（`refreshRooms`/开播提醒检查的 `mergeAll`）并发落店、watch 事件尚未送达
+     镜像的窗口期内做标签勾选/移除，会把刚合并的「已下播/新标题/新观众数」回滚成快照旧值。
+     窗口为单个 watch 事件派发周期，后果是旧角标/旧标题且下一次刷新自愈，不丢数据；第十循环
+     已给两条路径补 `contains` 门（防更严重的「取关被快照复活」），此为残留面。
+   - 未自动修改的原因：属数据一致性敏感区。若修，最小改动是 `setTags` 先 `store.get(key)`
+     解析当前行作为 rebuild 基底（repository 需新暴露单行读取接口），而非换 merge 语义
+     （`mergedWith` 的字段优先级会把 tagIds 之外的字段也搅进来）——接口形状变更，留人工裁决
+     「单事件窗口的旧角标自愈 vs 新增仓库接口」是否值得动。
+
 ## 2026-12-06 轮次 A（第十一循环）：music sync 合并一处（只记录）
 
 1. **`_mergeUserLists` 的 `locationUpdateTime` 比较方向与自书文档/行内注释相悖——歌单排序合并收敛到旧侧且盖旧时间戳**

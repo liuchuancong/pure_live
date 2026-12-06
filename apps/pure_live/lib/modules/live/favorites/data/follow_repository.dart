@@ -173,7 +173,13 @@ class FollowsController extends Notifier<FollowsState> {
         unawaited(_subscription?.cancel() ?? Future<void>.value());
         _subscribed = value;
         _subscription = value.watch().listen(
-          (_) => _refresh(value),
+          (event) {
+            // The data path keeps the same gate the error path has: the
+            // cancel above is only promised once its future settles, so a
+            // retired store's in-flight event can still arrive here — it
+            // must not speak for the store this build subscribed to.
+            if (identical(value, _subscribed)) _refresh(value);
+          },
           onError: (Object error, StackTrace _) {
             // The plain watch stream adds no errors today, but a retired
             // store's last words must not fault the mirror at all — the

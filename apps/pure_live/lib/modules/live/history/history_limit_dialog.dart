@@ -5,6 +5,7 @@ import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:flutter/widgets.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/tv/tv_input_field.dart';
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 /// Asks for the history cap, the number of watch records the history keeps;
@@ -165,12 +166,18 @@ final class _HistoryLimitDialogState extends State<HistoryLimitDialog> {
           DsField(
             label: Text(t.history.limitCustomLabel),
             errorText: _invalid ? t.history.limitInvalid : null,
-            child: DsTextField(
+            // The TV shape, like the filter panel's field above: a live
+            // field under the focus eats the remote's arrow keys for caret
+            // moves and traps the dialog. The digit gate and the number
+            // pad ride along; `_customChanged`/`_save` still parse and
+            // refuse anything that slips past.
+            child: TvInputField(
               controller: _custom,
               enabled: !_saving,
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               placeholder: t.history.limitCustomHint,
+              semanticLabel: t.history.limitCustomLabel,
               onChanged: _customChanged,
               onSubmitted: (_) => unawaited(_save()),
             ),

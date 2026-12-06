@@ -30,7 +30,8 @@ const Set<String> overseasSearchPlatforms = {
   'steambroadcast',
   '17live',
   'kick',
-  'sixroom',
+  // sixroom (v.6.cn) answers from the mainland: grouping it overseas would
+  // tell viewers a reachable site usually fails without a proxy.
 };
 
 /// The platforms the viewer leaves out of the search's "all", persisted as a

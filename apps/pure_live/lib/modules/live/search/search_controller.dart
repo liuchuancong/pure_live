@@ -502,9 +502,18 @@ final class SearchController extends Notifier<SearchState> {
   }) async {
     final visible = ref.read(sitesDisplayProvider.notifier).visibleIds();
     final excluded = ref.read(searchExcludedProvider);
+    // The same audience the page counts: a retired platform is not asked,
+    // and a platform whose answers need the native TLS channel waits until
+    // this host has one — without the gate every "all" ask on a host
+    // without the channel fails the same platform forever, and the banner
+    // names a site the scope panel cannot even offer for removal.
+    final nativeTls = ref.read(nativeTlsPlatformsProvider);
     final all = <({LiveSite site, LiveSearchProvider capability})>[
       for (final site in ref.read(sitesProvider).all)
-        if (visible.contains(site.manifest.id) && !excluded.contains(site.manifest.id))
+        if (visible.contains(site.manifest.id) &&
+            !SiteFacts.isRetired(site.manifest.id) &&
+            !excluded.contains(site.manifest.id) &&
+            (!SiteFacts.requiresNativeTls.contains(site.manifest.id) || nativeTls.contains(site.manifest.id)))
           if (site.capability<LiveSearchProvider>() case final capability?)
             if (capability.supportedTargets.contains(target)) (site: site, capability: capability),
     ];

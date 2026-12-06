@@ -109,9 +109,12 @@ final class _FollowTagPickerState extends ConsumerState<_FollowTagPicker> {
       // The name is taken: this picker is the join surface, so the room
       // lands on the existing tag instead — refusing with words only would
       // break the block's own one-step promise (name it, room follows it).
+      // The lookup compares the name [add] kept — its clip, not the paste —
+      // or a paste past the limit would miss the very tag it clipped into.
+      final kept = FollowTagsController.clip(word, kFollowTagNameMaxLength);
       tag ??= [
         for (final candidate in ref.read(followTagsProvider))
-          if (candidate.name.toLowerCase() == word.toLowerCase()) candidate,
+          if (candidate.name.toLowerCase() == kept.toLowerCase()) candidate,
       ].firstOrNull;
       if (tag == null) {
         showDsToast(context: context, title: t.favorites.tagExists);

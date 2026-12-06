@@ -1,3 +1,4 @@
+import 'dart:async' show StreamSubscription, Timer, unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,8 +25,40 @@ const String _tagsKey = 'follow.tags';
 /// follow, so no room keeps pointing at a tag the picker no longer offers.
 /// The list's own order is the order the favorites' tag strip shows.
 final class FollowTagsController extends Notifier<List<FollowTag>> {
+  StreamSubscription<Set<String>>? _subscription;
+
+  /// The read after a write, settled like the vod shelf's watch — one read
+  /// shortly after a burst of broadcasts instead of one per event.
+  Timer? _reload;
+
   @override
   List<FollowTag> build() {
+    // The library follows the store, not its own writes: a restored backup
+    // lands in `follow.tags` behind this provider's back, and a library
+    // still holding its pre-restore snapshot would stamp the restored tags
+    // flat on the next add/rename/move (the vod shelf's watch rule).
+    _subscription = StoragePrefs.watch().listen(
+      (keys) {
+        if (!keys.contains(_tagsKey)) return;
+        _reload?.cancel();
+        _reload = Timer(const Duration(milliseconds: 800), () {
+          if (ref.mounted) state = _read();
+        });
+      },
+      onError: (Object _) {
+        // A watch stream that dies leaves the library on its last read; the
+        // next launch's read brings it back.
+      },
+    );
+    ref.onDispose(() {
+      unawaited(_subscription?.cancel() ?? Future<void>.value());
+      _reload?.cancel();
+    });
+    return _read();
+  }
+
+  /// The tags on disk, corrupted rows dropped one field at a time.
+  static List<FollowTag> _read() {
     try {
       final raw = StoragePrefs.getString(_tagsKey);
       if (raw == null || raw.trim().isEmpty) return const [];
@@ -60,12 +93,12 @@ final class FollowTagsController extends Notifier<List<FollowTag>> {
   /// Adds [raw] with an optional note as a tag; null when the name is blank
   /// or already present.
   Future<FollowTag?> add(String raw, {String description = ''}) async {
-    final name = _clip(raw.trim(), kFollowTagNameMaxLength);
+    final name = clip(raw.trim(), kFollowTagNameMaxLength);
     if (name.isEmpty || !nameUsable(name)) return null;
     final tag = (
       id: 'tag-${DateTime.now().microsecondsSinceEpoch}',
       name: name,
-      description: _clip(description.trim(), kFollowTagDescriptionMaxLength),
+      description: clip(description.trim(), kFollowTagDescriptionMaxLength),
     );
     final previous = state;
     state = [...state, tag];
@@ -84,14 +117,14 @@ final class FollowTagsController extends Notifier<List<FollowTag>> {
   /// Renames the tag behind [id], replacing its note; false when the tag is
   /// gone or the name is refused (blank, or another tag's).
   Future<bool> rename(String id, {required String name, String description = ''}) async {
-    final clean = _clip(name.trim(), kFollowTagNameMaxLength);
+    final clean = clip(name.trim(), kFollowTagNameMaxLength);
     if (clean.isEmpty || !nameUsable(clean, excludingId: id)) return false;
     if (!state.any((tag) => tag.id == id)) return false;
     final previous = state;
     state = [
       for (final tag in state)
         if (tag.id == id)
-          (id: id, name: clean, description: _clip(description.trim(), kFollowTagDescriptionMaxLength))
+          (id: id, name: clean, description: clip(description.trim(), kFollowTagDescriptionMaxLength))
         else
           tag,
     ];
@@ -163,7 +196,9 @@ final class FollowTagsController extends Notifier<List<FollowTag>> {
   }
 
   /// Drops a tag name that is too long, rather than refusing a paste.
-  static String _clip(String value, int maxLength) =>
+  /// Shared with the picker's "existing tag" lookup, which must compare the
+  /// name [add] would have kept, not the paste itself.
+  static String clip(String value, int maxLength) =>
       value.runes.length <= maxLength ? value : String.fromCharCodes(value.runes.take(maxLength));
 
   /// Persists the list. The await is part of the write: a failed store put

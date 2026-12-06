@@ -154,6 +154,7 @@ final class AreaRoomsController extends Notifier<AreaRoomsState?> {
     final walk = RoomWalk(
       fetch: (request) => capability.getAreaRooms(area: current.area, request: request),
       pageSize: areaRequestSize(current.site.manifest.id),
+      siteId: current.site.manifest.id,
     );
     final rooms = <LiveRoom>[];
     final seen = <String>{};
@@ -209,6 +210,7 @@ final class AreaRoomsController extends Notifier<AreaRoomsState?> {
     final walk = _walk ??= RoomWalk(
       fetch: (request) => capability.getAreaRooms(area: current.area, request: request),
       pageSize: areaRequestSize(current.site.manifest.id),
+      siteId: current.site.manifest.id,
     );
     final seen = _seen.isEmpty ? {for (final room in _fullRooms) room.identityKey} : _seen;
     final rooms = [..._fullRooms];

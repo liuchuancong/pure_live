@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:fpdart/fpdart.dart' show Either, right;
+import 'package:fpdart/fpdart.dart' show Either, left, right;
 import 'package:live_sites/live_sites.dart';
 
 /// The rooms one recommendations request asks [platform] for.
@@ -46,13 +46,19 @@ const int searchRequestSize = 30;
 /// [pageSize] is fixed for the walk's life.
 final class RoomWalk {
   /// Starts at the platform's first page with [pageSize] rooms per request.
-  RoomWalk({required this.fetch, required this.pageSize});
+  RoomWalk({required this.fetch, required this.pageSize, this.siteId});
 
   /// Asks one page; the caller's capability call.
   final Future<Either<LiveSiteError, LivePage<LiveRoom>>> Function(LivePageRequest request) fetch;
 
   /// Rooms per request; never the viewer's display page size.
   final int pageSize;
+
+  /// The platform the walk walks, for naming a fetch that escaped the
+  /// adapter's Either contract as an error instead of letting it fly
+  /// through — every other ask path (the search fan-out, the follow
+  /// refresh) defends at its own call site; this is the walk's one.
+  final String? siteId;
 
   int _page = 1;
   String? _cursor;
@@ -74,7 +80,16 @@ final class RoomWalk {
   /// again; [seen] is only written when the page arrived.
   Future<Either<LiveSiteError, List<LiveRoom>>> next(Set<String> seen) async {
     if (_ended) return right(const []);
-    final answer = await fetch(LivePageRequest.of(page: _page, pageSize: pageSize, cursor: _cursor));
+    // A throw here would fly over every caller's Either handling and leave
+    // its loading flag lit forever (the walk sits inside the feed's await):
+    // the adapters' contract is "errors come back left", and one that
+    // breaks it lands here as a network verdict like any other.
+    final Either<LiveSiteError, LivePage<LiveRoom>> answer;
+    try {
+      answer = await fetch(LivePageRequest.of(page: _page, pageSize: pageSize, cursor: _cursor));
+    } on Object catch (error) {
+      return left(LiveSiteError.network(siteId: siteId ?? '', message: '$error', cause: error));
+    }
     return answer.map((page) {
       _page++;
       final next = page.nextCursor;

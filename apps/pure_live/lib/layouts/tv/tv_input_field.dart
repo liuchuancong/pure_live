@@ -1,5 +1,5 @@
 import 'package:desen_ui/desen_ui.dart';
-import 'package:flutter/services.dart' show KeyEvent, KeyUpEvent, LogicalKeyboardKey;
+import 'package:flutter/services.dart' show KeyEvent, KeyUpEvent, LogicalKeyboardKey, TextInputFormatter, TextInputType;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_platform/live_platform.dart' show FormFactor;
@@ -34,6 +34,9 @@ final class TvInputField extends ConsumerStatefulWidget {
     this.semanticLabel,
     this.focusNode,
     this.autofocus = false,
+    this.enabled = true,
+    this.keyboardType,
+    this.inputFormatters,
     super.key,
   });
 
@@ -67,6 +70,17 @@ final class TvInputField extends ConsumerStatefulWidget {
   /// Takes the keyboard when the page opens, so a page whose whole job is
   /// one field needs no extra walk.
   final bool autofocus;
+
+  /// Whether the field takes an edit at all: false keeps the TV display
+  /// a plain focus stop (OK does not open editing) and disables the
+  /// ordinary field off TV, the way [DsTextField.enabled] does.
+  final bool enabled;
+
+  /// The editing field's keyboard shape (a number pad, say).
+  final TextInputType? keyboardType;
+
+  /// The editing field's character gate (digits only, say).
+  final List<TextInputFormatter>? inputFormatters;
 
   @override
   ConsumerState<TvInputField> createState() => _TvInputFieldState();
@@ -114,6 +128,8 @@ final class _TvInputFieldState extends ConsumerState<TvInputField> {
 
   KeyEventResult _onDisplayKey(FocusNode node, KeyEvent event) {
     if (event is KeyUpEvent || !_isSelect(event.logicalKey)) return KeyEventResult.ignored;
+    // A disabled field stays a focus stop only: OK must not open editing.
+    if (!widget.enabled) return KeyEventResult.handled;
     setState(() => _editing = true);
     return KeyEventResult.handled;
   }
@@ -142,6 +158,9 @@ final class _TvInputFieldState extends ConsumerState<TvInputField> {
           // The kit takes the keyboard itself; the TV branch's display claim
           // below is the same promise.
           autofocus: widget.autofocus,
+          enabled: widget.enabled,
+          keyboardType: widget.keyboardType,
+          inputFormatters: widget.inputFormatters,
         );
       }
       return DsTextField.multiline(
@@ -153,6 +172,9 @@ final class _TvInputFieldState extends ConsumerState<TvInputField> {
         semanticLabel: widget.semanticLabel,
         focusNode: widget.focusNode,
         autofocus: widget.autofocus,
+        enabled: widget.enabled,
+        keyboardType: widget.keyboardType,
+        inputFormatters: widget.inputFormatters,
       );
     }
     final colors = DsTheme.colorsOf(context);
@@ -168,7 +190,7 @@ final class _TvInputFieldState extends ConsumerState<TvInputField> {
           autofocus: widget.autofocus,
           onKeyEvent: _onDisplayKey,
           child: GestureDetector(
-            onTap: () => setState(() => _editing = true),
+            onTap: widget.enabled ? () => setState(() => _editing = true) : null,
             child: Container(
               constraints: BoxConstraints(minHeight: widget.minLines * 24 + DsSpace.s16),
               width: double.infinity,
@@ -210,6 +232,9 @@ final class _TvInputFieldState extends ConsumerState<TvInputField> {
               minLines: widget.minLines,
               maxLines: widget.maxLines,
               semanticLabel: widget.semanticLabel,
+              enabled: widget.enabled,
+              keyboardType: widget.keyboardType,
+              inputFormatters: widget.inputFormatters,
             )
           : DsTextField(
               key: const ValueKey('tv-input-editing'),
@@ -223,6 +248,9 @@ final class _TvInputFieldState extends ConsumerState<TvInputField> {
               },
               placeholder: widget.placeholder,
               semanticLabel: widget.semanticLabel,
+              enabled: widget.enabled,
+              keyboardType: widget.keyboardType,
+              inputFormatters: widget.inputFormatters,
             ),
     );
   }
