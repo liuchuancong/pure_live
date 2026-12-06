@@ -95,7 +95,7 @@ final class HongguoCommentsController extends Notifier<HongguoCommentsState> {
     );
     try {
       final page = await ref.read(hongguoCommentClientProvider).comments(seriesId, episodeVid, state.cursor);
-      if (run != _generation) return;
+      if (!ref.mounted || run != _generation) return;
       state = (
         items: [...state.items, ...page.items],
         total: page.total,
@@ -105,7 +105,7 @@ final class HongguoCommentsController extends Notifier<HongguoCommentsState> {
         error: null,
       );
     } on Object catch (error) {
-      if (run != _generation) return;
+      if (!ref.mounted || run != _generation) return;
       // A page that fails with the list already standing keeps its way
       // forward: the cursor and the next-page button stay, and the panel
       // names the failure beside the rows — one shake must not end the
@@ -206,7 +206,7 @@ final class HongguoDanmakuController extends Notifier<HongguoDanmakuState> {
     state = HongguoDanmakuState(items: state.items, nextMs: start, loading: true);
     try {
       final window = await ref.read(hongguoCommentClientProvider).danmaku(seriesId, episodeVid, start, durationMs);
-      if (run != _generation) return;
+      if (!ref.mounted || run != _generation) return;
       final merged = [...state.items, ...window.items]..sort((a, b) => a.$1.compareTo(b.$1));
       // The client only ever answers a positive next window (the next ask's
       // start, or the episode's own duration); the walk ends when the tick
@@ -214,7 +214,7 @@ final class HongguoDanmakuController extends Notifier<HongguoDanmakuState> {
       // nothing it could fire on.
       state = HongguoDanmakuState(items: merged, nextMs: window.nextMs);
     } on Object catch (error) {
-      if (run != _generation) return;
+      if (!ref.mounted || run != _generation) return;
       state = HongguoDanmakuState(items: state.items, nextMs: start, error: hongguoFailureText(error));
     }
   }
@@ -262,10 +262,10 @@ final class HongguoPublicReviewsController extends Notifier<HongguoPublicReviews
     state = (data: state.data, loading: true, error: null);
     try {
       final data = await ref.read(hongguoPublicReviewsClientProvider).read(seriesId, episodeVid);
-      if (run != _generation) return;
+      if (!ref.mounted || run != _generation) return;
       state = (data: data, loading: false, error: null);
     } on Object catch (error) {
-      if (run != _generation) return;
+      if (!ref.mounted || run != _generation) return;
       state = (data: state.data, loading: false, error: hongguoFailureText(error));
     }
   }
@@ -309,10 +309,10 @@ final class HongguoRelatedController extends Notifier<HongguoRelatedState> {
     state = (items: const [], loading: true, error: null);
     try {
       final items = await ref.read(hongguoRelatedClientProvider).related(seriesId);
-      if (run != _generation) return;
+      if (!ref.mounted || run != _generation) return;
       state = (items: items, loading: false, error: null);
     } on Object catch (error) {
-      if (run != _generation) return;
+      if (!ref.mounted || run != _generation) return;
       state = (items: const [], loading: false, error: hongguoFailureText(error));
     }
   }

@@ -5,10 +5,13 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart' show GoRouterHelper;
+import 'package:live_platform/live_platform.dart' show FormFactor;
 import 'package:pure_live/app/app.dart' show RouteNames, browseLayoutProvider, browseSettingsProvider;
+import 'package:pure_live/app/providers/boot/environment_providers.dart' show platformRuntimeProvider;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_head_actions.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart';
+import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/modules/hongguo/controller/hongguo_account_state.dart';
 import 'package:pure_live/modules/hongguo/controller/hongguo_feeds.dart';
 import 'package:pure_live/modules/hongguo/controller/hongguo_library.dart';
@@ -258,14 +261,25 @@ final class _HomeViewState extends ConsumerState<_HomeView> {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final content = constraints.maxWidth - feedGutter(context).horizontal;
-              // The toolbar's word narrows the loaded shelf in place.
+              // The toolbar's word narrows each display page after the
+              // source's blocks are paged, so an empty filtered page can
+              // still advance to the next source block.
               final filter = ref.watch(inlineFilterProvider(NavigationItem.hongguoHome));
-              final shown = [
-                for (final series in home.items)
-                  if (inlineFilterKeeps(filter, [series.title])) series,
-              ];
               final grid = PagedCardGrid<HongguoSeries>(
-                items: shown,
+                // The key rides the grid itself, not the outer subtree: the
+                // pager's seeding and keep-page both read a PageStorageKey
+                // off the grid's own `widget.key`, so a key on the wrapper
+                // restores the scroll but never the page number — page-3
+                // pixels under a page-1 pager (the vod feed's warning).
+                // Per genre, the rank board's rule: a genre switch lands in
+                // its own bucket instead of inheriting the last genre's
+                // deep page.
+                key: PageStorageKey('hongguo-home-${_genre?.name ?? 'all'}'),
+                // The toolbar's word narrows each display page after the
+                // source's blocks are paged, so an empty filtered page can
+                // still advance to the next source block.
+                itemFilter: (series) => inlineFilterKeeps(filter, [series.title]),
+                items: home.items,
                 layout: ref.watch(browseLayoutProvider),
                 cardExtent: hongguoPosterExtentForWidth(
                   content,
@@ -383,6 +397,7 @@ final class _FindViewState extends ConsumerState<_FindView> {
           error: null,
           selection: const <String, String>{},
           groups: const <HongguoFilterRow>[],
+          read: false,
         );
     final controller = ref.read(hongguoBrowseProvider.notifier);
     if (_heldGenre != _genre) {
@@ -465,14 +480,18 @@ final class _FindViewState extends ConsumerState<_FindView> {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final content = constraints.maxWidth - feedGutter(context).horizontal;
-              // The toolbar's word narrows the loaded shelf in place.
+              // The toolbar's word narrows each display page after the
+              // source's blocks are paged, so an empty filtered page can
+              // still advance to the next source block.
               final filter = ref.watch(inlineFilterProvider(NavigationItem.hongguoFind));
-              final shown = [
-                for (final series in state.items)
-                  if (inlineFilterKeeps(filter, [series.title])) series,
-              ];
               final grid = PagedCardGrid<HongguoSeries>(
-                items: shown,
+                // The grid's own key, the home feed's rule: the wrapper key
+                // alone never restores the pager's page. Per genre, the rank
+                // board's rule: a genre switch lands in its own bucket
+                // instead of inheriting the last genre's deep page.
+                key: PageStorageKey('hongguo-find-${_genre.name}'),
+                itemFilter: (series) => inlineFilterKeeps(filter, [series.title]),
+                items: state.items,
                 layout: ref.watch(browseLayoutProvider),
                 cardExtent: hongguoPosterExtentForWidth(
                   content,
@@ -729,13 +748,19 @@ final class _RankViewState extends ConsumerState<_RankView> {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final content = constraints.maxWidth - feedGutter(context).horizontal;
-              // The toolbar's word narrows the loaded shelf in place.
+              // The toolbar's word narrows the loaded board in place: the
+              // board is a whole-list snapshot with no load-more, so the
+              // pager works on the filtered list directly.
               final filter = ref.watch(inlineFilterProvider(NavigationItem.hongguoRank));
               final shown = [
                 for (final series in rows)
                   if (inlineFilterKeeps(filter, [series.title])) series,
               ];
               final grid = PagedCardGrid<HongguoSeries>(
+                // The grid's own key, per board and topic: a board switch
+                // lands in its own bucket instead of inheriting the last
+                // board's deep page.
+                key: PageStorageKey('hongguo-rank-${_board.name}-$_topic'),
                 items: shown,
                 layout: ref.watch(browseLayoutProvider),
                 cardExtent: hongguoPosterExtentForWidth(
@@ -1144,6 +1169,9 @@ final class _FavoritesViewState extends ConsumerState<_FavoritesView> {
                           if (inlineFilterKeeps(filter, [series.title])) series,
                       ];
                       final grid = PagedCardGrid<HongguoSeries>(
+                        // The grid's own key, per shelf: the local wall and
+                        // the account shelf keep their pages apart.
+                        key: PageStorageKey(local ? 'hongguo-favorites-local' : 'hongguo-favorites-account'),
                         items: shown,
                         // The tick lives on the row's end, so the batch mode draws
                         // the list cut whatever the viewer's wall says.
@@ -1199,8 +1227,16 @@ final class _FavoritesViewState extends ConsumerState<_FavoritesView> {
                                           icon: DsIcons.heartOff,
                                           semanticLabel: t.hongguo.unfavorite,
                                           onPressed: () {
-                                            ref.read(hongguoLibraryProvider.notifier).toggleFavorite(series);
-                                            showDsToast(context: context, title: t.hongguo.favoriteToggleOff);
+                                            // The verb answers what the row
+                                            // became; the toast follows it
+                                            // instead of assuming removal.
+                                            final added = ref
+                                                .read(hongguoLibraryProvider.notifier)
+                                                .toggleFavorite(series);
+                                            showDsToast(
+                                              context: context,
+                                              title: added ? t.hongguo.favoriteToggleOn : t.hongguo.favoriteToggleOff,
+                                            );
                                           },
                                         ),
                                 )
@@ -1210,11 +1246,20 @@ final class _FavoritesViewState extends ConsumerState<_FavoritesView> {
                                   trailing: _IconAction(
                                     icon: DsIcons.heartOff,
                                     semanticLabel: t.hongguo.cloudFavoriteOff,
-                                    onPressed: () => unawaited(
-                                      ref
+                                    // The verb answers whether the cloud took
+                                    // the write; the toast follows it instead
+                                    // of assuming removal (the series head's
+                                    // same verb, both ways).
+                                    onPressed: () => unawaited(() async {
+                                      final ok = await ref
                                           .read(hongguoAccountFavoritesProvider.notifier)
-                                          .setFavorite(series, add: false),
-                                    ),
+                                          .setFavorite(series, add: false);
+                                      if (!context.mounted) return;
+                                      showDsToast(
+                                        context: context,
+                                        title: ok ? t.hongguo.cloudFavoriteOff : t.hongguo.cloudFavoriteSaveFailed,
+                                      );
+                                    }()),
                                   ),
                                 ),
                         ),
@@ -1528,6 +1573,9 @@ final class _HistoryViewState extends ConsumerState<_HistoryView> {
                     if (inlineFilterKeeps(filter, [row.title])) row,
                 ];
                 final grid = PagedCardGrid<HongguoWatchProgress>(
+                  // The grid's own key, per shelf: local and cloud history
+                  // keep their pages apart.
+                  key: PageStorageKey(_account ? 'hongguo-history-account' : 'hongguo-history-local'),
                   items: shown,
                   // The tick lives on the row's end, so the batch mode draws the
                   // list cut whatever the viewer's wall says — the favorites
@@ -1826,6 +1874,9 @@ final class _ReservationsViewState extends ConsumerState<_ReservationsView> {
                         row.series.copyWith(hot: row.series.hot.isNotEmpty ? row.series.hot : row.series.premiere),
                     ];
                     return PagedCardGrid<HongguoSeries>(
+                      // The grid's own key, per tab: the online and waiting
+                      // shelves keep their pages apart.
+                      key: PageStorageKey(_online ? 'hongguo-reservations-online' : 'hongguo-reservations-upcoming'),
                       items: rows,
                       layout: ref.watch(browseLayoutProvider),
                       cardExtent: hongguoPosterExtentForWidth(
@@ -2332,13 +2383,24 @@ final class _SearchViewState extends ConsumerState<_SearchView> {
                     // The other stations' search field: submit asks, the
                     // magnifier names the box — a button beside it was one more
                     // place to look before the words went out.
-                    DsSearchField(
-                      controller: _query,
-                      placeholder: t.hongguo.searchHint,
-                      semanticLabel: t.hongguo.searchHint,
-                      onChanged: controller.suggest,
-                      onSubmitted: (value) => unawaited(controller.search(value, genre: _genre)),
-                    ),
+                    // A TV build swaps in the remote-friendly field: the
+                    // search field would eat the remote's arrows for caret
+                    // moves (the vod search page's rule).
+                    if (ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv)
+                      TvInputField(
+                        controller: _query,
+                        placeholder: t.hongguo.searchHint,
+                        onChanged: controller.suggest,
+                        onSubmitted: (value) => unawaited(controller.search(value, genre: _genre)),
+                      )
+                    else
+                      DsSearchField(
+                        controller: _query,
+                        placeholder: t.hongguo.searchHint,
+                        semanticLabel: t.hongguo.searchHint,
+                        onChanged: controller.suggest,
+                        onSubmitted: (value) => unawaited(controller.search(value, genre: _genre)),
+                      ),
                     // The two chip walls name themselves, or they read as one: the
                     // words the field is asking for, and the words this device
                     // searched before.
@@ -2424,6 +2486,11 @@ final class _SearchViewState extends ConsumerState<_SearchView> {
             builder: (context, constraints) {
               final content = constraints.maxWidth - feedGutter(context).horizontal;
               return PagedCardGrid<HongguoSeries>(
+                // The grid's own key, per query and category: a new question
+                // or a category switch lands in a new bucket instead of
+                // inheriting the last answer's depth, the vod search grid's
+                // shape (the head bar above already takes its own slot).
+                key: PageStorageKey('hongguo-search-${_genre.name}-${state.query}'),
                 items: state.items,
                 layout: ref.watch(browseLayoutProvider),
                 cardExtent: hongguoPosterExtentForWidth(

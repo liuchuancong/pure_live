@@ -10,6 +10,7 @@ import 'dart:io' show Cookie, HttpClient, HttpClientRequest, HttpClientResponse,
 import 'dart:typed_data' show Uint8List;
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:pure_live/l10n/translations.dart';
 
 const String _kBase = 'https://hongguoduanju.com';
 const String _kLoginUa =
@@ -119,7 +120,7 @@ final class HongguoWebLogin {
         // transfer down at once instead of leaving a half-open connection
         // for the server or the platform to collect.
         request.abort();
-        throw const HongguoLoginFailure('连接官网超时，请重试');
+        throw HongguoLoginFailure(t.hongguo.loginConnectTimeout);
       }
       _absorb(response.cookies.map((cookie) => _LoginCookie(cookie.name, cookie.value, _loginCookieExpiresAt(cookie))));
       return (request, response);
@@ -163,16 +164,16 @@ final class HongguoWebLogin {
       // Same rule as the connect timeout: the stalled read's socket goes
       // down with the ask, not on the server's schedule.
       request.abort();
-      throw const HongguoLoginFailure('官网登录响应超时，请重试');
+      throw HongguoLoginFailure(t.hongguo.loginResponseTimeout);
     }
     Object? decoded;
     try {
       decoded = jsonDecode(text);
     } on Object {
-      throw const HongguoLoginFailure('官网登录返回格式异常');
+      throw HongguoLoginFailure(t.hongguo.loginFormatBad);
     }
     if (decoded is! Map<String, Object?>) {
-      throw const HongguoLoginFailure('官网登录返回格式异常');
+      throw HongguoLoginFailure(t.hongguo.loginFormatBad);
     }
     return decoded;
   }
@@ -180,13 +181,13 @@ final class HongguoWebLogin {
   Map<String, Object?> _checked(Map<String, Object?> reply) {
     final data = reply['data'];
     if (data is! Map<String, Object?>) {
-      throw const HongguoLoginFailure('官网登录返回格式异常');
+      throw HongguoLoginFailure(t.hongguo.loginFormatBad);
     }
     if (reply['message'] != 'success') {
       final code = data['error_code'] is num ? (data['error_code']! as num).toInt() : -1;
       final described = data['description'];
-      final message = described is String && described.isNotEmpty ? described : '官网登录失败';
-      throw HongguoLoginFailure('$message（错误码 $code）');
+      final message = described is String && described.isNotEmpty ? described : t.hongguo.loginFailedGeneric;
+      throw HongguoLoginFailure(t.hongguo.loginFailedWithCode(message: message, code: code));
     }
     return data;
   }
@@ -197,7 +198,7 @@ final class HongguoWebLogin {
     final token = data['token'];
     final encoded = data['qrcode'];
     if (token is! String || token.isEmpty || encoded is! String || !encoded.contains('base64,')) {
-      throw const HongguoLoginFailure('二维码数据异常');
+      throw HongguoLoginFailure(t.hongguo.qrDataMalformed);
     }
     _token = token;
     final raw = encoded.substring(encoded.indexOf('base64,') + 7);
@@ -210,14 +211,14 @@ final class HongguoWebLogin {
     try {
       return HongguoQrCode(image: base64Decode(raw), expiresIn: seconds);
     } on FormatException {
-      throw const HongguoLoginFailure('二维码数据异常');
+      throw HongguoLoginFailure(t.hongguo.qrDataMalformed);
     }
   }
 
   /// Whether the visitor confirmed the code yet; false while waiting.
   Future<bool> poll() async {
     if (_token.isEmpty) {
-      throw const HongguoLoginFailure('请先获取二维码');
+      throw HongguoLoginFailure(t.hongguo.qrNotReady);
     }
     final data = _checked(await _call('/passport/web/check_qrconnect/', params: {'next': '$_kBase/', 'token': _token}));
     // The passport answers the status as a number when it feels like it;
@@ -225,7 +226,7 @@ final class HongguoWebLogin {
     // and a confirmed one never finishes its redirect.
     final status = '${data['status']}';
     if (status == '5' || status == 'expired') {
-      throw const HongguoLoginFailure('二维码已过期，请重新获取');
+      throw HongguoLoginFailure(t.hongguo.qrExpired);
     }
     if (status == '3' || status == 'confirmed') {
       final redirect = data['redirect_url'];
@@ -242,25 +243,25 @@ final class HongguoWebLogin {
     var url = Uri.parse('$_kBase/').resolve(value);
     for (var hop = 0; hop < 5; hop++) {
       if (!url.isScheme('https') || url.host != 'hongguoduanju.com') {
-        throw const HongguoLoginFailure('登录确认跳转到不支持的站点');
+        throw HongguoLoginFailure(t.hongguo.loginUnsupportedSite);
       }
       final (request, response) = await _send(url);
       if (response.statusCode >= 300 && response.statusCode < 400) {
         final location = response.headers.value(HttpHeaders.locationHeader);
         await _drain(request, response);
         if (location == null) {
-          throw const HongguoLoginFailure('登录确认地址无效');
+          throw HongguoLoginFailure(t.hongguo.loginInvalidConfirmUrl);
         }
         url = url.resolve(location);
         continue;
       }
       await _drain(request, response);
       if (response.statusCode ~/ 100 != 2) {
-        throw HongguoLoginFailure('登录确认失败（HTTP ${response.statusCode}）');
+        throw HongguoLoginFailure(t.hongguo.loginConfirmHttpFailed(code: response.statusCode));
       }
       return;
     }
-    throw const HongguoLoginFailure('登录确认跳转次数过多');
+    throw HongguoLoginFailure(t.hongguo.loginTooManyRedirects);
   }
 
   /// Empties a redirect hop's body so the connection can be reused, under the
@@ -273,7 +274,7 @@ final class HongguoWebLogin {
       await response.drain<void>().timeout(const Duration(seconds: 15));
     } on TimeoutException {
       request.abort();
-      throw const HongguoLoginFailure('官网登录响应超时，请重试');
+      throw HongguoLoginFailure(t.hongguo.loginResponseTimeout);
     }
   }
 
@@ -299,7 +300,7 @@ final class HongguoWebLogin {
     _codeSent = true;
     final masked = data['mobile'] is String && (data['mobile']! as String).isNotEmpty
         ? data['mobile']! as String
-        : '你的手机';
+        : t.hongguo.maskedPhoneFallback;
     final retry = data['retry_time'] is num ? (data['retry_time']! as num).toInt() : 60;
     return (maskedMobile: masked, retrySeconds: retry);
   }
@@ -307,7 +308,7 @@ final class HongguoWebLogin {
   /// Verifies [code]; answers whether the session cookie landed.
   Future<bool> verifyCode(String code) async {
     if (!_codeSent) {
-      throw const HongguoLoginFailure('请先发送验证码');
+      throw HongguoLoginFailure(t.hongguo.codeNotSent);
     }
     _checked(
       await _call(
@@ -330,7 +331,7 @@ final class HongguoWebLogin {
   /// header. Call after [poll] answered true.
   Future<String> credentials() async {
     if (!hasSession) {
-      throw const HongguoLoginFailure('官网尚未下发登录态，请先在手机确认登录');
+      throw HongguoLoginFailure(t.hongguo.loginStateNotReady);
     }
     _checked(await _call('/passport/account/info/v2/'));
     return _cookies.where((cookie) => cookie.alive).map((cookie) => '${cookie.name}=${cookie.value}').join('; ');

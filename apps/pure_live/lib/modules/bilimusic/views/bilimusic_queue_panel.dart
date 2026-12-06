@@ -5,7 +5,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 
+import 'package:pure_live/app/providers/boot/environment_providers.dart' show adaptiveDeviceProvider;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/modules/bilimusic/controller/bilimusic_downloads.dart';
 import 'package:pure_live/modules/bilimusic/controller/bilimusic_library.dart';
 import 'package:pure_live/modules/bilimusic/controller/bilimusic_models.dart';
@@ -88,6 +90,9 @@ final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel>
     final controller = ref.read(biliMusicPlaybackProvider.notifier);
     final library = ref.watch(biliMusicLibraryProvider);
     final downloads = ref.watch(biliMusicDownloadsProvider);
+    // A TV build reads the filter as text until OK: a live field would eat
+    // the remote's arrows for caret moves (the huya search's rule).
+    final tv = ref.watch(adaptiveDeviceProvider).isTv;
     final doneKeys = {
       for (final task in downloads)
         if (task.phase == BiliDownloadPhase.done) task.song.key,
@@ -350,12 +355,20 @@ final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel>
         // The playing head: what is on air right now, with its own progress
         // line — the sheet's anchor above the search and the list.
         if (playback.song case final nowPlaying?) _playingHead(t, colors, nowPlaying, playback),
-        DsSearchField(
-          controller: _filter,
-          placeholder: t.bilimusic.queueSearchHint,
-          semanticLabel: t.bilimusic.queueSearchHint,
-          onChanged: (value) => setState(() => _query = value),
-        ),
+        if (tv)
+          TvInputField(
+            controller: _filter,
+            placeholder: t.bilimusic.queueSearchHint,
+            semanticLabel: t.bilimusic.queueSearchHint,
+            onChanged: (value) => setState(() => _query = value),
+          )
+        else
+          DsSearchField(
+            controller: _filter,
+            placeholder: t.bilimusic.queueSearchHint,
+            semanticLabel: t.bilimusic.queueSearchHint,
+            onChanged: (value) => setState(() => _query = value),
+          ),
         Expanded(child: listBody),
       ],
     );

@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/modules/hongguo/controller/hongguo_library.dart'
     show HongguoWatchProgress, hongguoLibraryProvider;
 import 'package:pure_live/modules/hongguo/controller/hongguo_models.dart' show HongguoEpisode, HongguoSeriesDetail;
@@ -104,7 +105,11 @@ final class _HongguoEpisodeShelfState extends ConsumerState<HongguoEpisodeShelf>
     // The old series' range tabs are gone with its detail; their keys must
     // not hold the map open to groups the new series never counts.
     if (detailChanged) _tabKeys.clear();
-    if (detailChanged || oldWidget.current?.vid != widget.current?.vid) {
+    // The same pair the row list compares: vid and index together, so an
+    // in-place re-numbering moves the shelf the way it moves the list.
+    if (detailChanged ||
+        oldWidget.current?.vid != widget.current?.vid ||
+        oldWidget.current?.index != widget.current?.index) {
       final group = _groupOf(widget.current);
       if (group != _group) _revealTabs = true;
       _group = group;
@@ -147,7 +152,10 @@ final class _HongguoEpisodeShelfState extends ConsumerState<HongguoEpisodeShelf>
 
         return AppDialog(
           title: Text(t.hongguo.episodesJump),
-          description: DsTextField(
+          // Off a TV build this is the field itself; elsewhere it is the
+          // plain text field — the remote's arrows must not be eaten for
+          // caret moves (the history limit dialog's rule).
+          description: TvInputField(
             autofocus: true,
             keyboardType: TextInputType.number,
             inputFormatters: [FilteringTextInputFormatter.digitsOnly],

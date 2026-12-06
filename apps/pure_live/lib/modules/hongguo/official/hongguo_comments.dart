@@ -11,6 +11,7 @@ import 'dart:typed_data' show BytesBuilder;
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:live_net/live_net.dart' show LiveHttp, LiveRequest;
 import 'package:pointycastle/export.dart' show AESEngine, CBCBlockCipher, KeyParameter, ParametersWithIV, SM3Digest;
+import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/hongguo/official/hongguo_official.dart' show kHongguoVidPattern;
 
 const String _kCommentHost = 'https://api5-normal-sinfonlineb.fqnovel.com';
@@ -367,7 +368,7 @@ final class HongguoCommentClient {
       ),
     );
     if (!response.isOk) {
-      throw HongguoCommentFailure('评论读取失败（HTTP ${response.statusCode}）');
+      throw HongguoCommentFailure(t.hongguo.commentReadFailed(code: response.statusCode));
     }
     // A body that is not JSON at all says so in the module's own words —
     // a bare `FormatException` would reach the panel as engine noise.
@@ -375,10 +376,10 @@ final class HongguoCommentClient {
     try {
       decoded = jsonDecode(response.text);
     } on FormatException catch (error) {
-      throw HongguoCommentFailure('评论响应格式异常（$error）');
+      throw HongguoCommentFailure(t.hongguo.commentFormatChanged(error: '$error'));
     }
     if (decoded is! Map<String, Object?>) {
-      throw const HongguoCommentFailure('评论响应格式异常');
+      throw HongguoCommentFailure(t.hongguo.commentFormatBad);
     }
     return decoded;
   }
@@ -386,10 +387,10 @@ final class HongguoCommentClient {
   /// One page of an episode's comments; an empty [cursor] starts the list.
   Future<HongguoCommentPage> comments(String seriesId, String episodeVid, String cursor) async {
     if (!RegExp(r'^[0-9]{6,30}$').hasMatch(seriesId) || !kHongguoVidPattern.hasMatch(episodeVid)) {
-      throw const HongguoCommentFailure('剧集编号无效');
+      throw HongguoCommentFailure(t.hongguo.episodeIdInvalid);
     }
     if (cursor.length > 8192) {
-      throw const HongguoCommentFailure('评论游标无效');
+      throw HongguoCommentFailure(t.hongguo.commentCursorInvalid);
     }
     final result = await _read(
       episodeVid,
@@ -412,15 +413,15 @@ final class HongguoCommentClient {
     );
     final code = result['code'];
     if (code is! num || code.toInt() != 0) {
-      throw const HongguoCommentFailure('评论接口未返回成功数据');
+      throw HongguoCommentFailure(t.hongguo.commentNoSuccess);
     }
     final data = result['data'];
     if (data is! Map<String, Object?>) {
-      throw const HongguoCommentFailure('评论数据缺失');
+      throw HongguoCommentFailure(t.hongguo.commentDataMissing);
     }
     final info = data['common_list_info'];
     if (info is! Map<String, Object?>) {
-      throw const HongguoCommentFailure('评论列表信息缺失');
+      throw HongguoCommentFailure(t.hongguo.commentListMissing);
     }
     final more = info['has_more'] == true;
     final next = info['cursor'] is String ? info['cursor']! as String : '';
@@ -474,10 +475,10 @@ final class HongguoCommentClient {
   /// One window of the episode's timed comments after [startMs].
   Future<HongguoDanmakuWindow> danmaku(String seriesId, String episodeVid, int startMs, int durationMs) async {
     if (!RegExp(r'^[0-9]{6,30}$').hasMatch(seriesId) || !kHongguoVidPattern.hasMatch(episodeVid)) {
-      throw const HongguoCommentFailure('剧集编号无效');
+      throw HongguoCommentFailure(t.hongguo.episodeIdInvalid);
     }
     if (startMs < 0 || durationMs <= startMs || durationMs > 86400000) {
-      throw const HongguoCommentFailure('弹幕时间段无效');
+      throw HongguoCommentFailure(t.hongguo.danmakuRangeInvalid);
     }
     final result = await _read(
       episodeVid,
@@ -504,16 +505,16 @@ final class HongguoCommentClient {
     );
     final code = result['code'];
     if (code is! num || code.toInt() != 0) {
-      throw const HongguoCommentFailure('弹幕接口未返回成功数据');
+      throw HongguoCommentFailure(t.hongguo.danmakuNoSuccess);
     }
     final data = result['data'];
     if (data is! Map<String, Object?>) {
-      throw const HongguoCommentFailure('弹幕数据缺失');
+      throw HongguoCommentFailure(t.hongguo.danmakuDataMissing);
     }
     final extra = data['extra'];
     final nextRaw = extra is Map<String, Object?> ? _intOf(extra['next_query_danmaku_list_time']) : 0;
     if (nextRaw > 86400000) {
-      throw const HongguoCommentFailure('弹幕时间段无效');
+      throw HongguoCommentFailure(t.hongguo.danmakuRangeInvalid);
     }
     // A next window that is absent, or one that never advanced past this
     // one, is the stream's own tail: an empty window reaching the episode's

@@ -99,6 +99,20 @@ final class BiliMusicLibraryController extends Notifier<BiliMusicLibrary> {
     return added;
   }
 
+  /// The video faces' favorite: one entry per video, whatever cid each face
+  /// of it carries. The row heart reads the shelf by bvid, so the toggle
+  /// must answer by bvid too — otherwise a face collected from the queue
+  /// (cid 0) and the same video's discover row (real cid) stack as two
+  /// entries while every heart on screen says "collected".
+  bool toggleVideoFavorite(BiliSong song) {
+    final favorite = state.favorite;
+    final without = favorite.songs.where((entry) => entry.bvid != song.bvid).toList();
+    final added = without.length == favorite.songs.length;
+    if (added) without.insert(0, song);
+    _commit(state.copyWith(favorite: favorite.copyWith(songs: without)));
+    return added;
+  }
+
   /// Adds [song] to the playlist [id], skipping a song already there.
   /// Answers whether anything was added.
   bool addSong(String id, BiliSong song) => addSongs(id, [song]) > 0;

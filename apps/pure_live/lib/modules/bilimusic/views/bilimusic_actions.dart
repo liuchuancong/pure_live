@@ -8,6 +8,7 @@ import 'package:live_vod/live_vod.dart' show BilibiliVodClient, VodVideo;
 
 import 'package:pure_live/app/app.dart' show RouteNames;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/modules/bilimusic/controller/bilimusic_downloads.dart';
 import 'package:pure_live/modules/bilimusic/controller/bilimusic_eq.dart';
 import 'package:pure_live/modules/bilimusic/controller/bilimusic_library.dart';
@@ -151,9 +152,14 @@ Future<String?> biliPromptName(
       context: context,
       builder: (context) => AppDialog(
         title: Text(title),
-        description: DsTextField(
+        // The TV shape off a remote: the field reads as one run of text
+        // until OK, since a live field would eat the remote's arrows for
+        // caret moves (the vod jump dialog's rule; the field itself is the
+        // plain DsTextField off a TV build).
+        description: TvInputField(
           controller: field,
           placeholder: placeholder,
+          semanticLabel: placeholder,
           autofocus: true,
           onSubmitted: (value) => Navigator.of(context).pop(value),
         ),
@@ -306,6 +312,15 @@ Future<void> biliOpenSleepMenu(BuildContext context, WidgetRef ref) {
                 DsListRow(
                   leading: const DsIcon(DsIcons.timer),
                   title: Text(t.bilimusic.sleepMinutes(minutes: minutes)),
+                  // The running wait's own minute speaks: a ceil match, so a
+                  // wait mid-minute still lights the row it came from (the
+                  // music sheet's rule).
+                  trailing:
+                      !state.afterCurrent &&
+                          state.remaining != null &&
+                          (state.remaining!.inMilliseconds / 60000).ceil() == minutes
+                      ? DsIcon(DsIcons.check, size: 16, color: colors.accent)
+                      : null,
                   onPressed: () {
                     controller.setSleepTimer(Duration(minutes: minutes));
                     Navigator.of(context).pop();

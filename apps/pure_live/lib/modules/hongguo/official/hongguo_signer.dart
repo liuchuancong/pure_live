@@ -10,6 +10,7 @@ import 'dart:typed_data' show BytesBuilder;
 
 import 'package:crypto/crypto.dart' as crypto show md5;
 import 'package:pointycastle/export.dart' show AESEngine, CBCBlockCipher, KeyParameter, ParametersWithIV, SM3Digest;
+import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/hongguo/official/hongguo_vendor.dart';
 
 const int _mask32 = 0xFFFFFFFF;
@@ -689,7 +690,7 @@ final class HongguoSigner {
       }
       return HongguoSignedRequest(url: url, headers: headers, body: body);
     }
-    throw StateError('无法生成请求签名');
+    throw StateError(t.hongguo.signFailed);
   }
 
   /// Query encoding, `+` as `%20` and `~` kept, as the platform expects.

@@ -61,11 +61,16 @@ Future<void> biliPlayAllVideos(BuildContext context, WidgetRef ref, List<VodVide
   await biliPlayVideo(context, ref, videos.first, contextList: videos);
 }
 
-/// Puts [video] right after the song on air.
+/// Puts [video] right after the song on air. A song already in the queue
+/// stays where it is — the controller skips silently — so the toast keeps
+/// quiet with it instead of claiming an insert that never happened (the
+/// playlist page's gate, and the queue row's playNextFromQueue rule).
 Future<void> biliPlayNextVideo(BuildContext context, WidgetRef ref, VodVideo video) async {
   final client = ref.read(vodClientProvider);
   final songs = await biliExpandVideoToSongs(client, video);
   if (!context.mounted || songs.isEmpty) return;
+  final playback = ref.read(biliMusicPlaybackProvider);
+  if (playback.queue.any((entry) => entry.key == songs.first.key)) return;
   await ref.read(biliMusicPlaybackProvider.notifier).playNext(songs);
   if (context.mounted) showDsToast(context: context, title: context.t.bilimusic.queuedNext);
 }
@@ -104,7 +109,10 @@ Future<void> biliFavoriteVideo(BuildContext context, WidgetRef ref, VodVideo vid
   final library = ref.read(biliMusicLibraryProvider.notifier);
   final t = context.t;
   if (songs.length == 1) {
-    final added = library.toggleFavorite(songs.first);
+    // The video faces' verb: one entry per video, so the row heart's own
+    // bvid match and the toggle agree — the discover row and the queue
+    // neighbour are the same video to the heart.
+    final added = library.toggleVideoFavorite(songs.first);
     showDsToast(context: context, title: added ? t.bilimusic.collected : t.bilimusic.favorited);
   } else {
     final added = library.addSongs(BiliMusicLibrary.kFavoritePlaylistId, songs);
@@ -218,6 +226,14 @@ Widget biliVideoRow(
                   leading: const DsIcon(DsIcons.listStart),
                   label: Text(t.bilimusic.playNext),
                   onPressed: () => unawaited(biliPlayNextVideo(context, ref, video)),
+                ),
+                // The tail verb rides the row menu too: the card menu has
+                // it, and one list surface without it reads as a shorter
+                // grammar for no reason.
+                DsMenuItem(
+                  leading: const DsIcon(DsIcons.listPlus),
+                  label: Text(t.bilimusic.enqueue),
+                  onPressed: () => unawaited(biliEnqueueVideo(context, ref, video)),
                 ),
                 DsMenuItem(
                   leading: DsIcon(DsIcons.heart, color: isFav ? colors.danger.fill : null),

@@ -9,6 +9,7 @@ import 'dart:typed_data' show Uint8List;
 
 import 'package:live_net/live_net.dart' show LiveHttp, LiveRequest;
 
+import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/hongguo/official/hongguo_media_crypto.dart';
 import 'package:pure_live/modules/hongguo/official/hongguo_official.dart' show HongguoRendition;
 import 'package:pure_live/modules/hongguo/official/hongguo_vendor.dart' show HongguoVendor;
@@ -183,7 +184,7 @@ final class HongguoStreamProxy {
   int _totalOf(_Fetched fetched) {
     if (fetched.total > 0) return fetched.total;
     if (fetched.bytes.length < _kProbe) return fetched.bytes.length;
-    throw const HongguoProxyFailure('视频服务器没有报告资源大小');
+    throw HongguoProxyFailure(t.hongguo.proxyNoLength);
   }
 
   Future<Uint8List> _slice(_Entry entry, int start, int endExclusive) async {
@@ -207,12 +208,12 @@ final class HongguoStreamProxy {
       ),
     );
     if (response.statusCode != 206) {
-      throw HongguoProxyFailure('视频服务器不支持分段读取（HTTP ${response.statusCode}）');
+      throw HongguoProxyFailure(t.hongguo.proxyRangeUnsupported(code: response.statusCode));
     }
     final contentRange = response.headers['content-range'] ?? '';
     final match = RegExp(r'bytes (\d+)-(\d+)/(\d+)').firstMatch(contentRange);
     if (match == null) {
-      throw const HongguoProxyFailure('视频分段响应异常');
+      throw HongguoProxyFailure(t.hongguo.proxyRangeMalformed);
     }
     final begin = int.parse(match.group(1)!);
     final finish = int.parse(match.group(2)!);
@@ -221,7 +222,7 @@ final class HongguoStreamProxy {
     // where the request said it would is worse than no segment at all.
     final bytes = response.bodyBytes;
     if (begin != start || finish > end || bytes.length != finish - begin + 1) {
-      throw const HongguoProxyFailure('视频分段响应与请求不符');
+      throw HongguoProxyFailure(t.hongguo.proxyRangeMismatch);
     }
     return _Fetched(bytes, total);
   }

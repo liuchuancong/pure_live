@@ -454,9 +454,20 @@ final class _HongguoSeriesHeadState extends ConsumerState<HongguoSeriesHead> {
                       variant: DsButtonVariant.ghost,
                       size: DsSize.sm,
                       leading: const DsIcon(DsIcons.cloudUpload, size: 14),
-                      onPressed: () => unawaited(
-                        ref.read(hongguoAccountFavoritesProvider.notifier).setFavorite(snapshot, add: true),
-                      ),
+                      onPressed: () async {
+                        // The write answers whether it went through; the
+                        // shelf read-back settles what the shelf shows, but
+                        // the tap itself must not stay silent on a refusal
+                        // — the local heart beside it reports both ways.
+                        final ok = await ref
+                            .read(hongguoAccountFavoritesProvider.notifier)
+                            .setFavorite(snapshot, add: true);
+                        if (!context.mounted) return;
+                        showDsToast(
+                          context: context,
+                          title: ok ? t.hongguo.cloudFavoriteOn : t.hongguo.cloudFavoriteSaveFailed,
+                        );
+                      },
                       child: Text(t.hongguo.cloudFavoriteOn),
                     ),
                   // Icon-only buttons carry their own hover word: the icon

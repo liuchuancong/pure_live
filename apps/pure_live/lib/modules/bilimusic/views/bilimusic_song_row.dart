@@ -123,7 +123,9 @@ final class BiliSongRow extends StatelessWidget {
     return DsPressable(
       onPressed: onPlay,
       builder: (context, states, _) {
-        final hovered = states.contains(WidgetState.hovered);
+        // A remote has no hover: the keyboard's focus lights the row the
+        // same way (the music row's two states, one colour).
+        final hovered = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
         return LayoutBuilder(
           builder: (context, constraints) {
             final wide = constraints.maxWidth >= 620;

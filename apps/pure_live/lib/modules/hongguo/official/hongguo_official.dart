@@ -8,6 +8,7 @@ import 'dart:math' as math;
 import 'dart:typed_data' show Uint8List;
 
 import 'package:live_net/live_net.dart' show LiveHttp, LiveRequest;
+import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/hongguo/controller/hongguo_models.dart';
 import 'package:pure_live/modules/hongguo/official/hongguo_device.dart';
 import 'package:pure_live/modules/hongguo/official/hongguo_media_crypto.dart' show HongguoMediaCrypto;
@@ -121,16 +122,18 @@ final class HongguoSearchCursor {
   final int? offset;
 }
 
-/// The selector dimensions' Chinese labels, as the reference ships them.
-const Map<String, String> kHongguoDimensionLabels = {
-  'genre': '类型',
-  'category_dim_theme': '主题',
-  'category_dim_role': '设定',
-  'category_dim_epoch': '背景',
-  'sort': '推荐',
-  'gender': '受众',
-  'online_time': '时间',
-  'creation_status': '状态',
+/// The selector dimensions' labels, localized; the wire keys stay as the
+/// reference ships them.
+String? hongguoDimensionLabel(String type) => switch (type) {
+  'genre' => t.hongguo.dimGenre,
+  'category_dim_theme' => t.hongguo.dimTheme,
+  'category_dim_role' => t.hongguo.dimRole,
+  'category_dim_epoch' => t.hongguo.dimEpoch,
+  'sort' => t.hongguo.dimSort,
+  'gender' => t.hongguo.dimGender,
+  'online_time' => t.hongguo.dimTime,
+  'creation_status' => t.hongguo.dimStatus,
+  _ => null,
 };
 
 /// The station's public web address, and the page a series opens on.
@@ -279,7 +282,7 @@ base class HongguoOfficialClient {
     try {
       decoded = jsonDecode(raw);
     } on FormatException catch (error) {
-      throw HongguoOfficialFailure('响应格式已变化（$error）');
+      throw HongguoOfficialFailure(t.hongguo.officialFormatChanged(error: '$error'));
     }
     if (decoded is! Map<String, Object?>) {
       throw HongguoOfficialFailure(emptyMessage);
@@ -294,11 +297,11 @@ base class HongguoOfficialClient {
   static Map<String, Object?> extractRouter(String html) {
     final marker = html.indexOf('_ROUTER_DATA');
     if (marker < 0) {
-      throw const HongguoOfficialFailure('页面没有内容数据');
+      throw HongguoOfficialFailure(t.hongguo.pageEmpty);
     }
     final first = html.indexOf('{', marker);
     if (first < 0) {
-      throw const HongguoOfficialFailure('页面数据格式错误');
+      throw HongguoOfficialFailure(t.hongguo.pageDataMalformed);
     }
     var depth = 0;
     var quoted = false;
@@ -329,14 +332,14 @@ base class HongguoOfficialClient {
           try {
             decoded = jsonDecode(html.substring(first, i + 1));
           } on FormatException {
-            throw const HongguoOfficialFailure('页面数据格式错误');
+            throw HongguoOfficialFailure(t.hongguo.pageDataMalformed);
           }
           if (decoded is Map<String, Object?>) return decoded;
-          throw const HongguoOfficialFailure('页面数据格式错误');
+          throw HongguoOfficialFailure(t.hongguo.pageDataMalformed);
         }
       }
     }
-    throw const HongguoOfficialFailure('页面数据不完整');
+    throw HongguoOfficialFailure(t.hongguo.pageDataIncomplete);
   }
 
   Map<String, Object?> _routerOf(String html) {
@@ -353,16 +356,16 @@ base class HongguoOfficialClient {
     final html = await _text(Uri.parse('$kHongguoSite/rank/${board.route}?page=$page'), retry: true);
     final payload = _rankPayload(html, board);
     if (payload['isSuccess'] != true) {
-      throw const HongguoOfficialFailure('剧集榜单暂不可用');
+      throw HongguoOfficialFailure(t.hongguo.boardUnavailable);
     }
     final rows = payload['rankList'];
     if (rows is! List<Object?>) {
-      throw const HongguoOfficialFailure('剧集榜单格式已变化');
+      throw HongguoOfficialFailure(t.hongguo.boardFormatChanged);
     }
     final pagination = payload['pagination'];
     final totalPages = pagination is Map<String, Object?> ? _intOf(pagination['totalPages']) ?? 0 : 0;
     if (totalPages < 1) {
-      throw const HongguoOfficialFailure('剧集分页信息缺失');
+      throw HongguoOfficialFailure(t.hongguo.boardPageMissing);
     }
     final items = <HongguoSeries>[];
     for (final row in rows) {
@@ -380,7 +383,7 @@ base class HongguoOfficialClient {
   Future<List<HongguoSeries>> websiteRankSnapshot(HongguoWebsiteBoard board) async {
     final first = await websiteRank(board);
     if (first.totalPages > 5) {
-      throw const HongguoOfficialFailure('榜单页数超出预期');
+      throw HongguoOfficialFailure(t.hongguo.boardPageOverflow);
     }
     final items = [...first.items];
     for (var page = 2; page <= first.totalPages; page++) {
@@ -388,7 +391,7 @@ base class HongguoOfficialClient {
       // A page that answers nothing is a source change, not an empty board:
       // stop rather than serve half a list as the whole of it.
       if (next.items.isEmpty) {
-        throw const HongguoOfficialFailure('榜单未读完整');
+        throw HongguoOfficialFailure(t.hongguo.boardIncomplete);
       }
       items.addAll(next.items);
     }
@@ -449,7 +452,7 @@ base class HongguoOfficialClient {
       }
       if (decoded is Map<String, Object?>) return decoded;
     }
-    throw const HongguoOfficialFailure('剧集榜单暂不可用');
+    throw HongguoOfficialFailure(t.hongguo.boardUnavailable);
   }
 
   /// The registry key a `mergeLoaderData` pointer names: the platform writes
@@ -477,15 +480,15 @@ base class HongguoOfficialClient {
     final detailPage = _routerOf(html)['detail_page'];
     final raw = detailPage is Map<String, Object?> ? detailPage['seriesDetail'] : null;
     if (raw is! Map<String, Object?>) {
-      throw const HongguoOfficialFailure('剧集详情暂不可用');
+      throw HongguoOfficialFailure(t.hongguo.detailUnavailable);
     }
     final vidList = raw['vid_list'];
     if (vidList is! List<Object?> || vidList.isEmpty) {
-      throw const HongguoOfficialFailure('分集暂不可用');
+      throw HongguoOfficialFailure(t.hongguo.episodesUnavailable);
     }
     final vids = [for (final vid in vidList) vid.toString()];
     if (vids.any((vid) => !kHongguoVidPattern.hasMatch(vid))) {
-      throw const HongguoOfficialFailure('分集数据异常');
+      throw HongguoOfficialFailure(t.hongguo.episodesDataBad);
     }
     // The figures the phone prints under the series' own star sit beside the
     // detail rather than in it, and the counts arrive as strings.
@@ -525,10 +528,10 @@ base class HongguoOfficialClient {
       ),
       retry: true,
     );
-    final decoded = _jsonBody(raw, emptyMessage: '搜索联想暂不可用');
+    final decoded = _jsonBody(raw, emptyMessage: t.hongguo.suggestUnavailable);
     final rows = decoded['suggest_list'];
     if (rows is! List<Object?>) {
-      throw const HongguoOfficialFailure('搜索联想暂不可用');
+      throw HongguoOfficialFailure(t.hongguo.suggestUnavailable);
     }
     final words = <String>[];
     for (final row in rows) {
@@ -551,14 +554,14 @@ base class HongguoOfficialClient {
       Uri.parse('$kHongguoSite/api/search/result?query=${Uri.encodeQueryComponent(keyword)}&page=$page'),
       retry: true,
     );
-    final section = _jsonBody(raw, emptyMessage: '搜索响应格式已变化');
+    final section = _jsonBody(raw, emptyMessage: t.hongguo.searchResponseFormatChanged);
     final pageNum = section['pageNum'];
     if (pageNum is num && pageNum.toInt() != page) {
-      throw const HongguoOfficialFailure('搜索页码不匹配');
+      throw HongguoOfficialFailure(t.hongguo.searchPageMismatch);
     }
     final rows = section['searchList'];
     if (rows is! List<Object?>) {
-      throw const HongguoOfficialFailure('搜索数据结构已变化');
+      throw HongguoOfficialFailure(t.hongguo.searchFormatChanged);
     }
     final items = <HongguoSeries>[];
     for (final row in rows) {
@@ -587,7 +590,16 @@ base class HongguoOfficialClient {
       'version_name': '7.3.5.32',
     };
     final selected = <String, Object?>{};
-    for (final type in kHongguoDimensionLabels.keys) {
+    for (final type in const [
+      'genre',
+      'category_dim_theme',
+      'category_dim_role',
+      'category_dim_epoch',
+      'sort',
+      'gender',
+      'online_time',
+      'creation_status',
+    ]) {
       final chosen = selection[type];
       selected[type] = chosen == null ? <Object?>[] : <Object?>[chosen];
     }
@@ -613,17 +625,17 @@ base class HongguoOfficialClient {
       body: Uint8List.fromList(body),
     );
     final raw = await _text(Uri.parse(signed.url), body: signed.body, headers: signed.headers, retry: true);
-    final root = _jsonBody(raw, emptyMessage: '分类服务暂不可用');
+    final root = _jsonBody(raw, emptyMessage: t.hongguo.categoriesUnavailable);
     if ((root['code'] is num ? (root['code']! as num).toInt() : -1) != 0) {
-      throw const HongguoOfficialFailure('分类服务暂不可用');
+      throw HongguoOfficialFailure(t.hongguo.categoriesUnavailable);
     }
     final data = root['data'];
     if (data is! Map<String, Object?>) {
-      throw const HongguoOfficialFailure('分类数据缺失');
+      throw HongguoOfficialFailure(t.hongguo.categoryDataMissing);
     }
     final rows = data['video_data'];
     if (rows is! List<Object?>) {
-      throw const HongguoOfficialFailure('分类剧集列表缺失');
+      throw HongguoOfficialFailure(t.hongguo.categoryListMissing);
     }
     final items = <HongguoSeries>[];
     for (final row in rows) {
@@ -643,7 +655,7 @@ base class HongguoOfficialClient {
       );
     }
     if (rows.isNotEmpty && items.isEmpty) {
-      throw const HongguoOfficialFailure('分类剧集格式异常');
+      throw HongguoOfficialFailure(t.hongguo.categoryItemsMalformed);
     }
     var groups = const <HongguoFilterRow>[];
     final selectorRows = data['selector_rows'];
@@ -652,7 +664,7 @@ base class HongguoOfficialClient {
       for (final row in selectorRows) {
         if (row is! Map<String, Object?>) continue;
         final type = _str(row, 'type');
-        final label = kHongguoDimensionLabels[type];
+        final label = hongguoDimensionLabel(type);
         if (label == null) continue;
         final options = <HongguoFilterOption>[];
         final rawItems = row['items'];
@@ -670,7 +682,7 @@ base class HongguoOfficialClient {
       }
       groups = parsed;
       if (groups.every((group) => group.type != 'genre')) {
-        throw const HongguoOfficialFailure('分类筛选条件缺失');
+        throw HongguoOfficialFailure(t.hongguo.categoryFilterMissing);
       }
     }
     final page = cursor?.page ?? 1;
@@ -680,7 +692,7 @@ base class HongguoOfficialClient {
       final offset = _intOf(data['next_offset']) ?? -1;
       final session = _str(data, 'session_id').isNotEmpty ? _str(data, 'session_id') : cursor?.session ?? '';
       if (offset <= (cursor?.offset ?? 0) || session.isEmpty) {
-        throw const HongguoOfficialFailure('分类续页信息异常');
+        throw HongguoOfficialFailure(t.hongguo.categoryNextBad);
       }
       next = HongguoDiscoveryCursor(offset: offset, session: session, page: page + 1);
     }
@@ -729,23 +741,23 @@ base class HongguoOfficialClient {
       userAgent: HongguoVendor.appUa,
       retry: true,
     );
-    final data = _jsonBody(raw, emptyMessage: '搜索接口暂不可用');
+    final data = _jsonBody(raw, emptyMessage: t.hongguo.searchUnavailable);
     if ((data['code'] is num ? (data['code']! as num).toInt() : -1) != 0) {
-      throw const HongguoOfficialFailure('搜索接口暂不可用');
+      throw HongguoOfficialFailure(t.hongguo.searchUnavailable);
     }
     final tabsValue =
         data['search_tabs'] ??
         (data['data'] is Map<String, Object?> ? (data['data']! as Map<String, Object?>)['search_tabs'] : null);
     final tabs = tabsValue is List<Object?> ? tabsValue : null;
     if (tabs == null) {
-      throw const HongguoOfficialFailure('搜索格式异常');
+      throw HongguoOfficialFailure(t.hongguo.searchItemsMalformed);
     }
     Map<String, Object?>? tab;
     for (final row in tabs) {
       if (row is Map<String, Object?> && _intOf(row['tab_type']) == tabType) tab = row;
     }
     if (tab == null) {
-      throw const HongguoOfficialFailure('剧集搜索暂不可用');
+      throw HongguoOfficialFailure(t.hongguo.searchServiceUnavailable);
     }
     final items = <HongguoSeries>[];
     final cells = tab['data'];
@@ -821,14 +833,14 @@ base class HongguoOfficialClient {
   /// call's own refusal reach the viewer.
   Future<List<HongguoRendition>> playbackLadder(String vid, {List<String> ahead = const []}) async {
     if (!kHongguoVidPattern.hasMatch(vid)) {
-      throw const HongguoOfficialFailure('分集编号异常');
+      throw HongguoOfficialFailure(t.hongguo.episodeIdBad);
     }
     final wanted = [
       for (final id in ahead)
         if (id != vid) id,
     ].take(2).toList();
     if (wanted.any((id) => !kHongguoVidPattern.hasMatch(id))) {
-      throw const HongguoOfficialFailure('分集编号异常');
+      throw HongguoOfficialFailure(t.hongguo.episodeIdBad);
     }
     final cached = _takeAhead(vid);
     if (cached != null) return cached;
@@ -889,7 +901,7 @@ base class HongguoOfficialClient {
       },
       retry: true,
     );
-    final data = _jsonBody(raw, emptyMessage: '播放地址为空');
+    final data = _jsonBody(raw, emptyMessage: t.hongguo.playUrlEmpty);
     final status = data['base_resp'];
     final code = status is Map<String, Object?> ? _intOf(status['StatusCode']) : null;
     if (code != null && code != 0) return null;
@@ -916,11 +928,11 @@ base class HongguoOfficialClient {
       }
     }
     if (entry == null) {
-      throw const HongguoOfficialFailure('播放信息为空');
+      throw HongguoOfficialFailure(t.hongguo.playInfoEmpty);
     }
     final model = _modelOf(entry);
     if (model == null) {
-      throw const HongguoOfficialFailure('播放模型为空');
+      throw HongguoOfficialFailure(t.hongguo.playModelEmpty);
     }
     for (final next in ids.skip(1)) {
       final row = models[next];
@@ -974,14 +986,14 @@ base class HongguoOfficialClient {
         headers: headers,
       );
     }
-    final data = _jsonBody(raw, emptyMessage: '播放信息为空');
+    final data = _jsonBody(raw, emptyMessage: t.hongguo.playInfoEmpty);
     final code = _intOf(data['Code']) ?? _intOf(data['code']) ?? 0;
     if (code != 0) {
-      throw HongguoOfficialFailure('播放接口暂不可用（错误码 $code）');
+      throw HongguoOfficialFailure(t.hongguo.playUnavailable(code: code));
     }
     final map = data['data'];
     if (map is! Map<String, Object?>) {
-      throw const HongguoOfficialFailure('播放信息为空');
+      throw HongguoOfficialFailure(t.hongguo.playInfoEmpty);
     }
     return map;
   }
@@ -1076,19 +1088,19 @@ base class HongguoOfficialClient {
         ? rawFallback
         : '';
     if (!fallback.startsWith('https://')) {
-      throw const HongguoOfficialFailure('播放地址格式异常');
+      throw HongguoOfficialFailure(t.hongguo.playUrlMalformed);
     }
     final infoRaw = await _text(Uri.parse(fallback));
-    final infoJson = _jsonBody(infoRaw, emptyMessage: '没有播放资源');
+    final infoJson = _jsonBody(infoRaw, emptyMessage: t.hongguo.playNoResource);
     final info = infoJson['video_info'] is Map<String, Object?>
         ? (infoJson['video_info']! as Map<String, Object?>)['data']
         : null;
     if (info is! Map<String, Object?>) {
-      throw const HongguoOfficialFailure('没有播放资源');
+      throw HongguoOfficialFailure(t.hongguo.playNoResource);
     }
     final videoMap = info['video_list'];
     if (videoMap is! Map<String, Object?>) {
-      throw const HongguoOfficialFailure('没有可用清晰度');
+      throw HongguoOfficialFailure(t.hongguo.playNoQuality);
     }
     final seedRaw = _str(info, 'key_seed');
     final renditions = <HongguoRendition>[];
@@ -1134,7 +1146,7 @@ base class HongguoOfficialClient {
       );
     }
     if (renditions.isEmpty) {
-      throw const HongguoOfficialFailure('没有可播放的清晰度');
+      throw HongguoOfficialFailure(t.hongguo.playNoPlayableQuality);
     }
     return renditions..sort((a, b) => a.quality.compareTo(b.quality));
   }

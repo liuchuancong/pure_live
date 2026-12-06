@@ -542,7 +542,9 @@ final class HongguoDownloadsController extends Notifier<List<HongguoDownloadItem
     if (item == null || _dropping.contains(id) || _pendingDrops.contains(id) || _stops[id] == _HongguoStop.drop) {
       return;
     }
-    _retryTimers.remove(id)?.cancel();
+    // A cancelled automatic retry must stop being advertised too: the same
+    // rule the settings reschedule follows.
+    if (_retryTimers.remove(id) != null) _publish();
     switch (item.phase) {
       case HongguoDownloadPhase.running:
         _stops[id] = _HongguoStop.pause;
@@ -914,6 +916,7 @@ final class HongguoDownloadsController extends Notifier<List<HongguoDownloadItem
 
     HttpClient? client;
     IOSink? sink;
+    Timer? watchdog;
     var received = item.received;
     var stopped = false;
     var proxyUrl = '';
@@ -940,6 +943,18 @@ final class HongguoDownloadsController extends Notifier<List<HongguoDownloadItem
       var written = scratch.existsSync() ? scratch.lengthSync() : 0;
       client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
       _clients[id] = client;
+      // connectionTimeout only covers the dial: a source that accepts the
+      // connection and then goes quiet would hold this lane forever, the
+      // row stuck running with no error and no retry. The watchdog closes
+      // the socket when no byte has moved for a while; the dead body reads
+      // as a failure here and the queue's retry takes it from there. This
+      // also covers a server that never finishes sending the headers.
+      var lastByte = DateTime.now();
+      watchdog = Timer.periodic(const Duration(seconds: 15), (_) {
+        if (DateTime.now().difference(lastByte) > const Duration(seconds: 60)) {
+          client?.close(force: true);
+        }
+      });
       // One byte at the head names the file being served now. A scratch kept
       // from an earlier session can be as long as that file or longer: the same
       // episode changes hands between runs (an anonymous one is served the
@@ -1009,6 +1024,7 @@ final class HongguoDownloadsController extends Notifier<List<HongguoDownloadItem
             stopped = true;
             break;
           }
+          lastByte = DateTime.now();
           sink.add(chunk);
           received += chunk.length;
           windowBytes += chunk.length;
@@ -1054,6 +1070,7 @@ final class HongguoDownloadsController extends Notifier<List<HongguoDownloadItem
         _scheduleRetry(item.id);
       }
     } finally {
+      watchdog?.cancel();
       client?.close(force: true);
       if (sink != null) {
         try {
@@ -1087,8 +1104,10 @@ final class HongguoDownloadsController extends Notifier<List<HongguoDownloadItem
               // The failure landed as the pause did: the row keeps saying why
               // it stopped — a paused caption would wipe the error — and the
               // pause is what stands, so the automatic retry stands down; a
-              // hand resume is the way back.
-              _retryTimers.remove(id)?.cancel();
+              // hand resume is the way back. A cancelled wait must also stop
+              // being advertised, or the caption keeps counting down to a
+              // retry that is never coming.
+              if (_retryTimers.remove(id) != null) _publish();
             } else {
               item = item.copyWith(received: received, speed: 0, phase: HongguoDownloadPhase.paused);
               _replace(item);

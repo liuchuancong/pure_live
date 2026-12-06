@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:desen_ui/desen_ui.dart';
+import 'package:flutter/services.dart' show KeyDownEvent, KeyRepeatEvent, LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart' show GoRouter, GoRouterHelper;
@@ -43,6 +44,10 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
   /// whenever no drag is in flight. The drag only moves the drawn line —
   /// the seek itself commits once, on release, the way the music bar does.
   double? _drag;
+
+  /// Whether the rail's own hit strip holds the keyboard focus: the drawn
+  /// track brightens with it, the music bar's rail rule.
+  bool _railFocused = false;
 
   TrayPlaybackSnapshot? _traySnapshot(WidgetRef ref) {
     final playback = ref.watch(
@@ -180,78 +185,89 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
       DsMenuItem(
         leading: const DsIcon(DsIcons.timerOff),
         label: Text(t.bilimusic.sleepOff),
+        checked: playback.sleepRemaining == null && !playback.pauseAfterCurrent,
         onPressed: () => controller.setSleepTimer(null),
       ),
       DsMenuItem(
         leading: const DsIcon(DsIcons.music),
         label: Text(t.bilimusic.sleepAfterCurrent),
+        checked: playback.pauseAfterCurrent,
         onPressed: () => controller.setPauseAfterCurrentTrack(enabled: true),
       ),
       for (final minutes in kMusicSleepMinutes)
         DsMenuItem(
           leading: const DsIcon(DsIcons.timer),
           label: Text(t.bilimusic.sleepMinutes(minutes: minutes)),
+          // A ceil match, so a wait mid-minute still checks the row it came
+          // from (the music menu's rule).
+          checked:
+              playback.sleepRemaining != null && (playback.sleepRemaining!.inMilliseconds / 60000).ceil() == minutes,
           onPressed: () => controller.setSleepTimer(Duration(minutes: minutes)),
         ),
     ];
 
     Widget lead({required bool wide}) => DsPressable(
       onPressed: () => unawaited(context.push(RouteNames.biliMusicPlayer)),
-      builder: (context, states, _) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: DsSpace.s6, vertical: DsSpace.s4),
-        decoration: DsBoxDecoration(
-          color: states.contains(WidgetState.hovered) ? colors.hover : null,
-          borderRadius: BorderRadius.circular(theme.radii.control(8)),
-        ),
-        child: Row(
-          spacing: DsSpace.s8,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(theme.radii.control(8)),
-              child: SizedBox(
-                width: wide ? 56 : 44,
-                height: wide ? 38 : 30,
-                child: cover == null
-                    ? DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(colors: [colors.accentTint, colors.control]),
+      builder: (context, states, _) {
+        // A remote has no hover: the keyboard's focus lights the tile the
+        // same way (the player page's disc, the song row's two states).
+        final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: DsSpace.s6, vertical: DsSpace.s4),
+          decoration: DsBoxDecoration(
+            color: lit ? colors.hover : null,
+            borderRadius: BorderRadius.circular(theme.radii.control(8)),
+          ),
+          child: Row(
+            spacing: DsSpace.s8,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(theme.radii.control(8)),
+                child: SizedBox(
+                  width: wide ? 56 : 44,
+                  height: wide ? 38 : 30,
+                  child: cover == null
+                      ? DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(colors: [colors.accentTint, colors.control]),
+                          ),
+                          child: Center(child: DsIcon(DsIcons.music, size: 16, color: colors.accentText)),
+                        )
+                      : DsImage(
+                          image: cover,
+                          aspectRatio: 16 / 9,
+                          semanticLabel: song.title,
+                          fallback: ColoredBox(color: colors.control),
                         ),
-                        child: Center(child: DsIcon(DsIcons.music, size: 16, color: colors.accentText)),
-                      )
-                    : DsImage(
-                        image: cover,
-                        aspectRatio: 16 / 9,
-                        semanticLabel: song.title,
-                        fallback: ColoredBox(color: colors.control),
-                      ),
+                ),
               ),
-            ),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                spacing: 2,
-                children: [
-                  Text(
-                    song.displayTitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.typography.body.copyWith(color: colors.text, fontWeight: FontWeight.w600),
-                  ),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.typography.caption.copyWith(
-                      color: hasLiveLyric ? colors.accentText : colors.textMuted,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 2,
+                  children: [
+                    Text(
+                      song.displayTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.typography.body.copyWith(color: colors.text, fontWeight: FontWeight.w600),
                     ),
-                  ),
-                ],
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.typography.caption.copyWith(
+                        color: hasLiveLyric ? colors.accentText : colors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
-        ),
-      ),
+            ],
+          ),
+        );
+      },
     );
 
     Widget playButton({required bool wide}) => DsTooltip(
@@ -260,7 +276,13 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
         onPressed: playback.loading ? null : () => unawaited(controller.toggle()),
         semanticLabel: playback.playing ? t.player.pause : t.player.play,
         builder: (context, states, _) => AnimatedScale(
-          scale: states.contains(WidgetState.pressed) ? 0.94 : 1.0,
+          // The disc lifts under the pointer or the keyboard's focus and
+          // dips on the press — the player page's own disc, mini-sized.
+          scale: states.contains(WidgetState.pressed)
+              ? 0.94
+              : states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)
+              ? 1.06
+              : 1.0,
           duration: const Duration(milliseconds: 120),
           child: Container(
             width: wide ? 38 : 34,
@@ -298,33 +320,38 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
         child: DsPressable(
           onPressed: menu.toggle,
           semanticLabel: t.bilimusic.qualityLabel,
-          builder: (context, states, _) => Container(
-            padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: 3),
-            decoration: DsBoxDecoration(
-              color: playback.offline
-                  ? colors.success.tint
-                  : states.contains(WidgetState.hovered)
-                  ? colors.hover
-                  : colors.control,
-              borderRadius: BorderRadius.circular(theme.radii.control(6)),
-              shadows: [
-                DsShadow.innerRing(
-                  playback.offline
-                      ? colors.success.fill.withValues(alpha: 0.35)
-                      : downgraded
-                      ? colors.warning.fill.withValues(alpha: 0.55)
-                      : colors.border,
-                ),
-              ],
-            ),
-            child: Text(
-              qualityText,
-              style: theme.typography.caption.copyWith(
-                fontWeight: FontWeight.w700,
-                color: playback.offline ? colors.success.text : colors.text,
+          builder: (context, states, _) {
+            // The remote's focus reads as the pointer's hover: the pill
+            // lights the same way (the player page's speed pill rule).
+            final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+            return Container(
+              padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: 3),
+              decoration: DsBoxDecoration(
+                color: playback.offline
+                    ? colors.success.tint
+                    : lit
+                    ? colors.hover
+                    : colors.control,
+                borderRadius: BorderRadius.circular(theme.radii.control(6)),
+                shadows: [
+                  DsShadow.innerRing(
+                    playback.offline
+                        ? colors.success.fill.withValues(alpha: 0.35)
+                        : downgraded
+                        ? colors.warning.fill.withValues(alpha: 0.55)
+                        : colors.border,
+                  ),
+                ],
               ),
-            ),
-          ),
+              child: Text(
+                qualityText,
+                style: theme.typography.caption.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: playback.offline ? colors.success.text : colors.text,
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
@@ -352,30 +379,38 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
     Widget sleepChip() => DsPressable(
       onPressed: () => unawaited(biliOpenSleepMenu(context, ref)),
       semanticLabel: t.bilimusic.sleepTimer,
-      builder: (context, states, _) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: 3),
-        decoration: DsBoxDecoration(
-          color: colors.accentTint,
-          borderRadius: BorderRadius.circular(theme.radii.control(6)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: DsSpace.s4,
-          children: [
-            DsIcon(DsIcons.timer, size: 12, color: colors.accentText),
-            Flexible(
-              child: Text(
-                playback.pauseAfterCurrent
-                    ? t.bilimusic.sleepAfterCurrent
-                    : biliFormatSleepRemaining(playback.sleepRemaining!),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.typography.numeric(
-                  theme.typography.caption.copyWith(color: colors.accentText, fontWeight: FontWeight.w600),
+      // The chip's tint is its standing colour, so hover and focus both
+      // read as the ring + the lift, the music bar's armed chip rule.
+      builder: (context, states, _) => DsFocusRing(
+        focused: states.contains(WidgetState.focused),
+        borderRadius: BorderRadius.circular(theme.radii.control(6)),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: 3),
+          decoration: DsBoxDecoration(
+            color: states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)
+                ? colors.hover
+                : colors.accentTint,
+            borderRadius: BorderRadius.circular(theme.radii.control(6)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: DsSpace.s4,
+            children: [
+              DsIcon(DsIcons.timer, size: 12, color: colors.accentText),
+              Flexible(
+                child: Text(
+                  playback.pauseAfterCurrent
+                      ? t.bilimusic.sleepAfterCurrent
+                      : biliFormatSleepRemaining(playback.sleepRemaining!),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.typography.numeric(
+                    theme.typography.caption.copyWith(color: colors.accentText, fontWeight: FontWeight.w600),
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -590,7 +625,9 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
                       height: 3,
                       child: Stack(
                         children: [
-                          Positioned.fill(child: ColoredBox(color: colors.border.withValues(alpha: 0.5))),
+                          Positioned.fill(
+                            child: ColoredBox(color: colors.border.withValues(alpha: _railFocused ? 1.0 : 0.5)),
+                          ),
                           Align(
                             alignment: AlignmentDirectional.centerStart,
                             child: ColoredBox(
@@ -724,27 +761,45 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
                           unawaited(controller.seek(Duration(milliseconds: (progress * totalMs).round() + 1000))),
                       onDecrease: () =>
                           unawaited(controller.seek(Duration(milliseconds: (progress * totalMs).round() - 1000))),
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.translucent,
-                        // The tap commits on tap-up, after the arena settles:
-                        // on tap-down a finger that lands here to fling the
-                        // page above would already have moved the song before
-                        // the scroll took the gesture away (the music bar's
-                        // own rail rule).
-                        onTapUp: (details) {
-                          final ratio = (details.localPosition.dx / width).clamp(0.0, 1.0);
-                          unawaited(controller.seek(Duration(milliseconds: (totalMs * ratio).round())));
+                      // The strip is the mini bar's only seek: it must take a
+                      // focus, and the arrows step it the way the reader's
+                      // nudge does — narrow bars and 1080p TV boxes read as
+                      // the same width class (the music bar's own rail).
+                      child: Focus(
+                        onKeyEvent: (node, event) {
+                          if (event is! KeyDownEvent && event is! KeyRepeatEvent) return KeyEventResult.ignored;
+                          final step = switch (event.logicalKey) {
+                            LogicalKeyboardKey.arrowLeft => -1000,
+                            LogicalKeyboardKey.arrowRight => 1000,
+                            _ => null,
+                          };
+                          if (step == null) return KeyEventResult.ignored;
+                          unawaited(controller.seek(Duration(milliseconds: (progress * totalMs).round() + step)));
+                          return KeyEventResult.handled;
                         },
-                        onHorizontalDragUpdate: (details) =>
-                            setState(() => _drag = (details.localPosition.dx / width).clamp(0.0, 1.0)),
-                        onHorizontalDragEnd: (details) {
-                          final ratio = _drag;
-                          setState(() => _drag = null);
-                          if (ratio != null) {
+                        onFocusChange: (focused) => setState(() => _railFocused = focused),
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.translucent,
+                          // The tap commits on tap-up, after the arena settles:
+                          // on tap-down a finger that lands here to fling the
+                          // page above would already have moved the song before
+                          // the scroll took the gesture away (the music bar's
+                          // own rail rule).
+                          onTapUp: (details) {
+                            final ratio = (details.localPosition.dx / width).clamp(0.0, 1.0);
                             unawaited(controller.seek(Duration(milliseconds: (totalMs * ratio).round())));
-                          }
-                        },
-                        onHorizontalDragCancel: () => setState(() => _drag = null),
+                          },
+                          onHorizontalDragUpdate: (details) =>
+                              setState(() => _drag = (details.localPosition.dx / width).clamp(0.0, 1.0)),
+                          onHorizontalDragEnd: (details) {
+                            final ratio = _drag;
+                            setState(() => _drag = null);
+                            if (ratio != null) {
+                              unawaited(controller.seek(Duration(milliseconds: (totalMs * ratio).round())));
+                            }
+                          },
+                          onHorizontalDragCancel: () => setState(() => _drag = null),
+                        ),
                       ),
                     ),
                   ),

@@ -8,8 +8,10 @@ import 'package:go_router/go_router.dart' show GoRouterHelper;
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 
 import 'package:pure_live/app/app.dart' show RouteNames;
+import 'package:pure_live/app/providers/boot/environment_providers.dart' show adaptiveDeviceProvider;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
+import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/modules/bilimusic/controller/bilimusic_downloads.dart';
 import 'package:pure_live/modules/bilimusic/controller/bilimusic_library.dart';
 import 'package:pure_live/modules/bilimusic/controller/bilimusic_models.dart' show BiliMusicLibrary;
@@ -477,6 +479,10 @@ final class BiliMusicPlaylistPage extends ConsumerWidget {
   Future<void> _rename(BuildContext context, WidgetRef ref, String id, String current) async {
     final t = context.t;
     final field = TextEditingController(text: current);
+    // Off a TV the field keeps its clear affordance; on a TV build the
+    // display-then-edit field keeps the remote's arrows from being eaten
+    // for caret moves (the vod jump dialog's rule).
+    final tv = ref.read(adaptiveDeviceProvider).isTv;
     String? name;
     // biliPromptName's grammar: the field dies with the dialog, however the
     // dialog ends.
@@ -485,13 +491,20 @@ final class BiliMusicPlaylistPage extends ConsumerWidget {
         context: context,
         builder: (context) => AppDialog(
           title: Text(t.bilimusic.renamePlaylist),
-          description: DsTextField(
-            controller: field,
-            autofocus: true,
-            clearable: true,
-            semanticLabel: t.bilimusic.playlistName,
-            onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
-          ),
+          description: tv
+              ? TvInputField(
+                  controller: field,
+                  autofocus: true,
+                  semanticLabel: t.bilimusic.playlistName,
+                  onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
+                )
+              : DsTextField(
+                  controller: field,
+                  autofocus: true,
+                  clearable: true,
+                  semanticLabel: t.bilimusic.playlistName,
+                  onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
+                ),
           actions: [
             DsButton(
               variant: DsButtonVariant.secondary,

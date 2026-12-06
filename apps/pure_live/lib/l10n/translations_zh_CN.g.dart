@@ -2926,6 +2926,339 @@ class Translations$hongguo$zh_CN {
 
 	/// zh-CN: '上一次登录确认还在进行，请稍候再试'
 	String get loginVerifyBusy => '上一次登录确认还在进行，请稍候再试';
+
+	/// zh-CN: '响应格式已变化（{error}）'
+	String officialFormatChanged({required Object error}) => '响应格式已变化（${error}）';
+
+	/// zh-CN: '页面没有内容数据'
+	String get pageEmpty => '页面没有内容数据';
+
+	/// zh-CN: '页面数据格式错误'
+	String get pageDataMalformed => '页面数据格式错误';
+
+	/// zh-CN: '页面数据不完整'
+	String get pageDataIncomplete => '页面数据不完整';
+
+	/// zh-CN: '剧集榜单暂不可用'
+	String get boardUnavailable => '剧集榜单暂不可用';
+
+	/// zh-CN: '剧集榜单格式已变化'
+	String get boardFormatChanged => '剧集榜单格式已变化';
+
+	/// zh-CN: '剧集分页信息缺失'
+	String get boardPageMissing => '剧集分页信息缺失';
+
+	/// zh-CN: '榜单页数超出预期'
+	String get boardPageOverflow => '榜单页数超出预期';
+
+	/// zh-CN: '榜单未读完整'
+	String get boardIncomplete => '榜单未读完整';
+
+	/// zh-CN: '剧集详情暂不可用'
+	String get detailUnavailable => '剧集详情暂不可用';
+
+	/// zh-CN: '分集暂不可用'
+	String get episodesUnavailable => '分集暂不可用';
+
+	/// zh-CN: '分集数据异常'
+	String get episodesDataBad => '分集数据异常';
+
+	/// zh-CN: '搜索联想暂不可用'
+	String get suggestUnavailable => '搜索联想暂不可用';
+
+	/// zh-CN: '搜索页码不匹配'
+	String get searchPageMismatch => '搜索页码不匹配';
+
+	/// zh-CN: '搜索数据结构已变化'
+	String get searchFormatChanged => '搜索数据结构已变化';
+
+	/// zh-CN: '分类服务暂不可用'
+	String get categoriesUnavailable => '分类服务暂不可用';
+
+	/// zh-CN: '分类数据缺失'
+	String get categoryDataMissing => '分类数据缺失';
+
+	/// zh-CN: '分类剧集列表缺失'
+	String get categoryListMissing => '分类剧集列表缺失';
+
+	/// zh-CN: '分类剧集格式异常'
+	String get categoryItemsMalformed => '分类剧集格式异常';
+
+	/// zh-CN: '分类筛选条件缺失'
+	String get categoryFilterMissing => '分类筛选条件缺失';
+
+	/// zh-CN: '分类续页信息异常'
+	String get categoryNextBad => '分类续页信息异常';
+
+	/// zh-CN: '搜索接口暂不可用'
+	String get searchUnavailable => '搜索接口暂不可用';
+
+	/// zh-CN: '搜索格式异常'
+	String get searchItemsMalformed => '搜索格式异常';
+
+	/// zh-CN: '剧集搜索暂不可用'
+	String get searchServiceUnavailable => '剧集搜索暂不可用';
+
+	/// zh-CN: '分集编号异常'
+	String get episodeIdBad => '分集编号异常';
+
+	/// zh-CN: '播放信息为空'
+	String get playInfoEmpty => '播放信息为空';
+
+	/// zh-CN: '播放模型为空'
+	String get playModelEmpty => '播放模型为空';
+
+	/// zh-CN: '播放接口暂不可用（错误码 {code}）'
+	String playUnavailable({required Object code}) => '播放接口暂不可用（错误码 ${code}）';
+
+	/// zh-CN: '播放地址格式异常'
+	String get playUrlMalformed => '播放地址格式异常';
+
+	/// zh-CN: '没有播放资源'
+	String get playNoResource => '没有播放资源';
+
+	/// zh-CN: '没有可用清晰度'
+	String get playNoQuality => '没有可用清晰度';
+
+	/// zh-CN: '没有可播放的清晰度'
+	String get playNoPlayableQuality => '没有可播放的清晰度';
+
+	/// zh-CN: '评论读取失败（HTTP {code}）'
+	String commentReadFailed({required Object code}) => '评论读取失败（HTTP ${code}）';
+
+	/// zh-CN: '评论响应格式异常（{error}）'
+	String commentFormatChanged({required Object error}) => '评论响应格式异常（${error}）';
+
+	/// zh-CN: '评论响应格式异常'
+	String get commentFormatBad => '评论响应格式异常';
+
+	/// zh-CN: '剧集编号无效'
+	String get episodeIdInvalid => '剧集编号无效';
+
+	/// zh-CN: '评论游标无效'
+	String get commentCursorInvalid => '评论游标无效';
+
+	/// zh-CN: '评论接口未返回成功数据'
+	String get commentNoSuccess => '评论接口未返回成功数据';
+
+	/// zh-CN: '评论数据缺失'
+	String get commentDataMissing => '评论数据缺失';
+
+	/// zh-CN: '评论列表信息缺失'
+	String get commentListMissing => '评论列表信息缺失';
+
+	/// zh-CN: '弹幕时间段无效'
+	String get danmakuRangeInvalid => '弹幕时间段无效';
+
+	/// zh-CN: '弹幕接口未返回成功数据'
+	String get danmakuNoSuccess => '弹幕接口未返回成功数据';
+
+	/// zh-CN: '弹幕数据缺失'
+	String get danmakuDataMissing => '弹幕数据缺失';
+
+	/// zh-CN: '推荐请求失败（HTTP {code}）'
+	String feedHttpFailed({required Object code}) => '推荐请求失败（HTTP ${code}）';
+
+	/// zh-CN: '推荐接口返回空响应，请稍后重试'
+	String get feedEmptyResponse => '推荐接口返回空响应，请稍后重试';
+
+	/// zh-CN: '推荐数据格式已变化（{error}）'
+	String feedFormatChangedDetail({required Object error}) => '推荐数据格式已变化（${error}）';
+
+	/// zh-CN: '推荐数据格式已变化'
+	String get feedFormatChanged => '推荐数据格式已变化';
+
+	/// zh-CN: '推荐暂不可用（错误码 {code}），请稍后刷新'
+	String feedUnavailable({required Object code}) => '推荐暂不可用（错误码 ${code}），请稍后刷新';
+
+	/// zh-CN: '暂时没有新的推荐，请稍后换一批'
+	String get feedNoMoreItems => '暂时没有新的推荐，请稍后换一批';
+
+	/// zh-CN: '推荐分页标记无效'
+	String get feedCursorInvalid => '推荐分页标记无效';
+
+	/// zh-CN: '分类推荐列表缺失'
+	String get feedCategoryListMissing => '分类推荐列表缺失';
+
+	/// zh-CN: '视频服务器没有报告资源大小'
+	String get proxyNoLength => '视频服务器没有报告资源大小';
+
+	/// zh-CN: '视频服务器不支持分段读取（HTTP {code}）'
+	String proxyRangeUnsupported({required Object code}) => '视频服务器不支持分段读取（HTTP ${code}）';
+
+	/// zh-CN: '视频分段响应异常'
+	String get proxyRangeMalformed => '视频分段响应异常';
+
+	/// zh-CN: '视频分段响应与请求不符'
+	String get proxyRangeMismatch => '视频分段响应与请求不符';
+
+	/// zh-CN: '账号接口返回空响应，请稍后重试'
+	String get accountEmptyResponse => '账号接口返回空响应，请稍后重试';
+
+	/// zh-CN: '账号接口返回格式异常'
+	String get accountFormatBad => '账号接口返回格式异常';
+
+	/// zh-CN: '账号接口不可用（错误码 {code}），请重新登录或稍后重试'
+	String accountUnavailable({required Object code}) => '账号接口不可用（错误码 ${code}），请重新登录或稍后重试';
+
+	/// zh-CN: '账号资料为空'
+	String get accountProfileEmpty => '账号资料为空';
+
+	/// zh-CN: '登录态未通过账号验证，请重新登录'
+	String get accountAuthFailed => '登录态未通过账号验证，请重新登录';
+
+	/// zh-CN: '云端历史数据格式已变化'
+	String get cloudHistoryFormatChanged => '云端历史数据格式已变化';
+
+	/// zh-CN: '账户收藏数据格式已变化'
+	String get cloudFavoritesFormatChanged => '账户收藏数据格式已变化';
+
+	/// zh-CN: '账户收藏列表格式已变化'
+	String get cloudFavoritesListMalformed => '账户收藏列表格式已变化';
+
+	/// zh-CN: '账户收藏条目格式已变化'
+	String get cloudFavoritesItemMalformed => '账户收藏条目格式已变化';
+
+	/// zh-CN: '预约数据格式已变化，请稍后重试'
+	String get reservationFormatChanged => '预约数据格式已变化，请稍后重试';
+
+	/// zh-CN: '预约列表格式已变化，请稍后重试'
+	String get reservationListMalformed => '预约列表格式已变化，请稍后重试';
+
+	/// zh-CN: '播放设备注册失败'
+	String get deviceRegisterFailed => '播放设备注册失败';
+
+	/// zh-CN: '无法生成请求签名'
+	String get signFailed => '无法生成请求签名';
+
+	/// zh-CN: '连接官网超时，请重试'
+	String get loginConnectTimeout => '连接官网超时，请重试';
+
+	/// zh-CN: '官网登录响应超时，请重试'
+	String get loginResponseTimeout => '官网登录响应超时，请重试';
+
+	/// zh-CN: '官网登录返回格式异常'
+	String get loginFormatBad => '官网登录返回格式异常';
+
+	/// zh-CN: '官网登录失败'
+	String get loginFailedGeneric => '官网登录失败';
+
+	/// zh-CN: '{message}（错误码 {code}）'
+	String loginFailedWithCode({required Object message, required Object code}) => '${message}（错误码 ${code}）';
+
+	/// zh-CN: '二维码数据异常'
+	String get qrDataMalformed => '二维码数据异常';
+
+	/// zh-CN: '请先获取二维码'
+	String get qrNotReady => '请先获取二维码';
+
+	/// zh-CN: '二维码已过期，请重新获取'
+	String get qrExpired => '二维码已过期，请重新获取';
+
+	/// zh-CN: '登录确认跳转到不支持的站点'
+	String get loginUnsupportedSite => '登录确认跳转到不支持的站点';
+
+	/// zh-CN: '登录确认地址无效'
+	String get loginInvalidConfirmUrl => '登录确认地址无效';
+
+	/// zh-CN: '登录确认失败（HTTP {code}）'
+	String loginConfirmHttpFailed({required Object code}) => '登录确认失败（HTTP ${code}）';
+
+	/// zh-CN: '登录确认跳转次数过多'
+	String get loginTooManyRedirects => '登录确认跳转次数过多';
+
+	/// zh-CN: '请先发送验证码'
+	String get codeNotSent => '请先发送验证码';
+
+	/// zh-CN: '官网尚未下发登录态，请先在手机确认登录'
+	String get loginStateNotReady => '官网尚未下发登录态，请先在手机确认登录';
+
+	/// zh-CN: '评论编号异常'
+	String get reviewIdBad => '评论编号异常';
+
+	/// zh-CN: '评论分集不匹配'
+	String get reviewEpisodeMismatch => '评论分集不匹配';
+
+	/// zh-CN: '剧评剧集不匹配'
+	String get reviewSeriesMismatch => '剧评剧集不匹配';
+
+	/// zh-CN: '公开评论格式已变化'
+	String get publicCommentsFormatChanged => '公开评论格式已变化';
+
+	/// zh-CN: '公开剧评格式已变化'
+	String get publicReviewsFormatChanged => '公开剧评格式已变化';
+
+	/// zh-CN: '公开评论读取失败（HTTP {code}）'
+	String publicReviewsHttpFailed({required Object code}) => '公开评论读取失败（HTTP ${code}）';
+
+	/// zh-CN: '公开评论页面过大'
+	String get publicReviewsPageTooLarge => '公开评论页面过大';
+
+	/// zh-CN: '相关作品接口暂无响应'
+	String get relatedNoResponse => '相关作品接口暂无响应';
+
+	/// zh-CN: '相关作品暂时无法加载'
+	String get relatedLoadFailed => '相关作品暂时无法加载';
+
+	/// zh-CN: '只有待上线作品可以预约'
+	String get reserveOnlyUpcoming => '只有待上线作品可以预约';
+
+	/// zh-CN: '预约响应格式已变化（{error}）'
+	String reserveFormatChangedDetail({required Object error}) => '预约响应格式已变化（${error}）';
+
+	/// zh-CN: '预约未成功（错误码 {code}），请稍后重试'
+	String reserveNotAccepted({required Object code}) => '预约未成功（错误码 ${code}），请稍后重试';
+
+	/// zh-CN: '相关作品响应格式已变化（{error}）'
+	String relatedFormatChangedDetail({required Object error}) => '相关作品响应格式已变化（${error}）';
+
+	/// zh-CN: '相关作品接口暂不可用'
+	String get relatedUnavailable => '相关作品接口暂不可用';
+
+	/// zh-CN: '相关作品数据格式已变化'
+	String get relatedFormatChanged => '相关作品数据格式已变化';
+
+	/// zh-CN: '第{index: int}季'
+	String seasonLabel({required int index}) => '第${index}季';
+
+	/// zh-CN: '搜索响应格式已变化'
+	String get searchResponseFormatChanged => '搜索响应格式已变化';
+
+	/// zh-CN: '播放地址为空'
+	String get playUrlEmpty => '播放地址为空';
+
+	/// zh-CN: '类型'
+	String get dimGenre => '类型';
+
+	/// zh-CN: '主题'
+	String get dimTheme => '主题';
+
+	/// zh-CN: '设定'
+	String get dimRole => '设定';
+
+	/// zh-CN: '背景'
+	String get dimEpoch => '背景';
+
+	/// zh-CN: '推荐'
+	String get dimSort => '推荐';
+
+	/// zh-CN: '受众'
+	String get dimGender => '受众';
+
+	/// zh-CN: '时间'
+	String get dimTime => '时间';
+
+	/// zh-CN: '状态'
+	String get dimStatus => '状态';
+
+	/// zh-CN: '全 {count: int} 集'
+	String totalEpisodes({required int count}) => '全 ${count} 集';
+
+	/// zh-CN: '你的手机'
+	String get maskedPhoneFallback => '你的手机';
+
+	/// zh-CN: '加入账户收藏失败，请稍后再试'
+	String get cloudFavoriteSaveFailed => '加入账户收藏失败，请稍后再试';
 }
 
 // Path: huya
@@ -16237,6 +16570,117 @@ extension on Translations {
 			'hongguo.searchSuggestions' => '搜索建议',
 			'hongguo.loginSessionMissing' => '登录态没有下发，请重试',
 			'hongguo.loginVerifyBusy' => '上一次登录确认还在进行，请稍候再试',
+			'hongguo.officialFormatChanged' => ({required Object error}) => '响应格式已变化（${error}）',
+			'hongguo.pageEmpty' => '页面没有内容数据',
+			'hongguo.pageDataMalformed' => '页面数据格式错误',
+			'hongguo.pageDataIncomplete' => '页面数据不完整',
+			'hongguo.boardUnavailable' => '剧集榜单暂不可用',
+			'hongguo.boardFormatChanged' => '剧集榜单格式已变化',
+			'hongguo.boardPageMissing' => '剧集分页信息缺失',
+			'hongguo.boardPageOverflow' => '榜单页数超出预期',
+			'hongguo.boardIncomplete' => '榜单未读完整',
+			'hongguo.detailUnavailable' => '剧集详情暂不可用',
+			'hongguo.episodesUnavailable' => '分集暂不可用',
+			'hongguo.episodesDataBad' => '分集数据异常',
+			'hongguo.suggestUnavailable' => '搜索联想暂不可用',
+			'hongguo.searchPageMismatch' => '搜索页码不匹配',
+			'hongguo.searchFormatChanged' => '搜索数据结构已变化',
+			'hongguo.categoriesUnavailable' => '分类服务暂不可用',
+			'hongguo.categoryDataMissing' => '分类数据缺失',
+			'hongguo.categoryListMissing' => '分类剧集列表缺失',
+			'hongguo.categoryItemsMalformed' => '分类剧集格式异常',
+			'hongguo.categoryFilterMissing' => '分类筛选条件缺失',
+			'hongguo.categoryNextBad' => '分类续页信息异常',
+			'hongguo.searchUnavailable' => '搜索接口暂不可用',
+			'hongguo.searchItemsMalformed' => '搜索格式异常',
+			'hongguo.searchServiceUnavailable' => '剧集搜索暂不可用',
+			'hongguo.episodeIdBad' => '分集编号异常',
+			'hongguo.playInfoEmpty' => '播放信息为空',
+			'hongguo.playModelEmpty' => '播放模型为空',
+			'hongguo.playUnavailable' => ({required Object code}) => '播放接口暂不可用（错误码 ${code}）',
+			'hongguo.playUrlMalformed' => '播放地址格式异常',
+			'hongguo.playNoResource' => '没有播放资源',
+			'hongguo.playNoQuality' => '没有可用清晰度',
+			'hongguo.playNoPlayableQuality' => '没有可播放的清晰度',
+			'hongguo.commentReadFailed' => ({required Object code}) => '评论读取失败（HTTP ${code}）',
+			'hongguo.commentFormatChanged' => ({required Object error}) => '评论响应格式异常（${error}）',
+			'hongguo.commentFormatBad' => '评论响应格式异常',
+			'hongguo.episodeIdInvalid' => '剧集编号无效',
+			'hongguo.commentCursorInvalid' => '评论游标无效',
+			'hongguo.commentNoSuccess' => '评论接口未返回成功数据',
+			'hongguo.commentDataMissing' => '评论数据缺失',
+			'hongguo.commentListMissing' => '评论列表信息缺失',
+			'hongguo.danmakuRangeInvalid' => '弹幕时间段无效',
+			'hongguo.danmakuNoSuccess' => '弹幕接口未返回成功数据',
+			'hongguo.danmakuDataMissing' => '弹幕数据缺失',
+			'hongguo.feedHttpFailed' => ({required Object code}) => '推荐请求失败（HTTP ${code}）',
+			'hongguo.feedEmptyResponse' => '推荐接口返回空响应，请稍后重试',
+			'hongguo.feedFormatChangedDetail' => ({required Object error}) => '推荐数据格式已变化（${error}）',
+			'hongguo.feedFormatChanged' => '推荐数据格式已变化',
+			'hongguo.feedUnavailable' => ({required Object code}) => '推荐暂不可用（错误码 ${code}），请稍后刷新',
+			'hongguo.feedNoMoreItems' => '暂时没有新的推荐，请稍后换一批',
+			'hongguo.feedCursorInvalid' => '推荐分页标记无效',
+			'hongguo.feedCategoryListMissing' => '分类推荐列表缺失',
+			'hongguo.proxyNoLength' => '视频服务器没有报告资源大小',
+			'hongguo.proxyRangeUnsupported' => ({required Object code}) => '视频服务器不支持分段读取（HTTP ${code}）',
+			'hongguo.proxyRangeMalformed' => '视频分段响应异常',
+			'hongguo.proxyRangeMismatch' => '视频分段响应与请求不符',
+			'hongguo.accountEmptyResponse' => '账号接口返回空响应，请稍后重试',
+			'hongguo.accountFormatBad' => '账号接口返回格式异常',
+			'hongguo.accountUnavailable' => ({required Object code}) => '账号接口不可用（错误码 ${code}），请重新登录或稍后重试',
+			'hongguo.accountProfileEmpty' => '账号资料为空',
+			'hongguo.accountAuthFailed' => '登录态未通过账号验证，请重新登录',
+			'hongguo.cloudHistoryFormatChanged' => '云端历史数据格式已变化',
+			'hongguo.cloudFavoritesFormatChanged' => '账户收藏数据格式已变化',
+			'hongguo.cloudFavoritesListMalformed' => '账户收藏列表格式已变化',
+			'hongguo.cloudFavoritesItemMalformed' => '账户收藏条目格式已变化',
+			'hongguo.reservationFormatChanged' => '预约数据格式已变化，请稍后重试',
+			'hongguo.reservationListMalformed' => '预约列表格式已变化，请稍后重试',
+			'hongguo.deviceRegisterFailed' => '播放设备注册失败',
+			'hongguo.signFailed' => '无法生成请求签名',
+			'hongguo.loginConnectTimeout' => '连接官网超时，请重试',
+			'hongguo.loginResponseTimeout' => '官网登录响应超时，请重试',
+			'hongguo.loginFormatBad' => '官网登录返回格式异常',
+			'hongguo.loginFailedGeneric' => '官网登录失败',
+			'hongguo.loginFailedWithCode' => ({required Object message, required Object code}) => '${message}（错误码 ${code}）',
+			'hongguo.qrDataMalformed' => '二维码数据异常',
+			'hongguo.qrNotReady' => '请先获取二维码',
+			'hongguo.qrExpired' => '二维码已过期，请重新获取',
+			'hongguo.loginUnsupportedSite' => '登录确认跳转到不支持的站点',
+			'hongguo.loginInvalidConfirmUrl' => '登录确认地址无效',
+			'hongguo.loginConfirmHttpFailed' => ({required Object code}) => '登录确认失败（HTTP ${code}）',
+			'hongguo.loginTooManyRedirects' => '登录确认跳转次数过多',
+			'hongguo.codeNotSent' => '请先发送验证码',
+			'hongguo.loginStateNotReady' => '官网尚未下发登录态，请先在手机确认登录',
+			'hongguo.reviewIdBad' => '评论编号异常',
+			'hongguo.reviewEpisodeMismatch' => '评论分集不匹配',
+			'hongguo.reviewSeriesMismatch' => '剧评剧集不匹配',
+			'hongguo.publicCommentsFormatChanged' => '公开评论格式已变化',
+			'hongguo.publicReviewsFormatChanged' => '公开剧评格式已变化',
+			'hongguo.publicReviewsHttpFailed' => ({required Object code}) => '公开评论读取失败（HTTP ${code}）',
+			'hongguo.publicReviewsPageTooLarge' => '公开评论页面过大',
+			'hongguo.relatedNoResponse' => '相关作品接口暂无响应',
+			'hongguo.relatedLoadFailed' => '相关作品暂时无法加载',
+			'hongguo.reserveOnlyUpcoming' => '只有待上线作品可以预约',
+			'hongguo.reserveFormatChangedDetail' => ({required Object error}) => '预约响应格式已变化（${error}）',
+			'hongguo.reserveNotAccepted' => ({required Object code}) => '预约未成功（错误码 ${code}），请稍后重试',
+			'hongguo.relatedFormatChangedDetail' => ({required Object error}) => '相关作品响应格式已变化（${error}）',
+			'hongguo.relatedUnavailable' => '相关作品接口暂不可用',
+			'hongguo.relatedFormatChanged' => '相关作品数据格式已变化',
+			'hongguo.seasonLabel' => ({required int index}) => '第${index}季',
+			'hongguo.searchResponseFormatChanged' => '搜索响应格式已变化',
+			'hongguo.playUrlEmpty' => '播放地址为空',
+			'hongguo.dimGenre' => '类型',
+			'hongguo.dimTheme' => '主题',
+			'hongguo.dimRole' => '设定',
+			'hongguo.dimEpoch' => '背景',
+			'hongguo.dimSort' => '推荐',
+			'hongguo.dimGender' => '受众',
+			'hongguo.dimTime' => '时间',
+			'hongguo.dimStatus' => '状态',
+			'hongguo.totalEpisodes' => ({required int count}) => '全 ${count} 集',
+			'hongguo.maskedPhoneFallback' => '你的手机',
+			'hongguo.cloudFavoriteSaveFailed' => '加入账户收藏失败，请稍后再试',
 			'huya.home' => '首页',
 			'huya.channels' => '频道',
 			'huya.rank' => '排行榜',
@@ -16587,6 +17031,8 @@ extension on Translations {
 			'iptv.channelsEmptyTitle' => '还没有频道',
 			'iptv.channelsEmptyDesc' => '导入一个频道源，频道就会出现在这里。',
 			'multiview.layoutLabel' => '布局',
+			_ => null,
+		} ?? switch (path) {
 			'multiview.pickRoom' => '选择房间',
 			'multiview.openRoom' => '进入直播间',
 			'multiview.clearPane' => '清空这一格',
@@ -16698,8 +17144,6 @@ extension on Translations {
 			'music.deeplinkInvalidLink' => '无法识别的链接',
 			'music.deeplinkBadPayload' => '链接里的数据无法识别',
 			'music.deeplinkUnknownSource' => ({required Object source}) => '未知的音乐源：${source}',
-			_ => null,
-		} ?? switch (path) {
 			'music.deeplinkNoMatch' => ({required Object query}) => '没有找到与「${query}」匹配的歌曲',
 			'music.deeplinkSonglistOpenUnsupported' => '暂不支持从链接打开歌单页',
 			'music.deeplinkSourceNoSonglists' => '该音源不提供歌单',
@@ -17101,6 +17545,8 @@ extension on Translations {
 			'music.desktopLyricTextColor' => '文字颜色',
 			'music.desktopLyricTextColorDesc' => '桌面歌词的主文字颜色。',
 			'music.desktopLyricStrokeColor' => '描边颜色',
+			_ => null,
+		} ?? switch (path) {
 			'music.desktopLyricStrokeColorDesc' => '文字描边的颜色；描边宽度为 0 时不起作用。',
 			'music.desktopLyricStrokeWidth' => '描边宽度',
 			'music.desktopLyricStrokeWidthDesc' => '文字描边的粗细，0 表示不描边。',
@@ -17212,8 +17658,6 @@ extension on Translations {
 			'music.eqMyPresets' => '我的预设',
 			'music.eqSavePreset' => '保存当前为预设',
 			'music.eqPresetNameLabel' => '预设名称',
-			_ => null,
-		} ?? switch (path) {
 			'music.eqPresetNameHint' => '给当前正在使用的曲线起个名字',
 			'music.eqMyPresetsEmpty' => '还没有自定义预设',
 			'music.eqTagPop' => '流行 / 爵士乐',
@@ -17615,6 +18059,8 @@ extension on Translations {
 			'recorder.stopAllBody' => ({required int count}) => '${count} 个正在录制的房间将结束保存；已写入的分段保留，收尾照常进行。',
 			'recorder.stopAllDone' => ({required int count}) => '已停止 ${count} 个录制',
 			'recorder.stopAllPartial' => ({required int count, required Object error}) => '已停止 ${count} 个，另有失败：${error}',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.merge' => '并入当前目录',
 			'recorder.mergeTitle' => '把其他目录的录像并入当前目录？',
 			'recorder.mergeBody' => ({required int count}) => '${count} 个录像在其他目录。同一个磁盘内只做改名；跨磁盘先逐文件复制并核对字节数，核对通过才删除源目录。任务记录跟着改到新位置，正在录制与处理中的不受影响。',
@@ -17726,8 +18172,6 @@ extension on Translations {
 			'recorder.recordChatGiftsDesc' => '把礼物消息按平台给出的文字写进同一条弹幕文件；默认只记聊天。',
 			'recorder.recordChatTitle' => '同时录制弹幕',
 			'recorder.recordChatDescription' => '在录像旁存同名弹幕文件，格式见「弹幕 → 弹幕保存格式」；平台需已接入弹幕',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.defaultQualityTitle' => '默认录制画质',
 			'recorder.defaultQualityDesc' => '开始录制时优先请求这个清晰度；平台不提供时使用当前播放线路。',
 			'recorder.cacheTitle' => '录制缓存',
@@ -18129,6 +18573,8 @@ extension on Translations {
 			'search.noteTwitcastingShort' => '关键词只能搜到正在直播的频道',
 			'search.noteKilakila' => '克拉克拉：可按昵称搜索主播，也可输入主播 UID 或粘贴主页、直播分享链接；开播状态进入直播间后确认。',
 			'search.noteKilakilaShort' => '可按昵称、UID 或链接查找主播',
+			_ => null,
+		} ?? switch (path) {
 			'search.noteWeibo' => '微博：输入场次号或粘贴直播链接可精确查找；其他关键词只在当前推荐的直播里按昵称筛选，开播状态进入后确认。',
 			'search.noteWeiboShort' => '只能用场次号或直播链接精确查找',
 			'search.noteYoutube' => 'YouTube：关键词只能搜到正在直播的频道；粘贴频道链接、@名称或视频链接可查到未开播的频道。',
@@ -18240,8 +18686,6 @@ extension on Translations {
 			'settings.windowHeight' => '高度',
 			'settings.windowSizeRangeHint' => '宽 400–16384、高 300–16384（逻辑像素）。',
 			'settings.windowSizeOutOfRange' => '尺寸超出范围：宽 400–16384，高 300–16384。',
-			_ => null,
-		} ?? switch (path) {
 			'settings.windowSizeApplyFailed' => '窗口尺寸应用失败。',
 			'settings.windowSizeApplied' => '窗口尺寸已应用。',
 			'settings.startup' => '开机启动',
@@ -18643,6 +19087,8 @@ extension on Translations {
 			'settings.cacheClearExpired' => '清理过期缓存',
 			'settings.cacheClearExpiredDesc' => '删除已过期的图片；未过期的封面和头像保留。',
 			'settings.cacheClearImages' => '清理图片缓存',
+			_ => null,
+		} ?? switch (path) {
 			'settings.cacheClearImagesDesc' => '删除所有临时图片；不影响下载、录制和收藏。',
 			'settings.cacheClearAll' => '清理全部缓存',
 			'settings.cacheClearAllDesc' => '清空所有临时缓存；下载与收藏不受影响。',
@@ -18754,8 +19200,6 @@ extension on Translations {
 			'settings.playerOutputLockedByPreset' => '已由当前预设固定',
 			'settings.hardwareDecoder' => '硬件解码器 (--hwdec)',
 			'settings.hardwareDecoderDesc' => 'mpv 的硬解解码器，自定义输出时生效。',
-			_ => null,
-		} ?? switch (path) {
 			'settings.hardwareDecoderSoftware' => 'no（软件解码，兼容性最好）',
 			'settings.hardwareDecoderAuto' => 'auto（任意硬解路径，兼容性有风险）',
 			'settings.hardwareDecoderAutoSafe' => 'auto-safe（白名单内安全硬解，推荐）',
@@ -19157,6 +19601,8 @@ extension on Translations {
 			'settings.releaseOsAndroid' => '安卓',
 			'settings.releaseOsIos' => 'iOS',
 			'settings.releaseOsWindows' => 'Windows',
+			_ => null,
+		} ?? switch (path) {
 			'settings.releaseOsMacos' => 'macOS',
 			'settings.releaseOsLinux' => 'Linux',
 			'settings.releaseOsOther' => '其他平台',
@@ -19268,8 +19714,6 @@ extension on Translations {
 			'settings.tagSavedToast' => ({required String name}) => '已保存标签“${name}”',
 			'settings.tagDeletedToast' => ({required String name}) => '已删除标签“${name}”',
 			'settings.tagDeleteTitle' => ({required String name}) => '确定要永久删除标签“${name}”吗？',
-			_ => null,
-		} ?? switch (path) {
 			'settings.tagDeleteRoomsHint' => ({required int count}) => '${count} 个直播间会移出该标签，不会被取消关注。',
 			'settings.tagDeleteBody' => '该标签还没有直播间在使用。',
 			'settings.tagEmptyTitle' => '暂无自定义标签',
@@ -19671,6 +20115,8 @@ extension on Translations {
 			'shield.userFieldHint' => '输入要屏蔽的用户名',
 			'shield.add' => '添加',
 			'shield.keywordsEmpty' => '还没有屏蔽关键词',
+			_ => null,
+		} ?? switch (path) {
 			'shield.usersEmpty' => '还没有屏蔽的用户',
 			'shield.clear' => '清空全部',
 			'shield.clearConfirmDesc' => '列表将被清空，需要时再重新添加。',
@@ -19782,8 +20228,6 @@ extension on Translations {
 			'toolbox.logsLines' => ({required int count}) => '${count} 行',
 			'toolbox.logsScrollBottom' => '滚动到底部',
 			'toolbox.logsCopied' => '日志已复制',
-			_ => null,
-		} ?? switch (path) {
 			'toolbox.logsCopyEmpty' => '没有可复制的日志',
 			'toolbox.logsOpenFolder' => '打开所在文件夹',
 			'toolbox.logsLevelLabel' => '级别',

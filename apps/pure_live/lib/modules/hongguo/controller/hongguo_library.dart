@@ -481,7 +481,10 @@ final class HongguoLibraryController extends Notifier<HongguoLibraryState> {
       }
       // Each row merges into the freshest map rather than a walk-start
       // snapshot: an acknowledge made mid-walk (opening the series zeroes
-      // its badge) must survive the next row write.
+      // its badge) must survive the next row write. The `detail` await is
+      // where the container can die, so the gate runs again below it —
+      // the loop-top check alone does not cover these writes.
+      if (!ref.mounted) return;
       var updates = state.updates;
       if (total != null && total > 0) {
         updates = {
@@ -496,6 +499,7 @@ final class HongguoLibraryController extends Notifier<HongguoLibraryState> {
     }
     // The walk's own summary replaces its running state; a walk that ended
     // clean must not keep a failure line from a favorite it recovered from.
+    if (!ref.mounted) return;
     state = HongguoLibraryState(
       favorites: state.favorites,
       history: state.history,

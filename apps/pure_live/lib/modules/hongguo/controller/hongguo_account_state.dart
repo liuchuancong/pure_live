@@ -91,7 +91,7 @@ base class HongguoAccountController extends Notifier<HongguoAccountState> {
     } on Object catch (error) {
       appLog.forCategory('hongguo.account').warning('account operation failed', fields: {'error': '$error'});
       if (!ref.mounted || state.credentials != credentials) return;
-      if (error is HongguoAccountFailure && error.message.contains('重新登录')) {
+      if (error is HongguoAccountFailure && error.requiresRelogin) {
         await signOut();
         // A sign-in settling inside the sign-out's await owns the state; the
         // forced walk-out must not sign the fresh login out with it.
@@ -339,26 +339,32 @@ final class HongguoAccountFavoritesController extends Notifier<HongguoAccountLis
     state = (items: state.items, loading: true, read: state.read, error: null);
     try {
       final items = await ref.read(hongguoAccountClientProvider).favorites(credentials);
-      if (run != _generation) return;
+      if (!ref.mounted || run != _generation) return;
       state = (items: items, loading: false, read: true, error: null);
     } on Object catch (error) {
       appLog.forCategory('hongguo.account').warning('account operation failed', fields: {'error': '$error'});
-      if (run != _generation) return;
+      if (!ref.mounted || run != _generation) return;
       state = (items: state.items, loading: false, read: state.read, error: hongguoFailureText(error));
     }
   }
 
-  /// Adds or removes the series on the cloud shelf.
-  Future<void> setFavorite(HongguoSeries series, {required bool add}) async {
+  /// Adds or removes the series on the cloud shelf. Answers whether the
+  /// write itself went through: the platform only acknowledges, so the
+  /// shelf read-back decides what the shelf shows — the answer is what the
+  /// button's own feedback has to go on, so a refused write is not
+  /// reported as a done deal.
+  Future<bool> setFavorite(HongguoSeries series, {required bool add}) async {
     final credentials = ref.read(hongguoAccountProvider).credentials;
-    if (credentials == null) return;
+    if (credentials == null) return false;
     try {
       await ref.read(hongguoAccountClientProvider).setFavorite(credentials, series.seriesId, add: add);
     } on Object catch (error) {
       // The platform only acknowledges anyway; the shelf read-back decides.
       appLog.forCategory('hongguo.account').warning('account operation failed', fields: {'error': '$error'});
+      return false;
     }
     await refresh();
+    return true;
   }
 }
 
@@ -387,11 +393,11 @@ final class HongguoAccountHistoryController extends Notifier<HongguoAccountListS
     state = (items: state.items, loading: true, read: state.read, error: null);
     try {
       final items = await ref.read(hongguoAccountClientProvider).history(credentials);
-      if (run != _generation) return;
+      if (!ref.mounted || run != _generation) return;
       state = (items: items, loading: false, read: true, error: null);
     } on Object catch (error) {
       appLog.forCategory('hongguo.account').warning('account operation failed', fields: {'error': '$error'});
-      if (run != _generation) return;
+      if (!ref.mounted || run != _generation) return;
       state = (items: state.items, loading: false, read: state.read, error: hongguoFailureText(error));
     }
   }
@@ -433,11 +439,11 @@ final class HongguoReservationsController extends Notifier<HongguoReservationsSt
       final client = ref.read(hongguoAccountClientProvider);
       final online = await client.reservations(credentials, online: true);
       final upcoming = await client.reservations(credentials, online: false);
-      if (run != _generation) return;
+      if (!ref.mounted || run != _generation) return;
       state = (online: online, upcoming: upcoming, loading: false, read: true, error: null);
     } on Object catch (error) {
       appLog.forCategory('hongguo.account').warning('account operation failed', fields: {'error': '$error'});
-      if (run != _generation) return;
+      if (!ref.mounted || run != _generation) return;
       state = (
         online: state.online,
         upcoming: state.upcoming,

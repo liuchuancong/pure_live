@@ -80,6 +80,9 @@ final class _BiliMusicChartsViewState extends ConsumerState<BiliMusicChartsView>
     };
 
     return ListView(
+      // The page buckets per view already; the list body needs its own key
+      // to ride that bucket instead of resetting on every view swap.
+      key: const PageStorageKey('bili-charts'),
       padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
       children: [
         MusicSectionHead(
@@ -169,8 +172,11 @@ final class _BiliMusicChartsViewState extends ConsumerState<BiliMusicChartsView>
         video,
         playing: playback.song?.bvid == (video.bvid ?? video.id),
         offline: biliVideoOffline(downloads, video),
-        contextList: podium,
-        badge: _medalDisc(colors, place),
+        // The whole board rides along: playing the 1st place with only the
+        // podium behind it while the 4th plays with twenty would make one
+        // list answer two depths.
+        contextList: _list,
+        badge: _medalDisc(context, colors, place),
       );
     }
 
@@ -248,7 +254,7 @@ final class _BiliMusicChartsViewState extends ConsumerState<BiliMusicChartsView>
 /// The medal a podium place wears: a filled disc in the place's own color
 /// — red, orange, accent — with the rank in the fill's own ink over the
 /// cover, ringed by a bright rim that lifts it off any picture.
-Widget _medalDisc(DsColors colors, int place) {
+Widget _medalDisc(BuildContext context, DsColors colors, int place) {
   final (discColor, onDisc) = switch (place) {
     1 => (colors.danger.fill, colors.danger.onFill),
     2 => (colors.warning.fill, colors.warning.onFill),
@@ -265,7 +271,14 @@ Widget _medalDisc(DsColors colors, int place) {
     child: Center(
       child: Text(
         '$place',
-        style: TextStyle(color: onDisc, fontSize: 13, fontWeight: FontWeight.w800, height: 1),
+        // The disc's scale stays; the ink's size only follows the viewer's
+        // own text scale, so a scaled-up reader still reads the rank.
+        style: TextStyle(
+          color: onDisc,
+          fontSize: MediaQuery.textScalerOf(context).scale(13),
+          fontWeight: FontWeight.w800,
+          height: 1,
+        ),
       ),
     ),
   );

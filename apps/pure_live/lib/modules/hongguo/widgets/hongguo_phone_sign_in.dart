@@ -5,7 +5,9 @@ import 'package:flutter/services.dart' show TextInputAction;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:pure_live/app/providers/boot/environment_providers.dart' show adaptiveDeviceProvider;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/modules/hongguo/controller/hongguo_account_state.dart'
     show hongguoAccountProvider, hongguoLoginSessionProvider;
 import 'package:pure_live/modules/hongguo/controller/hongguo_client.dart' show hongguoFailureText;
@@ -107,6 +109,10 @@ final class _HongguoPhoneSignInState extends ConsumerState<HongguoPhoneSignIn> {
     final t = context.t;
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
+    // Off a TV the fields keep their keyboard's next-step affordance; on a
+    // TV build the display-then-edit field keeps the remote's arrows from
+    // being eaten for caret moves (the episode shelf's jump field rule).
+    final tv = ref.watch(adaptiveDeviceProvider).isTv;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s8,
@@ -115,13 +121,20 @@ final class _HongguoPhoneSignInState extends ConsumerState<HongguoPhoneSignIn> {
           spacing: DsSpace.s8,
           children: [
             Expanded(
-              child: DsTextField(
-                controller: _phone,
-                keyboardType: TextInputType.phone,
-                textInputAction: TextInputAction.next,
-                placeholder: t.hongguo.phonePlaceholder,
-                semanticLabel: t.hongguo.phonePlaceholder,
-              ),
+              child: tv
+                  ? TvInputField(
+                      controller: _phone,
+                      keyboardType: TextInputType.phone,
+                      placeholder: t.hongguo.phonePlaceholder,
+                      semanticLabel: t.hongguo.phonePlaceholder,
+                    )
+                  : DsTextField(
+                      controller: _phone,
+                      keyboardType: TextInputType.phone,
+                      textInputAction: TextInputAction.next,
+                      placeholder: t.hongguo.phonePlaceholder,
+                      semanticLabel: t.hongguo.phonePlaceholder,
+                    ),
             ),
             DsButton(
               variant: DsButtonVariant.secondary,
@@ -134,13 +147,21 @@ final class _HongguoPhoneSignInState extends ConsumerState<HongguoPhoneSignIn> {
           spacing: DsSpace.s8,
           children: [
             Expanded(
-              child: DsTextField(
-                controller: _code,
-                keyboardType: TextInputType.number,
-                placeholder: t.hongguo.phoneCodePlaceholder,
-                semanticLabel: t.hongguo.phoneCodePlaceholder,
-                onSubmitted: (_) => unawaited(_verify()),
-              ),
+              child: tv
+                  ? TvInputField(
+                      controller: _code,
+                      keyboardType: TextInputType.number,
+                      placeholder: t.hongguo.phoneCodePlaceholder,
+                      semanticLabel: t.hongguo.phoneCodePlaceholder,
+                      onSubmitted: (_) => unawaited(_verify()),
+                    )
+                  : DsTextField(
+                      controller: _code,
+                      keyboardType: TextInputType.number,
+                      placeholder: t.hongguo.phoneCodePlaceholder,
+                      semanticLabel: t.hongguo.phoneCodePlaceholder,
+                      onSubmitted: (_) => unawaited(_verify()),
+                    ),
             ),
             DsButton(
               variant: DsButtonVariant.primary,

@@ -137,7 +137,19 @@ final class BiliDownloadTask {
     final raw = song.partCount > 1 ? '$base P${song.partIndex}' : base;
     final cleaned = raw.replaceAll(RegExp(r'[\\/:*?"<>|]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
     // Windows paths cap at 260; a name over ~120 leaves room for the folder.
-    final capped = cleaned.length > 120 ? cleaned.substring(0, 120).trim() : cleaned;
+    // The cut steps back over an unpaired surrogate: a title cut mid
+    // grapheme would bake a broken character into a file name every retry
+    // of the task keeps.
+    var capped = cleaned;
+    if (capped.length > 120) {
+      capped = capped.substring(0, 120);
+      // The 120th unit can be the high half of a surrogate pair: drop the
+      // orphan half, or the name carries a broken character into the file
+      // system every retry of the task keeps.
+      final last = capped.codeUnitAt(capped.length - 1);
+      if (last >= 0xD800 && last <= 0xDBFF) capped = capped.substring(0, capped.length - 1);
+      capped = capped.trim();
+    }
     return capped.isEmpty ? song.bvid : capped;
   }
 }
@@ -387,6 +399,7 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
 
     HttpClient? client;
     IOSink? sink;
+    Timer? watchdog;
     try {
       final (info, served) = await _resolve(found);
       // The row speaks the tier the answer handed over: a fallback download
@@ -404,9 +417,35 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
       // quietly corrupts the part file.
       await _sinkCloses.remove(id)?.catchError((Object _) {});
       final written = scratch.existsSync() ? scratch.lengthSync() : 0;
+      // A row kept from the last session can already be as long as the file
+      // itself: the close-to-rename seam leaves a whole file behind as the
+      // part when a run dies exactly there, and asking past its end is
+      // answered 416 for as long as it stays — the row would fail on every
+      // retry. The length match is the best verdict a pre-flight check can
+      // give, so rename straight to done instead of exchanging any request.
+      if (task.total > 0 && written >= task.total) {
+        await _delete(file);
+        if (_isStopped(id, cancellation)) return;
+        await scratch.rename(file.path);
+        _replace(task.copyWith(phase: BiliDownloadPhase.done, speed: 0));
+        _persistSoon();
+        return;
+      }
       if (_isStopped(id, cancellation)) return;
       client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
       _clients[id] = client;
+      // connectionTimeout only covers the dial: a source that accepts the
+      // connection and then goes quiet would hold this lane forever, the
+      // row stuck running with no error and no retry. The watchdog closes
+      // the socket when no byte has moved for a while; the dead body reads
+      // as a failure here and the queue's retry takes it from there. This
+      // also covers a server that never finishes sending the headers.
+      var lastByte = DateTime.now();
+      watchdog = Timer.periodic(const Duration(seconds: 15), (_) {
+        if (DateTime.now().difference(lastByte) > const Duration(seconds: 60)) {
+          client?.close(force: true);
+        }
+      });
       final request = await client.getUrl(Uri.parse(info.url));
       for (final entry in info.headers.entries) {
         request.headers.set(entry.key, entry.value);
@@ -418,11 +457,25 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
         resume = true;
       } else if (written > 0 && response.statusCode == 200) {
         await _delete(scratch);
+      } else if (written > 0 && response.statusCode == 416) {
+        // The part on disk begins past the end of the file this url serves
+        // now: the source re-serves under a different length, and every
+        // retry would hear 416 while the scratch stays. It carries no body,
+        // so the run cannot write from here either — drop the scratch and
+        // fail this attempt once, leaving the next one to start from the
+        // front (the vod streamer's own turn).
+        await response.drain<void>();
+        await _delete(scratch);
+        throw const HttpException('HTTP 416');
       } else if (response.statusCode < 200 || response.statusCode >= 300) {
         throw HttpException('HTTP ${response.statusCode}');
       }
       final received = resume ? written : 0;
-      final total = resume ? written + response.contentLength : response.contentLength;
+      // A chunked body reports -1: on a resume that must not read as
+      // "written - 1" — a caption over 100 % and a truncation guard that
+      // can never fire. Unknown means the early-end check stands down.
+      final contentLength = response.contentLength;
+      final total = contentLength < 0 ? -1 : (resume ? written + contentLength : contentLength);
       task = task.copyWith(received: received, total: total);
       // The close (and the discarded part above) can outlast a pause or a
       // cancel; republishing `running` here would resurrect a row the
@@ -438,6 +491,7 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
       var lastTick = DateTime.now().millisecondsSinceEpoch;
       await for (final chunk in response) {
         if (_isStopped(id, cancellation)) return;
+        lastByte = DateTime.now();
         sink.add(chunk);
         task = task.copyWith(received: task.received + chunk.length);
         windowBytes += chunk.length;
@@ -473,6 +527,7 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
       _replace(task.copyWith(phase: BiliDownloadPhase.failed, speed: 0, error: message));
       _persistSoon();
     } finally {
+      watchdog?.cancel();
       // A local: the field-capture below must not observe the null the
       // finished run assigns after it.
       final open = sink;

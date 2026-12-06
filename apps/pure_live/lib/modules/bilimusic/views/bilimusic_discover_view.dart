@@ -5,8 +5,10 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_vod/live_vod.dart' show BilibiliVodClient, VodVideo;
 
+import 'package:pure_live/app/providers/boot/environment_providers.dart' show adaptiveDeviceProvider;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
+import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/modules/bilimusic/controller/bilimusic_downloads.dart';
 import 'package:pure_live/modules/bilimusic/controller/bilimusic_library.dart';
 import 'package:pure_live/modules/bilimusic/controller/bilimusic_models.dart';
@@ -254,6 +256,10 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
     final playback = ref.watch(biliMusicPlaybackProvider);
     final library = ref.watch(biliMusicLibraryProvider);
     final downloads = ref.watch(biliMusicDownloadsProvider);
+    // A TV build reads the fields as text until OK: a live search field
+    // would eat the remote's arrows for caret moves (the huya search's
+    // rule); the other form factors keep the field's own shape.
+    final tv = ref.watch(adaptiveDeviceProvider).isTv;
     final searching = _committed.isNotEmpty;
 
     return Column(
@@ -276,12 +282,19 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
                   child: Text(t.bilimusic.backToDiscover),
                 ),
                 Expanded(
-                  child: DsSearchField(
-                    controller: _query,
-                    placeholder: t.bilimusic.searchHint,
-                    semanticLabel: t.bilimusic.searchHint,
-                    onSubmitted: (value) => unawaited(_search(value)),
-                  ),
+                  child: tv
+                      ? TvInputField(
+                          controller: _query,
+                          placeholder: t.bilimusic.searchHint,
+                          semanticLabel: t.bilimusic.searchHint,
+                          onSubmitted: (value) => unawaited(_search(value)),
+                        )
+                      : DsSearchField(
+                          controller: _query,
+                          placeholder: t.bilimusic.searchHint,
+                          semanticLabel: t.bilimusic.searchHint,
+                          onSubmitted: (value) => unawaited(_search(value)),
+                        ),
                 ),
                 DsButton(
                   size: DsSize.sm,
@@ -301,6 +314,7 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
   }
 
   Widget _buildDiscoverBody(BuildContext context, Translations t, double inset) {
+    final tv = ref.watch(adaptiveDeviceProvider).isTv;
     final tags = [
       t.bilimusic.tagPop,
       t.bilimusic.tagAcg,
@@ -327,15 +341,26 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: DsSpace.s12,
             children: [
-              DsSearchField(
-                controller: _query,
-                placeholder: t.bilimusic.searchHint,
-                semanticLabel: t.bilimusic.searchHint,
-                onSubmitted: (value) => unawaited(_search(value)),
-                onChanged: (value) {
-                  if (value.isEmpty && _committed.isNotEmpty) _resetSearch();
-                },
-              ),
+              if (tv)
+                TvInputField(
+                  controller: _query,
+                  placeholder: t.bilimusic.searchHint,
+                  semanticLabel: t.bilimusic.searchHint,
+                  onSubmitted: (value) => unawaited(_search(value)),
+                  onChanged: (value) {
+                    if (value.isEmpty && _committed.isNotEmpty) _resetSearch();
+                  },
+                )
+              else
+                DsSearchField(
+                  controller: _query,
+                  placeholder: t.bilimusic.searchHint,
+                  semanticLabel: t.bilimusic.searchHint,
+                  onSubmitted: (value) => unawaited(_search(value)),
+                  onChanged: (value) {
+                    if (value.isEmpty && _committed.isNotEmpty) _resetSearch();
+                  },
+                ),
               Wrap(
                 spacing: DsSpace.s6,
                 runSpacing: DsSpace.s6,

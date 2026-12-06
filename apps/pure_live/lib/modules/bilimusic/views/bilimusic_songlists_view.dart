@@ -93,6 +93,9 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
     setState(() {
       _biliLoading = true;
       _biliError = null;
+      // The last round's partial flag must not survive into this one, or a
+      // fresh full failure would be read over it.
+      _biliPartial = false;
     });
     try {
       final account = await _client.account();
@@ -442,7 +445,9 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
           borderRadius: BorderRadius.circular(theme.radii.card),
           shadows: [
             DsShadow.innerRing(
-              states.contains(WidgetState.hovered) ? colors.accent.withValues(alpha: 0.4) : colors.border,
+              states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)
+                  ? colors.accent.withValues(alpha: 0.4)
+                  : colors.border,
             ),
           ],
         ),
@@ -589,7 +594,8 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
     // A failure only owns the whole pane when it left nothing to show — a
     // forced refresh over loaded shelves keeps them on screen and names the
     // miss in the row below (the discover view's split).
-    final hasShelves = _watchLater.isNotEmpty || _createdFolders.isNotEmpty || _collections.isNotEmpty;
+    final hasShelves =
+        _watchLater.isNotEmpty || _createdFolders.isNotEmpty || _collectedFolders.isNotEmpty || _collections.isNotEmpty;
     if (_biliError != null && !hasShelves) {
       return Center(
         child: DsEmptyState(
@@ -617,7 +623,9 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
     }) => DsPressable(
       onPressed: onTap,
       builder: (context, states, _) {
-        final hovered = states.contains(WidgetState.hovered);
+        // A remote has no hover: the keyboard's focus lights the tile the
+        // same way (the playlist card's two states).
+        final hovered = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
         final art = (cover ?? '').trim().isEmpty
             ? Container(
                 width: 40,
@@ -711,9 +719,11 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
       children: [
         // A section that failed names itself here — the empty tile it would
         // otherwise leave reads as "nothing saved", not as a network miss.
-        // A refresh that failed over still-loaded shelves says so in the
-        // same voice.
-        if (_biliError != null && !_biliPartial)
+        // The partial flag IS that naming: without it in the condition the
+        // banner never shows for a section failure, and the failed section
+        // is indistinguishable from a truly empty shelf. A refresh that
+        // failed over still-loaded shelves says so in the same voice.
+        if (_biliPartial || _biliError != null)
           Padding(
             padding: const EdgeInsets.only(bottom: DsSpace.s8),
             child: Row(
@@ -802,7 +812,10 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
       _CollectionSource() => DsIcons.listMusic,
     };
     final firstCover = _sourceCover(source) ?? (_remoteItems.isEmpty ? '' : (_remoteItems.first.coverUrl ?? '').trim());
-    final loaded = _remoteItems.isNotEmpty || (_remoteError != null && _remoteItems.isEmpty);
+    // Settled means settled: a clean answer with zero rows must stop the
+    // subtitle saying "opening" while the pane already shows its empty
+    // state — the count line follows the load, not the rows.
+    final loaded = !_remoteLoading;
 
     return Padding(
       padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s12),

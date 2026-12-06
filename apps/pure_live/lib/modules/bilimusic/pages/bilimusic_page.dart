@@ -231,6 +231,9 @@ final class _BiliMusicPageState extends ConsumerState<BiliMusicPage> {
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 560;
         return ListView.builder(
+          // The view buckets hold the recent pane's place across view swaps
+          // — the list body rides its own key inside them.
+          key: const PageStorageKey('bili-recent'),
           padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
           itemCount: records.length + 2,
           itemBuilder: (context, i) {

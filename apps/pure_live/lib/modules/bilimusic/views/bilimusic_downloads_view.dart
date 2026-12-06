@@ -233,6 +233,7 @@ final class _BiliMusicDownloadsViewState extends ConsumerState<BiliMusicDownload
           );
         } else {
           listBody = ListView.builder(
+            key: const PageStorageKey('bili-downloads'),
             padding: EdgeInsets.only(
               left: _inset,
               right: _inset,

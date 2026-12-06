@@ -1067,6 +1067,117 @@ class _Translations$hongguo$en extends Translations$hongguo$zh_CN {
 	@override String get searchSuggestions => 'Suggestions';
 	@override String get loginSessionMissing => 'The sign-in session did not come through, please try again';
 	@override String get loginVerifyBusy => 'The previous sign-in check is still running; try again shortly';
+	@override String officialFormatChanged({required Object error}) => 'Response format has changed (${error})';
+	@override String get pageEmpty => 'The page carried no content data';
+	@override String get pageDataMalformed => 'The page data is malformed';
+	@override String get pageDataIncomplete => 'The page data is incomplete';
+	@override String get boardUnavailable => 'The charts are unavailable right now';
+	@override String get boardFormatChanged => 'The charts data format has changed';
+	@override String get boardPageMissing => 'The charts page info is missing';
+	@override String get boardPageOverflow => 'The charts report more pages than expected';
+	@override String get boardIncomplete => 'The charts did not read completely';
+	@override String get detailUnavailable => 'Series details are unavailable right now';
+	@override String get episodesUnavailable => 'Episodes are unavailable right now';
+	@override String get episodesDataBad => 'The episode data is malformed';
+	@override String get suggestUnavailable => 'Search suggestions are unavailable right now';
+	@override String get searchPageMismatch => 'The search page does not match the request';
+	@override String get searchFormatChanged => 'The search data structure has changed';
+	@override String get categoriesUnavailable => 'Categories are unavailable right now';
+	@override String get categoryDataMissing => 'The category data is missing';
+	@override String get categoryListMissing => 'The category series list is missing';
+	@override String get categoryItemsMalformed => 'The category series are malformed';
+	@override String get categoryFilterMissing => 'The category filters are missing';
+	@override String get categoryNextBad => 'The category next-page info is malformed';
+	@override String get searchUnavailable => 'Search is unavailable right now';
+	@override String get searchItemsMalformed => 'The search results are malformed';
+	@override String get searchServiceUnavailable => 'Series search is unavailable right now';
+	@override String get episodeIdBad => 'The episode id is malformed';
+	@override String get playInfoEmpty => 'The playback info is empty';
+	@override String get playModelEmpty => 'The playback model is empty';
+	@override String playUnavailable({required Object code}) => 'The playback endpoint is unavailable (code ${code})';
+	@override String get playUrlMalformed => 'The playback URL is malformed';
+	@override String get playNoResource => 'No playable resource';
+	@override String get playNoQuality => 'No quality tier available';
+	@override String get playNoPlayableQuality => 'No playable quality tier';
+	@override String commentReadFailed({required Object code}) => 'Reading comments failed (HTTP ${code})';
+	@override String commentFormatChanged({required Object error}) => 'The comment response is malformed (${error})';
+	@override String get commentFormatBad => 'The comment response is malformed';
+	@override String get episodeIdInvalid => 'The series id is invalid';
+	@override String get commentCursorInvalid => 'The comment cursor is invalid';
+	@override String get commentNoSuccess => 'The comment endpoint did not report success';
+	@override String get commentDataMissing => 'The comment data is missing';
+	@override String get commentListMissing => 'The comment list info is missing';
+	@override String get danmakuRangeInvalid => 'The danmaku time window is invalid';
+	@override String get danmakuNoSuccess => 'The danmaku endpoint did not report success';
+	@override String get danmakuDataMissing => 'The danmaku data is missing';
+	@override String feedHttpFailed({required Object code}) => 'The feed request failed (HTTP ${code})';
+	@override String get feedEmptyResponse => 'The feed answered empty; try again later';
+	@override String feedFormatChangedDetail({required Object error}) => 'The feed data format has changed (${error})';
+	@override String get feedFormatChanged => 'The feed data format has changed';
+	@override String feedUnavailable({required Object code}) => 'The feed is unavailable (code ${code}); refresh later';
+	@override String get feedNoMoreItems => 'No fresh recommendations right now; try again later';
+	@override String get feedCursorInvalid => 'The feed session cursor is invalid';
+	@override String get feedCategoryListMissing => 'The category feed list is missing';
+	@override String get proxyNoLength => 'The video server did not report its size';
+	@override String proxyRangeUnsupported({required Object code}) => 'The video server does not support range reads (HTTP ${code})';
+	@override String get proxyRangeMalformed => 'The video segment response is malformed';
+	@override String get proxyRangeMismatch => 'The video segment does not match the request';
+	@override String get accountEmptyResponse => 'The account endpoint answered empty; try again later';
+	@override String get accountFormatBad => 'The account endpoint answered a malformed body';
+	@override String accountUnavailable({required Object code}) => 'The account endpoint is unavailable (code ${code}); sign in again or retry later';
+	@override String get accountProfileEmpty => 'The account profile is empty';
+	@override String get accountAuthFailed => 'The session failed the account check; sign in again';
+	@override String get cloudHistoryFormatChanged => 'The cloud history data format has changed';
+	@override String get cloudFavoritesFormatChanged => 'The cloud favorites data format has changed';
+	@override String get cloudFavoritesListMalformed => 'The cloud favorites list format has changed';
+	@override String get cloudFavoritesItemMalformed => 'The cloud favorites entries format has changed';
+	@override String get reservationFormatChanged => 'The reservations data format has changed; try again later';
+	@override String get reservationListMalformed => 'The reservations list format has changed; try again later';
+	@override String get deviceRegisterFailed => 'The playback device registration failed';
+	@override String get signFailed => 'Could not generate the request signature';
+	@override String get loginConnectTimeout => 'Connecting to the website timed out; try again';
+	@override String get loginResponseTimeout => 'The website login response timed out; try again';
+	@override String get loginFormatBad => 'The website login answered a malformed body';
+	@override String get loginFailedGeneric => 'The website login failed';
+	@override String loginFailedWithCode({required Object message, required Object code}) => '${message} (code ${code})';
+	@override String get qrDataMalformed => 'The QR code data is malformed';
+	@override String get qrNotReady => 'Fetch a QR code first';
+	@override String get qrExpired => 'The QR code has expired; fetch a new one';
+	@override String get loginUnsupportedSite => 'The login confirmation redirected to an unsupported site';
+	@override String get loginInvalidConfirmUrl => 'The login confirmation address is invalid';
+	@override String loginConfirmHttpFailed({required Object code}) => 'The login confirmation failed (HTTP ${code})';
+	@override String get loginTooManyRedirects => 'The login confirmation redirected too many times';
+	@override String get codeNotSent => 'Send a verification code first';
+	@override String get loginStateNotReady => 'The website has not issued a session yet; confirm the login on your phone first';
+	@override String get reviewIdBad => 'The review id is malformed';
+	@override String get reviewEpisodeMismatch => 'The review page does not match this episode';
+	@override String get reviewSeriesMismatch => 'The review page does not match this series';
+	@override String get publicCommentsFormatChanged => 'The public comments format has changed';
+	@override String get publicReviewsFormatChanged => 'The public reviews format has changed';
+	@override String publicReviewsHttpFailed({required Object code}) => 'Reading the public reviews failed (HTTP ${code})';
+	@override String get publicReviewsPageTooLarge => 'The public reviews page is too large';
+	@override String get relatedNoResponse => 'The related-series endpoint did not answer';
+	@override String get relatedLoadFailed => 'Related series could not be loaded right now';
+	@override String get reserveOnlyUpcoming => 'Only series yet to air can be reserved';
+	@override String reserveFormatChangedDetail({required Object error}) => 'The reservation response format has changed (${error})';
+	@override String reserveNotAccepted({required Object code}) => 'The reservation was not accepted (code ${code}); try again later';
+	@override String relatedFormatChangedDetail({required Object error}) => 'The related-series response format has changed (${error})';
+	@override String get relatedUnavailable => 'The related-series endpoint is unavailable';
+	@override String get relatedFormatChanged => 'The related-series data format has changed';
+	@override String seasonLabel({required int index}) => 'Season ${index}';
+	@override String get searchResponseFormatChanged => 'The search response format has changed';
+	@override String get playUrlEmpty => 'The playback address is empty';
+	@override String get dimGenre => 'Genre';
+	@override String get dimTheme => 'Theme';
+	@override String get dimRole => 'Setting';
+	@override String get dimEpoch => 'Era';
+	@override String get dimSort => 'Featured';
+	@override String get dimGender => 'Audience';
+	@override String get dimTime => 'Time';
+	@override String get dimStatus => 'Status';
+	@override String totalEpisodes({required int count}) => 'All ${count} episodes';
+	@override String get maskedPhoneFallback => 'your phone';
+	@override String get cloudFavoriteSaveFailed => 'Could not add to your account favorites; try again later';
 }
 
 // Path: huya
@@ -6350,6 +6461,117 @@ extension on TranslationsEn {
 			'hongguo.searchSuggestions' => 'Suggestions',
 			'hongguo.loginSessionMissing' => 'The sign-in session did not come through, please try again',
 			'hongguo.loginVerifyBusy' => 'The previous sign-in check is still running; try again shortly',
+			'hongguo.officialFormatChanged' => ({required Object error}) => 'Response format has changed (${error})',
+			'hongguo.pageEmpty' => 'The page carried no content data',
+			'hongguo.pageDataMalformed' => 'The page data is malformed',
+			'hongguo.pageDataIncomplete' => 'The page data is incomplete',
+			'hongguo.boardUnavailable' => 'The charts are unavailable right now',
+			'hongguo.boardFormatChanged' => 'The charts data format has changed',
+			'hongguo.boardPageMissing' => 'The charts page info is missing',
+			'hongguo.boardPageOverflow' => 'The charts report more pages than expected',
+			'hongguo.boardIncomplete' => 'The charts did not read completely',
+			'hongguo.detailUnavailable' => 'Series details are unavailable right now',
+			'hongguo.episodesUnavailable' => 'Episodes are unavailable right now',
+			'hongguo.episodesDataBad' => 'The episode data is malformed',
+			'hongguo.suggestUnavailable' => 'Search suggestions are unavailable right now',
+			'hongguo.searchPageMismatch' => 'The search page does not match the request',
+			'hongguo.searchFormatChanged' => 'The search data structure has changed',
+			'hongguo.categoriesUnavailable' => 'Categories are unavailable right now',
+			'hongguo.categoryDataMissing' => 'The category data is missing',
+			'hongguo.categoryListMissing' => 'The category series list is missing',
+			'hongguo.categoryItemsMalformed' => 'The category series are malformed',
+			'hongguo.categoryFilterMissing' => 'The category filters are missing',
+			'hongguo.categoryNextBad' => 'The category next-page info is malformed',
+			'hongguo.searchUnavailable' => 'Search is unavailable right now',
+			'hongguo.searchItemsMalformed' => 'The search results are malformed',
+			'hongguo.searchServiceUnavailable' => 'Series search is unavailable right now',
+			'hongguo.episodeIdBad' => 'The episode id is malformed',
+			'hongguo.playInfoEmpty' => 'The playback info is empty',
+			'hongguo.playModelEmpty' => 'The playback model is empty',
+			'hongguo.playUnavailable' => ({required Object code}) => 'The playback endpoint is unavailable (code ${code})',
+			'hongguo.playUrlMalformed' => 'The playback URL is malformed',
+			'hongguo.playNoResource' => 'No playable resource',
+			'hongguo.playNoQuality' => 'No quality tier available',
+			'hongguo.playNoPlayableQuality' => 'No playable quality tier',
+			'hongguo.commentReadFailed' => ({required Object code}) => 'Reading comments failed (HTTP ${code})',
+			'hongguo.commentFormatChanged' => ({required Object error}) => 'The comment response is malformed (${error})',
+			'hongguo.commentFormatBad' => 'The comment response is malformed',
+			'hongguo.episodeIdInvalid' => 'The series id is invalid',
+			'hongguo.commentCursorInvalid' => 'The comment cursor is invalid',
+			'hongguo.commentNoSuccess' => 'The comment endpoint did not report success',
+			'hongguo.commentDataMissing' => 'The comment data is missing',
+			'hongguo.commentListMissing' => 'The comment list info is missing',
+			'hongguo.danmakuRangeInvalid' => 'The danmaku time window is invalid',
+			'hongguo.danmakuNoSuccess' => 'The danmaku endpoint did not report success',
+			'hongguo.danmakuDataMissing' => 'The danmaku data is missing',
+			'hongguo.feedHttpFailed' => ({required Object code}) => 'The feed request failed (HTTP ${code})',
+			'hongguo.feedEmptyResponse' => 'The feed answered empty; try again later',
+			'hongguo.feedFormatChangedDetail' => ({required Object error}) => 'The feed data format has changed (${error})',
+			'hongguo.feedFormatChanged' => 'The feed data format has changed',
+			'hongguo.feedUnavailable' => ({required Object code}) => 'The feed is unavailable (code ${code}); refresh later',
+			'hongguo.feedNoMoreItems' => 'No fresh recommendations right now; try again later',
+			'hongguo.feedCursorInvalid' => 'The feed session cursor is invalid',
+			'hongguo.feedCategoryListMissing' => 'The category feed list is missing',
+			'hongguo.proxyNoLength' => 'The video server did not report its size',
+			'hongguo.proxyRangeUnsupported' => ({required Object code}) => 'The video server does not support range reads (HTTP ${code})',
+			'hongguo.proxyRangeMalformed' => 'The video segment response is malformed',
+			'hongguo.proxyRangeMismatch' => 'The video segment does not match the request',
+			'hongguo.accountEmptyResponse' => 'The account endpoint answered empty; try again later',
+			'hongguo.accountFormatBad' => 'The account endpoint answered a malformed body',
+			'hongguo.accountUnavailable' => ({required Object code}) => 'The account endpoint is unavailable (code ${code}); sign in again or retry later',
+			'hongguo.accountProfileEmpty' => 'The account profile is empty',
+			'hongguo.accountAuthFailed' => 'The session failed the account check; sign in again',
+			'hongguo.cloudHistoryFormatChanged' => 'The cloud history data format has changed',
+			'hongguo.cloudFavoritesFormatChanged' => 'The cloud favorites data format has changed',
+			'hongguo.cloudFavoritesListMalformed' => 'The cloud favorites list format has changed',
+			'hongguo.cloudFavoritesItemMalformed' => 'The cloud favorites entries format has changed',
+			'hongguo.reservationFormatChanged' => 'The reservations data format has changed; try again later',
+			'hongguo.reservationListMalformed' => 'The reservations list format has changed; try again later',
+			'hongguo.deviceRegisterFailed' => 'The playback device registration failed',
+			'hongguo.signFailed' => 'Could not generate the request signature',
+			'hongguo.loginConnectTimeout' => 'Connecting to the website timed out; try again',
+			'hongguo.loginResponseTimeout' => 'The website login response timed out; try again',
+			'hongguo.loginFormatBad' => 'The website login answered a malformed body',
+			'hongguo.loginFailedGeneric' => 'The website login failed',
+			'hongguo.loginFailedWithCode' => ({required Object message, required Object code}) => '${message} (code ${code})',
+			'hongguo.qrDataMalformed' => 'The QR code data is malformed',
+			'hongguo.qrNotReady' => 'Fetch a QR code first',
+			'hongguo.qrExpired' => 'The QR code has expired; fetch a new one',
+			'hongguo.loginUnsupportedSite' => 'The login confirmation redirected to an unsupported site',
+			'hongguo.loginInvalidConfirmUrl' => 'The login confirmation address is invalid',
+			'hongguo.loginConfirmHttpFailed' => ({required Object code}) => 'The login confirmation failed (HTTP ${code})',
+			'hongguo.loginTooManyRedirects' => 'The login confirmation redirected too many times',
+			'hongguo.codeNotSent' => 'Send a verification code first',
+			'hongguo.loginStateNotReady' => 'The website has not issued a session yet; confirm the login on your phone first',
+			'hongguo.reviewIdBad' => 'The review id is malformed',
+			'hongguo.reviewEpisodeMismatch' => 'The review page does not match this episode',
+			'hongguo.reviewSeriesMismatch' => 'The review page does not match this series',
+			'hongguo.publicCommentsFormatChanged' => 'The public comments format has changed',
+			'hongguo.publicReviewsFormatChanged' => 'The public reviews format has changed',
+			'hongguo.publicReviewsHttpFailed' => ({required Object code}) => 'Reading the public reviews failed (HTTP ${code})',
+			'hongguo.publicReviewsPageTooLarge' => 'The public reviews page is too large',
+			'hongguo.relatedNoResponse' => 'The related-series endpoint did not answer',
+			'hongguo.relatedLoadFailed' => 'Related series could not be loaded right now',
+			'hongguo.reserveOnlyUpcoming' => 'Only series yet to air can be reserved',
+			'hongguo.reserveFormatChangedDetail' => ({required Object error}) => 'The reservation response format has changed (${error})',
+			'hongguo.reserveNotAccepted' => ({required Object code}) => 'The reservation was not accepted (code ${code}); try again later',
+			'hongguo.relatedFormatChangedDetail' => ({required Object error}) => 'The related-series response format has changed (${error})',
+			'hongguo.relatedUnavailable' => 'The related-series endpoint is unavailable',
+			'hongguo.relatedFormatChanged' => 'The related-series data format has changed',
+			'hongguo.seasonLabel' => ({required int index}) => 'Season ${index}',
+			'hongguo.searchResponseFormatChanged' => 'The search response format has changed',
+			'hongguo.playUrlEmpty' => 'The playback address is empty',
+			'hongguo.dimGenre' => 'Genre',
+			'hongguo.dimTheme' => 'Theme',
+			'hongguo.dimRole' => 'Setting',
+			'hongguo.dimEpoch' => 'Era',
+			'hongguo.dimSort' => 'Featured',
+			'hongguo.dimGender' => 'Audience',
+			'hongguo.dimTime' => 'Time',
+			'hongguo.dimStatus' => 'Status',
+			'hongguo.totalEpisodes' => ({required int count}) => 'All ${count} episodes',
+			'hongguo.maskedPhoneFallback' => 'your phone',
+			'hongguo.cloudFavoriteSaveFailed' => 'Could not add to your account favorites; try again later',
 			'huya.home' => 'Home',
 			'huya.channels' => 'Channels',
 			'huya.rank' => 'Rankings',
@@ -6700,6 +6922,8 @@ extension on TranslationsEn {
 			'iptv.channelsEmptyTitle' => 'No channels yet',
 			'iptv.channelsEmptyDesc' => 'Import a channel source and channels show up here.',
 			'multiview.layoutLabel' => 'Layout',
+			_ => null,
+		} ?? switch (path) {
 			'multiview.pickRoom' => 'Pick a room',
 			'multiview.openRoom' => 'Open room',
 			'multiview.clearPane' => 'Clear this pane',
@@ -6811,8 +7035,6 @@ extension on TranslationsEn {
 			'music.deeplinkInvalidLink' => 'Not a link this app can read',
 			'music.deeplinkBadPayload' => 'The data inside the link could not be read',
 			'music.deeplinkUnknownSource' => ({required Object source}) => 'Unknown music source: ${source}',
-			_ => null,
-		} ?? switch (path) {
 			'music.deeplinkNoMatch' => ({required Object query}) => 'No song matched “${query}”',
 			'music.deeplinkSonglistOpenUnsupported' => 'Opening a songlist page from a link is not supported yet',
 			'music.deeplinkSourceNoSonglists' => 'This source serves no songlists',
@@ -7214,6 +7436,8 @@ extension on TranslationsEn {
 			'music.desktopLyricTextColor' => 'Text colour',
 			'music.desktopLyricTextColorDesc' => 'The overlay’s main text colour.',
 			'music.desktopLyricStrokeColor' => 'Outline colour',
+			_ => null,
+		} ?? switch (path) {
 			'music.desktopLyricStrokeColorDesc' => 'The text outline’s colour; unused when the outline width is 0.',
 			'music.desktopLyricStrokeWidth' => 'Outline width',
 			'music.desktopLyricStrokeWidthDesc' => 'How thick the text outline is; 0 turns it off.',
@@ -7325,8 +7549,6 @@ extension on TranslationsEn {
 			'music.eqMyPresets' => 'My presets',
 			'music.eqSavePreset' => 'Save current as preset',
 			'music.eqPresetNameLabel' => 'Preset name',
-			_ => null,
-		} ?? switch (path) {
 			'music.eqPresetNameHint' => 'Name the curve you are hearing now',
 			'music.eqMyPresetsEmpty' => 'No custom presets yet',
 			'music.eqTagPop' => 'Pop / vocal',
@@ -7728,6 +7950,8 @@ extension on TranslationsEn {
 			'recorder.stopAllDone' => ({required int count}) => 'Stopped ${count} recording(s)',
 			'recorder.stopAllPartial' => ({required int count, required Object error}) => 'Stopped ${count}; one failed: ${error}',
 			'recorder.merge' => 'Merge into this folder',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.mergeTitle' => 'Merge the other folder\'s recordings here?',
 			'recorder.mergeBody' => ({required int count}) => '${count} recording(s) live in another folder. On one disk the folder is only renamed; across disks every file is copied and measured against the source, and the source folder is deleted only when the copy matches. Task rows follow the new path; rooms recording or still processing are untouched.',
 			'recorder.mergeDesc' => ({required int count}) => '${count} finished recording(s) live in another folder and can be merged here',
@@ -7839,8 +8063,6 @@ extension on TranslationsEn {
 			'recorder.recordChatGiftsDesc' => 'Writes gift messages, in the text the platform gives, into the same danmaku file; the chat alone is the default.',
 			'recorder.recordChatTitle' => 'Record chat',
 			'recorder.recordChatDescription' => 'Save live chat beside each video in the formats chosen under Danmaku → Danmaku save formats; needs a platform with remote chat',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.defaultQualityTitle' => 'Default recording quality',
 			'recorder.defaultQualityDesc' => 'Ask the platform for this quality when a recording starts; when it is unavailable, the current playback line is used.',
 			'recorder.cacheTitle' => 'Recording cache',
@@ -8242,6 +8464,8 @@ extension on TranslationsEn {
 			'search.noteTwitcastingShort' => 'Keywords find live channels only',
 			'search.noteKilakila' => 'KilaKila: search anchors by nickname, or enter a UID or paste a profile or share link; the live state is confirmed in the room.',
 			'search.noteKilakilaShort' => 'Find anchors by nickname, UID or link',
+			_ => null,
+		} ?? switch (path) {
 			'search.noteWeibo' => 'Weibo: a session id or live link finds the room exactly; other words filter the current showcase by nickname, and the live state is confirmed on entering.',
 			'search.noteWeiboShort' => 'Session id or live link only',
 			'search.noteYoutube' => 'YouTube: keywords find live channels only; a channel link, @handle or video link finds an offline channel too.',
@@ -8353,8 +8577,6 @@ extension on TranslationsEn {
 			'settings.windowHeight' => 'Height',
 			'settings.windowSizeRangeHint' => 'Width 400–16384, height 300–16384 (logical pixels).',
 			'settings.windowSizeOutOfRange' => 'Out of range: width 400–16384, height 300–16384.',
-			_ => null,
-		} ?? switch (path) {
 			'settings.windowSizeApplyFailed' => 'The window size could not be applied.',
 			'settings.windowSizeApplied' => 'Window size applied.',
 			'settings.startup' => 'Start at login',
@@ -8756,6 +8978,8 @@ extension on TranslationsEn {
 			'settings.cacheClearExpired' => 'Clear expired',
 			'settings.cacheClearExpiredDesc' => 'Deletes expired images; fresh covers and avatars stay.',
 			'settings.cacheClearImages' => 'Clear image cache',
+			_ => null,
+		} ?? switch (path) {
 			'settings.cacheClearImagesDesc' => 'Deletes every temporary image; downloads, recordings and favourites stay.',
 			'settings.cacheClearAll' => 'Clear all cache',
 			'settings.cacheClearAllDesc' => 'Clears every temp cache; downloads and favourites stay.',
@@ -8867,8 +9091,6 @@ extension on TranslationsEn {
 			'settings.playerOutputLockedByPreset' => 'Locked by the current preset',
 			'settings.hardwareDecoder' => 'Hardware decoder (--hwdec)',
 			'settings.hardwareDecoderDesc' => 'mpv\'s hardware decoder, while custom output is on.',
-			_ => null,
-		} ?? switch (path) {
 			'settings.hardwareDecoderSoftware' => 'no (software decoding, most compatible)',
 			'settings.hardwareDecoderAuto' => 'auto (any hw path, may glitch)',
 			'settings.hardwareDecoderAutoSafe' => 'auto-safe (whitelisted, recommended)',
@@ -9270,6 +9492,8 @@ extension on TranslationsEn {
 			'settings.releaseOsAndroid' => 'Android',
 			'settings.releaseOsIos' => 'iOS',
 			'settings.releaseOsWindows' => 'Windows',
+			_ => null,
+		} ?? switch (path) {
 			'settings.releaseOsMacos' => 'macOS',
 			'settings.releaseOsLinux' => 'Linux',
 			'settings.releaseOsOther' => 'Other platform',
@@ -9381,8 +9605,6 @@ extension on TranslationsEn {
 			'settings.tagSavedToast' => ({required String name}) => 'Saved the tag “${name}”',
 			'settings.tagDeletedToast' => ({required String name}) => 'Deleted the tag “${name}”',
 			'settings.tagDeleteTitle' => ({required String name}) => 'Permanently delete the tag “${name}”?',
-			_ => null,
-		} ?? switch (path) {
 			'settings.tagDeleteRoomsHint' => ({required int count}) => '${count} followed rooms will leave this tag; the rooms stay followed.',
 			'settings.tagDeleteBody' => 'No room is using this tag yet.',
 			'settings.tagEmptyTitle' => 'No custom tags yet',
@@ -9784,6 +10006,8 @@ extension on TranslationsEn {
 			'shield.userFieldHint' => 'Type a user name to block',
 			'shield.add' => 'Add',
 			'shield.keywordsEmpty' => 'No blocked keywords yet',
+			_ => null,
+		} ?? switch (path) {
 			'shield.usersEmpty' => 'No blocked users yet',
 			'shield.clear' => 'Clear all',
 			'shield.clearConfirmDesc' => 'The list empties; add entries again whenever you need them.',
@@ -9895,8 +10119,6 @@ extension on TranslationsEn {
 			'toolbox.logsLines' => ({required int count}) => '${count} lines',
 			'toolbox.logsScrollBottom' => 'Scroll to bottom',
 			'toolbox.logsCopied' => 'Log copied',
-			_ => null,
-		} ?? switch (path) {
 			'toolbox.logsCopyEmpty' => 'No logs to copy',
 			'toolbox.logsOpenFolder' => 'Open the folder',
 			'toolbox.logsLevelLabel' => 'Level',

@@ -18,6 +18,7 @@ import 'package:live_vod/live_vod.dart'
 import 'package:media_core/media_core.dart'
     show
         PlayerAdapterCompleted,
+        PlayerAdapterErrorEvent,
         PlayerAdapterEvent,
         PlayerConfig,
         PlayerHandle,
@@ -34,6 +35,7 @@ import 'package:media_core_mpv_audio/media_core_mpv_audio.dart' show MpvAudioPla
 
 import 'package:pure_live/app/app.dart'
     show AudioOwner, AudioOwnerKind, audioArbiterProvider, networkFactoryProvider, playerKernelProvider;
+import 'package:pure_live/app/logging/app_log.dart' show appLog;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/bilimusic/controller/bilimusic_downloads.dart' show biliMusicDownloadsProvider;
 import 'package:pure_live/modules/bilimusic/controller/bilimusic_eq.dart' show biliMusicEqProvider;
@@ -876,9 +878,23 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
       return;
     }
     if (state.playing) {
-      await handle.pause();
+      await _safeEngine(handle.pause());
     } else {
-      await handle.play();
+      await _safeEngine(handle.play());
+    }
+  }
+
+  /// A transport verb on the live engine. A handle mid-teardown refuses or
+  /// throws when the call lands after its release began; the UI calls these
+  /// verbs unawaited, so a failure would die in the zone unheard — swallowed
+  /// here, the way [setRate]'s own guard and the music module's `_safeEngine`
+  /// carry theirs.
+  Future<void> _safeEngine(Future<void> verb) async {
+    try {
+      await verb;
+    } on Object {
+      // The state keeps the transport's last word; the next tick or the
+      // next verb re-syncs it.
     }
   }
 
@@ -892,7 +908,8 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
               : at)
         : (at < Duration.zero ? Duration.zero : at);
     state = state.copyWith(position: clamped);
-    await _handle?.seek(clamped);
+    final handle = _handle;
+    if (handle != null) await _safeEngine(handle.seek(clamped));
     _persistQueueSoon();
   }
 
@@ -975,7 +992,8 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
       _sleepTicker?.cancel();
       _sleepTicker = null;
       _sleepEndsAt = null;
-      unawaited(_handle?.pause());
+      final sleeping = _handle;
+      if (sleeping != null) unawaited(_safeEngine(sleeping.pause()));
       state = state.copyWith(playing: false, clearSleep: true);
       return;
     }
@@ -1290,6 +1308,16 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
     });
     _events = handle.adapterEvents.listen((event) {
       if (!identical(_handle, handle)) return;
+      // An engine failure mid-song used to fall out of this listener
+      // unhandled: the transport only says "not playing", so the page read
+      // as a mysterious pause with no banner and no retry, the queue stuck.
+      // The error is what the facts row's banner and its retry were built
+      // for (the vod page's own error-event branch).
+      if (event is PlayerAdapterErrorEvent) {
+        if (_openGeneration != _generation) return;
+        state = state.copyWith(playing: false, loading: false, error: event.message);
+        return;
+      }
       if (event is! PlayerAdapterCompleted) return;
       // A completion from the open before the one in flight belongs to the
       // outgoing song: the state names the new song, and acting here would
@@ -1312,7 +1340,11 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
       if (state.mode == BiliPlayMode.repeatOne && song != null) {
         unawaited(() async {
           await seek(Duration.zero);
-          await _handle?.play();
+          // A refused play here would leave the row saying it is playing
+          // over a stopped engine, and the throw would die in the zone —
+          // the wrap carries its own guard.
+          final replay = _handle;
+          if (replay != null) await _safeEngine(replay.play());
         }());
         return;
       }
@@ -1365,7 +1397,7 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
     final id = _playerId;
     _handle = null;
     _playerId = null;
-    if (handle != null) unawaited(handle.pause());
+    if (handle != null) unawaited(_safeEngine(handle.pause()));
     if (id != null) {
       try {
         await releasePlayer(id);
@@ -1375,7 +1407,25 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
     }
   }
 
-  String _messageOf(Object error) => error is VodFailure ? error.message : '$error';
+  /// What the state's error line says. The engine's own refusals are
+  /// development English (`the video names no cid`, `HttpException: HTTP
+  /// 403`) — the line carries the module's own sentence instead, and the
+  /// raw words go to the log where a diagnosis can still read them.
+  String _messageOf(Object error) {
+    if (error is VodFailure && error.message.isNotEmpty && _moduleWords(error.message)) {
+      return error.message;
+    }
+    appLog.forCategory('bilimusic.playback').warning('open failed', fields: {'error': '$error'});
+    return t.bilimusic.errorTitle;
+  }
+
+  /// Whether the failure already speaks the module's words: the two shaped
+  /// failures the open path raises itself, or any sentence written in the
+  /// module's own Chinese. Everything else is the engine's English.
+  bool _moduleWords(String message) {
+    if (message == t.bilimusic.partNoAudioTrack || message == t.bilimusic.audioUrlMissing) return true;
+    return message.contains(RegExp('[一-鿿]'));
+  }
 }
 
 /// The BiliMusic engine's provider.

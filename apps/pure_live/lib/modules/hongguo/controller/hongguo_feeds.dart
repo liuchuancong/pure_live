@@ -20,6 +20,12 @@ typedef HongguoBrowseFeed = ({
   String? error,
   Map<String, String> selection,
   List<HongguoFilterRow> groups,
+
+  /// Whether a settled answer — even an empty one — has landed for this
+  /// shelf. An empty answer is an answer: without this flag `open` would
+  /// re-ask a shelf the platform legitimately answered with zero rows
+  /// every time the viewer switched back to it.
+  bool read,
 });
 
 const HongguoBrowseFeed _idleFeed = (
@@ -30,6 +36,7 @@ const HongguoBrowseFeed _idleFeed = (
   error: null,
   selection: {},
   groups: [],
+  read: false,
 );
 
 /// The browse feeds, one per shelf, straight from the official landpage:
@@ -51,7 +58,9 @@ final class HongguoBrowseController extends Notifier<Map<String, HongguoBrowseFe
   /// Loads the shelf's first page when it has nothing yet.
   Future<void> open(HongguoGenre genre) {
     final feed = feedOf(genre);
-    if (feed.items.isEmpty && !feed.loading && feed.error == null) return _load(genre, feed.selection);
+    if (feed.items.isEmpty && !feed.loading && feed.error == null && !feed.read) {
+      return _load(genre, feed.selection);
+    }
     return Future.value();
   }
 
@@ -103,12 +112,13 @@ final class HongguoBrowseController extends Notifier<Map<String, HongguoBrowseFe
       error: null,
       selection: selection,
       groups: current.groups,
+      read: false,
     ));
     try {
       final page = await ref
           .read(hongguoClientProvider)
           .discovery(selection: _withGenre(genre, selection), cursor: cursor);
-      if (generation != _generations[genre.name]) return;
+      if (!ref.mounted || generation != _generations[genre.name]) return;
       _write(genre, (
         items: cursor == null ? page.items : [...current.items, ...page.items],
         cursor: page.next,
@@ -117,10 +127,11 @@ final class HongguoBrowseController extends Notifier<Map<String, HongguoBrowseFe
         error: null,
         selection: selection,
         groups: cursor == null ? page.groups : current.groups,
+        read: true,
       ));
     } on Object catch (error) {
       appLog.forCategory('hongguo.feed').warning('feed request failed', fields: {'error': '$error'});
-      if (generation != _generations[genre.name]) return;
+      if (!ref.mounted || generation != _generations[genre.name]) return;
       // A first read — or a filter change, which resets to one — that fails
       // must not wear the previous list under the new selection's name: the
       // empty state with its retry is the honest shape and the only way
@@ -135,6 +146,7 @@ final class HongguoBrowseController extends Notifier<Map<String, HongguoBrowseFe
         error: hongguoFailureText(error),
         selection: selection,
         groups: current.groups,
+        read: false,
       ));
     }
   }
@@ -163,6 +175,9 @@ typedef HongguoLatestFeed = ({
   bool loading,
   bool hasMore,
   String? error,
+
+  /// The browse feed's `read` flag, same rule: an empty answer is an answer.
+  bool read,
 });
 
 /// The newest-arrivals feed per shelf, the browse feed with the time sort
@@ -177,11 +192,11 @@ final class HongguoLatestController extends Notifier<Map<String, HongguoLatestFe
   Map<String, HongguoLatestFeed> build() => const {};
 
   HongguoLatestFeed feedOf(HongguoGenre genre) =>
-      state[genre.name] ?? (items: const [], cursor: null, loading: false, hasMore: true, error: null);
+      state[genre.name] ?? (items: const [], cursor: null, loading: false, hasMore: true, error: null, read: false);
 
   Future<void> open(HongguoGenre genre) {
     final feed = feedOf(genre);
-    if (feed.items.isEmpty && !feed.loading && feed.error == null) return _load(genre, null);
+    if (feed.items.isEmpty && !feed.loading && feed.error == null && !feed.read) return _load(genre, null);
     return Future.value();
   }
 
@@ -197,22 +212,30 @@ final class HongguoLatestController extends Notifier<Map<String, HongguoLatestFe
     final current = feedOf(genre);
     final generation = (_generations[genre.name] ?? 0) + 1;
     _generations[genre.name] = generation;
-    _write(genre, (items: current.items, cursor: cursor, loading: true, hasMore: current.hasMore, error: null));
+    _write(genre, (
+      items: current.items,
+      cursor: cursor,
+      loading: true,
+      hasMore: current.hasMore,
+      error: null,
+      read: false,
+    ));
     try {
       final page = await ref
           .read(hongguoClientProvider)
           .discovery(selection: {'genre': genre.wire, 'sort': 'online_time', 'online_time': 'days_7'}, cursor: cursor);
-      if (generation != _generations[genre.name]) return;
+      if (!ref.mounted || generation != _generations[genre.name]) return;
       _write(genre, (
         items: cursor == null ? page.items : [...current.items, ...page.items],
         cursor: page.next,
         loading: false,
         hasMore: page.hasMore,
         error: null,
+        read: true,
       ));
     } on Object catch (error) {
       appLog.forCategory('hongguo.feed').warning('feed request failed', fields: {'error': '$error'});
-      if (generation != _generations[genre.name]) return;
+      if (!ref.mounted || generation != _generations[genre.name]) return;
       // Same shape as the browse shelf: a first read that fails shows its
       // own empty-and-retry, a next page that fails keeps its way forward.
       final keep = cursor != null && current.items.isNotEmpty;
@@ -222,6 +245,7 @@ final class HongguoLatestController extends Notifier<Map<String, HongguoLatestFe
         loading: false,
         hasMore: keep,
         error: hongguoFailureText(error),
+        read: false,
       ));
     }
   }
@@ -293,6 +317,9 @@ final class HongguoRankController extends Notifier<Map<String, HongguoRankFeed>>
     if (feed.loading || _inFlight.contains(board.name)) return;
     if (feed.items.isEmpty) {
       if (feed.error != null) return;
+      // An empty answer is an answer too: a settled snapshot — readAt set,
+      // still inside the TTL — must not be re-asked on every open.
+      if (feed.readAt > 0 && DateTime.now().millisecondsSinceEpoch - feed.readAt <= ttl.inMilliseconds) return;
       await _load(board, renew: false);
       return;
     }
@@ -320,6 +347,7 @@ final class HongguoRankController extends Notifier<Map<String, HongguoRankFeed>>
     ));
     try {
       final items = await ref.read(hongguoClientProvider).websiteRankSnapshot(board);
+      if (!ref.mounted) return;
       _write(board, (
         items: items,
         readAt: DateTime.now().millisecondsSinceEpoch,
@@ -329,6 +357,7 @@ final class HongguoRankController extends Notifier<Map<String, HongguoRankFeed>>
       ));
     } on Object catch (error) {
       appLog.forCategory('hongguo.feed').warning('feed request failed', fields: {'error': '$error'});
+      if (!ref.mounted) return;
       // A read that failed leaves the board the viewer was looking at.
       _write(board, (
         items: held.items,

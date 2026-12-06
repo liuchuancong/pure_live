@@ -233,6 +233,21 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
   /// This episode's automatic-recovery budget and the pending retry.
   final HongguoRecoveryBudget _recovery = HongguoRecoveryBudget();
   Timer? _recoveryTimer;
+
+  /// The wait's one-second pulse: the panel's countdown is a live number,
+  /// and without a rebuild it would say one second for the whole wait.
+  Timer? _recoveryTicker;
+
+  /// When the armed retry fires; null while no wait runs.
+  DateTime? _recoveryDeadline;
+
+  /// The seconds the panel's countdown still names this rebuild.
+  int get _recoverySecondsLeft {
+    final deadline = _recoveryDeadline;
+    if (deadline == null) return (_recovery.delay?.inMilliseconds ?? 0) ~/ 1000;
+    return deadline.difference(DateTime.now()).inSeconds.clamp(0, 1 << 30);
+  }
+
   bool _autoRecovery = false;
 
   /// Whether the last failure is waiting for the network to come back: the
@@ -566,6 +581,8 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     _sleepTicker = null;
     _recoveryTimer?.cancel();
     _recoveryTimer = null;
+    _recoveryTicker?.cancel();
+    _recoveryTicker = null;
     _keySeekTimer?.cancel();
     _keySeekTimer = null;
     _networkWait?.close();
@@ -935,20 +952,39 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
       setState(() => _autoRecovery = false);
       return;
     }
+    // The countdown counts down: the deadline the tick reads, not the
+    // budget's fixed step the whole wait would otherwise keep printing.
+    _recoveryDeadline = DateTime.now().add(delay);
     _recoveryTimer?.cancel();
     _recoveryTimer = Timer(delay, () {
       if (!mounted || _disposed || _error == null) return;
+      _recoveryTicker?.cancel();
+      _recoveryTicker = null;
       final episode = _episode;
       if (episode == null || !_recovery.consume()) return;
       unawaited(
         _openEpisode(episode, resume: _retryPosition.inMilliseconds / 1000, recovering: true, autoplay: _retryAutoplay),
       );
     });
+    // The countdown breathes with the wait: one rebuild a second, and the
+    // pulse dies the moment the wait does.
+    _recoveryTicker?.cancel();
+    _recoveryTicker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted || _disposed || _error == null) {
+        _recoveryTicker?.cancel();
+        _recoveryTicker = null;
+        return;
+      }
+      setState(() {});
+    });
   }
 
   void _cancelRecovery() {
     _recoveryTimer?.cancel();
     _recoveryTimer = null;
+    _recoveryTicker?.cancel();
+    _recoveryTicker = null;
+    _recoveryDeadline = null;
   }
 
   /// The viewer's explicit retry: the budget starts over.
@@ -1058,57 +1094,83 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     unawaited(_transportSub?.cancel() ?? Future<void>.value());
     unawaited(_eventSub?.cancel() ?? Future<void>.value());
     unawaited(_geometrySub?.cancel() ?? Future<void>.value());
-    _geometrySub = handle.geometryController.state.listen((state) {
-      if (!mounted || _boundPlayer != handle.id) return;
-      final size = state.geometry.videoSize;
-      if (size.width <= 0 || size.height <= 0) return;
-      final ratio = size.width / size.height;
-      if (!ratio.isFinite || (_aspectRatio - ratio).abs() < 0.01) return;
-      setState(() => _aspectRatio = ratio);
-      // The fullscreen and compact-window drivers shape their surfaces from
-      // the picture's own size; the small window locks to the video instead
-      // of the config's 16:9.
-      ref.read(fullscreenDriverProvider).onVideoSize(size.width, size.height);
-      ref.read(pipDriverProvider).onVideoSize(size.width, size.height);
-    });
-    _transportSub = handle.playbackStream.listen((state) {
-      if (!mounted || _boundPlayer != handle.id) return;
-      setState(() {
-        _transport = state;
-        // A recovered engine keeps playing; the notice belongs to the
-        // failure that stopped it, not to a session that healed.
-        if (state.isPlaying) _error = null;
-      });
-      _saveProgress();
-      if (state.isPlaying) {
-        _scheduleHide();
-        if (_routeCovered) unawaited(_pauseForRoute(handle));
-      }
-      final detail = _detail;
-      final episode = _episode;
-      if (state.initialized && detail != null && episode != null && kHongguoVidPattern.hasMatch(episode.vid)) {
-        ref
-            .read(hongguoDanmakuProvider.notifier)
-            .start(
-              widget.seriesId,
-              episode.vid,
-              state.duration.inMilliseconds,
-              () => _transport?.position.inMilliseconds ?? 0,
-            );
-      }
-    });
-    _eventSub = handle.adapterEvents.listen((event) {
-      if (!mounted || _boundPlayer != handle.id) return;
-      switch (event) {
-        case final PlayerAdapterErrorEvent error:
-          setState(() => _opening = false);
-          _onPlaybackFailure(error.message);
-        case PlayerAdapterCompleted():
-          unawaited(_handleFinished());
-        default:
-          break;
-      }
-    });
+    _geometrySub = handle.geometryController.state.listen(
+      (state) {
+        if (!mounted || _boundPlayer != handle.id) return;
+        final size = state.geometry.videoSize;
+        if (size.width <= 0 || size.height <= 0) return;
+        final ratio = size.width / size.height;
+        if (!ratio.isFinite || (_aspectRatio - ratio).abs() < 0.01) return;
+        setState(() => _aspectRatio = ratio);
+        // The fullscreen and compact-window drivers shape their surfaces from
+        // the picture's own size; the small window locks to the video instead
+        // of the config's 16:9.
+        ref.read(fullscreenDriverProvider).onVideoSize(size.width, size.height);
+        ref.read(pipDriverProvider).onVideoSize(size.width, size.height);
+      },
+      onError: (Object _) {
+        // A geometry stream that dies would freeze the aspect ratio and the
+        // fullscreen/PiP drivers at the last size they saw — the same silent
+        // freeze the room page's own geometry subscription guards against.
+      },
+    );
+    _transportSub = handle.playbackStream.listen(
+      (state) {
+        if (!mounted || _boundPlayer != handle.id) return;
+        setState(() {
+          _transport = state;
+          // A recovered engine keeps playing; the notice belongs to the
+          // failure that stopped it, not to a session that healed.
+          if (state.isPlaying) _error = null;
+        });
+        _saveProgress();
+        if (state.isPlaying) {
+          _scheduleHide();
+          if (_routeCovered) unawaited(_pauseForRoute(handle));
+        }
+        final detail = _detail;
+        final episode = _episode;
+        if (state.initialized && detail != null && episode != null && kHongguoVidPattern.hasMatch(episode.vid)) {
+          ref
+              .read(hongguoDanmakuProvider.notifier)
+              .start(
+                widget.seriesId,
+                episode.vid,
+                state.duration.inMilliseconds,
+                () => _transport?.position.inMilliseconds ?? 0,
+              );
+        }
+      },
+      onError: (Object _) {
+        // A dead transport stream would strand the chrome on its last state —
+        // the bar and the clock stop moving with no word of why (the room
+        // page's own transport subscription guards the same way; the engine's
+        // errors that matter arrive as adapter events, handled above).
+      },
+    );
+    _eventSub = handle.adapterEvents.listen(
+      (event) {
+        if (!mounted || _boundPlayer != handle.id) return;
+        switch (event) {
+          case final PlayerAdapterErrorEvent error:
+            // The handle is reused across episodes, so an error landing while
+            // an open is under way belongs to the outgoing source: clearing
+            // `_opening` here would tear the in-flight open's gate down and
+            // let a second open race it. The switch's own failure path owns
+            // that flag.
+            if (!_opening) setState(() => _opening = false);
+            _onPlaybackFailure(error.message);
+          case PlayerAdapterCompleted():
+            unawaited(_handleFinished());
+          default:
+            break;
+        }
+      },
+      onError: (Object _) {
+        // Same rule: an error on the event stream itself must not fall into
+        // the zone unheard and silently stop the page's reactions.
+      },
+    );
   }
 
   /// A finished episode leads to the next one; the last one stands on its
@@ -1336,7 +1398,10 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
             final root = rootNavigatorKey.currentContext;
             if (root != null && root.mounted) {
               final resume = (position.inMilliseconds / 1000).toStringAsFixed(1);
-              unawaited(root.push('/hongguo/$seriesId?vid=$vid&resume=$resume'));
+              // The id is encoded the same way the mini window's own exit
+              // encodes it: one re-open path, one spelling.
+              final route = '/hongguo/${Uri.encodeComponent(seriesId)}?vid=$vid&resume=$resume';
+              unawaited(root.push(route));
             }
           }
         },
@@ -1822,46 +1887,18 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
         ),
       );
     }
-    if (immersive) {
-      // The owned window keeps the keyboard its page had: Escape backs out of
-      // the mode it sits in, I raises the stream's figures. The chrome's own
-      // autofocus keeps the bindings live while the strip is up.
-      return _withTrayPlayback(
-        Scaffold(
-          backgroundColor: colors.canvas,
-          // The notch's inset is paid once here, the way the huya page's
-          // own body does: a phone's top strip would otherwise sit under
-          // the status bar, while the picture keeps its bottom edge.
-          body: SafeArea(
-            bottom: false,
-            child: CallbackShortcuts(
-              bindings: {
-                // Escape talks to the open panel first; the panel layer's own
-                // focus has usually answered already, this is the fall-through
-                // path (the room's picker rule).
-                const SingleActivator(LogicalKeyboardKey.escape): () {
-                  if (_openPanel != null) {
-                    _closePanel();
-                    return;
-                  }
-                  _leave();
-                },
-                if (!tv)
-                  const SingleActivator(LogicalKeyboardKey.keyI): () {
-                    // Locked, the figures ride no more than any other chrome;
-                    // an open panel holds the keyboard the same way.
-                    if (_locked || _openPanel != null) return;
-                    ref.read(playerStatsVisibleProvider.notifier).toggle();
-                  },
-              },
-              child: Focus(autofocus: true, child: _playerSurface(context, immersive: true)),
-            ),
-          ),
-        ),
-      );
-    }
     final volumeStep = ref.watch(playbackSettingsProvider.select((settings) => settings.volumeWheelStepPercent)) / 100;
-    void nudgeVolume(double delta) => unawaited(_setVolume((_volume + delta).clamp(0.0, 1.0)));
+    // The arrows answer with the same feedback the wheel gives: the chrome
+    // wakes and the volume HUD names the level — a key that moves the
+    // volume in silence reads as a dead key (the wheel's own path, and the
+    // vod page's arrows).
+    void nudgeVolume(double delta) {
+      final next = (_volume + delta).clamp(0.0, 1.0);
+      _wake();
+      _showVolumeHud(next);
+      unawaited(_setVolume(next));
+    }
+
     void nudgeSeek(double delta) {
       final transport = _transport;
       if (transport == null) return;
@@ -1923,56 +1960,89 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
       _leave();
     }
 
+    // One table for both layouts: the owned window (fullscreen) keeps the
+    // keyboard its page had, the way the vod page's immersive branch
+    // reuses the same bindings — a fullscreen that answers only two keys
+    // would read as broken.
+    final bindings = <SingleActivator, VoidCallback>{
+      // A remote cannot tap the picture to raise the bar, so its transport
+      // keys wake the chrome they drive.
+      const SingleActivator(LogicalKeyboardKey.space): gated(() {
+        _wake();
+        unawaited(_togglePlay());
+      }),
+      const SingleActivator(LogicalKeyboardKey.keyF): gated(() {
+        _wake();
+        unawaited(_toggleFullscreen());
+      }),
+      // The window variant of the same verb, on the desktop's own chord.
+      const SingleActivator(LogicalKeyboardKey.f11): gated(() {
+        _wake();
+        unawaited(_toggleWindowFullscreen());
+      }),
+      // The stream's own figures: the key every player answers to, over
+      // the same panel the bar's menu item opens.
+      if (!tv)
+        const SingleActivator(LogicalKeyboardKey.keyI): gated(
+          () => ref.read(playerStatsVisibleProvider.notifier).toggle(),
+        ),
+      // Escape talks to the open panel first; the panel layer's own
+      // focus has usually answered already, this is the fall-through
+      // path (the room's picker rule).
+      const SingleActivator(LogicalKeyboardKey.escape): escape,
+      // While the bar is down a TV's arrows and OK have nothing to move
+      // through, so they raise it; while it is up they stay with focus.
+      if (tv && !_controlsVisible) ...{
+        const SingleActivator(LogicalKeyboardKey.arrowUp): gated(_wake),
+        const SingleActivator(LogicalKeyboardKey.arrowDown): gated(_wake),
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): gated(_wake),
+        const SingleActivator(LogicalKeyboardKey.arrowRight): gated(_wake),
+        const SingleActivator(LogicalKeyboardKey.select): gated(_wake),
+      },
+      if (!tv) const SingleActivator(LogicalKeyboardKey.arrowUp): gated(() => nudgeVolume(volumeStep)),
+      if (!tv) const SingleActivator(LogicalKeyboardKey.arrowDown): gated(() => nudgeVolume(-volumeStep)),
+      if (!tv) const SingleActivator(LogicalKeyboardKey.arrowLeft): gated(() => nudgeKeySeek(-1)),
+      if (!tv) const SingleActivator(LogicalKeyboardKey.arrowRight): gated(() => nudgeKeySeek(1)),
+      // The speed ladder and the sound: comma and period walk the panel's
+      // own choices, M flips the mute.
+      if (!tv) const SingleActivator(LogicalKeyboardKey.comma): gated(() => stepSpeed(-1)),
+      if (!tv) const SingleActivator(LogicalKeyboardKey.period): gated(() => stepSpeed(1)),
+      if (!tv)
+        const SingleActivator(LogicalKeyboardKey.keyM): gated(() {
+          _wake();
+          unawaited(_setMuted(muted: !_effectivelyMuted));
+        }),
+    };
+    if (immersive) {
+      // The owned window keeps the keyboard its page had — the whole table,
+      // not a two-key fragment of it: fullscreen still answers Space, F,
+      // the arrows, comma/period and M, the way the vod page's immersive
+      // branch reuses the same bindings. The chrome's own autofocus keeps
+      // the bindings live while the strip is up.
+      return _withTrayPlayback(
+        PlayerBarTier(
+          tv: tv,
+          child: Scaffold(
+            backgroundColor: colors.canvas,
+            // The notch's inset is paid once here, the way the huya page's
+            // own body does: a phone's top strip would otherwise sit under
+            // the status bar, while the picture keeps its bottom edge.
+            body: SafeArea(
+              bottom: false,
+              child: CallbackShortcuts(
+                bindings: bindings,
+                child: Focus(autofocus: true, child: _playerSurface(context, immersive: true)),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return _withTrayPlayback(
       PlayerBarTier(
         tv: tv,
         child: CallbackShortcuts(
-          bindings: {
-            // A remote cannot tap the picture to raise the bar, so its transport
-            // keys wake the chrome they drive.
-            const SingleActivator(LogicalKeyboardKey.space): gated(() {
-              _wake();
-              unawaited(_togglePlay());
-            }),
-            const SingleActivator(LogicalKeyboardKey.keyF): gated(() {
-              _wake();
-              unawaited(_toggleFullscreen());
-            }),
-            // The window variant of the same verb, on the desktop's own chord.
-            const SingleActivator(LogicalKeyboardKey.f11): gated(() {
-              _wake();
-              unawaited(_toggleWindowFullscreen());
-            }),
-            // The stream's own figures: the key every player answers to, over
-            // the same panel the bar's menu item opens.
-            if (!tv)
-              const SingleActivator(LogicalKeyboardKey.keyI): gated(
-                () => ref.read(playerStatsVisibleProvider.notifier).toggle(),
-              ),
-            const SingleActivator(LogicalKeyboardKey.escape): escape,
-            // While the bar is down a TV's arrows and OK have nothing to move
-            // through, so they raise it; while it is up they stay with focus.
-            if (tv && !_controlsVisible) ...{
-              const SingleActivator(LogicalKeyboardKey.arrowUp): gated(_wake),
-              const SingleActivator(LogicalKeyboardKey.arrowDown): gated(_wake),
-              const SingleActivator(LogicalKeyboardKey.arrowLeft): gated(_wake),
-              const SingleActivator(LogicalKeyboardKey.arrowRight): gated(_wake),
-              const SingleActivator(LogicalKeyboardKey.select): gated(_wake),
-            },
-            if (!tv) const SingleActivator(LogicalKeyboardKey.arrowUp): gated(() => nudgeVolume(volumeStep)),
-            if (!tv) const SingleActivator(LogicalKeyboardKey.arrowDown): gated(() => nudgeVolume(-volumeStep)),
-            if (!tv) const SingleActivator(LogicalKeyboardKey.arrowLeft): gated(() => nudgeKeySeek(-1)),
-            if (!tv) const SingleActivator(LogicalKeyboardKey.arrowRight): gated(() => nudgeKeySeek(1)),
-            // The speed ladder and the sound: comma and period walk the panel's
-            // own choices, M flips the mute.
-            if (!tv) const SingleActivator(LogicalKeyboardKey.comma): gated(() => stepSpeed(-1)),
-            if (!tv) const SingleActivator(LogicalKeyboardKey.period): gated(() => stepSpeed(1)),
-            if (!tv)
-              const SingleActivator(LogicalKeyboardKey.keyM): gated(() {
-                _wake();
-                unawaited(_setMuted(muted: !_effectivelyMuted));
-              }),
-          },
+          bindings: bindings,
           child: Scaffold(
             backgroundColor: colors.canvas,
             body: landscapeImmersive
@@ -2850,7 +2920,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                                         : _autoRecovery
                                         ? t.hongguo.autoRetry(
                                             attempt: _recovery.attempts + 1,
-                                            seconds: (_recovery.delay?.inMilliseconds ?? 0) ~/ 1000,
+                                            seconds: _recoverySecondsLeft,
                                           )
                                         : _recovery.remaining
                                         ? t.hongguo.autoRetryStopped
@@ -3216,18 +3286,19 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
             ),
           ),
           Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              child: Text(
-                detail == null
-                    ? ''
-                    : episode == null
-                    ? detail.meta.title
-                    : '${detail.meta.title} · ${t.hongguo.episodeLabel(index: episode.index)}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.typography.title.copyWith(color: OnVideoColors.foreground),
-              ),
+            // No opaque gesture wall around the title: one would eat the
+            // taps this stretch of the strip owes the picture — the same
+            // wake/toggle the rest of the surface answers (a detector with
+            // no handlers only blocks).
+            child: Text(
+              detail == null
+                  ? ''
+                  : episode == null
+                  ? detail.meta.title
+                  : '${detail.meta.title} · ${t.hongguo.episodeLabel(index: episode.index)}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.typography.title.copyWith(color: OnVideoColors.foreground),
             ),
           ),
           // The stage's corner cluster rides the strip in fullscreen: the

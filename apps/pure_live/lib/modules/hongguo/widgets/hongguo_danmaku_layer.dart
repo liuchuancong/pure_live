@@ -2,6 +2,7 @@ import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/widgets.dart';
 
 import 'package:pure_live/modules/hongguo/controller/hongguo_danmaku.dart';
+import 'package:pure_live/shared/player/on_video_colors.dart';
 
 /// Draws the episode's comments over the picture: each one starts when
 /// playback reaches its moment and flies right-to-left on its own row.
@@ -280,7 +281,10 @@ final class _HongguoDanmakuLayerState extends State<HongguoDanmakuLayer> with Si
   TextStyle get _style => TextStyle(
     fontSize: widget.settings.fontSize,
     fontWeight: FontWeight.w600,
-    color: Color.fromRGBO(255, 255, 255, widget.settings.opacity),
+    // The ink rides the on-video tokens: the danmaku reads as the same
+    // layer of ink the player's own captions use, the shadows the same
+    // darks (the danmaku setting only owns the opacity).
+    color: OnVideoColors.foreground.withValues(alpha: widget.settings.opacity),
     shadows: const [
       Shadow(blurRadius: 2, color: Color(0xCC000000)),
       Shadow(blurRadius: 4, color: Color(0x99000000)),

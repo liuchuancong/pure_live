@@ -7,6 +7,7 @@ import 'dart:typed_data' show Uint8List;
 
 import 'package:live_net/live_net.dart' show LiveHttp, LiveRequest;
 
+import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/hongguo/controller/hongguo_models.dart';
 import 'package:pure_live/modules/hongguo/official/hongguo_account.dart' show HongguoCredentials;
 import 'package:pure_live/modules/hongguo/official/hongguo_signer.dart' show HongguoSigner;
@@ -151,11 +152,11 @@ final class HongguoHomeFeed {
         ),
       );
       if (!response.isOk) {
-        throw HongguoHomeFeedFailure('推荐请求失败（HTTP ${response.statusCode}）');
+        throw HongguoHomeFeedFailure(t.hongguo.feedHttpFailed(code: response.statusCode));
       }
       final text = response.text;
       if (text.trim().isEmpty) {
-        throw const HongguoHomeFeedFailure('推荐接口返回空响应，请稍后重试');
+        throw HongguoHomeFeedFailure(t.hongguo.feedEmptyResponse);
       }
       // A bare `jsonDecode` throws `FormatException` on a body that is not
       // JSON at all — the module's own failure is what the error card is
@@ -165,18 +166,18 @@ final class HongguoHomeFeed {
       try {
         decoded = jsonDecode(text);
       } on FormatException catch (error) {
-        throw HongguoHomeFeedFailure('推荐数据格式已变化（$error）');
+        throw HongguoHomeFeedFailure(t.hongguo.feedFormatChangedDetail(error: '$error'));
       }
       if (decoded is! Map<String, Object?>) {
-        throw const HongguoHomeFeedFailure('推荐数据格式已变化');
+        throw HongguoHomeFeedFailure(t.hongguo.feedFormatChanged);
       }
       final code = decoded['code'] is num ? (decoded['code']! as num).toInt() : -1;
       if (code != 0) {
-        throw HongguoHomeFeedFailure('推荐暂不可用（错误码 $code），请稍后刷新');
+        throw HongguoHomeFeedFailure(t.hongguo.feedUnavailable(code: code));
       }
       final data = decoded['data'];
       if (data is! Map<String, Object?>) {
-        throw const HongguoHomeFeedFailure('推荐数据格式已变化');
+        throw HongguoHomeFeedFailure(t.hongguo.feedFormatChanged);
       }
       final parsed = genre == null ? _parseMall(data) : _parseCategory(data);
       _session = parsed.session.isNotEmpty ? parsed.session : _session;
@@ -189,24 +190,24 @@ final class HongguoHomeFeed {
       // A duplicate-only batch is not a failure; the next call may still
       // answer fresh cards, and three in a row give up below.
     }
-    throw const HongguoHomeFeedFailure('暂时没有新的推荐，请稍后换一批');
+    throw HongguoHomeFeedFailure(t.hongguo.feedNoMoreItems);
   }
 
   ({List<HongguoSeries> items, List<String> allIds, String session}) _parseMall(Map<String, Object?> data) {
     final tabs = data['tab_item'];
     if (tabs is! List<Object?>) {
-      throw const HongguoHomeFeedFailure('推荐数据格式已变化');
+      throw HongguoHomeFeedFailure(t.hongguo.feedFormatChanged);
     }
     Map<String, Object?>? tab;
     for (final row in tabs) {
       if (row is Map<String, Object?> && _str(row, 'tab_type') == '16') tab = row;
     }
     if (tab == null) {
-      throw const HongguoHomeFeedFailure('推荐数据格式已变化');
+      throw HongguoHomeFeedFailure(t.hongguo.feedFormatChanged);
     }
     final session = _str(tab, 'session_id');
     if (session.length > 4096 || RegExp(r'[\r\n\x00]').hasMatch(session)) {
-      throw const HongguoHomeFeedFailure('推荐分页标记无效');
+      throw HongguoHomeFeedFailure(t.hongguo.feedCursorInvalid);
     }
     final rows = <Map<String, Object?>>[];
     final cells = tab['cell_data'];
@@ -235,7 +236,7 @@ final class HongguoHomeFeed {
   ({List<HongguoSeries> items, List<String> allIds, String session}) _parseCategory(Map<String, Object?> data) {
     final rows = data['video_data'];
     if (rows is! List<Object?>) {
-      throw const HongguoHomeFeedFailure('分类推荐列表缺失');
+      throw HongguoHomeFeedFailure(t.hongguo.feedCategoryListMissing);
     }
     return _rowsToItems([
       for (final row in rows)

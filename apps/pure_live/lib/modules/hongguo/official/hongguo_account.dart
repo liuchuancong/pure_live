@@ -6,6 +6,7 @@ import 'dart:convert' show jsonDecode, jsonEncode, utf8;
 import 'dart:typed_data' show Uint8List;
 
 import 'package:live_net/live_net.dart' show LiveHttp, LiveRequest;
+import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/hongguo/controller/hongguo_models.dart';
 import 'package:pure_live/modules/hongguo/official/hongguo_official.dart' show kHongguoVidPattern;
 import 'package:pure_live/modules/hongguo/official/hongguo_signer.dart' show HongguoSigner;
@@ -182,7 +183,7 @@ final class HongguoAccountClient {
     }
     final text = response.text;
     if (text.trim().isEmpty) {
-      throw const HongguoAccountFailure('账号接口返回空响应，请稍后重试');
+      throw HongguoAccountFailure(t.hongguo.accountEmptyResponse);
     }
     final Object? decoded;
     try {
@@ -191,14 +192,14 @@ final class HongguoAccountClient {
       // A non-JSON 200 here is the HTML wall the other layers already
       // refuse in their own words; a bare FormatException would bypass the
       // login flow's error card.
-      throw const HongguoAccountFailure('账号接口返回格式异常');
+      throw HongguoAccountFailure(t.hongguo.accountFormatBad);
     }
     if (decoded is! Map<String, Object?>) {
-      throw const HongguoAccountFailure('账号接口返回格式异常');
+      throw HongguoAccountFailure(t.hongguo.accountFormatBad);
     }
     final code = decoded['code'] is num ? (decoded['code']! as num).toInt() : -1;
     if (code != 0) {
-      throw HongguoAccountFailure('账号接口不可用（错误码 $code），请重新登录或稍后重试');
+      throw HongguoAccountFailure(t.hongguo.accountUnavailable(code: code), requiresRelogin: true);
     }
     return decoded;
   }
@@ -208,11 +209,11 @@ final class HongguoAccountClient {
     final root = await _json(credentials, '/reading/user/info/v1/');
     final data = root['data'];
     if (data is! Map<String, Object?>) {
-      throw const HongguoAccountFailure('账号资料为空');
+      throw HongguoAccountFailure(t.hongguo.accountProfileEmpty);
     }
     final id = _str(data, 'biz_user_id');
     if (id.isEmpty) {
-      throw const HongguoAccountFailure('登录态未通过账号验证，请重新登录');
+      throw HongguoAccountFailure(t.hongguo.accountAuthFailed, requiresRelogin: true);
     }
     final name = _str(data, 'user_name');
     return HongguoProfile(id: id, nickname: name);
@@ -231,7 +232,7 @@ final class HongguoAccountClient {
         ? (root['data']! as Map<String, Object?>)['video_data']! as List<Object?>
         : null;
     if (data == null) {
-      throw const HongguoAccountFailure('云端历史数据格式已变化');
+      throw HongguoAccountFailure(t.hongguo.cloudHistoryFormatChanged);
     }
     final rows = <({String id, String vid, int index, int position, int duration, int updatedAt, int count})>[];
     for (final row in data) {
@@ -301,12 +302,12 @@ final class HongguoAccountClient {
     final root = await _json(credentials, '/reading/bookapi/bookshelf/video/info/v1/');
     final data = root['data'];
     if (data is! Map<String, Object?> || !data.containsKey('video_shelf_info')) {
-      throw const HongguoAccountFailure('账户收藏数据格式已变化');
+      throw HongguoAccountFailure(t.hongguo.cloudFavoritesFormatChanged);
     }
     final rows = data['video_shelf_info'];
     if (rows is! List<Object?>) {
       if (rows != null) {
-        throw const HongguoAccountFailure('账户收藏列表格式已变化');
+        throw HongguoAccountFailure(t.hongguo.cloudFavoritesListMalformed);
       }
       return const [];
     }
@@ -338,7 +339,7 @@ final class HongguoAccountClient {
       );
     }
     if (rows.isNotEmpty && result.isEmpty) {
-      throw const HongguoAccountFailure('账户收藏条目格式已变化');
+      throw HongguoAccountFailure(t.hongguo.cloudFavoritesItemMalformed);
     }
     result.sort((a, b) => b.collectedAt.compareTo(a.collectedAt));
     final seen = <String>{};
@@ -352,7 +353,7 @@ final class HongguoAccountClient {
   /// acknowledges; callers read the shelf back before reporting success.
   Future<void> setFavorite(HongguoCredentials credentials, String seriesId, {required bool add}) async {
     if (!RegExp(r'^[0-9]{1,30}$').hasMatch(seriesId)) {
-      throw const HongguoAccountFailure('剧集编号无效');
+      throw HongguoAccountFailure(t.hongguo.episodeIdInvalid);
     }
     final entry = {
       'book_id': seriesId,
@@ -399,12 +400,12 @@ final class HongguoAccountClient {
     );
     final data = root['data'];
     if (data is! Map<String, Object?> || !data.containsKey('subscribe_items')) {
-      throw const HongguoAccountFailure('预约数据格式已变化，请稍后重试');
+      throw HongguoAccountFailure(t.hongguo.reservationFormatChanged);
     }
     final rows = data['subscribe_items'];
     if (rows is! List<Object?>) {
       if (rows != null) {
-        throw const HongguoAccountFailure('预约列表格式已变化，请稍后重试');
+        throw HongguoAccountFailure(t.hongguo.reservationListMalformed);
       }
       return const [];
     }
@@ -430,7 +431,9 @@ final class HongguoAccountClient {
       if (rowOnline is bool && rowOnline != online) continue;
       var stamp = _intOf(row['schedule_publish_time']);
       if (stamp >= 1 && stamp <= 9999999999) stamp *= 1000;
-      final badge = online ? (_episodeBadge(video).isNotEmpty ? _episodeBadge(video) : '已上线') : '待上线';
+      final badge = online
+          ? (_episodeBadge(video).isNotEmpty ? _episodeBadge(video) : t.hongguo.reservationsOnline)
+          : t.hongguo.reservationsUpcoming;
       result.add(
         HongguoCloudReservation(
           series: HongguoSeries(
@@ -536,11 +539,16 @@ final class HongguoAccountClient {
 
 /// The account layer's failure, safe to show as sent.
 final class HongguoAccountFailure implements Exception {
-  /// Creates the failure.
-  const HongguoAccountFailure(this.message);
+  /// Creates the failure; [requiresRelogin] marks the refusals that mean the
+  /// session itself is gone, so the state machine can react by type instead
+  /// of by matching words in the message.
+  const HongguoAccountFailure(this.message, {this.requiresRelogin = false});
 
   /// One line on what went wrong.
   final String message;
+
+  /// Whether this failure means the login is no longer valid.
+  final bool requiresRelogin;
 
   @override
   String toString() => message;
@@ -608,7 +616,7 @@ int _episodeCount(Map<String, Object?> row) {
 
 String _episodeBadge(Map<String, Object?> row) {
   final count = _episodeCount(row);
-  return count > 0 ? '全 $count 集' : '';
+  return count > 0 ? t.hongguo.totalEpisodes(count: count) : '';
 }
 
 String _schemaTags(Object? schema) {

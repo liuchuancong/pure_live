@@ -8,6 +8,7 @@ import 'dart:typed_data' show Uint8List;
 
 import 'package:live_net/live_net.dart' show LiveHttp, LiveRequest;
 
+import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/hongguo/controller/hongguo_models.dart';
 import 'package:pure_live/modules/hongguo/official/hongguo_account.dart' show HongguoAccountFailure, HongguoCredentials;
 import 'package:pure_live/modules/hongguo/official/hongguo_signer.dart' show HongguoSigner;
@@ -48,7 +49,7 @@ final class HongguoRelatedClient {
   /// with the anonymous device; no login needed.
   Future<List<HongguoRelatedWork>> related(String seriesId) async {
     if (!RegExp(r'^[0-9]{1,30}$').hasMatch(seriesId)) {
-      throw const HongguoAccountFailure('剧集编号无效');
+      throw HongguoAccountFailure(t.hongguo.episodeIdInvalid);
     }
     final values = {
       ...HongguoVendor.device,
@@ -89,17 +90,17 @@ final class HongguoRelatedClient {
           continue;
         }
         if (response.text.trim().isEmpty) {
-          last = const HongguoAccountFailure('相关作品接口暂无响应');
+          last = HongguoAccountFailure(t.hongguo.relatedNoResponse);
           continue;
         }
         return _parseRelated(response.text, seriesId);
       } on HongguoAccountFailure catch (error) {
         last = error;
       } on Object {
-        last = const HongguoAccountFailure('相关作品暂时无法加载');
+        last = HongguoAccountFailure(t.hongguo.relatedLoadFailed);
       }
     }
-    throw last ?? const HongguoAccountFailure('相关作品暂时无法加载');
+    throw last ?? HongguoAccountFailure(t.hongguo.relatedLoadFailed);
   }
 
   /// Books [work] on the account when it has not premiered. The platform
@@ -107,13 +108,13 @@ final class HongguoRelatedClient {
   Future<void> reserve(HongguoCredentials credentials, HongguoRelatedWork work) async {
     final raw = work.series.seriesId;
     if (!work.upcoming || !RegExp(r'^[0-9]{1,19}$').hasMatch(raw)) {
-      throw const HongguoAccountFailure('只有待上线作品可以预约');
+      throw HongguoAccountFailure(t.hongguo.reserveOnlyUpcoming);
     }
     // 19 digits can still outrun a 64-bit int; the wire needs the number,
     // so an unrepresentable id refuses here rather than posting 0.
     final itemId = int.tryParse(raw);
     if (itemId == null) {
-      throw const HongguoAccountFailure('剧集编号无效');
+      throw HongguoAccountFailure(t.hongguo.episodeIdInvalid);
     }
     final device = {
       ...HongguoVendor.device,
@@ -152,14 +153,14 @@ final class HongguoRelatedClient {
     try {
       decoded = jsonDecode(response.text);
     } on FormatException catch (error) {
-      throw HongguoAccountFailure('预约响应格式已变化（$error）');
+      throw HongguoAccountFailure(t.hongguo.reserveFormatChangedDetail(error: '$error'));
     }
     // `_intOf`, not a bare cast: the reservation answer's `code` is a
     // service field like any other, and a numeric-string cell would throw
     // straight through this uncaught spot instead of the typed failure below.
     final code = decoded is Map<String, Object?> ? _intOf(decoded['code'], -1) : -1;
     if (code != 0) {
-      throw HongguoAccountFailure('预约未成功（错误码 $code），请稍后重试');
+      throw HongguoAccountFailure(t.hongguo.reserveNotAccepted(code: code));
     }
   }
 }
@@ -170,14 +171,14 @@ List<HongguoRelatedWork> _parseRelated(String raw, String currentId) {
   try {
     root = jsonDecode(raw);
   } on FormatException catch (error) {
-    throw HongguoAccountFailure('相关作品响应格式已变化（$error）');
+    throw HongguoAccountFailure(t.hongguo.relatedFormatChangedDetail(error: '$error'));
   }
   if (root is! Map<String, Object?> || _intOf(root['code'], -1) != 0) {
-    throw const HongguoAccountFailure('相关作品接口暂不可用');
+    throw HongguoAccountFailure(t.hongguo.relatedUnavailable);
   }
   final cells = root['data'];
   if (cells is! List<Object?>) {
-    throw const HongguoAccountFailure('相关作品数据格式已变化');
+    throw HongguoAccountFailure(t.hongguo.relatedFormatChanged);
   }
   String str(Map<String, Object?> json, String key) {
     final value = json[key];
@@ -212,7 +213,7 @@ List<HongguoRelatedWork> _parseRelated(String raw, String currentId) {
       var season = tagInfo is Map<String, Object?> ? str(tagInfo, 'text') : '';
       if (season.isEmpty) {
         final seasonIndex = _intOf(row['season_index']);
-        if (seasonIndex > 0) season = '第$seasonIndex季';
+        if (seasonIndex > 0) season = t.hongguo.seasonLabel(index: seasonIndex);
       }
       result.add(
         HongguoRelatedWork(
@@ -222,7 +223,7 @@ List<HongguoRelatedWork> _parseRelated(String raw, String currentId) {
             cover: str(row, 'cover').replaceAll(r'\/', '/'),
             intro: str(row, 'video_desc'),
             episodeCount: _intOf(row['episode_cnt']),
-            hot: upcoming ? '待上线' : '已上线',
+            hot: upcoming ? t.hongguo.reservationsUpcoming : t.hongguo.reservationsOnline,
           ),
           season: season,
           upcoming: upcoming,

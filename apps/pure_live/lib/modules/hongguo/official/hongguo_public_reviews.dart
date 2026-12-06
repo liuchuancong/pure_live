@@ -8,6 +8,7 @@ import 'dart:typed_data' show Uint8List;
 import 'package:crypto/crypto.dart' show sha256;
 import 'package:live_net/live_net.dart' show LiveHttp, LiveRequest;
 
+import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/hongguo/official/hongguo_official.dart'
     show HongguoOfficialClient, HongguoOfficialFailure, kHongguoVidPattern;
 
@@ -98,17 +99,17 @@ final class HongguoPublicReviewsClient {
   /// Reads the series' and the episode's reviews together.
   Future<HongguoPublicReviews> read(String seriesId, String episodeVid) async {
     if (!RegExp(r'^[0-9]{6,30}$').hasMatch(seriesId) || !kHongguoVidPattern.hasMatch(episodeVid)) {
-      throw const HongguoOfficialFailure('评论编号异常');
+      throw HongguoOfficialFailure(t.hongguo.reviewIdBad);
     }
     final player = await _page('https://hongguoduanju.com/player/$seriesId/$episodeVid');
-    final playerData = _payload(player, '公开评论');
+    final playerData = _payload(player, t.hongguo.publicCommentsFormatChanged);
     if (_str(playerData, 'vid') != episodeVid) {
-      throw const HongguoOfficialFailure('评论分集不匹配');
+      throw HongguoOfficialFailure(t.hongguo.reviewEpisodeMismatch);
     }
     final detailData = await _detailData(seriesId);
     final detailRaw = detailData['seriesDetail'];
     if (detailRaw is! Map<String, Object?> || _str(detailRaw, 'series_id') != seriesId) {
-      throw const HongguoOfficialFailure('剧评剧集不匹配');
+      throw HongguoOfficialFailure(t.hongguo.reviewSeriesMismatch);
     }
     final social = _map(detailData['seriesSocialInfo']);
     final episodeSocial = _map(playerData['episodeSocialInfo']);
@@ -126,7 +127,7 @@ final class HongguoPublicReviewsClient {
       return cached.$2;
     }
     final html = await _page('https://hongguoduanju.com/detail?series_id=$seriesId');
-    final data = _payload(html, '公开剧评');
+    final data = _payload(html, t.hongguo.publicReviewsFormatChanged);
     _details[seriesId] = (DateTime.now(), data);
     while (_details.length > 16) {
       _details.remove(_details.keys.first);
@@ -144,27 +145,28 @@ final class HongguoPublicReviewsClient {
       ),
     );
     if (!response.isOk) {
-      throw HongguoOfficialFailure('公开评论读取失败（HTTP ${response.statusCode}）');
+      throw HongguoOfficialFailure(t.hongguo.publicReviewsHttpFailed(code: response.statusCode));
     }
     final bytes = Uint8List.fromList(response.bodyBytes);
     if (bytes.length > _pageLimit) {
-      throw const HongguoOfficialFailure('公开评论页面过大');
+      throw HongguoOfficialFailure(t.hongguo.publicReviewsPageTooLarge);
     }
     return utf8.decode(bytes, allowMalformed: true);
   }
 
-  /// The loaderData record carrying `seriesDetail`, checked as successful.
-  static Map<String, Object?> _payload(String html, String what) {
+  /// The loaderData record carrying `seriesDetail`, checked as successful;
+  /// [changedMessage] is the localized sentence the two refusals carry.
+  static Map<String, Object?> _payload(String html, String changedMessage) {
     final loader = HongguoOfficialClient.extractRouter(html)['loaderData'];
     if (loader is! Map<String, Object?>) {
-      throw HongguoOfficialFailure('$what格式已变化');
+      throw HongguoOfficialFailure(changedMessage);
     }
     for (final value in loader.values) {
       if (value is Map<String, Object?> && value.containsKey('seriesDetail') && value['isSuccess'] != false) {
         return value;
       }
     }
-    throw HongguoOfficialFailure('$what格式已变化');
+    throw HongguoOfficialFailure(changedMessage);
   }
 
   /// One `reviews` block: at most fifty, deduplicated by their own fields.

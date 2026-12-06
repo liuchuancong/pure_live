@@ -261,7 +261,16 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
                               ),
                               child: Transform.scale(
                                 scale: 1.5,
-                                child: Image(image: cover, fit: BoxFit.cover),
+                                // The cover is a signed CDN address (the
+                                // downloads view's warning): a lapsed
+                                // signature must sink into the stage's own
+                                // ground colour, not Flutter's broken-image
+                                // box magnified 1.5× across the backdrop.
+                                child: Image(
+                                  image: cover,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) => const ColoredBox(color: OnVideoColors.ground),
+                                ),
                               ),
                             ),
                           ),
@@ -602,7 +611,11 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
       child: LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth;
-          final full = width >= 560;
+          // A window that draws its caption buttons parks ~140px of fixed
+          // chrome on this same line: the six-verb pill needs that much
+          // more room before "all six on the line" fits, or the line
+          // overflows instead of folding into the overflow menu.
+          final full = width >= (drawsCaption ? 720 : 560);
           final slim = width < 420;
           return Row(
             spacing: DsSpace.s8,
@@ -616,10 +629,7 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
               // rest — an even split clipped the name to half the slack a
               // half-slack window leaves while an equal blank sat beside it.
               if (lyricSourceLabel.isNotEmpty) Flexible(flex: 3, child: lyricPill()),
-              if (drawsCaption)
-                const Expanded(child: WindowDragArea(child: SizedBox(height: 36)))
-              else
-                const Spacer(),
+              if (drawsCaption) const Expanded(child: WindowDragArea(child: SizedBox(height: 36))) else const Spacer(),
               if (song != null)
                 if (full)
                   PlayerGlassPill(
@@ -815,6 +825,10 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
       );
     }
     return ListView.separated(
+      // Per song: the related shelf swaps bodies with the lyrics tab, and a
+      // new song's shelf starts at its own head instead of inheriting the
+      // last song's depth.
+      key: PageStorageKey('bili-related-$_relatedBvid'),
       itemCount: _related.length,
       separatorBuilder: (_, _) => const SizedBox(height: DsSpace.s6),
       itemBuilder: (context, index) {

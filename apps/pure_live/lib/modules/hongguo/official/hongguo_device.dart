@@ -13,6 +13,7 @@ import 'dart:typed_data' show Uint8List;
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:live_net/live_net.dart' show LiveHttp, LiveRequest;
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
+import 'package:pure_live/l10n/translations.dart';
 
 import 'package:pure_live/modules/hongguo/official/hongguo_media_crypto.dart' show HongguoMediaCrypto;
 import 'package:pure_live/modules/hongguo/official/hongguo_signer.dart' show hongguoAesCbc;
@@ -259,7 +260,7 @@ final class HongguoDeviceSession {
       if (registered == null ||
           !RegExp(r'^[1-9][0-9]{0,29}$').hasMatch(registered.deviceId) ||
           !RegExp(r'^[1-9][0-9]{0,29}$').hasMatch(registered.installId)) {
-        throw const HongguoDeviceException('播放设备注册失败');
+        throw HongguoDeviceException(t.hongguo.deviceRegisterFailed);
       }
       final identity = _Identity(
         deviceId: registered.deviceId,
