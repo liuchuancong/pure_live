@@ -112,6 +112,11 @@ final class ChatCollapsedController extends Notifier<bool> {
   /// global one, so the choice is read from one place from the next start on.
   Future<void> _adoptLegacyChoice(bool legacy) async {
     try {
+      // The write is detached from the read: between the two, the viewer may
+      // have flipped the switch or a backup restore may have landed a value
+      // under the room's own key. Either is newer than the legacy read —
+      // adopting over it would resurrect startup's answer.
+      if (StoragePrefs.getBool(kChatCollapsedKey) != null) return;
       await StoragePrefs.setBool(kChatCollapsedKey, legacy);
       await StoragePrefs.remove('playback.chatCollapsed');
     } on Object {

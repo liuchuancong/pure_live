@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_core/media_core.dart'
     show
         EngineOption,
@@ -18,6 +19,7 @@ import 'package:media_core/media_core.dart'
         SourceProtocol,
         SourceType;
 import 'package:media_core_media_kit/media_core_media_kit.dart' show MediaKitAdapterFactory;
+import 'package:pure_live/app/routing/navigation/route_observer.dart' show routeObserverProvider;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/shared/player/on_video_colors.dart' show OnVideoColors;
 import 'package:pure_live/shared/player/player_seek_layer.dart' show PlayerSeekLayer;
@@ -29,7 +31,7 @@ import 'package:pure_live/shared/shared.dart' show PlayerBarButton;
 /// then play/pause, mute and the host page's own verbs at the line's end. A
 /// new address means a new decoder; the transport's own state (paused,
 /// muted) belongs to this widget alone.
-final class WallpaperVideoPlayer extends StatefulWidget {
+final class WallpaperVideoPlayer extends ConsumerStatefulWidget {
   const WallpaperVideoPlayer({
     required this.uri,
     this.overlay,
@@ -161,10 +163,10 @@ final class WallpaperVideoPlayer extends StatefulWidget {
   final Duration? barHideAfter;
 
   @override
-  State<WallpaperVideoPlayer> createState() => _WallpaperVideoPlayerState();
+  ConsumerState<WallpaperVideoPlayer> createState() => _WallpaperVideoPlayerState();
 }
 
-final class _WallpaperVideoPlayerState extends State<WallpaperVideoPlayer> {
+final class _WallpaperVideoPlayerState extends ConsumerState<WallpaperVideoPlayer> with RouteAware {
   PlayerKernel? _kernel;
   PlayerHandle? _handle;
   StreamSubscription<Object>? _states;
@@ -190,10 +192,55 @@ final class _WallpaperVideoPlayerState extends State<WallpaperVideoPlayer> {
   /// of changes rather than of every state tick.
   bool _chromeReported = true;
 
+  /// The route observer and the covered flag: a page pushed over this one
+  /// (the downloads manager) gets the clip to itself — the same "never heard
+  /// over the pane on top" rule the release path enforces, applied while the
+  /// coverage lasts rather than only at dispose. Coming back restores the
+  /// sound and the playing state the viewer left.
+  RouteObserver<ModalRoute<void>>? _routeObserver;
+  bool _covered = false;
+  bool _coveredWasPlaying = false;
+
   @override
   void initState() {
     super.initState();
     unawaited(_start());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route == null) return;
+    // The field is not promoted by flow analysis, so name the type.
+    // ignore: omit_local_variable_types
+    final RouteObserver<ModalRoute<void>> observer = _routeObserver ?? ref.read(routeObserverProvider);
+    _routeObserver = observer;
+    observer
+      ..unsubscribe(this)
+      ..subscribe(this, route);
+  }
+
+  @override
+  void didPushNext() {
+    if (_covered) return;
+    _covered = true;
+    _coveredWasPlaying = _playing;
+    final handle = _handle;
+    if (handle == null) return;
+    // Mute first (it lands at once), then pause — the release path's order.
+    unawaited(handle.setMute(muted: true).catchError((Object _) {}));
+    unawaited(handle.pause().catchError((Object _) {}));
+  }
+
+  @override
+  void didPopNext() {
+    if (!_covered) return;
+    _covered = false;
+    final handle = _handle;
+    if (handle == null) return;
+    unawaited(handle.setMute(muted: _muted).catchError((Object _) {}));
+    if (_coveredWasPlaying) unawaited(handle.play().catchError((Object _) {}));
   }
 
   @override
@@ -257,6 +304,7 @@ final class _WallpaperVideoPlayerState extends State<WallpaperVideoPlayer> {
   @override
   void dispose() {
     _disposed = true;
+    _routeObserver?.unsubscribe(this);
     _hideTimer?.cancel();
     unawaited(_states?.cancel() ?? Future<void>.value());
     final kernel = _kernel;
@@ -502,12 +550,15 @@ final class _WallpaperVideoPlayerState extends State<WallpaperVideoPlayer> {
               semanticLabel: t.player.play,
               onPressed: () => unawaited(_toggle()),
               builder: (context, states, _) {
-                final hovered = states.contains(WidgetState.hovered);
+                // Focus lights like hover: a keyboard or remote landing on
+                // the big disc must see it before the blind OK starts the
+                // clip (the hovered‖focused rule every other player follows).
+                final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
                 return Container(
                   width: 56,
                   height: 56,
                   decoration: BoxDecoration(
-                    color: hovered ? OnVideoColors.scrimDeep : OnVideoColors.scrim,
+                    color: lit ? OnVideoColors.scrimDeep : OnVideoColors.scrim,
                     shape: BoxShape.circle,
                   ),
                   alignment: Alignment.center,
@@ -517,8 +568,13 @@ final class _WallpaperVideoPlayerState extends State<WallpaperVideoPlayer> {
             ),
           ),
         if (_buffering)
-          const Center(
-            child: DsSpinner(style: DsSpinnerStyle(size: 32, color: OnVideoColors.foreground)),
+          Center(
+            // The clip's own load spinner carries its name, like the stage's
+            // other spinners: a bare whirl is silence to a screen reader.
+            child: DsSpinner(
+              style: const DsSpinnerStyle(size: 32, color: OnVideoColors.foreground),
+              semanticLabel: t.settings.backgroundVideo,
+            ),
           ),
         if (!widget.locked && (_barVisible || !_playing)) ...[
           if (widget.barLeading != null || widget.barTopActions.isNotEmpty)

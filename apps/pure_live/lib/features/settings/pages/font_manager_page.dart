@@ -927,12 +927,16 @@ final class _FontManagerPageState extends ConsumerState<FontManagerPage> {
             entry.name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
+            // A type specimen holds a fixed size on purpose: the point of the
+            // card is comparing faces at the same measure, and a scale ride
+            // would undo the comparison. The pinned exception, stated.
             style: theme.typography.title.copyWith(fontFamily: face, fontSize: 28, color: colors.text),
           ),
           Text(
             'AaBbCc 1234567890 · ${t.settings.fontManagerSample}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
+            // Same specimen contract as the name above: one fixed small size.
             style: theme.typography.caption.copyWith(fontFamily: face, fontSize: 12, color: colors.textMuted),
           ),
           if (!loaded)

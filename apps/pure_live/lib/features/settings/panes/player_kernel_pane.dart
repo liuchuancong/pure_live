@@ -431,8 +431,15 @@ final class _PlayerAdvancedSection extends ConsumerWidget {
 /// mpv's manual, the pane's one external link: a viewer with no browser (a
 /// leanback box, a blocked handler) hears about it instead of a row that
 /// does nothing (the player guide's open-failed toast rule, same address).
+/// A throw from the channel itself (no foreground activity on a TV box)
+/// lands on the same toast: the catch turns it into `false`.
 Future<void> _openMpvManual(BuildContext context) async {
-  final ok = await launchUrl(Uri.parse('https://mpv.io/manual/'), mode: LaunchMode.externalApplication);
+  bool ok;
+  try {
+    ok = await launchUrl(Uri.parse('https://mpv.io/manual/'), mode: LaunchMode.externalApplication);
+  } on Object {
+    ok = false;
+  }
   if (ok || !context.mounted) return;
   showDsToast(context: context, title: context.t.settings.externalLinkOpenFailed, status: DsStatus.danger);
 }

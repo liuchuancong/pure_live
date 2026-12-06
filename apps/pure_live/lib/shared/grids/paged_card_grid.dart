@@ -234,8 +234,10 @@ final class _PagedCardGridState<T> extends State<PagedCardGrid<T>> {
     // The width decides how the feed advances. A wide window turns pages
     // under the kit's pagination; a narrow one scrolls an appending feed —
     // a thumb never learned to aim a pager, and the page edges only break
-    // the scroll. The rule lives here, so every feed that pages inherits it.
-    if (PageLayoutScope.isNarrow(context)) {
+    // the scroll. The rule lives here, so every feed that pages inherits
+    // it — the same `LiveWindow.paging` verdict popular, the area's rooms,
+    // history and the music library read; one decision, one breakpoint.
+    if (PageLayoutScope.isPaging(context)) {
       // The pager's display pages run the filter on the wide branch; the
       // narrow feed hands the list straight through, so it filters here —
       // the inline bar's word must hold on a phone the same as anywhere.

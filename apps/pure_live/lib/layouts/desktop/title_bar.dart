@@ -251,9 +251,12 @@ final class _SidebarToggleButton extends ConsumerWidget {
           builder: (context, states, _) {
             final hovered = states.contains(WidgetState.hovered);
             final pressed = states.contains(WidgetState.pressed);
+            // Keyboard/TV focus lights like hover: the pressable draws nothing
+            // itself, so focus would otherwise be invisible on this corner.
+            final lit = hovered || states.contains(WidgetState.focused);
             final background = pressed
                 ? colors.press
-                : hovered
+                : lit
                 ? colors.hover
                 : null;
             return Padding(

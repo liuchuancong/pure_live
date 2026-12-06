@@ -358,9 +358,15 @@ final Future<PackageInfo> _packageInfo = PackageInfo.fromPlatform();
 
 /// The project home, the about pane's one external link: a viewer with no
 /// browser (a leanback box, a blocked handler) hears about it instead of a
-/// row that does nothing (the player guide's open-failed toast rule).
+/// row that does nothing (the player guide's open-failed toast rule). A
+/// throw from the channel itself lands on the same toast as a `false`.
 Future<void> _openProjectPage(BuildContext context) async {
-  final ok = await launchUrl(Uri.parse(AboutPane._projectUrl), mode: LaunchMode.externalApplication);
+  bool ok;
+  try {
+    ok = await launchUrl(Uri.parse(AboutPane._projectUrl), mode: LaunchMode.externalApplication);
+  } on Object {
+    ok = false;
+  }
   if (ok || !context.mounted) return;
   showDsToast(context: context, title: context.t.settings.externalLinkOpenFailed, status: DsStatus.danger);
 }

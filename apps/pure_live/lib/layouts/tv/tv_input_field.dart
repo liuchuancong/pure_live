@@ -212,7 +212,13 @@ final class _TvInputFieldState extends ConsumerState<TvInputField> {
         ),
       );
     }
+    // A passive key listener, not a stop: key events bubble to ancestors,
+    // so the wrapper never needs focus itself (tv_page_shell's top-bar
+    // listener takes the same shape) — a focusable node here would be an
+    // invisible, unresponsive stop in the TV traversal order.
     return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
       onKeyEvent: (node, event) {
         if (event is! KeyUpEvent &&
             (event.logicalKey == LogicalKeyboardKey.escape || event.logicalKey == LogicalKeyboardKey.goBack)) {

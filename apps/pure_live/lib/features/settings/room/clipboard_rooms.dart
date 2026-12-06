@@ -101,6 +101,12 @@ ClipboardRoom? clipboardRoomOf(String text) {
     final id = uri.queryParameters['v'] ?? (segments.length > 1 && segments.first == 'live' ? segments[1] : null);
     return id == null ? null : (platform: 'youtube', roomId: id);
   }
+  // The share sheet's short host: youtu.be/<id> names the same video the
+  // long form does — mobile shares are the links a clipboard sees most.
+  if (host == 'youtu.be' || host.endsWith('.youtu.be')) {
+    final id = segments.firstOrNull;
+    return id == null ? null : (platform: 'youtube', roomId: id);
+  }
   return null;
 }
 

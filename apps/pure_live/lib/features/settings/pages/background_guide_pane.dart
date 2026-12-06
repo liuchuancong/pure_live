@@ -48,7 +48,9 @@ final class _BackgroundGuidePaneState extends ConsumerState<BackgroundGuidePane>
     try {
       final opened = await ref.read(backgroundGuideChannelProvider).open(step.pages);
       if (opened < 0 && mounted) {
-        showDsToast(context: context, title: context.t.settings.backgroundGuideOpenFailed);
+        // A failure speaks as a failure: the guide's sibling links all toast
+        // danger, and a neutral line reads as plain information.
+        showDsToast(context: context, title: context.t.settings.backgroundGuideOpenFailed, status: DsStatus.danger);
       }
     } finally {
       if (mounted) {

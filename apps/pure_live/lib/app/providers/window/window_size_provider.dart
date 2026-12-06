@@ -138,8 +138,10 @@ final class WindowSizeController extends Notifier<Size?> {
       size.width >= minWidth && size.height >= minHeight && size.width <= maxDimension && size.height <= maxDimension;
 
   void _persist(Size size) {
-    unawaited(StoragePrefs.setInt(widthKey, size.width.round()));
-    unawaited(StoragePrefs.setInt(heightKey, size.height.round()));
+    // Detached writes: the store's failure (a closed store at quit) stays
+    // out of the zone — apply()'s own try cannot feel a detached future.
+    unawaited(StoragePrefs.setInt(widthKey, size.width.round()).catchError((Object _) => false));
+    unawaited(StoragePrefs.setInt(heightKey, size.height.round()).catchError((Object _) => false));
   }
 }
 

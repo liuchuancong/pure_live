@@ -458,7 +458,13 @@ final class SettingsPreviewCircleButton extends StatelessWidget {
             // The stage's chrome sits over media, so the pointer's answer is the
             // theme's hover wash blended onto its own fill rather than a swap:
             // the button stays legible on a bright or a dark frame alike.
-            color: states.contains(WidgetState.hovered) || states.contains(WidgetState.pressed)
+            // Focus lights the same wash — the pressable draws nothing of its
+            // own, and a keyboard or remote landing here would otherwise be
+            // invisible.
+            color:
+                states.contains(WidgetState.hovered) ||
+                    states.contains(WidgetState.pressed) ||
+                    states.contains(WidgetState.focused)
                 ? Color.alphaBlend(colors.hover, background)
                 : background,
             border: Border.all(color: border),

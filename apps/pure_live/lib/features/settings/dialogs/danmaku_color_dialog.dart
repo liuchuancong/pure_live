@@ -1,10 +1,14 @@
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:live_platform/live_platform.dart' show FormFactor;
 
+import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/danmaku/danmaku_style_providers.dart'
     show danmakuColorLabel, kDanmakuColorChoices;
 import 'package:pure_live/features/settings/dialogs/color_picker.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 /// Opens the danmaku colour picker: the palette for a quick answer, then any
@@ -121,15 +125,33 @@ final class _DanmakuColorDialogState extends State<_DanmakuColorDialog> {
                 ),
               ),
               Expanded(
-                child: DsTextField(
-                  controller: _hex,
-                  placeholder: '#RRGGBB',
-                  clearable: true,
-                  semanticLabel: t.settings.danmakuColorHex,
-                  error: _hexInvalid,
-                  onChanged: _onHexChanged,
-                  onSubmitted: (_) {
-                    if (!_hexInvalid) Navigator.of(context).pop(_color);
+                // The theme dialog's hex row takes the same TV branch: a live
+                // field would eat the remote's arrows, and the gate keeps
+                // announcing through the line below.
+                child: Consumer(
+                  builder: (context, ref, _) {
+                    final tv = ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv;
+                    return tv
+                        ? TvInputField(
+                            controller: _hex,
+                            placeholder: '#RRGGBB',
+                            semanticLabel: t.settings.danmakuColorHex,
+                            onChanged: _onHexChanged,
+                            onSubmitted: (_) {
+                              if (!_hexInvalid) Navigator.of(context).pop(_color);
+                            },
+                          )
+                        : DsTextField(
+                            controller: _hex,
+                            placeholder: '#RRGGBB',
+                            clearable: true,
+                            semanticLabel: t.settings.danmakuColorHex,
+                            error: _hexInvalid,
+                            onChanged: _onHexChanged,
+                            onSubmitted: (_) {
+                              if (!_hexInvalid) Navigator.of(context).pop(_color);
+                            },
+                          );
                   },
                 ),
               ),

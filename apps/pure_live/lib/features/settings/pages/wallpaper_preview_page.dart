@@ -549,6 +549,10 @@ final class _WallpaperPreviewPageState extends ConsumerState<WallpaperPreviewPag
   /// paint — the rhythm resets per picture, which is the intended pacing.
   void _tickSlideshow() {
     if (!mounted || _videoMode) return;
+    // A page covering this one (the downloads manager) gets the wall to
+    // itself: no network fetches and no index walks for a stage nobody
+    // sees. The timer keeps running; the walk simply waits.
+    if (ModalRoute.of(context)?.isCurrent == false) return;
     if (widget.subject.isRandom) {
       unawaited(_fetch());
       return;
@@ -608,11 +612,20 @@ final class _WallpaperPreviewPageState extends ConsumerState<WallpaperPreviewPag
     }
     final next = provider.resolve(ImageConfiguration.empty);
     late final ImageStreamListener nextListener;
-    nextListener = ImageStreamListener((info, _) {
-      next.removeListener(nextListener);
-      if (!mounted) return;
-      setState(() => _mediaSize = Size(info.image.width.toDouble(), info.image.height.toDouble()));
-    }, onError: (_, _) => next.removeListener(nextListener));
+    nextListener = ImageStreamListener(
+      (info, _) {
+        next.removeListener(nextListener);
+        if (!mounted) return;
+        setState(() => _mediaSize = Size(info.image.width.toDouble(), info.image.height.toDouble()));
+      },
+      onError: (_, _) {
+        // A failed decode must not leave the last picture's numbers on the
+        // chip: the corner label is a fact about the picture in view, and the
+        // error frame (the imageOff glyph) has none.
+        next.removeListener(nextListener);
+        if (_mediaSize != null && mounted) setState(() => _mediaSize = null);
+      },
+    );
     _sizeStream = next;
     _sizeListener = nextListener;
     next.addListener(nextListener);
@@ -1315,11 +1328,14 @@ final class _WallpaperPreviewPageState extends ConsumerState<WallpaperPreviewPag
     final bytes = _bytes;
     if (bytes != null) {
       // A random picture is already in memory; the same pinch-to-zoom the
-      // catalogue's viewer offers, over the bytes themselves.
+      // catalogue's viewer offers, over the bytes themselves. One viewer per
+      // shot, as in the catalogue branch: a zoomed stage starts each new
+      // picture unzoomed, and the decode fades instead of flashing empty.
       return InteractiveViewer(
+        key: ValueKey('shot-${_shotIndex >= 0 && _shotIndex < _shotDigests.length ? _shotDigests[_shotIndex] : ''}'),
         maxScale: 8,
         child: SizedBox.expand(
-          child: Image(image: MemoryImage(bytes), fit: _fit),
+          child: Image(image: MemoryImage(bytes), fit: _fit, gaplessPlayback: true),
         ),
       );
     }

@@ -66,8 +66,18 @@ final class SitesDisplayPaneState extends ConsumerState<SitesDisplayPane> {
     final order = ref.read(sitesOrderProvider.notifier);
     final display = ref.read(sitesDisplayProvider.notifier);
     setState(() => _busy = true);
+    bool ordered;
     try {
-      await order.setOrder(draft.order);
+      ordered = await order.setOrder(draft.order);
+      // A refused order (the registry moved under the edit) keeps the draft:
+      // half a save would drop the ordering and keep the visibility, and a
+      // success line would name a save that never happened.
+      if (!ordered) {
+        if (mounted) {
+          showDsToast(context: context, title: t.settings.sitesSaveFailed, status: DsStatus.danger);
+        }
+        return;
+      }
       await display.setHidden(draft.hidden);
     } on Object {
       // The write failed: keep the draft so the edit is not silently lost,

@@ -255,16 +255,20 @@ final class _MusicStageArtworkState extends State<MusicStageArtwork> with Single
     );
 
     if (widget.onToggleStyle == null) return stage;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: Semantics(
-        // The tap flips vinyl/floating cover; without this the gesture is
-        // invisible to a screen reader. The action rides this same node —
-        // a label without the tap would focus as a button that cannot fire.
-        button: true,
-        label: context.t.common.stageStyleToggle,
-        onTap: widget.onToggleStyle,
-        child: GestureDetector(onTap: widget.onToggleStyle, child: stage),
+    // A pressable, not a bare gesture: the flip must be reachable by keyboard
+    // and remote too — a GestureDetector never enters the focus tree, so TV
+    // viewers had no path to the style at all — and the ring makes the
+    // landing visible (the HeroPlayDisc's rule). DsPressable carries the
+    // pointer cursor and the screen-reader button semantics itself.
+    return DsPressable(
+      semanticLabel: context.t.common.stageStyleToggle,
+      onPressed: widget.onToggleStyle,
+      builder: (context, states, _) => DsFocusRing(
+        focused: states.contains(WidgetState.focused),
+        borderRadius: widget.vinyl
+            ? BorderRadius.circular(size / 2)
+            : BorderRadius.circular((size * 0.08).clamp(16.0, 26.0)),
+        child: stage,
       ),
     );
   }

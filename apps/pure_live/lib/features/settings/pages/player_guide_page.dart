@@ -156,9 +156,16 @@ final Uri _mpvManual = Uri.parse('https://mpv.io/manual/');
 
 /// Opens the manual outside the app; a viewer with no browser (a leanback
 /// box, a blocked handler) hears about it instead of a row that does
-/// nothing (the background guide's open-failed toast rule).
+/// nothing (the background guide's open-failed toast rule). A throw from
+/// the channel itself (no foreground activity on a TV box) lands on the
+/// same toast: the catch turns it into `false`.
 Future<void> _openManual(BuildContext context) async {
-  final ok = await launchUrl(_mpvManual, mode: LaunchMode.externalApplication);
+  bool ok;
+  try {
+    ok = await launchUrl(_mpvManual, mode: LaunchMode.externalApplication);
+  } on Object {
+    ok = false;
+  }
   if (ok || !context.mounted) return;
   showDsToast(context: context, title: context.t.settings.externalLinkOpenFailed, status: DsStatus.danger);
 }

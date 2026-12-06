@@ -1,8 +1,11 @@
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:live_platform/live_platform.dart' show FormFactor;
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/dialogs/color_picker.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 /// The reference's accent presets (`AppConsts.themeColors`), in its order.
@@ -260,15 +263,34 @@ final class _ThemeColorDialogState extends State<_ThemeColorDialog> {
                 ),
               ),
               Expanded(
-                child: DsTextField(
-                  controller: _hex,
-                  placeholder: '#RRGGBB',
-                  clearable: true,
-                  semanticLabel: t.settings.themeColorHex,
-                  error: _hexInvalid,
-                  onChanged: _onHexChanged,
-                  onSubmitted: (_) {
-                    if (!_hexInvalid) _apply();
+                // A TV build reads the field as text until OK: a live field
+                // would eat the remote's arrows for caret moves, and the box
+                // may never raise a soft keyboard (the TvInputField contract).
+                // The hex gate keeps announcing through the line below.
+                child: Consumer(
+                  builder: (context, ref, _) {
+                    final tv = ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv;
+                    return tv
+                        ? TvInputField(
+                            controller: _hex,
+                            placeholder: '#RRGGBB',
+                            semanticLabel: t.settings.themeColorHex,
+                            onChanged: _onHexChanged,
+                            onSubmitted: (_) {
+                              if (!_hexInvalid) _apply();
+                            },
+                          )
+                        : DsTextField(
+                            controller: _hex,
+                            placeholder: '#RRGGBB',
+                            clearable: true,
+                            semanticLabel: t.settings.themeColorHex,
+                            error: _hexInvalid,
+                            onChanged: _onHexChanged,
+                            onSubmitted: (_) {
+                              if (!_hexInvalid) _apply();
+                            },
+                          );
                   },
                 ),
               ),

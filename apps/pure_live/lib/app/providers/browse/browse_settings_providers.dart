@@ -121,32 +121,34 @@ final class BrowseSettingsController extends Notifier<BrowseSettings> {
   /// cards at the minimum width.
   int get phoneColumns => state.phoneColumns;
 
-  /// Moves the gap between cards across a row to the nearest token.
+  /// Moves the gap between cards across a row to the nearest token. The
+  /// detached writes carry their own catch: the store's failure (a closed
+  /// store at quit) stays out of the zone, as in the sibling providers.
   set crossSpacing(double spacing) {
     final clamped = nearestBrowseSpacing(spacing);
     state = _copy(crossSpacing: clamped);
-    unawaited(StoragePrefs.setDouble('browse.crossSpacing', clamped));
+    unawaited(StoragePrefs.setDouble('browse.crossSpacing', clamped).catchError((Object _) => false));
   }
 
   /// Moves the gap between rows of cards to the nearest token.
   set mainSpacing(double spacing) {
     final clamped = nearestBrowseSpacing(spacing);
     state = _copy(mainSpacing: clamped);
-    unawaited(StoragePrefs.setDouble('browse.mainSpacing', clamped));
+    unawaited(StoragePrefs.setDouble('browse.mainSpacing', clamped).catchError((Object _) => false));
   }
 
   /// Caps the grid's column count; 0 goes back to the window's own count.
   set gridColumns(int columns) {
     final value = columns == 0 || kBrowseGridColumnChoices.contains(columns) ? columns : state.gridColumns;
     state = _copy(gridColumns: value);
-    unawaited(StoragePrefs.setString('browse.gridColumns', '$value'));
+    unawaited(StoragePrefs.setString('browse.gridColumns', '$value').catchError((Object _) => false));
   }
 
   /// Sets the columns a phone keeps.
   set phoneColumns(int columns) {
     final value = kBrowsePhoneColumnChoices.contains(columns) ? columns : state.phoneColumns;
     state = _copy(phoneColumns: value);
-    unawaited(StoragePrefs.setString('browse.phoneColumns', '$value'));
+    unawaited(StoragePrefs.setString('browse.phoneColumns', '$value').catchError((Object _) => false));
   }
 
   BrowseSettings _copy({double? crossSpacing, double? mainSpacing, int? gridColumns, int? phoneColumns}) => (

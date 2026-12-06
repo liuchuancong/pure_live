@@ -664,7 +664,14 @@ final class _BackgroundLibraryPaneState extends ConsumerState<BackgroundLibraryP
     try {
       if (source.isLocal) {
         if (_buffer.isEmpty) {
-          _buffer = await ref.read(backgroundLibraryClientProvider).fetch(source: source, category: _category, page: 1);
+          // The gate sits between the fetch and the merge, as on the server
+          // branch: a local source that ever becomes truly async (a device
+          // scan) must not let a stale answer overwrite the newer view.
+          final items = await ref
+              .read(backgroundLibraryClientProvider)
+              .fetch(source: source, category: _category, page: 1);
+          if (!mounted || generation != _generation) return;
+          _buffer = items;
         }
         _hasMore = false;
       } else {

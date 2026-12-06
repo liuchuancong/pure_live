@@ -628,12 +628,18 @@ final class _AppShellState extends ConsumerState<AppShell> {
         body: withPageLayout(
           WindowClassScope(
             child: glass && atTab && !widget.fullscreenContent
-                ? MediaQuery(
-                    data: MediaQuery.of(context).copyWith(
-                      padding: MediaQuery.paddingOf(context)
-                          .copyWith(bottom: safeBottom + LiquidGlassMetrics.barOverlap),
+                // Scoped aspect read: the whole-MediaQuery subscription lives
+                // on a one-off Builder, not on the shell build — the soft
+                // keyboard's open/close alone must not rebuild the drawer,
+                // the bars and every menu item (liquid_glass's own rule).
+                ? Builder(
+                    builder: (inner) => MediaQuery(
+                      data: MediaQuery.of(inner).copyWith(
+                        padding: MediaQuery.paddingOf(inner)
+                            .copyWith(bottom: safeBottom + LiquidGlassMetrics.barOverlap),
+                      ),
+                      child: widget.content,
                     ),
-                    child: widget.content,
                   )
                 : widget.content,
           ),

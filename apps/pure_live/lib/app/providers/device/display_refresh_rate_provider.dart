@@ -187,7 +187,10 @@ final class DisplayRefreshRateController extends Notifier<DisplayRefreshRateStat
       final previousMode = state.mode;
       final mode = _normalizeMode(previousMode, capabilities);
       state = state.copyWith(capabilities: capabilities, snapshot: snapshot, mode: mode, loading: false, error: '');
-      if (mode != previousMode) unawaited(StoragePrefs.setString(prefsKey, mode.storageValue));
+      // A detached write cannot feel the try above: it carries its own catch.
+      if (mode != previousMode) {
+        unawaited(StoragePrefs.setString(prefsKey, mode.storageValue).catchError((Object _) => false));
+      }
       _listen(capabilities);
       if (applyMode) await _apply(mode);
     } on DisplayRefreshRateException catch (error) {
@@ -203,7 +206,8 @@ final class DisplayRefreshRateController extends Notifier<DisplayRefreshRateStat
   Future<void> select(RefreshRateMode mode) async {
     if (!state.modes.contains(mode)) return;
     state = state.copyWith(mode: mode, error: '');
-    unawaited(StoragePrefs.setString(prefsKey, mode.storageValue));
+    // Same detached-write rule: the store's failure stays out of the zone.
+    unawaited(StoragePrefs.setString(prefsKey, mode.storageValue).catchError((Object _) => false));
     await _apply(mode);
   }
 
@@ -490,11 +494,17 @@ final class MatchVideoFrameRateController extends Notifier<bool> {
   }
 
   /// Stores the choice; a room already playing reads it through its
-  /// coordinator and applies or releases the declaration immediately.
+  /// coordinator and applies or releases the declaration immediately. The
+  /// write's own failure (a closed store) stays here, not in a zone — the
+  /// sibling keep-screen-on/splash/dynamic-color setters take the same shape.
   Future<void> setEnabled({required bool value}) async {
     if (state == value) return;
     state = value;
-    await StoragePrefs.setBool(prefsKey, value);
+    try {
+      await StoragePrefs.setBool(prefsKey, value);
+    } on Object {
+      // The in-memory choice stands; the store catches up on the next flip.
+    }
   }
 }
 

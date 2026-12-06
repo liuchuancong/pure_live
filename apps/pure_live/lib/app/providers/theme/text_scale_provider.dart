@@ -70,7 +70,10 @@ final class TextScaleController extends Notifier<double> {
     final normalized = normalizeTextScaleFactor(value);
     if (state == normalized) return;
     state = normalized;
-    unawaited(StoragePrefs.setDouble(kTextScalePrefsKey, normalized));
+    // The write's own failure (a closed store) lands here, not in a zone —
+    // the sibling splash/dynamic-color/keep-screen-on setters take the same
+    // shape, and the slider rewrites on every drag tick.
+    unawaited(StoragePrefs.setDouble(kTextScalePrefsKey, normalized).catchError((Object _) => false));
   }
 }
 

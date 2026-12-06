@@ -4,6 +4,8 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:live_platform/live_platform.dart' show FormFactor;
+import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/playback/playback_settings_providers.dart'
     show
         asmrSleepDurationLabel,
@@ -12,6 +14,7 @@ import 'package:pure_live/features/settings/playback/playback_settings_providers
         kAsmrSleepMinutesMin,
         playbackSettingsProvider;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/modules/live/room/room.dart';
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
@@ -97,12 +100,28 @@ final class _AsmrSleepDialogState extends ConsumerState<_AsmrSleepDialog> {
                 ),
             ],
           ),
-          DsTextField(
-            controller: _minutes,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            semanticLabel: t.settings.asmrSleepCustomMinutes,
-            onChanged: (_) => _clearError(),
+          // A TV box may never raise a soft keyboard and a live field eats
+          // the remote's arrows: the minutes go through the TV field's
+          // edit step (the theme dialog's hex row takes the same branch).
+          Consumer(
+            builder: (context, ref, _) {
+              final tv = ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv;
+              return tv
+                  ? TvInputField(
+                      controller: _minutes,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      semanticLabel: t.settings.asmrSleepCustomMinutes,
+                      onChanged: (_) => _clearError(),
+                    )
+                  : DsTextField(
+                      controller: _minutes,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      semanticLabel: t.settings.asmrSleepCustomMinutes,
+                      onChanged: (_) => _clearError(),
+                    );
+            },
           ),
           Text(
             _error ?? t.settings.asmrSleepRange,

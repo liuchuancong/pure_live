@@ -4200,6 +4200,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get windowsPipResetPositionConfirm => 'Clear the saved PiP position and size?';
 	@override String get windowsPipResetAction => 'Reset';
 	@override String get windowsPipResetPositionSuccess => 'Saved PiP position and size cleared';
+	@override String get windowsPipResetPositionFailed => 'Could not clear the saved placement, try again';
 	@override String get fitHeight => 'Fit Height';
 	@override String get fitWidth => 'Fit Width';
 	@override String get fitScaleDown => 'Scale Down';
@@ -9373,6 +9374,7 @@ extension on TranslationsEn {
 			'settings.windowsPipResetPositionConfirm' => 'Clear the saved PiP position and size?',
 			'settings.windowsPipResetAction' => 'Reset',
 			'settings.windowsPipResetPositionSuccess' => 'Saved PiP position and size cleared',
+			'settings.windowsPipResetPositionFailed' => 'Could not clear the saved placement, try again',
 			'settings.fitHeight' => 'Fit Height',
 			'settings.fitWidth' => 'Fit Width',
 			'settings.fitScaleDown' => 'Scale Down',
@@ -9880,9 +9882,9 @@ extension on TranslationsEn {
 			'vod.idleDescription' => 'Type a keyword to search Bilibili videos.',
 			'vod.noResultsTitle' => 'No videos found',
 			'vod.noResultsDescription' => 'Try another keyword.',
-			'vod.retry' => 'Retry',
 			_ => null,
 		} ?? switch (path) {
+			'vod.retry' => 'Retry',
 			'vod.tabRecommend' => 'Recommended',
 			'vod.tabPopular' => 'Popular',
 			'vod.tabDynamics' => 'Dynamics',

@@ -1137,6 +1137,7 @@
   "windowsPipResetPositionConfirm": "确定要清除已保存的小窗位置和大小吗？",
   "windowsPipResetAction": "重置",
   "windowsPipResetPositionSuccess": "已清除保存的小窗位置和大小",
+  "windowsPipResetPositionFailed": "清除失败，请稍后再试",
   "fitHeight": "适应高度",
   "fitWidth": "适应宽度",
   "fitScaleDown": "等比缩小",

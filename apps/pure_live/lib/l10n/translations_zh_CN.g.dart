@@ -12110,6 +12110,9 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '已清除保存的小窗位置和大小'
 	String get windowsPipResetPositionSuccess => '已清除保存的小窗位置和大小';
 
+	/// zh-CN: '清除失败，请稍后再试'
+	String get windowsPipResetPositionFailed => '清除失败，请稍后再试';
+
 	/// zh-CN: '适应高度'
 	String get fitHeight => '适应高度';
 
@@ -19232,6 +19235,7 @@ extension on Translations {
 			'settings.windowsPipResetPositionConfirm' => '确定要清除已保存的小窗位置和大小吗？',
 			'settings.windowsPipResetAction' => '重置',
 			'settings.windowsPipResetPositionSuccess' => '已清除保存的小窗位置和大小',
+			'settings.windowsPipResetPositionFailed' => '清除失败，请稍后再试',
 			'settings.fitHeight' => '适应高度',
 			'settings.fitWidth' => '适应宽度',
 			'settings.fitScaleDown' => '等比缩小',
@@ -19739,9 +19743,9 @@ extension on Translations {
 			'vod.idleDescription' => '输入关键词搜索 Bilibili 的视频。',
 			'vod.noResultsTitle' => '没有找到视频',
 			'vod.noResultsDescription' => '换个关键词再试试。',
-			'vod.retry' => '重试',
 			_ => null,
 		} ?? switch (path) {
+			'vod.retry' => '重试',
 			'vod.tabRecommend' => '推荐',
 			'vod.tabPopular' => '热门',
 			'vod.tabDynamics' => '动态',

@@ -203,17 +203,24 @@ final class _WallpaperDownloadDetail extends ConsumerWidget {
                   ),
           ),
           // DsPressable paints no feedback of its own; without this the poster
-          // looked inert under the pointer even though it opens the preview.
-          if (states.contains(WidgetState.hovered) || states.contains(WidgetState.pressed))
+          // looked inert under the pointer — or under a keyboard/remote focus,
+          // which lands invisibly here otherwise.
+          if (states.contains(WidgetState.hovered) ||
+              states.contains(WidgetState.pressed) ||
+              states.contains(WidgetState.focused))
             Positioned.fill(child: ColoredBox(color: colors.hover)),
-          Center(
-            child: Container(
-              width: 56,
-              height: 56,
-              decoration: const BoxDecoration(color: InkOnColor.darkMuted, shape: BoxShape.circle),
-              child: const Center(child: DsIcon(DsIcons.play, size: 26, color: OnVideoColors.foreground)),
+          // The centre disc mirrors the row thumb's rule: a play glyph only
+          // where playing is what the preview does — a picture or a paint has
+          // no play to offer, and the disc claimed otherwise.
+          if (task.kind == WallpaperDownloadKind.video)
+            Center(
+              child: Container(
+                width: 56,
+                height: 56,
+                decoration: const BoxDecoration(color: InkOnColor.darkMuted, shape: BoxShape.circle),
+                child: const Center(child: DsIcon(DsIcons.play, size: 26, color: OnVideoColors.foreground)),
+              ),
             ),
-          ),
         ],
       ),
     );

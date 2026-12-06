@@ -134,7 +134,18 @@ Future<void> _resetWindowsPipGeometry(BuildContext context) async {
   if (!confirmed || !context.mounted) {
     return;
   }
-  await clearPipSavedBounds();
+  // The clear is a real store write: a closed store must be named, not
+  // vanish into a zone while the success toast claims it happened (the
+  // data_cache resets' catch-and-say rule).
+  try {
+    await clearPipSavedBounds();
+  } on Object {
+    if (!context.mounted) {
+      return;
+    }
+    showDsToast(context: context, title: t.settings.windowsPipResetPositionFailed, status: DsStatus.danger);
+    return;
+  }
   if (!context.mounted) {
     return;
   }

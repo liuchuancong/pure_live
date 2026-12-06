@@ -84,10 +84,9 @@ class _SettingsOrderListState<T> extends State<SettingsOrderList<T>> {
   /// The pushed page's header slot, when the page has one.
   ValueNotifier<Widget?>? _slot;
 
-  /// The edit state and whether an action was offered, as last handed to the
-  /// slot: the corner is republished only when its meaning changes, not on
-  /// every rebuild.
-  (bool, bool)? _published;
+  /// Whether an action ever reached the slot: the dispose-time clear only
+  /// owes a header that was handed something.
+  bool _published = false;
 
   bool get _editing => _draft != null;
 
@@ -159,7 +158,7 @@ class _SettingsOrderListState<T> extends State<SettingsOrderList<T>> {
     // The page outlives this list only while this list is gone with it: a
     // header left holding a dead action would press nothing.
     final slot = _slot;
-    if (slot != null && _published != null) slot.value = null;
+    if (slot != null && _published) slot.value = null;
     super.dispose();
   }
 
@@ -171,7 +170,7 @@ class _SettingsOrderListState<T> extends State<SettingsOrderList<T>> {
   void _publish(Widget? action) {
     final slot = _slot;
     if (slot == null) return;
-    _published = (_editing, action != null);
+    _published = true;
     // A header is above this body: notifying it mid-build would rebuild an
     // ancestor while the tree is still being laid out.
     WidgetsBinding.instance.addPostFrameCallback((_) {

@@ -1137,6 +1137,7 @@
   "windowsPipResetPositionConfirm": "Clear the saved PiP position and size?",
   "windowsPipResetAction": "Reset",
   "windowsPipResetPositionSuccess": "Saved PiP position and size cleared",
+  "windowsPipResetPositionFailed": "Could not clear the saved placement, try again",
   "fitHeight": "Fit Height",
   "fitWidth": "Fit Width",
   "fitScaleDown": "Scale Down",

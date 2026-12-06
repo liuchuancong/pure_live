@@ -1,7 +1,11 @@
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:live_platform/live_platform.dart' show FormFactor;
 
+import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 /// The reference's preferred-platform picker: the platforms browsing shows,
@@ -47,10 +51,24 @@ final class _PreferPlatformDialogState extends State<_PreferPlatformDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: DsSpace.s12,
         children: [
-          DsSearchField(
-            placeholder: t.settings.preferPlatformFilterHint,
-            semanticLabel: t.settings.preferPlatformFilterHint,
-            onChanged: (value) => setState(() => _query = value),
+          // A TV build reads the field as text until OK: a live search field
+          // would eat the remote's arrows for caret moves (the font page's
+          // search takes the same branch).
+          Consumer(
+            builder: (context, ref, _) {
+              final tv = ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv;
+              return tv
+                  ? TvInputField(
+                      placeholder: t.settings.preferPlatformFilterHint,
+                      semanticLabel: t.settings.preferPlatformFilterHint,
+                      onChanged: (value) => setState(() => _query = value),
+                    )
+                  : DsSearchField(
+                      placeholder: t.settings.preferPlatformFilterHint,
+                      semanticLabel: t.settings.preferPlatformFilterHint,
+                      onChanged: (value) => setState(() => _query = value),
+                    );
+            },
           ),
           if (matches.isEmpty)
             Padding(

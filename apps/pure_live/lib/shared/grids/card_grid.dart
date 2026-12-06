@@ -1257,12 +1257,20 @@ final class _CardListState<T> extends State<CardList<T>> {
             spacing: widget.gap,
             minimum: widget.skeletonCount,
           );
-          return ListView.builder(
-            padding: gutter,
-            itemCount: itemCount,
-            itemBuilder: (context, index) => Padding(
-              padding: EdgeInsets.only(bottom: widget.gap),
-              child: skeleton(context),
+          // The grid's loading dialect: the sweep plus the loading
+          // announcement, exactly as the skeleton wall above the grid and
+          // the footer row below the list carry them.
+          return Semantics(
+            container: true,
+            liveRegion: true,
+            label: context.t.common.loading,
+            child: ListView.builder(
+              padding: gutter,
+              itemCount: itemCount,
+              itemBuilder: (context, index) => Padding(
+                padding: EdgeInsets.only(bottom: widget.gap),
+                child: DsShimmer(child: skeleton(context)),
+              ),
             ),
           );
         },
@@ -1283,10 +1291,16 @@ final class _CardListState<T> extends State<CardList<T>> {
         itemBuilder: (context, index) {
           if (index >= widget.items.length) {
             // The next row's placeholder: the same skeleton the first load
-            // gets, so a pending page never reads as an empty row.
+            // gets, so a pending page never reads as an empty row. The
+            // announcement rides here too, as on the grid's loading tile.
             final skeleton =
                 widget.skeletonBuilder ?? (context) => const DsSkeleton(width: double.infinity, height: 64);
-            return DsShimmer(child: skeleton(context));
+            return Semantics(
+              container: true,
+              liveRegion: true,
+              label: context.t.common.loading,
+              child: DsShimmer(child: skeleton(context)),
+            );
           }
           final builder = widget.itemBuilder;
           return builder == null ? const SizedBox.shrink() : builder(context, widget.items[index]);

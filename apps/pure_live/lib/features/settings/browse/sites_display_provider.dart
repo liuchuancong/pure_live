@@ -186,14 +186,17 @@ final class SitesOrderController extends Notifier<SitesOrder> {
 
   /// Stores [ids] as the platform order. Only a full rearrangement of the
   /// platforms now ordered is accepted: the order editor hands back the same
-  /// list it was shown, and anything else would drop a platform.
-  Future<void> setOrder(List<String> ids) async {
+  /// list it was shown, and anything else would drop a platform. Answers
+  /// false when the draft was refused, so the editor can keep the edit and
+  /// name the refusal instead of saving half and reporting success.
+  Future<bool> setOrder(List<String> ids) async {
     // Set equality is identity in Dart, so a `.toSet() ==` guard here would
     // always fail and silently swallow every save; the length-plus-members
     // check is the real rearrangement test.
-    if (ids.length != state.order.length || !ids.every(state.order.contains)) return;
+    if (ids.length != state.order.length || !ids.every(state.order.contains)) return false;
     state = (order: ids, preferred: state.preferred);
     await _writeOrder(ids);
+    return true;
   }
 
   /// Back to this build's own answer: the registry's order and its default
