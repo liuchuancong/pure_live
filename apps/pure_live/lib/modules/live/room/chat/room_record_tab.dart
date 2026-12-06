@@ -882,14 +882,16 @@ Future<void> toggleRoomAutoRecord(BuildContext context, WidgetRef ref, LiveRoom 
             );
       // Read before the await: this panel can be torn down while the task
       // row is being written, and a disposed WidgetRef must not be reached
-      // for the immediate check below.
+      // for the immediate checks below (the settings notifier rides the
+      // same capture — the flip after the write is one of them).
       final monitor = ref.read(recordingLiveMonitorProvider);
+      final settingsNotifier = ref.read(recordingSettingsProvider.notifier);
       await tasks.add(armed);
       // Nothing begins a take on its own with the live check off. The flip
       // waits until the arm has landed: a refused write must not leave the
       // global poller on (the recorder page's arm says the same).
       if (!settings.schedule.pollingEnabled) {
-        ref.read(recordingSettingsProvider.notifier).pollingEnabled = true;
+        settingsNotifier.pollingEnabled = true;
       }
       // Ask for a check right away so a room already on air starts recording
       // immediately rather than waiting out the first poll interval.

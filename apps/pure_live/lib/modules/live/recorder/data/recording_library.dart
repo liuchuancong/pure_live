@@ -147,7 +147,7 @@ final recordingSettledSignalProvider = Provider<String>((ref) {
 final class RecordingLibraryController extends AsyncNotifier<List<RecordingTake>> {
   @override
   Future<List<RecordingTake>> build() {
-    // The tree is re-read when a task settles — see [recordingSettledSignal] —
+    // The tree is re-read when a task settles — see [recordingSettledSignalProvider] —
     // so a take that just finished arrives without the viewer pressing refresh,
     // and a capture ticking its bytes every second does not re-scan the disk.
     // The recordings folder is watched too: moving the save location in the

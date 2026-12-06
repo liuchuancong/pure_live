@@ -155,7 +155,14 @@ final class RecordChatWriter {
   Future<void> flush({bool force = false}) async {
     if (_closed || (_entries.length == _flushed && !force)) return;
     while (_writing != null) {
-      await _writing;
+      try {
+        await _writing;
+      } on Object {
+        // The failing write reported through its own caller; a flusher
+        // queued behind it owns only its own entries' fate, not that
+        // write's error (the wait's word is 'your turn came', not
+        // 'someone before you failed').
+      }
     }
     final write = _writePending(force: force);
     _writing = write;

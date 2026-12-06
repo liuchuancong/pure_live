@@ -4,6 +4,7 @@ import 'dart:convert' show jsonDecode, jsonEncode;
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
+import 'package:pure_live/app/logging/app_log.dart' show appLog;
 
 /// The preference the IPTV module's watch history is kept under.
 const String kIptvRecentKey = 'iptv.recent';
@@ -67,7 +68,11 @@ final class IptvRecentController extends Notifier<List<IptvRecentEntry>> {
       // backup restored straight into the store can carry more, and the
       // newest-first order the writer keeps says which to keep.
       return [for (final entry in json) ?_parse(entry)].take(kIptvRecentLimit).toList(growable: false);
-    } on Object {
+    } on Object catch (error) {
+      // A document-level failure (unreadable store, malformed JSON) reads as
+      // an empty history — but the next record() writes a single-entry list
+      // over this key, so say why the old one went away before it does.
+      appLog.forCategory('iptv.recent').warning('recent history unreadable', fields: {'error': '$error'});
       return const [];
     }
   }

@@ -1,4 +1,4 @@
-import 'dart:io' show Directory, File, FileMode, FileSystemException, RandomAccessFile;
+import 'dart:io' show Directory, File, FileMode, RandomAccessFile;
 
 import 'package:path/path.dart' as p;
 
@@ -45,7 +45,9 @@ Future<RandomAccessFile?> acquireFinalizeLock(Directory root) async {
       }
       return null;
     }
-  } on FileSystemException {
+  } on Object {
+    // The claim sibling's rule: a probe that cannot answer for any reason
+    // refuses rather than risks two takes on one room.
     return null;
   }
 }
@@ -53,7 +55,7 @@ Future<RandomAccessFile?> acquireFinalizeLock(Directory root) async {
 /// Releases [handle]. The marker deliberately remains on disk: deleting an
 /// unlocked path would let a later window lock a different inode while another
 /// process is still between its unlock and close.
-Future<void> releaseFinalizeLock(RandomAccessFile? handle, Directory root) async {
+Future<void> releaseFinalizeLock(RandomAccessFile? handle) async {
   if (handle != null) {
     try {
       await handle.unlock();

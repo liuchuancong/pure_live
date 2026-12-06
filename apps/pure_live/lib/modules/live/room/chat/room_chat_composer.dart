@@ -30,6 +30,14 @@ final class _RoomChatComposerState extends ConsumerState<RoomChatComposer> {
   /// send key (the same identity mark the panel's unread badge keeps).
   String _draftRoomKey = '';
 
+  /// The draft store, captured while the body is alive: `ref` is refused by
+  /// the time dispose runs (the room switcher's own capture rule), and the
+  /// park below must not throw past the field's own disposal. Assigned in
+  /// [initState], not lazily — a `late final` initializer would first run
+  /// at this field's only other read, the dispose below, which is exactly
+  /// the read it exists to avoid.
+  late final RoomChatDraftMemory _draftMemory;
+
   /// Parks [key]'s draft and loads the one parked for the room now showing:
   /// a tab switch rebuilds this state (dispose → initState), and a room
   /// switch runs through the build check below — both hand the viewer back
@@ -67,6 +75,7 @@ final class _RoomChatComposerState extends ConsumerState<RoomChatComposer> {
   @override
   void initState() {
     super.initState();
+    _draftMemory = ref.read(roomChatDraftMemoryProvider);
     _swapDraft(ref.read(roomProvider).room?.ref.identityKey ?? '');
     final onEmotesChanged = widget.onEmotesChanged;
     if (onEmotesChanged != null) {
@@ -84,8 +93,10 @@ final class _RoomChatComposerState extends ConsumerState<RoomChatComposer> {
   @override
   void dispose() {
     // Leaving the tab (or the column) parks the draft; the next composer
-    // for the same room picks it up in its initState.
-    ref.read(roomChatDraftMemoryProvider)
+    // for the same room picks it up in its initState. The store was
+    // captured while alive — a dispose-time `ref.read` would throw before
+    // the field's own disposal (the capture rule above).
+    _draftMemory
       ..roomKey = _draftRoomKey
       ..text = _field.text
       ..emotesOpen = _emotesOpen;

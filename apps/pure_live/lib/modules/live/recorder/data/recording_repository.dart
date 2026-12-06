@@ -386,10 +386,19 @@ List<RecordingTask> strandedTasksOf(Iterable<RecordingTask> tasks, String rootPa
 bool _isWithin(String root, String path) {
   if (path.isEmpty) return false;
   if (root.isEmpty) return true;
+  // Both sides read through one separator spelling: a root the viewer
+  // pasted (or an older store kept) in the other style would otherwise
+  // fail the prefix against a same-folder path and strand takes that
+  // are home.
   final windows = _styleOf(path) == r'\';
-  final left = windows ? root.toLowerCase() : root;
-  final right = windows ? path.toLowerCase() : path;
-  return right == left || right.startsWith('$left${_styleOf(path)}');
+  String fold(String value) {
+    final unified = value.replaceAll(r'\', '/');
+    return windows ? unified.toLowerCase() : unified;
+  }
+
+  final left = fold(root);
+  final right = fold(path);
+  return right == left || right.startsWith('$left/');
 }
 
 /// The separator [path] uses — Windows reads a POSIX one, macOS and Linux do
@@ -497,17 +506,29 @@ class RecordingTasksController extends Notifier<RecordingTasksState> {
   }
 
   /// Drops the task behind [id].
+  ///
+  /// A store that is not open yet throws instead of quietly accepting (the
+  /// add verb's rule): every caller holds this behind its own net, and a
+  /// silent no-op would toast success while the row never leaves the list.
   Future<void> remove(String id) async {
     final repository = ref.read(recordingRepositoryProvider).value;
-    if (repository == null) return;
+    if (repository == null) {
+      throw StateError('the recordings store is not open');
+    }
     await repository.remove(id);
     _refresh(repository);
   }
 
   /// Turns the watch switch of the task behind [id] on or off.
+  ///
+  /// A store that is not open yet throws instead of quietly accepting (the
+  /// add verb's rule): the toggle's callers all catch and say so, and a
+  /// silent no-op would leave the viewer on a switch that did not move.
   Future<void> setEnabled(String id, {required bool enabled}) async {
     final repository = ref.read(recordingRepositoryProvider).value;
-    if (repository == null) return;
+    if (repository == null) {
+      throw StateError('the recordings store is not open');
+    }
     await repository.setEnabled(id, enabled: enabled);
     _refresh(repository);
   }
@@ -523,7 +544,11 @@ class RecordingTasksController extends Notifier<RecordingTasksState> {
     String? warning,
   }) async {
     final repository = ref.read(recordingRepositoryProvider).value;
-    if (repository == null) return;
+    if (repository == null) {
+      // The stop ask must not read as delivered (the add verb's rule): the
+      // page's stop path catches this and says the store never took it.
+      throw StateError('the recordings store is not open');
+    }
     await repository.setEnded(
       id,
       RecordingTaskState.stopped,

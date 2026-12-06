@@ -389,8 +389,7 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
     // What the page still owns as a task: a capture running, a room waiting to
     // go live, a session that failed, a join still going — and a saved row whose
     // file is gone, which the library cannot show and is the only way back to
-    // 重新合并 or to dropping the record. The toolbar's word narrows these
-    // rows in place, the search field above.
+    // 重新合并 or to dropping the record.
     final inset = PageLayoutScope.insetOf(context);
     // The shell decides how the page's width reads (see PageLayoutScope).
     final narrow = PageLayoutScope.isNarrow(context) || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
@@ -1150,7 +1149,11 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
   /// Hands the tapped take to the system's own player, files it cannot name
   /// included (the built-in preview is the other door).
   Future<void> _playExternal(RecordingTask task) async {
-    final file = playableFileAt(task.filePath);
+    // The cache, not a fresh walk: the task table's re-emits keep it warm,
+    // and a per-tap listSync+stat over a many-segment folder is a frame
+    // hitch the page's own convention already avoids (the playable rows'
+    // rule).
+    final file = _playableOf(task);
     if (file == null) {
       showDsToast(context: context, title: context.t.recorder.previewUnavailable, status: DsStatus.warning);
       return;
@@ -3108,93 +3111,99 @@ final class _RecordingSettingsPaneState extends ConsumerState<RecordingSettingsP
     final t = context.t;
     final field = TextEditingController(text: initial);
     var value = initial;
-    await showAppDialog<void>(
-      context: context,
-      builder: (context) => AppDialog(
-        title: Text(title),
-        description: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: DsSpace.s8,
-          children: [
-            Text(hint),
-            // The TV branch is the settings dialogs' rule: a live TextField
-            // eats the remote's arrow keys and may never raise a soft
-            // keyboard (the TvInputField contract).
-            Consumer(
-              builder: (context, ref, _) {
-                final tv = ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv;
-                return tv
-                    ? TvInputField(
-                        controller: field,
-                        autofocus: true,
-                        clearable: true,
-                        placeholder: hint,
-                        semanticLabel: title,
-                        onChanged: (next) => value = next,
-                        onSubmitted: (next) {
-                          value = next;
-                          Navigator.of(context).pop();
-                          onCommit(value);
-                        },
-                      )
-                    : DsTextField(
-                        controller: field,
-                        autofocus: true,
-                        clearable: true,
-                        placeholder: hint,
-                        onChanged: (next) => value = next,
-                        // Enter commits, as the app's other dialogs do; a plain pop
-                        // would silently drop what was typed.
-                        onSubmitted: (next) {
-                          value = next;
-                          Navigator.of(context).pop();
-                          onCommit(value);
-                        },
-                        semanticLabel: title,
-                      );
-              },
-            ),
-            if (fields case final fields?) ...[
-              const SizedBox(height: DsSpace.s4),
-              Text(t.recorder.namingFieldsCaption),
-              Wrap(
-                spacing: DsSpace.s8,
-                runSpacing: DsSpace.s8,
-                children: [
-                  for (final entry in fields)
-                    DsButton(
-                      variant: DsButtonVariant.secondary,
-                      size: DsSize.sm,
-                      onPressed: () {
-                        value = '$value${entry.token}';
-                        field
-                          ..text = value
-                          ..selection = TextSelection.collapsed(offset: value.length);
-                      },
-                      child: Text('${entry.token} · ${entry.label}'),
-                    ),
-                ],
+    // The dispose rides a finally: an unroutable context throwing out of the
+    // dialog must not leak the controller (the try owns only the wait — the
+    // commit callback below still runs inside the dialog's own builder).
+    try {
+      await showAppDialog<void>(
+        context: context,
+        builder: (context) => AppDialog(
+          title: Text(title),
+          description: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: DsSpace.s8,
+            children: [
+              Text(hint),
+              // The TV branch is the settings dialogs' rule: a live TextField
+              // eats the remote's arrow keys and may never raise a soft
+              // keyboard (the TvInputField contract).
+              Consumer(
+                builder: (context, ref, _) {
+                  final tv = ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv;
+                  return tv
+                      ? TvInputField(
+                          controller: field,
+                          autofocus: true,
+                          clearable: true,
+                          placeholder: hint,
+                          semanticLabel: title,
+                          onChanged: (next) => value = next,
+                          onSubmitted: (next) {
+                            value = next;
+                            Navigator.of(context).pop();
+                            onCommit(value);
+                          },
+                        )
+                      : DsTextField(
+                          controller: field,
+                          autofocus: true,
+                          clearable: true,
+                          placeholder: hint,
+                          onChanged: (next) => value = next,
+                          // Enter commits, as the app's other dialogs do; a plain pop
+                          // would silently drop what was typed.
+                          onSubmitted: (next) {
+                            value = next;
+                            Navigator.of(context).pop();
+                            onCommit(value);
+                          },
+                          semanticLabel: title,
+                        );
+                },
               ),
+              if (fields case final fields?) ...[
+                const SizedBox(height: DsSpace.s4),
+                Text(t.recorder.namingFieldsCaption),
+                Wrap(
+                  spacing: DsSpace.s8,
+                  runSpacing: DsSpace.s8,
+                  children: [
+                    for (final entry in fields)
+                      DsButton(
+                        variant: DsButtonVariant.secondary,
+                        size: DsSize.sm,
+                        onPressed: () {
+                          value = '$value${entry.token}';
+                          field
+                            ..text = value
+                            ..selection = TextSelection.collapsed(offset: value.length);
+                        },
+                        child: Text('${entry.token} · ${entry.label}'),
+                      ),
+                  ],
+                ),
+              ],
             ],
+          ),
+          actions: [
+            DsButton(
+              variant: DsButtonVariant.secondary,
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(t.common.cancel),
+            ),
+            DsButton(
+              onPressed: () {
+                Navigator.of(context).pop();
+                onCommit(value);
+              },
+              child: Text(t.common.confirm),
+            ),
           ],
         ),
-        actions: [
-          DsButton(
-            variant: DsButtonVariant.secondary,
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(t.common.cancel),
-          ),
-          DsButton(
-            onPressed: () {
-              Navigator.of(context).pop();
-              onCommit(value);
-            },
-            child: Text(t.common.confirm),
-          ),
-        ],
-      ),
-    );
-    field.dispose();
+      );
+    } finally {
+      field.dispose();
+    }
   }
 }
 

@@ -101,10 +101,12 @@ final class IptvImportLaunch {
 /// The flow behind one import page: preview first, write on the viewer's
 /// word, and say exactly what happened.
 ///
-/// It owns no data: every read goes through the source and guide
-/// controllers (and through them the importer), so the page shows what the
-/// library itself would do, and closing the page mid-way leaves nothing
-/// half-written — a preview is never stored.
+/// It owns no data: every preview and import read goes through the source
+/// and guide controllers (and through them the importer), so the page shows
+/// what the library itself would do; the account check and the name-clash
+/// probes read the library and network directly (read-only looks, no
+/// writes), and closing the page mid-way leaves nothing half-written — a
+/// preview is never stored.
 final class IptvImportFlow extends Notifier<IptvImportFlowState> {
   /// The preview ask this notifier is on. Each preview entry bumps it, and
   /// a settled read answers only when its ask is still the newest: the
@@ -120,6 +122,14 @@ final class IptvImportFlow extends Notifier<IptvImportFlowState> {
   /// and an older attach landing after "import another" must not pin its
   /// guide badge on a flow that has moved on to a different import.
   int _flowGen = 0;
+
+  /// The account check this notifier is on. Every checkXtream entry bumps
+  /// it: the ask rides the routed catalogue call (a 30s budget per try) and
+  /// the viewer can re-ask with edited credentials while the first answer
+  /// is still in flight — a slower first answer settling last must not
+  /// overwrite the second's account (or flip its rejected word back) with
+  /// stale content (the preview pin's rule above).
+  int _checkGen = 0;
 
   /// The flow's starting state.
   @override
@@ -350,19 +360,20 @@ final class IptvImportFlow extends Notifier<IptvImportFlowState> {
   /// Asks an Xtream panel about [source]'s account, for the line under the
   /// form; an import does not wait for it.
   Future<void> checkXtream(XtreamSource source) async {
+    final gen = ++_checkGen;
     state = _with(checkingAccount: true, clearAccount: true);
     try {
       final http = ref.read(networkFactoryProvider).create(profile: ClientProfile.api);
       final account = await XtreamCatalogService(http: http).fetchAccount(source);
-      if (ref.mounted) state = _with(account: account, checkingAccount: false);
+      if (!ref.mounted || gen != _checkGen) return;
+      state = _with(account: account, checkingAccount: false);
     } on Object catch (error) {
       // The catalogue service says a refused account in its message's words;
       // reading those words belongs here and nowhere else, so the pane's
       // red/yellow split survives a rewording of the error's wrapping.
       final rejected = error is FormatException && error.message.contains('rejected');
-      if (ref.mounted) {
-        state = _with(accountError: error, accountRejected: rejected, checkingAccount: false, clearAccount: true);
-      }
+      if (!ref.mounted || gen != _checkGen) return;
+      state = _with(accountError: error, accountRejected: rejected, checkingAccount: false, clearAccount: true);
     }
   }
 

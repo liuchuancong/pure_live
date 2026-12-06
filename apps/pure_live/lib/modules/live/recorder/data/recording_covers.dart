@@ -6,10 +6,19 @@ import 'package:media_core_recording_ffmpeg/media_core_recording_ffmpeg.dart' sh
 import 'package:path/path.dart' as p;
 
 import 'package:pure_live/app/app.dart' show appPathsProvider;
+import 'package:pure_live/app/logging/app_log.dart' show appLog;
 
 /// How wide a kept cover is: enough for a list row's tile and a grid card,
 /// small enough that a page of them decodes without a wait.
 const int kRecordingCoverWidth = 320;
+
+/// How long one FFmpeg run may take before it is declared stuck. A still cut
+/// from a local file is a seconds-long ask; a hung process (a file still
+/// growing under the reader, a wedged decoder) would otherwise hold its lane
+/// in [_kCoverParallel] forever — two of them park the whole queue and cover
+/// generation is dead for the rest of the session (the live-check bound's
+/// rule, recording_monitor's own shape).
+const Duration _kCoverRunTimeout = Duration(seconds: 30);
 
 /// How far into the take the frame is taken. A live capture opens with the
 /// room's own first seconds, which are often a black or a splash frame; five
@@ -129,7 +138,7 @@ final class RecordingCovers extends Notifier<Map<String, String>> {
       // before it would escape both the failure bookkeeping and the queue's
       // drain, leaving the ask known-but-unrecorded.
       final out = _coverFile(filePath, stamp);
-      await _executor.initialize();
+      await _executor.initialize().timeout(_kCoverRunTimeout);
       final directory = out.parent;
       if (!directory.existsSync()) await directory.create(recursive: true);
       var written = await _run(filePath, out.path, seek: _kCoverSeek);
@@ -141,7 +150,11 @@ final class RecordingCovers extends Notifier<Map<String, String>> {
         return;
       }
       state = {...state, filePath: out.path};
-    } on Object {
+    } on Object catch (error) {
+      // A systematically refusing source (a build of FFmpeg that cannot seek,
+      // a hung run the bound above retired) would otherwise fail invisibly
+      // for the whole session — name the file that would not answer.
+      appLog.forCategory('recorder').warning('cover capture failed', fields: {'file': filePath, 'error': '$error'});
       _failed.add(filePath);
     }
   }
@@ -170,7 +183,7 @@ final class RecordingCovers extends Notifier<Map<String, String>> {
         outPath,
       ],
     );
-    final code = await execution.exitCode;
+    final code = await execution.exitCode.timeout(_kCoverRunTimeout);
     return code == 0 && File(outPath).existsSync() && File(outPath).lengthSync() > 0;
   }
 

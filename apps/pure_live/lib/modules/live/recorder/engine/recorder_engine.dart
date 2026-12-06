@@ -1506,7 +1506,7 @@ final class RecorderEngine {
     Future<void> release() async {
       if (released) return;
       released = true;
-      await releaseFinalizeLock(lock, root);
+      await releaseFinalizeLock(lock);
     }
 
     // The renamed directory, once the take has moved: it joins _finalizing
