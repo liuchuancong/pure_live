@@ -182,6 +182,7 @@
   "saveAdded": "Added to favourites",
   "saveRemoved": "Removed from favourites",
   "saveFailed": "Favourite changes were not saved; please retry",
+  "deleteFailed": "Couldn't delete; please retry",
   "previewTitle": "Download preview",
   "previewUnavailable": "This part has no finished file yet",
   "downloadFilterEmptyDesc": "Pick another filter, or add a download from a video page first.",

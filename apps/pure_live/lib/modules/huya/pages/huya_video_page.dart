@@ -601,9 +601,10 @@ final class _RankView extends ConsumerWidget {
               // (_ChannelsView's `groupsLoaded` shares the shape).
               loading: state.loading || !state.boardsLoaded,
               error: vodFailureText(state.error),
-              // Settled-empty boards with a failed rank ask under them leave
-              // open() nothing to do — both asks stand answered — so the way
-              // back is the rank retry's own refresh() (the :456 rule).
+              // A failed boards ask keeps the flag down, so the retry rides
+              // open() again; settled-empty boards never reach a rank ask,
+              // and their face is the settled-empty pane with nothing to
+              // retry (the browse groups' own rule).
               onRetry: () => unawaited(state.boardsLoaded ? controller.refresh() : controller.open()),
             ),
           ),

@@ -206,7 +206,13 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
       await onRemove();
     } on Object {
       if (!mounted) return;
-      showDsToast(context: context, title: context.t.vod.saveFailed, status: DsStatus.danger);
+      // The failure names what was asked: a refused history drop is not a
+      // lost favourite edit (the confirm above already speaks both).
+      showDsToast(
+        context: context,
+        title: favourites ? context.t.vod.saveFailed : context.t.vod.deleteFailed,
+        status: DsStatus.danger,
+      );
     }
   }
 
@@ -261,7 +267,13 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
       }
     } on Object {
       if (!mounted) return;
-      showDsToast(context: context, title: context.t.vod.saveFailed, status: DsStatus.danger);
+      // Same word the confirming dialog used: the favourites tab saves,
+      // the history tab deletes — one refused ask, one honest sentence.
+      showDsToast(
+        context: context,
+        title: _tab == VodPersonalTab.favourites ? context.t.vod.saveFailed : context.t.vod.deleteFailed,
+        status: DsStatus.danger,
+      );
       return;
     }
     // The batch walk can outlast the page (history drops its rows one by
@@ -348,7 +360,8 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
       await ref.read(vodHistoryProvider.notifier).clear();
     } on Object {
       if (!mounted) return;
-      showDsToast(context: context, title: context.t.vod.saveFailed, status: DsStatus.danger);
+      // The ask was a clear, not a favourite edit — the failure says so.
+      showDsToast(context: context, title: t.vod.deleteFailed, status: DsStatus.danger);
     }
   }
 

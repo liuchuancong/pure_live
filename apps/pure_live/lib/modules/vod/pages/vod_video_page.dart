@@ -240,7 +240,11 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
 
   void _measureBottomChrome() {
     final box = _bottomChromeKey.currentContext?.findRenderObject();
-    final height = box is RenderBox ? box.size.height : 72.0;
+    // A hidden bar has no box: the seed guess below would trade the last
+    // measured inset for it, and the subtitle would jump twice around the
+    // bar's return. The last reading stands until a real box lands.
+    if (box is! RenderBox) return;
+    final height = box.size.height;
     if (!mounted || (height - _subtitleInset).abs() < 1) return;
     setState(() => _subtitleInset = height);
   }
@@ -5693,25 +5697,45 @@ final class _CommentRow extends StatelessWidget {
 /// verbs will stand, a block where the blurb goes, the stage's own box
 /// first — the page opens already shaped like itself, not as a spinner on
 /// an empty canvas.
-final class _VideoSkeleton extends StatelessWidget {
+final class _VideoSkeleton extends ConsumerWidget {
   const _VideoSkeleton();
 
   @override
-  Widget build(BuildContext context) {
-    // The same inset the loaded page stands on, so the skeleton and the
-    // page never shift under the viewer — one measure for both, not the
-    // window's raw width.
-    final gutter = PageLayoutScope.insetOf(context);
+  Widget build(BuildContext context, WidgetRef ref) {
+    // The same window classes the loaded body stands on (_body's own
+    // fromFacts), so the skeleton and the page never shift under the
+    // viewer — one machine for both, not the window's raw width.
+    final layout = PlaybackLayout.fromFacts(
+      facts: AdaptiveLayoutScope.of(context),
+      device: ref.watch(adaptiveDeviceProvider),
+    );
+    final stageClass = layout.containerClass;
+    final wide = stageClass == PlaybackWindowClass.wide;
+    final compact = stageClass == PlaybackWindowClass.compact;
+    // The stage rides the body's own margins: flush on the compact window
+    // (the playing page stands flush there), the mid window's inset plus
+    // the body's top twelve, the rail window's twenty-four — the loaded
+    // stage lands exactly where this box stands. The words read from the
+    // same gutter the body gives them.
+    final stageInsets = compact
+        ? EdgeInsets.zero
+        : wide
+        ? const EdgeInsets.fromLTRB(DsSpace.s24, DsSpace.s12, DsSpace.s24, 0)
+        : EdgeInsets.fromLTRB(PageLayoutScope.insetOf(context), DsSpace.s12, PageLayoutScope.insetOf(context), 0);
+    final gutter = wide ? DsSpace.s24 : PageLayoutScope.insetOf(context);
     return SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: DsSpace.s12,
+        spacing: wide ? DsSpace.s16 : DsSpace.s20,
         children: [
-          // The stage's own box: a 16:9 frame at the top, flush on the
-          // phone the way the playing page stands.
-          const AspectRatio(
-            aspectRatio: 16 / 9,
-            child: ColoredBox(color: OnVideoColors.ground),
+          // The stage's own box: a 16:9 frame at the top, in the margins
+          // the loaded page gives its own stage.
+          Padding(
+            padding: stageInsets,
+            child: const AspectRatio(
+              aspectRatio: 16 / 9,
+              child: ColoredBox(color: OnVideoColors.ground),
+            ),
           ),
           Padding(
             padding: EdgeInsets.symmetric(horizontal: gutter),
@@ -5743,7 +5767,7 @@ final class _VideoSkeleton extends StatelessWidget {
           Padding(
             // The spinner sits in the skeleton's own gutter, the blocks
             // above it read from.
-            padding: EdgeInsets.symmetric(horizontal: PageLayoutScope.insetOf(context)),
+            padding: EdgeInsets.symmetric(horizontal: gutter),
             child: const Align(
               alignment: AlignmentDirectional.center,
               child: DsSpinner(style: DsSpinnerStyle(size: 24)),

@@ -182,6 +182,7 @@
   "saveAdded": "已加入收藏",
   "saveRemoved": "已取消收藏",
   "saveFailed": "收藏更改未保存，请重试",
+  "deleteFailed": "删除失败，请重试",
   "previewTitle": "下载预览",
   "previewUnavailable": "这个分P还没有下载完成的文件",
   "downloadFilterEmptyDesc": "换一个筛选，或先去视频页添加下载。",

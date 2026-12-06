@@ -5062,6 +5062,7 @@ class _Translations$vod$en extends Translations$vod$zh_CN {
 	@override String get saveAdded => 'Added to favourites';
 	@override String get saveRemoved => 'Removed from favourites';
 	@override String get saveFailed => 'Favourite changes were not saved; please retry';
+	@override String get deleteFailed => 'Couldn\'t delete; please retry';
 	@override String get previewTitle => 'Download preview';
 	@override String get previewUnavailable => 'This part has no finished file yet';
 	@override String get downloadFilterEmptyDesc => 'Pick another filter, or add a download from a video page first.';
@@ -10343,6 +10344,7 @@ extension on TranslationsEn {
 			'vod.saveAdded' => 'Added to favourites',
 			'vod.saveRemoved' => 'Removed from favourites',
 			'vod.saveFailed' => 'Favourite changes were not saved; please retry',
+			'vod.deleteFailed' => 'Couldn\'t delete; please retry',
 			'vod.previewTitle' => 'Download preview',
 			'vod.previewUnavailable' => 'This part has no finished file yet',
 			'vod.downloadFilterEmptyDesc' => 'Pick another filter, or add a download from a video page first.',

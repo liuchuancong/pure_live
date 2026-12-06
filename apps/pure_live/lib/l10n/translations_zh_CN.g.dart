@@ -14624,6 +14624,9 @@ class Translations$vod$zh_CN {
 	/// zh-CN: '收藏更改未保存，请重试'
 	String get saveFailed => '收藏更改未保存，请重试';
 
+	/// zh-CN: '删除失败，请重试'
+	String get deleteFailed => '删除失败，请重试';
+
 	/// zh-CN: '下载预览'
 	String get previewTitle => '下载预览';
 
@@ -20486,6 +20489,7 @@ extension on Translations {
 			'vod.saveAdded' => '已加入收藏',
 			'vod.saveRemoved' => '已取消收藏',
 			'vod.saveFailed' => '收藏更改未保存，请重试',
+			'vod.deleteFailed' => '删除失败，请重试',
 			'vod.previewTitle' => '下载预览',
 			'vod.previewUnavailable' => '这个分P还没有下载完成的文件',
 			'vod.downloadFilterEmptyDesc' => '换一个筛选，或先去视频页添加下载。',

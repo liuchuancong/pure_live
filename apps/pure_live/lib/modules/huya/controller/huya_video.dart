@@ -475,8 +475,11 @@ final class HuyaRankController extends Notifier<HuyaRankState> {
       }
     }
     // A board whose rows already answered — empty or not — is settled: the
-    // ask happens once per board, and a retry goes through refresh().
-    if (state.videos.isEmpty && !state.videosAsked) await _load(1);
+    // ask happens once per board, and a retry goes through refresh(). An
+    // empty catalogue has no rank under it: no board id, no page-1 ask —
+    // the page's settled-empty pane is the face for that (the browse
+    // groups' own rule), on the first open and every re-entry alike.
+    if (state.boardId.isNotEmpty && state.videos.isEmpty && !state.videosAsked) await _load(1);
   }
 
   /// Walks onto [boardId], keeping each board's own page walk. A page the
