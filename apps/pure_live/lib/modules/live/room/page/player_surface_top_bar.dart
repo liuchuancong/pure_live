@@ -306,7 +306,9 @@ final class _AnchorFollowChip extends ConsumerWidget {
                         initials: avatarInitials(name),
                         image: avatar.isEmpty ? null : cachedImage(avatar, policy: ImageCachePolicies.avatar),
                         size: tv ? DsSize.md : DsSize.sm,
-                        semanticLabel: name,
+                        // The name text beside the avatar speaks the name; a
+                        // label here would read the same word twice
+                        // (room_user_card's rule).
                       ),
                       ConstrainedBox(
                         constraints: BoxConstraints(
@@ -641,7 +643,9 @@ final class _ImmersiveCapsuleState extends ConsumerState<_ImmersiveCapsule> {
           initials: avatarInitials(anchor.isEmpty ? title : anchor),
           image: avatar.isEmpty ? null : cachedImage(avatar, policy: ImageCachePolicies.avatar),
           size: DsSize.sm,
-          semanticLabel: anchor.isEmpty ? title : anchor,
+          // The title text beside the avatar speaks for itself; the anchor
+          // name only rides the label when it is a different word.
+          semanticLabel: anchor.isEmpty || anchor == title ? null : anchor,
         ),
         // The one part that yields: the capsule is laid out in the top band's
         // row beside the tool cluster, and a name longer than its share is cut

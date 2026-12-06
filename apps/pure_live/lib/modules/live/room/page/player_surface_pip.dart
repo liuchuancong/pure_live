@@ -480,7 +480,11 @@ final class _CompactIdentity extends ConsumerWidget {
           initials: avatarInitials(name),
           image: avatar.isEmpty ? null : cachedImage(avatar, policy: ImageCachePolicies.avatar),
           size: DsSize.xs,
-          semanticLabel: name,
+          // The name text beside the avatar speaks the name when it is
+          // shown at all; a label here would read the same word twice
+          // (room_user_card's rule). Clipped away entirely (nameMax == 0),
+          // the label is the only voice the name has.
+          semanticLabel: nameMax > 0 ? null : name,
         ),
         if (nameMax > 0)
           ConstrainedBox(

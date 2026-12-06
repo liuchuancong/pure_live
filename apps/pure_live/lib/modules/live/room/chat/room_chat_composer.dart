@@ -196,6 +196,11 @@ final class _RoomChatComposerState extends ConsumerState<RoomChatComposer> {
           )
         : DsTextField(
             controller: _field,
+            // The TV branch's word: `enabled` carries the disconnected state
+            // off TV too — AbsorbPointer only stops the pointer, and a
+            // keyboard/remote walk would still land in the field and edit a
+            // "disconnected" draft.
+            enabled: listening,
             clearable: true,
             placeholder: t.room.sendHint,
             maxLength: 100,

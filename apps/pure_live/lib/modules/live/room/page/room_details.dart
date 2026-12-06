@@ -284,7 +284,8 @@ final class _Streamer extends ConsumerWidget {
             initials: avatarInitials(name),
             image: avatar.isEmpty ? null : cachedImage(avatar, policy: ImageCachePolicies.avatar),
             size: DsSize.lg,
-            semanticLabel: name,
+            // The name text beside the avatar speaks the name; a label here
+            // would read the same word twice (room_user_card's rule).
           ),
         ),
         Expanded(

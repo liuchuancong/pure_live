@@ -35,7 +35,16 @@ Future<void> toggleRoomFollow(BuildContext context, WidgetRef ref) async {
     );
     if (!confirmed) return;
   }
-  final ok = await notifier.toggleFollow();
+  // A refused write raises rather than answering false (the repository's own
+  // setTags note); every call site reaches this verb unawaited, so the raise
+  // must be caught here for the failure toast below to speak at all — the
+  // sibling recording toggles' try-and-fall-through shape.
+  var ok = false;
+  try {
+    ok = await notifier.toggleFollow();
+  } on Object {
+    // The false above speaks the failure.
+  }
   // A store that never opened no-ops without an exception: its false speaks
   // with the same word a refused write raises (the card menu's toggle).
   if (!ok && context.mounted) {

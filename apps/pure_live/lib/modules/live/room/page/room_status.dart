@@ -4,6 +4,13 @@ import 'package:media_core/media_core.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/live/room/controller/room_controller.dart';
 
+/// The creator ids the replay catalogs accept, matched on every picture
+/// build: compiled once here because [_offline] runs on the surface's build
+/// path for any offline room (the chat filter's one-compile rule).
+final _numericCreatorId = RegExp(r'^[1-9][0-9]{0,18}$');
+final _soopCreatorId = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
+const _soopReservedHandles = {'station', 'vod', 'live', 'main'};
+
 /// Why the room's picture is not the stream right now, and what the viewer
 /// can do about it — the derivation the overlay draws from.
 ///
@@ -221,11 +228,11 @@ RoomPictureState _offline(Translations t, LiveRoom room) {
   final creator = (room.anchor?.anchorId ?? '').trim();
   final replays =
       ((room.ref.platform == SiteIds.bilibili || room.ref.platform == SiteIds.huya) &&
-          RegExp(r'^[1-9][0-9]{0,18}$').hasMatch(creator)) ||
+          _numericCreatorId.hasMatch(creator)) ||
       (room.ref.platform == SiteIds.soop &&
-          RegExp(r'^[A-Za-z0-9_-]{1,64}$').hasMatch(creator) &&
-          !const {'station', 'vod', 'live', 'main'}.contains(creator)) ||
-      (room.ref.platform == SiteIds.douyu && RegExp(r'^[1-9][0-9]{0,18}$').hasMatch(creator));
+          _soopCreatorId.hasMatch(creator) &&
+          !_soopReservedHandles.contains(creator)) ||
+      (room.ref.platform == SiteIds.douyu && _numericCreatorId.hasMatch(creator));
   final walk = [RoomPictureAction.refresh, if (replays) RoomPictureAction.openReplays, RoomPictureAction.back];
   final state = switch (room.broadcast.effectiveLiveStatus) {
     LiveStatus.banned => _of(

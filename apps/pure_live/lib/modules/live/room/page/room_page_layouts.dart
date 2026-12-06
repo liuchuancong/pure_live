@@ -718,7 +718,10 @@ final class _ReferenceRoomInfo extends ConsumerWidget {
                     initials: avatarInitials(anchor.isEmpty ? primaryTitle : anchor),
                     image: avatar.isEmpty ? null : cachedImage(avatar, policy: ImageCachePolicies.avatar),
                     size: DsSize.sm,
-                    semanticLabel: anchor.isEmpty ? primaryTitle : anchor,
+                    // The title text beside the avatar speaks for itself;
+                    // the anchor name only rides the label when it is a
+                    // different word.
+                    semanticLabel: anchor.isEmpty || anchor == primaryTitle ? null : anchor,
                   ),
                   Flexible(
                     child: Column(
