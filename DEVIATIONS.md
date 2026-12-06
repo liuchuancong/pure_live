@@ -160,6 +160,13 @@
      撞 FS 层已存在同名文件→逐行改名 `_2` 复制一份、重指行、删源——数据不丢但纯噪音改名。
    - 未自动修改的原因：与 recorder 案同口径——按平台做大小写不敏感比对改变 stranded 判定口径，
      涉跨平台路径语义裁决，留人工决策后再动（两案宜同批统一处理）。
+   - **✅ 已于轮次 G（第十二循环）修复销案**：照抄 recorder `_isWithin` 先例（十二轮 C 销案
+     注记自书「可照抄一行修」）——`_under` 在 Windows 式路径（`\` 分隔符）下两侧 lowercase
+     后比较，POSIX 路径保持区分。非新口径：该助手两侧路径本就同源（`appPaths.shortDramas`
+     与 `p.join` 落盘的 filePath，同平台同 style），且 `_under` 自身已走 `p.normalize`
+     （package:path 平台 style），字符串比对对齐该 style 语义而非引入新判定；消费方仅
+     `stranded()`/`mergeStranded` 只读判定，合并动作（改名 `_2` 复制/重指行）零行为变化，
+     仅消除大小写拼写差导致的整架误判 stranded。
 
 2. **`HongguoPublicReviews.episode`（公共页「本集评论」）抓取并解析后无任何消费方**
    - 位置：`apps/pure_live/lib/modules/hongguo/official/hongguo_comments.dart`（episode 列）+

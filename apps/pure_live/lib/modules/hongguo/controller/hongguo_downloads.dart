@@ -819,11 +819,17 @@ final class HongguoDownloadsController extends Notifier<List<HongguoDownloadItem
   }
 
   /// Whether [path] sits under [folder] — the test that decides a row is
-  /// already home and needs no moving.
+  /// already home and needs no moving. Windows compares case-insensitively:
+  /// NTFS folds case and package:path's Windows style does too, so a root
+  /// re-picked with a different spelling of the same folder must not read
+  /// as moved and strand every row already under it.
   static bool _under(String path, String folder) {
     final normalised = p.split(p.normalize(path)).join('/');
     final base = p.split(p.normalize(folder)).join('/');
-    return normalised == base || normalised.startsWith('$base/');
+    final windows = path.contains(r'\');
+    final left = windows ? normalised.toLowerCase() : normalised;
+    final right = windows ? base.toLowerCase() : base;
+    return left == right || left.startsWith('$right/');
   }
 
   /// Removes a part file, and a finished task's file when asked.
