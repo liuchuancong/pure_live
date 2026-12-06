@@ -134,6 +134,18 @@ final class _IptvChannelPreviewVideoState extends ConsumerState<IptvChannelPrevi
     super.dispose();
   }
 
+  /// Mutes a fresh glance handle before its first frame: a refused audio
+  /// preference is not a preview failure (the play page's _applyAudio rule),
+  /// and a gone handle has nothing to silence.
+  Future<void> _silence(PlayerHandle handle) async {
+    try {
+      await handle.setVolume(0);
+      await handle.setMute(muted: true);
+    } on Object {
+      // The glance never speaks either way.
+    }
+  }
+
   Future<void> _open() async {
     final epoch = ++_epoch;
     final channel = widget.channel;
@@ -163,10 +175,17 @@ final class _IptvChannelPreviewVideoState extends ConsumerState<IptvChannelPrevi
         ),
     ];
     final playback = _playback ??= LivePlaybackController(ref.read(previewKernelProvider));
-    _errors = playback.onError.listen((_) {
-      if (!mounted || epoch != _epoch) return;
-      if (_handle == null) setState(() => _failed = true);
-    });
+    _errors = playback.onError.listen(
+      (_) {
+        if (!mounted || epoch != _epoch) return;
+        if (_handle == null) setState(() => _failed = true);
+      },
+      onError: (Object _) {
+        // A dead failure stream would retire the glance's honest failed word
+        // for the rest of the hover (the handle stream's rule below); the
+        // next open rebinds.
+      },
+    );
     _handles = playback.onHandleChanged.listen(
       (handle) {
         if (epoch != _epoch || handle.disposed) return;
@@ -174,8 +193,7 @@ final class _IptvChannelPreviewVideoState extends ConsumerState<IptvChannelPrevi
         // speaks, whatever the channel carries. The mute runs ahead of the
         // mounted guard — a handle landing while the pane unmounts must not
         // speak in the gap before its controller's disposal lands.
-        unawaited(handle.setVolume(0));
-        unawaited(handle.setMute(muted: true));
+        unawaited(_silence(handle));
         if (!mounted) return;
         setState(() => _handle = handle);
       },

@@ -3113,6 +3113,7 @@ final class _RecordingSettingsPaneState extends ConsumerState<RecordingSettingsP
                     ? TvInputField(
                         controller: field,
                         autofocus: true,
+                        clearable: true,
                         placeholder: hint,
                         semanticLabel: title,
                         onChanged: (next) => value = next,
@@ -3335,7 +3336,13 @@ final class _RecordingCacheSectionState extends ConsumerState<_RecordingCacheSec
     final t = context.t;
     final settings = ref.watch(recordingSettingsProvider);
     final controller = ref.read(recordingSettingsProvider.notifier);
-    final tasks = ref.watch(recordingTasksProvider).tasks;
+    // This section's words turn only when a task settles — its state, the
+    // post-processing flag, or the take's saved file — never when a capture
+    // ticks its bytes (the files tab's settled rule; the recording signal is
+    // the same vocabulary). The list itself is read, not watched: the signal
+    // above re-runs this build whenever any of those facts move.
+    ref.watch(recordingSettledSignalProvider);
+    final tasks = ref.read(recordingTasksProvider).tasks;
     final recording = tasks.any((task) => task.state == RecordingTaskState.recording);
     final processing = tasks.any((task) => task.postProcessing);
     final directory = ref.watch(appPathsProvider).recordings;

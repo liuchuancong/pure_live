@@ -714,50 +714,56 @@ final class _PaneTile extends ConsumerWidget {
         Center(
           child: Padding(
             padding: const EdgeInsets.all(DsSpace.s12),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              spacing: DsSpace.s8,
-              children: [
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: active
-                        ? colors.accentTint
-                        : lit
-                        ? colors.control
-                        : colors.control.withValues(alpha: 0.7),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: active ? colors.accent.withValues(alpha: 0.5) : colors.border),
-                  ),
-                  child: Center(
-                    child: DsIcon(
-                      swapping ? DsIcons.arrowLeftRight : DsIcons.plus,
-                      size: 18,
+            // Tiny panes are a first-class case here (the control island's
+            // scaleDown rule): an add-pane column that cannot fit its pane
+            // paints overflow stripes, not an invitation.
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: DsSpace.s8,
+                children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
                       color: active
-                          ? colors.accentText
+                          ? colors.accentTint
                           : lit
-                          ? colors.text
-                          : colors.textMuted,
+                          ? colors.control
+                          : colors.control.withValues(alpha: 0.7),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: active ? colors.accent.withValues(alpha: 0.5) : colors.border),
+                    ),
+                    child: Center(
+                      child: DsIcon(
+                        swapping ? DsIcons.arrowLeftRight : DsIcons.plus,
+                        size: 18,
+                        color: active
+                            ? colors.accentText
+                            : lit
+                            ? colors.text
+                            : colors.textMuted,
+                      ),
                     ),
                   ),
-                ),
-                Text(
-                  swapping
-                      ? t.multiview.swapHere
-                      : picking
-                      ? t.multiview.panePicking
-                      : t.multiview.addRoom,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.typography.caption.copyWith(
-                    color: active ? colors.accentText : colors.text,
-                    fontWeight: FontWeight.w600,
+                  Text(
+                    swapping
+                        ? t.multiview.swapHere
+                        : picking
+                        ? t.multiview.panePicking
+                        : t.multiview.addRoom,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.typography.caption.copyWith(
+                      color: active ? colors.accentText : colors.text,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    textAlign: TextAlign.center,
                   ),
-                  textAlign: TextAlign.center,
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -876,38 +882,44 @@ final class _PaneTile extends ConsumerWidget {
           Center(
             child: Padding(
               padding: const EdgeInsets.all(DsSpace.s12),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                spacing: DsSpace.s8,
-                children: [
-                  const DsIcon(DsIcons.wifiOff, size: 22, color: OnVideoColors.inkMuted),
-                  Text(
-                    paneFailureText(playback, t),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: theme.typography.caption.copyWith(color: OnVideoColors.foreground),
-                  ),
-                  Wrap(
-                    spacing: DsSpace.s6,
-                    runSpacing: DsSpace.s6,
-                    alignment: WrapAlignment.center,
-                    children: [
-                      DsButton(
-                        variant: DsButtonVariant.secondary,
-                        size: DsSize.xs,
-                        onPressed: onRetry,
-                        child: Text(t.multiview.retryPane),
-                      ),
-                      DsButton(
-                        variant: DsButtonVariant.ghost,
-                        size: DsSize.xs,
-                        onPressed: onPick,
-                        child: Text(t.multiview.replacePane),
-                      ),
-                    ],
-                  ),
-                ],
+              // The failed verdict shares the island's scaleDown rule: a
+              // failed pane in a 3×3 wall on a landscape phone is a routine
+              // state, and the verdict must fit the pane it failed in.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: DsSpace.s8,
+                  children: [
+                    const DsIcon(DsIcons.wifiOff, size: 22, color: OnVideoColors.inkMuted),
+                    Text(
+                      paneFailureText(playback, t),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: theme.typography.caption.copyWith(color: OnVideoColors.foreground),
+                    ),
+                    Wrap(
+                      spacing: DsSpace.s6,
+                      runSpacing: DsSpace.s6,
+                      alignment: WrapAlignment.center,
+                      children: [
+                        DsButton(
+                          variant: DsButtonVariant.secondary,
+                          size: DsSize.xs,
+                          onPressed: onRetry,
+                          child: Text(t.multiview.retryPane),
+                        ),
+                        DsButton(
+                          variant: DsButtonVariant.ghost,
+                          size: DsSize.xs,
+                          onPressed: onPick,
+                          child: Text(t.multiview.replacePane),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -949,7 +961,10 @@ final class _DragRoomChip extends StatelessWidget {
           color: colors.surface.withValues(alpha: 0.94),
           borderRadius: BorderRadius.circular(DsRadii.pill),
           border: Border.all(color: colors.accent),
-          boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 12, offset: Offset(0, 4))],
+          // The drag chip rides the picture, so its shadow speaks the
+          // picture's token vocabulary (the recorder card's identical
+          // chip shadow is the precedent).
+          boxShadow: const [BoxShadow(color: OnVideoColors.scrimDeep, blurRadius: 12, offset: Offset(0, 4))],
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s6),

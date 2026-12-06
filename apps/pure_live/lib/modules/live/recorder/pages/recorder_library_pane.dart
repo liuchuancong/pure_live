@@ -1145,6 +1145,7 @@ Future<void> _editLibrarySearch(BuildContext context, WidgetRef ref, String scop
               ? TvInputField(
                   controller: field,
                   autofocus: true,
+                  clearable: true,
                   placeholder: t.recorder.searchHint,
                   semanticLabel: t.recorder.searchHint,
                   onChanged: (next) => query = next,

@@ -374,6 +374,7 @@ final class _IptvSourcesPageState extends ConsumerState<IptvSourcesPage> {
     if (ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv) {
       return TvInputField(
         controller: _searchController,
+        clearable: true,
         placeholder: t.iptv.sourcesSearch,
         semanticLabel: t.iptv.sourcesSearch,
         onChanged: (value) => setState(() => _query = value),

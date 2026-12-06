@@ -200,6 +200,7 @@ final class _OriginInputs extends ConsumerWidget {
               controller: inputs.link,
               enabled: !busy,
               autofocus: true,
+              clearable: true,
               placeholder: guide ? t.iptv.epgSourceHint : t.iptv.playlistUrlHint,
               semanticLabel: guide ? t.iptv.epgSourceHint : t.iptv.playlistUrl,
               onSubmitted: (_) => inputs.onPreview(),

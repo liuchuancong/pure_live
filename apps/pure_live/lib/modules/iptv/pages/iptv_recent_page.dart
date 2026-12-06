@@ -221,6 +221,11 @@ final class _IptvRecentPageState extends ConsumerState<IptvRecentPage> {
                   ),
                 )
               : CustomScrollView(
+                  // A filter change is a new answer, not a longer one: the
+                  // group key swaps the slot so the list opens at its own
+                  // head (the channel page's per-group ValueKey rule — the
+                  // null fallback after the last row's removal resets too).
+                  key: ValueKey(filter.selectedGroup),
                   slivers: [
                     for (final section in _daySections(t, shown, DateTime.now())) ...[
                       SliverPadding(

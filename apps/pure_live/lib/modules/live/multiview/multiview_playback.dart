@@ -316,7 +316,13 @@ class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
       }
     } finally {
       _declining = false;
-      if (failed) {
+      // The walk awaited a store write per occupied slot; a teardown under
+      // it (the kernel provider rebuilds on every module switch) leaves no
+      // notifier to read or publish into — the touches below would throw
+      // out of the bare async verb into the zone (_sync's own gate is the
+      // rule). A genuine failure above still propagates; only the dead-ref
+      // touches are skipped.
+      if (failed && ref.mounted) {
         // A slot whose write was refused still holds its room: the decision
         // goes back to undecided and the refused panes' sessions go with
         // it, so the ask returns over the survivors instead of a
@@ -331,8 +337,10 @@ class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
         };
         [..._sessions.where((session) => stillHeld.contains(session.slot))].forEach(_release);
       }
-      _publish();
-      _sync();
+      if (ref.mounted) {
+        _publish();
+        _sync();
+      }
     }
   }
 

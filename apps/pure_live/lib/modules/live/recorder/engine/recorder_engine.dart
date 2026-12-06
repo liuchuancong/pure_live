@@ -698,13 +698,19 @@ final class RecorderEngine {
     if (claim == null) return 'recording-busy';
 
     final startedAt = DateTime.now().toUtc();
+    final RecordingTask? sessionTask;
     // The row's last-take facts, as beginSession is about to rewrite the row
     // for this new session. A start that loses the cap re-check below must
     // put those facts back: re-reading the row there would read the wiped
-    // one and save the wipe (the card would lose its last recording).
-    final previousRow = repo.taskById(task.id);
-    final RecordingTask? sessionTask;
+    // one and save the wipe (the card would lose its last recording). The
+    // read sits inside the guard on purpose — a drifted row makes the bare
+    // decode throw, and the catch below is what hands the claim back (a
+    // start that never reached beginSession must still leave the seat
+    // unlocked) — and the snapshot itself lives outside it because the cap
+    // re-check below reads it after the guard has passed.
+    RecordingTask? previousRow;
     try {
+      previousRow = repo.taskById(task.id);
       sessionTask = await repo.beginSession(
         task.id,
         expectedStartedAt: task.startedAt,

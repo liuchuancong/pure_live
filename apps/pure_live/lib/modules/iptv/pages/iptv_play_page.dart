@@ -668,7 +668,9 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
     // the page the viewer returned to while that queue drains.
     final handle = _handle;
     if (handle != null) unawaited(silencePlayer(handle));
-    unawaited(_playback?.pause() ?? Future<void>.value());
+    // The queued dispose is exactly the state where pause can refuse (the
+    // comment above owns that word) — the page is going away either way.
+    unawaited((_playback?.pause() ?? Future<void>.value()).catchError((Object _) {}));
     unawaited(_playback?.dispose() ?? Future<void>.value());
     super.dispose();
   }
@@ -1022,7 +1024,10 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
       setState(() => _error = null);
       if (!immediate && (_playbackState.playing || _playbackState.buffering || _playbackState.opening)) return;
       if (_playbackState.playing) return;
-      unawaited(_playback?.retry() ?? Future<void>.value());
+      // The engine reports its own failures through onError; a refusal here
+      // must not land in the zone and strand the ladder's word (_retry's
+      // rule — the sleep timer's fire is the same shape).
+      unawaited((_playback?.retry() ?? Future<void>.value()).catchError((Object _) {}));
     });
     setState(() => _error = null);
   }
@@ -1672,7 +1677,10 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
   /// window that cannot close itself falls back to leaving the page.
   void _closeChannel() {
     final handle = _handle;
-    unawaited(handle?.pause());
+    // A refused pause is the engine's event to report, not the close's
+    // (the sleep timer's fire is the same shape); the window closes either
+    // way.
+    unawaited((handle?.pause() ?? Future<void>.value()).catchError((Object _) {}));
     final close = ref.read(roomLeaveProvider);
     if (close != null) {
       unawaited(close());
@@ -1695,6 +1703,18 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
       await handle.setAudioOnly(audioOnly: _audioOnly);
     } on Object {
       // A refused audio preference is not a playback failure.
+    }
+  }
+
+  /// One replay step from either seek layer: a refusal is the stream
+  /// standing with the step alone failed — the engine's failure events own
+  /// the word for it (hongguo's _seekTo rule), and neither layer carries a
+  /// toast of its own.
+  Future<void> _seekHandle(PlayerHandle handle, Duration position) async {
+    try {
+      await handle.seek(position);
+    } on Object {
+      // The next position read paints the truth; nothing to stage here.
     }
   }
 
@@ -2340,8 +2360,9 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
                                     position: handle.position,
                                     duration: handle.duration,
                                     buffered: handle.buffer.ranges,
-                                    onSeek: (seconds) =>
-                                        unawaited(handle.seek(Duration(milliseconds: (seconds * 1000).round()))),
+                                    onSeek: (seconds) => unawaited(
+                                      _seekHandle(handle, Duration(milliseconds: (seconds * 1000).round())),
+                                    ),
                                   )
                                 : null,
                             // The window's pin: live on the host, remembered for the next entry.
@@ -2717,7 +2738,7 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
                                                 duration: handle.duration,
                                                 buffered: handle.buffer.ranges,
                                                 onSeek: (seconds) => unawaited(
-                                                  handle.seek(Duration(milliseconds: (seconds * 1000).round())),
+                                                  _seekHandle(handle, Duration(milliseconds: (seconds * 1000).round())),
                                                 ),
                                               )
                                             else
