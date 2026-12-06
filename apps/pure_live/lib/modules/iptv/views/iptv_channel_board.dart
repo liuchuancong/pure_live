@@ -210,6 +210,10 @@ final class _IptvCompactChannelBarState extends ConsumerState<IptvCompactChannel
                     // first favouriting, the heart solid and red holds it.
                     DsTooltip(
                       message: channel.favorite ? t.iptv.unfavouriteAction : t.iptv.favouriteAction,
+                      // Tooltip and the button label are the same words at
+                      // runtime: exclude the tooltip so the reader hears the
+                      // action once (DsTooltip's own doc rule).
+                      excludeFromSemantics: true,
                       child: DsButton.icon(
                         variant: channel.favorite ? DsButtonVariant.secondary : DsButtonVariant.ghost,
                         size: DsSize.sm,

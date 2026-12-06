@@ -63,6 +63,10 @@ final class RecorderPlatformFilterButton extends ConsumerWidget {
       // rule), the semantic label the reader half.
       return DsTooltip(
         message: '${t.recorder.filterPlatformGroup}: $label',
+        // Tooltip words and the button's label are the same words at
+        // runtime: keep the tooltip out of the semantics tree so the
+        // reader hears the group once (DsTooltip's own doc rule).
+        excludeFromSemantics: true,
         child: DsButton.icon(
           variant: DsButtonVariant.secondary,
           size: DsSize.sm,

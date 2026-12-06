@@ -167,17 +167,25 @@ final class _IptvChannelPreviewVideoState extends ConsumerState<IptvChannelPrevi
       if (!mounted || epoch != _epoch) return;
       if (_handle == null) setState(() => _failed = true);
     });
-    _handles = playback.onHandleChanged.listen((handle) {
-      if (epoch != _epoch || handle.disposed) return;
-      // Muted before the open below lets a frame play: the preview never
-      // speaks, whatever the channel carries. The mute runs ahead of the
-      // mounted guard — a handle landing while the pane unmounts must not
-      // speak in the gap before its controller's disposal lands.
-      unawaited(handle.setVolume(0));
-      unawaited(handle.setMute(muted: true));
-      if (!mounted) return;
-      setState(() => _handle = handle);
-    });
+    _handles = playback.onHandleChanged.listen(
+      (handle) {
+        if (epoch != _epoch || handle.disposed) return;
+        // Muted before the open below lets a frame play: the preview never
+        // speaks, whatever the channel carries. The mute runs ahead of the
+        // mounted guard — a handle landing while the pane unmounts must not
+        // speak in the gap before its controller's disposal lands.
+        unawaited(handle.setVolume(0));
+        unawaited(handle.setMute(muted: true));
+        if (!mounted) return;
+        setState(() => _handle = handle);
+      },
+      onError: (Object _) {
+        // A dead handle stream would pin the glance on its last frame — the
+        // engine's failure voice above still owns the honest failed state
+        // (the pip mirror's rule; the hover teardown owns the exit either
+        // way).
+      },
+    );
     try {
       await playback.play(
         LiveSourceRequest(

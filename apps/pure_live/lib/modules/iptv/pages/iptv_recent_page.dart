@@ -137,11 +137,13 @@ final class _IptvRecentPageState extends ConsumerState<IptvRecentPage> {
         if (library?.isGroupHidden(name) != true) name,
     ];
     final filter = (
+      // Only the visible names make the picker: every group key a watched
+      // channel can name is in the library's own groupNames (the ungrouped
+      // key included), so a key missing from visibleOrder here is a hidden
+      // group — the exact return path the promise above rules out.
       groups: [
         for (final name in visibleOrder)
           if (counts.containsKey(name)) name,
-        for (final name in counts.keys)
-          if (!visibleOrder.contains(name)) name,
       ],
       groupCounts: counts,
       totalCount: rows.length,

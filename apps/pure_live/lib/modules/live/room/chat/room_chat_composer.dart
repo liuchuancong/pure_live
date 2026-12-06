@@ -176,14 +176,32 @@ final class _RoomChatComposerState extends ConsumerState<RoomChatComposer> {
             : DsButton(onPressed: sendable ? () => unawaited(_send(value.text)) : null, child: Text(t.room.send));
       },
     );
-    final field = DsTextField(
-      controller: _field,
-      clearable: true,
-      placeholder: t.room.sendHint,
-      maxLength: 100,
-      onSubmitted: listening ? (word) => unawaited(_send(word)) : null,
-      style: fieldStyle,
-    );
+    // The TV branch is the settings dialogs' rule: a live TextField eats the
+    // remote's arrow keys and may never raise a soft keyboard (the
+    // TvInputField contract) — and the TV theater's chat column reaches this
+    // field like every other surface's input.
+    final tv = ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv;
+    final field = tv
+        ? TvInputField(
+            controller: _field,
+            // The display absorbs the pointer on other surfaces; the remote
+            // never touches it, so `enabled` carries the disconnected state
+            // instead — the draft still parks, the edit step stays shut.
+            enabled: listening,
+            clearable: true,
+            placeholder: t.room.sendHint,
+            semanticLabel: t.room.sendHint,
+            maxLength: 100,
+            onSubmitted: listening ? (word) => unawaited(_send(word)) : null,
+          )
+        : DsTextField(
+            controller: _field,
+            clearable: true,
+            placeholder: t.room.sendHint,
+            maxLength: 100,
+            onSubmitted: listening ? (word) => unawaited(_send(word)) : null,
+            style: fieldStyle,
+          );
     final row = Row(
       spacing: DsSpace.s8,
       children: [

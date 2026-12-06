@@ -23,7 +23,18 @@ final class RecordingTaskRepository {
 
   /// The tasks, newest session first.
   List<RecordingTask> list() {
-    final tasks = [for (final value in store.values) RecordingTask.fromJson(value)];
+    // One row that decodes but carries a drifted type (a hand-edited entry)
+    // must not blank the whole table: the store skips its own undecodable
+    // rows, and a row past that gate is this layer's to judge — skip it the
+    // same way (the iptv recent/reminders per-row gate's shape).
+    final tasks = <RecordingTask>[];
+    for (final value in store.values) {
+      try {
+        tasks.add(RecordingTask.fromJson(value));
+      } on Object {
+        // The row is skipped whole; the rest of the table still reads.
+      }
+    }
     return tasks..sort((a, b) => b.startedAt.compareTo(a.startedAt));
   }
 

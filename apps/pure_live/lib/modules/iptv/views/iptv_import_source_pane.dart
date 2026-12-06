@@ -198,6 +198,7 @@ final class _OriginInputs extends ConsumerWidget {
           if (tv)
             TvInputField(
               controller: inputs.link,
+              enabled: !busy,
               autofocus: true,
               placeholder: guide ? t.iptv.epgSourceHint : t.iptv.playlistUrlHint,
               semanticLabel: guide ? t.iptv.epgSourceHint : t.iptv.playlistUrl,
@@ -277,6 +278,7 @@ final class _OriginInputs extends ConsumerWidget {
           if (tv)
             TvInputField(
               controller: inputs.xtreamServer,
+              enabled: !busy,
               autofocus: true,
               placeholder: t.iptv.importXtreamServerHint,
               semanticLabel: t.iptv.importXtreamServer,
@@ -293,6 +295,7 @@ final class _OriginInputs extends ConsumerWidget {
           if (tv)
             TvInputField(
               controller: inputs.xtreamUser,
+              enabled: !busy,
               placeholder: t.iptv.importXtreamUser,
               semanticLabel: t.iptv.importXtreamUser,
             )
@@ -306,6 +309,7 @@ final class _OriginInputs extends ConsumerWidget {
           if (tv)
             TvInputField(
               controller: inputs.xtreamPassword,
+              enabled: !busy,
               placeholder: t.iptv.importXtreamPassword,
               semanticLabel: t.iptv.importXtreamPassword,
             )

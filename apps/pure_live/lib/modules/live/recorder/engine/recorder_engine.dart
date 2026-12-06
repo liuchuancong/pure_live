@@ -698,6 +698,11 @@ final class RecorderEngine {
     if (claim == null) return 'recording-busy';
 
     final startedAt = DateTime.now().toUtc();
+    // The row's last-take facts, as beginSession is about to rewrite the row
+    // for this new session. A start that loses the cap re-check below must
+    // put those facts back: re-reading the row there would read the wiped
+    // one and save the wipe (the card would lose its last recording).
+    final previousRow = repo.taskById(task.id);
     final RecordingTask? sessionTask;
     try {
       sessionTask = await repo.beginSession(
@@ -770,7 +775,10 @@ final class RecorderEngine {
     // cannot both slip through.
     if (settings.maxTasks > 0 && _sessions.length >= settings.maxTasks) {
       await releaseRecordingClaim(claim);
-      final row = repo.taskById(task.id) ?? task;
+      // The pre-session snapshot carries the last-take facts back; a row
+      // beginSession created fresh had no facts to lose, so the re-read (or
+      // the start's own task) still covers it.
+      final row = previousRow ?? repo.taskById(task.id) ?? task;
       await repo.save(row.copyWith(state: RecordingTaskState.waiting));
       return 'too many recordings (${_sessions.length}/${settings.maxTasks})';
     }
