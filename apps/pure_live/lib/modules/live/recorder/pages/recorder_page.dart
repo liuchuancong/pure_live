@@ -33,6 +33,8 @@ import 'package:pure_live/modules/live/recorder/data/recording_repository.dart';
 import 'package:pure_live/modules/live/recorder/data/recording_settings.dart';
 import 'package:pure_live/modules/live/recorder/data/recording_task.dart';
 import 'package:pure_live/modules/live/recorder/engine/recorder_engine.dart' show recorderEngineProvider;
+import 'package:pure_live/modules/live/recorder/engine/recording_claim.dart'
+    show acquireRecordingClaim, releaseRecordingClaim;
 import 'package:pure_live/modules/live/recorder/engine/stream_resolver.dart'
     show NoRecordableStream, resolveRecordableStream;
 import 'package:pure_live/modules/live/recorder/pages/recorder_card_parts.dart';
@@ -432,6 +434,7 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
               ],
             );
             final toolbar = RecorderLibraryToolbar(
+              scopeKey: widget.scope.name,
               platforms: filePlatforms,
               nameOf: _platformName,
               showPlatformFilter: live,
@@ -460,6 +463,7 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
                     ...recorderLibraryToolbarActions(
                       context,
                       ref,
+                      scopeKey: widget.scope.name,
                       platforms: filePlatforms,
                       nameOf: _platformName,
                       showPlatformFilter: live,
@@ -512,6 +516,7 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
         else
           Expanded(
             child: RecorderLibraryPane(
+              scopeKey: widget.scope.name,
               showHeading: false,
               // Its verbs ride the page switch's own line, above.
               showToolbar: false,
@@ -935,6 +940,7 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
     // The stop's await runs seconds on a long take; a viewer leaving the
     // page in that window must not turn the delete into a dead ref read.
     final tasks = ref.read(recordingTasksProvider.notifier);
+    final claims = ref.read(appPathsProvider).recordingClaims;
     if (engine.isRecording(task.id)) {
       final failure = await engine.stop(task.id);
       if (failure != null) {
@@ -950,6 +956,24 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
       if (mounted) showDsToast(context: context, title: context.t.recorder.stateProcessing, status: DsStatus.info);
       return;
     }
+    // The engine table is this window's truth only: the same claim probe the
+    // library's deleteTake uses — a claim that cannot be taken means another
+    // window is capturing, and deleting the row would mute every surface
+    // here while that writer runs on with nowhere to stop it. Held across
+    // the remove, like deleteTake holds it across the folder walk: an
+    // engine.start racing the delete in another window meets the claim and
+    // refuses, instead of starting a capture the row is losing.
+    final probe = await acquireRecordingClaim(claims, task.id);
+    if (probe == null) {
+      if (mounted) {
+        showDsToast(
+          context: context,
+          title: recorderFailureText(context.t, 'recording-busy'),
+          status: DsStatus.warning,
+        );
+      }
+      return;
+    }
     try {
       await tasks.remove(task.id);
     } on Object catch (error) {
@@ -957,6 +981,8 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
       if (mounted) {
         showDsToast(context: context, title: context.t.recorder.deleteFailed, status: DsStatus.danger);
       }
+    } finally {
+      await releaseRecordingClaim(probe);
     }
   }
 
@@ -1741,7 +1767,7 @@ final class _TaskCard extends ConsumerWidget {
       semanticLabel: '${t.room.recordLabelQuality}: $qualityLabel',
       onPressed: editQuality == null || recording || processing ? null : () => editQuality(task),
       builder: (context, states, _) {
-        final hovered = states.contains(WidgetState.hovered);
+        final hovered = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
         final editable = editQuality != null && !recording && !processing;
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: 4),
@@ -1810,7 +1836,7 @@ final class _TaskCard extends ConsumerWidget {
       semanticLabel: title,
       onPressed: preview && openPreview != null ? () => openPreview(task) : () => onOpenRoom(task),
       builder: (context, states, _) {
-        final hovered = states.contains(WidgetState.hovered);
+        final hovered = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
         return Container(
           decoration: BoxDecoration(
             color: hovered ? colors.hover : null,
@@ -2074,7 +2100,7 @@ final class _BatchMenu extends StatelessWidget {
           semanticLabel: t.recorder.batchMenu,
           onPressed: controller.toggle,
           builder: (context, states, _) {
-            final hovered = states.contains(WidgetState.hovered);
+            final hovered = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
             return Padding(
               padding: const EdgeInsets.all(DsSpace.s4),
               child: DsIcon(

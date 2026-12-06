@@ -1618,6 +1618,12 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
     try {
       await handle.setVolume(_volume);
       await handle.setMute(muted: _effectivelyMuted);
+      // Audio-only rides every fresh handle like volume and mute: a channel
+      // switch, line switch or recovery must not silently put the video
+      // decoder back to work under the audio-only card (_toggleAudioOnly
+      // promises "the next channel gets the same try"; room controller's
+      // _applyAudioPreferences is the three-part precedent).
+      await handle.setAudioOnly(audioOnly: _audioOnly);
     } on Object {
       // A refused audio preference is not a playback failure.
     }
@@ -3737,7 +3743,9 @@ final class _IptvCapsule extends StatelessWidget {
                       builder: (context, states, _) => Container(
                         padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s6, vertical: DsSpace.s3),
                         decoration: DsBoxDecoration(
-                          color: states.contains(WidgetState.hovered) ? OnVideoColors.inkHover : null,
+                          color: states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)
+                              ? OnVideoColors.inkHover
+                              : null,
                           borderRadius: BorderRadius.circular(theme.radii.control(theme.sizes.sm)),
                         ),
                         child: Column(

@@ -140,9 +140,6 @@ class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
     });
   }
 
-  /// Whether non-focused panes step down quality on focus layouts and 5+ pane walls.
-  bool get autoLowQuality => _autoLowQuality;
-
   /// Caches [room] metadata so picks from search, popular or links display
   /// their title and cover immediately before `getRoom` resolves.
   void rememberRoom(LiveRoom room) {

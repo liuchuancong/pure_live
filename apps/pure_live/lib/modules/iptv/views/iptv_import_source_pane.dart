@@ -222,14 +222,28 @@ final class _OriginInputs extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: DsSpace.s12,
         children: [
-          DsTextField.multiline(
-            controller: inputs.text,
-            enabled: !busy,
-            minLines: 8,
-            maxLines: 16,
-            placeholder: t.iptv.playlistTextHint,
-            semanticLabel: t.iptv.playlistText,
-          ),
+          // Same two shapes as the link origin: a live multiline field under
+          // the focus eats the remote's arrow keys, so a TV shows the display
+          // step until OK opens editing (TvInputField contract; Escape is the
+          // multi-line exit, Enter adds a line).
+          if (tv)
+            TvInputField(
+              controller: inputs.text,
+              enabled: !busy,
+              minLines: 8,
+              maxLines: 16,
+              placeholder: t.iptv.playlistTextHint,
+              semanticLabel: t.iptv.playlistText,
+            )
+          else
+            DsTextField.multiline(
+              controller: inputs.text,
+              enabled: !busy,
+              minLines: 8,
+              maxLines: 16,
+              placeholder: t.iptv.playlistTextHint,
+              semanticLabel: t.iptv.playlistText,
+            ),
           previewButton(onPressed: inputs.onPreview),
         ],
       ),

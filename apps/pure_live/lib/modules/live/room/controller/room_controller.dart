@@ -1560,7 +1560,14 @@ final class RoomController extends Notifier<RoomState> {
         // not be rolled back by an older rebuild.
         final current = state.room;
         if (current == null || current.ref != room.ref) return;
-        state = _with(clearError: true, room: current.mergedWith(fresh));
+        // A fresh read of the room card is not one of the success signals
+        // that earn clearError (qualities in, lines applied, picture on
+        // screen): over a room whose open failed with no stream to show it,
+        // clearing would relabel the verdict "connecting" — a spinner with
+        // no retry, re-armed every minute. Only a room with a live handle
+        // treats this merge as success (mirror of the failure branch above,
+        // which demotes to a hint only when something is playing).
+        state = _with(clearError: state.handle != null, room: current.mergedWith(fresh));
       },
     );
   }

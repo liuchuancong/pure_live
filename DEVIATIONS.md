@@ -3,6 +3,26 @@
 > 规则：涉及金额、权限、数据一致性、数据迁移、业务规则变更的问题只记录、不自动修改；
 > 或经判断属刻意设计、改动收益低于风险的事项，留待人工决策。
 
+## 2026-12-06 轮次 C（第十一循环）：multiview / iptv 两条（存疑，只记录）
+
+1. **multiview 静音墙下对「已选中格」调「设为有声」是 no-op（按钮动词与行为不符）**
+   - 位置：`apps/pure_live/lib/modules/live/multiview/multiview_playback.dart`（`select` 入口
+     `if (_selected == slot) return;` 早退——选中同一格不再走后续路径）。
+   - 现象：墙级静音（wall muted）打开时，点选中格的音量钮或格底希望单独恢复该格出声，因该格
+     已是选中格而被早退吞掉，用户须另找工具栏解除整墙静音；`setAudible` 的按钮语义与实际行为
+     不符。交互上「select=聚焦、mute-all 是墙级开关」也能自圆其说。
+   - 未自动修改的原因：修法（选中已静音格时顺带解除该格/整墙静音）改变墙级静音与格级选中两
+     状态的交互语义，属产品交互裁决，留实测后定夺。
+
+2. **iptv `TrayPlaybackBinding` 会话 id 恒为首频道 id（embedded 换台不换路由）**
+   - 位置：`apps/pure_live/lib/modules/iptv/pages/iptv_play_page.dart`（约 :3270， embedded
+     换台为页内原位替换，`sessionId: 'iptv:${widget.channelId}'` 不随 `_channel` 更新，而
+     snapshot 的 title/actions 跟随 `_channel`）。
+   - 现象：托盘快照内容是当前频道、会话标识却是首个频道——仅作会话标识用途下通常无害，但若
+     app 侧 `TrayPlaybackBinding` 按 sessionId 缓存/去重快照，旧标题可能被钉住。
+   - 未自动修改的原因：是否成立取决于 app 侧 tray_playback_binding 的去重语义（本轮未审）；
+     盲改 sessionId 生成规则可能破坏托盘动作与会话的配对。留查 app 侧实现后裁决。
+
 ## 2026-12-06 轮次 B（第十一循环）：favorites 标签写回竞态一处（只记录）
 
 1. **`setTags`/`stripTag` 以 watch 流镜像快照整行写回，可回滚并发 refresh 刚合并进店的新状态**

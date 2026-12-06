@@ -168,6 +168,10 @@ final class RecordingLiveMonitor {
   Future<void> _recoverStaleProcessing() async {
     try {
       final repository = await _ref.read(recordingRepositoryProvider.future);
+      // The store's await outlived this provider (window closed): reading on
+      // would throw into the catch below and log "store failed to open" —
+      // the same mounted gate _recoverInterrupted keeps.
+      if (!_ref.mounted) return;
       for (final task in repository.list()) {
         // One row's write failing leaves the rest of the stale sweep
         // intact — the same per-row tolerance the boot recovery keeps;

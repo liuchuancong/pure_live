@@ -236,10 +236,10 @@ final class RecordChatWriter {
       await flush(force: true);
     } finally {
       _closed = true;
-      for (final handle in _handles.values) {
-        await handle.close();
-      }
-      _handles.clear();
+      // Per-handle tolerance, same as _closeAll: on Windows one refusing
+      // close must not skip the rest of the sidecars nor leave them in
+      // _handles — a locked one later blocks the take directory's rename.
+      await _closeAll();
     }
   }
 

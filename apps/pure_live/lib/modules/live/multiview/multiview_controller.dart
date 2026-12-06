@@ -65,7 +65,7 @@ enum MultiviewLayout {
 }
 
 /// Outcome of adding a room to the wall via [MultiviewController.addRoom].
-typedef MultiviewAddResult = ({int? slot, bool upgraded, bool alreadyOnWall});
+typedef MultiviewAddResult = ({int? slot, bool upgraded});
 
 /// The layout a wall that never stored one starts with (the reference's
 /// default arrangement).
@@ -344,38 +344,37 @@ final class MultiviewController extends Notifier<MultiviewState> {
   /// the wall, returns its existing slot without duplicating it.
   Future<MultiviewAddResult> addRoom(LiveRoom room, {int maxPanes = kMultiviewMaxPanes}) async {
     final repository = _repository;
-    if (repository == null) return (slot: null, upgraded: false, alreadyOnWall: false);
+    if (repository == null) return (slot: null, upgraded: false);
     final key = room.ref.identityKey;
     final existing = state.slots.indexOf(key);
-    if (existing >= 0) return (slot: existing, upgraded: false, alreadyOnWall: true);
+    if (existing >= 0) return (slot: existing, upgraded: false);
 
     final limit = maxPanes.clamp(1, kMultiviewMaxPanes);
     final activeCount = state.slots.where((entry) => entry != null).length;
-    if (activeCount >= limit) return (slot: null, upgraded: false, alreadyOnWall: false);
+    if (activeCount >= limit) return (slot: null, upgraded: false);
 
     final empty = state.slots.indexOf(null);
     if (empty >= 0 && empty < limit) {
       final slots = [...state.slots];
       slots[empty] = key;
       await _save(repository, layout: state.layout, slots: slots);
-      return (slot: empty, upgraded: false, alreadyOnWall: false);
+      return (slot: empty, upgraded: false);
     }
 
     // Current fixed layout is full: step up to the next larger arrangement.
-    var nextLayout = state.layout.nextExpanded;
-    while (nextLayout != null && nextLayout.panes <= state.slots.length) {
-      nextLayout = nextLayout.nextExpanded;
-    }
-    if (nextLayout == null) return (slot: null, upgraded: false, alreadyOnWall: false);
+    // One step is enough — the slots always match the layout's pane count
+    // (load and setLayout trim to it), and nextExpanded is strictly larger.
+    final nextLayout = state.layout.nextExpanded;
+    if (nextLayout == null) return (slot: null, upgraded: false);
     final expanded = [
       for (var index = 0; index < nextLayout.panes; index++)
         if (index < state.slots.length) state.slots[index] else null,
     ];
     final target = expanded.indexOf(null);
-    if (target < 0 || target >= limit) return (slot: null, upgraded: false, alreadyOnWall: false);
+    if (target < 0 || target >= limit) return (slot: null, upgraded: false);
     expanded[target] = key;
     await _save(repository, layout: nextLayout, slots: expanded);
-    return (slot: target, upgraded: true, alreadyOnWall: false);
+    return (slot: target, upgraded: true);
   }
 
   /// Fills empty slots from [rooms] in one write, optionally upgrading the

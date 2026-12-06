@@ -60,12 +60,14 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
   _RoomPane _pane = _RoomPane.live;
   // The live dot breathes: a fixed red circle reads as a label, a breathing
   // one reads as on air — every recorder's REC dot does this, and the eye
-  // has learned to look for the pulse.
+  // has learned to look for the pulse. The breath runs only while a capture
+  // is running ([_syncTicker] starts and stops it); an idle tab buys no
+  // 60fps ticker any more than it buys the one-second timer.
   late final AnimationController _pulse = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1200),
     lowerBound: 0.35,
-  )..repeat(reverse: true);
+  );
 
   @override
   void dispose() {
@@ -79,6 +81,11 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
   void _syncTicker({required bool running}) {
     if (running == _ticking) return;
     _ticking = running;
+    if (running) {
+      _pulse.repeat(reverse: true);
+    } else {
+      _pulse.stop();
+    }
     _tick?.cancel();
     _tick = null;
     if (!running) return;
@@ -613,7 +620,10 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
         onPressed: () =>
             unawaited(playRecordingTake(context, ref, around: around, take: take, platformName: _platformName)),
         builder: (context, states, _) {
-          final hovered = states.contains(WidgetState.hovered);
+          // Keyboard/remote focus paints like hover: without it a focused take
+          // row gives no feedback before Enter plays it (module-wide
+          // hovered||focused precedent).
+          final hovered = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
           return Container(
             padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: DsSpace.s8),
             decoration: BoxDecoration(color: hovered ? colors.hover : null, borderRadius: BorderRadius.circular(8)),

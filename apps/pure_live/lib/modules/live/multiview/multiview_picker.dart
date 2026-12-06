@@ -428,38 +428,48 @@ final class _MultiviewPickerBodyState extends ConsumerState<_MultiviewPickerBody
               DsPressable(
                 semanticLabel: t.multiview.pickerLiveOnly,
                 onPressed: () => setState(() => _liveOnly = !_liveOnly),
-                builder: (context, states, _) => Container(
-                  // minHeight, not a height: the label grows with the user's
-                  // font scale.
-                  constraints: const BoxConstraints(minHeight: 26),
-                  padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8),
-                  decoration: BoxDecoration(
-                    color: _liveOnly ? colors.accentTint : colors.control,
-                    borderRadius: BorderRadius.circular(DsRadii.pill),
-                    border: Border.all(color: _liveOnly ? colors.accent : colors.border),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: DsSpace.s4,
-                    children: [
-                      Container(
-                        width: 6,
-                        height: 6,
-                        decoration: BoxDecoration(
-                          color: _liveOnly ? colors.accent : colors.success.signal,
-                          shape: BoxShape.circle,
+                builder: (context, states, _) {
+                  // Hover and focus light the chip alike: D-pad/keyboard users
+                  // get the same signal mouse users do (_PickerRoomCard's
+                  // lit pattern, the module's only form here before).
+                  final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+                  return Container(
+                    // minHeight, not a height: the label grows with the user's
+                    // font scale.
+                    constraints: const BoxConstraints(minHeight: 26),
+                    padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8),
+                    decoration: BoxDecoration(
+                      color: _liveOnly
+                          ? colors.accentTint
+                          : lit
+                          ? colors.hover
+                          : colors.control,
+                      borderRadius: BorderRadius.circular(DsRadii.pill),
+                      border: Border.all(color: _liveOnly || lit ? colors.accent : colors.border),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: DsSpace.s4,
+                      children: [
+                        Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: _liveOnly ? colors.accent : colors.success.signal,
+                            shape: BoxShape.circle,
+                          ),
                         ),
-                      ),
-                      Text(
-                        '${t.multiview.pickerLiveOnly} ($liveCount)',
-                        style: theme.typography.caption.copyWith(
-                          color: _liveOnly ? colors.accentText : colors.textMuted,
-                          fontWeight: _liveOnly ? FontWeight.w600 : FontWeight.w500,
+                        Text(
+                          '${t.multiview.pickerLiveOnly} ($liveCount)',
+                          style: theme.typography.caption.copyWith(
+                            color: _liveOnly ? colors.accentText : colors.textMuted,
+                            fontWeight: _liveOnly ? FontWeight.w600 : FontWeight.w500,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                ),
+                      ],
+                    ),
+                  );
+                },
               ),
               DsButton(
                 variant: DsButtonVariant.secondary,
@@ -560,22 +570,32 @@ final class _MultiviewPickerBodyState extends ConsumerState<_MultiviewPickerBody
                   setState(() => _popularSiteId = site.manifest.id);
                   _ensurePopularLoaded(site.manifest.id);
                 },
-                builder: (context, states, _) => Container(
-                  padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: selected ? colors.accentTint : colors.control,
-                    borderRadius: BorderRadius.circular(DsRadii.pill),
-                    border: Border.all(color: selected ? colors.accent : colors.border),
-                  ),
-                  child: Text(
-                    localizedSiteShortName(site),
-                    style: theme.typography.caption.copyWith(
-                      color: selected ? colors.accentText : colors.textMuted,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                builder: (context, states, _) {
+                  // Hover and focus light the chip alike (module's lit
+                  // pattern): a keyboard/D-pad walk over the site strip
+                  // showed nothing before.
+                  final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+                  return Container(
+                    padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? colors.accentTint
+                          : lit
+                          ? colors.hover
+                          : colors.control,
+                      borderRadius: BorderRadius.circular(DsRadii.pill),
+                      border: Border.all(color: selected || lit ? colors.accent : colors.border),
                     ),
-                  ),
-                ),
+                    child: Text(
+                      localizedSiteShortName(site),
+                      style: theme.typography.caption.copyWith(
+                        color: selected ? colors.accentText : colors.textMuted,
+                        fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                      ),
+                    ),
+                  );
+                },
               );
             },
           ),
@@ -807,29 +827,35 @@ final class _DirectAddBanner extends StatelessWidget {
     return DsPressable(
       semanticLabel: label,
       onPressed: onPressed,
-      builder: (context, states, _) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s8),
-        decoration: BoxDecoration(
-          color: colors.accentTint,
-          borderRadius: BorderRadius.circular(theme.radii.control(32)),
-          border: Border.all(color: colors.accent.withValues(alpha: 0.45)),
-        ),
-        child: Row(
-          spacing: DsSpace.s8,
-          children: [
-            DsIcon(DsIcons.link, size: 14, color: colors.accent),
-            Expanded(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.typography.caption.copyWith(color: colors.accentText, fontWeight: FontWeight.w600),
+      builder: (context, states, _) {
+        // Hover/focus deepen the banner's own accent border — the banner is
+        // already tinted, so the border carries the lit signal (module's
+        // hovered||focused pattern).
+        final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s8),
+          decoration: BoxDecoration(
+            color: colors.accentTint,
+            borderRadius: BorderRadius.circular(theme.radii.control(32)),
+            border: Border.all(color: colors.accent.withValues(alpha: lit ? 1.0 : 0.45)),
+          ),
+          child: Row(
+            spacing: DsSpace.s8,
+            children: [
+              DsIcon(DsIcons.link, size: 14, color: colors.accent),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.typography.caption.copyWith(color: colors.accentText, fontWeight: FontWeight.w600),
+                ),
               ),
-            ),
-            DsIcon(DsIcons.plus, size: 14, color: colors.accent),
-          ],
-        ),
-      ),
+              DsIcon(DsIcons.plus, size: 14, color: colors.accent),
+            ],
+          ),
+        );
+      },
     );
   }
 }

@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show NotifierProviderFamily;
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:path/path.dart' as p;
 import 'package:pure_live/app/app.dart' show appLog, appPathsProvider, sitesProvider;
@@ -36,12 +37,19 @@ import 'package:pure_live/shared/widgets/app_dialog.dart';
 import 'package:pure_live/shared/widgets/choice_dialog.dart' show showChoiceDialog;
 
 /// The library's inline search word, shared by the pane and the toolbar that
-/// may sit in its host page's header.
-final recorderLibrarySearchProvider = NotifierProvider<RecorderLibrarySearchController, String>(
-  RecorderLibrarySearchController.new,
-);
+/// may sit in its host page's header. The family arg keys the word per
+/// recorder scope: the live centre and the IPTV centre each host this pane,
+/// and a word typed in one must not filter the other — the centre tab's own
+/// family isolation, reused.
+final NotifierProviderFamily<RecorderLibrarySearchController, String, String> recorderLibrarySearchProvider =
+    NotifierProvider.family<RecorderLibrarySearchController, String, String>(RecorderLibrarySearchController.new);
 
 final class RecorderLibrarySearchController extends Notifier<String> {
+  // The family arg keys the provider's state per recorder scope; every scope
+  // starts with an empty word, so the arg is accepted but not read — the
+  // provider's own key does the isolation.
+  RecorderLibrarySearchController(String _);
+
   @override
   String build() => '';
 
@@ -83,6 +91,7 @@ bool recordingTakeMatchesQuery(RecordingTake take, String query, String Function
 /// edits them wherever the host page places it, and this pane obeys them.
 final class RecorderLibraryPane extends ConsumerStatefulWidget {
   const RecorderLibraryPane({
+    required this.scopeKey,
     required this.onPlay,
     required this.onOpenRoom,
     required this.platformName,
@@ -95,6 +104,11 @@ final class RecorderLibraryPane extends ConsumerStatefulWidget {
     this.showToolbar = true,
     super.key,
   });
+
+  /// Which recorder scope this pane serves ('live' or the IPTV centre's own
+  /// name): the search word is keyed per scope, so the two centres' filters
+  /// never leak into each other.
+  final String scopeKey;
 
   /// Plays the chosen take over the run the library currently shows, in the
   /// order it shows it, so the player's next and previous walk the same list the
@@ -200,7 +214,7 @@ final class _RecorderLibraryPaneState extends ConsumerState<RecorderLibraryPane>
     // The centre's platform filter cuts both lists the same way.
     final platformFilter = ref.watch(recorderPlatformFilterProvider);
     final takes = _cutPlatforms(scoped, platformFilter);
-    final query = ref.watch(recorderLibrarySearchProvider);
+    final query = ref.watch(recorderLibrarySearchProvider(widget.scopeKey));
     final filter = ref.watch(recorderLibraryFilterProvider);
     final filtered = filter.sort.sorted([
       for (final take in takes)
@@ -236,6 +250,7 @@ final class _RecorderLibraryPaneState extends ConsumerState<RecorderLibraryPane>
             child: Align(
               alignment: AlignmentDirectional.centerEnd,
               child: RecorderLibraryToolbar(
+                scopeKey: widget.scopeKey,
                 platforms: recorderPlatformsOf(scoped.map((take) => take.platformId), widget.platformName),
                 nameOf: widget.platformName,
                 showPlatformFilter: widget.filterByPlatform,
@@ -567,7 +582,7 @@ final class _RecorderLibraryPaneState extends ConsumerState<RecorderLibraryPane>
       bool ascending = false,
       VoidCallback? onTap,
     }) {
-      final text = Row(
+      Widget labelRow({required bool lit}) => Row(
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: align == TextAlign.end ? MainAxisAlignment.end : MainAxisAlignment.start,
         spacing: 3,
@@ -578,8 +593,8 @@ final class _RecorderLibraryPaneState extends ConsumerState<RecorderLibraryPane>
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: theme.typography.caption.copyWith(
-                color: active ? colors.text : colors.textMuted,
-                fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                color: active || lit ? colors.text : colors.textMuted,
+                fontWeight: active || lit ? FontWeight.w600 : FontWeight.w500,
               ),
             ),
           ),
@@ -589,15 +604,21 @@ final class _RecorderLibraryPaneState extends ConsumerState<RecorderLibraryPane>
       final inner = onTap == null
           ? Align(
               alignment: align == TextAlign.end ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
-              child: text,
+              child: labelRow(lit: false),
             )
           : DsPressable(
               semanticLabel: label,
               onPressed: onTap,
-              builder: (context, states, _) => Align(
-                alignment: align == TextAlign.end ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
-                child: text,
-              ),
+              builder: (context, states, _) {
+                // The header's states went unread before: hover and keyboard
+                // focus never lit a sortable cell (the active column's accent
+                // icon was the only signal). Focus paints like the active look.
+                final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+                return Align(
+                  alignment: align == TextAlign.end ? AlignmentDirectional.centerEnd : AlignmentDirectional.centerStart,
+                  child: labelRow(lit: lit),
+                );
+              },
             );
       if (width != null) return SizedBox(width: width, child: inner);
       return Expanded(child: inner);
@@ -722,7 +743,7 @@ final class _RecorderLibraryPaneState extends ConsumerState<RecorderLibraryPane>
     // rows on screen — ordered as the viewer sees it, so the player's next
     // and previous walk the library in its own order.
     final filter = ref.read(recorderLibraryFilterProvider);
-    final query = ref.read(recorderLibrarySearchProvider);
+    final query = ref.read(recorderLibrarySearchProvider(widget.scopeKey));
     widget.onPlay(
       filter.sort.sorted([
         for (final candidate in _all)
@@ -942,11 +963,16 @@ final class RecorderLibraryToolbar extends ConsumerWidget {
   /// The toolbar over the module's takes; [platforms] feed the platform
   /// filter, named by [nameOf].
   const RecorderLibraryToolbar({
+    required this.scopeKey,
     required this.platforms,
     required this.nameOf,
     this.showPlatformFilter = true,
     super.key,
   });
+
+  /// The recorder scope the search word is keyed by (see
+  /// [RecorderLibraryPane.scopeKey]).
+  final String scopeKey;
 
   /// The site ids the list holds.
   final List<String> platforms;
@@ -962,7 +988,7 @@ final class RecorderLibraryToolbar extends ConsumerWidget {
     final t = context.t;
     final library = ref.watch(recordingLibraryProvider);
     final root = ref.watch(appPathsProvider).recordings.path;
-    final query = ref.watch(recorderLibrarySearchProvider);
+    final query = ref.watch(recorderLibrarySearchProvider(scopeKey));
     return LayoutBuilder(
       builder: (context, constraints) {
         // The pane's own width decides the verbs' dress — the window's width
@@ -977,7 +1003,7 @@ final class RecorderLibraryToolbar extends ConsumerWidget {
               child: DsButton.icon(
                 variant: query.isEmpty ? DsButtonVariant.secondary : DsButtonVariant.primary,
                 size: DsSize.sm,
-                onPressed: () => unawaited(_editLibrarySearch(context, ref)),
+                onPressed: () => unawaited(_editLibrarySearch(context, ref, scopeKey)),
                 icon: const DsIcon(DsIcons.search, size: 16),
                 semanticLabel: t.recorder.searchHint,
               ),
@@ -1047,10 +1073,10 @@ final class RecorderLibraryToolbar extends ConsumerWidget {
 
 /// Opens the library's text search in the app's own dialog. Keeping the field
 /// here leaves the header's verbs on one line; the list narrows in place.
-Future<void> _editLibrarySearch(BuildContext context, WidgetRef ref) async {
+Future<void> _editLibrarySearch(BuildContext context, WidgetRef ref, String scopeKey) async {
   final t = context.t;
-  final search = ref.read(recorderLibrarySearchProvider.notifier);
-  final field = TextEditingController(text: ref.read(recorderLibrarySearchProvider));
+  final search = ref.read(recorderLibrarySearchProvider(scopeKey).notifier);
+  final field = TextEditingController(text: ref.read(recorderLibrarySearchProvider(scopeKey)));
   var query = field.text;
   await showAppDialog<void>(
     context: context,
@@ -1093,6 +1119,7 @@ Future<void> _editLibrarySearch(BuildContext context, WidgetRef ref) async {
 List<Widget> recorderLibraryToolbarActions(
   BuildContext context,
   WidgetRef ref, {
+  required String scopeKey,
   required List<String> platforms,
   required String Function(String id) nameOf,
   bool showPlatformFilter = true,
@@ -1101,7 +1128,7 @@ List<Widget> recorderLibraryToolbarActions(
   final library = ref.watch(recordingLibraryProvider);
   final root = ref.watch(appPathsProvider).recordings.path;
   final filter = ref.watch(recorderLibraryFilterProvider);
-  final query = ref.watch(recorderLibrarySearchProvider);
+  final query = ref.watch(recorderLibrarySearchProvider(scopeKey));
   final platform = ref.watch(recorderPlatformFilterProvider);
   final controller = ref.read(recorderLibraryFilterProvider.notifier);
   return [
@@ -1112,7 +1139,7 @@ List<Widget> recorderLibraryToolbarActions(
         size: DsSize.sm,
         semanticLabel: query.isEmpty ? t.recorder.searchHint : '${t.recorder.searchHint}, $query',
         icon: const DsIcon(DsIcons.search, size: 16),
-        onPressed: () => unawaited(_editLibrarySearch(context, ref)),
+        onPressed: () => unawaited(_editLibrarySearch(context, ref, scopeKey)),
       ),
     ),
     if (showPlatformFilter)
@@ -1221,7 +1248,7 @@ final class _DayHeader extends StatelessWidget {
     return DsPressable(
       onPressed: onToggle,
       builder: (context, states, _) {
-        final hovered = states.contains(WidgetState.hovered);
+        final hovered = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: DsSpace.s4),
           child: Row(
@@ -1712,7 +1739,7 @@ final class _TakeRow extends StatelessWidget {
       semanticLabel: name,
       onPressed: take.playable ? onPlay : null,
       builder: (context, states, _) {
-        final hovered = states.contains(WidgetState.hovered);
+        final hovered = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s8),
           color: isSelected

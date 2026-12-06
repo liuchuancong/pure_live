@@ -73,27 +73,27 @@ final class RoomIdentityBar extends ConsumerWidget {
               // entry opens onto.
               semanticLabel: '${t.room.areaEntry} $where',
               onPressed: () => unawaited(openRoomArea(context, ref, detail)),
-              builder: (context, states, _) => Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: DsSpace.s3,
-                children: [
-                  Flexible(
-                    child: Text(
-                      where,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.typography.caption.copyWith(
-                        color: states.contains(WidgetState.hovered) ? colors.text : colors.textMuted,
+              builder: (context, states, _) {
+                // Focus paints like hover so a keyboard/remote user sees the
+                // entry light up before Enter opens it (hovered||focused
+                // precedent across the module).
+                final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+                return Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: DsSpace.s3,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        where,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.typography.caption.copyWith(color: lit ? colors.text : colors.textMuted),
                       ),
                     ),
-                  ),
-                  DsIcon(
-                    DsIcons.chevronRight,
-                    size: 12,
-                    color: states.contains(WidgetState.hovered) ? colors.text : colors.textMuted,
-                  ),
-                ],
-              ),
+                    DsIcon(DsIcons.chevronRight, size: 12, color: lit ? colors.text : colors.textMuted),
+                  ],
+                );
+              },
             ),
           );
 
@@ -117,7 +117,7 @@ final class RoomIdentityBar extends ConsumerWidget {
                   padding: const EdgeInsets.all(2),
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: states.contains(WidgetState.hovered)
+                    color: states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)
                         ? colors.hover
                         : live
                         ? colors.accent

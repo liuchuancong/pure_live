@@ -100,8 +100,12 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
   }
 
   void _takeHandoff() {
+    // The post-frame that delivers the handoff can outlive the page (a
+    // same-frame swap unpmounted it): gate before reading, like
+    // _syncVisibility and _openDockForFirstEmptyCell do.
+    if (!mounted) return;
     final word = ref.read(multiviewSearchHandoffProvider.notifier).take();
-    if (word == null || word.isEmpty || !mounted) return;
+    if (word == null || word.isEmpty) return;
     unawaited(
       showRoomSearchPicker(context, query: word, title: context.t.multiview.searchHint, onPick: _assignFromSearch),
     );
@@ -676,7 +680,17 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
       return;
     }
     _playbackNotifier.rememberRoom(room);
-    final result = await controller.addRoom(room, maxPanes: _deviceMaxPanes);
+    // The add's store write rides the same failure gate as the remove above
+    // and _assignFromSearch: both callers fire this and forget, so a failed
+    // write left bare would land in the zone with the tap having said
+    // nothing at all.
+    final MultiviewAddResult result;
+    try {
+      result = await controller.addRoom(room, maxPanes: _deviceMaxPanes);
+    } on Object catch (error) {
+      _wallWriteFailed('wall room add failed', error);
+      return;
+    }
     if (!mounted) return;
     if (result.slot == null) {
       showDsToast(context: context, title: context.t.multiview.wallFull, status: DsStatus.warning);
@@ -702,9 +716,18 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
     live.forEach(_playbackNotifier.rememberRoom);
     final wall = ref.read(multiviewProvider);
     final hasEmpty = wall.slots.contains(null);
-    final added = await ref
-        .read(multiviewProvider.notifier)
-        .addRooms(live, autoExpand: !hasEmpty || wall.layout.isAuto, maxPanes: _deviceMaxPanes);
+    // Same gate as every other wall write: this fill is fired from four
+    // forget-and-go call sites, so a failed store write must say so, not
+    // vanish into the zone.
+    final int added;
+    try {
+      added = await ref
+          .read(multiviewProvider.notifier)
+          .addRooms(live, autoExpand: !hasEmpty || wall.layout.isAuto, maxPanes: _deviceMaxPanes);
+    } on Object catch (error) {
+      _wallWriteFailed('wall fill failed', error);
+      return;
+    }
     if (!mounted) return;
     if (added == 0) {
       // Zero is two different facts from "nothing live": a wall already at
