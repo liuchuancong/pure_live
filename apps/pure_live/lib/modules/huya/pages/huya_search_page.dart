@@ -305,6 +305,7 @@ final class _HuyaSearchIdle extends ConsumerWidget {
                                 ),
                                 DsTooltip(
                                   message: t.huya.searchHistoryRemove(word: word),
+                                  excludeFromSemantics: true,
                                   child: DsButton.icon(
                                     variant: DsButtonVariant.ghost,
                                     size: DsSize.sm,

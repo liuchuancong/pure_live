@@ -431,6 +431,10 @@ final class _VodSeekBarState extends State<VodSeekBar> {
                 fit: BoxFit.cover,
                 width: width,
                 height: width * _frameHeight / _frameWidth,
+                // A lapsed preview URL must not throw a FlutterError over
+                // the scrubber every hover: the box keeps its shape and the
+                // time text below still says where the pointer is.
+                errorBuilder: (_, _, _) => SizedBox(width: width, height: width * _frameHeight / _frameWidth),
               ),
             ),
           ),

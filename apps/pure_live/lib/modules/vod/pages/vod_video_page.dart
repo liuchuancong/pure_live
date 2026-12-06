@@ -1254,58 +1254,74 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
 
   void _bind(PlayerHandle handle, int generation) {
     _clearTransportSubscriptions();
-    _geometrySub = handle.geometryController.state.listen((state) {
-      if (!_isCurrentGeneration(generation)) return;
-      final size = state.geometry.videoSize;
-      if (size.width <= 0 || size.height <= 0) return;
-      final ratio = size.width / size.height;
-      if (!ratio.isFinite || (_aspectRatio - ratio).abs() < 0.01) return;
-      setState(() => _aspectRatio = ratio);
-      // The fullscreen and compact-window drivers shape their surfaces from
-      // the picture's size. VOD used to feed them nothing, so the compact
-      // window kept the config's 16:9 and never locked to the video.
-      ref.read(fullscreenDriverProvider).onVideoSize(size.width, size.height);
-      ref.read(pipDriverProvider).onVideoSize(size.width, size.height);
-    });
-    _transportSub = handle.playbackStream.listen((state) {
-      if (!_isCurrentGeneration(generation)) return;
-      // The position ticks keep coming while the video plays; only the
-      // playing edge may restart the auto-hide clock — a tick-fed timer
-      // would be reset every beat and the bar would never fold.
-      final wasPlaying = _transport?.isPlaying ?? false;
-      setState(() {
-        _transport = state;
-        // A recovered engine keeps playing; the notice belongs to the
-        // failure that stopped it, not to a session that healed. The
-        // playing edge is what says "healed": clearing on every playing
-        // tick would also wipe an action failure (a refused seek, a play
-        // conflict) before the retry alert survives one beat.
-        if (state.isPlaying && wasPlaying != state.isPlaying) _error = null;
-        // A finished part the viewer drags back into plays again: the end
-        // state must unlock, or the rewatch saves nothing (the pending
-        // next-part checkpoint refuses every write, dispose included) and
-        // its own tail moment never comes.
-        if (_finished && state.duration.inMilliseconds > 0) {
-          final total = state.duration.inMilliseconds / 1000;
-          final tail = _tailSeconds ?? total;
-          final rewindLine = tail > 30 ? tail - 30 : total / 2;
-          if (state.position.inMilliseconds / 1000 < rewindLine) {
-            _finished = false;
-            _archiveCompleted = false;
-            _nextPartCheckpointPending = false;
-            // The finished state had armed the auto-advance countdown; the
-            // rewatch cancels it, or it fires mid-rewatch and yanks the
-            // player to the next part against the drag.
-            _cancelCountdown();
+    _geometrySub = handle.geometryController.state.listen(
+      (state) {
+        if (!_isCurrentGeneration(generation)) return;
+        final size = state.geometry.videoSize;
+        if (size.width <= 0 || size.height <= 0) return;
+        final ratio = size.width / size.height;
+        if (!ratio.isFinite || (_aspectRatio - ratio).abs() < 0.01) return;
+        setState(() => _aspectRatio = ratio);
+        // The fullscreen and compact-window drivers shape their surfaces from
+        // the picture's size. VOD used to feed them nothing, so the compact
+        // window kept the config's 16:9 and never locked to the video.
+        ref.read(fullscreenDriverProvider).onVideoSize(size.width, size.height);
+        ref.read(pipDriverProvider).onVideoSize(size.width, size.height);
+      },
+      onError: (Object _) {
+        // A geometry stream that dies would freeze the aspect ratio and the
+        // fullscreen/PiP drivers at the last size they saw — the same silent
+        // freeze the room page's own geometry subscription guards against
+        // (the hongguo player's wiring is this page's shape).
+      },
+    );
+    _transportSub = handle.playbackStream.listen(
+      (state) {
+        if (!_isCurrentGeneration(generation)) return;
+        // The position ticks keep coming while the video plays; only the
+        // playing edge may restart the auto-hide clock — a tick-fed timer
+        // would be reset every beat and the bar would never fold.
+        final wasPlaying = _transport?.isPlaying ?? false;
+        setState(() {
+          _transport = state;
+          // A recovered engine keeps playing; the notice belongs to the
+          // failure that stopped it, not to a session that healed. The
+          // playing edge is what says "healed": clearing on every playing
+          // tick would also wipe an action failure (a refused seek, a play
+          // conflict) before the retry alert survives one beat.
+          if (state.isPlaying && wasPlaying != state.isPlaying) _error = null;
+          // A finished part the viewer drags back into plays again: the end
+          // state must unlock, or the rewatch saves nothing (the pending
+          // next-part checkpoint refuses every write, dispose included) and
+          // its own tail moment never comes.
+          if (_finished && state.duration.inMilliseconds > 0) {
+            final total = state.duration.inMilliseconds / 1000;
+            final tail = _tailSeconds ?? total;
+            final rewindLine = tail > 30 ? tail - 30 : total / 2;
+            if (state.position.inMilliseconds / 1000 < rewindLine) {
+              _finished = false;
+              _archiveCompleted = false;
+              _nextPartCheckpointPending = false;
+              // The finished state had armed the auto-advance countdown; the
+              // rewatch cancels it, or it fires mid-rewatch and yanks the
+              // player to the next part against the drag.
+              _cancelCountdown();
+            }
           }
-        }
-      });
-      _syncSubtitle(state.position);
-      _watchTail();
-      if (state.isPlaying && wasPlaying != state.isPlaying) _scheduleHide();
-      if (state.isPlaying && _routeCovered) unawaited(_pauseForRoute(handle));
-      if (_openedGeneration == generation && _openedIdentity != null) _saveProgress();
-    });
+        });
+        _syncSubtitle(state.position);
+        _watchTail();
+        if (state.isPlaying && wasPlaying != state.isPlaying) _scheduleHide();
+        if (state.isPlaying && _routeCovered) unawaited(_pauseForRoute(handle));
+        if (_openedGeneration == generation && _openedIdentity != null) _saveProgress();
+      },
+      onError: (Object _) {
+        // A dead transport stream would strand the chrome on its last state —
+        // the bar and the clock stop moving with no word of why (the room
+        // page's own transport subscription guards the same way; the engine's
+        // errors that matter arrive as adapter events, handled below).
+      },
+    );
     _listenAdapterEvents(handle, generation, 0);
     // The engine's clock follows the new handle: play, pause, seek and rate
     // all reach the timeline through this one binding.
@@ -1319,27 +1335,34 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   }
 
   void _listenAdapterEvents(PlayerHandle handle, int generation, int attempt) {
-    _eventSub = handle.adapterEvents.listen((event) {
-      if (!_isCurrentGeneration(generation) || attempt != _adapterAttempt) return;
-      switch (event) {
-        case final PlayerAdapterErrorEvent error:
-          // Recover from BOTH external audio failures and dead primary video
-          // CDN nodes (403/5xx/mcdn timeout) by stepping through backup CDN
-          // mirrors before downgrading to muxed MP4.
-          if (_dashAudioActive && !_dashAudioFallbackTried) {
-            _dashAudioFallbackPending = true;
-            if (!_opening) unawaited(_fallbackDashAudio(handle, generation));
-          } else {
-            _hideTimer?.cancel();
-            vodLog.warning('playback engine failed', fields: {'bvid': widget.bvid, 'error': error.message});
-            setState(() => _error = t.vod.playerActionFailed);
-          }
-        case PlayerAdapterCompleted():
-          if (_openedGeneration == generation && _openedIdentity != null) unawaited(_handleFinished());
-        default:
-          break;
-      }
-    });
+    _eventSub = handle.adapterEvents.listen(
+      (event) {
+        if (!_isCurrentGeneration(generation) || attempt != _adapterAttempt) return;
+        switch (event) {
+          case final PlayerAdapterErrorEvent error:
+            // Recover from BOTH external audio failures and dead primary video
+            // CDN nodes (403/5xx/mcdn timeout) by stepping through backup CDN
+            // mirrors before downgrading to muxed MP4.
+            if (_dashAudioActive && !_dashAudioFallbackTried) {
+              _dashAudioFallbackPending = true;
+              if (!_opening) unawaited(_fallbackDashAudio(handle, generation));
+            } else {
+              _hideTimer?.cancel();
+              vodLog.warning('playback engine failed', fields: {'bvid': widget.bvid, 'error': error.message});
+              setState(() => _error = t.vod.playerActionFailed);
+            }
+          case PlayerAdapterCompleted():
+            if (_openedGeneration == generation && _openedIdentity != null) unawaited(_handleFinished());
+          default:
+            break;
+        }
+      },
+      onError: (Object _) {
+        // Same rule: an error on the event stream itself must not fall into
+        // the zone unheard and silently stop the page's reactions (the
+        // hongguo player's wiring is this page's shape).
+      },
+    );
   }
 
   /// Reads [cid]'s danmaku track and puts it on the engine's timeline; a part
@@ -2520,11 +2543,14 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
           );
         } else if (item.phase == VodDownloadPhase.failed) {
           // The reason belongs on the toast: "下载失败" with no cause reads as
-          // the app's own confusion, and the row keeps it too.
+          // the app's own confusion, and the row keeps it too. The mapped
+          // word is the toast's sentence; the raw line stays on the row's
+          // details (the queue stores `'$error'` for a failure the mapping
+          // does not know — a whole exception must not read as a sentence).
           showDsToast(
             context: context,
             title: t.settings.downloadStatusFailed,
-            description: item.error,
+            description: downloadFailureText(item.error),
             status: DsStatus.danger,
           );
         }
@@ -2886,6 +2912,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                       const Spacer(),
                       DsTooltip(
                         message: t.common.previewCollapseList,
+                        excludeFromSemantics: true,
                         child: DsButton.icon(
                           variant: DsButtonVariant.ghost,
                           size: DsSize.sm,
@@ -5060,6 +5087,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                   if (writable && detail.aid > 0 && liked == null && !likeLoading)
                     DsTooltip(
                       message: t.common.retry,
+                      excludeFromSemantics: true,
                       child: DsButton.icon(
                         variant: DsButtonVariant.secondary,
                         size: DsSize.sm,

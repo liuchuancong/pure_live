@@ -60,6 +60,7 @@ final class VodCardPreviewPage extends ConsumerWidget {
       // than the list of switches, and asks before it acts.
       barTrailing: DsTooltip(
         message: t.settings.roomCardResetCurrent,
+        excludeFromSemantics: true,
         child: DsButton.icon(
           variant: DsButtonVariant.ghost,
           icon: const DsIcon(DsIcons.rotateCcw),

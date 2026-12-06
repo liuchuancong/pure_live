@@ -462,26 +462,41 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     _transportSub = null;
     _geometrySub = null;
     _aspectRatio = 16 / 9;
-    _transportSub = handle.playbackStream.listen((state) {
-      if (!mounted) return;
-      // The position ticks keep coming while the video plays; only the
-      // playing edge may restart the auto-hide clock — a tick-fed timer
-      // would be reset every beat and the bar would never fold.
-      final wasPlaying = _transport?.isPlaying ?? false;
-      setState(() => _transport = state);
-      if (state.isPlaying && wasPlaying != state.isPlaying) _scheduleHide();
-      if (state.isPlaying && _routeCovered) unawaited(_pauseForRoute(handle));
-    });
-    _geometrySub = handle.geometryController.state.listen((state) {
-      if (!mounted || !identical(_handle, handle)) return;
-      final size = state.geometry.videoSize;
-      if (size.width <= 0 || size.height <= 0) return;
-      final ratio = size.width / size.height;
-      if (!ratio.isFinite || (_aspectRatio - ratio).abs() < 0.01) return;
-      setState(() => _aspectRatio = ratio);
-      ref.read(fullscreenDriverProvider).onVideoSize(size.width, size.height);
-      ref.read(pipDriverProvider).onVideoSize(size.width, size.height);
-    });
+    _transportSub = handle.playbackStream.listen(
+      (state) {
+        if (!mounted) return;
+        // The position ticks keep coming while the video plays; only the
+        // playing edge may restart the auto-hide clock — a tick-fed timer
+        // would be reset every beat and the bar would never fold.
+        final wasPlaying = _transport?.isPlaying ?? false;
+        setState(() => _transport = state);
+        if (state.isPlaying && wasPlaying != state.isPlaying) _scheduleHide();
+        if (state.isPlaying && _routeCovered) unawaited(_pauseForRoute(handle));
+      },
+      onError: (Object _) {
+        // A dead transport stream would strand the chrome on its last state —
+        // the bar and the clock stop moving with no word of why (the hongguo
+        // player's wiring is this page's shape; the engine's errors that
+        // matter arrive as adapter events, handled elsewhere).
+      },
+    );
+    _geometrySub = handle.geometryController.state.listen(
+      (state) {
+        if (!mounted || !identical(_handle, handle)) return;
+        final size = state.geometry.videoSize;
+        if (size.width <= 0 || size.height <= 0) return;
+        final ratio = size.width / size.height;
+        if (!ratio.isFinite || (_aspectRatio - ratio).abs() < 0.01) return;
+        setState(() => _aspectRatio = ratio);
+        ref.read(fullscreenDriverProvider).onVideoSize(size.width, size.height);
+        ref.read(pipDriverProvider).onVideoSize(size.width, size.height);
+      },
+      onError: (Object _) {
+        // A geometry stream that dies would freeze the aspect ratio and the
+        // fullscreen/PiP drivers at the last size they saw — the same silent
+        // freeze the room page's own geometry subscription guards against.
+      },
+    );
   }
 
   void _retry() {
@@ -648,7 +663,15 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
       _sleepStopped = false;
       if (mounted) setState(() {});
     }
-    await controller.togglePlayPause();
+    try {
+      await controller.togglePlayPause();
+    } on Object {
+      // The most-pressed verb on the page rides `unawaited` from the
+      // keyboard, the double-tap and the bar: an engine refusal (a handle
+      // being released under the press) must answer through the transport's
+      // own state, not as an unhandled zone error (the iptv play page's
+      // `_retry` keeps the same net).
+    }
   }
 
   Future<void> _step(int seconds) async {
@@ -2038,20 +2061,28 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
               return Row(
                 spacing: DsSpace.s8,
                 children: [
-                  PlayerCapsuleHead(
-                    title: detail?.video.title ?? t.common.moduleHuya,
-                    // A cold start at this route has nothing to pop (the
-                    // room page's own rule): the back still has to leave.
-                    onBack: () {
-                      _wake();
-                      if (Navigator.of(context).canPop()) {
-                        Navigator.of(context).pop();
-                      } else {
-                        context.go(RouteNames.popular);
-                      }
-                    },
+                  // The capsule folds before the row overflows: between the
+                  // compact cutoff and the capsule's own 420 cap plus the
+                  // cluster's width, a long title can outrun the strip — the
+                  // season page's head keeps the same guard.
+                  Expanded(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: PlayerCapsuleHead(
+                        title: detail?.video.title ?? t.common.moduleHuya,
+                        // A cold start at this route has nothing to pop (the
+                        // room page's own rule): the back still has to leave.
+                        onBack: () {
+                          _wake();
+                          if (Navigator.of(context).canPop()) {
+                            Navigator.of(context).pop();
+                          } else {
+                            context.go(RouteNames.popular);
+                          }
+                        },
+                      ),
+                    ),
                   ),
-                  const Spacer(),
                   clusterPill,
                 ],
               );
@@ -2813,6 +2844,7 @@ final class _ColumnDoor extends StatelessWidget {
       end: 0,
       child: DsTooltip(
         message: t.huya.infoColumnShow,
+        excludeFromSemantics: true,
         // Pressable, not a bare tap detector: after the viewer closes the
         // column with the focusable bar button, the remote and the Tab key
         // have to reach this door again — a door a keyboard cannot open

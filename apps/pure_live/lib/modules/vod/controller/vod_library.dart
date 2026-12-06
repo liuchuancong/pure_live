@@ -70,25 +70,38 @@ final class VodSavedVideo {
     duration: durationSeconds == null ? null : Duration(milliseconds: (durationSeconds! * 1000).round()),
   );
 
-  /// Reads a stored entry; null when it is damaged.
+  /// Reads a stored entry; null when it is damaged. A wrong-typed field is
+  /// this row's fault, not the file's: the row is skipped and the rest of
+  /// the shelf survives (a throw here would empty the whole shelf through
+  /// the read's catch-all — the history parse below keeps the same gate).
   static VodSavedVideo? fromJson(Object? json) {
     if (json is! Map) return null;
     final bvid = json['bvid'];
     final title = json['title'];
+    final updatedAt = json['updatedAt'];
+    final duration = json['durationSeconds'];
     if (bvid is! String || bvid.isEmpty || title is! String) return null;
-    final updatedAt = (json['updatedAt'] as num?)?.toInt();
+    // Numbers that decode but cannot build: a `1e999` restorable from a
+    // backup is an infinity, a `1e308` overflows its millisecond product,
+    // and a stamp beyond DateTime's ±100-million-day span throws at the
+    // constructor — any of them escaping the row would empty the whole
+    // shelf (the iptv reminders' read keeps the same bounds).
+    final durationSeconds = duration is num && duration.isFinite && (duration * 1000).isFinite
+        ? duration.toDouble()
+        : null;
+    final stamp = updatedAt is num && updatedAt.isFinite
+        ? updatedAt.toInt().clamp(-8640000000000000, 8640000000000000)
+        : 0;
     return VodSavedVideo(
       bvid: bvid,
       title: title,
       coverUrl: json['coverUrl'] is String ? json['coverUrl'] as String : null,
       uploader: json['uploader'] is String ? json['uploader'] as String : null,
-      durationSeconds: (json['durationSeconds'] as num?)?.toDouble(),
+      durationSeconds: durationSeconds,
       // A stamp the record lost reads as the epoch, not as now: the list
       // sorts latest-first, and `now` would parade a corrupt entry at the
       // head as though it were watched this moment.
-      updatedAt: updatedAt == null
-          ? DateTime.fromMillisecondsSinceEpoch(0)
-          : DateTime.fromMillisecondsSinceEpoch(updatedAt),
+      updatedAt: DateTime.fromMillisecondsSinceEpoch(stamp),
     );
   }
 
@@ -737,7 +750,11 @@ final class VodSeasonProgressController extends Notifier<List<VodSeasonProgress>
       return const [];
     }
     entries.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-    return entries;
+    // The cap is the shelf's invariant, not just a write-side prune: a
+    // backup restored straight into the store can carry more, and the
+    // newest-first sort says which to keep (the history read below keeps
+    // the same gate).
+    return entries.length > kVodSeasonProgressLimit ? entries.sublist(0, kVodSeasonProgressLimit) : entries;
   }
 
   static VodSeasonProgress? _parse(String key, Object? value) {

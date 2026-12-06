@@ -177,6 +177,7 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
   /// of, named by [label].
   Widget _drop(String label, Future<void> Function() onRemove) => DsTooltip(
     message: label,
+    excludeFromSemantics: true,
     child: DsButton.icon(
       variant: DsButtonVariant.secondary,
       size: DsSize.sm,

@@ -164,6 +164,7 @@ final class VodRailDoor extends StatelessWidget {
       end: 0,
       child: DsTooltip(
         message: label,
+        excludeFromSemantics: true,
         child: DsPressable(
           onPressed: onOpen,
           focusNode: focusNode,
@@ -388,7 +389,10 @@ final class _VodVideoCardState extends ConsumerState<VodVideoCard> with CoverPre
         padding: EdgeInsets.zero,
         hovered: DsCardStyle(
           background: colors.hover,
-          shadows: const [DsShadow(color: Color(0x28000000), blur: DsSpace.s20, offset: Offset(0, DsSpace.s6))],
+          // The lift reads its ink from the theme's own overlay token, the
+          // way the bilimusic playlist's cards do — a constant black is a
+          // light-theme answer hanging under a dark card.
+          shadows: [DsShadow(color: colors.overlay, blur: DsSpace.s20, offset: const Offset(0, DsSpace.s6))],
         ),
       ),
       child: ClipRRect(
@@ -724,7 +728,10 @@ final class _VodSeasonCardState extends ConsumerState<VodSeasonCard> with CoverP
         padding: EdgeInsets.zero,
         hovered: DsCardStyle(
           background: colors.hover,
-          shadows: const [DsShadow(color: Color(0x28000000), blur: DsSpace.s20, offset: Offset(0, DsSpace.s6))],
+          // The lift reads its ink from the theme's own overlay token, the
+          // way the bilimusic playlist's cards do — a constant black is a
+          // light-theme answer hanging under a dark card.
+          shadows: [DsShadow(color: colors.overlay, blur: DsSpace.s20, offset: const Offset(0, DsSpace.s6))],
         ),
       ),
       child: ClipRRect(

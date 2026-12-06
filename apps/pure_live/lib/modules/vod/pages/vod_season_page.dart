@@ -1592,45 +1592,61 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
 
   void _bind(PlayerHandle handle, int generation) {
     _clearTransportSubscriptions();
-    _geometrySub = handle.geometryController.state.listen((state) {
-      if (!_isCurrentGeneration(generation)) return;
-      final size = state.geometry.videoSize;
-      if (size.width <= 0 || size.height <= 0) return;
-      final ratio = size.width / size.height;
-      if (!ratio.isFinite || (_aspectRatio - ratio).abs() < 0.01) return;
-      setState(() => _aspectRatio = ratio.clamp(0.5, 2.4));
-      ref.read(fullscreenDriverProvider).onVideoSize(size.width, size.height);
-      ref.read(pipDriverProvider).onVideoSize(size.width, size.height);
-    });
-    _transportSub = handle.playbackStream.listen((state) {
-      if (!_isCurrentGeneration(generation)) return;
-      // A viewer who re-engages after the finish — rewinding to rewatch the
-      // ending, or hitting play — has answered the countdown's question:
-      // the step forward stands down and the episode is watchable to its
-      // end again.
-      final duration = state.duration;
-      final reengaged =
-          state.isPlaying && duration > Duration.zero && state.position + const Duration(seconds: 15) < duration;
-      if (reengaged && (_countdown > 0 || _finished)) {
-        _cancelCountdown();
-        // Rewatching stands the whole finish down — including the season
-        // completion (whose mark would otherwise keep the series off the
-        // continue card through an unfinished rewatch) and the next
-        // episode's stamp, whose episode the viewer is not going to.
-        _nextEpisodeCheckpointPending = false;
-        _seasonCompleted = false;
-        setState(() => _finished = false);
-      }
-      setState(() {
-        _transport = state;
-        if (state.isPlaying) _error = null;
-      });
-      if (state.isPlaying) {
-        _scheduleHide();
-        if (_routeCovered) unawaited(_pauseForRoute(handle));
-      }
-      if (_openedGeneration == generation && _openedIdentity != null) _savePosition();
-    });
+    _geometrySub = handle.geometryController.state.listen(
+      (state) {
+        if (!_isCurrentGeneration(generation)) return;
+        final size = state.geometry.videoSize;
+        if (size.width <= 0 || size.height <= 0) return;
+        final ratio = size.width / size.height;
+        if (!ratio.isFinite || (_aspectRatio - ratio).abs() < 0.01) return;
+        setState(() => _aspectRatio = ratio.clamp(0.5, 2.4));
+        ref.read(fullscreenDriverProvider).onVideoSize(size.width, size.height);
+        ref.read(pipDriverProvider).onVideoSize(size.width, size.height);
+      },
+      onError: (Object _) {
+        // A geometry stream that dies would freeze the aspect ratio and the
+        // fullscreen/PiP drivers at the last size they saw — the same silent
+        // freeze the room page's own geometry subscription guards against
+        // (the hongguo player's wiring is this page's shape).
+      },
+    );
+    _transportSub = handle.playbackStream.listen(
+      (state) {
+        if (!_isCurrentGeneration(generation)) return;
+        // A viewer who re-engages after the finish — rewinding to rewatch the
+        // ending, or hitting play — has answered the countdown's question:
+        // the step forward stands down and the episode is watchable to its
+        // end again.
+        final duration = state.duration;
+        final reengaged =
+            state.isPlaying && duration > Duration.zero && state.position + const Duration(seconds: 15) < duration;
+        if (reengaged && (_countdown > 0 || _finished)) {
+          _cancelCountdown();
+          // Rewatching stands the whole finish down — including the season
+          // completion (whose mark would otherwise keep the series off the
+          // continue card through an unfinished rewatch) and the next
+          // episode's stamp, whose episode the viewer is not going to.
+          _nextEpisodeCheckpointPending = false;
+          _seasonCompleted = false;
+          setState(() => _finished = false);
+        }
+        setState(() {
+          _transport = state;
+          if (state.isPlaying) _error = null;
+        });
+        if (state.isPlaying) {
+          _scheduleHide();
+          if (_routeCovered) unawaited(_pauseForRoute(handle));
+        }
+        if (_openedGeneration == generation && _openedIdentity != null) _savePosition();
+      },
+      onError: (Object _) {
+        // A dead transport stream would strand the chrome on its last state —
+        // the bar and the clock stop moving with no word of why (the room
+        // page's own transport subscription guards the same way; the engine's
+        // errors that matter arrive as adapter events, handled below).
+      },
+    );
     // The station's own events, not positions the page guesses at: the end
     // of an episode is what the finish action waits for, and a failed one
     // says so on the picture instead of spinning forever.
@@ -1644,28 +1660,35 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   }
 
   void _listenAdapterEvents(PlayerHandle handle, int generation, int attempt) {
-    _eventSub = handle.adapterEvents.listen((event) {
-      if (!_isCurrentGeneration(generation) || attempt != _adapterAttempt) return;
-      switch (event) {
-        case final PlayerAdapterErrorEvent error:
-          if (_dashAudioActive && !_dashAudioFallbackTried) {
-            _dashAudioFallbackPending = true;
-            if (!_opening) unawaited(_fallbackDashAudio(handle, generation));
-          } else {
-            // The engine's words are diagnostics, not copy: the page's own
-            // words stand in the bar while the log keeps the detail.
-            vodSeasonLog.warning(
-              'playback engine failed',
-              fields: {'seasonId': '${widget.seasonId}', 'error': error.message},
-            );
-            setState(() => _error = t.vod.playerActionFailed);
-          }
-        case PlayerAdapterCompleted():
-          if (_openedGeneration == generation && _openedIdentity != null) unawaited(_handleFinished());
-        default:
-          break;
-      }
-    });
+    _eventSub = handle.adapterEvents.listen(
+      (event) {
+        if (!_isCurrentGeneration(generation) || attempt != _adapterAttempt) return;
+        switch (event) {
+          case final PlayerAdapterErrorEvent error:
+            if (_dashAudioActive && !_dashAudioFallbackTried) {
+              _dashAudioFallbackPending = true;
+              if (!_opening) unawaited(_fallbackDashAudio(handle, generation));
+            } else {
+              // The engine's words are diagnostics, not copy: the page's own
+              // words stand in the bar while the log keeps the detail.
+              vodSeasonLog.warning(
+                'playback engine failed',
+                fields: {'seasonId': '${widget.seasonId}', 'error': error.message},
+              );
+              setState(() => _error = t.vod.playerActionFailed);
+            }
+          case PlayerAdapterCompleted():
+            if (_openedGeneration == generation && _openedIdentity != null) unawaited(_handleFinished());
+          default:
+            break;
+        }
+      },
+      onError: (Object _) {
+        // Same rule: an error on the event stream itself must not fall into
+        // the zone unheard and silently stop the page's reactions (the
+        // hongguo player's wiring is this page's shape).
+      },
+    );
   }
 
   /// The episode's live download row, projected to the fields the picture's
@@ -2573,6 +2596,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
                       const Spacer(),
                       DsTooltip(
                         message: t.common.previewCollapseList,
+                        excludeFromSemantics: true,
                         child: DsButton.icon(
                           variant: DsButtonVariant.ghost,
                           size: DsSize.sm,
@@ -3444,6 +3468,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
           ),
           DsTooltip(
             message: t.player.downloadPause,
+            excludeFromSemantics: true,
             child: DsButton.icon(
               variant: DsButtonVariant.ghost,
               size: DsSize.sm,
@@ -3911,6 +3936,7 @@ final class _SeasonHead extends StatelessWidget {
                       ),
                       DsTooltip(
                         message: t.vod.share,
+                        excludeFromSemantics: true,
                         child: DsButton.icon(
                           variant: DsButtonVariant.ghost,
                           size: DsSize.sm,
@@ -4081,6 +4107,7 @@ final class _EpisodesSectionState extends ConsumerState<_EpisodesSection> {
               if (groups > 1) ...[
                 DsTooltip(
                   message: t.vod.episodesPrevious,
+                  excludeFromSemantics: true,
                   child: DsButton.icon(
                     icon: const DsIcon(DsIcons.chevronLeft),
                     semanticLabel: t.vod.episodesPrevious,
@@ -4091,6 +4118,7 @@ final class _EpisodesSectionState extends ConsumerState<_EpisodesSection> {
                 ),
                 DsTooltip(
                   message: t.vod.episodesNext,
+                  excludeFromSemantics: true,
                   child: DsButton.icon(
                     icon: const DsIcon(DsIcons.chevronRight),
                     semanticLabel: t.vod.episodesNext,

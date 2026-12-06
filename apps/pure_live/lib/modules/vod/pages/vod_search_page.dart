@@ -290,6 +290,7 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
                           return compact
                               ? DsTooltip(
                                   message: t.vod.search,
+                                  excludeFromSemantics: true,
                                   child: DsButton.icon(
                                     variant: DsButtonVariant.secondary,
                                     size: DsSize.sm,
@@ -310,6 +311,7 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
                         const SizedBox(width: DsSpace.s8),
                         DsTooltip(
                           message: t.vod.searchFilterTitle,
+                          excludeFromSemantics: true,
                           child: DsButton.icon(
                             variant: _filtered ? DsButtonVariant.tinted : DsButtonVariant.ghost,
                             size: DsSize.sm,
@@ -739,6 +741,7 @@ final class _SearchIdleHistory extends ConsumerWidget {
                             ),
                             DsTooltip(
                               message: t.vod.searchHistoryRemove(word: word),
+                              excludeFromSemantics: true,
                               child: DsButton.icon(
                                 variant: DsButtonVariant.ghost,
                                 size: DsSize.sm,

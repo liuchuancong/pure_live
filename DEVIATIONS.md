@@ -1131,3 +1131,25 @@
    - 位置：`apps/pure_live/lib/modules/live/recorder/engine/recording_chat_writer.dart:87-88`（`count => _entries.length`，注释却宣称 written）与 recorder_engine.dart:335（"How many chat lines the take has written"）。
    - 现象：flush 失败只按第 1 次/每第 10 次记日志，close 的最终 flush 若抛出条目丢失但计数不减；全仓 grep 确认无页面消费此 API，一旦被卡片采用即成「谎报」。
    - 未自动修改的原因：改暴露 `_flushed` 是 API 语义修正，但无现消费者、无现行危害，留该 API 接入 UI 时一并修正（避免为休眠代码单独开批）。
+
+## 2026-12-06 轮次 D（第十三循环：vod / huya）新增
+
+1. **共享 `detail_hero.dart` 大图 `Image` 无 errorBuilder（封面 URL 失效破图，修复点在共享层）**
+   - 位置：`apps/pure_live/lib/shared/widgets/detail_hero.dart:55`（`Image(image: coverImage!, fit: BoxFit.cover)` 无 errorBuilder）。
+   - 现象：vod_video_page / vod_season_page 等消费方传入的封面 URL 签名过期或 404 时，大图位抛 FlutterError、背景板空白。模块侧同图（chrome 预览泡）本轮已补同款兜底。
+   - 未自动修改的原因：文件在 lib/shared 层，属 F 轮公共组件射程；由共享件内补 `errorBuilder` 返回透明/占位一处修复全部消费方（`DsAvatar` 内置兜底为同族先例）。
+
+2. **`archive_player_page.dart` 非 compact 顶条 `PlayerCapsuleHead` 未包弹性（长标题窄带溢出，同病孪生）**
+   - 位置：`apps/pure_live/lib/modules/live/archive/pages/archive_player_page.dart:1887`。
+   - 现象：与本轮 huya_video_player_page:2061 同型——胶囊自体 ConstrainedBox 420 非 flex 子件，条带宽落 420–cluster 窄带且标题够长时 RenderFlex overflow；本轮已修 huya 侧（Expanded+Align，season 页守卫形）。
+   - 未自动修改的原因：文件属 live 模块 C 轮射程，留 C 轮照同款守卫形修。
+
+3. **共享 `inline_filter_bar.dart` 清除钮 DsTooltip 同串缺 `excludeFromSemantics`（读屏双读孪生）**
+   - 位置：`apps/pure_live/lib/shared/widgets/inline_filter_bar.dart:74-79`。
+   - 现象：与本轮 vod/huya 侧 20 处同型的仓级欠账最后一处共享件实例（全仓 DsTooltip+semanticLabel 同串模式约 151 处、已带标志 62+本轮 20 处）。
+   - 未自动修改的原因：文件在 lib/shared 层，属 F 轮公共组件射程；room_card_menu:52 先例一处一行。
+
+4. **vod+huya 下载设置 setter 族 `catchError((_) => false)` 双吞无日志（十二处低价值偏好静默丢失，观察项）**
+   - 位置：`apps/pure_live/lib/modules/vod/controller/vod_downloads.dart`（:246/:286/:317/:354/:388 五处）与 `vod_playback_settings.dart:267-353`（七 setter+reset）；huya 侧同族。
+   - 现象：设置项写盘失败只回 false 无日志，用户丢失的只是一个开关偏好；本轮已为更高价值的下载队列 `_persist` 补 appLog（vod+huya 孪生同修）。
+   - 未自动修改的原因：逐处补日志是 12+ 个一行的噪音批，价值低；若仓级统一「偏好写盘失败至少出声」口径，建议照 recording_settings._write 的单点 `_write` 形状重构后一处补网，留人工裁决。

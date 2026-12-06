@@ -238,6 +238,7 @@ final class _HomeViewState extends ConsumerState<_HomeView> {
 
     final refresh = DsTooltip(
       message: t.common.refresh,
+      excludeFromSemantics: true,
       child: DsButton.icon(
         variant: DsButtonVariant.secondary,
         size: DsSize.sm,
@@ -443,6 +444,7 @@ final class _ChannelsView extends ConsumerWidget {
     ].join(' · ');
     final refresh = DsTooltip(
       message: t.common.refresh,
+      excludeFromSemantics: true,
       child: DsButton.icon(
         variant: DsButtonVariant.secondary,
         size: DsSize.sm,
@@ -603,6 +605,7 @@ final class _RankView extends ConsumerWidget {
     }
     final refresh = DsTooltip(
       message: t.common.refresh,
+      excludeFromSemantics: true,
       child: DsButton.icon(
         variant: DsButtonVariant.secondary,
         size: DsSize.sm,

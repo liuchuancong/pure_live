@@ -97,6 +97,7 @@ final class VodFeedToolbar extends ConsumerWidget {
           // wide state's ChromeIconButton hover word is not there for it.
           DsTooltip(
             message: t.vod.refresh,
+            excludeFromSemantics: true,
             child: DsButton.icon(
               variant: DsButtonVariant.secondary,
               size: DsSize.sm,

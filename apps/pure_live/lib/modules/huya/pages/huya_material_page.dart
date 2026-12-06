@@ -136,6 +136,7 @@ final class _HuyaMaterialPageState extends ConsumerState<HuyaMaterialPage> {
                     const SizedBox(width: DsSpace.s8),
                     DsTooltip(
                       message: t.common.retry,
+                      excludeFromSemantics: true,
                       child: DsButton.icon(
                         variant: DsButtonVariant.secondary,
                         size: DsSize.sm,

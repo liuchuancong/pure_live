@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:live_vod/live_vod.dart' show HuyaVideoApi, HuyaVideoDetail, HuyaVideoQuality, VodFailure;
 import 'package:path/path.dart' as p;
+import 'package:pure_live/app/logging/app_log.dart' show appLog;
 import 'package:pure_live/app/providers/boot/storage_providers.dart' show appPathsProvider;
 import 'package:pure_live/modules/huya/controller/huya_video.dart' show huyaVideoApiProvider;
 import 'package:pure_live/modules/vod/controller/vod_download.dart' show freeDownloadFile, vodDownloadFileName;
@@ -695,8 +696,11 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
   Future<void> _persist() async {
     try {
       await StoragePrefs.setString(kHuyaDownloadsKey, jsonEncode([for (final item in _items) item.toJson()]));
-    } on Object {
-      // A preference; a closed store loses it.
+    } on Object catch (error) {
+      // A preference; a closed store loses it — but the queue is the
+      // viewer's download history, so the loss at least speaks (the vod
+      // queue's persist keeps the same line).
+      appLog.forCategory('huya.downloads').warning('the download queue failed to persist', fields: {'error': '$error'});
     }
   }
 
@@ -751,12 +755,23 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
       if (raw == null || raw.isEmpty) return const [];
       final json = jsonDecode(raw);
       if (json is! List) return const [];
-      return [
-        for (final entry in json)
-          if (entry is Map) HuyaDownloadItem.fromJson(entry.cast<String, Object?>()),
-      ];
+      return [for (final entry in json) ?_parseRow(entry)];
     } on Object {
       return const [];
+    }
+  }
+
+  /// A wrong-typed field is this row's fault, not the file's: the row is
+  /// skipped and the rest of the queue survives. Letting a row's throw
+  /// reach the read's catch-all would read the whole queue as empty — and
+  /// the next persist would write that emptiness back over the store (the
+  /// vod queue's read keeps the same gate).
+  static HuyaDownloadItem? _parseRow(Object? entry) {
+    if (entry is! Map) return null;
+    try {
+      return HuyaDownloadItem.fromJson(entry.cast<String, Object?>());
+    } on Object {
+      return null;
     }
   }
 }

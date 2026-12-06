@@ -579,10 +579,13 @@ final class VodSearchHistoryController extends Notifier<List<String>> {
       if (raw == null || raw.isEmpty) return const [];
       final json = jsonDecode(raw);
       if (json is! List) return const [];
+      // The limit is the list's invariant, not just a write-side trim: a
+      // backup restored straight into the store can carry more, and the
+      // writer's order says which to keep.
       return [
         for (final entry in json)
           if (entry is String && entry.trim().isNotEmpty) entry,
-      ];
+      ].take(kVodSearchHistoryLimit).toList(growable: false);
     } on Object {
       return const [];
     }
