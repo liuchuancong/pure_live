@@ -233,7 +233,7 @@ final class LiveAlertWatchFile {
   static int _serial = 0;
 
   /// Isolate-wide, not per instance: callers build a fresh store per write
-  /// (`LiveAlertsState._watchFile`), so an instance field would queue
+  /// (`_LiveAlertWatcherState._watchFile`), so an instance field would queue
   /// nothing — the checker and the refresh listener would write beside each
   /// other and the last rename would win, a stale coverage outliving the
   /// newer one. Each isolate the check runs in (the app's and the

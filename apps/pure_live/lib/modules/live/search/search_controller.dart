@@ -135,6 +135,10 @@ final class SearchController extends Notifier<SearchState> {
     _searchCancel.cancel();
     _searchCancel = CancelToken();
     _resetWalks();
+    // The failure set and the anchor rooms belong to the old scope's word,
+    // not to the blank state this rebuild lays down (the same rule the
+    // blank [search] keeps; the next ask re-clears and refills them).
+    _resetFindings();
     // The notifier going away ends whatever this scope's search still had
     // in flight — through the field, not the build's own token: `_load`
     // swaps `_searchCancel` for every ask, and the tear-off would only
@@ -209,6 +213,10 @@ final class SearchController extends Notifier<SearchState> {
     final word = query.trim();
     if (word.isEmpty) {
       _searchGeneration++;
+      // The blank reset lays a state whose suggestions are empty: a suggest
+      // still in the air for the replaced word must not land its answer
+      // here (the replace path's own rule).
+      _suggestGeneration++;
       _searchCancel.cancel();
       _resetWalks();
       _resetFindings();
@@ -239,7 +247,7 @@ final class SearchController extends Notifier<SearchState> {
     }
     if (state.query.isEmpty || page < 1 || pageSize < 1 || state.loading) return;
     final target = page * pageSize;
-    if (state.rooms.length >= target || !state.hasMore) return;
+    if (_heldHits() >= target || !state.hasMore) return;
     final token = ++_ensureToken;
     late final Future<void> task;
     task = _fillTo(token, target).whenComplete(() {
@@ -249,18 +257,28 @@ final class SearchController extends Notifier<SearchState> {
     await task;
   }
 
+  /// The hits the state holds for its own target: the ensure-walk measures
+  /// whatever list the asked target lays down, not the rooms alone — an
+  /// anchors or areas ask would otherwise walk server pages no held list
+  /// ever satisfies, burning the walk's cap on answers it cannot count.
+  int _heldHits() => switch (state.target) {
+    LiveSearchTarget.rooms => state.rooms.length,
+    LiveSearchTarget.anchors => state.anchors.length,
+    LiveSearchTarget.areas => state.areas.length,
+  };
+
   /// Appends server pages until [target] hits are held, the walk ends, or
   /// twenty pages were asked. The page size stays the search's own window;
   /// the caller measures its display pages over the result.
   Future<void> _fillTo(int token, int target) async {
     var requests = 0;
-    while (state.rooms.length < target && state.hasMore && requests < 20) {
+    while (_heldHits() < target && state.hasMore && requests < 20) {
       if (token != _ensureToken) return;
-      final before = state.rooms.length;
+      final before = _heldHits();
       await _load(query: state.query, target: state.target, page: state.nextPage);
       if (token != _ensureToken) return;
       requests++;
-      if (state.rooms.length == before && !state.hasMore) break;
+      if (_heldHits() == before && !state.hasMore) break;
     }
   }
 
@@ -286,6 +304,11 @@ final class SearchController extends Notifier<SearchState> {
     _ensureToken++;
     unawaited(_rememberTarget(target));
     if (state.query.isEmpty) {
+      // The same invalidations the blank [search] lays down: a suggest (or
+      // ask) still in the air must not land its answer on the fresh blank
+      // state.
+      _searchGeneration++;
+      _suggestGeneration++;
       _resetWalks();
       _resetFindings();
       state = _initial(target);

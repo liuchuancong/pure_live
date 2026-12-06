@@ -483,20 +483,29 @@ final class _GridTileState extends State<_GridTile> with CoverPreviewDwell<_Grid
                     PositionedDirectional(
                       top: DsSpace.s8,
                       end: DsSpace.s8,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: DsSpace.s6,
-                        children: [
-                          // The heart is the followed state, not an offer:
-                          // an unfollowed room says nothing here. It arrives
-                          // with attention; the state pill holds the corner
-                          // so the resident piece never moves.
-                          if (widget.removeButton != null)
-                            _reveal(widget.removeButton!)
-                          else if (widget.followed && widget.showFollowState)
-                            _reveal(_FollowButton(onPressed: widget.onFollow)),
-                          if (widget.showsState) pill,
-                        ],
+                      // Capped like the platform mark across the corner: at a
+                      // large text scale the caption pill grows past the room
+                      // left of the mark and would paint over it — a Stack
+                      // child is never negotiated, so the corner bounds
+                      // itself and the pill (the flexible piece) shrinks on
+                      // its own ellipsis; the heart stays whole.
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: width * 0.4),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: DsSpace.s6,
+                          children: [
+                            // The heart is the followed state, not an offer:
+                            // an unfollowed room says nothing here. It arrives
+                            // with attention; the state pill holds the corner
+                            // so the resident piece never moves.
+                            if (widget.removeButton != null)
+                              _reveal(widget.removeButton!)
+                            else if (widget.followed && widget.showFollowState)
+                              _reveal(_FollowButton(onPressed: widget.onFollow)),
+                            if (widget.showsState) Flexible(child: pill),
+                          ],
+                        ),
                       ),
                     ),
                     if (showsType || showsAudience || widget.cornerNote != null)
@@ -913,7 +922,10 @@ final class _StatePill extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = DsTheme.of(context);
     return DsBadge(
-      label: Text(text),
+      // One line with an ellipsis: the pill sits over covers and beside
+      // list meta at a caption's text scale, and the cover corner caps it —
+      // a wrapped label there would stack rows over the picture.
+      label: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis),
       dot: false,
       style: DsBadgeStyle(
         padding: const EdgeInsets.symmetric(horizontal: DsSpace.s6),

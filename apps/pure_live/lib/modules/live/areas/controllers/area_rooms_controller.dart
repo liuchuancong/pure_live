@@ -165,7 +165,13 @@ final class AreaRoomsController extends Notifier<AreaRoomsState?> {
     );
     final rooms = <LiveRoom>[];
     final seen = <String>{};
-    state = _with(current, loading: true, clearError: true, page: 1);
+    // The parked page stays through the loading write: a failure keeps the
+    // old rooms (below), and their slice must still answer to the page the
+    // viewer was reading — resetting now would flip the wide pager to 1 and
+    // silently re-cut the cards under a deep viewer on a failed refresh
+    // (the success write lays page 1 down itself, the popular feed's own
+    // refresh shape).
+    state = _with(current, loading: true, clearError: true);
     final failure = await _collect(
       walk: walk,
       rooms: rooms,

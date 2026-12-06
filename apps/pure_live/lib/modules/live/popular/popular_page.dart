@@ -126,6 +126,13 @@ final class _PopularPageState extends ConsumerState<PopularPage> with WidgetsBin
             // The state's own mounted: the microtask lands after the frame, and a
             // page already gone has nothing left to sync.
             if (!mounted) return;
+            // An inline search owns the surface while it is up: the browse
+            // feed is unmounted, so the refresh's head jump below would
+            // never land and the exit would restore the stored deep offset
+            // over a restarted page-1 catalogue (the jump's own comment).
+            // Skipping costs nothing — the next resume taken on the browse
+            // face, or the viewer's own refresh, covers the gap.
+            if (ref.read(popularInlineSearchProvider) != null) return;
             unawaited(_refreshPlatform(ref.read(popularSiteProvider)));
           }),
         );

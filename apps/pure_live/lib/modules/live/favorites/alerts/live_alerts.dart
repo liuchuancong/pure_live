@@ -8,7 +8,8 @@ import 'package:path/path.dart' as p;
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
-import 'package:pure_live/modules/live/favorites/alerts/live_alert_background.dart' show scheduleLiveAlertCheck;
+import 'package:pure_live/modules/live/favorites/alerts/live_alert_background.dart'
+    show kLiveAlertPostTimeout, scheduleLiveAlertCheck;
 import 'package:pure_live/modules/live/favorites/alerts/live_alert_events.dart'
     show LiveAlertObserver, liveAlertObserver;
 import 'package:pure_live/modules/live/favorites/alerts/live_alert_watch.dart'
@@ -369,14 +370,15 @@ final class _LiveAlertWatcherState extends ConsumerState<LiveAlertWatcher> with 
   /// Lays the shared state down: the covered follows, what the tracker has
   /// seen, and the words. The background check skips while this file says
   /// the app is current, and merges what it learns into what is here. A
-  /// failed write stays silent — the file is a courtesy to the frozen app,
-  /// and the background check's next pass repairs what is missed.
+  /// failed write is the file's own logged refusal, not this catch's — the
+  /// file is a courtesy to the frozen app, and the background check's next
+  /// pass repairs what is missed.
   Future<void> _writeWatch({required List<LiveRoom> covered}) async {
     try {
       await _writeWatchNow(covered: covered);
     } on Object {
-      // The read-only steps before the write (a provider read, the paths)
-      // can throw; the file itself already swallows its own failures.
+      // Covers only the read-only steps before the write (a provider read,
+      // the paths); the write itself logs its refusal (the file's own rule).
     }
   }
 
@@ -469,7 +471,11 @@ final class _LiveAlertWatcherState extends ConsumerState<LiveAlertWatcher> with 
           name: room.anchor?.name ?? '',
           platformLabel: platform,
         ),
-      );
+        // Bounded like the site asks behind it: the plug-in call rides the
+        // check's `_checking` latch, and one future that never settles would
+        // latch every later check out for the session (a timeout throws into
+        // the catch below — the same logged-refusal shape a `false` takes).
+      ).timeout(kLiveAlertPostTimeout);
       // A `false` is a refusal too (the plug-in disabled): the tracker has
       // already seen this broadcast, so without the line the lost alert has
       // nothing left to say why.

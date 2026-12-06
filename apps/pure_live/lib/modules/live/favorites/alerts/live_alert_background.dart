@@ -29,9 +29,12 @@ void liveAlertCallbackDispatcher() {
     try {
       await runLiveAlertBackgroundCheck(file: LiveAlertWatchFile(File(path)));
       return true;
-    } on Object {
+    } on Object catch (error) {
       // A failed check re-runs at the system's own cadence; the state file
-      // still carries what the app knows.
+      // still carries what the app knows. The boolean is the system's only
+      // account — the log is the human's: a check failing on every run
+      // would otherwise repeat forever with nothing to read why.
+      appLog.forCategory('live-alerts').warning('live alert background check failed', fields: {'error': '$error'});
       return false;
     }
   });
@@ -100,7 +103,10 @@ Future<void> runLiveAlertBackgroundCheck({
   if (watch == null || watch.rooms.isEmpty) return;
   final next = watch.nextCheck;
   if (next != null && now().isBefore(next.add(kLiveAlertBackgroundGrace))) return;
-  await enableUserNotifications();
+  // Bounded like the site asks behind it: the Workmanager task holds this
+  // whole walk open, and a plug-in call that never settles would keep the
+  // system task (and the state merge write) waiting forever.
+  await enableUserNotifications().timeout(kLiveAlertPostTimeout);
   final tracker = LiveAlertTracker(now: now)..adopt(watch.states);
   final registry = LiveSiteRegistry(createBuiltInLiveSites(http: DioFactory().create()));
   final started = tracker.observe(await fetchLiveAlertStates(registry, watch.rooms));
@@ -113,7 +119,9 @@ Future<void> runLiveAlertBackgroundCheck({
         identityKey: '${room.ref.platform}:${room.ref.roomId}',
         title: content.title,
         body: content.body,
-      );
+        // Bounded like the enable call above: a timeout throws into the
+        // catch below — the same continue-the-walk shape any refusal takes.
+      ).timeout(kLiveAlertPostTimeout);
       // A `false` is a refusal too (the plug-in disabled): the tracker has
       // already seen this broadcast, so the line is the only trace the lost
       // alert leaves.
@@ -146,6 +154,12 @@ const int kLiveAlertConcurrency = 3;
 
 /// How long one room's ask may take.
 const Duration kLiveAlertPerSiteTimeout = Duration(seconds: 12);
+
+/// How long one notification-plugin call may take: the checker's latch and
+/// the background task both wait on it, so a plug-in future that never
+/// settles must not hold either open past this (a timeout counts as a
+/// refusal — the logged one, where the post's own catch sits).
+const Duration kLiveAlertPostTimeout = Duration(seconds: 5);
 
 /// The rooms' live states as one walk; failures answer rooms the platform
 /// did not name, which the tracker treats as no evidence.
