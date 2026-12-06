@@ -51,6 +51,12 @@ final class _HistoryPageState extends ConsumerState<HistoryPage> {
   /// The refresh's progress (0..1); null when none runs.
   double? _progress;
 
+  /// When the bar last painted a step: the pass reports once per room, and
+  /// a capped history refresh would rebuild the whole page once per record
+  /// for a 4px line — the bar coalesces to a few steps a second, with the
+  /// last one always painted (the favorites page's own throttle).
+  DateTime? _progressPaintedAt;
+
   /// How many records one display page (a wide window's page, a narrow
   /// one's block) holds; the day sections are cut from that slice.
   static const int _pageSize = 60;
@@ -106,6 +112,30 @@ final class _HistoryPageState extends ConsumerState<HistoryPage> {
     final inset = PageLayoutScope.insetOf(context);
     final history = ref.watch(historyProvider);
     if (!history.ready) {
+      // A failed database open or a broken store says so, with the retry
+      // that re-opens the repository once the other instance is gone (the
+      // favorites page's own nesting: the mirror answers every failure as
+      // `ready: false` + error, so a check past this gate is unreachable
+      // and the page would spin forever on a store it cannot open).
+      if (history.error != null) {
+        return Center(
+          child: DsEmptyState(
+            icon: const DsIcon(DsIcons.cloudOff),
+            title: Text(t.history.openFailedTitle),
+            description: Text(history.error!),
+            actions: [
+              DsButton(
+                onPressed: () {
+                  ref
+                    ..invalidate(historyRepositoryProvider)
+                    ..invalidate(historyProvider);
+                },
+                child: Text(t.common.retry),
+              ),
+            ],
+          ),
+        );
+      }
       // The same grid the records will fill, so the page never reflows when
       // the store opens.
       final settings = ref.watch(browseSettingsProvider);
@@ -119,25 +149,6 @@ final class _HistoryPageState extends ConsumerState<HistoryPage> {
         isLoading: true,
         padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
         itemBuilder: (_, _) => const SizedBox.shrink(),
-      );
-    }
-    if (history.error != null) {
-      return Center(
-        child: DsEmptyState(
-          icon: const DsIcon(DsIcons.cloudOff),
-          title: Text(t.history.openFailedTitle),
-          description: Text(history.error!),
-          actions: [
-            DsButton(
-              onPressed: () {
-                ref
-                  ..invalidate(historyRepositoryProvider)
-                  ..invalidate(historyProvider);
-              },
-              child: Text(t.common.retry),
-            ),
-          ],
-        ),
       );
     }
     final limit = ref.watch(historyLimitProvider);
@@ -514,14 +525,9 @@ final class _HistoryPageState extends ConsumerState<HistoryPage> {
       _progress = 0;
     });
     try {
-      final failed = await ref
-          .read(historyProvider.notifier)
-          .refreshRooms(
-            [for (final (room, _) in records) room],
-            onProgress: (done, total) {
-              if (mounted) setState(() => _progress = done / total);
-            },
-          );
+      final failed = await ref.read(historyProvider.notifier).refreshRooms([
+        for (final (room, _) in records) room,
+      ], onProgress: _onRefreshProgress);
       if (failed > 0 && mounted) {
         showDsToast(
           context: context,
@@ -539,9 +545,22 @@ final class _HistoryPageState extends ConsumerState<HistoryPage> {
         setState(() {
           _busy = false;
           _progress = null;
+          _progressPaintedAt = null;
         });
       }
     }
+  }
+
+  /// Paints the refresh's bar coalesced (the favorites page's own throttle:
+  /// once per room is once per full-page rebuild for a 4px line); the last
+  /// step always paints so the bar never freezes short of full.
+  void _onRefreshProgress(int done, int total) {
+    if (!mounted) return;
+    final at = DateTime.now();
+    final last = _progressPaintedAt;
+    if (last != null && done < total && at.difference(last) < const Duration(milliseconds: 200)) return;
+    _progressPaintedAt = at;
+    setState(() => _progress = total == 0 ? 1 : done / total);
   }
 
   /// Removes [room]'s record after asking; [watchedAt] is the moment the

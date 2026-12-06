@@ -109,6 +109,22 @@ final class _AreaRoomsPageState extends ConsumerState<AreaRoomsPage> with RouteA
     unawaited(ref.read(areaRoomsProvider.notifier).init(site: site, area: area));
   }
 
+  /// The head refresh, the error bar's retry and the pull all end at the
+  /// same place: a rebuilt catalogue restarts at its first page, so the
+  /// scroll goes with it. The jump waits out the frame the rebuilt grid
+  /// returns in — a pane that held no grid kept the scroller detached, and
+  /// the re-attached grid would restore the old offset over page 1 (the
+  /// popular page's own shape). A refused or failed reload answers false
+  /// and moves nothing: a viewer parked deep in a catalogue the refresh
+  /// could not replace stays put, and a pull is already at the top.
+  Future<void> _reloadToTop() async {
+    final rebuilt = await ref.read(areaRoomsProvider.notifier).reload();
+    if (!rebuilt || !mounted) return;
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || !_scroll.hasClients) return;
+    _scroll.jumpTo(0);
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(areaRoomsProvider);
@@ -208,10 +224,10 @@ final class _AreaRoomsPageState extends ConsumerState<AreaRoomsPage> with RouteA
               }
             : null,
         error: _areaFailureText(context.t, open.error),
-        onRetry: controller.reload,
+        onRetry: _reloadToTop,
         // A pull reloads the first page; a failure keeps the rooms and is
         // explained in the bar over them.
-        onRefresh: controller.reload,
+        onRefresh: _reloadToTop,
         refreshError: _areaFailureText(context.t, open.error),
         itemBuilder: cardFor,
         emptyTitle: context.t.areas.roomsEmptyTitle,
@@ -337,7 +353,7 @@ final class _AreaRoomsPageState extends ConsumerState<AreaRoomsPage> with RouteA
                   size: DsSize.sm,
                   semanticLabel: context.t.common.refresh,
                   loading: state?.loading ?? false,
-                  onPressed: state == null || state.loading ? null : () => unawaited(controller.reload()),
+                  onPressed: state == null || state.loading ? null : () => unawaited(_reloadToTop()),
                   icon: const DsIcon(DsIcons.refreshCw, size: 16),
                 ),
               ),

@@ -365,6 +365,12 @@ final class SearchController extends Notifier<SearchState> {
         _everywhereMore.clear();
         _everywhereStagnant.clear();
       }
+      // The replace cleared the completions below: a suggest still in the
+      // air for the replaced word must not land its answer here — its
+      // generation gate only bows to newer suggests, so the re-run
+      // invalidates it itself (the build's own reset above does the same
+      // for a notifier swap).
+      _suggestGeneration++;
     }
     state = (
       query: query,

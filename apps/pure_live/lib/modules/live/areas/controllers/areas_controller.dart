@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show StreamSubscription, Timer, unawaited;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fpdart/fpdart.dart' show Either;
@@ -120,16 +120,48 @@ final areasCatalogProvider = NotifierProvider<AreasCatalogController, Map<String
 /// The areas page's tile form, stored under `areas.layout`: the icon above
 /// the name (the catalogue's posters) unless the viewer chose the row.
 final class AreaLayoutController extends Notifier<AreaCardLayout> {
+  StreamSubscription<Set<String>>? _subscription;
+
+  /// The read after a restore, settled like the vod shelf's — one read
+  /// shortly after a burst of writes instead of one per broadcast.
+  Timer? _reload;
+
   @override
   AreaCardLayout build() {
+    // A restored backup writes the key straight into the preference store;
+    // a controller still holding its pre-restore layout would stamp that
+    // back on the next switch (the popular site controller's own rule).
+    _subscription = StoragePrefs.watch().listen(
+      (keys) {
+        if (!keys.contains(_key)) return;
+        _reload?.cancel();
+        _reload = Timer(const Duration(milliseconds: 800), () {
+          if (ref.mounted) state = _resolve();
+        });
+      },
+      onError: (Object _) {
+        // A watch stream that dies leaves the layout on its last read; the
+        // next switch rewrites it whole.
+      },
+    );
+    ref.onDispose(() {
+      unawaited(_subscription?.cancel() ?? Future<void>.value());
+      _reload?.cancel();
+    });
+    return _resolve();
+  }
+
+  static const String _key = 'areas.layout';
+
+  /// The layout a fresh controller opens on, and the one a restored backup
+  /// puts back.
+  AreaCardLayout _resolve() {
     try {
       return StoragePrefs.getString(_key) == AreaCardLayout.row.name ? AreaCardLayout.row : AreaCardLayout.tile;
     } on Object {
       return AreaCardLayout.tile;
     }
   }
-
-  static const String _key = 'areas.layout';
 
   /// Switches the tiles and writes the choice through.
   Future<void> set(AreaCardLayout layout) async {
@@ -147,8 +179,43 @@ final areaLayoutProvider = NotifierProvider<AreaLayoutController, AreaCardLayout
 
 /// The areas page's shown platform, remembered under `browse.areas.site`.
 final class AreasSiteController extends Notifier<String> {
+  StreamSubscription<Set<String>>? _subscription;
+
+  /// The read after a restore, settled like the vod shelf's — one read
+  /// shortly after a burst of writes instead of one per broadcast.
+  Timer? _reload;
+
   @override
   String build() {
+    // A restored backup writes the key straight into the preference store;
+    // a controller still holding its pre-restore platform would stamp that
+    // back on the next select (the popular site controller's own rule).
+    _subscription = StoragePrefs.watch().listen(
+      (keys) {
+        if (!keys.contains(_key)) return;
+        _reload?.cancel();
+        _reload = Timer(const Duration(milliseconds: 800), () {
+          if (ref.mounted) state = _resolve();
+        });
+      },
+      onError: (Object _) {
+        // A watch stream that dies leaves the choice on its last read; the
+        // next select rewrites it whole.
+      },
+    );
+    ref.onDispose(() {
+      unawaited(_subscription?.cancel() ?? Future<void>.value());
+      _reload?.cancel();
+    });
+    return _resolve();
+  }
+
+  static const String _key = 'browse.areas.site';
+
+  /// The platform a fresh controller opens on, and the one a restored
+  /// backup puts back: the stored choice when the catalogue can still show
+  /// it, else the settings' preferred platform, else the first.
+  String _resolve() {
     final stored = _readStored();
     final ids = ref.read(areasCatalogProvider.notifier).platformIds();
     if (stored != null && ids.contains(stored)) return stored;
@@ -160,7 +227,7 @@ final class AreasSiteController extends Notifier<String> {
 
   static String? _readStored() {
     try {
-      return StoragePrefs.getString('browse.areas.site');
+      return StoragePrefs.getString(_key);
     } on Object {
       return null;
     }
@@ -181,7 +248,7 @@ final class AreasSiteController extends Notifier<String> {
   /// Writes the choice through; a preference, a closed store loses it.
   static Future<void> _persist(String id) async {
     try {
-      await StoragePrefs.setString('browse.areas.site', id);
+      await StoragePrefs.setString(_key, id);
     } on Object {
       // The page still shows the choice; only the memory of it is lost.
     }

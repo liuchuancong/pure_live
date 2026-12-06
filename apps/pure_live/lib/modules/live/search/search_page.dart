@@ -1413,7 +1413,13 @@ final class _SearchResults extends ConsumerWidget {
           // answers stay as they came.
           title: Text(t.search.searchFailed),
           description: Text(searchFailureText(t, search.error) ?? ''),
-          actions: [DsButton(onPressed: ref.read(searchProvider.notifier).retry, child: Text(t.common.retry))],
+          // An unsupported verdict is deterministic — the platform (or the
+          // whole visible set) simply cannot answer this target, so a retry
+          // re-runs the ask into the same sentence. The idle branch above
+          // gives the same verdict no action either.
+          actions: search.error is LiveSiteUnsupported
+              ? const []
+              : [DsButton(onPressed: ref.read(searchProvider.notifier).retry, child: Text(t.common.retry))],
         ),
       );
     }

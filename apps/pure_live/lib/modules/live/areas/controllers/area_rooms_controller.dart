@@ -108,8 +108,11 @@ final class AreaRoomsController extends Notifier<AreaRoomsState?> {
   }
 
   /// Loads the catalogue again from page 1 (pull to refresh, retry). A
-  /// failure keeps the old rooms on screen.
-  Future<void> reload() => _reload();
+  /// failure keeps the old rooms on screen. Answers whether the catalogue
+  /// was rebuilt — the page resets its scroll on true only, like the
+  /// popular feed's `refreshIfIdle`: a viewer parked deep in a catalogue
+  /// the refresh could not replace never gets moved.
+  Future<bool> reload() => _reload();
 
   /// Loads at least one more room for the endless list; a chunk is shown
   /// whole. An all-hidden fetch (every room restricted out of view) still
@@ -132,15 +135,19 @@ final class AreaRoomsController extends Notifier<AreaRoomsState?> {
     if (current.rooms.length >= target || !current.hasMore) {
       final last = roomLastPage(current.rooms.length, current.pageSize);
       final shown = current.hasMore ? page : math.min(page, last);
-      state = _with(current, page: shown);
+      // The shown page is fully held (or the walk is over), so a stale
+      // failure from an earlier fill must not outlive the move back to it —
+      // the banner would hang under content that answered (the popular
+      // feed's own held branch clears through it).
+      state = _with(current, page: shown, clearError: true);
       return;
     }
     await _fill(target: target, page: page);
   }
 
-  Future<void> _reload() async {
+  Future<bool> _reload() async {
     final current = state;
-    if (current == null || current.loading) return;
+    if (current == null || current.loading) return false;
     final generation = _generation;
     final capability = current.site.capability<LiveAreaProvider>();
     if (capability == null) {
@@ -149,7 +156,7 @@ final class AreaRoomsController extends Notifier<AreaRoomsState?> {
         hasMore: false,
         error: LiveSiteError.unsupported(siteId: current.site.manifest.id, message: kNoAreaCapability),
       );
-      return;
+      return false;
     }
     final walk = RoomWalk(
       fetch: (request) => capability.getAreaRooms(area: current.area, request: request),
@@ -172,10 +179,10 @@ final class AreaRoomsController extends Notifier<AreaRoomsState?> {
     // torn-down notifier refuses too — Riverpod 3 throws on a post-dispose
     // write, and the await above is exactly where the dispose lands (the
     // areas mirror keeps the same guard).
-    if (open == null || !ref.mounted || generation != _generation) return;
+    if (open == null || !ref.mounted || generation != _generation) return false;
     if (failure != null) {
       state = _with(open, loading: false, error: failure);
-      return;
+      return false;
     }
     _walk = walk;
     _seen = seen;
@@ -192,6 +199,7 @@ final class AreaRoomsController extends Notifier<AreaRoomsState?> {
       loading: false,
       error: null,
     );
+    return true;
   }
 
   Future<void> _fill({required int target, required int page}) async {

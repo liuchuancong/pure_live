@@ -797,7 +797,13 @@ final class _InlineSearchFeedState extends ConsumerState<_InlineSearchFeed> {
       // fresh results must read from their head (the browse feed's
       // _ensurePage lands the same way).
       onRetry: () {
+        // The retry restarts the walk from page 1, so an in-flight page
+        // turn is stale for the fresh results — the same invalidation a
+        // re-word makes above, or its landing would pin the new walk's
+        // page number to the old walk's answer.
         if (_page != 1) setState(() => _page = 1);
+        if (_askedPage != null) setState(() => _askedPage = null);
+        _epoch++;
         if (_scroll.hasClients) _scroll.jumpTo(0);
         unawaited(ref.read(searchProvider.notifier).retry());
       },
@@ -805,6 +811,8 @@ final class _InlineSearchFeedState extends ConsumerState<_InlineSearchFeed> {
       // pulls to refresh; without it the results had no re-ask at all).
       onRefresh: () async {
         if (_page != 1) setState(() => _page = 1);
+        if (_askedPage != null) setState(() => _askedPage = null);
+        _epoch++;
         if (_scroll.hasClients) _scroll.jumpTo(0);
         await ref.read(searchProvider.notifier).retry();
       },
