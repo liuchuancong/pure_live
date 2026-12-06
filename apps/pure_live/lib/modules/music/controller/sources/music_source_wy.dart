@@ -463,7 +463,11 @@ final class WyMusicSource extends LxPlatformSource
       artistId: artistId.isEmpty || artistId == '0' ? null : artistId,
       coverUri: picture.isEmpty ? null : Uri.tryParse(picture),
       trackCount: (card['size'] as num?)?.toInt() ?? 0,
-      year: published > 0 ? DateTime.fromMillisecondsSinceEpoch(published).year : null,
+      // A stamp outside the epoch's valid range (a server-side unit slip, a
+      // sentinel) would throw out of the conversion and sink the whole
+      // artist/album page with it — the other platforms' year parses are
+      // all guarded (kw's `_yearOf`, tx/mg's tryParse chains).
+      year: published > 0 && published < 8640000000000000 ? DateTime.fromMillisecondsSinceEpoch(published).year : null,
     );
   }
 

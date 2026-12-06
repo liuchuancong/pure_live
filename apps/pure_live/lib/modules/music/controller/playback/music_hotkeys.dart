@@ -238,7 +238,26 @@ final class MusicHotkeyConfig {
       // jsonDecode throws FormatException, but a closed store can throw
       // anything, and this read runs on boot.
     }
+    _dedupeCollisions(assignments);
     return MusicHotkeyConfig(enabled: enabled, globalEnabled: globalEnabled, assignments: assignments);
+  }
+
+  /// The write path's collision rule ([withAssignment]), applied to a store
+  /// read: two stored combos that land on the same `SingleActivator` on
+  /// non-Apple platforms (`mod+8` vs `ctrl+8`, spellings from a legacy or
+  /// hand-edited store) would register twice with the OS — one keypress
+  /// firing two actions. The later assignment wins, the way the in-memory
+  /// table resolves a tie.
+  static void _dedupeCollisions(Map<MusicHotkeyAction, MusicHotkeyCombo> assignments) {
+    final owners = <SingleActivator, MusicHotkeyAction>{};
+    for (final entry in assignments.entries) {
+      final activator = entry.value.activator;
+      if (activator != null) owners[activator] = entry.key;
+    }
+    assignments.removeWhere((action, held) {
+      final activator = held.activator;
+      return activator != null && owners[activator] != action;
+    });
   }
 
   final bool enabled;

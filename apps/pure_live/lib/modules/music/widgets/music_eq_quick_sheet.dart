@@ -143,10 +143,11 @@ final class MusicEqQuickSheet extends ConsumerWidget {
         ),
 
         // The two strengths the ear reaches for mid-song, with their figures.
-        // The master bypass dims them along with everything else; the effect
-        // switch itself is not a gate — the write below re-enables it, so a
-        // dimmed-but-live slider is how the drag turns the effect on without
-        // the detour through the effects centre.
+        // The master bypass dims and deadens them along with everything else
+        // (`live: eq.enabled` gates the drag, and the engine ignores effect
+        // writes while it is off); the effect's own switch is not an extra
+        // gate — once the bypass is on, the drag re-enables the effect itself
+        // (`setEffect(enabled: true)`), no detour through the effects centre.
         DsListSection(
           children: [
             _quickSliderRow(

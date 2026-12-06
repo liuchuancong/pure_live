@@ -312,7 +312,10 @@ class MusicDownloadsViewState extends ConsumerState<MusicDownloadsView> {
   /// lines — the old side facts column only repeated them while taking a
   /// third of the row's width.
   Widget _cards(List<audio.MusicDownloadTask> shown, Map<String, bool> missing) => ListView.builder(
-    key: const PageStorageKey('music-downloads'),
+    // The three inline filters ride the key: they re-slice the queue in place
+    // without changing it, and a slice that starts at a different row must not
+    // inherit the full queue's reading offset (the plaza's own slot form).
+    key: PageStorageKey('music-downloads-$_statusGroup-$_playableOnly-$_query'),
     padding: EdgeInsets.only(left: _inset, right: _inset, bottom: DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
     itemCount: shown.length,
     itemBuilder: (context, index) {

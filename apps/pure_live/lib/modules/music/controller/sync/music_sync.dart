@@ -363,7 +363,11 @@ final class MusicSyncController extends Notifier<MusicSyncState> {
         for (final entry in decoded)
           if (entry is String) entry,
       ];
-    } on FormatException {
+    } on Object {
+      // jsonDecode throws FormatException, but a closed store can throw
+      // anything — the same reason every other read here goes through
+      // readMusicPref. The build's comment promises this never throws
+      // through build.
       return const [];
     }
   }

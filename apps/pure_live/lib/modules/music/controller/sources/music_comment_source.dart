@@ -20,10 +20,17 @@ List<MusicComment> commentsOf(Iterable<Object?> rows, MusicComment? Function(Map
 ];
 
 /// Reads a seconds-or-millis timestamp the platforms hand over in both units.
+/// A stamp past the epoch's valid range (a millis value on the `seconds`
+/// path, a unit slip) reads as absent instead of throwing one row's field
+/// through the whole comment page.
 DateTime? commentTimeOf(Object? raw, {bool seconds = true}) {
   final value = int.tryParse('$raw');
-  if (value == null || value <= 0) return null;
-  return DateTime.fromMillisecondsSinceEpoch(seconds ? value * 1000 : value);
+  // The pre-multiply check also keeps `value * 1000` inside the 64-bit
+  // range for any value that gets past it.
+  if (value == null || value <= 0 || value >= 8640000000000000) return null;
+  final millis = seconds ? value * 1000 : value;
+  if (millis >= 8640000000000000) return null;
+  return DateTime.fromMillisecondsSinceEpoch(millis);
 }
 
 /// Reads an optional text field, empty strings included in the null.

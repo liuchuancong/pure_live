@@ -178,9 +178,14 @@ final class MusicSyncServerSocket {
     _pending.clear();
     onClosed?.call();
     try {
-      await _socket.close(code, 'close');
+      // The peer's acknowledgement is not the caller's deadline: a phone
+      // that left the network without a FIN never finishes the closing
+      // handshake, and an awaited close would hold `stop()` — and past it
+      // the bound port — for as long as the OS takes to drop the
+      // connection (the websocket client's own shutdown timeout).
+      await _socket.close(code, 'close').timeout(const Duration(seconds: 5));
     } on Object {
-      // The peer is already gone.
+      // The peer is already gone, or never answered the handshake.
     }
   }
 
@@ -498,20 +503,28 @@ final class MusicSyncServer {
   // --- HTTP ---
 
   Future<void> _onRequest(HttpRequest request) async {
-    if (WebSocketTransformer.isUpgradeRequest(request)) {
-      await _upgrade(request);
-      return;
-    }
-    switch (request.uri.path) {
-      case '/hello':
-        _answerText(request, kMusicSyncHelloMsg);
-      case '/id':
-        _answerText(request, kMusicSyncIdPrefix + _serverId);
-      case '/ah':
-        await _auth(request);
-      default:
-        request.response.statusCode = 401;
-        await request.response.close();
+    try {
+      if (WebSocketTransformer.isUpgradeRequest(request)) {
+        await _upgrade(request);
+        return;
+      }
+      switch (request.uri.path) {
+        case '/hello':
+          _answerText(request, kMusicSyncHelloMsg);
+        case '/id':
+          _answerText(request, kMusicSyncIdPrefix + _serverId);
+        case '/ah':
+          await _auth(request);
+        default:
+          request.response.statusCode = 401;
+          await request.response.close();
+      }
+    } on Object {
+      // The whole reason this endpoint exists is LAN peers, and LAN peers
+      // vanish: a phone that drops mid-answer throws out of the awaited
+      // close, and fire-and-forget without a net turns that into an
+      // unhandled zone error per request (the open api's own per-request
+      // net; the `_answerText` closes ride it too).
     }
   }
 
@@ -923,6 +936,7 @@ final musicSyncServerProvider = Provider<MusicSyncServer>((ref) {
     ..watch(musicSyncServerPortProvider)
     ..watch(musicSyncServerLanProvider);
 
+  var syncing = Future<void>.value();
   Future<void> sync() async {
     if (!ref.read(musicSyncServerGateProvider)) {
       await server.stop();
@@ -942,12 +956,19 @@ final musicSyncServerProvider = Provider<MusicSyncServer>((ref) {
   unawaited(
     Future<void>.microtask(() async {
       if (!ref.mounted) return;
-      await sync();
+      syncing = syncing.then((_) => sync());
+      await syncing;
     }),
   );
   // The one deferred retry: cancelled on rebuild so a disposed ref never
   // runs it (a gate/port flip within the two seconds rebuilds this provider).
-  final retry = Timer(const Duration(seconds: 2), () => unawaited(sync()));
+  // It walks the same lane as the deferred start — a bind still in flight
+  // past the two seconds (a slow interface walk under `start`) must not race
+  // a second one onto the port, or the loser's late `_http =` orphans the
+  // winner's server (the open api's own serialized lane).
+  final retry = Timer(const Duration(seconds: 2), () {
+    syncing = syncing.then((_) => sync());
+  });
   ref
     ..listen(musicRecentProvider, (_, _) => server.pushLocalListChanges())
     ..listen(musicFavouritesProvider, (_, _) => server.pushLocalListChanges())

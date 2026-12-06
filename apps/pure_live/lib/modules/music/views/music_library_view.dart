@@ -463,7 +463,11 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
               resultsHead(),
               Expanded(
                 child: ListView.builder(
-                  key: PageStorageKey('music-search-${state.query}'),
+                  // The source rides the key: the rail re-asks the same word
+                  // under a different platform's answer set without changing
+                  // it, and a new answer set must not inherit the old walk's
+                  // offset (the songlist search's own slot rule).
+                  key: PageStorageKey('music-search-${state.query}-$sourceId'),
                   // The table shares the head's page gutter (the bare rows'
                   // own s12 sits inside it) and keeps a bottom the glass
                   // bar can clear — the module's two fixed tab pages set
@@ -507,7 +511,7 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
                   resultsHead(),
                   Expanded(
                     child: ListView.builder(
-                      key: PageStorageKey('music-search-${state.query}'),
+                      key: PageStorageKey('music-search-${state.query}-$sourceId'),
                       // Same gutter-and-bottom form as the narrow results
                       // table — the paged wide one keeps the head's edge.
                       padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
@@ -708,10 +712,30 @@ final class _SonglistResults extends ConsumerStatefulWidget {
 }
 
 final class _SonglistResultsState extends ConsumerState<_SonglistResults> {
+  /// Load-mores in a row that added no new wall: a gateway past its horizon
+  /// repeats its last window while swearing there is more, and with no count
+  /// to stop it (migu's columns answer `total: 0`) the duplicates would pile
+  /// on forever. Two stagnant asks close the paging — the songs search
+  /// controller's own `_stagnant` rule, kept at the view because these pages
+  /// ride a family provider.
+  int _stalls = 0;
+  int _lastLoadMoreLength = -1;
+
+  @override
+  void didUpdateWidget(covariant _SonglistResults oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A new word walks again from its first page.
+    if (oldWidget.query != widget.query) {
+      _stalls = 0;
+      _lastLoadMoreLength = -1;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.t;
-    if (musicCapabilityOf<SonglistSearch>(ref.watch(musicSourceProvider)) == null) {
+    final source = ref.watch(musicSourceProvider);
+    if (musicCapabilityOf<SonglistSearch>(source) == null) {
       return Center(
         child: DsEmptyState(
           icon: const DsIcon(DsIcons.listMusic),
@@ -733,16 +757,22 @@ final class _SonglistResultsState extends ConsumerState<_SonglistResults> {
       for (var page = 1; page <= widget.page; page++)
         ref.watch(musicSonglistSearchProvider((keyword: widget.query, page: page))),
     ];
+    final seen = <String>{};
     final items = <MusicPlaylistInfo>[
       for (final page in pages)
-        if (page.value != null) ...page.value!.items,
+        for (final info in page.value?.items ?? const <MusicPlaylistInfo>[])
+          // Pages concatenate deduped: a gateway past its horizon hands the
+          // same window back (netease's own habit) and a repeated card reads
+          // as a page that never ends.
+          if (seen.add(info.id)) info,
     ];
     final loading = pages.any((page) => page.isLoading);
     final error = pages.where((page) => page.hasError).firstOrNull;
     final total = pages.lastOrNull?.value?.total ?? 0;
     // The source's word and its count both have to allow another page: an
     // empty answer ends the road, and a platform that repeats its last window
-    // is stopped by the count it did report.
+    // is stopped by the count it did report — or, when it reports none, by
+    // the stagnant ask counter.
     final statedMore = pages.lastOrNull?.value?.hasMore;
     if (!loading && items.isEmpty) {
       return Center(
@@ -810,16 +840,25 @@ final class _SonglistResultsState extends ConsumerState<_SonglistResults> {
           child: MusicPlaylistGrid<MusicPlaylistInfo>(
             // The grid's own scroll survives the tab flip under this key —
             // the walk to page 3 lands where it left, not at the top of a
-            // rebuilt first page.
-            key: PageStorageKey('music-songlist-search-${widget.query}'),
+            // rebuilt first page. The source rides along: the provider
+            // watches the active source, so a switch re-fetches the same
+            // word under a different answer set that must not inherit the
+            // old walk's offset.
+            key: PageStorageKey('music-songlist-search-${widget.query}-${source.id}'),
             items: items,
             isLoading: loading,
             // A hole in the wall (a failed middle page) also stops the walk:
             // appending past it would read as a short answer until the retry
-            // fills the gap back in.
-            hasMore: failedIndex < 0 && (statedMore ?? true) && (total == 0 || items.length < total),
+            // fills the gap back in. Two load-mores that deduped to no growth
+            // close it — a gateway that repeats its window with no count to
+            // stop it never ends otherwise.
+            hasMore: failedIndex < 0 && (statedMore ?? true) && (total == 0 || items.length < total) && _stalls < 2,
             onLoadMore: () async {
-              widget.onLoadMore();
+              setState(() {
+                _stalls = items.length == _lastLoadMoreLength ? _stalls + 1 : 0;
+                _lastLoadMoreLength = items.length;
+                widget.onLoadMore();
+              });
             },
             itemBuilder: (context, info) => MusicPlaylistCard.online(info: info, onOpen: () => widget.onOpen(info)),
           ),

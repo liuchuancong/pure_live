@@ -184,6 +184,15 @@ final class MusicOnlinePlaylistBrowse extends ConsumerStatefulWidget {
 }
 
 final class MusicOnlinePlaylistBrowseState extends ConsumerState<MusicOnlinePlaylistBrowse> {
+  /// Load-mores in a row that deduped to no growth: a gateway past its
+  /// horizon repeats its last window while swearing there is more, and with
+  /// no count to stop it (migu's columns answer `total: 0`) the walk would
+  /// never end. Two stagnant asks close it — the songs search controller's
+  /// own `_stagnant` rule, kept at the view because these pages ride a
+  /// family provider.
+  int _stalls = 0;
+  int _lastLoadMoreLength = -1;
+
   /// The four field reads go through the parent-owned hand: this state dies
   /// on every tab flip and detail round-trip, the hand does not.
   MusicOnlineBrowseHand get _hand => widget.hand;
@@ -270,9 +279,14 @@ final class MusicOnlinePlaylistBrowseState extends ConsumerState<MusicOnlinePlay
         for (var page = 1; page <= _hand.page; page++)
           ref.watch(musicOnlinePlaylistsProvider((tag: effectiveTag, order: order, page: page))),
     ];
+    final seen = <String>{};
     final items = <MusicPlaylistInfo>[
       for (final page in pages)
-        if (page.value != null) ...page.value!.items,
+        for (final info in page.value?.items ?? const <MusicPlaylistInfo>[])
+          // Pages concatenate deduped: a gateway past its horizon hands the
+          // same window back and a repeated card reads as a page that never
+          // ends.
+          if (seen.add(info.id)) info,
     ];
     final loading = pages.any((page) => page.isLoading);
     final error = pages.where((page) => page.hasError).firstOrNull;
@@ -334,6 +348,9 @@ final class MusicOnlinePlaylistBrowseState extends ConsumerState<MusicOnlinePlay
                   ..group = group
                   ..tag = tag
                   ..page = 1;
+                // A fresh walk counts its own stagnant asks.
+                _stalls = 0;
+                _lastLoadMoreLength = -1;
               }),
             ),
           ),
@@ -456,10 +473,21 @@ final class MusicOnlinePlaylistBrowseState extends ConsumerState<MusicOnlinePlay
                       isLoading: loading,
                       // A hole in the wall (a failed middle page) also stops
                       // the walk: appending past it would read as a short
-                      // answer until the retry fills the gap back in.
-                      hasMore: failedIndex < 0 && (statedMore ?? true) && (total == 0 || items.length < total),
+                      // answer until the retry fills the gap back in. Two
+                      // load-mores that deduped to no growth close it — a
+                      // gateway that repeats its window with no count to stop
+                      // it never ends otherwise.
+                      hasMore:
+                          failedIndex < 0 &&
+                          (statedMore ?? true) &&
+                          (total == 0 || items.length < total) &&
+                          _stalls < 2,
                       onLoadMore: () async {
-                        setState(() => _hand.page += 1);
+                        setState(() {
+                          _stalls = items.length == _lastLoadMoreLength ? _stalls + 1 : 0;
+                          _lastLoadMoreLength = items.length;
+                          _hand.page += 1;
+                        });
                       },
                       onRefresh: () async {
                         final tag = effectiveTag;
@@ -472,7 +500,12 @@ final class MusicOnlinePlaylistBrowseState extends ConsumerState<MusicOnlinePlay
                         for (var page = 1; page <= _hand.page; page++) {
                           ref.invalidate(musicOnlinePlaylistsProvider((tag: tag, order: order, page: page)));
                         }
-                        setState(() => _hand.page = 1);
+                        setState(() {
+                          _hand.page = 1;
+                          // A fresh walk counts its own stagnant asks.
+                          _stalls = 0;
+                          _lastLoadMoreLength = -1;
+                        });
                       },
                       itemBuilder: (context, playlist) =>
                           MusicPlaylistCard.online(info: playlist, onOpen: () => widget.onOpen(playlist)),

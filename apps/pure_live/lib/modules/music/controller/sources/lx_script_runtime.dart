@@ -177,14 +177,21 @@ final class LxScriptRuntime {
           'action': 'musicUrl',
           'info': {'type': quality, 'musicInfo': lxMusicInfo(track, qualitys: instance.qualitysFor(track.sourceId))},
         });
-        final result = await instance.engine.eval(
-          source: JsCode.code('await globalThis.__lxInvoke($payload)'),
-          options: JsEvalOptions.withPromise(),
-        );
+        // A community script is untrusted code: a handler that never
+        // settles (a promise nobody resolves, an infinite loop) would hang
+        // this eval — and past it the whole play chain, since a hang raises
+        // nothing for the ladder's catches to see. The bound rides the
+        // bridge's own worst case: one request's timeout clamps at 60s
+        // (`_onHttp`), so 65s never cuts a script that answers; a hung one
+        // times out into the catch and the next script gets its turn (the
+        // init handshake's 8s bound, scaled to the request budget).
+        final result = await instance.engine
+            .eval(source: JsCode.code('await globalThis.__lxInvoke($payload)'), options: JsEvalOptions.withPromise())
+            .timeout(const Duration(seconds: 65));
         final value = result.value;
         if (value is String && _isUrl(value)) return value;
       } on Object {
-        // Try the next script.
+        // Try the next script — a timeout lands here too.
       }
     }
     return null;

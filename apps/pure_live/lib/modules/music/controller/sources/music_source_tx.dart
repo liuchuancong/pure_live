@@ -1,4 +1,5 @@
 import 'dart:convert' show base64Encode, jsonDecode, jsonEncode, utf8;
+import 'dart:math' show Random;
 
 import 'package:crypto/crypto.dart' show sha1;
 import 'package:media_core_audio/media_core_audio.dart' as audio;
@@ -123,9 +124,13 @@ final class TxMusicSource extends LxPlatformSource
   String get name => 'QQ音乐';
 
   /// The PC search id: 32 uppercase hex chars + 5 digits, lx-music's shape.
+  /// Each position draws its own random nibble — reading the clock inside
+  /// the loop hands every position the same microsecond remainder, and the
+  /// id degenerates to one repeated character (the kw source's `_reqId`
+  /// draws a real random per quartet).
   static String _searchId() {
-    final guid = [for (var i = 0; i < 32; i++) '0123456789ABCDEF'[DateTime.now().microsecondsSinceEpoch.remainder(16)]]
-        .join();
+    final random = Random();
+    final guid = [for (var i = 0; i < 32; i++) '0123456789ABCDEF'[random.nextInt(16)]].join();
     return '$guid${DateTime.now().microsecondsSinceEpoch.remainder(100000).abs()}';
   }
 

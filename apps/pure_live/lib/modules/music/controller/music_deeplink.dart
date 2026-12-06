@@ -164,12 +164,17 @@ MusicDeeplinkAction _parseMusicLink(String action, List<String> paths, Map<Strin
     case 'play':
       final raw = params['data'];
       if (raw == null || raw.isEmpty) throw MusicDeeplinkException(t.music.deeplinkBadPayload);
-      Object decoded;
+      // A payload that decodes to null (or any non-map) is a bad payload —
+      // `as Object` would let a null raise TypeError past the catch and the
+      // viewer would see a raw diagnostic instead of this sentence (the
+      // searchPlay branch's own shape).
+      final Object? decoded;
       try {
-        decoded = jsonDecode(raw) as Object;
+        decoded = jsonDecode(raw);
       } on FormatException {
         throw MusicDeeplinkException(t.music.deeplinkBadPayload);
       }
+      if (decoded is! Map) throw MusicDeeplinkException(t.music.deeplinkBadPayload);
       return MusicDeeplinkPlay(track: _trackFromDeeplinkJson(decoded));
 
     case 'searchPlay':

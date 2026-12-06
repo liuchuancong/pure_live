@@ -2,9 +2,15 @@
 
 > 每 20 分钟一轮、按 A–G 队列循环：A music · B live(popular/favorites/history/areas/search) ·
 > C live(multiview/recorder/room)+iptv · D vod+huya · E hongguo+bilimusic ·
-> F layouts/settings/公共组件 · G 复检收口。只保留最近有效记录：最近五个循环（十一至十五）
-> 均压缩为摘要表（A–G），旁路/第二执行器明细并入对应表行；第十循环及更早摘要已按
+> F layouts/settings/公共组件 · G 复检收口。只保留最近有效记录：最近五个循环（十二至十六）
+> 均压缩为摘要表（A–G），旁路/第二执行器明细并入对应表行；第十一循环及更早摘要已按
 > 「保留最近有效记录」清理（明细见各自 commit 与 DEVIATIONS.md）。同窗口双执行器的记录按对账如实并档。
+
+## 第十六循环摘要（A–G） — 进行中
+
+| 轮次 | 范围 / commit | 修复要点 |
+|---|---|---|
+| A | music 第十六遍（12 dart，零 i18n——全部复用既有键；五只读代理分片全量 ~43k 行〔views ~8.2k / widgets ~6.5k / pages ~6k / controllers ~9k / sources ~9.5k〕+执行器横切面 grep 自查全净：MediaQuery.of 0/裸 showDialog 0/Image.network 0/裸 launchUrl 0/Clipboard 两处全 try+toast/直连流订阅全带 onError〔sync_client 裸 listen 经 live_websocket 包源实证 messages/states 恒不吐错、错误走专用 errors 流判净〕/裸可见 CJK 仅音源专名与万·亿协议解析豁免） | ①lx 社区脚本 eval 无界等待（高）：`resolveMusicUrl` 裸 await `engine.eval`，永不落定的脚本 handler（不 resolve 的 promise/死循环）挂死整个播放链且不抛错=自动跳曲永不触发，照同文件 init 握手 8s 界形状补 65s timeout（桥接 http 单请求上限 60s+余量=合法慢源一个最坏请求内必完成，超时落既有 on Object 跳下一脚本）②搜索槽位完整性×3（views 槽位规则余量）：library 歌曲搜索两槽 key 补 `sourceId`（音源 rail 就地换源重切同词不同答案集=旧读深位落新答案中部）、songlist 搜索槽补 `source.id`（provider watch 活源，别处换源翻回歌单页签旧 offset 套新源墙）、下载队列槽 const 键补状态组+仅可播+搜索词三内联过滤（照 plaza `-$tag-$order` 形状）③广场+歌单搜索墙整页重复不终止（中）：两墙裸拼接页面且 hasMore 只信源信号（`statedMore ?? true`+`total==0 视为无界`），mg 广场栏目 `total:0, hasMore:items.isNotEmpty` 且栏目无视页码=滚动尽头永远拉下一页重复卡无限堆积→照 MusicSearchController `_stagnant<2` 先例：拼接去重（id 级，netease 过界重复窗先例）+视图级 `_stalls`（两次增长为零的 load-more 关闸），歌单墙 didUpdateWidget 换词重置、广场筛选/刷新两 page=1 点重置④sync `_readHostHistory` 只捕 FormatException（中）：闭店 StoragePrefs.getString 抛任意异常穿透 build（build 注释自书承诺「_readHostHistory below already does」读成未存）→`on Object` 照 readMusicPref 门面形状⑤sync server LAN 应答无错误网（中）：`_onRequest` fire-and-forget 无网， vanished peer 让 awaited close 抛 HttpException=每请求一条未处理 zone 异常（对端本身就是会消失的 LAN 手机）→照 music_open_api:213 逐请求 try/on Object 网（_answerText close 一并落网）⑥sync server stop 挂死+并发 bind（低）：stop 逐 socket await close 握手，无 FIN 消失的对端永不完成=端口长期占死→socket.close 补 5s timeout（live_websocket shutdown timeout 同款注释形状）；provider 微任务+2s 重试可并行 bind（start 在 `_hostOf`/bind 中途时重试开第二条）输者迟到 `_http=` 孤儿化赢者服务器→照 open_api `syncing=syncing.then` 串行车道⑦hotkeys 读路缺碰撞去重（低）：withAssignment 写路有 SingleActivator 等值 removeWhere 而读路逐条照收（旧版/手编 store 的 mod+8 与 ctrl+8 双注册=一键双动作）→读后照写路同款 sweep（后者胜，同内存表平局语义）⑧deeplink play `as Object` 放走 null（低）：`data=null` 解码 TypeError 穿 FormatException catch=观众看裸诊断而非 deeplinkBadPayload 句→照 searchPlay 分支 `is! Map` 形状⑨tx `_searchId` 退化为常字符（低）：循环内读时钟=32 位全同一字符（微秒余数不随迭代变）→Random().nextInt(16) 逐位真随机（kw `_reqId` 先例）⑩wy epoch 无界转换（低）：`_albumOf` 对 publishTime 裸 `DateTime.fromMillisecondsSinceEpoch`（单位错位/哨兵值 ArgumentError 沉全页；kw/tx/mg 年份全有守卫）→上限门+commentTimeOf 同族 `value*1000` 溢出前移检查（kg addtime 走 seconds 路喂 millis 值即触发）⑪EQ 快捷面板注释与实现矛盾（低，十一循环 MusicFxRow 归实同款）：注释称旁路关时滑杆「暗而活、拖动即开效果」而代码 `live: eq.enabled` 门死+引擎旁路短路效果写→注释归实零行为变化；判净不改：pages 七文件全净（滑杆 divisions+queued upsert 存储+EQ 控制器 300ms 防抖=既有约定面/danmaku_panes 每 onChanged 持久化为全仓先例不立案）、widgets 16 文件全净（A15 结论复核成立）、playback/library/sync 其余控制器全净（开放端点 2s 重试闸门关即停有用户可见失败行非死循环、musicLocalCoverProvider 非自动释放 family=注释自书会话缓存）、sources 其余全净（audio_cache 逐项：上限裁剪/.part-改名/并发同键 set 门/token 所有权；lyric_decoders 全入口包在四平台 resolveLyric try 内）、bleeding 死条件 `!_online` 两处恒真=零行为影响维持留观；slang 未执行（零新键）；dart format 12 文件(1 changed 后归零)；dart analyze lib No issues found!(全量)；未做运行时视觉验证，等用户构建后实测 |
 
 ## 第十五循环摘要（A–G） — 2026-12-07 完成
 
