@@ -89,6 +89,19 @@ final class _VodPgcPageState extends ConsumerState<VodPgcPage> {
     unawaited(context.push('/vod/season/${season.seasonId}'));
   }
 
+  /// The head verb's reload: a replaced first page is a new reading, so the
+  /// scroll goes with it — a refused or failed ask moves nothing (the
+  /// popular head verb's own wait-and-jump).
+  Future<void> _refreshToTop() async {
+    final landed = await ref.read(vodPgcProvider.notifier).refresh(_type);
+    if (!landed || !mounted) return;
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    final scroller = _scrolls[_type];
+    if (scroller == null || !scroller.hasClients) return;
+    scroller.jumpTo(0);
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen(vodClientProvider, (_, _) => _ensure(_type));
@@ -115,7 +128,7 @@ final class _VodPgcPageState extends ConsumerState<VodPgcPage> {
               tabs: [for (final type in kVodPgcTypes) DsTab(value: type, label: Text(vodPgcLabel(t, type)))],
             ),
             showLayout: false,
-            onRefresh: () => ref.read(vodPgcProvider.notifier).refresh(_type),
+            onRefresh: _refreshToTop,
           ),
         ),
         if (resume != null)
@@ -157,8 +170,11 @@ final class _PgcFeedView extends ConsumerWidget {
     final grid = PagedCardGrid<VodSeason>(
       // The key both recreates the pager per catalogue and lets the kept
       // scroll controller restore: keepScrollOffset writes through a
-      // PageStorageKey only (the areas page's own rule).
-      key: PageStorageKey('vod-pgc-$type'),
+      // PageStorageKey only (the areas page's own rule). The toolbar's
+      // word rides along: it re-slices the wall in place, so a deep offset
+      // under one word is not a position under the next (the search
+      // results' slot rule).
+      key: PageStorageKey('vod-pgc-$type-${filter ?? ''}'),
       scrollController: scrollController,
       items: feed.seasons,
       cardExtent: vodPosterExtentForWidth(content, spacing: browse.crossSpacing, pinned: browse.gridColumns),

@@ -93,8 +93,11 @@ final class VodController extends Notifier<VodState> {
   ///
   /// [kind] switches the result tab (which re-asks the same query); [order]
   /// and [duration] are the video tab's filters. All three stay for
-  /// [loadMore] and [retry] until the viewer changes them.
-  Future<void> search(String query, {VodSearchKind? kind, String? order, int? duration}) {
+  /// [loadMore] and [retry] until the viewer changes them. Answers whether
+  /// the ask's own first page landed: a blank word, a superseded walk and
+  /// a failure all answer false, so the page's reload-to-top only moves on
+  /// a replaced reading (the areas reload's own contract).
+  Future<bool> search(String query, {VodSearchKind? kind, String? order, int? duration}) async {
     if (order != null) _order = order;
     if (duration != null) _duration = duration;
     final next = kind ?? state.kind;
@@ -102,9 +105,10 @@ final class VodController extends Notifier<VodState> {
     if (word.isEmpty) {
       _generation++;
       state = _initial(next);
-      return Future.value();
+      return false;
     }
-    return _load(word, next, 1);
+    await _load(word, next, 1);
+    return !state.loading && state.error == null;
   }
 
   /// Loads the next page of the committed query when one is left.
@@ -333,11 +337,16 @@ final class VodFeedController extends Notifier<Map<String, VodFeedState>> {
   /// always lands: an in-flight page of this feed is waited out rather
   /// than dropped — a slow tail must not eat the reload. (The shared
   /// generation is not bumped here: retiring every feed's request would
-  /// strand the others' loading flags mid-flight.)
-  Future<void> refresh(String key) async {
+  /// strand the others' loading flags mid-flight.) Answers whether the
+  /// first page landed: a refused ask and a failed one both answer false,
+  /// so a page's reload-to-top only moves on a replaced reading (the
+  /// areas reload's own contract).
+  Future<bool> refresh(String key) async {
     await _inflight[key];
-    if (feedOf(key).loading) return;
+    if (feedOf(key).loading) return false;
     await _load(key, 1);
+    final feed = feedOf(key);
+    return !feed.loading && feed.error == null;
   }
 
   /// Retries the failed page, including a failed refresh.

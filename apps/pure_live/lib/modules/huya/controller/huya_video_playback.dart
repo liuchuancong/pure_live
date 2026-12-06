@@ -42,7 +42,16 @@ final class HuyaVideoPlaybackController extends ArchivePlaybackController {
     this.maxHeight = HuyaVideoApi.defaultHeight,
     this.ownsSession = false,
   }) {
-    _states = session.playbackStream.listen(_changed);
+    _states = session.playbackStream.listen(
+      _changed,
+      onError: (Object _) {
+        // A dead transport stream would strand a standing seek ask on its
+        // last acknowledgement window with no word of why — the player
+        // page's own transport subscription guards the same way (the
+        // engine's errors that matter arrive as adapter events, handled
+        // there).
+      },
+    );
   }
 
   /// The station's client, for a fresh ladder.

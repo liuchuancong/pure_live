@@ -907,7 +907,12 @@ final class _RemoteVideoList extends StatelessWidget {
         if (error == null)
           list
         else
+          // The failed refresh's degraded face keeps the wall's slot: a tab
+          // away and back restores the reading's place like the healthy
+          // list does (the history wall keeps its key under filters the
+          // same way).
           CustomScrollView(
+            key: storageKey,
             slivers: [
               SliverToBoxAdapter(
                 child: Padding(

@@ -716,8 +716,16 @@ final class _VodDownloadsPageState extends ConsumerState<VodDownloadsPage> {
   /// verbs for the parts it holds.
   Widget _cards(List<VodDownloadItem> shown, Map<String, bool> missing) => ListView(
     // The sibling download pages file their scroll under a key (the music
-    // and hongguo queues' rule); this one was the only keyless body.
-    key: const PageStorageKey('vod-downloads'),
+    // and hongguo queues' rule); this one was the only keyless body. The
+    // filter is part of the slot: status group, playable-only, the search
+    // word and the toolbar's word all re-slice the queue in place, and a
+    // deep offset under one reading is not a position under the next (the
+    // search results' slot rule; the recorder tasks' table carries its own
+    // filter inputs for the same reason).
+    key: PageStorageKey(
+      'vod-downloads-$_statusGroup-$_playableOnly-${_query.trim().toLowerCase()}-'
+      '${(ref.watch(inlineFilterProvider(NavigationItem.vodDownloads)) ?? '').trim().toLowerCase()}',
+    ),
     padding: EdgeInsets.only(left: _inset, right: _inset, bottom: DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
     children: _vodQueueBlocks(
       shown,

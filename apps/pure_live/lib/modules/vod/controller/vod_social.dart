@@ -200,11 +200,15 @@ final class VodDynamicsController extends Notifier<VodDynamicsState> {
   }
 
   /// Reads the feed again from its first page. The pull always lands: an
-  /// in-flight page is waited out rather than dropped (the uploader's rule).
-  Future<void> refresh() async {
+  /// in-flight page is waited out rather than dropped (the uploader's
+  /// rule). Answers whether the first page landed: a refused ask and a
+  /// failed one both answer false, so the page's reload-to-top only moves
+  /// on a replaced reading (the areas reload's own contract).
+  Future<bool> refresh() async {
     await _flight;
-    if (state.loading) return;
+    if (state.loading) return false;
     await _load(null);
+    return !state.loading && state.error == null;
   }
 
   /// Retries the failed head or cursor.

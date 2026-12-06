@@ -77,11 +77,16 @@ final class VodPgcController extends Notifier<Map<int, VodSeasonFeedState>> {
   /// Reads [type]'s first page again (the refresh button). The press always
   /// lands: an in-flight page of this catalogue is waited out rather than
   /// dropped. (The shared generation is not bumped here: retiring every
-  /// catalogue's request would strand the others' loading flags.)
-  Future<void> refresh(int type) async {
+  /// catalogue's request would strand the others' loading flags.) Answers
+  /// whether the first page landed: a refused ask and a failed one both
+  /// answer false, so the page's reload-to-top only moves on a replaced
+  /// reading (the areas reload's own contract).
+  Future<bool> refresh(int type) async {
     await _inflight[type];
-    if (of(type).loading) return;
+    if (of(type).loading) return false;
     await _load(type, 0);
+    final feed = of(type);
+    return !feed.loading && feed.error == null;
   }
 
   Future<void> _load(int type, int cursor) async {

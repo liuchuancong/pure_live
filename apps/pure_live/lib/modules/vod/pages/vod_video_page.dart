@@ -325,6 +325,11 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   /// write only makes sense then.
   bool _volumeTouched = false;
 
+  /// The save toggle's turn in flight: a second press inside it would
+  /// toggle twice and unsave what the first press saved (the like pill's
+  /// own loading gate).
+  bool _savingFavourite = false;
+
   /// The picker whose catalogue hangs over the picture, if any.
   _VodPanel? _openPanel;
   Timer? _hoverTimer;
@@ -1644,6 +1649,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   /// answer settle away a moment after the last move — the room's rule, so a
   /// viewer learns one gesture and finds the same feedback on both players.
   void _showGesture(VodGestureKind kind, String value, {String? note}) {
+    if (!mounted) return;
     _gestureTimer?.cancel();
     setState(() {
       _gestureKind = kind;
@@ -2445,7 +2451,8 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   /// this writes.
   Future<void> _toggleFavourite() async {
     final detail = _detail;
-    if (detail == null) return;
+    if (detail == null || _savingFavourite) return;
+    setState(() => _savingFavourite = true);
     try {
       final added = await ref.read(vodFavouritesProvider.notifier).toggle(VodSavedVideo.ofDetail(detail));
       if (!mounted) return;
@@ -2457,6 +2464,8 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     } on Object {
       if (!mounted) return;
       showDsToast(context: context, title: context.t.vod.saveFailed, status: DsStatus.danger);
+    } finally {
+      if (mounted) setState(() => _savingFavourite = false);
     }
   }
 
@@ -5125,7 +5134,10 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                     label: saved ? t.vod.savedVideo : t.vod.saveVideo,
                     value: saved ? t.vod.savedVideo : t.vod.saveVideo,
                     active: saved,
-                    onPressed: () => unawaited(_toggleFavourite()),
+                    // The turn in flight is a disabled pill, not a second
+                    // toggle: two overlapping asks would unsave what the
+                    // first saved and toast twice (the like pill's gate).
+                    onPressed: _savingFavourite ? null : () => unawaited(_toggleFavourite()),
                   ),
                   VodStatPill(
                     icon: DsIcons.share,

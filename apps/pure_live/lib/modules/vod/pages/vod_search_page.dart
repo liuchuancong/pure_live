@@ -85,6 +85,10 @@ final class VodSearchPage extends ConsumerStatefulWidget {
 
 final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
   final TextEditingController _search = TextEditingController();
+
+  /// The results walls' scroll: the toolbar's reload jumps it back over the
+  /// replaced first page (the popular head verb's own wiring).
+  final ScrollController _results = ScrollController();
   late VodSearchKind _kind;
   late String _order;
   late int _duration;
@@ -145,6 +149,7 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
   @override
   void dispose() {
     _search.dispose();
+    _results.dispose();
     super.dispose();
   }
 
@@ -187,11 +192,18 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
   }
 
   /// Asks the station the query on the screen again, with the conditions the
-  /// page carries now; the toolbar's reload runs the same path.
+  /// page carries now; the toolbar's reload runs the same path. A landed
+  /// re-ask replaces the wall's reading, so the scroll goes with it — a
+  /// refused or failed ask moves nothing (the popular head verb's own
+  /// wait-and-jump).
   Future<void> _rerun() async {
     final query = ref.read(vodProvider).query;
     if (query.isEmpty) return;
-    await ref.read(vodProvider.notifier).search(query, kind: _kind, order: _order, duration: _duration);
+    final landed = await ref.read(vodProvider.notifier).search(query, kind: _kind, order: _order, duration: _duration);
+    if (!landed || !mounted) return;
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || !_results.hasClients) return;
+    _results.jumpTo(0);
   }
 
   /// Whether the two conditions stand away from their defaults: the entry
@@ -398,6 +410,7 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
                   controller: ref.read(vodProvider.notifier),
                   settings: settings,
                   layout: layout,
+                  scrollController: _results,
                   onRefresh: _rerun,
                   onVideo: _openVideo,
                   onSeason: _openSeason,
@@ -513,6 +526,7 @@ final class _SearchResults extends StatelessWidget {
     required this.sort,
     required this.duration,
     required this.layout,
+    required this.scrollController,
     required this.onRefresh,
     required this.onVideo,
     required this.onSeason,
@@ -522,6 +536,10 @@ final class _SearchResults extends StatelessWidget {
 
   final VodState state;
   final VodController controller;
+
+  /// The page's own scroll for every kind's wall: the reload-to-top reads
+  /// it, the walls only ride it (the browse feeds' same wiring).
+  final ScrollController scrollController;
   final BrowseSettings settings;
 
   /// The sort and duration the results were asked under: both ride the
@@ -568,6 +586,7 @@ final class _SearchResults extends StatelessWidget {
       case VodSearchKind.video:
         return PagedCardGrid<VodVideo>(
           key: PageStorageKey(storage),
+          scrollController: scrollController,
           items: state.videos,
           layout: layout,
           // The row card is a cover beside two text lines, the same fixed
@@ -595,6 +614,7 @@ final class _SearchResults extends StatelessWidget {
         // reach this kind; the viewer's spacing and the paging still do.
         return PagedCardGrid<VodSeason>(
           key: PageStorageKey(storage),
+          scrollController: scrollController,
           items: state.seasons,
           aspectRatio: kVodSeasonTileAspect,
           infoExtent: kVodSeasonCardInfoExtent,
@@ -616,6 +636,7 @@ final class _SearchResults extends StatelessWidget {
       case VodSearchKind.user:
         return PagedCardGrid<VodUser>(
           key: PageStorageKey(storage),
+          scrollController: scrollController,
           items: state.users,
           layout: CardLayout.list,
           listMainAxisExtent: vodUserRowExtent(context),

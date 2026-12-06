@@ -312,7 +312,11 @@ final class _HomeViewState extends ConsumerState<_HomeView> {
             scrollController: widget.scrollController,
             // One feed one grid: a shelf switch is a new feed (fresh pager,
             // top of its own scroll), the areas page's own rule.
-            storageKey: 'huya-home-${selected ?? -1}',
+            // The toolbar's word is part of the slot: the word narrows the
+            // rows in place, and a deep offset held across it would land
+            // inside the filtered reading with no word of the move (the
+            // search results' slot rule, the popular inline wall's shape).
+            storageKey: 'huya-home-${selected ?? -1}-${filter ?? ''}',
             videos: shown,
             loading:
                 state.loading ||

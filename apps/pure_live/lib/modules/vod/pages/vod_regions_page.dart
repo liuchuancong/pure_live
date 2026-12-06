@@ -128,6 +128,19 @@ final class _VodRegionsPageState extends ConsumerState<VodRegionsPage> {
     unawaited(context.push('/vod/$bvid'));
   }
 
+  /// The head verb's reload: a replaced first page is a new reading, so the
+  /// scroll goes with it — a refused or failed ask moves nothing (the
+  /// popular head verb's own wait-and-jump).
+  Future<void> _refreshToTop() async {
+    final landed = await ref.read(vodFeedProvider.notifier).refresh(_key);
+    if (!landed || !mounted) return;
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    final scroller = _scrolls[_key];
+    if (scroller == null || !scroller.hasClients) return;
+    scroller.jumpTo(0);
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen(vodClientProvider, (_, _) => _ensureFeed(_key));
@@ -149,7 +162,7 @@ final class _VodRegionsPageState extends ConsumerState<VodRegionsPage> {
                 for (final channel in VodRegionChannel.values) DsTab(value: channel, label: Text(channel.label(t))),
               ],
             ),
-            onRefresh: () => ref.read(vodFeedProvider.notifier).refresh(_key),
+            onRefresh: _refreshToTop,
           ),
         ),
         Expanded(
@@ -193,8 +206,11 @@ final class _RegionFeedView extends ConsumerWidget {
     final grid = PagedCardGrid<VodVideo>(
       // The key both recreates the pager per channel and lets the kept
       // scroll controller restore: keepScrollOffset writes through a
-      // PageStorageKey only (the areas page's own rule).
-      key: PageStorageKey('vod-regions-$feedKey'),
+      // PageStorageKey only (the areas page's own rule). The toolbar's
+      // word rides along: it re-slices the wall in place, so a deep offset
+      // under one word is not a position under the next (the search
+      // results' slot rule).
+      key: PageStorageKey('vod-regions-$feedKey-${filter ?? ''}'),
       scrollController: scrollController,
       items: state.videos,
       layout: ref.watch(browseLayoutProvider),

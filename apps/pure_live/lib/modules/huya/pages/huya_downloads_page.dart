@@ -159,7 +159,12 @@ final class _HuyaDownloadsPageState extends ConsumerState<HuyaDownloadsPage> {
             child: ListView(
               // The queue files its scroll under a key like every sibling
               // download page's list (the vod queue's same-shaped body).
-              key: const PageStorageKey('huya-downloads'),
+              // The filter is part of the slot: a viewer parked deep over
+              // one reading must not hold an offset into the next filter's
+              // shorter one (the search results' slot rule; the recorder
+              // tasks' table carries its status filter and platform cut
+              // for the same reason).
+              key: PageStorageKey('huya-downloads-$_statusGroup-$_query-${inlineWord ?? ''}'),
               padding: EdgeInsets.only(
                 left: _inset,
                 right: _inset,

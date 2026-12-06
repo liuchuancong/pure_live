@@ -206,6 +206,15 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   bool _speedHeld = false;
   double _speedBeforeHold = 1;
 
+  /// The drag's resting write: the store gets the value the gesture ends
+  /// on, not every frame of it (the video page's own volume rule).
+  Timer? _volumeSaveTimer;
+  bool _volumeTouched = false;
+
+  /// The module's remembered sound: the page's own handle on it, so the
+  /// dispose flush writes through the same notifier the drags did.
+  late final ModulePlaybackSettingsController _moduleSettings;
+
   /// The screen's brightness the left half of the picture adjusts, where the
   /// display will take the write.
   final ScreenBrightnessService _screenBrightness = const PlatformScreenBrightnessService();
@@ -408,6 +417,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     _qn = setting < _defaultQn ? _defaultQn : setting;
     // The sound and rate the picture starts with, and whether this display
     // will take a brightness write at all.
+    _moduleSettings = ref.read(modulePlaybackSettingsProvider(PlayerModule.vod).notifier);
     _volume = ref.read(modulePlaybackSettingsProvider(PlayerModule.vod)).volume;
     _speed = ref.read(vodPlaybackSettingsProvider).speed.value;
     _globalMute = ref.read(playbackSettingsProvider).globalMute;
@@ -644,6 +654,13 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
       _gestureTimer?.cancel();
       _hideTimer?.cancel();
       _countdownTimer?.cancel();
+      // A drag still resting when the page leaves: the resting value is
+      // what the module should remember. Untouched sessions write nothing
+      // (the video page's own dispose carries the same flush).
+      _volumeSaveTimer?.cancel();
+      if (_volumeTouched) {
+        unawaited(_moduleSettings.setVolume(_volume));
+      }
       _clearTransportSubscriptions();
       _railDoorFocus.dispose();
       _railCloseFocus.dispose();
@@ -1209,9 +1226,17 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   Future<void> _setVolume(double value) async {
     final handle = _playableHandle;
     if (handle == null) return;
-    setState(() => _volume = value);
-    // The module remembers it: the next episode opens here.
-    unawaited(ref.read(modulePlaybackSettingsProvider(PlayerModule.vod).notifier).setVolume(value));
+    setState(() {
+      _volume = value;
+      _volumeTouched = true;
+    });
+    // The module remembers it — but a drag repaints every frame, so the
+    // store gets the resting value, not each beat of the gesture (the
+    // video page's own volume rule).
+    _volumeSaveTimer?.cancel();
+    _volumeSaveTimer = Timer(const Duration(milliseconds: 500), () {
+      unawaited(_moduleSettings.setVolume(value));
+    });
     try {
       await handle.setVolume(value);
     } on Object {
@@ -1421,8 +1446,16 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
         // The more container rides a dialog route over this page: popping
         // whatever is topmost would close the panel and leave the page —
         // the configured "leave on finish" quietly doing nothing. Exit
-        // only when this page's own route is the one on top.
-        if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) context.pop();
+        // only when this page's own route is the one on top, and a cold
+        // deep link with nothing to pop walks to the feed (the _leave
+        // rule; pop without it throws on an empty stack).
+        if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go(RouteNames.popular);
+          }
+        }
       case VodFinishAction.playRelated:
         if (next == null) return;
         unawaited(_openEpisode(next));
@@ -1902,7 +1935,15 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
       unawaited(ref.read(roomPresentationProvider.notifier).exit(handle.id));
       return;
     }
-    context.pop();
+    // A cold deep link can land this page on an empty stack: nothing to
+    // pop there, and the room page's own fallback walks to the feed —
+    // pop without the gate throws on an empty stack (the video page's
+    // own _leave carries the same one).
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(RouteNames.popular);
+    }
   }
 
   /// Keeps the frame the episode is showing in the viewer's screenshot
@@ -2901,7 +2942,14 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
                         label: t.common.back,
                         onPressed: () {
                           _wake();
-                          if (Navigator.of(context).canPop()) Navigator.of(context).pop();
+                          // A cold deep link leaves nothing to pop; the
+                          // feed is the way out (the video page's own
+                          // back pill).
+                          if (Navigator.of(context).canPop()) {
+                            Navigator.of(context).pop();
+                          } else {
+                            context.go(RouteNames.popular);
+                          }
                         },
                       ),
                     ),
@@ -2970,7 +3018,14 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
                               title: _capsuleTitle,
                               onBack: () {
                                 _wake();
-                                if (Navigator.of(context).canPop()) Navigator.of(context).pop();
+                                // A cold deep link leaves nothing to pop;
+                                // the feed is the way out (the video page's
+                                // own capsule head).
+                                if (Navigator.of(context).canPop()) {
+                                  Navigator.of(context).pop();
+                                } else {
+                                  context.go(RouteNames.popular);
+                                }
                               },
                             ),
                           ),
@@ -3148,8 +3203,13 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
                                   // pair, then the slider, exactly where the
                                   // archive keeps them.
                                   PlayerBarButton(
-                                    icon: (handle?.muted ?? false) ? DsIcons.volumeX : DsIcons.volume2,
-                                    label: (handle?.muted ?? false) ? t.player.unmute : t.player.mute,
+                                    // The glyph answers the sound actually
+                                    // heard: a global mute silences this
+                                    // handle without flipping its own flag
+                                    // (the video page's bar reads the same
+                                    // effective state).
+                                    icon: _effectivelyMuted ? DsIcons.volumeX : DsIcons.volume2,
+                                    label: _effectivelyMuted ? t.player.unmute : t.player.mute,
                                     onPressed: playable == null
                                         ? null
                                         : () {

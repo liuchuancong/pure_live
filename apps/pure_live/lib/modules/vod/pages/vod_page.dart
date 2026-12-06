@@ -56,6 +56,11 @@ final class _VodPageState extends ConsumerState<VodPage> {
   late VodTab _tab = widget.tab;
   final Map<String, ScrollController> _scrolls = {};
 
+  /// The dynamics tab's own scroll: the page's reload-to-top reaches it the
+  /// same way it reaches the feed walls' controllers (the page owns it, the
+  /// tab's view only rides it).
+  final ScrollController _dynamicsScroll = ScrollController();
+
   @override
   void initState() {
     super.initState();
@@ -76,6 +81,7 @@ final class _VodPageState extends ConsumerState<VodPage> {
       controller.dispose();
     }
     _scrolls.clear();
+    _dynamicsScroll.dispose();
     super.dispose();
   }
 
@@ -122,11 +128,29 @@ final class _VodPageState extends ConsumerState<VodPage> {
     unawaited(context.push('/vod/$bvid'));
   }
 
-  Future<void> _refreshCurrent() => switch (_tab) {
-    VodTab.recommend => ref.read(vodFeedProvider.notifier).refresh(_recommendKey),
-    VodTab.popular => ref.read(vodFeedProvider.notifier).refresh(_popularKey),
-    VodTab.dynamics => ref.read(vodDynamicsProvider.notifier).refresh(),
-  };
+  Future<void> _refreshCurrent() async {
+    final tab = _tab;
+    final landed = await switch (tab) {
+      VodTab.recommend => ref.read(vodFeedProvider.notifier).refresh(_recommendKey),
+      VodTab.popular => ref.read(vodFeedProvider.notifier).refresh(_popularKey),
+      VodTab.dynamics => ref.read(vodDynamicsProvider.notifier).refresh(),
+    };
+    if (!landed || !mounted) return;
+    // The replaced first page is a new reading, so the scroll goes with it.
+    // The jump waits out the frame the refreshed wall rebuilds in: a wall
+    // that held no list kept nothing to move (the popular head verb's own
+    // wait-and-jump; a refused or failed ask never yanks a viewer parked
+    // deep for nothing).
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    final scroller = switch (tab) {
+      VodTab.recommend => _scrollOf(_recommendKey),
+      VodTab.popular => _scrollOf(_popularKey),
+      VodTab.dynamics => _dynamicsScroll,
+    };
+    if (!scroller.hasClients) return;
+    scroller.jumpTo(0);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -180,7 +204,7 @@ final class _VodPageState extends ConsumerState<VodPage> {
               scrollController: _scrollOf(_popularKey),
               onOpen: _openVideo,
             ),
-            VodTab.dynamics => _VodDynamicsView(onOpen: _openVideo),
+            VodTab.dynamics => _VodDynamicsView(scrollController: _dynamicsScroll, onOpen: _openVideo),
           },
         ),
       ],
@@ -222,8 +246,11 @@ final class _VodFeedView extends ConsumerWidget {
       // seeding and keep-page both read a PageStorageKey off the grid's own
       // `widget.key`, so a key on the wrapper restores the scroll but never
       // the page number — page-3 pixels under a page-1 pager (the
-      // pgc/regions pages' shape).
-      key: PageStorageKey('vod-feed-$feedKey'),
+      // pgc/regions pages' shape). The toolbar's word is part of the slot:
+      // it re-slices every page in place, and a deep offset held across it
+      // would land inside the filtered reading unannounced (the search
+      // results' slot rule).
+      key: PageStorageKey('vod-feed-$feedKey-${filter ?? ''}'),
       scrollController: scrollController,
       items: state.videos,
       itemFilter: (video) => inlineFilterKeeps(filter, [video.title, ?video.uploader]),
@@ -279,7 +306,11 @@ final class _VodFeedView extends ConsumerWidget {
 
 /// The viewer's dynamic feed: sign-in gated, cursored, read page by page.
 final class _VodDynamicsView extends ConsumerStatefulWidget {
-  const _VodDynamicsView({required this.onOpen});
+  const _VodDynamicsView({required this.scrollController, required this.onOpen});
+
+  /// The page's own scroll for this tab: the reload-to-top reads it, the
+  /// list only rides it (the feed walls' same wiring).
+  final ScrollController scrollController;
 
   final ValueChanged<VodVideo> onOpen;
 
@@ -454,6 +485,7 @@ final class _VodDynamicsViewState extends ConsumerState<_VodDynamicsView> {
     final posts = ListView.separated(
       // The glass tab shell floats its capsule over the list's tail; the
       // scroll's last row clears it the way every other bare list here does.
+      controller: widget.scrollController,
       padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
       itemCount: shownPosts.length + 1,
       separatorBuilder: (context, index) => const SizedBox(height: DsSpace.s4),
@@ -466,6 +498,9 @@ final class _VodDynamicsViewState extends ConsumerState<_VodDynamicsView> {
     // Same-page tabs keep their scroll only through a PageStorageKey (the
     // feed view above :265): without one dynamics ↔ feed ↔ dynamics lands
     // the viewer back at the top while the other tabs hold their place.
-    return framed(KeyedSubtree(key: const PageStorageKey('vod-dynamics'), child: posts));
+    // The toolbar's word rides along: it narrows the posts in place, so a
+    // deep offset under one word is not a position under the next (the
+    // feed wall's same rule).
+    return framed(KeyedSubtree(key: PageStorageKey('vod-dynamics-${filter ?? ''}'), child: posts));
   }
 }
