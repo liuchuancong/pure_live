@@ -3,7 +3,7 @@ import 'dart:io' show File;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:desktop_drop/desktop_drop.dart' show DropDoneDetails, DropTarget;
-import 'package:file_picker/file_picker.dart' show FilePicker, FileType;
+import 'package:file_picker/file_picker.dart' show FilePicker, FileType, PlatformFile;
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -633,6 +633,12 @@ final class _BackgroundLibraryPaneState extends ConsumerState<BackgroundLibraryP
   int _page = 1;
   int _generation = 0;
 
+  /// The library grid's scroll position. The pane swaps page slices in
+  /// place, so the grid's element never remounts on a source, category or
+  /// page change — without a controller to reset, the old offset survives
+  /// the swap and lands the fresh read's first rows off-screen.
+  final ScrollController _gridScroll = ScrollController();
+
   @override
   void initState() {
     super.initState();
@@ -643,6 +649,12 @@ final class _BackgroundLibraryPaneState extends ConsumerState<BackgroundLibraryP
     _source = _sources.first;
     _category = _source.categories.firstOrNull;
     unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    _gridScroll.dispose();
+    super.dispose();
   }
 
   WallpaperSource get _selectedSource =>
@@ -717,6 +729,7 @@ final class _BackgroundLibraryPaneState extends ConsumerState<BackgroundLibraryP
       _page = target;
       _error = null;
     });
+    _scrollToTop();
     unawaited(_load());
   }
 
@@ -760,6 +773,7 @@ final class _BackgroundLibraryPaneState extends ConsumerState<BackgroundLibraryP
       _category = _source.categories.firstOrNull;
       _reset();
     });
+    _scrollToTop();
     unawaited(_load());
   }
 
@@ -769,6 +783,7 @@ final class _BackgroundLibraryPaneState extends ConsumerState<BackgroundLibraryP
       _category = category;
       _reset();
     });
+    _scrollToTop();
     unawaited(_load());
   }
 
@@ -779,6 +794,14 @@ final class _BackgroundLibraryPaneState extends ConsumerState<BackgroundLibraryP
     _serverPages = 0;
     _hasMore = true;
     _error = null;
+  }
+
+  /// The same reset the page counters get, for the viewport: the skeleton
+  /// keeps the grid mounted across a swap, so the old read's depth would
+  /// otherwise become the new read's opening view (the font and download
+  /// managers' `_scrollToTop` shape).
+  void _scrollToTop() {
+    if (_gridScroll.hasClients) _gridScroll.jumpTo(0);
   }
 
   /// Puts an entry behind the app without walking through the preview.
@@ -919,6 +942,7 @@ final class _BackgroundLibraryPaneState extends ConsumerState<BackgroundLibraryP
                     // tiles in the same slots, not a spinner in an empty box.
                     return GridView.builder(
                       primary: false,
+                      controller: _gridScroll,
                       padding: EdgeInsets.zero,
                       gridDelegate: _gridDelegate,
                       itemCount: items.isEmpty ? pageSize : items.length,
@@ -1495,11 +1519,7 @@ final class _BackgroundDevicePaneState extends ConsumerState<BackgroundDevicePan
   /// folder until the viewer keeps it there.
   Future<void> _upload() async {
     final t = context.t;
-    final file = await FilePicker.pickFile(
-      dialogTitle: t.settings.backgroundDeviceTitle,
-      type: FileType.custom,
-      allowedExtensions: [...kBackgroundImageExtensions, ...kBackgroundVideoExtensions],
-    );
+    final file = await _pickBackgroundFile(t);
     if (!mounted || file == null) return;
     final path = file.path ?? '';
     final kind = backgroundMediaKindOf(path) ?? backgroundMediaKindOf(file.name);
@@ -1508,6 +1528,25 @@ final class _BackgroundDevicePaneState extends ConsumerState<BackgroundDevicePan
       return;
     }
     _preview(_itemOf(path, video: kind == BackgroundMediaKind.video));
+  }
+
+  /// The platform file dialog, guarded: a dead channel or a missing handler
+  /// must reach the viewer as a word, not as a silent press. That failure
+  /// says nothing about the file the viewer meant to pick, so it keeps its
+  /// own toast instead of the drop-unsupported one.
+  Future<PlatformFile?> _pickBackgroundFile(Translations t) async {
+    try {
+      return await FilePicker.pickFile(
+        dialogTitle: t.settings.backgroundDeviceTitle,
+        type: FileType.custom,
+        allowedExtensions: [...kBackgroundImageExtensions, ...kBackgroundVideoExtensions],
+      );
+    } on Object {
+      if (mounted) {
+        showDsToast(context: context, title: t.settings.backgroundPickFailed, status: DsStatus.danger);
+      }
+      return null;
+    }
   }
 }
 

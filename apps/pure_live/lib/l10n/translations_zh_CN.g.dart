@@ -11747,6 +11747,9 @@ class Translations$settings$zh_CN {
 	/// zh-CN: '拖入的文件类型不支持'
 	String get backgroundDropUnsupported => '拖入的文件类型不支持';
 
+	/// zh-CN: '无法打开文件选择器'
+	String get backgroundPickFailed => '无法打开文件选择器';
+
 	/// zh-CN: '正在复制文件…'
 	String get backgroundBusy => '正在复制文件…';
 
@@ -19538,6 +19541,7 @@ extension on Translations {
 			'settings.backgroundRemoveTitle' => '删除导入的文件？',
 			'settings.backgroundRemoveDesc' => '将从应用中删除该文件的副本，背景回落到主题底色；你选择的原始文件不受影响。',
 			'settings.backgroundDropUnsupported' => '拖入的文件类型不支持',
+			'settings.backgroundPickFailed' => '无法打开文件选择器',
 			'settings.backgroundBusy' => '正在复制文件…',
 			'settings.backgroundDisplay' => '显示',
 			'settings.backgroundFit' => '填充方式',
@@ -19654,9 +19658,9 @@ extension on Translations {
 			'settings.downloadStatusPaused' => '已暂停',
 			'settings.downloadLoadedCount' => ({required Object shown, required Object total}) => '已加载 ${shown} / ${total}',
 			'settings.downloadLoadingMore' => '正在加载更多…',
-			'settings.downloadSettings' => '下载设置',
 			_ => null,
 		} ?? switch (path) {
+			'settings.downloadSettings' => '下载设置',
 			'settings.downloadDetailPreview' => '点击进入预览',
 			'settings.downloadInfoPath' => '保存路径',
 			'settings.downloadInfoSize' => '文件大小',
@@ -20168,9 +20172,9 @@ extension on Translations {
 			'shield.enabledDescription' => '关闭后所有规则暂停。',
 			'shield.similarityTitle' => '相似弹幕过滤',
 			'shield.similarityEnabled' => '相似弹幕过滤',
-			'shield.similarityEnabledDescription' => '过滤短时间内高度相似的弹幕。',
 			_ => null,
 		} ?? switch (path) {
+			'shield.similarityEnabledDescription' => '过滤短时间内高度相似的弹幕。',
 			'shield.similarityThreshold' => '相似度阈值',
 			'shield.similarityThresholdDescription' => '越高越严格。',
 			'shield.similarityCacheDuration' => '缓存时间',

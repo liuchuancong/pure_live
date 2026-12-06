@@ -874,6 +874,7 @@
   "backgroundApply": "Apply",
   "backgroundInvalidUrl": "The address must be an http(s) link",
   "backgroundDropUnsupported": "That file type is not supported",
+  "backgroundPickFailed": "Could not open the file picker",
   "backgroundImportFailed": "Import failed",
   "backgroundRemoveTitle": "Remove the imported file?",
   "backgroundRemoveDesc": "The file's copy inside the app is deleted and the background falls back to the theme. The original file you picked is untouched.",

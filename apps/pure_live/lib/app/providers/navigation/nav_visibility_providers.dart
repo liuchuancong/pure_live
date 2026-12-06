@@ -45,7 +45,7 @@ final class NavMenuController extends Notifier<List<NavigationItem>> {
   /// The destinations in their order, hidden ones included: the settings
   /// page lists every row in place, its switch carrying the visibility, so
   /// no row ever moves for a switch.
-  List<NavigationItem> get ordered => _savedOrder ?? _order();
+  List<NavigationItem> get ordered => _savedOrder ?? _orderOrDefault();
 
   /// Shows or hides [item], writing only the hidden set — the order key is
   /// never touched, so the entries keep their places and a re-shown entry
@@ -56,7 +56,7 @@ final class NavMenuController extends Notifier<List<NavigationItem>> {
   Future<bool> setVisible(NavigationItem item, {required bool value}) async {
     if (!kHomeMenuItems.contains(item)) return false;
     final order = ordered;
-    final hidden = _hidden();
+    final hidden = _hiddenOrDefault();
     if (value) {
       hidden.remove(item);
     } else {
@@ -96,7 +96,7 @@ final class NavMenuController extends Notifier<List<NavigationItem>> {
       // A preference; a closed store loses it.
     }
     _savedOrder = items;
-    state = _visibleOf(items, _hidden());
+    state = _visibleOf(items, _hiddenOrDefault());
   }
 
   /// The full order every entry has a place in: the saved order when the
@@ -111,6 +111,18 @@ final class NavMenuController extends Notifier<List<NavigationItem>> {
     ];
   }
 
+  /// [_order] with the closed-store fallback build() uses: the setters and
+  /// the ordered getter run outside build's guard, and a store that closed
+  /// under them must fall back to the defaults instead of throwing out of
+  /// an async closure nothing catches.
+  List<NavigationItem> _orderOrDefault() {
+    try {
+      return _order();
+    } on Object {
+      return List.of(kHomeMenuItems);
+    }
+  }
+
   /// The hidden home entries as stored.
   Set<NavigationItem> _hidden() {
     final known = {for (final item in kHomeMenuItems) item.name: item};
@@ -118,6 +130,17 @@ final class NavMenuController extends Notifier<List<NavigationItem>> {
       for (final name in StoragePrefs.getStringList(kNavHiddenMenuIdsKey) ?? const <String>[])
         if (known.containsKey(name)) known[name]!,
     };
+  }
+
+  /// [_hidden] with the same closed-store fallback: nothing hidden, so the
+  /// setters keep computing and the guarded writes below stay the only
+  /// place a closed store can lose anything.
+  Set<NavigationItem> _hiddenOrDefault() {
+    try {
+      return _hidden();
+    } on Object {
+      return <NavigationItem>{};
+    }
   }
 
   /// What the menu lists: the order minus the hidden entries, and the

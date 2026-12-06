@@ -877,6 +877,7 @@
   "backgroundRemoveTitle": "删除导入的文件？",
   "backgroundRemoveDesc": "将从应用中删除该文件的副本，背景回落到主题底色；你选择的原始文件不受影响。",
   "backgroundDropUnsupported": "拖入的文件类型不支持",
+  "backgroundPickFailed": "无法打开文件选择器",
   "backgroundBusy": "正在复制文件…",
   "backgroundDisplay": "显示",
   "backgroundFit": "填充方式",

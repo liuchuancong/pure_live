@@ -4076,6 +4076,7 @@ class _Translations$settings$en extends Translations$settings$zh_CN {
 	@override String get backgroundApply => 'Apply';
 	@override String get backgroundInvalidUrl => 'The address must be an http(s) link';
 	@override String get backgroundDropUnsupported => 'That file type is not supported';
+	@override String get backgroundPickFailed => 'Could not open the file picker';
 	@override String get backgroundImportFailed => 'Import failed';
 	@override String get backgroundRemoveTitle => 'Remove the imported file?';
 	@override String get backgroundRemoveDesc => 'The file\'s copy inside the app is deleted and the background falls back to the theme. The original file you picked is untouched.';
@@ -9390,6 +9391,7 @@ extension on TranslationsEn {
 			'settings.backgroundApply' => 'Apply',
 			'settings.backgroundInvalidUrl' => 'The address must be an http(s) link',
 			'settings.backgroundDropUnsupported' => 'That file type is not supported',
+			'settings.backgroundPickFailed' => 'Could not open the file picker',
 			'settings.backgroundImportFailed' => 'Import failed',
 			'settings.backgroundRemoveTitle' => 'Remove the imported file?',
 			'settings.backgroundRemoveDesc' => 'The file\'s copy inside the app is deleted and the background falls back to the theme. The original file you picked is untouched.',
@@ -9509,9 +9511,9 @@ extension on TranslationsEn {
 			'settings.downloadStatusPaused' => 'Paused',
 			'settings.downloadLoadedCount' => ({required Object shown, required Object total}) => 'Loaded ${shown} of ${total}',
 			'settings.downloadLoadingMore' => 'Loading more…',
-			'settings.downloadSettings' => 'Download settings',
 			_ => null,
 		} ?? switch (path) {
+			'settings.downloadSettings' => 'Download settings',
 			'settings.downloadDetailPreview' => 'Open the preview',
 			'settings.downloadInfoPath' => 'Save path',
 			'settings.downloadInfoSize' => 'File size',
@@ -10023,9 +10025,9 @@ extension on TranslationsEn {
 			'shield.enabledDescription' => 'Off pauses every rule.',
 			'shield.similarityTitle' => 'Similar danmaku filter',
 			'shield.similarityEnabled' => 'Similar danmaku filter',
-			'shield.similarityEnabledDescription' => 'Hides near-duplicates posted moments apart.',
 			_ => null,
 		} ?? switch (path) {
+			'shield.similarityEnabledDescription' => 'Hides near-duplicates posted moments apart.',
 			'shield.similarityThreshold' => 'Similarity threshold',
 			'shield.similarityThresholdDescription' => 'Higher is stricter.',
 			'shield.similarityCacheDuration' => 'Cache duration',
