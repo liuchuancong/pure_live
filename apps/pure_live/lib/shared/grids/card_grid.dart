@@ -647,6 +647,7 @@ final class _CardGridState<T> extends ConsumerState<CardGrid<T>> {
         liveRegion: true,
         label: context.t.common.loading,
         child: _SkeletonGrid(
+          layout: widget.layout,
           cardExtent: widget.cardExtent,
           crossSpacing: widget.crossSpacing,
           mainSpacing: widget.mainSpacing,
@@ -1014,6 +1015,7 @@ final class _SkeletonGrid extends StatelessWidget {
     required this.count,
     required this.padding,
     required this.browse,
+    required this.layout,
     this.cardExtent,
     this.roomCard = false,
     this.infoExtent,
@@ -1028,6 +1030,11 @@ final class _SkeletonGrid extends StatelessWidget {
   final double crossSpacing;
   final double mainSpacing;
   final double aspectRatio;
+
+  /// Grid or list: the measure the real collection takes — and so the
+  /// placeholder's, or the first items reflow the page — depends on it
+  /// (the [_CardGridState._extentFor] / `_listDelegate` rules).
+  final CardLayout layout;
 
   /// Whether these tiles are room cards: their height comes from the column
   /// width plus the fixed information block, as the real grid's does. False
@@ -1065,19 +1072,26 @@ final class _SkeletonGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        // The same measure the live grid takes: the placeholder must not
-        // reflow the page when the first rooms arrive.
+        // The same measure the live collection takes, per layout: the
+        // placeholder must not reflow the page when the first rooms arrive.
         final resolved = padding.resolve(Directionality.of(context));
         final content = math.max(0, constraints.maxWidth - resolved.horizontal).toDouble();
-        final compactRow = oneColumnWhenCompact && content > 0 && content < LiveWindow.compact;
+        final isList = layout == CardLayout.list;
+        // The grid's compact rule is the caller's own opt-in; the list's is
+        // a `listMatchesGridWidth` row refusing to split into slivers.
+        final compactRow = !isList && oneColumnWhenCompact && content > 0 && content < LiveWindow.compact;
         // The plain list's pinned columns do not depend on a row height: the
         // real delegate lays them out with or without a [mainAxisExtent], so
         // the placeholder branches the same way (the _listDelegate's rule).
-        final wideRows = !listFullWidth && !listMatchesGridWidth;
+        final wideRows = isList && !listFullWidth && !listMatchesGridWidth;
         final extent =
             cardExtent ??
             (compactRow
                 ? columnExtentForWidth(content, 1, crossSpacing)
+                : !isList
+                // The grid's measure for every other width: the viewer's
+                // settings, the browse feed's own answer (the _extentFor).
+                ? browseSettingsExtentForWidth(content, browse, crossSpacing: crossSpacing)
                 : listFullWidth
                 ? content
                 : wideRows

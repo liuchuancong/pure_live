@@ -610,6 +610,8 @@ class _Translations$common$en extends Translations$common$zh_CN {
 
 	// Translations
 	@override String get appTitle => 'Pure Live';
+	@override String get audienceWan => 'K';
+	@override String get audienceYi => 'M';
 	@override String get empty => 'Nothing here yet';
 	@override String get loading => 'Loading';
 	@override String get loadFailed => 'The video did not load';
@@ -6029,6 +6031,8 @@ extension on TranslationsEn {
 			'bilimusic.stageRelated' => 'Related',
 			'bilimusic.playlistGoneDesc' => 'It may have been deleted or made private.',
 			'common.appTitle' => 'Pure Live',
+			'common.audienceWan' => 'K',
+			'common.audienceYi' => 'M',
 			'common.empty' => 'Nothing here yet',
 			'common.loading' => 'Loading',
 			'common.loadFailed' => 'The video did not load',
@@ -6406,10 +6410,10 @@ extension on TranslationsEn {
 			'hongguo.sleepStopped' => 'Sleep timer stopped playback · position saved · press play to continue',
 			'hongguo.retryNow' => 'Retry now',
 			'hongguo.retryLower' => ({required Object height}) => 'Try ${height}P',
-			'hongguo.backToEpisodes' => 'Back to episodes',
-			'hongguo.stopAutoRetry' => 'Stop auto-retry',
 			_ => null,
 		} ?? switch (path) {
+			'hongguo.backToEpisodes' => 'Back to episodes',
+			'hongguo.stopAutoRetry' => 'Stop auto-retry',
 			'hongguo.autoRetry' => ({required Object attempt, required Object seconds}) => 'Retrying ${attempt}/3 in ${seconds}s',
 			'hongguo.autoRetryStopped' => 'Auto-retry stopped. Retry by hand or pick a lower quality.',
 			'hongguo.retryExhausted' => 'Three automatic retries did not help. Retry by hand or pick a lower quality.',
@@ -6920,10 +6924,10 @@ extension on TranslationsEn {
 			'iptv.reminderCapReached' => 'The reminder list is full — clear the passed ones first',
 			'iptv.noChannelMatchDesc' => 'Try another word, or clear the filter.',
 			'iptv.channelsEmptyTitle' => 'No channels yet',
-			'iptv.channelsEmptyDesc' => 'Import a channel source and channels show up here.',
-			'multiview.layoutLabel' => 'Layout',
 			_ => null,
 		} ?? switch (path) {
+			'iptv.channelsEmptyDesc' => 'Import a channel source and channels show up here.',
+			'multiview.layoutLabel' => 'Layout',
 			'multiview.pickRoom' => 'Pick a room',
 			'multiview.openRoom' => 'Open room',
 			'multiview.clearPane' => 'Clear this pane',
@@ -7434,10 +7438,10 @@ extension on TranslationsEn {
 			'music.desktopLyricOpacity' => 'Opacity',
 			'music.desktopLyricOpacityDesc' => 'The opacity of the whole overlay window.',
 			'music.desktopLyricTextColor' => 'Text colour',
-			'music.desktopLyricTextColorDesc' => 'The overlay’s main text colour.',
-			'music.desktopLyricStrokeColor' => 'Outline colour',
 			_ => null,
 		} ?? switch (path) {
+			'music.desktopLyricTextColorDesc' => 'The overlay’s main text colour.',
+			'music.desktopLyricStrokeColor' => 'Outline colour',
 			'music.desktopLyricStrokeColorDesc' => 'The text outline’s colour; unused when the outline width is 0.',
 			'music.desktopLyricStrokeWidth' => 'Outline width',
 			'music.desktopLyricStrokeWidthDesc' => 'How thick the text outline is; 0 turns it off.',
@@ -7948,10 +7952,10 @@ extension on TranslationsEn {
 			'recorder.stopAllTitle' => 'Stop every recording?',
 			'recorder.stopAllBody' => ({required int count}) => '${count} room(s) now recording end and save; segments already written stay and post-processing runs as usual.',
 			'recorder.stopAllDone' => ({required int count}) => 'Stopped ${count} recording(s)',
-			'recorder.stopAllPartial' => ({required int count, required Object error}) => 'Stopped ${count}; one failed: ${error}',
-			'recorder.merge' => 'Merge into this folder',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.stopAllPartial' => ({required int count, required Object error}) => 'Stopped ${count}; one failed: ${error}',
+			'recorder.merge' => 'Merge into this folder',
 			'recorder.mergeTitle' => 'Merge the other folder\'s recordings here?',
 			'recorder.mergeBody' => ({required int count}) => '${count} recording(s) live in another folder. On one disk the folder is only renamed; across disks every file is copied and measured against the source, and the source folder is deleted only when the copy matches. Task rows follow the new path; rooms recording or still processing are untouched.',
 			'recorder.mergeDesc' => ({required int count}) => '${count} finished recording(s) live in another folder and can be merged here',
@@ -8462,10 +8466,10 @@ extension on TranslationsEn {
 			'search.noteAcfunShort' => 'Finds creators live and offline',
 			'search.noteTwitcasting' => 'TwitCasting: keywords find live channels only; a channel link finds an offline channel too.',
 			'search.noteTwitcastingShort' => 'Keywords find live channels only',
-			'search.noteKilakila' => 'KilaKila: search anchors by nickname, or enter a UID or paste a profile or share link; the live state is confirmed in the room.',
-			'search.noteKilakilaShort' => 'Find anchors by nickname, UID or link',
 			_ => null,
 		} ?? switch (path) {
+			'search.noteKilakila' => 'KilaKila: search anchors by nickname, or enter a UID or paste a profile or share link; the live state is confirmed in the room.',
+			'search.noteKilakilaShort' => 'Find anchors by nickname, UID or link',
 			'search.noteWeibo' => 'Weibo: a session id or live link finds the room exactly; other words filter the current showcase by nickname, and the live state is confirmed on entering.',
 			'search.noteWeiboShort' => 'Session id or live link only',
 			'search.noteYoutube' => 'YouTube: keywords find live channels only; a channel link, @handle or video link finds an offline channel too.',
@@ -8976,10 +8980,10 @@ extension on TranslationsEn {
 			'settings.cacheAutoClean' => 'Automatic expired cleanup',
 			'settings.cacheAutoCleanDesc' => 'Removes copies past their fallback window at startup and while idle.',
 			'settings.cacheClearExpired' => 'Clear expired',
-			'settings.cacheClearExpiredDesc' => 'Deletes expired images; fresh covers and avatars stay.',
-			'settings.cacheClearImages' => 'Clear image cache',
 			_ => null,
 		} ?? switch (path) {
+			'settings.cacheClearExpiredDesc' => 'Deletes expired images; fresh covers and avatars stay.',
+			'settings.cacheClearImages' => 'Clear image cache',
 			'settings.cacheClearImagesDesc' => 'Deletes every temporary image; downloads, recordings and favourites stay.',
 			'settings.cacheClearAll' => 'Clear all cache',
 			'settings.cacheClearAllDesc' => 'Clears every temp cache; downloads and favourites stay.',
@@ -9490,10 +9494,10 @@ extension on TranslationsEn {
 			'settings.releaseExpand' => 'Show the notes',
 			'settings.releaseCollapse' => 'Hide the notes',
 			'settings.releaseOsAndroid' => 'Android',
-			'settings.releaseOsIos' => 'iOS',
-			'settings.releaseOsWindows' => 'Windows',
 			_ => null,
 		} ?? switch (path) {
+			'settings.releaseOsIos' => 'iOS',
+			'settings.releaseOsWindows' => 'Windows',
 			'settings.releaseOsMacos' => 'macOS',
 			'settings.releaseOsLinux' => 'Linux',
 			'settings.releaseOsOther' => 'Other platform',
@@ -10004,10 +10008,10 @@ extension on TranslationsEn {
 			'shield.usersTitle' => 'Users',
 			'shield.keywordFieldHint' => 'Type a keyword to block — /…/ is a regular expression',
 			'shield.userFieldHint' => 'Type a user name to block',
-			'shield.add' => 'Add',
-			'shield.keywordsEmpty' => 'No blocked keywords yet',
 			_ => null,
 		} ?? switch (path) {
+			'shield.add' => 'Add',
+			'shield.keywordsEmpty' => 'No blocked keywords yet',
 			'shield.usersEmpty' => 'No blocked users yet',
 			'shield.clear' => 'Clear all',
 			'shield.clearConfirmDesc' => 'The list empties; add entries again whenever you need them.',

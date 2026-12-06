@@ -1610,6 +1610,12 @@ class Translations$common$zh_CN {
 	/// zh-CN: 'Pure Live'
 	String get appTitle => 'Pure Live';
 
+	/// zh-CN: '万'
+	String get audienceWan => '万';
+
+	/// zh-CN: '亿'
+	String get audienceYi => '亿';
+
 	/// zh-CN: '这里还没有内容'
 	String get empty => '这里还没有内容';
 
@@ -16138,6 +16144,8 @@ extension on Translations {
 			'bilimusic.stageRelated' => '相关推荐',
 			'bilimusic.playlistGoneDesc' => '它可能已被删除或设为私密，稍后再来看看。',
 			'common.appTitle' => 'Pure Live',
+			'common.audienceWan' => '万',
+			'common.audienceYi' => '亿',
 			'common.empty' => '这里还没有内容',
 			'common.loading' => '加载中',
 			'common.loadFailed' => '视频信息加载失败',
@@ -16515,10 +16523,10 @@ extension on Translations {
 			'hongguo.sleepStopped' => '定时停止已生效 · 观看位置已保存 · 按播放可继续',
 			'hongguo.retryNow' => '立即重试',
 			'hongguo.retryLower' => ({required Object height}) => '尝试 ${height}P',
-			'hongguo.backToEpisodes' => '返回选集',
-			'hongguo.stopAutoRetry' => '停止自动重试',
 			_ => null,
 		} ?? switch (path) {
+			'hongguo.backToEpisodes' => '返回选集',
+			'hongguo.stopAutoRetry' => '停止自动重试',
 			'hongguo.autoRetry' => ({required Object attempt, required Object seconds}) => '即将重试 ${attempt}/3 · ${seconds} 秒后',
 			'hongguo.autoRetryStopped' => '已停止自动重试。可手动重试或切换清晰度。',
 			'hongguo.retryExhausted' => '已自动重试 3 次，仍无法播放。可手动重试或切换清晰度。',
@@ -17029,10 +17037,10 @@ extension on Translations {
 			'iptv.reminderCapReached' => '预约已满，请先清理已播过的预约',
 			'iptv.noChannelMatchDesc' => '换个关键词，或清除筛选再试。',
 			'iptv.channelsEmptyTitle' => '还没有频道',
-			'iptv.channelsEmptyDesc' => '导入一个频道源，频道就会出现在这里。',
-			'multiview.layoutLabel' => '布局',
 			_ => null,
 		} ?? switch (path) {
+			'iptv.channelsEmptyDesc' => '导入一个频道源，频道就会出现在这里。',
+			'multiview.layoutLabel' => '布局',
 			'multiview.pickRoom' => '选择房间',
 			'multiview.openRoom' => '进入直播间',
 			'multiview.clearPane' => '清空这一格',
@@ -17543,10 +17551,10 @@ extension on Translations {
 			'music.desktopLyricOpacity' => '不透明度',
 			'music.desktopLyricOpacityDesc' => '桌面歌词窗口的整体不透明度。',
 			'music.desktopLyricTextColor' => '文字颜色',
-			'music.desktopLyricTextColorDesc' => '桌面歌词的主文字颜色。',
-			'music.desktopLyricStrokeColor' => '描边颜色',
 			_ => null,
 		} ?? switch (path) {
+			'music.desktopLyricTextColorDesc' => '桌面歌词的主文字颜色。',
+			'music.desktopLyricStrokeColor' => '描边颜色',
 			'music.desktopLyricStrokeColorDesc' => '文字描边的颜色；描边宽度为 0 时不起作用。',
 			'music.desktopLyricStrokeWidth' => '描边宽度',
 			'music.desktopLyricStrokeWidthDesc' => '文字描边的粗细，0 表示不描边。',
@@ -18057,10 +18065,10 @@ extension on Translations {
 			'recorder.stopAll' => '停止全部录制',
 			'recorder.stopAllTitle' => '停止全部录制？',
 			'recorder.stopAllBody' => ({required int count}) => '${count} 个正在录制的房间将结束保存；已写入的分段保留，收尾照常进行。',
-			'recorder.stopAllDone' => ({required int count}) => '已停止 ${count} 个录制',
-			'recorder.stopAllPartial' => ({required int count, required Object error}) => '已停止 ${count} 个，另有失败：${error}',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.stopAllDone' => ({required int count}) => '已停止 ${count} 个录制',
+			'recorder.stopAllPartial' => ({required int count, required Object error}) => '已停止 ${count} 个，另有失败：${error}',
 			'recorder.merge' => '并入当前目录',
 			'recorder.mergeTitle' => '把其他目录的录像并入当前目录？',
 			'recorder.mergeBody' => ({required int count}) => '${count} 个录像在其他目录。同一个磁盘内只做改名；跨磁盘先逐文件复制并核对字节数，核对通过才删除源目录。任务记录跟着改到新位置，正在录制与处理中的不受影响。',
@@ -18571,10 +18579,10 @@ extension on Translations {
 			'search.noteAcfunShort' => '能搜到直播中和未开播的作者',
 			'search.noteTwitcasting' => 'TwitCasting：关键词只能搜到正在直播的频道；粘贴频道链接可查到未开播的频道。',
 			'search.noteTwitcastingShort' => '关键词只能搜到正在直播的频道',
-			'search.noteKilakila' => '克拉克拉：可按昵称搜索主播，也可输入主播 UID 或粘贴主页、直播分享链接；开播状态进入直播间后确认。',
-			'search.noteKilakilaShort' => '可按昵称、UID 或链接查找主播',
 			_ => null,
 		} ?? switch (path) {
+			'search.noteKilakila' => '克拉克拉：可按昵称搜索主播，也可输入主播 UID 或粘贴主页、直播分享链接；开播状态进入直播间后确认。',
+			'search.noteKilakilaShort' => '可按昵称、UID 或链接查找主播',
 			'search.noteWeibo' => '微博：输入场次号或粘贴直播链接可精确查找；其他关键词只在当前推荐的直播里按昵称筛选，开播状态进入后确认。',
 			'search.noteWeiboShort' => '只能用场次号或直播链接精确查找',
 			'search.noteYoutube' => 'YouTube：关键词只能搜到正在直播的频道；粘贴频道链接、@名称或视频链接可查到未开播的频道。',
@@ -19085,10 +19093,10 @@ extension on Translations {
 			'settings.cacheAutoClean' => '过期缓存自动清理',
 			'settings.cacheAutoCleanDesc' => '启动与空闲时删除已超过可回退期的缓存。',
 			'settings.cacheClearExpired' => '清理过期缓存',
-			'settings.cacheClearExpiredDesc' => '删除已过期的图片；未过期的封面和头像保留。',
-			'settings.cacheClearImages' => '清理图片缓存',
 			_ => null,
 		} ?? switch (path) {
+			'settings.cacheClearExpiredDesc' => '删除已过期的图片；未过期的封面和头像保留。',
+			'settings.cacheClearImages' => '清理图片缓存',
 			'settings.cacheClearImagesDesc' => '删除所有临时图片；不影响下载、录制和收藏。',
 			'settings.cacheClearAll' => '清理全部缓存',
 			'settings.cacheClearAllDesc' => '清空所有临时缓存；下载与收藏不受影响。',
@@ -19599,10 +19607,10 @@ extension on Translations {
 			'settings.releaseExpand' => '展开更新内容',
 			'settings.releaseCollapse' => '收起更新内容',
 			'settings.releaseOsAndroid' => '安卓',
-			'settings.releaseOsIos' => 'iOS',
-			'settings.releaseOsWindows' => 'Windows',
 			_ => null,
 		} ?? switch (path) {
+			'settings.releaseOsIos' => 'iOS',
+			'settings.releaseOsWindows' => 'Windows',
 			'settings.releaseOsMacos' => 'macOS',
 			'settings.releaseOsLinux' => 'Linux',
 			'settings.releaseOsOther' => '其他平台',
@@ -20113,10 +20121,10 @@ extension on Translations {
 			'shield.usersTitle' => '用户',
 			'shield.keywordFieldHint' => '输入要屏蔽的关键词，/…/ 是正则',
 			'shield.userFieldHint' => '输入要屏蔽的用户名',
-			'shield.add' => '添加',
-			'shield.keywordsEmpty' => '还没有屏蔽关键词',
 			_ => null,
 		} ?? switch (path) {
+			'shield.add' => '添加',
+			'shield.keywordsEmpty' => '还没有屏蔽关键词',
 			'shield.usersEmpty' => '还没有屏蔽的用户',
 			'shield.clear' => '清空全部',
 			'shield.clearConfirmDesc' => '列表将被清空，需要时再重新添加。',

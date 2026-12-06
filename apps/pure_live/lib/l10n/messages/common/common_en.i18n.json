@@ -1,5 +1,7 @@
 {
   "appTitle": "Pure Live",
+  "audienceWan": "K",
+  "audienceYi": "M",
   "empty": "Nothing here yet",
   "loading": "Loading",
   "loadFailed": "The video did not load",
