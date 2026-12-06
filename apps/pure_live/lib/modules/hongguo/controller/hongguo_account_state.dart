@@ -238,16 +238,20 @@ base class HongguoLoginSessionController extends Notifier<({HongguoQrCode? qr, b
       final sent = await _ensureLogin().sendCode(number);
       // The success settles the sheet the same way its failure does: a
       // refresh that swapped the session mid-ask owns the state, and this
-      // ask's clear must not wipe the fresh code it is about to show.
-      if (ref.mounted && generation == _loadGeneration) state = (qr: null, polling: false, error: null);
+      // ask's clear must not wipe the fresh code it is about to show. The
+      // QR stays too — the poll loop is still driving it, and flipping back
+      // to the code tab must not reload it (poll()'s own writes keep the
+      // code for the same reason).
+      if (ref.mounted && generation == _loadGeneration) state = (qr: state.qr, polling: false, error: null);
       return sent;
     } on Object catch (error) {
       appLog.forCategory('hongguo.account').warning('account operation failed', fields: {'error': '$error'});
       final message = error is HongguoLoginFailure ? error.message : hongguoFailureText(error);
       // A refresh that swapped the session mid-ask owns the state: its code,
       // not this ask's transport words, belongs on the sheet. The throw below
-      // still reaches the form for its own line.
-      if (ref.mounted && generation == _loadGeneration) state = (qr: null, polling: false, error: message);
+      // still reaches the form for its own line. The QR stays — the poll
+      // loop is still driving it (poll()'s own writes keep the code).
+      if (ref.mounted && generation == _loadGeneration) state = (qr: state.qr, polling: false, error: message);
       throw HongguoLoginFailure(message);
     }
   }
@@ -263,7 +267,11 @@ base class HongguoLoginSessionController extends Notifier<({HongguoQrCode? qr, b
     // and a silent return reads to the form as a tap that did nothing.
     if (state.polling) throw HongguoLoginFailure(t.hongguo.loginVerifyBusy);
     final generation = _loadGeneration;
-    state = (qr: null, polling: true, error: null);
+    // The QR stays on the sheet: the poll loop keeps driving it while this
+    // verify runs (a tick under `polling` only skips its turn), so flipping
+    // back to the code tab must not reload it (poll()'s own writes keep the
+    // code for the same reason).
+    state = (qr: state.qr, polling: true, error: null);
     try {
       final settled = await login.verifyCode(code);
       if (!settled) throw HongguoLoginFailure(t.hongguo.loginSessionMissing);
@@ -278,7 +286,9 @@ base class HongguoLoginSessionController extends Notifier<({HongguoQrCode? qr, b
       final message = error is HongguoLoginFailure ? error.message : hongguoFailureText(error);
       // A refresh that swapped the session mid-ask owns the state (sendCode's
       // same rule); the throw below still reaches the form for its own line.
-      if (ref.mounted && generation == _loadGeneration) state = (qr: null, polling: false, error: message);
+      // The QR stays — the poll loop is still driving it (poll()'s own
+      // writes keep the code).
+      if (ref.mounted && generation == _loadGeneration) state = (qr: state.qr, polling: false, error: message);
       throw HongguoLoginFailure(message);
     }
   }

@@ -378,7 +378,11 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
     // over the finished file (the vod sibling's terminal-phase break).
     if (task.phase.isTerminal) return;
     if (phase == BiliDownloadPhase.paused) _cancel(id);
-    _replace(task.copyWith(phase: phase));
+    // A stopped row keeps its last 250 ms window's speed unless it is
+    // cleared here — the header's aggregate folds every non-terminal row,
+    // so a paused queue would keep quoting the speed it stopped at (the
+    // run's own done/failed arms zero it the same way).
+    _replace(task.copyWith(phase: phase, speed: 0));
     _persistSoon();
   }
 

@@ -335,6 +335,13 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
   /// an older place on the next cold start.
   BiliMusicPlayback? _lastQueueSnapshot;
 
+  /// How far apart the transport's own progress writes sit: a kill mid-song
+  /// resumes where listening stopped, not where the queue was last touched.
+  /// While playing the store takes a beat at most every ten seconds; a pause
+  /// writes at once (the music module's own progress rule).
+  static const Duration _progressPersistInterval = Duration(seconds: 10);
+  DateTime _lastProgressPersist = DateTime.fromMillisecondsSinceEpoch(0);
+
   @override
   BiliMusicPlayback build() {
     final arbiter = ref.read(audioArbiterProvider.notifier);
@@ -1298,6 +1305,10 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
       }
       return;
     }
+    // The archive's awaits are neighbors like the rest: a container gone
+    // while they ran must not open a transport it will never read from
+    // (every neighbor await here keeps the same gate).
+    if (generation != _generation) return;
     final http = ref.read(networkFactoryProvider).create(profile: ClientProfile.api);
     try {
       final lookup = LyricLookup(http);
@@ -1349,6 +1360,15 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
           position: position,
           duration: duration > Duration.zero ? duration : state.duration,
         );
+        // The restore point follows the listening: a kill mid-song used to
+        // resume from the last seek or queue touch, reading as a fresh start
+        // of a song heard halfway through. Pausing lands the place at once;
+        // playing persists at most every ten seconds (the music module's own
+        // progress rule).
+        if (!playing || DateTime.now().difference(_lastProgressPersist) >= _progressPersistInterval) {
+          _lastProgressPersist = DateTime.now();
+          _persistQueueSoon();
+        }
       },
       onError: (Object _) {
         // A dead transport stream would strand the bar on its last tick — the

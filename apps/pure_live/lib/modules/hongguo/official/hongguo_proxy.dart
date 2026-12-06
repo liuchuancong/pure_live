@@ -38,6 +38,12 @@ final class HongguoStreamProxy {
   final Map<String, _Entry> _entries = {};
   HttpServer? _server;
 
+  /// The bind in flight, shared by concurrent first registers — a card
+  /// preview and a player page can open within the same beat, and two
+  /// binds racing for [_server] would leak the loser's listener until the
+  /// process ends (the device registration's same gate).
+  Future<HttpServer>? _binding;
+
   /// Registers [rendition] and answers the local URL the player opens.
   Future<String> register(HongguoRendition rendition) async {
     final server = await _ensureServer();
@@ -59,11 +65,15 @@ final class HongguoStreamProxy {
   /// Stops the server.
   Future<void> close() async {
     clear();
-    final server = _server;
+    final binding = _binding;
+    _binding = null;
     _server = null;
-    if (server != null) {
-      await server.close(force: true);
-    }
+    if (binding == null) return;
+    // The gate holds every server this proxy ever bound: a bind still in
+    // flight when the close lands belongs to nobody now, and waiting on
+    // the gate takes it down too.
+    final server = await binding;
+    await server.close(force: true);
   }
 
   static String _token() {
@@ -71,10 +81,22 @@ final class HongguoStreamProxy {
     return List.generate(16, (_) => random.nextInt(16).toRadixString(16)).join();
   }
 
-  Future<HttpServer> _ensureServer() async {
+  Future<HttpServer> _ensureServer() {
     final existing = _server;
-    if (existing != null) return existing;
-    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    if (existing != null) return Future.value(existing);
+    return _binding ??= _bind();
+  }
+
+  Future<HttpServer> _bind() async {
+    final HttpServer server;
+    try {
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    } on Object {
+      // A failed bind must not poison the gate: the next register gets a
+      // fresh attempt, not the cached error.
+      _binding = null;
+      rethrow;
+    }
     server.listen(
       (request) => unawaited(_handle(request)),
       onError: (Object _) {

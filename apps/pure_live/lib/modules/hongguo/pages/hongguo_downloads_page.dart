@@ -614,8 +614,12 @@ final class _HongguoDownloadsPageState extends ConsumerState<HongguoDownloadsPag
     final groups = _hongguoDownloadGroups(shown);
     return ListView.builder(
       // A nav item's page rebuilds from nothing on each crossing; the key
-      // carries the reading position over, the music queue's rule.
-      key: const PageStorageKey('hongguo-downloads'),
+      // carries the reading position over, the music queue's rule. The
+      // filter is part of the slot: the status group, the playable-only cut
+      // and the search word all re-slice the queue in place, and a deep
+      // offset under one reading is not a position under the next (the
+      // vod/huya download queues' slot rule).
+      key: PageStorageKey('hongguo-downloads-$_statusGroup-$_playableOnly-${_query.trim().toLowerCase()}'),
       padding: EdgeInsets.only(left: _inset, right: _inset, bottom: DsSpace.s16 + MediaQuery.paddingOf(context).bottom),
       itemCount: groups.length,
       itemBuilder: (context, index) {

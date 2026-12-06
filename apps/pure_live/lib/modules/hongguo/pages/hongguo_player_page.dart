@@ -48,6 +48,7 @@ import 'package:pure_live/modules/hongguo/controller/hongguo_social.dart'
 import 'package:pure_live/modules/hongguo/official/hongguo_account.dart' show HongguoAccountClient, HongguoCredentials;
 import 'package:pure_live/modules/hongguo/official/hongguo_official.dart'
     show HongguoRendition, kHongguoSite, kHongguoVidPattern;
+import 'package:pure_live/modules/hongguo/official/hongguo_proxy.dart' show HongguoStreamProxy;
 import 'package:pure_live/modules/hongguo/widgets/hongguo_comment_panel.dart' show HongguoCommentPanel;
 import 'package:pure_live/modules/hongguo/widgets/hongguo_danmaku_layer.dart' show HongguoDanmakuLayer;
 import 'package:pure_live/modules/hongguo/widgets/hongguo_episode_shelf.dart'
@@ -208,6 +209,18 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
   double? _volumeHud;
   Timer? _volumeHudTimer;
 
+  /// The module's own volume writer, cached for the dispose flush (ref is
+  /// out of reach there).
+  late final ModulePlaybackSettingsController _volumeSettings;
+
+  /// The resting write of a volume gesture: a drag repaints every frame, so
+  /// the store gets the last value once, not each beat.
+  Timer? _volumeSaveTimer;
+
+  /// Whether this session touched the volume at all; untouched sessions
+  /// write nothing.
+  bool _volumeTouched = false;
+
   /// Sound only: the episode keeps playing and the picture is put away.
   bool _audioOnly = false;
 
@@ -313,6 +326,14 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
   late final PlayerKernel _kernel;
   late final HongguoAccountClient _accountClient;
   late final HongguoLibraryController _library;
+  late final HongguoStreamProxy _streamProxy;
+
+  /// The proxy address this page currently owns. Each `_load` registers a
+  /// fresh one; the retired one is forgotten as soon as the engine no
+  /// longer reads it, so a long binge does not amass every episode's
+  /// decrypted header until the process ends (the series preview's own
+  /// `forget`, the same rule).
+  String? _proxyUrl;
 
   /// The danmaku clock the leaving page stops; captured for the same reason as
   /// the rest of this block.
@@ -360,6 +381,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     _primaryWindow = ref.read(isPrimaryWindowProvider);
     _kernelBackendId = ref.read(playerKernelBackendProvider).id;
     _kernel = ref.read(playerKernelProvider);
+    _streamProxy = ref.read(hongguoStreamProxyProvider);
     _accountClient = ref.read(hongguoAccountClientProvider);
     _library = ref.read(hongguoLibraryProvider.notifier);
     _danmakuNotifier = ref.read(hongguoDanmakuProvider.notifier);
@@ -368,6 +390,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     WidgetsBinding.instance.addObserver(this);
     _globalMute = ref.read(playbackSettingsProvider).globalMute;
     _volume = ref.read(modulePlaybackSettingsProvider(PlayerModule.hongguo)).volume;
+    _volumeSettings = ref.read(modulePlaybackSettingsProvider(PlayerModule.hongguo).notifier);
     _backgroundGate = BackgroundPlaybackGate(
       backgroundEnabled: () => ref.read(playbackSettingsProvider).backgroundPlay,
       shouldPause: () =>
@@ -569,10 +592,23 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     }
     WidgetsBinding.instance.removeObserver(this);
     _saveProgress(force: true);
+    // The page's own proxy entry goes with it: nobody is left reading the
+    // address (the series preview's same forget on done).
+    final proxyUrl = _proxyUrl;
+    _proxyUrl = null;
+    if (proxyUrl != null) _streamProxy.forget(proxyUrl);
     _hideTimer?.cancel();
     _hideTimer = null;
     _volumeHudTimer?.cancel();
     _volumeHudTimer = null;
+    _volumeSaveTimer?.cancel();
+    _volumeSaveTimer = null;
+    // A drag still resting when the page leaves: the resting value is what
+    // the module should remember. Untouched sessions write nothing (the vod
+    // season page's own dispose carries the same flush).
+    if (_volumeTouched) {
+      unawaited(_volumeSettings.setVolume(_volume));
+    }
     _hoverTimer?.cancel();
     _hoverTimer = null;
     _leaveTimer?.cancel();
@@ -697,6 +733,9 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
         // The switch itself reports a player that will not answer.
       }
     }
+    // The attempt's own proxy address, kept for the catch: an open that
+    // fails never had a reader, and its entry would linger.
+    String? attemptUrl;
     try {
       // The ladder answers the renditions the platform serves this episode,
       // and — in the same round trip — the next two episodes' models, so a
@@ -713,8 +752,16 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                 hongguoPickRendition(ladder, maxHeight, learnedFailures: lessons)
           : hongguoPickRendition(ladder, maxHeight, learnedFailures: lessons);
       _attempted = rendition;
+      final retired = _proxyUrl;
       final url = await ref.read(hongguoStreamProxyProvider).register(rendition);
-      if (!mounted || _disposed) return;
+      attemptUrl = url;
+      if (!mounted || _disposed) {
+        // A page gone mid-register leaves nobody to open this address: the
+        // entry would linger with no reader (the dispose path's same
+        // forget — that one has already taken the retired address).
+        _streamProxy.forget(url);
+        return;
+      }
       final existing = _handle;
       final handle =
           existing ??
@@ -754,6 +801,12 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
         ),
         autoPlay: autoplay && !_sleepStopped && !_routeCovered,
       );
+      // The open succeeded: the stream stands and the retired address is
+      // dead in the engine — release its entry, or a long binge amasses
+      // every episode's decrypted header until the process ends (the
+      // series preview's own forget, the same rule).
+      _proxyUrl = url;
+      if (retired != null && retired != url) _streamProxy.forget(retired);
       // The open succeeded: the stream stands. A refused volume, rate or
       // seek step is that step alone failing — a log line, not the whole
       // episode's failure state machine (the answer _seekTo gives on the
@@ -806,6 +859,17 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
       // new episode's history row. Dropping the transport sends it to the
       // checkpoint branch kept for exactly this.
       if (!sameEpisode) setState(() => _transport = null);
+      // This attempt's own proxy entry has no reader once the switch
+      // failed — the engine never took the address, and the episode being
+      // left is going too (its handle is released above), so both entries
+      // retire here.
+      final attempt = attemptUrl;
+      if (attempt != null && attempt != _proxyUrl) _streamProxy.forget(attempt);
+      final retired = _proxyUrl;
+      if (retired != null) {
+        _proxyUrl = null;
+        _streamProxy.forget(retired);
+      }
       _onPlaybackFailure(error);
     }
   }
@@ -1154,11 +1218,15 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
         switch (event) {
           case final PlayerAdapterErrorEvent error:
             // The handle is reused across episodes, so an error landing while
-            // an open is under way belongs to the outgoing source: clearing
-            // `_opening` here would tear the in-flight open's gate down and
-            // let a second open race it. The switch's own failure path owns
-            // that flag.
-            if (!_opening) setState(() => _opening = false);
+            // an open is under way belongs to the outgoing source: reporting
+            // it here would save the old episode's position into the new
+            // episode's row — `_onPlaybackFailure` reads the transport the
+            // switch already re-armed with the old pause, and `_saveProgress`
+            // names its row by `_episode`, which is already the new pick
+            // (the switch's own catch wipes the same leftover transport; the
+            // in-flight open's failure path owns the flag and the report,
+            // the way `_handleFinished` drops its switch-window events).
+            if (_opening) return;
             _onPlaybackFailure(error.message);
           case PlayerAdapterCompleted():
             unawaited(_handleFinished());
@@ -1264,9 +1332,17 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
   Future<void> _setVolume(double volume) async {
     final handle = _handle;
     if (handle == null) return;
-    setState(() => _volume = volume);
-    // The module remembers it: the next episode opens here.
-    unawaited(ref.read(modulePlaybackSettingsProvider(PlayerModule.hongguo).notifier).setVolume(volume));
+    setState(() {
+      _volume = volume;
+      _volumeTouched = true;
+    });
+    // The module remembers it — but a drag repaints every frame, so the
+    // store gets the resting value, not each beat of the gesture (the vod
+    // pages' own volume rule).
+    _volumeSaveTimer?.cancel();
+    _volumeSaveTimer = Timer(const Duration(milliseconds: 500), () {
+      unawaited(_volumeSettings.setVolume(volume));
+    });
     try {
       await handle.setVolume(volume);
     } on Object catch (_) {

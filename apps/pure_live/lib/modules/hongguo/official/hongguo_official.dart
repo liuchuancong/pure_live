@@ -734,7 +734,7 @@ base class HongguoOfficialClient {
     if (offsetOverride != null && offsetOverride >= 0) values['offset'] = '$offsetOverride';
     final signed = _signer.sign('$_kSearchHost/reading/bookapi/search/tab/v', values);
     // The CDN soft-blocks a page now and then, and every sibling read here
-    // retries once — this signed ask is the only one that skipped it.
+    // retries once — this signed ask now retries like its siblings.
     final raw = await _text(
       Uri.parse(signed.url),
       headers: signed.headers,

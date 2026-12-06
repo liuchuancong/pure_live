@@ -8,6 +8,7 @@ import 'dart:typed_data' show Uint8List;
 
 import 'package:live_net/live_net.dart' show LiveHttp, LiveRequest;
 
+import 'package:pure_live/app/logging/app_log.dart' show appLog;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/hongguo/controller/hongguo_models.dart';
 import 'package:pure_live/modules/hongguo/official/hongguo_account.dart' show HongguoAccountFailure, HongguoCredentials;
@@ -96,7 +97,11 @@ final class HongguoRelatedClient {
         return _parseRelated(response.text, seriesId);
       } on HongguoAccountFailure catch (error) {
         last = error;
-      } on Object {
+      } on Object catch (error) {
+        // The typed arms carry their own words; this fallback used to drop
+        // the original object, so three host failures left no trace of which
+        // host failed or why (the device layer's same log on reset).
+        appLog.forCategory('hongguo.related').warning('related request failed', fields: {'error': '$error'});
         last = HongguoAccountFailure(t.hongguo.relatedLoadFailed);
       }
     }

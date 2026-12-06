@@ -3,6 +3,20 @@
 > 规则：涉及金额、权限、数据一致性、数据迁移、业务规则变更的问题只记录、不自动修改；
 > 或经判断属刻意设计、改动收益低于风险的事项，留待人工决策。
 
+## 2026-12-07 轮次 E（第十五循环）：hongguo 账户层非零业务码一律判重登录一条（只记录）
+
+1. **`HongguoAccountClient._json` 对 200 响应的任意非零 `code` 一律抛 `requiresRelogin: true`，唯一消费点收到该旗标即 `signOut()`（清内存态并删除存储凭证）——服务端忙/限流/CDN 软挡返回的非零业务码会把仍有效的登录当会话失效，触发破坏性登出**
+   - 位置：`apps/pure_live/lib/modules/hongguo/official/hongguo_account.dart:200-203`（`_json`
+     非 0 即 `requiresRelogin: true`）；消费点 `hongguo_account_state.dart:102`（`requiresRelogin`
+     → `signOut()`）；受影响读端含 `profile()`/`history()` 的 multi-detail/`favorites`/`reservations`。
+   - 现象：模块页初始化（持凭证而 profile 为空）即 `refreshProfile()` → `/reading/user/info/v1/`
+     回 200+非零码（服务器忙、限流、CDN 软挡——`hongguo_official.dart:737` 自书 CDN 会间歇软挡）→
+     用户被登出、存储凭证被抹，必须重新扫码；瞬时失败换取不可逆后果。
+   - 未自动修改的原因：正修=只对平台明确的会话失效码置位（需 passport/bookapi 具体 error_code
+     语义表，离线无法核实，猜错会把真失效的会话留在原地形成另一种死循环），或消费端 signOut 前
+     用第二次 `profile()` 复核确认（新增网络往返与失败组合语义）。改「何时强制登出」属会话生命周期
+     业务规则+凭证数据一致性敏感区，留人工裁决。
+
 ## 2026-12-07 轮次 B（第十五循环）：开播提醒正文无名字变体缺一条（只记录）
 
 1. **`liveAlertBodyOf` 的空名字清洗只认 `{name} · `、`{name} `、`{name}` 三种形状——中文模板 `{name} 正在 {platform} 直播` 走 `{name} ` 臂剥出「正在 huya 直播」：主播名未知时通知正文以动词开头、无主语，不成句（标题有 `liveAlertFallbackTitle` 兜底，正文没有对应兜底）**

@@ -556,8 +556,12 @@ final class HongguoDownloadsController extends Notifier<List<HongguoDownloadItem
       return;
     }
     // A cancelled automatic retry must stop being advertised too: the same
-    // rule the settings reschedule follows.
-    if (_retryTimers.remove(id) != null) _publish();
+    // rule the settings reschedule follows. The Timer itself dies with the
+    // removal — a removed-but-live timer would fire anyway and walk the
+    // failed row back to queued under the user's pause.
+    final retry = _retryTimers.remove(id);
+    retry?.cancel();
+    if (retry != null) _publish();
     switch (item.phase) {
       case HongguoDownloadPhase.running:
         _stops[id] = _HongguoStop.pause;
@@ -1130,8 +1134,12 @@ final class HongguoDownloadsController extends Notifier<List<HongguoDownloadItem
               // pause is what stands, so the automatic retry stands down; a
               // hand resume is the way back. A cancelled wait must also stop
               // being advertised, or the caption keeps counting down to a
-              // retry that is never coming.
-              if (_retryTimers.remove(id) != null) _publish();
+              // retry that is never coming — and the timer dies with the
+              // removal, or it fires anyway and undoes the pause (the
+              // `pause` entry's same step).
+              final retry = _retryTimers.remove(id);
+              retry?.cancel();
+              if (retry != null) _publish();
             } else {
               item = item.copyWith(received: received, speed: 0, phase: HongguoDownloadPhase.paused);
               _replace(item);
