@@ -9,8 +9,6 @@ import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:media_core_audio/media_core_audio.dart'
     show AudioPlaybackState, GlobalHotkeyEvent, MethodChannelGlobalHotkeysTransport, MusicTrack;
 import 'package:pure_live/app/logging/app_log.dart' show appLog;
-import 'package:pure_live/modules/music/controller/library/music_dislikes.dart'
-    show MusicDislikesController, musicDislikesProvider;
 import 'package:pure_live/modules/music/controller/library/music_library.dart'
     show MusicFavouritesController, musicFavouritesProvider;
 import 'package:pure_live/modules/music/controller/playback/music_playback.dart'
@@ -388,7 +386,6 @@ final class MusicHotkeysController extends Notifier<MusicHotkeyConfig> {
       state: ref.read(musicPlayerProvider),
       favourites: ref.read(musicFavouritesProvider.notifier),
       isFavourite: (track) => ref.read(musicFavouritesProvider).contains(track),
-      dislikes: ref.read(musicDislikesProvider.notifier),
     ),
     event.action,
   );
@@ -435,14 +432,12 @@ final class MusicHotkeyTargets {
     required this.state,
     required this.favourites,
     required this.isFavourite,
-    required this.dislikes,
   });
 
   final MusicPlayerController player;
   final AudioPlaybackState state;
   final MusicFavouritesController favourites;
   final bool Function(MusicTrack track) isFavourite;
-  final MusicDislikesController dislikes;
 }
 
 /// Runs a shortcut's action against the player — the module's side of the
@@ -491,8 +486,11 @@ Future<void> runMusicHotkeyAction(MusicHotkeyTargets targets, String actionName)
           await targets.favourites.toggle(track);
         }
       case MusicHotkeyAction.musicDislike:
+        // The controller's verb, not the rulebook's bare toggle: on air the
+        // disliked song steps away at once, paused it just marks — the same
+        // behavior the row button speaks (a paused tick never skips).
         final track = state.track;
-        if (track != null) await targets.dislikes.toggle(track);
+        if (track != null) await player.toggleDislike(track);
     }
   } on Object catch (error) {
     appLog
@@ -509,7 +507,6 @@ Future<void> dispatchMusicHotkey(WidgetRef ref, MusicHotkeyAction action) => run
     state: ref.read(musicPlayerProvider),
     favourites: ref.read(musicFavouritesProvider.notifier),
     isFavourite: (track) => ref.read(musicFavouritesProvider).contains(track),
-    dislikes: ref.read(musicDislikesProvider.notifier),
   ),
   action.storageName,
 );

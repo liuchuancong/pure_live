@@ -403,14 +403,19 @@ final class MusicSongRow extends ConsumerWidget {
     return hours > 0 ? '$hours:${minutes.toString().padLeft(2, '0')}:$seconds' : '$minutes:$seconds';
   }
 
-  /// Adds or removes the dislike rule and words the answer.
+  /// Adds or removes the dislike rule and words the answer; a refused write
+  /// speaks its failure instead of reading as the opposite side's success.
   Future<void> _toggleDislike(BuildContext context, WidgetRef ref) async {
     final disliked = await ref.read(musicPlayerProvider.notifier).toggleDislike(track);
     if (!context.mounted) return;
     showDsToast(
       context: context,
-      title: disliked ? context.t.music.disliked : context.t.music.undisliked,
-      status: DsStatus.success,
+      title: disliked == null
+          ? context.t.music.libraryToggleFailed
+          : disliked
+          ? context.t.music.disliked
+          : context.t.music.undisliked,
+      status: disliked == null ? DsStatus.danger : DsStatus.success,
     );
   }
 
@@ -450,7 +455,10 @@ final class MusicSongRow extends ConsumerWidget {
     return DsPressable(
       onPressed: selecting ? onSelected : onPlay,
       builder: (context, states, _) {
+        // The row lights for the keyboard/D-pad too: a focus that only
+        // fades the trailing verbs in speaks to nobody scanning by row.
         final hovered = states.contains(WidgetState.hovered);
+        final focused = states.contains(WidgetState.focused);
         return LayoutBuilder(
           builder: (context, constraints) {
             // The table's full set of columns needs the room for them; a
@@ -640,7 +648,7 @@ final class MusicSongRow extends ConsumerWidget {
               constraints: const BoxConstraints(minHeight: _kSongRowHeight),
               padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s12),
               decoration: DsBoxDecoration(
-                color: hovered ? colors.hover : null,
+                color: hovered || focused ? colors.hover : null,
                 borderRadius: BorderRadius.circular(theme.radii.card),
               ),
               child: rowColumns(),

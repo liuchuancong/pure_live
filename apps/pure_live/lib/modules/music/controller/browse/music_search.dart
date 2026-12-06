@@ -145,7 +145,14 @@ final class MusicSearchController extends Notifier<MusicSearchState> {
     for (final source in ref.read(musicSourceListProvider)) {
       if (source.id == id) return source;
     }
-    throw StateError('no music source $id');
+    // The page's choice outlived its source (a script disabled, a source
+    // retired): fall back to the viewer's active source — the same rule
+    // [musicSourceProvider] speaks — and normalize the stored choice, or
+    // every search and retry would fail until the viewer re-picked by hand
+    // while the chip still advertised the dead id.
+    final fallback = ref.read(musicSourceProvider);
+    ref.read(musicSearchSourceIdProvider.notifier).source = fallback.id;
+    return fallback;
   }
 
   /// The reference's 'all' search: every platform answers the same page

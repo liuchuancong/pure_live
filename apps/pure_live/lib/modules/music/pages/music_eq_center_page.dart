@@ -707,7 +707,10 @@ final class _PresetDialogState extends ConsumerState<_PresetDialog> {
                             DsButton(
                               variant: DsButtonVariant.secondary,
                               size: DsSize.sm,
-                              onPressed: () => unawaited(controller.applyPreset(preset)),
+                              // Bypassed, applying reads as nothing happening —
+                              // the same gate the gallery and this dialog's own
+                              // second tab keep.
+                              onPressed: eq.enabled ? () => unawaited(controller.applyPreset(preset)) : null,
                               child: Text(t.music.eqUse),
                             ),
                         ],
@@ -811,26 +814,40 @@ final class _MyPresetsList extends ConsumerWidget {
 Future<void> _saveCurrent(BuildContext context, WidgetRef ref) async {
   final t = context.t;
   final field = TextEditingController();
+  var filled = false;
   final name = await showAppDialog<String>(
     context: context,
-    builder: (dialogContext) => AppDialog(
-      title: Text(t.music.eqSavePreset),
-      description: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: DsSpace.s8,
-        children: [
-          Text(t.music.eqPresetNameHint, style: DsTheme.of(dialogContext).typography.caption),
-          DsTextField(controller: field, autofocus: true, semanticLabel: t.music.eqPresetNameLabel),
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (dialogContext, setDialogState) => AppDialog(
+        title: Text(t.music.eqSavePreset),
+        description: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: DsSpace.s8,
+          children: [
+            Text(t.music.eqPresetNameHint, style: DsTheme.of(dialogContext).typography.caption),
+            DsTextField(
+              controller: field,
+              autofocus: true,
+              semanticLabel: t.music.eqPresetNameLabel,
+              // Confirm waits for a name: a confirmed dialog that quietly
+              // saved nothing would read as saved (the tag editor's
+              // empty-name rule).
+              onChanged: (_) => setDialogState(() => filled = field.text.trim().isNotEmpty),
+            ),
+          ],
+        ),
+        actions: [
+          DsButton(
+            variant: DsButtonVariant.secondary,
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(t.common.cancel),
+          ),
+          DsButton(
+            onPressed: filled ? () => Navigator.of(dialogContext).pop(field.text) : null,
+            child: Text(t.common.confirm),
+          ),
         ],
       ),
-      actions: [
-        DsButton(
-          variant: DsButtonVariant.secondary,
-          onPressed: () => Navigator.of(dialogContext).pop(),
-          child: Text(t.common.cancel),
-        ),
-        DsButton(onPressed: () => Navigator.of(dialogContext).pop(field.text), child: Text(t.common.confirm)),
-      ],
     ),
   );
   field.dispose();

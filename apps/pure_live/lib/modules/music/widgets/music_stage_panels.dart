@@ -118,7 +118,14 @@ final class _CommentsTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final track = ref.watch(musicPlayerProvider.select((state) => state.track));
-    if (track == null) return const SizedBox.shrink();
+    // Nothing playing reads as its own empty state, not a blank sheet: the
+    // queue's 清空 button lives in this same panel, and stopping the music
+    // here must not leave a tab that says nothing at all.
+    if (track == null) {
+      return Center(
+        child: DsEmptyState(icon: const DsIcon(DsIcons.messageCircle), title: Text(context.t.music.commentsEmpty)),
+      );
+    }
     if (track.isLocal) {
       return Center(
         child: DsEmptyState(icon: const DsIcon(DsIcons.messageCircle), title: Text(context.t.music.commentsLocalOnly)),
@@ -435,9 +442,12 @@ final class _CommentTile extends StatelessWidget {
                   style: theme.typography.body.copyWith(color: colors.text),
                 ),
                 if (comment.replies.isNotEmpty)
+                  // Metadata ink, not accent: nothing here expands the replies,
+                  // and accent is the module's one “this reads as a link”
+                  // word — a dead-entry look is worse than quiet metadata.
                   Text(
                     t.music.commentsReplies(count: comment.replies.length),
-                    style: theme.typography.caption.copyWith(color: colors.accent),
+                    style: theme.typography.caption.copyWith(color: colors.textSubtle),
                   ),
                 if (comment.time != null)
                   Text(_commentTime(comment.time), style: theme.typography.caption.copyWith(color: colors.textSubtle)),

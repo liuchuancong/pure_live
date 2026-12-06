@@ -120,6 +120,10 @@ final class _MusicSettingsPaneState extends ConsumerState<MusicSettingsPane> {
     final dislikes = ref.watch(musicDislikesProvider);
     final ui = ref.watch(musicUiSettingsProvider);
     final uiController = ref.read(musicUiSettingsProvider.notifier);
+    // The output row's own gate: fewer than two devices leaves the row out
+    // of the section's children entirely — a zero-height placeholder would
+    // still earn a divider pair from the list's row spacing.
+    final devices = ref.watch(musicAudioDevicesProvider).value ?? const [];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s16,
@@ -214,27 +218,21 @@ final class _MusicSettingsPaneState extends ConsumerState<MusicSettingsPane> {
                   onChanged: (value) => unawaited(controller.setPreservesPitch(value: value)),
                 ),
               ),
-              Builder(
-                builder: (context) {
-                  final devices = ref.watch(musicAudioDevicesProvider).value ?? const [];
-                  if (devices.length < 2) return const SizedBox.shrink();
-                  final current = devices.firstWhere((device) => device.selected, orElse: () => devices.first);
-                  return SettingsChoiceRow<String>(
-                    leading: const DsIcon(DsIcons.volume2),
-                    title: t.music.audioOutput,
-                    description: t.music.audioOutputDesc,
-                    value: current.name,
-                    options: [
-                      for (final device in devices)
-                        DsSelectOption(
-                          value: device.name,
-                          label: device.description.isEmpty ? device.name : device.description,
-                        ),
-                    ],
-                    onChanged: (name) => unawaited(_selectAudioDevice(context, ref, name)),
-                  );
-                },
-              ),
+              if (devices.length >= 2)
+                SettingsChoiceRow<String>(
+                  leading: const DsIcon(DsIcons.volume2),
+                  title: t.music.audioOutput,
+                  description: t.music.audioOutputDesc,
+                  value: devices.firstWhere((device) => device.selected, orElse: () => devices.first).name,
+                  options: [
+                    for (final device in devices)
+                      DsSelectOption(
+                        value: device.name,
+                        label: device.description.isEmpty ? device.name : device.description,
+                      ),
+                  ],
+                  onChanged: (name) => unawaited(_selectAudioDevice(context, ref, name)),
+                ),
               SettingsConfigRow(
                 leading: const DsIcon(DsIcons.play),
                 title: t.music.autoplay,
@@ -493,9 +491,16 @@ final class _MusicSettingsPaneState extends ConsumerState<MusicSettingsPane> {
       destructive: true,
     );
     if (!confirmed || !context.mounted) return;
-    await ref.read(musicDislikesProvider.notifier).clear();
+    // A wipe that cannot be written must not read as done — the rulebook
+    // stays and the viewer gets the reason (the mine view's clear guard);
+    // this pane cannot show the shelf emptying, so the success still speaks.
+    final cleared = await ref.read(musicDislikesProvider.notifier).clear();
     if (!context.mounted) return;
-    showDsToast(context: context, title: context.t.music.dislikeRulesCleared, status: DsStatus.success);
+    showDsToast(
+      context: context,
+      title: cleared ? context.t.music.dislikeRulesCleared : context.t.music.libraryClearFailed,
+      status: cleared ? DsStatus.success : DsStatus.danger,
+    );
   }
 
   Future<void> _clearSwaps(BuildContext context, WidgetRef ref) async {
@@ -2615,41 +2620,58 @@ final class MusicSyncPane extends ConsumerWidget {
     final field = TextEditingController(text: ref.read(musicSyncServerAuthCodeProvider));
     // The field's own lifetime, checked by the refresh callback below.
     var fieldLive = true;
+    var filled = field.text.trim().isNotEmpty;
     final edited = await showAppDialog<String>(
       context: context,
-      builder: (dialogContext) => AppDialog(
-        title: Text(t.music.syncServerAuthCode),
-        description: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: DsSpace.s8,
-          children: [
-            Text(t.music.syncServerAuthCodeHint),
-            DsTextField(controller: field, autofocus: true, semanticLabel: t.music.syncServerAuthCode),
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AppDialog(
+          title: Text(t.music.syncServerAuthCode),
+          description: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: DsSpace.s8,
+            children: [
+              Text(t.music.syncServerAuthCodeHint),
+              DsTextField(
+                controller: field,
+                autofocus: true,
+                semanticLabel: t.music.syncServerAuthCode,
+                onChanged: (_) => setDialogState(() => filled = field.text.trim().isNotEmpty),
+              ),
+            ],
+          ),
+          actions: [
+            DsButton(
+              variant: DsButtonVariant.secondary,
+              // The refresh may land after the dialog is gone — a dead field.
+              // `dialogContext.mounted` stays true through the pop's exit
+              // animation, so the field's own lifetime flag is the real gate:
+              // `dispose` runs synchronously when the future returns, and any
+              // then-callback after it sees the closed flag.
+              onPressed: () => unawaited(
+                provider.refresh().then((code) {
+                  if (!fieldLive || !dialogContext.mounted) return;
+                  // A programmatic write does not fire the field's onChanged.
+                  setDialogState(() {
+                    field.text = code;
+                    filled = field.text.trim().isNotEmpty;
+                  });
+                }),
+              ),
+              child: Text(t.music.syncServerRefreshCode),
+            ),
+            DsButton(
+              variant: DsButtonVariant.secondary,
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(t.common.cancel),
+            ),
+            // Confirm waits for a value: a confirmed dialog that quietly
+            // changed nothing would read as saved.
+            DsButton(
+              onPressed: filled ? () => Navigator.of(dialogContext).pop(field.text) : null,
+              child: Text(t.common.confirm),
+            ),
           ],
         ),
-        actions: [
-          DsButton(
-            variant: DsButtonVariant.secondary,
-            // The refresh may land after the dialog is gone — a dead field.
-            // `dialogContext.mounted` stays true through the pop's exit
-            // animation, so the field's own lifetime flag is the real gate:
-            // `dispose` runs synchronously when the future returns, and any
-            // then-callback after it sees the closed flag.
-            onPressed: () => unawaited(
-              provider.refresh().then((code) {
-                if (!fieldLive || !dialogContext.mounted) return;
-                field.text = code;
-              }),
-            ),
-            child: Text(t.music.syncServerRefreshCode),
-          ),
-          DsButton(
-            variant: DsButtonVariant.secondary,
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(t.common.cancel),
-          ),
-          DsButton(onPressed: () => Navigator.of(dialogContext).pop(field.text), child: Text(t.common.confirm)),
-        ],
       ),
     );
     fieldLive = false;
@@ -2849,35 +2871,45 @@ final class MusicSyncPane extends ConsumerWidget {
   }) async {
     final t = context.t;
     final field = TextEditingController(text: initial);
+    var filled = field.text.trim().isNotEmpty;
     final value = await showAppDialog<String>(
       context: context,
-      builder: (context) => AppDialog(
-        title: Text(title),
-        description: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: DsSpace.s8,
-          children: [
-            Text(hint),
-            DsTextField(
-              controller: field,
-              autofocus: true,
-              // The clear button exists for a field that already holds a
-              // value to throw away — `initial.isEmpty` gave empty fields
-              // the button and filled ones none, backwards.
-              clearable: true,
-              semanticLabel: title,
-              inputFormatters: inputFormatters,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AppDialog(
+          title: Text(title),
+          description: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: DsSpace.s8,
+            children: [
+              Text(hint),
+              DsTextField(
+                controller: field,
+                autofocus: true,
+                // The clear button exists for a field that already holds a
+                // value to throw away — `initial.isEmpty` gave empty fields
+                // the button and filled ones none, backwards.
+                clearable: true,
+                semanticLabel: title,
+                inputFormatters: inputFormatters,
+                onChanged: (_) => setDialogState(() => filled = field.text.trim().isNotEmpty),
+              ),
+            ],
+          ),
+          actions: [
+            DsButton(
+              variant: DsButtonVariant.secondary,
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(t.common.cancel),
+            ),
+            // Confirm waits for a value: a confirmed dialog that quietly
+            // changed nothing would read as saved (the tag editor's empty-name
+            // rule, and `_askPort`'s refusal to read as done).
+            DsButton(
+              onPressed: filled ? () => Navigator.of(context).pop(field.text) : null,
+              child: Text(t.common.confirm),
             ),
           ],
         ),
-        actions: [
-          DsButton(
-            variant: DsButtonVariant.secondary,
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(t.common.cancel),
-          ),
-          DsButton(onPressed: () => Navigator.of(context).pop(field.text), child: Text(t.common.confirm)),
-        ],
       ),
     );
     field.dispose();

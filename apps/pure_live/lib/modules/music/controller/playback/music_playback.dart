@@ -40,6 +40,7 @@ import 'package:pure_live/modules/music/controller/playback/eq/music_eq_engine_e
     show musicEqAudioEffects, musicEqPitchRate;
 import 'package:pure_live/modules/music/controller/playback/music_playback_settings.dart'
     show MusicQuality, musicPlaybackSettingsProvider;
+import 'package:pure_live/modules/music/controller/settings/music_settings_store.dart' show writeMusicPref;
 import 'package:pure_live/modules/music/controller/sources/music_audio_cache.dart'
     show CachedTrackSource, musicAudioCacheBoxProvider;
 import 'package:pure_live/shared/shared.dart' show AppModule;
@@ -449,10 +450,14 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
                 previous.$10 != next.$10 ||
                 previous.$11 != next.$11);
         if (restyled) {
-          unawaited(desktop.setStyle(_desktopStyle(ref.read(musicDesktopLyricsSettingsProvider))));
+          // The overlay window can be closed out from under these calls
+          // (an outside X or a teardown) — same digest as every engine call.
+          unawaited(
+            desktop.setStyle(_desktopStyle(ref.read(musicDesktopLyricsSettingsProvider))).catchError((Object _) {}),
+          );
         }
         if (previous == null || previous.$7 != next.$7) {
-          unawaited(desktop.setLocked(locked: next.$7));
+          unawaited(desktop.setLocked(locked: next.$7).catchError((Object _) {}));
         }
       },
     );
@@ -635,33 +640,38 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
 
     final coverUri = track.coverUri;
     unawaited(
-      engine.setMediaSession(
-        MediaSession(
-          title: track.title,
-          artist: track.artist.isEmpty ? null : track.artist,
-          album: track.album.isEmpty ? null : track.album,
-          // A network cover is handed to the engine as a URI — it downloads
-          // it in Dart (certificates verified) before it reaches the OS; no
-          // cover falls back to the file's embedded art.
-          artwork: coverUri == null ? MediaSessionArtwork.embedded : MediaSessionArtwork.uri(coverUri),
-          duration: next.duration > Duration.zero ? next.duration : null,
-          // The queue is the app's, not the engine playlist's: the OS's next
-          // and previous only emit on the command stream (nothing to drive
-          // with a single loaded track), so they are the queue's to take.
-          autoApplyPlaylistNavigation: false,
-          // What the SMTC card labels the controls with — the README's app
-          // identity step; on Windows the icon itself comes from the exe.
-          appName: 'Pure Live',
-          actions: const <MediaAction>{
-            MediaAction.play,
-            MediaAction.pause,
-            MediaAction.stop,
-            MediaAction.next,
-            MediaAction.previous,
-            MediaAction.seek,
-          },
-        ),
-      ),
+      // An engine that vanishes mid-swap takes the session call with it — the
+      // file's other engine calls all digest that; this one was the last
+      // bare one.
+      engine
+          .setMediaSession(
+            MediaSession(
+              title: track.title,
+              artist: track.artist.isEmpty ? null : track.artist,
+              album: track.album.isEmpty ? null : track.album,
+              // A network cover is handed to the engine as a URI — it downloads
+              // it in Dart (certificates verified) before it reaches the OS; no
+              // cover falls back to the file's embedded art.
+              artwork: coverUri == null ? MediaSessionArtwork.embedded : MediaSessionArtwork.uri(coverUri),
+              duration: next.duration > Duration.zero ? next.duration : null,
+              // The queue is the app's, not the engine playlist's: the OS's next
+              // and previous only emit on the command stream (nothing to drive
+              // with a single loaded track), so they are the queue's to take.
+              autoApplyPlaylistNavigation: false,
+              // What the SMTC card labels the controls with — the README's app
+              // identity step; on Windows the icon itself comes from the exe.
+              appName: 'Pure Live',
+              actions: const <MediaAction>{
+                MediaAction.play,
+                MediaAction.pause,
+                MediaAction.stop,
+                MediaAction.next,
+                MediaAction.previous,
+                MediaAction.seek,
+              },
+            ),
+          )
+          .catchError((Object _) {}),
     );
   }
 
@@ -823,7 +833,10 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
   Future<void> selectAudioDevice(String name) async {
     final engine = _engineAdapter?.player;
     if (engine == null) return;
-    await StoragePrefs.setString(kMusicAudioDeviceKey, name);
+    // The module's pref plumbing: a closed store loses the write instead of
+    // throwing through the controller (and past the device-menu invalidate
+    // below).
+    await writeMusicPref(kMusicAudioDeviceKey, name);
     try {
       await engine.setAudioDevice(Device(name: name, description: ''));
     } on Object {
@@ -970,7 +983,7 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
       return;
     }
 
-    await _audio.setQueue(incoming, startIndex: index.clamp(0, incoming.length - 1));
+    await _safeEngine(() => _audio.setQueue(incoming, startIndex: index.clamp(0, incoming.length - 1)));
     _holdSound();
   }
 
@@ -984,7 +997,7 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
     }
 
     _queueEpoch++;
-    await _audio.playTrack(track);
+    await _safeEngine(() => _audio.playTrack(track));
     _holdSound();
   }
 
@@ -1012,10 +1025,10 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
   }
 
   /// Plays the queue entry at [index].
-  Future<void> playAt(int index) {
+  Future<void> playAt(int index) async {
     _queueEpoch++;
     _pendingSeekKey = null;
-    return _pick(index);
+    await _pick(index);
   }
 
   /// Picks an in-queue entry, applying the played-list rule: with the
@@ -1023,12 +1036,12 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
   /// re-enters the pool — the reference's clearPlayedList on same-list picks.
   Future<void> _pick(int index) async {
     if (ref.read(musicPlaybackSettingsProvider).autoCleanPlayedList && _audio.queue.mode == audio.PlayMode.random) {
-      await _audio.setQueue(_audio.queue.tracks, startIndex: index);
+      await _safeEngine(() => _audio.setQueue(_audio.queue.tracks, startIndex: index));
       _holdSound();
       return;
     }
 
-    await _audio.playAt(index);
+    await _safeEngine(() => _audio.playAt(index));
     _holdSound();
   }
 
@@ -1050,17 +1063,21 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
   }
 
   /// Puts [track] right after the current one.
-  Future<void> playNext(audio.MusicTrack track) {
+  Future<void> playNext(audio.MusicTrack track) async {
     _queueEpoch++;
     _pendingSeekKey = null;
-    return _audio.playTrack(track, insertNext: true);
+    await _safeEngine(() => _audio.playTrack(track, insertNext: true));
   }
+
+  // Every verb below is fired unawaited from pages, bars and panels: an
+  // engine swapping or tearing down under a tap must not become an unhandled
+  // zone error — the same rule the hotkey path already speaks at its own door.
 
   @override
   Future<void> playCurrent() async {
     _queueEpoch++;
     _pendingSeekKey = null;
-    await _audio.play();
+    await _safeEngine(_audio.play);
     _holdSound();
   }
 
@@ -1068,7 +1085,7 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
   Future<void> pause() async {
     _queueEpoch++;
     _pendingSeekKey = null;
-    await _audio.pause();
+    await _safeEngine(_audio.pause);
     _holdSound(playing: false);
   }
 
@@ -1076,7 +1093,7 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
   Future<void> toggle() async {
     _queueEpoch++;
     _pendingSeekKey = null;
-    await _audio.toggle();
+    await _safeEngine(_audio.toggle);
     _holdSound();
   }
 
@@ -1084,7 +1101,7 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
   Future<void> next() async {
     _queueEpoch++;
     _pendingSeekKey = null;
-    await _audio.next();
+    await _safeEngine(_audio.next);
     _holdSound();
   }
 
@@ -1092,14 +1109,14 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
   Future<void> previous() async {
     _queueEpoch++;
     _pendingSeekKey = null;
-    await _audio.previous();
+    await _safeEngine(_audio.previous);
     _holdSound();
   }
 
   @override
-  Future<void> seek(Duration position) {
+  Future<void> seek(Duration position) async {
     _pendingSeekKey = null;
-    return _audio.seek(position);
+    await _safeSeek(position);
   }
 
   /// The volume's preference write trails the drag: the engine hears every
@@ -1113,7 +1130,7 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
     final clamped = volume.clamp(0.0, 1.0);
     _volumeIntent++;
     _desiredVolume = clamped;
-    await _audio.setVolume(clamped);
+    await _safeEngine(() => _audio.setVolume(clamped));
     _volumeSave?.cancel();
     _volumeSave = Timer(const Duration(milliseconds: 300), () {
       _volumeSave = null;
@@ -1160,7 +1177,7 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
   Future<void> setRate(double rate) async {
     _rateIntent++;
     _desiredRate = rate;
-    await _audio.setRate(rate);
+    await _safeEngine(() => _audio.setRate(rate));
     // The engine call above can outlive the controller (hotkeys and the
     // open API fire these unawaited); a disposed Ref cannot be asked again.
     if (!ref.mounted) return;
@@ -1521,12 +1538,13 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
   }
 
   /// Adds or removes a 不喜欢 rule; a song that just became disliked while it
-  /// is on air is skipped at once.
-  Future<bool> toggleDislike(audio.MusicTrack track) async {
+  /// is on air is skipped at once. A refused write answers null and skips
+  /// nothing — the song the viewer meant to keep stays put.
+  Future<bool?> toggleDislike(audio.MusicTrack track) async {
     final disliked = await ref.read(musicDislikesProvider.notifier).toggle(track);
 
-    if (disliked && state.track == track) {
-      await _audio.next();
+    if (disliked == true && state.track == track) {
+      await _safeEngine(_audio.next);
     }
 
     return disliked;

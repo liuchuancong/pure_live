@@ -2,6 +2,7 @@ import 'dart:async' show unawaited;
 import 'dart:ui' show ImageFilter;
 
 import 'package:desen_ui/desen_ui.dart';
+import 'package:flutter/services.dart' show KeyDownEvent, KeyRepeatEvent, LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -466,6 +467,12 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
       for (final minutes in kMusicSleepMinutes)
         DsMenuItem(
           label: Text(t.music.sleepMinutes(count: minutes)),
+          // The chip sheet's ceil rule: a countdown that has ticked past the
+          // whole minute still names the row the viewer chose.
+          checked:
+              !state.pauseAfterCurrent &&
+              state.sleepRemaining != null &&
+              (state.sleepRemaining!.inMilliseconds / 60000).ceil() == minutes,
           onPressed: () => controller.setSleepTimer(Duration(minutes: minutes)),
         ),
       DsMenuItem(
@@ -924,31 +931,37 @@ final class _PlayPill extends StatelessWidget {
           scale: states.contains(WidgetState.pressed) ? 0.93 : 1.0,
           duration: const Duration(milliseconds: 120),
           curve: Curves.easeOutCubic,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: states.contains(WidgetState.pressed)
-                  ? colors.accentPress
-                  : states.contains(WidgetState.hovered)
-                  ? colors.accentHover
-                  : colors.accent,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: colors.accent.withValues(alpha: states.contains(WidgetState.hovered) ? 0.36 : 0.22),
-                  blurRadius: 14,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: SizedBox(
-              width: side,
-              height: side,
-              child: Center(
-                child: SvgPicture.asset(
-                  playing ? 'assets/icons/pause.svg' : 'assets/icons/play.svg',
-                  width: 20,
-                  height: 20,
-                  colorFilter: ColorFilter.mode(colors.onAccent, BlendMode.srcIn),
+          child: DsFocusRing(
+            // The transport's keyboard/D-pad focus shows as a ring, the stage
+            // artwork toggle's same circular rule.
+            focused: states.contains(WidgetState.focused),
+            borderRadius: BorderRadius.circular(side / 2),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: states.contains(WidgetState.pressed)
+                    ? colors.accentPress
+                    : states.contains(WidgetState.hovered)
+                    ? colors.accentHover
+                    : colors.accent,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: colors.accent.withValues(alpha: states.contains(WidgetState.hovered) ? 0.36 : 0.22),
+                    blurRadius: 14,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: SizedBox(
+                width: side,
+                height: side,
+                child: Center(
+                  child: SvgPicture.asset(
+                    playing ? 'assets/icons/pause.svg' : 'assets/icons/play.svg',
+                    width: 20,
+                    height: 20,
+                    colorFilter: ColorFilter.mode(colors.onAccent, BlendMode.srcIn),
+                  ),
                 ),
               ),
             ),
@@ -1011,12 +1024,16 @@ final class _SleepChip extends ConsumerWidget {
     return DsPressable(
       onPressed: onTap,
       semanticLabel: '${t.music.sleepTimer} · $label',
-      builder: (context, states, _) => DecoratedBox(
-        decoration: DsBoxDecoration(
-          color: states.contains(WidgetState.hovered) || states.contains(WidgetState.pressed) ? colors.hover : null,
-          borderRadius: BorderRadius.circular(theme.radii.control(20)),
+      builder: (context, states, _) => DsFocusRing(
+        focused: states.contains(WidgetState.focused),
+        borderRadius: BorderRadius.circular(theme.radii.control(20)),
+        child: DecoratedBox(
+          decoration: DsBoxDecoration(
+            color: states.contains(WidgetState.hovered) || states.contains(WidgetState.pressed) ? colors.hover : null,
+            borderRadius: BorderRadius.circular(theme.radii.control(20)),
+          ),
+          child: chip,
         ),
-        child: chip,
       ),
     );
   }
@@ -1124,57 +1141,83 @@ final class _BarProgressState extends ConsumerState<_BarProgress> {
     final progress = total <= 0 ? 0.0 : shownPosition / total;
     void seekTo(double share) =>
         unawaited(controller.seek(Duration(milliseconds: (share.clamp(0.0, 1.0) * total).round())));
+    // A keyboard/D-pad nudge, the same second the reader's increase and
+    // decrease speak.
+    void nudge(int milliseconds) =>
+        unawaited(controller.seek(Duration(milliseconds: ((progress * total).round() + milliseconds).clamp(0, total))));
     return Semantics(
       // The hairline is the mini bar's only seek: a reader walks it as an
       // adjustable, a nudge a second either way. The value names where the
       // line stands, the seek bar's own reader value.
       label: t.player.progress,
       value: total <= 0 ? null : '${musicDurationText(state.position)} / ${musicDurationText(state.duration)}',
-      onIncrease: total <= 0
-          ? null
-          : () => unawaited(controller.seek(Duration(milliseconds: (progress * total).round() + 1000))),
-      onDecrease: total <= 0
-          ? null
-          : () => unawaited(controller.seek(Duration(milliseconds: (progress * total).round() - 1000))),
+      onIncrease: total <= 0 ? null : () => nudge(1000),
+      onDecrease: total <= 0 ? null : () => nudge(-1000),
       child: LayoutBuilder(
-        builder: (context, constraints) => GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          // The tap commits on tap-up, after the arena settles: on tap-down
-          // a finger that lands here to fling the stage above would already
-          // have moved the song before the scroll took the gesture away.
-          onTapUp: total <= 0 ? null : (details) => seekTo(details.localPosition.dx / constraints.maxWidth),
-          onHorizontalDragUpdate: total <= 0
+        builder: (context, constraints) => Focus(
+          // Narrow bars and 1080p TV boxes read as the same width class, so
+          // the strip is the only seek there — it must take a focus, and the
+          // arrows step it the way the wide bar's slider does.
+          onKeyEvent: total <= 0
               ? null
-              : (details) => setState(() => _drag = (details.localPosition.dx / constraints.maxWidth).clamp(0.0, 1.0)),
-          onHorizontalDragEnd: total <= 0
-              ? null
-              : (details) {
-                  final share = _drag;
-                  setState(() => _drag = null);
-                  if (share != null) seekTo(share);
+              : (node, event) {
+                  if (event is! KeyDownEvent && event is! KeyRepeatEvent) return KeyEventResult.ignored;
+                  final step = switch (event.logicalKey) {
+                    LogicalKeyboardKey.arrowLeft => -1000,
+                    LogicalKeyboardKey.arrowRight => 1000,
+                    _ => null,
+                  };
+                  if (step == null) return KeyEventResult.ignored;
+                  nudge(step);
+                  return KeyEventResult.handled;
                 },
-          onHorizontalDragCancel: () => setState(() => _drag = null),
-          child: SizedBox(
-            height: 20,
-            child: Align(
-              alignment: AlignmentDirectional.bottomCenter,
-              child: SizedBox(
-                height: 3,
-                child: Stack(
-                  children: [
-                    // The track's own ink, one step off the surface: the old
-                    // strip painted its unfilled share in the dock's exact
-                    // fill, and an invisible track read as a floating line.
-                    ColoredBox(color: colors.border),
-                    FractionallySizedBox(
-                      widthFactor: _drag ?? progress,
-                      alignment: AlignmentDirectional.centerStart,
-                      child: ColoredBox(color: colors.accent),
+          child: Builder(
+            builder: (context) {
+              final focused = Focus.of(context).hasFocus;
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                // The tap commits on tap-up, after the arena settles: on tap-down
+                // a finger that lands here to fling the stage above would already
+                // have moved the song before the scroll took the gesture away.
+                onTapUp: total <= 0 ? null : (details) => seekTo(details.localPosition.dx / constraints.maxWidth),
+                onHorizontalDragUpdate: total <= 0
+                    ? null
+                    : (details) =>
+                          setState(() => _drag = (details.localPosition.dx / constraints.maxWidth).clamp(0.0, 1.0)),
+                onHorizontalDragEnd: total <= 0
+                    ? null
+                    : (details) {
+                        final share = _drag;
+                        setState(() => _drag = null);
+                        if (share != null) seekTo(share);
+                      },
+                onHorizontalDragCancel: () => setState(() => _drag = null),
+                child: SizedBox(
+                  height: 20,
+                  child: Align(
+                    alignment: AlignmentDirectional.bottomCenter,
+                    child: SizedBox(
+                      height: 3,
+                      child: Stack(
+                        children: [
+                          // The track's own ink, one step off the surface: the
+                          // old strip painted its unfilled share in the dock's
+                          // exact fill, and an invisible track read as a
+                          // floating line. Focused, it brightens instead — the
+                          // strip's own word for “the keyboard holds the seek”.
+                          ColoredBox(color: focused ? colors.textMuted : colors.border),
+                          FractionallySizedBox(
+                            widthFactor: _drag ?? progress,
+                            alignment: AlignmentDirectional.centerStart,
+                            child: ColoredBox(color: colors.accent),
+                          ),
+                        ],
+                      ),
                     ),
-                  ],
+                  ),
                 ),
-              ),
-            ),
+              );
+            },
           ),
         ),
       ),

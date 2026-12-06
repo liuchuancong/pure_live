@@ -66,8 +66,10 @@ final class MusicDislikesController extends Notifier<Set<String>> {
     return rules.join('\n');
   }
 
-  /// Adds or removes [track]'s rule; the answer is the state after the call.
-  Future<bool> toggle(audio.MusicTrack track) => serializeMusicLibraryWrite(() async {
+  /// Adds or removes [track]'s rule; the answer is the state after the call,
+  /// or null when the write was refused — an honest “nothing changed” the
+  /// wording can tell apart from either direction's success.
+  Future<bool?> toggle(audio.MusicTrack track) => serializeMusicLibraryWrite(() async {
     _refreshRemoteRules();
     final key = musicTrackKey(track);
     final disliked = !contains(track);
@@ -93,7 +95,7 @@ final class MusicDislikesController extends Notifier<Set<String>> {
       _removeRule(nextRules, removed ?? track);
     }
 
-    if (!await _save(next, nextTracks, nextRules)) return contains(track);
+    if (!await _save(next, nextTracks, nextRules)) return null;
     state = next;
     _dislikeTracks = nextTracks;
     _remoteRules = nextRules;

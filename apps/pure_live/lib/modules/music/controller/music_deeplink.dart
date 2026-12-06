@@ -3,13 +3,14 @@ import 'dart:convert' show jsonDecode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_core_audio/media_core_audio.dart' as audio;
 
+import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/music/controller/browse/music_search.dart' show musicSearchHandoffProvider;
-import 'package:pure_live/modules/music/controller/library/music_dislikes.dart' show musicDislikesProvider;
 import 'package:pure_live/modules/music/controller/library/music_library.dart' show musicFavouritesProvider;
 import 'package:pure_live/modules/music/controller/music_source.dart' show musicSourceListProvider, musicSourceProvider;
 import 'package:pure_live/modules/music/controller/playback/music_playback.dart' show musicPlayerProvider;
 import 'package:pure_live/modules/music/controller/sources/music_browse_source.dart' show musicCapabilityOf;
 import 'package:pure_live/modules/music/controller/sources/online_playlist_models.dart' show OnlinePlaylists;
+import 'package:pure_live/shared/network/failure_text.dart' show networkFailureText;
 
 /// One `lxmusic://` action, parsed.
 ///
@@ -73,7 +74,8 @@ final class MusicDeeplinkPlayer extends MusicDeeplinkAction {
   final MusicDeeplinkPlayerCommand command;
 }
 
-/// A link the parser rejects; the message is what the UI shows.
+/// A link the parser rejects; the message is a viewer sentence (Slang) —
+/// what the UI toasts verbatim.
 final class MusicDeeplinkException implements Exception {
   const MusicDeeplinkException(this.message);
 
@@ -99,12 +101,12 @@ const Map<String, String> kMusicDeeplinkSourceIdKeys = <String, String>{
 /// or action, a play link without a usable payload, an id-less songlist.
 MusicDeeplinkAction parseMusicDeeplink(String link) {
   const scheme = 'lxmusic://';
-  if (!link.startsWith(scheme)) throw const MusicDeeplinkException('Not a lxmusic:// link');
+  if (!link.startsWith(scheme)) throw MusicDeeplinkException(t.music.deeplinkInvalidLink);
 
   final body = link.substring(scheme.length);
   final split = body.split('?');
   final segments = split.first.split('/').where((segment) => segment.isNotEmpty).map(_decode).toList();
-  if (segments.isEmpty) throw const MusicDeeplinkException('Empty link');
+  if (segments.isEmpty) throw MusicDeeplinkException(t.music.deeplinkInvalidLink);
 
   final params = <String, String>{};
   if (split.length > 1) {
@@ -127,10 +129,10 @@ MusicDeeplinkAction parseMusicDeeplink(String link) {
       return _parseSonglistLink(action, paths, params);
     case 'player':
       final command = MusicDeeplinkPlayerCommand.values.where((value) => value.name == action).firstOrNull;
-      if (command == null) throw MusicDeeplinkException('Unknown player action: $action');
+      if (command == null) throw MusicDeeplinkException(t.music.deeplinkInvalidLink);
       return MusicDeeplinkPlayer(command: command);
     default:
-      throw MusicDeeplinkException('Unknown type: $type');
+      throw MusicDeeplinkException(t.music.deeplinkInvalidLink);
   }
 }
 
@@ -150,7 +152,7 @@ MusicDeeplinkAction _parseMusicLink(String action, List<String> paths, Map<Strin
       if (params.containsKey('keywords')) {
         text = params['keywords']!;
       } else {
-        if (paths.isEmpty) throw const MusicDeeplinkException('Keyword missing');
+        if (paths.isEmpty) throw MusicDeeplinkException(t.music.deeplinkBadPayload);
         text = paths.length > 1 ? paths[1] : paths[0];
       }
       if (text.length > 128) text = text.substring(0, 128);
@@ -158,12 +160,12 @@ MusicDeeplinkAction _parseMusicLink(String action, List<String> paths, Map<Strin
 
     case 'play':
       final raw = params['data'];
-      if (raw == null || raw.isEmpty) throw const MusicDeeplinkException('Play link without data');
+      if (raw == null || raw.isEmpty) throw MusicDeeplinkException(t.music.deeplinkBadPayload);
       Object decoded;
       try {
         decoded = jsonDecode(raw) as Object;
       } on FormatException {
-        throw const MusicDeeplinkException('Play data is not JSON');
+        throw MusicDeeplinkException(t.music.deeplinkBadPayload);
       }
       return MusicDeeplinkPlay(track: _trackFromDeeplinkJson(decoded));
 
@@ -179,24 +181,24 @@ MusicDeeplinkAction _parseMusicLink(String action, List<String> paths, Map<Strin
         }
       } else {
         final data = params['data'];
-        if (data == null) throw const MusicDeeplinkException('searchPlay without name');
+        if (data == null) throw MusicDeeplinkException(t.music.deeplinkBadPayload);
         final Object? decoded;
         try {
           decoded = jsonDecode(data);
         } on FormatException {
-          throw const MusicDeeplinkException('searchPlay data is not JSON');
+          throw MusicDeeplinkException(t.music.deeplinkBadPayload);
         }
-        if (decoded is! Map) throw const MusicDeeplinkException('searchPlay data is not an object');
+        if (decoded is! Map) throw MusicDeeplinkException(t.music.deeplinkBadPayload);
         name = '${decoded['name'] ?? ''}'.trim();
         singer = '${decoded['singer'] ?? ''}'.trim();
       }
-      if (name.isEmpty) throw const MusicDeeplinkException('searchPlay without name');
+      if (name.isEmpty) throw MusicDeeplinkException(t.music.deeplinkBadPayload);
       final playLater =
           params['playLater'] == 'true' || params['data'] != null && _jsonFlag(params['data'], 'playLater');
       return MusicDeeplinkSearchPlay(name: name, singer: singer, playLater: playLater);
 
     default:
-      throw MusicDeeplinkException('Unknown music action: $action');
+      throw MusicDeeplinkException(t.music.deeplinkInvalidLink);
   }
 }
 
@@ -206,7 +208,7 @@ bool _jsonFlag(String? raw, String key) {
   try {
     decoded = jsonDecode(raw);
   } on FormatException {
-    throw const MusicDeeplinkException('Link data is not JSON');
+    throw MusicDeeplinkException(t.music.deeplinkBadPayload);
   }
   return decoded is Map && decoded[key] == true;
 }
@@ -215,14 +217,14 @@ bool _jsonFlag(String? raw, String key) {
 /// named source actually needs — a kw link without `songmid` is rejected,
 /// not silently played as an empty id.
 audio.MusicTrack _trackFromDeeplinkJson(Object? decoded) {
-  if (decoded is! Map) throw const MusicDeeplinkException('Play data is not an object');
+  if (decoded is! Map) throw MusicDeeplinkException(t.music.deeplinkBadPayload);
   final source = '${decoded['source'] ?? ''}';
   final idKey = kMusicDeeplinkSourceIdKeys[source];
-  if (idKey == null) throw MusicDeeplinkException('Unknown source: $source');
+  if (idKey == null) throw MusicDeeplinkException(t.music.deeplinkUnknownSource(source: source));
 
   final id = '${decoded[idKey] ?? ''}';
   final name = '${decoded['name'] ?? ''}';
-  if (id.isEmpty || name.isEmpty) throw const MusicDeeplinkException('Play data missing name or id');
+  if (id.isEmpty || name.isEmpty) throw MusicDeeplinkException(t.music.deeplinkBadPayload);
 
   final qualities = <audio.MusicQuality>[];
   final types = decoded['types'];
@@ -267,7 +269,7 @@ audio.MusicTrack _trackFromDeeplinkJson(Object? decoded) {
 }
 
 MusicDeeplinkAction _parseSonglistLink(String action, List<String> paths, Map<String, String> params) {
-  if (action != 'open' && action != 'play') throw MusicDeeplinkException('Unknown songlist action: $action');
+  if (action != 'open' && action != 'play') throw MusicDeeplinkException(t.music.deeplinkInvalidLink);
 
   String? source;
   String? id;
@@ -278,22 +280,22 @@ MusicDeeplinkAction _parseSonglistLink(String action, List<String> paths, Map<St
     try {
       decoded = jsonDecode(raw);
     } on FormatException {
-      throw const MusicDeeplinkException('Songlist data is not JSON');
+      throw MusicDeeplinkException(t.music.deeplinkBadPayload);
     }
-    if (decoded is! Map) throw const MusicDeeplinkException('Songlist data is not an object');
+    if (decoded is! Map) throw MusicDeeplinkException(t.music.deeplinkBadPayload);
     source = decoded['source'] == null ? null : '${decoded['source']}';
     id = decoded['id'] == null ? null : '${decoded['id']}';
     id ??= decoded['url'] == null ? null : '${decoded['url']}';
     if (action == 'play' && decoded['index'] is num) index = (decoded['index'] as num).toInt();
   } else {
-    if (paths.isEmpty) throw const MusicDeeplinkException('id or url missing');
+    if (paths.isEmpty) throw MusicDeeplinkException(t.music.deeplinkBadPayload);
     source = paths[0];
     if (paths.length > 1) id = paths[1];
     if (action == 'play' && paths.length > 2) index = int.tryParse(paths[2]);
   }
 
   if (source == null || source.isEmpty || id == null || id.isEmpty) {
-    throw const MusicDeeplinkException('id or url missing');
+    throw MusicDeeplinkException(t.music.deeplinkBadPayload);
   }
 
   return action == 'open'
@@ -327,7 +329,7 @@ Future<void> executeMusicDeeplink(Ref ref, MusicDeeplinkAction action) async {
       final hit = answer.items.firstOrNull;
       // A silent return would leave the link's promise unkept; the caller's
       // message path says why nothing played.
-      if (hit == null) throw MusicDeeplinkException('No match for $query');
+      if (hit == null) throw MusicDeeplinkException(t.music.deeplinkNoMatch(query: query));
       final player = ref.read(musicPlayerProvider.notifier);
       if (playLater) {
         await player.playNext(hit);
@@ -339,7 +341,7 @@ Future<void> executeMusicDeeplink(Ref ref, MusicDeeplinkAction action) async {
       // The songlist surface is an in-view state of the module's featured
       // page, not a route a link can land on; saying so beats a link that
       // parses fine and then does nothing at all.
-      throw const MusicDeeplinkException('Opening a songlist page is not supported yet');
+      throw MusicDeeplinkException(t.music.deeplinkSonglistOpenUnsupported);
 
     case MusicDeeplinkPlaySonglist(:final sourceId, :final id, :final index):
       // The link names its own platform; asking the active one would
@@ -352,13 +354,13 @@ Future<void> executeMusicDeeplink(Ref ref, MusicDeeplinkAction action) async {
         for (final candidate in ref.read(musicSourceListProvider))
           if (candidate.id == sourceId) candidate,
       ].firstOrNull;
-      if (linked == null) throw MusicDeeplinkException('Unknown source: $sourceId');
+      if (linked == null) throw MusicDeeplinkException(t.music.deeplinkUnknownSource(source: sourceId));
       // OnlinePlaylists is a mixin carried by the platform under the lyric
       // wrappers, so the walk is the only way to reach its methods.
       final playlists = musicCapabilityOf<OnlinePlaylists>(linked);
-      if (playlists == null) throw const MusicDeeplinkException('This source has no songlists');
+      if (playlists == null) throw MusicDeeplinkException(t.music.deeplinkSourceNoSonglists);
       final (_, tracks) = await playlists.playlistDetail(id);
-      if (tracks.isEmpty) throw const MusicDeeplinkException('The songlist is empty');
+      if (tracks.isEmpty) throw MusicDeeplinkException(t.music.deeplinkSonglistEmpty);
       await ref.read(musicPlayerProvider.notifier).playAll(tracks, index: index ?? 0);
 
     case MusicDeeplinkPlayer(:final command):
@@ -391,8 +393,10 @@ Future<void> executeMusicDeeplink(Ref ref, MusicDeeplinkAction action) async {
             await ref.read(musicFavouritesProvider.notifier).toggle(track);
           }
         case MusicDeeplinkPlayerCommand.dislike:
+          // The controller's verb, not the rulebook's bare toggle: on air the
+          // disliked song steps away at once — the row button's behavior.
           final track = ref.read(musicPlayerProvider).track;
-          if (track != null) await ref.read(musicDislikesProvider.notifier).toggle(track);
+          if (track != null) await player.toggleDislike(track);
       }
   }
 }
@@ -409,7 +413,8 @@ Future<String?> handleMusicDeeplink(Ref ref, String link) async {
     // The searches, the playlist fetch and the engine calls throw their own
     // failures — the contract above only holds if they land here too, and
     // the most common way a link fails (a dead network) is exactly one of
-    // those.
-    return '$error';
+    // those. The shared text layer words the typed kinds; the rest keeps its
+    // diagnostic line.
+    return networkFailureText(error);
   }
 }

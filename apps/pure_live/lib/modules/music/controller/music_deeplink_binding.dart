@@ -14,9 +14,9 @@ import 'package:pure_live/modules/music/controller/music_deeplink.dart';
 /// The OS hands the app one link at cold start and any number while running;
 /// app_links folds both into one stream, which this binding forwards to
 /// `handleMusicDeeplink`. A failed link says why when there is a window to
-/// say it in (the messages are the dispatcher's user-shaped diagnostics, the
-/// same ink the pages show raw errors in) and logs either way — a cold
-/// start has no overlay yet, so the log is all it gets.
+/// say it in (the messages are viewer sentences, the same localized ink the
+/// pages toast) and logs either way — a cold start has no overlay yet, so
+/// the log is all it gets.
 final class MusicDeeplinkBinding {
   /// Creates the binding; the ref lives for the process (the app root starts
   /// this once and never disposes it).

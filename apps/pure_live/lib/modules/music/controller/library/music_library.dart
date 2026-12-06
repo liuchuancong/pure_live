@@ -125,8 +125,9 @@ final class MusicFavouritesController extends Notifier<List<audio.MusicTrack>> {
   /// Whether [track] is collected.
   bool contains(audio.MusicTrack track) => state.contains(track);
 
-  /// Collects [track], or takes it out again; returns whether it is now in.
-  Future<bool> toggle(audio.MusicTrack track) => serializeMusicLibraryWrite(() async {
+  /// Collects [track], or takes it out again; returns whether it is now in,
+  /// or null when the write was refused — an honest “nothing changed”.
+  Future<bool?> toggle(audio.MusicTrack track) => serializeMusicLibraryWrite(() async {
     final added = !state.contains(track);
     final next = added
         ? [track, ...state]
@@ -134,7 +135,7 @@ final class MusicFavouritesController extends Notifier<List<audio.MusicTrack>> {
             for (final entry in state)
               if (entry != track) entry,
           ];
-    if (!await _writeTracks(kMusicFavouritesKey, next)) return state.contains(track);
+    if (!await _writeTracks(kMusicFavouritesKey, next)) return null;
     state = next;
     ref.read(musicLibraryMutationSinkProvider.notifier).notify();
     return added;

@@ -763,16 +763,17 @@ final class _SonglistResultsState extends ConsumerState<_SonglistResults> {
         ),
       );
     }
-    // The last page's own failure closes the road and says itself above the
-    // grid: silently skipped rows read as a short answer, and the load-more
-    // would keep asking the page that just refused.
-    final lastFailed = pages.lastOrNull?.hasError ?? false;
+    // Any page's failure closes the road and says itself above the grid: a
+    // skipped middle page reads as a short answer (its rows are simply
+    // absent while the later pages still render), and the load-more would
+    // keep walking on a list with a hole in it.
+    final failedIndex = pages.indexWhere((page) => page.hasError);
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (lastFailed)
+        if (failedIndex >= 0)
           Padding(
             padding: EdgeInsets.fromLTRB(
               PageLayoutScope.insetOf(context),
@@ -794,7 +795,7 @@ final class _SonglistResultsState extends ConsumerState<_SonglistResults> {
                   size: DsSize.sm,
                   // Only the page that failed asks again; the pages in hand stay.
                   onPressed: () =>
-                      ref.invalidate(musicSonglistSearchProvider((keyword: widget.query, page: widget.page))),
+                      ref.invalidate(musicSonglistSearchProvider((keyword: widget.query, page: failedIndex + 1))),
                   child: Text(t.common.retry),
                 ),
               ],
@@ -808,7 +809,10 @@ final class _SonglistResultsState extends ConsumerState<_SonglistResults> {
             key: const PageStorageKey('music-songlist-search'),
             items: items,
             isLoading: loading,
-            hasMore: !lastFailed && (statedMore ?? true) && (total == 0 || items.length < total),
+            // A hole in the wall (a failed middle page) also stops the walk:
+            // appending past it would read as a short answer until the retry
+            // fills the gap back in.
+            hasMore: failedIndex < 0 && (statedMore ?? true) && (total == 0 || items.length < total),
             onLoadMore: () async {
               widget.onLoadMore();
             },

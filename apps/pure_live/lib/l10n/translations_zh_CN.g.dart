@@ -4328,6 +4328,30 @@ class Translations$music$zh_CN {
 	/// zh-CN: '来自各音乐源的热门榜单会出现在这里。'
 	String get chartsEmptyDescription => '来自各音乐源的热门榜单会出现在这里。';
 
+	/// zh-CN: '排行榜分组'
+	String get chartsBoardTabGroup => '排行榜分组';
+
+	/// zh-CN: '无法识别的链接'
+	String get deeplinkInvalidLink => '无法识别的链接';
+
+	/// zh-CN: '链接里的数据无法识别'
+	String get deeplinkBadPayload => '链接里的数据无法识别';
+
+	/// zh-CN: '未知的音乐源：{source}'
+	String deeplinkUnknownSource({required Object source}) => '未知的音乐源：${source}';
+
+	/// zh-CN: '没有找到与「{query}」匹配的歌曲'
+	String deeplinkNoMatch({required Object query}) => '没有找到与「${query}」匹配的歌曲';
+
+	/// zh-CN: '暂不支持从链接打开歌单页'
+	String get deeplinkSonglistOpenUnsupported => '暂不支持从链接打开歌单页';
+
+	/// zh-CN: '该音源不提供歌单'
+	String get deeplinkSourceNoSonglists => '该音源不提供歌单';
+
+	/// zh-CN: '这个歌单还没有歌曲'
+	String get deeplinkSonglistEmpty => '这个歌单还没有歌曲';
+
 	/// zh-CN: '音源与播放'
 	String get settingsPlayback => '音源与播放';
 
@@ -6214,6 +6238,9 @@ class Translations$music$zh_CN {
 
 	/// zh-CN: '删除未能保存，请重试。'
 	String get libraryWriteFailed => '删除未能保存，请重试。';
+
+	/// zh-CN: '更改未能保存，请重试。'
+	String get libraryToggleFailed => '更改未能保存，请重试。';
 
 	/// zh-CN: '歌单未能保存，请重试。'
 	String get playlistWriteFailed => '歌单未能保存，请重试。';
@@ -16653,14 +16680,22 @@ extension on Translations {
 			'music.playlistsEmptyDescription' => '整理与收藏的歌单会出现在这里。',
 			'music.chartsEmptyTitle' => '榜单还在路上',
 			'music.chartsEmptyDescription' => '来自各音乐源的热门榜单会出现在这里。',
+			'music.chartsBoardTabGroup' => '排行榜分组',
+			'music.deeplinkInvalidLink' => '无法识别的链接',
+			'music.deeplinkBadPayload' => '链接里的数据无法识别',
+			'music.deeplinkUnknownSource' => ({required Object source}) => '未知的音乐源：${source}',
+			'music.deeplinkNoMatch' => ({required Object query}) => '没有找到与「${query}」匹配的歌曲',
+			'music.deeplinkSonglistOpenUnsupported' => '暂不支持从链接打开歌单页',
+			_ => null,
+		} ?? switch (path) {
+			'music.deeplinkSourceNoSonglists' => '该音源不提供歌单',
+			'music.deeplinkSonglistEmpty' => '这个歌单还没有歌曲',
 			'music.settingsPlayback' => '音源与播放',
 			'music.settingsList' => '列表',
 			'music.settingsInterface' => '界面设置',
 			'music.uiBlurredBackdrop' => '播放页模糊背景',
 			'music.uiBlurredBackdropDesc' => '播放详情页以当前歌曲的封面放大模糊作为背景',
 			'music.playerMode' => '默认播放器模式',
-			_ => null,
-		} ?? switch (path) {
 			'music.playerModeDesc' => '播放页打开时舞台的样子：封面卡片，或只让歌词占满舞台；播放页里可以随时切换。',
 			'music.playerModeSwitch' => '播放器模式',
 			'music.playerModeStandard' => '标准',
@@ -17165,6 +17200,8 @@ extension on Translations {
 			'music.eqPresetNameLabel' => '预设名称',
 			'music.eqPresetNameHint' => '给当前正在使用的曲线起个名字',
 			'music.eqMyPresetsEmpty' => '还没有自定义预设',
+			_ => null,
+		} ?? switch (path) {
 			'music.eqTagPop' => '流行 / 爵士乐',
 			'music.eqTagRock' => '摇滚 / 硬摇滚',
 			'music.eqTagClassical' => '古典 / 轻音乐',
@@ -17173,8 +17210,6 @@ extension on Translations {
 			'music.eqTagBass' => '重低音 / 书房',
 			'music.eqTagVocal' => '直播 / 访谈',
 			'music.eqTagLive' => '现场 / 演出',
-			_ => null,
-		} ?? switch (path) {
 			'music.eqTagFlat' => '原始响应',
 			'music.eqApplyFailed' => '引擎拒绝了当前音效链——声音未经过处理。请先关闭效果再尝试较小的组合。',
 			'music.eqFxSection' => '增强音效',
@@ -17286,6 +17321,7 @@ extension on Translations {
 			'music.cacheCleared' => '已清理',
 			'music.libraryClearFailed' => '清除未能保存，请重试。',
 			'music.libraryWriteFailed' => '删除未能保存，请重试。',
+			'music.libraryToggleFailed' => '更改未能保存，请重试。',
 			'music.playlistWriteFailed' => '歌单未能保存，请重试。',
 			'music.downloadClearEndedBody' => '将移除所有已结束任务（含失败与已取消）的记录，已下载的文件不受影响。',
 			'music.openApi' => '开放 API',
@@ -17678,6 +17714,8 @@ extension on Translations {
 			'recorder.recordChatDescription' => '在录像旁存同名弹幕文件，格式见「弹幕 → 弹幕保存格式」；平台需已接入弹幕',
 			'recorder.defaultQualityTitle' => '默认录制画质',
 			'recorder.defaultQualityDesc' => '开始录制时优先请求这个清晰度；平台不提供时使用当前播放线路。',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.cacheTitle' => '录制缓存',
 			'recorder.liveCheckGroup' => '开播检测',
 			'recorder.cacheLimitEnabled' => '限制录制缓存',
@@ -17687,8 +17725,6 @@ extension on Translations {
 			'recorder.cacheSize' => '当前录制缓存',
 			'recorder.cacheSizeDesc' => '录制目录中已完成与正在录制的文件总大小。',
 			'recorder.cacheRefresh' => '刷新',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.cacheClear' => '清理录制缓存',
 			'recorder.cacheClearDesc' => '删除全部已完成的录制文件与弹幕 XML，正在录制的保留。',
 			'recorder.cacheClearConfirm' => '清理全部已完成录制？',
@@ -18192,6 +18228,8 @@ extension on Translations {
 			'settings.windowSizeOutOfRange' => '尺寸超出范围：宽 400–16384，高 300–16384。',
 			'settings.windowSizeApplyFailed' => '窗口尺寸应用失败。',
 			'settings.windowSizeApplied' => '窗口尺寸已应用。',
+			_ => null,
+		} ?? switch (path) {
 			'settings.startup' => '开机启动',
 			'settings.startupDesc' => '登录系统后自动打开应用。',
 			'settings.startupFailed' => '开机启动设置失败',
@@ -18201,8 +18239,6 @@ extension on Translations {
 			'settings.configPreviewDesc' => '当前配置的只读 JSON。',
 			'settings.configPreviewCopy' => '复制',
 			'settings.configPreviewCopied' => '配置已复制',
-			_ => null,
-		} ?? switch (path) {
 			'settings.autoShutdownGroup' => '定时关机',
 			'settings.autoShutdown' => '启用定时关机',
 			'settings.autoShutdownDesc' => '倒计时结束自动退出。',
@@ -18706,6 +18742,8 @@ extension on Translations {
 			'settings.hardwareDecoderDesc' => 'mpv 的硬解解码器，自定义输出时生效。',
 			'settings.hardwareDecoderSoftware' => 'no（软件解码，兼容性最好）',
 			'settings.hardwareDecoderAuto' => 'auto（任意硬解路径，兼容性有风险）',
+			_ => null,
+		} ?? switch (path) {
 			'settings.hardwareDecoderAutoSafe' => 'auto-safe（白名单内安全硬解，推荐）',
 			'settings.hardwareDecoderAutoUnsafe' => 'auto-unsafe（不做安全校验）',
 			'settings.hardwareDecoderYes' => 'yes（强制硬解，失败即报错）',
@@ -18715,8 +18753,6 @@ extension on Translations {
 			'settings.hardwareDecoderNvdec' => 'nvdec（NVIDIA 直通，低开销）',
 			'settings.hardwareDecoderNvdecCopy' => 'nvdec-copy（NVIDIA + 拷回内存）',
 			'settings.hardwareDecoderVideotoolbox' => 'videotoolbox（Apple 直通，推荐）',
-			_ => null,
-		} ?? switch (path) {
 			'settings.hardwareDecoderVideotoolboxCopy' => 'videotoolbox-copy（Apple + 拷回内存）',
 			'settings.hardwareDecoderVaapi' => 'vaapi（Intel/AMD Linux 直通）',
 			'settings.hardwareDecoderVaapiCopy' => 'vaapi-copy（vaapi + 拷回内存）',
@@ -19220,6 +19256,8 @@ extension on Translations {
 			'settings.tagDeleteTitle' => ({required String name}) => '确定要永久删除标签“${name}”吗？',
 			'settings.tagDeleteRoomsHint' => ({required int count}) => '${count} 个直播间会移出该标签，不会被取消关注。',
 			'settings.tagDeleteBody' => '该标签还没有直播间在使用。',
+			_ => null,
+		} ?? switch (path) {
 			'settings.tagEmptyTitle' => '暂无自定义标签',
 			'settings.tagEmptyHint' => '在关注页卡片的菜单里给房间加标签。',
 			'settings.tagSortTip' => '拖动左侧把手调整顺序，关注页的标签栏按这个顺序显示。',
@@ -19229,8 +19267,6 @@ extension on Translations {
 			'settings.windowsPipFreeAspect' => '小窗自由比例',
 			'settings.windowsPipFreeAspectDesc' => '可自由压高度或拉宽度；关闭则保持视频形状。',
 			'settings.windowsPipResetPosition' => '重置小窗位置和大小',
-			_ => null,
-		} ?? switch (path) {
 			'settings.windowsPipResetPositionDesc' => '清除记住的尺寸与位置。',
 			'settings.windowsPipResetPositionConfirm' => '确定要清除已保存的小窗位置和大小吗？',
 			'settings.windowsPipResetAction' => '重置',
@@ -19734,6 +19770,8 @@ extension on Translations {
 			'toolbox.logsCopyEmpty' => '没有可复制的日志',
 			'toolbox.logsOpenFolder' => '打开所在文件夹',
 			'toolbox.logsLevelLabel' => '级别',
+			_ => null,
+		} ?? switch (path) {
 			'toolbox.logsSave' => '保存到本地',
 			'toolbox.logsSaved' => '日志已保存',
 			'toolbox.logsSaveFailed' => '日志保存失败',
@@ -19743,8 +19781,6 @@ extension on Translations {
 			'vod.idleDescription' => '输入关键词搜索 Bilibili 的视频。',
 			'vod.noResultsTitle' => '没有找到视频',
 			'vod.noResultsDescription' => '换个关键词再试试。',
-			_ => null,
-		} ?? switch (path) {
 			'vod.retry' => '重试',
 			'vod.tabRecommend' => '推荐',
 			'vod.tabPopular' => '热门',

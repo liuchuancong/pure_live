@@ -80,6 +80,10 @@ final class MusicChartsView extends ConsumerWidget {
                   onChanged: onCatalog,
                   style: kMusicFeedTabsStyle,
                   tabs: [for (final board in boards) DsTab(value: board.id, label: Text(board.name))],
+                  // A group name, not the first board's: the screen reader
+                  // reads the pair through this word (the songlist tabs'
+                  // same rule).
+                  semanticLabel: t.music.chartsBoardTabGroup,
                 ),
               ),
               // Both keys live on the selected board: switching tabs swaps

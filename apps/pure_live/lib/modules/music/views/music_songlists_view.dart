@@ -506,7 +506,7 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
   /// The reference's 区间 tap: it replaces the selection with the span from
   /// the anchor to the tapped row; the first tap just picks one and a tap on
   /// the anchor itself clears — and only those two move the anchor.
-  void _selectRange(List<audio.MusicTrack> tracks, int index) {
+  void _selectRange(List<audio.MusicTrack> tracks, int index, List<int>? hits) {
     setState(() {
       // Removing a row (or a rescan) can shrink the list under a held
       // selection, leaving the anchor past the end — the span must never
@@ -522,9 +522,18 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
       } else {
         final start = anchor < index ? anchor : index;
         final end = (anchor < index ? index : anchor).clamp(0, tracks.length - 1);
+        // A list search in force scopes the span to the hits as well — the
+        // rows the viewer can see are the rows the verbs may touch, the
+        // same gate 全选 already bows to.
+        final span = hits == null
+            ? [for (var i = start; i <= end; i++) i]
+            : [
+                for (final i in hits)
+                  if (i >= start && i <= end) i,
+              ];
         _selected
           ..clear()
-          ..addAll([for (var i = start; i <= end; i++) i]);
+          ..addAll(span);
       }
     });
   }
@@ -1175,7 +1184,7 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
                       selecting: _selecting,
                       selected: _selected.contains(index),
                       onSelected: _rangeMode
-                          ? () => _selectRange(playlist.tracks, index)
+                          ? () => _selectRange(playlist.tracks, index, hits)
                           : () => _toggleSelected(song, index),
                       onPlay: () => unawaited(player.playAll(playlist.tracks, index: index)),
                       onFavourite: () => unawaited(favouritesController.toggle(song)),

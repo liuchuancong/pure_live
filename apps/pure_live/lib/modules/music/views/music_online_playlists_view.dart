@@ -272,11 +272,12 @@ final class MusicOnlinePlaylistBrowseState extends ConsumerState<MusicOnlinePlay
     // same window back past its own horizon, so an empty page alone would keep
     // appending duplicates.
     final statedMore = pages.lastOrNull?.value?.hasMore;
-    // The last page's own failure closes the road and says itself above the
-    // grid: silently skipped rows read as a short answer, and the load-more
-    // would keep asking the page that just refused — the songlist search's
+    // Any page's failure closes the road and says itself above the grid:
+    // a skipped middle page reads as a short answer (its rows are simply
+    // absent while the later pages still render), and the load-more would
+    // keep walking on a list with a hole in it — the songlist search's
     // banner, kept honest here too.
-    final lastFailed = pages.lastOrNull?.hasError ?? false;
+    final failedIndex = pages.indexWhere((page) => page.hasError);
 
     // The reference's 打开歌单: a pasted link or bare id opens the
     // playlist's detail on the current source. A source that cannot serve the
@@ -405,7 +406,7 @@ final class MusicOnlinePlaylistBrowseState extends ConsumerState<MusicOnlinePlay
               (_, _, _, true, _) || (_, _, _, false, false) => Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (lastFailed)
+                  if (failedIndex >= 0)
                     Padding(
                       padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s4),
                       child: Row(
@@ -426,7 +427,9 @@ final class MusicOnlinePlaylistBrowseState extends ConsumerState<MusicOnlinePlay
                             onPressed: () {
                               final tag = effectiveTag;
                               if (tag == null) return;
-                              ref.invalidate(musicOnlinePlaylistsProvider((tag: tag, order: order, page: _hand.page)));
+                              ref.invalidate(
+                                musicOnlinePlaylistsProvider((tag: tag, order: order, page: failedIndex + 1)),
+                              );
                             },
                             child: Text(t.common.retry),
                           ),
@@ -441,7 +444,10 @@ final class MusicOnlinePlaylistBrowseState extends ConsumerState<MusicOnlinePlay
                       key: const PageStorageKey('music-online-plaza'),
                       items: items,
                       isLoading: loading,
-                      hasMore: !lastFailed && (statedMore ?? true) && (total == 0 || items.length < total),
+                      // A hole in the wall (a failed middle page) also stops
+                      // the walk: appending past it would read as a short
+                      // answer until the retry fills the gap back in.
+                      hasMore: failedIndex < 0 && (statedMore ?? true) && (total == 0 || items.length < total),
                       onLoadMore: () async {
                         setState(() => _hand.page += 1);
                       },

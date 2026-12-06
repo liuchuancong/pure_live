@@ -1558,6 +1558,14 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get playlistsEmptyDescription => 'Playlists you curate and follow will live here.';
 	@override String get chartsEmptyTitle => 'Charts are on their way';
 	@override String get chartsEmptyDescription => 'Popular-song charts from the music sources will live here.';
+	@override String get chartsBoardTabGroup => 'Chart boards';
+	@override String get deeplinkInvalidLink => 'Not a link this app can read';
+	@override String get deeplinkBadPayload => 'The data inside the link could not be read';
+	@override String deeplinkUnknownSource({required Object source}) => 'Unknown music source: ${source}';
+	@override String deeplinkNoMatch({required Object query}) => 'No song matched “${query}”';
+	@override String get deeplinkSonglistOpenUnsupported => 'Opening a songlist page from a link is not supported yet';
+	@override String get deeplinkSourceNoSonglists => 'This source serves no songlists';
+	@override String get deeplinkSonglistEmpty => 'This songlist has no songs';
 	@override String get settingsPlayback => 'Source and playback';
 	@override String get settingsList => 'Lists';
 	@override String get settingsInterface => 'Interface';
@@ -2187,6 +2195,7 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get cacheCleared => 'Cleared';
 	@override String get libraryClearFailed => 'The clear could not be saved; try again.';
 	@override String get libraryWriteFailed => 'The removal could not be saved; try again.';
+	@override String get libraryToggleFailed => 'The change could not be saved; try again.';
 	@override String get playlistWriteFailed => 'The playlist could not be saved; try again.';
 	@override String get downloadClearEndedBody => 'Removes every ended task\'s entry — completed, failed or cancelled; the downloaded files are not touched.';
 	@override String get openApi => 'Open API';
@@ -6792,14 +6801,22 @@ extension on TranslationsEn {
 			'music.playlistsEmptyDescription' => 'Playlists you curate and follow will live here.',
 			'music.chartsEmptyTitle' => 'Charts are on their way',
 			'music.chartsEmptyDescription' => 'Popular-song charts from the music sources will live here.',
+			'music.chartsBoardTabGroup' => 'Chart boards',
+			'music.deeplinkInvalidLink' => 'Not a link this app can read',
+			'music.deeplinkBadPayload' => 'The data inside the link could not be read',
+			'music.deeplinkUnknownSource' => ({required Object source}) => 'Unknown music source: ${source}',
+			'music.deeplinkNoMatch' => ({required Object query}) => 'No song matched “${query}”',
+			'music.deeplinkSonglistOpenUnsupported' => 'Opening a songlist page from a link is not supported yet',
+			_ => null,
+		} ?? switch (path) {
+			'music.deeplinkSourceNoSonglists' => 'This source serves no songlists',
+			'music.deeplinkSonglistEmpty' => 'This songlist has no songs',
 			'music.settingsPlayback' => 'Source and playback',
 			'music.settingsList' => 'Lists',
 			'music.settingsInterface' => 'Interface',
 			'music.uiBlurredBackdrop' => 'Blurred backdrop',
 			'music.uiBlurredBackdropDesc' => 'Paint the player page over the playing song\'s cover, blown up and blurred',
 			'music.playerMode' => 'Default player mode',
-			_ => null,
-		} ?? switch (path) {
 			'music.playerModeDesc' => 'How the player page opens: the cover card, or the words alone. The player page switches it any time.',
 			'music.playerModeSwitch' => 'Player mode',
 			'music.playerModeStandard' => 'Standard',
@@ -7304,6 +7321,8 @@ extension on TranslationsEn {
 			'music.eqPresetNameLabel' => 'Preset name',
 			'music.eqPresetNameHint' => 'Name the curve you are hearing now',
 			'music.eqMyPresetsEmpty' => 'No custom presets yet',
+			_ => null,
+		} ?? switch (path) {
 			'music.eqTagPop' => 'Pop / vocal',
 			'music.eqTagRock' => 'Rock / hard rock',
 			'music.eqTagClassical' => 'Classical / light',
@@ -7312,8 +7331,6 @@ extension on TranslationsEn {
 			'music.eqTagBass' => 'Bass / study',
 			'music.eqTagVocal' => 'Live / talk',
 			'music.eqTagLive' => 'Live / gig',
-			_ => null,
-		} ?? switch (path) {
 			'music.eqTagFlat' => 'Untouched',
 			'music.eqApplyFailed' => 'The engine refused this effect chain — the sound runs unprocessed. Turn effects off and try a smaller chain.',
 			'music.eqFxSection' => 'Enhancement effects',
@@ -7425,6 +7442,7 @@ extension on TranslationsEn {
 			'music.cacheCleared' => 'Cleared',
 			'music.libraryClearFailed' => 'The clear could not be saved; try again.',
 			'music.libraryWriteFailed' => 'The removal could not be saved; try again.',
+			'music.libraryToggleFailed' => 'The change could not be saved; try again.',
 			'music.playlistWriteFailed' => 'The playlist could not be saved; try again.',
 			'music.downloadClearEndedBody' => 'Removes every ended task\'s entry — completed, failed or cancelled; the downloaded files are not touched.',
 			'music.openApi' => 'Open API',
@@ -7817,6 +7835,8 @@ extension on TranslationsEn {
 			'recorder.recordChatDescription' => 'Save live chat beside each video in the formats chosen under Danmaku → Danmaku save formats; needs a platform with remote chat',
 			'recorder.defaultQualityTitle' => 'Default recording quality',
 			'recorder.defaultQualityDesc' => 'Ask the platform for this quality when a recording starts; when it is unavailable, the current playback line is used.',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.cacheTitle' => 'Recording cache',
 			'recorder.liveCheckGroup' => 'Live check',
 			'recorder.cacheLimitEnabled' => 'Limit the recording cache',
@@ -7826,8 +7846,6 @@ extension on TranslationsEn {
 			'recorder.cacheSize' => 'Current recording cache',
 			'recorder.cacheSizeDesc' => 'Total bytes of finished and active files in the managed folder.',
 			'recorder.cacheRefresh' => 'Refresh',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.cacheClear' => 'Clear the recording cache',
 			'recorder.cacheClearDesc' => 'Delete every finished take and its danmaku XML; active recordings stay.',
 			'recorder.cacheClearConfirm' => 'Clear all finished recordings?',
@@ -8331,6 +8349,8 @@ extension on TranslationsEn {
 			'settings.windowSizeOutOfRange' => 'Out of range: width 400–16384, height 300–16384.',
 			'settings.windowSizeApplyFailed' => 'The window size could not be applied.',
 			'settings.windowSizeApplied' => 'Window size applied.',
+			_ => null,
+		} ?? switch (path) {
 			'settings.startup' => 'Start at login',
 			'settings.startupDesc' => 'Opens the app after you sign in.',
 			'settings.startupFailed' => 'The login setting could not be changed',
@@ -8340,8 +8360,6 @@ extension on TranslationsEn {
 			'settings.configPreviewDesc' => 'The current settings as read-only JSON.',
 			'settings.configPreviewCopy' => 'Copy',
 			'settings.configPreviewCopied' => 'Configuration copied',
-			_ => null,
-		} ?? switch (path) {
 			'settings.autoShutdownGroup' => 'Scheduled shutdown',
 			'settings.autoShutdown' => 'Enable scheduled shutdown',
 			'settings.autoShutdownDesc' => 'Quits when the countdown ends.',
@@ -8845,6 +8863,8 @@ extension on TranslationsEn {
 			'settings.hardwareDecoderDesc' => 'mpv\'s hardware decoder, while custom output is on.',
 			'settings.hardwareDecoderSoftware' => 'no (software decoding, most compatible)',
 			'settings.hardwareDecoderAuto' => 'auto (any hw path, may glitch)',
+			_ => null,
+		} ?? switch (path) {
 			'settings.hardwareDecoderAutoSafe' => 'auto-safe (whitelisted, recommended)',
 			'settings.hardwareDecoderAutoUnsafe' => 'auto-unsafe (skips the safety check)',
 			'settings.hardwareDecoderYes' => 'yes (force hw, fails loudly)',
@@ -8854,8 +8874,6 @@ extension on TranslationsEn {
 			'settings.hardwareDecoderNvdec' => 'nvdec (NVIDIA, zero-copy)',
 			'settings.hardwareDecoderNvdecCopy' => 'nvdec-copy (NVIDIA + copy-back)',
 			'settings.hardwareDecoderVideotoolbox' => 'videotoolbox (Apple, recommended)',
-			_ => null,
-		} ?? switch (path) {
 			'settings.hardwareDecoderVideotoolboxCopy' => 'videotoolbox-copy (Apple + copy-back)',
 			'settings.hardwareDecoderVaapi' => 'vaapi (Intel/AMD Linux, zero-copy)',
 			'settings.hardwareDecoderVaapiCopy' => 'vaapi-copy (vaapi + copy-back)',
@@ -9359,6 +9377,8 @@ extension on TranslationsEn {
 			'settings.tagDeleteTitle' => ({required String name}) => 'Permanently delete the tag “${name}”?',
 			'settings.tagDeleteRoomsHint' => ({required int count}) => '${count} followed rooms will leave this tag; the rooms stay followed.',
 			'settings.tagDeleteBody' => 'No room is using this tag yet.',
+			_ => null,
+		} ?? switch (path) {
 			'settings.tagEmptyTitle' => 'No custom tags yet',
 			'settings.tagEmptyHint' => 'Tag rooms from the card menu on Follows.',
 			'settings.tagSortTip' => 'Drag the handle on the left to reorder; the favorites page shows its tag strip in this order.',
@@ -9368,8 +9388,6 @@ extension on TranslationsEn {
 			'settings.windowsPipFreeAspect' => 'Free compact-window shape',
 			'settings.windowsPipFreeAspectDesc' => 'Squeeze the height or stretch the width freely; off keeps the video shape.',
 			'settings.windowsPipResetPosition' => 'Reset PiP position and size',
-			_ => null,
-		} ?? switch (path) {
 			'settings.windowsPipResetPositionDesc' => 'Forgets the saved size and position.',
 			'settings.windowsPipResetPositionConfirm' => 'Clear the saved PiP position and size?',
 			'settings.windowsPipResetAction' => 'Reset',
@@ -9873,6 +9891,8 @@ extension on TranslationsEn {
 			'toolbox.logsCopyEmpty' => 'No logs to copy',
 			'toolbox.logsOpenFolder' => 'Open the folder',
 			'toolbox.logsLevelLabel' => 'Level',
+			_ => null,
+		} ?? switch (path) {
 			'toolbox.logsSave' => 'Save to file',
 			'toolbox.logsSaved' => 'Log saved',
 			'toolbox.logsSaveFailed' => 'Could not save the log',
@@ -9882,8 +9902,6 @@ extension on TranslationsEn {
 			'vod.idleDescription' => 'Type a keyword to search Bilibili videos.',
 			'vod.noResultsTitle' => 'No videos found',
 			'vod.noResultsDescription' => 'Try another keyword.',
-			_ => null,
-		} ?? switch (path) {
 			'vod.retry' => 'Retry',
 			'vod.tabRecommend' => 'Recommended',
 			'vod.tabPopular' => 'Popular',
