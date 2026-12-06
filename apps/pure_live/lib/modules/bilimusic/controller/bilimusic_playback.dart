@@ -1298,8 +1298,9 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
       }
       return;
     }
+    final http = ref.read(networkFactoryProvider).create(profile: ClientProfile.api);
     try {
-      final lookup = LyricLookup(ref.read(networkFactoryProvider).create(profile: ClientProfile.api));
+      final lookup = LyricLookup(http);
       final query = LyricQuery.fromVideoTitle(song.title, uploader: song.up.isEmpty ? null : song.up);
       final lyric = await lookup.search(
         query,
@@ -1314,6 +1315,10 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
       if (generation == _generation) {
         state = state.copyWith(lyrics: const [], lyricName: '', lyricSource: BiliLyricSource.none);
       }
+    } finally {
+      // The lookup is one ask and done; its transport is nobody's to keep
+      // (every skipped track here leaked a client before this).
+      http.close();
     }
   }
 

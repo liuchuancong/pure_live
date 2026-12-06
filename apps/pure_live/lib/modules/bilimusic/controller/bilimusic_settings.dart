@@ -265,28 +265,49 @@ final class BiliMusicSettingsController extends Notifier<BiliMusicSettings> {
 
   @override
   BiliMusicSettings build() {
-    _subscription = StoragePrefs.watch().listen(
-      (keys) {
-        if (!keys.contains(_kBiliMusicSettingsKey)) return;
-        _reload?.cancel();
-        _reload = Timer(const Duration(milliseconds: 800), () {
-          if (!ref.mounted) return;
-          final raw = StoragePrefs.getString(_kBiliMusicSettingsKey);
-          if (raw == _rawSeen) return;
-          _rawSeen = raw;
-          state = _parse(raw);
-        });
-      },
-      onError: (Object _) {
-        // A watch stream that dies leaves the switches on their last read;
-        // the next toggle writes through either way.
-      },
-    );
+    // The watch re-hydrates the switches when a restored backup or another
+    // window writes the store underneath this snapshot. A store that never
+    // came up (the boot's best-effort contract) costs the mirror, not the
+    // provider build every settings face hangs from (the library
+    // controller's same gate).
+    try {
+      _subscription = StoragePrefs.watch().listen(
+        (keys) {
+          if (!keys.contains(_kBiliMusicSettingsKey)) return;
+          _reload?.cancel();
+          _reload = Timer(const Duration(milliseconds: 800), () {
+            if (!ref.mounted) return;
+            String? raw;
+            try {
+              raw = StoragePrefs.getString(_kBiliMusicSettingsKey);
+            } on Object {
+              // A store that closed mid-session keeps the switches on
+              // screen; nothing was re-read, so there is nothing to re-parse.
+              return;
+            }
+            if (raw == _rawSeen) return;
+            _rawSeen = raw;
+            state = _parse(raw);
+          });
+        },
+        onError: (Object _) {
+          // A watch stream that dies leaves the switches on their last read;
+          // the next toggle writes through either way.
+        },
+      );
+    } on Object {
+      // No store, no mirror: the snapshot below reads as the default.
+    }
     ref.onDispose(() {
       unawaited(_subscription?.cancel() ?? Future<void>.value());
       _reload?.cancel();
     });
-    final raw = StoragePrefs.getString(_kBiliMusicSettingsKey);
+    String? raw;
+    try {
+      raw = StoragePrefs.getString(_kBiliMusicSettingsKey);
+    } on Object {
+      // The boot read rides the same closed-store fallback `_parse` keeps.
+    }
     _rawSeen = raw;
     return _parse(raw);
   }

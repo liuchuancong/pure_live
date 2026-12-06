@@ -586,6 +586,10 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
   Future<void> _writeSidecarLyric(BiliDownloadTask task) async {
     try {
       if (!ref.mounted) return;
+      // The settings pane's switch is this write's contract: off means no
+      // sheet, so the ask never leaves (a landed sheet from an earlier on
+      // run stays — remove() takes it down with the audio).
+      if (!ref.read(biliMusicSettingsProvider).downloadWriteLyric) return;
       final sidecar = File(task.lyricPath(_baseDir));
       if (sidecar.existsSync()) return;
       final text = await _sidecarLyricText(task);
@@ -635,14 +639,22 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
     } on Object {
       // The archive said nothing usable; the lookup is next.
     }
-    final lookup = LyricLookup(ref.read(networkFactoryProvider).create(profile: ClientProfile.api));
-    final query = LyricQuery.fromVideoTitle(task.song.title, uploader: task.song.up.isEmpty ? null : task.song.up);
-    final lyric = await lookup.search(
-      query,
-      duration: task.song.durationMs > 0 ? Duration(milliseconds: task.song.durationMs) : null,
-    );
-    final raw = lyric?.lyric.trim() ?? '';
-    return raw.isEmpty ? null : raw;
+    final http = ref.read(networkFactoryProvider).create(profile: ClientProfile.api);
+    try {
+      final lookup = LyricLookup(http);
+      final query = LyricQuery.fromVideoTitle(task.song.title, uploader: task.song.up.isEmpty ? null : task.song.up);
+      final lyric = await lookup.search(
+        query,
+        duration: task.song.durationMs > 0 ? Duration(milliseconds: task.song.durationMs) : null,
+      );
+      final raw = lyric?.lyric.trim() ?? '';
+      return raw.isEmpty ? null : raw;
+    } finally {
+      // The lookup is one ask and done; its transport is nobody's to keep
+      // (every finished download here leaked a client before this — the
+      // playback lookup's same close).
+      http.close();
+    }
   }
 
   /// Resolves the task's audio address: the DASH ladder at the task's tier,
@@ -709,7 +721,15 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
   }
 
   List<BiliDownloadTask> _readTasks() {
-    final raw = StoragePrefs.getString(kBiliMusicDownloadsKey);
+    final String? raw;
+    try {
+      raw = StoragePrefs.getString(kBiliMusicDownloadsKey);
+    } on Object {
+      // A store that never came up (the boot's best-effort contract) reads
+      // as an empty queue, not a dead provider build (the settings
+      // controller's same gate).
+      return const [];
+    }
     if (raw == null || raw.isEmpty) return const [];
     final Object? decoded;
     try {
