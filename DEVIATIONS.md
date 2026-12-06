@@ -22,6 +22,13 @@
      app 侧 `TrayPlaybackBinding` 按 sessionId 缓存/去重快照，旧标题可能被钉住。
    - 未自动修改的原因：是否成立取决于 app 侧 tray_playback_binding 的去重语义（本轮未审）；
      盲改 sessionId 生成规则可能破坏托盘动作与会话的配对。留查 app 侧实现后裁决。
+   - **✅ 已于轮次 G（第十一循环）复核销案（维持现状，无需代码改动）**：app 侧实现已审——
+     `_publish`（tray_playback_binding.dart:57-79）在 id 不变时仅以新快照/新执行器整条
+     `register` 覆盖（相等跳过只比对同一 State 实例的上次发布值，无任何按 sessionId 的
+     跨换台缓存）；registry 侧 `register`（tray_playback.dart:94-109）按 id 移除旧条目后
+     插入新快照并覆写执行器表，托盘会话内容始终跟随当前频道——「旧标题被钉住」前提不成立。
+     且 `IptvPlayPage` 全仓仅 iptv_page.dart:303 一处构造（无同 view 下双实例同 id 碰撞面）。
+     sessionId 作为「页面实例标识」粒度稳定，正是注册表会话键的预期语义。原案关闭。
 
 ## 2026-12-06 轮次 C（第十一循环）第二执行器：三条（只记录）
 
