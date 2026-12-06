@@ -1,3 +1,4 @@
+import 'dart:async' show StreamSubscription, Timer, unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
 
 import 'package:flutter/foundation.dart' show immutable;
@@ -25,9 +26,38 @@ final class IptvRecentEntry {
 }
 
 /// The channels the viewer played, newest first.
+///
+/// The history follows the store's change stream like the vod shelf: a
+/// restored backup writes this key straight into the store, and a
+/// controller still holding its pre-restore snapshot would flatten the
+/// restored list on the next played channel.
 final class IptvRecentController extends Notifier<List<IptvRecentEntry>> {
+  StreamSubscription<Set<String>>? _subscription;
+  Timer? _reload;
+
   @override
   List<IptvRecentEntry> build() {
+    _subscription = StoragePrefs.watch().listen(
+      (keys) {
+        if (!keys.contains(kIptvRecentKey)) return;
+        _reload?.cancel();
+        _reload = Timer(const Duration(milliseconds: 800), () {
+          if (ref.mounted) state = _read();
+        });
+      },
+      onError: (Object _) {
+        // A watch stream that dies leaves the history on its last read; the
+        // next played channel writes through either way.
+      },
+    );
+    ref.onDispose(() {
+      unawaited(_subscription?.cancel() ?? Future<void>.value());
+      _reload?.cancel();
+    });
+    return _read();
+  }
+
+  static List<IptvRecentEntry> _read() {
     try {
       final raw = StoragePrefs.getString(kIptvRecentKey);
       if (raw == null || raw.isEmpty) return const [];

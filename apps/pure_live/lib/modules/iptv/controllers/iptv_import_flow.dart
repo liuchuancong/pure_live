@@ -105,6 +105,14 @@ final class IptvImportLaunch {
 /// library itself would do, and closing the page mid-way leaves nothing
 /// half-written — a preview is never stored.
 final class IptvImportFlow extends Notifier<IptvImportFlowState> {
+  /// The preview ask this notifier is on. Each preview entry bumps it, and
+  /// a settled read answers only when its ask is still the newest: the
+  /// routed downloads retry per mirror candidate and can finish out of
+  /// order, and an older answer landing last would overwrite the newer
+  /// preview with stale content (commit's same-frame step gate is the
+  /// writing-side twin of this pin).
+  int _previewGen = 0;
+
   /// The flow's starting state.
   @override
   IptvImportFlowState build() => (
@@ -234,35 +242,38 @@ final class IptvImportFlow extends Notifier<IptvImportFlowState> {
     if (uri == null || !(uri.scheme == 'http' || uri.scheme == 'https') || uri.host.isEmpty) {
       return;
     }
+    final gen = ++_previewGen;
     state = _with(step: IptvImportStep.reading);
     if (state.kind == IptvImportKind.guide) {
       final preview = await ref.read(iptvEpgProvider.notifier).previewUrl(uri);
-      _showGuide(preview, fallbackName: uri.host);
+      _showGuide(preview, fallbackName: uri.host, gen: gen);
       return;
     }
     final preview = await ref.read(iptvSourcesProvider.notifier).previewUrl(uri);
-    _showPlaylist(preview, fallbackName: preview.urlClash?.name ?? preview.suggestedName ?? uri.host);
+    _showPlaylist(preview, fallbackName: preview.urlClash?.name ?? preview.suggestedName ?? uri.host, gen: gen);
   }
 
   /// Previews pasted [text].
   Future<void> previewText(String text, {required String fallbackName}) async {
     if (text.trim().isEmpty) return;
+    final gen = ++_previewGen;
     state = _with(step: IptvImportStep.reading);
     final preview = await ref.read(iptvSourcesProvider.notifier).previewText(text);
-    _showPlaylist(preview, fallbackName: preview.suggestedName ?? fallbackName);
+    _showPlaylist(preview, fallbackName: preview.suggestedName ?? fallbackName, gen: gen);
   }
 
   /// Previews a picked file's [bytes], named after the file.
   Future<void> previewFile(List<int> bytes, {required String fileName, required String path}) async {
+    final gen = ++_previewGen;
     state = _with(step: IptvImportStep.reading);
     final base = _baseName(fileName);
     if (state.kind == IptvImportKind.guide) {
       final preview = await ref.read(iptvEpgProvider.notifier).previewBytes(bytes, source: path);
-      _showGuide(preview, fallbackName: base);
+      _showGuide(preview, fallbackName: base, gen: gen);
       return;
     }
     final preview = await ref.read(iptvSourcesProvider.notifier).previewBytes(bytes);
-    _showPlaylist(preview, fallbackName: preview.suggestedName ?? base);
+    _showPlaylist(preview, fallbackName: preview.suggestedName ?? base, gen: gen);
   }
 
   /// Asks an Xtream panel about [source]'s account, for the line under the
@@ -362,8 +373,10 @@ final class IptvImportFlow extends Notifier<IptvImportFlowState> {
     );
   }
 
-  void _showPlaylist(IptvPlaylistPreview preview, {required String fallbackName}) {
-    if (!ref.mounted) return;
+  void _showPlaylist(IptvPlaylistPreview preview, {required String fallbackName, required int gen}) {
+    // A newer ask owns the page; this settled read is the older one's echo
+    // and must not overwrite what it found.
+    if (!ref.mounted || gen != _previewGen) return;
     final library = ref.read(iptvLibraryProvider).value;
     final hasGuide = library?.guideSources.isNotEmpty ?? false;
     state = _with(
@@ -376,8 +389,8 @@ final class IptvImportFlow extends Notifier<IptvImportFlowState> {
     );
   }
 
-  void _showGuide(IptvGuidePreview preview, {required String fallbackName}) {
-    if (!ref.mounted) return;
+  void _showGuide(IptvGuidePreview preview, {required String fallbackName, required int gen}) {
+    if (!ref.mounted || gen != _previewGen) return;
     state = _with(
       step: IptvImportStep.preview,
       guide: preview,

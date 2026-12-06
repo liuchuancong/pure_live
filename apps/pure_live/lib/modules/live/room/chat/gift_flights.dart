@@ -118,8 +118,13 @@ final class GiftFlights {
     ];
     for (final key in ended) {
       final combo = _combos.remove(key)!;
-      _end(combo, now: now);
-      _ended[key] = _Ended(at: now, total: combo.total);
+      // The memory records what actually flew: an end flight the
+      // per-second cap dropped leaves `flown` as the honest high-water
+      // mark, so the platform's later summary — landing in a clear window
+      // — still gets to fly the grown total instead of being suppressed
+      // as a repeat that never aired.
+      final flew = _end(combo, now: now);
+      _ended[key] = _Ended(at: now, total: flew ? combo.total : combo.flown);
     }
     if (_combos.isEmpty) {
       _sweeper?.cancel();
@@ -128,10 +133,12 @@ final class GiftFlights {
   }
 
   /// A combo ended: its total flies when it grew since it flew (or it never
-  /// flew and is worth it now).
-  void _end(_Flight combo, {DateTime? now}) {
-    if (combo.total == combo.flown || !_worthFlying(combo.gift, combo.total)) return;
-    _fly(combo.message, combo.gift, combo.total, now ?? clock());
+  /// flew and is worth it now). Answers whether anything flew — an end
+  /// flight the per-second cap dropped answers false, and the caller
+  /// records only what aired.
+  bool _end(_Flight combo, {DateTime? now}) {
+    if (combo.total == combo.flown || !_worthFlying(combo.gift, combo.total)) return false;
+    return _fly(combo.message, combo.gift, combo.total, now ?? clock());
   }
 
   bool _worthFlying(LiveGift gift, int total) =>

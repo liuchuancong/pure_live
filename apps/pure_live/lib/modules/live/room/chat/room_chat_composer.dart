@@ -246,7 +246,12 @@ final class RoomEmotePanelState extends ConsumerState<RoomEmotePanel> {
   Widget build(BuildContext context) {
     final t = context.t;
     final emotes = ref.watch(chatSeenEmotesProvider);
-    final faces = [for (final emote in emotes) emote.code, ..._atlasCodes];
+    // One tile per face: the codes a room's messages carry are the same
+    // keys the bundled atlas spells, so the naive concat drew the same
+    // emoticon twice (the renderer itself prefers the atlas per word —
+    // chatWordSpans — the picker listing should read the same way).
+    final seen = <String>{};
+    final faces = [for (final emote in emotes) emote.code, ..._atlasCodes].where(seen.add).toList();
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
     return Container(

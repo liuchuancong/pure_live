@@ -1,3 +1,5 @@
+import 'dart:async' show StreamSubscription, Timer, unawaited;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 
@@ -7,9 +9,39 @@ const String kIptvUserAgentKey = 'iptv.userAgent';
 
 /// Owns that override. Persists under [kIptvUserAgentKey]; an empty value
 /// removes the key so a fresh install and a cleared field are the same.
+///
+/// The field follows the store's change stream like the vod shelf: a
+/// restored backup writes this key straight into the store, and a
+/// controller still holding its pre-restore snapshot would stamp the old
+/// agent back on the next edit.
 final class IptvUserAgentController extends Notifier<String> {
+  StreamSubscription<Set<String>>? _subscription;
+  Timer? _reload;
+
   @override
   String build() {
+    _subscription = StoragePrefs.watch().listen(
+      (keys) {
+        if (!keys.contains(kIptvUserAgentKey)) return;
+        _reload?.cancel();
+        _reload = Timer(const Duration(milliseconds: 800), () {
+          if (!ref.mounted) return;
+          try {
+            state = StoragePrefs.getString(kIptvUserAgentKey)?.trim() ?? '';
+          } on Object {
+            // Keep the last read; the next edit re-reads the store anyway.
+          }
+        });
+      },
+      onError: (Object _) {
+        // A watch stream that dies leaves the field on its last read; the
+        // next edit writes through either way.
+      },
+    );
+    ref.onDispose(() {
+      unawaited(_subscription?.cancel() ?? Future<void>.value());
+      _reload?.cancel();
+    });
     try {
       return StoragePrefs.getString(kIptvUserAgentKey)?.trim() ?? '';
     } on Object {

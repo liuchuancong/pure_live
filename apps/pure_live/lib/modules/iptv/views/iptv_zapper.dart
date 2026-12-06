@@ -1,4 +1,4 @@
-import 'dart:async' show StreamSubscription, unawaited;
+import 'dart:async' show StreamSubscription, Timer, unawaited;
 import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
@@ -87,6 +87,13 @@ final class _IptvZapperState extends ConsumerState<IptvZapper> {
   double get _programmeRowHeight =>
       60 * (AdaptiveLayoutScope.textScalerOf(context).scale(14) / 14).clamp(1.0, double.infinity);
 
+  /// The minute clock the guide panel and the compact bar keep: the
+  /// on-air / catch-up / reminder split and the day's schedule are judged
+  /// against now, and a panel parked open across a programme boundary
+  /// would keep calling the old programme 回看 and the new one 预约 until a
+  /// D-pad move happened to rebuild it.
+  Timer? _minuteTick;
+
   final FocusNode _focus = FocusNode(debugLabel: 'iptv-zapper');
   final ScrollController _groupScroll = ScrollController();
   final ScrollController _channelScroll = ScrollController();
@@ -123,11 +130,19 @@ final class _IptvZapperState extends ConsumerState<IptvZapper> {
     _channelsCache.clear();
     _scheduleCache.clear();
     unawaited(_changes?.cancel() ?? Future<void>.value());
-    _changes = library.changes.listen((_) {
-      _groupsCache = null;
-      _channelsCache.clear();
-      _scheduleCache.clear();
-    });
+    _changes = library.changes.listen(
+      (_) {
+        _groupsCache = null;
+        _channelsCache.clear();
+        _scheduleCache.clear();
+      },
+      onError: (Object _) {
+        // A changes stream that dies leaves the columns on their last
+        // sort; the next panel open re-binds and re-arms (the mirrors'
+        // rule — an unhandled error would also cancel the subscription
+        // for good, freezing the caches over the video).
+      },
+    );
   }
 
   /// The open library's groups, favourites entry first.
@@ -163,6 +178,9 @@ final class _IptvZapperState extends ConsumerState<IptvZapper> {
   void initState() {
     super.initState();
     _open();
+    _minuteTick = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) setState(() {});
+    });
     // `_open` picks the rows but the lists are not in the tree yet, so the
     // scroll to them waits one frame — the same beat `_showColumn` keeps —
     // and the panel opens where the picture already is instead of at every
@@ -177,6 +195,7 @@ final class _IptvZapperState extends ConsumerState<IptvZapper> {
 
   @override
   void dispose() {
+    _minuteTick?.cancel();
     unawaited(_changes?.cancel() ?? Future<void>.value());
     _focus.dispose();
     _groupScroll.dispose();
@@ -199,7 +218,12 @@ final class _IptvZapperState extends ConsumerState<IptvZapper> {
     final channels = _channelsOf(library, groups[_groupIndex]);
     final channel = channels.indexWhere((entry) => entry.id == widget.channel.id);
     _channelIndex = channel < 0 ? 0 : channel;
-    _programmeIndex = _liveProgramme(library, widget.channel, now);
+    // The programme highlight pairs with the highlighted channel row: the
+    // fallback above can land on a stand-in (this channel's own group is
+    // hidden, so the first group stands in), and an index taken from this
+    // channel's schedule would light the wrong row of the stand-in's
+    // column — the pairing _syncGroup keeps for every later move.
+    _programmeIndex = _liveProgramme(library, channels.isEmpty ? widget.channel : channels[_channelIndex], now);
   }
 
   /// The index of the programme on air at [now], or the first upcoming one

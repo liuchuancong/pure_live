@@ -1,4 +1,4 @@
-import 'dart:async' show Timer, unawaited;
+import 'dart:async' show StreamSubscription, Timer, unawaited;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_iptv/live_iptv.dart' show EpgSourceX;
@@ -50,9 +50,46 @@ const String _intervalPref = 'iptv.update.hours';
 
 /// The chosen update interval: a preference read once at boot, written on
 /// every change, so the updater and the settings card never disagree.
+///
+/// The choice follows the store's change stream like the vod shelf: a
+/// restored backup writes this key straight into the store, and a
+/// controller still holding its pre-restore snapshot would ignore the
+/// restored interval (the updater reads this provider every tick).
 final class IptvUpdateIntervalController extends Notifier<IptvUpdateInterval> {
+  StreamSubscription<Set<String>>? _subscription;
+  Timer? _reload;
+
   @override
   IptvUpdateInterval build() {
+    _subscription = StoragePrefs.watch().listen(
+      (keys) {
+        if (!keys.contains(_intervalPref)) return;
+        _reload?.cancel();
+        _reload = Timer(const Duration(milliseconds: 800), () {
+          if (!ref.mounted) return;
+          try {
+            final hours = StoragePrefs.getInt(_intervalPref);
+            for (final interval in IptvUpdateInterval.values) {
+              if (interval.hours == hours) {
+                state = interval;
+                return;
+              }
+            }
+            state = IptvUpdateInterval.day;
+          } on Object {
+            // Keep the last read; the next select writes through anyway.
+          }
+        });
+      },
+      onError: (Object _) {
+        // A watch stream that dies leaves the choice on its last read; the
+        // next select writes through either way.
+      },
+    );
+    ref.onDispose(() {
+      unawaited(_subscription?.cancel() ?? Future<void>.value());
+      _reload?.cancel();
+    });
     try {
       final hours = StoragePrefs.getInt(_intervalPref);
       for (final interval in IptvUpdateInterval.values) {
@@ -90,10 +127,38 @@ final iptvUpdateIntervalProvider = NotifierProvider<IptvUpdateIntervalController
 /// for sources whose own auto-update flag is on.
 const String _autoSyncPref = 'iptv.autoSync';
 
-/// Owns that switch.
+/// Owns that switch. Follows the store's change stream like the interval
+/// above: a restored backup writes the key straight into the store, and a
+/// controller on its pre-restore snapshot would flip it back on the next
+/// toggle.
 final class IptvAutoSyncController extends Notifier<bool> {
+  StreamSubscription<Set<String>>? _subscription;
+  Timer? _reload;
+
   @override
   bool build() {
+    _subscription = StoragePrefs.watch().listen(
+      (keys) {
+        if (!keys.contains(_autoSyncPref)) return;
+        _reload?.cancel();
+        _reload = Timer(const Duration(milliseconds: 800), () {
+          if (!ref.mounted) return;
+          try {
+            state = StoragePrefs.getBool(_autoSyncPref) ?? false;
+          } on Object {
+            // Keep the last read; the next set writes through anyway.
+          }
+        });
+      },
+      onError: (Object _) {
+        // A watch stream that dies leaves the switch on its last read; the
+        // next set writes through either way.
+      },
+    );
+    ref.onDispose(() {
+      unawaited(_subscription?.cancel() ?? Future<void>.value());
+      _reload?.cancel();
+    });
     try {
       return StoragePrefs.getBool(_autoSyncPref) ?? false;
     } on Object {

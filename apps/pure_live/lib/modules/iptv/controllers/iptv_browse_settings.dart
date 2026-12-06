@@ -1,4 +1,4 @@
-import 'dart:async' show StreamSubscription, unawaited;
+import 'dart:async' show StreamSubscription, Timer, unawaited;
 
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -91,10 +91,46 @@ const String kIptvShowProgrammePrefsKey = 'iptv.browse.programmeLine';
 
 const String kIptvOrderPrefsKey = 'iptv.channel.order';
 
+/// The keys the switches and the order live under, watched so a restored
+/// backup's straight writes re-hydrate the switches instead of waiting for
+/// the next toggle to stamp the old snapshot back over them (the vod
+/// shelf's rule).
+final Set<String> _kIptvBrowsePrefsKeys = {
+  kIptvShowNumberPrefsKey,
+  kIptvReverseChannelsPrefsKey,
+  kIptvShowClockPrefsKey,
+  kIptvShowProgrammePrefsKey,
+  kIptvOrderPrefsKey,
+};
+
 /// Owns the browse switches, one preference each.
 final class IptvBrowseSettingsController extends Notifier<IptvBrowseSettings> {
+  StreamSubscription<Set<String>>? _subscription;
+  Timer? _reload;
+
   @override
-  IptvBrowseSettings build() => IptvBrowseSettings(
+  IptvBrowseSettings build() {
+    _subscription = StoragePrefs.watch().listen(
+      (keys) {
+        if (keys.intersection(_kIptvBrowsePrefsKeys).isEmpty) return;
+        _reload?.cancel();
+        _reload = Timer(const Duration(milliseconds: 800), () {
+          if (ref.mounted) state = _read();
+        });
+      },
+      onError: (Object _) {
+        // A watch stream that dies leaves the switches on their last read;
+        // the next toggle writes through either way.
+      },
+    );
+    ref.onDispose(() {
+      unawaited(_subscription?.cancel() ?? Future<void>.value());
+      _reload?.cancel();
+    });
+    return _read();
+  }
+
+  static IptvBrowseSettings _read() => IptvBrowseSettings(
     showChannelNumber: _flag(kIptvShowNumberPrefsKey, fallback: true),
     reverseChannels: _flag(kIptvReverseChannelsPrefsKey, fallback: false),
     showClock: _flag(kIptvShowClockPrefsKey, fallback: true),

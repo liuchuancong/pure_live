@@ -58,12 +58,18 @@ final class RecorderPlatformFilterButton extends ConsumerWidget {
     );
 
     if (compact) {
-      return DsButton.icon(
-        variant: DsButtonVariant.secondary,
-        size: DsSize.sm,
-        semanticLabel: '${t.recorder.filterPlatformGroup}, $label',
-        onPressed: open,
-        icon: const DsIcon(DsIcons.chevronDown, size: 16),
+      // A glyph alone carries no word on screen; the tooltip is the hover
+      // half the page's own icon buttons keep (recorder_page's DsTooltip
+      // rule), the semantic label the reader half.
+      return DsTooltip(
+        message: '${t.recorder.filterPlatformGroup}: $label',
+        child: DsButton.icon(
+          variant: DsButtonVariant.secondary,
+          size: DsSize.sm,
+          semanticLabel: '${t.recorder.filterPlatformGroup}, $label',
+          onPressed: open,
+          icon: const DsIcon(DsIcons.chevronDown, size: 16),
+        ),
       );
     }
     return DsButton(

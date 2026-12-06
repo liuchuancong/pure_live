@@ -182,11 +182,24 @@ final class _ChatFeedState extends ConsumerState<_ChatFeed> {
     }
     var shown = _shown;
     if (_chat.removals != _removals) {
-      // Blocked and recalled lines go from the held list too — also those
-      // whose tests the feed no longer keeps (the reference's
-      // removalsSince).
-      final tests = _chat.removalsSince(_removals) ?? const [];
+      // Blocked and recalled lines go from the held list too. A pause that
+      // outlives the trace ring (more removal events than the feed keeps)
+      // loses the tests — and with them the answer to "which held lines
+      // are gone". Keeping the hold would go on rendering lines the live
+      // feed has already dropped, so the hold itself falls away, the same
+      // word the vacuous-hold branch below and the badge's lost-mark path
+      // keep: the honest state is the live feed, not known-blocked rows.
+      final tests = _chat.removalsSince(_removals);
       _removals = _chat.removals;
+      if (tests == null) {
+        setState(() {
+          _following = true;
+          _shown = const [];
+          _boundaryId = null;
+          _unseen = 0;
+        });
+        return;
+      }
       shown = [
         for (final line in shown)
           if (!tests.any((test) => test(line))) line,

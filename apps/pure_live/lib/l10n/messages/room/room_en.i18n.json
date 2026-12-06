@@ -88,6 +88,7 @@
   "blockKeyword": "Block a keyword…",
   "blockKeywordHint": "Enter the keyword to block",
   "userBlocked": "The viewer is blocked",
+  "levelBadge": "level {level}",
   "keywordBlocked": "The keyword is blocked",
   "superChats": "Super chat",
   "superChatEmpty": "No super chats now",

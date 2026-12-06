@@ -197,11 +197,19 @@ final class _PlaylistPreview extends ConsumerStatefulWidget {
 
 final class _PlaylistPreviewState extends ConsumerState<_PlaylistPreview> {
   final _groupCounts = Expando<Map<String, int>>();
+  final _catchupFlags = Expando<bool>();
 
   /// The parser's exact group counts, computed once for this result. Editing
   /// the import name or toggling one group rebuilds the preview but must not
   /// walk every source again; a newly parsed result replaces the cache.
   Map<String, int> _groupsOf(PlaylistParseResult result) => _groupCounts[result] ??= result.groupCounts;
+
+  /// Whether any parsed line carries a catch-up source — the badge's fact,
+  /// memoized for the same reason [_groupsOf] is: the build re-runs on every
+  /// keystroke in the name field, and an `.any()` over a huge playlist is
+  /// not something a keystroke should pay twice.
+  bool _hasCatchup(PlaylistHeader header, PlaylistParseResult result) =>
+      _catchupFlags[result] ??= header.declaresCatchup || result.entries.any((entry) => entry.catchupSource != null);
 
   @override
   Widget build(BuildContext context) {
@@ -260,14 +268,8 @@ final class _PlaylistPreviewState extends ConsumerState<_PlaylistPreview> {
           runSpacing: DsSpace.s8,
           children: [
             DsBadge(
-              status: header.declaresCatchup || result.entries.any((entry) => entry.catchupSource != null)
-                  ? DsStatus.success
-                  : DsStatus.neutral,
-              label: Text(
-                header.declaresCatchup || result.entries.any((entry) => entry.catchupSource != null)
-                    ? t.iptv.previewCatchup
-                    : t.iptv.previewNoCatchup,
-              ),
+              status: _hasCatchup(header, result) ? DsStatus.success : DsStatus.neutral,
+              label: Text(_hasCatchup(header, result) ? t.iptv.previewCatchup : t.iptv.previewNoCatchup),
             ),
             if (result.mergedLines > 0)
               DsBadge(

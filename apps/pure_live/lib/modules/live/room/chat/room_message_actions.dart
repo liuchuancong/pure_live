@@ -103,29 +103,34 @@ Future<void> blockRoomMessageSender(BuildContext context, WidgetRef ref, String 
 /// then adds it to the shield's keyword list.
 Future<void> blockRoomMessageKeyword(BuildContext context, WidgetRef ref, String text) async {
   final t = context.t;
-  final key = GlobalKey<_KeywordEditorState>();
+  // The dialog owns the field so its actions can watch it: the danger verb
+  // disables on an emptied field instead of taking a tap that silently does
+  // nothing — the composer's send key is the same shape's own word, and the
+  // clearable field's clear affordance empties it in one tap.
+  final field = TextEditingController(text: text);
   final picked = await showAppDialog<String>(
     context: context,
     builder: (dialogContext) => AppDialog(
       title: Text(t.room.blockKeyword),
-      description: _KeywordEditor(key: key, initial: text, onSubmit: (word) => Navigator.of(dialogContext).pop(word)),
+      description: _KeywordEditor(field: field, onSubmit: (word) => Navigator.of(dialogContext).pop(word)),
       actions: [
         DsButton(
           variant: DsButtonVariant.secondary,
           onPressed: () => Navigator.of(dialogContext).pop(),
           child: Text(t.common.cancel),
         ),
-        DsButton(
-          variant: DsButtonVariant.danger,
-          onPressed: () {
-            final word = key.currentState?.value ?? '';
-            if (word.isNotEmpty) Navigator.of(dialogContext).pop(word);
-          },
-          child: Text(t.room.block),
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: field,
+          builder: (context, value, _) => DsButton(
+            variant: DsButtonVariant.danger,
+            onPressed: value.text.trim().isEmpty ? null : () => Navigator.of(dialogContext).pop(value.text.trim()),
+            child: Text(t.room.block),
+          ),
         ),
       ],
     ),
   );
+  field.dispose();
   if (picked == null || picked.isEmpty || !context.mounted) return;
   final shield = ref.read(shieldRulesProvider.notifier);
   final full = !shield.keywordsHaveRoom;
@@ -142,11 +147,12 @@ Future<void> blockRoomMessageKeyword(BuildContext context, WidgetRef ref, String
 }
 
 /// The keyword field of the block dialog: the whole line is offered, cut
-/// down to the word that should be dropped; Enter confirms.
+/// down to the word that should be dropped; Enter confirms. The field's
+/// controller is the dialog's ([field]), so its actions watch the same text.
 final class _KeywordEditor extends StatefulWidget {
-  const _KeywordEditor({required this.initial, required this.onSubmit, super.key});
+  const _KeywordEditor({required this.field, required this.onSubmit});
 
-  final String initial;
+  final TextEditingController field;
   final ValueChanged<String> onSubmit;
 
   @override
@@ -154,19 +160,9 @@ final class _KeywordEditor extends StatefulWidget {
 }
 
 final class _KeywordEditorState extends State<_KeywordEditor> {
-  late final TextEditingController _field = TextEditingController(text: widget.initial);
-
-  String get value => _field.text.trim();
-
-  @override
-  void dispose() {
-    _field.dispose();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) => DsTextField(
-    controller: _field,
+    controller: widget.field,
     autofocus: true,
     clearable: true,
     maxLength: 40,

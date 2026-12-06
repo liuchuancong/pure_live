@@ -178,9 +178,12 @@ final class _PlayerTopBarState extends ConsumerState<_PlayerTopBar> {
             spacing: tv ? DsSpace.s12 : DsSpace.s8,
             children: [
               // The TV room's way back: the page's own app bar is gone in the
-              // room's full-bleed layout, so the strip carries the arrow.
+              // room's full-bleed layout, so the strip carries the arrow —
+              // named "back" like every other exit control with this glyph
+              // (the immersive capsule, the top pill, the app bars), since
+              // on this surface the spoken name is the only channel.
               PlayerGlassPill(
-                child: PlayerBarButton(icon: DsIcons.chevronLeft, label: t.common.close, onPressed: widget.onLeave),
+                child: PlayerBarButton(icon: DsIcons.chevronLeft, label: t.common.back, onPressed: widget.onLeave),
               ),
               // The strip's left is the anchor's identity and the follow verb —
               // a fullscreen room's only follow surface, its column folded away.

@@ -1,6 +1,8 @@
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 
+import 'package:pure_live/l10n/translations.dart';
+
 /// Compact user-level badge for live chat lines and user cards.
 ///
 /// Uses a clean borderless gradient pill with crisp icon and tabular digits so
@@ -38,7 +40,7 @@ final class UserLevelBadge extends StatelessWidget {
     final iconSize = (height * 0.56).clamp(9.0, 14.0);
     final fontSize = (height * 0.56).clamp(9.5, 13.5);
     return Semantics(
-      label: 'Lv.$level',
+      label: context.t.room.levelBadge(level: level),
       child: Container(
         height: height,
         padding: EdgeInsets.symmetric(horizontal: (height * 0.28).clamp(4.5, 7.0)),

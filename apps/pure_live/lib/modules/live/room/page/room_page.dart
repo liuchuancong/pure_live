@@ -334,7 +334,17 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
     });
     // A PiP window closed while the app is away means "stop", when the
     // setting says so; the system ends the window without a lifecycle event.
-    _pipSubscription = ref.read(pipDriverProvider).onPipChanged.listen(_onPipChanged);
+    _pipSubscription = ref
+        .read(pipDriverProvider)
+        .onPipChanged
+        .listen(
+          _onPipChanged,
+          onError: (Object _) {
+            // A driver stream that dies would otherwise cancel this
+            // subscription for good and silently retire the pause-on-close
+            // pair for the rest of the visit (the changes mirrors' rule).
+          },
+        );
     // The Android small window takes the screen when the app is left; the
     // room's floating player is what fills it.
     FloatingOverlay.listen();

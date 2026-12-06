@@ -2815,6 +2815,7 @@ class _Translations$room$en extends Translations$room$zh_CN {
 	@override String get blockKeyword => 'Block a keyword…';
 	@override String get blockKeywordHint => 'Enter the keyword to block';
 	@override String get userBlocked => 'The viewer is blocked';
+	@override String levelBadge({required Object level}) => 'level ${level}';
 	@override String get keywordBlocked => 'The keyword is blocked';
 	@override String get superChats => 'Super chat';
 	@override String get superChatEmpty => 'No super chats now';
@@ -7998,6 +7999,7 @@ extension on TranslationsEn {
 			'room.blockKeyword' => 'Block a keyword…',
 			'room.blockKeywordHint' => 'Enter the keyword to block',
 			'room.userBlocked' => 'The viewer is blocked',
+			'room.levelBadge' => ({required Object level}) => 'level ${level}',
 			'room.keywordBlocked' => 'The keyword is blocked',
 			'room.superChats' => 'Super chat',
 			'room.superChatEmpty' => 'No super chats now',
@@ -8336,9 +8338,9 @@ extension on TranslationsEn {
 			'settings.configPreviewCopy' => 'Copy',
 			'settings.configPreviewCopied' => 'Configuration copied',
 			'settings.autoShutdownGroup' => 'Scheduled shutdown',
-			'settings.autoShutdown' => 'Enable scheduled shutdown',
 			_ => null,
 		} ?? switch (path) {
+			'settings.autoShutdown' => 'Enable scheduled shutdown',
 			'settings.autoShutdownDesc' => 'Quits when the countdown ends.',
 			'settings.autoShutdownDuration' => 'Shutdown countdown',
 			'settings.autoShutdownRemaining' => ({required Object time}) => '${time} left',
@@ -8850,9 +8852,9 @@ extension on TranslationsEn {
 			'settings.hardwareDecoderNvdecCopy' => 'nvdec-copy (NVIDIA + copy-back)',
 			'settings.hardwareDecoderVideotoolbox' => 'videotoolbox (Apple, recommended)',
 			'settings.hardwareDecoderVideotoolboxCopy' => 'videotoolbox-copy (Apple + copy-back)',
-			'settings.hardwareDecoderVaapi' => 'vaapi (Intel/AMD Linux, zero-copy)',
 			_ => null,
 		} ?? switch (path) {
+			'settings.hardwareDecoderVaapi' => 'vaapi (Intel/AMD Linux, zero-copy)',
 			'settings.hardwareDecoderVaapiCopy' => 'vaapi-copy (vaapi + copy-back)',
 			'settings.hardwareDecoderVdpau' => 'vdpau (NVIDIA Linux legacy)',
 			'settings.hardwareDecoderVdpauCopy' => 'vdpau-copy (VDPAU + copy-back)',
@@ -9364,9 +9366,9 @@ extension on TranslationsEn {
 			'settings.windowsPipFreeAspectDesc' => 'Squeeze the height or stretch the width freely; off keeps the video shape.',
 			'settings.windowsPipResetPosition' => 'Reset PiP position and size',
 			'settings.windowsPipResetPositionDesc' => 'Forgets the saved size and position.',
-			'settings.windowsPipResetPositionConfirm' => 'Clear the saved PiP position and size?',
 			_ => null,
 		} ?? switch (path) {
+			'settings.windowsPipResetPositionConfirm' => 'Clear the saved PiP position and size?',
 			'settings.windowsPipResetAction' => 'Reset',
 			'settings.windowsPipResetPositionSuccess' => 'Saved PiP position and size cleared',
 			'settings.fitHeight' => 'Fit Height',
@@ -9878,9 +9880,9 @@ extension on TranslationsEn {
 			'vod.noResultsDescription' => 'Try another keyword.',
 			'vod.retry' => 'Retry',
 			'vod.tabRecommend' => 'Recommended',
-			'vod.tabPopular' => 'Popular',
 			_ => null,
 		} ?? switch (path) {
+			'vod.tabPopular' => 'Popular',
 			'vod.tabDynamics' => 'Dynamics',
 			'vod.dynamicsLoginTitle' => 'Sign in to see your dynamics',
 			'vod.dynamicsLoginDescription' => 'The feed comes from the uploaders you follow and needs a Bilibili sign-in.',

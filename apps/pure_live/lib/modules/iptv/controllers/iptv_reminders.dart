@@ -1,4 +1,4 @@
-import 'dart:async' show Stream, StreamController, Timer, unawaited;
+import 'dart:async' show Stream, StreamController, StreamSubscription, Timer, unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
 
 import 'package:desen_ui/desen_ui.dart' show DsStatus, showDsToast;
@@ -90,9 +90,16 @@ const int kIptvReminderCap = 100;
 /// controller says so — the player switches to the channel, the browser shows
 /// the toast — and the record leaves the list, because a reminder that has
 /// rung is not one the viewer still needs.
+///
+/// The shelf follows the store's change stream like the vod shelf: a
+/// restored backup writes this key straight into the store, and a
+/// controller still holding its pre-restore snapshot would flatten the
+/// restored reminders the next time any reminder is armed or cleared.
 final class IptvRemindersController extends Notifier<List<IptvReminder>> {
   StreamController<IptvReminder> _fired = StreamController<IptvReminder>.broadcast();
   Timer? _timer;
+  StreamSubscription<Set<String>>? _subscription;
+  Timer? _reload;
   bool _disposed = false;
 
   /// The reminders as they come due, in the order they were armed.
@@ -116,10 +123,36 @@ final class IptvRemindersController extends Notifier<List<IptvReminder>> {
     ref.onDispose(() {
       _disposed = true;
       _timer?.cancel();
+      unawaited(_subscription?.cancel() ?? Future<void>.value());
+      _reload?.cancel();
       unawaited(_fired.close());
     });
+    _subscription = StoragePrefs.watch().listen(
+      (keys) {
+        if (!keys.contains(kIptvRemindersKey)) return;
+        _reload?.cancel();
+        _reload = Timer(const Duration(milliseconds: 800), () {
+          if (_disposed || !ref.mounted) return;
+          // The same shape the first build takes: the store is the fact,
+          // lapsed entries leave the shelf, the timer re-arms. The
+          // announcement pass stays a launch-time affair — a mid-session
+          // restore of lapsed reminders leaves with the next save instead.
+          final now = DateTime.now();
+          final stored = [
+            for (final reminder in _readAll())
+              if (reminder.start.isAfter(now)) reminder,
+          ]..sort((a, b) => a.start.compareTo(b.start));
+          state = stored;
+          _arm();
+        });
+      },
+      onError: (Object _) {
+        // A watch stream that dies leaves the shelf on its last read; the
+        // next arm or fire rewrites it either way.
+      },
+    );
     final now = DateTime.now();
-    final storedAll = _read();
+    final storedAll = _readAll();
     final stored = [
       for (final reminder in storedAll)
         if (reminder.start.isAfter(now)) reminder,
@@ -239,7 +272,7 @@ final class IptvRemindersController extends Notifier<List<IptvReminder>> {
     }
   }
 
-  static List<IptvReminder> _read() {
+  static List<IptvReminder> _readAll() {
     try {
       final raw = StoragePrefs.getString(kIptvRemindersKey);
       if (raw == null || raw.isEmpty) return const [];

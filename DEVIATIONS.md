@@ -23,6 +23,39 @@
    - 未自动修改的原因：是否成立取决于 app 侧 tray_playback_binding 的去重语义（本轮未审）；
      盲改 sessionId 生成规则可能破坏托盘动作与会话的配对。留查 app 侧实现后裁决。
 
+## 2026-12-06 轮次 C（第十一循环）第二执行器：三条（只记录）
+
+1. **recorder `recorder.pollingEnabled`/`recorder.autoStartOnBoot` 在备份清单里被声明为 string 种类，而应用侧始终按 bool 读写——两开关自 aaf46e37e 起静默退出备份/还原**
+   - 位置：`apps/pure_live/lib/features/backup/document/backup_settings.dart:338-339` 声明
+     `BackupPrefKind.string`；`apps/pure_live/lib/modules/live/recorder/data/recording_settings.dart`
+     用 `_storedBool`/`_write`→`setBool` 读写（`live_storage` 的 `getString` 对 bool 值返 null，
+     导出侧 null 即整个键省略；还原侧 `value is String` 对旧备份里的 bool 同样跳过）。
+   - 现象：aaf46e37e（共享密钥库提交）把这两个键的种类从 boolean 翻成 string 且未同步另一侧，
+     此后每次导出静默丢掉两键、还原不回填——「轮询等待任务」「开机自动续录」的选则每次还原
+     都回落默认值。recorder 其余键全部种类正确。
+   - 未自动修改的原因：修法（翻回 `BackupPrefKind.boolean`）改变既有备份文档的还原语义，属
+     备份/迁移数据一致性敏感区——翻回后旧备份里残留的 string 形态值行为如何、要不要兼容读取
+     一次，属人工裁决。
+
+2. **room_open_timing 各阶段时长取自挂钟（DateTime.difference），NTP 步进可产生负数/失真遥测**
+   - 位置：`apps/pure_live/lib/modules/live/room/controller/room_open_timing.dart`（全部 mark
+     与 `stages`/`total`/`line` 均为 DateTime 比较与差值；构造器带 `DateTime Function()? now`
+     测试缝）。
+   - 现象：Android TV/桌面休眠唤醒后的 NTP 校步可让后到的 mark 早于 `started`，产出负
+     `detail=`/`total=` 或整段错位——这批数字是「选哪种修法」的决策依据（类文档自书）。
+   - 未自动修改的原因：改单调钟（Stopwatch/elapsed 微秒）需整类重写比较与分段逻辑（`_took`
+     的 `identical` 身份去重依赖 DateTime 对象身份，整数需改按索引），且 `test/live/room_open_timing_test.dart`
+     以固定时钟断言阶段数值，本环境不跑测试无法验证改动等价——记档留人工裁决后连同测试一起改。
+
+3. **睡眠定时器到点只暂停播放，不触及录制任务与悬浮窗（业务规则待裁决）**
+   - 位置：`apps/pure_live/lib/modules/live/room/player/sleep_timer.dart`（`onFire_`）接
+     `room_page.dart` 的 `roomProvider.pause()`；录制任务按句柄独立于页面存续，悬浮窗亦不受
+     触及。
+   - 现象：用户「N 分钟后停止」的意图若含「结束本次录制/关掉悬浮窗」，现实现不覆盖；反之
+     「录制按设计比页面活得更久」也说得通。
+   - 未自动修改的原因：产品语义二选一（到点=只停画面 vs 到点=收尾整间房），动它会改录制
+     业务规则，留人工裁决。
+
 ## 2026-12-06 轮次 B（第十一循环）：favorites 标签写回竞态一处（只记录）
 
 1. **`setTags`/`stripTag` 以 watch 流镜像快照整行写回，可回滚并发 refresh 刚合并进店的新状态**

@@ -19,6 +19,10 @@ Future<void> toggleRoomFollow(BuildContext context, WidgetRef ref) async {
   if (detail == null) return;
   final key = detail.ref.identityKey;
   final followed = ref.read(followsProvider).rooms.any((entry) => entry.ref.identityKey == key);
+  // Captured before the confirm below: a page torn down while its dialog was
+  // up leaves this ref defunct, and a read after the dialog closed would
+  // throw where the caller only wanted the toggle.
+  final notifier = ref.read(roomProvider.notifier);
   if (followed) {
     final t = context.t;
     final name = (detail.anchor?.name ?? '').trim();
@@ -31,10 +35,6 @@ Future<void> toggleRoomFollow(BuildContext context, WidgetRef ref) async {
     );
     if (!confirmed) return;
   }
-  // Captured before the confirm above: a page torn down while its dialog was
-  // up leaves this ref defunct, and the read would throw where the caller
-  // only wanted the toggle.
-  final notifier = ref.read(roomProvider.notifier);
   final ok = await notifier.toggleFollow();
   // A store that never opened no-ops without an exception: its false speaks
   // with the same word a refused write raises (the card menu's toggle).

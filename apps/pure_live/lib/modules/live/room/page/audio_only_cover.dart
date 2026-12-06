@@ -43,10 +43,7 @@ final class AudioOnlyCover extends StatelessWidget {
                       child: SizedBox.square(
                         dimension: size,
                         child: avatar.isEmpty
-                            ? const ColoredBox(
-                                color: OnVideoColors.chipFill,
-                                child: Center(child: DsIcon(DsIcons.user, size: 32, color: OnVideoColors.iconDim)),
-                              )
+                            ? const _AvatarPlaceholder()
                             : Image(
                                 image: cachedImage(
                                   avatar,
@@ -55,6 +52,12 @@ final class AudioOnlyCover extends StatelessWidget {
                                   height: size.toInt(),
                                 ),
                                 fit: BoxFit.cover,
+                                // A dead or expired avatar URL falls back to
+                                // the same stand-in the empty case shows,
+                                // like the emote tiles' and the user card's
+                                // own error paths — not an empty hole with
+                                // only the title to say who this is.
+                                errorBuilder: (context, error, stack) => const _AvatarPlaceholder(),
                               ),
                       ),
                     ),
@@ -79,6 +82,19 @@ final class AudioOnlyCover extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+/// The stand-in circle for a missing or unloaded avatar.
+final class _AvatarPlaceholder extends StatelessWidget {
+  const _AvatarPlaceholder();
+
+  @override
+  Widget build(BuildContext context) {
+    return const ColoredBox(
+      color: OnVideoColors.chipFill,
+      child: Center(child: DsIcon(DsIcons.user, size: 32, color: OnVideoColors.iconDim)),
     );
   }
 }

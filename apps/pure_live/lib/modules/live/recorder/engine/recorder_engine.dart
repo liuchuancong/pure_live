@@ -974,8 +974,25 @@ final class RecorderEngine {
     if (provider == null || room == null) return;
     session.chatConnecting = true;
     try {
-      final answer = await provider.createSession(room: room).timeout(_kChatTimeout);
-      final created = answer.match<LiveDanmakuSession?>((_) => null, (opened) => opened);
+      // The timeout abandons the wait, not the platform's future: when it
+      // eventually answers, that session would sit on its socket with no
+      // owner — the catch below drops what chatSession holds, and that is
+      // still null here. Dispose the late answer, the quieted path's
+      // discipline.
+      final pending = provider.createSession(room: room);
+      final LiveDanmakuSession? created;
+      try {
+        final answer = await pending.timeout(_kChatTimeout);
+        created = answer.match<LiveDanmakuSession?>((_) => null, (opened) => opened);
+      } on Object {
+        unawaited(
+          pending.then<void>(
+            (settled) => settled.match<Future<void>>((_) async {}, (opened) => opened.dispose()),
+            onError: (Object _) {},
+          ),
+        );
+        rethrow;
+      }
       if (session._quieted || !_ref.read(recordingSettingsProvider).recordDanmaku) {
         await created?.dispose();
         return;

@@ -7991,6 +7991,9 @@ class Translations$room$zh_CN {
 	/// zh-CN: '已屏蔽该用户'
 	String get userBlocked => '已屏蔽该用户';
 
+	/// zh-CN: '等级 {level}'
+	String levelBadge({required Object level}) => '等级 ${level}';
+
 	/// zh-CN: '已屏蔽该关键词'
 	String get keywordBlocked => '已屏蔽该关键词';
 
@@ -17853,6 +17856,7 @@ extension on Translations {
 			'room.blockKeyword' => '屏蔽关键词…',
 			'room.blockKeywordHint' => '输入要屏蔽的关键词',
 			'room.userBlocked' => '已屏蔽该用户',
+			'room.levelBadge' => ({required Object level}) => '等级 ${level}',
 			'room.keywordBlocked' => '已屏蔽该关键词',
 			'room.superChats' => '醒目留言',
 			'room.superChatEmpty' => '暂无醒目留言',
@@ -18191,9 +18195,9 @@ extension on Translations {
 			'settings.configPreviewCopy' => '复制',
 			'settings.configPreviewCopied' => '配置已复制',
 			'settings.autoShutdownGroup' => '定时关机',
-			'settings.autoShutdown' => '启用定时关机',
 			_ => null,
 		} ?? switch (path) {
+			'settings.autoShutdown' => '启用定时关机',
 			'settings.autoShutdownDesc' => '倒计时结束自动退出。',
 			'settings.autoShutdownDuration' => '关机倒计时',
 			'settings.autoShutdownRemaining' => ({required Object time}) => '剩余 ${time}',
@@ -18705,9 +18709,9 @@ extension on Translations {
 			'settings.hardwareDecoderNvdecCopy' => 'nvdec-copy（NVIDIA + 拷回内存）',
 			'settings.hardwareDecoderVideotoolbox' => 'videotoolbox（Apple 直通，推荐）',
 			'settings.hardwareDecoderVideotoolboxCopy' => 'videotoolbox-copy（Apple + 拷回内存）',
-			'settings.hardwareDecoderVaapi' => 'vaapi（Intel/AMD Linux 直通）',
 			_ => null,
 		} ?? switch (path) {
+			'settings.hardwareDecoderVaapi' => 'vaapi（Intel/AMD Linux 直通）',
 			'settings.hardwareDecoderVaapiCopy' => 'vaapi-copy（vaapi + 拷回内存）',
 			'settings.hardwareDecoderVdpau' => 'vdpau（NVIDIA Linux 旧接口）',
 			'settings.hardwareDecoderVdpauCopy' => 'vdpau-copy（VDPAU + 拷回内存）',
@@ -19219,9 +19223,9 @@ extension on Translations {
 			'settings.windowsPipFreeAspectDesc' => '可自由压高度或拉宽度；关闭则保持视频形状。',
 			'settings.windowsPipResetPosition' => '重置小窗位置和大小',
 			'settings.windowsPipResetPositionDesc' => '清除记住的尺寸与位置。',
-			'settings.windowsPipResetPositionConfirm' => '确定要清除已保存的小窗位置和大小吗？',
 			_ => null,
 		} ?? switch (path) {
+			'settings.windowsPipResetPositionConfirm' => '确定要清除已保存的小窗位置和大小吗？',
 			'settings.windowsPipResetAction' => '重置',
 			'settings.windowsPipResetPositionSuccess' => '已清除保存的小窗位置和大小',
 			'settings.fitHeight' => '适应高度',
@@ -19733,9 +19737,9 @@ extension on Translations {
 			'vod.noResultsDescription' => '换个关键词再试试。',
 			'vod.retry' => '重试',
 			'vod.tabRecommend' => '推荐',
-			'vod.tabPopular' => '热门',
 			_ => null,
 		} ?? switch (path) {
+			'vod.tabPopular' => '热门',
 			'vod.tabDynamics' => '动态',
 			'vod.dynamicsLoginTitle' => '登录后查看动态',
 			'vod.dynamicsLoginDescription' => '动态来自你关注的 UP 主，需要一个 Bilibili 登录。',

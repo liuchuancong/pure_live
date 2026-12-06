@@ -133,7 +133,9 @@ final class RecordingCovers extends Notifier<Map<String, String>> {
   }
 
   /// One FFmpeg run: a scaled still at [seek], null picture when it wrote
-  /// nothing.
+  /// nothing or died mid-write — a nonzero exit means the file on disk can
+  /// be a truncated frame, and publishing that would cache a corrupt
+  /// picture for the life of the stamp.
   Future<bool> _run(String filePath, String outPath, {required Duration seek}) async {
     final execution = await _executor.start(
       arguments: [
@@ -154,8 +156,8 @@ final class RecordingCovers extends Notifier<Map<String, String>> {
         outPath,
       ],
     );
-    await execution.exitCode;
-    return File(outPath).existsSync() && File(outPath).lengthSync() > 0;
+    final code = await execution.exitCode;
+    return code == 0 && File(outPath).existsSync() && File(outPath).lengthSync() > 0;
   }
 
   /// The kept cover's own path for [filePath] as it stood at [stamp].

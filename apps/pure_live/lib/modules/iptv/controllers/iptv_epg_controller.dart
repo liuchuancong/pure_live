@@ -1,4 +1,4 @@
-import 'dart:async' show StreamSubscription, unawaited;
+import 'dart:async' show StreamSubscription, Timer, unawaited;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_iptv/live_iptv.dart';
@@ -49,6 +49,8 @@ IptvEpgState _initial(String? activeId) => (
 final class IptvEpgController extends Notifier<IptvEpgState> {
   StreamSubscription<void>? _subscription;
   IptvLibrary? _listened;
+  StreamSubscription<Set<String>>? _prefSubscription;
+  Timer? _prefReload;
 
   /// The stored choice; null when nothing is chosen (or the stored id no
   /// longer names a source, in which case the first source stands in).
@@ -67,12 +69,39 @@ final class IptvEpgController extends Notifier<IptvEpgState> {
       _hydrated = true;
     }
     final library = ref.watch(iptvLibraryProvider).value;
+    // A restored backup writes the active-guide choice straight into the
+    // store; a controller on its pre-restore snapshot would hold the old
+    // guide until restart and stamp it back on the next choose. The
+    // debounce settles past this notifier's own _choose writes, so the
+    // settled read agrees with the live selection and only an external
+    // write moves it.
+    _prefSubscription = StoragePrefs.watch().listen(
+      (keys) {
+        if (!keys.contains(_activeGuidePref)) return;
+        _prefReload?.cancel();
+        _prefReload = Timer(const Duration(milliseconds: 800), () {
+          if (!ref.mounted) return;
+          final stored = _readActive();
+          if (stored == _active) return;
+          _active = stored;
+          final current = ref.read(iptvLibraryProvider).value;
+          if (current != null) state = _stateOf(current);
+        });
+      },
+      onError: (Object _) {
+        // A watch stream that dies leaves the choice on its last read; the
+        // next choose writes through either way.
+      },
+    );
     // Riverpod runs the previous build's onDispose listeners before every
     // rebuild, so the cancel also fires on a rebuild that keeps the same
     // library instance; nulling the field lets the check below re-arm it.
     ref.onDispose(() {
       unawaited(_subscription?.cancel() ?? Future<void>.value());
       _subscription = null;
+      unawaited(_prefSubscription?.cancel() ?? Future<void>.value());
+      _prefSubscription = null;
+      _prefReload?.cancel();
     });
     if (library == null) {
       return _initial(_active);

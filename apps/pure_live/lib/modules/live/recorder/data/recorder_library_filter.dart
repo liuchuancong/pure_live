@@ -14,16 +14,19 @@ enum RecorderLibrarySort {
   duration;
 
   /// The takes in this order. A take without a stamp sorts as the oldest thing
-  /// on disk, a file-name order reads case-blind.
+  /// on disk, a file-name order reads case-blind. The sort works on a copy —
+  /// the scan hands out unmodifiable lists, and mutating the caller's list
+  /// as a side effect is an order nobody asked for.
   List<RecordingTake> sorted(List<RecordingTake> takes) {
     int byName(RecordingTake a, RecordingTake b) => a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    final rows = List<RecordingTake>.of(takes);
     return switch (this) {
-      RecorderLibrarySort.newest => takes..sort((a, b) => b.takenAt.compareTo(a.takenAt)),
-      RecorderLibrarySort.oldest => takes..sort((a, b) => a.takenAt.compareTo(b.takenAt)),
-      RecorderLibrarySort.name => takes..sort(byName),
-      RecorderLibrarySort.size => takes..sort((a, b) => b.bytes.compareTo(a.bytes)),
+      RecorderLibrarySort.newest => rows..sort((a, b) => b.takenAt.compareTo(a.takenAt)),
+      RecorderLibrarySort.oldest => rows..sort((a, b) => a.takenAt.compareTo(b.takenAt)),
+      RecorderLibrarySort.name => rows..sort(byName),
+      RecorderLibrarySort.size => rows..sort((a, b) => b.bytes.compareTo(a.bytes)),
       RecorderLibrarySort.duration =>
-        takes..sort((a, b) => (b.duration?.inMilliseconds ?? 0).compareTo(a.duration?.inMilliseconds ?? 0)),
+        rows..sort((a, b) => (b.duration?.inMilliseconds ?? 0).compareTo(a.duration?.inMilliseconds ?? 0)),
     };
   }
 }
