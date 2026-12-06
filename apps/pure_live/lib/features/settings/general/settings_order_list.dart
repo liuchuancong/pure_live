@@ -402,6 +402,7 @@ final class _OrderButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DsTooltip(
+      excludeFromSemantics: true,
       message: label,
       child: DsButton.icon(
         variant: DsButtonVariant.ghost,

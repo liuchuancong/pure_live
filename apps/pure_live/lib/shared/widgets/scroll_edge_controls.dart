@@ -347,6 +347,7 @@ final class _EdgeButton extends StatelessWidget {
     final colors = DsTheme.colorsOf(context);
     final theme = DsTheme.of(context);
     return DsTooltip(
+      excludeFromSemantics: true,
       message: label,
       child: SizedBox(
         width: _edgeButtonSide,

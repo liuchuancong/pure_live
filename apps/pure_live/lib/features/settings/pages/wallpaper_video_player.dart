@@ -380,25 +380,31 @@ final class _WallpaperVideoPlayerState extends ConsumerState<WallpaperVideoPlaye
       }
       _handle = handle;
       widget.onHandle?.call(handle);
-      _states = handle.stateChanges.listen((state) {
-        if (!mounted) return;
-        final wasPlaying = _playing;
-        setState(() {
-          _playing = state.isPlaying;
-          _buffering = state.buffering;
-          if (_dragValue == null) {
-            _position = state.position;
-            _duration = state.duration;
-          } else {
-            _duration = state.duration;
-          }
-        });
-        // A clip that starts playing earns its hiding; one that stopped keeps
-        // the bar, so the play button is where the viewer left it.
-        if (_playing && !wasPlaying) _scheduleHideBar();
-        if (!_playing) _hideTimer?.cancel();
-        _notifyChrome();
-      });
+      _states = handle.stateChanges.listen(
+        (state) {
+          if (!mounted) return;
+          final wasPlaying = _playing;
+          setState(() {
+            _playing = state.isPlaying;
+            _buffering = state.buffering;
+            if (_dragValue == null) {
+              _position = state.position;
+              _duration = state.duration;
+            } else {
+              _duration = state.duration;
+            }
+          });
+          // A clip that starts playing earns its hiding; one that stopped keeps
+          // the bar, so the play button is where the viewer left it.
+          if (_playing && !wasPlaying) _scheduleHideBar();
+          if (!_playing) _hideTimer?.cancel();
+          _notifyChrome();
+        },
+        onError: (Object _) {
+          // A dead state stream must not become an unhandled zone error; the
+          // chrome keeps its last shape — the same silent answer dispose gives.
+        },
+      );
     } on Object {
       // The kernel never got a handle, so dispose's own teardown skips it —
       // _start owns the failed kernel either way, or a retry would pile

@@ -3,10 +3,12 @@ import 'dart:async' show unawaited;
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:live_platform/live_platform.dart' show FormFactor;
 
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/surface/settings_widgets.dart' show SettingsChoiceRow, SettingsConfigRow;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 /// The value the route picker uses for "the viewer's own endpoint".
@@ -27,6 +29,17 @@ final class GithubMirrorSection extends ConsumerStatefulWidget {
 }
 
 final class _GithubMirrorSectionState extends ConsumerState<GithubMirrorSection> {
+  // The custom-domain row reads the stored endpoint once at section birth
+  // and owns its typing afterwards — the same contract the uncontrolled
+  // field had, in a form the TV branch's display can show.
+  late final TextEditingController _customUrl = TextEditingController(text: ref.read(githubMirrorProvider).customUrl);
+
+  @override
+  void dispose() {
+    _customUrl.dispose();
+    super.dispose();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -91,13 +104,23 @@ final class _GithubMirrorSectionState extends ConsumerState<GithubMirrorSection>
                 title: t.settings.githubMirrorCustomDomain,
                 description: t.settings.githubMirrorCustomDesc,
                 controlWidth: 260,
-                control: DsTextField(
-                  initialValue: state.customUrl,
-                  clearable: true,
-                  placeholder: 'https://your-proxy.example/',
-                  semanticLabel: t.settings.githubMirrorCustomDomain,
-                  onChanged: controller.setCustomUrl,
-                ),
+                // The TV branch takes the edit step, like the settings
+                // dialogs' rows.
+                control: ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv
+                    ? TvInputField(
+                        controller: _customUrl,
+                        clearable: true,
+                        placeholder: 'https://your-proxy.example/',
+                        semanticLabel: t.settings.githubMirrorCustomDomain,
+                        onChanged: controller.setCustomUrl,
+                      )
+                    : DsTextField(
+                        controller: _customUrl,
+                        clearable: true,
+                        placeholder: 'https://your-proxy.example/',
+                        semanticLabel: t.settings.githubMirrorCustomDomain,
+                        onChanged: controller.setCustomUrl,
+                      ),
               ),
           ],
         ),
@@ -199,30 +222,57 @@ final class _GithubMirrorSectionState extends ConsumerState<GithubMirrorSection>
     final mirrors = ref.read(githubMirrorProvider.notifier);
     final value = await showAppDialog<String>(
       context: context,
-      builder: (dialogContext) => AppDialog(
-        title: Text(t.settings.githubMirrorAddTitle),
-        description: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: DsSpace.s8,
-          children: [
-            Text(t.settings.githubMirrorAddDesc),
-            DsTextField(
-              autofocus: true,
-              placeholder: 'https://your-proxy.example/',
-              semanticLabel: t.settings.githubMirrorAddTitle,
-              onChanged: (text) => address = text,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) {
+          // An empty confirm must not close the dialog silently reading as
+          // an ignored tap (the music module's filled gate): the confirm
+          // button waits for a word, and every keystroke rebuilds the whole
+          // dialog through the builder's setter so the button re-arms.
+          // The form factor is read once — a dialog does not live across a
+          // surface change.
+          final tv = ref.read(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv;
+          void heard(String text) {
+            address = text;
+            setDialogState(() {});
+          }
+
+          return AppDialog(
+            title: Text(t.settings.githubMirrorAddTitle),
+            description: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: DsSpace.s8,
+              children: [
+                Text(t.settings.githubMirrorAddDesc),
+                if (tv)
+                  TvInputField(
+                    autofocus: true,
+                    placeholder: 'https://your-proxy.example/',
+                    semanticLabel: t.settings.githubMirrorAddTitle,
+                    onChanged: heard,
+                  )
+                else
+                  DsTextField(
+                    autofocus: true,
+                    placeholder: 'https://your-proxy.example/',
+                    semanticLabel: t.settings.githubMirrorAddTitle,
+                    onChanged: heard,
+                  ),
+              ],
             ),
-          ],
-        ),
-        style: const DsDialogStyle(width: 480),
-        actions: [
-          DsButton(
-            variant: DsButtonVariant.secondary,
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(t.common.cancel),
-          ),
-          DsButton(onPressed: () => Navigator.of(dialogContext).pop(address), child: Text(t.common.confirm)),
-        ],
+            style: const DsDialogStyle(width: 480),
+            actions: [
+              DsButton(
+                variant: DsButtonVariant.secondary,
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: Text(t.common.cancel),
+              ),
+              DsButton(
+                onPressed: address.trim().isEmpty ? null : () => Navigator.of(dialogContext).pop(address),
+                child: Text(t.common.confirm),
+              ),
+            ],
+          );
+        },
       ),
     );
     if (value == null || value.trim().isEmpty) return;

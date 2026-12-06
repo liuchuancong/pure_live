@@ -1120,6 +1120,8 @@
    - 位置：`apps/pure_live/lib/features/settings/pages/wallpaper_download_manager.dart`（约 :1359）。失败 toast 只盖 `result.type != done`；平台通道抛出（未实现平台的 MissingPluginException 等）会逃逸。
    - 现象：三处调用点（room_record_tab take 卡/actions 面板、backup_actions、media_preview）均为 fire-and-forget，抛出即落 zone 零反馈。B 轮已为 launchUrl 补同款网；OpenFile.open 是否实际抛出取决于平台实现，未实测不能断言。
    - 未自动修改的原因：修复点在本轮范围外的共享文件，且需先实测平台抛面；建议 F 轮公共组件巡检时一处包网三点同受益。
+   - **✅ 已于轮次 F（第十三循环）收口**：`openDownloadedPath` 内 `OpenFile.open` 包 try/on Object，
+     通道抛出与非 done 答复同落既有失败 toast（一处包网三点同受益，launchUrl 同款先例）。
 3. **轮次 C 同窗观察（不改，留案备查）**：①multiview_picker 封面直播点描边 `Color(0xAA000000)`（约 :950）——本循环 `_paneGlass` 统一案已落地 wall+toolbar 迁移，此点为视觉近似值差异（最近令牌 scrim 0xB3000000），留原案待实测统一；②floating_room_player `_close` 对 root navigator 栈顶的假设在特定导航路径（房间页被 go() 替换后开悬浮窗）下不成立，需实机导航路径验证；③recorder_page 预约确认弹窗存活期关掉轮询、arm 落地后仍按弹窗前快照重开轮询（微竞态，后果轻）；④iptv_import_preview_pane 失败面板原始诊断串直出（旁有复制详情按钮，有意为之的诊断位）。
 
 ## 2026-12-06 轮次 C（第十三循环）第二执行器新增（只记录）
@@ -1155,6 +1157,9 @@
    - 位置：`apps/pure_live/lib/shared/widgets/detail_hero.dart:55`（`Image(image: coverImage!, fit: BoxFit.cover)` 无 errorBuilder）。
    - 现象：vod_video_page / vod_season_page 等消费方传入的封面 URL 签名过期或 404 时，大图位抛 FlutterError、背景板空白。模块侧同图（chrome 预览泡）本轮已补同款兜底。
    - 未自动修改的原因：文件在 lib/shared 层，属 F 轮公共组件射程；由共享件内补 `errorBuilder` 返回透明/占位一处修复全部消费方（`DsAvatar` 内置兜底为同族先例）。
+   - **✅ 已于轮次 F（第十三循环）收口**：`errorBuilder` 返回 `SizedBox.expand()` 干净退出——该层下
+     面已画 `ColoredBox(colors.surface)` 底色、上面有 canvas scrim，破图面不再铺满头部（A 轮 music
+     hero 同款口径）。
 
 2. **`archive_player_page.dart` 非 compact 顶条 `PlayerCapsuleHead` 未包弹性（长标题窄带溢出，同病孪生）**
    - 位置：`apps/pure_live/lib/modules/live/archive/pages/archive_player_page.dart:1887`。
@@ -1165,6 +1170,10 @@
    - 位置：`apps/pure_live/lib/shared/widgets/inline_filter_bar.dart:74-79`。
    - 现象：与本轮 vod/huya 侧 20 处同型的仓级欠账最后一处共享件实例（全仓 DsTooltip+semanticLabel 同串模式约 151 处、已带标志 62+本轮 20 处）。
    - 未自动修改的原因：文件在 lib/shared 层，属 F 轮公共组件射程；room_card_menu:52 先例一处一行。
+   - **✅ 已于轮次 F（第十三循环）收口**：同轮并把 F 射程（layouts/settings/shared）全部同串双读
+     实例批量补齐 `excludeFromSemantics: true`（含 chrome_icon_button/layout_toggle 等组件级一处
+     收口；复合串 message 与子语义源异串者豁免维持）。modules 侧残余（music ~40 处十三循环 A 轮
+     未做同串 tooltip 扫、live/iptv 零星）留各自轮次按同口径收口。
 
 4. **vod+huya 下载设置 setter 族 `catchError((_) => false)` 双吞无日志（十二处低价值偏好静默丢失，观察项）**
    - 位置：`apps/pure_live/lib/modules/vod/controller/vod_downloads.dart`（:246/:286/:317/:354/:388 五处）与 `vod_playback_settings.dart:267-353`（七 setter+reset）；huya 侧同族。

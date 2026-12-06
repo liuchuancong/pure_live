@@ -85,6 +85,7 @@ final class PlayerBarChoice extends StatelessWidget {
       // anchor, waits for one forever and never draws.
       key: anchorKey,
       child: DsTooltip(
+        excludeFromSemantics: true,
         message: words,
         child: DsPressable(
           semanticLabel: words,

@@ -48,6 +48,7 @@ final class RefreshRateSection extends ConsumerWidget {
           control: Align(
             alignment: AlignmentDirectional.centerEnd,
             child: DsTooltip(
+              excludeFromSemantics: true,
               message: t.settings.refreshRateRefresh,
               child: DsButton.icon(
                 variant: DsButtonVariant.secondary,

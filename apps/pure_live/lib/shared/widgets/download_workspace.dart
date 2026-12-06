@@ -211,6 +211,7 @@ final class _DownloadQueueHeaderState extends State<DownloadQueueHeader> {
               ),
           ],
           builder: (context, controller, _) => DsTooltip(
+            excludeFromSemantics: true,
             message: t.common.more,
             child: DsButton.icon(
               variant: DsButtonVariant.ghost,
@@ -242,6 +243,7 @@ final class _DownloadQueueHeaderState extends State<DownloadQueueHeader> {
                 search,
                 if (!compact && hasSettings)
                   DsTooltip(
+                    excludeFromSemantics: true,
                     message: widget.settingsLabel!,
                     child: DsButton.icon(
                       variant: DsButtonVariant.ghost,

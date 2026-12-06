@@ -4,8 +4,10 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter, TextInputType;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:live_platform/live_platform.dart' show FormFactor;
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 /// The General pane's window-size row and its dialog: pick one of the
@@ -107,6 +109,10 @@ final class _WindowSizeDialogState extends ConsumerState<_WindowSizeDialog> {
     final t = context.t;
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
+    // A TV box may never raise a soft keyboard and a live field eats the
+    // remote's arrows: the numbers go through the TV field's edit step (the
+    // asmr dialog's minutes row takes the same branch).
+    final tv = ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv;
     return AppDialog(
       title: Text(t.settings.windowSize),
       description: Column(
@@ -142,13 +148,22 @@ final class _WindowSizeDialogState extends ConsumerState<_WindowSizeDialog> {
                   spacing: DsSpace.s4,
                   children: [
                     Text(t.settings.windowWidth, style: theme.typography.small.copyWith(color: colors.textMuted)),
-                    DsTextField(
-                      controller: _width,
-                      semanticLabel: t.settings.windowWidth,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      onChanged: (_) => _clearError(),
-                    ),
+                    if (tv)
+                      TvInputField(
+                        controller: _width,
+                        semanticLabel: t.settings.windowWidth,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                        onChanged: (_) => _clearError(),
+                      )
+                    else
+                      DsTextField(
+                        controller: _width,
+                        semanticLabel: t.settings.windowWidth,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                        onChanged: (_) => _clearError(),
+                      ),
                   ],
                 ),
               ),
@@ -162,13 +177,22 @@ final class _WindowSizeDialogState extends ConsumerState<_WindowSizeDialog> {
                   spacing: DsSpace.s4,
                   children: [
                     Text(t.settings.windowHeight, style: theme.typography.small.copyWith(color: colors.textMuted)),
-                    DsTextField(
-                      controller: _height,
-                      semanticLabel: t.settings.windowHeight,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      onChanged: (_) => _clearError(),
-                    ),
+                    if (tv)
+                      TvInputField(
+                        controller: _height,
+                        semanticLabel: t.settings.windowHeight,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                        onChanged: (_) => _clearError(),
+                      )
+                    else
+                      DsTextField(
+                        controller: _height,
+                        semanticLabel: t.settings.windowHeight,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                        onChanged: (_) => _clearError(),
+                      ),
                   ],
                 ),
               ),

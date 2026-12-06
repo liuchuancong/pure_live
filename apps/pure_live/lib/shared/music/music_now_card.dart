@@ -104,29 +104,37 @@ final class MusicNowCard extends StatelessWidget {
     return DsPressable(
       onPressed: onTap,
       semanticLabel: semanticLabel ?? title,
-      builder: (context, states, _) =>
-          _NowCardShell(body: body, colors: colors, radius: radius, hovered: states.contains(WidgetState.hovered)),
+      builder: (context, states, _) => _NowCardShell(
+        body: body,
+        colors: colors,
+        radius: radius,
+        // Keyboard or remote focus lights like hover: the pressable draws
+        // nothing of its own, and a landing here would otherwise be
+        // invisible.
+        lit: states.contains(WidgetState.hovered) || states.contains(WidgetState.focused),
+      ),
     );
   }
 }
 
 /// The card's shell: the surface fill, the hairline ring that becomes an
-/// accent ring under the pointer, and the body inside it.
+/// accent ring under the pointer (or the keyboard's focus), and the body
+/// inside it.
 final class _NowCardShell extends StatelessWidget {
-  const _NowCardShell({required this.body, required this.colors, required this.radius, this.hovered = false});
+  const _NowCardShell({required this.body, required this.colors, required this.radius, this.lit = false});
 
   final Widget body;
   final DsColors colors;
   final BorderRadius radius;
-  final bool hovered;
+  final bool lit;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       decoration: DsBoxDecoration(
-        color: hovered ? colors.hover : colors.surface,
+        color: lit ? colors.hover : colors.surface,
         borderRadius: radius,
-        shadows: [DsShadow.innerRing(hovered ? colors.accent.withValues(alpha: 0.40) : colors.border)],
+        shadows: [DsShadow.innerRing(lit ? colors.accent.withValues(alpha: 0.40) : colors.border)],
       ),
       child: body,
     );

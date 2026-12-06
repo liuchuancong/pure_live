@@ -130,6 +130,7 @@ final class HeadVerb extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DsTooltip(
+      excludeFromSemantics: true,
       message: label,
       child: DsButton.icon(
         variant: DsButtonVariant.secondary,
@@ -169,6 +170,7 @@ final class PageHeadActionsOverflow extends StatelessWidget {
           ),
         if (overflow.isNotEmpty)
           DsTooltip(
+            excludeFromSemantics: true,
             message: t.common.more,
             child: DsButton.icon(
               variant: DsButtonVariant.secondary,

@@ -36,6 +36,8 @@ final class TvInputField extends ConsumerStatefulWidget {
     this.autofocus = false,
     this.enabled = true,
     this.clearable = false,
+    this.obscure = false,
+    this.revealable = false,
     this.keyboardType,
     this.inputFormatters,
     this.maxLength,
@@ -88,6 +90,16 @@ final class TvInputField extends ConsumerStatefulWidget {
   /// [DsTextField.clearable] does. The TV display shape has no such button
   /// to hand the flag to.
   final bool clearable;
+
+  /// Masks the text (a secret field), the way [DsTextField.obscureText]
+  /// does; the TV display answers with the same dot run the editing field
+  /// draws.
+  final bool obscure;
+
+  /// Whether the ordinary (off-TV) field carries the reveal eye, the way
+  /// [DsTextField.revealable] does. The TV display shape has no such button
+  /// to hand the flag to.
+  final bool revealable;
 
   /// The length ceiling and its counter, the way [DsTextField.maxLength]
   /// draws one.
@@ -167,6 +179,8 @@ final class _TvInputFieldState extends ConsumerState<TvInputField> {
           semanticLabel: widget.semanticLabel,
           focusNode: widget.focusNode,
           clearable: widget.clearable,
+          obscureText: widget.obscure,
+          revealable: widget.revealable,
           // The kit takes the keyboard itself; the TV branch's display claim
           // below is the same promise.
           autofocus: widget.autofocus,
@@ -216,7 +230,11 @@ final class _TvInputFieldState extends ConsumerState<TvInputField> {
               ),
               alignment: Alignment.centerLeft,
               child: Text(
-                _own.text.isEmpty ? (widget.placeholder ?? '') : _own.text,
+                _own.text.isEmpty
+                    ? (widget.placeholder ?? '')
+                    : widget.obscure
+                    ? '•' * _own.text.length
+                    : _own.text,
                 maxLines: widget.maxLines,
                 overflow: TextOverflow.ellipsis,
                 style: theme.typography.body.copyWith(color: _own.text.isEmpty ? colors.textSubtle : colors.text),
@@ -269,6 +287,7 @@ final class _TvInputFieldState extends ConsumerState<TvInputField> {
               placeholder: widget.placeholder,
               semanticLabel: widget.semanticLabel,
               enabled: widget.enabled,
+              obscureText: widget.obscure,
               keyboardType: widget.keyboardType,
               inputFormatters: widget.inputFormatters,
               maxLength: widget.maxLength,

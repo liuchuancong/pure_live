@@ -4,12 +4,15 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_device/live_device.dart' show SystemProxyEndpoint, SystemProxyStatus;
+import 'package:live_platform/live_platform.dart' show FormFactor;
 
+import 'package:pure_live/app/app.dart' show platformRuntimeProvider;
 import 'package:pure_live/app/providers/network/network_providers.dart' show ProxyMode, proxySettingsProvider;
 import 'package:pure_live/app/providers/network/system_proxy_provider.dart' show systemProxyProvider;
 import 'package:pure_live/features/settings/panes/github_mirror_pane.dart' show GithubMirrorSection;
 import 'package:pure_live/features/settings/surface/settings_widgets.dart' show SettingsChoiceRow, SettingsConfigRow;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/shared/widgets/app_dialog.dart' show showAppConfirm;
 
 enum NetworkTab {
@@ -37,6 +40,21 @@ final class NetworkPaneState extends ConsumerState<NetworkPane> {
 
   /// The port row's own complaint; null keeps the neutral description.
   String? _portError;
+
+  // The endpoint rows read stored values once at pane birth and own their
+  // typing afterwards — the same contract the old uncontrolled fields had,
+  // in a form the TV branch's display can show.
+  late final TextEditingController _host = TextEditingController(text: ref.read(proxySettingsProvider).host);
+  late final TextEditingController _port = TextEditingController(text: '${ref.read(proxySettingsProvider).port}');
+  late final TextEditingController _username = TextEditingController(text: ref.read(proxySettingsProvider).username);
+
+  @override
+  void dispose() {
+    _host.dispose();
+    _port.dispose();
+    _username.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -92,6 +110,10 @@ final class NetworkPaneState extends ConsumerState<NetworkPane> {
     // the secret is read back on its own clock, so a plain text field would
     // claim "nothing saved" for the moment before it lands.
     final passwordSaved = proxy.password.isNotEmpty;
+    // A TV box may never raise a soft keyboard and a live field eats the
+    // remote's arrows: the endpoint rows go through the TV field's edit step
+    // (the settings dialogs' rows take the same branch).
+    final tv = ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv;
     final muted = DsTheme.of(context).typography.caption.copyWith(color: DsTheme.colorsOf(context).textMuted);
 
     return Column(
@@ -130,14 +152,23 @@ final class NetworkPaneState extends ConsumerState<NetworkPane> {
               controlWidth: 220,
               // The endpoint stays on screen with the proxy off, greyed out:
               // a row that vanishes reads as a setting that went missing.
-              control: DsTextField(
-                initialValue: proxy.host,
-                clearable: true,
-                enabled: manual,
-                placeholder: t.settings.proxyHost,
-                onChanged: (value) => unawaited(controller.setHost(value)),
-                semanticLabel: t.settings.proxyHost,
-              ),
+              control: tv
+                  ? TvInputField(
+                      controller: _host,
+                      clearable: true,
+                      enabled: manual,
+                      placeholder: t.settings.proxyHost,
+                      onChanged: (value) => unawaited(controller.setHost(value)),
+                      semanticLabel: t.settings.proxyHost,
+                    )
+                  : DsTextField(
+                      controller: _host,
+                      clearable: true,
+                      enabled: manual,
+                      placeholder: t.settings.proxyHost,
+                      onChanged: (value) => unawaited(controller.setHost(value)),
+                      semanticLabel: t.settings.proxyHost,
+                    ),
             ),
             SettingsConfigRow(
               leading: const DsIcon(DsIcons.hash),
@@ -146,44 +177,78 @@ final class NetworkPaneState extends ConsumerState<NetworkPane> {
               // storing the default behind a field still showing the typing.
               description: _portError ?? t.settings.proxyPortDesc,
               controlWidth: 220,
-              control: DsTextField(
-                initialValue: '${proxy.port}',
-                enabled: manual,
-                placeholder: t.settings.proxyPort,
-                keyboardType: TextInputType.number,
-                onChanged: (value) {
-                  final port = int.tryParse(value.trim());
-                  // A half-typed or emptied field is an edit on its way
-                  // somewhere, not a wrong port: the complaint only names an
-                  // out-of-range number, and it clears while typing so it
-                  // cannot outlive the entry that earned it.
-                  if (port == null) {
-                    if (_portError != null) setState(() => _portError = null);
-                    return;
-                  }
-                  if (port < 1 || port > 65535) {
-                    setState(() => _portError = t.settings.proxyPortInvalid);
-                    return;
-                  }
-                  if (_portError != null) setState(() => _portError = null);
-                  unawaited(controller.setPort(port));
-                },
-                semanticLabel: t.settings.proxyPort,
-              ),
+              control: tv
+                  ? TvInputField(
+                      controller: _port,
+                      enabled: manual,
+                      placeholder: t.settings.proxyPort,
+                      keyboardType: TextInputType.number,
+                      onChanged: (value) {
+                        final port = int.tryParse(value.trim());
+                        // A half-typed or emptied field is an edit on its way
+                        // somewhere, not a wrong port: the complaint only names an
+                        // out-of-range number, and it clears while typing so it
+                        // cannot outlive the entry that earned it.
+                        if (port == null) {
+                          if (_portError != null) setState(() => _portError = null);
+                          return;
+                        }
+                        if (port < 1 || port > 65535) {
+                          setState(() => _portError = t.settings.proxyPortInvalid);
+                          return;
+                        }
+                        if (_portError != null) setState(() => _portError = null);
+                        unawaited(controller.setPort(port));
+                      },
+                      semanticLabel: t.settings.proxyPort,
+                    )
+                  : DsTextField(
+                      controller: _port,
+                      enabled: manual,
+                      placeholder: t.settings.proxyPort,
+                      keyboardType: TextInputType.number,
+                      onChanged: (value) {
+                        final port = int.tryParse(value.trim());
+                        // A half-typed or emptied field is an edit on its way
+                        // somewhere, not a wrong port: the complaint only names an
+                        // out-of-range number, and it clears while typing so it
+                        // cannot outlive the entry that earned it.
+                        if (port == null) {
+                          if (_portError != null) setState(() => _portError = null);
+                          return;
+                        }
+                        if (port < 1 || port > 65535) {
+                          setState(() => _portError = t.settings.proxyPortInvalid);
+                          return;
+                        }
+                        if (_portError != null) setState(() => _portError = null);
+                        unawaited(controller.setPort(port));
+                      },
+                      semanticLabel: t.settings.proxyPort,
+                    ),
             ),
             SettingsConfigRow(
               leading: const DsIcon(DsIcons.user),
               title: t.settings.proxyUsername,
               description: t.settings.proxyUsernameDesc,
               controlWidth: 220,
-              control: DsTextField(
-                initialValue: proxy.username,
-                clearable: true,
-                enabled: manual,
-                placeholder: t.settings.proxyUsername,
-                onChanged: (value) => unawaited(controller.setUsername(value)),
-                semanticLabel: t.settings.proxyUsername,
-              ),
+              control: tv
+                  ? TvInputField(
+                      controller: _username,
+                      clearable: true,
+                      enabled: manual,
+                      placeholder: t.settings.proxyUsername,
+                      onChanged: (value) => unawaited(controller.setUsername(value)),
+                      semanticLabel: t.settings.proxyUsername,
+                    )
+                  : DsTextField(
+                      controller: _username,
+                      clearable: true,
+                      enabled: manual,
+                      placeholder: t.settings.proxyUsername,
+                      onChanged: (value) => unawaited(controller.setUsername(value)),
+                      semanticLabel: t.settings.proxyUsername,
+                    ),
             ),
             SettingsConfigRow(
               leading: const DsIcon(DsIcons.key),
@@ -193,17 +258,29 @@ final class NetworkPaneState extends ConsumerState<NetworkPane> {
               controlWidth: 220,
               // The stored secret is never put into this field: from here on it
               // is write-only, and typing is what replaces it.
-              control: DsTextField(
-                obscureText: true,
-                revealable: true,
-                enabled: manual,
-                placeholder: passwordSaved ? t.settings.proxyPasswordReplace : t.settings.proxyPassword,
-                onChanged: (value) {
-                  if (value.isEmpty) return;
-                  unawaited(controller.setPassword(value));
-                },
-                semanticLabel: t.settings.proxyPassword,
-              ),
+              control: tv
+                  ? TvInputField(
+                      obscure: true,
+                      revealable: true,
+                      enabled: manual,
+                      placeholder: passwordSaved ? t.settings.proxyPasswordReplace : t.settings.proxyPassword,
+                      onChanged: (value) {
+                        if (value.isEmpty) return;
+                        unawaited(controller.setPassword(value));
+                      },
+                      semanticLabel: t.settings.proxyPassword,
+                    )
+                  : DsTextField(
+                      obscureText: true,
+                      revealable: true,
+                      enabled: manual,
+                      placeholder: passwordSaved ? t.settings.proxyPasswordReplace : t.settings.proxyPassword,
+                      onChanged: (value) {
+                        if (value.isEmpty) return;
+                        unawaited(controller.setPassword(value));
+                      },
+                      semanticLabel: t.settings.proxyPassword,
+                    ),
             ),
             if (passwordSaved)
               DsListRow(

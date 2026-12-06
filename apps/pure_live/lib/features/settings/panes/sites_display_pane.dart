@@ -376,6 +376,7 @@ final class SitesDisplayPaneState extends ConsumerState<SitesDisplayPane> {
   /// greys out when the row already sits where it would move.
   Widget _orderButton(BuildContext context, DsIconData icon, String label, bool enabled, VoidCallback onPressed) {
     return DsTooltip(
+      excludeFromSemantics: true,
       message: label,
       child: DsButton.icon(
         variant: DsButtonVariant.secondary,

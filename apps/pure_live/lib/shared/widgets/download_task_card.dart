@@ -118,6 +118,7 @@ Widget downloadRowVerb(
   // The row's ⋯ and the group head's ⋯ both hover-label (semanticLabel only
   // reaches a screen reader), and so does every verb glyph beside them.
   Widget icon(String label, DsIconData glyph, VoidCallback? onPressed) => DsTooltip(
+    excludeFromSemantics: true,
     message: label,
     child: DsButton.icon(
       variant: DsButtonVariant.secondary,
@@ -510,6 +511,7 @@ final class DownloadGroupHead extends StatelessWidget {
             align: DsAlign.end,
             items: menuItems,
             builder: (context, anchor, _) => DsTooltip(
+              excludeFromSemantics: true,
               message: menuSemanticLabel,
               child: DsButton.icon(
                 variant: DsButtonVariant.secondary,

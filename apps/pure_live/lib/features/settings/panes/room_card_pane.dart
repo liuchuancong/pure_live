@@ -107,6 +107,7 @@ final class _RoomCardPreviewPageState extends ConsumerState<RoomCardPreviewPage>
       // One action over the whole set, so it rides the bar's top-right
       // rather than the list of switches, and asks before it acts.
       barTrailing: DsTooltip(
+        excludeFromSemantics: true,
         message: t.settings.roomCardResetCurrent,
         child: DsButton.icon(
           variant: DsButtonVariant.ghost,

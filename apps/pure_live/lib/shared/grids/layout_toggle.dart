@@ -20,6 +20,7 @@ final class LayoutToggle extends ConsumerWidget {
     final t = context.t;
     final layout = ref.watch(browseLayoutProvider);
     return DsTooltip(
+      excludeFromSemantics: true,
       message: t.common.layout,
       child: DsSegmentedControl<CardLayout>(
         value: layout,

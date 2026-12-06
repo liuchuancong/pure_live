@@ -73,6 +73,9 @@ final class InlineFilterBar extends StatelessWidget {
           ),
           DsTooltip(
             message: t.common.inlineFilterClear,
+            // The tip reads as the verb's name and the button already
+            // says it — no second thing to hear.
+            excludeFromSemantics: true,
             child: DsButton.icon(
               variant: DsButtonVariant.ghost,
               size: DsSize.sm,

@@ -137,7 +137,9 @@ final class MediaBarButton extends StatelessWidget {
         );
       },
     );
-    final named = tooltip ? DsTooltip(message: label, child: button) : button;
+    // The tip names the verb the pressable already announces — no second
+    // thing to hear.
+    final named = tooltip ? DsTooltip(message: label, excludeFromSemantics: true, child: button) : button;
     return named;
   }
 }

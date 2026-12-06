@@ -507,6 +507,7 @@ final class _AppShellState extends ConsumerState<AppShell> {
         searchFieldWidth >= _kToolbarSearchMinWidth;
 
     Widget searchButton() => DsTooltip(
+      excludeFromSemantics: true,
       message: t.navigation.search,
       child: DsButton.icon(
         variant: DsButtonVariant.secondary,

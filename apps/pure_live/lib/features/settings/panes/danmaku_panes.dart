@@ -320,6 +320,7 @@ final class _DanmakuStyleSettingsState extends ConsumerState<DanmakuStyleSetting
                 ),
               ),
               DsTooltip(
+                excludeFromSemantics: true,
                 message: t.settings.styleReset,
                 child: DsButton(
                   variant: DsButtonVariant.secondary,

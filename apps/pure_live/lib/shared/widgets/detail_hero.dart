@@ -52,7 +52,14 @@ final class DetailHeroBackdrop extends StatelessWidget {
                       ),
                       child: Transform.scale(
                         scale: 1.4,
-                        child: Image(image: coverImage!, fit: BoxFit.cover),
+                        // A stale signed cover URL must not splatter a
+                        // broken-image face behind the frost; the surface
+                        // tint under this layer is the fallback backdrop.
+                        child: Image(
+                          image: coverImage!,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const SizedBox.expand(),
+                        ),
                       ),
                     ),
                   ),

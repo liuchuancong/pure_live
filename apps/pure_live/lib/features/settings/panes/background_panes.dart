@@ -8,6 +8,7 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
+import 'package:live_platform/live_platform.dart' show FormFactor;
 import 'package:path/path.dart' as p;
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/pages/wallpaper_download_manager.dart';
@@ -16,6 +17,7 @@ import 'package:pure_live/features/settings/surface/settings_navigation.dart' sh
 import 'package:pure_live/features/settings/surface/settings_sections.dart';
 import 'package:pure_live/features/settings/surface/settings_widgets.dart' show SettingsChoiceRow, SettingsConfigRow;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/shared/shared.dart';
 
 /// Opens a background source page: desktop switches the settings pane in
@@ -1299,12 +1301,22 @@ final class _BackgroundDevicePaneState extends ConsumerState<BackgroundDevicePan
                   spacing: DsSpace.s8,
                   children: [
                     Expanded(
-                      child: DsTextField(
-                        controller: controller,
-                        placeholder: t.settings.backgroundAddressHint,
-                        semanticLabel: addressLabel,
-                        onSubmitted: (_) => onSubmit(),
-                      ),
+                      // The TV box takes the edit step, like the settings
+                      // dialogs' rows: a live field would eat the remote's
+                      // arrows and many boxes never raise a soft keyboard.
+                      child: ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv
+                          ? TvInputField(
+                              controller: controller,
+                              placeholder: t.settings.backgroundAddressHint,
+                              semanticLabel: addressLabel,
+                              onSubmitted: (_) => onSubmit(),
+                            )
+                          : DsTextField(
+                              controller: controller,
+                              placeholder: t.settings.backgroundAddressHint,
+                              semanticLabel: addressLabel,
+                              onSubmitted: (_) => onSubmit(),
+                            ),
                     ),
                     DsButton(onPressed: busy ? null : onSubmit, child: Text(t.settings.backgroundPreviewMedia)),
                   ],

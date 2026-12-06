@@ -118,6 +118,8 @@ final class _SettingsPreviewPageState extends State<SettingsPreviewPage> {
   /// the panel stands open.
   Widget _panelToggle(BuildContext context) => DsTooltip(
     message: context.t.settings.backgroundPreviewSettingsTitle,
+    // The tip reads as the verb's name and the button already says it.
+    excludeFromSemantics: true,
     child: DsButton.icon(
       variant: DsButtonVariant.ghost,
       onPressed: () => setState(() => _settingsOpen = !_settingsOpen),
@@ -294,6 +296,9 @@ final class SettingsPreviewTitleBar extends StatelessWidget {
                 constraints.maxWidth < LiveWindow.toolbar || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
             final back = DsTooltip(
               message: t.common.back,
+              // The tip reads as the verb's name and the button already
+              // says it — no second thing to hear.
+              excludeFromSemantics: true,
               child: DsButton.icon(
                 variant: DsButtonVariant.ghost,
                 onPressed: onBack,
@@ -447,6 +452,9 @@ final class SettingsPreviewCircleButton extends StatelessWidget {
     // pager), and an icon-only button owes a hover name like any other.
     return DsTooltip(
       message: semanticLabel,
+      // The tip reads as the verb's name and the pressable already says
+      // it — no second thing to hear.
+      excludeFromSemantics: true,
       child: DsPressable(
         semanticLabel: semanticLabel,
         onPressed: onPressed,

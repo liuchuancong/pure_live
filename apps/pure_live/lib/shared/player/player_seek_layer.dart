@@ -179,6 +179,7 @@ final class PlayerSeekLayer extends StatelessWidget {
         const PlayerLiveBadge(),
         if (onBackToLive != null && backToLiveLabel != null)
           DsTooltip(
+            excludeFromSemantics: true,
             message: backToLiveLabel!,
             child: DsPressable(
               semanticLabel: backToLiveLabel,

@@ -239,6 +239,7 @@ final class _StorageFoldersSectionState extends ConsumerState<StorageFoldersSect
                   runSpacing: DsSpace.s4,
                   children: [
                     DsTooltip(
+                      excludeFromSemantics: true,
                       message: t.settings.storageFolderCopyPath,
                       child: DsButton.icon(
                         variant: DsButtonVariant.ghost,
@@ -267,6 +268,7 @@ final class _StorageFoldersSectionState extends ConsumerState<StorageFoldersSect
                   leading: DsIcon(folder.icon),
                   title: Text(_label(t, folder)),
                   description: DsTooltip(
+                    excludeFromSemantics: true,
                     message: directory,
                     child: Text(directory, maxLines: 1, overflow: TextOverflow.ellipsis),
                   ),
@@ -304,6 +306,7 @@ final class _StorageFoldersSectionState extends ConsumerState<StorageFoldersSect
                 child: Text(folders.data.path, maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
               trailing: DsTooltip(
+                excludeFromSemantics: true,
                 message: t.settings.storageFolderCopyPath,
                 child: DsButton.icon(
                   variant: DsButtonVariant.ghost,
@@ -526,6 +529,7 @@ final class CachePaneState extends ConsumerState<CachePane> {
                   child: DsProgressBar(value: fraction, semanticLabel: t.settings.cacheSize),
                 ),
                 trailing: DsTooltip(
+                  excludeFromSemantics: true,
                   message: t.settings.cacheRefresh,
                   child: DsButton.icon(
                     variant: DsButtonVariant.ghost,
@@ -564,6 +568,7 @@ final class CachePaneState extends ConsumerState<CachePane> {
                 leading: const DsIcon(DsIcons.image),
                 title: Text(t.settings.cacheCategoryBreakdown),
                 trailing: DsTooltip(
+                  excludeFromSemantics: true,
                   message: t.settings.cacheCategoryBreakdown,
                   child: DsButton.icon(
                     variant: DsButtonVariant.ghost,
@@ -706,10 +711,12 @@ final class CachePaneState extends ConsumerState<CachePane> {
               leading: const DsIcon(DsIcons.folderOpen),
               title: Text(t.settings.storageFolderCache),
               description: DsTooltip(
+                excludeFromSemantics: true,
                 message: folders.liveCache.path,
                 child: Text(folders.liveCache.path, maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
               trailing: DsTooltip(
+                excludeFromSemantics: true,
                 message: t.settings.storageFolderCopyPath,
                 child: DsButton.icon(
                   variant: DsButtonVariant.ghost,

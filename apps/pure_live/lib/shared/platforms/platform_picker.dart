@@ -58,6 +58,7 @@ final class PlatformWallButton extends StatelessWidget {
     // rides outside the button — DsButton renders no hover hint of its own —
     // so the icon-only chevron names itself on hover like the refresh twin.
     return DsTooltip(
+      excludeFromSemantics: true,
       message: context.t.common.switchPlatform,
       child: DsButton.icon(
         variant: DsButtonVariant.secondary,

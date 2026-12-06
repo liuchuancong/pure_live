@@ -4,9 +4,11 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter, TextInputType;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:live_platform/live_platform.dart' show FormFactor;
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/surface/settings_widgets.dart' show SettingsConfigRow;
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 
 /// The automatic-shutdown section of the General pane: the switch and the
@@ -143,15 +145,30 @@ final class _AutoShutdownDurationDialogState extends ConsumerState<_AutoShutdown
             spacing: DsSpace.s4,
             children: [
               Text(t.settings.autoShutdownCustom, style: theme.typography.small.copyWith(color: colors.textMuted)),
-              DsTextField(
-                controller: _minutes,
-                semanticLabel: t.settings.autoShutdownCustom,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                onChanged: (_) {
-                  if (_error != null) setState(() => _error = null);
-                },
-              ),
+              // A TV box may never raise a soft keyboard and a live field eats
+              // the remote's arrows: the minutes go through the TV field's
+              // edit step (the asmr dialog's minutes row takes the same
+              // branch).
+              if (ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv)
+                TvInputField(
+                  controller: _minutes,
+                  semanticLabel: t.settings.autoShutdownCustom,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  onChanged: (_) {
+                    if (_error != null) setState(() => _error = null);
+                  },
+                )
+              else
+                DsTextField(
+                  controller: _minutes,
+                  semanticLabel: t.settings.autoShutdownCustom,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  onChanged: (_) {
+                    if (_error != null) setState(() => _error = null);
+                  },
+                ),
             ],
           ),
           Text(

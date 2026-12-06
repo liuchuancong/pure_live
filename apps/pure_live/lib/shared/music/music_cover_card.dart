@@ -132,9 +132,12 @@ final class MusicCoverCard extends StatelessWidget {
       onPressed: onOpen,
       semanticLabel: title,
       builder: (context, states, _) {
-        final hovered = states.contains(WidgetState.hovered);
+        // Keyboard or remote focus lights the ring like hover does: the
+        // card draws nothing of its own for focus, and a landing here
+        // would otherwise be invisible.
+        final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
         final motion = DsTheme.motionOf(context);
-        final showDisc = (hovered || playing) && onPlay != null;
+        final showDisc = (lit || playing) && onPlay != null;
         return Container(
           decoration: DsBoxDecoration(
             color: playing ? colors.accentTint : colors.surface,
@@ -143,7 +146,7 @@ final class MusicCoverCard extends StatelessWidget {
               DsShadow.innerRing(
                 playing
                     ? colors.accent.withValues(alpha: 0.45)
-                    : hovered
+                    : lit
                     ? colors.accent.withValues(alpha: 0.40)
                     : colors.border,
               ),

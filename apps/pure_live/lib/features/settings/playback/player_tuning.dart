@@ -273,6 +273,13 @@ List<String> playerScaleOptions(TargetPlatform platform) => switch (platform) {
 String effectivePlayerScale(String value, TargetPlatform platform) =>
     playerScaleOptions(platform).contains(value) ? value : 'bilinear';
 
+/// The codec set in use on [platform]. A pick restored from another
+/// platform's backup may name a set this build's chooser does not offer
+/// (Android ships three sets, the desktop five); `all` is used instead of
+/// sending the unreviewed list to mpv and leaving the row reading empty.
+String effectivePlayerHwdecCodecs(String value, TargetPlatform platform) =>
+    playerHwdecCodecOptions(platform).contains(value) ? value : 'all';
+
 const List<String> playerDeinterlaceOptions = ['auto', 'no', 'yes'];
 
 /// The deinterlace mode in use. The reference keeps only these three values;
@@ -512,7 +519,10 @@ PlayerTuning _decodeTuning(String? raw) {
       interpolation: read('interpolation', kDefaultPlayerTuning.interpolation)!,
       scale: effectivePlayerScale(read('scale', kDefaultPlayerTuning.scale)!, defaultTargetPlatform),
       deinterlace: normalizePlayerDeinterlace(read('deinterlace', kDefaultPlayerTuning.deinterlace)!),
-      hwdecCodecs: read('hwdecCodecs', kDefaultPlayerTuning.hwdecCodecs)!,
+      hwdecCodecs: effectivePlayerHwdecCodecs(
+        read('hwdecCodecs', kDefaultPlayerTuning.hwdecCodecs)!,
+        defaultTargetPlatform,
+      ),
       audioExclusive: read('audioExclusive', kDefaultPlayerTuning.audioExclusive)!,
       forceDestroy: read('forceDestroy', kDefaultPlayerTuning.forceDestroy)!,
       preset: presetHere ? storedPreset : PlayerPresetId.balanced,

@@ -353,6 +353,7 @@ final class _PresetSwatch extends StatelessWidget {
     final colors = DsTheme.colorsOf(context);
     final hex = ThemePersistence.encodeSeedColor(color);
     return DsTooltip(
+      excludeFromSemantics: true,
       message: hex,
       child: DsPressable(
         onPressed: onPressed,

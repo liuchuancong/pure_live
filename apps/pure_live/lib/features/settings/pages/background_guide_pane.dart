@@ -52,6 +52,12 @@ final class _BackgroundGuidePaneState extends ConsumerState<BackgroundGuidePane>
         // danger, and a neutral line reads as plain information.
         showDsToast(context: context, title: context.t.settings.backgroundGuideOpenFailed, status: DsStatus.danger);
       }
+    } on Object {
+      // The channel maps its known platform failures to a -1 answer; any
+      // other throw takes the same spoken failure instead of the zone.
+      if (mounted) {
+        showDsToast(context: context, title: context.t.settings.backgroundGuideOpenFailed, status: DsStatus.danger);
+      }
     } finally {
       if (mounted) {
         setState(() => _opening = null);

@@ -1049,6 +1049,7 @@ final class _WallpaperPreviewPageState extends ConsumerState<WallpaperPreviewPag
                         children: [
                           if (widget.subject.downloadable)
                             DsTooltip(
+                              excludeFromSemantics: true,
                               message: t.settings.downloadAction,
                               child: DsButton.icon(
                                 variant: DsButtonVariant.secondary,
@@ -1095,6 +1096,7 @@ final class _WallpaperPreviewPageState extends ConsumerState<WallpaperPreviewPag
   /// the viewer picks what to keep. A preview opened from the manager is
   /// already there, so the way in goes with the download action.
   Widget _managerButton(Translations t) => DsTooltip(
+    excludeFromSemantics: true,
     message: t.settings.downloadManagerTitle,
     child: DsButton.icon(
       variant: DsButtonVariant.tinted,
@@ -1128,6 +1130,7 @@ final class _WallpaperPreviewPageState extends ConsumerState<WallpaperPreviewPag
             children: [
               _barTrailing(t),
               DsTooltip(
+                excludeFromSemantics: true,
                 message: t.settings.backgroundPreviewSettingsTitle,
                 child: DsButton.icon(
                   variant: DsButtonVariant.ghost,
@@ -1335,7 +1338,15 @@ final class _WallpaperPreviewPageState extends ConsumerState<WallpaperPreviewPag
         key: ValueKey('shot-${_shotIndex >= 0 && _shotIndex < _shotDigests.length ? _shotDigests[_shotIndex] : ''}'),
         maxScale: 8,
         child: SizedBox.expand(
-          child: Image(image: MemoryImage(bytes), fit: _fit, gaplessPlayback: true),
+          // A source that lied about its bytes must not blank the stage with
+          // a thrown decode — the catalogue branch's own fallback face.
+          child: Image(
+            image: MemoryImage(bytes),
+            fit: _fit,
+            gaplessPlayback: true,
+            errorBuilder: (context, error, stackTrace) =>
+                Center(child: DsIcon(DsIcons.imageOff, size: 28, color: DsTheme.colorsOf(context).textSubtle)),
+          ),
         ),
       );
     }

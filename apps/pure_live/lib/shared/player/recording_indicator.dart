@@ -205,7 +205,9 @@ final class _RecordingIndicatorState extends State<RecordingIndicator> with Sing
       onPressed: onStop,
     );
     // A dot with no name yet would turn the tooltip into an empty bubble;
-    // let the unnamed press stand bare until a caller names it.
-    return label == null ? pressable : DsTooltip(message: label, child: pressable);
+    // let the unnamed press stand bare until a caller names it. The tip
+    // names the verb the pressable already announces — no second thing
+    // to hear.
+    return label == null ? pressable : DsTooltip(message: label, excludeFromSemantics: true, child: pressable);
   }
 }

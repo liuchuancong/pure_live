@@ -99,6 +99,15 @@ final class ChromeIconButton extends StatelessWidget {
     );
     final message = tooltip;
     if (message == null) return button;
-    return DsTooltip(message: message, shortcut: shortcut, side: tooltipSide, child: button);
+    // Every caller names the tip with the same words the pressable
+    // announces — the tip reads as the verb's name, not a second thing
+    // to hear.
+    return DsTooltip(
+      message: message,
+      shortcut: shortcut,
+      side: tooltipSide,
+      excludeFromSemantics: true,
+      child: button,
+    );
   }
 }

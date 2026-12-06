@@ -70,6 +70,7 @@ final class WindowTitleBar extends ConsumerWidget {
                 _SidebarToggleButton(expanded: expanded, onPressed: onToggleSidebar),
                 if (trail) ...[
                   DsTooltip(
+                    excludeFromSemantics: true,
                     message: t.common.back,
                     side: DsSide.bottom,
                     child: WindowCaptionButton(
@@ -81,6 +82,7 @@ final class WindowTitleBar extends ConsumerWidget {
                     ),
                   ),
                   DsTooltip(
+                    excludeFromSemantics: true,
                     message: t.common.forward,
                     side: DsSide.bottom,
                     child: WindowCaptionButton(
@@ -239,6 +241,7 @@ final class _SidebarToggleButton extends ConsumerWidget {
     final t = context.t;
     final mac = DsTheme.of(context).platform == TargetPlatform.macOS;
     return DsTooltip(
+      excludeFromSemantics: true,
       message: t.common.toggleSidebar,
       shortcut: mac ? '⌘B' : 'Ctrl+B',
       side: DsSide.bottom,

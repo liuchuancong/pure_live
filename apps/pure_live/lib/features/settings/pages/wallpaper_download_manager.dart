@@ -294,6 +294,7 @@ final class _WallpaperDownloadDetail extends ConsumerWidget {
                   leading: DsIcon(icon, size: 18, color: colors.textSubtle),
                   title: Text(label),
                   description: DsTooltip(
+                    excludeFromSemantics: true,
                     message: value,
                     child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis),
                   ),
@@ -597,6 +598,7 @@ final class _WallpaperDownloadsPaneState extends ConsumerState<WallpaperDownload
                   leading: const DsIcon(DsIcons.folderOpen),
                   title: Text('${t.settings.downloadManagerOpenFolder} · $label'),
                   description: DsTooltip(
+                    excludeFromSemantics: true,
                     message: directory,
                     child: Text(directory, maxLines: 1, overflow: TextOverflow.ellipsis),
                   ),
@@ -859,6 +861,7 @@ final class _WallpaperDownloadsPaneState extends ConsumerState<WallpaperDownload
       style: theme.typography.caption.copyWith(color: colors.textMuted),
     );
     final settingsButton = DsTooltip(
+      excludeFromSemantics: true,
       message: t.settings.downloadSettings,
       child: DsButton.icon(
         variant: DsButtonVariant.secondary,
@@ -1064,6 +1067,7 @@ final class _WallpaperDownloadsPaneState extends ConsumerState<WallpaperDownload
     final quiet = task.phase == WallpaperDownloadPhase.running || task.phase == WallpaperDownloadPhase.done;
     if (compact) {
       return DsTooltip(
+        excludeFromSemantics: true,
         message: label,
         child: DsButton.icon(
           variant: quiet ? DsButtonVariant.secondary : DsButtonVariant.primary,
@@ -1093,6 +1097,7 @@ final class _WallpaperDownloadsPaneState extends ConsumerState<WallpaperDownload
       items: _rowMenu(context, task),
       builder: (context, controller, _) => compact
           ? DsTooltip(
+              excludeFromSemantics: true,
               message: t.common.more,
               child: DsButton.icon(
                 variant: DsButtonVariant.secondary,
@@ -1357,8 +1362,17 @@ final class _KindChip extends StatelessWidget {
 /// platform's file manager. [failedTitle] replaces the failure toast's text
 /// when the page's own wording says it better.
 Future<void> openDownloadedPath(BuildContext context, String path, {String? failedTitle}) async {
-  final result = await OpenFile.open(path);
-  if (result.type != ResultType.done && context.mounted) {
+  // A platform with no handler throws from the channel instead of
+  // answering a non-done result; the catch lands in the same failure
+  // toast, so the fire-and-forget callers never leak into the zone.
+  var failed = false;
+  try {
+    final result = await OpenFile.open(path);
+    failed = result.type != ResultType.done;
+  } on Object {
+    failed = true;
+  }
+  if (failed && context.mounted) {
     showDsToast(context: context, title: failedTitle ?? context.t.settings.downloadOpenFailed, status: DsStatus.danger);
   }
 }
