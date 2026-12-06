@@ -104,6 +104,10 @@ final class VodFollowingController extends Notifier<VodFollowingState> {
         state = (seasons: const [], nextPage: 1, hasMore: false, loading: false, loaded: true, error: null);
         return;
       }
+      // The account read above can outlive the controller (the build watch
+      // rebuilds it on a sign-in flip); the guest branch checks, so must the
+      // login branch before its own ref.read.
+      if (!ref.mounted || generation != _generation) return;
       final answer = await ref.read(vodClientProvider).followingSeasons(mid: mid, type: type, page: page);
       if (!ref.mounted || generation != _generation) return;
       _failedPage = null;
@@ -228,6 +232,10 @@ final class VodDynamicsController extends Notifier<VodDynamicsState> {
         state = (items: const [], offset: null, hasMore: false, loading: false, loaded: true, error: null);
         return;
       }
+      // The account read above can outlive the controller (the build watch
+      // rebuilds it on a sign-in flip); the guest branch checks, so must the
+      // login branch before its own ref.read.
+      if (!ref.mounted || generation != _generation) return;
       final page = await ref.read(vodClientProvider).dynamics(offset: offset);
       if (!ref.mounted || generation != _generation) return;
       _failedOffset = null;

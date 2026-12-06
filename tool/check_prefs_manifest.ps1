@@ -83,6 +83,12 @@ foreach ($file in $dartFiles) {
     foreach ($match in [regex]::Matches($text, "final\s+(\w+Provider)\s*=")) {
         $providerFiles[$match.Groups[1].Value] = $file.FullName.Substring($Root.Length + 1).Replace("\", "/")
     }
+    # The typed family shape puts the name on its own line between the type
+    # and the assignment; the `final`-anchored scan above reads only the type
+    # and the provider drops out of the map, surfacing as a stale entry.
+    foreach ($match in [regex]::Matches($text, "(?m)^\s*(\w+Provider)\s*=\s*$")) {
+        $providerFiles[$match.Groups[1].Value] = $file.FullName.Substring($Root.Length + 1).Replace("\", "/")
+    }
 }
 $globalConsts = @{}
 foreach ($entry in $constValues.GetEnumerator()) {
@@ -318,11 +324,22 @@ foreach ($file in $dartFiles) {
     # caches, so a change underneath it has to rebuild it.
     foreach ($match in [regex]::Matches($text, "final\s+(\w+Provider)\s*=\s*(?:Async)?NotifierProvider\s*<\s*(\w+)\s*,")) {
         $class = $match.Groups[2].Value
+        # A controller body may be sealed (`final class`) or open (`base class`);
+        # missing either half leaves that controller's reads unprobed.
         $start = $text.IndexOf("final class $class")
+        if ($start -lt 0) {
+            $start = $text.IndexOf("base class $class")
+        }
         if ($start -lt 0) {
             continue
         }
-        $next = $text.IndexOf("`nfinal class ", $start + 1)
+        $finalNext = $text.IndexOf("`nfinal class ", $start + 1)
+        $baseNext = $text.IndexOf("`nbase class ", $start + 1)
+        $next = switch ($true) {
+            ($finalNext -lt 0) { $baseNext; break }
+            ($baseNext -lt 0) { $finalNext; break }
+            default { [Math]::Min($finalNext, $baseNext) }
+        }
         $length = $(if ($next -lt 0) { $text.Length - $start } else { $next - $start })
         $bodyText = $text.Substring($start, $length)
         $readsPrefs = $bodyText -match "StoragePrefs"
@@ -422,6 +439,10 @@ $refreshAllowed = @{
     "areasSiteProvider"      = "the areas page's picked site is navigation state, not a synced setting."
     "searchSiteIdProvider"   = "the search page's picked site is navigation state, not a synced setting."
     "windowSizeProvider"     = "the controller is the window's own size tracker, armed once at boot; a restored size lands on the next start."
+    "vodDownloadsProvider"   = "the queue owns live transfers, so an invalidate here cuts running downloads mid-transfer; its own key has no writer but the queue, and it hears its settings through its own ref.listen — the music queue's own exemption."
+    "huyaDownloadsProvider"  = "the queue owns live transfers and its own key has no writer but the queue; it reads no settings, so a restore has nothing to hand it."
+    "hongguoDownloadsProvider" = "the queue owns live transfers and its own key has no writer but the queue; it hears its settings through its own ref.listen."
+    "wallpaperDownloadsProvider" = "the queue owns live transfers and its own key is device-local with no writer but the queue; a restore never changes what it reads."
 }
 
 foreach ($provider in ($prefsProviders.Keys | Sort-Object)) {

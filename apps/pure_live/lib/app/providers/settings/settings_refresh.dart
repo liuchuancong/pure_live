@@ -1,7 +1,6 @@
 import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderOrFamily;
-import 'package:pure_live/app/background/library/wallpaper_download_queue.dart' show wallpaperDownloadsProvider;
 import 'package:pure_live/app/background/settings/background_settings.dart' show backgroundSettingsProvider;
 import 'package:pure_live/app/providers/boot/storage_providers.dart' show storageFolderOverridesProvider;
 import 'package:pure_live/app/providers/browse/browse_settings_providers.dart'
@@ -32,9 +31,8 @@ import 'package:pure_live/features/backup/backup.dart';
 import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/modules/hongguo/controller/hongguo_card_settings.dart' show hongguoCardSettingsProvider;
 import 'package:pure_live/modules/hongguo/hongguo.dart';
-import 'package:pure_live/modules/huya/controller/huya_downloads.dart' show huyaDownloadsProvider;
 import 'package:pure_live/modules/huya/controller/huya_video.dart'
-    show huyaFollowedUploadersProvider, huyaSearchHistoryProvider;
+    show huyaFollowedUploadersProvider, huyaSearchHistoryProvider, huyaVideoColumnWidthProvider;
 import 'package:pure_live/modules/huya/huya.dart' show huyaBatchProvider;
 import 'package:pure_live/modules/iptv/iptv.dart';
 import 'package:pure_live/modules/live/areas/controllers/areas_controller.dart' show areaLayoutProvider;
@@ -176,9 +174,16 @@ final List<ProviderOrFamily> kSettingsProviders = [
   // sources' swaps, the equaliser and its presets, the player's mode and
   // surface choices, the open API and the sync server), the danmaku save
   // formats, the areas page's layout and the two stations' card designs and
-  // download queues. Each reads a pref once and has to rebuild when a restore
-  // or another window writes it. The music queue itself stays alive: it listens
-  // to its concurrency setting and owns live transfers.
+  // download settings. Each reads a pref once and has to rebuild when a
+  // restore or another window writes it.
+  //
+  // The download queues themselves stay out — vod, huya, hongguo, wallpaper,
+  // like the music queue: they own live transfers, so an invalidate here cuts
+  // running downloads mid-transfer, and the only writer of a queue's own key
+  // is the queue (those keys stay out of the backup document for the same
+  // reason). Each queue hears the settings it follows through its own
+  // ref.listen — vod and hongguo subscribe to their retry and retry-delay
+  // settings; huya and the wallpaper queue read no settings at all.
   musicSourceSwapsProvider,
   musicEqProvider,
   musicCustomPresetsProvider,
@@ -197,25 +202,22 @@ final List<ProviderOrFamily> kSettingsProviders = [
   areaLayoutProvider,
   hongguoCardSettingsProvider,
   vodCardSettingsProvider,
-  wallpaperDownloadsProvider,
   vodDownloadSettingsProvider,
-  vodDownloadsProvider,
   hongguoDownloadQualityProvider,
   hongguoDownloadRetryProvider,
   hongguoDownloadRetryDelayProvider,
   hongguoDownloadSettingsProvider,
-  hongguoDownloadsProvider,
   vodDownloadQualityProvider,
   vodDownloadRetryProvider,
   vodDownloadRetryDelayProvider,
   vodDownloadDanmakuProvider,
   // The stations' own prefs readers this pass had left out: the huya video's
-  // column choice and download shelf, the live search's picked surface, the
-  // vod app session, the vod search words and the seasons' checkpoints.
+  // column choice, the live search's picked surface, the vod app session,
+  // the vod search words and the seasons' checkpoints.
   huyaBatchProvider,
-  huyaDownloadsProvider,
   huyaFollowedUploadersProvider,
   huyaSearchHistoryProvider,
+  huyaVideoColumnWidthProvider,
   musicLibraryMutationSinkProvider,
   searchProvider,
   vodAppSessionProvider,

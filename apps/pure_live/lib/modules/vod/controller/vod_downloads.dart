@@ -489,10 +489,13 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
     }
     _enqueuing.add(id);
     try {
+      // The folder row is known before the ask: the network answer can
+      // outlive this controller (a rebuild mid-flight), and a ref.read after
+      // that wait would turn a lost race into a "Bad state" verdict.
+      final directory = ref.read(appPathsProvider).videos;
       final info = bvid.isNotEmpty
           ? await ref.read(vodClientProvider).downloadPart(bvid: bvid, cid: cid, qn: qn)
           : await ref.read(vodClientProvider).pgcDownloadPart(episodeId: epId, cid: cid, qn: qn);
-      final directory = ref.read(appPathsProvider).videos;
       // The station's video folder is made here, not trusted to boot: the
       // folder row can point at a path that does not exist yet, and a missing
       // directory would fail the first write deep inside the sink instead of

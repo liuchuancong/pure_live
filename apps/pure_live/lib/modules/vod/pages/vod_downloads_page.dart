@@ -410,6 +410,7 @@ final class _VodDownloadsPaneState extends ConsumerState<VodDownloadsPane> {
               description: t.player.downloadDanmakuDesc,
               control: DsSwitch(
                 value: danmaku,
+                semanticLabel: t.player.downloadDanmaku,
                 onChanged: (value) => ref.read(vodDownloadDanmakuProvider.notifier).set(value: value),
               ),
             ),
