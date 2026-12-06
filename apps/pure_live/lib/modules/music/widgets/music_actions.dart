@@ -414,6 +414,7 @@ final class _ToggleSourceDialogState extends ConsumerState<_ToggleSourceDialog> 
                         selected: _picked?.id == candidate.id && _picked?.sourceId == candidate.sourceId,
                         onPressed: () => setState(() => _picked = candidate),
                         trailing: DsTooltip(
+                          excludeFromSemantics: true,
                           message: t.player.play,
                           child: DsButton.icon(
                             variant: DsButtonVariant.secondary,

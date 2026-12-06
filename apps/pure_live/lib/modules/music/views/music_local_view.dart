@@ -306,6 +306,7 @@ final class MusicLocalViewState extends ConsumerState<MusicLocalView> {
                       ),
                       if (!isDownloadRoot)
                         DsTooltip(
+                          excludeFromSemantics: true,
                           message: t.music.localRemoveFolder,
                           child: DsButton.icon(
                             variant: DsButtonVariant.ghost,

@@ -605,6 +605,7 @@ final class MusicSongRow extends ConsumerWidget {
                                   // same words the screen-reader labels do,
                                   // the now-playing bar's heart included.
                                   DsTooltip(
+                                    excludeFromSemantics: true,
                                     message: favourite ? t.music.unfavourite : t.music.favourite,
                                     child: DsButton.icon(
                                       variant: DsButtonVariant.ghost,
@@ -620,6 +621,7 @@ final class MusicSongRow extends ConsumerWidget {
                                   ),
                                   if (onRemove case final remove?)
                                     DsTooltip(
+                                      excludeFromSemantics: true,
                                       message: t.music.removeSong,
                                       child: DsButton.icon(
                                         variant: DsButtonVariant.ghost,
@@ -704,6 +706,7 @@ final class MusicSongRow extends ConsumerWidget {
         ),
       ],
       builder: (context, controller, _) => DsTooltip(
+        excludeFromSemantics: true,
         message: t.music.moreActions,
         child: DsButton.icon(
           variant: DsButtonVariant.ghost,

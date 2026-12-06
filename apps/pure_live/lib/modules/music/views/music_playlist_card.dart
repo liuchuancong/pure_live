@@ -460,6 +460,7 @@ final class MusicCardMenuButton extends StatelessWidget {
       semanticLabel: semanticLabel,
       items: items,
       builder: (context, controller, _) => DsTooltip(
+        excludeFromSemantics: true,
         message: semanticLabel,
         child: DsButton.icon(
           onPressed: controller.toggle,

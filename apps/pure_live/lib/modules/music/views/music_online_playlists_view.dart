@@ -109,6 +109,7 @@ final class MusicDetailBackRow extends StatelessWidget {
           spacing: DsSpace.s8,
           children: [
             DsTooltip(
+              excludeFromSemantics: true,
               message: t.common.back,
               child: DsButton.icon(
                 variant: DsButtonVariant.ghost,
@@ -450,7 +451,7 @@ final class MusicOnlinePlaylistBrowseState extends ConsumerState<MusicOnlinePlay
                       // The wall's scroll offset rides the route's storage like
                       // the sibling lists, so a detail round-trip reopens in
                       // place.
-                      key: const PageStorageKey('music-online-plaza'),
+                      key: PageStorageKey('music-online-plaza-$effectiveTag-$order'),
                       items: items,
                       isLoading: loading,
                       // A hole in the wall (a failed middle page) also stops

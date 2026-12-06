@@ -47,6 +47,7 @@ final class MusicBrowseHeader extends StatelessWidget {
         spacing: DsSpace.s4,
         children: [
           DsTooltip(
+            excludeFromSemantics: true,
             message: t.common.back,
             child: DsButton.icon(
               variant: DsButtonVariant.ghost,
@@ -98,6 +99,7 @@ final class MusicToolAction extends StatelessWidget {
       // The compact glyph drops the label the wide state shows, so the hover
       // tooltip carries the same words.
       return DsTooltip(
+        excludeFromSemantics: true,
         message: label,
         child: DsButton.icon(
           variant: DsButtonVariant.secondary,

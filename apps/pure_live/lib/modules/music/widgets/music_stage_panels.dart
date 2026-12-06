@@ -183,6 +183,7 @@ final class _RecentPanel extends ConsumerWidget {
                       // noise until a hover names it — and a destructive
                       // verb most of all.
                       DsTooltip(
+                        excludeFromSemantics: true,
                         message: t.music.clearRecent,
                         child: DsButton.icon(
                           variant: DsButtonVariant.ghost,

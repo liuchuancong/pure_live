@@ -267,6 +267,7 @@ final class _MusicPlayerPageState extends ConsumerState<MusicPlayerPage> {
             children: [
               glassPill(
                 DsTooltip(
+                  excludeFromSemantics: true,
                   message: t.common.close,
                   child: DsButton.icon(
                     variant: DsButtonVariant.ghost,
@@ -294,6 +295,7 @@ final class _MusicPlayerPageState extends ConsumerState<MusicPlayerPage> {
                   children: [
                     const _PlayerMenu(),
                     DsTooltip(
+                      excludeFromSemantics: true,
                       message: fullscreen ? t.player.fullscreenOff : t.player.fullscreen,
                       child: DsButton.icon(
                         variant: DsButtonVariant.ghost,
@@ -854,6 +856,7 @@ final class _PlayerMenuState extends ConsumerState<_PlayerMenu> {
         ],
       ],
       builder: (context, controller, _) => DsTooltip(
+        excludeFromSemantics: true,
         message: t.music.moreActions,
         child: DsButton.icon(
           variant: DsButtonVariant.secondary,

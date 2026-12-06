@@ -73,6 +73,7 @@ final class MusicLyricQuickSettings extends ConsumerWidget {
             spacing: DsSpace.s4,
             children: [
               DsTooltip(
+                excludeFromSemantics: true,
                 message: t.music.lyricFontSmaller,
                 child: DsButton.icon(
                   variant: DsButtonVariant.ghost,
@@ -87,6 +88,7 @@ final class MusicLyricQuickSettings extends ConsumerWidget {
                 style: theme.typography.numeric(theme.typography.caption.copyWith(color: colors.textMuted)),
               ),
               DsTooltip(
+                excludeFromSemantics: true,
                 message: t.music.lyricFontLarger,
                 child: DsButton.icon(
                   variant: DsButtonVariant.ghost,

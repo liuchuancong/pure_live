@@ -2277,6 +2277,10 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get syncStatusFailed => 'Failed';
 	@override String get syncStatusIdle => 'Not connected';
 	@override String get syncStatusHint => 'Connect to pull the server\'s lists and push local changes back.';
+	@override String syncAuthorized({required Object name}) => 'Authorized by the server (${name})';
+	@override String get syncErrorNotSyncService => 'Not an lx-music sync server';
+	@override String get syncErrorNotConnected => 'Not connected to the sync server';
+	@override String get syncErrorPortBusy => 'The port is taken or unavailable';
 	@override String get syncErrorAuth => 'Authentication failed';
 	@override String get syncErrorConnect => 'Could not reach the sync server';
 	@override String get syncErrorClosed => 'Sync connection closed';
@@ -2403,6 +2407,7 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get eqQuickTitle => 'Quick effects';
 	@override String get queueLocate => 'Locate the playing song';
 	@override String get queueLocateHidden => 'The playing song is hidden by the filter';
+	@override String get queueLocateOffscreen => 'The playing song is off the loaded queue screen';
 	@override String get queueSaveAsPlaylist => 'Save as playlist';
 	@override String queueSaveAsPlaylistDesc({required int count}) => 'Shelve these ${count} queued songs as a new local playlist.';
 	@override String queueSavedAsPlaylist({required Object name, required int count}) => 'Saved “${name}” (${count} songs)';
@@ -7650,6 +7655,10 @@ extension on TranslationsEn {
 			'music.syncStatusFailed' => 'Failed',
 			'music.syncStatusIdle' => 'Not connected',
 			'music.syncStatusHint' => 'Connect to pull the server\'s lists and push local changes back.',
+			'music.syncAuthorized' => ({required Object name}) => 'Authorized by the server (${name})',
+			'music.syncErrorNotSyncService' => 'Not an lx-music sync server',
+			'music.syncErrorNotConnected' => 'Not connected to the sync server',
+			'music.syncErrorPortBusy' => 'The port is taken or unavailable',
 			'music.syncErrorAuth' => 'Authentication failed',
 			'music.syncErrorConnect' => 'Could not reach the sync server',
 			'music.syncErrorClosed' => 'Sync connection closed',
@@ -7776,6 +7785,7 @@ extension on TranslationsEn {
 			'music.eqQuickTitle' => 'Quick effects',
 			'music.queueLocate' => 'Locate the playing song',
 			'music.queueLocateHidden' => 'The playing song is hidden by the filter',
+			'music.queueLocateOffscreen' => 'The playing song is off the loaded queue screen',
 			'music.queueSaveAsPlaylist' => 'Save as playlist',
 			'music.queueSaveAsPlaylistDesc' => ({required int count}) => 'Shelve these ${count} queued songs as a new local playlist.',
 			'music.queueSavedAsPlaylist' => ({required Object name, required int count}) => 'Saved “${name}” (${count} songs)',
@@ -7956,13 +7966,13 @@ extension on TranslationsEn {
 			'recorder.warningStaleProcessing' => 'The last join/transcode did not finish; check the task folder',
 			'recorder.warningDiskLow' => 'Free space ran low and the recording stopped; the segments are kept',
 			'recorder.warningCanceled' => 'Post-processing was cancelled; the recording files are kept',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.cancelProcessing' => 'Cancel processing',
 			'recorder.cancelProcessingRequested' => 'Cancelling post-processing…',
 			'recorder.retryJoin' => 'Re-join segments',
 			'recorder.retryJoinStarted' => 'Re-joining this recording',
 			'recorder.retryJoinBusy' => 'That take is recording or processing already',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.retryJoinGone' => 'This recording\'s folder cannot be found',
 			'recorder.retryJoinNothing' => 'No joinable segments left in that folder — it may already be merged',
 			'recorder.retryJoinFailed' => ({required Object error}) => 'Could not start the merge: ${error}',
@@ -8470,13 +8480,13 @@ extension on TranslationsEn {
 			'search.webView2Download' => 'Download WebView2',
 			'search.webVersion' => 'Open web version',
 			'search.webVersionTitle' => 'No in-app list here',
+			_ => null,
+		} ?? switch (path) {
 			'search.webVersionDescription' => 'Open the platform\'s web version in the app to see its rooms.',
 			'search.coverageShortLiveOnly' => 'Finds live rooms only',
 			'search.coverageShortLiveAndOffline' => 'Finds live rooms and some offline ones',
 			'search.coverageShortChannelLookup' => 'Channel id or link only',
 			'search.coverageShortRoomLookup' => 'Room id or live link only',
-			_ => null,
-		} ?? switch (path) {
 			'search.coverageShortShowcase' => 'A nickname filter over the current showcase',
 			'search.coverageShortLocal' => 'Searches imported channels',
 			'search.coverageShortUnavailable' => 'Search is unavailable',
@@ -8984,13 +8994,13 @@ extension on TranslationsEn {
 			'settings.cacheCategoryIcon' => 'Icons',
 			'settings.cacheCategoryEmote' => 'Emotes and badges',
 			'settings.cacheCategoryAlbum' => 'Album art',
+			_ => null,
+		} ?? switch (path) {
 			'settings.cacheCategoryWallpaper' => 'Wallpapers',
 			'settings.cacheCategoryPreview' => 'Previews and search thumbnails',
 			'settings.cacheCategoryOther' => 'Other',
 			'settings.cacheImagesSection' => 'Image cache',
 			'settings.cacheDiskEnabled' => 'Cache images on disk',
-			_ => null,
-		} ?? switch (path) {
 			'settings.cacheDiskEnabledDesc' => 'Off, images stay in memory only.',
 			'settings.cacheFreshness' => 'Freshness',
 			'settings.cacheFreshnessDesc' => 'Refreshes favour new covers; data saved.',
@@ -9498,13 +9508,13 @@ extension on TranslationsEn {
 			'settings.downloadLoadingMore' => 'Loading more…',
 			'settings.downloadSettings' => 'Download settings',
 			'settings.downloadDetailPreview' => 'Open the preview',
+			_ => null,
+		} ?? switch (path) {
 			'settings.downloadInfoPath' => 'Save path',
 			'settings.downloadInfoSize' => 'File size',
 			'settings.downloadInfoTime' => 'Download time',
 			'settings.downloadSelectedCount' => ({required Object count}) => '${count} selected',
 			'settings.downloadDeleteSelected' => ({required Object count}) => 'Delete selected (${count})',
-			_ => null,
-		} ?? switch (path) {
 			'settings.downloadDeleteAll' => 'Delete all',
 			'settings.downloadPause' => 'Pause',
 			'settings.downloadResume' => 'Resume',
@@ -10012,13 +10022,13 @@ extension on TranslationsEn {
 			'shield.similarityEnabled' => 'Similar danmaku filter',
 			'shield.similarityEnabledDescription' => 'Hides near-duplicates posted moments apart.',
 			'shield.similarityThreshold' => 'Similarity threshold',
+			_ => null,
+		} ?? switch (path) {
 			'shield.similarityThresholdDescription' => 'Higher is stricter.',
 			'shield.similarityCacheDuration' => 'Cache duration',
 			'shield.similarityCacheDurationDescription' => 'No repeats within this window.',
 			'shield.similarityMaxCacheSize' => 'Maximum cache size',
 			'shield.similarityMaxCacheSizeDescription' => 'Caps the cache memory.',
-			_ => null,
-		} ?? switch (path) {
 			'shield.similaritySeconds' => ({required Object seconds}) => '${seconds} seconds',
 			'shield.repeatTitle' => 'Repeated danmaku filter',
 			'shield.repeatEnabled' => 'Collapse repeats',

@@ -790,6 +790,7 @@ final class MusicSourcesPane extends ConsumerWidget {
                             unawaited(ref.read(musicSourcesProvider.notifier).setEnabled(source.id, enabled: value)),
                       ),
                       DsTooltip(
+                        excludeFromSemantics: true,
                         message: t.music.sourceDelete,
                         child: DsButton.icon(
                           variant: DsButtonVariant.secondary,
@@ -1358,7 +1359,12 @@ final class _MusicLyricPaneState extends ConsumerState<MusicLyricPane> {
                 children: [
                   Expanded(
                     child: DsSlider(
-                      value: settings.lyricOffsetMs.toDouble(),
+                      // The stored offset clamps wider (±60000, hand-edited
+                      // prefs included) than this slider speaks (±2000);
+                      // feeding the raw value trips the slider's range
+                      // assertion — the desktop-lyric sliders above clamp at
+                      // the feed the same way.
+                      value: settings.lyricOffsetMs.toDouble().clamp(-2000.0, 2000.0),
                       min: -2000,
                       max: 2000,
                       divisions: 40,
@@ -1368,6 +1374,7 @@ final class _MusicLyricPaneState extends ConsumerState<MusicLyricPane> {
                     ),
                   ),
                   DsTooltip(
+                    excludeFromSemantics: true,
                     message: t.music.lyricOffsetReset,
                     child: DsButton.icon(
                       variant: DsButtonVariant.ghost,
@@ -2746,6 +2753,7 @@ final class MusicSyncPane extends ConsumerWidget {
                             ),
                           ),
                           DsTooltip(
+                            excludeFromSemantics: true,
                             message: t.music.syncRemoveDevice,
                             child: DsButton.icon(
                               variant: DsButtonVariant.ghost,
@@ -2839,6 +2847,7 @@ final class MusicSyncPane extends ConsumerWidget {
                             ),
                           ),
                           DsTooltip(
+                            excludeFromSemantics: true,
                             message: t.music.syncRemoveHost,
                             child: DsButton.icon(
                               variant: DsButtonVariant.ghost,

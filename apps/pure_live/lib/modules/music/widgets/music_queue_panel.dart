@@ -277,6 +277,7 @@ final class MusicQueuePanelState extends ConsumerState<MusicQueuePanel> {
             // Three bare glyphs read as noise until a hover names them; the
             // tooltips speak the same words the screen-reader labels carry.
             DsTooltip(
+              excludeFromSemantics: true,
               message: t.music.queueLocate,
               child: DsButton.icon(
                 variant: DsButtonVariant.ghost,
@@ -287,6 +288,7 @@ final class MusicQueuePanelState extends ConsumerState<MusicQueuePanel> {
               ),
             ),
             DsTooltip(
+              excludeFromSemantics: true,
               message: t.music.queueSaveAsPlaylist,
               child: DsButton.icon(
                 variant: DsButtonVariant.ghost,
@@ -297,6 +299,7 @@ final class MusicQueuePanelState extends ConsumerState<MusicQueuePanel> {
               ),
             ),
             DsTooltip(
+              excludeFromSemantics: true,
               message: t.music.queueCleanup,
               child: DsMenuAnchor(
                 semanticLabel: t.music.queueCleanup,
@@ -561,14 +564,23 @@ final class MusicQueuePanelState extends ConsumerState<MusicQueuePanel> {
   /// press says so instead of doing nothing.
   void _revealPlaying() {
     final keyContext = _playingKey.currentContext;
-    if (keyContext == null) {
-      if (mounted && _query.trim().isNotEmpty) {
-        showDsToast(context: context, title: context.t.music.queueLocateHidden, status: DsStatus.warning);
-      }
+    if (keyContext != null) {
+      if (!mounted) return;
+      Scrollable.ensureVisible(keyContext, alignment: 0.3, duration: const Duration(milliseconds: 120));
       return;
     }
+    // Nothing mounted to walk to: a filter hiding the playing row, or a row
+    // scrolled out of the built list (ensureVisible only reaches mounted
+    // rows — a long queue scrolled deep lands here). Both say so rather than
+    // take a silent press; nothing on air stays quiet, there is no row.
     if (!mounted) return;
-    Scrollable.ensureVisible(keyContext, alignment: 0.3, duration: const Duration(milliseconds: 120));
+    if (ref.read(musicPlayerProvider).index < 0) return;
+    final filtered = _query.trim().isNotEmpty;
+    showDsToast(
+      context: context,
+      title: filtered ? context.t.music.queueLocateHidden : context.t.music.queueLocateOffscreen,
+      status: DsStatus.warning,
+    );
   }
 
   /// Measures which of the queue's local files still exist, once per set of

@@ -202,6 +202,7 @@ final class _MusicLyricPreviewState extends ConsumerState<MusicLyricPreview> wit
               child: Text(t.music.lyricPreviewHint, style: theme.typography.caption.copyWith(color: colors.textSubtle)),
             ),
             DsTooltip(
+              excludeFromSemantics: true,
               message: _playing ? t.player.pause : t.player.play,
               child: DsButton.icon(
                 variant: DsButtonVariant.ghost,
@@ -468,6 +469,7 @@ final class _MusicDesktopLyricPreviewState extends ConsumerState<MusicDesktopLyr
               ),
             ),
             DsTooltip(
+              excludeFromSemantics: true,
               message: _lightWallpaper ? t.settings.themeModeDark : t.settings.themeModeLight,
               child: DsButton.icon(
                 variant: DsButtonVariant.ghost,

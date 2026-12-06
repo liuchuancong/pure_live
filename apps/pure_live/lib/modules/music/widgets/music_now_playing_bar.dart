@@ -13,7 +13,7 @@ import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/modules/music/controller/library/music_library.dart';
 import 'package:pure_live/modules/music/controller/playback/music_playback.dart';
 import 'package:pure_live/modules/music/controller/playback/music_playback_settings.dart'
-    show MusicQuality, musicPlaybackSettingsProvider;
+    show musicPlaybackSettingsProvider;
 import 'package:pure_live/modules/music/widgets/music_actions.dart' show listenPlaybackErrors;
 import 'package:pure_live/modules/music/widgets/music_eq_quick_sheet.dart';
 import 'package:pure_live/modules/music/widgets/music_lyric_quick_settings.dart';
@@ -329,6 +329,7 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
     final playback = ref.watch(musicPlaybackSettingsProvider);
 
     Widget favouriteButton() => DsTooltip(
+      excludeFromSemantics: true,
       // A bare glyph reads as noise until a hover names it — the queue
       // panel's tool row's rule; the tooltip speaks the label's words.
       message: loved ? t.music.unfavourite : t.music.favourite,
@@ -342,6 +343,7 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
     );
     // The song's comments, where its platform has them.
     Widget commentsButton() => DsTooltip(
+      excludeFromSemantics: true,
       message: t.music.comments,
       child: DsButton.icon(
         variant: DsButtonVariant.ghost,
@@ -356,6 +358,7 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
     // The name says what opens: the quick sheet, not the centre — the
     // overflow menu's own 音效中心 entry goes to that deeper page.
     Widget effectsButton() => DsTooltip(
+      excludeFromSemantics: true,
       message: t.music.eqQuickTitle,
       child: DsButton.icon(
         variant: DsButtonVariant.ghost,
@@ -378,6 +381,7 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
           ),
       ],
       builder: (context, menu, _) => DsTooltip(
+        excludeFromSemantics: true,
         message: t.music.audioOutput,
         child: DsButton.icon(
           variant: DsButtonVariant.ghost,
@@ -399,6 +403,7 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
       child: Text('${state.queueLength}', style: theme.typography.caption),
     );
     Widget lyricsButton() => DsTooltip(
+      excludeFromSemantics: true,
       message: t.music.lyricDisplay,
       child: DsButton.icon(
         variant: DsButtonVariant.ghost,
@@ -441,17 +446,10 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
         child: Text(playerRateLabel(state.rate), style: theme.typography.caption),
       ),
     );
-    // The quality menu's items, shared by the pill on wide bars and the
-    // overflow's submenu on narrow ones — one list, so both surfaces offer
-    // the same steps with the same marks.
-    List<Widget> qualityMenuItems() => [
-      for (final quality in MusicQuality.values)
-        DsMenuItem(
-          label: Text(quality.label(t)),
-          checked: playback.quality == quality,
-          onPressed: () => unawaited(ref.read(musicPlaybackSettingsProvider.notifier).setQuality(quality)),
-        ),
-    ];
+    // The quality menu's items, drawn by the pill on wide bars and this
+    // overflow's submenu on narrow ones from the one shared builder
+    // ([musicQualityMenuItems]) — the same steps with the same marks.
+    List<Widget> qualityMenuItems() => musicQualityMenuItems(context, ref);
     // The sleep submenu's items, shared by the overflow menu — the same
     // spans, the same marks the chip's own sheet draws.
     List<Widget> sleepMenuItems() => [
@@ -498,7 +496,10 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
             semanticLabel: t.music.openPlayer,
             onPressed: () => unawaited(context.push(RouteNames.musicPlayer)),
             builder: (context, states, _) {
-              final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.pressed);
+              final lit =
+                  states.contains(WidgetState.hovered) ||
+                  states.contains(WidgetState.focused) ||
+                  states.contains(WidgetState.pressed);
               return Container(
                 padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: DsSpace.s6),
                 decoration: BoxDecoration(
@@ -556,6 +557,7 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
         // like the rest of the bar's icon-only buttons.
         if (regular)
           DsTooltip(
+            excludeFromSemantics: true,
             message: musicPlayModeLabel(t, state.mode),
             child: DsButton.icon(
               variant: DsButtonVariant.ghost,
@@ -567,6 +569,7 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
           ),
         if (withPrevious)
           DsTooltip(
+            excludeFromSemantics: true,
             message: t.music.previous,
             child: DsButton.icon(
               variant: DsButtonVariant.ghost,
@@ -578,6 +581,7 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
           ),
         _PlayPill(playing: state.playing, compact: !regular, onPressed: () => unawaited(controller.toggle())),
         DsTooltip(
+          excludeFromSemantics: true,
           message: t.music.next,
           child: DsButton.icon(
             variant: DsButtonVariant.ghost,
@@ -709,6 +713,7 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
         ),
       ],
       builder: (context, menu, _) => DsTooltip(
+        excludeFromSemantics: true,
         message: t.common.more,
         child: DsButton.icon(
           variant: DsButtonVariant.ghost,
@@ -732,6 +737,7 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
         if (expanded) lyricsButton(),
         if (expanded) ...[
           DsTooltip(
+            excludeFromSemantics: true,
             message: state.muted ? t.player.unmute : t.player.mute,
             child: DsButton.icon(
               variant: DsButtonVariant.ghost,
@@ -923,6 +929,7 @@ final class _PlayPill extends StatelessWidget {
     final side = compact ? 44.0 : 48.0;
     final label = playing ? t.player.pause : t.player.play;
     return DsTooltip(
+      excludeFromSemantics: true,
       message: label,
       child: DsPressable(
         semanticLabel: label,

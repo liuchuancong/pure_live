@@ -404,6 +404,7 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
                           showChevron: true,
                           onPressed: () => runHistory(query),
                           trailing: DsTooltip(
+                            excludeFromSemantics: true,
                             message: t.music.searchHistoryRemove,
                             child: DsButton.icon(
                               variant: DsButtonVariant.secondary,
@@ -458,7 +459,7 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
               resultsHead(),
               Expanded(
                 child: ListView.builder(
-                  key: const PageStorageKey('music-search-results'),
+                  key: PageStorageKey('music-search-${state.query}'),
                   // The table shares the head's page gutter (the bare rows'
                   // own s12 sits inside it) and keeps a bottom the glass
                   // bar can clear — the module's two fixed tab pages set
@@ -502,7 +503,7 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
                   resultsHead(),
                   Expanded(
                     child: ListView.builder(
-                      key: const PageStorageKey('music-search-results'),
+                      key: PageStorageKey('music-search-${state.query}'),
                       // Same gutter-and-bottom form as the narrow results
                       // table — the paged wide one keeps the head's edge.
                       padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
@@ -806,7 +807,7 @@ final class _SonglistResultsState extends ConsumerState<_SonglistResults> {
             // The grid's own scroll survives the tab flip under this key —
             // the walk to page 3 lands where it left, not at the top of a
             // rebuilt first page.
-            key: const PageStorageKey('music-songlist-search'),
+            key: PageStorageKey('music-songlist-search-${widget.query}'),
             items: items,
             isLoading: loading,
             // A hole in the wall (a failed middle page) also stops the walk:

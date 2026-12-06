@@ -552,6 +552,7 @@ final class _ChartShelf extends ConsumerWidget {
                         ),
                       ),
                       DsTooltip(
+                        excludeFromSemantics: true,
                         message: t.music.playAll,
                         child: DsButton.icon(
                           variant: DsButtonVariant.secondary,

@@ -610,7 +610,16 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
             onPressed: () => Navigator.of(context).pop(),
             child: Text(t.common.cancel),
           ),
-          DsButton(onPressed: () => Navigator.of(context).pop(field.text), child: Text(t.common.confirm)),
+          // An empty answer reads as a dismissed dialog (below), so the
+          // confirm reflects it: an empty field shows a dead button instead
+          // of a silent no-op — the rename dialog's gate in this same file.
+          ListenableBuilder(
+            listenable: field,
+            builder: (context, _) => DsButton(
+              onPressed: field.text.trim().isEmpty ? null : () => Navigator.of(context).pop(field.text),
+              child: Text(t.common.confirm),
+            ),
+          ),
         ],
       ),
     );
@@ -925,6 +934,7 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
               // Hover names the menu trigger like its bar-side siblings do;
               // the screen-reader label is already on the anchor.
               DsTooltip(
+                excludeFromSemantics: true,
                 message: t.music.moreActions,
                 child: DsMenuAnchor(
                   semanticLabel: t.music.moreActions,

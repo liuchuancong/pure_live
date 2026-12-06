@@ -6485,6 +6485,18 @@ class Translations$music$zh_CN {
 	/// zh-CN: '连接后拉取服务端歌单并推送本地改动。'
 	String get syncStatusHint => '连接后拉取服务端歌单并推送本地改动。';
 
+	/// zh-CN: '已获得服务器授权（{name}）'
+	String syncAuthorized({required Object name}) => '已获得服务器授权（${name}）';
+
+	/// zh-CN: '不是 lx-music 同步服务'
+	String get syncErrorNotSyncService => '不是 lx-music 同步服务';
+
+	/// zh-CN: '未连接到同步服务'
+	String get syncErrorNotConnected => '未连接到同步服务';
+
+	/// zh-CN: '端口被占用或不可用'
+	String get syncErrorPortBusy => '端口被占用或不可用';
+
 	/// zh-CN: '认证失败'
 	String get syncErrorAuth => '认证失败';
 
@@ -6862,6 +6874,9 @@ class Translations$music$zh_CN {
 
 	/// zh-CN: '播放中的歌曲被筛选隐藏了'
 	String get queueLocateHidden => '播放中的歌曲被筛选隐藏了';
+
+	/// zh-CN: '播放中的歌曲不在已加载的队列画面里'
+	String get queueLocateOffscreen => '播放中的歌曲不在已加载的队列画面里';
 
 	/// zh-CN: '存为歌单'
 	String get queueSaveAsPlaylist => '存为歌单';
@@ -17781,6 +17796,10 @@ extension on Translations {
 			'music.syncStatusFailed' => '连接失败',
 			'music.syncStatusIdle' => '未连接',
 			'music.syncStatusHint' => '连接后拉取服务端歌单并推送本地改动。',
+			'music.syncAuthorized' => ({required Object name}) => '已获得服务器授权（${name}）',
+			'music.syncErrorNotSyncService' => '不是 lx-music 同步服务',
+			'music.syncErrorNotConnected' => '未连接到同步服务',
+			'music.syncErrorPortBusy' => '端口被占用或不可用',
 			'music.syncErrorAuth' => '认证失败',
 			'music.syncErrorConnect' => '同步服务连接失败',
 			'music.syncErrorClosed' => '同步连接已关闭',
@@ -17907,6 +17926,7 @@ extension on Translations {
 			'music.eqQuickTitle' => '音效快控',
 			'music.queueLocate' => '定位当前播放',
 			'music.queueLocateHidden' => '播放中的歌曲被筛选隐藏了',
+			'music.queueLocateOffscreen' => '播放中的歌曲不在已加载的队列画面里',
 			'music.queueSaveAsPlaylist' => '存为歌单',
 			'music.queueSaveAsPlaylistDesc' => ({required int count}) => '把当前队列的 ${count} 首歌保存为一个新的本地歌单。',
 			'music.queueSavedAsPlaylist' => ({required Object name, required int count}) => '已保存「${name}」（${count} 首）',
@@ -18087,13 +18107,13 @@ extension on Translations {
 			'recorder.warningFinalizeFailed' => '收尾处理失败，录制文件已保留',
 			'recorder.warningStaleProcessing' => '上次合并/转码未完成，请检查任务目录',
 			'recorder.warningDiskLow' => '磁盘余量不足，已停止录制；分段已保留',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.warningCanceled' => '已取消处理，录制文件已保留',
 			'recorder.cancelProcessing' => '取消处理',
 			'recorder.cancelProcessingRequested' => '正在取消处理…',
 			'recorder.retryJoin' => '重新合并',
 			'recorder.retryJoinStarted' => '正在重新合并这个录像',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.retryJoinBusy' => '这个录像正在录制或处理中',
 			'recorder.retryJoinGone' => '找不到这个录像的目录',
 			'recorder.retryJoinNothing' => '目录里没有可合并的分段（可能已经合并过了）',
@@ -18601,13 +18621,13 @@ extension on Translations {
 			'search.webView2Download' => '下载 WebView2',
 			'search.webVersion' => '打开网页版',
 			'search.webVersionTitle' => '这里没有内置列表',
+			_ => null,
+		} ?? switch (path) {
 			'search.webVersionDescription' => '可以在应用内打开该平台的网页版查看直播间。',
 			'search.coverageShortLiveOnly' => '只能搜到正在直播的房间',
 			'search.coverageShortLiveAndOffline' => '能搜到直播中和部分未开播的房间',
 			'search.coverageShortChannelLookup' => '只能用频道链接或频道号查找',
 			'search.coverageShortRoomLookup' => '只能用房间号或直播链接查找',
-			_ => null,
-		} ?? switch (path) {
 			'search.coverageShortShowcase' => '只在平台当前推荐的直播里按昵称筛选',
 			'search.coverageShortLocal' => '搜索本机已导入的频道',
 			'search.coverageShortUnavailable' => '暂不支持搜索',
@@ -19115,13 +19135,13 @@ extension on Translations {
 			'settings.cacheCategoryIcon' => '图标',
 			'settings.cacheCategoryEmote' => '表情与徽章',
 			'settings.cacheCategoryAlbum' => '专辑封面',
+			_ => null,
+		} ?? switch (path) {
 			'settings.cacheCategoryWallpaper' => '壁纸与背景',
 			'settings.cacheCategoryPreview' => '预览与搜索缩略图',
 			'settings.cacheCategoryOther' => '其他',
 			'settings.cacheImagesSection' => '图片缓存',
 			'settings.cacheDiskEnabled' => '启用图片磁盘缓存',
-			_ => null,
-		} ?? switch (path) {
 			'settings.cacheDiskEnabledDesc' => '关闭后图片只走内存。',
 			'settings.cacheFreshness' => '缓存策略',
 			'settings.cacheFreshnessDesc' => '更新优先换新封面，省流量。',
@@ -19629,13 +19649,13 @@ extension on Translations {
 			'settings.downloadLoadingMore' => '正在加载更多…',
 			'settings.downloadSettings' => '下载设置',
 			'settings.downloadDetailPreview' => '点击进入预览',
+			_ => null,
+		} ?? switch (path) {
 			'settings.downloadInfoPath' => '保存路径',
 			'settings.downloadInfoSize' => '文件大小',
 			'settings.downloadInfoTime' => '下载时间',
 			'settings.downloadSelectedCount' => ({required Object count}) => '已选 ${count} 项',
 			'settings.downloadDeleteSelected' => ({required Object count}) => '删除所选（${count}）',
-			_ => null,
-		} ?? switch (path) {
 			'settings.downloadDeleteAll' => '全部删除',
 			'settings.downloadPause' => '暂停',
 			'settings.downloadResume' => '继续下载',
@@ -20143,13 +20163,13 @@ extension on Translations {
 			'shield.similarityEnabled' => '相似弹幕过滤',
 			'shield.similarityEnabledDescription' => '过滤短时间内高度相似的弹幕。',
 			'shield.similarityThreshold' => '相似度阈值',
+			_ => null,
+		} ?? switch (path) {
 			'shield.similarityThresholdDescription' => '越高越严格。',
 			'shield.similarityCacheDuration' => '缓存时间',
 			'shield.similarityCacheDurationDescription' => '这段时间内不重复显示。',
 			'shield.similarityMaxCacheSize' => '最大缓存数量',
 			'shield.similarityMaxCacheSizeDescription' => '缓存占用的内存上限。',
-			_ => null,
-		} ?? switch (path) {
 			'shield.similaritySeconds' => ({required Object seconds}) => '${seconds} 秒',
 			'shield.repeatTitle' => '重复弹幕过滤',
 			'shield.repeatEnabled' => '合并重复弹幕',

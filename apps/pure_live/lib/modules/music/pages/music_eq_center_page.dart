@@ -792,6 +792,7 @@ final class _MyPresetsList extends ConsumerWidget {
                             child: Text(t.music.eqUse),
                           ),
                         DsTooltip(
+                          excludeFromSemantics: true,
                           message: t.music.eqRemovePreset,
                           child: DsButton.icon(
                             variant: DsButtonVariant.ghost,
@@ -978,6 +979,7 @@ final class _LoudnessMeterState extends ConsumerState<_LoudnessMeter> {
           name: t.music.eqMeterMomentary,
           idle: _levels == null,
           fraction: momentary,
+          lufs: _levels?.momentary ?? -60,
           accent: colors.accent,
           track: colors.border,
         ),
@@ -986,6 +988,7 @@ final class _LoudnessMeterState extends ConsumerState<_LoudnessMeter> {
           name: t.music.eqMeterShortTerm,
           idle: _levels == null,
           fraction: shortTerm,
+          lufs: _levels?.shortTerm ?? -60,
           accent: colors.accent,
           track: colors.border,
         ),
@@ -1000,6 +1003,7 @@ final class _LoudnessBar extends StatelessWidget {
     required this.name,
     required this.idle,
     required this.fraction,
+    required this.lufs,
     required this.accent,
     required this.track,
   });
@@ -1012,7 +1016,14 @@ final class _LoudnessBar extends StatelessWidget {
   /// No analysis running: an empty bar asserts no figure, where “-60 LUFS”
   /// would read as a measurement the meter never took.
   final bool idle;
+
+  /// The bar's width, clamped to the meter's -60…0 window.
   final double fraction;
+
+  /// The unclamped reading for the figure: a burst over 0 LUFS fills the
+  /// bar and still says its own number — the text never re-derives from
+  /// the clamped fraction, which would pin strong signal at “0 LUFS”.
+  final double lufs;
   final Color accent;
   final Color track;
 
@@ -1056,7 +1067,7 @@ final class _LoudnessBar extends StatelessWidget {
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
-                idle ? '—' : '${(fraction * 60 - 60).round()} LUFS',
+                idle ? '—' : '${lufs.round()} LUFS',
                 maxLines: 1,
                 style: theme.typography.caption.copyWith(color: theme.colors.textMuted),
               ),
@@ -1129,6 +1140,7 @@ final class _EqNodeRow extends ConsumerWidget {
                 ),
               ),
               DsTooltip(
+                excludeFromSemantics: true,
                 message: t.music.eqRemoveNode,
                 child: DsButton.icon(
                   variant: DsButtonVariant.ghost,
