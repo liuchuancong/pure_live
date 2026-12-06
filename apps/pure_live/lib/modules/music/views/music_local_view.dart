@@ -89,9 +89,13 @@ final class MusicLocalViewState extends ConsumerState<MusicLocalView> {
   }
 
   /// The reference's 全选 toggle: with everything picked, the tap clears.
+  /// The comparison reads the rows still on screen — a rescan or a removed
+  /// folder shrinks the list under a held selection, and stale set entries
+  /// must not keep the verb from reading 取消全选 when every visible row is
+  /// already picked.
   void _toggleSelectAll(List<audio.MusicTrack> tracks) {
     setState(() {
-      if (_selected.length == tracks.length) {
+      if (_picked(tracks).length == tracks.length) {
         _selected.clear();
       } else {
         _selected
@@ -153,6 +157,10 @@ final class MusicLocalViewState extends ConsumerState<MusicLocalView> {
     final player = ref.read(musicPlayerProvider.notifier);
     final favourites = ref.watch(musicFavouritesProvider);
     final favouritesController = ref.read(musicFavouritesProvider.notifier);
+    // The picked rows, in list order — the selection set can hold tracks a
+    // rescan or a removed folder already took away, so every gate and count
+    // below reads this, never the set's raw length.
+    final picked = _picked(state.tracks);
     final actions = <Widget>[
       // The escape verb survives an empty library: a selection opened while
       // tracks existed must still be leaveable after the last folder goes.
@@ -205,6 +213,10 @@ final class MusicLocalViewState extends ConsumerState<MusicLocalView> {
             padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s8),
             // The selection's verbs wrap, as the playlist detail's do: the
             // window's floor is 300 px and the row's controls never fit it.
+            // The count and the verb gates read `picked` — the rows still on
+            // screen — because the set keeps tracks that a rescan or a
+            // removed folder already took away, and counting them promises
+            // plays that cannot happen.
             child: Wrap(
               spacing: DsSpace.s8,
               runSpacing: DsSpace.s8,
@@ -219,29 +231,29 @@ final class MusicLocalViewState extends ConsumerState<MusicLocalView> {
                   ],
                 ),
                 Text(
-                  t.music.selectionCount(count: _selected.length),
+                  t.music.selectionCount(count: picked.length),
                   style: theme.typography.caption.copyWith(color: colors.textMuted),
                 ),
                 DsButton(
                   variant: DsButtonVariant.secondary,
                   size: DsSize.sm,
                   onPressed: () => _toggleSelectAll(state.tracks),
-                  child: Text(_selected.length == state.tracks.length ? t.music.selectionClear : t.music.selectionAll),
+                  child: Text(picked.length == state.tracks.length ? t.music.selectionClear : t.music.selectionAll),
                 ),
                 DsButton(
                   variant: DsButtonVariant.secondary,
                   size: DsSize.sm,
                   leading: const DsIcon(DsIcons.play, size: 16),
-                  onPressed: _selected.isEmpty ? null : () => unawaited(_playSelected(state.tracks)),
+                  onPressed: picked.isEmpty ? null : () => unawaited(_playSelected(state.tracks)),
                   child: Text(t.music.playAll),
                 ),
                 DsButton(
                   variant: DsButtonVariant.secondary,
                   size: DsSize.sm,
                   leading: const DsIcon(DsIcons.listMusic, size: 16),
-                  onPressed: _selected.isEmpty
+                  onPressed: picked.isEmpty
                       ? null
-                      : () => unawaited(showAddTracksToPlaylistDialog(context, ref, _picked(state.tracks))),
+                      : () => unawaited(showAddTracksToPlaylistDialog(context, ref, picked)),
                   child: Text(t.music.addToPlaylist),
                 ),
               ],

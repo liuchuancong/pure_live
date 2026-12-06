@@ -325,9 +325,14 @@ final class _CommentsPanelState extends ConsumerState<_CommentsPanel> {
                     mainAxisSize: MainAxisSize.min,
                     spacing: DsSpace.s8,
                     children: [
+                      // Capped so a long engine error cannot push the retry
+                      // out — the lyric panel's own rule for the same kind
+                      // of raw failure line.
                       Text(
                         t.music.commentsFailed(error: state.error!),
                         textAlign: TextAlign.center,
+                        maxLines: 4,
+                        overflow: TextOverflow.ellipsis,
                         style: theme.typography.caption.copyWith(color: colors.danger.text),
                       ),
                       DsButton(

@@ -868,15 +868,20 @@ final class _MusicSourceCatalogSectionState extends ConsumerState<MusicSourceCat
   Future<void> _import(MusicCatalogEntry entry) async {
     if (_inFlight.contains(entry.id)) return;
     setState(() => _inFlight.add(entry.id));
+    // The download's own closures run mid-await — a mirror fallback chain
+    // can outlive the pane (the rail swap rebuilds this section) — so the
+    // two reads are taken now, while the ref is certainly alive. A defunct
+    // read inside them would throw out of the fetch and the import would
+    // die silently under the catch below.
+    final sources = ref.read(musicSourcesProvider.notifier);
+    final mirrors = ref.read(githubMirrorProvider);
     try {
       final script = await fetchCatalogScript(
         entry,
-        (uri) => ref.read(musicSourcesProvider.notifier).fetchScript(uri),
+        sources.fetchScript,
         // The app's GitHub-acceleration setting orders the routes — the
         // chosen mirror first, the raw address as the fallback.
-        routes: (raw) => [
-          for (final candidate in ref.read(githubMirrorProvider).candidates(raw.toString())) Uri.parse(candidate),
-        ],
+        routes: (raw) => [for (final candidate in mirrors.candidates(raw.toString())) Uri.parse(candidate)],
       );
       if (!mounted) return;
       await _runImport(context, ref, () => ref.read(musicSourcesProvider.notifier).importScript(script));
@@ -941,6 +946,11 @@ final class MusicDownloadPane extends ConsumerWidget {
     try {
       final selected = await FilePicker.getDirectoryPath(dialogTitle: t.music.downloadDirectory);
       if (selected == null || selected.trim().isEmpty) return;
+      // Past the picker await the pane's ref may already be defunct (the
+      // same rule the panes above this one spell out); a defunct read would
+      // throw into the catch below and the picked directory would die with
+      // it, unwritten and unannounced.
+      if (!context.mounted) return;
       final saved = await ref.read(storageFolderOverridesProvider.notifier).set(StorageFolder.music, selected);
       if (!context.mounted) return;
       showDsToast(

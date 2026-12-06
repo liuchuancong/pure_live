@@ -11,6 +11,7 @@ import 'package:pure_live/modules/music/controller/library/music_playlists.dart'
 import 'package:pure_live/modules/music/controller/music_source.dart' show musicSourceListProvider, musicSourceProvider;
 import 'package:pure_live/modules/music/controller/sources/music_browse_source.dart' show musicCapabilityOf;
 import 'package:pure_live/modules/music/controller/sources/music_hot_words.dart' show MusicHotWords;
+import 'package:pure_live/modules/music/controller/sources/music_source_failure.dart' show noteMusicSourceSilence;
 import 'package:pure_live/shared/network/failure_text.dart';
 
 /// What the library view holds: the committed query, its songs, where the
@@ -157,14 +158,33 @@ final class MusicSearchController extends Notifier<MusicSearchState> {
 
   /// The reference's 'all' search: every platform answers the same page
   /// concurrently, a refusal counts as an empty answer, and the merged batch
-  /// ranks by how closely `title artist` matches the keyword.
+  /// ranks by how closely `title artist` matches the keyword. One dead site
+  /// must not sink the merged batch — but a network that refused every
+  /// platform is not a "no results": the last refusal rides out of here so
+  /// the search wears its error line, the way the single-source path does,
+  /// and every silenced refusal is noted like a 换源 walk's.
   Future<audio.MusicSourcePage<audio.MusicTrack>> _searchAll(String query, int page) async {
+    final sources = ref.read(musicSourceListProvider);
+    var refusals = 0;
+    Object? lastFailure;
     final answers = await Future.wait([
-      for (final source in ref.read(musicSourceListProvider))
-        source
-            .search(query, page: page)
-            .catchError((Object _) => const audio.MusicSourcePage<audio.MusicTrack>.empty()),
+      for (final source in sources)
+        source.search(query, page: page).catchError((Object error, StackTrace stackTrace) {
+          refusals++;
+          lastFailure = error;
+          noteMusicSourceSilence('${source.id} search all', error, stackTrace);
+          return const audio.MusicSourcePage<audio.MusicTrack>.empty();
+        }),
     ]);
+    final failure = lastFailure;
+    if (refusals == sources.length && failure is Exception) {
+      // Every platform refused: the merged "empty" would read as a miss.
+      // A refusal shaped like an Error — an adapter bug, not a transport
+      // state — stays tolerated: it is already noted above, and the
+      // aggregate's job is what any surviving platform holds, of which
+      // there are none.
+      throw failure;
+    }
     final merged = <audio.MusicTrack>[];
     final seen = <String>{};
     var total = 0;

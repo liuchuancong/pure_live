@@ -772,10 +772,13 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
           if (devices.length > 1) outputButton(),
         ],
         // The sleep timer keeps a standing seat at the sound end: its old
-        // home under the song's name went with the name's second row.
-        // The chip bends here too — the left group's rule — or an armed
-        // timer at the expanded bar's floor pushes the row past its edge.
-        if (expanded) Flexible(child: sleepChip()),
+        // home under the song's name went with the name's second row. The
+        // chip bends here too — the left group's rule — or an armed timer at
+        // the expanded bar's floor pushes the row past its edge. The stage's
+        // bar skips this seat: its left group never gave up the name row, so
+        // the chip still lives there and drawing both ends would read as two
+        // timers.
+        if (expanded && !widget.onStage) Flexible(child: sleepChip()),
         queueButton(),
         if (!expanded)
           moreButton(

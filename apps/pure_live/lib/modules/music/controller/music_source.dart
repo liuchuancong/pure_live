@@ -56,9 +56,10 @@ final musicSourceListProvider = Provider<List<audio.MusicSource>>((ref) {
         if (match == null) continue;
         final payload = await source.resolveLyric(match);
         if (payload != null) return payload;
-      } on Object {
+      } on Object catch (error, stackTrace) {
         // One platform refusing leaves the others; the failure says so in
         // the log the same way a 换源 walk's does.
+        noteMusicSourceSilence('${source.id} lyric walk', error, stackTrace);
         continue;
       }
     }

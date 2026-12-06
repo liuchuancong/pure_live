@@ -44,6 +44,7 @@ import 'package:pure_live/modules/music/controller/settings/music_settings_store
     show readMusicPref, writeMusicPref;
 import 'package:pure_live/modules/music/controller/sources/music_audio_cache.dart'
     show CachedTrackSource, musicAudioCacheBoxProvider;
+import 'package:pure_live/modules/music/controller/sources/music_source_failure.dart' show noteMusicSourceSilence;
 import 'package:pure_live/shared/shared.dart' show AppModule;
 
 /// The preference the last queue is kept under, so 打开时继续播放 has
@@ -1306,17 +1307,23 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
 
   /// Searches every platform for songs matching [keyword], so a viewer can
   /// pick the lyric of the right recording — one platform's index often
-  /// misses the very recording another holds.
+  /// misses the very recording another holds. A refusal still counts as an
+  /// empty answer (the dialog shows what any surviving platform holds), but
+  /// it is noted like a 换源 walk's: a bare `null` is exactly the swallow
+  /// that kept two lyric paths broken without a line on disk.
   Future<List<audio.MusicTrack>> searchLyricCandidates(String keyword) async {
     final query = keyword.trim();
     if (query.isEmpty) return const [];
     final sources = ref.read(musicSourceListProvider);
     final pages = await Future.wait([
       for (final source in sources)
-        source
-            .search(query, pageSize: 12)
-            .then<audio.MusicSourcePage<audio.MusicTrack>?>((page) => page)
-            .catchError((Object _) => null),
+        source.search(query, pageSize: 12).then<audio.MusicSourcePage<audio.MusicTrack>?>((page) => page).catchError((
+          Object error,
+          StackTrace stackTrace,
+        ) {
+          noteMusicSourceSilence('${source.id} lyric candidates', error, stackTrace);
+          return null;
+        }),
     ]);
     final seen = <String>{};
     return [

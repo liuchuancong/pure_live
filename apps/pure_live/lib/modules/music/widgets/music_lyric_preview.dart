@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show Timer, unawaited;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
@@ -38,10 +38,20 @@ final class _MusicLyricPreviewState extends ConsumerState<MusicLyricPreview> wit
   bool _playing = true;
   Object? _docSignature;
 
+  /// The settings pane's host scrolls without unmounting its children, so a
+  /// sample card parked past the viewport would otherwise keep driving the
+  /// frame pipeline at refresh rate for a view nobody sees. A cheap interval
+  /// check — not a per-tick one — owns that gate; half a second is also the
+  /// longest a scrolled-back card waits for its motion to resume.
+  Timer? _visibilityTimer;
+
   @override
   void initState() {
     super.initState();
     _ticker = createTicker(_onTick);
+    _visibilityTimer = Timer.periodic(const Duration(milliseconds: 500), (_) {
+      if (mounted) _syncTicker();
+    });
   }
 
   @override
@@ -51,18 +61,31 @@ final class _MusicLyricPreviewState extends ConsumerState<MusicLyricPreview> wit
   }
 
   /// The reduce-motion setting is dependencies-scoped: the ticker only runs
-  /// while motion is allowed and the sample is playing. A running ticker
-  /// keeps the frame pipeline alive at refresh rate, so an accessibility
-  /// switch must actually stop it, not tick through an unchanged frame.
+  /// while motion is allowed, the sample is playing, and the card is on
+  /// screen. A running ticker keeps the frame pipeline alive at refresh
+  /// rate, so an accessibility switch — or a scroll — must actually stop it,
+  /// not tick through an unchanged frame.
   void _syncTicker() {
     final disableAnim = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    final shouldRun = !disableAnim && _playing;
+    final shouldRun = !disableAnim && _playing && _onScreen;
     if (shouldRun && !_ticker.isActive) {
       _lastTick = Duration.zero;
       _ticker.start();
     } else if (!shouldRun && _ticker.isActive) {
       _ticker.stop();
     }
+  }
+
+  /// Whether the card actually reaches the screen. The scrolled-out child of
+  /// a scroll view stays mounted but its box lands outside the view's
+  /// bounds; clipping ancestors this read misses only delay the stop by
+  /// leaving the sample animating as it does today, never the reverse.
+  bool get _onScreen {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return false;
+    final view = View.of(context);
+    final bounds = Offset.zero & view.physicalSize / view.devicePixelRatio;
+    return (box.localToGlobal(Offset.zero) & box.size).overlaps(bounds);
   }
 
   void _onTick(Duration elapsed) {
@@ -88,6 +111,7 @@ final class _MusicLyricPreviewState extends ConsumerState<MusicLyricPreview> wit
 
   @override
   void dispose() {
+    _visibilityTimer?.cancel();
     _ticker.dispose();
     _controller.dispose();
     super.dispose();
