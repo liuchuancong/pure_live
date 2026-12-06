@@ -40,7 +40,8 @@ import 'package:pure_live/modules/music/controller/playback/eq/music_eq_engine_e
     show musicEqAudioEffects, musicEqPitchRate;
 import 'package:pure_live/modules/music/controller/playback/music_playback_settings.dart'
     show MusicQuality, musicPlaybackSettingsProvider;
-import 'package:pure_live/modules/music/controller/settings/music_settings_store.dart' show writeMusicPref;
+import 'package:pure_live/modules/music/controller/settings/music_settings_store.dart'
+    show readMusicPref, writeMusicPref;
 import 'package:pure_live/modules/music/controller/sources/music_audio_cache.dart'
     show CachedTrackSource, musicAudioCacheBoxProvider;
 import 'package:pure_live/shared/shared.dart' show AppModule;
@@ -464,74 +465,83 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
     ref.listen(musicEqProvider, (_, eq) {
       _applyEq(eq);
     });
-    _states = _audio.stateStream.listen((next) {
-      if (!_isCurrent(generation)) return;
-      state = next;
-      // Queue restoration publishes its first track asynchronously. Waiting
-      // for that real state closes the race with the desktop lyric restore.
-      if (_module == AppModule.music && next.track != null) unawaited(_restoreDesktopLyric());
-      // Every engine path — controls, OS media commands, auto-advance, sleep,
-      // errors and arbiter hushes — meets the same sound-ownership lifecycle.
-      _holdSound(playing: next.playing);
-      _follow(next);
-      _trackProgress(next);
-      _skipDislikedIfNeeded(next);
-      _skipErroredIfNeeded(next);
-      _recordFailedTrack(next);
-      // A rebuilt engine is a new world: the chain, the pitch correction,
-      // the device choice and the session commands were bound to the old
-      // adapter, and a same-track rebuild would otherwise publish nothing.
-      final adapterNow = _engineAdapter;
-      if (!identical(adapterNow, _sessionAdapter)) {
-        _sessionAdapter = adapterNow;
-        _engineSessionBound = false;
-        _sessionTrackKey = null;
-        _eqPending = true;
-        _pitchPending = true;
-        _devicePending = true;
-        _volumePending = true;
-        _ratePending = true;
-      }
-      // The engine handle appears with the first track; a sound effect chosen
-      // before that waited for exactly this moment.
-      if (_eqPending && next.track != null) {
-        _eqPending = false;
-        _applyEq(ref.read(musicEqProvider));
-      }
-      if (_pitchPending && next.track != null) {
-        _pitchPending = false;
-        _applyPitchCorrection(ref.read(musicPlaybackSettingsProvider).preservesPitch);
-      }
-      if (_devicePending && next.track != null) {
-        _devicePending = false;
-        _applyAudioDevice();
-      }
-      if (next.track != null && (_volumePending || _ratePending)) {
-        _volumePending = false;
-        _ratePending = false;
-        unawaited(_applyEnginePrefs());
-      }
-      final pendingSeekKey = _pendingSeekKey;
-      if (next.track != null &&
-          pendingSeekKey != null &&
-          pendingSeekKey == musicTrackKey(next.track!) &&
-          !next.loading &&
-          next.playing &&
-          next.duration > Duration.zero) {
-        _pendingSeekKey = null;
-        _restoredProgressKey = pendingSeekKey;
-        final position = _pendingSeekPosition;
-        _pendingSeekPosition = Duration.zero;
-        unawaited(_safeSeek(position));
-      }
-      _publishEngineSession(next);
-      // Android 13+ hides the media notification without this permission; ask
-      // when the viewer actually starts a song, not on some unrelated page.
-      if (next.playing && !_askedNotifications) {
-        _askedNotifications = true;
-        unawaited(audio.AudioPermissionService().request(audio.AudioPermission.notifications));
-      }
-    });
+    _states = _audio.stateStream.listen(
+      (next) {
+        if (!_isCurrent(generation)) return;
+        state = next;
+        // Queue restoration publishes its first track asynchronously. Waiting
+        // for that real state closes the race with the desktop lyric restore.
+        if (_module == AppModule.music && next.track != null) unawaited(_restoreDesktopLyric());
+        // Every engine path — controls, OS media commands, auto-advance, sleep,
+        // errors and arbiter hushes — meets the same sound-ownership lifecycle.
+        _holdSound(playing: next.playing);
+        _follow(next);
+        _trackProgress(next);
+        _skipDislikedIfNeeded(next);
+        _skipErroredIfNeeded(next);
+        _recordFailedTrack(next);
+        // A rebuilt engine is a new world: the chain, the pitch correction,
+        // the device choice and the session commands were bound to the old
+        // adapter, and a same-track rebuild would otherwise publish nothing.
+        final adapterNow = _engineAdapter;
+        if (!identical(adapterNow, _sessionAdapter)) {
+          _sessionAdapter = adapterNow;
+          _engineSessionBound = false;
+          _sessionTrackKey = null;
+          _eqPending = true;
+          _pitchPending = true;
+          _devicePending = true;
+          _volumePending = true;
+          _ratePending = true;
+        }
+        // The engine handle appears with the first track; a sound effect chosen
+        // before that waited for exactly this moment.
+        if (_eqPending && next.track != null) {
+          _eqPending = false;
+          _applyEq(ref.read(musicEqProvider));
+        }
+        if (_pitchPending && next.track != null) {
+          _pitchPending = false;
+          _applyPitchCorrection(ref.read(musicPlaybackSettingsProvider).preservesPitch);
+        }
+        if (_devicePending && next.track != null) {
+          _devicePending = false;
+          _applyAudioDevice();
+        }
+        if (next.track != null && (_volumePending || _ratePending)) {
+          _volumePending = false;
+          _ratePending = false;
+          unawaited(_applyEnginePrefs());
+        }
+        final pendingSeekKey = _pendingSeekKey;
+        if (next.track != null &&
+            pendingSeekKey != null &&
+            pendingSeekKey == musicTrackKey(next.track!) &&
+            !next.loading &&
+            next.playing &&
+            next.duration > Duration.zero) {
+          _pendingSeekKey = null;
+          _restoredProgressKey = pendingSeekKey;
+          final position = _pendingSeekPosition;
+          _pendingSeekPosition = Duration.zero;
+          unawaited(_safeSeek(position));
+        }
+        _publishEngineSession(next);
+        // Android 13+ hides the media notification without this permission; ask
+        // when the viewer actually starts a song, not on some unrelated page.
+        if (next.playing && !_askedNotifications) {
+          _askedNotifications = true;
+          unawaited(audio.AudioPermissionService().request(audio.AudioPermission.notifications));
+        }
+        // A dead engine stream would freeze the bar on its last state — an
+        // unhandled error cancels the subscription and the playback state dies
+        // quietly for the rest of the run. The log keeps it diagnosable
+        // (music.hotkeys 与 open_api 的流订阅同款网).
+      },
+      onError: (Object error) {
+        appLog.forCategory('music.playback').warning('the engine state stream failed', fields: {'error': '$error'});
+      },
+    );
     final arbiter = ref.read(audioArbiterProvider.notifier);
     final switchResume = _module == AppModule.music ? ref.read(musicSwitchResumeProvider) : null;
     final playbackSettings = ref.read(musicPlaybackSettingsProvider.notifier);
@@ -695,14 +705,23 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
     // listener to the end of its life.
     final generation = _generation;
     unawaited(_sessionCommands?.cancel() ?? Future<void>.value());
-    _sessionCommands = engine.stream.mediaSessionCommands.listen((command) {
-      if (!_isCurrent(generation)) return;
-      if (command is MediaSessionCommandNext) {
-        unawaited(next());
-      } else if (command is MediaSessionCommandPrevious) {
-        unawaited(previous());
-      }
-    });
+    _sessionCommands = engine.stream.mediaSessionCommands.listen(
+      (command) {
+        if (!_isCurrent(generation)) return;
+        if (command is MediaSessionCommandNext) {
+          unawaited(next());
+        } else if (command is MediaSessionCommandPrevious) {
+          unawaited(previous());
+        }
+        // A dead command stream strands the OS media keys: an unhandled error
+        // cancels the subscription and next/previous stop answering. The next
+        // engine swap rebuilds this subscription.
+        // (state 流的同款网)
+      },
+      onError: (Object error) {
+        appLog.forCategory('music.playback').warning('the media command stream failed', fields: {'error': '$error'});
+      },
+    );
   }
 
   StreamSubscription<MediaSessionCommand>? _sessionCommands;
@@ -799,7 +818,9 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
   bool _devicePending = false;
 
   void _applyAudioDevice() {
-    final stored = StoragePrefs.getString(kMusicAudioDeviceKey);
+    // The facade, not the bare store: a closed store reads as "no choice",
+    // the engine keeps its default instead of throwing through init.
+    final stored = readMusicPref(kMusicAudioDeviceKey);
     if (stored == null || stored.isEmpty) return;
     final engine = _engineAdapter?.player;
     if (engine == null) {
@@ -898,14 +919,30 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
     // keeps the saved choice (and the menu's check marks) honest when the
     // viewer reaches for the window instead of the settings page.
     final generation = _generation;
-    _desktopVisibleChanges = desktop.visibleChanges.listen((visible) {
-      if (!_isCurrent(generation)) return;
-      unawaited(ref.read(musicDesktopLyricsSettingsProvider.notifier).setDesktopLyrics(visible: visible));
-    });
-    _desktopLockChanges = desktop.lockedChanges.listen((locked) {
-      if (!_isCurrent(generation)) return;
-      unawaited(ref.read(musicDesktopLyricsSettingsProvider.notifier).setDesktopLyricLocked(locked: locked));
-    });
+    _desktopVisibleChanges = desktop.visibleChanges.listen(
+      (visible) {
+        if (!_isCurrent(generation)) return;
+        unawaited(ref.read(musicDesktopLyricsSettingsProvider.notifier).setDesktopLyrics(visible: visible));
+      },
+      // A dead stream freezes the overlay's check marks against the window's
+      // real state (the engine state stream's same net).
+      onError: (Object error) {
+        appLog
+            .forCategory('music.playback')
+            .warning('the desktop lyric visibility stream failed', fields: {'error': '$error'});
+      },
+    );
+    _desktopLockChanges = desktop.lockedChanges.listen(
+      (locked) {
+        if (!_isCurrent(generation)) return;
+        unawaited(ref.read(musicDesktopLyricsSettingsProvider.notifier).setDesktopLyricLocked(locked: locked));
+      },
+      onError: (Object error) {
+        appLog
+            .forCategory('music.playback')
+            .warning('the desktop lyric lock stream failed', fields: {'error': '$error'});
+      },
+    );
     if (desktopSettings.desktopLyricLocked) {
       unawaited(desktop.setLocked(locked: true));
     }

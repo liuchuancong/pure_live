@@ -179,7 +179,7 @@ final class MusicSyncClient {
     );
     final answer = pair.decryptOaep(text);
     final keyInfo = MusicSyncKeyInfo.fromJson(jsonDecode(answer));
-    _emitMessage('已获得服务器授权（${keyInfo.serverName}）');
+    _emitMessage(t.music.syncAuthorized(name: keyInfo.serverName));
     return keyInfo;
   }
 
@@ -201,7 +201,7 @@ final class MusicSyncClient {
       Uri(scheme: address.httpScheme, host: _host(address), port: _port(address), path: '/hello'),
       timeout: const Duration(seconds: 10),
     );
-    if (hello != kMusicSyncHelloMsg) throw Exception('不是 lx-music 同步服务');
+    if (hello != kMusicSyncHelloMsg) throw Exception(t.music.syncErrorNotSyncService);
     final id = await _http.getText(
       Uri(scheme: address.httpScheme, host: _host(address), port: _port(address), path: '/id'),
       timeout: const Duration(seconds: 10),
@@ -271,7 +271,7 @@ final class MusicSyncClient {
   /// with the remote's reply or throws on failure.
   Future<Object?> call(String name, List<Object?> args, {Duration timeout = const Duration(seconds: 30)}) {
     final socket = _socket;
-    if (socket == null || !socket.isConnected) return Future.error(Exception('未连接到同步服务'));
+    if (socket == null || !socket.isConnected) return Future.error(Exception(t.music.syncErrorNotConnected));
     final callId = '${name}_${DateTime.now().microsecondsSinceEpoch}_$_callbackId';
     _callbackId++;
     final completer = Completer<Object?>();
@@ -309,7 +309,7 @@ final class MusicSyncClient {
       onTimeout: () {
         _pending.remove(callId);
         _releaseCallbacks(callId);
-        throw Exception('同步调用超时: $name');
+        throw Exception(t.music.syncErrorCallTimeout(name: name));
       },
     );
   }

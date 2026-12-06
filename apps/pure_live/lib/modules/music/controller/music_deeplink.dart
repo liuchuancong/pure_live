@@ -120,7 +120,10 @@ MusicDeeplinkAction parseMusicDeeplink(String link) {
   }
   final type = segments.first;
   final action = segments.length > 1 ? segments[1] : '';
-  final paths = segments.sublist(2);
+  // `lxmusic://player` and friends carry no paths at all — a plain sublist
+  // would throw a bare RangeError here and toast its diagnostics instead of
+  // the link-shaped verdict the handler promises.
+  final paths = segments.length > 2 ? segments.sublist(2) : const <String>[];
 
   switch (type) {
     case 'music':

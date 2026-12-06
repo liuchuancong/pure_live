@@ -23,6 +23,7 @@ import 'package:pure_live/modules/music/controller/library/music_library.dart'
         musicRecentProvider;
 import 'package:pure_live/modules/music/controller/library/music_playlists.dart'
     show musicPlaylistsProvider, replaceMusicLibraryLists;
+import 'package:pure_live/modules/music/controller/settings/music_settings_store.dart' show readMusicPref;
 import 'package:pure_live/modules/music/controller/sync/music_sync_client.dart';
 import 'package:pure_live/modules/music/controller/sync/music_sync_data.dart';
 import 'package:pure_live/shared/network/failure_text.dart' show networkFailureText;
@@ -303,8 +304,11 @@ final class MusicSyncController extends Notifier<MusicSyncState> {
       unawaited(_teardown());
     });
     return MusicSyncState(
-      host: StoragePrefs.getString(kMusicSyncHostKey) ?? '',
-      authCode: StoragePrefs.getString(kMusicSyncAuthCodeKey) ?? '',
+      // The facade, not the bare store: a closed store reads as "not
+      // stored" instead of throwing through this build (the _readHostHistory
+      // below already does).
+      host: readMusicPref(kMusicSyncHostKey) ?? '',
+      authCode: readMusicPref(kMusicSyncAuthCodeKey) ?? '',
       syncMode: _readMode(),
       status: MusicSyncStatus.idle,
       hostHistory: _readHostHistory(),
@@ -312,7 +316,7 @@ final class MusicSyncController extends Notifier<MusicSyncState> {
   }
 
   String _readMode() {
-    final stored = StoragePrefs.getString(kMusicSyncModeKey);
+    final stored = readMusicPref(kMusicSyncModeKey);
     return kMusicSyncModes.contains(stored) ? stored! : kMusicSyncDefaultMode;
   }
 
@@ -416,13 +420,20 @@ final class MusicSyncController extends Notifier<MusicSyncState> {
     final http = ref.read(networkFactoryProvider).create(profile: ClientProfile.api);
     final client = MusicSyncClient(http: http, deviceName: musicSyncDeviceName());
     _client = client;
-    _statusSubscription = client.status.listen((status) {
-      if (_client != client) return;
-      state = state.copyWith(status: status);
-      if (status == MusicSyncStatus.connected) {
-        unawaited(_mutations.flush(canPush: () => _canPushForGeneration(generation)));
-      }
-    });
+    _statusSubscription = client.status.listen(
+      (status) {
+        if (_client != client) return;
+        state = state.copyWith(status: status);
+        if (status == MusicSyncStatus.connected) {
+          unawaited(_mutations.flush(canPush: () => _canPushForGeneration(generation)));
+        }
+      },
+      // A dead status stream leaves the settings row on its last state
+      // (the playback engine streams' same net).
+      onError: (Object error) {
+        appLog.forCategory('music.sync').warning('the sync status stream failed', fields: {'error': '$error'});
+      },
+    );
     _registerHandlers(client, generation);
     bool isCurrent() => generation == _connectionGeneration && _client == client;
     try {

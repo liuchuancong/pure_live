@@ -55,11 +55,18 @@ final class MusicDownloadsController extends Notifier<List<audio.MusicDownloadTa
     _queue = audio.MusicDownloadQueue(maxConcurrent: ref.read(musicDownloadSettingsProvider).downloadMaxConcurrent);
     final stored = _readTasks();
     if (stored.isNotEmpty) _queue.restore(stored);
-    _updates = _queue.updates.listen((_) {
-      if (!ref.mounted) return;
-      state = _queue.tasks;
-      _persistSoon();
-    });
+    _updates = _queue.updates.listen(
+      (_) {
+        if (!ref.mounted) return;
+        state = _queue.tasks;
+        _persistSoon();
+      },
+      // A dead queue stream freezes the downloads page on its last tasks and
+      // stops persisting (the playback engine streams' same net).
+      onError: (Object error) {
+        appLog.forCategory('music.download').warning('the queue updates stream failed', fields: {'error': '$error'});
+      },
+    );
     ref.listen(musicDownloadSettingsProvider.select((settings) => settings.downloadMaxConcurrent), (_, concurrent) {
       unawaited(_queue.setMaxConcurrent(concurrent));
     });

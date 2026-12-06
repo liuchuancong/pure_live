@@ -29,6 +29,8 @@ import 'package:pure_live/modules/music/controller/library/music_library.dart'
 import 'package:pure_live/modules/music/controller/library/music_playlists.dart' show musicPlaylistsProvider;
 import 'package:pure_live/modules/music/controller/playback/music_playback_settings.dart'
     show musicPlaybackSettingsProvider;
+import 'package:pure_live/modules/music/controller/settings/music_settings_store.dart'
+    show readMusicPref, readMusicPrefBool, readMusicPrefInt;
 import 'package:pure_live/modules/music/controller/sync/music_sync.dart' show musicSyncProvider;
 import 'package:pure_live/modules/music/controller/sync/music_sync_client.dart'
     show kMusicSyncAuthMsg, kMusicSyncCloseFailed, kMusicSyncHelloMsg, kMusicSyncIdPrefix, kMusicSyncMsgConnect;
@@ -305,7 +307,7 @@ final class MusicSyncServer {
       _http = null;
       _boundPort = null;
       _isLanBound = false;
-      _emitStatus(error: '端口被占用或不可用');
+      _emitStatus(error: t.music.syncErrorPortBusy);
       rethrow;
     }
     _attemptTimer = Timer.periodic(const Duration(minutes: 1), (_) => _authAttempts.clear());
@@ -411,7 +413,9 @@ final class MusicSyncServer {
   // --- state ---
 
   void _loadState() {
-    final storedId = StoragePrefs.getString(kMusicSyncServerIdKey);
+    // The facade, not the bare store: a closed store reads as "not stored"
+    // instead of throwing through the constructor path.
+    final storedId = readMusicPref(kMusicSyncServerIdKey);
     _serverId = storedId == null || storedId.isEmpty ? _newServerId() : storedId;
     _devices
       ..clear()
@@ -468,7 +472,7 @@ final class MusicSyncServer {
   /// read mints a code and keeps it — the viewer shares the new one the way
   /// they would on a first pairing.
   String _readAuthCode() {
-    final stored = StoragePrefs.getString(kMusicSyncServerAuthCodeKey);
+    final stored = readMusicPref(kMusicSyncServerAuthCodeKey);
     if (stored != null && stored.isNotEmpty) return stored;
     final code = musicSyncGenerateAuthCode();
     try {
@@ -808,7 +812,7 @@ String musicSyncGenerateAuthCode() => [for (var i = 0; i < 6; i++) Random.secure
 /// settings. Changing it restarts the endpoint.
 final class MusicSyncServerGate extends Notifier<bool> {
   @override
-  bool build() => StoragePrefs.getBool(kMusicSyncServerEnabledKey) ?? false;
+  bool build() => readMusicPrefBool(kMusicSyncServerEnabledKey) ?? false;
 
   /// Turns the endpoint on or off.
   Future<void> set({required bool enabled}) async {
@@ -820,7 +824,7 @@ final class MusicSyncServerGate extends Notifier<bool> {
 /// The server's port, persisted; a change restarts the endpoint.
 final class MusicSyncServerPort extends Notifier<int> {
   @override
-  int build() => StoragePrefs.getInt(kMusicSyncServerPortKey) ?? kMusicSyncServerDefaultPort;
+  int build() => readMusicPrefInt(kMusicSyncServerPortKey) ?? kMusicSyncServerDefaultPort;
 
   /// Sets the listening port; a value outside the unprivileged range keeps
   /// the previous one.
@@ -834,7 +838,7 @@ final class MusicSyncServerPort extends Notifier<int> {
 /// The server's LAN switch; a change rebinds the endpoint.
 final class MusicSyncServerLan extends Notifier<bool> {
   @override
-  bool build() => StoragePrefs.getBool(kMusicSyncServerLanKey) ?? false;
+  bool build() => readMusicPrefBool(kMusicSyncServerLanKey) ?? false;
 
   /// Turns LAN access on or off.
   Future<void> set({required bool lan}) async {
@@ -848,7 +852,7 @@ final class MusicSyncServerLan extends Notifier<bool> {
 final class MusicSyncServerAuthCode extends Notifier<String> {
   @override
   String build() {
-    final stored = StoragePrefs.getString(kMusicSyncServerAuthCodeKey);
+    final stored = readMusicPref(kMusicSyncServerAuthCodeKey);
     if (stored != null && stored.isNotEmpty) return stored;
     final code = musicSyncGenerateAuthCode();
     unawaited(StoragePrefs.setString(kMusicSyncServerAuthCodeKey, code).catchError((Object _) => false));
