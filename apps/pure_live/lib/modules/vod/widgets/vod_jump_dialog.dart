@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/shared/shared.dart';
 
 /// The ask: a number field over `1–[count]`, cancelled or confirmed. The
@@ -71,7 +72,10 @@ final class _JumpAskState extends State<_JumpAsk> {
     final t = context.t;
     return AppDialog(
       title: Text(widget.title),
-      description: DsTextField(
+      // The TV shape: the field reads as one run of text until OK, since a
+      // live field would eat the remote's arrows for caret moves. Off a TV
+      // build this is the same DsTextField as before.
+      description: TvInputField(
         controller: _controller,
         autofocus: true,
         keyboardType: TextInputType.number,

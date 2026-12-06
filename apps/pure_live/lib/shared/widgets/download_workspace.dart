@@ -3,8 +3,12 @@ import 'dart:io' show File;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:live_platform/live_platform.dart' show FormFactor;
 
+import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/shared/layout/window_breakpoints.dart' show LiveWindow;
 import 'package:pure_live/shared/widgets/action_panel.dart';
 
@@ -168,11 +172,26 @@ final class _DownloadQueueHeaderState extends State<DownloadQueueHeader> {
         final controller = widget.searchController ?? _owned!;
         final search = SizedBox(
           width: compact ? 132 : 220,
-          child: DsSearchField(
-            controller: controller,
-            onChanged: widget.onQuery,
-            placeholder: widget.searchHint,
-            semanticLabel: widget.searchHint,
+          // A TV build reads the field as text until OK: a live search field
+          // would eat the remote's arrows for caret moves. The other form
+          // factors keep the search field's own shape.
+          child: Consumer(
+            builder: (context, ref, _) {
+              final tv = ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv;
+              return tv
+                  ? TvInputField(
+                      controller: controller,
+                      onChanged: widget.onQuery,
+                      placeholder: widget.searchHint,
+                      semanticLabel: widget.searchHint,
+                    )
+                  : DsSearchField(
+                      controller: controller,
+                      onChanged: widget.onQuery,
+                      placeholder: widget.searchHint,
+                      semanticLabel: widget.searchHint,
+                    );
+            },
           ),
         );
         // The queue's whole-queue verbs, folded behind one glyph: a strip of

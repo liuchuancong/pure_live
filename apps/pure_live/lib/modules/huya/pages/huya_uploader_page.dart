@@ -141,12 +141,18 @@ final class _HuyaUploaderPageState extends ConsumerState<HuyaUploaderPage> with 
             ),
             Expanded(
               child: switch (_tab) {
-                _UploaderTab.home => _HomeTab(
-                  scrollController: _home,
-                  state: state,
-                  onOpen: _openVideo,
-                  onMoreVideos: () => _select(_UploaderTab.videos),
-                  onRetry: () => unawaited(controller.refresh()),
+                // The home list rides the same storage-key rule as its two
+                // sibling grids: keepScrollOffset restores only through a
+                // PageStorageKey on the attach path, and one uid one feed.
+                _UploaderTab.home => KeyedSubtree(
+                  key: PageStorageKey('huya-uploader-home-${widget.uid}'),
+                  child: _HomeTab(
+                    scrollController: _home,
+                    state: state,
+                    onOpen: _openVideo,
+                    onMoreVideos: () => _select(_UploaderTab.videos),
+                    onRetry: () => unawaited(controller.refresh()),
+                  ),
                 ),
                 _UploaderTab.videos =>
                   uploader == null && state.error != null

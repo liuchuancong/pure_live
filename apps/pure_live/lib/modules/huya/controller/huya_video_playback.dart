@@ -389,6 +389,7 @@ final class HuyaVideoPlaybackController extends ArchivePlaybackController {
     if (_disposed) return;
     // The acknowledgement window widens with the speed.
     final tolerance = Duration(milliseconds: 1000 + (rate * 1000).round());
+    var settled = false;
     if (_pending case final target?) {
       // The end-of-stream position acknowledges only a target that itself
       // sits at the end: a retreat from the end the engine has not applied
@@ -400,6 +401,7 @@ final class HuyaVideoPlaybackController extends ArchivePlaybackController {
         _pending = null;
         _seekDeadline?.cancel();
         error = null;
+        settled = true;
       }
     }
     if (_ready && _pending == null && error == null) {
@@ -408,7 +410,11 @@ final class HuyaVideoPlaybackController extends ArchivePlaybackController {
         unawaited(record().catchError((Object _) {}));
       }
     }
-    notifyListeners();
+    // The tick itself is no news: the clock reaches the bar through the
+    // page's own transport setState, and every control field notifies on
+    // its own change — the surface rebuilds here only when a standing ask
+    // settles.
+    if (settled) notifyListeners();
   }
 
   /// Saves the video's own id and position only; transient transport states

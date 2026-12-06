@@ -1129,6 +1129,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   }
 
   void _showGesture(VodGestureKind kind, String value, {String? note}) {
+    if (!mounted) return;
     _gestureTimer?.cancel();
     setState(() {
       _gestureKind = kind;
@@ -1334,6 +1335,7 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   Future<void> _endSpeedHold() async {
     if (!_speedHeld) return;
     _speedHeld = false;
+    if (!mounted) return;
     _gestureTimer?.cancel();
     setState(() {
       _speed = _speedBeforeHold;

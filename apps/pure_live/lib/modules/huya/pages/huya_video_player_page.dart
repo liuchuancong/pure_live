@@ -2617,7 +2617,7 @@ final class _InfoState extends ConsumerState<_Info> {
                             style: theme.typography.bodyStrong.copyWith(
                               color: !hasUploader
                                   ? colors.text
-                                  : states.contains(WidgetState.hovered)
+                                  : states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)
                                   ? colors.accentText
                                   : colors.indicator,
                             ),

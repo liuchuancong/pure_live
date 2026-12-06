@@ -4,10 +4,12 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart' show GoRouterHelper;
+import 'package:live_platform/live_platform.dart' show FormFactor;
 import 'package:live_vod/live_vod.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart';
+import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/modules/vod/controller/vod_controller.dart';
 import 'package:pure_live/modules/vod/widgets/vod_toolbar.dart' show VodFeedAction, VodFeedToolbar, kVodFeedTabsStyle;
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
@@ -259,13 +261,26 @@ final class _VodSearchPageState extends ConsumerState<VodSearchPage> {
                   return Row(
                     children: [
                       Expanded(
-                        child: DsSearchField(
-                          controller: _search,
-                          autofocus: _autofocus,
-                          placeholder: t.vod.searchHint,
-                          onChanged: _onQueryChanged,
-                          onSubmitted: (_) => _run(),
-                        ),
+                        // A TV build reads the field as text until OK: a live
+                        // search field would eat the remote's arrows for
+                        // caret moves. The other form factors keep the search
+                        // field's own shape (its clear button and search
+                        // glyph).
+                        child: ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv
+                            ? TvInputField(
+                                controller: _search,
+                                autofocus: _autofocus,
+                                placeholder: t.vod.searchHint,
+                                onChanged: _onQueryChanged,
+                                onSubmitted: (_) => _run(),
+                              )
+                            : DsSearchField(
+                                controller: _search,
+                                autofocus: _autofocus,
+                                placeholder: t.vod.searchHint,
+                                onChanged: _onQueryChanged,
+                                onSubmitted: (_) => _run(),
+                              ),
                       ),
                       const SizedBox(width: DsSpace.s8),
                       ValueListenableBuilder<TextEditingValue>(

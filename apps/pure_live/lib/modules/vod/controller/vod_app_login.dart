@@ -27,14 +27,12 @@ final class VodAppLoginController extends Notifier<VodAppSession?> {
     }
   }
 
-  /// Keeps a confirmed sign-in.
+  /// Keeps a confirmed sign-in. A failing write throws: the sign-in dialog
+  /// owns the recovery (speak the failure, step back to the code) — a
+  /// swallowed error here would toast a success the store never kept.
   Future<void> save(TvLoginResult result, {required String deviceId}) async {
     state = (accessKey: result.accessToken, deviceId: deviceId, mid: result.mid);
-    try {
-      await StoragePrefs.setPrefs({_accessKeyPref: result.accessToken, _deviceIdPref: deviceId, _midPref: result.mid});
-    } on Object {
-      // A closed store loses the sign-in; the session still works.
-    }
+    await StoragePrefs.setPrefs({_accessKeyPref: result.accessToken, _deviceIdPref: deviceId, _midPref: result.mid});
   }
 
   /// Forgets the sign-in.

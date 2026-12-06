@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show Timer, unawaited;
 
 import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
@@ -88,11 +88,36 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
   /// The season type the 追番 tab lists: 1 番剧, 2 影视.
   int _seasonType = 1;
 
+  /// Fires when the local day turns: the history sections and their stamps
+  /// cut against a fresh `now`, so a window parked on the page over
+  /// midnight stops calling last night's records "today" (a page whose
+  /// organizing idea is the day cannot read a day behind).
+  Timer? _midnightTick;
+
+  /// Arms the next day-turn tick.
+  void _armMidnightTick() {
+    _midnightTick?.cancel();
+    final now = DateTime.now();
+    final next = DateTime(now.year, now.month, now.day + 1);
+    _midnightTick = Timer(next.difference(now), () {
+      if (!mounted) return;
+      setState(() {});
+      _armMidnightTick();
+    });
+  }
+
   @override
   void initState() {
     super.initState();
     _clearInlineFilter();
+    _armMidnightTick();
     WidgetsBinding.instance.addPostFrameCallback((_) => _openFollowingIfNeeded());
+  }
+
+  @override
+  void dispose() {
+    _midnightTick?.cancel();
+    super.dispose();
   }
 
   @override

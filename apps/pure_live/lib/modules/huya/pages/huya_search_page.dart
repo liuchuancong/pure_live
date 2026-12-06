@@ -4,8 +4,11 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart' show GoRouterHelper;
+import 'package:live_platform/live_platform.dart' show FormFactor;
+import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
+import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/modules/huya/controller/huya_video.dart';
 import 'package:pure_live/modules/huya/widgets/huya_widgets.dart';
 import 'package:pure_live/shared/network/failure_text.dart';
@@ -112,13 +115,24 @@ final class _HuyaSearchPageState extends ConsumerState<HuyaSearchPage> {
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: _kSearchHeadMaxWidth),
-                child: DsSearchField(
-                  controller: _field,
-                  autofocus: _word.isEmpty,
-                  placeholder: t.huya.searchHint,
-                  semanticLabel: t.huya.searchHint,
-                  onSubmitted: _run,
-                ),
+                // A TV build reads the field as text until OK: a live search
+                // field would eat the remote's arrows for caret moves. The
+                // other form factors keep the search field's own shape.
+                child: ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv
+                    ? TvInputField(
+                        controller: _field,
+                        autofocus: _word.isEmpty,
+                        placeholder: t.huya.searchHint,
+                        semanticLabel: t.huya.searchHint,
+                        onSubmitted: _run,
+                      )
+                    : DsSearchField(
+                        controller: _field,
+                        autofocus: _word.isEmpty,
+                        placeholder: t.huya.searchHint,
+                        semanticLabel: t.huya.searchHint,
+                        onSubmitted: _run,
+                      ),
               ),
             ),
           ),

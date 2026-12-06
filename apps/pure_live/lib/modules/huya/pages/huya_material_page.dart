@@ -4,8 +4,11 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart' show GoRouterHelper;
+import 'package:live_platform/live_platform.dart' show FormFactor;
+import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
+import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/modules/huya/controller/huya_material.dart';
 import 'package:pure_live/modules/huya/widgets/huya_widgets.dart';
 import 'package:pure_live/shared/network/failure_text.dart';
@@ -75,12 +78,22 @@ final class _HuyaMaterialPageState extends ConsumerState<HuyaMaterialPage> {
               constraints: const BoxConstraints(maxWidth: _kMaterialSearchMaxWidth),
               child: Padding(
                 padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s8),
-                child: DsSearchField(
-                  controller: _field,
-                  placeholder: t.huya.materialSearchHint,
-                  semanticLabel: t.huya.materialSearchHint,
-                  onSubmitted: _run,
-                ),
+                // The search page's own TV shape: on a TV build the field
+                // reads as text until OK, since a live search field would
+                // eat the remote's arrows for caret moves.
+                child: ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv
+                    ? TvInputField(
+                        controller: _field,
+                        placeholder: t.huya.materialSearchHint,
+                        semanticLabel: t.huya.materialSearchHint,
+                        onSubmitted: _run,
+                      )
+                    : DsSearchField(
+                        controller: _field,
+                        placeholder: t.huya.materialSearchHint,
+                        semanticLabel: t.huya.materialSearchHint,
+                        onSubmitted: _run,
+                      ),
               ),
             ),
           ),

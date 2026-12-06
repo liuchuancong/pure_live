@@ -1374,8 +1374,10 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         ];
         _danmakuCid = cid;
       });
-    } on Object {
-      // The picture never depends on a comment track.
+    } on Object catch (error) {
+      // The picture never depends on a comment track — the failure stays
+      // off the surface, but it still leaves a trace.
+      vodLog.warning('danmaku load failed', fields: {'cid': cid, 'error': '$error'});
     }
   }
 
@@ -1840,9 +1842,11 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       final extra = await ref.read(vodClientProvider).playerExtra(bvid: widget.bvid, cid: cid);
       if (!mounted || _disposed || _partOf(_openedIdentity)?.cid != cid) return;
       setState(() => _extra = extra);
-    } on Object {
+    } on Object catch (error) {
       // The extras are garnish: a failed answer leaves the surface without
-      // them, the way an empty one would.
+      // them, the way an empty one would — but the failure itself stays
+      // traceable.
+      vodLog.warning('player extras failed', fields: {'cid': cid, 'error': '$error'});
     }
   }
 
@@ -2345,7 +2349,13 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       unawaited(ref.read(roomPresentationProvider.notifier).exit(handle.id));
       return;
     }
-    context.pop();
+    // A cold deep link can land this page on an empty stack: nothing to
+    // pop there, and the room page's own fallback walks to the feed.
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(RouteNames.popular);
+    }
   }
 
   /// Passes the archive on: the season page's same shape — the system
@@ -2786,6 +2796,10 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         // the window's raw width would count a sidebar this page not own.
         final gutter = EdgeInsets.symmetric(horizontal: PageLayoutScope.insetOf(context));
         return SingleChildScrollView(
+          // One reading position across the window-class crossings: each
+          // breakpoint branch is its own scrollable, and a class flip is
+          // an unmount — the key carries the offset over.
+          key: const PageStorageKey('vod-video-body'),
           padding: EdgeInsets.only(bottom: DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2800,6 +2814,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       }
       final inset = PageLayoutScope.insetOf(context);
       return SingleChildScrollView(
+        key: const PageStorageKey('vod-video-body'),
         padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2817,6 +2832,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
           child: Stack(
             children: [
               SingleChildScrollView(
+                key: const PageStorageKey('vod-video-body'),
                 padding: EdgeInsets.fromLTRB(
                   DsSpace.s24,
                   DsSpace.s12,
@@ -2871,6 +2887,11 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                 ),
                 Expanded(
                   child: SingleChildScrollView(
+                    // The storage key is the channel the offset rides across
+                    // the rail's unmount — the collapse key tears the whole
+                    // rail down, and a bare scrollable starts back at zero
+                    // on re-attach (the season rail's own measure).
+                    key: const PageStorageKey('vod-video-rail'),
                     padding: EdgeInsets.fromLTRB(
                       DsSpace.s12,
                       0,
@@ -3561,7 +3582,13 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         label: t.common.back,
         onPressed: () {
           _wake();
-          if (Navigator.of(context).canPop()) Navigator.of(context).pop();
+          // A cold deep link leaves nothing to pop; the feed is the way
+          // out (the room page's own fallback).
+          if (Navigator.of(context).canPop()) {
+            Navigator.of(context).pop();
+          } else {
+            context.go(RouteNames.popular);
+          }
         },
       ),
     );
@@ -4544,7 +4571,15 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
                       DsButton(
                         variant: DsButtonVariant.secondary,
                         size: DsSize.sm,
-                        onPressed: () => unawaited(showBilibiliWebLoginPage(context)),
+                        onPressed: () async {
+                          final ok = await showBilibiliWebLoginPage(context);
+                          // A signed-in session reads as locked until the
+                          // extras are re-read: the old snapshot is all the
+                          // notice has.
+                          if (ok != true || !mounted) return;
+                          final cid = _partOf(_openedIdentity)?.cid;
+                          if (cid != null) unawaited(_loadExtra(cid));
+                        },
                         child: Text(t.vod.signIn),
                       ),
                   ],
