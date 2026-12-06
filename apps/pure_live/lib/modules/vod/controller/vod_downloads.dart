@@ -20,6 +20,12 @@ const String kVodDownloadsKey = 'vod.downloads';
 /// The preference the lane count is kept under.
 const String _kMaxConcurrent = 'vod.download.maxConcurrent';
 
+/// The bound a station read carries: the transport sets no default timeout
+/// of its own, and an address fetch that never answers would hold an
+/// enqueue's tap or a lane forever — the dial's connectionTimeout only
+/// covers the socket, not a source that accepts and goes quiet.
+const Duration _kFetchTimeout = Duration(seconds: 20);
+
 /// What a task is doing.
 enum VodDownloadPhase {
   /// Waiting for a lane.
@@ -495,8 +501,11 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
       // that wait would turn a lost race into a "Bad state" verdict.
       final directory = ref.read(appPathsProvider).videos;
       final info = bvid.isNotEmpty
-          ? await ref.read(vodClientProvider).downloadPart(bvid: bvid, cid: cid, qn: qn)
-          : await ref.read(vodClientProvider).pgcDownloadPart(episodeId: epId, cid: cid, qn: qn);
+          ? await ref.read(vodClientProvider).downloadPart(bvid: bvid, cid: cid, qn: qn).timeout(_kFetchTimeout)
+          : await ref
+                .read(vodClientProvider)
+                .pgcDownloadPart(episodeId: epId, cid: cid, qn: qn)
+                .timeout(_kFetchTimeout);
       // The station's video folder is made here, not trusted to boot: the
       // folder row can point at a path that does not exist yet, and a missing
       // directory would fail the first write deep inside the sink instead of
@@ -806,8 +815,8 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
       final vod = ref.read(vodClientProvider);
       final info = await _waitOrStop(
         item.epId > 0
-            ? vod.pgcDownloadPart(episodeId: item.epId, cid: item.cid, qn: item.qn)
-            : vod.downloadPart(bvid: item.bvid, cid: item.cid, qn: item.qn),
+            ? vod.pgcDownloadPart(episodeId: item.epId, cid: item.cid, qn: item.qn).timeout(_kFetchTimeout)
+            : vod.downloadPart(bvid: item.bvid, cid: item.cid, qn: item.qn).timeout(_kFetchTimeout),
         cancellation,
       );
       if (info.format == 'm4s') {
@@ -1049,7 +1058,11 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
       if (!ref.read(vodDownloadDanmakuProvider)) return;
       final formats = ref.read(danmakuSaveFormatsProvider);
       if (formats.isEmpty || cid <= 0) return;
-      final xml = await ref.read(vodClientProvider).danmakuXml(cid);
+      // A courtesy fetch must still be bounded: the run's tail awaits the
+      // sidecar write, and `clearFinished` and `_drop` wait on it too — a
+      // hang would stall the worker's next task and those two verbs with
+      // it. The miss lands in this function's own silent-exit rule.
+      final xml = await ref.read(vodClientProvider).danmakuXml(cid).timeout(_kFetchTimeout);
       if (!_isCurrent(id, generation) || _dropping.contains(id) || _stops.containsKey(id)) return;
       await writeDanmakuFiles(video, BilibiliDanmakuXml.decode(xml), formats);
     } on Object {
@@ -1087,7 +1100,15 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
       final json = jsonDecode(raw);
       if (json is! List) return const [];
       return [for (final entry in json) ?_parseRow(entry)];
-    } on Object {
+    } on Object catch (error) {
+      // A document-level failure reads as an empty queue — and the run's
+      // finally persists on every task's tail, so the emptiness would
+      // overwrite this key with no word of why the old one went away. The
+      // row-level gate below keeps its own silence; only the file's verdict
+      // speaks (iptv_recent's read keeps the same line).
+      appLog
+          .forCategory('vod.downloads')
+          .warning('the download queue unreadable; reading as empty', fields: {'error': '$error'});
       return const [];
     }
   }

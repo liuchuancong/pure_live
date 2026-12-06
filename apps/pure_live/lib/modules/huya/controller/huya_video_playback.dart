@@ -86,6 +86,13 @@ final class HuyaVideoPlaybackController extends ArchivePlaybackController {
   /// Bounded direct seek before the walk re-enters the video.
   static const Duration _seekTimeout = Duration(seconds: 10);
 
+  /// A ladder read that never answers must not hold the busy lock: open,
+  /// seek and rendition switch all refuse while it stands, so a hung read
+  /// would leave the player refusing every verb for the page's whole life.
+  /// The bound lands in the callers' own failure paths (the seek ask
+  /// carries the same shape).
+  static const Duration _ladderTimeout = Duration(seconds: 15);
+
   /// The renditions the video offers now, best first.
   @override
   List<HuyaVideoQuality> qualities = const [];
@@ -201,7 +208,7 @@ final class HuyaVideoPlaybackController extends ArchivePlaybackController {
       _seeded = true;
       return detail.qualities;
     }
-    return (await api.detail(video.id)).qualities;
+    return (await api.detail(video.id).timeout(_ladderTimeout)).qualities;
   }
 
   /// The rendition's address as one video source, wearing the station's
@@ -229,7 +236,7 @@ final class HuyaVideoPlaybackController extends ArchivePlaybackController {
   /// switch's re-opened source.
   Future<PlayerSource> _refresh(int generation) async {
     if (!_current(generation)) throw const VodFailure(kVodFailureVideoReplaced);
-    final offered = (await api.detail(video.id)).qualities;
+    final offered = (await api.detail(video.id).timeout(_ladderTimeout)).qualities;
     if (!_current(generation)) throw const VodFailure(kVodFailureVideoReplaced);
     final selected =
         offered.where((item) => item.playable && item.id == qualityId).firstOrNull ??

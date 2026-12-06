@@ -315,10 +315,16 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
         stamp: DateTime.now().millisecondsSinceEpoch,
         cover: cover,
       );
+      // The ask's network wait can outlive the row: a record removed while
+      // the fetch was out is not "already in the queue" — that answer would
+      // promise a download no tap can produce (the enum's own words for
+      // `duplicate`); the ask reports the loss instead. The entry gate above
+      // keeps its duplicate for the double tap it answers (the vod queue's
+      // rule, word for word).
       if (existing != null && !_items.contains(existing)) {
-        return (outcome: HuyaDownloadEnqueue.duplicate, error: null);
+        return (outcome: HuyaDownloadEnqueue.failed, error: null);
       }
-      if (_dropping.contains(videoId)) return (outcome: HuyaDownloadEnqueue.duplicate, error: null);
+      if (_dropping.contains(videoId)) return (outcome: HuyaDownloadEnqueue.failed, error: null);
       if (existing != null) {
         _items[_items.indexOf(existing)] = item;
       } else {
@@ -491,6 +497,13 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
     }
   }
 
+  /// A resolver that never answers must not hold the queue's one lane: the
+  /// row would sit running with no error and no retry, and every queued
+  /// task behind it would wait with it — the lane's watchdog only covers
+  /// the body, not this address read. The bound lands in the run's own
+  /// failure path (the vod queue's dial carries the same bound).
+  static const Duration _resolverTimeout = Duration(seconds: 20);
+
   /// Fills the one lane with a queued task, oldest first.
   void _pump() {
     if (!ref.mounted) return;
@@ -519,7 +532,10 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
     var received = item.received;
     var stopped = false;
     try {
-      final detail = await _waitOrStop(ref.read(huyaVideoDetailResolverProvider)(videoId), cancellation);
+      final detail = await _waitOrStop(
+        ref.read(huyaVideoDetailResolverProvider)(videoId).timeout(_resolverTimeout),
+        cancellation,
+      );
       if (_stops.containsKey(videoId)) throw const _HuyaStopped();
       final quality = _qualityOf(detail.qualities, item.qualityId);
       // The code rides in the failure's own message: a FormatException's
@@ -532,6 +548,24 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
       await Directory(item.filePath).parent.create(recursive: true);
       final scratch = File('${item.filePath}.part');
       final written = scratch.existsSync() ? scratch.lengthSync() : 0;
+      // A scratch already at the item's full length is a transfer that
+      // finished writing but was stopped between the last flush and the
+      // rename. Asking for `bytes=<total>-` only earns the bodyless 416,
+      // whose handler deletes the scratch: a whole finished download would
+      // be thrown away and started from the front. The length match is the
+      // best verdict a pre-flight check can give, so rename straight to
+      // done instead of exchanging any request (the vod queue's own
+      // pre-flight — this queue's port).
+      if (item.total > 0 && written >= item.total) {
+        final target = File(item.filePath);
+        await _delete(target);
+        if (_stops.containsKey(videoId)) throw const _HuyaStopped();
+        await scratch.rename(target.path);
+        item = item.copyWith(received: written, speed: 0, phase: HuyaDownloadPhase.done);
+        _replace(item);
+        if (_stops.containsKey(videoId)) throw const _HuyaStopped();
+        return;
+      }
       client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
       _clients[videoId] = client;
       // connectionTimeout only covers the dial: a source that accepts the
@@ -756,7 +790,15 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
       final json = jsonDecode(raw);
       if (json is! List) return const [];
       return [for (final entry in json) ?_parseRow(entry)];
-    } on Object {
+    } on Object catch (error) {
+      // A document-level failure reads as an empty queue — and the run's
+      // finally persists on every task's tail, so the emptiness would
+      // overwrite this key with no word of why the old one went away. The
+      // row-level gate above keeps its own silence; only the file's verdict
+      // speaks (iptv_recent's read keeps the same line).
+      appLog
+          .forCategory('huya.downloads')
+          .warning('the download queue unreadable; reading as empty', fields: {'error': '$error'});
       return const [];
     }
   }

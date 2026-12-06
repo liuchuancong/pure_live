@@ -668,7 +668,15 @@ final class HuyaSearchHistoryController extends Notifier<List<String>> {
         for (final entry in json)
           if (entry is String && entry.trim().isNotEmpty) entry,
       ].take(kHuyaSearchHistoryLimit).toList(growable: false);
-    } on Object {
+    } on Object catch (error) {
+      // A document-level failure reads as an empty trail — and the next
+      // record()'s _save would overwrite this key with no word of why the
+      // viewer's search history went away. The entry gates above keep
+      // their own silence; only the file's verdict speaks (the vod search
+      // history's read keeps the same line).
+      appLog
+          .forCategory('huya.search')
+          .warning('the search history unreadable; reading as empty', fields: {'error': '$error'});
       return const [];
     }
   }
@@ -705,8 +713,11 @@ final class HuyaSearchHistoryController extends Notifier<List<String>> {
   Future<void> _save() async {
     try {
       await StoragePrefs.setString(kHuyaSearchHistoryKey, jsonEncode(state));
-    } on Object {
-      // A preference; a closed store loses it.
+    } on Object catch (error) {
+      // A preference; a closed store loses it — but the trail is the
+      // viewer's own search history, so the loss at least speaks (the vod
+      // twin's _save keeps the same line).
+      appLog.forCategory('huya.search').warning('the search history failed to persist', fields: {'error': '$error'});
     }
   }
 }

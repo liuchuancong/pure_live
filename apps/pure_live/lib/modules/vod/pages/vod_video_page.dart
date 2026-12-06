@@ -96,6 +96,13 @@ final class VodVideoPage extends ConsumerStatefulWidget {
 
 final LiveLog vodLog = appLog.forCategory('vod.play');
 
+/// The bound every web read carries: the transport sets no default timeout
+/// of its own, and a read that never answers would hold this page's
+/// opening queue — every later part switch only queues behind it — or a
+/// spinner with no failure to show (the app client's own reads carry the
+/// same bound inside it).
+const Duration _kFetchTimeout = Duration(seconds: 20);
+
 final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAware, WidgetsBindingObserver {
   /// The tier a part opens with before the station's own preference is read
   /// in `initState`. This is a choice about what plays; the number the source
@@ -779,10 +786,10 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
           // The app service refusing a detail is routine (an unlogged session,
           // a gRPC tier the web still serves): say which door answered.
           vodLog.info('detail fell back to the web api', fields: {'bvid': widget.bvid, 'error': '$error'});
-          detail = await client.detail(widget.bvid);
+          detail = await client.detail(widget.bvid).timeout(_kFetchTimeout);
         }
       } else {
-        detail = await client.detail(widget.bvid);
+        detail = await client.detail(widget.bvid).timeout(_kFetchTimeout);
       }
       if (!mounted) return;
       setState(() {
@@ -818,7 +825,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
 
   Future<void> _loadRelated(BilibiliVodClient client) async {
     try {
-      final related = await client.related(widget.bvid);
+      final related = await client.related(widget.bvid).timeout(_kFetchTimeout);
       if (!mounted) return;
       // Bilibili offers up to forty; the rail shows twenty at a time and
       // 换一换 walks the rest.
@@ -861,7 +868,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     setState(() => _relatedBusy = true);
     var pool = _relatedPool;
     try {
-      final fresh = await ref.read(vodClientProvider).related(widget.bvid);
+      final fresh = await ref.read(vodClientProvider).related(widget.bvid).timeout(_kFetchTimeout);
       final seen = {for (final video in pool) video.bvid ?? video.id};
       pool = [...pool, ...fresh.where((video) => seen.add(video.bvid ?? video.id))];
     } on Object catch (error) {
@@ -989,10 +996,10 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
             info = await appClient.playUgc(aid: aid, cid: part.cid);
           } on Object {
             if (!_isCurrentGeneration(generation)) return;
-            info = await client.playPart(bvid: widget.bvid, cid: part.cid);
+            info = await client.playPart(bvid: widget.bvid, cid: part.cid).timeout(_kFetchTimeout);
           }
         } else {
-          info = await client.playPart(bvid: widget.bvid, cid: part.cid);
+          info = await client.playPart(bvid: widget.bvid, cid: part.cid).timeout(_kFetchTimeout);
         }
         if (!_isCurrentGeneration(generation)) return;
         final handle = await kernel.create(
@@ -1103,6 +1110,13 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
         unawaited(_loadExtra(part.cid));
         _giveInitialFocus();
       } on Object catch (error) {
+        // The page's central failure path — the alert's retry answers it,
+        // but the log is what says which door refused (the detail load's
+        // own catch keeps the same line).
+        vodLog.warning(
+          'part open failed',
+          fields: {'bvid': widget.bvid, 'cid': part.cid, 'error': error is VodFailure ? error.message : '$error'},
+        );
         final stale = _attemptHandle ?? _handle;
         _handle = null;
         _attemptHandle = null;
@@ -1142,7 +1156,10 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     _dashAudioActive = false;
     _dashAudioFallbackTried = true;
     _dashAudioFallbackPending = false;
-    final info = await ref.read(vodClientProvider).playPart(bvid: widget.bvid, cid: part.cid, dash: false);
+    final info = await ref
+        .read(vodClientProvider)
+        .playPart(bvid: widget.bvid, cid: part.cid, dash: false)
+        .timeout(_kFetchTimeout);
     if (!_isCurrentGeneration(generation) || !identical(_handle, handle)) return null;
     _openedQn = info.servedQuality ?? _openedQn;
     _openedLabel = info.quality;
@@ -1390,7 +1407,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       // Danmaku reads the web protobuf/XML track in both interfaces — the
       // reference's own App path does the same; only the detail and the
       // playback ladder switch.
-      final xml = await ref.read(vodClientProvider).danmakuXml(cid);
+      final xml = await ref.read(vodClientProvider).danmakuXml(cid).timeout(_kFetchTimeout);
       if (!mounted || _disposed || _partOf(_openedIdentity)?.cid != cid) return;
       final entries = BilibiliDanmakuXml.decode(xml);
       final items = [for (final entry in entries) BarrageItemMapper.toItem(entry.toMessage(), at: entry.time)];
@@ -1894,7 +1911,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   Future<void> _loadExtra(int cid) async {
     if (cid <= 0) return;
     try {
-      final extra = await ref.read(vodClientProvider).playerExtra(bvid: widget.bvid, cid: cid);
+      final extra = await ref.read(vodClientProvider).playerExtra(bvid: widget.bvid, cid: cid).timeout(_kFetchTimeout);
       if (!mounted || _disposed || _partOf(_openedIdentity)?.cid != cid) return;
       setState(() => _extra = extra);
     } on Object catch (error) {
@@ -1964,7 +1981,18 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     final tail = _tailSeconds;
     final transport = _transport;
     if (tail == null || tail <= 0 || transport == null) return;
-    if (transport.position.inMilliseconds / 1000 >= tail) unawaited(_handleFinished());
+    if (transport.position.inMilliseconds / 1000 >= tail) {
+      // The tail point is where the viewer asked this part to end: land the
+      // engine on its last frame before the finish action answers, so the
+      // "pause" choice really rests there instead of the outro playing on
+      // with the ending already counted (the completed engine's own call
+      // has the frame under it; this early trigger does not). A finish
+      // action that moves the page loses nothing — its save already ran.
+      final handle = _playableHandle;
+      final duration = transport.duration;
+      if (handle != null && duration > Duration.zero) unawaited(handle.seek(duration));
+      unawaited(_handleFinished());
+    }
   }
 
   /// Says where a saved position put the picture, and offers the way back to
@@ -2030,7 +2058,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       _subtitleText = null;
     });
     try {
-      final lines = await ref.read(vodClientProvider).subtitleLines(track.url);
+      final lines = await ref.read(vodClientProvider).subtitleLines(track.url).timeout(_kFetchTimeout);
       if (!mounted || _subtitleTrack?.id != track.id) return;
       setState(() => _subtitleLines = lines);
     } on Object {
@@ -4706,6 +4734,12 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   void _toggleControls() {
     if (_controlsVisible) {
       _hideTimer?.cancel();
+      // A hover pipeline in flight must not open a panel over a hidden bar:
+      // the panel would stand invisible and hold the auto-hide clock still
+      // (_scheduleHide refuses while a panel stands) — the dispose path
+      // cancels the same pair.
+      _hoverTimer?.cancel();
+      _leaveTimer?.cancel();
       setState(() {
         _controlsVisible = false;
         _openPanel = null;

@@ -164,7 +164,15 @@ final class VodFavouritesController extends Notifier<List<VodSavedVideo>> {
       final json = jsonDecode(raw);
       if (json is! List) return const [];
       return [for (final entry in json) ?VodSavedVideo.fromJson(entry)];
-    } on Object {
+    } on Object catch (error) {
+      // A document-level failure reads as an empty shelf — and the next
+      // toggle's persist would overwrite this key with no word of why the
+      // viewer's collection went away. The row-level gate above keeps its
+      // own silence; only the file's verdict speaks (iptv_recent's read
+      // keeps the same line).
+      appLog
+          .forCategory('vod.library')
+          .warning('the favourites shelf unreadable; reading as empty', fields: {'error': '$error'});
       return const [];
     }
   }

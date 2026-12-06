@@ -93,6 +93,13 @@ import 'package:share_plus/share_plus.dart' show ShareParams, SharePlus;
 /// The season page's own slice of the app log tree.
 final LiveLog vodSeasonLog = appLog.forCategory('vod.season');
 
+/// The bound every web read carries: the transport sets no default timeout
+/// of its own, and a read that never answers would hold this page's
+/// opening queue — every later episode pick only queues behind it — or
+/// the follow button stuck mid-write (the video page's read keeps the
+/// same bound).
+const Duration _kFetchTimeout = Duration(seconds: 20);
+
 /// The jump dialog's parse, shared by the page's strip verb and the shelf
 /// section's own: a typed number is an episode's index field first, a ladder
 /// position second — one body, so the next refinement changes both verbs.
@@ -774,10 +781,16 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
           try {
             info = await appClient.playPgc(epid: episode.id, cid: episode.cid);
           } on Object {
-            info = await ref.read(vodClientProvider).pgcPlay(episodeId: episode.id, cid: episode.cid, aid: episode.aid);
+            info = await ref
+                .read(vodClientProvider)
+                .pgcPlay(episodeId: episode.id, cid: episode.cid, aid: episode.aid)
+                .timeout(_kFetchTimeout);
           }
         } else {
-          info = await ref.read(vodClientProvider).pgcPlay(episodeId: episode.id, cid: episode.cid, aid: episode.aid);
+          info = await ref
+              .read(vodClientProvider)
+              .pgcPlay(episodeId: episode.id, cid: episode.cid, aid: episode.aid)
+              .timeout(_kFetchTimeout);
         }
         if (!_isCurrentGeneration(generation)) return;
         final handle = await _kernel.create(
@@ -1501,7 +1514,8 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     _dashAudioFallbackPending = false;
     final info = await ref
         .read(vodClientProvider)
-        .pgcPlay(episodeId: episode.id, cid: episode.cid, aid: episode.aid, dash: false);
+        .pgcPlay(episodeId: episode.id, cid: episode.cid, aid: episode.aid, dash: false)
+        .timeout(_kFetchTimeout);
     if (!_isCurrentGeneration(generation) || !identical(_handle, handle)) return null;
     _openedQn = info.servedQuality ?? _openedQn;
     _openedLabel = info.quality;
@@ -2711,7 +2725,12 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     final t = context.t;
     setState(() => _writingSeasonFollow = true);
     try {
-      await ref.read(vodClientProvider).setSeasonFollow(seasonId: widget.seasonId, follow: follow);
+      // A follow write that never answers would hold the button's busy
+      // gate forever — the toast it owes would never come either.
+      await ref
+          .read(vodClientProvider)
+          .setSeasonFollow(seasonId: widget.seasonId, follow: follow)
+          .timeout(_kFetchTimeout);
       if (!mounted) return;
       ref.invalidate(vodSeasonDetailProvider(widget.seasonId));
       showDsToast(

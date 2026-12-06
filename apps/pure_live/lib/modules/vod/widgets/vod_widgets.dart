@@ -202,14 +202,23 @@ final class VodRailDoor extends StatelessWidget {
                             size: theme.sizes.iconSm,
                             color: hovered ? colors.accent : colors.textMuted,
                           ),
-                          RotatedBox(
-                            quarterTurns: 1,
-                            child: Text(
-                              label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              softWrap: false,
-                              style: theme.typography.caption.copyWith(color: hovered ? colors.text : colors.textMuted),
+                          // The rotated label's length is this Column's main
+                          // axis: a child left unbounded would overflow the
+                          // door at huge text scales instead of ellipsizing
+                          // here (the rotated Text's own cap only governs
+                          // its width — the length rides the parent).
+                          Flexible(
+                            child: RotatedBox(
+                              quarterTurns: 1,
+                              child: Text(
+                                label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                softWrap: false,
+                                style: theme.typography.caption.copyWith(
+                                  color: hovered ? colors.text : colors.textMuted,
+                                ),
+                              ),
                             ),
                           ),
                         ],

@@ -692,7 +692,12 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
 
   /// The keyboard's way through the seek: a held arrow keeps stepping.
   void _keySeek(int direction) {
-    final count = _keySeekSteps + 1;
+    // The escalator serves discrete taps in a row; the OS repeats a held
+    // key about thirty times a second, and letting every repeat climb the
+    // step again compounds to 5*(1+2+…) — one hold would land at the
+    // tail. Past the cap the held arrow scans at a steady minute a step.
+    const cap = 12;
+    final count = _keySeekSteps < cap ? _keySeekSteps + 1 : cap;
     _keySeekSteps = count;
     _keySeekTimer?.cancel();
     _keySeekTimer = Timer(const Duration(milliseconds: 400), () {
@@ -1049,6 +1054,18 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     unawaited(silencePlayer(handle));
   }
 
+  /// Escape's way through the page: an open picker over the picture folds
+  /// first, and only with none standing does the chord leave the page — the
+  /// shared panels' own rule that the nearest layer answers first.
+  void _escape() {
+    if (_openPanel != null) {
+      setState(() => _openPanel = null);
+      _scheduleHide();
+      return;
+    }
+    _leave();
+  }
+
   void _leave() {
     final handle = _handle;
     // A phone's picture-in-picture window floats over the page; leaving the
@@ -1092,7 +1109,11 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
     if (!mounted) return;
     switch (action) {
       case TrayPlaybackAction.show:
-        await ref.read(appWindowContextProvider).host.show();
+        // The one window verb on this chain without an inner net of its
+        // own: a refusal must die here, not reach the tray registry as an
+        // unhandled zone error (the page's other engine verbs carry the
+        // same shape).
+        await ref.read(appWindowContextProvider).host.show().catchError((Object _) {});
       case TrayPlaybackAction.togglePlay:
         await _toggle();
       case TrayPlaybackAction.rewind:
@@ -1220,7 +1241,11 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
           backgroundColor: colors.canvas,
           body: CallbackShortcuts(
             bindings: {
-              const SingleActivator(LogicalKeyboardKey.escape): _leave,
+              // The picture's pickers hang over this window's stage too, so
+              // the chord answers the nearest layer first: an open picker
+              // folds, the page itself only backs out of the mode when none
+              // stands (the shared panels' own escape rule).
+              const SingleActivator(LogicalKeyboardKey.escape): _escape,
               // A lock a keyboard could still drive would not be one (the
               // non-immersive map's rule); only the way out stays.
               if (!tv && !_locked)
@@ -1269,7 +1294,10 @@ final class _HuyaVideoPlayerPageState extends ConsumerState<HuyaVideoPlayerPage>
       // The stream's own figures: the key every player answers to.
       if (!tv && !locked)
         const SingleActivator(LogicalKeyboardKey.keyI): () => ref.read(playerStatsVisibleProvider.notifier).toggle(),
-      const SingleActivator(LogicalKeyboardKey.escape): _leave,
+      // The open picker is the nearest layer: the chord folds it, and only
+      // with none standing does it leave the page (the shared panels' own
+      // escape rule).
+      const SingleActivator(LogicalKeyboardKey.escape): _escape,
       // While the bar is down a TV's arrows and OK have nothing to move
       // through, so they raise it; while it is up they stay with focus.
       if (tv && !locked && !_controlsVisible) ...{
