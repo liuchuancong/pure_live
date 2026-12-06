@@ -282,53 +282,65 @@ final class _AnchorFollowChip extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: DsSpace.s6,
           children: [
-            DsPressable(
-              // No label here: a label makes DsPressable exclude the whole
-              // subtree (the identity bar's rule), and the anchor name this
-              // chip shows is the very thing a screen reader should say.
-              onPressed: () {
-                onWake();
-                unawaited(showRoomDetails(context));
-              },
-              builder: (context, states, _) {
-                final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
-                return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: DsSpace.s4, vertical: DsSpace.s3),
-                  decoration: DsBoxDecoration(
-                    color: lit ? _onVideoHover : null,
-                    borderRadius: BorderRadius.circular(DsRadii.pill),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: DsSpace.s6,
-                    children: [
-                      DsAvatar(
-                        initials: avatarInitials(name),
-                        image: avatar.isEmpty ? null : cachedImage(avatar, policy: ImageCachePolicies.avatar),
-                        size: tv ? DsSize.md : DsSize.sm,
-                        // The name text beside the avatar speaks the name; a
-                        // label here would read the same word twice
-                        // (room_user_card's rule).
-                      ),
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: tv
-                              ? 220
-                              : dense
-                              ? 96
-                              : 140,
+            // The identity side yields before the strip does: a slot too
+            // narrow for the whole chip squeezes the name (its cap is a
+            // ceiling, not a floor, and the text already ellipsizes) instead
+            // of painting stripes — the room cards' Flexible rule.
+            Flexible(
+              child: DsPressable(
+                // No label here: a label makes DsPressable exclude the whole
+                // subtree (the identity bar's rule), and the anchor name this
+                // chip shows is the very thing a screen reader should say.
+                onPressed: () {
+                  onWake();
+                  unawaited(showRoomDetails(context));
+                },
+                builder: (context, states, _) {
+                  final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+                  return Container(
+                    padding: const EdgeInsets.symmetric(horizontal: DsSpace.s4, vertical: DsSpace.s3),
+                    decoration: DsBoxDecoration(
+                      color: lit ? _onVideoHover : null,
+                      borderRadius: BorderRadius.circular(DsRadii.pill),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: DsSpace.s6,
+                      children: [
+                        DsAvatar(
+                          initials: avatarInitials(name),
+                          image: avatar.isEmpty ? null : cachedImage(avatar, policy: ImageCachePolicies.avatar),
+                          size: tv ? DsSize.md : DsSize.sm,
+                          // The name text beside the avatar speaks the name; a
+                          // label here would read the same word twice
+                          // (room_user_card's rule).
                         ),
-                        child: Text(
-                          name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: (tv ? theme.typography.title : theme.typography.bodyStrong).copyWith(color: _onVideo),
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            // The dense tier folds the name on the TV band
+                            // exactly as it does off it: the tv ceiling alone
+                            // would keep the wide name on a strip that has no
+                            // room for it.
+                            maxWidth: dense
+                                ? 96
+                                : tv
+                                ? 220
+                                : 140,
+                          ),
+                          child: Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: (tv ? theme.typography.title : theme.typography.bodyStrong).copyWith(
+                              color: _onVideo,
+                            ),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                );
-              },
+                      ],
+                    ),
+                  );
+                },
+              ),
             ),
             DsPressable(
               semanticLabel: followed ? t.room.unfollow : t.room.follow,
