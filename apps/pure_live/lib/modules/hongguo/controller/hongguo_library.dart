@@ -35,8 +35,13 @@ final class HongguoWatchProgress {
     cover: json['cover'] is String ? json['cover']! as String : '',
     episodeIndex: (json['episodeIndex'] as num?)?.toInt() ?? 1,
     episodeVid: json['episodeVid'] is String ? json['episodeVid']! as String : '',
-    positionMs: (json['positionMs'] as num?)?.toInt() ?? 0,
-    durationMs: (json['durationMs'] as num?)?.toInt() ?? 0,
+    // The two clocks ride into the pages' `Duration(milliseconds:)` builds:
+    // a restored document with a negative or astronomical cell would cost
+    // the history row's build a debug crash and a garbled clock in release
+    // (the vod library's read-side clamp rule; the row's own clock, not the
+    // page's, absorbs the bad value).
+    positionMs: ((json['positionMs'] as num?)?.toInt() ?? 0).clamp(0, 1 << 30),
+    durationMs: ((json['durationMs'] as num?)?.toInt() ?? 0).clamp(0, 1 << 30),
     completed: json['completed'] == true,
     updatedAt: (json['updatedAt'] as num?)?.toInt() ?? 0,
     episodeCount: (json['episodeCount'] as num?)?.toInt() ?? 0,

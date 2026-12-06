@@ -5,9 +5,9 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/services.dart' show FilteringTextInputFormatter, TextInputType;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
+import 'package:pure_live/modules/hongguo/controller/hongguo_covers.dart' show hongguoCoverImage;
 import 'package:pure_live/modules/hongguo/controller/hongguo_library.dart'
     show HongguoWatchProgress, hongguoLibraryProvider;
 import 'package:pure_live/modules/hongguo/controller/hongguo_models.dart' show HongguoEpisode, HongguoSeriesDetail;
@@ -455,7 +455,10 @@ final class _EpisodeRow extends StatelessWidget {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(theme.radii.control(theme.sizes.sm)),
                     child: DsImage(
-                      image: cachedImage(episode.cover, policy: ImageCachePolicies.videoCover),
+                      // The module's one-face-one-provider rule: the platform's stills are
+                      // often HEIC and the engine's decoder cannot read them — the frame
+                      // reads through hongguoCoverImage like every other face of it.
+                      image: hongguoCoverImage(episode.cover, width: 96, height: 54),
                       width: 96,
                       height: 54,
                     ),

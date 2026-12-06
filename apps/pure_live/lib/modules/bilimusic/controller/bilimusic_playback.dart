@@ -367,7 +367,16 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
       ..listen<BiliAudioQuality>(biliMusicSettingsProvider.select((value) => value.audioQuality), (_, quality) {
         if (state.quality != quality) state = state.copyWith(quality: quality);
       });
-    final savedMode = BiliPlayMode.fromName(StoragePrefs.getString(_kPlayModeKey));
+    // The play mode read rides in the same boot contract as the queue's: a
+    // store that is not up yet must cost this line, not the provider build
+    // the whole module page hangs from (the download queue's closed-store
+    // fallback; the mode defaults to repeatAll, fromName's own fallthrough).
+    var savedMode = BiliPlayMode.repeatAll;
+    try {
+      savedMode = BiliPlayMode.fromName(StoragePrefs.getString(_kPlayModeKey));
+    } on Object {
+      // The default mode stands.
+    }
     if (settings.queueRestore) {
       final restored = _restoredQueue(savedMode);
       if (restored != null) {
@@ -419,7 +428,10 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
         mode: mode,
         quality: ref.read(biliMusicSettingsProvider).audioQuality,
         position: Duration(milliseconds: positionMs),
-        duration: Duration(milliseconds: songs[index].durationMs),
+        // The stored song length rides into the clock and the slider: a bad
+        // row value reads as zero-length, not as a negative or astronomically
+        // long clock (the position's own restore clamp, same ceiling).
+        duration: Duration(milliseconds: songs[index].durationMs.clamp(0, 1 << 30)),
       );
     } on Object {
       return null;
@@ -1155,7 +1167,13 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
       return;
     }
     if (generation != _generation) {
-      if (existing == null) unawaited(kernel.release(handle.id));
+      // The handle this open created belongs to a superseded ask: release it
+      // guarded — a kernel dying with its window must not reach the zone as
+      // an unhandled async error (the teardown's own release wraps the same
+      // call).
+      if (existing == null) {
+        unawaited(kernel.release(handle.id).catchError((Object _) {}));
+      }
       return;
     }
     _playerId = handle.id;
@@ -1320,75 +1338,95 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
   void _bind(PlayerHandle handle) {
     unawaited(_transport?.cancel() ?? Future<void>.value());
     unawaited(_events?.cancel() ?? Future<void>.value());
-    _transport = handle.playbackStream.listen((transport) {
-      if (!identical(_handle, handle)) return;
-      // A tick from the open before the one in flight belongs to the
-      // outgoing song: on the reused handle the identity check alone cannot
-      // tell the sources apart, and the outgoing clock would bleed into the
-      // fresh state until the open re-arms this — the completed event's
-      // same rule.
-      if (_openGeneration != _generation) return;
-      final playing = transport.isPlaying;
-      final position = transport.position;
-      final duration = transport.duration;
-      if (playing == state.playing && position == state.position && duration == state.duration && !state.loading) {
-        return;
-      }
-      state = state.copyWith(
-        playing: playing,
-        loading: !playing && state.loading,
-        position: position,
-        duration: duration > Duration.zero ? duration : state.duration,
-      );
-    });
-    _events = handle.adapterEvents.listen((event) {
-      if (!identical(_handle, handle)) return;
-      // An engine failure mid-song used to fall out of this listener
-      // unhandled: the transport only says "not playing", so the page read
-      // as a mysterious pause with no banner and no retry, the queue stuck.
-      // The error is what the facts row's banner and its retry were built
-      // for (the vod page's own error-event branch).
-      if (event is PlayerAdapterErrorEvent) {
+    _transport = handle.playbackStream.listen(
+      (transport) {
+        if (!identical(_handle, handle)) return;
+        // A tick from the open before the one in flight belongs to the
+        // outgoing song: on the reused handle the identity check alone cannot
+        // tell the sources apart, and the outgoing clock would bleed into the
+        // fresh state until the open re-arms this — the completed event's
+        // same rule.
         if (_openGeneration != _generation) return;
-        state = state.copyWith(playing: false, loading: false, error: event.message);
-        return;
-      }
-      if (event is! PlayerAdapterCompleted) return;
-      // A completion from the open before the one in flight belongs to the
-      // outgoing song: the state names the new song, and acting here would
-      // record it played unheard and walk the queue past it.
-      if (_openGeneration != _generation) return;
-      final song = state.song;
-      if (state.pauseAfterCurrent) {
-        setPauseAfterCurrentTrack(enabled: false);
-        // The song did play to its end before the pause: the history keeps
-        // it the same way the auto-next path below would.
+        final playing = transport.isPlaying;
+        final position = transport.position;
+        final duration = transport.duration;
+        if (playing == state.playing && position == state.position && duration == state.duration && !state.loading) {
+          return;
+        }
+        state = state.copyWith(
+          playing: playing,
+          loading: !playing && state.loading,
+          position: position,
+          duration: duration > Duration.zero ? duration : state.duration,
+        );
+      },
+      onError: (Object _) {
+        // A dead transport stream would strand the bar on its last tick — the
+        // clock and the playing state stop moving with no word of why while
+        // the audio may still run (the hongguo player's own transport
+        // subscription guards the same way; the engine's errors that matter
+        // arrive as adapter events, handled below).
+      },
+    );
+    _events = handle.adapterEvents.listen(
+      (event) {
+        if (!identical(_handle, handle)) return;
+        // An engine failure mid-song used to fall out of this listener
+        // unhandled: the transport only says "not playing", so the page read
+        // as a mysterious pause with no banner and no retry, the queue stuck.
+        // The error is what the facts row's banner and its retry were built
+        // for (the vod page's own error-event branch).
+        if (event is PlayerAdapterErrorEvent) {
+          if (_openGeneration != _generation) return;
+          // The banner's line goes through the module's own word rule: the
+          // engine's development English is a log line, not a facts row (the
+          // open path's `_messageOf` contract).
+          state = state.copyWith(playing: false, loading: false, error: _messageOf(event.message));
+          return;
+        }
+        if (event is! PlayerAdapterCompleted) return;
+        // A completion from the open before the one in flight belongs to the
+        // outgoing song: the state names the new song, and acting here would
+        // record it played unheard and walk the queue past it.
+        if (_openGeneration != _generation) return;
+        final song = state.song;
+        if (state.pauseAfterCurrent) {
+          setPauseAfterCurrentTrack(enabled: false);
+          // The song did play to its end before the pause: the history keeps
+          // it the same way the auto-next path below would.
+          if (song != null) {
+            ref.read(biliMusicLibraryProvider.notifier).recordPlay(song, positionMs: state.duration.inMilliseconds);
+          }
+          state = state.copyWith(playing: false, position: state.duration);
+          return;
+        }
         if (song != null) {
           ref.read(biliMusicLibraryProvider.notifier).recordPlay(song, positionMs: state.duration.inMilliseconds);
         }
-        state = state.copyWith(playing: false, position: state.duration);
-        return;
-      }
-      if (song != null) {
-        ref.read(biliMusicLibraryProvider.notifier).recordPlay(song, positionMs: state.duration.inMilliseconds);
-      }
-      if (state.mode == BiliPlayMode.repeatOne && song != null) {
-        unawaited(() async {
-          await seek(Duration.zero);
-          // A refused play here would leave the row saying it is playing
-          // over a stopped engine, and the throw would die in the zone —
-          // the wrap carries its own guard.
-          final replay = _handle;
-          if (replay != null) await _safeEngine(replay.play());
-        }());
-        return;
-      }
-      if (state.canStepNext) {
-        unawaited(next());
-      } else {
-        state = state.copyWith(playing: false, position: state.duration);
-      }
-    });
+        if (state.mode == BiliPlayMode.repeatOne && song != null) {
+          unawaited(() async {
+            await seek(Duration.zero);
+            // A refused play here would leave the row saying it is playing
+            // over a stopped engine, and the throw would die in the zone —
+            // the wrap carries its own guard.
+            final replay = _handle;
+            if (replay != null) await _safeEngine(replay.play());
+          }());
+          return;
+        }
+        if (state.canStepNext) {
+          unawaited(next());
+        } else {
+          state = state.copyWith(playing: false, position: state.duration);
+        }
+      },
+      onError: (Object _) {
+        // An error on the event stream itself must not fall into the zone
+        // unheard and silently stop this controller's reactions — the in-band
+        // engine failures arrive as adapter events, handled above (the
+        // hongguo player's own event subscription guards the same way).
+      },
+    );
   }
 
   void _holdSound() {

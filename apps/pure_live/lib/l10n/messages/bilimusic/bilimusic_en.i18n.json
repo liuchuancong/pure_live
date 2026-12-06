@@ -17,6 +17,7 @@
   "collected": "Added to Favorites",
   "addedParts": "Added {count: int} parts to Favorites",
   "addToPlaylist": "Add to playlist",
+  "playlistsEmptyTitle": "No playlist to add into yet",
   "addedTo": "Added {count: int} track(s) to playlist",
   "alreadyInList": "Already in this playlist",
   "favorite": "Favorites",

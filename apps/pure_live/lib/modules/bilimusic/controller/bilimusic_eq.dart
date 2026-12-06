@@ -45,7 +45,14 @@ final class BiliMusicEqController extends Notifier<MusicEqConfig> {
         _reload?.cancel();
         _reload = Timer(const Duration(milliseconds: 800), () {
           if (!ref.mounted) return;
-          final raw = StoragePrefs.getString(kBiliMusicEqKey);
+          String? raw;
+          try {
+            raw = StoragePrefs.getString(kBiliMusicEqKey);
+          } on Object {
+            // A store that closed mid-session keeps the curve on screen;
+            // nothing was re-read, so there is nothing to re-decode.
+            return;
+          }
           if (raw == _rawSeen) return;
           _rawSeen = raw;
           // The reload re-hydrates the flush anchor too: a restored curve
@@ -68,7 +75,16 @@ final class BiliMusicEqController extends Notifier<MusicEqConfig> {
       timer?.cancel();
       unawaited(_save());
     });
-    final raw = StoragePrefs.getString(kBiliMusicEqKey);
+    // The boot read rides the same contract as the music module's EQ
+    // controller: a store that is not up yet costs this line the flat
+    // default, not the provider build the EQ sheet and the player bar hang
+    // from (music_eq_config's closed-store fallback).
+    String? raw;
+    try {
+      raw = StoragePrefs.getString(kBiliMusicEqKey);
+    } on Object {
+      // The default flat curve stands.
+    }
     _rawSeen = raw;
     final parsed = _decode(raw);
     _lastConfig = parsed;

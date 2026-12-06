@@ -17,6 +17,7 @@
   "collected": "已加入我喜欢的",
   "addedParts": "已将 {count: int} 个分 P 加入我喜欢的",
   "addToPlaylist": "添加到歌单",
+  "playlistsEmptyTitle": "还没有可放入的歌单",
   "addedTo": "已添加 {count: int} 首到歌单",
   "alreadyInList": "歌曲已在该歌单中",
   "favorite": "我喜欢的",

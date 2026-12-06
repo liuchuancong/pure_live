@@ -207,13 +207,19 @@ Future<void> biliShowAddToPlaylistDialog(BuildContext context, WidgetRef ref, Li
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: DsSpace.s6,
         children: [
-          for (final list in library.all)
-            DsListRow(
-              leading: DsIcon(list.id == BiliMusicLibrary.kFavoritePlaylistId ? DsIcons.heart : DsIcons.listMusic),
-              title: Text(list.name.isEmpty ? t.bilimusic.favorite : list.name),
-              description: Text(t.bilimusic.songCount(count: list.songs.length)),
-              onPressed: () => Navigator.of(context).pop(list.id),
-            ),
+          // An empty shelf reads as one line of where, not as a silent gap
+          // under the title (the music module's own choose-playlist dialog
+          // keeps the same line).
+          if (library.all.isEmpty)
+            Text(t.bilimusic.playlistsEmptyTitle, style: DsTheme.of(context).typography.body)
+          else
+            for (final list in library.all)
+              DsListRow(
+                leading: DsIcon(list.id == BiliMusicLibrary.kFavoritePlaylistId ? DsIcons.heart : DsIcons.listMusic),
+                title: Text(list.name.isEmpty ? t.bilimusic.favorite : list.name),
+                description: Text(t.bilimusic.songCount(count: list.songs.length)),
+                onPressed: () => Navigator.of(context).pop(list.id),
+              ),
         ],
       ),
       actions: [

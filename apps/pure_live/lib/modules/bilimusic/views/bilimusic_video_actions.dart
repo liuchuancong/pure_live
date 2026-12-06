@@ -229,9 +229,11 @@ Widget biliVideoRow(
                 ),
                 // The tail verb rides the row menu too: the card menu has
                 // it, and one list surface without it reads as a shorter
-                // grammar for no reason.
+                // grammar for no reason. The icon follows the card menu's
+                // enqueue mark as well — listPlus is the add-to-playlist
+                // verb's own mark in this same menu.
                 DsMenuItem(
-                  leading: const DsIcon(DsIcons.listPlus),
+                  leading: const DsIcon(DsIcons.listEnd),
                   label: Text(t.bilimusic.enqueue),
                   onPressed: () => unawaited(biliEnqueueVideo(context, ref, video)),
                 ),

@@ -251,6 +251,7 @@
   "danmakuRangeInvalid": "弹幕时间段无效",
   "danmakuNoSuccess": "弹幕接口未返回成功数据",
   "danmakuDataMissing": "弹幕数据缺失",
+  "httpFailed": "请求失败（HTTP {code}）",
   "feedHttpFailed": "推荐请求失败（HTTP {code}）",
   "feedEmptyResponse": "推荐接口返回空响应，请稍后重试",
   "feedFormatChangedDetail": "推荐数据格式已变化（{error}）",

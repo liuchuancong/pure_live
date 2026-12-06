@@ -251,7 +251,7 @@ base class HongguoOfficialClient {
       );
       _storeCookies(uri, response.setCookies);
       if (!response.isOk) {
-        throw HongguoOfficialFailure('HTTP ${response.statusCode}');
+        throw HongguoOfficialFailure(t.hongguo.httpFailed(code: response.statusCode));
       }
       return response.text;
     }

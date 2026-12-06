@@ -160,29 +160,37 @@ final class HongguoCoverImage extends ImageProvider<HongguoCoverImage> {
     final file = await HongguoCoverCache.instance.pngFor(key.url);
     if (file == null) throw StateError('cover conversion failed: ${key.url}');
     final buffer = await ui.ImmutableBuffer.fromUint8List(await file.readAsBytes());
-    // A resizing wrapper hands this provider a callback that refuses a second
-    // target size, so the callback is used only when no box was asked for.
-    final codec = key.width == null && key.height == null
-        ? await decode(buffer)
-        : await ui.instantiateImageCodecWithSize(
-            buffer,
-            getTargetSize: (intrinsicWidth, intrinsicHeight) {
-              var targetWidth = key.width;
-              var targetHeight = key.height;
-              if (targetWidth != null && targetWidth > intrinsicWidth) {
-                targetWidth = intrinsicWidth;
-              }
-              if (targetHeight != null && targetHeight > intrinsicHeight) {
-                targetHeight = intrinsicHeight;
-              }
-              return ui.TargetImageSize(width: targetWidth, height: targetHeight);
-            },
-          );
+    // The buffer's whole encoded payload rides into the engine until it is
+    // disposed — the codec alone does not carry it. A failed decode must
+    // give the bytes back too, or every failed HEIC conversion pins its full
+    // source file in memory until the finalizer finally collects.
     try {
-      final frame = await codec.getNextFrame();
-      return ImageInfo(image: frame.image);
+      // A resizing wrapper hands this provider a callback that refuses a second
+      // target size, so the callback is used only when no box was asked for.
+      final codec = key.width == null && key.height == null
+          ? await decode(buffer)
+          : await ui.instantiateImageCodecWithSize(
+              buffer,
+              getTargetSize: (intrinsicWidth, intrinsicHeight) {
+                var targetWidth = key.width;
+                var targetHeight = key.height;
+                if (targetWidth != null && targetWidth > intrinsicWidth) {
+                  targetWidth = intrinsicWidth;
+                }
+                if (targetHeight != null && targetHeight > intrinsicHeight) {
+                  targetHeight = intrinsicHeight;
+                }
+                return ui.TargetImageSize(width: targetWidth, height: targetHeight);
+              },
+            );
+      try {
+        final frame = await codec.getNextFrame();
+        return ImageInfo(image: frame.image);
+      } finally {
+        codec.dispose();
+      }
     } finally {
-      codec.dispose();
+      buffer.dispose();
     }
   }
 

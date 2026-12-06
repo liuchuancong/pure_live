@@ -173,6 +173,13 @@ final class HongguoWebLogin {
       // down with the ask, not on the server's schedule.
       request.abort();
       throw HongguoLoginFailure(t.hongguo.loginResponseTimeout);
+    } on Object {
+      // A body that dies mid-transfer (the server's RST, a closed
+      // connection) throws the engine's SocketException — the same transport
+      // class openUrl's wrap above names, so it wears the module's word too
+      // instead of printing raw on the login sheet.
+      request.abort();
+      throw HongguoLoginFailure(t.hongguo.loginNetworkFailed);
     }
     Object? decoded;
     try {
@@ -283,6 +290,11 @@ final class HongguoWebLogin {
     } on TimeoutException {
       request.abort();
       throw HongguoLoginFailure(t.hongguo.loginResponseTimeout);
+    } on Object {
+      // `_call`'s same mid-transfer rule: a body that dies wears the
+      // module's word, not the engine's SocketException.
+      request.abort();
+      throw HongguoLoginFailure(t.hongguo.loginNetworkFailed);
     }
   }
 

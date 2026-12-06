@@ -251,6 +251,7 @@
   "danmakuRangeInvalid": "The danmaku time window is invalid",
   "danmakuNoSuccess": "The danmaku endpoint did not report success",
   "danmakuDataMissing": "The danmaku data is missing",
+  "httpFailed": "The request failed (HTTP {code})",
   "feedHttpFailed": "The feed request failed (HTTP {code})",
   "feedEmptyResponse": "The feed answered empty; try again later",
   "feedFormatChangedDetail": "The feed data format has changed ({error})",

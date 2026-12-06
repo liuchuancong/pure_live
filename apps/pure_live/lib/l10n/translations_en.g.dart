@@ -428,6 +428,7 @@ class _Translations$bilimusic$en extends Translations$bilimusic$zh_CN {
 	@override String get collected => 'Added to Favorites';
 	@override String addedParts({required int count}) => 'Added ${count} parts to Favorites';
 	@override String get addToPlaylist => 'Add to playlist';
+	@override String get playlistsEmptyTitle => 'No playlist to add into yet';
 	@override String addedTo({required int count}) => 'Added ${count} track(s) to playlist';
 	@override String get alreadyInList => 'Already in this playlist';
 	@override String get favorite => 'Favorites';
@@ -1112,6 +1113,7 @@ class _Translations$hongguo$en extends Translations$hongguo$zh_CN {
 	@override String get danmakuRangeInvalid => 'The danmaku time window is invalid';
 	@override String get danmakuNoSuccess => 'The danmaku endpoint did not report success';
 	@override String get danmakuDataMissing => 'The danmaku data is missing';
+	@override String httpFailed({required Object code}) => 'The request failed (HTTP ${code})';
 	@override String feedHttpFailed({required Object code}) => 'The feed request failed (HTTP ${code})';
 	@override String get feedEmptyResponse => 'The feed answered empty; try again later';
 	@override String feedFormatChangedDetail({required Object error}) => 'The feed data format has changed (${error})';
@@ -5863,6 +5865,7 @@ extension on TranslationsEn {
 			'bilimusic.collected' => 'Added to Favorites',
 			'bilimusic.addedParts' => ({required int count}) => 'Added ${count} parts to Favorites',
 			'bilimusic.addToPlaylist' => 'Add to playlist',
+			'bilimusic.playlistsEmptyTitle' => 'No playlist to add into yet',
 			'bilimusic.addedTo' => ({required int count}) => 'Added ${count} track(s) to playlist',
 			'bilimusic.alreadyInList' => 'Already in this playlist',
 			'bilimusic.favorite' => 'Favorites',
@@ -5902,9 +5905,9 @@ extension on TranslationsEn {
 			'bilimusic.lyricsNoMatch' => 'This video has no subtitles, and LRCLIB found no lyrics for it either',
 			'bilimusic.errorTitle' => 'Playback failed',
 			'bilimusic.opening' => 'Loading audio stream…',
-			'bilimusic.previous' => 'Previous',
 			_ => null,
 		} ?? switch (path) {
+			'bilimusic.previous' => 'Previous',
 			'bilimusic.next' => 'Next',
 			'bilimusic.modeSequential' => 'Sequential',
 			'bilimusic.modeRepeatAll' => 'Repeat all',
@@ -6416,9 +6419,9 @@ extension on TranslationsEn {
 			'hongguo.sleepEpisodes' => ({required Object count}) => '${count} episodes left',
 			'hongguo.sleepStopped' => 'Sleep timer stopped playback · position saved · press play to continue',
 			'hongguo.retryNow' => 'Retry now',
-			'hongguo.retryLower' => ({required Object height}) => 'Try ${height}P',
 			_ => null,
 		} ?? switch (path) {
+			'hongguo.retryLower' => ({required Object height}) => 'Try ${height}P',
 			'hongguo.backToEpisodes' => 'Back to episodes',
 			'hongguo.stopAutoRetry' => 'Stop auto-retry',
 			'hongguo.autoRetry' => ({required Object attempt, required Object seconds}) => 'Retrying ${attempt}/3 in ${seconds}s',
@@ -6515,6 +6518,7 @@ extension on TranslationsEn {
 			'hongguo.danmakuRangeInvalid' => 'The danmaku time window is invalid',
 			'hongguo.danmakuNoSuccess' => 'The danmaku endpoint did not report success',
 			'hongguo.danmakuDataMissing' => 'The danmaku data is missing',
+			'hongguo.httpFailed' => ({required Object code}) => 'The request failed (HTTP ${code})',
 			'hongguo.feedHttpFailed' => ({required Object code}) => 'The feed request failed (HTTP ${code})',
 			'hongguo.feedEmptyResponse' => 'The feed answered empty; try again later',
 			'hongguo.feedFormatChangedDetail' => ({required Object error}) => 'The feed data format has changed (${error})',
@@ -6929,10 +6933,10 @@ extension on TranslationsEn {
 			'iptv.reminderMissed' => ({required Object title}) => 'Missed “${title}” while the app was closed',
 			'iptv.reminderMissedMany' => ({required int count}) => '${count} reminders were missed while the app was closed',
 			'iptv.reminderAlreadyStarted' => 'The programme has already started',
-			'iptv.reminderCapReached' => 'The reminder list is full — clear the passed ones first',
-			'iptv.noChannelMatchDesc' => 'Try another word, or clear the filter.',
 			_ => null,
 		} ?? switch (path) {
+			'iptv.reminderCapReached' => 'The reminder list is full — clear the passed ones first',
+			'iptv.noChannelMatchDesc' => 'Try another word, or clear the filter.',
 			'iptv.channelsEmptyTitle' => 'No channels yet',
 			'iptv.channelsEmptyDesc' => 'Import a channel source and channels show up here.',
 			'multiview.layoutLabel' => 'Layout',
@@ -7443,10 +7447,10 @@ extension on TranslationsEn {
 			'music.desktopLyricLayoutSection' => 'Layout',
 			'music.desktopLyricShow' => 'Show & lock',
 			'music.desktopLyricFontSize' => 'Font size',
-			'music.desktopLyricFontSizeDesc' => 'The overlay’s text size.',
-			'music.desktopLyricOpacity' => 'Opacity',
 			_ => null,
 		} ?? switch (path) {
+			'music.desktopLyricFontSizeDesc' => 'The overlay’s text size.',
+			'music.desktopLyricOpacity' => 'Opacity',
 			'music.desktopLyricOpacityDesc' => 'The opacity of the whole overlay window.',
 			'music.desktopLyricTextColor' => 'Text colour',
 			'music.desktopLyricTextColorDesc' => 'The overlay’s main text colour.',
@@ -7957,10 +7961,10 @@ extension on TranslationsEn {
 			'recorder.retryJoin' => 'Re-join segments',
 			'recorder.retryJoinStarted' => 'Re-joining this recording',
 			'recorder.retryJoinBusy' => 'That take is recording or processing already',
-			'recorder.retryJoinGone' => 'This recording\'s folder cannot be found',
-			'recorder.retryJoinNothing' => 'No joinable segments left in that folder — it may already be merged',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.retryJoinGone' => 'This recording\'s folder cannot be found',
+			'recorder.retryJoinNothing' => 'No joinable segments left in that folder — it may already be merged',
 			'recorder.retryJoinFailed' => ({required Object error}) => 'Could not start the merge: ${error}',
 			'recorder.batchMenu' => 'Batch actions',
 			'recorder.stopRecording' => 'Stop recording',
@@ -8471,10 +8475,10 @@ extension on TranslationsEn {
 			'search.coverageShortLiveAndOffline' => 'Finds live rooms and some offline ones',
 			'search.coverageShortChannelLookup' => 'Channel id or link only',
 			'search.coverageShortRoomLookup' => 'Room id or live link only',
-			'search.coverageShortShowcase' => 'A nickname filter over the current showcase',
-			'search.coverageShortLocal' => 'Searches imported channels',
 			_ => null,
 		} ?? switch (path) {
+			'search.coverageShortShowcase' => 'A nickname filter over the current showcase',
+			'search.coverageShortLocal' => 'Searches imported channels',
 			'search.coverageShortUnavailable' => 'Search is unavailable',
 			'search.noteKuaishou' => 'Kuaishou: guest searches may be limited; sign in to a platform account and retry, or paste an official share link to open the room directly.',
 			'search.noteKuaishouShort' => 'Guest searches may be limited; official share links work — sign in and retry',
@@ -8985,10 +8989,10 @@ extension on TranslationsEn {
 			'settings.cacheCategoryOther' => 'Other',
 			'settings.cacheImagesSection' => 'Image cache',
 			'settings.cacheDiskEnabled' => 'Cache images on disk',
-			'settings.cacheDiskEnabledDesc' => 'Off, images stay in memory only.',
-			'settings.cacheFreshness' => 'Freshness',
 			_ => null,
 		} ?? switch (path) {
+			'settings.cacheDiskEnabledDesc' => 'Off, images stay in memory only.',
+			'settings.cacheFreshness' => 'Freshness',
 			'settings.cacheFreshnessDesc' => 'Refreshes favour new covers; data saved.',
 			'settings.cacheFreshnessFresh' => 'Update first',
 			'settings.cacheFreshnessBalanced' => 'Balanced',
@@ -9499,10 +9503,10 @@ extension on TranslationsEn {
 			'settings.downloadInfoTime' => 'Download time',
 			'settings.downloadSelectedCount' => ({required Object count}) => '${count} selected',
 			'settings.downloadDeleteSelected' => ({required Object count}) => 'Delete selected (${count})',
-			'settings.downloadDeleteAll' => 'Delete all',
-			'settings.downloadPause' => 'Pause',
 			_ => null,
 		} ?? switch (path) {
+			'settings.downloadDeleteAll' => 'Delete all',
+			'settings.downloadPause' => 'Pause',
 			'settings.downloadResume' => 'Resume',
 			'settings.downloadSummary' => ({required Object total}) => '${total} items',
 			'settings.downloadSummaryMoving' => ({required Object total, required Object running}) => '${total} tasks · ${running} downloading',
@@ -10013,10 +10017,10 @@ extension on TranslationsEn {
 			'shield.similarityCacheDurationDescription' => 'No repeats within this window.',
 			'shield.similarityMaxCacheSize' => 'Maximum cache size',
 			'shield.similarityMaxCacheSizeDescription' => 'Caps the cache memory.',
-			'shield.similaritySeconds' => ({required Object seconds}) => '${seconds} seconds',
-			'shield.repeatTitle' => 'Repeated danmaku filter',
 			_ => null,
 		} ?? switch (path) {
+			'shield.similaritySeconds' => ({required Object seconds}) => '${seconds} seconds',
+			'shield.repeatTitle' => 'Repeated danmaku filter',
 			'shield.repeatEnabled' => 'Collapse repeats',
 			'shield.repeatEnabledDescription' => 'Keep only the first copy.',
 			'shield.repeatWindow' => 'Merge window',

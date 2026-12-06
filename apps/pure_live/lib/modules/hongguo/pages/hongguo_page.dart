@@ -1575,7 +1575,7 @@ final class _HistoryViewState extends ConsumerState<_HistoryView> {
                 final grid = PagedCardGrid<HongguoWatchProgress>(
                   // The grid's own key, per shelf: local and cloud history
                   // keep their pages apart.
-                  key: PageStorageKey(_account ? 'hongguo-history-account' : 'hongguo-history-local'),
+                  key: PageStorageKey(_account ? 'hongguo-history-account' : 'hongguo-history-local-$_watched'),
                   items: shown,
                   // The tick lives on the row's end, so the batch mode draws the
                   // list cut whatever the viewer's wall says — the favorites
@@ -2000,6 +2000,11 @@ final class _AccountViewState extends ConsumerState<_AccountView> {
       final library = ref.watch(hongguoLibraryProvider);
       final profile = account.profile;
       return SingleChildScrollView(
+        // The signed-in column owns its slot: the signed-out gate below swaps
+        // into the same view-level bucket on a login flip, and one bucket for
+        // two faces reads one face's depth into the other (the search head's
+        // one-path-one-slot rule).
+        key: const PageStorageKey('hongguo-account-profile'),
         padding: EdgeInsets.fromLTRB(
           _hongguoPageInset(context),
           DsSpace.s4,
@@ -2160,6 +2165,10 @@ final class _AccountViewState extends ConsumerState<_AccountView> {
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: _hongguoPageInset(context)),
           child: SingleChildScrollView(
+            // The gate's own slot: the signed-in column above swaps into the
+            // same view-level bucket on a login flip (the search head's
+            // one-path-one-slot rule).
+            key: const PageStorageKey('hongguo-account-gate'),
             // A short window scrolls the gate to its own bottom edge; the
             // refresh row clears the system gestures the way the signed-in
             // column does.
@@ -2212,6 +2221,16 @@ final class _AccountViewState extends ConsumerState<_AccountView> {
                         fit: BoxFit.contain,
                         // A reader hears what the picture is for.
                         semanticLabel: t.hongguo.accountQrLabel,
+                        // The bytes are untrusted payload —  only
+                        // vouched for the base64, not for a decodable PNG:
+                        // bad bytes cost their own line, not a blank 240px
+                        // hole and an image resource exception every build.
+                        errorBuilder: (context, _, _) => Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(DsSpace.s6),
+                            child: Text(t.hongguo.qrDataMalformed, textAlign: TextAlign.center),
+                          ),
+                        ),
                       ),
                     )
                   else
@@ -2581,6 +2600,10 @@ final class _SeriesList extends StatelessWidget {
       );
     }
     return ListView.separated(
+      // The rows' own slot: the hosting view's bucket is shared with the
+      // other faces this page swaps in, and one face's depth must not
+      // surface on another (the search head's one-path-one-slot rule).
+      key: const PageStorageKey('hongguo-history-list'),
       padding: EdgeInsets.fromLTRB(
         _hongguoPageInset(context),
         DsSpace.s4,
@@ -2722,6 +2745,13 @@ final class _QrLoginCardState extends ConsumerState<_QrLoginCard> {
                 height: 240,
                 fit: BoxFit.contain,
                 semanticLabel: t.hongguo.accountQrLabel,
+                // The QR pane's own malformed-bytes line, same rule.
+                errorBuilder: (context, _, _) => Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(DsSpace.s6),
+                    child: Text(t.hongguo.qrDataMalformed, textAlign: TextAlign.center),
+                  ),
+                ),
               ),
             ),
           )

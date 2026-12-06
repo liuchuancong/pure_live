@@ -172,10 +172,19 @@ final class BiliMusicLibrary {
             const BiliPlaylist(id: kFavoritePlaylistId, name: '', songs: []),
         // One corrupt row drops itself, not the whole shelf: a playlist or
         // record with a mis-typed field must not read as an emptied library.
+        // The shelf keys themselves get the same `is List` gate the songs
+        // array's rowsOf keeps — a cell that is not a list (a cross-version
+        // writer, a damaged document) must not throw past the per-row guards
+        // into the document-level catch and read as an emptied shelf (the
+        // queue's `_restoredQueue` rule).
         playlists: [
-          for (final playlist in (json['playlists'] as List? ?? const [])) ?_rowOf(playlist, BiliPlaylist.fromJson),
+          if (json['playlists'] is List)
+            for (final playlist in json['playlists']! as List) ?_rowOf(playlist, BiliPlaylist.fromJson),
         ],
-        records: [for (final record in (json['records'] as List? ?? const [])) ?_rowOf(record, BiliRecord.fromJson)],
+        records: [
+          if (json['records'] is List)
+            for (final record in json['records']! as List) ?_rowOf(record, BiliRecord.fromJson),
+        ].take(kBiliRecordRestoreCap).toList(),
       );
 
   /// Parses one document row, answering null when the row cannot survive its
@@ -191,6 +200,13 @@ final class BiliMusicLibrary {
 
   /// The built-in 我喜欢的 playlist's id.
   static const String kFavoritePlaylistId = 'favorite';
+
+  /// The restore-only ceiling on a read-back records list. The writer keeps
+  /// its own `kBiliRecordCap` fresh on every row, but a document from an
+  /// older writer or a restored backup can carry more rows than the sheet
+  /// should hold — the trim lives here at the read, not in the session's
+  /// own list (the queue's restore-cap rule).
+  static const int kBiliRecordRestoreCap = 100;
 
   final BiliPlaylist favorite;
 

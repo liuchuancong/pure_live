@@ -179,7 +179,7 @@ final class HongguoAccountClient {
       ),
     );
     if (!response.isOk) {
-      throw HongguoAccountFailure('HTTP ${response.statusCode}');
+      throw HongguoAccountFailure(t.hongguo.httpFailed(code: response.statusCode));
     }
     final text = response.text;
     if (text.trim().isEmpty) {

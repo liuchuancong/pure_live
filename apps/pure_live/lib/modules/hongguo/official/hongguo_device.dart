@@ -13,6 +13,7 @@ import 'dart:typed_data' show Uint8List;
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:live_net/live_net.dart' show LiveHttp, LiveRequest;
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
+import 'package:pure_live/app/logging/app_log.dart' show appLog;
 import 'package:pure_live/l10n/translations.dart';
 
 import 'package:pure_live/modules/hongguo/official/hongguo_media_crypto.dart' show HongguoMediaCrypto;
@@ -254,7 +255,7 @@ final class HongguoDeviceSession {
         ),
       );
       if (!response.isOk) {
-        throw HongguoDeviceException('HTTP ${response.statusCode}');
+        throw HongguoDeviceException(t.hongguo.httpFailed(code: response.statusCode));
       }
       final registered = hongguoParseRegistered(response.text, response.setCookies);
       if (registered == null ||
@@ -296,8 +297,11 @@ final class HongguoDeviceSession {
     _profile = null;
     try {
       await StoragePrefs.remove(_kStoreKey);
-    } on Object {
-      // A closed store keeps the old identity; the next register overwrites.
+    } on Object catch (error) {
+      // A closed store keeps the old identity; the next register overwrites
+      // — but the forget that did not land speaks (the account shelf's
+      // persist rule): only the log tells a re-register storm apart.
+      appLog.forCategory('hongguo.device').warning('device identity failed to reset', fields: {'error': '$error'});
     }
   }
 
@@ -340,11 +344,19 @@ final class HongguoDeviceSession {
           }),
           // The write rejects when the store is not open; the clause above
           // only catches the synchronous half, so an unhandled error would
-          // escape with the identity already in hand.
-        ).catchError((Object _) => false),
+          // escape with the identity already in hand. The loss speaks the
+          // account shelf's way: only the log tells a re-register storm
+          // (every start registering anew) apart from a healthy start.
+        ).catchError((Object error) {
+          appLog
+              .forCategory('hongguo.device')
+              .warning('device identity failed to persist', fields: {'error': '$error'});
+          return false;
+        }),
       );
-    } on Object {
+    } on Object catch (error) {
       // A closed store loses the identity; the next start registers again.
+      appLog.forCategory('hongguo.device').warning('device identity failed to persist', fields: {'error': '$error'});
     }
   }
 }

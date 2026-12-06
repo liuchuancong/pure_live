@@ -86,7 +86,7 @@ final class HongguoRelatedClient {
           ),
         );
         if (!response.isOk) {
-          last = HongguoAccountFailure('HTTP ${response.statusCode}');
+          last = HongguoAccountFailure(t.hongguo.httpFailed(code: response.statusCode));
           continue;
         }
         if (response.text.trim().isEmpty) {
@@ -146,7 +146,7 @@ final class HongguoRelatedClient {
       ),
     );
     if (!response.isOk) {
-      throw HongguoAccountFailure('HTTP ${response.statusCode}');
+      throw HongguoAccountFailure(t.hongguo.httpFailed(code: response.statusCode));
     }
     // A body that is not JSON at all says so in the module's own words.
     final Object? decoded;

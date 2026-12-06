@@ -286,8 +286,10 @@ final class _HongguoDanmakuLayerState extends State<HongguoDanmakuLayer> with Si
     // darks (the danmaku setting only owns the opacity).
     color: OnVideoColors.foreground.withValues(alpha: widget.settings.opacity),
     shadows: const [
-      Shadow(blurRadius: 2, color: Color(0xCC000000)),
-      Shadow(blurRadius: 4, color: Color(0x99000000)),
+      // The same two darks by token, not by re-typed literal — one layer of
+      // ink decides its colors in one place (OnVideoColors' own charter).
+      Shadow(blurRadius: 2, color: OnVideoColors.scrimDeep),
+      Shadow(blurRadius: 4, color: OnVideoColors.paneGlass),
     ],
   );
 

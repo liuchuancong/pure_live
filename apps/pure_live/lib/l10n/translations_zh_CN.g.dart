@@ -1082,6 +1082,9 @@ class Translations$bilimusic$zh_CN {
 	/// zh-CN: '添加到歌单'
 	String get addToPlaylist => '添加到歌单';
 
+	/// zh-CN: '还没有可放入的歌单'
+	String get playlistsEmptyTitle => '还没有可放入的歌单';
+
 	/// zh-CN: '已添加 {count: int} 首到歌单'
 	String addedTo({required int count}) => '已添加 ${count} 首到歌单';
 
@@ -3061,6 +3064,9 @@ class Translations$hongguo$zh_CN {
 
 	/// zh-CN: '弹幕数据缺失'
 	String get danmakuDataMissing => '弹幕数据缺失';
+
+	/// zh-CN: '请求失败（HTTP {code}）'
+	String httpFailed({required Object code}) => '请求失败（HTTP ${code}）';
 
 	/// zh-CN: '推荐请求失败（HTTP {code}）'
 	String feedHttpFailed({required Object code}) => '推荐请求失败（HTTP ${code}）';
@@ -15990,6 +15996,7 @@ extension on Translations {
 			'bilimusic.collected' => '已加入我喜欢的',
 			'bilimusic.addedParts' => ({required int count}) => '已将 ${count} 个分 P 加入我喜欢的',
 			'bilimusic.addToPlaylist' => '添加到歌单',
+			'bilimusic.playlistsEmptyTitle' => '还没有可放入的歌单',
 			'bilimusic.addedTo' => ({required int count}) => '已添加 ${count} 首到歌单',
 			'bilimusic.alreadyInList' => '歌曲已在该歌单中',
 			'bilimusic.favorite' => '我喜欢的',
@@ -16029,9 +16036,9 @@ extension on Translations {
 			'bilimusic.lyricsNoMatch' => '该视频没有可用字幕，LRCLIB 也未匹配到这首歌的歌词',
 			'bilimusic.errorTitle' => '播放失败',
 			'bilimusic.opening' => '正在加载音频流…',
-			'bilimusic.previous' => '上一首',
 			_ => null,
 		} ?? switch (path) {
+			'bilimusic.previous' => '上一首',
 			'bilimusic.next' => '下一首',
 			'bilimusic.modeSequential' => '顺序播放',
 			'bilimusic.modeRepeatAll' => '列表循环',
@@ -16543,9 +16550,9 @@ extension on Translations {
 			'hongguo.sleepEpisodes' => ({required Object count}) => '再播完 ${count} 集',
 			'hongguo.sleepStopped' => '定时停止已生效 · 观看位置已保存 · 按播放可继续',
 			'hongguo.retryNow' => '立即重试',
-			'hongguo.retryLower' => ({required Object height}) => '尝试 ${height}P',
 			_ => null,
 		} ?? switch (path) {
+			'hongguo.retryLower' => ({required Object height}) => '尝试 ${height}P',
 			'hongguo.backToEpisodes' => '返回选集',
 			'hongguo.stopAutoRetry' => '停止自动重试',
 			'hongguo.autoRetry' => ({required Object attempt, required Object seconds}) => '即将重试 ${attempt}/3 · ${seconds} 秒后',
@@ -16642,6 +16649,7 @@ extension on Translations {
 			'hongguo.danmakuRangeInvalid' => '弹幕时间段无效',
 			'hongguo.danmakuNoSuccess' => '弹幕接口未返回成功数据',
 			'hongguo.danmakuDataMissing' => '弹幕数据缺失',
+			'hongguo.httpFailed' => ({required Object code}) => '请求失败（HTTP ${code}）',
 			'hongguo.feedHttpFailed' => ({required Object code}) => '推荐请求失败（HTTP ${code}）',
 			'hongguo.feedEmptyResponse' => '推荐接口返回空响应，请稍后重试',
 			'hongguo.feedFormatChangedDetail' => ({required Object error}) => '推荐数据格式已变化（${error}）',
@@ -17056,10 +17064,10 @@ extension on Translations {
 			'iptv.reminderMissed' => ({required Object title}) => '已错过「${title}」的预约（应用关闭期间）',
 			'iptv.reminderMissedMany' => ({required int count}) => '${count} 个预约在应用关闭期间已错过',
 			'iptv.reminderAlreadyStarted' => '节目已开播，不能预约',
-			'iptv.reminderCapReached' => '预约已满，请先清理已播过的预约',
-			'iptv.noChannelMatchDesc' => '换个关键词，或清除筛选再试。',
 			_ => null,
 		} ?? switch (path) {
+			'iptv.reminderCapReached' => '预约已满，请先清理已播过的预约',
+			'iptv.noChannelMatchDesc' => '换个关键词，或清除筛选再试。',
 			'iptv.channelsEmptyTitle' => '还没有频道',
 			'iptv.channelsEmptyDesc' => '导入一个频道源，频道就会出现在这里。',
 			'multiview.layoutLabel' => '布局',
@@ -17570,10 +17578,10 @@ extension on Translations {
 			'music.desktopLyricLayoutSection' => '布局',
 			'music.desktopLyricShow' => '显示与锁定',
 			'music.desktopLyricFontSize' => '字号',
-			'music.desktopLyricFontSizeDesc' => '桌面歌词的字体大小。',
-			'music.desktopLyricOpacity' => '不透明度',
 			_ => null,
 		} ?? switch (path) {
+			'music.desktopLyricFontSizeDesc' => '桌面歌词的字体大小。',
+			'music.desktopLyricOpacity' => '不透明度',
 			'music.desktopLyricOpacityDesc' => '桌面歌词窗口的整体不透明度。',
 			'music.desktopLyricTextColor' => '文字颜色',
 			'music.desktopLyricTextColorDesc' => '桌面歌词的主文字颜色。',
@@ -18084,10 +18092,10 @@ extension on Translations {
 			'recorder.cancelProcessingRequested' => '正在取消处理…',
 			'recorder.retryJoin' => '重新合并',
 			'recorder.retryJoinStarted' => '正在重新合并这个录像',
-			'recorder.retryJoinBusy' => '这个录像正在录制或处理中',
-			'recorder.retryJoinGone' => '找不到这个录像的目录',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.retryJoinBusy' => '这个录像正在录制或处理中',
+			'recorder.retryJoinGone' => '找不到这个录像的目录',
 			'recorder.retryJoinNothing' => '目录里没有可合并的分段（可能已经合并过了）',
 			'recorder.retryJoinFailed' => ({required Object error}) => '无法开始合并：${error}',
 			'recorder.batchMenu' => '批量操作',
@@ -18598,10 +18606,10 @@ extension on Translations {
 			'search.coverageShortLiveAndOffline' => '能搜到直播中和部分未开播的房间',
 			'search.coverageShortChannelLookup' => '只能用频道链接或频道号查找',
 			'search.coverageShortRoomLookup' => '只能用房间号或直播链接查找',
-			'search.coverageShortShowcase' => '只在平台当前推荐的直播里按昵称筛选',
-			'search.coverageShortLocal' => '搜索本机已导入的频道',
 			_ => null,
 		} ?? switch (path) {
+			'search.coverageShortShowcase' => '只在平台当前推荐的直播里按昵称筛选',
+			'search.coverageShortLocal' => '搜索本机已导入的频道',
 			'search.coverageShortUnavailable' => '暂不支持搜索',
 			'search.noteKuaishou' => '快手：游客搜索可能受限；可在平台账号中登录后重试，或粘贴官方分享链接直接打开直播间。',
 			'search.noteKuaishouShort' => '游客搜索可能受限；支持官方分享短链，可登录后重试',
@@ -19112,10 +19120,10 @@ extension on Translations {
 			'settings.cacheCategoryOther' => '其他',
 			'settings.cacheImagesSection' => '图片缓存',
 			'settings.cacheDiskEnabled' => '启用图片磁盘缓存',
-			'settings.cacheDiskEnabledDesc' => '关闭后图片只走内存。',
-			'settings.cacheFreshness' => '缓存策略',
 			_ => null,
 		} ?? switch (path) {
+			'settings.cacheDiskEnabledDesc' => '关闭后图片只走内存。',
+			'settings.cacheFreshness' => '缓存策略',
 			'settings.cacheFreshnessDesc' => '更新优先换新封面，省流量。',
 			'settings.cacheFreshnessFresh' => '更新优先',
 			'settings.cacheFreshnessBalanced' => '均衡',
@@ -19626,10 +19634,10 @@ extension on Translations {
 			'settings.downloadInfoTime' => '下载时间',
 			'settings.downloadSelectedCount' => ({required Object count}) => '已选 ${count} 项',
 			'settings.downloadDeleteSelected' => ({required Object count}) => '删除所选（${count}）',
-			'settings.downloadDeleteAll' => '全部删除',
-			'settings.downloadPause' => '暂停',
 			_ => null,
 		} ?? switch (path) {
+			'settings.downloadDeleteAll' => '全部删除',
+			'settings.downloadPause' => '暂停',
 			'settings.downloadResume' => '继续下载',
 			'settings.downloadSummary' => ({required Object total}) => '共 ${total} 项',
 			'settings.downloadSummaryMoving' => ({required Object total, required Object running}) => '共 ${total} 个任务 · ${running} 个正在下载',
@@ -20140,10 +20148,10 @@ extension on Translations {
 			'shield.similarityCacheDurationDescription' => '这段时间内不重复显示。',
 			'shield.similarityMaxCacheSize' => '最大缓存数量',
 			'shield.similarityMaxCacheSizeDescription' => '缓存占用的内存上限。',
-			'shield.similaritySeconds' => ({required Object seconds}) => '${seconds} 秒',
-			'shield.repeatTitle' => '重复弹幕过滤',
 			_ => null,
 		} ?? switch (path) {
+			'shield.similaritySeconds' => ({required Object seconds}) => '${seconds} 秒',
+			'shield.repeatTitle' => '重复弹幕过滤',
 			'shield.repeatEnabled' => '合并重复弹幕',
 			'shield.repeatEnabledDescription' => '相同内容只保留第一条。',
 			'shield.repeatWindow' => '合并时间',

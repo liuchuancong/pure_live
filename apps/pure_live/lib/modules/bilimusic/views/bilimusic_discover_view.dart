@@ -582,10 +582,14 @@ final class _BiliMusicDiscoverViewState extends ConsumerState<BiliMusicDiscoverV
                     // one overflow button, the recent page's grammar.
                     final compact = constraints.maxWidth < 560;
                     return ListView.builder(
-                      // The search results' own slot: the landing's offset
-                      // above must not surface here when the toolbar steps
-                      // the page back to discover.
-                      key: const PageStorageKey('bili-search'),
+                      // The search results' own slot, keyed by the ask: a
+                      // re-ask under a new word, order or duration clears the
+                      // list and lands on a fresh slot instead of inheriting
+                      // the old answer's depth (the vod search page's
+                      // per-ask slot rule). The landing's offset above must
+                      // not surface here either when the toolbar steps the
+                      // page back to discover.
+                      key: PageStorageKey('bili-search-$_committed-$_order-$_duration'),
                       padding: EdgeInsets.fromLTRB(inset, 0, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
                       itemCount: _hits.length + 1 + (_hasMore ? 1 : 0),
                       itemBuilder: (context, i) {

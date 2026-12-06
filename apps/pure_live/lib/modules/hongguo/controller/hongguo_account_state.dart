@@ -59,6 +59,10 @@ base class HongguoAccountController extends Notifier<HongguoAccountState> {
   /// session write that was in flight when the session moved stays dead.
   int _sessionEpoch = 0;
 
+  /// The profile re-read's run gate: a late answer from an overlapping ask
+  /// must not repaint the newer answer's state (the shelves' own gate).
+  int _profileGeneration = 0;
+
   @override
   HongguoAccountState build() {
     final stored = _readStored();
@@ -81,16 +85,20 @@ base class HongguoAccountController extends Notifier<HongguoAccountState> {
   Future<void> refreshProfile() async {
     final credentials = state.credentials;
     if (credentials == null) return;
+    // Two overlapping asks (the start self-check and a pull-to-refresh) must
+    // not let the older answer's failure stamp an error over the newer one's
+    // fresh success — the shelves' own run-gate rule, one shelf up here.
+    final run = ++_profileGeneration;
     state = HongguoAccountState(credentials: credentials, profile: state.profile, loading: true);
     try {
       final profile = await ref.read(hongguoAccountClientProvider).profile(credentials);
       // A sign-out or a fresh sign-in while the read was under way owns the
       // state; the late answer must not sign the viewer back in.
-      if (!ref.mounted || state.credentials != credentials) return;
+      if (!ref.mounted || run != _profileGeneration || state.credentials != credentials) return;
       state = HongguoAccountState(credentials: credentials, profile: profile);
     } on Object catch (error) {
       appLog.forCategory('hongguo.account').warning('account operation failed', fields: {'error': '$error'});
-      if (!ref.mounted || state.credentials != credentials) return;
+      if (!ref.mounted || run != _profileGeneration || state.credentials != credentials) return;
       if (error is HongguoAccountFailure && error.requiresRelogin) {
         await signOut();
         // A sign-in settling inside the sign-out's await owns the state; the
@@ -214,7 +222,11 @@ base class HongguoLoginSessionController extends Notifier<({HongguoQrCode? qr, b
     } on Object catch (error) {
       appLog.forCategory('hongguo.account').warning('account operation failed', fields: {'error': '$error'});
       if (!ref.mounted || generation != _loadGeneration) return;
-      state = (qr: null, polling: false, error: error is HongguoLoginFailure ? error.message : '$error');
+      state = (
+        qr: null,
+        polling: false,
+        error: error is HongguoLoginFailure ? error.message : hongguoFailureText(error),
+      );
     }
   }
 
@@ -231,7 +243,7 @@ base class HongguoLoginSessionController extends Notifier<({HongguoQrCode? qr, b
       return sent;
     } on Object catch (error) {
       appLog.forCategory('hongguo.account').warning('account operation failed', fields: {'error': '$error'});
-      final message = error is HongguoLoginFailure ? error.message : '$error';
+      final message = error is HongguoLoginFailure ? error.message : hongguoFailureText(error);
       // A refresh that swapped the session mid-ask owns the state: its code,
       // not this ask's transport words, belongs on the sheet. The throw below
       // still reaches the form for its own line.
@@ -263,7 +275,7 @@ base class HongguoLoginSessionController extends Notifier<({HongguoQrCode? qr, b
       if (ref.mounted && generation == _loadGeneration) state = (qr: null, polling: false, error: null);
     } on Object catch (error) {
       appLog.forCategory('hongguo.account').warning('account operation failed', fields: {'error': '$error'});
-      final message = error is HongguoLoginFailure ? error.message : '$error';
+      final message = error is HongguoLoginFailure ? error.message : hongguoFailureText(error);
       // A refresh that swapped the session mid-ask owns the state (sendCode's
       // same rule); the throw below still reaches the form for its own line.
       if (ref.mounted && generation == _loadGeneration) state = (qr: null, polling: false, error: message);
@@ -305,7 +317,11 @@ base class HongguoLoginSessionController extends Notifier<({HongguoQrCode? qr, b
       // the page's poll loop with nobody driving the code the refresh is
       // about to show.
       if (!ref.mounted || generation != _loadGeneration) return false;
-      state = (qr: state.qr, polling: false, error: error is HongguoLoginFailure ? error.message : '$error');
+      state = (
+        qr: state.qr,
+        polling: false,
+        error: error is HongguoLoginFailure ? error.message : hongguoFailureText(error),
+      );
       return true;
     }
   }
@@ -539,7 +555,7 @@ final class HongguoHomeController extends Notifier<HongguoHomeState> {
         genre: genre,
         items: state.items,
         loading: false,
-        error: error is HongguoHomeFeedFailure ? error.message : '$error',
+        error: error is HongguoHomeFeedFailure ? error.message : hongguoFailureText(error),
       );
     }
   }

@@ -503,14 +503,22 @@ final class BiliMusicPlaylistPage extends ConsumerWidget {
                   controller: field,
                   autofocus: true,
                   semanticLabel: t.bilimusic.playlistName,
-                  onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
+                  // A blank submit stays in the dialog: popping empty would
+                  // close it as a silent no-op (the tag editor's empty-name
+                  // rule).
+                  onSubmitted: (value) {
+                    if (value.trim().isNotEmpty) Navigator.of(context).pop(value.trim());
+                  },
                 )
               : DsTextField(
                   controller: field,
                   autofocus: true,
                   clearable: true,
                   semanticLabel: t.bilimusic.playlistName,
-                  onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
+                  // Same rule as the TV branch above.
+                  onSubmitted: (value) {
+                    if (value.trim().isNotEmpty) Navigator.of(context).pop(value.trim());
+                  },
                 ),
           actions: [
             DsButton(
@@ -518,7 +526,15 @@ final class BiliMusicPlaylistPage extends ConsumerWidget {
               onPressed: () => Navigator.of(context).pop(),
               child: Text(t.common.cancel),
             ),
-            DsButton(onPressed: () => Navigator.of(context).pop(field.text.trim()), child: Text(t.common.confirm)),
+            // Confirm waits for a name: a blank confirm closes the dialog
+            // without renaming (the tag editor's empty-name rule).
+            ListenableBuilder(
+              listenable: field,
+              builder: (context, _) => DsButton(
+                onPressed: field.text.trim().isEmpty ? null : () => Navigator.of(context).pop(field.text.trim()),
+                child: Text(t.common.confirm),
+              ),
+            ),
           ],
         ),
       );

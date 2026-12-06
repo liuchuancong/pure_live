@@ -124,7 +124,16 @@ final class BiliMusicSettings {
         downloadQuality: json.containsKey('downloadQuality')
             ? BiliAudioQuality.fromName(json['downloadQuality'] as String?)
             : BiliAudioQuality.k192,
-        downloadConcurrent: (json['downloadConcurrent'] as int? ?? 2).clamp(1, 5),
+        // num-tolerant, not a bare `as int?`: a stored double would throw
+        // past this field and the document-level catch would reset every
+        // setting to its default (the queue restore's is-num rule).
+        downloadConcurrent:
+            (json['downloadConcurrent'] is int
+                    ? json['downloadConcurrent']! as int
+                    : json['downloadConcurrent'] is num && (json['downloadConcurrent']! as num).isFinite
+                    ? (json['downloadConcurrent']! as num).toInt()
+                    : 2)
+                .clamp(1, 5),
         downloadWriteLyric: json['downloadWriteLyric'] as bool? ?? true,
         followMusicEq: json['followMusicEq'] as bool? ?? false,
         offlineFirst: json['offlineFirst'] as bool? ?? true,
