@@ -3578,7 +3578,10 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     final theme = DsTheme.of(context);
     final handle = _playableHandle;
     final playing = _transport?.isPlaying ?? false;
-    final muted = handle?.muted ?? false;
+    // The glyph answers the sound actually heard: a global mute silences
+    // this handle without flipping its own flag (the stage bar's button
+    // reads the same effective state).
+    final muted = _effectivelyMuted;
     final control = PlayerBarTier.controlFootprint(context);
     // The name's room: what the two corner pills and the window's insets
     // leave of the window.

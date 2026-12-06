@@ -39,7 +39,16 @@ final class DouyuArchiveController extends ArchivePlaybackController {
     this.ownsSession = false,
   }) : _seed = video {
     _api = DouyuVodApi(http, cookie: cookie);
-    _states = session.playbackStream.listen(_changed);
+    _states = session.playbackStream.listen(
+      _changed,
+      onError: (Object _) {
+        // A dead transport stream would strand a standing seek ask on its
+        // last acknowledgement window with no word of why — the player
+        // page's own transport subscription guards the same way (the
+        // engine's errors that matter arrive as adapter events, handled
+        // elsewhere).
+      },
+    );
   }
 
   /// The shared transport, behind [DouyuVodApi].

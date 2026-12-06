@@ -97,6 +97,9 @@
      "How often a running position is written; a seek or pause writes at once"）。
    - 未自动修改的原因：位置持久化频率涉写入策略（每 tick 落盘 vs debounce 档位）与
      recordPlay 回写口径两层配合，属行为设计变更；留人工定档后一并落。
+   - **✅ 已于轮次 E（第十五循环）修复销案**：照 music_playback.dart 先例给 transport 监听补
+     10s 节流持久化（暂停即写；bilimusic_playback.dart:1430 间隔常量 :359），档位取仓内
+     既有 music 先例而非新定档；G 轮（第十五循环）读码复核在位。
 
 2. **hongguo 下载合并 `_sameFileContents` 假设两次 openRead 分块边界一致**
    - 位置：`apps/pure_live/lib/modules/hongguo/controller/hongguo_downloads.dart`
@@ -1188,6 +1191,8 @@
    - **✅ 已于轮次 F（第十三循环）收口**：`openDownloadedPath` 内 `OpenFile.open` 包 try/on Object，
      通道抛出与非 done 答复同落既有失败 toast（一处包网三点同受益，launchUrl 同款先例）。
 3. **轮次 C 同窗观察（不改，留案备查）**：①multiview_picker 封面直播点描边 `Color(0xAA000000)`（约 :950）——本循环 `_paneGlass` 统一案已落地 wall+toolbar 迁移，此点为视觉近似值差异（最近令牌 scrim 0xB3000000），留原案待实测统一；②floating_room_player `_close` 对 root navigator 栈顶的假设在特定导航路径（房间页被 go() 替换后开悬浮窗）下不成立，需实机导航路径验证；③recorder_page 预约确认弹窗存活期关掉轮询、arm 落地后仍按弹窗前快照重开轮询（微竞态，后果轻）；④iptv_import_preview_pane 失败面板原始诊断串直出（旁有复制详情按钮，有意为之的诊断位）。
+   - **✅ ①已于轮次 C（第十五循环）修复销案**：multiview_picker.dart:963 描边改 `OnVideoColors.edge`
+     （wall over-video 徽章同 token 唯一脱队者归队，全仓 `0xAA000000` 零命中）；②③④维持留案。
 
 ## 2026-12-06 轮次 C（第十三循环）第二执行器新增（只记录）
 

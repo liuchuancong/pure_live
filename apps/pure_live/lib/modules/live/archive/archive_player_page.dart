@@ -447,29 +447,45 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
     _transportSub = null;
     _geometrySub = null;
     _aspectRatio = 16 / 9;
-    _transportSub = handle.playbackStream.listen((state) {
-      if (!mounted) return;
-      // The tick lands in the field either way — the stream speaks on every
-      // position change. A rebuild is only wanted where the tick is visible:
-      // the bar's clock and slider while the chrome is up, and the moment
-      // playing flips (the paused badge, the hide clock's own stop).
-      final wasPlaying = _transport?.isPlaying ?? false;
-      _transport = state;
-      if (_controlsVisible || wasPlaying != state.isPlaying) {
-        setState(() {});
-      }
-      if (state.isPlaying && wasPlaying != state.isPlaying) _scheduleHide();
-    });
-    _geometrySub = handle.geometryController.state.listen((state) {
-      if (!mounted || !identical(_handle, handle)) return;
-      final size = state.geometry.videoSize;
-      if (size.width <= 0 || size.height <= 0) return;
-      final ratio = size.width / size.height;
-      if (!ratio.isFinite || (_aspectRatio - ratio).abs() < 0.01) return;
-      setState(() => _aspectRatio = ratio);
-      ref.read(fullscreenDriverProvider).onVideoSize(size.width, size.height);
-      ref.read(pipDriverProvider).onVideoSize(size.width, size.height);
-    });
+    _transportSub = handle.playbackStream.listen(
+      (state) {
+        if (!mounted) return;
+        // The tick lands in the field either way — the stream speaks on every
+        // position change. A rebuild is only wanted where the tick is visible:
+        // the bar's clock and slider while the chrome is up, and the moment
+        // playing flips (the paused badge, the hide clock's own stop).
+        final wasPlaying = _transport?.isPlaying ?? false;
+        _transport = state;
+        if (_controlsVisible || wasPlaying != state.isPlaying) {
+          setState(() {});
+        }
+        if (state.isPlaying && wasPlaying != state.isPlaying) _scheduleHide();
+      },
+      onError: (Object _) {
+        // A dead transport stream would strand the chrome on its last
+        // state — the bar and the clock stop moving with no word of why
+        // (the huya vod page's own wiring is this page's shape; the
+        // engine's errors that matter arrive as adapter events, handled
+        // elsewhere).
+      },
+    );
+    _geometrySub = handle.geometryController.state.listen(
+      (state) {
+        if (!mounted || !identical(_handle, handle)) return;
+        final size = state.geometry.videoSize;
+        if (size.width <= 0 || size.height <= 0) return;
+        final ratio = size.width / size.height;
+        if (!ratio.isFinite || (_aspectRatio - ratio).abs() < 0.01) return;
+        setState(() => _aspectRatio = ratio);
+        ref.read(fullscreenDriverProvider).onVideoSize(size.width, size.height);
+        ref.read(pipDriverProvider).onVideoSize(size.width, size.height);
+      },
+      onError: (Object _) {
+        // A geometry stream that dies would freeze the aspect ratio and the
+        // fullscreen/PiP drivers at the last size they saw — the same silent
+        // freeze the huya vod page's own geometry subscription guards against.
+      },
+    );
   }
 
   /// Feeds the flying layer from the recording's own comment timeline: the
@@ -482,23 +498,37 @@ final class _ArchivePlayerPageState extends ConsumerState<ArchivePlayerPage> wit
     unawaited(_danmakuBinding?.dispose() ?? Future<void>.value());
     _barrage.clear();
     _danmakuBinding = DanmakuPlayerBinding.forHandle(controller: _barrage, handle: handle)..attach();
-    _messagesSub = controller.messages.listen((message) {
-      if (_disposed || message.text.isEmpty) return;
-      final color = message.effectiveColor;
-      // Items carry no type: the engine's classic form on the record —
-      // enter at the right edge, scroll left — the recording's comments are
-      // the playback's own motion, never a pinned lane.
-      _barrage.send(
-        BarrageItem(
-          content: message.text,
-          id: message.messageId.isEmpty ? null : message.messageId,
-          textColor: Color.fromARGB(255, color.r, color.g, color.b),
-        ),
-      );
-    });
-    _retractionsSub = controller.retractions.listen((_) {
-      if (!_disposed) _barrage.retractWhere((_) => true);
-    });
+    _messagesSub = controller.messages.listen(
+      (message) {
+        if (_disposed || message.text.isEmpty) return;
+        final color = message.effectiveColor;
+        // Items carry no type: the engine's classic form on the record —
+        // enter at the right edge, scroll left — the recording's comments are
+        // the playback's own motion, never a pinned lane.
+        _barrage.send(
+          BarrageItem(
+            content: message.text,
+            id: message.messageId.isEmpty ? null : message.messageId,
+            textColor: Color.fromARGB(255, color.r, color.g, color.b),
+          ),
+        );
+      },
+      onError: (Object _) {
+        // A dead message stream would strand the flying layer on its last
+        // comment with no word of why — the same silent freeze the page's
+        // own transport subscription guards against.
+      },
+    );
+    _retractionsSub = controller.retractions.listen(
+      (_) {
+        if (!_disposed) _barrage.retractWhere((_) => true);
+      },
+      onError: (Object _) {
+        // A retraction stream that dies would leave the seek's stale frames
+        // on the flying layer with no word of why — the same silent freeze
+        // the page's own transport subscription guards against.
+      },
+    );
   }
 
   /// The viewer's SOOP login, the same credential the live site uses.
