@@ -325,30 +325,45 @@ final class _FloatingVideoViewState extends ConsumerState<FloatingVideoView> {
         _position = handle.position;
         _duration = handle.duration;
         _muted = handle.muted;
-        _transportSub = handle.playbackStream.listen((_) {
-          if (!mounted) return;
-          // The stream ticks per frame; the window redraws when a fact the
-          // chrome reads has turned — the transport, the mute, the length, or
-          // the second the line is drawn at.
-          final playing = handle.isPlaying;
-          final position = handle.position;
-          final turned =
-              playing != _playing ||
-              handle.muted != _muted ||
-              handle.duration != _duration ||
-              position.inSeconds != _position.inSeconds;
-          _playing = playing;
-          _position = position;
-          _duration = handle.duration;
-          _muted = handle.muted;
-          if (turned) setState(() {});
-        });
-        _geometrySub = handle.geometryController.state.listen((_) {
-          final detected = handle.combinedSnapshot.geometry.aspectRatio;
-          if (!mounted || _handle == null || !identical(_handle, handle)) return;
-          if (detected <= 0 || !detected.isFinite || (detected - _aspect).abs() < 0.01) return;
-          setState(() => _aspect = detected);
-        });
+        _transportSub = handle.playbackStream.listen(
+          (_) {
+            if (!mounted) return;
+            // The stream ticks per frame; the window redraws when a fact the
+            // chrome reads has turned — the transport, the mute, the length, or
+            // the second the line is drawn at.
+            final playing = handle.isPlaying;
+            final position = handle.position;
+            final turned =
+                playing != _playing ||
+                handle.muted != _muted ||
+                handle.duration != _duration ||
+                position.inSeconds != _position.inSeconds;
+            _playing = playing;
+            _position = position;
+            _duration = handle.duration;
+            _muted = handle.muted;
+            if (turned) setState(() {});
+          },
+          onError: (Object _) {
+            // A dead transport stream would strand the floating chrome on its
+            // last shape — the bar and the clock stop moving with no word of
+            // why (the huya player's transport net is the same shape; the
+            // engine's errors that matter arrive as adapter events).
+          },
+        );
+        _geometrySub = handle.geometryController.state.listen(
+          (_) {
+            final detected = handle.combinedSnapshot.geometry.aspectRatio;
+            if (!mounted || _handle == null || !identical(_handle, handle)) return;
+            if (detected <= 0 || !detected.isFinite || (detected - _aspect).abs() < 0.01) return;
+            setState(() => _aspect = detected);
+          },
+          onError: (Object _) {
+            // A geometry stream that dies would freeze the floating window's
+            // aspect ratio at the last size it saw (the huya player's
+            // geometry net is the same shape).
+          },
+        );
         setState(() {
           _handle = handle;
           _failed = false;

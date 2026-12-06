@@ -112,14 +112,22 @@ final class _RoomLivePreviewState extends ConsumerState<RoomLivePreview> {
       if (lines.isEmpty) return _giveUp();
       final playback = createRoomPlayback(kernel: ref.read(previewKernelProvider), onLinesNeeded: _refreshLines);
       _playback = playback;
-      _handles = playback.onHandleChanged.listen((handle) {
-        if (_stale(at) || handle.disposed) return;
-        _handle = handle;
-        // A preview never speaks, whatever the room's own audio rules say.
-        unawaited(handle.setVolume(0));
-        unawaited(handle.setMute(muted: true));
-        if (mounted) setState(() {});
-      });
+      _handles = playback.onHandleChanged.listen(
+        (handle) {
+          if (_stale(at) || handle.disposed) return;
+          _handle = handle;
+          // A preview never speaks, whatever the room's own audio rules say.
+          unawaited(handle.setVolume(0));
+          unawaited(handle.setMute(muted: true));
+          if (mounted) setState(() {});
+        },
+        onError: (Object _) {
+          // A dead handle stream would leave the mirror on its last frame —
+          // no silence hand-off for the next engine, no repaint (the room
+          // controller's own _handles subscription carries the same net; the
+          // hover teardown still owns the exit either way).
+        },
+      );
       await playback.play(
         LiveSourceRequest(
           sources: roomSourcesOf(lines, title: room.content.title, artist: room.anchor?.name),
