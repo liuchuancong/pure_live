@@ -214,6 +214,8 @@ class _Translations$areas$en extends Translations$areas$zh_CN {
 	@override String areaCount({required int count}) => '${count} categories';
 	@override String hiddenUnplayable({required int count}) => '${count} streams that cannot play here are hidden (paid, password, app only…)';
 	@override String get openFailedDesc => 'The area never arrived — go back and open it again.';
+	@override String get retiredAreaTitle => 'Platform retired';
+	@override String get retiredAreaDesc => 'The platform behind this area has shut down, so the followed area can no longer be opened. You can unfollow it below.';
 	@override String get areaNoCapability => 'This platform has no area listings yet';
 	@override String get followFailed => 'Couldn\'t update the follow';
 }
@@ -5533,6 +5535,8 @@ extension on TranslationsEn {
 			'areas.areaCount' => ({required int count}) => '${count} categories',
 			'areas.hiddenUnplayable' => ({required int count}) => '${count} streams that cannot play here are hidden (paid, password, app only…)',
 			'areas.openFailedDesc' => 'The area never arrived — go back and open it again.',
+			'areas.retiredAreaTitle' => 'Platform retired',
+			'areas.retiredAreaDesc' => 'The platform behind this area has shut down, so the followed area can no longer be opened. You can unfollow it below.',
 			'areas.areaNoCapability' => 'This platform has no area listings yet',
 			'areas.followFailed' => 'Couldn\'t update the follow',
 			'backup.title' => 'Backup & restore',
@@ -5911,10 +5915,10 @@ extension on TranslationsEn {
 			'bilimusic.lyricsNone' => 'No lyrics available (sign in to Bilibili in settings or enable LRCLIB fallback)',
 			'bilimusic.lyricsNoSubtitle' => 'This video has no subtitles; you can enable LRCLIB matching in settings',
 			'bilimusic.lyricsNoMatch' => 'This video has no subtitles, and LRCLIB found no lyrics for it either',
-			'bilimusic.errorTitle' => 'Playback failed',
-			'bilimusic.opening' => 'Loading audio stream…',
 			_ => null,
 		} ?? switch (path) {
+			'bilimusic.errorTitle' => 'Playback failed',
+			'bilimusic.opening' => 'Loading audio stream…',
 			'bilimusic.previous' => 'Previous',
 			'bilimusic.next' => 'Next',
 			'bilimusic.modeSequential' => 'Sequential',
@@ -6425,10 +6429,10 @@ extension on TranslationsEn {
 			'hongguo.sleepThisEpisode' => 'After this episode',
 			'hongguo.sleepAfterEpisodes' => ({required Object count}) => 'After ${count} more',
 			'hongguo.sleepEpisodes' => ({required Object count}) => '${count} episodes left',
-			'hongguo.sleepStopped' => 'Sleep timer stopped playback · position saved · press play to continue',
-			'hongguo.retryNow' => 'Retry now',
 			_ => null,
 		} ?? switch (path) {
+			'hongguo.sleepStopped' => 'Sleep timer stopped playback · position saved · press play to continue',
+			'hongguo.retryNow' => 'Retry now',
 			'hongguo.retryLower' => ({required Object height}) => 'Try ${height}P',
 			'hongguo.backToEpisodes' => 'Back to episodes',
 			'hongguo.stopAutoRetry' => 'Stop auto-retry',
@@ -6939,10 +6943,10 @@ extension on TranslationsEn {
 			'iptv.remindersEmptyDescription' => 'Book a programme in the guide and this app reminds you before it starts.',
 			'iptv.recordedDuration' => ({required Object elapsed}) => 'Recorded ${elapsed}',
 			'iptv.reminderMissed' => ({required Object title}) => 'Missed “${title}” while the app was closed',
-			'iptv.reminderMissedMany' => ({required int count}) => '${count} reminders were missed while the app was closed',
-			'iptv.reminderAlreadyStarted' => 'The programme has already started',
 			_ => null,
 		} ?? switch (path) {
+			'iptv.reminderMissedMany' => ({required int count}) => '${count} reminders were missed while the app was closed',
+			'iptv.reminderAlreadyStarted' => 'The programme has already started',
 			'iptv.reminderCapReached' => 'The reminder list is full — clear the passed ones first',
 			'iptv.noChannelMatchDesc' => 'Try another word, or clear the filter.',
 			'iptv.channelsEmptyTitle' => 'No channels yet',
@@ -7453,10 +7457,10 @@ extension on TranslationsEn {
 			'music.desktopLyricLockDesc' => 'A locked window lets clicks pass through to the app underneath.',
 			'music.desktopLyricStyleSection' => 'Style',
 			'music.desktopLyricLayoutSection' => 'Layout',
-			'music.desktopLyricShow' => 'Show & lock',
-			'music.desktopLyricFontSize' => 'Font size',
 			_ => null,
 		} ?? switch (path) {
+			'music.desktopLyricShow' => 'Show & lock',
+			'music.desktopLyricFontSize' => 'Font size',
 			'music.desktopLyricFontSizeDesc' => 'The overlay’s text size.',
 			'music.desktopLyricOpacity' => 'Opacity',
 			'music.desktopLyricOpacityDesc' => 'The opacity of the whole overlay window.',
@@ -7967,10 +7971,10 @@ extension on TranslationsEn {
 			'recorder.warningTranscodeFailed' => 'Transcode failed; the untranscoded MP4 is kept',
 			'recorder.warningFinalizeFailed' => 'Post-processing failed; the recording files are kept',
 			'recorder.warningStaleProcessing' => 'The last join/transcode did not finish; check the task folder',
-			'recorder.warningDiskLow' => 'Free space ran low and the recording stopped; the segments are kept',
-			'recorder.warningCanceled' => 'Post-processing was cancelled; the recording files are kept',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.warningDiskLow' => 'Free space ran low and the recording stopped; the segments are kept',
+			'recorder.warningCanceled' => 'Post-processing was cancelled; the recording files are kept',
 			'recorder.cancelProcessing' => 'Cancel processing',
 			'recorder.cancelProcessingRequested' => 'Cancelling post-processing…',
 			'recorder.retryJoin' => 'Re-join segments',
@@ -8481,10 +8485,10 @@ extension on TranslationsEn {
 			'search.partialFailureScope' => 'Adjust scope',
 			'search.webView2MissingTitle' => 'WebView2 is missing',
 			'search.webView2MissingBody' => 'This Windows has no WebView2; open the web search in the system browser, or install WebView2 first.',
-			'search.webView2Download' => 'Download WebView2',
-			'search.webVersion' => 'Open web version',
 			_ => null,
 		} ?? switch (path) {
+			'search.webView2Download' => 'Download WebView2',
+			'search.webVersion' => 'Open web version',
 			'search.webVersionTitle' => 'No in-app list here',
 			'search.webVersionDescription' => 'Open the platform\'s web version in the app to see its rooms.',
 			'search.coverageShortLiveOnly' => 'Finds live rooms only',
@@ -8995,10 +8999,10 @@ extension on TranslationsEn {
 			'settings.cacheCategoryBreakdown' => 'By type',
 			'settings.cacheCategoryCover' => 'Covers',
 			'settings.cacheCategoryAvatar' => 'Avatars',
-			'settings.cacheCategoryIcon' => 'Icons',
-			'settings.cacheCategoryEmote' => 'Emotes and badges',
 			_ => null,
 		} ?? switch (path) {
+			'settings.cacheCategoryIcon' => 'Icons',
+			'settings.cacheCategoryEmote' => 'Emotes and badges',
 			'settings.cacheCategoryAlbum' => 'Album art',
 			'settings.cacheCategoryWallpaper' => 'Wallpapers',
 			'settings.cacheCategoryPreview' => 'Previews and search thumbnails',
@@ -9509,10 +9513,10 @@ extension on TranslationsEn {
 			'settings.downloadSearchPlaceholder' => 'Search downloads',
 			'settings.downloadPercent' => ({required Object percent}) => 'Downloading ${percent}%',
 			'settings.downloadStatusPaused' => 'Paused',
-			'settings.downloadLoadedCount' => ({required Object shown, required Object total}) => 'Loaded ${shown} of ${total}',
-			'settings.downloadLoadingMore' => 'Loading more…',
 			_ => null,
 		} ?? switch (path) {
+			'settings.downloadLoadedCount' => ({required Object shown, required Object total}) => 'Loaded ${shown} of ${total}',
+			'settings.downloadLoadingMore' => 'Loading more…',
 			'settings.downloadSettings' => 'Download settings',
 			'settings.downloadDetailPreview' => 'Open the preview',
 			'settings.downloadInfoPath' => 'Save path',
@@ -10023,10 +10027,10 @@ extension on TranslationsEn {
 			'shield.masterTitle' => 'Master switch',
 			'shield.enabled' => 'Enable the shield',
 			'shield.enabledDescription' => 'Off pauses every rule.',
-			'shield.similarityTitle' => 'Similar danmaku filter',
-			'shield.similarityEnabled' => 'Similar danmaku filter',
 			_ => null,
 		} ?? switch (path) {
+			'shield.similarityTitle' => 'Similar danmaku filter',
+			'shield.similarityEnabled' => 'Similar danmaku filter',
 			'shield.similarityEnabledDescription' => 'Hides near-duplicates posted moments apart.',
 			'shield.similarityThreshold' => 'Similarity threshold',
 			'shield.similarityThresholdDescription' => 'Higher is stricter.',

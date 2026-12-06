@@ -689,6 +689,7 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
             targets: targets,
             sort: _sort,
             includeOffline: _includeOffline,
+            submitSeq: _submitSeq,
             unsupportedCoverage: scope == kSearchAllPlatforms
                 ? null
                 : searchCoverageText(context.t, SearchCapabilities.of(scope), _platformName(scope)),
@@ -1351,6 +1352,7 @@ final class _SearchResults extends ConsumerWidget {
     required this.targets,
     required this.sort,
     required this.includeOffline,
+    required this.submitSeq,
     required this.hasHiddenOffline,
     required this.onShowOffline,
     this.unsupportedCoverage,
@@ -1371,6 +1373,13 @@ final class _SearchResults extends ConsumerWidget {
   /// [sort] for the same reason — turning it off shrinks the answers).
   final bool includeOffline;
 
+  /// The page's submit counter (part of the storage slot with [sort]):
+  /// asking the same word again — a re-Enter, a history tap, a failure
+  /// retry — replaces the wall with a refetch, and a viewer parked deep in
+  /// the old answers never stays there over page 1 (the popular page's
+  /// ruling).
+  final int submitSeq;
+
   /// What the chosen platform finds, said in its own words; the generic
   /// sentence when null (the "all" scope cannot be unsupported).
   final String? unsupportedCoverage;
@@ -1386,11 +1395,25 @@ final class _SearchResults extends ConsumerWidget {
     final t = context.t;
     final anchorRooms = ref.watch(anchorRoomsProvider);
     // The grids file their page numbers under this slot: target, scope,
-    // word, sort and offline filter together — any of them laying a fresh
-    // reading of the same answers lays a fresh slot, so a view returned to
-    // never inherits another result set's page (the vod search's slot
-    // rule). A keyless grid stays anonymous.
+    // word, sort, offline filter, submit and re-rank lens together — any of
+    // them laying a fresh reading of the same answers lays a fresh slot, so
+    // a view returned to never inherits another result set's page (the vod
+    // search's slot rule). A keyless grid stays anonymous.
     final scope = ref.watch(searchSiteIdProvider);
+    // The audience lens and the platform display order join the slot too:
+    // both re-rank the same answers — the lens sits in every sort mode's
+    // comparisons and the display order is the platform tiebreak, and the
+    // view cache above keys on exactly these — so a settings change lays a
+    // fresh slot instead of holding an offset into a list that now reads
+    // differently (the sort's own slot rule).
+    final metric = ref.watch(audienceMetricProvider);
+    final policy = ref.watch(audiencePolicyProvider);
+    final display = ref.watch(sitesDisplayProvider);
+    final order = ref.watch(sitesOrderProvider).order;
+    final lens =
+        '${metric.name}-${policy.preferRealOnline ? 1 : 0}-'
+        '${(policy.platforms.toList()..sort()).join('.')}-${order.join('.')}-'
+        '${(display.toList()..sort()).join('.')}';
     final empty = search.rooms.isEmpty && search.anchors.isEmpty && search.areas.isEmpty;
     if (search.query.isEmpty) {
       if (targets.isEmpty) {
@@ -1459,10 +1482,12 @@ final class _SearchResults extends ConsumerWidget {
     return switch (search.target) {
       LiveSearchTarget.rooms => _RoomResults(
         search: search,
-        storageKey: PageStorageKey('search-rooms-$scope-${search.query}-${sort.name}-$includeOffline'),
+        storageKey: PageStorageKey('search-rooms-$scope-${search.query}-${sort.name}-$includeOffline-$submitSeq-$lens'),
       ),
       LiveSearchTarget.anchors => _ListResults(
-        storageKey: PageStorageKey('search-anchors-$scope-${search.query}-${sort.name}-$includeOffline'),
+        storageKey: PageStorageKey(
+          'search-anchors-$scope-${search.query}-${sort.name}-$includeOffline-$submitSeq-$lens',
+        ),
         items: search.anchors,
         itemBuilder: (context, item) {
           final anchor = item as LiveAnchor;
@@ -1486,7 +1511,7 @@ final class _SearchResults extends ConsumerWidget {
       ),
       LiveSearchTarget.areas => _AreaResults(
         search: search,
-        storageKey: PageStorageKey('search-areas-$scope-${search.query}-${sort.name}-$includeOffline'),
+        storageKey: PageStorageKey('search-areas-$scope-${search.query}-${sort.name}-$includeOffline-$submitSeq-$lens'),
       ),
     };
   }

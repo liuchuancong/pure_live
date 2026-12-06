@@ -64,7 +64,13 @@ final class FollowTagsController extends Notifier<List<FollowTag>> {
       final raw = StoragePrefs.getString(_tagsKey);
       if (raw == null || raw.trim().isEmpty) return const [];
       final decoded = jsonDecode(raw);
-      if (decoded is! List) return const [];
+      if (decoded is! List) {
+        // A foreign document (a hand edit, a restored backup) reads as an
+        // empty library here; the log keeps that diagnosable before the
+        // next write persists the loss over the originals.
+        appLog.forCategory('favorites.tags').warning('follow.tags not a list; reading as empty');
+        return const [];
+      }
       return [
         for (final entry in decoded)
           if (entry is Map && entry['id'] is String && entry['name'] is String)
@@ -78,7 +84,10 @@ final class FollowTagsController extends Notifier<List<FollowTag>> {
               description: entry['description'] is String ? (entry['description'] as String).trim() : '',
             ),
       ].where((tag) => tag.name.isNotEmpty).toList(growable: false);
-    } on Object {
+    } on Object catch (error) {
+      appLog
+          .forCategory('favorites.tags')
+          .warning('follow.tags unreadable; reading as empty', fields: {'error': '$error'});
       return const [];
     }
   }

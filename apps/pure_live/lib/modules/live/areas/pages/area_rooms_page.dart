@@ -58,6 +58,13 @@ final class _AreaRoomsPageState extends ConsumerState<AreaRoomsPage> with RouteA
   /// must not stand in for that forever.
   bool _opened = false;
 
+  /// Whether the open cannot go out because the platform has retired: the
+  /// followed area is real but its site is gone from the registry, so the
+  /// pane says so instead of a failure whose "open it again" advice could
+  /// never succeed (the favorites' own rule — a retired platform's follows
+  /// can no longer be refreshed or opened).
+  bool _retired = false;
+
   @override
   void dispose() {
     _observer?.unsubscribe(this);
@@ -99,8 +106,13 @@ final class _AreaRoomsPageState extends ConsumerState<AreaRoomsPage> with RouteA
     final site = area == null ? null : sites.getById(area.platform) ?? sites.getById(widget.platform);
     if (area == null || site == null) {
       // A deep link without the object cannot load; say so instead of
-      // spinning.
-      setState(() => _opened = true);
+      // spinning. An area whose platform has since retired gets its own
+      // verdict: the "go back and open it again" advice would never land.
+      final retired = area != null && SiteFacts.isRetired(widget.platform);
+      setState(() {
+        _opened = true;
+        _retired = retired;
+      });
       return;
     }
     _opened = true;
@@ -123,6 +135,23 @@ final class _AreaRoomsPageState extends ConsumerState<AreaRoomsPage> with RouteA
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted || !_scroll.hasClients) return;
     _scroll.jumpTo(0);
+  }
+
+  /// The retired pane's cleanup: the followed shelf's own removal, from the
+  /// one pane that can never load its way out. A write that refuses says
+  /// so (the shelf's heart rule); a landed removal just says done.
+  Future<void> _unfollowRetired() async {
+    final area = widget.area;
+    if (area == null || !mounted) return;
+    try {
+      await ref.read(followedAreasProvider.notifier).remove(area.identityKey);
+    } on Object {
+      if (!mounted) return;
+      showDsToast(context: context, title: context.t.areas.followFailed, status: DsStatus.danger);
+      return;
+    }
+    if (!mounted) return;
+    showDsToast(context: context, title: context.t.areas.unfollowedDone);
   }
 
   @override
@@ -246,8 +275,14 @@ final class _AreaRoomsPageState extends ConsumerState<AreaRoomsPage> with RouteA
           ? Center(
               child: DsEmptyState(
                 icon: const DsIcon(DsIcons.cloudOff),
-                title: Text(context.t.common.loadFailed),
-                description: Text(context.t.areas.openFailedDesc),
+                title: Text(_retired ? context.t.areas.retiredAreaTitle : context.t.common.loadFailed),
+                description: Text(_retired ? context.t.areas.retiredAreaDesc : context.t.areas.openFailedDesc),
+                // The row cannot ever open again, so the pane hands the
+                // followed shelf's own removal verb (no undo — a re-follow
+                // would re-add an area that cannot open).
+                actions: _retired
+                    ? [DsButton(onPressed: () => unawaited(_unfollowRetired()), child: Text(context.t.areas.unfollow))]
+                    : const [],
               ),
             )
           // The first paint wears the loaded wall's own measure — same

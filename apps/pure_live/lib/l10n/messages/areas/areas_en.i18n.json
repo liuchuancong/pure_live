@@ -24,6 +24,8 @@
   "areaCount": "{count: int} categories",
   "hiddenUnplayable": "{count: int} streams that cannot play here are hidden (paid, password, app only…)",
   "openFailedDesc": "The area never arrived — go back and open it again.",
+  "retiredAreaTitle": "Platform retired",
+  "retiredAreaDesc": "The platform behind this area has shut down, so the followed area can no longer be opened. You can unfollow it below.",
   "areaNoCapability": "This platform has no area listings yet",
   "followFailed": "Couldn't update the follow"
 }

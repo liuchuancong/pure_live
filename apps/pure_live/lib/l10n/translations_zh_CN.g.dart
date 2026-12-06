@@ -481,6 +481,12 @@ class Translations$areas$zh_CN {
 	/// zh-CN: '分区信息没有送达，返回后重新进入试试。'
 	String get openFailedDesc => '分区信息没有送达，返回后重新进入试试。';
 
+	/// zh-CN: '平台已停止服务'
+	String get retiredAreaTitle => '平台已停止服务';
+
+	/// zh-CN: '该分区所属平台已停止服务，关注的分区无法再打开。可以从下方取消关注。'
+	String get retiredAreaDesc => '该分区所属平台已停止服务，关注的分区无法再打开。可以从下方取消关注。';
+
 	/// zh-CN: '该平台暂不支持分区浏览'
 	String get areaNoCapability => '该平台暂不支持分区浏览';
 
@@ -15680,6 +15686,8 @@ extension on Translations {
 			'areas.areaCount' => ({required int count}) => '${count} 个分区',
 			'areas.hiddenUnplayable' => ({required int count}) => '已隐藏 ${count} 个不能播放的直播（付费、加密、仅限 App 等）',
 			'areas.openFailedDesc' => '分区信息没有送达，返回后重新进入试试。',
+			'areas.retiredAreaTitle' => '平台已停止服务',
+			'areas.retiredAreaDesc' => '该分区所属平台已停止服务，关注的分区无法再打开。可以从下方取消关注。',
 			'areas.areaNoCapability' => '该平台暂不支持分区浏览',
 			'areas.followFailed' => '关注操作失败',
 			'backup.title' => '备份与恢复',
@@ -16058,10 +16066,10 @@ extension on Translations {
 			'bilimusic.lyricsNone' => '暂无可用歌词（可在设置中登录 B 站获取更多字幕或开启 LRCLIB 匹配）',
 			'bilimusic.lyricsNoSubtitle' => '该视频没有可用字幕；可在设置里开启 LRCLIB 匹配',
 			'bilimusic.lyricsNoMatch' => '该视频没有可用字幕，LRCLIB 也未匹配到这首歌的歌词',
-			'bilimusic.errorTitle' => '播放失败',
-			'bilimusic.opening' => '正在加载音频流…',
 			_ => null,
 		} ?? switch (path) {
+			'bilimusic.errorTitle' => '播放失败',
+			'bilimusic.opening' => '正在加载音频流…',
 			'bilimusic.previous' => '上一首',
 			'bilimusic.next' => '下一首',
 			'bilimusic.modeSequential' => '顺序播放',
@@ -16572,10 +16580,10 @@ extension on Translations {
 			'hongguo.sleepThisEpisode' => '本集播完',
 			'hongguo.sleepAfterEpisodes' => ({required Object count}) => '再播完 ${count} 集',
 			'hongguo.sleepEpisodes' => ({required Object count}) => '再播完 ${count} 集',
-			'hongguo.sleepStopped' => '定时停止已生效 · 观看位置已保存 · 按播放可继续',
-			'hongguo.retryNow' => '立即重试',
 			_ => null,
 		} ?? switch (path) {
+			'hongguo.sleepStopped' => '定时停止已生效 · 观看位置已保存 · 按播放可继续',
+			'hongguo.retryNow' => '立即重试',
 			'hongguo.retryLower' => ({required Object height}) => '尝试 ${height}P',
 			'hongguo.backToEpisodes' => '返回选集',
 			'hongguo.stopAutoRetry' => '停止自动重试',
@@ -17086,10 +17094,10 @@ extension on Translations {
 			'iptv.remindersEmptyDescription' => '在节目单里预订想看的节目，开播前会提醒你。',
 			'iptv.recordedDuration' => ({required Object elapsed}) => '已录 ${elapsed}',
 			'iptv.reminderMissed' => ({required Object title}) => '已错过「${title}」的预约（应用关闭期间）',
-			'iptv.reminderMissedMany' => ({required int count}) => '${count} 个预约在应用关闭期间已错过',
-			'iptv.reminderAlreadyStarted' => '节目已开播，不能预约',
 			_ => null,
 		} ?? switch (path) {
+			'iptv.reminderMissedMany' => ({required int count}) => '${count} 个预约在应用关闭期间已错过',
+			'iptv.reminderAlreadyStarted' => '节目已开播，不能预约',
 			'iptv.reminderCapReached' => '预约已满，请先清理已播过的预约',
 			'iptv.noChannelMatchDesc' => '换个关键词，或清除筛选再试。',
 			'iptv.channelsEmptyTitle' => '还没有频道',
@@ -17600,10 +17608,10 @@ extension on Translations {
 			'music.desktopLyricLockDesc' => '锁定后鼠标点击穿过歌词窗口，不会挡住下面的程序。',
 			'music.desktopLyricStyleSection' => '样式',
 			'music.desktopLyricLayoutSection' => '布局',
-			'music.desktopLyricShow' => '显示与锁定',
-			'music.desktopLyricFontSize' => '字号',
 			_ => null,
 		} ?? switch (path) {
+			'music.desktopLyricShow' => '显示与锁定',
+			'music.desktopLyricFontSize' => '字号',
 			'music.desktopLyricFontSizeDesc' => '桌面歌词的字体大小。',
 			'music.desktopLyricOpacity' => '不透明度',
 			'music.desktopLyricOpacityDesc' => '桌面歌词窗口的整体不透明度。',
@@ -18114,10 +18122,10 @@ extension on Translations {
 			'recorder.warningJoinFailed' => '合并失败，已保留分段；可打开文件夹检查',
 			'recorder.warningTranscodeFailed' => '转码失败，已保留未转码的 MP4',
 			'recorder.warningFinalizeFailed' => '收尾处理失败，录制文件已保留',
-			'recorder.warningStaleProcessing' => '上次合并/转码未完成，请检查任务目录',
-			'recorder.warningDiskLow' => '磁盘余量不足，已停止录制；分段已保留',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.warningStaleProcessing' => '上次合并/转码未完成，请检查任务目录',
+			'recorder.warningDiskLow' => '磁盘余量不足，已停止录制；分段已保留',
 			'recorder.warningCanceled' => '已取消处理，录制文件已保留',
 			'recorder.cancelProcessing' => '取消处理',
 			'recorder.cancelProcessingRequested' => '正在取消处理…',
@@ -18628,10 +18636,10 @@ extension on Translations {
 			'search.partialFailureScope' => '调整范围',
 			'search.webView2MissingTitle' => '缺少内嵌网页组件',
 			'search.webView2MissingBody' => '当前 Windows 没有 WebView2，网页搜索可以改用系统浏览器，或先安装 WebView2。',
-			'search.webView2Download' => '下载 WebView2',
-			'search.webVersion' => '打开网页版',
 			_ => null,
 		} ?? switch (path) {
+			'search.webView2Download' => '下载 WebView2',
+			'search.webVersion' => '打开网页版',
 			'search.webVersionTitle' => '这里没有内置列表',
 			'search.webVersionDescription' => '可以在应用内打开该平台的网页版查看直播间。',
 			'search.coverageShortLiveOnly' => '只能搜到正在直播的房间',
@@ -19142,10 +19150,10 @@ extension on Translations {
 			'settings.cacheCategoryBreakdown' => '按类型查看',
 			'settings.cacheCategoryCover' => '封面',
 			'settings.cacheCategoryAvatar' => '头像',
-			'settings.cacheCategoryIcon' => '图标',
-			'settings.cacheCategoryEmote' => '表情与徽章',
 			_ => null,
 		} ?? switch (path) {
+			'settings.cacheCategoryIcon' => '图标',
+			'settings.cacheCategoryEmote' => '表情与徽章',
 			'settings.cacheCategoryAlbum' => '专辑封面',
 			'settings.cacheCategoryWallpaper' => '壁纸与背景',
 			'settings.cacheCategoryPreview' => '预览与搜索缩略图',
@@ -19656,10 +19664,10 @@ extension on Translations {
 			'settings.downloadSearchPlaceholder' => '搜索下载记录',
 			'settings.downloadPercent' => ({required Object percent}) => '下载中 ${percent}%',
 			'settings.downloadStatusPaused' => '已暂停',
-			'settings.downloadLoadedCount' => ({required Object shown, required Object total}) => '已加载 ${shown} / ${total}',
-			'settings.downloadLoadingMore' => '正在加载更多…',
 			_ => null,
 		} ?? switch (path) {
+			'settings.downloadLoadedCount' => ({required Object shown, required Object total}) => '已加载 ${shown} / ${total}',
+			'settings.downloadLoadingMore' => '正在加载更多…',
 			'settings.downloadSettings' => '下载设置',
 			'settings.downloadDetailPreview' => '点击进入预览',
 			'settings.downloadInfoPath' => '保存路径',
@@ -20170,10 +20178,10 @@ extension on Translations {
 			'shield.masterTitle' => '总开关',
 			'shield.enabled' => '启用屏蔽',
 			'shield.enabledDescription' => '关闭后所有规则暂停。',
-			'shield.similarityTitle' => '相似弹幕过滤',
-			'shield.similarityEnabled' => '相似弹幕过滤',
 			_ => null,
 		} ?? switch (path) {
+			'shield.similarityTitle' => '相似弹幕过滤',
+			'shield.similarityEnabled' => '相似弹幕过滤',
 			'shield.similarityEnabledDescription' => '过滤短时间内高度相似的弹幕。',
 			'shield.similarityThreshold' => '相似度阈值',
 			'shield.similarityThresholdDescription' => '越高越严格。',

@@ -3,6 +3,19 @@
 > 规则：涉及金额、权限、数据一致性、数据迁移、业务规则变更的问题只记录、不自动修改；
 > 或经判断属刻意设计、改动收益低于风险的事项，留待人工决策。
 
+## 2026-12-07 轮次 B（第十六循环）：follow.tags 文档级损坏读空后下一次写会落盘丢失一条（已补日志，拒写门留记录）
+
+1. **`FollowTagsController._read` 对 `follow.tags` 的文档级损坏（jsonDecode 抛错 / 非 List 外来文档）读作空库并已补 warning 日志，但下一次 `add`/`rename`/`move` 的 `_write()` 仍会把「原标签全集」覆盖为「新单条」——原始标签从磁盘永久丢失（本轮只补了可诊断性日志，拒写保护未自动落地）**
+   - 位置：`apps/pure_live/lib/modules/live/favorites/data/follow_tags.dart:62-90`（`_read` 文档级两处回退已带
+     `appLog.forCategory('favorites.tags')` warning；写口 `_write` :216-221 无差别覆盖 `_tagsKey`）。
+   - 现象：手工编辑或坏恢复把 `follow.tags` 写成不可解码 blob → 标签面板静默空库（现在至少有日志）→
+     观众添加一个标签 → `_write` 用单元素列表覆盖原键 → 全部原标签永久丢失，并随下一次多窗口标签同步扩散。
+   - 未自动修改的原因：正修=写口在「存储存在但本轮读取不可解码且当前状态等于初始空读」时拒绝覆盖（需要
+     在 `_read` 留「读坏」闩并让全部写动词改为显式失败面——新增 toast 文案与 `_write` 返回值契约变更，波及
+     add/rename/remove/move 四动词与 pane/picker 两表面的失败路径），属数据一致性写行为/业务规则变更；
+     且触发前提是需要外部力量（手编/坏恢复）制造坏 blob，正常路径不可达。留人工裁决是否值得为该边角
+     引入写拒绝契约。
+
 ## 2026-12-07 轮次 E（第十五循环）：hongguo 账户层非零业务码一律判重登录一条（只记录）
 
 1. **`HongguoAccountClient._json` 对 200 响应的任意非零 `code` 一律抛 `requiresRelogin: true`，唯一消费点收到该旗标即 `signOut()`（清内存态并删除存储凭证）——服务端忙/限流/CDN 软挡返回的非零业务码会把仍有效的登录当会话失效，触发破坏性登出**

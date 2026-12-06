@@ -218,6 +218,12 @@ class HistoryController extends Notifier<HistoryState> {
     ref.onDispose(() {
       final subscription = _subscription;
       _subscription = null;
+      // The identical gate in [_refresh]/[_fail] is the only shield over
+      // `state=`: kept pointing at the retired store, an event landing
+      // after this unmount would pass it (both sides retired) and fault
+      // writing state on an unmounted notifier — the cancel above is only
+      // promised once its future settles (the follows mirror's own line).
+      _subscribed = null;
       unawaited(subscription?.cancel() ?? Future<void>.value());
     });
     final repository = ref.watch(historyRepositoryProvider);
@@ -331,9 +337,18 @@ class HistoryController extends Notifier<HistoryState> {
               fresh.add(updated);
             },
           );
-        } on Object {
+        } on Object catch (error) {
           // One unreachable room must not abort the rest of the pass.
           failed++;
+          // The platform and the room go in the log: a history entry that
+          // never refreshes must name the site that refuses it (the
+          // follows pass's own rule).
+          appLog
+              .forCategory('history.refresh')
+              .warning(
+                'history refresh failed',
+                fields: {'platform': room.ref.platform, 'room': room.ref.roomId, 'error': '$error'},
+              );
         } finally {
           onProgress?.call(++done, rooms.length);
         }

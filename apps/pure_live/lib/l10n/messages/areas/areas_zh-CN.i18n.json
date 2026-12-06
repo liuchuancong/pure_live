@@ -24,6 +24,8 @@
   "areaCount": "{count: int} 个分区",
   "hiddenUnplayable": "已隐藏 {count: int} 个不能播放的直播（付费、加密、仅限 App 等）",
   "openFailedDesc": "分区信息没有送达，返回后重新进入试试。",
+  "retiredAreaTitle": "平台已停止服务",
+  "retiredAreaDesc": "该分区所属平台已停止服务，关注的分区无法再打开。可以从下方取消关注。",
   "areaNoCapability": "该平台暂不支持分区浏览",
   "followFailed": "关注操作失败"
 }
