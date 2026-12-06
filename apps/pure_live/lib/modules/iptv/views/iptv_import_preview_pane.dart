@@ -3,8 +3,11 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_iptv/live_iptv.dart';
+import 'package:live_platform/live_platform.dart' show FormFactor;
+import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
+import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/modules/iptv/controllers/iptv_controller.dart' show iptvLibraryProvider;
 import 'package:pure_live/modules/iptv/controllers/iptv_import_flow.dart';
 import 'package:pure_live/modules/iptv/views/iptv_panels.dart' show IptvChannelLogo;
@@ -426,12 +429,24 @@ final class _NameFieldState extends ConsumerState<_NameField> {
       spacing: DsSpace.s6,
       children: [
         Text(t.iptv.previewName, style: theme.typography.fieldLabel.copyWith(color: colors.textMuted)),
-        DsTextField(
-          controller: _name,
-          placeholder: t.iptv.playlistNameHint,
-          semanticLabel: t.iptv.previewName,
-          onChanged: ref.read(iptvImportFlowProvider.notifier).setName,
-        ),
+        // Both TV paths land here (scan origin after the phone push, guide
+        // origin after the link step), so the field needs the TV branch like
+        // every other input on this flow: a live TextField eats the remote's
+        // arrow keys and the soft keyboard never comes up.
+        if (ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv)
+          TvInputField(
+            controller: _name,
+            placeholder: t.iptv.playlistNameHint,
+            semanticLabel: t.iptv.previewName,
+            onChanged: ref.read(iptvImportFlowProvider.notifier).setName,
+          )
+        else
+          DsTextField(
+            controller: _name,
+            placeholder: t.iptv.playlistNameHint,
+            semanticLabel: t.iptv.previewName,
+            onChanged: ref.read(iptvImportFlowProvider.notifier).setName,
+          ),
       ],
     );
   }

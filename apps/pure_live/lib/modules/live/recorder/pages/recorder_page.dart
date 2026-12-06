@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderFamily;
 import 'package:go_router/go_router.dart' show GoRouterHelper;
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
+import 'package:live_platform/live_platform.dart' show FormFactor;
 import 'package:live_sites/live_sites.dart'
     show LiveDanmakuProvider, LivePlayQuality, LivePlaybackProvider, LiveRoom, LiveRoomProvider;
 import 'package:path/path.dart' as p;
@@ -21,6 +22,7 @@ import 'package:pure_live/features/settings/settings.dart';
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_head_actions.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart';
+import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/modules/iptv/controllers/iptv_controller.dart' show iptvLibraryProvider;
 import 'package:pure_live/modules/live/favorites/favorites.dart';
 import 'package:pure_live/modules/live/history/history.dart';
@@ -280,10 +282,6 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
       await _startNow(task, allowCreate: true);
       return;
     }
-    // Nothing begins a take on its own with the live check off.
-    if (!settings.schedule.pollingEnabled) {
-      ref.read(recordingSettingsProvider.notifier).pollingEnabled = true;
-    }
     // A take still being joined owns this row: overwriting its state here
     // would pin the row at postProcessing forever (the finish only accepts
     // an ended state) and drop the subscription out of the monitor.
@@ -340,6 +338,11 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
           state: RecordingTaskState.waiting,
           startedAt: now,
         );
+    // The settings notifier is captured while the ref is still alive: the
+    // arm's write can outlive the page (tray close mid-await), and the
+    // post-landed poller flip below must not read through a dead ref (the
+    // same pre-capture the task card's delete uses).
+    final settingsNotifier = ref.read(recordingSettingsProvider.notifier);
     try {
       await ref.read(recordingTasksProvider.notifier).add(waiting);
     } on Object catch (error) {
@@ -348,6 +351,12 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
       appLog.forCategory('recorder').warning('task arm failed', fields: {'task': waiting.id, 'error': '$error'});
       if (mounted) showDsToast(context: context, title: t.recorder.saveFailed, status: DsStatus.danger);
       return;
+    }
+    // Nothing begins a take on its own with the live check off. The flip
+    // waits until the arm has actually landed: an action the guards above
+    // refused (or a write that failed) must not leave the global poller on.
+    if (!settings.schedule.pollingEnabled) {
+      settingsNotifier.pollingEnabled = true;
     }
     if (!mounted) return;
     showDsToast(
@@ -685,6 +694,7 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
                                       ),
                                     Expanded(
                                       child: ListView.separated(
+                                        key: PageStorageKey('recorder-tasks-${widget.scope.name}'),
                                         itemCount: rows.length,
                                         separatorBuilder: (_, _) => DsLine(color: colors.border),
                                         itemBuilder: (context, index) => rows[index],
@@ -926,8 +936,10 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
       await ref.read(recordingTasksProvider.notifier).setEnabled(task.id, enabled: watched);
     } on Object catch (error) {
       // The row keeps its previous switch; a store write failing is rare,
-      // but it says so instead of vanishing into the zone.
+      // but it says so — to the viewer too, the same word every other save
+      // on this page uses, not just to the log.
       appLog.forCategory('recorder').warning('watch toggle failed', fields: {'task': task.id, 'error': '$error'});
+      if (mounted) showDsToast(context: context, title: context.t.recorder.saveFailed, status: DsStatus.danger);
     }
   }
 
@@ -1081,25 +1093,36 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
       // over a file that is gone. The entry stays — the take's folder may
       // still hold the chat sidecars and the archived segments.
       onDeleted: (item) async {
+        // The deletion's writes wait on file work; the preview (or the whole
+        // page) can be gone by the time they land, so the notifier is
+        // captured while the ref is still alive — the same pre-capture the
+        // library pane's delete uses.
+        final tasks = ref.read(recordingTasksProvider.notifier);
         final row = ref.read(recordingTasksProvider).tasks.where((task) => task.id == item.id).firstOrNull;
         if (row == null || !taskOwnsFile(row, item.path)) return;
         // The row keeps naming the take's folder, so 打开文件夹 still works
         // on what is left in it.
         if (row.state == RecordingTaskState.stopped) {
-          await ref
-              .read(recordingTasksProvider.notifier)
-              .setStopped(
-                item.id,
-                expectedStartedAt: row.startedAt,
-                filePath: row.takeDirectory,
-                bytes: 0,
-                warning: kRecordingFileDeletedWarning,
-              );
+          await tasks.setStopped(
+            item.id,
+            expectedStartedAt: row.startedAt,
+            filePath: row.takeDirectory,
+            bytes: 0,
+            warning: kRecordingFileDeletedWarning,
+          );
         } else {
           // A waiting or failed row keeps its own state — only the gone
           // file's record clears. A file-deleted verdict here would read
-          // over a subscription that is about to start.
-          await ref.read(recordingTasksProvider.notifier).add(row.copyWith(filePath: row.takeDirectory, bytes: 0));
+          // over a subscription that is about to start. The write says so
+          // to the log if the store refuses it (a closed store throws now;
+          // the preview covering the page leaves no toast surface).
+          try {
+            await tasks.add(row.copyWith(filePath: row.takeDirectory, bytes: 0));
+          } on Object catch (error) {
+            appLog
+                .forCategory('recorder')
+                .warning('preview delete record failed', fields: {'task': item.id, 'error': '$error'});
+          }
         }
       },
     );
@@ -2677,10 +2700,13 @@ final class _RecordingSettingsPaneState extends ConsumerState<RecordingSettingsP
     final settings = ref.watch(recordingSettingsProvider);
     final controller = ref.read(recordingSettingsProvider.notifier);
     // The row says what is in force, which means it has to say so when the
-    // picked bundle is no longer where the row found it.
+    // picked bundle is no longer where the row found it. The probe memoizes
+    // per path: this pane rebuilds on every slider tick, and a slow or
+    // network drive would make each rebuild pay a stat for an unchanged
+    // path (picking a new path re-probes, which is the flow that matters).
     final customCa = settings.network.customCaPath.trim();
     final customCaName = customCa.isEmpty ? '' : p.basename(customCa);
-    final missing = customCa.isNotEmpty && !File(customCa).existsSync();
+    final missing = customCa.isNotEmpty && !_caPathExists(customCa);
     return DsListSection(
       header: Text(t.recorder.settingsRecovery),
       children: [
@@ -2927,6 +2953,19 @@ final class _RecordingSettingsPaneState extends ConsumerState<RecordingSettingsP
   /// Lets the viewer point the recorder at a CA bundle of their own — the way
   /// to trust a corporate or self-signed chain without turning verification
   /// off. The engine stages the bytes itself; this proves the pick.
+  /// Whether the CA bundle at [path] is on disk, memoized per path — see
+  /// [_capture], whose row this answers.
+  bool _caPathExists(String path) {
+    if (_caPathProbed != path) {
+      _caPathProbed = path;
+      _caPathExistsNow = File(path).existsSync();
+    }
+    return _caPathExistsNow;
+  }
+
+  String? _caPathProbed;
+  bool _caPathExistsNow = true;
+
   Future<void> _pickCaFile() async {
     final t = context.t;
     try {
@@ -2941,7 +2980,12 @@ final class _RecordingSettingsPaneState extends ConsumerState<RecordingSettingsP
       final path = picked.isEmpty ? '' : picked.first.path ?? '';
       if (path.isEmpty) return;
       final file = File(path);
-      if (!file.existsSync() || !file.readAsStringSync().contains('-----BEGIN CERTIFICATE-----')) {
+      // The bulk read stays async — a large bundle on a slow disk must not
+      // freeze the frame between pick and verdict. The existence stat is the
+      // one sync call (avoid_slow_async_io): a single metadata check on a
+      // just-picked path. A vanished file throws into the catch below, which
+      // is the pick-failed word anyway.
+      if (!file.existsSync() || !(await file.readAsString()).contains('-----BEGIN CERTIFICATE-----')) {
         if (!mounted) return;
         showDsToast(context: context, title: t.recorder.caCustomNotPem, status: DsStatus.danger);
         return;
@@ -3041,20 +3085,41 @@ final class _RecordingSettingsPaneState extends ConsumerState<RecordingSettingsP
           spacing: DsSpace.s8,
           children: [
             Text(hint),
-            DsTextField(
-              controller: field,
-              autofocus: true,
-              clearable: true,
-              placeholder: hint,
-              onChanged: (next) => value = next,
-              // Enter commits, as the app's other dialogs do; a plain pop
-              // would silently drop what was typed.
-              onSubmitted: (next) {
-                value = next;
-                Navigator.of(context).pop();
-                onCommit(value);
+            // The TV branch is the settings dialogs' rule: a live TextField
+            // eats the remote's arrow keys and may never raise a soft
+            // keyboard (the TvInputField contract).
+            Consumer(
+              builder: (context, ref, _) {
+                final tv = ref.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv;
+                return tv
+                    ? TvInputField(
+                        controller: field,
+                        autofocus: true,
+                        placeholder: hint,
+                        semanticLabel: title,
+                        onChanged: (next) => value = next,
+                        onSubmitted: (next) {
+                          value = next;
+                          Navigator.of(context).pop();
+                          onCommit(value);
+                        },
+                      )
+                    : DsTextField(
+                        controller: field,
+                        autofocus: true,
+                        clearable: true,
+                        placeholder: hint,
+                        onChanged: (next) => value = next,
+                        // Enter commits, as the app's other dialogs do; a plain pop
+                        // would silently drop what was typed.
+                        onSubmitted: (next) {
+                          value = next;
+                          Navigator.of(context).pop();
+                          onCommit(value);
+                        },
+                        semanticLabel: title,
+                      );
               },
-              semanticLabel: title,
             ),
             if (fields case final fields?) ...[
               const SizedBox(height: DsSpace.s4),

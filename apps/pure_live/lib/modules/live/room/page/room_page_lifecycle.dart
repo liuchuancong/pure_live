@@ -160,8 +160,9 @@ extension _RoomPageLifecycle on _RoomPageState {
     final settings = ref.read(playbackSettingsProvider);
     if (!settings.backgroundPlay || !settings.backgroundAudioOnly) return;
     final room = ref.read(roomProvider);
+    // The audioOnly guard keeps a room already in audio-only out of the
+    // pair: there is nothing for it to apply or restore.
     if (room.handle == null || !room.playback.playing || room.audioOnly) return;
-    _audioOnlyBeforeBackground = room.audioOnly;
     _backgroundAudioOnlyApplied = true;
     unawaited(ref.read(roomProvider.notifier).setAudioOnly(value: true));
   }
@@ -169,7 +170,8 @@ extension _RoomPageLifecycle on _RoomPageState {
   void _restoreBackgroundAudioOnly() {
     if (!_backgroundAudioOnlyApplied) return;
     _backgroundAudioOnlyApplied = false;
-    if (_audioOnlyBeforeBackground) return;
+    // The room was not audio-only before the background (the apply guard),
+    // so the applied mode always lifts.
     unawaited(ref.read(roomProvider.notifier).setAudioOnly(value: false));
   }
 

@@ -6,13 +6,15 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show NotifierProviderFamily;
 import 'package:live_cache/live_cache.dart' show ImageCachePolicies;
+import 'package:live_platform/live_platform.dart' show FormFactor;
 import 'package:path/path.dart' as p;
-import 'package:pure_live/app/app.dart' show appLog, appPathsProvider, sitesProvider;
+import 'package:pure_live/app/app.dart' show appLog, appPathsProvider, platformRuntimeProvider, sitesProvider;
 import 'package:pure_live/features/media_preview/media_preview_item.dart';
 import 'package:pure_live/features/media_preview/media_preview_page.dart';
 import 'package:pure_live/features/settings/pages/wallpaper_download_manager.dart' show openDownloadedPath;
 import 'package:pure_live/l10n/translations.dart';
 import 'package:pure_live/layouts/page_layout_scope.dart' show PageLayoutScope;
+import 'package:pure_live/layouts/tv/tv_input_field.dart' show TvInputField;
 import 'package:pure_live/modules/live/recorder/data/recorder_library_filter.dart'
     show RecorderLibrarySort, recorderLibraryFilterProvider, scopeLibraryTakes;
 import 'package:pure_live/modules/live/recorder/data/recorder_platform_filter.dart';
@@ -412,6 +414,10 @@ final class _RecorderLibraryPaneState extends ConsumerState<RecorderLibraryPane>
                       onChanged: (next) => setState(() => _page = next),
                     ),
                   ),
+                // The grid's way out renders at any width (the comment above):
+                // a narrow pane that still fits the 560px grid budget must
+                // keep the toggle, or grid mode strands its viewer.
+                if (viewSwitch != null) Align(alignment: AlignmentDirectional.centerEnd, child: viewSwitch),
               ],
             );
           }
@@ -466,6 +472,10 @@ final class _RecorderLibraryPaneState extends ConsumerState<RecorderLibraryPane>
         return Padding(
           padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s12),
           child: CustomScrollView(
+            // The grouped/grid body outlives its siblings only while this tab
+            // is up: the key keeps the scroll across filter churn and tab
+            // flips, the same word the tasks table uses.
+            key: PageStorageKey('recorder-files-grouped-${widget.scopeKey}'),
             slivers: [
               for (final entry in grouped.entries) ...[
                 SliverToBoxAdapter(
@@ -700,6 +710,7 @@ final class _RecorderLibraryPaneState extends ConsumerState<RecorderLibraryPane>
               ),
               Expanded(
                 child: ListView.separated(
+                  key: PageStorageKey('recorder-files-table-${widget.scopeKey}'),
                   itemCount: shown.length,
                   separatorBuilder: (_, _) => DsLine(color: colors.border),
                   itemBuilder: (context, index) {
@@ -945,8 +956,16 @@ Future<void> playRecordingTake(
           // A waiting or failed row keeps its own state — only the gone
           // file's record clears, the same verdict the task card's preview
           // gives: a file-deleted stamp here would read over a subscription
-          // that is about to start.
-          await tasks.add(row.copyWith(filePath: row.takeDirectory, bytes: 0));
+          // that is about to start. The write says so to the log if the
+          // store refuses it (a closed store throws now; the preview
+          // covering the pane leaves no toast surface).
+          try {
+            await tasks.add(row.copyWith(filePath: row.takeDirectory, bytes: 0));
+          } on Object catch (error) {
+            appLog
+                .forCategory('recorder')
+                .warning('preview delete record failed', fields: {'take': item.id, 'error': '$error'});
+          }
         }
       }
       await library.refresh();
@@ -1082,17 +1101,38 @@ Future<void> _editLibrarySearch(BuildContext context, WidgetRef ref, String scop
     context: context,
     builder: (context) => AppDialog(
       title: Text(t.recorder.searchHint),
-      description: DsTextField(
-        controller: field,
-        autofocus: true,
-        clearable: true,
-        placeholder: t.recorder.searchHint,
-        semanticLabel: t.recorder.searchHint,
-        onChanged: (next) => query = next,
-        onSubmitted: (next) {
-          query = next;
-          Navigator.of(context).pop();
-          search.search(query);
+      // The TV branch is the settings dialogs' rule: a live TextField eats
+      // the remote's arrow keys and may never raise a soft keyboard (the
+      // TvInputField contract).
+      description: Consumer(
+        builder: (context, dialogRef, _) {
+          final tv = dialogRef.watch(platformRuntimeProvider).environment.runtime.formFactor == FormFactor.tv;
+          return tv
+              ? TvInputField(
+                  controller: field,
+                  autofocus: true,
+                  placeholder: t.recorder.searchHint,
+                  semanticLabel: t.recorder.searchHint,
+                  onChanged: (next) => query = next,
+                  onSubmitted: (next) {
+                    query = next;
+                    Navigator.of(context).pop();
+                    search.search(query);
+                  },
+                )
+              : DsTextField(
+                  controller: field,
+                  autofocus: true,
+                  clearable: true,
+                  placeholder: t.recorder.searchHint,
+                  semanticLabel: t.recorder.searchHint,
+                  onChanged: (next) => query = next,
+                  onSubmitted: (next) {
+                    query = next;
+                    Navigator.of(context).pop();
+                    search.search(query);
+                  },
+                );
         },
       ),
       actions: [
@@ -1492,8 +1532,6 @@ final class _FileManagerRow extends ConsumerStatefulWidget {
 }
 
 final class _FileManagerRowState extends ConsumerState<_FileManagerRow> {
-  bool _hovered = false;
-
   @override
   Widget build(BuildContext context) {
     final t = context.t;
@@ -1515,24 +1553,24 @@ final class _FileManagerRowState extends ConsumerState<_FileManagerRow> {
     ];
     final subtitle = subtitleParts.join(' · ');
 
-    return MouseRegion(
-      onEnter: (_) {
-        if (mounted) setState(() => _hovered = true);
-      },
-      onExit: (_) {
-        if (mounted) setState(() => _hovered = false);
-      },
-      child: DsPressable(
-        semanticLabel: name,
-        onPressed: take.playable ? widget.onPlay : null,
-        builder: (context, states, _) => Container(
+    return DsPressable(
+      semanticLabel: name,
+      onPressed: take.playable ? widget.onPlay : null,
+      builder: (context, states, _) {
+        // The row answers to the keyboard as well as the mouse: a focused
+        // row lights like a hovered one (every other row in the pane's
+        // word), and the hover-revealed actions appear with it. The
+        // pressable's own states carry the mouse too, so no MouseRegion of
+        // our own is needed.
+        final lit = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
+        return Container(
           // minHeight, not a fixed height: the two text lines grow with the
           // user's font scale and the row must grow with them.
           constraints: const BoxConstraints(minHeight: 54),
           padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12),
           color: widget.selected
               ? colors.accent.withValues(alpha: 0.10)
-              : _hovered
+              : lit
               ? colors.hover
               : null,
           child: Row(
@@ -1552,7 +1590,7 @@ final class _FileManagerRowState extends ConsumerState<_FileManagerRow> {
                         take: take,
                         width: 64,
                         height: 36,
-                        showPlayOverlay: _hovered && take.playable,
+                        showPlayOverlay: lit && take.playable,
                       ),
                     ),
                     Expanded(
@@ -1654,7 +1692,7 @@ final class _FileManagerRowState extends ConsumerState<_FileManagerRow> {
                   mainAxisAlignment: MainAxisAlignment.end,
                   spacing: 2,
                   children: [
-                    if (_hovered && take.playable)
+                    if (lit && take.playable)
                       DsTooltip(
                         message: t.recorder.playRecording,
                         child: DsButton.icon(
@@ -1665,7 +1703,7 @@ final class _FileManagerRowState extends ConsumerState<_FileManagerRow> {
                           icon: const DsIcon(DsIcons.play, size: 14),
                         ),
                       ),
-                    if (_hovered)
+                    if (lit)
                       DsTooltip(
                         message: t.recorder.openFolder,
                         child: DsButton.icon(
@@ -1689,8 +1727,8 @@ final class _FileManagerRowState extends ConsumerState<_FileManagerRow> {
               ),
             ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

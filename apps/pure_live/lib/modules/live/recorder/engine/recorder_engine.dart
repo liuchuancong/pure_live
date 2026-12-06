@@ -1466,13 +1466,19 @@ final class RecorderEngine {
       lastProgressAt = now;
       final store = repository;
       if (store == null) return;
-      progressWrites = progressWrites.then((_) async {
-        await store.setPostProcessingProgress(
-          target.taskId,
-          expectedStartedAt: target.startedAt,
-          progress: progress ?? -1,
-        );
-      });
+      progressWrites = progressWrites
+          .then((_) async {
+            await store.setPostProcessingProgress(
+              target.taskId,
+              expectedStartedAt: target.startedAt,
+              progress: progress ?? -1,
+            );
+          })
+          .catchError((Object _) {
+            // One refused progress write must not kill the chain: a future that
+            // ends in an error would silently skip every later `.then` and
+            // freeze the row's progress bar for the rest of the join.
+          });
     }
 
     void onExecution(FfmpegExecution execution) {
@@ -1572,7 +1578,13 @@ final class RecorderEngine {
         _finalizing.add(p.normalize(renamedRoot));
         await repository?.setFinalPath(target.taskId, expectedStartedAt: target.startedAt, filePath: renamed.directory);
       }
-    } on Object {
+    } on Object catch (error, stack) {
+      // The row's word stays 'finalize-failed', but the log keeps the root
+      // cause (the join path's own error line): a rename the disk refused
+      // must not read like a mystery in the morning.
+      appLog
+          .forCategory('recorder.finalize')
+          .error('finalize failed', fields: {'task': target.taskId}, error: error, stackTrace: stack);
       if (warning.isEmpty) warning = 'finalize-failed';
     } finally {
       // Let the last progress write land before the finish clears it; a late

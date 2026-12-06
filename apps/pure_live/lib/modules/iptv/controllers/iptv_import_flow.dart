@@ -323,8 +323,11 @@ final class IptvImportFlow extends Notifier<IptvImportFlowState> {
     if (playlist == null) {
       // Defensive: the preview step is only reachable with something
       // readable, but a stray write without one must not park the flow on
-      // the writing step (the footer hides and the spinner never stops).
-      state = _with(step: IptvImportStep.preview);
+      // the writing step (the footer hides and the spinner never stops) —
+      // and preview is no home either, the pane's build reads the playlist
+      // with a bare `!`. The source step is the one place that renders
+      // without a playlist, so the flow restarts there.
+      state = _reset(kind: state.kind, origin: state.origin);
       return;
     }
     state = _with(step: IptvImportStep.writing);

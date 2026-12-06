@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show StreamSubscription, Timer, unawaited;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
@@ -298,10 +298,40 @@ final class RecordingSettings {
 ///
 /// The values live here, not in the widgets, so every setter writes the
 /// stored key back at once and any later surface (the engine's own) reads
-/// the same truth.
+/// the same truth. The store is watched: another window's or a backup
+/// restore's straight writes re-hydrate this snapshot instead of waiting
+/// for the next toggle to stamp the old one back over them (the iptv
+/// browse controller's rule — this keepAlive notifier would otherwise hold
+/// a stale cross-window copy indefinitely).
 final class RecordingSettingsController extends Notifier<RecordingSettings> {
+  StreamSubscription<Set<String>>? _subscription;
+  Timer? _reload;
+
   @override
   RecordingSettings build() {
+    _subscription = StoragePrefs.watch().listen(
+      (keys) {
+        if (keys.any((key) => key.startsWith('recorder.'))) {
+          _reload?.cancel();
+          _reload = Timer(const Duration(milliseconds: 800), () {
+            if (ref.mounted) state = _read();
+          });
+        }
+      },
+      onError: (Object _) {
+        // A watch stream that dies leaves the settings on their last read;
+        // the next toggle writes through either way, and the restore
+        // path's refreshSettings re-reads the whole table regardless.
+      },
+    );
+    ref.onDispose(() {
+      unawaited(_subscription?.cancel() ?? Future<void>.value());
+      _reload?.cancel();
+    });
+    return _read();
+  }
+
+  static RecordingSettings _read() {
     return RecordingSettings(
       defaultQuality: _storedString('recorder.defaultQuality') ?? RecordingSettings.defaults.defaultQuality,
       recordDanmaku: _storedBool('recorder.recordDanmaku') ?? RecordingSettings.defaults.recordDanmaku,

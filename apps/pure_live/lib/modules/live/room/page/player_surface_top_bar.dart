@@ -422,97 +422,94 @@ final class _TopToolCluster extends ConsumerWidget {
     final pipInWindow = presentation == PresentationMode.pip;
     final pipAvailable = room.handle != null && ref.read(roomPresentationProvider.notifier).pipAvailable;
     final danger = colors.danger.text;
-    {
-      final compact = narrow;
-      final side = tv ? theme.sizes.lg : theme.sizes.sm;
+    final side = tv ? theme.sizes.lg : theme.sizes.sm;
 
-      Widget chip({
-        required String label,
-        required VoidCallback? onPressed,
-        required DsIconData icon,
-        bool alert = false,
-        bool selected = false,
-      }) {
-        final corners = theme.radii.controlCorners(null, side);
-        final child = DsIcon(
-          icon,
-          size: tv ? theme.sizes.iconLg : theme.sizes.iconSm,
-          color: alert
-              ? danger
-              : selected
-              ? _onVideo
-              : _onVideoMuted,
-        );
-        final pressable = DsPressable(
-          semanticLabel: label,
-          onPressed: onPressed == null
-              ? null
-              : () {
-                  onWake();
-                  onPressed();
-                },
-          builder: (context, states, _) {
-            final focused = states.contains(WidgetState.focused);
-            final hot = states.contains(WidgetState.hovered) || focused;
-            return Container(
-              height: side,
-              padding: const EdgeInsets.symmetric(horizontal: DsSpace.s6),
-              alignment: Alignment.center,
-              decoration: DsBoxDecoration(color: hot ? _onVideoHover : null, borderRadius: corners),
-              foregroundDecoration: tv && focused
-                  ? BoxDecoration(
-                      border: Border.all(color: OnVideoColors.foreground, width: 2),
-                      borderRadius: corners,
-                    )
-                  : null,
-              child: child,
-            );
-          },
-        );
-        return DsTooltip(message: label, child: pressable);
-      }
-
-      return PlayerGlassPill(
-        // The session verbs' glass rounds like the chips it holds, not
-        // the capsule: a slight corner on the cluster's own tier.
-        radius: theme.radii.control(side),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: DsSpace.s4,
-          children: [
-            if (room.room != null)
-              chip(
-                icon: DsIcons.arrowLeftRight,
-                label: context.t.room.switchRoom,
-                onPressed: () => unawaited(openRoomSwitcher(context, ref, current: room.room!)),
-              ),
-            if (pipAvailable)
-              chip(
-                icon: pipInWindow ? DsIcons.pictureInPicture2 : DsIcons.pictureInPicture,
-                label: pipInWindow ? context.t.player.pipOff : context.t.player.pipOn,
-                selected: pipInWindow,
-                onPressed: () => unawaited(toggleRoomPip(context, ref)),
-              ),
-            if (recording)
-              RecordingIndicator(
-                startedAt: task?.startedAt,
-                showTimer: !compact,
-                label: context.t.room.stopRecording,
-                // Locked, the mark is all this chip is: the stop lives behind
-                // the unlock, the same word the picture's own pill keeps.
-                onStop: locked ? null : () => unawaited(toggleRoomRecording(context, ref)),
-              )
-            else
-              chip(
-                icon: DsIcons.disc,
-                label: context.t.room.record,
-                onPressed: () => unawaited(toggleRoomRecording(context, ref)),
-              ),
-            if (onMore != null) chip(icon: DsIcons.ellipsis, label: context.t.common.more, onPressed: onMore),
-          ],
-        ),
+    Widget chip({
+      required String label,
+      required VoidCallback? onPressed,
+      required DsIconData icon,
+      bool alert = false,
+      bool selected = false,
+    }) {
+      final corners = theme.radii.controlCorners(null, side);
+      final child = DsIcon(
+        icon,
+        size: tv ? theme.sizes.iconLg : theme.sizes.iconSm,
+        color: alert
+            ? danger
+            : selected
+            ? _onVideo
+            : _onVideoMuted,
       );
+      final pressable = DsPressable(
+        semanticLabel: label,
+        onPressed: onPressed == null
+            ? null
+            : () {
+                onWake();
+                onPressed();
+              },
+        builder: (context, states, _) {
+          final focused = states.contains(WidgetState.focused);
+          final hot = states.contains(WidgetState.hovered) || focused;
+          return Container(
+            height: side,
+            padding: const EdgeInsets.symmetric(horizontal: DsSpace.s6),
+            alignment: Alignment.center,
+            decoration: DsBoxDecoration(color: hot ? _onVideoHover : null, borderRadius: corners),
+            foregroundDecoration: tv && focused
+                ? BoxDecoration(
+                    border: Border.all(color: OnVideoColors.foreground, width: 2),
+                    borderRadius: corners,
+                  )
+                : null,
+            child: child,
+          );
+        },
+      );
+      return DsTooltip(message: label, child: pressable);
     }
+
+    return PlayerGlassPill(
+      // The session verbs' glass rounds like the chips it holds, not
+      // the capsule: a slight corner on the cluster's own tier.
+      radius: theme.radii.control(side),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: DsSpace.s4,
+        children: [
+          if (room.room != null)
+            chip(
+              icon: DsIcons.arrowLeftRight,
+              label: context.t.room.switchRoom,
+              onPressed: () => unawaited(openRoomSwitcher(context, ref, current: room.room!)),
+            ),
+          if (pipAvailable)
+            chip(
+              icon: pipInWindow ? DsIcons.pictureInPicture2 : DsIcons.pictureInPicture,
+              label: pipInWindow ? context.t.player.pipOff : context.t.player.pipOn,
+              selected: pipInWindow,
+              onPressed: () => unawaited(toggleRoomPip(context, ref)),
+            ),
+          if (recording)
+            RecordingIndicator(
+              startedAt: task?.startedAt,
+              showTimer: !narrow,
+              label: context.t.room.stopRecording,
+              // Locked, the mark is all this chip is: the stop lives behind
+              // the unlock, the same word the picture's own pill keeps.
+              onStop: locked ? null : () => unawaited(toggleRoomRecording(context, ref)),
+            )
+          else
+            chip(
+              icon: DsIcons.disc,
+              label: context.t.room.record,
+              onPressed: () => unawaited(toggleRoomRecording(context, ref)),
+            ),
+          if (onMore != null) chip(icon: DsIcons.ellipsis, label: context.t.common.more, onPressed: onMore),
+        ],
+      ),
+    );
   }
 }
 

@@ -214,6 +214,14 @@ final class _MultiviewPickerBodyState extends ConsumerState<_MultiviewPickerBody
               });
             },
           );
+    } on Object catch (error) {
+      // A pass that died whole (the store write refused) says so once: every
+      // caller rides in unawaited, and a silent stop would leave the picker
+      // reading hours-old states as current (the favorites page's own word).
+      appLog.forCategory('follows.refresh').warning('follow refresh pass failed', fields: {'error': '$error'});
+      if (mounted) {
+        showDsToast(context: context, title: context.t.favorites.refreshPassFailed, status: DsStatus.danger);
+      }
     } finally {
       if (mounted) setState(() => _refreshingFollows = false);
     }

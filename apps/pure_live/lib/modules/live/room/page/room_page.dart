@@ -204,10 +204,11 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
   /// navigator and assert. One leave wins; the page is going away either way.
   bool _leaving = false;
 
-  /// Whether going to the background applied audio-only, and the room's own
-  /// mode to restore when it returns (V5-21).
+  /// Whether going to the background applied audio-only, so the return
+  /// lifts it again (V5-21). The apply guard only fires for a room that was
+  /// *not* audio-only, so the restore is unconditional — there is no prior
+  /// mode to remember.
   bool _backgroundAudioOnlyApplied = false;
-  bool _audioOnlyBeforeBackground = false;
   bool _backgroundDanmakuPaused = false;
 
   /// The page's shortcut holder. CallbackShortcuts answers only to a focus

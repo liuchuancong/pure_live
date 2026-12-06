@@ -57,7 +57,6 @@ final class _ChatLine extends ConsumerWidget {
     final sender = message.sender;
     var nameStyle = theme.typography.caption;
     final senderName = sender?.userName.trim() ?? '';
-    const showNames = true;
     const fontSize = kChatListFontSizeFixed;
     const lineSpacing = kChatListLineSpacingFixed;
     final height = switch (lineSpacing) {
@@ -188,7 +187,7 @@ final class _ChatLine extends ConsumerWidget {
     // so the column reads as one stream instead of two layouts.
     final paid = gift != null || superChat != null;
     final priceText = superChat == null ? null : _superChatPrice(superChat);
-    final showName = showNames && senderName.isNotEmpty && !repeats;
+    final showName = senderName.isNotEmpty && !repeats;
     final shareAnnouncement = _isShareAnnouncement(message);
     final spans = <InlineSpan>[
       // The share announcement leads with its own badge, the role chip's

@@ -333,7 +333,13 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
     if (!identical(_zapChangesLibrary, library)) {
       unawaited(_zapChanges?.cancel() ?? Future<void>.value());
       _zapChangesLibrary = library;
-      _zapChanges = library.changes.listen((_) => _zapOrder = null);
+      _zapChanges = library.changes.listen(
+        (_) => _zapOrder = null,
+        onError: (Object _) {
+          // A changes stream that dies leaves the zap order on its last sort;
+          // the next page rebuild re-binds and re-arms (the zapper's rule).
+        },
+      );
     }
     if (!identical(_zapLibrary, library) || _zapReverse != reverse || _zapOrder == null) {
       _zapOrder = library.zapSequence(reverse: reverse);
@@ -3311,7 +3317,7 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
             // Channel steps wrap (the keyboard's own arithmetic), so the
             // tray's verbs stay enabled at the ends too.
             if (index < 0 || order.length <= 1) TrayPlaybackAction.previous,
-            if (index < 0 || order.length <= 1 || index >= order.length - 1) TrayPlaybackAction.next,
+            if (index < 0 || order.length <= 1) TrayPlaybackAction.next,
             if (_playbackState.isTransitioning) TrayPlaybackAction.togglePlay,
             if (!(handle?.canCaptureScreenshot ?? false)) TrayPlaybackAction.screenshot,
             if (!recording && !canRecord) TrayPlaybackAction.startRecording,

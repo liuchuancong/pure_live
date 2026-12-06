@@ -236,7 +236,13 @@ final class MultiviewController extends Notifier<MultiviewState> {
         if (!identical(_subscribed, value) || _subscription == null) {
           unawaited(_subscription?.cancel() ?? Future<void>.value());
           _subscribed = value;
-          _subscription = value.watch().listen((_) => _refresh(value));
+          _subscription = value.watch().listen(
+            (_) => _refresh(value),
+            onError: (Object _) {
+              // A watch stream that dies leaves the mirror on its last read;
+              // an explicit reload or the page's own pull brings it back.
+            },
+          );
         }
         _refresh(value);
         return state;
@@ -251,6 +257,9 @@ final class MultiviewController extends Notifier<MultiviewState> {
   }
 
   void _refresh(MultiviewRepository repository) {
+    // An event queued as the provider tears down can land after the
+    // dispose-time cancel: writing a closed notifier throws.
+    if (!ref.mounted) return;
     state = repository.load();
   }
 
@@ -326,12 +335,14 @@ final class MultiviewController extends Notifier<MultiviewState> {
   }
 
   /// Exchanges the rooms of slots [a] and [b]; an empty slot trades its
-  /// emptiness (a move). Two empty slots, or an index out of the wall,
-  /// are a no-op.
+  /// emptiness (a move). Two empty slots, an index out of the wall, or an
+  /// exchange that would leave the wall unchanged are a no-op — the save
+  /// only pays for a wall that actually moved.
   Future<void> swapSlots(int a, int b) async {
     final repository = _repository;
     if (repository == null || a == b) return;
     if (a < 0 || b < 0 || a >= state.slots.length || b >= state.slots.length) return;
+    if (state.slots[a] == state.slots[b]) return;
     final slots = [...state.slots];
     final held = slots[a];
     slots[a] = slots[b];

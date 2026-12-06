@@ -369,8 +369,17 @@ List<RecordingTask> strandedTasksOf(Iterable<RecordingTask> tasks, String rootPa
 }
 
 /// Whether [path] is [root] itself or below it, on either separator style.
-bool _isWithin(String root, String path) =>
-    path.isNotEmpty && (root.isEmpty || path == root || path.startsWith('$root${_styleOf(path)}'));
+/// Windows compares case-insensitively: NTFS folds case and package:path's
+/// Windows style does too, so a root re-picked with a different spelling of
+/// the same folder must not read as moved and strand every take under it.
+bool _isWithin(String root, String path) {
+  if (path.isEmpty) return false;
+  if (root.isEmpty) return true;
+  final windows = _styleOf(path) == r'\';
+  final left = windows ? root.toLowerCase() : root;
+  final right = windows ? path.toLowerCase() : path;
+  return right == left || right.startsWith('$left${_styleOf(path)}');
+}
 
 /// The separator [path] uses — Windows reads a POSIX one, macOS and Linux do
 /// not read a Windows one, and a stranded take on the wrong platform is simply
@@ -456,9 +465,16 @@ class RecordingTasksController extends Notifier<RecordingTasksState> {
   }
 
   /// Stores [task] as given (the engine's stub before its first session).
+  ///
+  /// A store that is not open yet throws instead of quietly accepting: the
+  /// arm paths around this verb all catch and say so, and a silent no-op
+  /// would toast success while the row never appears (the engine's start
+  /// path gives the same honest verdict for the same situation).
   Future<void> add(RecordingTask task) async {
     final repository = ref.read(recordingRepositoryProvider).value;
-    if (repository == null) return;
+    if (repository == null) {
+      throw StateError('the recordings store is not open');
+    }
     await repository.save(task);
     _refresh(repository);
   }
@@ -469,25 +485,6 @@ class RecordingTasksController extends Notifier<RecordingTasksState> {
     if (repository == null) return;
     await repository.remove(id);
     _refresh(repository);
-  }
-
-  /// Marks the task behind [id] as recording (a new session starts).
-  Future<bool> setRunning(
-    String id, {
-    String? takeDirectory,
-    String? container,
-    DateTime? expectedStartedAt,
-    DateTime? startedAt,
-  }) async {
-    final repository = ref.read(recordingRepositoryProvider).value;
-    if (repository == null) return false;
-    return await repository.setRunning(
-      id,
-      takeDirectory: takeDirectory,
-      container: container,
-      expectedStartedAt: expectedStartedAt,
-      startedAt: startedAt,
-    );
   }
 
   /// Turns the watch switch of the task behind [id] on or off.
@@ -520,56 +517,8 @@ class RecordingTasksController extends Notifier<RecordingTasksState> {
       warning: warning,
     );
   }
-
-  /// Records the take's probed resolution and frame rate.
-  Future<void> setVideo(
-    String id, {
-    required DateTime expectedStartedAt,
-    required int width,
-    required int height,
-    required double frameRate,
-    required String videoCodec,
-    required String audioCodec,
-  }) async {
-    final repository = ref.read(recordingRepositoryProvider).value;
-    if (repository == null) return;
-    await repository.setVideo(
-      id,
-      expectedStartedAt: expectedStartedAt,
-      width: width,
-      height: height,
-      frameRate: frameRate,
-      videoCodec: videoCodec,
-      audioCodec: audioCodec,
-    );
-  }
-
-  /// Puts the running session's [bytes] and media time on the task (the
-  /// engine's progress).
-  Future<void> setProgress(
-    String id,
-    int bytes, {
-    required DateTime expectedStartedAt,
-    int durationMs = 0,
-    int? segments,
-    double? liveFps,
-    int? droppedFrames,
-  }) async {
-    final repository = ref.read(recordingRepositoryProvider).value;
-    if (repository == null) return;
-    await repository.setProgress(
-      id,
-      bytes,
-      expectedStartedAt: expectedStartedAt,
-      durationMs: durationMs,
-      segments: segments,
-      liveFps: liveFps,
-      droppedFrames: droppedFrames,
-    );
-  }
 }
 
-/// The recorder page's state.
 final recordingTasksProvider = NotifierProvider<RecordingTasksController, RecordingTasksState>(
   RecordingTasksController.new,
 );

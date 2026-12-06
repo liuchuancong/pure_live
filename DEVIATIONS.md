@@ -114,6 +114,19 @@
    - 未自动修改的原因：两条出路均需裁决——(a) 裁掉该列属 official 客户端接口形状变更
      （若未来要做「本集评论」tab 还得加回）；(b) 补 UI 消费是功能新增。留人工决策后再动。
 
+## 2026-12-06 轮次 C（第十二循环）：recorder 预约跨窗口竞态一条（只记录）
+
+1. **预约（waiting 臂）路径无 claim 探针、`repository.save` 无 startedAt 守卫——跨窗口 last-write-wins**
+   - 位置：`apps/pure_live/lib/modules/live/recorder/pages/recorder_page.dart`（`_addFromSearch`
+     写入分支，状态检查与 `tasks.add` 之间无本窗口 await）+ `recording_repository.dart`
+     （`RecordingTasksController.add` → `repository.save` 直通 `store.put`）。
+   - 现象：多窗口架构下另一窗口 engine `beginSession` 可落在本窗检查与落盘之间——本写入
+     整行替换（含新 `startedAt`），对方 `setRunning` 随即 startedAt 失配失败并把整个 take
+     拆掉（engine 'the recording session was replaced' 路径）。窗口毫秒级；同页 `_deleteTask`
+     正是为此持 `acquireRecordingClaim`，预约路径没有。
+   - 未自动修改的原因：修法是给预约路径接 claim 探针或带 `expectedStartedAt` 的守卫写，
+     属跨窗口写协议/数据一致性裁决，按规只记录不自动修改。留人工决策后再动。
+
 ## 2026-12-06 轮次 C（第十循环）：recorder 两条（存疑，只记录）
 
 1. **`acquireFinalizeLock` 在 `lock()` 成功后、return 前的写窗抛错会让句柄不关，该 take 的锁在本进程存续期内永久被占**
@@ -144,6 +157,12 @@
      无损（rename 到原位），但计数与行重写是纯噪音。
    - 未自动修改的原因：按平台做大小写不敏感比对（Windows/`equalsIgnore_case` 前缀 + 归一）
      改变 stranded 判定口径，涉跨平台路径语义；macOS/Linux 保留区分大小写。留人工裁决后再动。
+   - **✅ 已于轮次 C（第十二循环）修复销案**：`_isWithin` 在 Windows 式路径（`\` 分隔符）下
+     两侧 `toLowerCase()` 后比较，POSIX 路径保持区分。非新口径：同一并入流程里 `_moveOneTake`
+     防重入守卫与 `taskOwnsFile` 用的 `p.equals`/`p.isWithin`（package:path Windows style）
+     本就大小写不敏，此修是把手写前缀比对对齐到已在生效的同流程语义，非引入新判定口径；
+     该对助手全仓仅 `strandedTasksOf` 只读消费，无写入面。双案 hongguo `_under`
+     （2026-12-06 轮次 E #1）同型，可照抄一行修，留 D 轮范围处理。
 
 3. **room_chat_feed「以下为新消息」边界标记疑似差一行（观察记录，静态无法判定）**
    - 位置：`apps/pure_live/lib/modules/live/room/chat/room_chat_feed.dart:326-348`（reversed

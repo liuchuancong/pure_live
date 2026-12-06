@@ -1,5 +1,6 @@
 import 'dart:async' show StreamSubscription, Timer, unawaited;
 
+import 'package:desen_ui/desen_ui.dart' show DsStatus, showDsToast;
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show ProviderFamily;
@@ -8,7 +9,7 @@ import 'package:media_core/media_core.dart';
 import 'package:media_core_live/media_core_live.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/features/settings/settings.dart';
-import 'package:pure_live/l10n/translations.dart' show Translations;
+import 'package:pure_live/l10n/translations.dart' show Translations, t;
 import 'package:pure_live/modules/live/favorites/favorites.dart';
 import 'package:pure_live/modules/live/multiview/multiview_controller.dart' show multiviewProvider;
 import 'package:pure_live/shared/player/player_teardown.dart' show silencePlayer;
@@ -464,12 +465,22 @@ class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
     if (index < 0 || index >= session.lines.length || index == session.lineIndex) return;
     session.lineIndex = index;
     _publish();
-    await playback.switchLine(index);
+    try {
+      await playback.switchLine(index);
+    } on Object {
+      // A pane the engine refused to switch is not a playback failure.
+    }
   }
 
   /// Pauses or resumes [slot].
   Future<void> togglePause(int slot) async {
-    await _sessionOf(slot)?.playback?.togglePlayPause();
+    final playback = _sessionOf(slot)?.playback;
+    if (playback == null) return;
+    try {
+      await playback.togglePlayPause();
+    } on Object {
+      // A pane the engine refused to pause is not a playback failure.
+    }
   }
 
   /// Pauses every playing pane, or resumes the panes it paused.
@@ -481,10 +492,14 @@ class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
     if (playing.isEmpty) return;
     final pause = playing.any((session) => !session.paused);
     for (final session in playing) {
-      if (pause && !session.paused) {
-        await session.playback?.pause();
-      } else if (!pause && session.paused) {
-        await session.playback?.resume();
+      try {
+        if (pause && !session.paused) {
+          await session.playback?.pause();
+        } else if (!pause && session.paused) {
+          await session.playback?.resume();
+        }
+      } on Object {
+        // A pane the engine refused to pause is not a playback failure.
       }
     }
   }
@@ -748,12 +763,30 @@ class MultiviewPlaybackController extends Notifier<MultiviewPlaybackState> {
       lookupRoom: _lookupAutoSwitchCandidate,
       onSwitch: (next) {
         if (_sessionOf(session.slot) != session) return;
-        unawaited(ref.read(multiviewProvider.notifier).assign(session.slot, next));
+        unawaited(_autoSwitchAssign(session.slot, next));
       },
       onRefresh: () => _refreshPaneRoom(session),
       maySwitch: () => _active && _sessions.contains(session),
       group: _autoSwitchGroup,
     );
+  }
+
+  /// The auto switch's wall write, through the same failure door every other
+  /// wall write uses: the page's gate is widget-side, and this verb fires
+  /// from the scheduler — a refused store put would otherwise vanish into
+  /// the zone while the pane silently keeps the old room.
+  Future<void> _autoSwitchAssign(int slot, LiveRoom next) async {
+    try {
+      await ref.read(multiviewProvider.notifier).assign(slot, next);
+    } on Object catch (error) {
+      appLog
+          .forCategory('multiview')
+          .warning('auto switch wall assign failed', fields: {'slot': '$slot', 'error': '$error'});
+      final context = rootNavigatorKey.currentContext;
+      if (context != null && context.mounted) {
+        showDsToast(context: context, title: t.multiview.wallSaveFailed, status: DsStatus.danger);
+      }
+    }
   }
 
   /// Reads the platform's current detail for a candidate; a failed or

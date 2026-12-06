@@ -5,7 +5,7 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_sites/live_sites.dart' show LiveRoom;
-import 'package:pure_live/app/app.dart' show sitesProvider;
+import 'package:pure_live/app/app.dart' show appLog, sitesProvider;
 import 'package:pure_live/features/settings/pages/wallpaper_download_manager.dart' show openDownloadedPath;
 import 'package:pure_live/features/settings/settings.dart'
     show SettingsSection, kPreferredResolutionChoices, openSettingsSectionStandalone;
@@ -110,8 +110,14 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
   /// [RecordingTask] when one already exists.
   Future<void> _setQuality(String quality, RecordingTask? task) async {
     setState(() => _pickedQuality = quality);
-    if (task != null) {
+    if (task == null) return;
+    try {
       await ref.read(recordingTasksProvider.notifier).add(task.copyWith(quality: quality));
+    } on Object catch (error) {
+      // The pick stays on screen, so a write that never landed must say so
+      // — the recorder page's own quality edit gives the same word.
+      appLog.forCategory('recorder').warning('quality edit failed', fields: {'task': task.id, 'error': '$error'});
+      if (mounted) showDsToast(context: context, title: context.t.recorder.saveFailed, status: DsStatus.danger);
     }
   }
 
@@ -757,16 +763,25 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
       final store = ref.read(recordingTasksProvider.notifier);
       final current = ref.read(recordingTasksProvider).tasks.where((task) => task.id == original.id).firstOrNull;
       if (current != null && current.startedAt.isAtSameMomentAs(original.startedAt) && taskOwnsFile(current, file)) {
-        if (current.state == RecordingTaskState.stopped) {
-          await store.setStopped(
-            current.id,
-            expectedStartedAt: current.startedAt,
-            filePath: current.takeDirectory,
-            bytes: 0,
-            warning: kRecordingFileDeletedWarning,
-          );
-        } else {
-          await store.add(current.copyWith(filePath: current.takeDirectory, bytes: 0));
+        try {
+          if (current.state == RecordingTaskState.stopped) {
+            await store.setStopped(
+              current.id,
+              expectedStartedAt: current.startedAt,
+              filePath: current.takeDirectory,
+              bytes: 0,
+              warning: kRecordingFileDeletedWarning,
+            );
+          } else {
+            await store.add(current.copyWith(filePath: current.takeDirectory, bytes: 0));
+          }
+        } on Object catch (error) {
+          // The file itself is gone — the viewer's ask already happened and
+          // said so. Only the task row's follow-up write failed; that lands
+          // in the log, and the row's next refresh re-reads the disk.
+          appLog
+              .forCategory('recorder')
+              .warning('delete row update failed', fields: {'task': current.id, 'error': '$error'});
         }
       }
     }
@@ -789,77 +804,88 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
 Future<void> toggleRoomAutoRecord(BuildContext context, WidgetRef ref, LiveRoom detail, RecordingTask? task) async {
   final t = context.t;
   final tasks = ref.read(recordingTasksProvider.notifier);
-  if (task != null && task.enabled) {
-    final bareWaiting =
-        task.state == RecordingTaskState.waiting &&
-        !task.scheduleEnabled &&
-        (task.filePath ?? '').trim().isEmpty &&
-        task.bytes == 0;
-    if (bareWaiting) {
-      await tasks.remove(task.id);
-    } else {
-      await tasks.setEnabled(task.id, enabled: false);
+  try {
+    if (task != null && task.enabled) {
+      final bareWaiting =
+          task.state == RecordingTaskState.waiting &&
+          !task.scheduleEnabled &&
+          (task.filePath ?? '').trim().isEmpty &&
+          task.bytes == 0;
+      if (bareWaiting) {
+        await tasks.remove(task.id);
+      } else {
+        await tasks.setEnabled(task.id, enabled: false);
+      }
+      if (!context.mounted) return;
+      showDsToast(context: context, title: t.room.autoRecordRemoved, status: DsStatus.success);
+      return;
     }
+    if (!ref.read(recordingTasksProvider).ready) {
+      showDsToast(context: context, title: t.room.autoRecordFailed, status: DsStatus.danger);
+      return;
+    }
+    final settings = ref.read(recordingSettingsProvider);
+    final anchorName = (detail.anchor?.name ?? '').trim();
+    final avatarUrl = (detail.anchor?.avatarUrl ?? '').trim();
+    final coverUrl = detail.content.coverUrl.trim();
+    if (task != null && task.state == RecordingTaskState.recording) {
+      await tasks.setEnabled(task.id, enabled: true);
+    } else {
+      final now = DateTime.now().toUtc();
+      final armed = task == null
+          ? RecordingTask(
+              id: '${detail.ref.platform}:${detail.ref.roomId}',
+              platform: detail.ref.platform,
+              roomId: detail.ref.roomId,
+              roomTitle: detail.content.title,
+              quality: settings.defaultQuality,
+              enabled: true,
+              anchorName: anchorName,
+              anchorAvatarUrl: avatarUrl,
+              coverUrl: coverUrl,
+              checkSeconds: settings.schedule.liveCheckSeconds,
+              checkBackoff: settings.schedule.checkBackoffEnabled,
+              maxCheckSeconds: settings.schedule.maxCheckSeconds,
+              state: RecordingTaskState.waiting,
+              startedAt: now,
+            )
+          : task.copyWith(
+              roomTitle: detail.content.title,
+              quality: task.quality.isEmpty ? settings.defaultQuality : task.quality,
+              enabled: true,
+              anchorName: anchorName.isEmpty ? task.anchorName : anchorName,
+              anchorAvatarUrl: avatarUrl.isEmpty ? task.anchorAvatarUrl : avatarUrl,
+              coverUrl: coverUrl.isEmpty ? task.coverUrl : coverUrl,
+              state: RecordingTaskState.waiting,
+            );
+      // Read before the await: this panel can be torn down while the task
+      // row is being written, and a disposed WidgetRef must not be reached
+      // for the immediate check below.
+      final monitor = ref.read(recordingLiveMonitorProvider);
+      await tasks.add(armed);
+      // Nothing begins a take on its own with the live check off. The flip
+      // waits until the arm has landed: a refused write must not leave the
+      // global poller on (the recorder page's arm says the same).
+      if (!settings.schedule.pollingEnabled) {
+        ref.read(recordingSettingsProvider.notifier).pollingEnabled = true;
+      }
+      // Ask for a check right away so a room already on air starts recording
+      // immediately rather than waiting out the first poll interval.
+      unawaited(monitor.checkNow());
+      if (!context.mounted) return;
+      showDsToast(
+        context: context,
+        title: t.room.autoRecordArmed(seconds: task?.checkSeconds ?? settings.schedule.liveCheckSeconds),
+        status: DsStatus.success,
+      );
+    }
+  } on Object catch (error) {
+    appLog
+        .forCategory('recorder')
+        .warning('auto record toggle failed', fields: {'room': detail.ref.roomId, 'error': '$error'});
     if (!context.mounted) return;
-    showDsToast(context: context, title: t.room.autoRecordRemoved, status: DsStatus.success);
-    return;
-  }
-  if (!ref.read(recordingTasksProvider).ready) {
     showDsToast(context: context, title: t.room.autoRecordFailed, status: DsStatus.danger);
-    return;
   }
-  final settings = ref.read(recordingSettingsProvider);
-  if (!settings.schedule.pollingEnabled) {
-    ref.read(recordingSettingsProvider.notifier).pollingEnabled = true;
-  }
-  final anchorName = (detail.anchor?.name ?? '').trim();
-  final avatarUrl = (detail.anchor?.avatarUrl ?? '').trim();
-  final coverUrl = detail.content.coverUrl.trim();
-  if (task != null && task.state == RecordingTaskState.recording) {
-    await tasks.setEnabled(task.id, enabled: true);
-  } else {
-    final now = DateTime.now().toUtc();
-    final armed = task == null
-        ? RecordingTask(
-            id: '${detail.ref.platform}:${detail.ref.roomId}',
-            platform: detail.ref.platform,
-            roomId: detail.ref.roomId,
-            roomTitle: detail.content.title,
-            quality: settings.defaultQuality,
-            enabled: true,
-            anchorName: anchorName,
-            anchorAvatarUrl: avatarUrl,
-            coverUrl: coverUrl,
-            checkSeconds: settings.schedule.liveCheckSeconds,
-            checkBackoff: settings.schedule.checkBackoffEnabled,
-            maxCheckSeconds: settings.schedule.maxCheckSeconds,
-            state: RecordingTaskState.waiting,
-            startedAt: now,
-          )
-        : task.copyWith(
-            roomTitle: detail.content.title,
-            quality: task.quality.isEmpty ? settings.defaultQuality : task.quality,
-            enabled: true,
-            anchorName: anchorName.isEmpty ? task.anchorName : anchorName,
-            anchorAvatarUrl: avatarUrl.isEmpty ? task.anchorAvatarUrl : avatarUrl,
-            coverUrl: coverUrl.isEmpty ? task.coverUrl : coverUrl,
-            state: RecordingTaskState.waiting,
-          );
-    // Read before the await: this panel can be torn down while the task
-    // row is being written, and a disposed WidgetRef must not be reached
-    // for the immediate check below.
-    final monitor = ref.read(recordingLiveMonitorProvider);
-    await tasks.add(armed);
-    // Ask for a check right away so a room already on air starts recording
-    // immediately rather than waiting out the first poll interval.
-    unawaited(monitor.checkNow());
-  }
-  if (!context.mounted) return;
-  showDsToast(
-    context: context,
-    title: t.room.autoRecordArmed(seconds: task?.checkSeconds ?? settings.schedule.liveCheckSeconds),
-    status: DsStatus.success,
-  );
 }
 
 /// Opens the room's recording management as its own panel: the same surface

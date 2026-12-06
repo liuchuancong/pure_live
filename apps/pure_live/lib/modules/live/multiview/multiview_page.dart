@@ -258,15 +258,14 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
     _ => LogicalKeyboardKey.digit9,
   };
 
-  /// Whether the picker docks beside the wall. Uses the adaptive area width
-  /// (shell body, excluding rail), falling back to laid-out RenderBox size.
-  bool get _docksBesideWall {
-    final areaWidth = AdaptiveLayoutScope.maybeOf(context)?.area.size.width;
-    if (areaWidth != null) return areaWidth >= 760;
-    final box = context.findRenderObject();
-    final width = box is RenderBox && box.hasSize ? box.size.width : MediaQuery.sizeOf(context).width;
-    return width >= 760;
-  }
+  /// Whether the picker docks beside the wall — the same container measure
+  /// the build's `canDock` uses, cached from the last layout pass. One
+  /// decision, one number: measuring the adaptive area here instead would
+  /// disagree with the build by the page's own insets (an area in the
+  /// 760–760+2·inset band said "docked" to the toolbar while the build ran
+  /// the narrow sheet), leaving a "hide panel" button that could not close
+  /// the open sheet.
+  bool _dockedPicker = false;
 
   PlaybackLayout _layoutOf(BuildContext context, BoxConstraints constraints) => PlaybackLayout.fromFacts(
     facts: AdaptiveLayoutScope.of(context),
@@ -360,7 +359,7 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
                 playback: playback,
                 activeCount: activeCount,
                 audibleName: audibleName,
-                pickerOpen: _pickerOpen && _docksBesideWall,
+                pickerOpen: _pickerOpen && _dockedPicker,
                 immersive: _immersive,
                 onSelectLayout: (arrangement) async {
                   // A layout smaller than the wall's occupancy gives rooms up,
@@ -405,6 +404,7 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
               builder: (context, constraints) {
                 final playbackLayout = _layoutOf(context, constraints);
                 final canDock = playbackLayout.containerSize.width >= 760;
+                _dockedPicker = canDock;
 
                 if (_pickerOpen && !canDock && !_sheetOpen) {
                   _sheetOpen = true;
@@ -565,7 +565,7 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
     if (at < 0) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _pickerOpen || _pickingSlot != null) return;
-      if (!_docksBesideWall) return;
+      if (!_dockedPicker) return;
       setState(() {
         _pickerOpen = true;
         _pickingSlot = at;
@@ -588,7 +588,7 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
   }
 
   void _toggleToolbarPicker() {
-    if (_pickerOpen && _docksBesideWall) {
+    if (_pickerOpen && _dockedPicker) {
       setState(() {
         _pickerOpen = false;
         _pickingSlot = null;

@@ -1300,7 +1300,14 @@ final class RoomController extends Notifier<RoomState> {
     // exact sentence — the socket's notice only told about the danmaku, and a
     // refused playback cookie said nothing to the viewer at all.
     final refusals = site.capability<LiveCookieRefusalFeed>();
-    _cookieRefusals = refusals?.cookieRefusals.listen((_) => _onCookieRefused(platform));
+    _cookieRefusals = refusals?.cookieRefusals.listen(
+      (_) => _onCookieRefused(platform),
+      onError: (Object _) {
+        // A refusal stream that dies would cancel the subscription for good
+        // and silently retire the cookie-refused notice for the rest of the
+        // visit (the pip mirror's rule).
+      },
+    );
     // The card the viewer picked draws the first frame; the platform's
     // detail answer replaces it below.
     if (known != null) state = _with(room: known);
@@ -2484,16 +2491,23 @@ final class RoomController extends Notifier<RoomState> {
     unawaited(_geometry?.cancel() ?? Future<void>.value());
     // The controller's state stream replays its current value to a new
     // listener, so a stream that already reported its size is fed at once.
-    _geometry = handle.geometryController.state.listen((geometry) {
-      if (!ref.mounted || !identical(state.handle, handle)) return;
-      final size = geometry.geometry.videoSize;
-      if (size.width <= 0 || size.height <= 0) return;
-      ref.read(fullscreenDriverProvider).onVideoSize(size.width, size.height);
-      ref.read(pipDriverProvider).onVideoSize(size.width, size.height);
-      final ratio = size.width / size.height;
-      if (!ratio.isFinite || (state.mediaAspectRatio - ratio).abs() < 0.01) return;
-      state = _with(mediaAspectRatio: ratio);
-    });
+    _geometry = handle.geometryController.state.listen(
+      (geometry) {
+        if (!ref.mounted || !identical(state.handle, handle)) return;
+        final size = geometry.geometry.videoSize;
+        if (size.width <= 0 || size.height <= 0) return;
+        ref.read(fullscreenDriverProvider).onVideoSize(size.width, size.height);
+        ref.read(pipDriverProvider).onVideoSize(size.width, size.height);
+        final ratio = size.width / size.height;
+        if (!ratio.isFinite || (state.mediaAspectRatio - ratio).abs() < 0.01) return;
+        state = _with(mediaAspectRatio: ratio);
+      },
+      onError: (Object _) {
+        // A geometry stream that dies would freeze the aspect ratio and the
+        // fullscreen/PiP drivers on their last size for the rest of the
+        // room (the pip mirror's rule).
+      },
+    );
   }
 
   /// The entry's input-opened and first-frame signals, observed from staging.
@@ -2507,24 +2521,38 @@ final class RoomController extends Notifier<RoomState> {
   /// before open also catches signals a candidate produces before commit.
   void _watchOpenSignals(PlayerHandle handle, {required bool Function() isCurrent}) {
     unawaited(_openSignals?.cancel() ?? Future<void>.value());
-    _openSignals = handle.adapterEvents.listen((event) {
-      // A failed candidate can still have events queued while the next one is
-      // staged; only the surface's current handle may describe this picture.
-      if (!isCurrent() || !identical(state.player, handle)) return;
-      switch (event) {
-        case PlayerAdapterOpened():
-          _openTiming?.markOpened();
-        case PlayerAdapterVideoFrameProgress() || PlayerAdapterVideoSizeChanged():
-          final firstFrame = _openTiming?.markFirstFrame() ?? false;
-          if (!state.pictureReady) state = _with(clearError: true, pictureReady: true);
-          if (firstFrame && (_openTiming?.hasPlaying ?? false)) {
-            _reportOpenTiming();
-          }
-      }
-    });
+    _openSignals = handle.adapterEvents.listen(
+      (event) {
+        // A failed candidate can still have events queued while the next one is
+        // staged; only the surface's current handle may describe this picture.
+        if (!isCurrent() || !identical(state.player, handle)) return;
+        switch (event) {
+          case PlayerAdapterOpened():
+            _openTiming?.markOpened();
+          case PlayerAdapterVideoFrameProgress() || PlayerAdapterVideoSizeChanged():
+            final firstFrame = _openTiming?.markFirstFrame() ?? false;
+            if (!state.pictureReady) state = _with(clearError: true, pictureReady: true);
+            if (firstFrame && (_openTiming?.hasPlaying ?? false)) {
+              _reportOpenTiming();
+            }
+        }
+      },
+      onError: (Object _) {
+        // An event stream that dies would leave pictureReady false for good
+        // and strand the room's open timing at incomplete (the pip mirror's
+        // rule).
+      },
+    );
   }
 
   Future<void> _openDanmaku(LiveDanmakuProvider provider, LiveRoom room) async {
+    // One open at a time. A same-frame double press (or Enter repeat) would
+    // race two createSession calls over one epoch: the loser's catch —
+    // gated only on the epoch it shares with the winner — can stamp failed
+    // over the winner's connected and arm a retry that later tears the
+    // working session down. The in-flight open owns the chat; a manual
+    // retry supersedes it through retryChat's own epoch bump.
+    if (_danmakuOpeningEpoch != null) return;
     // This open is the newest word on the chat: an automatic retry still
     // waiting its beat must not fire underneath a manual retry (or a login
     // reopen) that just connected — it would tear the working session down
@@ -2661,7 +2689,18 @@ final class RoomController extends Notifier<RoomState> {
       unawaited(session.dispose());
       return;
     }
-    await _installDanmaku(session, room, epoch: epoch);
+    try {
+      await _installDanmaku(session, room, epoch: epoch);
+    } on Object catch (error) {
+      // The install already retired the old session, so a pipeline start
+      // that throws here would otherwise leave the column saying connected
+      // over a dead socket with no retry armed — the same word the open
+      // path's catch says.
+      appLog
+          .forCategory('room.chat')
+          .warning('danmaku reconnect install threw', fields: {'site': room.ref.platform, 'error': '$error'});
+      if (_danmakuCurrent(epoch, room)) _setChat(RoomChatStatus.failed, error: '$error');
+    }
   }
 
   /// Installs [session] as the room's danmaku: retire whatever session and
@@ -2819,6 +2858,13 @@ final class RoomController extends Notifier<RoomState> {
       _setChat(RoomChatStatus.unsupported);
       return;
     }
+    // The manual word is the newest one: the epoch bump gates every write
+    // of an open still in flight (its install's first gate disposes the
+    // session it finally created), and clearing its marker lets this open
+    // take the latch — an open that stopped answering cannot wedge the
+    // retry door shut.
+    _danmakuEpoch++;
+    _danmakuOpeningEpoch = null;
     await _openDanmaku(provider, room);
   }
 

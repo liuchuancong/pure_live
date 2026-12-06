@@ -262,6 +262,7 @@ final class IptvAutoUpdater {
               );
         }
         // A manual round started meanwhile takes the rest of the queue.
+        if (!_ref.mounted) return;
         if (_ref.read(iptvSourcesProvider).syncAll != null) return;
       }
       final controller = _ref.read(iptvEpgProvider.notifier);
@@ -280,6 +281,7 @@ final class IptvAutoUpdater {
               );
         }
         // A manual round started meanwhile takes the rest of the queue.
+        if (!_ref.mounted) return;
         if (_ref.read(iptvSourcesProvider).syncAll != null) break;
       }
     } finally {

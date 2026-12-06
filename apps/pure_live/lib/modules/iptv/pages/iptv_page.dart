@@ -850,7 +850,10 @@ final class _ChannelListPane extends ConsumerWidget {
                   final channel = rows[index];
                   final row = IptvChannelTile(
                     channel: channel,
-                    slot: slots[channel.id],
+                    // The stacked list's same setting rules this pane too:
+                    // browse is already in scope, and a tile gate does not
+                    // exist inside IptvChannelTile to fall back on.
+                    slot: browse.showProgrammeLine ? slots[channel.id] : null,
                     selected: selected == channel.id,
                     showNumber: browse.showChannelNumber,
                     groupLine: channels.selectedGroup == null ? iptvGroupLabel(t, iptvGroupKeyOf(channel)) : null,
