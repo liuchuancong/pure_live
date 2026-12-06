@@ -67,6 +67,10 @@ const String _kPlayModeKey = 'bilimusic.playMode.v1';
 /// had run — the state a restart resumes silently.
 const String _kQueueKey = 'bilimusic.queue.v1';
 
+/// The restore-only ceiling on a read-back queue: corruption guards trim, not
+/// the session's own queue, which stays uncapped.
+const int kBiliQueueRestoreCap = 500;
+
 /// Playback progression mode matching BiliMusic-Desktop's PlaybackModeButton.
 enum BiliPlayMode {
   sequential,
@@ -384,13 +388,30 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
       final decoded = jsonDecode(raw);
       if (decoded is! Map) return null;
       final json = Map<String, Object?>.from(decoded);
-      final songs = [
-        for (final entry in (json['songs'] as List? ?? const []))
-          if (entry is Map) BiliSong.fromJson(Map<String, Object?>.from(entry)),
-      ];
+      // One corrupt row drops itself, not the whole queue: a mis-typed song
+      // field must not read as "no queue", or the next persist would stamp
+      // that emptiness over the queue still on disk (the download queue's
+      // `_readTasks` rule). The cap is a restore-only ceiling — the queue
+      // itself is uncapped in session — so a bloated document cannot pin
+      // the player under it.
+      final songs = BiliSong.rowsOf(json['songs']).take(kBiliQueueRestoreCap).toList();
       if (songs.isEmpty) return null;
-      final index = (json['index'] as int? ?? 0).clamp(0, songs.length - 1);
-      final positionMs = (json['positionMs'] as int? ?? 0).clamp(0, 1 << 30);
+      final storedIndex = json['index'];
+      final storedPosition = json['positionMs'];
+      final index =
+          (storedIndex is int
+                  ? storedIndex
+                  : storedIndex is num && storedIndex.isFinite
+                  ? storedIndex.toInt()
+                  : 0)
+              .clamp(0, songs.length - 1);
+      final positionMs =
+          (storedPosition is int
+                  ? storedPosition
+                  : storedPosition is num && storedPosition.isFinite
+                  ? storedPosition.toInt()
+                  : 0)
+              .clamp(0, 1 << 30);
       return BiliMusicPlayback(
         song: songs[index],
         queue: songs,
@@ -434,8 +455,11 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
           // only invite a reader to trust a value nobody maintains.
         }),
       );
-    } on Object {
-      // A closed store loses the write, not the session's state.
+    } on Object catch (error) {
+      // A closed store loses the write, not the session's state — but the
+      // queue is the viewer's listening place, so the loss at least speaks
+      // (the download queue's persist keeps the same line).
+      appLog.forCategory('bilimusic.playback').warning('the queue failed to persist', fields: {'error': '$error'});
     }
   }
 
@@ -457,8 +481,16 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
     if (state.mode == mode) return;
     state = state.copyWith(mode: mode);
     _syncShuffle();
-    // Same contract as _persistQueue: a closed store loses the write.
-    unawaited(StoragePrefs.setString(_kPlayModeKey, mode.name).catchError((Object _) => false));
+    // Same contract as _persistQueue: a closed store loses the write, and
+    // the loss speaks the same way.
+    unawaited(
+      StoragePrefs.setString(_kPlayModeKey, mode.name).catchError((Object error) {
+        appLog
+            .forCategory('bilimusic.playback')
+            .warning('the play mode failed to persist', fields: {'error': '$error'});
+        return false;
+      }),
+    );
     _persistQueueSoon();
   }
 
@@ -737,7 +769,8 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
   /// Empties the queue and stops.
   Future<void> clearQueue() async {
     _generation++;
-    await _handle?.pause();
+    final handle = _handle;
+    if (handle != null) await _safeEngine(handle.pause());
     _releaseSound();
     _shuffle = const <int>[];
     _shufflePos = -1;
@@ -917,13 +950,15 @@ final class BiliMusicPlaybackController extends Notifier<BiliMusicPlayback> {
   Future<void> setVolume(double volume) async {
     final clamped = volume.clamp(0.0, 1.0);
     state = state.copyWith(volume: clamped, muted: clamped <= 0 && state.muted);
-    await _handle?.setVolume(state.muted ? 0 : clamped);
+    final handle = _handle;
+    if (handle != null) await _safeEngine(handle.setVolume(state.muted ? 0 : clamped));
   }
 
   /// Mutes or unmutes without forgetting the slider's place.
   Future<void> setMuted({required bool muted}) async {
     state = state.copyWith(muted: muted);
-    await _handle?.setVolume(muted ? 0 : state.volume);
+    final handle = _handle;
+    if (handle != null) await _safeEngine(handle.setVolume(muted ? 0 : state.volume));
   }
 
   /// Sets the speed; the handle applies it on the live instance, and the

@@ -89,7 +89,15 @@ final class HongguoWebLogin {
   /// socket dies at once instead of hanging on the server's own schedule.
   Future<(HttpClientRequest, HttpClientResponse)> _send(Uri url, {Map<String, String>? form}) async {
     {
-      final request = await _client().openUrl(form == null ? 'GET' : 'POST', url);
+      // openUrl is the one dart:io verb whose failure is a bare SocketException
+      // (DNS, refusal, handshake) — the same transport class the two timeouts
+      // below wrap, so it wears the module's own word instead of the engine's.
+      final HttpClientRequest request;
+      try {
+        request = await _client().openUrl(form == null ? 'GET' : 'POST', url);
+      } on Object {
+        throw HongguoLoginFailure(t.hongguo.loginNetworkFailed);
+      }
       request
         ..followRedirects = false
         ..persistentConnection = false

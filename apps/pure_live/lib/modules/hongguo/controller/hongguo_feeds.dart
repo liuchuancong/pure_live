@@ -518,11 +518,11 @@ final class HongguoSearchController extends Notifier<HongguoSearchState> {
     state = _copy(suggesting: true);
     try {
       final words = await ref.read(hongguoClientProvider).searchSuggestions(word);
-      if (generation != _suggestGeneration) return;
+      if (!ref.mounted || generation != _suggestGeneration) return;
       state = _copy(suggestions: words, suggesting: false);
     } on Object catch (error) {
       appLog.forCategory('hongguo.feed').warning('feed request failed', fields: {'error': '$error'});
-      if (generation != _suggestGeneration) return;
+      if (!ref.mounted || generation != _suggestGeneration) return;
       state = _copy(suggestions: const [], suggesting: false, suggestionError: hongguoFailureText(error));
     }
   }
@@ -565,7 +565,7 @@ final class HongguoSearchController extends Notifier<HongguoSearchState> {
     }
     try {
       final result = await ref.read(hongguoClientProvider).appSearch(query, cursor: cursor, genre: genre);
-      if (generation != _generation) return;
+      if (!ref.mounted || generation != _generation) return;
       state = _searchState(
         query: query,
         genre: genre,
@@ -576,7 +576,7 @@ final class HongguoSearchController extends Notifier<HongguoSearchState> {
       );
     } on Object catch (error) {
       appLog.forCategory('hongguo.feed').warning('feed request failed', fields: {'error': '$error'});
-      if (generation != _generation) return;
+      if (!ref.mounted || generation != _generation) return;
       // The website's page answers what the app endpoint could not, and it is
       // paged too (measured: pages 1/2/3 each serve ten distinct series), so
       // the walk moves there instead of paying a refused round trip per page
@@ -606,7 +606,7 @@ final class HongguoSearchController extends Notifier<HongguoSearchState> {
     final cursor = HongguoSearchCursor(page: page);
     try {
       final fallback = await ref.read(hongguoClientProvider).websiteSearch(query, page: page);
-      if (generation != _generation) return;
+      if (!ref.mounted || generation != _generation) return;
       state = _searchState(
         query: query,
         genre: genre,
@@ -617,7 +617,7 @@ final class HongguoSearchController extends Notifier<HongguoSearchState> {
       );
     } on Object catch (error) {
       appLog.forCategory('hongguo.feed').warning('feed request failed', fields: {'error': '$error'});
-      if (generation != _generation) return;
+      if (!ref.mounted || generation != _generation) return;
       // Both doors refused: the words the viewer's own shelf endpoint gave are
       // the more useful of the two, since that is the one the page names. A
       // next page that failed keeps the walk open — rows and cursor stay,

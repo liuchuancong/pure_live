@@ -12,6 +12,7 @@ import 'package:pure_live/modules/hongguo/official/hongguo_device.dart' show Hon
 import 'package:pure_live/modules/hongguo/official/hongguo_official.dart'
     show HongguoOfficialClient, HongguoOfficialFailure, HongguoRendition;
 import 'package:pure_live/modules/hongguo/official/hongguo_proxy.dart' show HongguoProxyFailure, HongguoStreamProxy;
+import 'package:pure_live/shared/network/failure_text.dart' show networkFailureText;
 
 /// The official client the station's feeds ask.
 final hongguoClientProvider = Provider<HongguoOfficialClient>((ref) {
@@ -30,7 +31,10 @@ String hongguoFailureText(Object error) => switch (error) {
   HongguoOfficialFailure() => error.message,
   HongguoDeviceException() => error.message,
   HongguoProxyFailure() => error.message,
-  _ => '$error',
+  // The transport's own kinds (timeout, connect, TLS, protocol) read as the
+  // shared sentences; anything else keeps the layer's own words (the room
+  // and music controllers route their residue through the same text layer).
+  _ => networkFailureText(error),
 };
 
 /// The best rendition at or below [maxHeight] — h264 preferred, the

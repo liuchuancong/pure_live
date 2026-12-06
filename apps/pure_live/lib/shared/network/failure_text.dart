@@ -59,7 +59,13 @@ String downloadFailureText(String? raw) {
   if (line.startsWith('FileSystemException')) return t.common.downloadFileFailed;
   if (RegExp(r'\bHTTP \d+\b').hasMatch(line)) return t.common.networkFailed;
   // A polite early close reads as the transport dropping the transfer
-  // mid-way, not as the diagnostic byte counts the details pane keeps.
+  // mid-way, not as the diagnostic byte counts the details pane keeps. The
+  // short stream and the range verifier's refusals are the same transport
+  // class (an `HttpException: ` line wears its words) — the queue's row
+  // carries the sentence, the details pane keeps the diagnostic.
   if (line.startsWith('transfer ended at ')) return t.common.networkFailed;
+  if (line.contains('the stream ended ')) return t.common.networkFailed;
+  if (line.contains('invalid download range response')) return t.common.networkFailed;
+  if (line.contains('download produced no response')) return t.common.networkFailed;
   return line;
 }

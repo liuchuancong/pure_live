@@ -602,8 +602,13 @@ final class BiliMusicDownloadsController extends Notifier<List<BiliDownloadTask>
         kBiliMusicDownloadsKey,
         jsonEncode([for (final task in _lastSnapshot) task.toJson()]),
       );
-    } on Object {
-      // A preference; a closed store loses it.
+    } on Object catch (error) {
+      // A preference; a closed store loses it — but the queue is the
+      // viewer's download history, so the loss at least speaks (the vod
+      // queue's persist keeps the same line).
+      appLog
+          .forCategory('bilimusic.downloads')
+          .warning('the download queue failed to persist', fields: {'error': '$error'});
     }
   }
 

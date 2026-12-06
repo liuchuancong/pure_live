@@ -98,7 +98,11 @@ final class HongguoDownloadItem {
       fileName: json['fileName'] as String? ?? '',
       filePath: json['filePath'] as String? ?? '',
       phase: HongguoDownloadPhase.fromName(json['phase']),
-      stamp: json['stamp'] as int? ?? 0,
+      // The stamp reaches DateTime.fromMillisecondsSinceEpoch in the page's
+      // build path, so an in-domain read is the reader's job: a stored int
+      // outside the DateTime domain would throw there every restart (the
+      // reader-side clamp rule the library rows keep).
+      stamp: _stampMsOf(json['stamp']),
       received: json['received'] as int? ?? 0,
       total: json['total'] as int? ?? 0,
       speed: json['speed'] as int? ?? 0,
@@ -106,6 +110,15 @@ final class HongguoDownloadItem {
       servedHeight: json['servedHeight'] as int? ?? 0,
       error: json['error'] as String?,
     );
+  }
+
+  /// The stored stamp clamped into the DateTime milliseconds domain — the
+  /// row captions build DateTimes from it, and a bad value must cost its
+  /// own clock, not the page's build.
+  static int _stampMsOf(Object? raw) {
+    final value = raw is int ? raw : (raw is num && raw.isFinite ? raw.toInt() : 0);
+    const kMsDomain = 8640000000000000; // DateTime's own edge, ±this many ms.
+    return value.clamp(-kMsDomain, kMsDomain);
   }
 
   /// The episode's vid — the queue's key.
@@ -1183,9 +1196,14 @@ final class HongguoDownloadsController extends Notifier<List<HongguoDownloadItem
   Future<void> _persist({bool throwOnFailure = false}) async {
     try {
       await StoragePrefs.setString(kHongguoDownloadsKey, jsonEncode([for (final item in _items) item.toJson()]));
-    } on Object {
+    } on Object catch (error) {
       if (throwOnFailure) rethrow;
-      // A preference; a closed store loses it.
+      // A preference; a closed store loses it — but the queue carries the
+      // viewers' progress and file paths, so the loss at least speaks (the
+      // vod queue's persist keeps the same line).
+      appLog
+          .forCategory('hongguo.download')
+          .warning('the download queue failed to persist', fields: {'error': '$error'});
     }
   }
 

@@ -1139,6 +1139,7 @@ class _Translations$hongguo$en extends Translations$hongguo$zh_CN {
 	@override String get signFailed => 'Could not generate the request signature';
 	@override String get loginConnectTimeout => 'Connecting to the website timed out; try again';
 	@override String get loginResponseTimeout => 'The website login response timed out; try again';
+	@override String get loginNetworkFailed => 'Could not reach the sign-in service; check the network and try again';
 	@override String get loginFormatBad => 'The website login answered a malformed body';
 	@override String get loginFailedGeneric => 'The website login failed';
 	@override String loginFailedWithCode({required Object message, required Object code}) => '${message} (code ${code})';
@@ -6541,6 +6542,7 @@ extension on TranslationsEn {
 			'hongguo.signFailed' => 'Could not generate the request signature',
 			'hongguo.loginConnectTimeout' => 'Connecting to the website timed out; try again',
 			'hongguo.loginResponseTimeout' => 'The website login response timed out; try again',
+			'hongguo.loginNetworkFailed' => 'Could not reach the sign-in service; check the network and try again',
 			'hongguo.loginFormatBad' => 'The website login answered a malformed body',
 			'hongguo.loginFailedGeneric' => 'The website login failed',
 			'hongguo.loginFailedWithCode' => ({required Object message, required Object code}) => '${message} (code ${code})',
@@ -6929,9 +6931,9 @@ extension on TranslationsEn {
 			'iptv.reminderAlreadyStarted' => 'The programme has already started',
 			'iptv.reminderCapReached' => 'The reminder list is full — clear the passed ones first',
 			'iptv.noChannelMatchDesc' => 'Try another word, or clear the filter.',
-			'iptv.channelsEmptyTitle' => 'No channels yet',
 			_ => null,
 		} ?? switch (path) {
+			'iptv.channelsEmptyTitle' => 'No channels yet',
 			'iptv.channelsEmptyDesc' => 'Import a channel source and channels show up here.',
 			'multiview.layoutLabel' => 'Layout',
 			'multiview.pickRoom' => 'Pick a room',
@@ -7443,9 +7445,9 @@ extension on TranslationsEn {
 			'music.desktopLyricFontSize' => 'Font size',
 			'music.desktopLyricFontSizeDesc' => 'The overlay’s text size.',
 			'music.desktopLyricOpacity' => 'Opacity',
-			'music.desktopLyricOpacityDesc' => 'The opacity of the whole overlay window.',
 			_ => null,
 		} ?? switch (path) {
+			'music.desktopLyricOpacityDesc' => 'The opacity of the whole overlay window.',
 			'music.desktopLyricTextColor' => 'Text colour',
 			'music.desktopLyricTextColorDesc' => 'The overlay’s main text colour.',
 			'music.desktopLyricStrokeColor' => 'Outline colour',
@@ -7957,9 +7959,9 @@ extension on TranslationsEn {
 			'recorder.retryJoinBusy' => 'That take is recording or processing already',
 			'recorder.retryJoinGone' => 'This recording\'s folder cannot be found',
 			'recorder.retryJoinNothing' => 'No joinable segments left in that folder — it may already be merged',
-			'recorder.retryJoinFailed' => ({required Object error}) => 'Could not start the merge: ${error}',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.retryJoinFailed' => ({required Object error}) => 'Could not start the merge: ${error}',
 			'recorder.batchMenu' => 'Batch actions',
 			'recorder.stopRecording' => 'Stop recording',
 			'recorder.stopAll' => 'Stop every recording',
@@ -8471,9 +8473,9 @@ extension on TranslationsEn {
 			'search.coverageShortRoomLookup' => 'Room id or live link only',
 			'search.coverageShortShowcase' => 'A nickname filter over the current showcase',
 			'search.coverageShortLocal' => 'Searches imported channels',
-			'search.coverageShortUnavailable' => 'Search is unavailable',
 			_ => null,
 		} ?? switch (path) {
+			'search.coverageShortUnavailable' => 'Search is unavailable',
 			'search.noteKuaishou' => 'Kuaishou: guest searches may be limited; sign in to a platform account and retry, or paste an official share link to open the room directly.',
 			'search.noteKuaishouShort' => 'Guest searches may be limited; official share links work — sign in and retry',
 			'search.noteAcfun' => 'AcFun: searches creators, live and offline; the live state is confirmed on entering the room, and follower counts are not viewers.',
@@ -8985,9 +8987,9 @@ extension on TranslationsEn {
 			'settings.cacheDiskEnabled' => 'Cache images on disk',
 			'settings.cacheDiskEnabledDesc' => 'Off, images stay in memory only.',
 			'settings.cacheFreshness' => 'Freshness',
-			'settings.cacheFreshnessDesc' => 'Refreshes favour new covers; data saved.',
 			_ => null,
 		} ?? switch (path) {
+			'settings.cacheFreshnessDesc' => 'Refreshes favour new covers; data saved.',
 			'settings.cacheFreshnessFresh' => 'Update first',
 			'settings.cacheFreshnessBalanced' => 'Balanced',
 			'settings.cacheFreshnessThrifty' => 'Save data',
@@ -9499,9 +9501,9 @@ extension on TranslationsEn {
 			'settings.downloadDeleteSelected' => ({required Object count}) => 'Delete selected (${count})',
 			'settings.downloadDeleteAll' => 'Delete all',
 			'settings.downloadPause' => 'Pause',
-			'settings.downloadResume' => 'Resume',
 			_ => null,
 		} ?? switch (path) {
+			'settings.downloadResume' => 'Resume',
 			'settings.downloadSummary' => ({required Object total}) => '${total} items',
 			'settings.downloadSummaryMoving' => ({required Object total, required Object running}) => '${total} tasks · ${running} downloading',
 			'settings.openReleasePage' => 'Release page',
@@ -10013,9 +10015,9 @@ extension on TranslationsEn {
 			'shield.similarityMaxCacheSizeDescription' => 'Caps the cache memory.',
 			'shield.similaritySeconds' => ({required Object seconds}) => '${seconds} seconds',
 			'shield.repeatTitle' => 'Repeated danmaku filter',
-			'shield.repeatEnabled' => 'Collapse repeats',
 			_ => null,
 		} ?? switch (path) {
+			'shield.repeatEnabled' => 'Collapse repeats',
 			'shield.repeatEnabledDescription' => 'Keep only the first copy.',
 			'shield.repeatWindow' => 'Merge window',
 			'shield.keywordsTitle' => 'Keywords',

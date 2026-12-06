@@ -14,6 +14,7 @@ import 'package:pure_live/modules/bilimusic/controller/bilimusic_playback.dart';
 import 'package:pure_live/modules/bilimusic/views/bilimusic_song_row.dart';
 import 'package:pure_live/modules/bilimusic/views/bilimusic_video_actions.dart';
 import 'package:pure_live/modules/vod/controller/vod_controller.dart' show vodClientProvider;
+import 'package:pure_live/shared/network/failure_text.dart' show vodFailureText;
 import 'package:pure_live/shared/player/on_video_colors.dart';
 import 'package:pure_live/shared/shared.dart' show MusicSectionHead;
 import 'package:pure_live/shared/widgets/skeletons.dart' show SkeletonRows;
@@ -61,7 +62,7 @@ final class _BiliMusicChartsViewState extends ConsumerState<BiliMusicChartsView>
     } on Object catch (error) {
       if (!mounted) return;
       setState(() {
-        _error = '$error';
+        _error = vodFailureText(error);
         _loading = false;
       });
     }

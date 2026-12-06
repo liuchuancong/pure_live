@@ -86,14 +86,24 @@ final class _HongguoCommentPanelState extends ConsumerState<HongguoCommentPanel>
         if (widget.showTitle)
           Semantics(
             header: true,
-            child: SectionHeader(
-              title: title,
-              count: _episodeTab && comments.total > 0 ? comments.total : null,
-              hint: !_episodeTab && reviews != null && reviews.rating > 0
-                  ? (reviews.ratingCount > 0
-                        ? '${t.hongguo.rating(score: reviews.rating.toStringAsFixed(1))} · ${t.hongguo.ratingCount(count: reviews.ratingCount)}'
-                        : t.hongguo.rating(score: reviews.rating.toStringAsFixed(1)))
-                  : null,
+            child: Builder(
+              builder: (context) {
+                // The header obeys the lists' own askable rule below: a pane
+                // whose episode vid is empty never opened a pair, so the
+                // station-wide slots still carry the last watched series —
+                // painting their count or rating here would dress this
+                // series' header in another show's numbers.
+                final askable = kHongguoVidPattern.hasMatch(widget.episodeVid);
+                return SectionHeader(
+                  title: title,
+                  count: askable && _episodeTab && comments.total > 0 ? comments.total : null,
+                  hint: askable && !_episodeTab && reviews != null && reviews.rating > 0
+                      ? (reviews.ratingCount > 0
+                            ? '${t.hongguo.rating(score: reviews.rating.toStringAsFixed(1))} · ${t.hongguo.ratingCount(count: reviews.ratingCount)}'
+                            : t.hongguo.rating(score: reviews.rating.toStringAsFixed(1)))
+                      : null,
+                );
+              },
             ),
           ),
         Align(

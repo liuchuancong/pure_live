@@ -278,6 +278,7 @@
   "signFailed": "无法生成请求签名",
   "loginConnectTimeout": "连接官网超时，请重试",
   "loginResponseTimeout": "官网登录响应超时，请重试",
+  "loginNetworkFailed": "无法连接登录服务，请检查网络后重试",
   "loginFormatBad": "官网登录返回格式异常",
   "loginFailedGeneric": "官网登录失败",
   "loginFailedWithCode": "{message}（错误码 {code}）",

@@ -12,6 +12,7 @@ import 'package:pure_live/modules/bilimusic/controller/bilimusic_library.dart';
 import 'package:pure_live/modules/bilimusic/controller/bilimusic_playback.dart';
 import 'package:pure_live/modules/bilimusic/views/bilimusic_video_actions.dart';
 import 'package:pure_live/modules/vod/controller/vod_controller.dart' show vodClientProvider;
+import 'package:pure_live/shared/network/failure_text.dart' show vodFailureText;
 import 'package:pure_live/shared/shared.dart' show MusicSectionHead;
 import 'package:pure_live/shared/widgets/skeletons.dart' show SkeletonRows;
 
@@ -114,7 +115,7 @@ final class _BiliMusicRadioViewState extends ConsumerState<BiliMusicRadioView> {
         if (!mounted || gen != _requestGen) return;
         setState(() {
           _loading = false;
-          _error = '$error';
+          _error = vodFailureText(error);
         });
         return;
       }
@@ -149,7 +150,7 @@ final class _BiliMusicRadioViewState extends ConsumerState<BiliMusicRadioView> {
       if (!mounted || gen != _requestGen || _seedBvid != bvid) return;
       setState(() {
         _loading = false;
-        _error = '$error';
+        _error = vodFailureText(error);
       });
     }
   }
@@ -170,6 +171,9 @@ final class _BiliMusicRadioViewState extends ConsumerState<BiliMusicRadioView> {
     });
 
     return ListView(
+      // The switcher unmounts the tab's State, so the scroll offset lives
+      // here — the sibling views' own keys keep the same rule.
+      key: const PageStorageKey('bili-radio'),
       padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
       children: [
         MusicSectionHead(

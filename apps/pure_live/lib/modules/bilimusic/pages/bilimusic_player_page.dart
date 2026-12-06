@@ -116,7 +116,7 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
   }
 
   Future<void> _ensureRelated(String bvid, {bool force = false}) async {
-    if (bvid.isEmpty || (!force && bvid == _relatedBvid) || _relatedLoading) {
+    if (bvid.isEmpty || (!force && bvid == _relatedBvid) || (_relatedLoading && !force)) {
       // A read is already running for an older song: remember the newer ask
       // so it re-fires the moment that read lands, instead of the panel
       // waiting for the viewer to leave and reopen the tab.
@@ -136,7 +136,12 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
         // A song switch landed while this read ran: the answer is stale, so
         // the newer bvid asks again instead of waiting for the next tab
         // visit — the guard above kept the older answer off the new song.
-        unawaited(_ensureRelated(_relatedBvid));
+        // The re-ask goes forced and drops the loading flag itself: this arm
+        // returns before that flag's own reset below, and an unforced
+        // re-entry would die on the flag it still sees and strand the tab
+        // on its spinner forever.
+        _relatedLoading = false;
+        unawaited(_ensureRelated(_relatedBvid, force: true));
         return;
       }
       setState(() {
@@ -146,7 +151,10 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
     } on Object catch (error) {
       if (!mounted) return;
       if (_relatedBvid != bvid) {
-        unawaited(_ensureRelated(_relatedBvid));
+        // The stale arm's same rule: drop the flag and re-ask forced, or the
+        // re-entry dies on this arm's un-reset spinner.
+        _relatedLoading = false;
+        unawaited(_ensureRelated(_relatedBvid, force: true));
         return;
       }
       setState(() {
@@ -501,7 +509,15 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
         child: DsPressable(
           onPressed: menu.toggle,
           semanticLabel: t.bilimusic.qualityLabel,
-          builder: (context, _, _) => Padding(
+          // The pill answers the pointer and the keyboard the same way its
+          // neighbour pills do — a remote has no hover.
+          builder: (context, states, _) => Container(
+            decoration: BoxDecoration(
+              color: states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)
+                  ? OnVideoColors.foreground.withValues(alpha: 0.08)
+                  : null,
+              borderRadius: BorderRadius.circular(10),
+            ),
             padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s6),
             child: Text(
               qualityBadge,

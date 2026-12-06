@@ -3143,6 +3143,9 @@ class Translations$hongguo$zh_CN {
 	/// zh-CN: '官网登录响应超时，请重试'
 	String get loginResponseTimeout => '官网登录响应超时，请重试';
 
+	/// zh-CN: '无法连接登录服务，请检查网络后重试'
+	String get loginNetworkFailed => '无法连接登录服务，请检查网络后重试';
+
 	/// zh-CN: '官网登录返回格式异常'
 	String get loginFormatBad => '官网登录返回格式异常';
 
@@ -16666,6 +16669,7 @@ extension on Translations {
 			'hongguo.signFailed' => '无法生成请求签名',
 			'hongguo.loginConnectTimeout' => '连接官网超时，请重试',
 			'hongguo.loginResponseTimeout' => '官网登录响应超时，请重试',
+			'hongguo.loginNetworkFailed' => '无法连接登录服务，请检查网络后重试',
 			'hongguo.loginFormatBad' => '官网登录返回格式异常',
 			'hongguo.loginFailedGeneric' => '官网登录失败',
 			'hongguo.loginFailedWithCode' => ({required Object message, required Object code}) => '${message}（错误码 ${code}）',
@@ -17054,9 +17058,9 @@ extension on Translations {
 			'iptv.reminderAlreadyStarted' => '节目已开播，不能预约',
 			'iptv.reminderCapReached' => '预约已满，请先清理已播过的预约',
 			'iptv.noChannelMatchDesc' => '换个关键词，或清除筛选再试。',
-			'iptv.channelsEmptyTitle' => '还没有频道',
 			_ => null,
 		} ?? switch (path) {
+			'iptv.channelsEmptyTitle' => '还没有频道',
 			'iptv.channelsEmptyDesc' => '导入一个频道源，频道就会出现在这里。',
 			'multiview.layoutLabel' => '布局',
 			'multiview.pickRoom' => '选择房间',
@@ -17568,9 +17572,9 @@ extension on Translations {
 			'music.desktopLyricFontSize' => '字号',
 			'music.desktopLyricFontSizeDesc' => '桌面歌词的字体大小。',
 			'music.desktopLyricOpacity' => '不透明度',
-			'music.desktopLyricOpacityDesc' => '桌面歌词窗口的整体不透明度。',
 			_ => null,
 		} ?? switch (path) {
+			'music.desktopLyricOpacityDesc' => '桌面歌词窗口的整体不透明度。',
 			'music.desktopLyricTextColor' => '文字颜色',
 			'music.desktopLyricTextColorDesc' => '桌面歌词的主文字颜色。',
 			'music.desktopLyricStrokeColor' => '描边颜色',
@@ -18082,9 +18086,9 @@ extension on Translations {
 			'recorder.retryJoinStarted' => '正在重新合并这个录像',
 			'recorder.retryJoinBusy' => '这个录像正在录制或处理中',
 			'recorder.retryJoinGone' => '找不到这个录像的目录',
-			'recorder.retryJoinNothing' => '目录里没有可合并的分段（可能已经合并过了）',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.retryJoinNothing' => '目录里没有可合并的分段（可能已经合并过了）',
 			'recorder.retryJoinFailed' => ({required Object error}) => '无法开始合并：${error}',
 			'recorder.batchMenu' => '批量操作',
 			'recorder.stopRecording' => '停止录制',
@@ -18596,9 +18600,9 @@ extension on Translations {
 			'search.coverageShortRoomLookup' => '只能用房间号或直播链接查找',
 			'search.coverageShortShowcase' => '只在平台当前推荐的直播里按昵称筛选',
 			'search.coverageShortLocal' => '搜索本机已导入的频道',
-			'search.coverageShortUnavailable' => '暂不支持搜索',
 			_ => null,
 		} ?? switch (path) {
+			'search.coverageShortUnavailable' => '暂不支持搜索',
 			'search.noteKuaishou' => '快手：游客搜索可能受限；可在平台账号中登录后重试，或粘贴官方分享链接直接打开直播间。',
 			'search.noteKuaishouShort' => '游客搜索可能受限；支持官方分享短链，可登录后重试',
 			'search.noteAcfun' => 'AcFun：搜索作者，包含直播中和未开播作者；进入房间时重新确认开播状态，粉丝数不代表在线人数。',
@@ -19110,9 +19114,9 @@ extension on Translations {
 			'settings.cacheDiskEnabled' => '启用图片磁盘缓存',
 			'settings.cacheDiskEnabledDesc' => '关闭后图片只走内存。',
 			'settings.cacheFreshness' => '缓存策略',
-			'settings.cacheFreshnessDesc' => '更新优先换新封面，省流量。',
 			_ => null,
 		} ?? switch (path) {
+			'settings.cacheFreshnessDesc' => '更新优先换新封面，省流量。',
 			'settings.cacheFreshnessFresh' => '更新优先',
 			'settings.cacheFreshnessBalanced' => '均衡',
 			'settings.cacheFreshnessThrifty' => '省流量',
@@ -19624,9 +19628,9 @@ extension on Translations {
 			'settings.downloadDeleteSelected' => ({required Object count}) => '删除所选（${count}）',
 			'settings.downloadDeleteAll' => '全部删除',
 			'settings.downloadPause' => '暂停',
-			'settings.downloadResume' => '继续下载',
 			_ => null,
 		} ?? switch (path) {
+			'settings.downloadResume' => '继续下载',
 			'settings.downloadSummary' => ({required Object total}) => '共 ${total} 项',
 			'settings.downloadSummaryMoving' => ({required Object total, required Object running}) => '共 ${total} 个任务 · ${running} 个正在下载',
 			'settings.openReleasePage' => '发布页',
@@ -20138,9 +20142,9 @@ extension on Translations {
 			'shield.similarityMaxCacheSizeDescription' => '缓存占用的内存上限。',
 			'shield.similaritySeconds' => ({required Object seconds}) => '${seconds} 秒',
 			'shield.repeatTitle' => '重复弹幕过滤',
-			'shield.repeatEnabled' => '合并重复弹幕',
 			_ => null,
 		} ?? switch (path) {
+			'shield.repeatEnabled' => '合并重复弹幕',
 			'shield.repeatEnabledDescription' => '相同内容只保留第一条。',
 			'shield.repeatWindow' => '合并时间',
 			'shield.keywordsTitle' => '关键词',

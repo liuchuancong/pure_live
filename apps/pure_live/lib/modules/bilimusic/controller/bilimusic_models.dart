@@ -33,6 +33,24 @@ final class BiliSong {
         durationMs: json['durationMs'] as int? ?? 0,
       );
 
+  /// Parses a stored songs array one row at a time: a corrupt song drops
+  /// itself, not the playlist (or the restored queue) it rode in on — the
+  /// shelf's `_rowOf` keeps rows apart, this keeps the songs inside one row
+  /// apart the same way (a mis-typed field must not read as an emptied shelf).
+  static List<BiliSong> rowsOf(Object? raw) {
+    if (raw is! List) return const [];
+    final songs = <BiliSong>[];
+    for (final song in raw) {
+      if (song is! Map) continue;
+      try {
+        songs.add(BiliSong.fromJson(Map<String, Object?>.from(song)));
+      } on Object {
+        // The row is skipped.
+      }
+    }
+    return songs;
+  }
+
   /// The archive's bvid.
   final String bvid;
 
@@ -88,14 +106,7 @@ final class BiliPlaylist {
   const BiliPlaylist({required this.id, required this.name, required this.songs});
 
   BiliPlaylist.fromJson(Map<String, Object?> json)
-    : this(
-        id: json['id'] as String? ?? '',
-        name: json['name'] as String? ?? '',
-        songs: [
-          for (final song in (json['songs'] as List? ?? const []))
-            if (song is Map) BiliSong.fromJson(Map<String, Object?>.from(song)),
-        ],
-      );
+    : this(id: json['id'] as String? ?? '', name: json['name'] as String? ?? '', songs: BiliSong.rowsOf(json['songs']));
 
   /// The stable id (`favorite` is the built-in 我喜欢的).
   final String id;

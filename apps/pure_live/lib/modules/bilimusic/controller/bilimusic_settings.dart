@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 import 'package:live_vod/live_vod.dart' show VodDashAudio, VodPlayInfo;
+import 'package:pure_live/app/logging/app_log.dart' show appLog;
 
 /// Preferred subtitle track picking strategy for BiliMusic lyrics.
 enum BiliSubtitlePreference {
@@ -274,7 +275,14 @@ final class BiliMusicSettingsController extends Notifier<BiliMusicSettings> {
     // exactly this JSON and skips instead of churning the state.
     final json = jsonEncode(next.toJson());
     _rawSeen = json;
-    unawaited(StoragePrefs.setString(_kBiliMusicSettingsKey, json).catchError((Object _) => false));
+    unawaited(
+      StoragePrefs.setString(_kBiliMusicSettingsKey, json).catchError((Object error) {
+        // The session's switches stay the truth; the loss at least speaks
+        // (the recorder settings' write keeps the same line).
+        appLog.forCategory('bilimusic.settings').warning('settings failed to persist', fields: {'error': '$error'});
+        return false;
+      }),
+    );
   }
 
   void setPreferDashAudio({required bool value}) => _commit(state.copyWith(preferDashAudio: value));

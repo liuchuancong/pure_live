@@ -778,7 +778,10 @@ base class HongguoOfficialClient {
         final title = highlight is Map<String, Object?> && highlight['title'] is Map<String, Object?>
             ? _str(highlight['title']! as Map<String, Object?>, 'text')
             : '';
-        final count = (video['episode_cnt'] as num?)?.toInt() ?? 0;
+        // _intOf, not a bare cast: a numeric-string cell would throw straight
+        // through the loop and cost the whole page its results (the same rule
+        // hongguo_related.dart:159 states for its own read).
+        final count = _intOf(video['episode_cnt']) ?? 0;
         if (!RegExp(r'^[0-9]{1,30}$').hasMatch(id)) continue;
         items.add(
           HongguoSeries(

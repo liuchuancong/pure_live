@@ -3,6 +3,7 @@ import 'dart:convert' show jsonDecode, jsonEncode;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
+import 'package:pure_live/app/logging/app_log.dart' show appLog;
 
 import 'package:pure_live/modules/bilimusic/controller/bilimusic_models.dart';
 
@@ -81,8 +82,11 @@ final class BiliMusicLibraryController extends Notifier<BiliMusicLibrary> {
     try {
       await StoragePrefs.setString(_storeKey, json);
       _rawSeen = json;
-    } on Object {
-      // A closed store loses the write, not the session's state.
+    } on Object catch (error) {
+      // A closed store loses the write, not the session's state — but the
+      // shelf is the viewer's playlists and plays, so the loss at least
+      // speaks (the download queue's persist keeps the same line).
+      appLog.forCategory('bilimusic.library').warning('the library failed to persist', fields: {'error': '$error'});
     }
   }
 

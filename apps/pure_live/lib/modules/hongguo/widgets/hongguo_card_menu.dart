@@ -201,13 +201,16 @@ final class HongguoCardMenu extends ConsumerWidget {
       case HongguoDownloadEnqueue.duplicate:
         showDsToast(context: context, title: t.hongguo.downloadDuplicate);
       case HongguoDownloadEnqueue.failed:
-        // The verdict reads as a sentence where its shape has one; the raw
-        // line stays on the row's details.
+        // The verdict reads as a sentence where its shape has one. A shape
+        // the mapper doesn't know keeps the toast to its title — an
+        // unrecognized raw line is a diagnostic, and the row's details is
+        // where diagnostics live (this toast is not that pane).
         final reason = downloadFailureText(result.error);
+        final spoken = reason.isNotEmpty && reason != result.error?.trim();
         showDsToast(
           context: context,
           title: t.settings.downloadStatusFailed,
-          description: reason.isEmpty ? null : reason,
+          description: spoken ? reason : null,
           status: DsStatus.danger,
         );
     }

@@ -253,6 +253,7 @@ Widget biliVideoRow(
               ],
               builder: (context, menu, _) => DsTooltip(
                 message: t.common.more,
+                excludeFromSemantics: true,
                 child: DsButton.icon(
                   variant: DsButtonVariant.ghost,
                   size: DsSize.sm,
@@ -266,6 +267,7 @@ Widget biliVideoRow(
         : [
             DsTooltip(
               message: t.bilimusic.playNext,
+              excludeFromSemantics: true,
               child: DsButton.icon(
                 variant: DsButtonVariant.ghost,
                 size: DsSize.sm,
@@ -276,6 +278,7 @@ Widget biliVideoRow(
             ),
             DsTooltip(
               message: t.bilimusic.collect,
+              excludeFromSemantics: true,
               child: DsButton.icon(
                 variant: DsButtonVariant.ghost,
                 size: DsSize.sm,
@@ -286,6 +289,7 @@ Widget biliVideoRow(
             ),
             DsTooltip(
               message: t.bilimusic.addToPlaylist,
+              excludeFromSemantics: true,
               child: DsButton.icon(
                 variant: DsButtonVariant.ghost,
                 size: DsSize.sm,
@@ -296,6 +300,7 @@ Widget biliVideoRow(
             ),
             DsTooltip(
               message: t.bilimusic.download,
+              excludeFromSemantics: true,
               child: DsButton.icon(
                 variant: DsButtonVariant.ghost,
                 size: DsSize.sm,

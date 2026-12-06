@@ -22,6 +22,7 @@ import 'package:pure_live/modules/bilimusic/views/bilimusic_song_row.dart';
 import 'package:pure_live/modules/bilimusic/views/bilimusic_video_actions.dart'
     show biliAddVideoToPlaylist, biliDownloadVideo, biliPlayNextVideo, biliPlayVideo, biliQuickSongOf;
 import 'package:pure_live/modules/vod/controller/vod_controller.dart' show vodClientProvider;
+import 'package:pure_live/shared/network/failure_text.dart' show vodFailureText;
 import 'package:pure_live/shared/shared.dart' show DetailHeroBackdrop, HeroPlayDisc, MusicSectionHead, cachedImage;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 import 'package:pure_live/shared/widgets/skeletons.dart' show SkeletonRows;
@@ -145,7 +146,7 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
     } on Object catch (error) {
       if (!mounted) return;
       setState(() {
-        _biliError = '$error';
+        _biliError = vodFailureText(error);
         _biliLoading = false;
       });
     }
@@ -212,7 +213,7 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
     } on Object catch (error) {
       if (!mounted || !identical(_openRemote, source)) return;
       setState(() {
-        _remoteError = '$error';
+        _remoteError = vodFailureText(error);
         _remoteLoading = false;
       });
     }
@@ -513,6 +514,7 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
                   if (playlist.songs.isNotEmpty)
                     DsTooltip(
                       message: t.bilimusic.playAll,
+                      excludeFromSemantics: true,
                       child: DsButton.icon(
                         variant: DsButtonVariant.ghost,
                         size: DsSize.sm,
@@ -548,6 +550,7 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
                     ],
                     builder: (context, menu, _) => DsTooltip(
                       message: t.common.more,
+                      excludeFromSemantics: true,
                       child: DsButton.icon(
                         variant: DsButtonVariant.ghost,
                         size: DsSize.sm,
@@ -1051,6 +1054,7 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
                                     ],
                                     builder: (context, menu, _) => DsTooltip(
                                       message: t.common.more,
+                                      excludeFromSemantics: true,
                                       child: DsButton.icon(
                                         variant: DsButtonVariant.ghost,
                                         size: DsSize.sm,
@@ -1065,6 +1069,7 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
                                   for (final (label, icon, onPressed) in verbs)
                                     DsTooltip(
                                       message: label,
+                                      excludeFromSemantics: true,
                                       child: DsButton.icon(
                                         variant: DsButtonVariant.ghost,
                                         size: DsSize.sm,

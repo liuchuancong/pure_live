@@ -3,6 +3,23 @@
 > 规则：涉及金额、权限、数据一致性、数据迁移、业务规则变更的问题只记录、不自动修改；
 > 或经判断属刻意设计、改动收益低于风险的事项，留待人工决策。
 
+## 2026-12-06 轮次 E（第十三循环）：bilimusic 备份清单与豁免不变式矛盾一条（只记录）
+
+1. **bilimusic.queue.v1 / bilimusic.playMode.v1 在备份文档里，而播放控制器被刻意豁免于 settings refresh 且无 watch 自愈层——还原后第一次 persist 把还原前的旧队列写回，还原数据被静默抹除**
+   - 位置：`apps/pure_live/lib/features/backup/document/backup_settings.dart:476-477`（两键在备份清单）；
+     `apps/pure_live/lib/app/providers/settings/settings_refresh.dart:224-232`（注释明言播放控制器与其下载队列
+     刻意不进 refresh 列表——避免切断在播音频）；`apps/pure_live/lib/modules/bilimusic/controller/bilimusic_playback.dart`
+     （全文无 `StoragePrefs.watch()` 订阅队列键）。
+   - 现象：备份还原（或同进程第二窗直写）后磁盘上的队列/播放模式已换，运行中的控制器仍持旧内存队列与
+     `_lastQueueSnapshot`，无任何机制重读；下一次 `_persistQueueSoon`（任意播放/seek/入队）把旧队列写回，
+     还原进来的队列被静默覆盖。`settings_refresh.dart:183-189` 的豁免前提不变式是「队列键不在备份文档」
+     （vod/huya/hongguo/music 各队列键均遵守），bilimusic 两键打破了这条不变式——settings/library/eq 三个
+     快照控制器各自有 watch+`_rawSeen` 回声抑制自愈层，唯独 playback 没有。
+   - 未自动修改的原因：修法三选一——(a) 把两键移出备份文档（改变备份文档语义，涉数据迁移：旧备份里已
+     存在这两键，移出后旧备份还原行为要定口径）；(b) 给播放控制器加 watch+debounce+`_rawSeen` 自愈层
+     （涉控制器生命周期改造，队列热写频繁、回声窗口要压）；(c) 进 refresh 列表（会切断在播音频，与豁免
+     理由直接冲突）。属备份/迁移数据一致性敏感区，留人工裁决后一并落。
+
 ## 2026-12-06 轮次 E（第十二循环）：hongguo / bilimusic 三条（只记录）
 
 1. **bilimusic 播放中的位置从不持久化，队列恢复的「听到哪里」退化为「最后一次 seek」**

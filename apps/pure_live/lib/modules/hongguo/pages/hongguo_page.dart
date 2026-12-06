@@ -2800,6 +2800,7 @@ final class _IconAction extends StatelessWidget {
     final theme = DsTheme.of(context);
     return DsTooltip(
       message: semanticLabel,
+      excludeFromSemantics: true,
       child: DsPressable(
         semanticLabel: semanticLabel,
         onPressed: onPressed,

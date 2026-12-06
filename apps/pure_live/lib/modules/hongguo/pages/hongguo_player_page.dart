@@ -2253,6 +2253,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                       const Spacer(),
                       DsTooltip(
                         message: t.common.previewCollapseList,
+                        excludeFromSemantics: true,
                         child: DsButton.icon(
                           variant: DsButtonVariant.ghost,
                           size: DsSize.sm,
@@ -3873,6 +3874,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
       key: _panelAnchors[panel],
       child: DsTooltip(
         message: semanticLabel,
+        excludeFromSemantics: true,
         child: MouseRegion(
           onEnter: (_) => _hoverPanel(panel),
           onExit: (_) => _leavePanelSoon(),
@@ -4320,6 +4322,7 @@ final class _RailAction extends StatelessWidget {
     final colors = DsTheme.colorsOf(context);
     return DsTooltip(
       message: label,
+      excludeFromSemantics: true,
       child: DsPressable(
         semanticLabel: label,
         onPressed: onPressed,

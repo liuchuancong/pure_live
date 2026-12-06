@@ -86,6 +86,7 @@ final class BiliMusicPlaylistPage extends ConsumerWidget {
             // bar's same-shaped anchor — both read this way).
             DsTooltip(
               message: t.common.more,
+              excludeFromSemantics: true,
               child: DsMenuAnchor(
                 semanticLabel: t.common.more,
                 align: DsAlign.end,
@@ -361,6 +362,7 @@ final class BiliMusicPlaylistPage extends ConsumerWidget {
                                             ],
                                             builder: (context, menu, _) => DsTooltip(
                                               message: t.common.more,
+                                              excludeFromSemantics: true,
                                               child: DsButton.icon(
                                                 variant: DsButtonVariant.ghost,
                                                 size: DsSize.sm,
@@ -374,6 +376,7 @@ final class BiliMusicPlaylistPage extends ConsumerWidget {
                                       : [
                                           DsTooltip(
                                             message: t.bilimusic.playNext,
+                                            excludeFromSemantics: true,
                                             child: DsButton.icon(
                                               variant: DsButtonVariant.ghost,
                                               size: DsSize.sm,
@@ -394,6 +397,7 @@ final class BiliMusicPlaylistPage extends ConsumerWidget {
                                           ),
                                           DsTooltip(
                                             message: t.bilimusic.download,
+                                            excludeFromSemantics: true,
                                             child: DsButton.icon(
                                               variant: DsButtonVariant.ghost,
                                               size: DsSize.sm,
@@ -408,6 +412,7 @@ final class BiliMusicPlaylistPage extends ConsumerWidget {
                                           ),
                                           DsTooltip(
                                             message: t.bilimusic.moveUp,
+                                            excludeFromSemantics: true,
                                             child: DsButton.icon(
                                               variant: DsButtonVariant.ghost,
                                               size: DsSize.sm,
@@ -422,6 +427,7 @@ final class BiliMusicPlaylistPage extends ConsumerWidget {
                                           ),
                                           DsTooltip(
                                             message: t.bilimusic.moveDown,
+                                            excludeFromSemantics: true,
                                             child: DsButton.icon(
                                               variant: DsButtonVariant.ghost,
                                               size: DsSize.sm,
@@ -436,6 +442,7 @@ final class BiliMusicPlaylistPage extends ConsumerWidget {
                                           ),
                                           DsTooltip(
                                             message: t.bilimusic.removeSong,
+                                            excludeFromSemantics: true,
                                             child: DsButton.icon(
                                               variant: DsButtonVariant.ghost,
                                               size: DsSize.sm,

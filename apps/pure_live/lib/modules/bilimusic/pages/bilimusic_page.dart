@@ -302,6 +302,7 @@ final class _BiliMusicPageState extends ConsumerState<BiliMusicPage> {
                       ],
                       builder: (context, menu, _) => DsTooltip(
                         message: t.common.more,
+                        excludeFromSemantics: true,
                         child: DsButton.icon(
                           variant: DsButtonVariant.ghost,
                           size: DsSize.sm,
@@ -315,6 +316,7 @@ final class _BiliMusicPageState extends ConsumerState<BiliMusicPage> {
                 : [
                     DsTooltip(
                       message: t.bilimusic.playNext,
+                      excludeFromSemantics: true,
                       child: DsButton.icon(
                         variant: DsButtonVariant.ghost,
                         size: DsSize.sm,
@@ -333,6 +335,7 @@ final class _BiliMusicPageState extends ConsumerState<BiliMusicPage> {
                     ),
                     DsTooltip(
                       message: t.bilimusic.collect,
+                      excludeFromSemantics: true,
                       child: DsButton.icon(
                         variant: DsButtonVariant.ghost,
                         size: DsSize.sm,
@@ -346,6 +349,7 @@ final class _BiliMusicPageState extends ConsumerState<BiliMusicPage> {
                     ),
                     DsTooltip(
                       message: t.bilimusic.addToPlaylist,
+                      excludeFromSemantics: true,
                       child: DsButton.icon(
                         variant: DsButtonVariant.ghost,
                         size: DsSize.sm,
@@ -356,6 +360,7 @@ final class _BiliMusicPageState extends ConsumerState<BiliMusicPage> {
                     ),
                     DsTooltip(
                       message: t.bilimusic.download,
+                      excludeFromSemantics: true,
                       child: DsButton.icon(
                         variant: DsButtonVariant.ghost,
                         size: DsSize.sm,

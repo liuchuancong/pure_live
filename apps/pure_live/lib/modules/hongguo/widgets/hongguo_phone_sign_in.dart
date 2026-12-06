@@ -136,10 +136,17 @@ final class _HongguoPhoneSignInState extends ConsumerState<HongguoPhoneSignIn> {
                       semanticLabel: t.hongguo.phonePlaceholder,
                     ),
             ),
-            DsButton(
-              variant: DsButtonVariant.secondary,
-              onPressed: _sending || _wait > 0 ? null : () => unawaited(_send()),
-              child: Text(_wait > 0 ? '${_wait}s' : t.hongguo.phoneSend),
+            // The send verb waits for a number: an empty field's tap (or a
+            // remote's OK on the focused button) must not read as a dead
+            // tap — the disabled state is the answer (the music module's
+            // filled gates keep the same shape).
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _phone,
+              builder: (context, value, _) => DsButton(
+                variant: DsButtonVariant.secondary,
+                onPressed: value.text.trim().isEmpty || _sending || _wait > 0 ? null : () => unawaited(_send()),
+                child: Text(_wait > 0 ? '${_wait}s' : t.hongguo.phoneSend),
+              ),
             ),
           ],
         ),
@@ -163,10 +170,14 @@ final class _HongguoPhoneSignInState extends ConsumerState<HongguoPhoneSignIn> {
                       onSubmitted: (_) => unawaited(_verify()),
                     ),
             ),
-            DsButton(
-              variant: DsButtonVariant.primary,
-              onPressed: _verifying ? null : () => unawaited(_verify()),
-              child: Text(t.hongguo.phoneVerify),
+            // The same rule the send button keeps: no code, no lit verb.
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _code,
+              builder: (context, value, _) => DsButton(
+                variant: DsButtonVariant.primary,
+                onPressed: value.text.trim().isEmpty || _verifying ? null : () => unawaited(_verify()),
+                child: Text(t.hongguo.phoneVerify),
+              ),
             ),
           ],
         ),

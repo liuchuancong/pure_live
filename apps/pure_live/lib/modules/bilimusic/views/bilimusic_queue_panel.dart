@@ -142,6 +142,7 @@ final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel>
           if (showPlayNext && !isCurrent)
             DsTooltip(
               message: t.bilimusic.playNext,
+              excludeFromSemantics: true,
               child: DsButton.icon(
                 variant: DsButtonVariant.ghost,
                 size: DsSize.sm,
@@ -159,6 +160,7 @@ final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel>
             ),
           DsTooltip(
             message: t.bilimusic.collect,
+            excludeFromSemantics: true,
             child: DsButton.icon(
               variant: DsButtonVariant.ghost,
               size: DsSize.sm,
@@ -172,6 +174,7 @@ final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel>
           ),
           DsTooltip(
             message: t.bilimusic.download,
+            excludeFromSemantics: true,
             child: DsButton.icon(
               variant: DsButtonVariant.ghost,
               size: DsSize.sm,
@@ -182,6 +185,7 @@ final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel>
           ),
           DsTooltip(
             message: t.common.delete,
+            excludeFromSemantics: true,
             child: DsButton.icon(
               variant: DsButtonVariant.ghost,
               size: DsSize.sm,
@@ -232,6 +236,7 @@ final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel>
         if (!filtering && currentOrderPos >= 0)
           DsTooltip(
             message: t.bilimusic.queueLocate,
+            excludeFromSemantics: true,
             child: DsButton.icon(
               variant: DsButtonVariant.ghost,
               size: DsSize.sm,
@@ -242,6 +247,7 @@ final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel>
           ),
         DsTooltip(
           message: t.bilimusic.saveQueueAsPlaylist,
+          excludeFromSemantics: true,
           child: DsButton.icon(
             variant: DsButtonVariant.ghost,
             size: DsSize.sm,
@@ -252,6 +258,7 @@ final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel>
         ),
         DsTooltip(
           message: t.common.more,
+          excludeFromSemantics: true,
           child: DsMenuAnchor(
             semanticLabel: t.common.more,
             align: DsAlign.end,

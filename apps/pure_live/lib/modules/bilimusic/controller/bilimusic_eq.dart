@@ -3,6 +3,7 @@ import 'dart:convert' show jsonDecode, jsonEncode;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
+import 'package:pure_live/app/logging/app_log.dart' show appLog;
 
 import 'package:pure_live/modules/music/controller/playback/eq/music_eq_config.dart';
 import 'package:pure_live/modules/music/controller/playback/eq/music_eq_custom_presets.dart';
@@ -136,8 +137,10 @@ final class BiliMusicEqController extends Notifier<MusicEqConfig> {
     try {
       await StoragePrefs.setString(kBiliMusicEqKey, json);
       _rawSeen = json;
-    } on Object {
-      // A preference; a closed store loses it.
+    } on Object catch (error) {
+      // A preference; a closed store loses it — and the loss at least
+      // speaks (the settings snapshot's write keeps the same line).
+      appLog.forCategory('bilimusic.eq').warning('the EQ config failed to persist', fields: {'error': '$error'});
     }
   }
 }

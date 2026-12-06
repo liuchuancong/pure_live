@@ -474,6 +474,7 @@ final class _HongguoSeriesHeadState extends ConsumerState<HongguoSeriesHead> {
                   // button ships no tooltip of its own.
                   DsTooltip(
                     message: t.hongguo.share,
+                    excludeFromSemantics: true,
                     child: DsButton.icon(
                       variant: DsButtonVariant.ghost,
                       size: DsSize.sm,

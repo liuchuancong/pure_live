@@ -278,6 +278,7 @@
   "signFailed": "Could not generate the request signature",
   "loginConnectTimeout": "Connecting to the website timed out; try again",
   "loginResponseTimeout": "The website login response timed out; try again",
+  "loginNetworkFailed": "Could not reach the sign-in service; check the network and try again",
   "loginFormatBad": "The website login answered a malformed body",
   "loginFailedGeneric": "The website login failed",
   "loginFailedWithCode": "{message} (code {code})",

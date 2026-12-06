@@ -161,7 +161,12 @@ Future<String?> biliPromptName(
           placeholder: placeholder,
           semanticLabel: placeholder,
           autofocus: true,
-          onSubmitted: (value) => Navigator.of(context).pop(value),
+          // A blank submit stays in the dialog: popping empty would close it
+          // and the caller's blank guard would read as a silent no-op (the
+          // tag editor's empty-name rule).
+          onSubmitted: (value) {
+            if (value.trim().isNotEmpty) Navigator.of(context).pop(value);
+          },
         ),
         actions: [
           DsButton(
@@ -169,7 +174,16 @@ Future<String?> biliPromptName(
             onPressed: () => Navigator.of(context).pop(),
             child: Text(t.common.cancel),
           ),
-          DsButton(onPressed: () => Navigator.of(context).pop(field.text), child: Text(t.common.confirm)),
+          // Confirm waits for a name: a blank confirm closes the dialog
+          // without doing anything the caller can see (the tag editor's
+          // empty-name rule).
+          ListenableBuilder(
+            listenable: field,
+            builder: (context, _) => DsButton(
+              onPressed: field.text.trim().isEmpty ? null : () => Navigator.of(context).pop(field.text),
+              child: Text(t.common.confirm),
+            ),
+          ),
         ],
       ),
     );

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_storage/live_storage.dart' show StoragePrefs;
 
+import 'package:pure_live/app/logging/app_log.dart' show appLog;
 import 'package:pure_live/modules/hongguo/controller/hongguo_client.dart'
     show hongguoClientProvider, hongguoFailureText;
 import 'package:pure_live/modules/hongguo/controller/hongguo_models.dart';
@@ -326,7 +327,7 @@ final class HongguoLibraryController extends Notifier<HongguoLibraryState> {
                   'episodeCount': series.episodeCount,
                 },
             ]),
-          ).catchError((Object _) => false),
+          ).catchError(_spoken),
         );
       }
       if (history) {
@@ -334,7 +335,7 @@ final class HongguoLibraryController extends Notifier<HongguoLibraryState> {
           StoragePrefs.setString(
             _kHistoryKey,
             jsonEncode([for (final row in state.history) row.toJson()]),
-          ).catchError((Object _) => false),
+          ).catchError(_spoken),
         );
       }
       if (updates) {
@@ -342,12 +343,20 @@ final class HongguoLibraryController extends Notifier<HongguoLibraryState> {
           StoragePrefs.setString(
             _kUpdatesKey,
             jsonEncode({for (final entry in state.updates.entries) entry.key: entry.value.toJson()}),
-          ).catchError((Object _) => false),
+          ).catchError(_spoken),
         );
       }
     } on Object {
       // A closed store loses the shelves; the next change retries.
     }
+  }
+
+  /// The write's failure speaks (the download queue's persist keeps the same
+  /// line): the shelves are the viewer's own history, and a silent loss
+  /// would read as the walk forgetting.
+  static Future<bool> _spoken(Object error) {
+    appLog.forCategory('hongguo.library').warning('a shelf failed to persist', fields: {'error': '$error'});
+    return Future<bool>.value(false);
   }
 
   /// Adds or removes [series] on the local shelf; answers whether it ended

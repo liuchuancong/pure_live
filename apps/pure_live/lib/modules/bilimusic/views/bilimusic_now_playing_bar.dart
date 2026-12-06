@@ -272,6 +272,7 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
 
     Widget playButton({required bool wide}) => DsTooltip(
       message: playback.playing ? t.player.pause : t.player.play,
+      excludeFromSemantics: true,
       child: DsPressable(
         onPressed: playback.loading ? null : () => unawaited(controller.toggle()),
         semanticLabel: playback.playing ? t.player.pause : t.player.play,
@@ -417,6 +418,7 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
 
     Widget queueButton() => DsTooltip(
       message: t.bilimusic.queue,
+      excludeFromSemantics: true,
       child: DsButton(
         variant: DsButtonVariant.ghost,
         size: DsSize.sm,
@@ -477,6 +479,7 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
           ],
           builder: (context, menu, _) => DsTooltip(
             message: t.common.more,
+            excludeFromSemantics: true,
             child: DsButton.icon(
               variant: DsButtonVariant.ghost,
               size: DsSize.sm,
@@ -495,6 +498,7 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
         // buttons (the music bar's same rule).
         DsTooltip(
           message: biliPlayModeLabel(t, playback.mode),
+          excludeFromSemantics: true,
           child: DsButton.icon(
             variant: DsButtonVariant.ghost,
             size: DsSize.sm,
@@ -505,6 +509,7 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
         ),
         DsTooltip(
           message: t.bilimusic.previous,
+          excludeFromSemantics: true,
           child: DsButton.icon(
             variant: DsButtonVariant.ghost,
             size: DsSize.sm,
@@ -516,6 +521,7 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
         playButton(wide: wide),
         DsTooltip(
           message: t.bilimusic.next,
+          excludeFromSemantics: true,
           child: DsButton.icon(
             variant: DsButtonVariant.ghost,
             size: DsSize.sm,
@@ -550,6 +556,7 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
         if (expanded) ratePill(),
         DsTooltip(
           message: t.bilimusic.effectsTitle,
+          excludeFromSemantics: true,
           child: DsButton.icon(
             variant: DsButtonVariant.ghost,
             size: DsSize.sm,
@@ -561,6 +568,7 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
         if (expanded) ...[
           DsTooltip(
             message: playback.muted ? t.player.unmute : t.player.mute,
+            excludeFromSemantics: true,
             child: DsButton.icon(
               variant: DsButtonVariant.ghost,
               size: DsSize.sm,
@@ -656,6 +664,7 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
                                       Expanded(child: lead(wide: true)),
                                       DsTooltip(
                                         message: t.bilimusic.collect,
+                                        excludeFromSemantics: true,
                                         child: DsButton.icon(
                                           variant: DsButtonVariant.ghost,
                                           size: DsSize.sm,
@@ -694,6 +703,7 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
                                 Expanded(child: lead(wide: false)),
                                 DsTooltip(
                                   message: t.bilimusic.collect,
+                                  excludeFromSemantics: true,
                                   child: DsButton.icon(
                                     variant: DsButtonVariant.ghost,
                                     size: DsSize.sm,
@@ -715,6 +725,7 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
                                 if (withPrevious)
                                   DsTooltip(
                                     message: t.bilimusic.previous,
+                                    excludeFromSemantics: true,
                                     child: DsButton.icon(
                                       variant: DsButtonVariant.ghost,
                                       size: DsSize.sm,
@@ -728,6 +739,7 @@ final class _BiliMusicNowPlayingBarState extends ConsumerState<BiliMusicNowPlayi
                                 playButton(wide: false),
                                 DsTooltip(
                                   message: t.bilimusic.next,
+                                  excludeFromSemantics: true,
                                   child: DsButton.icon(
                                     variant: DsButtonVariant.ghost,
                                     size: DsSize.sm,

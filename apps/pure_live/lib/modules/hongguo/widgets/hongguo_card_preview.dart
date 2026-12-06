@@ -123,6 +123,7 @@ final class _HongguoCardPreviewPageState extends ConsumerState<HongguoCardPrevie
       // than the list of switches, and asks before it acts.
       barTrailing: DsTooltip(
         message: t.settings.hongguoCardResetCurrent,
+        excludeFromSemantics: true,
         child: DsButton.icon(
           variant: DsButtonVariant.ghost,
           icon: const DsIcon(DsIcons.rotateCcw),

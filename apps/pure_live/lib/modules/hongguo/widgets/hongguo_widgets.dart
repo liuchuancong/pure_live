@@ -338,7 +338,10 @@ final class _HongguoSeriesCardState extends ConsumerState<HongguoSeriesCard> wit
         padding: EdgeInsets.zero,
         hovered: DsCardStyle(
           background: colors.hover,
-          shadows: const [DsShadow(color: Color(0x28000000), blur: DsSpace.s20, offset: Offset(0, DsSpace.s6))],
+          // The room card's own hover shadow reads the theme's overlay token,
+          // so a custom theme lifts this card the same way it lifts the
+          // room's (vod_widgets keeps the same shape).
+          shadows: [DsShadow(color: colors.overlay, blur: DsSpace.s20, offset: const Offset(0, DsSpace.s6))],
         ),
       ),
       child: ClipRRect(
@@ -538,8 +541,10 @@ final class _CoverMark extends StatelessWidget {
       dot: false,
       icon: rank == null ? null : const DsIcon(DsIcons.trophy),
       style: DsBadgeStyle(
-        height: 22,
-        padding: const EdgeInsets.symmetric(horizontal: DsSpace.s6),
+        // The badge grows with its caption instead of a fixed height: a
+        // scaled-up font would clip inside a pinned 22px (the room card's
+        // platform mark keeps the same padding-shaped badge).
+        padding: const EdgeInsets.symmetric(horizontal: DsSpace.s6, vertical: DsSpace.s3),
         background: leading ? colors.accent : OnVideoColors.scrim,
         foreground: leading ? colors.onAccent : OnVideoColors.foreground,
         borderRadius: BorderRadius.circular(6),
@@ -565,6 +570,7 @@ final class _FavoriteHeartButton extends StatelessWidget {
     final t = context.t;
     return DsTooltip(
       message: t.hongguo.unfavorite,
+      excludeFromSemantics: true,
       child: DsButton.icon(
         onPressed: onPressed,
         semanticLabel: t.hongguo.unfavorite,
