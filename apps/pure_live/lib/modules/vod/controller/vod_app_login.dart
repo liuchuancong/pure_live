@@ -31,8 +31,18 @@ final class VodAppLoginController extends Notifier<VodAppSession?> {
   /// owns the recovery (speak the failure, step back to the code) — a
   /// swallowed error here would toast a success the store never kept.
   Future<void> save(TvLoginResult result, {required String deviceId}) async {
+    final previous = state;
     state = (accessKey: result.accessToken, deviceId: deviceId, mid: result.mid);
-    await StoragePrefs.setPrefs({_accessKeyPref: result.accessToken, _deviceIdPref: deviceId, _midPref: result.mid});
+    try {
+      await StoragePrefs.setPrefs({_accessKeyPref: result.accessToken, _deviceIdPref: deviceId, _midPref: result.mid});
+    } on Object {
+      // The session the store refused must not stay in memory: the dialog's
+      // recovery steps back to the code and never calls [clear], so a
+      // session the next start will not have cannot answer as signed-in in
+      // this one.
+      state = previous;
+      rethrow;
+    }
   }
 
   /// Forgets the sign-in.

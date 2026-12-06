@@ -548,6 +548,18 @@ Widget vodCover(VodVideo video, BuildContext context) {
   );
 }
 
+/// The word a subtitle track reads as: the station's display name, else its
+/// language code, else the generic word. The bar's pill and the panel's
+/// option line keep the same rule, so one choice reads the same on both
+/// surfaces (auto captions often carry a code with no name).
+String vodSubtitleTrackLabel(VodSubtitleTrack? track, String generic) => track == null
+    ? generic
+    : track.languageName.isNotEmpty
+    ? track.languageName
+    : track.language.isNotEmpty
+    ? track.language
+    : generic;
+
 /// One figure printed on a cover: a small glyph and its count in a dark
 /// capsule, the shape the live module's cards use for the same corner.
 final class _CoverChip extends StatelessWidget {
@@ -944,6 +956,10 @@ final class VodDynamicRow extends StatelessWidget {
                         image: cachedImage(cover, policy: ImageCachePolicies.videoCover),
                         aspectRatio: 16 / 9,
                         semanticLabel: post.author,
+                        // The dynamic's cover speaks its author, not the kit's
+                        // generic broken-image mark (vodCover and the season
+                        // card keep the same stand-in).
+                        fallback: CoverFallback(title: post.author, padding: const EdgeInsets.all(DsSpace.s8)),
                       ),
                     ),
                   ),

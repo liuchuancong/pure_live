@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_net/live_net.dart' show ClientProfile;
-import 'package:live_vod/live_vod.dart' show HuyaMaterialApi, HuyaMaterialChannel, HuyaVideo, VodFailure;
+import 'package:live_vod/live_vod.dart' show HuyaMaterialApi, HuyaMaterialChannel, HuyaVideo;
+// appLog rides the app barrel's own export; `networkFactoryProvider` below
+// lives there too, so the import stays unscoped.
 import 'package:pure_live/app/app.dart';
 
 /// The material library's client over the shared transport.
@@ -106,8 +108,11 @@ final class HuyaMaterialController extends Notifier<HuyaMaterialState> {
         loading: state.loading,
         error: state.error,
       );
-    } on Object {
-      // The strip simply stays empty; the page keeps its shelf.
+    } on Object catch (failure) {
+      // The strip simply stays empty; the page keeps its shelf and its
+      // retry. The loss still speaks: a stands read that fails forever is
+      // otherwise undiagnosable (the downloads persist keeps the same line).
+      appLog.forCategory('huya.material').warning('the stands read failed', fields: {'error': '$failure'});
     }
   }
 

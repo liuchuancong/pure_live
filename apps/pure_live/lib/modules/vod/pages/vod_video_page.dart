@@ -54,7 +54,15 @@ import 'package:pure_live/modules/vod/widgets/vod_picture_gestures.dart' show Vo
 import 'package:pure_live/modules/vod/widgets/vod_player_chrome.dart'
     show VodGestureKind, VodGestureTip, VodPictureNotice, VodSeekBar, VodSubtitleLayer;
 import 'package:pure_live/modules/vod/widgets/vod_widgets.dart'
-    show VodFoldedText, VodRailDoor, VodStatPill, VodStatePane, VodVideoRow, vodDateText, vodDurationText;
+    show
+        VodFoldedText,
+        VodRailDoor,
+        VodStatPill,
+        VodStatePane,
+        VodVideoRow,
+        vodDateText,
+        vodDurationText,
+        vodSubtitleTrackLabel;
 import 'package:pure_live/shared/network/failure_text.dart';
 import 'package:pure_live/shared/player/player_danmaku_list_panel.dart';
 import 'package:pure_live/shared/shared.dart';
@@ -4085,7 +4093,7 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
     final hasParts = partsOnBar && ((_detail?.parts.length ?? 0) > 1);
     final qualityLabel = _openedLabel ?? t.player.quality;
     final speedLabel = VodSpeedChoice.nearest(_speed).label;
-    final subtitleLabel = _subtitleTrack?.languageName.isEmpty ?? true ? t.vod.subtitles : _subtitleTrack!.languageName;
+    final subtitleLabel = vodSubtitleTrackLabel(_subtitleTrack, t.vod.subtitles);
     // Built here, in the page's own build, and only placed by the layout
     // below: it is the one piece of the bar that reads a provider.
     final seekLayer = _vodSeekLayer();
@@ -4590,7 +4598,9 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
             ),
             for (final track in tracks)
               PlayerPanelOption(
-                label: track.languageName.isEmpty ? track.language : track.languageName,
+                // The bar's pill keeps the same word (a code-only track says
+                // its code, not the generic word).
+                label: vodSubtitleTrackLabel(track, t.vod.subtitles),
                 detail: track.auto ? t.vod.subtitleAuto : null,
                 selected: _subtitleTrack?.id == track.id,
                 onPressed: () {
@@ -5522,7 +5532,9 @@ final class _CommentsSectionState extends ConsumerState<_CommentsSection> {
         if (state?.error case final failure? when comments.isEmpty)
           _RetryAlert(
             title: t.vod.commentsFailed,
-            description: failure.message,
+            // The failure's viewer line: the state keeps the type it was
+            // raised with, the text layer owns the sentence.
+            description: vodFailureText(failure),
             announce: true,
             onRetry: () => unawaited(controller.retry(widget.aid)),
           ),
@@ -5537,7 +5549,7 @@ final class _CommentsSectionState extends ConsumerState<_CommentsSection> {
         if (state?.error case final failure? when comments.isNotEmpty)
           _RetryAlert(
             title: t.vod.commentsFailed,
-            description: failure.message,
+            description: vodFailureText(failure),
             announce: true,
             onRetry: () => unawaited(controller.retry(widget.aid)),
           )

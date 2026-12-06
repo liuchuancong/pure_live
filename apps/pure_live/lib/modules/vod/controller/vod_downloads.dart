@@ -528,10 +528,15 @@ final class VodDownloadsController extends Notifier<List<VodDownloadItem>> {
         phase: VodDownloadPhase.queued,
         stamp: DateTime.now().millisecondsSinceEpoch,
       );
+      // The ask's network wait can outlive the row: a record removed while
+      // the fetch was out is not "already in the queue" — that answer would
+      // promise a download no tap can produce (the enum's own words for
+      // `duplicate`); the ask reports the loss instead. The entry gate above
+      // keeps its duplicate for the double tap it answers.
       if (existing != null && !_items.contains(existing)) {
-        return (outcome: VodDownloadEnqueue.duplicate, error: null);
+        return (outcome: VodDownloadEnqueue.failed, error: null);
       }
-      if (_dropping.contains(id)) return (outcome: VodDownloadEnqueue.duplicate, error: null);
+      if (_dropping.contains(id)) return (outcome: VodDownloadEnqueue.failed, error: null);
       if (existing != null) {
         _items[_items.indexOf(existing)] = item;
       } else {
