@@ -270,6 +270,11 @@ final class _HuyaSearchIdle extends ConsumerWidget {
     final theme = DsTheme.of(context);
     final colors = DsTheme.colorsOf(context);
     return ListView(
+      // The results grid beside this view keeps its own bucket, so the idle
+      // wall keeps one too: picking a word unmounts this list, and clearing
+      // the field remounts it — without a key the wall always reopens at the
+      // top (the hongguo search head's own bucket keeps the same shape).
+      key: const PageStorageKey('huya-search-idle'),
       padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
       children: [
         Center(
