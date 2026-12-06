@@ -202,6 +202,7 @@
   "cardCopyLink": "Copy the series link",
   "cardNoEpisodes": "This series has no episodes to download yet",
   "historySelectedCount": "{count: int} selected",
+  "favoritesSelectedCount": "{count: int} selected",
   "reservationsOnlineCount": "{count: int} online",
   "reservationsUpcomingCount": "{count: int} to air",
   "searchSuggestions": "Suggestions",

@@ -42,11 +42,15 @@ const double _travelMs = 9000;
 const int _seekThresholdMs = 1500;
 
 final class _Flight {
-  _Flight({required this.lane, required this.spawnMs, required this.painter});
+  _Flight({required this.lane, required this.spawnMs, required this.text, required this.painter});
 
   final int lane;
   final int spawnMs;
-  final TextPainter painter;
+
+  /// The word the paragraph lays out — kept so a style change can rebuild
+  /// the paragraph under the new look.
+  final String text;
+  TextPainter painter;
 
   double get width => painter.width;
 }
@@ -102,11 +106,35 @@ final class _HongguoDanmakuLayerState extends State<HongguoDanmakuLayer> with Si
       // that no longer belong to its moment.
       _rewind();
     } else if (!identical(oldWidget.settings, widget.settings)) {
-      // A style change while the sky is paused would otherwise wait for the
-      // next flight to show up: the frame pump is resting, so nudge it.
+      // The look applies to the words already on the sky, not only to the
+      // ones born after it — the settings pane tunes while the picture
+      // plays, and what the viewer watches is the live flights. A change
+      // while the sky is paused would otherwise wait for the next flight to
+      // show up: the frame pump is resting, so nudge it either way.
+      _restyle();
       _frame.value++;
     }
     _syncTicker();
+  }
+
+  /// Rebuilds every flight's paragraph under the current style, keeping its
+  /// lane and spawn moment. The chase guard's widths move with the style, so
+  /// they are re-read from the survivors rather than kept at spawn time.
+  void _restyle() {
+    for (final flight in _flights) {
+      final old = flight.painter;
+      final painter = TextPainter(
+        text: TextSpan(text: flight.text, style: _style),
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+      )..layout();
+      flight.painter = painter;
+      old.dispose();
+    }
+    _laneLast.clear();
+    for (final flight in _flights) {
+      _laneLast[flight.lane] = (spawnMs: flight.spawnMs, width: flight.width);
+    }
   }
 
   /// Whether [now] extends [before]: every old entry back at its old moment
@@ -234,7 +262,7 @@ final class _HongguoDanmakuLayerState extends State<HongguoDanmakuLayer> with Si
         }
       }
       _laneLast[lane] = (spawnMs: _currentMs, width: painter.width);
-      _flights.add(_Flight(lane: lane, spawnMs: _currentMs, painter: painter));
+      _flights.add(_Flight(lane: lane, spawnMs: _currentMs, text: clean, painter: painter));
     }
 
     if (_size.width > 0) {

@@ -392,6 +392,7 @@ $unbackedAllowed = @{
     "vod.app.mid" = "the signed-in account's id, which means nothing without the token kept out above."
     "m.player.backend" = "a pre-sandbox scoped copy the player backend retires on its next write; the live, backed-up value travels as the bare player.backend key."
     "huya.downloads" = "the download queue's tasks point at files that exist on this machine only."
+    "bilimusic.downloads.v1" = "the download queue's tasks point at files that exist on this machine only."
     "danmaku.chatAvatars" = "a retired key the boot sweep deletes from older installs; nothing reads it any more."
     "danmaku.giftValueInYuan" = "a retired key the boot sweep deletes from older installs; nothing reads it any more."
     "room.orientation" = "a retired key the boot sweep deletes from older installs; nothing reads it any more."
@@ -439,10 +440,13 @@ $refreshAllowed = @{
     "areasSiteProvider"      = "the areas page's picked site is navigation state, not a synced setting."
     "searchSiteIdProvider"   = "the search page's picked site is navigation state, not a synced setting."
     "windowSizeProvider"     = "the controller is the window's own size tracker, armed once at boot; a restored size lands on the next start."
+    "musicDownloadsProvider" = "the queue owns live transfers, so an invalidate here cuts running downloads mid-transfer; its own key stays out of the document because the tasks point at files this machine holds, and it hears its settings through its own ref.listen."
     "vodDownloadsProvider"   = "the queue owns live transfers, so an invalidate here cuts running downloads mid-transfer; its own key has no writer but the queue, and it hears its settings through its own ref.listen — the music queue's own exemption."
     "huyaDownloadsProvider"  = "the queue owns live transfers and its own key has no writer but the queue; it reads no settings, so a restore has nothing to hand it."
     "hongguoDownloadsProvider" = "the queue owns live transfers and its own key has no writer but the queue; it hears its settings through its own ref.listen."
     "wallpaperDownloadsProvider" = "the queue owns live transfers and its own key is device-local with no writer but the queue; a restore never changes what it reads."
+    "biliMusicPlaybackProvider" = "the player controller owns the live queue and the kernel; rebuilding it would throw both away (the music player's own exemption). It hears the settings it can apply mid-song — the EQ sources and the audio quality — through its own ref.listen, and reads the play mode and the restored queue when it is next built."
+    "biliMusicDownloadsProvider" = "the queue owns live transfers and its own key is device-local with no writer but the queue; it hears its settings through its own ref.listen and re-reads the rest at each download."
 }
 
 foreach ($provider in ($prefsProviders.Keys | Sort-Object)) {

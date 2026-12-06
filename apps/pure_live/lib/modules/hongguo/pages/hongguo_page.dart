@@ -747,7 +747,10 @@ final class _RankViewState extends ConsumerState<_RankView> {
                 mainSpacing: browse.mainSpacing,
                 aspectRatio: kHongguoSeriesTileAspect,
                 infoExtent: kHongguoSeriesCardInfoExtent,
-                listMainAxisExtent: hongguoSeriesRowExtentOf(context),
+                // The board's rows carry the marks line; the base measure
+                // wraps a full badge row into the overflow (the room list's
+                // tags height, same reason).
+                listMainAxisExtent: hongguoRankRowExtentOf(context),
                 itemBuilder: (context, series) => HongguoCardMenu(
                   series: series,
                   onOpen: () => _open(context, series),
@@ -948,7 +951,9 @@ final class _FavoritesViewState extends ConsumerState<_FavoritesView> {
           final compact =
               constraints.maxWidth < LiveWindow.toolbar || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
           final count = Text(
-            t.common.deleteSelected(count: _selected.length),
+            // The count alone names the state; the button beside it repeats
+            // the verb (the history bar's two-key shape).
+            t.hongguo.favoritesSelectedCount(count: _selected.length),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: theme.typography.caption.copyWith(color: colors.textMuted),
@@ -2293,6 +2298,11 @@ final class _SearchViewState extends ConsumerState<_SearchView> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 240),
             child: SingleChildScrollView(
+              // Own storage slot: the view's page-level key would otherwise
+              // answer for both this scrollable and the results grid below —
+              // one path, one bucket slot, last writer wins (the bilimusic
+              // discover/search split's rule).
+              key: const PageStorageKey('hongguo-search-head'),
               child: Padding(
                 padding: EdgeInsets.fromLTRB(
                   _hongguoPageInset(context),

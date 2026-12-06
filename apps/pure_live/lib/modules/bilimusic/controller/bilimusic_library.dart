@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show StreamSubscription, Timer, unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,8 +15,46 @@ const int kBiliRecordCap = 100;
 final class BiliMusicLibraryController extends Notifier<BiliMusicLibrary> {
   static const String _storeKey = 'bilimusic.library.v1';
 
+  StreamSubscription<Set<String>>? _subscription;
+  Timer? _reload;
+
+  /// The store text the current state was read from. The watch's reload
+  /// answers only when the text differs, so this controller's own writes —
+  /// which land the exact JSON it encoded — never churn the state (the iptv
+  /// browse switches' rule).
+  String? _rawSeen;
+
   @override
-  BiliMusicLibrary build() => _stored();
+  BiliMusicLibrary build() {
+    // The watch re-hydrates the library when a restored backup or another
+    // window writes the store underneath this snapshot — without it the next
+    // toggle would stamp the stale document back over the restore (the vod
+    // shelf's rule).
+    _subscription = StoragePrefs.watch().listen(
+      (keys) {
+        if (!keys.contains(_storeKey)) return;
+        _reload?.cancel();
+        _reload = Timer(const Duration(milliseconds: 800), () {
+          if (!ref.mounted) return;
+          final raw = StoragePrefs.getString(_storeKey);
+          if (raw == _rawSeen) return;
+          _rawSeen = raw;
+          state = _stored();
+        });
+      },
+      onError: (Object _) {
+        // A watch stream that dies leaves the library on its last read; the
+        // next toggle writes through either way.
+      },
+    );
+    ref.onDispose(() {
+      unawaited(_subscription?.cancel() ?? Future<void>.value());
+      _reload?.cancel();
+    });
+    final raw = StoragePrefs.getString(_storeKey);
+    _rawSeen = raw;
+    return _stored();
+  }
 
   BiliMusicLibrary _stored() {
     try {
@@ -39,8 +77,10 @@ final class BiliMusicLibraryController extends Notifier<BiliMusicLibrary> {
   /// in the catch instead of escaping as an uncaught zone error — every
   /// sibling persist in this module keeps the same shape.
   Future<void> _write(BiliMusicLibrary library) async {
+    final json = jsonEncode(library.toJson());
     try {
-      await StoragePrefs.setString(_storeKey, jsonEncode(library.toJson()));
+      await StoragePrefs.setString(_storeKey, json);
+      _rawSeen = json;
     } on Object {
       // A closed store loses the write, not the session's state.
     }

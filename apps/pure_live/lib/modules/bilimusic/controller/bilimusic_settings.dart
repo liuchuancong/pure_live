@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show StreamSubscription, Timer, unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
 
 import 'package:flutter/foundation.dart' show immutable;
@@ -218,9 +218,44 @@ const String _kBiliMusicSettingsKey = 'bilimusic.settings.v1';
 
 /// Reads and persists [BiliMusicSettings].
 final class BiliMusicSettingsController extends Notifier<BiliMusicSettings> {
+  StreamSubscription<Set<String>>? _subscription;
+  Timer? _reload;
+
+  /// The store text the current state was read from. The watch's reload
+  /// answers only when the text differs, so the controller's own writes —
+  /// which land the exact JSON it just encoded — never churn the state
+  /// (the iptv browse switches' rule).
+  String? _rawSeen;
+
   @override
   BiliMusicSettings build() {
+    _subscription = StoragePrefs.watch().listen(
+      (keys) {
+        if (!keys.contains(_kBiliMusicSettingsKey)) return;
+        _reload?.cancel();
+        _reload = Timer(const Duration(milliseconds: 800), () {
+          if (!ref.mounted) return;
+          final raw = StoragePrefs.getString(_kBiliMusicSettingsKey);
+          if (raw == _rawSeen) return;
+          _rawSeen = raw;
+          state = _parse(raw);
+        });
+      },
+      onError: (Object _) {
+        // A watch stream that dies leaves the switches on their last read;
+        // the next toggle writes through either way.
+      },
+    );
+    ref.onDispose(() {
+      unawaited(_subscription?.cancel() ?? Future<void>.value());
+      _reload?.cancel();
+    });
     final raw = StoragePrefs.getString(_kBiliMusicSettingsKey);
+    _rawSeen = raw;
+    return _parse(raw);
+  }
+
+  static BiliMusicSettings _parse(String? raw) {
     if (raw == null || raw.isEmpty) return const BiliMusicSettings();
     try {
       final decoded = jsonDecode(raw);
@@ -235,9 +270,11 @@ final class BiliMusicSettingsController extends Notifier<BiliMusicSettings> {
     state = next;
     // The session's switches stay the truth; a closed store loses the write
     // and the next change rewrites it — caught, not an unhandled future.
-    unawaited(
-      StoragePrefs.setString(_kBiliMusicSettingsKey, jsonEncode(next.toJson())).catchError((Object _) => false),
-    );
+    // The seen text moves with the write, so the watch's reload reads back
+    // exactly this JSON and skips instead of churning the state.
+    final json = jsonEncode(next.toJson());
+    _rawSeen = json;
+    unawaited(StoragePrefs.setString(_kBiliMusicSettingsKey, json).catchError((Object _) => false));
   }
 
   void setPreferDashAudio({required bool value}) => _commit(state.copyWith(preferDashAudio: value));

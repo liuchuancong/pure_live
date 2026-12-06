@@ -44,6 +44,12 @@ final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel>
   final ScrollController _scroll = ScrollController();
   String _query = '';
 
+  /// The song the auto-reveal last answered for: the panel scrolls to the
+  /// track on air when it opens and when the air changes — once per song,
+  /// so a viewer browsing the queue is never yanked back. A filter pauses
+  /// it; the locate button is the way back (the music queue panel's rule).
+  String _locatedFor = '';
+
   @override
   void dispose() {
     _filter.dispose();
@@ -320,6 +326,20 @@ final class _BiliMusicQueuePanelState extends ConsumerState<BiliMusicQueuePanel>
           return rowFor(queueIndex, displayNumber: i + 1, showPlayNext: true);
         },
       );
+    }
+
+    // The panel opens onto the track on air, not the queue's head — a
+    // hundred-row queue lands the viewer at row zero otherwise (the music
+    // queue panel opens located the same way).
+    final visiblePos = visibleOrder.indexOf(playback.index);
+    if (!filtering && visiblePos >= 0) {
+      final songKey = playback.song?.key ?? '';
+      if (_locatedFor != songKey) {
+        _locatedFor = songKey;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _revealPlaying(visiblePos);
+        });
+      }
     }
 
     final content = Column(

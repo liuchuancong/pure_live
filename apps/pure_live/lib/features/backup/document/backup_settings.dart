@@ -416,6 +416,10 @@ const List<BackupPrefEntry> kBackedUpPrefs = [
   ('music.lyric.zoomActive', BackupPrefKind.boolean),
   ('music.lyric.progress', BackupPrefKind.boolean),
   ('music.lyric.offsetMs', BackupPrefKind.integer),
+  // The desktop scroll direction and the plain style pick, the lyric
+  // settings' last two keys.
+  ('music.lyric.blur', BackupPrefKind.boolean),
+  ('music.lyric.style', BackupPrefKind.string),
   ('music.lyric.desktop.enabled', BackupPrefKind.boolean),
   ('music.lyric.desktop.locked', BackupPrefKind.boolean),
   ('music.lyric.desktop.fontSize', BackupPrefKind.floating),
@@ -463,6 +467,14 @@ const List<BackupPrefEntry> kBackedUpPrefs = [
   ('hongguo.download.quality', BackupPrefKind.string),
   ('hongguo.download.retryAttempts', BackupPrefKind.integer),
   ('hongguo.download.retryDelaySeconds', BackupPrefKind.integer),
+  // The BiliMusic station's own store: its settings, sound-effect chain,
+  // library, play mode and the last queue. Its download queue itself points
+  // at files this machine holds (see the gate's exclusion list).
+  ('bilimusic.settings.v1', BackupPrefKind.string),
+  ('bilimusic.eq', BackupPrefKind.string),
+  ('bilimusic.library.v1', BackupPrefKind.string),
+  ('bilimusic.playMode.v1', BackupPrefKind.string),
+  ('bilimusic.queue.v1', BackupPrefKind.string),
   // The log surface.
   ('log.level', BackupPrefKind.string),
   ('log.file', BackupPrefKind.boolean),

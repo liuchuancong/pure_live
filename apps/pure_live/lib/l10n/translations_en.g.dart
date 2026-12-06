@@ -1059,6 +1059,7 @@ class _Translations$hongguo$en extends Translations$hongguo$zh_CN {
 	@override String get cardCopyLink => 'Copy the series link';
 	@override String get cardNoEpisodes => 'This series has no episodes to download yet';
 	@override String historySelectedCount({required int count}) => '${count} selected';
+	@override String favoritesSelectedCount({required int count}) => '${count} selected';
 	@override String reservationsOnlineCount({required int count}) => '${count} online';
 	@override String reservationsUpcomingCount({required int count}) => '${count} to air';
 	@override String get searchSuggestions => 'Suggestions';
@@ -6327,6 +6328,7 @@ extension on TranslationsEn {
 			'hongguo.cardCopyLink' => 'Copy the series link',
 			'hongguo.cardNoEpisodes' => 'This series has no episodes to download yet',
 			'hongguo.historySelectedCount' => ({required int count}) => '${count} selected',
+			'hongguo.favoritesSelectedCount' => ({required int count}) => '${count} selected',
 			'hongguo.reservationsOnlineCount' => ({required int count}) => '${count} online',
 			'hongguo.reservationsUpcomingCount' => ({required int count}) => '${count} to air',
 			'hongguo.searchSuggestions' => 'Suggestions',
@@ -6795,9 +6797,9 @@ extension on TranslationsEn {
 			'music.uiBlurredBackdrop' => 'Blurred backdrop',
 			'music.uiBlurredBackdropDesc' => 'Paint the player page over the playing song\'s cover, blown up and blurred',
 			'music.playerMode' => 'Default player mode',
-			'music.playerModeDesc' => 'How the player page opens: the cover card, or the words alone. The player page switches it any time.',
 			_ => null,
 		} ?? switch (path) {
+			'music.playerModeDesc' => 'How the player page opens: the cover card, or the words alone. The player page switches it any time.',
 			'music.playerModeSwitch' => 'Player mode',
 			'music.playerModeStandard' => 'Standard',
 			'music.playerModeCover' => 'Cover',
@@ -7309,9 +7311,9 @@ extension on TranslationsEn {
 			'music.eqTagBass' => 'Bass / study',
 			'music.eqTagVocal' => 'Live / talk',
 			'music.eqTagLive' => 'Live / gig',
-			'music.eqTagFlat' => 'Untouched',
 			_ => null,
 		} ?? switch (path) {
+			'music.eqTagFlat' => 'Untouched',
 			'music.eqApplyFailed' => 'The engine refused this effect chain — the sound runs unprocessed. Turn effects off and try a smaller chain.',
 			'music.eqFxSection' => 'Enhancement effects',
 			'music.eqFxCostPrefix' => 'Note: ',
@@ -7823,9 +7825,9 @@ extension on TranslationsEn {
 			'recorder.cacheSize' => 'Current recording cache',
 			'recorder.cacheSizeDesc' => 'Total bytes of finished and active files in the managed folder.',
 			'recorder.cacheRefresh' => 'Refresh',
-			'recorder.cacheClear' => 'Clear the recording cache',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.cacheClear' => 'Clear the recording cache',
 			'recorder.cacheClearDesc' => 'Delete every finished take and its danmaku XML; active recordings stay.',
 			'recorder.cacheClearConfirm' => 'Clear all finished recordings?',
 			'recorder.cacheClearConfirmDesc' => 'This deletes finished videos, segments and danmaku files in the managed folder and cannot be undone; active recordings are skipped.',
@@ -8337,9 +8339,9 @@ extension on TranslationsEn {
 			'settings.configPreviewDesc' => 'The current settings as read-only JSON.',
 			'settings.configPreviewCopy' => 'Copy',
 			'settings.configPreviewCopied' => 'Configuration copied',
-			'settings.autoShutdownGroup' => 'Scheduled shutdown',
 			_ => null,
 		} ?? switch (path) {
+			'settings.autoShutdownGroup' => 'Scheduled shutdown',
 			'settings.autoShutdown' => 'Enable scheduled shutdown',
 			'settings.autoShutdownDesc' => 'Quits when the countdown ends.',
 			'settings.autoShutdownDuration' => 'Shutdown countdown',
@@ -8851,9 +8853,9 @@ extension on TranslationsEn {
 			'settings.hardwareDecoderNvdec' => 'nvdec (NVIDIA, zero-copy)',
 			'settings.hardwareDecoderNvdecCopy' => 'nvdec-copy (NVIDIA + copy-back)',
 			'settings.hardwareDecoderVideotoolbox' => 'videotoolbox (Apple, recommended)',
-			'settings.hardwareDecoderVideotoolboxCopy' => 'videotoolbox-copy (Apple + copy-back)',
 			_ => null,
 		} ?? switch (path) {
+			'settings.hardwareDecoderVideotoolboxCopy' => 'videotoolbox-copy (Apple + copy-back)',
 			'settings.hardwareDecoderVaapi' => 'vaapi (Intel/AMD Linux, zero-copy)',
 			'settings.hardwareDecoderVaapiCopy' => 'vaapi-copy (vaapi + copy-back)',
 			'settings.hardwareDecoderVdpau' => 'vdpau (NVIDIA Linux legacy)',
@@ -9365,9 +9367,9 @@ extension on TranslationsEn {
 			'settings.windowsPipFreeAspect' => 'Free compact-window shape',
 			'settings.windowsPipFreeAspectDesc' => 'Squeeze the height or stretch the width freely; off keeps the video shape.',
 			'settings.windowsPipResetPosition' => 'Reset PiP position and size',
-			'settings.windowsPipResetPositionDesc' => 'Forgets the saved size and position.',
 			_ => null,
 		} ?? switch (path) {
+			'settings.windowsPipResetPositionDesc' => 'Forgets the saved size and position.',
 			'settings.windowsPipResetPositionConfirm' => 'Clear the saved PiP position and size?',
 			'settings.windowsPipResetAction' => 'Reset',
 			'settings.windowsPipResetPositionSuccess' => 'Saved PiP position and size cleared',
@@ -9879,9 +9881,9 @@ extension on TranslationsEn {
 			'vod.noResultsTitle' => 'No videos found',
 			'vod.noResultsDescription' => 'Try another keyword.',
 			'vod.retry' => 'Retry',
-			'vod.tabRecommend' => 'Recommended',
 			_ => null,
 		} ?? switch (path) {
+			'vod.tabRecommend' => 'Recommended',
 			'vod.tabPopular' => 'Popular',
 			'vod.tabDynamics' => 'Dynamics',
 			'vod.dynamicsLoginTitle' => 'Sign in to see your dynamics',

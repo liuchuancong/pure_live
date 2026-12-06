@@ -586,7 +586,11 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
         child: SkeletonRows(rows: 6),
       );
     }
-    if (_biliError != null) {
+    // A failure only owns the whole pane when it left nothing to show — a
+    // forced refresh over loaded shelves keeps them on screen and names the
+    // miss in the row below (the discover view's split).
+    final hasShelves = _watchLater.isNotEmpty || _createdFolders.isNotEmpty || _collections.isNotEmpty;
+    if (_biliError != null && !hasShelves) {
       return Center(
         child: DsEmptyState(
           icon: const DsIcon(DsIcons.folderOpen),
@@ -707,7 +711,9 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
       children: [
         // A section that failed names itself here — the empty tile it would
         // otherwise leave reads as "nothing saved", not as a network miss.
-        if (_biliPartial)
+        // A refresh that failed over still-loaded shelves says so in the
+        // same voice.
+        if (_biliError != null && !_biliPartial)
           Padding(
             padding: const EdgeInsets.only(bottom: DsSpace.s8),
             child: Row(

@@ -2903,6 +2903,9 @@ class Translations$hongguo$zh_CN {
 	/// zh-CN: '已选 {count: int} 条'
 	String historySelectedCount({required int count}) => '已选 ${count} 条';
 
+	/// zh-CN: '已选 {count: int} 部'
+	String favoritesSelectedCount({required int count}) => '已选 ${count} 部';
+
 	/// zh-CN: '{count: int} 部在线'
 	String reservationsOnlineCount({required int count}) => '${count} 部在线';
 
@@ -16184,6 +16187,7 @@ extension on Translations {
 			'hongguo.cardCopyLink' => '复制详情页链接',
 			'hongguo.cardNoEpisodes' => '这部剧还没有可下载的剧集',
 			'hongguo.historySelectedCount' => ({required int count}) => '已选 ${count} 条',
+			'hongguo.favoritesSelectedCount' => ({required int count}) => '已选 ${count} 部',
 			'hongguo.reservationsOnlineCount' => ({required int count}) => '${count} 部在线',
 			'hongguo.reservationsUpcomingCount' => ({required int count}) => '${count} 部待播',
 			'hongguo.searchSuggestions' => '搜索建议',
@@ -16652,9 +16656,9 @@ extension on Translations {
 			'music.uiBlurredBackdrop' => '播放页模糊背景',
 			'music.uiBlurredBackdropDesc' => '播放详情页以当前歌曲的封面放大模糊作为背景',
 			'music.playerMode' => '默认播放器模式',
-			'music.playerModeDesc' => '播放页打开时舞台的样子：封面卡片，或只让歌词占满舞台；播放页里可以随时切换。',
 			_ => null,
 		} ?? switch (path) {
+			'music.playerModeDesc' => '播放页打开时舞台的样子：封面卡片，或只让歌词占满舞台；播放页里可以随时切换。',
 			'music.playerModeSwitch' => '播放器模式',
 			'music.playerModeStandard' => '标准',
 			'music.playerModeCover' => '封面',
@@ -17166,9 +17170,9 @@ extension on Translations {
 			'music.eqTagBass' => '重低音 / 书房',
 			'music.eqTagVocal' => '直播 / 访谈',
 			'music.eqTagLive' => '现场 / 演出',
-			'music.eqTagFlat' => '原始响应',
 			_ => null,
 		} ?? switch (path) {
+			'music.eqTagFlat' => '原始响应',
 			'music.eqApplyFailed' => '引擎拒绝了当前音效链——声音未经过处理。请先关闭效果再尝试较小的组合。',
 			'music.eqFxSection' => '增强音效',
 			'music.eqFxCostPrefix' => '注意：',
@@ -17680,9 +17684,9 @@ extension on Translations {
 			'recorder.cacheSize' => '当前录制缓存',
 			'recorder.cacheSizeDesc' => '录制目录中已完成与正在录制的文件总大小。',
 			'recorder.cacheRefresh' => '刷新',
-			'recorder.cacheClear' => '清理录制缓存',
 			_ => null,
 		} ?? switch (path) {
+			'recorder.cacheClear' => '清理录制缓存',
 			'recorder.cacheClearDesc' => '删除全部已完成的录制文件与弹幕 XML，正在录制的保留。',
 			'recorder.cacheClearConfirm' => '清理全部已完成录制？',
 			'recorder.cacheClearConfirmDesc' => '删除目录中已完成的视频、分段与弹幕文件，无法恢复；正在录制的跳过。',
@@ -18194,9 +18198,9 @@ extension on Translations {
 			'settings.configPreviewDesc' => '当前配置的只读 JSON。',
 			'settings.configPreviewCopy' => '复制',
 			'settings.configPreviewCopied' => '配置已复制',
-			'settings.autoShutdownGroup' => '定时关机',
 			_ => null,
 		} ?? switch (path) {
+			'settings.autoShutdownGroup' => '定时关机',
 			'settings.autoShutdown' => '启用定时关机',
 			'settings.autoShutdownDesc' => '倒计时结束自动退出。',
 			'settings.autoShutdownDuration' => '关机倒计时',
@@ -18708,9 +18712,9 @@ extension on Translations {
 			'settings.hardwareDecoderNvdec' => 'nvdec（NVIDIA 直通，低开销）',
 			'settings.hardwareDecoderNvdecCopy' => 'nvdec-copy（NVIDIA + 拷回内存）',
 			'settings.hardwareDecoderVideotoolbox' => 'videotoolbox（Apple 直通，推荐）',
-			'settings.hardwareDecoderVideotoolboxCopy' => 'videotoolbox-copy（Apple + 拷回内存）',
 			_ => null,
 		} ?? switch (path) {
+			'settings.hardwareDecoderVideotoolboxCopy' => 'videotoolbox-copy（Apple + 拷回内存）',
 			'settings.hardwareDecoderVaapi' => 'vaapi（Intel/AMD Linux 直通）',
 			'settings.hardwareDecoderVaapiCopy' => 'vaapi-copy（vaapi + 拷回内存）',
 			'settings.hardwareDecoderVdpau' => 'vdpau（NVIDIA Linux 旧接口）',
@@ -19222,9 +19226,9 @@ extension on Translations {
 			'settings.windowsPipFreeAspect' => '小窗自由比例',
 			'settings.windowsPipFreeAspectDesc' => '可自由压高度或拉宽度；关闭则保持视频形状。',
 			'settings.windowsPipResetPosition' => '重置小窗位置和大小',
-			'settings.windowsPipResetPositionDesc' => '清除记住的尺寸与位置。',
 			_ => null,
 		} ?? switch (path) {
+			'settings.windowsPipResetPositionDesc' => '清除记住的尺寸与位置。',
 			'settings.windowsPipResetPositionConfirm' => '确定要清除已保存的小窗位置和大小吗？',
 			'settings.windowsPipResetAction' => '重置',
 			'settings.windowsPipResetPositionSuccess' => '已清除保存的小窗位置和大小',
@@ -19736,9 +19740,9 @@ extension on Translations {
 			'vod.noResultsTitle' => '没有找到视频',
 			'vod.noResultsDescription' => '换个关键词再试试。',
 			'vod.retry' => '重试',
-			'vod.tabRecommend' => '推荐',
 			_ => null,
 		} ?? switch (path) {
+			'vod.tabRecommend' => '推荐',
 			'vod.tabPopular' => '热门',
 			'vod.tabDynamics' => '动态',
 			'vod.dynamicsLoginTitle' => '登录后查看动态',

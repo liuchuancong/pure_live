@@ -419,9 +419,11 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
         builder: (context, states, _) => Container(
           padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: 5),
           decoration: BoxDecoration(
+            // A remote has no hover: the keyboard's focus lights the tab the
+            // same way (the media bar's lit rule).
             color: active
                 ? OnVideoColors.foreground.withValues(alpha: 0.16)
-                : states.contains(WidgetState.hovered)
+                : states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)
                 ? OnVideoColors.foreground.withValues(alpha: 0.08)
                 : null,
             borderRadius: BorderRadius.circular(14),
@@ -609,8 +611,15 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
                 child: PlayerBarButton(icon: DsIcons.chevronDown, label: t.common.back, onPressed: _leave),
               ),
               if (song != null && full) qualityPill(),
-              if (lyricSourceLabel.isNotEmpty) Flexible(child: lyricPill()),
-              if (drawsCaption) const Expanded(child: WindowDragArea(child: SizedBox(height: 36))) else const Spacer(),
+              // The pill carries the song's name: three quarters of the
+              // stretch is its ceiling, the drag area's filler takes the
+              // rest — an even split clipped the name to half the slack a
+              // half-slack window leaves while an equal blank sat beside it.
+              if (lyricSourceLabel.isNotEmpty) Flexible(flex: 3, child: lyricPill()),
+              if (drawsCaption)
+                const Expanded(child: WindowDragArea(child: SizedBox(height: 36)))
+              else
+                const Spacer(),
               if (song != null)
                 if (full)
                   PlayerGlassPill(
@@ -818,7 +827,9 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
           builder: (context, states, _) => Container(
             padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s8),
             decoration: BoxDecoration(
-              color: states.contains(WidgetState.hovered)
+              // The keyboard's focus lights the row the hover does — a TV
+              // remote has no hover (the media bar's lit rule).
+              color: states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)
                   ? OnVideoColors.foreground.withValues(alpha: 0.12)
                   : OnVideoColors.foreground.withValues(alpha: 0.05),
               borderRadius: BorderRadius.circular(10),
@@ -984,9 +995,11 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
       onPressed: playback.loading ? null : () => unawaited(controller.toggle()),
       semanticLabel: playback.playing ? t.player.pause : t.player.play,
       builder: (context, states, _) => AnimatedScale(
+        // The focus grows with the hover: a remote walking onto the disc
+        // reads the same affordance a pointer gets (the media bar's rule).
         scale: states.contains(WidgetState.pressed)
             ? 0.94
-            : states.contains(WidgetState.hovered)
+            : states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)
             ? 1.06
             : 1.0,
         duration: const Duration(milliseconds: 140),
@@ -1043,8 +1056,16 @@ final class _BiliMusicPlayerPageState extends ConsumerState<BiliMusicPlayerPage>
               builder: (context, menu, _) => DsPressable(
                 onPressed: menu.toggle,
                 semanticLabel: t.bilimusic.rateLabel,
-                builder: (context, _, _) => Padding(
+                builder: (context, states, _) => Container(
                   padding: const EdgeInsets.symmetric(horizontal: DsSpace.s6, vertical: DsSpace.s4),
+                  // The pill answers the pointer and the keyboard the same
+                  // way its neighbour pills do — a remote has no hover.
+                  decoration: BoxDecoration(
+                    color: states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)
+                        ? OnVideoColors.foreground.withValues(alpha: 0.08)
+                        : null,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
                   child: Text(
                     playerRateLabel(playback.rate),
                     style: theme.typography.numeric(

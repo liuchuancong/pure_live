@@ -5,7 +5,7 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/gestures.dart' show PointerScrollEvent;
 import 'package:flutter/material.dart' show Scaffold;
-import 'package:flutter/services.dart' show Clipboard, ClipboardData, LogicalKeyboardKey;
+import 'package:flutter/services.dart' show Clipboard, ClipboardData, KeyDownEvent, LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart' show GoRouterHelper;
@@ -112,6 +112,12 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
 
   PlayerId? _boundPlayer;
   final FocusNode _playFocus = FocusNode(debugLabel: 'hongguo-play');
+
+  /// The open catalogue's stop: while a picker panel is up it holds the
+  /// keyboard, so Escape closes the card and does not fall through to the
+  /// page's own Escape — which would leave the episode with the panel still
+  /// meaning to be closed (the room's player surface rule).
+  final FocusNode _panelFocus = FocusNode(debugLabel: 'hongguo-player-panel');
   StreamSubscription<PlayerTransportState>? _transportSub;
   StreamSubscription<PlayerAdapterEvent>? _eventSub;
   StreamSubscription<GeometryState>? _geometrySub;
@@ -572,6 +578,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
     // after the frame instead.
     Timer.run(_danmakuNotifier.stop);
     _playFocus.dispose();
+    _panelFocus.dispose();
     super.dispose();
   }
 
@@ -1829,11 +1836,21 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
             bottom: false,
             child: CallbackShortcuts(
               bindings: {
-                const SingleActivator(LogicalKeyboardKey.escape): _leave,
+                // Escape talks to the open panel first; the panel layer's own
+                // focus has usually answered already, this is the fall-through
+                // path (the room's picker rule).
+                const SingleActivator(LogicalKeyboardKey.escape): () {
+                  if (_openPanel != null) {
+                    _closePanel();
+                    return;
+                  }
+                  _leave();
+                },
                 if (!tv)
                   const SingleActivator(LogicalKeyboardKey.keyI): () {
-                    // Locked, the figures ride no more than any other chrome.
-                    if (_locked) return;
+                    // Locked, the figures ride no more than any other chrome;
+                    // an open panel holds the keyboard the same way.
+                    if (_locked || _openPanel != null) return;
                     ref.read(playerStatsVisibleProvider.notifier).toggle();
                   },
               },
@@ -1890,13 +1907,21 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
 
     // The lock mutes the keyboard the way the surface mutes the wheel and
     // every gesture: locked, the unlock pill is the whole chrome and nothing
-    // else rides the picture. Escape stays live — leaving is the way out,
-    // not a playback verb (the room page's in-verb gate, on every binding
-    // below but the leave).
+    // else rides the picture. An open panel mutes them the same way — its
+    // layer holds the keyboard and Escape alone talks to it (the room
+    // page's in-verb gate, on every binding below but the leave). Escape
+    // stays live — it closes the panel first, leaves second.
     VoidCallback gated(VoidCallback verb) => () {
-      if (_locked) return;
+      if (_locked || _openPanel != null) return;
       verb();
     };
+    void escape() {
+      if (_openPanel != null) {
+        _closePanel();
+        return;
+      }
+      _leave();
+    }
 
     return _withTrayPlayback(
       PlayerBarTier(
@@ -1924,7 +1949,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
               const SingleActivator(LogicalKeyboardKey.keyI): gated(
                 () => ref.read(playerStatsVisibleProvider.notifier).toggle(),
               ),
-            const SingleActivator(LogicalKeyboardKey.escape): _leave,
+            const SingleActivator(LogicalKeyboardKey.escape): escape,
             // While the bar is down a TV's arrows and OK have nothing to move
             // through, so they raise it; while it is up they stay with focus.
             if (tv && !_controlsVisible) ...{
@@ -2087,6 +2112,11 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
       // rail rides the picture's own edge, drawn for the on-video ink.
       final player = Center(child: _stage(context));
       return SingleChildScrollView(
+        // One reading position across the class crossings and the immersive
+        // rounds: each breakpoint branch is its own scrollable, and a flip is
+        // an unmount — the key carries the offset over (the vod video body's
+        // rule).
+        key: const PageStorageKey('hongguo-play-body'),
         padding: EdgeInsets.fromLTRB(inset, DsSpace.s12, inset, DsSpace.s24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2119,6 +2149,7 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
           child: Stack(
             children: [
               SingleChildScrollView(
+                key: const PageStorageKey('hongguo-play-body'),
                 padding: EdgeInsetsDirectional.fromSTEB(inset, DsSpace.s16, DsSpace.s16, DsSpace.s24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2947,18 +2978,39 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
                     ),
                   ),
                 // The catalogue floats over the bar, above whatever status
-                // pill it carries.
+                // pill it carries. The layer is its own modal: the keyboard
+                // lands on it (Escape puts the card away instead of falling
+                // through to the page's Escape, which would leave the episode
+                // with the panel still meaning to close), and the transparent
+                // fill under the card takes an outside tap — the picture
+                // behind it unchanged, the panel gone with the click (the
+                // room's picker layer rule).
                 if (showBar)
                   if (_openPanel case final panel?)
                     Positioned.fill(
-                      child: PlayerPanelHost(
-                        anchorKey: _panelAnchors[panel]!,
-                        barKey: _barAnchor,
-                        width: _panelWidth(panel),
-                        child: MouseRegion(
-                          onEnter: (_) => _leaveTimer?.cancel(),
-                          onExit: (_) => _leavePanelSoon(),
-                          child: _panel(t, panel),
+                      child: Focus(
+                        focusNode: _panelFocus,
+                        autofocus: true,
+                        onKeyEvent: (node, event) {
+                          if (event is! KeyDownEvent || event.logicalKey != LogicalKeyboardKey.escape) {
+                            return KeyEventResult.ignored;
+                          }
+                          _closePanel();
+                          return KeyEventResult.handled;
+                        },
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: _closePanel,
+                          child: PlayerPanelHost(
+                            anchorKey: _panelAnchors[panel]!,
+                            barKey: _barAnchor,
+                            width: _panelWidth(panel),
+                            child: MouseRegion(
+                              onEnter: (_) => _leaveTimer?.cancel(),
+                              onExit: (_) => _leavePanelSoon(),
+                              child: _panel(t, panel),
+                            ),
+                          ),
                         ),
                       ),
                     ),

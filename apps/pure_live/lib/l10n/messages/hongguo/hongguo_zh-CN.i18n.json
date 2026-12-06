@@ -202,6 +202,7 @@
   "cardCopyLink": "复制详情页链接",
   "cardNoEpisodes": "这部剧还没有可下载的剧集",
   "historySelectedCount": "已选 {count: int} 条",
+  "favoritesSelectedCount": "已选 {count: int} 部",
   "reservationsOnlineCount": "{count: int} 部在线",
   "reservationsUpcomingCount": "{count: int} 部待播",
   "searchSuggestions": "搜索建议",

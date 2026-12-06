@@ -66,6 +66,21 @@ double hongguoSeriesRowExtentOf(BuildContext context) {
   return math.max(kHongguoSeriesRowExtent, scaled);
 }
 
+/// The extra line the board row's marks can wrap into: favorite, like, two
+/// tags, score and today fill one phone-wide line several times over, and a
+/// wrapped badge line inside the base measure overflows the fixed extent —
+/// the room list's own tags height, paid for the same reason.
+const double kHongguoRankRowMarksHeight = DsSpace.s20;
+
+/// The board row's height at the viewer's text scale: the lists' measure
+/// plus the marks line. Every board row pays it whether this one carries
+/// marks or not — a grid holds one extent for all its rows.
+double hongguoRankRowExtentOf(BuildContext context) {
+  const base = kHongguoSeriesRowExtent + kHongguoRankRowMarksHeight;
+  final scaled = MediaQuery.textScalerOf(context).scale(base);
+  return math.max(base, scaled);
+}
+
 /// The poster a list row leads with: as tall as that measure keeps once the
 /// row's own s8 band is off, so an intrinsic row is exactly the tile a grid
 /// gives it, and the two layouts of one feed cannot disagree by a few pixels.

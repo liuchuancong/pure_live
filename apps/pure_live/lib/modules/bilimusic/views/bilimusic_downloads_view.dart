@@ -134,6 +134,7 @@ final class _BiliMusicDownloadsViewState extends ConsumerState<BiliMusicDownload
   Widget build(BuildContext context) {
     final t = context.t;
     final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
     final tasks = ref.watch(biliMusicDownloadsProvider);
     final controller = ref.read(biliMusicDownloadsProvider.notifier);
     final baseDir = '${ref.watch(appPathsProvider).music.path}${Platform.pathSeparator}bilimusic';
@@ -287,9 +288,14 @@ final class _BiliMusicDownloadsViewState extends ConsumerState<BiliMusicDownload
                         child: SizedBox(
                           width: 40,
                           height: 40,
-                          child: Image(
+                          // The signed CDN URL expires like any other cover's:
+                          // a dead answer is a quiet control tile, not an
+                          // error every row paints (the song row's fallback).
+                          child: DsImage(
                             image: cachedImage(task.song.cover, policy: ImageCachePolicies.videoCover),
-                            fit: BoxFit.cover,
+                            width: 40,
+                            height: 40,
+                            fallback: ColoredBox(color: colors.control),
                           ),
                         ),
                       ),

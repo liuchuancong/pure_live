@@ -29,6 +29,9 @@ import 'package:pure_live/app/providers/theme/text_scale_provider.dart' show tex
 import 'package:pure_live/features/account/douyu_cookie_saved_at.dart' show douyuCookieSavedAtProvider;
 import 'package:pure_live/features/backup/backup.dart';
 import 'package:pure_live/features/settings/settings.dart';
+import 'package:pure_live/modules/bilimusic/controller/bilimusic_eq.dart' show biliMusicEqProvider;
+import 'package:pure_live/modules/bilimusic/controller/bilimusic_library.dart' show biliMusicLibraryProvider;
+import 'package:pure_live/modules/bilimusic/controller/bilimusic_settings.dart' show biliMusicSettingsProvider;
 import 'package:pure_live/modules/hongguo/controller/hongguo_card_settings.dart' show hongguoCardSettingsProvider;
 import 'package:pure_live/modules/hongguo/hongguo.dart';
 import 'package:pure_live/modules/huya/controller/huya_video.dart'
@@ -218,6 +221,15 @@ final List<ProviderOrFamily> kSettingsProviders = [
   huyaFollowedUploadersProvider,
   huyaSearchHistoryProvider,
   huyaVideoColumnWidthProvider,
+  // The BiliMusic station's plain pref readers: its settings, sound-effect
+  // chain and library each read their key once in build(), so a restore or
+  // another window's write needs this rebuild (each also watches its own key,
+  // the iptv browse switches' rule). The station's playback controller and
+  // its download queue stay out — the reasons live on the gate's exemption
+  // list.
+  biliMusicSettingsProvider,
+  biliMusicEqProvider,
+  biliMusicLibraryProvider,
   musicLibraryMutationSinkProvider,
   searchProvider,
   vodAppSessionProvider,

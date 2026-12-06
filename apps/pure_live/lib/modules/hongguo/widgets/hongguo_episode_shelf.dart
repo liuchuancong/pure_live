@@ -137,6 +137,14 @@ final class _HongguoEpisodeShelfState extends ConsumerState<HongguoEpisodeShelf>
       context: context,
       builder: (dialogContext) {
         final t = dialogContext.t;
+        // A number off the shelf keeps the dialog up — the viewer typed a
+        // thing and gets to correct it; Cancel alone is the way out, and a
+        // silent close on Confirm would read as broken.
+        void accept() {
+          final position = parse();
+          if (position != null) Navigator.of(dialogContext).pop(position);
+        }
+
         return AppDialog(
           title: Text(t.hongguo.episodesJump),
           description: DsTextField(
@@ -146,7 +154,7 @@ final class _HongguoEpisodeShelfState extends ConsumerState<HongguoEpisodeShelf>
             placeholder: '1–${episodes.length}',
             semanticLabel: t.hongguo.episodesJump,
             onChanged: (value) => typed = value,
-            onSubmitted: (_) => Navigator.of(dialogContext).pop(parse()),
+            onSubmitted: (_) => accept(),
           ),
           actions: [
             DsButton(
@@ -154,7 +162,7 @@ final class _HongguoEpisodeShelfState extends ConsumerState<HongguoEpisodeShelf>
               onPressed: () => Navigator.of(dialogContext).pop(),
               child: Text(t.common.cancel),
             ),
-            DsButton(onPressed: () => Navigator.of(dialogContext).pop(parse()), child: Text(t.common.confirm)),
+            DsButton(onPressed: accept, child: Text(t.common.confirm)),
           ],
         );
       },

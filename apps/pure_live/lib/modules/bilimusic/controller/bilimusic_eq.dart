@@ -1,4 +1,4 @@
-import 'dart:async' show Timer, unawaited;
+import 'dart:async' show StreamSubscription, Timer, unawaited;
 import 'dart:convert' show jsonDecode, jsonEncode;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,23 +27,61 @@ final class BiliMusicEqController extends Notifier<MusicEqConfig> {
   /// the trailing drag's whole save.
   MusicEqConfig? _lastConfig;
 
+  StreamSubscription<Set<String>>? _subscription;
+  Timer? _reload;
+
+  /// The store text the current state was read from. The watch's reload
+  /// answers only when the text differs, so the controller's own trailing
+  /// save — which lands the exact JSON it encoded — never churns the state
+  /// (the iptv browse switches' rule).
+  String? _rawSeen;
+
   @override
   MusicEqConfig build() {
+    _subscription = StoragePrefs.watch().listen(
+      (keys) {
+        if (!keys.contains(kBiliMusicEqKey)) return;
+        _reload?.cancel();
+        _reload = Timer(const Duration(milliseconds: 800), () {
+          if (!ref.mounted) return;
+          final raw = StoragePrefs.getString(kBiliMusicEqKey);
+          if (raw == _rawSeen) return;
+          _rawSeen = raw;
+          // The reload re-hydrates the flush anchor too: a restored curve
+          // must not be stamped back over by this controller's dispose save.
+          final parsed = _decode(raw);
+          _lastConfig = parsed;
+          state = parsed;
+        });
+      },
+      onError: (Object _) {
+        // A watch stream that dies leaves the curve on its last read; the
+        // next drag writes through either way.
+      },
+    );
     ref.onDispose(() {
+      unawaited(_subscription?.cancel() ?? Future<void>.value());
+      _reload?.cancel();
       final timer = _saveDebounce;
       _saveDebounce = null;
       timer?.cancel();
       unawaited(_save());
     });
+    final raw = StoragePrefs.getString(kBiliMusicEqKey);
+    _rawSeen = raw;
+    final parsed = _decode(raw);
+    _lastConfig = parsed;
+    return parsed;
+  }
+
+  /// The stored text as a configuration; an absent or unreadable entry is
+  /// the default flat curve.
+  static MusicEqConfig _decode(String? raw) {
+    if (raw == null || raw.isEmpty) return kMusicEqPresets.last.enabledFlat;
     try {
-      final raw = StoragePrefs.getString(kBiliMusicEqKey);
-      if (raw == null || raw.isEmpty) return kMusicEqPresets.last.enabledFlat;
-      final parsed = MusicEqConfig.fromJson(jsonDecode(raw));
-      _lastConfig = parsed ?? kMusicEqPresets.last.enabledFlat;
-      return _lastConfig!;
+      return MusicEqConfig.fromJson(jsonDecode(raw)) ?? kMusicEqPresets.last.enabledFlat;
     } on Object {
-      _lastConfig = kMusicEqPresets.last.enabledFlat;
-      return _lastConfig!;
+      return kMusicEqPresets.last.enabledFlat;
     }
   }
 
@@ -94,8 +132,10 @@ final class BiliMusicEqController extends Notifier<MusicEqConfig> {
   Future<void> _save() async {
     final config = _lastConfig;
     if (config == null) return;
+    final json = jsonEncode(config.toJson());
     try {
-      await StoragePrefs.setString(kBiliMusicEqKey, jsonEncode(config.toJson()));
+      await StoragePrefs.setString(kBiliMusicEqKey, json);
+      _rawSeen = json;
     } on Object {
       // A preference; a closed store loses it.
     }

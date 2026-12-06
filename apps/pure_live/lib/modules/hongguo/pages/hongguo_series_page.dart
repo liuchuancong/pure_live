@@ -688,9 +688,14 @@ void _openRelated(BuildContext context, HongguoSeries series) {
 extension _ReserveAction on _RelatedSectionState {
   Future<void> _reserve(BuildContext context, HongguoCredentials credentials, HongguoRelatedWork work) async {
     final t = context.t;
+    // Captured before the await: the page can close while the reserve is in
+    // flight, and a read on the dead ref would throw inside this try — the
+    // reserve would land while the shelf refresh and the toast silently
+    // didn't (the like/follow paths' rule).
+    final reservations = ref.read(hongguoReservationsProvider.notifier);
     try {
       await ref.read(hongguoRelatedClientProvider).reserve(credentials, work);
-      unawaited(ref.read(hongguoReservationsProvider.notifier).refresh());
+      unawaited(reservations.refresh());
       if (!mounted) return;
       showDsToast(context: this.context, title: t.hongguo.reserved);
     } on Object {

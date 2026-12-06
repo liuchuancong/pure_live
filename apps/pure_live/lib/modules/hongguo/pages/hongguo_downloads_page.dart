@@ -613,6 +613,9 @@ final class _HongguoDownloadsPageState extends ConsumerState<HongguoDownloadsPag
   Widget _cards(List<HongguoDownloadItem> shown, Map<String, bool> missing) {
     final groups = _hongguoDownloadGroups(shown);
     return ListView.builder(
+      // A nav item's page rebuilds from nothing on each crossing; the key
+      // carries the reading position over, the music queue's rule.
+      key: const PageStorageKey('hongguo-downloads'),
       padding: EdgeInsets.only(left: _inset, right: _inset, bottom: DsSpace.s16 + MediaQuery.paddingOf(context).bottom),
       itemCount: groups.length,
       itemBuilder: (context, index) {
