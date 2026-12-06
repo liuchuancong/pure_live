@@ -89,8 +89,10 @@ class _IptvChannelHoverPreviewState extends State<IptvChannelHoverPreview> {
 /// The floating window's inside: the channel's own stream, played muted on
 /// the app's preview kernel for as long as this widget is mounted. The
 /// playlist line's addresses play directly — no plan to resolve — so the
-/// lines travel together and the sweep walks them on a dead one, exactly as
-/// the channel's own player does.
+/// lines travel together and the sweep walks them on a dead one. The engine
+/// hunt stays off, though (the play request's own note below): the glance
+/// takes the first address or ends, where the channel's page would keep
+/// walking.
 final class IptvChannelPreviewVideo extends ConsumerStatefulWidget {
   /// Plays [channel] muted.
   const IptvChannelPreviewVideo({required this.channel, super.key});

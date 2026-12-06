@@ -305,7 +305,7 @@ final class _IptvPlayPageState extends ConsumerState<IptvPlayPage> with RouteAwa
 
   /// Whether this channel was ever on air: the auto-reconnect only revives
   /// a stream that played — a channel that never opened has a dead address,
-  /// and retrying it five times only delays the error.
+  /// and riding out the ladder's eight rounds only delays the error.
   bool _hadPlayed = false;
 
   /// Watchdog for live IPTV streams stuck buffering on a half-open TCP socket.
@@ -3819,87 +3819,98 @@ final class _IptvCapsule extends StatelessWidget {
         ? t.iptv.playerOpening
         : [if (showNumber && channel!.number != null) '${channel!.number}', channel!.entry.name].join(' · ');
     return LayoutBuilder(
-      builder: (context, constraints) => Padding(
-        padding: EdgeInsets.only(top: AdaptiveLayoutScope.of(context).area.size.width < LiveWindow.toolbar ? 52 : 0),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: PlayerGlassPill(
-            // A moderate corner, not the capsule arc: the facts line under the
-            // name runs wide, and the pill's own round used to cut its words.
-            radius: 10,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s4, DsSpace.s3, DsSpace.s4, DsSpace.s3),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: DsSpace.s4,
-                children: [
-                  if (onBack != null)
-                    PlayerBarButton(label: t.common.back, icon: DsIcons.chevronLeft, onPressed: onBack),
-                  Flexible(
-                    child: DsPressable(
-                      semanticLabel: t.iptv.zapperOpen,
-                      onPressed: onOpenZapper,
-                      builder: (context, states, _) => Container(
-                        padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s6, vertical: DsSpace.s3),
-                        decoration: DsBoxDecoration(
-                          color: states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)
-                              ? OnVideoColors.inkHover
-                              : null,
-                          borderRadius: BorderRadius.circular(theme.radii.control(theme.sizes.sm)),
-                        ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 2,
-                          children: [
-                            Text(
-                              name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.typography.caption.copyWith(
-                                color: OnVideoColors.foreground,
-                                fontWeight: FontWeight.w600,
+      builder: (context, constraints) {
+        // The name's room: the top-right tool pill (record, the frame's
+        // copy, the cast, the more door) shares this row on a narrow stage,
+        // so the cap folds below 420 by that pill's own extent — the pip
+        // chrome's measured nameMax rule. A plain 420 would run a long
+        // channel name under the pill's touch targets on a phone-width
+        // stage.
+        final compactStage = AdaptiveLayoutScope.of(context).area.size.width < LiveWindow.toolbar;
+        final reserve = compactStage ? 200.0 : 0.0;
+        final cap = (constraints.maxWidth - reserve).clamp(0, 420.0).toDouble();
+        return Padding(
+          padding: EdgeInsets.only(top: compactStage ? 52 : 0),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: cap),
+            child: PlayerGlassPill(
+              // A moderate corner, not the capsule arc: the facts line under the
+              // name runs wide, and the pill's own round used to cut its words.
+              radius: 10,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(DsSpace.s4, DsSpace.s3, DsSpace.s4, DsSpace.s3),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: DsSpace.s4,
+                  children: [
+                    if (onBack != null)
+                      PlayerBarButton(label: t.common.back, icon: DsIcons.chevronLeft, onPressed: onBack),
+                    Flexible(
+                      child: DsPressable(
+                        semanticLabel: t.iptv.zapperOpen,
+                        onPressed: onOpenZapper,
+                        builder: (context, states, _) => Container(
+                          padding: const EdgeInsetsDirectional.symmetric(horizontal: DsSpace.s6, vertical: DsSpace.s3),
+                          decoration: DsBoxDecoration(
+                            color: states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)
+                                ? OnVideoColors.inkHover
+                                : null,
+                            borderRadius: BorderRadius.circular(theme.radii.control(theme.sizes.sm)),
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 2,
+                            children: [
+                              Text(
+                                name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.typography.caption.copyWith(
+                                  color: OnVideoColors.foreground,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
-                            ),
-                            if (subtitle case final sub?)
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                spacing: DsSpace.s6,
-                                children: [
-                                  _HeaderStatusBadge(label: sub.badge, accent: sub.accent),
-                                  Flexible(
-                                    child: Text(
-                                      sub.text,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.typography.overline.copyWith(color: OnVideoColors.inkMuted),
+                              if (subtitle case final sub?)
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  spacing: DsSpace.s6,
+                                  children: [
+                                    _HeaderStatusBadge(label: sub.badge, accent: sub.accent),
+                                    Flexible(
+                                      child: Text(
+                                        sub.text,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.typography.overline.copyWith(color: OnVideoColors.inkMuted),
+                                      ),
                                     ),
-                                  ),
-                                ],
-                              ),
-                          ],
+                                  ],
+                                ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  if (onToggleFavourite != null)
-                    PlayerBarButton(
-                      label: favourite ? t.iptv.unfavouriteAction : t.iptv.favouriteAction,
-                      // The live room's follow pair: a plain heart-plus when
-                      // the channel is not the viewer's, the heart solid and
-                      // red once it is — a state the ink alone never said.
-                      icon: favourite ? DsIcons.heart : DsIcons.heartPlus,
-                      selected: favourite,
-                      selectedColor: OnVideoColors.signal,
-                      selectedFill: favourite,
-                      onPressed: onToggleFavourite,
-                    ),
-                ],
+                    if (onToggleFavourite != null)
+                      PlayerBarButton(
+                        label: favourite ? t.iptv.unfavouriteAction : t.iptv.favouriteAction,
+                        // The live room's follow pair: a plain heart-plus when
+                        // the channel is not the viewer's, the heart solid and
+                        // red once it is — a state the ink alone never said.
+                        icon: favourite ? DsIcons.heart : DsIcons.heartPlus,
+                        selected: favourite,
+                        selectedColor: OnVideoColors.signal,
+                        selectedFill: favourite,
+                        onPressed: onToggleFavourite,
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

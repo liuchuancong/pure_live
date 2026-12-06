@@ -127,7 +127,12 @@ final class _IptvGuidePanelState extends ConsumerState<IptvGuidePanel> {
     final schedule =
         library?.schedule(widget.channel, from: _day, span: nextDay.difference(_day)) ?? const <EpgProgramme>[];
     final Widget scheduleBody;
-    if (library != null && library.guideKeyFor(widget.channel) == null) {
+    if (library == null) {
+      // A still-opening library is not an empty guide: the honest word here
+      // is the wait, or a deep-link open would read 「暂无节目单」 for a
+      // beat before the real rows land (the recent page's null-value rule).
+      scheduleBody = const Center(child: DsSpinner());
+    } else if (library.guideKeyFor(widget.channel) == null) {
       scheduleBody = Center(
         child: DsEmptyState(icon: const DsIcon(DsIcons.calendarDays), title: Text(t.iptv.noGuide)),
       );

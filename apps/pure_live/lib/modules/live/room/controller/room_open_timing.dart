@@ -45,9 +45,10 @@ const Duration kSlowEntryBudget = Duration(seconds: 3);
 /// The marks follow the reference's `StartupMarks` and `PlaybackTiming`
 /// (`live_player/lib/src/timing.dart`): a stage is marked once and the first
 /// call wins, every segment runs from the last mark reached before it, and an
-/// entry the viewer left before its picture arrived reports nothing — the
-/// timing of an abandoned open would blame a stage that was never waiting for
-/// anyone. Neither the log line nor the page names an address or a header.
+/// entry the viewer left before its picture arrived reports nothing below the
+/// slow-entry budget — past it the walk-away is the only witness, so the
+/// entry reports as `abandoned` (the budget's own note). Neither the log line
+/// nor the page names an address or a header.
 final class RoomOpenTiming {
   /// Starts the clock for an entry into [roomId] on [site]; [now] is the time
   /// source, replaced only by a test that wants fixed numbers.

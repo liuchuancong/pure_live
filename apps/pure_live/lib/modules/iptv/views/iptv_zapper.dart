@@ -246,7 +246,12 @@ final class _IptvZapperState extends ConsumerState<IptvZapper> {
     final library = ref.watch(iptvLibraryProvider).value;
     final reminders = ref.watch(iptvRemindersProvider);
     final browse = ref.watch(iptvBrowseSettingsProvider);
-    if (library == null) return const SizedBox.shrink();
+    if (library == null) {
+      // A still-opening library is a wait, not a blank sheet: the panel's
+      // own empties speak the loaded-and-empty cases (the guide panel's
+      // gate); a deep-link zap landing here would otherwise read dead.
+      return const Center(child: DsSpinner());
+    }
     final now = DateTime.now();
     final groups = _groupsOf(library);
     final groupIndex = groups.isEmpty ? 0 : _groupIndex.clamp(0, groups.length - 1);

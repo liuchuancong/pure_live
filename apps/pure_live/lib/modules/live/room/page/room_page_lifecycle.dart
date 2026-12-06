@@ -117,7 +117,16 @@ extension _RoomPageLifecycle on _RoomPageState {
   void _syncScreenWake(bool hold) {
     if (hold == _screenHeld) return;
     _screenHeld = hold;
-    unawaited((hold ? _screenAwake.enable() : _screenAwake.disable()).catchError((Object _) {}));
+    unawaited(
+      // A refused hold is a display that sleeps early — annoying, not
+      // breaking; the log names it because nothing else will (the
+      // repository's must-name-the-refuser rule).
+      (hold ? _screenAwake.enable() : _screenAwake.disable()).catchError((Object error) {
+        appLog
+            .forCategory('room.player')
+            .warning('wake lock ${hold ? 'hold' : 'release'} refused', fields: {'error': '$error'});
+      }),
+    );
   }
 
   /// The PiP window went away: pause only when the room would otherwise keep

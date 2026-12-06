@@ -2,6 +2,7 @@ import 'package:desen_ui/desen_ui.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:live_sites/live_sites.dart';
+import 'package:pure_live/app/logging/app_log.dart' show appLog;
 import 'package:pure_live/l10n/translations.dart';
 
 import 'package:pure_live/modules/live/favorites/data/follow_repository.dart' show followsProvider;
@@ -42,8 +43,10 @@ Future<void> toggleRoomFollow(BuildContext context, WidgetRef ref) async {
   var ok = false;
   try {
     ok = await notifier.toggleFollow();
-  } on Object {
-    // The false above speaks the failure.
+  } on Object catch (error) {
+    // The false above speaks the failure to the viewer; the log names the
+    // refused write for whoever diagnoses it (the recording toggles' shape).
+    appLog.forCategory('follows').warning('follow toggle threw', fields: {'room': key, 'error': '$error'});
   }
   // A store that never opened no-ops without an exception: its false speaks
   // with the same word a refused write raises (the card menu's toggle).

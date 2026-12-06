@@ -571,9 +571,17 @@ final class _StepStrip extends StatelessWidget {
                       ),
               ),
             ),
-            Text(
-              label,
-              style: theme.typography.caption.copyWith(color: index == current ? colors.text : colors.textMuted),
+            // Flexible, not bare: the strip rides the header's actions row
+            // beside the segmented control, and a wide locale's step words
+            // would stripe the row where the page header's own title yields
+            // (the page_header title's rule).
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.typography.caption.copyWith(color: index == current ? colors.text : colors.textMuted),
+              ),
             ),
           ],
         ],

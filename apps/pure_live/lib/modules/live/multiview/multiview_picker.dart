@@ -983,16 +983,25 @@ final class _PickerRoomCard extends StatelessWidget {
                     Row(
                       spacing: DsSpace.s4,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                          decoration: BoxDecoration(
-                            color: colors.surface,
-                            borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: colors.border),
-                          ),
-                          child: Text(
-                            platformLabel,
-                            style: theme.typography.overline.copyWith(color: colors.textMuted),
+                        // Flexed, not bare: the chip is the row's one
+                        // intrinsic-width child left when both neighbours
+                        // yield, and a wide localized short name would
+                        // stripe the card line (the wall's _titleTag cap
+                        // rule).
+                        Flexible(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                            decoration: BoxDecoration(
+                              color: colors.surface,
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(color: colors.border),
+                            ),
+                            child: Text(
+                              platformLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.typography.overline.copyWith(color: colors.textMuted),
+                            ),
                           ),
                         ),
                         if (anchor.isNotEmpty && anchor != title)
@@ -1005,10 +1014,14 @@ final class _PickerRoomCard extends StatelessWidget {
                             ),
                           ),
                         if (viewers != null && viewers > 0 && isLive)
-                          Text(
-                            _formatViewers(viewers),
-                            style: theme.typography.numeric(
-                              theme.typography.overline.copyWith(color: colors.textSubtle),
+                          Flexible(
+                            child: Text(
+                              _formatViewers(viewers),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.typography.numeric(
+                                theme.typography.overline.copyWith(color: colors.textSubtle),
+                              ),
                             ),
                           ),
                       ],

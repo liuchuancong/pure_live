@@ -286,6 +286,12 @@
      正是为此持 `acquireRecordingClaim`，预约路径没有。
    - 未自动修改的原因：修法是给预约路径接 claim 探针或带 `expectedStartedAt` 的守卫写，
      属跨窗口写协议/数据一致性裁决，按规只记录不自动修改。留人工决策后再动。
+   - **补记（2026-12-07 轮次 C 第十六循环第二执行器）**：同族相邻面两处——recorder_page
+     `onDeleted` 预览删除的 waiting/failed 臂（:1136-1140，`tasks.add(row.copyWith(...))`
+     整行替换、无 startedAt 守卫，其旁 stopped 臂用 `setStopped` 带 `expectedStartedAt`；
+     行读自回调入口、窗口已是读→put 最窄窗）与 room_record_tab `toggleRoomAutoRecord`
+     的 armed 写（:884，同属 add 整行替换）。同类同裁决：根因是 `add` 原语本身无守卫写，
+     接守卫属写协议设计，维持只记录。
 
 ## 2026-12-06 轮次 C（第十循环）：recorder 两条（存疑，只记录）
 

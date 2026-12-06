@@ -74,19 +74,15 @@ PreferredSizeWidget _roomAppBar(
       if (!compact) ...[
         const _SwitchRoomButton(),
         const _ShareButton(),
-        DsTooltip(
-          // The button already speaks its own label; the tip is for the
-          // pointer, not a second thing to hear.
-          excludeFromSemantics: true,
-          message: t.room.detailsHint,
-          side: DsSide.bottom,
-          child: ChromeIconButton(
-            icon: DsIcons.badgeInfo,
-            semanticLabel: t.room.detailsHint,
-            tooltip: t.room.detailsHint,
-            size: 36,
-            onPressed: () => unawaited(showRoomDetails(context)),
-          ),
+        // No outer tooltip (the leading back button's rule): the button
+        // carries its own on the same side, and a second wrapper would pop
+        // two overlays for one word.
+        ChromeIconButton(
+          icon: DsIcons.badgeInfo,
+          semanticLabel: t.room.detailsHint,
+          tooltip: t.room.detailsHint,
+          size: 36,
+          onPressed: () => unawaited(showRoomDetails(context)),
         ),
         const ThemeModeToggle(size: 36),
         const _ChatColumnToggle(),
@@ -243,19 +239,15 @@ final class _SwitchRoomButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
     final detail = ref.watch(roomProvider.select((room) => room.room));
-    return DsTooltip(
-      // The button already speaks its own label; the tip is for the
-      // pointer, not a second thing to hear.
-      excludeFromSemantics: true,
-      message: t.room.switchRoom,
-      side: DsSide.bottom,
-      child: ChromeIconButton(
-        icon: DsIcons.arrowLeftRight,
-        semanticLabel: t.room.switchRoom,
-        tooltip: t.room.switchRoom,
-        size: 36,
-        onPressed: detail == null ? null : () => unawaited(openRoomSwitcher(context, ref, current: detail)),
-      ),
+    // No outer tooltip (the leading back button's rule): the button carries
+    // its own on the same side, and a second wrapper would pop two overlays
+    // for one word.
+    return ChromeIconButton(
+      icon: DsIcons.arrowLeftRight,
+      semanticLabel: t.room.switchRoom,
+      tooltip: t.room.switchRoom,
+      size: 36,
+      onPressed: detail == null ? null : () => unawaited(openRoomSwitcher(context, ref, current: detail)),
     );
   }
 }
@@ -268,19 +260,15 @@ final class _ShareButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
     final detail = ref.watch(roomProvider.select((room) => room.room));
-    return DsTooltip(
-      // The button already speaks its own label; the tip is for the
-      // pointer, not a second thing to hear.
-      excludeFromSemantics: true,
-      message: t.room.share,
-      side: DsSide.bottom,
-      child: ChromeIconButton(
-        icon: DsIcons.share2,
-        semanticLabel: t.room.share,
-        tooltip: t.room.share,
-        size: 36,
-        onPressed: detail == null ? null : () => unawaited(shareRoom(context, detail)),
-      ),
+    // No outer tooltip (the leading back button's rule): the button carries
+    // its own on the same side, and a second wrapper would pop two overlays
+    // for one word.
+    return ChromeIconButton(
+      icon: DsIcons.share2,
+      semanticLabel: t.room.share,
+      tooltip: t.room.share,
+      size: 36,
+      onPressed: detail == null ? null : () => unawaited(shareRoom(context, detail)),
     );
   }
 }

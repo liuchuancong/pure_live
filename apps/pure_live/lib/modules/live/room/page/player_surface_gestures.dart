@@ -131,13 +131,11 @@ extension _PlayerSurfacePictureGestures on _PlayerSurfaceState {
     });
   }
 
-  /// A vertical drag takes the volume from where it is: up is louder, the
-  /// whole picture is the track (no brightness half to confuse the pinch).
-  /// A vertical drag on the picture: the right half is the volume, the left half
-  /// the screen's brightness — the arrangement every video surface the viewer
-  /// already knows uses. The brightness half exists only where the display will
-  /// take the write; elsewhere the whole picture is the volume, so no half is
-  /// ever a gesture that does nothing.
+  /// A vertical drag on the picture: the right half is the volume, the left
+  /// half the screen's brightness — the arrangement every video surface the
+  /// viewer already knows uses. The brightness half exists only where the
+  /// display will take the write; elsewhere the whole picture is the volume,
+  /// so no half is ever a gesture that does nothing.
   void _beginPictureDrag(double dx, double width) {
     _dragIsBrightness = _brightnessWritable == true && dx < width / 2;
     if (_dragIsBrightness) {
@@ -160,7 +158,13 @@ extension _PlayerSurfacePictureGestures on _PlayerSurfaceState {
       if (next.round() != _brightness) {
         _brightness = next.round();
         unawaited(
-          _screenBrightness.setBrightness(_brightness, scope: _brightnessScope).catchError((Object _) => _brightness),
+          // A refused write keeps the drag's own value as the truth the Hud
+          // already showed; the log names the display that would not take
+          // it (the wake lock's rule below).
+          _screenBrightness.setBrightness(_brightness, scope: _brightnessScope).catchError((Object error) {
+            appLog.forCategory('room.player').warning('brightness write refused', fields: {'error': '$error'});
+            return _brightness;
+          }),
         );
       }
       return;

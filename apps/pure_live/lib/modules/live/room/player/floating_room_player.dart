@@ -266,6 +266,12 @@ final class _FloatingRoomPlayerViewState extends ConsumerState<FloatingRoomPlaye
     ref.listen(floatingWindowSettingsProvider.select((value) => value.size), (previous, next) {
       if (previous != next && mounted) setState(() => _width = null);
     });
+    // The chrome's visibility rule reads `controlsAutoHideSeconds` too: a
+    // flip while the window is open must rebuild it, not wait for an
+    // unrelated setState (the playing listen's rule above).
+    ref.listen(playbackSettingsProvider.select((value) => value.controlsAutoHideSeconds), (previous, next) {
+      if (previous != next && mounted) setState(() {});
+    });
     if (handle == null || liveRoom == null) return const SizedBox.shrink();
 
     // In the Android window the viewport *is* the small window: the player

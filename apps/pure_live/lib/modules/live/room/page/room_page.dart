@@ -543,6 +543,11 @@ final class _RoomPageState extends ConsumerState<RoomPage> with WidgetsBindingOb
     // close already emptied the state) still reads as `canShow` through its
     // leftover overlay entry, and a show() against that would return true
     // over an empty shell while the room behind the pages plays on.
+    // Order matters: `_floatsOnDispose` runs first because its own try wraps
+    // the defunct-`ref` reads — the bare `ref.read` at the end of this chain
+    // is only reached when that guard already proved the reads alive, and
+    // reordering the chain would put a throwing read in dispose (the
+    // should-float helper's own note above).
     if (isCurrentOwner && _floatsOnDispose && FloatingRoomPlayer.canShow && ref.read(roomProvider).handle != null) {
       // The room controller outlives this page; the overlay takes over its
       // handle until the viewer closes or re-enters the room. A handoff

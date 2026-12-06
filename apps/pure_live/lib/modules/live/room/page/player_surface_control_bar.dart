@@ -252,8 +252,9 @@ final class _ControlBarState extends ConsumerState<_ControlBar> {
           // The picture-in-picture verb lives at the picture's top-right tool
           // cluster; the bar keeps the transport, the catalogues and the two
           // fullscreen halves it shares a corner with — the transport with
-          // its tail on one line, the catalogues folding below when the
-          // strip runs out.
+          // its tail on one line, and overflow catalogues giving way to the
+          // more container (the room bar plan's budget; the row never
+          // folds).
           return PlayerBarRows(
             // Never folds: the catalogues above already fit this line.
             foldWidth: 0,

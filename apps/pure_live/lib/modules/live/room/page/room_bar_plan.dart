@@ -209,7 +209,10 @@ final class RoomPipBarPlan {
     required this.volumeSlider,
   });
 
-  /// Play and pause.
+  /// Play and pause. Informational today: the compact chrome draws the
+  /// transport unconditionally (a window narrower than one pill cannot
+  /// happen at the desktop PiP minimums) — the field keeps the budget
+  /// honest for the day a host gates on it.
   final bool play;
 
   /// The mute pill.
