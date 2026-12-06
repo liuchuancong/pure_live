@@ -782,6 +782,7 @@ final class _FollowButton extends StatelessWidget {
   Widget build(BuildContext context) => DsTooltip(
     // Hover-reveal over the cover: without the tip, a desktop pointer has
     // no way to learn what the press does.
+    excludeFromSemantics: true,
     message: context.t.favorites.unfollow,
     child: _CornerButton(
       icon: DsIcons.heart,
@@ -807,6 +808,7 @@ final class _RemoveButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DsTooltip(
+    excludeFromSemantics: true,
     message: semanticLabel,
     child: _CornerButton(
       icon: DsIcons.x,

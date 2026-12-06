@@ -80,13 +80,25 @@ final class AreaFollowRepository {
     return true;
   }
 
-  LiveArea _areaOf(Map<String, Object?> json) => LiveArea.normalized(
-    platform: json['platform'] as String? ?? '',
-    areaId: json['areaId'] as String? ?? '',
-    areaName: json['areaName'] as String? ?? '',
-    parentAreaName: json['parentAreaName'] as String?,
-    iconUrl: json['iconUrl'] as String?,
-  );
+  LiveArea _areaOf(Map<String, Object?> json) {
+    final area = LiveArea.normalized(
+      platform: json['platform'] as String? ?? '',
+      areaId: json['areaId'] as String? ?? '',
+      areaName: json['areaName'] as String? ?? '',
+      parentAreaName: json['parentAreaName'] as String?,
+      iconUrl: json['iconUrl'] as String?,
+    );
+    // The other half of the hand edit and half-written import above: a row
+    // missing an identity field raises no cast to catch, and normalizing
+    // cannot conjure the name back — left alone it renders as an unnamed
+    // card (its key just ':') that opens an empty rooms page. The list's
+    // row-level skip turns this throw into the same "cannot show it"
+    // answer a mistyped field already gets.
+    if (area.platform.isEmpty || area.areaId.isEmpty || area.areaName.isEmpty) {
+      throw ArgumentError.value(json, 'row', 'missing an identity field');
+    }
+    return area;
+  }
 
   Map<String, Object?> _mapOf(LiveArea area) => {
     'platform': area.platform,

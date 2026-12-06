@@ -80,8 +80,16 @@ final class _RoomSearchPickerPanelState extends ConsumerState<_RoomSearchPickerP
       // popular inline search's: the viewer's remembered tab on the search
       // page must not leave this panel searching anchors or areas — a feed
       // of rooms that can never fill.
-      _asked = widget.query.trim();
-      unawaited(ref.read(searchProvider.notifier).search(widget.query, target: LiveSearchTarget.rooms));
+      // An empty handoff (the recorder's "add rooms" button) has no ask to
+      // send: `search('')` is the controller's clear-everything, which
+      // would wipe the shared surface's hits and paint "no results" over
+      // an ask that never ran (the submit's gate). The word stays unasked
+      // — the skeleton holds until the viewer submits one.
+      final word = widget.query.trim();
+      _asked = word.isEmpty ? null : word;
+      if (word.isNotEmpty) {
+        unawaited(ref.read(searchProvider.notifier).search(widget.query, target: LiveSearchTarget.rooms));
+      }
     });
   }
 

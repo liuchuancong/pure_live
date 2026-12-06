@@ -801,6 +801,7 @@ final class _Header extends ConsumerWidget {
             if (!narrow) ...[
               const LayoutToggle(),
               DsTooltip(
+                excludeFromSemantics: true,
                 message: t.history.refresh,
                 child: DsButton.icon(
                   variant: DsButtonVariant.secondary,

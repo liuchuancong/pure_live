@@ -445,6 +445,7 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
               if (_showFilters(search))
                 if (narrow)
                   DsTooltip(
+                    excludeFromSemantics: true,
                     message: context.t.search.filterTitle,
                     child: DsButton.icon(
                       variant: DsButtonVariant.secondary,
@@ -493,6 +494,7 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
                   ),
               if (scope == kSearchAllPlatforms)
                 DsTooltip(
+                  excludeFromSemantics: true,
                   message: context.t.search.scopeTitle,
                   child: DsButton.icon(
                     variant: DsButtonVariant.secondary,
@@ -503,6 +505,7 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
                   ),
                 ),
               DsTooltip(
+                excludeFromSemantics: true,
                 message: context.t.search.webSearch,
                 child: DsButton.icon(
                   variant: DsButtonVariant.secondary,
@@ -579,6 +582,7 @@ final class _SearchPageState extends ConsumerState<SearchPage> {
                           child: Text(context.t.search.partialFailureScope),
                         ),
                       DsTooltip(
+                        excludeFromSemantics: true,
                         message: context.t.common.close,
                         child: DsButton.icon(
                           variant: DsButtonVariant.ghost,
@@ -1182,6 +1186,7 @@ final class _SearchHistory extends ConsumerWidget {
             trailing: DsTooltip(
               // Hover-reveal: the semantic label alone never reaches a
               // pointer.
+              excludeFromSemantics: true,
               message: context.t.history.remove,
               child: DsPressable(
                 // The row's own ✕ removes this one word; the header's link is
@@ -1825,6 +1830,7 @@ final class _SearchLayoutToggle extends ConsumerWidget {
     return switch (target) {
       LiveSearchTarget.rooms => const LayoutToggle(),
       LiveSearchTarget.anchors => DsTooltip(
+        excludeFromSemantics: true,
         message: t.common.layout,
         child: DsSegmentedControl<CardLayout>(
           value: CardLayout.list,
@@ -1846,6 +1852,7 @@ final class _SearchLayoutToggle extends ConsumerWidget {
         ),
       ),
       LiveSearchTarget.areas => DsTooltip(
+        excludeFromSemantics: true,
         message: t.common.layout,
         child: DsSegmentedControl<AreaCardLayout>(
           value: ref.watch(areaLayoutProvider),

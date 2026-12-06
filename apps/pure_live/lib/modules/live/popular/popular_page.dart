@@ -208,6 +208,7 @@ final class _PopularPageState extends ConsumerState<PopularPage> with WidgetsBin
 
     final narrow = PageLayoutScope.isNarrow(context) || AdaptiveLayoutScope.textScalerOf(context).scale(14) > 21;
     final refresh = DsTooltip(
+      excludeFromSemantics: true,
       message: t.common.refresh,
       child: DsButton.icon(
         variant: DsButtonVariant.secondary,

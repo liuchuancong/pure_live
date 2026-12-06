@@ -97,65 +97,82 @@ final class _WebSearchPageState extends ConsumerState<WebSearchPage> {
       return;
     }
     final controller = WebViewController();
-    unawaited(controller.setUserAgent(_desktopUserAgent));
-    unawaited(controller.setJavaScriptMode(JavaScriptMode.unrestricted));
+    // The WebView2 check above only covers its own absence: a WebView stack
+    // that fails further in (an Android without a working provider, an iOS
+    // init rejection) throws on these setup calls, and `unawaited` would
+    // land them in the zone. The delegate's onWebResourceError speaks for
+    // load failures; a setup rejection has no pane to update and stays
+    // quiet here.
+    Future<void> quiet(Future<void> Function() task) async {
+      try {
+        await task();
+      } on Object {
+        // The page keeps its frames; loadRequest's rejection leaves the
+        // progress spinner until the viewer backs out — no false verdict.
+      }
+    }
+
+    unawaited(quiet(() => controller.setUserAgent(_desktopUserAgent)));
+    unawaited(quiet(() => controller.setJavaScriptMode(JavaScriptMode.unrestricted)));
     unawaited(
-      controller.setNavigationDelegate(
-        NavigationDelegate(
-          onProgress: (progress) {
-            if (mounted) setState(() => _progress = progress);
-          },
-          onPageStarted: (_) {
-            if (mounted) {
-              _detect++;
+      quiet(
+        () => controller.setNavigationDelegate(
+          NavigationDelegate(
+            onProgress: (progress) {
+              if (mounted) setState(() => _progress = progress);
+            },
+            onPageStarted: (_) {
+              if (mounted) {
+                _detect++;
+                setState(() {
+                  _loading = true;
+                  _error = null;
+                  _found = null;
+                });
+              }
+            },
+            onPageFinished: (url) {
+              if (mounted) {
+                setState(() {
+                  _loading = false;
+                  _progress = 100;
+                  _currentUrl = url;
+                });
+                unawaited(_detectRoom(url));
+              }
+            },
+            onUrlChange: (change) {
+              final url = change.url;
+              if (!mounted || url == null) return;
+              // An SPA hop never fires the page callbacks: the recognized-room
+              // bar left up would point at a page the viewer has already left,
+              // and the next back press would spend itself dismissing it. The
+              // new URL gets its own ask — an SPA hop is how the site's search
+              // results lead to a room in the first place, so every hop asks,
+              // not just hops that already showed a bar (_detectRoom's own
+              // generation and dismissed-room guards keep the repeats honest).
+              final stale = url != _currentUrl;
               setState(() {
-                _loading = true;
-                _error = null;
-                _found = null;
+                _currentUrl = url;
+                if (stale) _found = null;
               });
-            }
-          },
-          onPageFinished: (url) {
-            if (mounted) {
+              if (stale) {
+                _detect++;
+                unawaited(_detectRoom(url));
+              }
+            },
+            onWebResourceError: (error) {
+              if (!mounted || !(error.isForMainFrame ?? true)) return;
               setState(() {
                 _loading = false;
-                _progress = 100;
-                _currentUrl = url;
+                _error = error.description;
               });
-              unawaited(_detectRoom(url));
-            }
-          },
-          onUrlChange: (change) {
-            final url = change.url;
-            if (!mounted || url == null) return;
-            // An SPA hop never fires the page callbacks: the recognized-room
-            // bar left up would point at a page the viewer has already left,
-            // and the next back press would spend itself dismissing it. The
-            // new URL gets its own ask — an SPA hop is how the site's search
-            // results lead to a room in the first place, so every hop asks,
-            // not just hops that already showed a bar (_detectRoom's own
-            // generation and dismissed-room guards keep the repeats honest).
-            final stale = url != _currentUrl;
-            setState(() {
-              _currentUrl = url;
-              if (stale) _found = null;
-            });
-            if (stale) {
-              _detect++;
-              unawaited(_detectRoom(url));
-            }
-          },
-          onWebResourceError: (error) {
-            if (!mounted || !(error.isForMainFrame ?? true)) return;
-            setState(() {
-              _loading = false;
-              _error = error.description;
-            });
-          },
+            },
+          ),
         ),
       ),
     );
-    unawaited(controller.loadRequest(request.uri));
+    unawaited(quiet(() => controller.loadRequest(request.uri)));
     _controller = controller;
   }
 
@@ -167,12 +184,22 @@ final class _WebSearchPageState extends ConsumerState<WebSearchPage> {
       return;
     }
     final controller = _controller;
-    if (controller != null && await controller.canGoBack()) {
-      // canGoBack awaited: the page may have popped in the meantime and taken
-      // the platform view with it, so re-check before touching history.
-      if (!mounted) return;
-      await controller.goBack();
-      return;
+    if (controller != null) {
+      // canGoBack awaited: the page may have popped in the meantime and
+      // taken the platform view with it — re-check before touching
+      // history, and let a channel call on the dead view fall to the
+      // route's own exit instead of an unhandled zone error (both entries
+      // run this verb unawaited).
+      try {
+        if (await controller.canGoBack()) {
+          if (!mounted) return;
+          await controller.goBack();
+          return;
+        }
+      } on Object {
+        // The view is gone; the pop below is the honest answer to the
+        // press.
+      }
     }
     if (mounted) context.pop();
   }
@@ -198,10 +225,18 @@ final class _WebSearchPageState extends ConsumerState<WebSearchPage> {
   Future<void> _reload() async {
     // Both entries stand over a live controller (the head button is gated on
     // it, the failure pane renders inside its branch — the same invariant
-    // the WebViewWidget's own bang keeps): no null path to soften.
+    // the WebViewWidget's own bang keeps): no null path to soften. The
+    // platform view itself can still die under a route pop racing the
+    // press, and both entries run this verb unawaited — the rejection must
+    // not land in the zone.
     final controller = _controller!;
     setState(() => _error = null);
-    await controller.reload();
+    try {
+      await controller.reload();
+    } on Object {
+      // A dead view has no pane left to update; the route's own exit is
+      // the recovery.
+    }
   }
 
   @override
@@ -289,6 +324,7 @@ final class _WebSearchPageState extends ConsumerState<WebSearchPage> {
                           child: Text(t.search.linkOpen),
                         ),
                         DsTooltip(
+                          excludeFromSemantics: true,
                           message: t.common.close,
                           child: DsButton.icon(
                             variant: DsButtonVariant.ghost,
