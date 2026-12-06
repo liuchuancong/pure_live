@@ -908,3 +908,14 @@
    - 位置：`apps/pure_live/lib/modules/vod/pages/vod_downloads_page.dart` `_VodArchiveHead._apply` 配合 `controller/vod_downloads.dart` `pause`/`resume`（每行 `await _persist()`，页面注释自认「the ids go one after another」）。
    - 现象：对 N 个分 P 批量暂停/继续 = N 次串行全队 JSON 落盘 + N 次队列发布，大批量下菜单点击有可感知卡顿；功能正确（每行动词自带 phase 守卫）。
    - 未自动修改的原因：`_readTasks` 对队文件零容错（见本文件早前在案条目），任何改写持久化时序/合并写帧的方案都动下载存储语义，属数据一致性敏感区，按本轮边界留人工裁决（批量接口 `pauseMany/resumeMany` 收尾一次 persist + 一次 pump 为建议形状）。
+
+## 2026-12-06 轮次 A（第十一循环：music）新增
+
+1. **标签写入只重建 5 种帧，未编辑的 year/trackNumber/流派及其余 ID3/Vorbis 帧被整批销毁（用户音频文件数据一致性）**
+   - 位置：`apps/pure_live/lib/modules/music/controller/library/music_tag_writer.dart` mp3 路径（约 :92-96，整体丢弃旧 ID3v2 tag 后仅重建 TIT2/TPE1/TALB/USLT/APIC）与 FLAC 路径 `_vorbisComment`（约 :268-283，仅重建 TITLE/ARTIST/ALBUM/LYRICS，vendor 改写为 `pure_live`）。
+   - 现象：改一个歌名，文件里原有的年份、流派、音轨号、备注等其余帧永久丢失；而引擎侧 `AudioTagReader`/`AudioTag`（media_core_audio local/audio_tag.dart）本就建模并读得出 `trackNumber`/`year`，且本应用确实消费（music_songlists_view :463-465 写入本地曲目 metadata）——编辑一次标题后重新扫描，这两项元数据在文件与应用里同时消失。类文档（:27-32）自书「an edit of one line never wipes the rest — the current tags are read back and merged」，合并范围与承诺不符。
+   - 未自动修改的原因：向用户音频文件写入的帧保留范围是数据一致性敏感区的产品决策——「把 reader 已建模的 trackNumber/year 纳入 merge」是最小缓解（模型字段现成），「保全全部未知帧」（ID3v2.3/2.4 全帧透写、FLAC 任意 Vorbis 字段）是更大的工程决策。留人工裁决合并范围后实施。
+2. **`.lxmc` 导入覆盖既有歌单时，备份缺失 `locationUpdateTime` 会保留本地旧时间戳（LAN sync 合并方向敏感）**
+   - 位置：`apps/pure_live/lib/modules/music/controller/library/music_playlists.dart` 约 :713-714 `result[index].copyWith(tracks: tracks, locationUpdateTime: locatedAt)`；`copyWith` 的 null 语义（:133 `locationUpdateTime ?? this.locationUpdateTime`）使 `locatedAt == null` 时保留本地旧值。
+   - 现象：旧备份导入覆盖新列表后，LAN sync 按 `locationUpdateTime` 判新旧的合并会把本地旧排序当作更新，覆盖远端较新的排序。
+   - 未自动修改的原因：「备份缺字段 = 保留本地」还是「缺字段 = 置零/取 now」是同步业务规则的选择，动它影响所有旧备份的合并行为，属业务规则变更敏感区，留人工裁决。

@@ -107,7 +107,11 @@ final class MusicStagePanelsState extends ConsumerState<MusicStagePanels> {
   }
 }
 
-/// The current song's comments in the panel; nothing when nothing plays.
+/// The current song's comments in the panel; nothing when nothing plays,
+/// and a plain word for a local file — the bar hides its comment entries
+/// for local tracks (no platform holds comments for a file on disk), so
+/// the tab the sheet carries says the same instead of firing a doomed
+/// request at whatever source happens to be active.
 final class _CommentsTab extends ConsumerWidget {
   const _CommentsTab();
 
@@ -115,6 +119,11 @@ final class _CommentsTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final track = ref.watch(musicPlayerProvider.select((state) => state.track));
     if (track == null) return const SizedBox.shrink();
+    if (track.isLocal) {
+      return Center(
+        child: DsEmptyState(icon: const DsIcon(DsIcons.messageCircle), title: Text(context.t.music.commentsLocalOnly)),
+      );
+    }
     return _CommentsPanel(track: track);
   }
 }

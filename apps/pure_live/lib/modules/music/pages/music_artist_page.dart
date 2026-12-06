@@ -127,11 +127,20 @@ final class _ArtistBody extends ConsumerWidget {
                     ),
                   )
                 else ...[
-                  const SliverToBoxAdapter(child: MusicSongTableHeader()),
-                  SliverList.builder(
-                    itemCount: detail.songs.length,
-                    itemBuilder: (context, index) =>
-                        MusicBrowseRow(tracks: detail.songs, index: index, listName: detail.name),
+                  // The table rides the page's gutter like the album page's
+                  // list does: the hero and the section heads above keep the
+                  // inset, so an edge-to-edge table would hang past them.
+                  SliverPadding(
+                    padding: EdgeInsets.symmetric(horizontal: inset),
+                    sliver: const SliverToBoxAdapter(child: MusicSongTableHeader()),
+                  ),
+                  SliverPadding(
+                    padding: EdgeInsets.symmetric(horizontal: inset),
+                    sliver: SliverList.builder(
+                      itemCount: detail.songs.length,
+                      itemBuilder: (context, index) =>
+                          MusicBrowseRow(tracks: detail.songs, index: index, listName: detail.name),
+                    ),
                   ),
                 ],
                 if (detail.albums.isNotEmpty) ...[

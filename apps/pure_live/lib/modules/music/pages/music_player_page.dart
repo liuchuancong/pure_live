@@ -42,9 +42,6 @@ import 'package:pure_live/shared/shared.dart' show LiveWindow, cachedImage;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
 import 'package:pure_live/shared/widgets/music_stage_artwork.dart';
 
-/// The sleep timer's minute steps.
-const List<int> _musicSleepMinutes = [15, 30, 45, 60, 90];
-
 /// The module's player page: the song at listening size — its cover and the
 /// words — over the module's own bar, which is the one transport; the queue,
 /// the comments and the sound's settings open from that bar.
@@ -752,10 +749,13 @@ final class _PlayerMenuState extends ConsumerState<_PlayerMenu> {
                       onPressed: () => unawaited(controller.setLyricOffset(Duration(milliseconds: offset))),
                     ),
                   const DsMenuDivider(),
+                  // Coarse to fine, one direction then the other — the same
+                  // monotonic walk the preset steps above keep, so a quick
+                  // two-tap nudge does not hop across the menu.
                   DsMenuItem(label: const Text('- 100ms'), onPressed: () => unawaited(_nudgeOffset(-100))),
-                  DsMenuItem(label: const Text('+ 100ms'), onPressed: () => unawaited(_nudgeOffset(100))),
                   DsMenuItem(label: const Text('- 10ms'), onPressed: () => unawaited(_nudgeOffset(-10))),
                   DsMenuItem(label: const Text('+ 10ms'), onPressed: () => unawaited(_nudgeOffset(10))),
+                  DsMenuItem(label: const Text('+ 100ms'), onPressed: () => unawaited(_nudgeOffset(100))),
                 ],
               ),
               DsMenuItem(
@@ -778,7 +778,9 @@ final class _PlayerMenuState extends ConsumerState<_PlayerMenu> {
                 ? '${t.music.sleepTimer} · ${t.music.sleepAfterCurrent}'
                 : sleepRemaining == null
                 ? t.music.sleepTimer
-                : '${t.music.sleepTimer} · ${musicDurationText(sleepRemaining)}',
+                // The bar's overflow names the remaining span the same way —
+                // one submenu, two surfaces, one wording.
+                : '${t.music.sleepTimer} · ${t.music.sleepRemaining(value: musicDurationText(sleepRemaining))}',
           ),
           submenu: [
             DsMenuItem(
@@ -786,7 +788,7 @@ final class _PlayerMenuState extends ConsumerState<_PlayerMenu> {
               checked: sleepRemaining == null && !pauseAfter,
               onPressed: () => controller.setSleepTimer(null),
             ),
-            for (final minutes in _musicSleepMinutes)
+            for (final minutes in kMusicSleepMinutes)
               DsMenuItem(
                 label: Text(t.music.sleepMinutes(count: minutes)),
                 onPressed: () => controller.setSleepTimer(Duration(minutes: minutes)),

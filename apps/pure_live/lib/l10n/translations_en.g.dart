@@ -1655,6 +1655,7 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get importScriptHint => 'Paste the script here…';
 	@override String get importUrlHint => 'https://…/source.js';
 	@override String get importMissing => 'Paste a script or fill in a link first.';
+	@override String get importUrlInvalid => 'That is not a valid http(s) link.';
 	@override String get importNotASource => 'This is not an lx-music source: the text has no @name header comment, or never touches the lx API.';
 	@override String get importDuplicate => 'This script is already imported.';
 	@override String importLimit({required Object count}) => 'At most ${count} custom sources; remove one first.';
@@ -1871,6 +1872,7 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get localRescan => 'Scan again';
 	@override String get localFolders => 'Music folders';
 	@override String get localRemoveFolder => 'Remove the folder';
+	@override String get localRemoveFolderDesc => 'Remove this folder from your local music? The files on disk are kept.';
 	@override String get localFailed => 'The scan failed';
 	@override String get localEmptyTitle => 'No local music yet';
 	@override String get localEmptyDescription => 'Downloaded songs land in this list by themselves. To play files you already have, add a folder of audio.';
@@ -1901,6 +1903,18 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get lyricFontScale => 'Lyric size';
 	@override String get lyricFontScaleDesc => 'Scale of the lyrics in the lyric panel (100%–200%).';
 	@override String get lyricPreviewHint => 'A sample: changes show on these lines at once.';
+	@override String get lyricSampleLine1 => '夜色漫过窗台';
+	@override String get lyricSampleLine2 => '我把耳机戴好';
+	@override String get lyricSampleLine3 => '让这一首歌把世界放慢';
+	@override String get lyricSampleLine4 => '听见风穿过安静的夜';
+	@override String get lyricSampleTranslation1 => 'The night spills over the windowsill';
+	@override String get lyricSampleTranslation2 => 'I put my headphones on';
+	@override String get lyricSampleTranslation3 => 'Let this song slow down the world';
+	@override String get lyricSampleTranslation4 => 'Hearing the breeze drift through the quiet night';
+	@override String get lyricSampleRomanization1 => 'yè sè màn guò chuāng tái';
+	@override String get lyricSampleRomanization2 => 'wǒ bǎ ěr jī dài hǎo';
+	@override String get lyricSampleRomanization3 => 'ràng zhè yī shǒu gē bǎ shì jiè fàng màn';
+	@override String get lyricSampleRomanization4 => 'tīng jiàn fēng chuān guò ān jìng de yè';
 	@override String get lyricFontSmaller => 'Smaller lyrics';
 	@override String get lyricFontLarger => 'Larger lyrics';
 	@override String get lyricFontReset => 'Reset size';
@@ -1991,6 +2005,7 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String commentsFailed({required Object error}) => 'Could not load comments: ${error}';
 	@override String commentsCount({required Object count}) => '${count} comments';
 	@override String commentsReplies({required Object count}) => '${count} replies';
+	@override String get commentsLocalOnly => 'Local files have no online comments';
 	@override String exportLyricDone({required Object path}) => 'Lyric saved to ${path}';
 	@override String exportLyricFailed({required Object error}) => 'Could not export the lyric: ${error}';
 	@override String get eqSection => 'Sound effects';
@@ -2088,6 +2103,8 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get eqMeterTitle => 'Loudness meter';
 	@override String get eqAnalysis => 'Loudness probe';
 	@override String get eqMeterNote => 'Loudness level meter (M = 400 ms momentary, S = 3 s short-term), not an FFT spectrum — mpv exposes no raw spectrum.';
+	@override String get eqMeterMomentary => 'Momentary loudness';
+	@override String get eqMeterShortTerm => 'Short-term loudness';
 	@override String get eqNodesTitle => 'Parametric EQ';
 	@override String get eqNodesAdd => 'Add node';
 	@override String get eqNodeFrequency => 'Frequency';
@@ -2125,6 +2142,7 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String get syncConnect => 'Connect';
 	@override String get syncDisconnect => 'Disconnect';
 	@override String get syncRemoveDevice => 'Remove this device';
+	@override String get syncRemoveDeviceDesc => 'After removal, the device needs the connection code again to reconnect.';
 	@override String get syncRemoveHost => 'Remove this saved address';
 	@override String get syncStatusConnected => 'Connected';
 	@override String get syncStatusConnecting => 'Connecting';
@@ -2249,6 +2267,7 @@ class _Translations$music$en extends Translations$music$zh_CN {
 	@override String eqFxPannerSpeedValue({required Object value}) => 'speed ${value}';
 	@override String get eqQuickTitle => 'Quick effects';
 	@override String get queueLocate => 'Locate the playing song';
+	@override String get queueLocateHidden => 'The playing song is hidden by the filter';
 	@override String get queueSaveAsPlaylist => 'Save as playlist';
 	@override String queueSaveAsPlaylistDesc({required int count}) => 'Shelve these ${count} queued songs as a new local playlist.';
 	@override String queueSavedAsPlaylist({required Object name, required int count}) => 'Saved “${name}” (${count} songs)';
@@ -6868,6 +6887,7 @@ extension on TranslationsEn {
 			'music.importScriptHint' => 'Paste the script here…',
 			'music.importUrlHint' => 'https://…/source.js',
 			'music.importMissing' => 'Paste a script or fill in a link first.',
+			'music.importUrlInvalid' => 'That is not a valid http(s) link.',
 			'music.importNotASource' => 'This is not an lx-music source: the text has no @name header comment, or never touches the lx API.',
 			'music.importDuplicate' => 'This script is already imported.',
 			'music.importLimit' => ({required Object count}) => 'At most ${count} custom sources; remove one first.',
@@ -7084,6 +7104,7 @@ extension on TranslationsEn {
 			'music.localRescan' => 'Scan again',
 			'music.localFolders' => 'Music folders',
 			'music.localRemoveFolder' => 'Remove the folder',
+			'music.localRemoveFolderDesc' => 'Remove this folder from your local music? The files on disk are kept.',
 			'music.localFailed' => 'The scan failed',
 			'music.localEmptyTitle' => 'No local music yet',
 			'music.localEmptyDescription' => 'Downloaded songs land in this list by themselves. To play files you already have, add a folder of audio.',
@@ -7114,6 +7135,18 @@ extension on TranslationsEn {
 			'music.lyricFontScale' => 'Lyric size',
 			'music.lyricFontScaleDesc' => 'Scale of the lyrics in the lyric panel (100%–200%).',
 			'music.lyricPreviewHint' => 'A sample: changes show on these lines at once.',
+			'music.lyricSampleLine1' => '夜色漫过窗台',
+			'music.lyricSampleLine2' => '我把耳机戴好',
+			'music.lyricSampleLine3' => '让这一首歌把世界放慢',
+			'music.lyricSampleLine4' => '听见风穿过安静的夜',
+			'music.lyricSampleTranslation1' => 'The night spills over the windowsill',
+			'music.lyricSampleTranslation2' => 'I put my headphones on',
+			'music.lyricSampleTranslation3' => 'Let this song slow down the world',
+			'music.lyricSampleTranslation4' => 'Hearing the breeze drift through the quiet night',
+			'music.lyricSampleRomanization1' => 'yè sè màn guò chuāng tái',
+			'music.lyricSampleRomanization2' => 'wǒ bǎ ěr jī dài hǎo',
+			'music.lyricSampleRomanization3' => 'ràng zhè yī shǒu gē bǎ shì jiè fàng màn',
+			'music.lyricSampleRomanization4' => 'tīng jiàn fēng chuān guò ān jìng de yè',
 			'music.lyricFontSmaller' => 'Smaller lyrics',
 			'music.lyricFontLarger' => 'Larger lyrics',
 			'music.lyricFontReset' => 'Reset size',
@@ -7204,6 +7237,7 @@ extension on TranslationsEn {
 			'music.commentsFailed' => ({required Object error}) => 'Could not load comments: ${error}',
 			'music.commentsCount' => ({required Object count}) => '${count} comments',
 			'music.commentsReplies' => ({required Object count}) => '${count} replies',
+			'music.commentsLocalOnly' => 'Local files have no online comments',
 			'music.exportLyricDone' => ({required Object path}) => 'Lyric saved to ${path}',
 			'music.exportLyricFailed' => ({required Object error}) => 'Could not export the lyric: ${error}',
 			'music.eqSection' => 'Sound effects',
@@ -7274,6 +7308,8 @@ extension on TranslationsEn {
 			'music.eqTagVocal' => 'Live / talk',
 			'music.eqTagLive' => 'Live / gig',
 			'music.eqTagFlat' => 'Untouched',
+			_ => null,
+		} ?? switch (path) {
 			'music.eqApplyFailed' => 'The engine refused this effect chain — the sound runs unprocessed. Turn effects off and try a smaller chain.',
 			'music.eqFxSection' => 'Enhancement effects',
 			'music.eqFxCostPrefix' => 'Note: ',
@@ -7289,8 +7325,6 @@ extension on TranslationsEn {
 			'music.eqFxWidthDesc' => 'stereotools raises the side level, keeping the centre intact.',
 			'music.eqFxSurround' => 'Surround',
 			'music.eqFxSurroundDesc' => 'haas pseudo-surround from a small cross delay.',
-			_ => null,
-		} ?? switch (path) {
 			'music.eqFxDynamics' => 'Compression & limiter',
 			'music.eqFxDynamicsDesc' => 'acompressor evens the peaks, alimiter guards the output.',
 			'music.eqFxReverb' => 'Reverb',
@@ -7303,6 +7337,8 @@ extension on TranslationsEn {
 			'music.eqMeterTitle' => 'Loudness meter',
 			'music.eqAnalysis' => 'Loudness probe',
 			'music.eqMeterNote' => 'Loudness level meter (M = 400 ms momentary, S = 3 s short-term), not an FFT spectrum — mpv exposes no raw spectrum.',
+			'music.eqMeterMomentary' => 'Momentary loudness',
+			'music.eqMeterShortTerm' => 'Short-term loudness',
 			'music.eqNodesTitle' => 'Parametric EQ',
 			'music.eqNodesAdd' => 'Add node',
 			'music.eqNodeFrequency' => 'Frequency',
@@ -7340,6 +7376,7 @@ extension on TranslationsEn {
 			'music.syncConnect' => 'Connect',
 			'music.syncDisconnect' => 'Disconnect',
 			'music.syncRemoveDevice' => 'Remove this device',
+			'music.syncRemoveDeviceDesc' => 'After removal, the device needs the connection code again to reconnect.',
 			'music.syncRemoveHost' => 'Remove this saved address',
 			'music.syncStatusConnected' => 'Connected',
 			'music.syncStatusConnecting' => 'Connecting',
@@ -7464,6 +7501,7 @@ extension on TranslationsEn {
 			'music.eqFxPannerSpeedValue' => ({required Object value}) => 'speed ${value}',
 			'music.eqQuickTitle' => 'Quick effects',
 			'music.queueLocate' => 'Locate the playing song',
+			'music.queueLocateHidden' => 'The playing song is hidden by the filter',
 			'music.queueSaveAsPlaylist' => 'Save as playlist',
 			'music.queueSaveAsPlaylistDesc' => ({required int count}) => 'Shelve these ${count} queued songs as a new local playlist.',
 			'music.queueSavedAsPlaylist' => ({required Object name, required int count}) => 'Saved “${name}” (${count} songs)',
@@ -7784,6 +7822,8 @@ extension on TranslationsEn {
 			'recorder.cacheRefresh' => 'Refresh',
 			'recorder.cacheClear' => 'Clear the recording cache',
 			'recorder.cacheClearDesc' => 'Delete every finished take and its danmaku XML; active recordings stay.',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.cacheClearConfirm' => 'Clear all finished recordings?',
 			'recorder.cacheClearConfirmDesc' => 'This deletes finished videos, segments and danmaku files in the managed folder and cannot be undone; active recordings are skipped.',
 			'recorder.cacheCleared' => 'Recording cache cleared',
@@ -7803,8 +7843,6 @@ extension on TranslationsEn {
 			'recorder.scheduleEndTitle' => 'End',
 			'recorder.scheduleOvernightHint' => 'An end earlier than the start crosses midnight; equal start and end means the whole day.',
 			'recorder.scheduleStopAtEnd' => 'Stop recording at the window\'s end',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.scheduleStopAtEndDesc' => 'Off keeps a take running past the window until the stream ends.',
 			'recorder.scheduleEveryDay' => 'Every day',
 			'recorder.scheduleWorkdays' => 'Weekdays',
@@ -8298,6 +8336,8 @@ extension on TranslationsEn {
 			'settings.autoShutdownGroup' => 'Scheduled shutdown',
 			'settings.autoShutdown' => 'Enable scheduled shutdown',
 			'settings.autoShutdownDesc' => 'Quits when the countdown ends.',
+			_ => null,
+		} ?? switch (path) {
 			'settings.autoShutdownDuration' => 'Shutdown countdown',
 			'settings.autoShutdownRemaining' => ({required Object time}) => '${time} left',
 			'settings.autoShutdownMinutes' => ({required Object count}) => '${count} minutes',
@@ -8317,8 +8357,6 @@ extension on TranslationsEn {
 			'settings.sitesShowAll' => 'Show all',
 			'settings.sitesHideAll' => 'Hide all',
 			'settings.sitesReset' => 'Reset',
-			_ => null,
-		} ?? switch (path) {
 			'settings.sitesResetDesc' => 'Visibility, order and the preferred platform all return to what this build ships with.',
 			'settings.sitesGroupList' => 'Platforms',
 			'settings.aboutVersion' => 'Version',
@@ -8812,6 +8850,8 @@ extension on TranslationsEn {
 			'settings.hardwareDecoderVideotoolboxCopy' => 'videotoolbox-copy (Apple + copy-back)',
 			'settings.hardwareDecoderVaapi' => 'vaapi (Intel/AMD Linux, zero-copy)',
 			'settings.hardwareDecoderVaapiCopy' => 'vaapi-copy (vaapi + copy-back)',
+			_ => null,
+		} ?? switch (path) {
 			'settings.hardwareDecoderVdpau' => 'vdpau (NVIDIA Linux legacy)',
 			'settings.hardwareDecoderVdpauCopy' => 'vdpau-copy (VDPAU + copy-back)',
 			'settings.hardwareDecoderMediacodec' => 'mediacodec (Android, recommended)',
@@ -8831,8 +8871,6 @@ extension on TranslationsEn {
 			'settings.audioOutput' => 'Audio Output Driver (--ao)',
 			'settings.audioOutputAuto' => 'Auto (engine picks per platform, recommended)',
 			'settings.audioOutputAudiotrack' => 'AudioTrack (Android mixer, recommended)',
-			_ => null,
-		} ?? switch (path) {
 			'settings.audioOutputAaudio' => 'AAudio (Android 8.0+, low latency)',
 			'settings.audioOutputOpensles' => 'OpenSL ES (Android legacy)',
 			'settings.audioOutputAudiounit' => 'AudioUnit (iOS / macOS)',
@@ -9326,6 +9364,8 @@ extension on TranslationsEn {
 			'settings.windowsPipResetPositionDesc' => 'Forgets the saved size and position.',
 			'settings.windowsPipResetPositionConfirm' => 'Clear the saved PiP position and size?',
 			'settings.windowsPipResetAction' => 'Reset',
+			_ => null,
+		} ?? switch (path) {
 			'settings.windowsPipResetPositionSuccess' => 'Saved PiP position and size cleared',
 			'settings.fitHeight' => 'Fit Height',
 			'settings.fitWidth' => 'Fit Width',
@@ -9345,8 +9385,6 @@ extension on TranslationsEn {
 			'settings.roomCardShowCoverTitle' => 'Room area',
 			'settings.roomCardShowStatus' => 'Live state',
 			'settings.roomCardShowAvatar' => 'Anchor avatar',
-			_ => null,
-		} ?? switch (path) {
 			'settings.roomCardShowAnchor' => 'Anchor name',
 			'settings.roomCardShowPlatform' => 'Platform',
 			'settings.roomCardShowAudience' => 'Heat',
@@ -9840,6 +9878,8 @@ extension on TranslationsEn {
 			'vod.tabRecommend' => 'Recommended',
 			'vod.tabPopular' => 'Popular',
 			'vod.tabDynamics' => 'Dynamics',
+			_ => null,
+		} ?? switch (path) {
 			'vod.dynamicsLoginTitle' => 'Sign in to see your dynamics',
 			'vod.dynamicsLoginDescription' => 'The feed comes from the uploaders you follow and needs a Bilibili sign-in.',
 			'vod.signIn' => 'Sign in to Bilibili',
@@ -9859,8 +9899,6 @@ extension on TranslationsEn {
 			'vod.regionTech' => 'Technology',
 			'vod.regionNews' => 'News',
 			'vod.regionFood' => 'Food',
-			_ => null,
-		} ?? switch (path) {
 			'vod.regionAutomotive' => 'Automotive',
 			'vod.regionFashion' => 'Fashion & Beauty',
 			'vod.regionSports' => 'Sports',

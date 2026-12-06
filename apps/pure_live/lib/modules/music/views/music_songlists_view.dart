@@ -108,18 +108,27 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
   void _toggleSearch() {
     setState(() {
       if (_searching) {
-        _searching = false;
-        final dead = _searchField;
-        _searchField = null;
-        if (dead != null) {
-          // The field leaves the tree with this rebuild; dispose it after.
-          WidgetsBinding.instance.addPostFrameCallback((_) => dead.dispose());
-        }
+        _closeSearch();
       } else {
         _searching = true;
         _searchField = TextEditingController()..addListener(_onSearchChanged);
       }
     });
+  }
+
+  /// Collapses the in-list search, if it is up. The search belongs to the
+  /// list being viewed: leaving it — opening another playlist, backing out,
+  /// creating, importing or deleting one — closes it with the view, the
+  /// same way the selection does at every one of those doors.
+  void _closeSearch() {
+    if (!_searching) return;
+    _searching = false;
+    final dead = _searchField;
+    _searchField = null;
+    if (dead != null) {
+      // The field leaves the tree with this rebuild; dispose it after.
+      WidgetsBinding.instance.addPostFrameCallback((_) => dead.dispose());
+    }
   }
 
   void _onSearchChanged() {
@@ -133,6 +142,7 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
         _openId = playlist.id;
         _selecting = false;
         _selected.clear();
+        _closeSearch();
       });
     }
   }
@@ -256,6 +266,7 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
     showDsToast(
       context: context,
       title: t.music.playlistClearDone(name: playlist.name),
+      status: DsStatus.success,
     );
   }
 
@@ -282,6 +293,7 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
       _openId = null;
       _selecting = false;
       _selected.clear();
+      _closeSearch();
     });
   }
 
@@ -317,6 +329,7 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
         _openId = playlist.id;
         _selecting = false;
         _selected.clear();
+        _closeSearch();
       });
     } on Object catch (failure) {
       if (mounted) {
@@ -747,6 +760,7 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
                 _openId = playlist.id;
                 _selecting = false;
                 _selected.clear();
+                _closeSearch();
               }),
               menuBuilder: (context) => MusicCardMenuButton(
                 semanticLabel: t.music.moreActions,
@@ -827,6 +841,7 @@ final class MusicPlaylistsViewState extends ConsumerState<MusicPlaylistsView> {
               _openId = null;
               _selecting = false;
               _selected.clear();
+              _closeSearch();
             }),
             actions: [
               MusicToolAction(

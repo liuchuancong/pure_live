@@ -140,12 +140,14 @@ final class _EditTagsDialogState extends ConsumerState<_EditTagsDialog> {
     }
   }
 
-  /// The reference's 从文件名解析: strip the extension, split on the dash, trim
-  /// both halves.
+  /// The reference's 从文件名解析: strip the extension, split on the first
+  /// dash, trim both halves — everything past the first dash stays with the
+  /// right half (a third segment is part of the name it follows, not data
+  /// to drop).
   void _parseName({required bool nameFirst}) {
     final parts = _fileName.split('-');
     final first = parts.first.trim();
-    final second = parts.length > 1 ? parts[1].trim() : '';
+    final second = parts.length > 1 ? parts.sublist(1).join('-').trim() : '';
     if (nameFirst) {
       _name.text = first;
       if (second.isNotEmpty) _singer.text = second;

@@ -251,7 +251,11 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
             GoRouter.of(context).go(RouteNames.popular);
           }
         }
-        await controller.clearQueue();
+        // Closing stops the sound, it does not destroy the queue: the queue
+        // is user data (dragged into order, savable as a playlist) and the
+        // in-app clear asks first — “关闭播放器” nowhere promises an
+        // emptied queue. A pause keeps the restore point for the next run.
+        await controller.pause();
       case TrayPlaybackAction.screenshot:
       case TrayPlaybackAction.previousPart:
       case TrayPlaybackAction.nextPart:
@@ -348,12 +352,14 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
     );
     // The quick effects sheet first, the full centre one link deeper —
     // tuning "a little less bass" is a five-second errand, not a page push.
+    // The name says what opens: the quick sheet, not the centre — the
+    // overflow menu's own 音效中心 entry goes to that deeper page.
     Widget effectsButton() => DsTooltip(
-      message: t.music.eqCenter,
+      message: t.music.eqQuickTitle,
       child: DsButton.icon(
         variant: DsButtonVariant.ghost,
         size: DsSize.sm,
-        semanticLabel: t.music.eqCenter,
+        semanticLabel: t.music.eqQuickTitle,
         onPressed: () => _openEqQuickSheet(context),
         icon: const DsIcon(DsIcons.audioWaveform),
       ),
@@ -585,10 +591,21 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
       required bool qualityShown,
       required bool sleepShown,
       required bool outputShown,
+      required bool withPrevious,
     }) => DsMenuAnchor(
       semanticLabel: t.common.more,
       align: DsAlign.end,
       items: [
+        // The bar gives the previous button up below its own width floor;
+        // this menu is the stand-in its contract promises — no width leaves
+        // a verb unreachable, and previous is a transport verb, not a sound
+        // setting, so it rides beside the mode switch.
+        if (!withPrevious)
+          DsMenuItem(
+            leading: const DsIcon(DsIcons.skipBack),
+            label: Text(t.music.previous),
+            onPressed: () => unawaited(controller.previous()),
+          ),
         if (qualityShown)
           DsMenuItem.submenu(
             leading: const DsIcon(DsIcons.audioWaveform),
@@ -700,7 +717,7 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
     // settings, volume and the output — as many as the width carries, the
     // rest behind the overflow. A fixed row, never a Wrap: a right group
     // that grows a second row mid-drag reads as the bar breaking.
-    Widget soundEnd({required bool expanded}) {
+    Widget soundEnd({required bool expanded, required bool withPrevious}) {
       final children = <Widget>[
         const MusicQualityPill(),
         if (expanded) ratePill(),
@@ -748,7 +765,13 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
         if (expanded) Flexible(child: sleepChip()),
         queueButton(),
         if (!expanded)
-          moreButton(rateShown: !expanded, qualityShown: false, sleepShown: true, outputShown: devices.length > 1),
+          moreButton(
+            rateShown: !expanded,
+            qualityShown: false,
+            sleepShown: true,
+            outputShown: devices.length > 1,
+            withPrevious: withPrevious,
+          ),
       ];
       return Row(mainAxisSize: MainAxisSize.min, spacing: DsSpace.s8, children: children);
     }
@@ -801,7 +824,7 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
                         Expanded(
                           child: Align(
                             alignment: AlignmentDirectional.centerEnd,
-                            child: soundEnd(expanded: expanded),
+                            child: soundEnd(expanded: expanded, withPrevious: withPrevious),
                           ),
                         ),
                       ],
@@ -830,6 +853,7 @@ final class MusicNowPlayingBarState extends ConsumerState<MusicNowPlayingBar> {
                           qualityShown: true,
                           sleepShown: true,
                           outputShown: devices.length > 1,
+                          withPrevious: withPrevious,
                         ),
                       ],
                     ),

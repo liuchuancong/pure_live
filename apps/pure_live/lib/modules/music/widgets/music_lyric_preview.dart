@@ -93,7 +93,12 @@ final class _MusicLyricPreviewState extends ConsumerState<MusicLyricPreview> wit
     super.dispose();
   }
 
-  static audio.LyricDocument _sampleDocument({required bool traditional}) {
+  /// The sample document's words ride the resource layer — the danmaku
+  /// preview's sample lines set that rule. The lines stay CJK in every
+  /// locale on purpose: the features this card demos (简↔繁 conversion,
+  /// pinyin romanization) are Chinese-script features an English line
+  /// cannot demonstrate.
+  static audio.LyricDocument _sampleDocument(Translations t, {required bool traditional}) {
     String text(String value) => traditional ? traditionalize(value) : value;
     List<audio.LyricWord> wordLine(Duration start, String line, int stepMs) {
       final chars = line.characters.toList();
@@ -107,10 +112,10 @@ final class _MusicLyricPreviewState extends ConsumerState<MusicLyricPreview> wit
       ];
     }
 
-    final line0 = text('夜色漫过窗台');
-    final line1 = text('我把耳机戴好');
-    final line2 = text('让这一首歌把世界放慢');
-    final line3 = text('听见风穿过安静的夜');
+    final line0 = text(t.music.lyricSampleLine1);
+    final line1 = text(t.music.lyricSampleLine2);
+    final line2 = text(t.music.lyricSampleLine3);
+    final line3 = text(t.music.lyricSampleLine4);
 
     return audio.LyricDocument(
       lines: [
@@ -118,32 +123,32 @@ final class _MusicLyricPreviewState extends ConsumerState<MusicLyricPreview> wit
           start: const Duration(milliseconds: 600),
           end: const Duration(milliseconds: 3600),
           text: line0,
-          translation: 'The night spills over the windowsill',
-          romanization: 'yè sè màn guò chuāng tái',
+          translation: t.music.lyricSampleTranslation1,
+          romanization: t.music.lyricSampleRomanization1,
           words: wordLine(const Duration(milliseconds: 600), line0, 420),
         ),
         audio.LyricLine(
           start: const Duration(milliseconds: 3800),
           end: const Duration(milliseconds: 7000),
           text: line1,
-          translation: 'I put my headphones on',
-          romanization: 'wǒ bǎ ěr jī dài hǎo',
+          translation: t.music.lyricSampleTranslation2,
+          romanization: t.music.lyricSampleRomanization2,
           words: wordLine(const Duration(milliseconds: 3800), line1, 460),
         ),
         audio.LyricLine(
           start: const Duration(milliseconds: 7200),
           end: const Duration(milliseconds: 9800),
           text: line2,
-          translation: 'Let this song slow down the world',
-          romanization: 'ràng zhè yī shǒu gē bǎ shì jiè fàng màn',
+          translation: t.music.lyricSampleTranslation3,
+          romanization: t.music.lyricSampleRomanization3,
           words: wordLine(const Duration(milliseconds: 7200), line2, 240),
         ),
         audio.LyricLine(
           start: const Duration(milliseconds: 10000),
           end: const Duration(milliseconds: 11800),
           text: line3,
-          translation: 'Hearing the breeze drift through the quiet night',
-          romanization: 'tīng jiàn fēng chuān guò ān jìng de yè',
+          translation: t.music.lyricSampleTranslation4,
+          romanization: t.music.lyricSampleRomanization4,
           words: wordLine(const Duration(milliseconds: 10000), line3, 190),
         ),
       ],
@@ -157,10 +162,14 @@ final class _MusicLyricPreviewState extends ConsumerState<MusicLyricPreview> wit
       settings.showRomanization,
       settings.swapLyricSecondary,
       settings.playWordLyrics,
+      Localizations.localeOf(context),
     );
     if (sig == _docSignature) return;
     _docSignature = sig;
-    final doc = toFlutterLyricDocument(_sampleDocument(traditional: settings.traditionalizeLyric), settings: settings);
+    final doc = toFlutterLyricDocument(
+      _sampleDocument(context.t, traditional: settings.traditionalizeLyric),
+      settings: settings,
+    );
     _controller
       ..loadDocument(doc)
       ..setPosition(_position);
@@ -254,8 +263,11 @@ final class MusicDesktopLyricPreview extends ConsumerStatefulWidget {
 }
 
 final class _MusicDesktopLyricPreviewState extends ConsumerState<MusicDesktopLyricPreview> {
-  static const String _line = '夜色漫过窗台';
-  static const String _beside = '我把耳机戴好';
+  // The mirror's sample words ride the resource layer with the interactive
+  // sample's (the danmaku preview's rule); CJK on purpose — the strokes the
+  // overlay demos are Chinese-script ones.
+  String get _line => context.t.music.lyricSampleLine1;
+  String get _beside => context.t.music.lyricSampleLine2;
 
   bool _lightWallpaper = false;
 
@@ -546,7 +558,7 @@ final class _DesktopLyricPreviewPill extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         spacing: DsSpace.s6,
         children: [
-          const Text('夜色漫过窗台', style: TextStyle(fontSize: 11.5, color: Color(0xD4E8ECF6))),
+          Text(context.t.music.lyricSampleLine1, style: const TextStyle(fontSize: 11.5, color: Color(0xD4E8ECF6))),
           const SizedBox(width: DsSpace.s4),
           divider,
           const SizedBox(width: DsSpace.s4),

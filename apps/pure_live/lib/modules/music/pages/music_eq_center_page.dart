@@ -98,6 +98,9 @@ final class MusicEqCenterPage extends ConsumerWidget {
                     // Floor-width cards: six across on a wide shell, down to
                     // two on a phone, never squashed.
                     final cards = [
+                      // Bypassed, the page reads — nothing applies: the same
+                      // stance the quick sheet's preset chips keep, so one
+                      // operation answers the same way from every door.
                       for (final preset in kMusicEqPresets)
                         _GalleryCard(
                           name: MusicEqPane.presetLabel(t, preset),
@@ -105,7 +108,7 @@ final class MusicEqCenterPage extends ConsumerWidget {
                           icon: _GalleryCard.icons[preset.id] ?? DsIcons.audioLines,
                           tint: _GalleryCard.tints[preset.id] ?? _GalleryCard.tints['flat']!,
                           selected: eq.presetId == preset.id,
-                          onTap: () => unawaited(controller.applyPreset(preset)),
+                          onTap: eq.enabled ? () => unawaited(controller.applyPreset(preset)) : null,
                         ),
                       for (final mine in custom)
                         _GalleryCard(
@@ -114,7 +117,7 @@ final class MusicEqCenterPage extends ConsumerWidget {
                           icon: DsIcons.star,
                           tint: [colors.accent, Color.lerp(colors.accent, const Color(0xFF000000), 0.3)!],
                           selected: eq.presetId == '$kMusicCustomPresetPrefix${mine.id}',
-                          onTap: () => unawaited(controller.applyCustomPreset(mine)),
+                          onTap: eq.enabled ? () => unawaited(controller.applyCustomPreset(mine)) : null,
                         ),
                     ];
                     final columns = (constraints.maxWidth / 150).floor().clamp(2, 8);
@@ -179,7 +182,10 @@ final class MusicEqCenterPage extends ConsumerWidget {
                   children: [
                     Expanded(child: Text(t.music.eqPreamp)),
                     Text(
-                      '${eq.preampDb >= 0 ? '+' : ''}${eq.preampDb.toStringAsFixed(1)} dB',
+                      // Zero reads bare, the ten-band board's own rule — a
+                      // “+0.0” boost is a number wearing a sign it has not
+                      // earned.
+                      '${eq.preampDb > 0 ? '+' : ''}${eq.preampDb.toStringAsFixed(1)} dB',
                       style: theme.typography.caption.copyWith(color: colors.textMuted),
                     ),
                   ],
@@ -537,7 +543,10 @@ final class _GalleryCard extends ConsumerWidget {
   final DsIconData icon;
   final List<Color> tint;
   final bool selected;
-  final VoidCallback onTap;
+
+  /// Null while the bypass holds: the card keeps its look but does not
+  /// apply, the way the quick sheet's chips grey out.
+  final VoidCallback? onTap;
 
   /// One vivid pair per id, fixed like artwork rather than themed — the
   /// gallery should read the same at night as by day.
@@ -741,7 +750,9 @@ final class _MyPresetsList extends ConsumerWidget {
         DsButton(
           variant: DsButtonVariant.secondary,
           size: DsSize.sm,
-          onPressed: () => unawaited(_saveCurrent(context, ref)),
+          // Same gate the bands card's save button keeps: bypassed, the
+          // page reads, and one verb does not fork its stance per entry.
+          onPressed: eq.enabled ? () => unawaited(_saveCurrent(context, ref)) : null,
           child: Text(t.music.eqSavePreset),
         ),
         if (mine.isEmpty)
@@ -768,7 +779,9 @@ final class _MyPresetsList extends ConsumerWidget {
                           DsButton(
                             variant: DsButtonVariant.secondary,
                             size: DsSize.sm,
-                            onPressed: () => unawaited(eqController.applyCustomPreset(preset)),
+                            // Bypassed, applying reads as nothing happening —
+                            // the gallery's and the quick sheet's shared gate.
+                            onPressed: eq.enabled ? () => unawaited(eqController.applyCustomPreset(preset)) : null,
                             child: Text(t.music.eqUse),
                           ),
                         DsTooltip(
@@ -921,6 +934,7 @@ final class _LoudnessMeterState extends ConsumerState<_LoudnessMeter> {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.t;
     final colors = DsTheme.colorsOf(context);
     final momentary = _levels == null ? 0.0 : _fraction(_levels!.momentary);
     final shortTerm = _levels == null ? 0.0 : _fraction(_levels!.shortTerm);
@@ -928,17 +942,45 @@ final class _LoudnessMeterState extends ConsumerState<_LoudnessMeter> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: DsSpace.s8,
       children: [
-        _LoudnessBar(label: 'M', fraction: momentary, accent: colors.accent, track: colors.border),
-        _LoudnessBar(label: 'S', fraction: shortTerm, accent: colors.accent, track: colors.border),
+        _LoudnessBar(
+          label: 'M',
+          name: t.music.eqMeterMomentary,
+          idle: _levels == null,
+          fraction: momentary,
+          accent: colors.accent,
+          track: colors.border,
+        ),
+        _LoudnessBar(
+          label: 'S',
+          name: t.music.eqMeterShortTerm,
+          idle: _levels == null,
+          fraction: shortTerm,
+          accent: colors.accent,
+          track: colors.border,
+        ),
       ],
     );
   }
 }
 
 final class _LoudnessBar extends StatelessWidget {
-  const _LoudnessBar({required this.label, required this.fraction, required this.accent, required this.track});
+  const _LoudnessBar({
+    required this.label,
+    required this.name,
+    required this.idle,
+    required this.fraction,
+    required this.accent,
+    required this.track,
+  });
 
   final String label;
+
+  /// The measure's full name for screen readers — “M” alone says nothing.
+  final String name;
+
+  /// No analysis running: an empty bar asserts no figure, where “-60 LUFS”
+  /// would read as a measurement the meter never took.
+  final bool idle;
   final double fraction;
   final Color accent;
   final Color track;
@@ -946,48 +988,51 @@ final class _LoudnessBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = DsTheme.of(context);
-    return Row(
-      spacing: DsSpace.s8,
-      children: [
-        SizedBox(
-          width: 16,
-          // One letter, but a scaled-up font pushes even that past the slot.
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(label, style: theme.typography.caption.copyWith(color: theme.colors.textMuted)),
+    return Semantics(
+      label: '$name, $label',
+      child: Row(
+        spacing: DsSpace.s8,
+        children: [
+          SizedBox(
+            width: 16,
+            // One letter, but a scaled-up font pushes even that past the slot.
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(label, style: theme.typography.caption.copyWith(color: theme.colors.textMuted)),
+            ),
           ),
-        ),
-        Expanded(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(3),
-            child: SizedBox(
-              height: 6,
-              child: Stack(
-                children: [
-                  ColoredBox(color: track),
-                  FractionallySizedBox(
-                    widthFactor: fraction,
-                    child: ColoredBox(color: accent),
-                  ),
-                ],
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: SizedBox(
+                height: 6,
+                child: Stack(
+                  children: [
+                    ColoredBox(color: track),
+                    FractionallySizedBox(
+                      widthFactor: fraction,
+                      child: ColoredBox(color: accent),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-        SizedBox(
-          width: 56,
-          // The reading shrinks before it wraps: "-60 LUFS" under a magnified
-          // font folding onto a second line broke the bar's single-line rhythm.
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              '${(fraction * 60 - 60).round()} LUFS',
-              maxLines: 1,
-              style: theme.typography.caption.copyWith(color: theme.colors.textMuted),
+          SizedBox(
+            width: 56,
+            // The reading shrinks before it wraps: "-60 LUFS" under a magnified
+            // font folding onto a second line broke the bar's single-line rhythm.
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                idle ? '—' : '${(fraction * 60 - 60).round()} LUFS',
+                maxLines: 1,
+                style: theme.typography.caption.copyWith(color: theme.colors.textMuted),
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

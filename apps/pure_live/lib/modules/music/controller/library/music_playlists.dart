@@ -596,11 +596,20 @@ final class MusicPlaylistsController extends Notifier<List<MusicPlaylist>> {
     String Function(audio.MusicTrack track) rowOf, {
     String? header,
   }) async {
+    final used = <String>{};
     for (final playlist in state) {
       final safe = audio.MusicDownloadRequest.sanitizeFileName(playlist.name);
       final name = safe.isEmpty ? playlist.id : safe;
+      // Two lists can sanitize to one file name (cleaned characters, a
+      // shared base); the import direction's suffix rule mirrored here, so
+      // the second file does not silently overwrite the first.
+      var candidate = name;
+      var suffix = 2;
+      while (!used.add(candidate)) {
+        candidate = '$name (${suffix++})';
+      }
       final rows = [for (final track in playlist.tracks) rowOf(track)].join('\n');
-      await File(p.join(directory, 'lx_list_$name.$extension'))
+      await File(p.join(directory, 'lx_list_$candidate.$extension'))
           .writeAsString('\uFEFF${header ?? ''}$rows', flush: true);
     }
   }

@@ -76,6 +76,12 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
   /// reference's search-type switch.
   bool _songlist = false;
 
+  /// How many songlist-search pages the viewer has asked for. It lives up
+  /// here, not in the results widget, because the head's tab strip swaps
+  /// the results subtree in and out — a walk to page 3 that survives the
+  /// flip to songs and back, the plaza's held-hand rule.
+  int _songlistPage = 1;
+
   FocusNode? _focus;
   Timer? _suggestDebounce;
 
@@ -167,6 +173,9 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
       ..text = word
       ..selection = TextSelection.collapsed(offset: word.length);
     if (_asked != 1) setState(() => _asked = 1);
+    // A new word restarts the songlist walk too — the old word's pages must
+    // not ride in behind it.
+    if (_songlistPage != 1) setState(() => _songlistPage = 1);
     setState(() => _typed = word);
     unawaited(controller.search(word));
   }
@@ -634,7 +643,12 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
           child: showTips && (ref.watch(musicSearchSuggestionsProvider(word)).value ?? const <String>[]).isNotEmpty
               ? _tips(word)
               : _songlist
-              ? _SonglistResults(query: state.query, onOpen: widget.onOpenSonglist)
+              ? _SonglistResults(
+                  query: state.query,
+                  page: _songlistPage,
+                  onLoadMore: () => setState(() => _songlistPage += 1),
+                  onOpen: widget.onOpenSonglist,
+                )
               : body,
         ),
       ],
@@ -668,10 +682,18 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
 /// The library's 歌单 search answers: the committed query's playlists on the
 /// active source, page by page, opening the songlists view's detail.
 final class _SonglistResults extends ConsumerStatefulWidget {
-  const _SonglistResults({required this.query, required this.onOpen});
+  const _SonglistResults({required this.query, required this.page, required this.onLoadMore, required this.onOpen});
 
   /// The committed keyword; empty shows the idle pane.
   final String query;
+
+  /// How many pages are in hand, held by the view above — the tab strip
+  /// swaps this subtree out and back, and the walk must survive the trip.
+  final int page;
+
+  /// Widens the hand by one page (the provider caches each, so widening
+  /// re-reads, it does not re-fetch).
+  final VoidCallback onLoadMore;
 
   /// Opens a hit in the songlists view.
   final ValueChanged<MusicPlaylistInfo> onOpen;
@@ -681,18 +703,6 @@ final class _SonglistResults extends ConsumerStatefulWidget {
 }
 
 final class _SonglistResultsState extends ConsumerState<_SonglistResults> {
-  /// How many pages the viewer has asked for; the family provider caches
-  /// each one, so widening this range re-reads, it does not re-fetch.
-  int _page = 1;
-
-  @override
-  void didUpdateWidget(_SonglistResults oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    // A new keyword restarts the walk; the stale pages of the old word must
-    // not ride in.
-    if (oldWidget.query != widget.query && _page != 1) setState(() => _page = 1);
-  }
-
   @override
   Widget build(BuildContext context) {
     final t = context.t;
@@ -715,7 +725,7 @@ final class _SonglistResultsState extends ConsumerState<_SonglistResults> {
       );
     }
     final pages = <AsyncValue<MusicPlaylistPage>>[
-      for (var page = 1; page <= _page; page++)
+      for (var page = 1; page <= widget.page; page++)
         ref.watch(musicSonglistSearchProvider((keyword: widget.query, page: page))),
     ];
     final items = <MusicPlaylistInfo>[
@@ -743,7 +753,7 @@ final class _SonglistResultsState extends ConsumerState<_SonglistResults> {
                 variant: DsButtonVariant.secondary,
                 size: DsSize.sm,
                 onPressed: () {
-                  for (var page = 1; page <= _page; page++) {
+                  for (var page = 1; page <= widget.page; page++) {
                     ref.invalidate(musicSonglistSearchProvider((keyword: widget.query, page: page)));
                   }
                 },
@@ -783,7 +793,8 @@ final class _SonglistResultsState extends ConsumerState<_SonglistResults> {
                   variant: DsButtonVariant.secondary,
                   size: DsSize.sm,
                   // Only the page that failed asks again; the pages in hand stay.
-                  onPressed: () => ref.invalidate(musicSonglistSearchProvider((keyword: widget.query, page: _page))),
+                  onPressed: () =>
+                      ref.invalidate(musicSonglistSearchProvider((keyword: widget.query, page: widget.page))),
                   child: Text(t.common.retry),
                 ),
               ],
@@ -791,11 +802,15 @@ final class _SonglistResultsState extends ConsumerState<_SonglistResults> {
           ),
         Expanded(
           child: MusicPlaylistGrid<MusicPlaylistInfo>(
+            // The grid's own scroll survives the tab flip under this key —
+            // the walk to page 3 lands where it left, not at the top of a
+            // rebuilt first page.
+            key: const PageStorageKey('music-songlist-search'),
             items: items,
             isLoading: loading,
             hasMore: !lastFailed && (statedMore ?? true) && (total == 0 || items.length < total),
             onLoadMore: () async {
-              setState(() => _page += 1);
+              widget.onLoadMore();
             },
             itemBuilder: (context, info) => MusicPlaylistCard.online(info: info, onOpen: () => widget.onOpen(info)),
           ),

@@ -170,7 +170,14 @@ final class MusicAudioCache {
       if (total <= maxBytes) break;
       if (keep.contains(key)) continue;
       total -= _entries.remove(key)!.size;
-      await files.delete(MusicAudioCacheKey.fileOf(key));
+      try {
+        await files.delete(MusicAudioCacheKey.fileOf(key));
+      } on FileSystemException {
+        // A player may still hold the evicted file open on Windows — the
+        // same tolerance clear() keeps. Skipped byte accounting is the next
+        // boot's scan to re-read, and a throw here would brand a successful
+        // cache commit as a failed download.
+      }
     }
   }
 

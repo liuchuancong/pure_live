@@ -247,7 +247,11 @@ final class MusicOnlinePlaylistBrowseState extends ConsumerState<MusicOnlinePlay
         if (tag.name.trim().isNotEmpty && tag.id.isNotEmpty) tag,
     ];
     final chips = _hand.group.isEmpty
-        ? hotValues
+        ? // The hot rail speaks first; a source whose hot list came back
+          // empty (its fetch failures land as an empty list, not an error)
+          // still browses by the category tree's first group — an empty
+          // hot rail alone is not “this source has no tags”.
+          (hotValues.isNotEmpty ? hotValues : tagGroups.firstOrNull?.tags ?? const <MusicPlaylistTag>[])
         : tagGroups.where((group) => group.name == _hand.group).firstOrNull?.tags ?? const <MusicPlaylistTag>[];
     final effectiveTag = _hand.tag ?? chips.firstOrNull?.id;
 
@@ -364,11 +368,13 @@ final class MusicOnlinePlaylistBrowseState extends ConsumerState<MusicOnlinePlay
           Expanded(
             child: switch ((effectiveTag, hotTags, error, loading, items.isEmpty)) {
               // The tags have not named a board yet: the first page waits
-              // for them, loading or honestly failed.
-              (null, AsyncValue(:final isLoading), _, _, _) when isLoading => const Center(
-                child: SkeletonRows(rows: 6),
-              ),
-              (null, AsyncValue(hasError: true), _, _, _) => Center(
+              // for either tag feed to settle — the hot list or the group
+              // tree, whichever the wall is still asking.
+              (null, _, _, _, _) when hotTags.isLoading || tree.isLoading => const Center(child: SkeletonRows(rows: 6)),
+              // Both feeds are allowed to fail loudly here: reaching this
+              // wall means no tag was named, so whichever feed refused gets
+              // the retry (it re-asks both, the sources they share).
+              (null, _, _, _, _) when hotTags.hasError || tree.hasError => Center(
                 child: DsEmptyState(
                   icon: DsIcon(MusicView.songlists.icon),
                   title: Text(t.music.onlineLoadFailed),
@@ -387,10 +393,13 @@ final class MusicOnlinePlaylistBrowseState extends ConsumerState<MusicOnlinePlay
                   ],
                 ),
               ),
-              // A source that serves the plaza but names no tags has nothing
-              // to browse — an empty wall with no word would read as a broken
-              // page, so it says why instead.
-              (null, AsyncValue(hasValue: true), _, _, _) => Center(
+              // A source that serves the plaza but names no tags anywhere —
+              // the hot rail empty AND the category tree empty, both settled
+              // — has nothing to browse. An empty wall with no word would
+              // read as a broken page, so it says why instead. (A merely
+              // failed hot list never gets here: the chips fall back to the
+              // tree's first group above.)
+              (null, _, _, _, _) => Center(
                 child: DsEmptyState(icon: DsIcon(MusicView.songlists.icon), title: Text(t.music.onlineNoTags)),
               ),
               (_, _, _, true, _) || (_, _, _, false, false) => Column(

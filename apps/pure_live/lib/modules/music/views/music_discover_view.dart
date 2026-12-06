@@ -338,7 +338,10 @@ final class _DoorCard extends StatelessWidget {
       onPressed: onPressed,
       semanticLabel: label,
       builder: (context, states, _) {
-        final hovered = states.contains(WidgetState.hovered);
+        // Focus lights the card the way hover does — a TV remote or a
+        // keyboard walks here, and a press without a visible focus point
+        // would fire blind.
+        final hovered = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
         return AnimatedContainer(
           duration: const Duration(milliseconds: 140),
           padding: const EdgeInsets.symmetric(horizontal: DsSpace.s12, vertical: DsSpace.s8),
@@ -600,7 +603,10 @@ final class _RankedPreviewRow extends StatelessWidget {
     return DsPressable(
       onPressed: onPlay,
       builder: (context, states, _) {
-        final rowHovered = states.contains(WidgetState.hovered);
+        // The play glyph and the wash answer to focus as well as hover —
+        // the module's hovered||focused rule, so a keyboard walk shows the
+        // same cue a pointer does.
+        final rowHovered = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
         return Container(
           // The rank figures set the row's voice; a magnified font gets a
           // taller row instead of a clipped numeral.
@@ -694,7 +700,10 @@ final class _DiscoverRecent extends ConsumerWidget {
                 return DsPressable(
                   onPressed: () => unawaited(ref.read(musicPlayerProvider.notifier).playAll(songs, index: index)),
                   builder: (context, states, _) {
-                    final hovered = states.contains(WidgetState.hovered);
+                    // Focus counts as hover here too: the tile is the
+                    // recent list's only door, and the module's rule keeps
+                    // a keyboard walk visibly placed.
+                    final hovered = states.contains(WidgetState.hovered) || states.contains(WidgetState.focused);
                     return Container(
                       padding: const EdgeInsets.symmetric(horizontal: DsSpace.s8, vertical: DsSpace.s6),
                       decoration: DsBoxDecoration(

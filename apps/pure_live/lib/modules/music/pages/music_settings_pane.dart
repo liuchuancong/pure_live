@@ -80,12 +80,10 @@ import 'package:pure_live/modules/music/controller/sync/music_sync_server.dart'
         musicSyncServerProvider,
         musicSyncServerStatusProvider;
 import 'package:pure_live/modules/music/widgets/music_lyric_preview.dart';
+import 'package:pure_live/modules/music/widgets/music_now_playing_bar.dart' show kMusicRates;
 import 'package:pure_live/modules/music/widgets/music_widgets.dart' show musicLyricOffsetLabel;
 import 'package:pure_live/shared/player/player_rate_label.dart' show playerRateLabel;
 import 'package:pure_live/shared/widgets/app_dialog.dart';
-
-/// The speeds the player offers — the same ladder its own menu walks.
-const List<double> _kPlaybackRates = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
 /// The music module's own settings, on the reference's rail: 播放 keeps the
 /// source, rendition and playback behaviours; 界面与列表 keeps the player and
@@ -202,8 +200,8 @@ final class _MusicSettingsPaneState extends ConsumerState<MusicSettingsPane> {
                 title: t.music.playbackRate,
                 value: settings.playbackRate,
                 options: [
-                  for (final rate in _kPlaybackRates) DsSelectOption(value: rate, label: playerRateLabel(rate)),
-                  if (!_kPlaybackRates.contains(settings.playbackRate))
+                  for (final rate in kMusicRates) DsSelectOption(value: rate, label: playerRateLabel(rate)),
+                  if (!kMusicRates.contains(settings.playbackRate))
                     DsSelectOption(value: settings.playbackRate, label: playerRateLabel(settings.playbackRate)),
                 ],
                 onChanged: (rate) => unawaited(controller.setPlaybackRate(rate)),
@@ -643,7 +641,9 @@ final class MusicSourcesPane extends ConsumerWidget {
     if (address == null || !context.mounted) return;
     final uri = Uri.tryParse(address.trim());
     if (uri == null || !uri.isScheme('http') && !uri.isScheme('https')) {
-      showDsToast(context: context, title: t.music.importMissing, status: DsStatus.danger);
+      // The field IS filled here — “paste a script or fill in a link”
+      // would send the reader back to a box that already holds text.
+      showDsToast(context: context, title: t.music.importUrlInvalid, status: DsStatus.danger);
       return;
     }
     final script = await _downloadScript(context, ref, uri);
@@ -1869,6 +1869,8 @@ final class _PreampField extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = context.t;
+    final theme = DsTheme.of(context);
+    final colors = DsTheme.colorsOf(context);
     const span = kMusicEqMaxPreamp - kMusicEqMinPreamp;
     return Row(
       spacing: DsSpace.s8,
@@ -1881,7 +1883,12 @@ final class _PreampField extends ConsumerWidget {
             onChanged: eq.enabled ? (value) => unawaited(controller.setPreamp(kMusicEqMinPreamp + value * span)) : null,
           ),
         ),
-        Text('${eq.preampDb >= 0 ? '+' : ''}${eq.preampDb.toStringAsFixed(1)} dB'),
+        Text(
+          // Zero reads bare (the ten-band board's rule), and a bypassed
+          // slider's figure dims with it — the FxRow's dead-readout rule.
+          '${eq.preampDb > 0 ? '+' : ''}${eq.preampDb.toStringAsFixed(1)} dB',
+          style: theme.typography.numeric(theme.typography.body.copyWith(color: eq.enabled ? null : colors.textSubtle)),
+        ),
       ],
     );
   }
@@ -1912,10 +1919,12 @@ final class MusicFxRow extends ConsumerWidget {
   /// panner's depth stops at 2.0) the label clamps with it — the honesty
   /// rule is that the spoken figure is the heard one.
   static String _amountLabel(String id, double amount) => switch (id) {
-    'pitch' => '${(0.5 + amount).toStringAsFixed(2)}x',
-    'bass' => '+${(amount * 8).toStringAsFixed(1)} dB',
-    'vocal' => '+${(amount * 4).toStringAsFixed(1)} dB',
-    'width' => '${(1 + amount * 1.5).toStringAsFixed(2)}x',
+    // The rate pill's mark: a multiplier reads “×”, not a bare letter x.
+    // Zero reads bare — the ten-band board's rule.
+    'pitch' => '${(0.5 + amount).toStringAsFixed(2)}×',
+    'bass' => '${amount * 8 > 0 ? '+' : ''}${(amount * 8).toStringAsFixed(1)} dB',
+    'vocal' => '${amount * 4 > 0 ? '+' : ''}${(amount * 4).toStringAsFixed(1)} dB',
+    'width' => '${(1 + amount * 1.5).toStringAsFixed(2)}×',
     'dynamics' => '${(2 + amount * 2).toStringAsFixed(1)}:1',
     'reverb' => '${(amount * 100).round()}%',
     'panner' => (amount * 3).clamp(0.1, 2).toStringAsFixed(1),
@@ -1931,7 +1940,9 @@ final class MusicFxRow extends ConsumerWidget {
     // The row's own switch decides visibility, not `effectOn` (which folds
     // the amount in): a slider dragged to zero would otherwise delete
     // itself, and with the switch still reading on there is no way back
-    // from this row. A switched-off effect keeps its slider, dimmed.
+    // from this row. Switching the effect off removes its slider (the
+    // switch stays to bring it back); only the master bypass keeps a
+    // slider in view — dead, and its figure dimmed with it.
     final on = node.enabled;
     final live = eq.enabled && node.enabled;
     final hasAmount = !_kFixedAmount.contains(id);
@@ -2695,7 +2706,20 @@ final class MusicSyncPane extends ConsumerWidget {
                               variant: DsButtonVariant.ghost,
                               size: DsSize.sm,
                               semanticLabel: t.music.syncRemoveDevice,
+                              // Revoking a device's auth is destructive — the
+                              // other machine loses its access and must pair
+                              // again — so the verb asks first, like every
+                              // clear/reset on this pane.
                               onPressed: () async {
+                                final confirmed = await showAppConfirm(
+                                  context: context,
+                                  title: t.music.syncRemoveDevice,
+                                  description: t.music.syncRemoveDeviceDesc,
+                                  confirmLabel: t.music.syncRemoveDevice,
+                                  cancelLabel: t.common.cancel,
+                                  destructive: true,
+                                );
+                                if (!confirmed || !context.mounted) return;
                                 await server.removeDevice(device.clientId);
                                 // The dialog may close over the removal; the list
                                 // has nowhere to repaint then.
@@ -2830,7 +2854,10 @@ final class MusicSyncPane extends ConsumerWidget {
             DsTextField(
               controller: field,
               autofocus: true,
-              clearable: initial.isEmpty,
+              // The clear button exists for a field that already holds a
+              // value to throw away — `initial.isEmpty` gave empty fields
+              // the button and filled ones none, backwards.
+              clearable: true,
               semanticLabel: title,
               inputFormatters: inputFormatters,
             ),

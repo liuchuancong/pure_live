@@ -957,6 +957,10 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
   /// `if (isAutoCleanPlayedList || prevListId != listId) clearPlayedList()`.
   Future<void> playAll(Iterable<audio.MusicTrack> tracks, {int index = 0}) async {
     final incoming = List<audio.MusicTrack>.of(tracks);
+    // An empty ask has nothing to queue and nothing to clamp an index
+    // against — the clamp's upper limit would be -1 and `num.clamp` throws
+    // on that. Today's callers all guard; this is the method's own floor.
+    if (incoming.isEmpty) return;
     _queueEpoch++;
 
     if (incoming.isNotEmpty && _sameQueue(incoming)) {
@@ -1193,7 +1197,10 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
     for (final index in ordered) {
       await _audio.removeAt(index);
     }
-    if (ref.mounted) ref.read(musicQueueRevisionProvider.notifier).bump();
+    // removeAt's rule: the awaits above can outlive the controller, and a
+    // disposed Ref cannot be asked again.
+    if (!ref.mounted) return;
+    ref.read(musicQueueRevisionProvider.notifier).bump();
     await _saveQueue();
   }
 
@@ -1212,14 +1219,17 @@ final class MusicPlayerController extends Notifier<audio.AudioPlaybackState> imp
     await _audio.moveInQueue(from, to);
     // A move keeps the track, its index and the length, so the engine's
     // snapshot compares equal to the last one; the revision is what tells a
-    // queue view the order changed.
-    if (ref.mounted) ref.read(musicQueueRevisionProvider.notifier).bump();
+    // queue view the order changed. The await above can outlive the
+    // controller — removeAt's rule applies here too.
+    if (!ref.mounted) return;
+    ref.read(musicQueueRevisionProvider.notifier).bump();
     await _saveQueue();
   }
 
   /// Empties the queue and stops.
   Future<void> clearQueue() async {
     await _audio.clearQueue();
+    if (!ref.mounted) return;
     await _saveQueue();
   }
 

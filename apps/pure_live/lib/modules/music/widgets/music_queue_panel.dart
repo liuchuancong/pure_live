@@ -183,8 +183,10 @@ final class MusicQueuePanelState extends ConsumerState<MusicQueuePanel> {
       );
     }
 
-    Widget groupHeader(String label, int count, {bool expanded = true, VoidCallback? onToggle}) {
-      final caption = '$label · ${t.music.songsCount(count: count)}';
+    Widget groupHeader(String label, int count, {bool expanded = true, VoidCallback? onToggle, bool showCount = true}) {
+      // Under a filter the label already carries “筛出 x/y” — a shown-count
+      // on top of it reads the same figure twice.
+      final caption = showCount ? '$label · ${t.music.songsCount(count: count)}' : label;
       final content = Row(
         spacing: DsSpace.s4,
         children: [
@@ -395,6 +397,7 @@ final class MusicQueuePanelState extends ConsumerState<MusicQueuePanel> {
                                 ? '${t.music.queuePlayed} · ${t.music.queueFilteredOf(total: played.length, shown: shownPlayed.length)}'
                                 : t.music.queuePlayed,
                             shownPlayed.length,
+                            showCount: !filtered,
                             expanded: _playedExpanded,
                             onToggle: () {
                               setState(() => _playedExpanded = !_playedExpanded);
@@ -423,6 +426,7 @@ final class MusicQueuePanelState extends ConsumerState<MusicQueuePanel> {
                               ? '${t.music.queueUpNext} · ${t.music.queueFilteredOf(total: upNext.length, shown: shownUpNext.length)}'
                               : t.music.queueUpNext,
                           shownUpNext.length,
+                          showCount: !filtered,
                         ),
                       ),
                       DsListSection(
@@ -528,10 +532,18 @@ final class MusicQueuePanelState extends ConsumerState<MusicQueuePanel> {
     }
   }
 
-  /// Walks the list to the song on air, once the frame laid it out.
+  /// Walks the list to the song on air, once the frame laid it out. A
+  /// filter that hides the playing row leaves nothing to walk to — the
+  /// press says so instead of doing nothing.
   void _revealPlaying() {
     final keyContext = _playingKey.currentContext;
-    if (!mounted || keyContext == null) return;
+    if (keyContext == null) {
+      if (mounted && _query.trim().isNotEmpty) {
+        showDsToast(context: context, title: context.t.music.queueLocateHidden, status: DsStatus.warning);
+      }
+      return;
+    }
+    if (!mounted) return;
     Scrollable.ensureVisible(keyContext, alignment: 0.3, duration: const Duration(milliseconds: 120));
   }
 

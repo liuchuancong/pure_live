@@ -4619,6 +4619,9 @@ class Translations$music$zh_CN {
 	/// zh-CN: '先粘贴脚本或填写链接。'
 	String get importMissing => '先粘贴脚本或填写链接。';
 
+	/// zh-CN: '这不是有效的 http(s) 链接。'
+	String get importUrlInvalid => '这不是有效的 http(s) 链接。';
+
 	/// zh-CN: '这段内容不是 lx-music 自定义源：脚本开头没有带 @name 的头注释。'
 	String get importNotASource => '这段内容不是 lx-music 自定义源：脚本开头没有带 @name 的头注释。';
 
@@ -5267,6 +5270,9 @@ class Translations$music$zh_CN {
 	/// zh-CN: '移除文件夹'
 	String get localRemoveFolder => '移除文件夹';
 
+	/// zh-CN: '将该文件夹从本地音乐中移除？文件夹里的文件不会被删除。'
+	String get localRemoveFolderDesc => '将该文件夹从本地音乐中移除？文件夹里的文件不会被删除。';
+
 	/// zh-CN: '扫描失败'
 	String get localFailed => '扫描失败';
 
@@ -5356,6 +5362,42 @@ class Translations$music$zh_CN {
 
 	/// zh-CN: '示例：下面的改动会立即反映在这三行里。'
 	String get lyricPreviewHint => '示例：下面的改动会立即反映在这三行里。';
+
+	/// zh-CN: '夜色漫过窗台'
+	String get lyricSampleLine1 => '夜色漫过窗台';
+
+	/// zh-CN: '我把耳机戴好'
+	String get lyricSampleLine2 => '我把耳机戴好';
+
+	/// zh-CN: '让这一首歌把世界放慢'
+	String get lyricSampleLine3 => '让这一首歌把世界放慢';
+
+	/// zh-CN: '听见风穿过安静的夜'
+	String get lyricSampleLine4 => '听见风穿过安静的夜';
+
+	/// zh-CN: 'The night spills over the windowsill'
+	String get lyricSampleTranslation1 => 'The night spills over the windowsill';
+
+	/// zh-CN: 'I put my headphones on'
+	String get lyricSampleTranslation2 => 'I put my headphones on';
+
+	/// zh-CN: 'Let this song slow down the world'
+	String get lyricSampleTranslation3 => 'Let this song slow down the world';
+
+	/// zh-CN: 'Hearing the breeze drift through the quiet night'
+	String get lyricSampleTranslation4 => 'Hearing the breeze drift through the quiet night';
+
+	/// zh-CN: 'yè sè màn guò chuāng tái'
+	String get lyricSampleRomanization1 => 'yè sè màn guò chuāng tái';
+
+	/// zh-CN: 'wǒ bǎ ěr jī dài hǎo'
+	String get lyricSampleRomanization2 => 'wǒ bǎ ěr jī dài hǎo';
+
+	/// zh-CN: 'ràng zhè yī shǒu gē bǎ shì jiè fàng màn'
+	String get lyricSampleRomanization3 => 'ràng zhè yī shǒu gē bǎ shì jiè fàng màn';
+
+	/// zh-CN: 'tīng jiàn fēng chuān guò ān jìng de yè'
+	String get lyricSampleRomanization4 => 'tīng jiàn fēng chuān guò ān jìng de yè';
 
 	/// zh-CN: '缩小字号'
 	String get lyricFontSmaller => '缩小字号';
@@ -5626,6 +5668,9 @@ class Translations$music$zh_CN {
 
 	/// zh-CN: '{count} 条回复'
 	String commentsReplies({required Object count}) => '${count} 条回复';
+
+	/// zh-CN: '本地歌曲没有在线评论'
+	String get commentsLocalOnly => '本地歌曲没有在线评论';
 
 	/// zh-CN: '歌词已保存到 {path}'
 	String exportLyricDone({required Object path}) => '歌词已保存到 ${path}';
@@ -5918,6 +5963,12 @@ class Translations$music$zh_CN {
 	/// zh-CN: '响度表（M=400ms 瞬时，S=3s 短期），不是 FFT 频谱——mpv 不提供原始频谱。'
 	String get eqMeterNote => '响度表（M=400ms 瞬时，S=3s 短期），不是 FFT 频谱——mpv 不提供原始频谱。';
 
+	/// zh-CN: '瞬时响度'
+	String get eqMeterMomentary => '瞬时响度';
+
+	/// zh-CN: '短期响度'
+	String get eqMeterShortTerm => '短期响度';
+
 	/// zh-CN: '参数均衡器'
 	String get eqNodesTitle => '参数均衡器';
 
@@ -6028,6 +6079,9 @@ class Translations$music$zh_CN {
 
 	/// zh-CN: '移除该设备'
 	String get syncRemoveDevice => '移除该设备';
+
+	/// zh-CN: '移除后，该设备再次连接时需要重新输入连接码。'
+	String get syncRemoveDeviceDesc => '移除后，该设备再次连接时需要重新输入连接码。';
 
 	/// zh-CN: '移除该历史地址'
 	String get syncRemoveHost => '移除该历史地址';
@@ -6400,6 +6454,9 @@ class Translations$music$zh_CN {
 
 	/// zh-CN: '定位当前播放'
 	String get queueLocate => '定位当前播放';
+
+	/// zh-CN: '播放中的歌曲被筛选隐藏了'
+	String get queueLocateHidden => '播放中的歌曲被筛选隐藏了';
 
 	/// zh-CN: '存为歌单'
 	String get queueSaveAsPlaylist => '存为歌单';
@@ -16683,6 +16740,7 @@ extension on Translations {
 			'music.importScriptHint' => '在此粘贴脚本全文…',
 			'music.importUrlHint' => 'https://…/source.js',
 			'music.importMissing' => '先粘贴脚本或填写链接。',
+			'music.importUrlInvalid' => '这不是有效的 http(s) 链接。',
 			'music.importNotASource' => '这段内容不是 lx-music 自定义源：脚本开头没有带 @name 的头注释。',
 			'music.importDuplicate' => '脚本内容与已导入的音源相同，无需重复导入。',
 			'music.importLimit' => ({required Object count}) => '最多导入 ${count} 个自定义源，先移除一个再试。',
@@ -16899,6 +16957,7 @@ extension on Translations {
 			'music.localRescan' => '重新扫描',
 			'music.localFolders' => '音乐文件夹',
 			'music.localRemoveFolder' => '移除文件夹',
+			'music.localRemoveFolderDesc' => '将该文件夹从本地音乐中移除？文件夹里的文件不会被删除。',
 			'music.localFailed' => '扫描失败',
 			'music.localEmptyTitle' => '还没有本地音乐',
 			'music.localEmptyDescription' => '下载的歌会自己进到这个列表；要放本机已有的文件，添加一个存放音频的文件夹。',
@@ -16929,6 +16988,18 @@ extension on Translations {
 			'music.lyricFontScale' => '歌词字号',
 			'music.lyricFontScaleDesc' => '歌词面板的缩放比例（100%–200%）。',
 			'music.lyricPreviewHint' => '示例：下面的改动会立即反映在这三行里。',
+			'music.lyricSampleLine1' => '夜色漫过窗台',
+			'music.lyricSampleLine2' => '我把耳机戴好',
+			'music.lyricSampleLine3' => '让这一首歌把世界放慢',
+			'music.lyricSampleLine4' => '听见风穿过安静的夜',
+			'music.lyricSampleTranslation1' => 'The night spills over the windowsill',
+			'music.lyricSampleTranslation2' => 'I put my headphones on',
+			'music.lyricSampleTranslation3' => 'Let this song slow down the world',
+			'music.lyricSampleTranslation4' => 'Hearing the breeze drift through the quiet night',
+			'music.lyricSampleRomanization1' => 'yè sè màn guò chuāng tái',
+			'music.lyricSampleRomanization2' => 'wǒ bǎ ěr jī dài hǎo',
+			'music.lyricSampleRomanization3' => 'ràng zhè yī shǒu gē bǎ shì jiè fàng màn',
+			'music.lyricSampleRomanization4' => 'tīng jiàn fēng chuān guò ān jìng de yè',
 			'music.lyricFontSmaller' => '缩小字号',
 			'music.lyricFontLarger' => '放大字号',
 			'music.lyricFontReset' => '重置字号',
@@ -17019,6 +17090,7 @@ extension on Translations {
 			'music.commentsFailed' => ({required Object error}) => '评论加载失败：${error}',
 			'music.commentsCount' => ({required Object count}) => '${count} 条评论',
 			'music.commentsReplies' => ({required Object count}) => '${count} 条回复',
+			'music.commentsLocalOnly' => '本地歌曲没有在线评论',
 			'music.exportLyricDone' => ({required Object path}) => '歌词已保存到 ${path}',
 			'music.exportLyricFailed' => ({required Object error}) => '歌词导出失败：${error}',
 			'music.eqSection' => '音效',
@@ -17089,6 +17161,8 @@ extension on Translations {
 			'music.eqTagVocal' => '直播 / 访谈',
 			'music.eqTagLive' => '现场 / 演出',
 			'music.eqTagFlat' => '原始响应',
+			_ => null,
+		} ?? switch (path) {
 			'music.eqApplyFailed' => '引擎拒绝了当前音效链——声音未经过处理。请先关闭效果再尝试较小的组合。',
 			'music.eqFxSection' => '增强音效',
 			'music.eqFxCostPrefix' => '注意：',
@@ -17104,8 +17178,6 @@ extension on Translations {
 			'music.eqFxWidthDesc' => 'stereotools 抬高侧声道电平，中央声像不动。',
 			'music.eqFxSurround' => '环境声场',
 			'music.eqFxSurroundDesc' => 'haas 交叉延迟伪环绕。',
-			_ => null,
-		} ?? switch (path) {
 			'music.eqFxDynamics' => '动态压缩与限幅',
 			'music.eqFxDynamicsDesc' => 'acompressor 平滑峰值，alimiter 守住输出上限。',
 			'music.eqFxReverb' => '混响',
@@ -17118,6 +17190,8 @@ extension on Translations {
 			'music.eqMeterTitle' => '响度电平表',
 			'music.eqAnalysis' => '响度探针',
 			'music.eqMeterNote' => '响度表（M=400ms 瞬时，S=3s 短期），不是 FFT 频谱——mpv 不提供原始频谱。',
+			'music.eqMeterMomentary' => '瞬时响度',
+			'music.eqMeterShortTerm' => '短期响度',
 			'music.eqNodesTitle' => '参数均衡器',
 			'music.eqNodesAdd' => '添加节点',
 			'music.eqNodeFrequency' => '频率',
@@ -17155,6 +17229,7 @@ extension on Translations {
 			'music.syncConnect' => '连接',
 			'music.syncDisconnect' => '断开',
 			'music.syncRemoveDevice' => '移除该设备',
+			'music.syncRemoveDeviceDesc' => '移除后，该设备再次连接时需要重新输入连接码。',
 			'music.syncRemoveHost' => '移除该历史地址',
 			'music.syncStatusConnected' => '已连接',
 			'music.syncStatusConnecting' => '连接中',
@@ -17279,6 +17354,7 @@ extension on Translations {
 			'music.eqFxPannerSpeedValue' => ({required int value}) => '速度 ${value}',
 			'music.eqQuickTitle' => '音效快控',
 			'music.queueLocate' => '定位当前播放',
+			'music.queueLocateHidden' => '播放中的歌曲被筛选隐藏了',
 			'music.queueSaveAsPlaylist' => '存为歌单',
 			'music.queueSaveAsPlaylistDesc' => ({required int count}) => '把当前队列的 ${count} 首歌保存为一个新的本地歌单。',
 			'music.queueSavedAsPlaylist' => ({required Object name, required int count}) => '已保存「${name}」（${count} 首）',
@@ -17599,6 +17675,8 @@ extension on Translations {
 			'recorder.cacheRefresh' => '刷新',
 			'recorder.cacheClear' => '清理录制缓存',
 			'recorder.cacheClearDesc' => '删除全部已完成的录制文件与弹幕 XML，正在录制的保留。',
+			_ => null,
+		} ?? switch (path) {
 			'recorder.cacheClearConfirm' => '清理全部已完成录制？',
 			'recorder.cacheClearConfirmDesc' => '删除目录中已完成的视频、分段与弹幕文件，无法恢复；正在录制的跳过。',
 			'recorder.cacheCleared' => '录制缓存已清理',
@@ -17618,8 +17696,6 @@ extension on Translations {
 			'recorder.scheduleEndTitle' => '结束时间',
 			'recorder.scheduleOvernightHint' => '结束早于开始时按跨午夜处理；开始与结束相同视为全天。',
 			'recorder.scheduleStopAtEnd' => '窗口结束时停止录制',
-			_ => null,
-		} ?? switch (path) {
 			'recorder.scheduleStopAtEndDesc' => '关闭时，窗口结束仍在录制的任务会继续录到流结束。',
 			'recorder.scheduleEveryDay' => '每天',
 			'recorder.scheduleWorkdays' => '工作日',
@@ -18113,6 +18189,8 @@ extension on Translations {
 			'settings.autoShutdownGroup' => '定时关机',
 			'settings.autoShutdown' => '启用定时关机',
 			'settings.autoShutdownDesc' => '倒计时结束自动退出。',
+			_ => null,
+		} ?? switch (path) {
 			'settings.autoShutdownDuration' => '关机倒计时',
 			'settings.autoShutdownRemaining' => ({required Object time}) => '剩余 ${time}',
 			'settings.autoShutdownMinutes' => ({required Object count}) => '${count} 分钟',
@@ -18132,8 +18210,6 @@ extension on Translations {
 			'settings.sitesShowAll' => '全部打开',
 			'settings.sitesHideAll' => '全部关闭',
 			'settings.sitesReset' => '重置',
-			_ => null,
-		} ?? switch (path) {
 			'settings.sitesResetDesc' => '显示、顺序与首选平台都回到应用自带的默认。',
 			'settings.sitesGroupList' => '平台',
 			'settings.aboutVersion' => '版本',
@@ -18627,6 +18703,8 @@ extension on Translations {
 			'settings.hardwareDecoderVideotoolboxCopy' => 'videotoolbox-copy（Apple + 拷回内存）',
 			'settings.hardwareDecoderVaapi' => 'vaapi（Intel/AMD Linux 直通）',
 			'settings.hardwareDecoderVaapiCopy' => 'vaapi-copy（vaapi + 拷回内存）',
+			_ => null,
+		} ?? switch (path) {
 			'settings.hardwareDecoderVdpau' => 'vdpau（NVIDIA Linux 旧接口）',
 			'settings.hardwareDecoderVdpauCopy' => 'vdpau-copy（VDPAU + 拷回内存）',
 			'settings.hardwareDecoderMediacodec' => 'mediacodec（Android 直通，推荐）',
@@ -18646,8 +18724,6 @@ extension on Translations {
 			'settings.audioOutput' => '音频输出驱动（--ao）',
 			'settings.audioOutputAuto' => '自动（引擎按平台挑选，推荐）',
 			'settings.audioOutputAudiotrack' => 'AudioTrack（Android 系统混音器，推荐）',
-			_ => null,
-		} ?? switch (path) {
 			'settings.audioOutputAaudio' => 'AAudio（Android 8.0+，低延迟）',
 			'settings.audioOutputOpensles' => 'OpenSL ES（Android 旧通道，兼容用）',
 			'settings.audioOutputAudiounit' => 'AudioUnit（iOS / macOS）',
@@ -19141,6 +19217,8 @@ extension on Translations {
 			'settings.windowsPipResetPositionDesc' => '清除记住的尺寸与位置。',
 			'settings.windowsPipResetPositionConfirm' => '确定要清除已保存的小窗位置和大小吗？',
 			'settings.windowsPipResetAction' => '重置',
+			_ => null,
+		} ?? switch (path) {
 			'settings.windowsPipResetPositionSuccess' => '已清除保存的小窗位置和大小',
 			'settings.fitHeight' => '适应高度',
 			'settings.fitWidth' => '适应宽度',
@@ -19160,8 +19238,6 @@ extension on Translations {
 			'settings.roomCardShowCoverTitle' => '房间分区',
 			'settings.roomCardShowStatus' => '直播状态',
 			'settings.roomCardShowAvatar' => '主播头像',
-			_ => null,
-		} ?? switch (path) {
 			'settings.roomCardShowAnchor' => '主播名称',
 			'settings.roomCardShowPlatform' => '平台显示',
 			'settings.roomCardShowAudience' => '热度',
@@ -19655,6 +19731,8 @@ extension on Translations {
 			'vod.tabRecommend' => '推荐',
 			'vod.tabPopular' => '热门',
 			'vod.tabDynamics' => '动态',
+			_ => null,
+		} ?? switch (path) {
 			'vod.dynamicsLoginTitle' => '登录后查看动态',
 			'vod.dynamicsLoginDescription' => '动态来自你关注的 UP 主，需要一个 Bilibili 登录。',
 			'vod.signIn' => '登录 Bilibili',
@@ -19674,8 +19752,6 @@ extension on Translations {
 			'vod.regionTech' => '科技数码',
 			'vod.regionNews' => '资讯',
 			'vod.regionFood' => '美食',
-			_ => null,
-		} ?? switch (path) {
 			'vod.regionAutomotive' => '汽车',
 			'vod.regionFashion' => '时尚美妆',
 			'vod.regionSports' => '体育运动',

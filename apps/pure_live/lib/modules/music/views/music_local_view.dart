@@ -22,6 +22,7 @@ import 'package:pure_live/modules/music/widgets/music_tag_edit.dart';
 import 'package:pure_live/modules/music/widgets/music_widgets.dart';
 import 'package:pure_live/shared/layout/adaptive_layout_scope.dart';
 import 'package:pure_live/shared/shared.dart' show MusicHeroBanner, MusicShelf, NavigationItem, SkeletonRows;
+import 'package:pure_live/shared/widgets/app_dialog.dart' show showAppConfirm;
 
 /// 本地音乐: the folders the viewer added, the files they hold, and the way
 /// to add or drop a folder.
@@ -310,7 +311,22 @@ final class MusicLocalViewState extends ConsumerState<MusicLocalView> {
                             variant: DsButtonVariant.ghost,
                             size: DsSize.xs,
                             semanticLabel: t.music.localRemoveFolder,
-                            onPressed: () => unawaited(controller.removeRoot(root)),
+                            // A mis-touch on this 14 px glyph would pull the
+                            // whole folder's tracks out of the library, so
+                            // the verb asks first — the ask names what it
+                            // does NOT do: the files stay on disk.
+                            onPressed: () async {
+                              final confirmed = await showAppConfirm(
+                                context: context,
+                                title: t.music.localRemoveFolder,
+                                description: t.music.localRemoveFolderDesc,
+                                confirmLabel: t.music.localRemoveFolder,
+                                cancelLabel: t.common.cancel,
+                                destructive: true,
+                              );
+                              if (!confirmed || !context.mounted) return;
+                              unawaited(controller.removeRoot(root));
+                            },
                             icon: const DsIcon(DsIcons.x, size: 14),
                           ),
                         ),

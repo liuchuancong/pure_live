@@ -52,16 +52,13 @@ final class MusicEqQuickSheet extends ConsumerWidget {
       VoidCallback? onPressed,
       DsIconData icon = DsIcons.waves,
     }) => DsChip(
-      label: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: DsSpace.s4,
-        children: [
-          DsIcon(icon, size: 13, color: selected ? colors.accentText : colors.textMuted),
-          // A saved custom name can be long (the save dialog does not cap
-          // it); the chip shrinks the text, it never overflows.
-          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-        ],
-      ),
+      // The icon rides `leading`, so the chip's own foreground ink colours
+      // it and the selected state's check takes its place — a hand-picked
+      // accent beside the check read as two competing marks.
+      leading: DsIcon(icon, size: 13),
+      // A saved custom name can be long (the save dialog does not cap
+      // it); the chip shrinks the text, it never overflows.
+      label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
       selected: selected,
       onChanged: eq.enabled && onPressed != null ? (_) => onPressed() : null,
     );
@@ -157,10 +154,12 @@ final class MusicEqQuickSheet extends ConsumerWidget {
               icon: DsIcons.volume1,
               title: t.music.eqFxBass,
               value: eq.effectOf('bass').amount,
-              readout: '+${(eq.effectOf('bass').amount * 8).toStringAsFixed(1)} dB',
+              // Zero reads bare — the ten-band board's rule for its figures.
+              readout:
+                  '${eq.effectOf('bass').amount * 8 > 0 ? '+' : ''}${(eq.effectOf('bass').amount * 8).toStringAsFixed(1)} dB',
               // The visible figure is dB, so the spoken figure must be too —
               // the default reads the raw 0..1 as a percentage.
-              semanticFormatter: (value) => '+${(value * 8).toStringAsFixed(1)} dB',
+              semanticFormatter: (value) => '${value * 8 > 0 ? '+' : ''}${(value * 8).toStringAsFixed(1)} dB',
               live: eq.enabled,
               onChanged: (value) => unawaited(controller.setEffect('bass', enabled: true, amount: value)),
             ),
@@ -169,8 +168,9 @@ final class MusicEqQuickSheet extends ConsumerWidget {
               icon: DsIcons.mic,
               title: t.music.eqFxVocal,
               value: eq.effectOf('vocal').amount,
-              readout: '+${(eq.effectOf('vocal').amount * 4).toStringAsFixed(1)} dB',
-              semanticFormatter: (value) => '+${(value * 4).toStringAsFixed(1)} dB',
+              readout:
+                  '${eq.effectOf('vocal').amount * 4 > 0 ? '+' : ''}${(eq.effectOf('vocal').amount * 4).toStringAsFixed(1)} dB',
+              semanticFormatter: (value) => '${value * 4 > 0 ? '+' : ''}${(value * 4).toStringAsFixed(1)} dB',
               live: eq.enabled,
               onChanged: (value) => unawaited(controller.setEffect('vocal', enabled: true, amount: value)),
             ),

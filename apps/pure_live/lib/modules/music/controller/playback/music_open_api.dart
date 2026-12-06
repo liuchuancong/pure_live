@@ -507,8 +507,9 @@ final class MusicOpenApiPort extends Notifier<int> {
   @override
   int build() => readMusicPrefInt(kMusicOpenApiPortKey) ?? kMusicOpenApiDefaultPort;
 
-  /// Sets the listening port; a value outside the unprivileged range keeps
-  /// the previous one.
+  /// Sets the listening port; a value outside 1–65535 keeps the previous
+  /// one (privileged ports under 1024 pass through here and surface as a
+  /// bind failure with its retry row, not as a rejected write).
   Future<void> set(int port) async {
     if (port < 1 || port > 65535) return;
     state = port;

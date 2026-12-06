@@ -47,9 +47,15 @@ Future<MusicPlaylist?> showCreatePlaylistDialog(BuildContext context, WidgetRef 
   if (name == null || name.trim().isEmpty) return null;
   final playlist = await playlists.create(name);
   if (playlist == null && context.mounted) {
-    // The shelf is full: the dialog's null used to read as "cancelled", so
-    // the real reason gets its own word.
-    showDsToast(context: context, title: context.t.music.playlistLimitReached, status: DsStatus.warning);
+    // The controller's null is two reasons — the shelf is full, or the
+    // write failed. The shelf count tells them apart: calling a failed
+    // write “limit reached” points the reader at a wall that is not there.
+    final atLimit = ref.read(musicPlaylistsProvider).length >= kMusicPlaylistLimit;
+    showDsToast(
+      context: context,
+      title: atLimit ? context.t.music.playlistLimitReached : context.t.music.playlistWriteFailed,
+      status: atLimit ? DsStatus.warning : DsStatus.danger,
+    );
   }
   return playlist;
 }

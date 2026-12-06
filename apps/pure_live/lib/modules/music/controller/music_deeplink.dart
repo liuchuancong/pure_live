@@ -6,7 +6,7 @@ import 'package:media_core_audio/media_core_audio.dart' as audio;
 import 'package:pure_live/modules/music/controller/browse/music_search.dart' show musicSearchHandoffProvider;
 import 'package:pure_live/modules/music/controller/library/music_dislikes.dart' show musicDislikesProvider;
 import 'package:pure_live/modules/music/controller/library/music_library.dart' show musicFavouritesProvider;
-import 'package:pure_live/modules/music/controller/music_source.dart' show musicSourceProvider;
+import 'package:pure_live/modules/music/controller/music_source.dart' show musicSourceListProvider, musicSourceProvider;
 import 'package:pure_live/modules/music/controller/playback/music_playback.dart' show musicPlayerProvider;
 import 'package:pure_live/modules/music/controller/sources/music_browse_source.dart' show musicCapabilityOf;
 import 'package:pure_live/modules/music/controller/sources/online_playlist_models.dart' show OnlinePlaylists;
@@ -337,10 +337,21 @@ Future<void> executeMusicDeeplink(Ref ref, MusicDeeplinkAction action) async {
       // parses fine and then does nothing at all.
       throw const MusicDeeplinkException('Opening a songlist page is not supported yet');
 
-    case MusicDeeplinkPlaySonglist(:final id, :final index):
+    case MusicDeeplinkPlaySonglist(:final sourceId, :final id, :final index):
+      // The link names its own platform; asking the active one would
+      // resolve a foreign id against the wrong namespace — often a failed
+      // fetch, at worst a different playlist that happens to share the
+      // number. The lyric walk's rule: the candidate is asked of its own
+      // source (useLyricFrom), and an unknown source is refused here the
+      // play link refuses one.
+      final linked = [
+        for (final candidate in ref.read(musicSourceListProvider))
+          if (candidate.id == sourceId) candidate,
+      ].firstOrNull;
+      if (linked == null) throw MusicDeeplinkException('Unknown source: $sourceId');
       // OnlinePlaylists is a mixin carried by the platform under the lyric
       // wrappers, so the walk is the only way to reach its methods.
-      final playlists = musicCapabilityOf<OnlinePlaylists>(ref.read(musicSourceProvider));
+      final playlists = musicCapabilityOf<OnlinePlaylists>(linked);
       if (playlists == null) throw const MusicDeeplinkException('This source has no songlists');
       final (_, tracks) = await playlists.playlistDetail(id);
       if (tracks.isEmpty) throw const MusicDeeplinkException('The songlist is empty');
