@@ -161,6 +161,10 @@ Future<String?> biliPromptName(
           placeholder: placeholder,
           semanticLabel: placeholder,
           autofocus: true,
+          // The playlist rename's field keeps its clear affordance; a name
+          // prompt should too (the TV display shape carries no such button —
+          // the parameter only dresses the plain field off a TV build).
+          clearable: true,
           // A blank submit stays in the dialog: popping empty would close it
           // and the caller's blank guard would read as a silent no-op (the
           // tag editor's empty-name rule).

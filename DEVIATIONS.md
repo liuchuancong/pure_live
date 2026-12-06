@@ -22,12 +22,18 @@
      分享链尾部，`unawaited(_share())` 触发）与全仓同类：`webdav_help_page.dart:76`、`lan_sync_pane.dart:74`、
      `config_preview_dialog.dart:55`、`wallpaper_preview_page.dart:1264/1517`、`font_manager_page.dart:22`、
      `data_cache_panes.dart:170`。
+   - 补遗（轮次 E 第十四循环实扫，D 轮清单漏列的 hongguo 侧余量，同口径并入本条）：
+     `lib/modules/hongguo/pages/hongguo_page.dart:2056`（主页 UID 复制）、
+     `lib/modules/hongguo/pages/hongguo_player_page.dart:2648`（播放页 `_shareSeries`）、
+     `lib/modules/hongguo/pages/hongguo_series_page.dart:290`（剧集页 `_share` 的剪贴板回退臂——
+     前置 `SharePlus.share` 已包网，唯此回退臂裸 await）、
+     `lib/modules/hongguo/widgets/hongguo_card_menu.dart:145`（卡片菜单链接复制）。
    - 现象：Windows 下剪贴板被其它进程占用时 `Clipboard.setData` 可抛——成功 toast 永不出现、也无失败话音
      （分享/复制动词静默无响应），异常落 zone 成无主 async 错误。单页修会造成仓内两口径，故按全仓约定
      统一处理才收口。
-   - 未自动修改的原因：收口应全仓一并包网（`on Object` 后 toast 改失败话音，需要新键或复用既有 danger
-     文案，涉 7+ 文件横切面批），属仓级「复制失败至少出声」口径决策，照 D13「下载设置 setter 族」先例
-     留人工裁决。
+   - 未自动修改的原因：收口应全仓一并包网（`on Object` 后 toast 改失败话音，`common.copyFailed`
+     「复制失败/Could not copy」双语键已在，复用即可零新键，涉 10+ 文件横切面批），属仓级「复制失败
+     至少出声」口径决策，照 D13「下载设置 setter 族」先例留人工裁决。
 
 ## 2026-12-06 轮次 E（第十三循环）：bilimusic 备份清单与豁免不变式矛盾一条（只记录）
 

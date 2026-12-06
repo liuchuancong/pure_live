@@ -368,7 +368,12 @@ final class _BiliMusicSonglistsViewState extends ConsumerState<BiliMusicSonglist
                 DsButton(
                   variant: DsButtonVariant.ghost,
                   size: DsSize.sm,
-                  leading: const DsIcon(DsIcons.refresh, size: 15),
+                  // The skeleton only covers an unloaded section; a forced
+                  // refresh over the loaded one still has to say it is
+                  // running (the discover view's same button).
+                  leading: _biliLoading
+                      ? const SizedBox(width: 15, height: 15, child: DsSpinner())
+                      : const DsIcon(DsIcons.refresh, size: 15),
                   onPressed: _biliLoading ? null : () => unawaited(_loadBilibili(force: true)),
                   child: Text(t.bilimusic.discoverRefresh),
                 ),

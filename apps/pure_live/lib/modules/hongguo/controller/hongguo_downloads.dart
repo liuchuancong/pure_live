@@ -577,6 +577,11 @@ final class HongguoDownloadsController extends Notifier<List<HongguoDownloadItem
     if (item == null || _dropping.contains(id) || _pendingDrops.contains(id)) return;
     if (item.phase != HongguoDownloadPhase.paused && item.phase != HongguoDownloadPhase.failed) return;
     _retryTimers.remove(id)?.cancel();
+    // A new run of the same row is a new generation (the `download` entry's
+    // same step): a pause run that is still unwinding — its row already
+    // reads paused while its `finally` sits under an await — must not have
+    // its cleanup eat the fresh run's stop marker or client registration.
+    _generations[id] = Object();
     _replace(item.copyWith(phase: HongguoDownloadPhase.queued, attempts: 0, speed: 0));
     await _persist();
     _pump();

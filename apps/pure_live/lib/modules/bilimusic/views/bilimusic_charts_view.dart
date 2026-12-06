@@ -101,7 +101,12 @@ final class _BiliMusicChartsViewState extends ConsumerState<BiliMusicChartsView>
             DsButton(
               variant: DsButtonVariant.ghost,
               size: DsSize.sm,
-              leading: const DsIcon(DsIcons.refresh, size: 14),
+              // The skeleton only covers an empty wall; a refresh over the
+              // loaded one still has to say it is running (the discover
+              // view's same button).
+              leading: _loading
+                  ? const SizedBox(width: 14, height: 14, child: DsSpinner())
+                  : const DsIcon(DsIcons.refresh, size: 14),
               onPressed: _loading ? null : () => unawaited(_load()),
               child: Text(t.common.refresh),
             ),

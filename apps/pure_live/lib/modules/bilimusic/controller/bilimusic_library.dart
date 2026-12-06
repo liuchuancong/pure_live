@@ -30,29 +30,47 @@ final class BiliMusicLibraryController extends Notifier<BiliMusicLibrary> {
     // The watch re-hydrates the library when a restored backup or another
     // window writes the store underneath this snapshot — without it the next
     // toggle would stamp the stale document back over the restore (the vod
-    // shelf's rule).
-    _subscription = StoragePrefs.watch().listen(
-      (keys) {
-        if (!keys.contains(_storeKey)) return;
-        _reload?.cancel();
-        _reload = Timer(const Duration(milliseconds: 800), () {
-          if (!ref.mounted) return;
-          final raw = StoragePrefs.getString(_storeKey);
-          if (raw == _rawSeen) return;
-          _rawSeen = raw;
-          state = _stored();
-        });
-      },
-      onError: (Object _) {
-        // A watch stream that dies leaves the library on its last read; the
-        // next toggle writes through either way.
-      },
-    );
+    // shelf's rule). A store that never came up (the boot's best-effort
+    // contract) costs the mirror, not the provider build this page's faces
+    // hang from (the eq controller's same gate).
+    try {
+      _subscription = StoragePrefs.watch().listen(
+        (keys) {
+          if (!keys.contains(_storeKey)) return;
+          _reload?.cancel();
+          _reload = Timer(const Duration(milliseconds: 800), () {
+            if (!ref.mounted) return;
+            String? raw;
+            try {
+              raw = StoragePrefs.getString(_storeKey);
+            } on Object {
+              // A store that closed mid-session keeps the shelf on screen;
+              // nothing was re-read, so there is nothing to re-decode.
+              return;
+            }
+            if (raw == _rawSeen) return;
+            _rawSeen = raw;
+            state = _stored();
+          });
+        },
+        onError: (Object _) {
+          // A watch stream that dies leaves the library on its last read; the
+          // next toggle writes through either way.
+        },
+      );
+    } on Object {
+      // No store, no mirror: the snapshot below reads as the default.
+    }
     ref.onDispose(() {
       unawaited(_subscription?.cancel() ?? Future<void>.value());
       _reload?.cancel();
     });
-    final raw = StoragePrefs.getString(_storeKey);
+    String? raw;
+    try {
+      raw = StoragePrefs.getString(_storeKey);
+    } on Object {
+      // The boot read rides the same closed-store fallback `_stored` keeps.
+    }
     _rawSeen = raw;
     return _stored();
   }

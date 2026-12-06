@@ -1096,19 +1096,32 @@ final class _FavoritesViewState extends ConsumerState<_FavoritesView> {
               // The local shelf's one reading of itself; the account tab has
               // nothing to say until its read answers.
               final status = _account ? null : _favoritesStatus(t, library);
-              // The shelf's one verb rides the shell's head on a narrow page,
+              // The cloud shelf's re-sync, the reservations shelf's same
+              // verb: a read that answered once must not be the last word —
+              // the grid's pull answers the same ask, but a wide window has
+              // no pull to reach.
+              final refresh = DsButton(
+                size: DsSize.sm,
+                variant: DsButtonVariant.secondary,
+                leading: const DsIcon(DsIcons.refreshCw, size: 14),
+                onPressed: shelf.loading
+                    ? null
+                    : () => unawaited(ref.read(hongguoAccountFavoritesProvider.notifier).refresh()),
+                child: Text(t.hongguo.refresh),
+              );
+              // The shelf's verbs ride the shell's head on a narrow page,
               // the live module's phone rule; beside the bar on a wide one.
               final headActions = PageHeadActionsScope(
                 owner: NavigationItem.hongguoFavorites,
-                actions: [if (!_managing) check, manage],
-                active: narrow && !_account,
+                actions: [if (!_managing) check, manage, if (_account && account.signedIn) refresh],
+                active: narrow && (!_account || account.signedIn),
                 child: const SizedBox.shrink(),
               );
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: DsSpace.s8,
                 children: [
-                  if (narrow && !_account) headActions,
+                  if (narrow && (!_account || account.signedIn)) headActions,
                   // 本机/账户, the shelf bar's own measure: the status and the
                   // verb share the bar's line on a wide window.
                   ConstrainedBox(
@@ -1129,6 +1142,7 @@ final class _FavoritesViewState extends ConsumerState<_FavoritesView> {
                           if (!_managing) check,
                           manage,
                         ],
+                        if (_account && account.signedIn && !narrow) refresh,
                       ],
                     ),
                   ),
@@ -1440,7 +1454,19 @@ final class _HistoryViewState extends ConsumerState<_HistoryView> {
               final narrow = PageLayoutScope.isNarrow(context);
               // The shelf's verbs: 管理/清空, and a lone 完成 while the mode
               // runs — the batch's own destructive verb lives on the bar at
-              // the pane's bottom.
+              // the pane's bottom. The account tab trades them for the cloud
+              // shelf's re-sync, the reservations shelf's same verb: the
+              // list body has no pull to reach, so the bar is the one way
+              // back to the cloud after a read has answered.
+              final refresh = DsButton(
+                size: DsSize.sm,
+                variant: DsButtonVariant.secondary,
+                leading: const DsIcon(DsIcons.refreshCw, size: 14),
+                onPressed: cloud.loading
+                    ? null
+                    : () => unawaited(ref.read(hongguoAccountHistoryProvider.notifier).refresh()),
+                child: Text(t.hongguo.refresh),
+              );
               final actions = <Widget>[
                 if (!_account && library.history.isNotEmpty) ...[
                   if (_managing)
@@ -1467,13 +1493,14 @@ final class _HistoryViewState extends ConsumerState<_HistoryView> {
                     ),
                   ],
                 ],
+                if (_account && account.signedIn) refresh,
               ];
               // The chips stay content (they thin the list); the shelf's verbs
               // ride the shell's head on a narrow page.
               final tabs = PageHeadActionsScope(
                 owner: NavigationItem.hongguoHistory,
                 actions: actions,
-                active: narrow && !_account,
+                active: narrow && (!_account || account.signedIn),
                 child: DsTabs<bool>(
                   value: _account,
                   onChanged: (account) {
