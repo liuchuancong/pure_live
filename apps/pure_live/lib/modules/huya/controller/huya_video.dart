@@ -34,20 +34,27 @@ final class HuyaVideoHomeController extends Notifier<HuyaHomeState> {
     await refresh();
   }
 
-  /// Reads the shelves again, keeping what is on screen while it asks.
-  Future<void> refresh() async {
+  /// Reads the shelves again, keeping what is on screen while it asks. One
+  /// ask at a time: a retry double press waits out the running read instead
+  /// of racing it (the browse walk's own gate). Answers whether the read
+  /// landed, so the head's reload-to-top only moves on a replaced wall
+  /// (the vod pgc reload's own contract).
+  Future<bool> refresh() async {
+    if (state.loading) return false;
     state = (home: state.home, loading: true, error: null);
     try {
       final home = await ref.read(huyaVideoApiProvider).home();
-      if (!ref.mounted) return;
+      if (!ref.mounted) return false;
       state = (home: home, loading: false, error: null);
+      return true;
     } on Object catch (failure) {
-      if (!ref.mounted) return;
+      if (!ref.mounted) return false;
       state = (
         home: state.home, loading: false, // The failure keeps the type it was raised with (the browse
         // walk's rule — wrapping trades the typed sentence for a string).
         error: failure,
       );
+      return false;
     }
   }
 }
@@ -270,11 +277,23 @@ final class HuyaBrowseController extends Notifier<HuyaBrowseState> {
   /// the home shelf's pull and head verb, which must move the feed on
   /// screen (the walk's loaded flag keeps [openListing] still, and a
   /// pull that only re-reads the home answer would leave a walked feed
-  /// exactly as it stood).
-  Future<void> refreshListing(HuyaListRequest request) => _load(request, 1);
+  /// exactly as it stood). Answers whether the first page landed: a
+  /// failed one answers false, so the caller's reload-to-top only moves
+  /// on a replaced reading (the vod pgc reload's own contract).
+  Future<bool> refreshListing(HuyaListRequest request) async {
+    await _load(request, 1);
+    final walked = state.lists[request.key];
+    return walked != null && !walked.loading && walked.error == null;
+  }
 
-  /// Reloads the listing on screen from its first page.
-  Future<void> refresh() => _load(state.request, 1);
+  /// Reloads the listing on screen from its first page. Answers whether it
+  /// landed — [refreshListing]'s own contract, the page's reload-to-top.
+  Future<bool> refresh() async {
+    final request = state.request;
+    await _load(request, 1);
+    final walked = state.lists[request.key];
+    return walked != null && !walked.loading && walked.error == null;
+  }
 
   Future<void> _load(HuyaListRequest request, int page) async {
     final current = state.lists[request.key] ?? _emptyList;
@@ -506,8 +525,14 @@ final class HuyaRankController extends Notifier<HuyaRankState> {
     await _load(state.nextPage);
   }
 
-  /// Reloads the board from its first page.
-  Future<void> refresh() => _load(1);
+  /// Reloads the board from its first page. Answers whether the first page
+  /// landed: a refused ask and a failed one both answer false, so the
+  /// head's reload-to-top only moves on a replaced reading (the vod pgc
+  /// reload's own contract).
+  Future<bool> refresh() async {
+    await _load(1);
+    return !state.loading && state.error == null;
+  }
 
   Future<void> _load(int page) async {
     if (state.loading) return;

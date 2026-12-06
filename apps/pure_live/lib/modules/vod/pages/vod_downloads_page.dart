@@ -466,14 +466,11 @@ String? _etaOf(Translations t, {required int speed, required int total, required
   return t.settings.downloadEta(time: downloadEtaText(Duration(seconds: (total - received) ~/ speed), t));
 }
 
-/// The station's download manager as its own page: the queue as a table with
-/// its search, its states and its batch verbs, the finished parts opened in
-/// the app's own preview, and the folder they land in.
-///
-/// A window too narrow for the table's columns keeps the row cards the station
-/// already drew — a part's cover and its progress bar say more there than four
-/// ellipsised cells would, and the head folds its verbs into 更多 instead of
-/// pushing the queue away.
+/// The station's download manager as its own page: the queue as one shelf of
+/// row cards at every width — a part's cover and its progress bar say more
+/// than four ellipsised cells would — with its search, its states and its
+/// batch verbs, the finished parts opened in the app's own preview, and the
+/// folder they land in.
 final class VodDownloadsPage extends ConsumerStatefulWidget {
   /// The download manager, opening on the whole queue.
   const VodDownloadsPage({super.key});

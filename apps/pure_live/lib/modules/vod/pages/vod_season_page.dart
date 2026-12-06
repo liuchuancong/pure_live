@@ -2704,8 +2704,6 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
   /// The least width the stage keeps beside the rail.
   static const double _railStageFloor = 420;
 
-  /// Puts a picture on: the episode already on the player resumes, and before
-  /// one has opened, the season's first does — the head's 立即播放 verb.
   /// Flips the season's follow: the write lands, the detail reads again,
   /// and the toast says which way it went.
   Future<void> _setSeasonFollow(bool follow) async {
@@ -2729,6 +2727,8 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
     }
   }
 
+  /// Puts a picture on: the episode already on the player resumes, and before
+  /// one has opened, the season's first does — the head's 立即播放 verb.
   void _playNow() {
     final handle = _playableHandle;
     if (handle != null) {

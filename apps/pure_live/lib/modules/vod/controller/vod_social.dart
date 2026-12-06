@@ -69,11 +69,15 @@ final class VodFollowingController extends Notifier<VodFollowingState> {
   }
 
   /// Reads the shelf again from its first page. The pull always lands: an
-  /// in-flight page is waited out rather than dropped (the uploader's rule).
-  Future<void> refresh() async {
+  /// in-flight page is waited out rather than dropped (the uploader's
+  /// rule). Answers whether the first page landed: a failed one answers
+  /// false, so the page's reload-to-top only moves on a replaced reading
+  /// (the dynamics reload's own contract).
+  Future<bool> refresh() async {
     await _flight;
-    if (state.loading) return;
+    if (state.loading) return false;
     await _load(1);
+    return !state.loading && state.error == null;
   }
 
   /// Retries the failed page without discarding seasons already in hand.

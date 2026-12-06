@@ -3595,11 +3595,11 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
   /// window, the rest under a ⋮ menu beside it, and, when the picture owns
   /// the whole window, the way out and the archive's name at the left.
   ///
-  /// In-page the identity half is skipped on purpose — the page header above
-  /// already names the archive — so what sits over the picture's top-right is
-  /// only the verbs. Same rule as the live room's strip. The desktop's small
-  /// window is the one owned mode that wears none of this: the shared chrome
-  /// is its way back, its name and its close.
+  /// In-page the strip is the page's head — the page header is gone — so the
+  /// way back and the caption naming the archive sit at its left and only
+  /// the verbs at its right. Same rule as the live room's strip. The
+  /// desktop's small window is the one owned mode that wears none of this:
+  /// the shared chrome is its way back, its name and its close.
   Widget _vodTopStrip(Translations t, VodDetail? detail, {required bool immersive}) {
     final theme = DsTheme.of(context);
     final presentation = ref.watch(roomPresentationProvider);

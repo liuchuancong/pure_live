@@ -234,9 +234,18 @@ final class _HomeViewState extends ConsumerState<_HomeView> {
       // refresh hands the feed back to the listing it re-walks; an exchange
       // still in flight discards itself against the emptied keys.
       batchController.reset();
-      await controller.refresh();
+      final homeLanded = await controller.refresh();
       final listing = request;
-      if (listing != null) await browseController.refreshListing(listing);
+      final listingLanded = listing == null || await browseController.refreshListing(listing);
+      // A replaced wall is a new reading: the scroll goes with it. A failed
+      // ask draws its own error face and the viewer keeps their place (the
+      // pgc page's reload-to-top rule).
+      if (!mounted || !homeLanded || !listingLanded) return;
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+      final scroller = widget.scrollController;
+      if (!scroller.hasClients) return;
+      scroller.jumpTo(0);
     }
 
     final refresh = DsTooltip(
@@ -396,6 +405,19 @@ final class _HomeViewState extends ConsumerState<_HomeView> {
   }
 }
 
+/// The channel and rank head verbs' reload: a replaced first page is a new
+/// reading, so the scroll goes with it — a refused or failed ask moves
+/// nothing (the vod pgc page's own wait-and-jump, the mounted gates and
+/// all).
+Future<void> _refreshToTop(BuildContext context, Future<bool> Function() refresh, ScrollController scroller) async {
+  final landed = await refresh();
+  if (!landed || !context.mounted) return;
+  await WidgetsBinding.instance.endOfFrame;
+  if (!context.mounted) return;
+  if (!scroller.hasClients) return;
+  scroller.jumpTo(0);
+}
+
 /// The station's listings: the group strip, the group's own channels and the
 /// order, over the paged card grid.
 final class _ChannelsView extends ConsumerWidget {
@@ -456,7 +478,7 @@ final class _ChannelsView extends ConsumerWidget {
         variant: DsButtonVariant.secondary,
         size: DsSize.sm,
         semanticLabel: t.common.refresh,
-        onPressed: () => unawaited(controller.refresh()),
+        onPressed: () => unawaited(_refreshToTop(context, controller.refresh, scrollController)),
         icon: const DsIcon(DsIcons.refreshCw, size: 16),
       ),
     );
@@ -618,7 +640,7 @@ final class _RankView extends ConsumerWidget {
         variant: DsButtonVariant.secondary,
         size: DsSize.sm,
         semanticLabel: t.common.refresh,
-        onPressed: () => unawaited(controller.refresh()),
+        onPressed: () => unawaited(_refreshToTop(context, controller.refresh, scrollController)),
         icon: const DsIcon(DsIcons.refreshCw, size: 16),
       ),
     );

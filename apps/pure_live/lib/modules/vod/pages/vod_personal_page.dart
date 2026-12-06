@@ -88,6 +88,17 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
   /// The season type the 追番 tab lists: 1 番剧, 2 影视.
   int _seasonType = 1;
 
+  /// The 稍后再看 list's scroll: the head's reload replaces the whole wall,
+  /// and a replaced reading is read from its top (the pgc page's
+  /// reload-to-top rule) — the controller is how the page gets there.
+  final ScrollController _toViewScroll = ScrollController();
+
+  /// The 追番 wall's scrolls, one per season type like the pgc page keeps.
+  final Map<int, ScrollController> _followingScrolls = {};
+
+  /// The 追番 wall's scroll for [type], created on first use.
+  ScrollController _followingScrollOf(int type) => _followingScrolls.putIfAbsent(type, ScrollController.new);
+
   /// Fires when the local day turns: the history sections and their stamps
   /// cut against a fresh `now`, so a window parked on the page over
   /// midnight stops calling last night's records "today" (a page whose
@@ -117,6 +128,10 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
   @override
   void dispose() {
     _midnightTick?.cancel();
+    _toViewScroll.dispose();
+    for (final scroller in _followingScrolls.values) {
+      scroller.dispose();
+    }
     super.dispose();
   }
 
@@ -375,12 +390,33 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
     switch (_tab) {
       case VodPersonalTab.toView:
         ref.invalidate(vodWatchLaterProvider);
+        try {
+          // Read after the invalidate: this future is the re-read's own, so
+          // a failed one draws its error face and the old reading's place
+          // stays (the degraded face's rule, not this jump's to break).
+          await ref.read(vodWatchLaterProvider.future);
+        } on Object {
+          return;
+        }
+        await _toTop(_toViewScroll);
       case VodPersonalTab.following:
-        await ref.read(vodFollowingProvider(_seasonType).notifier).refresh();
+        final landed = await ref.read(vodFollowingProvider(_seasonType).notifier).refresh();
+        if (!landed || !mounted) return;
+        await _toTop(_followingScrollOf(_seasonType));
       case VodPersonalTab.history:
       case VodPersonalTab.favourites:
         return;
     }
+  }
+
+  /// Returns the reading to its first row once the replaced wall is on the
+  /// frame: a replaced first page is a new reading, so the scroll goes with
+  /// it (the popular head verb's own wait-and-jump).
+  Future<void> _toTop(ScrollController scroller) async {
+    if (!mounted) return;
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || !scroller.hasClients) return;
+    scroller.jumpTo(0);
   }
 
   /// The scope the 追番 list reads under, in that list's own words.
@@ -420,7 +456,10 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
     // PageStorageKey (the module pages' rule): the record is the longest
     // list here and re-reading it from the top loses the day being scanned.
     return CustomScrollView(
-      key: const PageStorageKey('vod-personal-history'),
+      // The toolbar's word rides along: it re-slices the loaded records in
+      // place, so a deep offset under one word is not a position under the
+      // next (the module walls' slot rule).
+      key: PageStorageKey('vod-personal-history-$filter'),
       slivers: [
         if (filter != null)
           SliverPadding(
@@ -633,7 +672,8 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
                       if (personalFilter != null) _inlineFilterBar(personalFilter),
                       Expanded(
                         child: _RemoteVideoList(
-                          storageKey: const PageStorageKey('vod-personal-toview'),
+                          storageKey: PageStorageKey('vod-personal-toview-$personalFilter'),
+                          scrollController: _toViewScroll,
                           videos: shownToView,
                           loading: watchLater?.isLoading ?? false,
                           error: watchLater?.error,
@@ -675,7 +715,7 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
                           // pages' rule) — the history and to-view grids
                           // hold theirs, this one and the season ladder
                           // below were the leaks.
-                          key: const PageStorageKey('vod-personal-favourites'),
+                          key: PageStorageKey('vod-personal-favourites-$personalFilter'),
                           items: favourites,
                           itemFilter: (saved) =>
                               inlineFilterKeeps(personalFilter, [saved.video.title, ?saved.video.uploader]),
@@ -740,8 +780,13 @@ final class _VodPersonalPageState extends ConsumerState<VodPersonalPage> {
                           // switch both resets the pager on a type change
                           // (what the ValueKey did) and files the page per
                           // type so a tab round trip keeps it (the pgc
-                          // page's 'vod-pgc-$type' shape).
-                          key: PageStorageKey('vod-personal-following-$_seasonType'),
+                          // page's 'vod-pgc-$type' shape). The toolbar's
+                          // word rides along: it re-slices the wall in
+                          // place, so a deep offset under one word is not a
+                          // position under the next (the pgc wall's slot
+                          // rule).
+                          key: PageStorageKey('vod-personal-following-$_seasonType-$personalFilter'),
+                          scrollController: _followingScrollOf(_seasonType),
                           items: followingSeasons,
                           itemFilter: (season) => inlineFilterKeeps(personalFilter, [season.title, season.subtitle]),
                           layout: layout,
@@ -867,6 +912,7 @@ final class _RemoteVideoList extends StatelessWidget {
     required this.emptyTitle,
     required this.emptyDescription,
     this.storageKey,
+    this.scrollController,
   });
 
   final List<VodVideo> videos;
@@ -880,6 +926,10 @@ final class _RemoteVideoList extends StatelessWidget {
 
   /// Restores the list's offset across tab swaps (the module pages' rule).
   final Key? storageKey;
+
+  /// The scroll the page keeps for its reload-to-top jump, when it holds
+  /// one (the pgc feed's own shape).
+  final ScrollController? scrollController;
 
   @override
   Widget build(BuildContext context) {
@@ -905,6 +955,7 @@ final class _RemoteVideoList extends StatelessWidget {
     }
     final list = ListView.builder(
       key: storageKey,
+      controller: scrollController,
       padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
       itemCount: videos.length,
       itemBuilder: (context, index) {
@@ -926,6 +977,7 @@ final class _RemoteVideoList extends StatelessWidget {
           // same way).
           CustomScrollView(
             key: storageKey,
+            controller: scrollController,
             slivers: [
               SliverToBoxAdapter(
                 child: Padding(
