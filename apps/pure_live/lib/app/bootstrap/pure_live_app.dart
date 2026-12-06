@@ -119,9 +119,15 @@ final class _PureLiveAppState extends ConsumerState<PureLiveApp> {
     // The dialog seam binds per window: on this window's TV form factor the
     // app's dialogs and panels take the TV dialog's shape (the remote lock,
     // the focus guard); off it the binder declines and the plain ones stand.
-    _boundDialogHost = <T>(context, builder, {dismissible = true}) {
+    // A panel goes through the TV panel opener: framed as a dialog it would
+    // be bare content — no surface, no bounds — drawn straight onto the
+    // dimmed page.
+    _boundDialogHost = <T>(context, builder, {dismissible = true, panel}) {
       if (ref.read(platformRuntimeProvider).environment.runtime.formFactor != FormFactor.tv) return null;
-      return showTvDialog<T>(context: context, builder: builder, dismissible: dismissible);
+      final presentation = panel;
+      return presentation == null
+          ? showTvDialog<T>(context: context, builder: builder, dismissible: dismissible)
+          : showTvPanel<T>(context: context, builder: builder, dismissible: dismissible, presentation: presentation);
     };
     appDialogHost = _boundDialogHost;
     // The stored choices land before the first frame builds, so the boot

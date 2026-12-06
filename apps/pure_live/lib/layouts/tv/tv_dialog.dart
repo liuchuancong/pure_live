@@ -23,23 +23,54 @@ Timer? _tvDialogUnlock;
 /// holds: the beat only unlocks when this is back to zero.
 int _tvDialogsOpen = 0;
 
-Future<T?> showTvDialog<T>({
+Future<T?> showTvDialog<T>({required BuildContext context, required WidgetBuilder builder, bool dismissible = true}) {
+  final invoking = FocusManager.instance.primaryFocus;
+  return _tvSurfaced<T>(
+    invoking,
+    () => showDsDialog<T>(
+      context: context,
+      dismissible: dismissible,
+      builder: (context) => TvDialogFocusGuard(child: builder(context)),
+    ),
+  );
+}
+
+/// Opens a panel on a TV surface. A panel is bare content until a panel
+/// frame surfaces it — routed through the dialog opener it would draw its
+/// rows straight onto the dimmed page with no surface, no bounds and a
+/// close button pinned to the screen's corner — so the panel goes through
+/// [showDsPanel], keeping the same remote lock, focus guard and focus
+/// hand-back as a TV dialog.
+Future<T?> showTvPanel<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   bool dismissible = true,
-}) async {
+  DsPanelPresentation presentation = DsPanelPresentation.auto,
+}) {
   final invoking = FocusManager.instance.primaryFocus;
+  return _tvSurfaced<T>(
+    invoking,
+    () => showDsPanel<T>(
+      context: context,
+      presentation: presentation,
+      dismissible: dismissible,
+      builder: (context) => TvDialogFocusGuard(child: builder(context)),
+    ),
+  );
+}
+
+/// The shared TV surfacing: the remote lock, the counted open, the deferred
+/// unlock and the focus hand-back, one body behind the dialog and panel
+/// openers — a confirm closing inside a panel must not free the remote
+/// while the panel still holds it.
+Future<T?> _tvSurfaced<T>(FocusNode? invoking, Future<T?> Function() open) async {
   // The one deferred unlock: a dialog opened inside the last one's
   // window cancels it, so a stale timer never frees the lock early.
   _tvDialogUnlock?.cancel();
   tvDialogLock.lock();
   _tvDialogsOpen++;
   try {
-    return await showDsDialog<T>(
-      context: context,
-      dismissible: dismissible,
-      builder: (context) => TvDialogFocusGuard(child: builder(context)),
-    );
+    return await open();
   } finally {
     _tvDialogsOpen--;
     _tvDialogUnlock = Timer(const Duration(milliseconds: 350), () {

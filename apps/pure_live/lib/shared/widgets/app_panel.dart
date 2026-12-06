@@ -88,10 +88,12 @@ Future<T?> showAppPanel<T>({
   RouteSettings? routeSettings,
 }) {
   // The TV window's host takes the panel first, the dialog seam's own
-  // rule; off that shape the plain sheet stands.
+  // rule; off that shape the plain sheet stands. The presentation rides
+  // along: the host must frame the panel as a panel, not as a dialog —
+  // a bare DsPanel outside a panel frame is its content only.
   final host = appDialogHost;
   if (host != null) {
-    final taken = host<T>(context, builder, dismissible: dismissible);
+    final taken = host<T>(context, builder, dismissible: dismissible, panel: presentation);
     if (taken != null) return taken;
   }
   return showDsPanel<T>(

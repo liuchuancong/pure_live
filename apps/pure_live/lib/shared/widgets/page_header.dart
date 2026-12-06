@@ -53,30 +53,39 @@ final class PageHeader extends StatelessWidget {
             ),
             const SizedBox(width: DsSpace.s8),
             Expanded(
-              child: Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.typography.title.copyWith(color: colors.text),
-                    ),
-                  ),
-                  if (caption != null && caption.isNotEmpty) ...[
-                    const SizedBox(width: DsSpace.s8),
-                    // The caption keeps its own width: a long title shrinks
-                    // first, and the word after it stays readable.
-                    Flexible(
-                      child: Text(
-                        caption,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.typography.caption.copyWith(color: colors.textMuted),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  return Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.typography.title.copyWith(color: colors.text),
+                        ),
                       ),
-                    ),
-                  ],
-                ],
+                      if (caption != null && caption.isNotEmpty) ...[
+                        const SizedBox(width: DsSpace.s8),
+                        // The caption keeps its own width: it is not a flex
+                        // child, so it is laid out first (capped at a safe
+                        // share of the row) and only then does the title
+                        // take the rest — two loose flex children would
+                        // each cap at half the row and clip a long title
+                        // even with a one-word caption beside it.
+                        ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.6),
+                          child: Text(
+                            caption,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.typography.caption.copyWith(color: colors.textMuted),
+                          ),
+                        ),
+                      ],
+                    ],
+                  );
+                },
               ),
             ),
           ],

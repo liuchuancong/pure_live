@@ -170,24 +170,28 @@ final class DownloadDetailsBody extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: theme.typography.caption.copyWith(color: colors.textMuted),
                 ),
-                trailing: DsButton.icon(
-                  variant: DsButtonVariant.ghost,
-                  size: DsSize.sm,
-                  semanticLabel: t.settings.logCopyPath,
-                  onPressed: () async {
-                    try {
-                      await Clipboard.setData(ClipboardData(text: details.savePath));
-                    } on Object {
-                      if (context.mounted) {
-                        showDsToast(context: context, title: t.common.copyFailed, status: DsStatus.danger);
+                trailing: DsTooltip(
+                  excludeFromSemantics: true,
+                  message: t.settings.logCopyPath,
+                  child: DsButton.icon(
+                    variant: DsButtonVariant.ghost,
+                    size: DsSize.sm,
+                    semanticLabel: t.settings.logCopyPath,
+                    onPressed: () async {
+                      try {
+                        await Clipboard.setData(ClipboardData(text: details.savePath));
+                      } on Object {
+                        if (context.mounted) {
+                          showDsToast(context: context, title: t.common.copyFailed, status: DsStatus.danger);
+                        }
+                        return;
                       }
-                      return;
-                    }
-                    if (context.mounted) {
-                      showDsToast(context: context, title: t.common.copied);
-                    }
-                  },
-                  icon: const DsIcon(DsIcons.copy, size: 16),
+                      if (context.mounted) {
+                        showDsToast(context: context, title: t.common.copied);
+                      }
+                    },
+                    icon: const DsIcon(DsIcons.copy, size: 16),
+                  ),
                 ),
               ),
           ],

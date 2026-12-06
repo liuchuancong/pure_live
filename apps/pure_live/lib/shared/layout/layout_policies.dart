@@ -8,6 +8,16 @@ import 'package:pure_live/shared/layout/window_class.dart';
 
 enum ShellNavigationMode { bottomBar, sideRail }
 
+/// The resizer's hit strip between the sidebar and the head; the visible
+/// line sits centered in it. Wide on purpose: the line is 1px, the hand
+/// should not have to be. The shell's head facts read the same width so a
+/// facts width never runs a strip's breadth ahead of the real column.
+const double kSidebarResizerStripWidth = 14;
+
+/// The hairline border that stands in for the resizer when the sidebar is
+/// folded or the TV folds by preference alone.
+const double kSidebarColumnBorderWidth = 1;
+
 @immutable
 final class PageLayoutFacts {
   const PageLayoutFacts({
@@ -83,7 +93,20 @@ final class ShellLayoutFacts {
     // would otherwise hand DsSidebar a negative width.
     final sidebarWidth = math.max(0, math.min(requestedSidebarWidth, window.width - sidebarContentFloor)).toDouble();
     final railWidth = sidebarExpanded ? sidebarWidth : collapsedRailWidth;
-    final headWidth = window.width - (navigationMode == ShellNavigationMode.bottomBar ? 0 : railWidth);
+    // The head's facts must read the column the page really gets: the
+    // sidebar's divider sits between them — the resizer's hit strip while
+    // the sidebar is expanded (a pointer's verb, so the TV keeps only the
+    // hairline border), the hairline otherwise, nothing over the bottom
+    // bar. Facts that ignore it misclassify windows within a strip's
+    // breadth of a width threshold.
+    final dividerWidth = navigationMode == ShellNavigationMode.bottomBar
+        ? 0.0
+        : sidebarExpanded && !tv
+        ? kSidebarResizerStripWidth
+        : kSidebarColumnBorderWidth;
+    final headWidth = navigationMode == ShellNavigationMode.bottomBar
+        ? window.width
+        : window.width - railWidth - dividerWidth;
     return ShellLayoutFacts(
       device: device,
       navigationMode: navigationMode,

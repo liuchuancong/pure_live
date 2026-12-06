@@ -58,10 +58,16 @@ enum DanmakuTab {
 /// one of the old child pages opens this page on its category.
 final class DanmakuPane extends ConsumerStatefulWidget {
   /// The pane.
-  const DanmakuPane({this.initialTab = DanmakuTab.look, super.key});
+  const DanmakuPane({this.initialTab = DanmakuTab.look, this.openPreview = false, super.key});
 
   /// The category shown first; a child page's deep link names its own.
   final DanmakuTab initialTab;
+
+  /// Walks straight into the flying-layer preview, where the style rows a
+  /// deep link promises actually live: the pane's own segments only carry
+  /// the entry to them, so a search hit landing here would otherwise point
+  /// at a page without the row it named.
+  final bool openPreview;
 
   @override
   ConsumerState<DanmakuPane> createState() => _DanmakuPaneState();
@@ -69,6 +75,18 @@ final class DanmakuPane extends ConsumerStatefulWidget {
 
 final class _DanmakuPaneState extends ConsumerState<DanmakuPane> {
   late DanmakuTab _tab = widget.initialTab;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.openPreview) {
+      // One post-frame hop so the pane's own surface settles first; the
+      // preview pops back to the pane the deep link opened.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(showDanmakuPreview(context));
+      });
+    }
+  }
 
   /// The page's segments in reading order. A segment that used to be its own
   /// settings page names that page's section, and the registry decides which

@@ -560,12 +560,20 @@ final class _AppLayoutState extends ConsumerState<AppLayout> {
     // The remote's back at the root: the shell route cannot pop, so the key
     // asks whether the viewer is done for the day instead of ending the app
     // without a word. Routes above the shell pop on their own and never
-    // reach this.
+    // reach this — but the settings section and the destination trail are
+    // shell state, not routes, so the back retreats them one level first
+    // (the same ladder the title bar's arrow walks) and only a bare root
+    // asks about leaving.
     if (!tv) return shell;
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) unawaited(showTvExitConfirm(context));
+        if (didPop) return;
+        if ((inSettings && sectionOpen) || _cursor > 0) {
+          goBack();
+          return;
+        }
+        unawaited(showTvExitConfirm(context));
       },
       child: shell,
     );

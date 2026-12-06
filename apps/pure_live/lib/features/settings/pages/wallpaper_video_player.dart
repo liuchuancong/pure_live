@@ -373,6 +373,14 @@ final class _WallpaperVideoPlayerState extends ConsumerState<WallpaperVideoPlaye
         await _release(kernel, handle);
         return;
       }
+      if (_covered) {
+        // The cover landed during the open window: land silent-paused, the
+        // same order as didPushNext (the mute lands at once, then the
+        // pause), so the clip never speaks under the covering page.
+        // didPopNext restores `_muted` on the way back.
+        unawaited(handle.setMute(muted: true).catchError((Object _) {}));
+        unawaited(handle.pause().catchError((Object _) {}));
+      }
       if (widget.disableSubtitles) {
         // Prevent mpv from auto-loading adjacent .srt/.ass danmaku sidecars as
         // static stacked subtitles on top of the video frame.

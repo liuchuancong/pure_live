@@ -366,6 +366,7 @@ final class DownloadTaskCard extends StatelessWidget {
                 semanticLabel: '$title · ${t.common.more}',
                 align: DsAlign.end,
                 builder: (context, controller, child) => DsTooltip(
+                  excludeFromSemantics: true,
                   message: t.common.more,
                   child: DsPressable(
                     semanticLabel: '$title · ${t.common.more}',
@@ -389,8 +390,14 @@ final class DownloadTaskCard extends StatelessWidget {
         ),
         LayoutBuilder(
           builder: (context, constraints) {
-            final badge = Flexible(child: downloadRowBadge(context, phase, label: badgeLabel));
-            final facts = Flexible(
+            // The badge chip and the caption take their own width first —
+            // the caption capped at a safe share of the row — and only then
+            // does the progress bar (or the slack) take the rest. Three
+            // loose flex children would each cap at a third of the row and
+            // clip the caption even with a short badge beside it.
+            final badge = downloadRowBadge(context, phase, label: badgeLabel);
+            final facts = ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.55),
               child: Text(
                 caption,
                 maxLines: 2,
@@ -412,7 +419,13 @@ final class DownloadTaskCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: DsSpace.s6,
                 children: [
-                  Row(spacing: DsSpace.s8, children: [badge, facts]),
+                  Row(
+                    spacing: DsSpace.s8,
+                    children: [
+                      badge,
+                      Expanded(child: facts),
+                    ],
+                  ),
                   progress,
                 ],
               );
@@ -484,45 +497,54 @@ final class DownloadGroupHead extends StatelessWidget {
     final colors = DsTheme.colorsOf(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(0, DsSpace.s12, 0, DsSpace.s4),
-      child: Row(
-        spacing: DsSpace.s8,
-        children: [
-          ?cover,
-          Expanded(
-            child: Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.typography.body.copyWith(fontWeight: FontWeight.w600, color: colors.text),
-            ),
-          ),
-          if (countLine case final line?)
-            Flexible(
-              child: Text(
-                line,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.end,
-                style: theme.typography.caption.copyWith(color: colors.textMuted),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          return Row(
+            spacing: DsSpace.s8,
+            children: [
+              ?cover,
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.typography.body.copyWith(fontWeight: FontWeight.w600, color: colors.text),
+                ),
               ),
-            ),
-          DsMenuAnchor(
-            semanticLabel: menuSemanticLabel,
-            align: DsAlign.end,
-            items: menuItems,
-            builder: (context, anchor, _) => DsTooltip(
-              excludeFromSemantics: true,
-              message: menuSemanticLabel,
-              child: DsButton.icon(
-                variant: DsButtonVariant.secondary,
-                size: DsSize.sm,
+              // The count line takes its own width first — capped at a safe
+              // share of the row — and the expanded title gets the rest: a
+              // loose flexible beside the expanded title would cap each at
+              // half the row and clip the title even with a short count.
+              if (countLine case final line?)
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.45),
+                  child: Text(
+                    line,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: theme.typography.caption.copyWith(color: colors.textMuted),
+                  ),
+                ),
+              DsMenuAnchor(
                 semanticLabel: menuSemanticLabel,
-                onPressed: anchor.toggle,
-                icon: const DsIcon(DsIcons.ellipsisVertical, size: 16),
+                align: DsAlign.end,
+                items: menuItems,
+                builder: (context, anchor, _) => DsTooltip(
+                  excludeFromSemantics: true,
+                  message: menuSemanticLabel,
+                  child: DsButton.icon(
+                    variant: DsButtonVariant.secondary,
+                    size: DsSize.sm,
+                    semanticLabel: menuSemanticLabel,
+                    onPressed: anchor.toggle,
+                    icon: const DsIcon(DsIcons.ellipsisVertical, size: 16),
+                  ),
+                ),
               ),
-            ),
-          ),
-        ],
+            ],
+          );
+        },
       ),
     );
   }

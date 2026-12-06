@@ -449,8 +449,10 @@ Widget settingsPaneBody(SettingsSection section) {
     SettingsSection.danmaku || SettingsSection.miniDanmaku => const DanmakuPane(),
     SettingsSection.fontDanmaku => const FontManagerPage(danmaku: true),
     // The merged page's categories keep their own deep links: a stored link
-    // or a search hit opens the page on the matching segment.
-    SettingsSection.danmakuDisplay => const DanmakuPane(),
+    // or a search hit opens the page on the matching segment. The style
+    // rows live inside the flying-layer preview, so that section walks
+    // straight into it.
+    SettingsSection.danmakuDisplay => const DanmakuPane(openPreview: true),
     SettingsSection.shield => const DanmakuPane(initialTab: DanmakuTab.shield),
     SettingsSection.recording => const RecordingPane(),
     SettingsSection.quality ||

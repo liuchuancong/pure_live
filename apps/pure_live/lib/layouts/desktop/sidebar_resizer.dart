@@ -9,10 +9,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:pure_live/app/app.dart';
 import 'package:pure_live/l10n/translations.dart';
+import 'package:pure_live/shared/layout/layout_policies.dart';
 
 /// The resizer's hit strip; the visible line sits centered in it. Wide on
-/// purpose: the line is 1px, the hand should not have to be.
-const double _kResizerStripWidth = 14;
+/// purpose: the line is 1px, the hand should not have to be. The width is
+/// owned by the shell's layout policies (the head facts subtract the same
+/// strip), so this alias cannot drift from the facts machine.
+const double _kResizerStripWidth = kSidebarResizerStripWidth;
 
 /// The strip between the sidebar and the content: a hairline that hovers
 /// to the accent, drags the sidebar's width, snaps the sidebar shut when
