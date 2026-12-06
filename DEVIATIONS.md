@@ -3,6 +3,20 @@
 > 规则：涉及金额、权限、数据一致性、数据迁移、业务规则变更的问题只记录、不自动修改；
 > 或经判断属刻意设计、改动收益低于风险的事项，留待人工决策。
 
+## 2026-12-06 轮次 D（第十四循环）：全仓剪贴板写裸 await 一类（只记录）
+
+1. **用户可见「已复制」动词的 `Clipboard.setData` 全仓裸 await 无网——平台剪贴板被占用时分享动词静默失败且异常落 zone，无失败话音**
+   - 位置（agent 实扫 7+ 处同口径）：`apps/pure_live/lib/modules/vod/pages/vod_season_page.dart:2742`（`_share`
+     分享链尾部，`unawaited(_share())` 触发）与全仓同类：`webdav_help_page.dart:76`、`lan_sync_pane.dart:74`、
+     `config_preview_dialog.dart:55`、`wallpaper_preview_page.dart:1264/1517`、`font_manager_page.dart:22`、
+     `data_cache_panes.dart:170`。
+   - 现象：Windows 下剪贴板被其它进程占用时 `Clipboard.setData` 可抛——成功 toast 永不出现、也无失败话音
+     （分享/复制动词静默无响应），异常落 zone 成无主 async 错误。单页修会造成仓内两口径，故按全仓约定
+     统一处理才收口。
+   - 未自动修改的原因：收口应全仓一并包网（`on Object` 后 toast 改失败话音，需要新键或复用既有 danger
+     文案，涉 7+ 文件横切面批），属仓级「复制失败至少出声」口径决策，照 D13「下载设置 setter 族」先例
+     留人工裁决。
+
 ## 2026-12-06 轮次 E（第十三循环）：bilimusic 备份清单与豁免不变式矛盾一条（只记录）
 
 1. **bilimusic.queue.v1 / bilimusic.playMode.v1 在备份文档里，而播放控制器被刻意豁免于 settings refresh 且无 watch 自愈层——还原后第一次 persist 把还原前的旧队列写回，还原数据被静默抹除**
