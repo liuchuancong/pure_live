@@ -167,7 +167,14 @@ final class _StorageFoldersSectionState extends ConsumerState<StorageFoldersSect
   /// Puts a row's resolved path on the clipboard, so a bug report or a file
   /// manager can take it without retyping.
   Future<void> _copyPath(BuildContext context, String path) async {
-    await Clipboard.setData(ClipboardData(text: path));
+    try {
+      await Clipboard.setData(ClipboardData(text: path));
+    } on Object {
+      if (context.mounted) {
+        showDsToast(context: context, title: context.t.common.copyFailed, status: DsStatus.danger);
+      }
+      return;
+    }
     if (!context.mounted) return;
     showDsToast(context: context, title: context.t.common.copied);
   }
@@ -443,7 +450,14 @@ final class CachePaneState extends ConsumerState<CachePane> {
   }
 
   Future<void> _copyPath(String path) async {
-    await Clipboard.setData(ClipboardData(text: path));
+    try {
+      await Clipboard.setData(ClipboardData(text: path));
+    } on Object {
+      if (mounted) {
+        showDsToast(context: context, title: context.t.common.copyFailed, status: DsStatus.danger);
+      }
+      return;
+    }
     if (mounted) {
       showDsToast(context: context, title: context.t.common.copied);
     }

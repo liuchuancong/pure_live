@@ -670,7 +670,14 @@ final class _CopyButton extends StatelessWidget {
       variant: DsButtonVariant.ghost,
       size: DsSize.sm,
       onPressed: () async {
-        await Clipboard.setData(ClipboardData(text: text));
+        try {
+          await Clipboard.setData(ClipboardData(text: text));
+        } on Object {
+          if (context.mounted) {
+            showDsToast(context: context, status: DsStatus.danger, title: t.common.copyFailed);
+          }
+          return;
+        }
         if (context.mounted) showDsToast(context: context, status: DsStatus.success, title: t.iptv.previewCopied);
       },
       leading: const DsIcon(DsIcons.copy, size: 14),

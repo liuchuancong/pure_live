@@ -19,7 +19,14 @@ import 'package:pure_live/shared/widgets/app_panel.dart';
 /// Copies a family's or face's name and says so: a menu item that closes
 /// with nothing on screen reads as a press that did not land.
 Future<void> _copyFontName(BuildContext context, String name) async {
-  await Clipboard.setData(ClipboardData(text: name));
+  try {
+    await Clipboard.setData(ClipboardData(text: name));
+  } on Object {
+    if (context.mounted) {
+      showDsToast(context: context, title: context.t.common.copyFailed, status: DsStatus.danger);
+    }
+    return;
+  }
   if (!context.mounted) return;
   showDsToast(context: context, title: context.t.common.copied);
 }

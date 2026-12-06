@@ -175,7 +175,14 @@ final class DownloadDetailsBody extends StatelessWidget {
                   size: DsSize.sm,
                   semanticLabel: t.settings.logCopyPath,
                   onPressed: () async {
-                    await Clipboard.setData(ClipboardData(text: details.savePath));
+                    try {
+                      await Clipboard.setData(ClipboardData(text: details.savePath));
+                    } on Object {
+                      if (context.mounted) {
+                        showDsToast(context: context, title: t.common.copyFailed, status: DsStatus.danger);
+                      }
+                      return;
+                    }
                     if (context.mounted) {
                       showDsToast(context: context, title: t.common.copied);
                     }

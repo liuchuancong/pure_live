@@ -2645,7 +2645,14 @@ final class _HongguoPlayerPageState extends ConsumerState<HongguoPlayerPage> wit
   /// Hands out the series' public page; the phone shares through the system
   /// sheet, and here the link goes to the clipboard with a word of thanks.
   Future<void> _shareSeries() async {
-    await Clipboard.setData(ClipboardData(text: '$kHongguoSite/detail?series_id=${widget.seriesId}'));
+    try {
+      await Clipboard.setData(ClipboardData(text: '$kHongguoSite/detail?series_id=${widget.seriesId}'));
+    } on Object {
+      if (mounted) {
+        showDsToast(context: context, title: context.t.common.copyFailed, status: DsStatus.danger);
+      }
+      return;
+    }
     if (!mounted) return;
     showDsToast(context: context, title: context.t.hongguo.shareCopied);
   }

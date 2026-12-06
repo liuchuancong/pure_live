@@ -52,7 +52,14 @@ final class _ConfigPreviewDialog extends StatelessWidget {
           variant: DsButtonVariant.secondary,
           leading: const DsIcon(DsIcons.copy),
           onPressed: () async {
-            await Clipboard.setData(ClipboardData(text: text));
+            try {
+              await Clipboard.setData(ClipboardData(text: text));
+            } on Object {
+              if (context.mounted) {
+                showDsToast(context: context, title: t.common.copyFailed, status: DsStatus.danger);
+              }
+              return;
+            }
             if (!context.mounted) return;
             showDsToast(context: context, title: t.settings.configPreviewCopied);
           },

@@ -525,7 +525,14 @@ final class _Actions extends StatelessWidget {
 /// Copies [value] and says so.
 Future<void> copyRoomValue(BuildContext context, String value) async {
   if (value.trim().isEmpty) return;
-  await Clipboard.setData(ClipboardData(text: value));
+  try {
+    await Clipboard.setData(ClipboardData(text: value));
+  } on Object {
+    if (context.mounted) {
+      showDsToast(context: context, title: context.t.common.copyFailed, status: DsStatus.danger);
+    }
+    return;
+  }
   if (context.mounted) showDsToast(context: context, title: context.t.room.copied);
 }
 

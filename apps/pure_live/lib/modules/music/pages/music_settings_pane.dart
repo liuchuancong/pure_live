@@ -2589,7 +2589,14 @@ final class MusicSyncPane extends ConsumerWidget {
   /// success verbs toast, and a silent copy leaves the viewer guessing
   /// whether the tap landed.
   Future<void> _copyAddress(BuildContext context, String address) async {
-    await Clipboard.setData(ClipboardData(text: address));
+    try {
+      await Clipboard.setData(ClipboardData(text: address));
+    } on Object {
+      if (context.mounted) {
+        showDsToast(context: context, title: context.t.common.copyFailed, status: DsStatus.danger);
+      }
+      return;
+    }
     if (!context.mounted) return;
     showDsToast(context: context, title: context.t.common.copied, status: DsStatus.success);
   }

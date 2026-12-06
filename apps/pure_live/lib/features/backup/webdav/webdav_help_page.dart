@@ -72,8 +72,16 @@ final class WebDavHelpPage extends StatelessWidget {
                     variant: DsButtonVariant.ghost,
                     size: DsSize.sm,
                     semanticLabel: t.copyServer,
-                    onPressed: () {
-                      unawaited(Clipboard.setData(const ClipboardData(text: davUrl)));
+                    onPressed: () async {
+                      try {
+                        await Clipboard.setData(const ClipboardData(text: davUrl));
+                      } on Object {
+                        if (context.mounted) {
+                          showDsToast(context: context, title: context.t.common.copyFailed, status: DsStatus.danger);
+                        }
+                        return;
+                      }
+                      if (!context.mounted) return;
                       showDsToast(context: context, title: t.serverCopied);
                     },
                     icon: const DsIcon(DsIcons.copy, size: 16),

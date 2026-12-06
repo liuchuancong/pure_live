@@ -2080,7 +2080,14 @@ final class _AccountViewState extends ConsumerState<_AccountView> {
                       variant: DsButtonVariant.ghost,
                       leading: const DsIcon(DsIcons.copy, size: 14),
                       onPressed: () async {
-                        await Clipboard.setData(ClipboardData(text: profile.id));
+                        try {
+                          await Clipboard.setData(ClipboardData(text: profile.id));
+                        } on Object {
+                          if (context.mounted) {
+                            showDsToast(context: context, title: t.common.copyFailed, status: DsStatus.danger);
+                          }
+                          return;
+                        }
                         if (context.mounted) showDsToast(context: context, title: t.hongguo.copied);
                       },
                       child: Text(t.hongguo.copyAccountId),

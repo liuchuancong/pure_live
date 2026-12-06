@@ -34,6 +34,11 @@
    - 未自动修改的原因：收口应全仓一并包网（`on Object` 后 toast 改失败话音，`common.copyFailed`
      「复制失败/Could not copy」双语键已在，复用即可零新键，涉 10+ 文件横切面批），属仓级「复制失败
      至少出声」口径决策，照 D13「下载设置 setter 族」先例留人工裁决。
+   - **✅ 已于轮次 G（第十四循环）修复销案**：全仓 26 处 `Clipboard.setData` 一次性收口（24 处补网 +
+     2 处既有先例 live/toolbox）。销案依据：留案自书的「仓级口径决策」实际已被仓内先例解决——
+     `common.copyFailed` 双语键 + toolbox_page.dart:687-693 / direct_link_dialog.dart:171-176 两处
+     try/on Object→danger toast 形状早已在案，本批照该形状统一其余 24 处（失败 toast 复用同键零新键、
+     成功路径逐字不变、room_user_card 失败臂保持先 pop 对话框再 toast 的原序）。slang 未执行（零新键）。
 
 ## 2026-12-06 轮次 E（第十三循环）：bilimusic 备份清单与豁免不变式矛盾一条（只记录）
 

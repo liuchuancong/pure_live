@@ -750,7 +750,6 @@
   "eqQuickTitle": "Quick effects",
   "queueLocate": "Locate the playing song",
   "queueLocateHidden": "The playing song is hidden by the filter",
-  "queueLocateOffscreen": "The playing song is out of the shown range",
   "queueLocateOffscreen": "The playing song is off the loaded queue screen",
   "queueSaveAsPlaylist": "Save as playlist",
   "queueSaveAsPlaylistDesc": "Shelve these {count: int} queued songs as a new local playlist.",

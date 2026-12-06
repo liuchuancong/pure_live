@@ -70,8 +70,16 @@ final class LanSyncPane extends ConsumerWidget {
                   variant: DsButtonVariant.ghost,
                   size: DsSize.sm,
                   semanticLabel: t.settings.lanSyncFingerprintCopied,
-                  onPressed: () {
-                    unawaited(Clipboard.setData(ClipboardData(text: identity.fingerprint)));
+                  onPressed: () async {
+                    try {
+                      await Clipboard.setData(ClipboardData(text: identity.fingerprint));
+                    } on Object {
+                      if (context.mounted) {
+                        showDsToast(context: context, title: t.common.copyFailed, status: DsStatus.danger);
+                      }
+                      return;
+                    }
+                    if (!context.mounted) return;
                     showDsToast(context: context, title: t.settings.lanSyncFingerprintCopied);
                   },
                   icon: const DsIcon(DsIcons.copy, size: 16),

@@ -2739,7 +2739,14 @@ final class _VodSeasonPageState extends ConsumerState<VodSeasonPage> with RouteA
       }
     }
     if (!mounted) return;
-    await Clipboard.setData(ClipboardData(text: link));
+    try {
+      await Clipboard.setData(ClipboardData(text: link));
+    } on Object {
+      if (mounted) {
+        showDsToast(context: context, title: context.t.common.copyFailed, status: DsStatus.danger);
+      }
+      return;
+    }
     if (mounted) showDsToast(context: context, title: context.t.vod.linkCopied);
   }
 

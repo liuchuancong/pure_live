@@ -79,7 +79,14 @@ Future<void> showRoomMessageActions(
 
 /// Copies a line's words and says so.
 Future<void> copyRoomMessageText(BuildContext context, String text) async {
-  await Clipboard.setData(ClipboardData(text: text));
+  try {
+    await Clipboard.setData(ClipboardData(text: text));
+  } on Object {
+    if (context.mounted) {
+      showDsToast(context: context, title: context.t.common.copyFailed, status: DsStatus.danger);
+    }
+    return;
+  }
   if (context.mounted) showDsToast(context: context, title: context.t.room.copied);
 }
 

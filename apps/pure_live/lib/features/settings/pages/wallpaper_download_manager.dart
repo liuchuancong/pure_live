@@ -1151,7 +1151,14 @@ final class _WallpaperDownloadsPaneState extends ConsumerState<WallpaperDownload
           leading: const DsIcon(DsIcons.link),
           label: Text(t.settings.backgroundCopyAddress),
           onPressed: () async {
-            await Clipboard.setData(ClipboardData(text: task.url!));
+            try {
+              await Clipboard.setData(ClipboardData(text: task.url!));
+            } on Object {
+              if (context.mounted) {
+                showDsToast(context: context, title: t.common.copyFailed, status: DsStatus.danger);
+              }
+              return;
+            }
             if (context.mounted) showDsToast(context: context, title: t.common.copied);
           },
         ),

@@ -1261,7 +1261,14 @@ final class _WallpaperPreviewPageState extends ConsumerState<WallpaperPreviewPag
             leading: const DsIcon(DsIcons.link),
             label: Text(t.settings.backgroundCopyAddress),
             onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: item.url));
+              try {
+                await Clipboard.setData(ClipboardData(text: item.url));
+              } on Object {
+                if (context.mounted) {
+                  showDsToast(context: context, title: t.common.copyFailed, status: DsStatus.danger);
+                }
+                return;
+              }
               if (!context.mounted) return;
               showDsToast(context: context, title: t.common.copied);
             },
@@ -1514,7 +1521,14 @@ final class _WallpaperPreviewPageState extends ConsumerState<WallpaperPreviewPag
                       leading: const DsIcon(DsIcons.link),
                       label: Text(t.settings.backgroundCopyAddress),
                       onPressed: () async {
-                        await Clipboard.setData(ClipboardData(text: item.url));
+                        try {
+                          await Clipboard.setData(ClipboardData(text: item.url));
+                        } on Object {
+                          if (context.mounted) {
+                            showDsToast(context: context, title: t.common.copyFailed, status: DsStatus.danger);
+                          }
+                          return;
+                        }
                         if (!context.mounted) return;
                         showDsToast(context: context, title: t.common.copied);
                       },

@@ -97,7 +97,15 @@ Future<void> showChatUserCard(BuildContext context, WidgetRef ref, MessageSender
         DsButton(
           variant: DsButtonVariant.secondary,
           onPressed: () async {
-            await Clipboard.setData(ClipboardData(text: name));
+            try {
+              await Clipboard.setData(ClipboardData(text: name));
+            } on Object {
+              if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+              if (context.mounted) {
+                showDsToast(context: context, title: t.common.copyFailed, status: DsStatus.danger);
+              }
+              return;
+            }
             if (dialogContext.mounted) Navigator.of(dialogContext).pop();
             // The chat line that opened the card may be gone by the time the
             // clipboard answers (a room switch while the dialog sat open);

@@ -142,9 +142,16 @@ final class HongguoCardMenu extends ConsumerWidget {
   /// The series' public page, on the clipboard — the verb the player's own
   /// share runs, with the words the player already uses for it.
   Future<void> _copyLink(BuildContext context) async {
-    await Clipboard.setData(
-      ClipboardData(text: '$kHongguoSite/detail?series_id=${Uri.encodeComponent(series.seriesId)}'),
-    );
+    try {
+      await Clipboard.setData(
+        ClipboardData(text: '$kHongguoSite/detail?series_id=${Uri.encodeComponent(series.seriesId)}'),
+      );
+    } on Object {
+      if (context.mounted) {
+        showDsToast(context: context, title: context.t.common.copyFailed, status: DsStatus.danger);
+      }
+      return;
+    }
     if (!context.mounted) return;
     showDsToast(context: context, title: context.t.hongguo.shareCopied);
   }

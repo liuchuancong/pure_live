@@ -293,7 +293,14 @@ final class MusicSongRow extends ConsumerWidget {
 
   /// Puts the song's display name on the clipboard.
   Future<void> _copyName(BuildContext context) async {
-    await Clipboard.setData(ClipboardData(text: track.displayName));
+    try {
+      await Clipboard.setData(ClipboardData(text: track.displayName));
+    } on Object {
+      if (context.mounted) {
+        showDsToast(context: context, title: context.t.common.copyFailed, status: DsStatus.danger);
+      }
+      return;
+    }
 
     if (context.mounted) {
       showDsToast(context: context, title: context.t.music.copiedSongName, status: DsStatus.success);

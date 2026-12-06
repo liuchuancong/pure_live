@@ -2430,7 +2430,14 @@ final class _VodVideoPageState extends ConsumerState<VodVideoPage> with RouteAwa
       }
     }
     if (!mounted) return;
-    await Clipboard.setData(ClipboardData(text: link));
+    try {
+      await Clipboard.setData(ClipboardData(text: link));
+    } on Object {
+      if (mounted) {
+        showDsToast(context: context, title: context.t.common.copyFailed, status: DsStatus.danger);
+      }
+      return;
+    }
     if (mounted) showDsToast(context: context, title: context.t.common.copied, status: DsStatus.success);
   }
 
