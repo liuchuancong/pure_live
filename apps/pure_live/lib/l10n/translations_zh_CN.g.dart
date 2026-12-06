@@ -7619,6 +7619,9 @@ class Translations$recorder$zh_CN {
 	/// zh-CN: '换个关键词，或把筛选清掉。'
 	String get emptySearchDescription => '换个关键词，或把筛选清掉。';
 
+	/// zh-CN: '清除搜索词'
+	String get emptySearchClear => '清除搜索词';
+
 	/// zh-CN: '筛选录像'
 	String get filterTitle => '筛选录像';
 
@@ -18161,6 +18164,7 @@ extension on Translations {
 			'recorder.emptyLibraryDescription' => '录制完成后，文件按 日期 / 平台 / 直播间 的目录出现在这里。',
 			'recorder.emptySearchTitle' => '没有符合条件的录像',
 			'recorder.emptySearchDescription' => '换个关键词，或把筛选清掉。',
+			'recorder.emptySearchClear' => '清除搜索词',
 			'recorder.filterTitle' => '筛选录像',
 			'recorder.filterPlatformGroup' => '平台',
 			'recorder.columnHeaderStatus' => '状态',
@@ -18620,9 +18624,9 @@ extension on Translations {
 			'search.webView2MissingBody' => '当前 Windows 没有 WebView2，网页搜索可以改用系统浏览器，或先安装 WebView2。',
 			'search.webView2Download' => '下载 WebView2',
 			'search.webVersion' => '打开网页版',
-			'search.webVersionTitle' => '这里没有内置列表',
 			_ => null,
 		} ?? switch (path) {
+			'search.webVersionTitle' => '这里没有内置列表',
 			'search.webVersionDescription' => '可以在应用内打开该平台的网页版查看直播间。',
 			'search.coverageShortLiveOnly' => '只能搜到正在直播的房间',
 			'search.coverageShortLiveAndOffline' => '能搜到直播中和部分未开播的房间',
@@ -19134,9 +19138,9 @@ extension on Translations {
 			'settings.cacheCategoryAvatar' => '头像',
 			'settings.cacheCategoryIcon' => '图标',
 			'settings.cacheCategoryEmote' => '表情与徽章',
-			'settings.cacheCategoryAlbum' => '专辑封面',
 			_ => null,
 		} ?? switch (path) {
+			'settings.cacheCategoryAlbum' => '专辑封面',
 			'settings.cacheCategoryWallpaper' => '壁纸与背景',
 			'settings.cacheCategoryPreview' => '预览与搜索缩略图',
 			'settings.cacheCategoryOther' => '其他',
@@ -19648,9 +19652,9 @@ extension on Translations {
 			'settings.downloadLoadedCount' => ({required Object shown, required Object total}) => '已加载 ${shown} / ${total}',
 			'settings.downloadLoadingMore' => '正在加载更多…',
 			'settings.downloadSettings' => '下载设置',
-			'settings.downloadDetailPreview' => '点击进入预览',
 			_ => null,
 		} ?? switch (path) {
+			'settings.downloadDetailPreview' => '点击进入预览',
 			'settings.downloadInfoPath' => '保存路径',
 			'settings.downloadInfoSize' => '文件大小',
 			'settings.downloadInfoTime' => '下载时间',
@@ -20162,9 +20166,9 @@ extension on Translations {
 			'shield.similarityTitle' => '相似弹幕过滤',
 			'shield.similarityEnabled' => '相似弹幕过滤',
 			'shield.similarityEnabledDescription' => '过滤短时间内高度相似的弹幕。',
-			'shield.similarityThreshold' => '相似度阈值',
 			_ => null,
 		} ?? switch (path) {
+			'shield.similarityThreshold' => '相似度阈值',
 			'shield.similarityThresholdDescription' => '越高越严格。',
 			'shield.similarityCacheDuration' => '缓存时间',
 			'shield.similarityCacheDurationDescription' => '这段时间内不重复显示。',

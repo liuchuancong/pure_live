@@ -113,6 +113,7 @@
   "emptyLibraryDescription": "录制完成后，文件按 日期 / 平台 / 直播间 的目录出现在这里。",
   "emptySearchTitle": "没有符合条件的录像",
   "emptySearchDescription": "换个关键词，或把筛选清掉。",
+  "emptySearchClear": "清除搜索词",
   "filterTitle": "筛选录像",
   "filterPlatformGroup": "平台",
   "columnHeaderStatus": "状态",

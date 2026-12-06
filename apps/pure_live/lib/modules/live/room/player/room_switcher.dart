@@ -1,4 +1,4 @@
-import 'dart:async' show unawaited;
+import 'dart:async' show Timer, unawaited;
 import 'dart:math' as math;
 
 import 'package:desen_ui/desen_ui.dart';
@@ -357,10 +357,29 @@ final class _RoomSwitcherBodyState extends ConsumerState<RoomSwitcherBody> {
   late final TextEditingController _field = TextEditingController();
   final ScrollController _scroll = ScrollController();
 
+  /// The scope writer the body talks to; `ref` is refused by the time
+  /// dispose runs, so the notifier is captured while the body is alive (the
+  /// multiview picker's own capture rule).
+  late final SearchSiteController _scopeNotifier;
+
   String _query = '';
 
   @override
+  void initState() {
+    super.initState();
+    _scopeNotifier = ref.read(searchSiteIdProvider.notifier);
+  }
+
+  @override
   void dispose() {
+    // The forced "all" below is a passing surface's word: it goes back to
+    // the viewer's *persisted* choice after the frame — moving provider
+    // state is refused during teardown (the multiview picker's own
+    // restore).
+    Timer.run(() {
+      final stored = _scopeNotifier.persisted;
+      if (_scopeNotifier.selected != stored) _scopeNotifier.showTransient(stored);
+    });
     _field.dispose();
     _scroll.dispose();
     super.dispose();
@@ -374,7 +393,10 @@ final class _RoomSwitcherBodyState extends ConsumerState<RoomSwitcherBody> {
     if (_group != RoomSwitchGroup.search) {
       setState(() => _group = RoomSwitchGroup.search);
     }
-    ref.read(searchSiteIdProvider.notifier).selected = kSearchAllPlatforms;
+    // Transient, not the persisting setter: a switcher passing by must not
+    // rewrite the viewer's stored search scope (the multiview picker's own
+    // rule — `selected=` writes through to storage).
+    _scopeNotifier.showTransient(kSearchAllPlatforms);
     // This surface reads `search.rooms` only, so the target is pinned: the
     // viewer's remembered anchors/areas tab must not empty the picker
     // (room_search_picker's rule for its own embedded face).

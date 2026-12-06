@@ -297,7 +297,14 @@ final class _MultiviewPageState extends ConsumerState<MultiviewPage> {
           ),
         );
       }
-      return _withBackScope(const SkeletonGrid());
+      // The skeleton reads as the wall will: full-bleed video panes (16:9)
+      // at the wide wall's own gap, so the slots' arrival only fills the
+      // tiles instead of reflowing every gap (the favorites/history
+      // skeletons' parity rule; the narrow wall's tighter gap is a
+      // one-frame word the skeleton leaves to the handover).
+      return _withBackScope(
+        const SkeletonGrid(childAspectRatio: 16 / 9, crossAxisSpacing: DsSpace.s8, mainAxisSpacing: DsSpace.s8),
+      );
     }
 
     final follows = ref.watch(followsProvider.select((state) => state.rooms));

@@ -291,6 +291,16 @@ final class _RecorderLibraryPaneState extends ConsumerState<RecorderLibraryPane>
                       variant: DsButtonVariant.secondary,
                       onPressed: () => unawaited(openDownloadedPath(context, root)),
                       child: Text(t.recorder.openFolder),
+                    )
+                  // A search word that matched nothing is one button away
+                  // from answered: the toolbar's search chip re-opens the
+                  // dialog with the old word prefilled, which is a way in,
+                  // not a way out.
+                  else if (query.isNotEmpty)
+                    DsButton(
+                      variant: DsButtonVariant.secondary,
+                      onPressed: () => ref.read(recorderLibrarySearchProvider(widget.scopeKey).notifier).search(''),
+                      child: Text(t.recorder.emptySearchClear),
                     ),
                 ],
               ),
@@ -479,9 +489,12 @@ final class _RecorderLibraryPaneState extends ConsumerState<RecorderLibraryPane>
           padding: EdgeInsets.fromLTRB(inset, DsSpace.s4, inset, DsSpace.s12),
           child: CustomScrollView(
             // The grouped/grid body outlives its siblings only while this tab
-            // is up: the key keeps the scroll across filter churn and tab
-            // flips, the same word the tasks table uses.
-            key: PageStorageKey('recorder-files-grouped-${widget.scopeKey}'),
+            // is up: the key keeps the scroll across tab flips. The reading
+            // composite rides along — a sort/filter/query change is a fresh
+            // reading and the pane already starts its page and mark over, so
+            // the viewport starts over with them instead of landing mid-list
+            // (the search results' slot rule).
+            key: PageStorageKey('recorder-files-grouped-${widget.scopeKey}-$_pageKey'),
             slivers: [
               for (final entry in grouped.entries) ...[
                 SliverToBoxAdapter(
@@ -716,7 +729,10 @@ final class _RecorderLibraryPaneState extends ConsumerState<RecorderLibraryPane>
               ),
               Expanded(
                 child: ListView.separated(
-                  key: PageStorageKey('recorder-files-table-${widget.scopeKey}'),
+                  // The reading composite rides along (the grouped body's
+                  // own rule): a fresh sort/filter/query starts the table's
+                  // viewport over with its page and mark.
+                  key: PageStorageKey('recorder-files-table-${widget.scopeKey}-$_pageKey'),
                   itemCount: shown.length,
                   separatorBuilder: (_, _) => DsLine(color: colors.border),
                   itemBuilder: (context, index) {

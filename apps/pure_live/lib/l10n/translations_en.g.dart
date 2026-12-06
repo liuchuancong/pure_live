@@ -2685,6 +2685,7 @@ class _Translations$recorder$en extends Translations$recorder$zh_CN {
 	@override String get emptyLibraryDescription => 'Finished takes appear here, filed by day, platform and room.';
 	@override String get emptySearchTitle => 'No recording matches';
 	@override String get emptySearchDescription => 'Try another word, or clear the filters.';
+	@override String get emptySearchClear => 'Clear search';
 	@override String get filterTitle => 'Filter recordings';
 	@override String get filterPlatformGroup => 'Platform';
 	@override String get columnHeaderStatus => 'Status';
@@ -8020,6 +8021,7 @@ extension on TranslationsEn {
 			'recorder.emptyLibraryDescription' => 'Finished takes appear here, filed by day, platform and room.',
 			'recorder.emptySearchTitle' => 'No recording matches',
 			'recorder.emptySearchDescription' => 'Try another word, or clear the filters.',
+			'recorder.emptySearchClear' => 'Clear search',
 			'recorder.filterTitle' => 'Filter recordings',
 			'recorder.filterPlatformGroup' => 'Platform',
 			'recorder.columnHeaderStatus' => 'Status',
@@ -8479,9 +8481,9 @@ extension on TranslationsEn {
 			'search.webView2MissingBody' => 'This Windows has no WebView2; open the web search in the system browser, or install WebView2 first.',
 			'search.webView2Download' => 'Download WebView2',
 			'search.webVersion' => 'Open web version',
-			'search.webVersionTitle' => 'No in-app list here',
 			_ => null,
 		} ?? switch (path) {
+			'search.webVersionTitle' => 'No in-app list here',
 			'search.webVersionDescription' => 'Open the platform\'s web version in the app to see its rooms.',
 			'search.coverageShortLiveOnly' => 'Finds live rooms only',
 			'search.coverageShortLiveAndOffline' => 'Finds live rooms and some offline ones',
@@ -8993,9 +8995,9 @@ extension on TranslationsEn {
 			'settings.cacheCategoryAvatar' => 'Avatars',
 			'settings.cacheCategoryIcon' => 'Icons',
 			'settings.cacheCategoryEmote' => 'Emotes and badges',
-			'settings.cacheCategoryAlbum' => 'Album art',
 			_ => null,
 		} ?? switch (path) {
+			'settings.cacheCategoryAlbum' => 'Album art',
 			'settings.cacheCategoryWallpaper' => 'Wallpapers',
 			'settings.cacheCategoryPreview' => 'Previews and search thumbnails',
 			'settings.cacheCategoryOther' => 'Other',
@@ -9507,9 +9509,9 @@ extension on TranslationsEn {
 			'settings.downloadLoadedCount' => ({required Object shown, required Object total}) => 'Loaded ${shown} of ${total}',
 			'settings.downloadLoadingMore' => 'Loading more…',
 			'settings.downloadSettings' => 'Download settings',
-			'settings.downloadDetailPreview' => 'Open the preview',
 			_ => null,
 		} ?? switch (path) {
+			'settings.downloadDetailPreview' => 'Open the preview',
 			'settings.downloadInfoPath' => 'Save path',
 			'settings.downloadInfoSize' => 'File size',
 			'settings.downloadInfoTime' => 'Download time',
@@ -10021,9 +10023,9 @@ extension on TranslationsEn {
 			'shield.similarityTitle' => 'Similar danmaku filter',
 			'shield.similarityEnabled' => 'Similar danmaku filter',
 			'shield.similarityEnabledDescription' => 'Hides near-duplicates posted moments apart.',
-			'shield.similarityThreshold' => 'Similarity threshold',
 			_ => null,
 		} ?? switch (path) {
+			'shield.similarityThreshold' => 'Similarity threshold',
 			'shield.similarityThresholdDescription' => 'Higher is stricter.',
 			'shield.similarityCacheDuration' => 'Cache duration',
 			'shield.similarityCacheDurationDescription' => 'No repeats within this window.',

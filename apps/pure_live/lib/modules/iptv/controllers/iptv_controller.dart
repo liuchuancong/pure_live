@@ -19,8 +19,14 @@ import 'package:pure_live/modules/iptv/data/iptv_fetch_routes.dart' show routedI
 /// changes the library (this page's heart button, the importer when it
 /// arrives) lands on every other through the library's own `changes`
 /// stream.
+///
+/// The store open is bounded (the multiview repository's own 8s shape): an
+/// undeclared wait is a library that never arrives and every IPTV surface
+/// spinning forever.
+const Duration _storeOpenTimeout = Duration(seconds: 8);
+
 final iptvLibraryProvider = FutureProvider<IptvLibrary>((ref) async {
-  final store = await StorageStores.instance.openStore(IptvKeys.table);
+  final store = await StorageStores.instance.openStore(IptvKeys.table).timeout(_storeOpenTimeout);
   final library = IptvLibrary(StorageIptvStore(JsonListStore(store)));
   await library.load();
   ref.onDispose(() => unawaited(library.dispose()));

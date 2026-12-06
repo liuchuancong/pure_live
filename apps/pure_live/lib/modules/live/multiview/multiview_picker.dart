@@ -395,17 +395,22 @@ final class _MultiviewPickerBodyState extends ConsumerState<_MultiviewPickerBody
   ) {
     final follows = ref.watch(followsProvider);
     if (!follows.ready) {
+      // The mirror answers every failure as `ready: false` + error, so the
+      // error has to be read inside this gate: past it only the spinner is
+      // reachable and a store that cannot open would spin forever (the
+      // favorites page's own nesting — this file's history tab keeps the
+      // same shape).
+      if (follows.error case final error?) {
+        return Center(
+          child: DsEmptyState(
+            icon: const DsIcon(DsIcons.cloudOff),
+            title: Text(t.common.loadFailed),
+            description: Text(error),
+            actions: [DsButton(onPressed: () => ref.invalidate(followRepositoryProvider), child: Text(t.common.retry))],
+          ),
+        );
+      }
       return const Center(child: DsSpinner());
-    }
-    if (follows.error case final error?) {
-      return Center(
-        child: DsEmptyState(
-          icon: const DsIcon(DsIcons.cloudOff),
-          title: Text(t.common.loadFailed),
-          description: Text(error),
-          actions: [DsButton(onPressed: () => ref.invalidate(followRepositoryProvider), child: Text(t.common.retry))],
-        ),
-      );
     }
 
     final liveCount = follows.rooms.where((r) => r.broadcast.isLiveNow).length;
@@ -773,16 +778,24 @@ final class _MultiviewPickerBodyState extends ConsumerState<_MultiviewPickerBody
     String needle,
   ) {
     final history = ref.watch(historyProvider);
-    if (!history.ready) return const Center(child: DsSpinner());
-    if (history.error case final error?) {
-      return Center(
-        child: DsEmptyState(
-          icon: const DsIcon(DsIcons.cloudOff),
-          title: Text(t.common.loadFailed),
-          description: Text(error),
-          actions: [DsButton(onPressed: () => ref.invalidate(historyRepositoryProvider), child: Text(t.common.retry))],
-        ),
-      );
+    if (!history.ready) {
+      // The mirror answers every failure as `ready: false` + error, so the
+      // error has to be read inside this gate: past it only the spinner is
+      // reachable and a store that cannot open would spin forever (the
+      // history page's own nesting).
+      if (history.error case final error?) {
+        return Center(
+          child: DsEmptyState(
+            icon: const DsIcon(DsIcons.cloudOff),
+            title: Text(t.common.loadFailed),
+            description: Text(error),
+            actions: [
+              DsButton(onPressed: () => ref.invalidate(historyRepositoryProvider), child: Text(t.common.retry)),
+            ],
+          ),
+        );
+      }
+      return const Center(child: DsSpinner());
     }
     final rooms = <LiveRoom>[];
     final seen = <String>{};
@@ -947,7 +960,7 @@ final class _PickerRoomCard extends StatelessWidget {
                           decoration: BoxDecoration(
                             color: isLive ? colors.success.signal : colors.textSubtle,
                             shape: BoxShape.circle,
-                            border: Border.all(color: const Color(0xAA000000)),
+                            border: Border.all(color: OnVideoColors.edge),
                           ),
                         ),
                       ),

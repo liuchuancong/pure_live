@@ -407,9 +407,15 @@ String _normalizePath(String path) {
   return trimmed.isEmpty ? value : trimmed;
 }
 
+/// How long a namespace may take to open before the wait is declared: the
+/// open is normally a few milliseconds, and an undeclared one is a library
+/// that never arrives — the recorder page would only ever show its spinner
+/// (the multiview repository's own bound).
+const Duration _storeOpenTimeout = Duration(seconds: 8);
+
 /// The recordings repository (one namespace, one process).
 final recordingRepositoryProvider = FutureProvider<RecordingTaskRepository>((ref) async {
-  final store = await StorageStores.instance.openStore('recordings');
+  final store = await StorageStores.instance.openStore('recordings').timeout(_storeOpenTimeout);
   return RecordingTaskRepository(store);
 });
 

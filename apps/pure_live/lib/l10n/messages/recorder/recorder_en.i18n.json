@@ -113,6 +113,7 @@
   "emptyLibraryDescription": "Finished takes appear here, filed by day, platform and room.",
   "emptySearchTitle": "No recording matches",
   "emptySearchDescription": "Try another word, or clear the filters.",
+  "emptySearchClear": "Clear search",
   "filterTitle": "Filter recordings",
   "filterPlatformGroup": "Platform",
   "columnHeaderStatus": "Status",

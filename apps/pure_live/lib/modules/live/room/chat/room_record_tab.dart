@@ -279,9 +279,14 @@ final class _RoomRecordTabState extends ConsumerState<RoomRecordTab> with Single
     // danmaku count only while the capture runs; a take recorded without a
     // chat file says nothing about one — "0 条" would read as a capture that
     // lost every line.
+    // The live count is null while the chat writer is still opening (and
+    // when the take records without one at all): interpolating it would
+    // read the literal word "null" — the tile stays out instead, the same
+    // contract the engine's own doc states for the room card.
+    final entries = recording ? ref.read(recorderEngineProvider).chatEntries(task.id) : null;
     final tiles = <(String, String)>[
       if (task != null) (t.room.recordLabelQuality, task.quality.isEmpty ? t.recorder.qualityBest : task.quality),
-      if (recording) (t.room.recordLabelDanmaku, '${ref.read(recorderEngineProvider).chatEntries(task.id)}'),
+      if (entries != null) (t.room.recordLabelDanmaku, '$entries'),
       if (task != null && task.videoWidth > 0 && task.videoHeight > 0)
         (t.room.recordLabelResolution, '${task.videoWidth}×${task.videoHeight}'),
       if (recording) (t.room.recordLabelSegment, t.room.recordSegmentN(index: task.segments < 1 ? 1 : task.segments)),

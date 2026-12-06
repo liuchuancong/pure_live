@@ -561,6 +561,10 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
     required Map<String, LiveRoom> rooms,
   }) {
     final t = context.t;
+    // The platform cut is part of the task list's reading (the scoped
+    // provider applies it), so the slot below names it alongside the
+    // status filter.
+    final platformCut = ref.watch(recorderPlatformFilterProvider);
     // The store's own failure is not an empty list: saying so beats an
     // empty state that reads as "nothing recorded".
     final store = ref.watch(recordingRepositoryProvider);
@@ -699,7 +703,17 @@ final class _RecorderPageState extends ConsumerState<RecorderPage> {
                                       ),
                                     Expanded(
                                       child: ListView.separated(
-                                        key: PageStorageKey('recorder-tasks-${widget.scope.name}'),
+                                        // The filter is part of the slot: it
+                                        // re-slices the same worklist, so a
+                                        // viewer parked deep over one filter
+                                        // must not hold an offset into the
+                                        // next filter's shorter reading (the
+                                        // search results' slot rule). The
+                                        // platform cut rides along for the
+                                        // same reason.
+                                        key: PageStorageKey(
+                                          'recorder-tasks-${widget.scope.name}-${_filter.name}-$platformCut',
+                                        ),
                                         itemCount: rows.length,
                                         separatorBuilder: (_, _) => DsLine(color: colors.border),
                                         itemBuilder: (context, index) => rows[index],
