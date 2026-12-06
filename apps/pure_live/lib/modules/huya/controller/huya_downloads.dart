@@ -514,6 +514,7 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
 
     HttpClient? client;
     RandomAccessFile? file;
+    Timer? watchdog;
     var received = item.received;
     var stopped = false;
     try {
@@ -532,6 +533,19 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
       final written = scratch.existsSync() ? scratch.lengthSync() : 0;
       client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
       _clients[videoId] = client;
+      // connectionTimeout only covers the dial: a source that accepts the
+      // connection and then goes quiet would hold this lane forever, the
+      // row stuck running with no error and no retry. The watchdog closes
+      // the socket when no byte has moved for a while; the dead body reads
+      // as a failure here and the queue's retry takes it from there. This
+      // also covers a server that never finishes sending the headers (the
+      // vod queue's own watchdog — this queue's write mirrors it).
+      var lastByte = DateTime.now();
+      watchdog = Timer.periodic(const Duration(seconds: 15), (_) {
+        if (DateTime.now().difference(lastByte) > const Duration(seconds: 60)) {
+          client?.close(force: true);
+        }
+      });
       final request = await client.getUrl(Uri.parse(quality.url));
       for (final entry in HuyaVideoApi.pageHeaders.entries) {
         request.headers.set(entry.key, entry.value);
@@ -577,6 +591,7 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
           stopped = true;
           break;
         }
+        lastByte = DateTime.now();
         await file.writeFrom(chunk);
         received += chunk.length;
         windowBytes += chunk.length;
@@ -625,6 +640,7 @@ final class HuyaDownloadsController extends Notifier<List<HuyaDownloadItem>> {
         );
       }
     } finally {
+      watchdog?.cancel();
       if (identical(_cancellations[videoId], cancellation)) _cancellations.remove(videoId);
       client?.close(force: true);
       if (file != null) {

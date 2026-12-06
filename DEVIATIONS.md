@@ -3,6 +3,37 @@
 > 规则：涉及金额、权限、数据一致性、数据迁移、业务规则变更的问题只记录、不自动修改；
 > 或经判断属刻意设计、改动收益低于风险的事项，留待人工决策。
 
+## 2026-12-06 轮次 E（第十二循环）：hongguo / bilimusic 三条（只记录）
+
+1. **bilimusic 播放中的位置从不持久化，队列恢复的「听到哪里」退化为「最后一次 seek」**
+   - 位置：`apps/pure_live/lib/modules/bilimusic/controller/bilimusic_playback.dart`
+     （`_persistQueueSoon` 全部调用点：seek/play/队列变更；transport tick 与 pause 均不触发）。
+   - 现象：不 seek 直接听歌到一半杀进程 → 队列键里 positionMs 仍是开播时存的 0 → 冷启恢复
+     以 0 断点重开，且打开时把 0 经 `recordPlay` 回写最近播放，冲掉播放页层
+     （`bilimusic_player_page.dart` `_checkpoint`，仅离开播放页时写）记录的更细断点，
+     「继续播放 N%」行丢失。music 先例有周期性位置落盘（music_playback.dart
+     "How often a running position is written; a seek or pause writes at once"）。
+   - 未自动修改的原因：位置持久化频率涉写入策略（每 tick 落盘 vs debounce 档位）与
+     recordPlay 回写口径两层配合，属行为设计变更；留人工定档后一并落。
+
+2. **hongguo 下载合并 `_sameFileContents` 假设两次 openRead 分块边界一致**
+   - 位置：`apps/pure_live/lib/modules/hongguo/controller/hongguo_downloads.dart`
+     （逐块 `right.current.length != chunk.length` 即判不匹配）。
+   - 现象：两个独立文件流的 chunk 切分无契约保证一致；边界不同会把内容相同的拷贝误判
+     不匹配 → merge 误报失败（源文件保留，不丢数据，仅功能误败）。实测同机同文件通常
+     同分块，故存疑。
+   - 未自动修改的原因：按字节序双指针或全量 hash 重写涉合并热路径性能取舍，收益低
+     （仅误败、不损坏），留实测确认误败频率后再定。
+
+3. **hongguo 换 genre 弃置的 `HongguoHomeFeed` 持有 `LiveHttp` 不关闭**
+   - 位置：`apps/pure_live/lib/modules/hongguo/controller/hongguo_account_state.dart`
+     （`_feed = null` 换类型时旧 feed 无 close；对照 `hongguoDownloadProxyProvider` 有
+     `ref.onDispose(proxy.close)`）。
+   - 现象：每次换 genre 弃置一个含连接池的 feed 对象，依赖 live_net 空闲连接自愈；
+     规模有限（每次换类型一个），存疑。
+   - 未自动修改的原因：feed 生命周期归 controller 字段私有，加 close 需把弃置点与
+     provider dispose 链打通，改动面与实测收益不成比例，留观察。
+
 ## 2026-12-06 轮次 D（第十二循环）：huya 两条（只记录）
 
 1. **huya 下载换清晰度重试同扩展名时 `.part` 跨 rendition 续拼，无完整性闸**
