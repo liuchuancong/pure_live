@@ -6,6 +6,12 @@
 > 均压缩为摘要表（A–G），旁路/第二执行器明细并入对应表行；第九循环及更早摘要已按
 > 「保留最近有效记录」清理（明细见各自 commit 与 DEVIATIONS.md）。同窗口双执行器的记录按对账如实并档。
 
+## 第十五循环摘要（A–G） — 进行中
+
+| 轮次 | 范围 / commit | 修复要点 |
+|---|---|---|
+| A | music 第十五遍（1 dart + 台账；三只读代理分片 ~18.4k 行 UI 全量〔pages ~6.5k / views ~5.9k / widgets ~6.5k〕+横切面 grep 自查） | ①library 搜索前闲置面板（搜索历史+热词）ListView 补 `PageStorageKey('music-library-idle')`——九视图全模块页签体滚动面唯一无键者，页签往返滚动位回顶而旁边 keyed 结果墙不回（A 十四循环自书「搜索滚动位分槽」规则的最后余量，注释写明同契约）；判净不改：pages 八角度全净（dispose 齐/异步间隙 mounted 全在位/弹窗 DsDialog Flexible>SingleChildScrollView 兜底/TvInputField 七处齐/int.tryParse 齐/极性对注释/EQ 相册渐变+对比Glyph 与设置页用户色板对比色=artwork 豁免类）；widgets 全净（spectrum/ticker/tag_edit 四控制器 dispose 齐/queue_panel 窄宿主 compact 齐/AppPanel.scrollable 默认滚/桌面歌词预览墙固定色=原生悬浮窗外观忠实镜像豁免、mock 假时钟 01:28 为装饰样例数据、透明 divider=取消 kit 分隔线非选色）；views 其余九角度全净（空态/骨架/错误重试六面齐/selection Wrap 双工具栏/网格 tile 随字缩放/local 值键 Set 选择经 `MusicTrack ==`+本地唯一路径双证安全/死条件 `!_online` 两处恒真零行为影响留观）；横切面自查：i18n music ns 双语零重复键、`MediaQuery.of(context)` 全模块零命中、裸 CJK 仅 music_source_catalog 音源目录专有名词（社区源名数据豁免）、零 TODO/零散落 print、播放器偏移微调菜单 ±10/±100ms 裸标签判净（与 `musicLyricOffsetLabel` 同属未本地化 SI 单位体系，走 helper 反把微调量动词错渲染成 ±0.1s 目标值读数）；slang 未执行（零新键）；dart format 1 文件(0changed)；dart analyze lib No issues found!(全量)；未做运行时视觉验证，等用户构建后实测 |
+
 ## 第十四循环摘要（A–G） — 2026-12-06 完成
 
 | 轮次 | 范围 / commit | 修复要点 |

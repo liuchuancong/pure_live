@@ -355,6 +355,10 @@ final class MusicLibraryViewState extends ConsumerState<MusicLibraryView> {
               ),
             )
           : ListView(
+              // Same tab-body scroll contract as the keyed results walls
+              // beside it — a scrolled history wall keeps its depth across
+              // the module's tab flips instead of snapping to top.
+              key: const PageStorageKey('music-library-idle'),
               padding: EdgeInsets.only(bottom: DsSpace.s24 + MediaQuery.paddingOf(context).bottom),
               children: [
                 if (hot.isNotEmpty) ...[
