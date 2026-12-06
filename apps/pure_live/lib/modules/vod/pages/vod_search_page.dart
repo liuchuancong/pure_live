@@ -507,6 +507,8 @@ final class _SearchResults extends StatelessWidget {
     required this.state,
     required this.controller,
     required this.settings,
+    required this.sort,
+    required this.duration,
     required this.layout,
     required this.onRefresh,
     required this.onVideo,
